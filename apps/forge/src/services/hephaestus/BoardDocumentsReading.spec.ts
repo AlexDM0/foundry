@@ -39,11 +39,12 @@ function readingOf(markdown: string | undefined): MainConstitutionReading {
 }
 
 interface ExampleMainLine {
-  files:       Readonly<Record<string, string>>;
-  commits?:    Readonly<Record<string, readonly string[]>>;
-  atCommit?:   Readonly<Record<string, Readonly<Record<string, string>>>>;
-  unreadable?: string;
-  defaults?:   Partial<Readonly<Record<CopyableAgentStep, string>>>;
+  files:           Readonly<Record<string, string>>;
+  commits?:        Readonly<Record<string, readonly string[]>>;
+  atCommit?:       Readonly<Record<string, Readonly<Record<string, string>>>>;
+  unreadable?:     string;
+  defaults?:       Partial<Readonly<Record<CopyableAgentStep, string>>>;
+  missingDefault?: CopyableAgentStep;
 }
 
 function readsOf(mainLine: ExampleMainLine): BoardDocumentReads {
@@ -56,6 +57,7 @@ function readsOf(mainLine: ExampleMainLine): BoardDocumentReads {
     documentAt: (commit, path) => readingOf(mainLine.atCommit?.[commit]?.[path]),
     defaultOf:  (agentStep) => {
       const path = `.forge/agents/${agentStep}.md`;
+      if (agentStep === mainLine.missingDefault) return { verdict: 'instructions-missing', path };
       const markdown = mainLine.defaults?.[agentStep] ?? (agentStep === 'plan' ? PLANNER_DEFAULT : BUILDER_DEFAULT);
       return {
         verdict: 'read', source: { kind: 'default', agentStep }, path, markdown, contentHash: InstructionFiles.contentHashOf(markdown)
@@ -117,6 +119,15 @@ describe('the board\'s documents', () => {
     expect([reviewer?.path, reviewer?.deliveredNames]).toEqual(['forge/agents/reviewer.md', ['review-notes.md']]);
     expect([plan?.path, plan?.deliveredNames]).toEqual(['.forge/agents/plan.md', ['plan.md', 'notes-*.md']]);
     expect(builder?.deliveredNames).toBeNull();
+  });
+
+  test('keep the path of a default the install lacks, with no version, no names and no text', () => {
+    const documents = documentsOf({}, { ...MAIN_LINE, missingDefault: 'builder' });
+    const builder = documents.applied?.instructions.find(({ agent }) => agent.kind === 'step' && agent.stepKey === 'builder');
+    expect(builder).toMatchObject({
+      source: 'forge-default', path: '.forge/agents/builder.md', contentHash: null, deliveredNames: null
+    });
+    expect(documents.stepInstructions.find(({ agentStep }) => agentStep === 'builder')?.forgeDefault).toEqual({ path: '.forge/agents/builder.md', text: null });
   });
 
   test('name the commit as the applier of a copy no version made, as a pull brings one', () => {

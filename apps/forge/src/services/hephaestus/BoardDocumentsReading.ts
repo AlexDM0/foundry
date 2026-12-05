@@ -29,14 +29,14 @@ import type {
   PipelineVersionRecord,
   RowReference
 } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { MainConstitutionReading }                             from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import { HOOK_POINT_NAMES }                                         from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
-import { BoardDocumentChangesUtil }                                 from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
-import { InstructionNamesUtil }                                     from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
-import { PipelineRunOrderUtil }                                     from '../../domain/tracker-model/utils/PipelineRunOrderUtil.ts';
-import { boardDocumentPathOf, copiedFromPathOfStep }                from '../../shared/constants/BoardDocuments.ts';
-import { BoardDocumentVersions, type BoardDocumentVersionsReading } from './BoardDocumentVersions.ts';
-import { InstructionFiles, type InstructionsReading }               from './InstructionFiles.ts';
+import type { MainConstitutionReading }                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import { HOOK_POINT_NAMES }                                                      from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
+import { BoardDocumentChangesUtil }                                              from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
+import { InstructionNamesUtil }                                                  from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
+import { PipelineRunOrderUtil }                                                  from '../../domain/tracker-model/utils/PipelineRunOrderUtil.ts';
+import { boardDocumentPathOf, copiedFromPathOfStep }                             from '../../shared/constants/BoardDocuments.ts';
+import { BoardDocumentVersions, type BoardDocumentVersionsReading }              from './BoardDocumentVersions.ts';
+import { defaultInstructionsPathOf, InstructionFiles, type InstructionsReading } from './InstructionFiles.ts';
 
 /** What the reading asks of git and of the install, each by the project's path of a document. */
 export interface BoardDocumentReads {
@@ -95,7 +95,7 @@ function effectiveTextOf(state: Readonly<BoardDocumentState>, side: 'applied' | 
 
 function stepInstructionsOf(source: BoardDocumentsSource, agentStep: CopyableAgentStep): StepInstructionsState {
   const defaultReading = source.reads.defaultOf(agentStep);
-  const forgeDefault = defaultReading.verdict === 'read' ? { path: defaultReading.path, text: textOf(defaultReading.markdown) } : null;
+  const forgeDefault = { path: defaultReading.path, text: defaultReading.verdict === 'read' ? textOf(defaultReading.markdown) : null };
   const copy = documentStateOf(source, { kind: 'instructions-copy', agentStep });
   const origin = BoardDocumentVersions.copyOriginOf(source.draft, agentStep, () => source.reads.mainLineDocumentOf(copiedFromPathOfStep(agentStep)));
   if (origin.from === 'unreadable') throw new MainLineUnreadable(copiedFromPathOfStep(agentStep));
@@ -105,7 +105,7 @@ function stepInstructionsOf(source: BoardDocumentsSource, agentStep: CopyableAge
     forgeDefault,
     copy,
     origin:                    servedOrigin,
-    defaultChangedSinceCopied: forgeDefault !== null && BoardDocumentVersions.defaultChangedSinceCopied(origin, forgeDefault.text.contentHash),
+    defaultChangedSinceCopied: forgeDefault.text !== null && BoardDocumentVersions.defaultChangedSinceCopied(origin, forgeDefault.text.contentHash),
   };
 }
 
@@ -159,13 +159,13 @@ function stepAgentInstructionsOf(definition: Readonly<PipelineDefinition>, stepK
       ...shared, source: 'board-copy', path: step.copy.path, contentHash: copyText.contentHash, deliveredNames: namesOf(copyText)
     };
   }
-  const forgeDefault = step?.forgeDefault ?? null;
+  const forgeDefaultText = step?.forgeDefault.text ?? null;
   return {
     ...shared,
     source:         'forge-default',
-    path:           forgeDefault?.path ?? '',
-    contentHash:    forgeDefault?.text.contentHash ?? null,
-    deliveredNames: namesOf(forgeDefault?.text ?? null),
+    path:           step?.forgeDefault.path ?? defaultInstructionsPathOf(stepKey),
+    contentHash:    forgeDefaultText?.contentHash ?? null,
+    deliveredNames: namesOf(forgeDefaultText),
   };
 }
 

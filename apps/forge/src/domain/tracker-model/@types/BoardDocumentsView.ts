@@ -32,9 +32,10 @@ export interface BoardDocumentState {
 
 export type ServedCopyOrigin = { from: 'draft' | 'main-line'; text: DocumentText } | { from: 'none' };
 
+/** Forge's default has its path in the install even where the install lacks its text (`null`). */
 export interface StepInstructionsState {
   agentStep:                 CopyableAgentStep;
-  forgeDefault:              { path: string; text: DocumentText } | null;
+  forgeDefault:              { path: string; text: DocumentText | null };
   copy:                      BoardDocumentState;
   origin:                    ServedCopyOrigin;
   defaultChangedSinceCopied: boolean;

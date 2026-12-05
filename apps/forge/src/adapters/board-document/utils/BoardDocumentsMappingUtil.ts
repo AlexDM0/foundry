@@ -59,7 +59,7 @@ function documentStateOf(state: Readonly<BoardDocumentState>): BoardDocumentStat
 function stepInstructionsOf(step: Readonly<StepInstructionsState>): StepInstructionsDocument {
   return {
     agentStep:                 step.agentStep,
-    forgeDefault:              step.forgeDefault === null ? null : { path: step.forgeDefault.path, text: textOf(step.forgeDefault.text) },
+    forgeDefault:              step.forgeDefault.text === null ? null : { path: step.forgeDefault.path, text: textOf(step.forgeDefault.text) },
     copy:                      documentStateOf(step.copy),
     origin:                    step.origin.from === 'none' ? { from: 'none' } : { from: step.origin.from, text: textOf(step.origin.text) },
     defaultChangedSinceCopied: step.defaultChangedSinceCopied,
