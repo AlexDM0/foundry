@@ -377,7 +377,7 @@ function worktreeRefMovesAllowedOf(context: TurnEndContext, board: Board, job: R
   ));
 }
 
-/** As a reviewer's fix is judged: the ticket's text, the gate catalogue and the instruction files, the scope of the project and its target. */
+/** As a reviewer's fix is judged: the ticket's text, the gate catalogue, the scope of the project and its target. */
 function worktreeSubjectFieldsOf(context: TurnEndContext, board: Board, job: Readonly<Job>): Partial<CustomsSubject> {
   const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === job.ticketIds[0]);
   const { projectPrefix } = projectLocationOf(context.workspace.rootDirectory);
@@ -385,10 +385,9 @@ function worktreeSubjectFieldsOf(context: TurnEndContext, board: Board, job: Rea
   const projectScope = JobPipelines.projectScopeOf(projectPrefix, pipeline);
   return {
     ...(ticket === undefined ? {} : JobTicketDocuments.ticketTextOfCustoms(board, ticket)),
-    refMovesAllowed:  worktreeRefMovesAllowedOf(context, board, job),
-    gates:            pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
-    instructionFiles: InstructionFiles.trackedInstructionPathsOf(InstructionFiles.trackedConstitutionPathOf(board), projectPrefix),
-    target:           job.target ?? context.mainLine,
+    refMovesAllowed: worktreeRefMovesAllowedOf(context, board, job),
+    gates:           pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
+    target:          job.target ?? context.mainLine,
     ...(projectScope === null ? {} : { projectScope }),
   };
 }

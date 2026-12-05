@@ -1,6 +1,6 @@
 /**
- * The texts `init` and `update` install, computed before anything is written: names filled, only the instruction defaults keep placeholders for
- * Hephaestus to fill, no retired verb, hook, file or Claude-only tool named, and with Claude Code's adapter the frozen install's texts.
+ * The texts `init` and `update` install, computed before anything is written: names filled, no placeholder left for a launch, no retired
+ * verb, hook, file or Claude-only tool named, and with Claude Code's adapter the frozen install's texts.
  */
 import { readFileSync } from 'node:fs';
 import { join }         from 'node:path';
@@ -21,8 +21,6 @@ const CLAUDE_ONLY_TOOL_NAMES = ['Workflow(', 'AskUserQuestion', 'Monitor', 'suba
 /** What install version 17 retired, which no text it installs may send a session to. */
 const RETIRED_NAMES = ['dispatcher', 'agent-brief.md', 'builder-brief.md', 'review-brief.md', 'subagent-stop', 'post-tool-use', 'ticket claim', '--tokens'];
 
-const PLACEHOLDERS_HEPHAESTUS_FILLS = ['{{assistantNetwork}}', '{{callBudget}}', '{{jobId}}'];
-
 /** Taken from the implementation before a bundle's invocation was the adapter's; `TrackerRefresh.claudeInstall.spec.ts` says how to retake it. */
 const FROZEN_INSTALL_TABLE_PATH = join(import.meta.dir, 'FrozenClaudeInstall.json');
 
@@ -37,55 +35,36 @@ const PLANTED_PROMPT_FILLS = {
 const PLANTED_BUNDLE_LINES = { instructionBundleLineOf: (bundleName: string, argumentsText: string) => `run bundle ${bundleName}${argumentsText}` };
 
 describe('the installed texts', () => {
-  test('every brief is generated, and only the instruction defaults keep placeholders, the ones their launch fills', () => {
+  test('every file is generated, and none keeps a placeholder: forge fills nothing in an instructions document at launch', () => {
     expect(Object.keys(TEXTS).sort()).toEqual([
-      'assistantDefault',
-      'builderDefault',
-      'conflictReReviewerDefault',
+      'builderInstructions',
       'constitutionDefault',
-      'pipelineAgentDefault',
-      'planAgentDefault',
-      'productOwnerDefault',
-      'reReviewerDefault',
+      'planInstructions',
+      'reReviewInstructions',
       'reference',
-      'reviewerDefault',
+      'reviewerInstructions',
       'sessionInstructions',
-      'specAgentDefault',
+      'specInstructions',
+      'ticketInstructions',
     ]);
-    expect(TEXTS.reference).not.toContain('{{');
-    expect(TEXTS.sessionInstructions).not.toContain('{{');
-    expect(TEXTS.constitutionDefault).not.toContain('{{');
-    expect(TEXTS.pipelineAgentDefault).not.toContain('{{');
-    expect(TEXTS.conflictReReviewerDefault).not.toContain('{{');
-    expect([...(TEXTS.reReviewerDefault ?? '').matchAll(/\{\{\w+\}\}/g)].map(([placeholder]) => placeholder)).toEqual(['{{round}}']);
-    expect([...(TEXTS.assistantDefault ?? '').matchAll(/\{\{\w+\}\}/g)].map(([placeholder]) => placeholder).sort())
-      .toEqual(PLACEHOLDERS_HEPHAESTUS_FILLS);
-    for (const documentAgentDefault of [TEXTS.specAgentDefault, TEXTS.planAgentDefault]) {
-      expect([...new Set([...(documentAgentDefault ?? '').matchAll(/\{\{\w+\}\}/g)].map(([placeholder]) => placeholder))].sort()).toEqual(['{{jobId}}', '{{ticketId}}']);
-    }
-    expect(TEXTS.builderDefault).toContain('{{ticketBody}}');
-    expect(TEXTS.builderDefault).not.toContain('{{program}}');
+    for (const [name, text] of Object.entries(TEXTS)) expect(text, name).not.toContain('{{');
     expect(TEXTS.sessionInstructions).toContain(`\`${PRODUCT_NAMES.PROGRAM} status --json\``);
     expect(TEXTS.sessionInstructions).toContain(`\`${PRODUCT_NAMES.DATA_FOLDER}/reference.md\``);
   });
 
-  test('the briefs name the agent\'s tools and files by the adapter\'s fills, and leave none of them for a launch', () => {
+  test('the installed texts name the agent\'s files by the adapter\'s fills, and leave none of them for a launch', () => {
     const texts = installedFileTextsFor(PLANTED_PROMPT_FILLS);
 
-    expect(texts.productOwnerDefault).toContain('the web through example-fetch and\n  example-search; {{productOwnerShellNetwork}}');
-    expect(texts.productOwnerDefault).toContain('Ask User with example-ask whenever');
-    expect(texts.reviewerDefault).toContain('never from EXAMPLE.md or any other file');
-    expect(texts.reviewerDefault).toContain('Never change the ticket, `.example/` or the hooks folder');
-    expect(texts.builderDefault).toContain('never from EXAMPLE.md or any other file');
     expect(texts.constitutionDefault).toContain('Its `EXAMPLE.md`, its `CONTRIBUTING.md`');
     for (const [name, text] of Object.entries(texts)) {
       expect(text, name).not.toMatch(/\{\{(?:askUserTool|webFetchTool|webSearchTool|instructionFile|agentConfigurationPaths)\}\}/);
     }
   });
 
-  test('neither the session instructions nor the Assistant brief name a retired verb, hook or file', () => {
-    for (const text of [TEXTS.sessionInstructions ?? '', TEXTS.assistantDefault ?? '']) {
-      for (const retiredName of RETIRED_NAMES) expect(text, retiredName).not.toContain(retiredName);
+  test('neither the session instructions nor a default names a retired verb, hook or file', () => {
+    for (const [name, text] of Object.entries(TEXTS)) {
+      if (name === 'reference') continue;
+      for (const retiredName of RETIRED_NAMES) expect(text, `${name} names ${retiredName}`).not.toContain(retiredName);
     }
   });
 
