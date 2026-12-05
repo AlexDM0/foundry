@@ -99,6 +99,8 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-review' },
   { kind: 'remove-hook', hookId: 'hook-1' },
   { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'hook-1' }, markdown: '# Architecture check\n' },
+  { kind: 'copy-instructions', agentStep: 'builder' },
+  { kind: 'return-instructions-to-default', agentStep: 're-review' },
 ];
 
 describe('a draft edit read from JSON', () => {
@@ -183,6 +185,22 @@ describe('a draft edit read from JSON', () => {
 
     expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(write, 0)).toEqual({ verdict: 'read', value: write });
     expect(DraftEditPayloadSchemas.draftEditReadingOf(write, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].kind' });
+  });
+
+  test.each<DraftEdit>([
+    { kind: 'copy-instructions', agentStep: 'plan' },
+    { kind: 'return-instructions-to-default', agentStep: 'plan' },
+  ])('reads a $kind only as any edit: the definition\'s edits alone refuse it at its kind', (edit) => {
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, 0)).toEqual({ verdict: 'read', value: edit });
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].kind' });
+  });
+
+  test.each<[string, unknown]>([
+    ['the product owner', { kind: 'copy-instructions', agentStep: 'product-owner' }],
+    ['the pipeline agent', { kind: 'return-instructions-to-default', agentStep: 'pipeline-agent' }],
+    ['a gate step', { kind: 'copy-instructions', agentStep: 'build-gates' }],
+  ])('a copy of %s, which no board may copy, is malformed at its step', (_case, edit) => {
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].agentStep' });
   });
 
   test.each<[string, unknown, string]>([

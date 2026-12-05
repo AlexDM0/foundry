@@ -626,7 +626,21 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   Gaia's forge recordings retaken at 7.4, the board's with a benchmark in the statistics. Readings in
   [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Open: no prepare step's
   typical time is served (a line to 6.C).
-- 6.M Copies of instructions in the draft: open; depends on 6.A and 6.D.
+- 6.M Copies of instructions in the draft: built on `claude/forge-context-pipeline-eb2941-6-M`, cut after 6.A and 6.D.
+  `copy-instructions` and `return-instructions-to-default`, edits of `pipeline-edit` for the six `CopyableAgentStep`s
+  only (any other step malformed at the command), each one change: a copy holds today's installed default and its
+  origin (`copiedFromDefaultMarkdown` beside `copiedFromDefaultHash`), which later writes keep; a return drops a copy
+  only the draft holds and removes one the main line holds. "Update pipeline" commits `forge/agents/<file>.md` and
+  `forge/agents/copied-from/<file>.md` in the one commit, and removes both on a return (`ConstitutionCommits.ts`,
+  `ConstitutionCommitAirlock.ts`). A copy on the main line is the board's to write. `BoardDocumentVersions.copyOriginOf`
+  and `defaultChangedSinceCopied` for the origin and the notice. `boardDocumentPathOf` and a hook's path read from
+  `BoardDocuments.ts`; `PipelineDraftControls.hookInstructionsPathOf` and `AgentHookSessions.instructionsPathOf` gone.
+  Refusals `instructions-already-copied` and `default-instructions-unread`; `docs/cli.md` with the new installed layout
+  (`lines/6-A-to-6-M.md` item 5) and `refusals.md`; no frozen table and no install table moved. Readings in
+  [`run-readings.md`](run-readings.md), "6.M"; lines in `lines/6-M-to-6-K.md`, `6-M-to-6-C.md`, `6-M-to-6-G.md` and
+  `6-M-unowned.md`. Open: the launch's reading of a copy committed while the main checkout is elsewhere, and one list
+  of the copies' file names (6.G); the contract and Gaia (6.K); the rule file's sentences and the recording of a
+  removal (6.C); `docs/glossary.md` (unowned).
 - 6.G Agent steps at launch: open; depends on 6.D and 6.P.
 - 6.I Gaia, the gates: built on `claude/forge-context-pipeline-eb2941-6-I`, cut after 6.L. "Edit step" of Build gates, Review gates and
   Airlock merge (`dialogs/gates/`): "Run <phase> gates", a gate defined once and placed in each step in its own order with its typical

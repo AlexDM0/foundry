@@ -11,16 +11,17 @@ import {
   expect,
   test
 }                                             from 'bun:test';
-import type { PipelineSetup }                     from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
-import { localStoreLayoutOf }                     from '../../src/services/tracker/LocalStoreLayout.ts';
-import { workspacePathsFor }                      from '../../src/services/tracker/Workspace.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { runCommandLine }                         from '../Main.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { MAIN_WITHOUT_A_CONSTITUTION }            from '../testing/RecordedGitStages.ts';
+import type { PipelineSetup }                       from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
+import { localStoreLayoutOf }                       from '../../src/services/tracker/LocalStoreLayout.ts';
+import { workspacePathsFor }                        from '../../src/services/tracker/Workspace.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf } from '../../src/shared/constants/BoardDocuments.ts';
+import { type RecordedGitStage, useRecordedGit }    from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                   from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                from '../../src/testing/ToolGuard.ts';
+import { runCommandLine }                           from '../Main.ts';
+import { createCapturedCommandContext }             from '../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }   from '../testing/InitializedScratchRepository.ts';
+import { MAIN_WITHOUT_A_CONSTITUTION }              from '../testing/RecordedGitStages.ts';
 
 const FROZEN_NOW = new Date('2026-11-12T09:00:00Z');
 
@@ -179,6 +180,20 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
 
     expect(update.outputText()).toContain('waits for the main line\'s Airlock to commit its board documents');
     expect(JSON.parse((await run(['pipeline', 'versions', '--json'])).outputText())).toMatchObject({ versions: [{ versionNumber: 1 }] });
+  });
+
+  test('pipeline write names a step\'s copy by its step, which forge\'s default refuses until the draft holds a copy', async () => {
+    await run(['gate', 'none']);
+    const argumentOfTheCopy = (argument: string): string => argument.replace(BOARD_CONSTITUTION_PATH, boardCopyPathOf('builder'));
+    const mainWithoutACopy: RecordedGitStage = MAIN_WITHOUT_A_CONSTITUTION.map((step) => ({ ...step, gitArguments: step.gitArguments.map(argumentOfTheCopy) }));
+    const before = storedFiles();
+
+    const refused = await recordedGit.playStage(mainWithoutACopy, async () => runWithExitCode(['pipeline', 'write', 'builder', '--', '# Example Agency']));
+    const unnamed = await runWithExitCode(['pipeline', 'write', 'merger', '--', '# Example Agency']);
+
+    expect([refused.exitCode, refused.context.errorText()]).toEqual([1, expect.stringContaining('are forge\'s default, which is read only')]);
+    expect([unnamed.exitCode, unnamed.context.errorText()]).toEqual([1, expect.stringContaining('a step\'s copy (spec, ticket, plan, builder, reviewer, re-review)')]);
+    expect(storedFiles()).toEqual(before);
   });
 
   test('pipeline edit is refused beside an open setup record, whose draft its own Apply applies', async () => {

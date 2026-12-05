@@ -167,14 +167,19 @@ function changeOfTextOf(value: unknown, field: string): MappedField<BoardDocumen
       return 'problem' in markdown ? markdown : { value: { kind: 'write', markdown: markdown.value } };
     }
     case 'copy-from-default': {
-      const record = closedRecordOf(value, field, ['kind', 'markdown', 'copiedFromDefaultHash']);
+      const record = closedRecordOf(value, field, ['kind', 'markdown', 'copiedFromDefaultMarkdown', 'copiedFromDefaultHash']);
       if ('problem' in record) return record;
       const markdown = markdownOf(record.value['markdown'], `${field}.markdown`);
       if ('problem' in markdown) return markdown;
+      const copiedFromDefaultMarkdown = markdownOf(record.value['copiedFromDefaultMarkdown'], `${field}.copiedFromDefaultMarkdown`);
+      if ('problem' in copiedFromDefaultMarkdown) return copiedFromDefaultMarkdown;
       const copiedFromDefaultHash = PipelineRecordFileUtil.nonBlankTextOf(record.value['copiedFromDefaultHash'], `${field}.copiedFromDefaultHash`);
-      return 'problem' in copiedFromDefaultHash
-        ? copiedFromDefaultHash
-        : { value: { kind: 'copy-from-default', markdown: markdown.value, copiedFromDefaultHash: copiedFromDefaultHash.value } };
+      if ('problem' in copiedFromDefaultHash) return copiedFromDefaultHash;
+      return {
+        value: {
+          kind: 'copy-from-default', markdown: markdown.value, copiedFromDefaultMarkdown: copiedFromDefaultMarkdown.value, copiedFromDefaultHash: copiedFromDefaultHash.value
+        },
+      };
     }
   }
 }

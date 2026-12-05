@@ -347,6 +347,8 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'pipeline-draft-base-stale':              { reason: 'pipeline-draft-base-stale', baseVersionNumber: 1, appliedVersionNumber: 2 },
   'pipeline-draft-refused':                 { reason: 'pipeline-draft-refused', problem: { code: 'has-no-name', field: 'definition.gates[0]' } },
   'instructions-of-forge-default':          { reason: 'instructions-of-forge-default', agentStep: 'builder' },
+  'instructions-already-copied':            { reason: 'instructions-already-copied', agentStep: 'builder' },
+  'default-instructions-unread':            { reason: 'default-instructions-unread', agentStep: 'plan' },
   'board-document-of-no-agent-hook':        { reason: 'board-document-of-no-agent-hook', hookId: 'hook-3' },
   'board-document-unread-on-the-main-line': { reason: 'board-document-unread-on-the-main-line', document: { kind: 'constitution' } },
   'pipeline-update-waiting':                { reason: 'pipeline-update-waiting', state: 'held' },

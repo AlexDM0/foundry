@@ -207,6 +207,10 @@ export type BoardRefusalDetail =
   | { reason: 'pipeline-draft-refused'; problem: PipelineProblem }
   /** Forge's default is read only: its copy is written only once the draft holds one. */
   | { reason: 'instructions-of-forge-default'; agentStep: CopyableAgentStep }
+  /** "Copy and change" of a step the draft or the main line holds a copy of already: a second copy would drop the board's text. */
+  | { reason: 'instructions-already-copied'; agentStep: CopyableAgentStep }
+  /** The caller read no installed default of a step an edit copies, so the copy would have no text and no origin. */
+  | { reason: 'default-instructions-unread'; agentStep: CopyableAgentStep }
   | { reason: 'board-document-of-no-agent-hook'; hookId: HookId }
   /** The caller read no main line text of a document an edit writes, so its first save would have no base. */
   | { reason: 'board-document-unread-on-the-main-line'; document: BoardDocument }

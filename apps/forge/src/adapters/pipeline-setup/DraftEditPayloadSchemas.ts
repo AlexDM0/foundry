@@ -46,6 +46,7 @@ import type {
 import { AGENT_EFFORTS, AGENT_MODELS }                                             from '../../domain/tracker-model/constants/AgentSettings.ts';
 import { HOOK_POINT_NAMES }                                                        from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
 import { type AgentStepKey, DEFAULT_GATE_RETURN_COUNT, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { BoardDocumentChangesUtil }                                                from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
 import { JsonRecordUtil }                                                          from '../../lib/json-record/JsonRecordUtil.ts';
 
 export type DraftEditPayloadReading<Edit extends DraftEdit = DraftEdit> =
@@ -72,21 +73,23 @@ const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Obj
   'save-agent-step':   [
     'stepKey', 'name', 'model', 'effort', 'thresholdLines', 'context', 'delivers', 'turnsUntilFirstDelivery', 'howThePlanIsMade', 'boundTurns', 'readsTheCode',
   ],
-  'save-gate-step':              ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines', 'whenAGateFails'],
-  'save-approval-step':          ['stepKey', 'name', 'mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
-  'define-gate':                 ['gate', 'placeInGateStep', 'forgeOnly'],
-  'save-gate':                   ['gateId', 'gate', 'forgeOnly'],
-  'remove-gate':                 ['gateId'],
-  'add-prepare-step':            ['prepareStep'],
-  'save-prepare-step':           ['prepareStepId', 'prepareStep'],
-  'remove-prepare-step':         ['prepareStepId'],
-  'order-prepare-steps':         ['prepareStepIds'],
-  'set-ticket-artifact-storage': ['adapterId'],
-  'add-hook':                    ['hookPoint', 'hook', 'reservedHookId'],
-  'save-hook':                   ['hookId', 'hook'],
-  'move-hook':                   ['hookId', 'toHookPoint'],
-  'remove-hook':                 ['hookId'],
-  'write-board-document':        ['document', 'markdown'],
+  'save-gate-step':                 ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines', 'whenAGateFails'],
+  'save-approval-step':             ['stepKey', 'name', 'mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
+  'define-gate':                    ['gate', 'placeInGateStep', 'forgeOnly'],
+  'save-gate':                      ['gateId', 'gate', 'forgeOnly'],
+  'remove-gate':                    ['gateId'],
+  'add-prepare-step':               ['prepareStep'],
+  'save-prepare-step':              ['prepareStepId', 'prepareStep'],
+  'remove-prepare-step':            ['prepareStepId'],
+  'order-prepare-steps':            ['prepareStepIds'],
+  'set-ticket-artifact-storage':    ['adapterId'],
+  'add-hook':                       ['hookPoint', 'hook', 'reservedHookId'],
+  'save-hook':                      ['hookId', 'hook'],
+  'move-hook':                      ['hookId', 'toHookPoint'],
+  'remove-hook':                    ['hookId'],
+  'write-board-document':           ['document', 'markdown'],
+  'copy-instructions':              ['agentStep'],
+  'return-instructions-to-default': ['agentStep'],
 });
 
 /** A hook's keys by its kind of work: an agent hook has no Secrets, so a secret sent to one is a key outside its shape. */
@@ -479,6 +482,9 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
     case 'remove-hook': return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-') };
     case 'write-board-document':
       return { kind, document: boardDocumentAt(valueAt(record, 'document'), fieldPathOf(path, 'document')), markdown: textAt(record, path, 'markdown') };
+    case 'copy-instructions':
+    case 'return-instructions-to-default':
+      return { kind, agentStep: oneOf(COPYABLE_AGENT_STEPS, record, path, 'agentStep') };
   }
 }
 
@@ -492,11 +498,12 @@ function anyDraftEditReadingOf(value: unknown, index: number): DraftEditPayloadR
   }
 }
 
-/** As `anyDraftEditReadingOf`, of the definition's edits alone: a write of a board document is refused at its `kind`. */
+/** As `anyDraftEditReadingOf`, of the definition's edits alone: an edit of a board document is refused at its `kind`. */
 function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadReading<DefinitionDraftEdit> {
   const reading = anyDraftEditReadingOf(value, index);
   if (reading.verdict === 'malformed') return reading;
-  return reading.value.kind === 'write-board-document' ? { verdict: 'malformed', field: `edits[${index}].kind` } : { verdict: 'read', value: reading.value };
+  const { value: edit } = reading;
+  return BoardDocumentChangesUtil.isBoardDocumentEdit(edit) ? { verdict: 'malformed', field: `edits[${index}].kind` } : { verdict: 'read', value: edit };
 }
 
 export const DraftEditPayloadSchemas = Object.freeze({ DRAFT_EDIT_KINDS, anyDraftEditReadingOf, draftEditReadingOf });

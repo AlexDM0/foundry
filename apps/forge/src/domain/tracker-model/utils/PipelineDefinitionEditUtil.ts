@@ -401,6 +401,10 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
     // A board document is no part of the definition: the draft's moves keep it beside the definition.
     case 'write-board-document':
       break;
+    case 'copy-instructions':
+    case 'return-instructions-to-default':
+      rows.push({ kind: 'step', stepKey: edit.agentStep });
+      break;
   }
   const problem = moveProblem ?? ReaderRulesUtil.deliveryStillReadProblemOf(base, definition);
   return {
