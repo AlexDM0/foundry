@@ -1,6 +1,6 @@
 /**
  * The words the pipeline setup agent reads about its record: the step blocks it works under, and the message for each move User or a
- * check makes on the record. Both the command line's control context and Hephaestus's send these messages.
+ * check makes on the record, and the end of a benchmark of its draft. Both the command line's control context and Hephaestus's send these messages.
  */
 import { readFileSync } from 'node:fs';
 

@@ -449,6 +449,30 @@ testWhenGitIsRecorded('a run of the open setup\'s draft that ended tells the set
   expect(messagesTo('J1')).toEqual(messagedAfterTheDraftsRun);
 });
 
+testWhenGitIsRecorded('a run of the open setup\'s draft that User stopped tells the setup\'s agent nothing', async () => {
+  await storeAPipeline();
+  await applied({
+    kind: 'pipeline-setup-start', agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
+  });
+  await applied({ kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test' } });
+  await applied({
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'build'
+  });
+  const messagedBeforeTheRun = messagesTo('J1');
+  const profiling = profilingWith(stoppableRun);
+
+  await recordedGit.playStage(worktreeAddAndRemoveOf('P1'), async () => {
+    profiling.followRuns(await storedBoard());
+    await waitUntil(() => runnerRequests.length > 0, 'the profile line never started');
+    await applied({ kind: 'gate-profile-stop', profileRunId: 'P1' });
+    profiling.followRuns(await storedBoard());
+    await profiling.idle();
+  });
+
+  expect((await storedBoard()).gateProfileRuns()).toMatchObject([{ state: 'stopped' }]);
+  expect(messagesTo('J1')).toEqual(messagedBeforeTheRun);
+});
+
 testWhenGitIsRecorded('a run of the open setup turns a slow gate with no caching tool into a note finding, once', async () => {
   await storeAPipeline();
   await openSetupWithTheTestsGate();

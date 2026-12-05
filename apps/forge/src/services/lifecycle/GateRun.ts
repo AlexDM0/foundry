@@ -402,7 +402,7 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
       ...listeners,
     });
     if (lineRanPastTheStop(run)) {
-      stepRuns.push(...stepRunsOf('prepare', step.name, run, false));
+      stepRuns.push(...stepRunsWithOutcome('prepare', step.name, run, 'cannot-run'));
       return {
         outcome: 'cannot-run', gate: step.name, output: run.output, gatesRun: [], cacheReports: [], stepRuns
       };

@@ -3821,8 +3821,9 @@ here: the package, the question, the options, the reading built, and why.
 - **Where a gate's id in `pipeline-step-ran` comes from.** Options: carry the id through the run (`PipelineGate` and `GateStep`,
   owned by 9.A and 9.J at C9); name it when the record is logged, from the run name. Built: at the log, by the newest applied
   version that gave the run name (`TrackerChanges.recordPipelineStepsRan`). Why: the run names are unique within a version, so
-  the id is exact unless two versions swapped one name between two gates, and the record is shown only; carrying it would change
-  two other packages' files at C9. An older record without an id is still found by its run name in the applied version.
+  the id is exact unless a newer version gave a gate's run name to another gate (a rename and an add, or a swap) while a ticket
+  of the older version still runs it; the record is shown only, carrying it would change two other packages' files at C9, and
+  `lines/9-Q-to-9-J.md` item 4 asks for the id from the ticket's version. An older record without an id is still found by its run name in the applied version.
 - **A prepare step that could not run.** Options: log `cannot-run` for gates only; for every step. Built: every step, from the
   exit as a gate's exit is read; the step's verdict stays a setup failure. Why: [143] keeps a line that could not run out of
   every count, and a prepare step's statistics now count failures.
