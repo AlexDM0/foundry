@@ -69,7 +69,6 @@ const UNREADABLE_LAUNCH_FILE_CAUSE = 'system-file-unreadable';
 
 const SHORT_OF_FILES_CAUSE = 'expected-artifact-missing';
 
-
 /** One line of the conversation a compacted agent's successor is given: who said it, and what. */
 export interface ConversationLine {
   from: 'person' | 'board' | 'agent';

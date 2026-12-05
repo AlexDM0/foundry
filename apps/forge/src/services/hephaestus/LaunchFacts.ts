@@ -104,18 +104,19 @@ function reviewFindingsOf(board: Board, job: Readonly<Job>): ReviewFindingsFacts
 }
 
 /**
- * What a builder whose session is carried on is told when its ticket's newest review, by a reviewer without the code, did not hold: that
- * review's items and findings, from its record.
+ * What a builder whose session is carried on is told when a review by a reviewer without the code did not hold since the ticket's last
+ * build launched: that review's items and findings, from its record. Only the first build after such a review answers it.
  */
-function returnedReviewOf(board: Board, job: Readonly<Job>): ReviewFindingsFacts | null {
-  const logRecords = board.logRecordsSoFar();
+function returnedReviewOf(logRecords: readonly LogRecord[], job: Readonly<Job>): ReviewFindingsFacts | null {
   const [ticketId] = job.ticketIds;
   if (job.kind !== 'build' || ticketId === undefined || JobResumption.sessionOwnerJobIdOf(logRecords, job) === job.id) return null;
   const reviewJobIds = new Set<string>();
   let newestReviewEnding: Extract<LogRecord, { kind: 'job-ended' }> | null = null;
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.jobId === job.id) break;
-    if (record.kind === 'job-launched' && record.fields.kind === 'review' && record.fields.ticketIds.includes(ticketId)) reviewJobIds.add(record.jobId);
+    const launchedForTheTicket = record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId);
+    if (launchedForTheTicket && record.fields.kind === 'build') newestReviewEnding = null;
+    if (launchedForTheTicket && record.fields.kind === 'review') reviewJobIds.add(record.jobId);
     if (record.kind === 'job-ended' && reviewJobIds.has(record.jobId)) newestReviewEnding = record;
   }
   if (newestReviewEnding?.fields.outcome !== 'does-not-hold' || newestReviewEnding.fields.cause !== REVIEWED_WITHOUT_THE_CODE_CAUSE) return null;
@@ -294,7 +295,7 @@ function launchFactsOf(
     redHandoff,
     reviewFindings:         reviewFindingsOf(board, job),
     targetCatchUp,
-    returnedReview:         returnedReviewOf(board, job),
+    returnedReview:         returnedReviewOf(board.logRecordsSoFar(), job),
     ...reviewWithoutTheCodeOf(board, request, job),
     returnedWork:           returnedWorkOf(board, job),
     ...(BringUps.isBringUp(job) ? { bringUp: bringUpFactsOf(board, request, job, place) } : {}),
@@ -362,6 +363,7 @@ export const LaunchFacts = Object.freeze({
   airlockFactsOf,
   launchFactsOf,
   outlivedAnswersOf,
+  returnedReviewOf,
   returnedWorkOf,
   reviewFindingsOf,
   sessionPredecessorJobIdOf,

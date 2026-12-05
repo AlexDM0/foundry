@@ -87,7 +87,6 @@ describe('the build prompt\'s gates', () => {
   });
 });
 
-// A claim that a sandbox refuses a branch move holds only where the session runs confined.
 describe('the bound in turns', () => {
   test('no launch message under resources/prompts states a budget of calls or leaves one to fill', () => {
     const promptFolder = resourceFilePathOf('prompts');
@@ -103,6 +102,7 @@ describe('the bound in turns', () => {
   });
 });
 
+// A claim that a sandbox refuses a branch move holds only where the session runs confined.
 describe('the build prompt\'s branch rule', () => {
   test('says the sandbox refuses a branch move in a confined session', () => {
     expect(buildMessageOf(GATES, 'confined')).toContain('move another branch: the sandbox refuses it, and verification\n  fails a rewritten history.');

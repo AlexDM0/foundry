@@ -38,7 +38,6 @@ export const INSTALLED_AGENTS_FOLDER = `${PRODUCT_NAMES.DATA_FOLDER}/agents`;
 /** The constitution an agent gets where git confirms the main line holds no `forge/constitution.md`. */
 export const CONSTITUTION_DEFAULT_PATH = `${PRODUCT_NAMES.DATA_FOLDER}/default-constitution.md`;
 
-
 /** An agent whose document forge reads at launch: a hook's own is read by its run, which knows the hook. */
 type ReadAgent = Exclude<InstructionsAgent, { kind: 'hook' }>;
 

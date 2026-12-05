@@ -16,17 +16,15 @@ import { jobFolderIn }                                                     from 
 import { RedHandoff }                                                      from './RedHandoff.ts';
 import { SessionBounds }                                                   from './SessionBounds.ts';
 import { StoredFileUnreadable }                                            from './StoredFileUnreadable.ts';
-import {
-  CONFLICT_RE_REVIEWER_ROLE,
-  JOB_FILES,
-  REVIEW_JOB_KIND,
-  WorktreeJobs
-} from './WorktreeJobs.ts';
+import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }                        from './WorktreeJobs.ts';
 
-/** The default bound of the job's step, for a job whose launch recorded none; a bring-up resumes its last worker's session, so it has its bound. */
+/**
+ * The default bound of the job's step, for a job whose launch recorded none; a bring-up and an Airlock agent stand in for the worker of
+ * their role, a conflict re-reviewer for a reviewer.
+ */
 function callBudgetOf(job: Readonly<Job>): number {
-  const reviews = job.kind === REVIEW_JOB_KIND || (job.kind === 'bring-up' && job.role !== 'builder');
-  return reviews || job.role === CONFLICT_RE_REVIEWER_ROLE ? DEFAULT_BOUND_TURNS_OF_STEP.reviewer : DEFAULT_BOUND_TURNS_OF_STEP.builder;
+  const standsInForAReviewer = (job.kind === 'bring-up' || job.kind === 'merge-agent') && job.role !== 'builder';
+  return job.kind === REVIEW_JOB_KIND || standsInForAReviewer ? DEFAULT_BOUND_TURNS_OF_STEP.reviewer : DEFAULT_BOUND_TURNS_OF_STEP.builder;
 }
 
 /** `calls` counts the current attempt's turns: since the last red handoff's resume, or every instance's when none went red. */
