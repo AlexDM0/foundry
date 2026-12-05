@@ -4013,5 +4013,10 @@ here: the package, the question, the options, the reading built, and why.
   scenarios `INSTRUCTION_EDIT_IN_THE_MERGE` (which lost its V11 case) and `COMMIT_WORKTREE_REMOVED` were recorded though no spec
   enters them. Options: give each a case; drop them. Built: dropped, and the recording retaken. Why: no code asks the first, and the
   Customs checks the two scenarios served read the same calls in `MAIN_INSTRUCTION_FILE_MERGED` and `COMMIT_WORKTREE_COMMITTED_IN`.
-  The authorship's three shapes and the code change's four are made by code (`CommitAuthorship.ts`, `CodeApprovalGitReads.ts`) but
+  The authorship's two shapes and the code change's four are made by code (`CommitAuthorship.ts`, `CodeApprovalGitReads.ts`) but
   played by no spec yet: their consumers' specs are not 9.N's (`lines/9-N-unowned.md` item 11).
+- **The author of a signed commit under `log.showSignature`** (9.N's code review). The recorded shape and the boundary case read an
+  unsigned commit, for which git prints no signature line with or without `--no-show-signature`, so neither held the flag. Options:
+  record a signed commit's answer; prove the flag in the boundary's own spec and drop the shape. Built: the second, with a commit
+  that carries a signature header and a planted `gpg.program` that prints one gpg line, and the git recording retaken. Why: the
+  flag makes the answer the same as the unsigned commit's, so a recorded answer of it adds nothing a playing spec could tell apart.

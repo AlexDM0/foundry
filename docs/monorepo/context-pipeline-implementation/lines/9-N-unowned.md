@@ -46,7 +46,7 @@ package after 9.N in the stage takes a recording, so "the run's backlog" below i
     `src/shared/ToolRuntimeUtil.ts`. Their specs run the built CLI and the setup script as processes; they are retaken with the
     install recording. Proposed owner: 9.C, which retakes the install recording at the stage's end.
 11. **The authorship's and the code change's recorded shapes have no spec that plays them.** `src/testing/RecordedGit.ts` holds
-    `AUTHORSHIP_OF_A_COMMIT`, `AUTHORSHIP_UNDER_SHOW_SIGNATURE`, `AUTHORSHIP_OF_AN_UNKNOWN_COMMIT`, `FORK_POINT_OF_A_BRANCH`,
+    `AUTHORSHIP_OF_A_COMMIT`, `AUTHORSHIP_OF_AN_UNKNOWN_COMMIT`, `FORK_POINT_OF_A_BRANCH`,
     `COMMITS_SINCE_THE_TARGET`, `FILES_SINCE_THE_TARGET` and `DIFF_SINCE_THE_TARGET`, recorded for `src/lib/git/CommitAuthorship.ts`
     and `src/services/hephaestus/CodeApprovalGitReads.ts`. Play them in `src/services/hephaestus/BoardDocumentVersions.spec.ts`
     (through `BoardDocumentVersions.authorshipOf`, beside its `rev-list` cases, as `lines/9-I-to-9-N.md` item 1 asks) and in a spec

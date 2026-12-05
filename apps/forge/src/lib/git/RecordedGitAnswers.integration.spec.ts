@@ -611,8 +611,6 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     const authorshipOf = (revision: string): string[] => ['log', '-1', '--no-show-signature', '--format=%an%x00%ae%x00%cI', '--end-of-options', revision, '--'];
     const [authorName] = recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_OF_A_COMMIT, authorshipOf(commit)).standardOutput.split('\0');
     expect(authorName).toBe(SCRATCH_AUTHOR_NAME);
-    gitOutputIn(repositoryDirectory, ['config', 'log.showSignature', 'true']);
-    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_UNDER_SHOW_SIGNATURE, authorshipOf(commit)).standardOutput).toStartWith(`${SCRATCH_AUTHOR_NAME}\0`);
     const absentCommit = '0123456789abcdef0123456789abcdef01234567';
     expect(recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_OF_AN_UNKNOWN_COMMIT, authorshipOf(absentCommit)).exitCode).toBe(128);
   });

@@ -177,7 +177,6 @@ export const GIT_CALL_SHAPES = {
   TRACKED_STATUS_OF_A_MODIFIED_PATH:   'status --porcelain=v1 --untracked-files=no, <path> modified',
   FAST_FORWARD_BLOCKED_BY_A_PATH:      'merge --ff-only --quiet <commit>, a modified <path> in the way',
   AUTHORSHIP_OF_A_COMMIT:              'log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --, a commit by the scratch identity',
-  AUTHORSHIP_UNDER_SHOW_SIGNATURE:     'log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --, log.showSignature set true',
   AUTHORSHIP_OF_AN_UNKNOWN_COMMIT:     'log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --, a commit the repository does not hold',
   FORK_POINT_OF_A_BRANCH:              'merge-base --end-of-options refs/heads/<target> <commit>, the branch one commit past <first tip>',
   COMMITS_SINCE_THE_TARGET:            'log -z --reverse --no-show-signature --format=%H%x00%an%x00%s --end-of-options <first tip>..<commit> --, one commit',
