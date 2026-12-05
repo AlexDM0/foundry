@@ -5,10 +5,11 @@
 import type { PAGE_CONTRACT_VERSIONS }                                                         from '../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardPipelineAgentDocument, BoardToolRequestDocument }                           from './BoardAgentDocuments.ts';
 import type { BoardBillingDocument, BoardConstitutionSourcesDocument, BoardDraftEditDocument } from './BoardPipelineDocuments.ts';
-import type { BoardPipelineRecordCommandDocument }                                             from './BoardPipelineRecordDocuments.ts';
+import type { BoardArtifactReferenceDocument, BoardPipelineRecordCommandDocument }             from './BoardPipelineRecordDocuments.ts';
 import type {
   BoardBringUpAbandonConfirm,
   BoardCodeApprovalConfirm,
+  BoardDocumentAgentWrites,
   BoardGatePhase,
   BoardJobStopMode,
   BoardProposalMode,
@@ -126,10 +127,16 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'pipeline-setup-answer'; readonly setupId: string; readonly questionId: string; readonly answer: BoardAnswerFormDocument }
   | { readonly kind: 'pipeline-setup-billing'; readonly setupId: string; readonly billing: BoardBillingDocument }
   | { readonly kind: 'pipeline-setup-resume'; readonly setupId: string }
-  /** The chosen agent starts the setup: the record opens at its billing step. */
-  | { readonly kind: 'pipeline-setup-start'; readonly agent: BoardPipelineAgentDocument; readonly replacesUnreadablePipeline: boolean }
+  /** Starts the setup at Billing; with no agent the forge finds the machine's program, or opens the record with none and why. */
+  | { readonly kind: 'pipeline-setup-start'; readonly agent?: BoardPipelineAgentDocument; readonly replacesUnreadablePipeline: boolean }
   | { readonly kind: 'pipeline-setup-start-over'; readonly setupId: string }
-  | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: BoardSetupStep; readonly move: 'continue' }
+  /** `continue` finishes the current step; `open` shows a step already reached, as "Back" and a finished step's link do. */
+  | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: BoardSetupStep; readonly move: 'continue' | 'open' }
+  /** The pipeline agent beside one board artifact of the edit draft: started, messaged, its way of writing switched, its held write decided. */
+  | { readonly kind: 'pipeline-document-agent-start'; readonly artifact: BoardArtifactReferenceDocument; readonly writes: BoardDocumentAgentWrites }
+  | { readonly kind: 'pipeline-document-agent-message'; readonly text: string }
+  | { readonly kind: 'pipeline-document-agent-writes'; readonly writes: BoardDocumentAgentWrites }
+  | { readonly kind: 'pipeline-document-agent-proposal'; readonly move: 'apply' | 'discard' }
   | { readonly kind: 'pipeline-update-start' }
   /** The user's move by hand past the approval the ticket waits at, Approve the code included, with why. */
   | { readonly kind: 'ticket-approval-move-past'; readonly ticketId: string; readonly reason: string }

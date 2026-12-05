@@ -9,6 +9,7 @@ import type {
   BoardDocumentDocument,
   LeftDialogDocument,
   LeftDialogOriginDocument,
+  PipelineDocumentAgentDocument,
   PipelineUpdateRequestDocument,
   AgentStepDocument,
   ApprovalEntryDocument,
@@ -80,6 +81,7 @@ import {
   type LeftDialogOrigin,
   type NetworkReach,
   type PipelineDefinition,
+  type PipelineDocumentAgent,
   type PipelineDraftRecord,
   type PipelineUpdateRequest,
   type PipelineVersionRecord,
@@ -390,8 +392,7 @@ function changeOf(change: Readonly<DraftChange>): DraftChangeDocument {
     by:           change.by,
     through:      change.through,
     editKinds:    [...change.editKinds],
-    // A board document's row reaches the contract with the contract's next minor; until then it is left out.
-    rows:         change.rows.flatMap((row) => (row.kind === 'board-document' ? [] : [rowOf(row)])),
+    rows:         change.rows.map((row) => (row.kind === 'board-document' ? { kind: 'board-document', document: boardDocumentOf(row.document) } : rowOf(row))),
     at:           change.at,
   };
 }
@@ -416,6 +417,16 @@ function boardDocumentOf(document: Readonly<BoardDocument>): BoardDocumentDocume
 
 function boardDocumentChangeOf(change: Readonly<BoardDocumentChange>): BoardDocumentChangeDocument {
   return { document: boardDocumentOf(change.document), change: change.change.kind };
+}
+
+function documentAgentOf(documentAgent: Readonly<PipelineDocumentAgent>): PipelineDocumentAgentDocument {
+  const { proposedEdit } = documentAgent;
+  return {
+    jobId:        documentAgent.jobId,
+    document:     boardDocumentOf(documentAgent.document),
+    writes:       documentAgent.writes,
+    proposedEdit: proposedEdit === null ? null : { markdown: proposedEdit.markdown, at: proposedEdit.at },
+  };
 }
 
 function leftDialogOriginOf(origin: Readonly<LeftDialogOrigin>): LeftDialogOriginDocument {
@@ -449,6 +460,7 @@ function draftOf(draft: Readonly<PipelineDraftRecord>, differs: boolean): Pipeli
     boardDocumentChanges: draft.boardDocumentChanges.map(boardDocumentChangeOf),
     leftDialogs:          draft.leftDialogs.map(leftDialogOf),
     updateRequest:        draft.updateRequest === undefined ? null : updateRequestOf(draft.updateRequest),
+    documentAgent:        draft.documentAgent === undefined ? null : documentAgentOf(draft.documentAgent),
   };
 }
 

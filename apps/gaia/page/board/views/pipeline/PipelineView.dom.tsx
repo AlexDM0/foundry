@@ -235,7 +235,7 @@ describe('one modal dialog at a time', () => {
 
 describe('the toast after an Apply', () => {
   async function applyFirstPipeline(resumesBoard: boolean) {
-    const host = renderHost(pipelineBoardStateOf('A4'), { tab: 'pipeline', item: 'setup/design' });
+    const host = renderHost(pipelineBoardStateOf('A4'), { tab: 'pipeline', item: 'setup/pipeline' });
     await clickSettled(within(screen.getByRole('region', { name: 'Pipeline design actions' })).getByRole('button', { name: 'Apply pipeline' }));
     const dialog = screen.getByRole('dialog', { name: 'Apply the pipeline?' });
     if (!resumesBoard) fireEvent.click(within(dialog).getByRole('checkbox'));
@@ -291,7 +291,7 @@ describe('the profile log', () => {
         return () => undefined;
       },
     };
-    fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('profile-running')} route={{ tab: 'pipeline', item: 'setup/design' }} {...services} />));
+    fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('profile-running')} route={{ tab: 'pipeline', item: 'setup/pipeline' }} {...services} />));
     await clickSettled(within(screen.getByRole('group', { name: 'Pipeline phases' })).getByRole('button', { name: /^Merge/ }));
     fireEvent.doubleClick(screen.getByRole('group', { name: /^Open the browser-tests / }));
     expect(followed).toEqual(['P1']);
@@ -307,7 +307,7 @@ describe('the profile log', () => {
         ProfileStreamClient.follow(FIXTURE_TRACKER_ID, profileRunId, { onLines }, relay.surroundings).close
       ),
     };
-    fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('profile-running')} route={{ tab: 'pipeline', item: 'setup/design' }} {...services} />));
+    fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('profile-running')} route={{ tab: 'pipeline', item: 'setup/pipeline' }} {...services} />));
     await clickSettled(within(screen.getByRole('group', { name: 'Pipeline phases' })).getByRole('button', { name: /^Merge/ }));
     fireEvent.doubleClick(screen.getByRole('group', { name: /^Open the browser-tests / }));
     const profileLineOf = (text: string): unknown => ({ boardVersion: 5, kind: 'line', line: { text } });

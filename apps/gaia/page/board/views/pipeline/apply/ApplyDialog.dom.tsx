@@ -25,7 +25,7 @@ import { pipelineBoardStateOf, pipelineViewServicesOf, type PipelineFixtureName 
 import { PipelineView }                                                           from '../PipelineView.tsx';
 import { ApplyDialog }                                                            from './ApplyDialog.tsx';
 
-const DESIGN_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/design' };
+const DESIGN_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/pipeline' };
 
 afterEach(() => {
   cleanup();
@@ -150,7 +150,7 @@ describe('a pending Apply', () => {
 describe('the landing', () => {
   test('once the facts show the pipeline applied, the view leaves the setup route for the live flow', async () => {
     const { show } = await openApply();
-    window.location.hash = '#forge/example-tracker/pipeline/setup/design';
+    window.location.hash = '#forge/example-tracker/pipeline/setup/pipeline';
     show(pipelineBoardStateOf('A5'));
     expect(screen.queryByRole('dialog', { name: 'Apply the pipeline?' })).toBeNull();
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline');

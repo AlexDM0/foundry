@@ -17,12 +17,19 @@ function bodyOf(value: unknown): Record<string, unknown> {
 
 const PREPARE_STEP_LEFT = { kind: 'leave', dialog: { kind: 'add-a-prepare-step' } } as const;
 
+const AIRLOCK_COPY = { kind: 'instructions-copy', agentStep: 'airlock' };
+
 describe('a body of a board kind', () => {
   for (const command of Object.values(BOARD_COMMAND_SAMPLES)) {
     test(`${command.kind} reads to the command it names`, () => {
       expect(BoardCommandReadingUtil.boardCommandOf(bodyOf(command))).toEqual(command);
     });
   }
+
+  test('a setup start with no agent reads with none, for forge to find the machine\'s program', () => {
+    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: false }))
+      .toEqual({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: false });
+  });
 
   test('a key the kind does not name is left behind', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'ticket-unhold', ticketReference: '7', admission: { filedByJob: 'J1' } }))
@@ -56,9 +63,12 @@ describe('a body of a board kind', () => {
     ['two of the three ticks', {
       kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 0, draftedFrom: { contributing: true, research: true }
     }],
-    ['a step move other than continue', {
-      kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'reopen'
+    ['a step move other than continue or open', {
+      kind: 'pipeline-setup-step', setupId: 'S1', step: 'pipeline', move: 'reopen'
     }],
+    ['the agent beside a board document of no known kind', { kind: 'pipeline-document-agent-start', document: { kind: 'readme' }, writes: 'ask-first' }],
+    ['the agent beside a copy of a step no copy exists of', { kind: 'pipeline-document-agent-start', document: AIRLOCK_COPY, writes: 'auto-apply' }],
+    ['a held write\'s word other than apply or discard', { kind: 'pipeline-document-agent-proposal', move: 'keep' }],
     ['a window with no tick', { kind: 'chart-range-set', range: { kind: 'window', from: '-4h', to: 'now' } }],
     ['an approval of a document that is neither spec nor plan', {
       kind: 'ticket-document-approve', ticketReference: '7', document: 'brief', version: 2

@@ -11,6 +11,7 @@ import type {
   MonitorAttentionEntryDocument,
   MonitorJobDocument,
   MonitorNoticeDocument,
+  MonitorPipelineDocument,
   MonitorSnapshotDocument,
 } from 'forge-contracts/MonitorSnapshotDocument';
 import type { ActivityEntry } from '../../../shared/@types/ActivityEntry.ts';
@@ -20,12 +21,14 @@ import type {
   ForgeCondition,
   ForgeContracts,
   ForgeNotice,
+  ForgePipelineStanding,
   ForgeReading,
 } from '../../../shared/@types/ForgeReading.ts';
 import type { BoardRoute }                        from '../../../shared/@types/board/BoardRoute.ts';
 import type { BoardTabName }                      from '../../../shared/@types/board/BoardVocabulary.ts';
 import { FORGE_NOTICE_KINDS }                     from '../../../shared/constants/ForgeNoticeKinds.ts';
 import type { ForgeIdentity, ForgeRegistryFacts } from '../@types/ForgeDocumentReading.ts';
+import { VocabularyMapUtil }                      from './VocabularyMapUtil.ts';
 
 const NO_CONTRACTS: ForgeContracts = {
   summary: null,
@@ -180,6 +183,18 @@ function contractsWith(identity: ForgeIdentity | null, readContracts: Partial<Fo
 }
 
 /** A forge read in full: everything comes from the snapshot but the contracts, the registry's last command and the stamp of the read. */
+function pipelineStandingOf(pipeline: MonitorPipelineDocument): ForgePipelineStanding {
+  const { setup } = pipeline;
+  return {
+    readingVerdict: pipeline.readingVerdict,
+    setup:          setup === null ? null : {
+      mode:        VocabularyMapUtil.gaiaValueOf(VocabularyMapUtil.vocabularies.setupMode, setup.mode),
+      currentStep: VocabularyMapUtil.gaiaValueOf(VocabularyMapUtil.vocabularies.setupStep, setup.currentStep),
+      stepCount:   setup.stepCount,
+    },
+  };
+}
+
 function fullReadingOf(snapshot: MonitorSnapshotDocument, registryFacts: ForgeRegistryFacts, identity: ForgeIdentity, readAt: string): ForgeReading {
   const { hephaestus, concurrency, usage } = snapshot;
   return {
@@ -223,6 +238,7 @@ function fullReadingOf(snapshot: MonitorSnapshotDocument, registryFacts: ForgeRe
     registryPresence: null,
     presenceReport:   null,
     newestVersions:   null,
+    pipeline:         pipelineStandingOf(snapshot.pipeline),
   };
 }
 
@@ -266,6 +282,7 @@ function countsOnlyReadingOf(summary: BoardSummaryDocument, registryFacts: Forge
     registryPresence: null,
     presenceReport:   null,
     newestVersions:   null,
+    pipeline:         null,
   };
 }
 
@@ -318,6 +335,7 @@ function unreadReadingOf(
     registryPresence:    null,
     presenceReport:      null,
     newestVersions:      null,
+    pipeline:            null,
   };
 }
 

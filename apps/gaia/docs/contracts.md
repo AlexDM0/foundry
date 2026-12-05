@@ -187,7 +187,15 @@ step's, a hook's, a bring-up's or the Airlock's job, or the person at a review; 
 or `no-branch` or `unreadable`. A ticket's artifacts add, as keys only, `currentStep`, the `pipeline` the ticket runs on (its phases, the
 version it was filed under and each hook point's list with its standing, its version and its hooks), each version's `madeFrom` and a
 file's `deliveringHookId` beside `deliveringRowId`, which stays `null` for a hook's file; the board's Approve the code adds
-`bringUpGates`, each gate with its standing. No other page contract version changes.
+`bringUpGates`, each gate with its standing. No other page contract version changes. Gaia 4.20 reads forge 7.7 and only adds: the
+setup walks five steps, `billing`, `research`, `constitution`, `pipeline` and `apply`, which Gaia's model and the page's types name alone
+(an earlier forge's `agent` reads as Billing, behind which the agent is chosen, and its `design` as Pipeline); the record's `shownStep`,
+`leftAt` and `agentNotFound`; beside it `continueHold`, the hold of the current step's Continue that the page words, `billingKey`, the
+billing key's variable and whether it is set, and `apply`, the paths Apply commits and the storage the setup's draft names; a draft
+change's row of a board artifact (`{kind: 'artifact', artifact}`) and the draft's `artifactAgent`, the pipeline agent beside a board
+artifact; each forge's `pipeline` on the fleet document, read from its monitor alone; and the commands `pipeline-setup-start` with no
+agent, `pipeline-setup-step` with the move `open` and `pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`, relayed as
+the forge's. No route and no page contract version changes.
 
 ## Versioned contracts
 
@@ -226,15 +234,15 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 7.6: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
-new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
-no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
-the board document (with a draft ticket and a committed one; a pipeline applied with one gate, whose profile run, named by
-the gate's id, stands as its benchmark in the gates' statistics,
+forge 7.7: `hephaestus-fetch-supported-forge`, the forge in each situation, Example Storefront before any setup with no pipeline and no
+record, then at work with its jobs the pipeline agent of a setup started with the agent the board offers and the subscription, at its
+research step, and the product owner of an intake User started, since a new board's Assistant is off; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
+the board document (with a draft ticket and a committed one; a pipeline applied with one gate by a first setup through its five steps,
 with the Assistant switched on, its agent pinned to the program the board offers; an agent's question with its
 recommendation, escalated to User; an open incident and a defaulted one's notice, left in the stopped forge's store as an ended Assistant turn
-leaves them, since the fake agent asks nothing; and an update setup whose agent's open question
-Apply refuses as `setup-question-open`), and refused
+leaves them, since the fake agent asks nothing; and a second setup at its constitution whose agent's open question holds Continue and
+Apply refuses as `setup-question-open`, its draft's new gate profiled before Apply as its benchmark in the gates' statistics), the setup
+shown at its research while it stands at its constitution, a `pipeline-update-start` refused `setup-mode-retired`, and refused
 another's token; the board's event stream from its start and from its first event's id; a board command applied,
 refused with its code, fields and sentence, a sign-off refused at a ticket at no approval, a red's accept and a move by hand refused
 there, an approval of the code and a bring-up refused off Approve the code, of an unknown kind, and answered 423 while launches are held for an install change, with the

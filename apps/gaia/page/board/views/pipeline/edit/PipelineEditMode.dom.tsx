@@ -65,6 +65,7 @@ function draftAfterOneChange(definition: BoardPipelineRecordDefinitionDocument):
     artifactChanges: [],
     leftDialogs:     [],
     updateRequest:   null,
+    artifactAgent:   null,
   };
 }
 

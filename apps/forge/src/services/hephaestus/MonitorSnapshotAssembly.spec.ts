@@ -1,7 +1,7 @@
 /**
  * The `GET /api/monitor` document: for a board with one entry of every attention kind and one job of every role, `monitorSnapshotOf` answers
- * `monitorVersion: 6` exactly as `testing/fixtures/monitor-v6.json` holds it, so a shape change fails here; a new shape is a new version and
- * a new fixture, never an edit of a frozen one. Beside it: the activity feed, the usage window and a job's `interruption`.
+ * `monitorVersion: 6` exactly as `testing/fixtures/monitor-v6.json` holds it, so a shape change fails here; a key a minor adds joins it, and
+ * a changed shape is a new version and a new fixture. Beside it: the activity feed, the usage window, a job's `interruption` and `pipeline`.
  */
 import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { JobLiveFactsWithSilence, JobWithLiveFacts }                                   from '../../adapters/@types/BoardStateParts.ts';
 import type { LogRecord }                                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { PipelineSetupStep }                                                           from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { MonitorSnapshot }                                                             from '../../shared/monitor/@types/MonitorSnapshot.ts';
 import type { BoardState }                                                                  from './BoardState.ts';
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts, type MonitorSnapshotSource } from './MonitorSnapshotAssembly.ts';
@@ -159,7 +160,9 @@ const STATE = {
     installVersion: 17,
     restartWarning: { successorCodeVersion: 'code-newer', step: 'read-jobs', error: 'Example error' },
   },
-  usage: { resetsAt: null, window: null },
+  usage:         { resetsAt: null, window: null },
+  pipeline:      { readingVerdict: 'readable' },
+  pipelineSetup: null,
 } as unknown as BoardState;
 
 const LOG_RECORDS = [
@@ -331,6 +334,27 @@ describe('a forge without Flint\'s brain', () => {
   test('adds no tokens to today\'s figures for a stored run that ended today', () => {
     const tokensWith = (logRecords: readonly LogRecord[]) => MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, logRecords }).today.tokens;
     expect(tokensWith([...LOG_RECORDS, FLINT_BRAIN_ENDED_RECORD])).toBe(tokensWith(LOG_RECORDS));
+  });
+});
+
+function pipelineOfAStateWith(readingVerdict: 'absent' | 'malformed', setupStep: PipelineSetupStep | null): MonitorSnapshot['pipeline'] {
+  const pipelineSetup = setupStep === null ? null : { record: { currentStep: setupStep } };
+  return MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, state: { ...STATE, pipeline: { readingVerdict }, pipelineSetup } as unknown as BoardState }).pipeline;
+}
+
+describe('the pipeline in the monitor snapshot', () => {
+  test('a board with no pipeline and no setup record reads absent with no setup', () => {
+    expect(pipelineOfAStateWith('absent', null)).toEqual({ readingVerdict: 'absent', setup: null });
+  });
+
+  test('an open setup names its mode, the step it stands at, and its five steps, at each step', () => {
+    for (const step of ['billing', 'research', 'constitution', 'pipeline', 'apply'] as const) {
+      expect(pipelineOfAStateWith('absent', step)).toEqual({ readingVerdict: 'absent', setup: { mode: 'setup', currentStep: step, stepCount: 5 } });
+    }
+  });
+
+  test('an unreadable pipeline reads malformed, beside a setup that replaces it', () => {
+    expect(pipelineOfAStateWith('malformed', 'research')).toEqual({ readingVerdict: 'malformed', setup: { mode: 'setup', currentStep: 'research', stepCount: 5 } });
   });
 });
 

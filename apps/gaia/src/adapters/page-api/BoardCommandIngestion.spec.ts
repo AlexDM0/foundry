@@ -71,6 +71,27 @@ describe('commandOf, on a valid body', () => {
   });
 });
 
+describe('commandOf, on the setup\'s commands', () => {
+  test('reads a setup start with no agent, which forge finds on the machine, and a step shown again with open', () => {
+    const { agent: _agent, ...setupStartWithoutAgent } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-start'];
+    expect(readingOf(setupStartWithoutAgent)).toEqual({ verdict: 'readable', command: { kind: 'pipeline-setup-start', replacesUnreadablePipeline: false } });
+    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-step'], step: 'research', move: 'open' }))
+      .toEqual({
+        verdict: 'readable',
+        command: {
+          kind: 'pipeline-setup-step', setupId: 'S2', step: 'research', move: 'open'
+        }
+      });
+  });
+
+  test('refuses a step of an earlier forge and the agent beside an artifact of no known kind', () => {
+    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-step'], step: 'design' }))
+      .toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['step'] });
+    expect(readingOf({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-document-agent-start'], artifact: { kind: 'readme' } }))
+      .toMatchObject({ verdict: 'refused', refusal: 'malformed-body' });
+  });
+});
+
 describe('commandOf, on a body it refuses', () => {
   test('names a missing key', () => {
     const { reason: _reason, ...holdWithoutReason } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-hold'];
@@ -110,8 +131,6 @@ describe('commandOf, on a body it refuses', () => {
     const followingTheForge = { ...agentSet, agent: { vendor: 'example-agent', program: { follows: 'forge' } } };
     expect(readingOf(followingTheForge)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['agent.program'] });
     expect(readingOf({ ...agentSet, billing: { mode: 'credit' } })).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['billing'] });
-    const { agent: _agent, ...setupStartWithoutAgent } = EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-setup-start'];
-    expect(readingOf(setupStartWithoutAgent)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['agent'] });
     const toolWithoutPath = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-tools-set'], tools: [{ name: 'gh' }] };
     expect(readingOf(toolWithoutPath)).toEqual({ verdict: 'refused', refusal: 'malformed-body', invalidKeys: ['tools[0].path'] });
   });

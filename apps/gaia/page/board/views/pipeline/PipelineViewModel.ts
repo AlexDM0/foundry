@@ -18,24 +18,25 @@ import { MinimalPipelineNoteModel } from './live/MinimalPipelineNoteModel.ts';
 import { ViewModeModel }            from './view/ViewModeModel.ts';
 
 /** The setup steps in their order. */
-export const PIPELINE_SETUP_STEPS: readonly BoardSetupStep[] = ['agent', 'billing', 'research', 'constitution', 'design', 'apply'];
+export const PIPELINE_SETUP_STEPS: readonly BoardSetupStep[] = ['billing', 'research', 'constitution', 'pipeline', 'apply'];
 
 export const SETUP_STEP_LABELS: Readonly<Record<BoardSetupStep, string>> = {
-  agent:        'Agent',
   billing:      'Billing',
   research:     'Research',
   constitution: 'Constitution',
-  design:       'Pipeline design',
+  pipeline:     'Pipeline design',
   apply:        'Apply',
 };
 
+/** The agent's choice before a record exists, which starts the setup; no step of the record's own. */
+const AGENT_CHOICE_LABEL = 'Agent';
+
 /** What each setup step decides, in one line, as the welcome lists the steps. */
 export const SETUP_STEP_SUMMARIES: Readonly<Record<BoardSetupStep, string>> = {
-  agent:        'The coding agent every job runs.',
-  billing:      'How that agent\'s work is paid for.',
+  billing:      'The coding agent every job runs, and how its work is paid for.',
   research:     'The agent reads the repository: stack, conventions, scripts. It runs nothing.',
   constitution: 'The rules every agent reads before it touches the code.',
-  design:       'Ticket, build, review, merge: who does each, and its gates.',
+  pipeline:     'Ticket, build, review, merge: who does each, and its gates.',
   apply:        'Read the whole pipeline once more and switch it on.',
 };
 
@@ -57,7 +58,7 @@ const FORGE_SETTINGS_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: 
 const SETUP_LANDING_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: null });
 
 /** The agent step before a record exists: the page holds the choice, and its Continue starts the setup with it. */
-const SETUP_START_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: `${SETUP_ITEM_PREFIX}${'agent' satisfies BoardSetupStep}` });
+const SETUP_START_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: `${SETUP_ITEM_PREFIX}agent` });
 
 /** The facts the Pipeline view reads; its screens read the pipeline's, the jobs, the tickets in flight, the board's limit and its stamp slices. */
 export type PipelineViewFacts = Pick<BoardDocument, 'project' | 'jobs' | 'pipeline' | 'page' | 'concurrency' | 'limits' | 'agent'>;
@@ -81,6 +82,8 @@ export interface NotLaunchedFix {
 export type PipelineScreen =
   | { readonly screen: 'setup-landing'; readonly unreadable: UnreadablePipeline | null }
   | { readonly screen: 'setup-start'; readonly unreadable: UnreadablePipeline | null }
+  /** The agent's choice on an open record, which stands behind Billing and is no step of its own. */
+  | { readonly screen: 'setup-agent' }
   | { readonly screen: 'setup-resume' }
   | { readonly screen: 'setup-step'; readonly step: BoardSetupStep }
   | { readonly screen: 'constitution-edit' }
@@ -115,6 +118,7 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   const record = facts.pipeline.setup?.record ?? null;
   const { item } = route;
   if (record !== null && record.mode === 'setup') {
+    if (item === SETUP_START_ROUTE.item) return { screen: 'setup-agent' };
     const step = routedStepOf(item, record);
     return step === null ? { screen: 'setup-resume' } : { screen: 'setup-step', step };
   }
@@ -162,7 +166,7 @@ function setupStepRouteOf(step: BoardSetupStep): BoardRoute {
  */
 function agentChoiceRouteOf(facts: Pick<BoardDocument, 'pipeline'>): BoardRoute {
   const record = facts.pipeline.setup?.record ?? null;
-  if (record?.mode === 'setup') return setupStepRouteOf('agent');
+  if (record?.mode === 'setup') return SETUP_START_ROUTE;
   if (record === null && isInSetup(facts)) return SETUP_LANDING_ROUTE;
   return FORGE_SETTINGS_ROUTE;
 }
@@ -206,7 +210,8 @@ function screenTitleOf(screen: PipelineScreen): string {
     case 'setup-landing':
       return 'Set up the pipeline';
     case 'setup-start':
-      return SETUP_STEP_LABELS.agent;
+    case 'setup-agent':
+      return AGENT_CHOICE_LABEL;
     case 'setup-resume':
       return 'Resume setup';
     case 'setup-step':

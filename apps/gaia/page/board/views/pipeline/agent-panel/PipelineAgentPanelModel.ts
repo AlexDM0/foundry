@@ -87,14 +87,14 @@ const NOT_LAUNCHED_TEXT = 'Not launched';
 const WORKING_STRIPS: Readonly<Record<BoardSetupQuestionStep, AgentStripView>> = Object.freeze({
   research:     RESEARCH_STRIP,
   constitution: CONSTITUTION_STRIP,
-  design:       DESIGNING_STRIP,
+  pipeline:     DESIGNING_STRIP,
 });
 
 /** Once the agent marks its step ready to continue, the strip says so in the panel head's words. */
 const READY_STRIPS: Readonly<Record<BoardSetupQuestionStep, AgentStripView>> = Object.freeze({
   research:     { text: 'Research done', flintHabitat: FLINT_SLOT_HABITATS.research, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
   constitution: { text: 'Draft ready', flintHabitat: FLINT_SLOT_HABITATS.constitution, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
-  design:       { text: 'Proposal ready', flintHabitat: FLINT_SLOT_HABITATS.pipelineDesign, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
+  pipeline:     { text: 'Proposal ready', flintHabitat: FLINT_SLOT_HABITATS.pipelineDesign, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
 });
 
 /** The chat of the agent's session: Hephaestus's lines as system lines, User's messages as bubbles, the agent's turns with their tools. */

@@ -19,9 +19,14 @@ import type {
   PipelineDraftPurpose,
   PipelineVersionRecord
 } from './Pipeline.ts';
-import type { PipelineProblem }                                      from './PipelineProblem.ts';
-import type { ApplyRequest, MainConstitutionProblem, PipelineSetup } from './PipelineSetup.ts';
-import type { AgentEffort, AgentModel, AgentPair }                   from './Ticket.ts';
+import type { PipelineProblem } from './PipelineProblem.ts';
+import type {
+  ApplyRequest,
+  MainConstitutionProblem,
+  PipelineSetup,
+  SetupContinueHold
+} from './PipelineSetup.ts';
+import type { AgentEffort, AgentModel, AgentPair } from './Ticket.ts';
 
 export type PipelineReadingVerdict = 'absent' | 'readable' | 'older' | 'malformed';
 
@@ -108,6 +113,14 @@ export interface PipelineSetupFacts {
   applyState:           ApplyStateFacts | null;
   /** Read against main's texts as this state read them; `null` when an Apply would proceed. */
   applyRefusal:         ApplyRefusalFacts | null;
+  /** What holds back the current step's Continue now, as a press would be refused; `null` when nothing does. */
+  continueHold:         SetupContinueHold | null;
+  /** The API key the record's billing needs and whether it is set; `null` with no agent or billing, or a billing that needs no key. */
+  billingKey:           { keyVariableName: string; isSet: boolean } | null;
+  /** The repository paths Apply's one commit writes or removes: the setup draft's board documents, in its order. */
+  committedPaths:       string[];
+  /** The tickets' storage the setup's draft names; null while no setup's draft can be read. */
+  storageAdapterId:     string | null;
 }
 
 export type PipelineNodeKind =

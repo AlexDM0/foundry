@@ -28,11 +28,10 @@ describe('each step\'s row', () => {
   test('shows the status and summary from the facts, and Open on a done step', () => {
     const setup = setupOf('A0b-running');
     expect(ResumeSummaryModel.resumeStepsOf(setup, sessionStateOf(setup)).map((step) => [step.step, step.status, step.summary, step.openRoute?.item ?? null])).toEqual([
-      ['agent', 'done', 'This machine\'s program', 'setup/agent'],
       ['billing', 'done', 'Subscription', 'setup/billing'],
       ['research', 'done', '1 stack item, 2 scripts, 1 question answered', 'setup/research'],
       ['constitution', 'done', 'Drafted · 4 sections, 6 rules', 'setup/constitution'],
-      ['design', 'current', 'Proposal saved: 1 prepare step, 3 build gates, 3 review gates, 3 merge gates. 2 changes by User kept.', null],
+      ['pipeline', 'current', 'Proposal saved: 1 prepare step, 3 build gates, 3 review gates, 3 merge gates. 2 changes by User kept.', null],
       ['apply', 'upcoming', 'not yet', null],
     ]);
   });
@@ -46,7 +45,7 @@ describe('each step\'s row', () => {
   test('a step not reached has no summary', () => {
     const setup = setupOf('A1');
     expect(stepOf(setup, 'constitution').summary).toBeNull();
-    expect(stepOf(setup, 'design').summary).toBeNull();
+    expect(stepOf(setup, 'pipeline').summary).toBeNull();
   });
 
   test('the API billing names its cap', () => {
@@ -64,8 +63,8 @@ describe('each step\'s row', () => {
 });
 
 describe('the footer', () => {
-  test('counts the steps done of the six', () => {
-    expect(ResumeSummaryModel.doneStepsTextOf(setupOf('A0b-running'))).toBe('4 of 6 steps done');
+  test('counts the steps done of the five', () => {
+    expect(ResumeSummaryModel.doneStepsTextOf(setupOf('A0b-running'))).toBe('3 of 5 steps done');
   });
 });
 
@@ -73,14 +72,14 @@ describe('the current step\'s chips', () => {
   test('name the open questions and the running pipeline agent', () => {
     const setup = setupOf('A0b-running');
     const withQuestion = { ...setup, openQuestionCount: 1 };
-    expect(stepOf(withQuestion, 'design').chips).toEqual([
+    expect(stepOf(withQuestion, 'pipeline').chips).toEqual([
       { text: '1 question open', tone: 'question' },
       { text: 'Pipeline agent J4 running', tone: 'neutral' },
     ]);
   });
 
   test('a stopped pipeline agent resumes with its conversation', () => {
-    expect(stepOf(setupOf('A0b-stopped'), 'design').chips).toEqual([{ text: 'Pipeline agent J4 stopped · resumes with its conversation', tone: 'neutral' }]);
+    expect(stepOf(setupOf('A0b-stopped'), 'pipeline').chips).toEqual([{ text: 'Pipeline agent J4 stopped · resumes with its conversation', tone: 'neutral' }]);
   });
 
   test('a first setup at its billing step names no agent to resume: none started yet', () => {
@@ -91,7 +90,7 @@ describe('the current step\'s chips', () => {
 
   test('a pipeline agent forge did not launch reads not launched, never as starting', () => {
     const setup = setupOf('A0b-running');
-    const design = ResumeSummaryModel.resumeStepsOf(setup, 'not-launched').find((step) => step.step === 'design');
+    const design = ResumeSummaryModel.resumeStepsOf(setup, 'not-launched').find((step) => step.step === 'pipeline');
     expect(design?.chips.at(-1)).toEqual({ text: 'Pipeline agent J4 not launched', tone: 'neutral' });
     expect(ResumeSummaryModel.leadTextOf(setup, 'not-launched')).toBe('Every step was saved as it happened. The pipeline agent of the pipeline design is not launched.');
   });

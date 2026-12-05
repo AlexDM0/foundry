@@ -77,6 +77,8 @@ const FIRST_PASS_QUESTION_KIND = 'question';
 const SETTLING_EVENTS_AT_MOST = 40;
 const INTAKE_REQUEST = 'Example: suggest searches as the shopper types.';
 const JOBS_AT_WORK_AFTER_AN_INTAKE = 1;
+/** The intake's product owner and the pipeline agent of a setup at its research step. */
+const JOBS_AT_WORK_AFTER_AN_INTAKE_BESIDE_A_SETUP = 2;
 /** Forge's test setting that keeps each fake agent's session working until it is stopped, so a job stays at work while it is recorded. */
 const FAKE_AGENT_KEEPS_WORKING_VARIABLE = 'FORGE_FAKE_AGENT_KEEPS_WORKING';
 interface KeptAnswer {
@@ -102,10 +104,10 @@ const PATHS = {
 
 /**
  * A forge with no agent chosen launches no job, and with no pipeline stored only a setup record takes one: the setup is started with the
- * agent the board offers and no billing, so the record stands at its billing step and no pipeline agent launches beside the intake's
- * product owner.
+ * agent the board offers. With no billing the record stands at Billing and no pipeline agent launches; with the subscription Billing holds
+ * nothing, so the record opens at its research step with its pipeline agent launched.
  */
-async function startASetupWithTheAgent(hephaestusUrl: string, bearerToken: string): Promise<void> {
+async function startASetupWithTheAgent(hephaestusUrl: string, bearerToken: string, billing: { mode: 'subscription' } | null): Promise<void> {
   const requestOf = (method: HephaestusRequest['method'], path: string, jsonBody: string | null): HephaestusRequest => ({
     hephaestusUrl, method, path, bearerToken, jsonBody, byteBody: null, answerAs: 'text', timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
   });
@@ -114,7 +116,9 @@ async function startASetupWithTheAgent(hephaestusUrl: string, bearerToken: strin
     return JSON.parse(answer.bodyText) as Record<string, unknown>;
   };
   const board = bodyOf(await realHephaestusFetch().request(requestOf('GET', PATHS.board, null)));
-  const setupStart = { kind: 'pipeline-setup-start', agent: agentAtTheFoundPlaceOf(board), replacesUnreadablePipeline: false };
+  const setupStart = {
+    kind: 'pipeline-setup-start', agent: agentAtTheFoundPlaceOf(board), replacesUnreadablePipeline: false, ...(billing === null ? {} : { billing }),
+  };
   bodyOf(await realHephaestusFetch().request(requestOf('POST', PATHS.commands, JSON.stringify(setupStart))));
 }
 
@@ -257,11 +261,13 @@ export function describeSupportedForgeRecording(recordingName: string): void {
     await scratchForge.runForDocument(repository, ['ticket', 'add', 'Search suggestions', '--type', 'ticket', '--json']);
     await scratchForge.runForDocument(repository, ['start', '--json']);
     followTheLiveHephaestus();
-    await startASetupWithTheAgent(hephaestusUrl, bearerToken);
-    // A new board starts paused; a forge at work runs, here the product owner of an intake User started.
+    const notSetUp = requestOf('GET', PATHS.monitor, bearerToken);
+    keep('not-set-up', requestCallShapeOf(notSetUp), await realHephaestusFetch().request(notSetUp));
+    await startASetupWithTheAgent(hephaestusUrl, bearerToken, { mode: 'subscription' });
+    // A new board starts paused; a forge at work runs, here the setup's pipeline agent and the product owner of an intake User started.
     expect(await sendCommand({ kind: 'hephaestus-unpause' })).toMatchObject({ verdict: 'answered', status: 200 });
     expect(await sendCommand({ kind: 'intake-start', text: INTAKE_REQUEST, pictures: [] })).toMatchObject({ verdict: 'answered', status: 200 });
-    await boardHasSettled(JOBS_AT_WORK_AFTER_AN_INTAKE);
+    await boardHasSettled(JOBS_AT_WORK_AFTER_AN_INTAKE_BESIDE_A_SETUP);
   }
 
   beforeAll(() => startStorefront(), SETUP_TIMEOUT_MILLISECONDS);
@@ -309,7 +315,7 @@ export function describeSupportedForgeRecording(recordingName: string): void {
       if (hephaestus === undefined) throw new Error('the registry names no live Hephaestus of Example Project');
       projectHephaestusUrl = hephaestus.url;
       const projectToken = readFileSync(hephaestus.tokenPath, 'utf8').trim();
-      await startASetupWithTheAgent(projectHephaestusUrl, projectToken);
+      await startASetupWithTheAgent(projectHephaestusUrl, projectToken, null);
       // Its summary is recorded once the first pass opened its question and took up the intake User started, on a board still paused.
       const intake = projectRequestOf('POST', PATHS.commands, projectToken, JSON.stringify({ kind: 'intake-start', text: INTAKE_REQUEST, pictures: [] }));
       expect(await realHephaestusFetch().request(intake)).toMatchObject({ verdict: 'answered', status: SUCCESS_STATUS });

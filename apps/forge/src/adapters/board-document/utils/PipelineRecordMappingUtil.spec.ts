@@ -371,6 +371,29 @@ describe('the draft\'s board documents, left dialogs and waiting update', () => 
     });
   });
 
+  test('serves a board document\'s change with its edit kind and a row that names the document', () => {
+    const change = {
+      changeNumber: 1,
+      by:           'pipeline-agent',
+      through:      'command-line',
+      editKinds:    ['write-board-document'],
+      rows:         [{ kind: 'board-document', document: { kind: 'constitution' } }],
+      at:           '2026-12-02T10:00:00+01:00',
+    } as const;
+    const written = pipelineDraftFixture({ changes: [{ ...change, editKinds: [...change.editKinds], rows: [...change.rows] }] });
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: written }, () => true)).toMatchObject({ draft: { changes: [change] } });
+  });
+
+  test('carries the pipeline agent beside a board document with how it writes and its held write, and none while none was started', () => {
+    const proposedEdit = { markdown: '# Builder\n\nExample rule.\n', at: '2026-12-02T10:00:00+01:00' };
+    const documentAgent = {
+      jobId: 'J7', document: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first', proposedEdit
+    } as const;
+    const beside = pipelineDraftFixture({ documentAgent: { ...documentAgent, document: { ...documentAgent.document } } });
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: beside }, () => true)).toMatchObject({ draft: { documentAgent } });
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: DRAFT }, () => true)).toMatchObject({ draft: { documentAgent: null } });
+  });
+
   test('carries no update request while none waits', () => {
     expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: DRAFT }, () => true)).toMatchObject({ draft: { updateRequest: null } });
   });

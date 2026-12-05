@@ -8,7 +8,8 @@ forge never knows about it: each requirement below speaks of a client or a host,
 
 Forge 6.0 meets V1 to V5, V9, V11 to V15, V18 and V19: it answers `/api/versions` with current 6.0 and minimum 6.0, serves identity 1, summary
 3, monitor 6 and control 3 at their `/api/v<n>/` paths beside the unversioned ones, carries the system version in the monitor stream, and
-takes its documents from `forge-contracts`, every registry entry `shipped`. Forge 6.1, which answers current 6.1 and minimum 6.0, also meets V20, forge 6.2 V21, forge 6.3 V22, forge 6.4 V23, forge 7.0, which answers current 7.0 and minimum 7.0, V24 in place of V12's documents endpoint, forge 7.1, which answers current 7.1 and minimum 7.0, V25, forge 7.2, which answers current 7.2 and minimum 7.0, V26, forge 7.3, which answers current 7.3 and minimum 7.0, V27, forge 7.4, which answers current 7.4 and minimum 7.0, V28, forge 7.5, which answers current 7.5 and minimum 7.0, V29, and forge 7.6, which answers current 7.6 and minimum 7.0, V30. Gaia supports forge 7.6: 4.1 adds each forge's agent and meets
+takes its documents from `forge-contracts`, every registry entry `shipped`. Forge 6.1, which answers current 6.1 and minimum 6.0, also meets V20, forge 6.2 V21, forge 6.3 V22, forge 6.4 V23, forge 7.0, which answers current 7.0 and minimum 7.0, V24 in place of V12's documents endpoint, forge 7.1, which answers current 7.1 and minimum 7.0, V25, forge 7.2, which answers current 7.2 and minimum 7.0, V26, forge 7.3, which answers current 7.3 and minimum 7.0, V27, forge 7.4, which answers current 7.4 and minimum 7.0, V28, forge 7.5, which answers current 7.5 and minimum 7.0, V29, forge 7.6, which answers current 7.6 and minimum 7.0, V30, and forge 7.7, which answers current 7.7 and minimum 7.0, V14 as reworded and
+V16. Gaia supports forge 7.7: 4.1 adds each forge's agent and meets
 V11, 4.2 adds a ticket's documents and the pipeline's defaults and meets V12 and V13, 4.3 puts the agent before the billing and meets V14,
 4.4 adds the document agents' questions and where each draft stands and meets V15, 4.5 adds the header warning and the
 incident kind `system-file-unreadable`, which Gaia shows as it shows any warning and incident, 5.0 replaces groups and release
@@ -25,7 +26,10 @@ an edit or by Update, and meets V27, and 4.17 reads the gates' statistics, when 
 meets V28, and 4.18 relays the board documents, a board document's versions and its text, reads the draft's board documents, left
 dialogs and waiting update, and relays the copy, the return and the write of a board document and a dialog left and dropped, and meets
 V29, and 4.19 reads a ticket's pipeline by its own version, where it stands, a hook as a file's deliverer, what each version was made from
-and a bring-up's gates, and relays a ticket's code change, and meets V30.
+and a bring-up's gates, and relays a ticket's code change, and meets V30, and 4.20 reads the setup's five steps, the step shown and when
+it was left, what holds back Continue, the billing key's presence and what Apply commits, relays a setup start with no agent, a step
+shown again and the commands of the pipeline agent beside a board document, and carries each forge's pipeline from its monitor to the page,
+and meets V14 as reworded and V16.
 Since 2.0 forge serves no page of its own, so the
 requirements that let a host frame that page, V6 and V8, went with it, and V5 keeps only its half about the monitor stream. The numbers
 V6 to V8 are not used again.
@@ -166,21 +170,25 @@ store against a default forge no longer applies.
 **Acceptance.** Met: Gaia's pipeline dialogs, the forge level, the change list, the Apply summary and the merge queue read each default from
 the served limits, and Reset to default puts back the served values; no default of forge's is a constant in Gaia's page or server.
 
-### V14. Choose the agent before the billing, and name how each vendor's agent bills (Must, met in 4.3)
+### V14. Choose the agent behind Billing, and name how each vendor's agent bills (Must, met in 4.3, reworded and met in 7.7)
 
-**Requirement.** The setup's steps run agent, billing, research, then the rest: `pipeline-setup-start` carries the chosen agent, required,
-and a billing only optionally, and with the agent alone the record opens at its billing step with no pipeline agent launched. The record's
-`billing` is `null` until chosen, and again once a change of agent to a vendor that does not bill that way cleared it, which reopens the
-billing step of a record past it. Each of `agent.vendors` names its `billingOptions`, its default first, each with the environment variable
-its key must be in and whether a launch takes a cap. The billing step's Continue launches the pipeline agent, refused while no billing is
-chosen, and `pipeline-setup-billing` is refused for a way the record's vendor does not bill. A job not launched because its billing names
-such a way carries the cause `billing-not-offered`, with forge's sentence.
+**Requirement.** The setup walks Billing, Research, Constitution, Pipeline and Apply, and the agent is chosen behind Billing: no step is the
+agent's own. `pipeline-setup-start` carries the agent optionally and a billing optionally; with no agent forge finds the machine's program,
+or opens the record with none and why (`agentNotFound`), and `pipeline-setup-agent` changes it there. The record opens at Billing while
+Billing would hold its Continue, and with an agent and a billing that hold nothing at the research with its pipeline agent launched. The
+record's `billing` is `null` until chosen, and again once a change of agent to a vendor that does not bill that way cleared it. Each of
+`agent.vendors` names its `billingOptions`, its default first, each with the environment variable its key must be in and whether a launch
+takes a cap. Billing's Continue launches the pipeline agent; forge serves what holds it back (`continueHold`: no agent program, no billing
+chosen, an invalid cap, or the API key not set by its variable) and whether the billing's key is set (`billingKey`, never its value), and
+refuses the press `setup-continue-held` with that hold. `pipeline-setup-billing` is refused for a way the record's vendor does not bill. A
+job not launched because its billing names such a way carries the cause `billing-not-offered`, with forge's sentence.
 
 **Reason.** How an agent can be billed depends on its vendor, so the billing cards Gaia draws come from the chosen vendor's served ways,
-worded without Gaia naming a vendor or a key variable of its own.
+worded without Gaia naming a vendor or a key variable of its own; Billing shows the agent found with "Change", and the key not set and an
+invalid cap as its own states, from forge's hold.
 
-**Acceptance.** Met: forge 4.3 serves them, a minor; the `hephaestus-fetch-board` recording keeps a first setup record at its billing step
-with no billing chosen.
+**Acceptance.** Met: forge 4.3 served the agent before the billing; forge 7.7 serves the agent behind Billing with its hold and the key's
+presence, a minor; the `hephaestus-fetch-board` recording keeps a first setup record at Billing with no billing chosen, held for it.
 
 ### V15. Let the spec and plan agents ask on their document, and say where each draft stands (Must, met in 4.4)
 
@@ -204,18 +212,20 @@ without a rule of forge's copied into Gaia.
 **Acceptance.** Met: forge 4.4 serves them; the `hephaestus-fetch-ticket-documents` recording holds a spec agent's open anchored question,
 the board document's draft of that ticket and the refused approval.
 
-### V16. Say in the monitor where a forge's pipeline setup stands (Should)
+### V16. Say in the monitor where a forge's pipeline setup stands (Should, met in 7.7)
 
 **Requirement.** The monitor snapshot, and every monitor event, carries `pipeline`: the stored pipeline's reading verdict (`readable`,
 `absent`, `older`, `malformed`, as the board's `pipeline.applied.readingVerdict`) and, while a setup record is open, its `mode`, its
 `currentStep` and the number of steps it walks, else `null`. Forge adds it in a minor.
 
 **Reason.** Gaia's rail says of every forge with no pipeline whether it is not set up yet or where its setup stands ("Setting up · step 3
-of 6"), and offers Set up in its count's place. Today Gaia knows a forge has no pipeline only by its open `checks-not-set` decision in
+of 5"), and offers Set up in its count's place. Before 7.7 Gaia knew a forge has no pipeline only by its open `checks-not-set` decision in
 the monitor's attention, and where a setup stands only for the one forge whose board it shows; it reads no other board for the rail.
 
-**Acceptance.** The `hephaestus-fetch-supported-forge` recording holds a forge with no pipeline and no record, and one with a setup record
-at its research step; Gaia then words every forge's row from the monitor alone and drops its use of `checks-not-set` for this.
+**Acceptance.** Met: forge 7.7 serves it, typed in `forge-contracts/MonitorSnapshotDocument`; the `hephaestus-fetch-supported-forge`
+recording holds a forge with no pipeline and no record (`not-set-up`) and one with a setup record at its research step
+(`serving-every-contract`), and Gaia 4.20 carries each forge's `pipeline` from its monitor to the fleet document, so the rail can word
+every forge from the monitor alone.
 
 ### V17. Run a chosen agent program once per choice, not once per command (Should)
 
@@ -449,7 +459,7 @@ pipeline and current step, and its code change with no branch, with a commit on 
 
 ## 3. What Gaia does with a forge that misses a requirement
 
-Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 7.6) and keeps nothing for an older forge: forge 1 to 6,
+Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 7.7) and keeps nothing for an older forge: forge 1 to 6,
 and a forge that serves no V1 to V3, as every forge from before system versions, read as older, and Gaia offers Update forge.
 
 | Missing | Gaia shows |
@@ -462,25 +472,25 @@ and a forge that serves no V1 to V3, as every forge from before system versions,
 | V9 | Nothing at runtime. |
 | V10 | Nothing different: Gaia reads the board document anew on each `board` event. |
 | V11 | Only the vendors forge lists: no card stands for one it does not name. |
-| V12 | Nothing: forge 7.6 serves a ticket's documents through V24. |
+| V12 | Nothing: forge 7.7 serves a ticket's documents through V24. |
 | V13 | A forge before 4.2 is older than Gaia can talk to, and Gaia offers Update forge. |
 | V14 | A forge before 4.3 is older than Gaia can talk to, and Gaia offers Update forge. |
 | V15 | A forge before 4.4 is older than Gaia can talk to, and Gaia offers Update forge. |
-| V16 | A forge with no pipeline reads "Not set up yet" in the rail, known by its open `checks-not-set` decision; only the forge shown in place says its step. |
+| V16 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
 | V17 | A program chosen for every forge runs twice before the answer comes; Gaia's wait panel says what forge checks meanwhile. |
 | V18 | A forge before 5.0 is older than Gaia can talk to, and Gaia offers Update forge. |
-| V19 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V20 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V21 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V22 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V23 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V24 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V25 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V26 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V27 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V28 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V29 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
-| V30 | Nothing: forge 7.6, the one version Gaia supports, serves it. |
+| V19 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V20 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V21 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V22 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V23 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V24 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V25 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V26 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V27 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V28 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V29 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
+| V30 | Nothing: forge 7.7, the one version Gaia supports, serves it. |
 
 ## 4. Order for forge
 

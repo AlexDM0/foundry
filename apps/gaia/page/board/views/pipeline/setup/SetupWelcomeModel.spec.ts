@@ -15,16 +15,16 @@ describe('the title', () => {
 });
 
 describe('the steps', () => {
-  test('are the steps a setup with no record walks, numbered in order, the agent first and current', () => {
+  test('are the steps a setup with no record walks, numbered in order, Billing first and current', () => {
     const rows = SetupWelcomeModel.stepRowsOf();
     expect(rows.map((row) => row.step)).toEqual([...PIPELINE_SETUP_STEPS]);
     expect(rows.map((row) => row.position)).toEqual(rows.map((_row, index) => index + 1));
-    expect(rows.filter((row) => row.isCurrent).map((row) => row.step)).toEqual(['agent']);
+    expect(rows.filter((row) => row.isCurrent).map((row) => row.step)).toEqual(['billing']);
   });
 
   test('each says what it decides in one line', () => {
     expect(SetupWelcomeModel.stepRowsOf()[0]).toEqual({
-      step: 'agent', position: 1, label: 'Agent', summary: 'The coding agent every job runs.', isCurrent: true
+      step: 'billing', position: 1, label: 'Billing', summary: 'The coding agent every job runs, and how its work is paid for.', isCurrent: true
     });
   });
 });

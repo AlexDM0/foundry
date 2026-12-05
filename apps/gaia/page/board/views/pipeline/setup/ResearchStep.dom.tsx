@@ -127,7 +127,7 @@ describe('the research layers', () => {
 describe('the status', () => {
   test('the step\'s place in the steps heads the page, and the line under the title names the agent, the snapshot and the time since its launch', () => {
     renderResearch();
-    expect(screen.getByText('Step 3 of 6')).toBeDefined();
+    expect(screen.getByText('Step 2 of 5')).toBeDefined();
     expect(document.querySelector('.board-pipeline-research-status')?.textContent)
       .toBe('Pipeline agent J4 · researching · snapshot of main at 1111111 · 2m 40s');
   });

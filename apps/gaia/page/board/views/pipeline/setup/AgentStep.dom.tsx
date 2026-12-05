@@ -78,7 +78,7 @@ describe('the agent cards', () => {
     for (const vendor of LATER_EXAMPLE_VENDORS) expect(screen.queryByLabelText(vendor.displayName)).toBeNull();
     expect(screen.getByText(`${LATER_EXAMPLE_VENDORS.map((vendor) => vendor.displayName).join(' and ')} come in a later version of forge.`)).toBeDefined();
     expect(screen.getByText('Found')).toBeDefined();
-    expect(screen.getByText('Step 1 of 6')).toBeDefined();
+    expect(screen.getByText('Step 1 of 5')).toBeDefined();
   });
 });
 
@@ -191,7 +191,7 @@ describe('the agent step with a record', () => {
     expect(screen.getByText('runs · 2.1.327')).toBeDefined();
     await clickSettled(screen.getByRole('button', { name: 'Continue to billing' }));
     expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'agent', move: 'continue'
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'billing', move: 'open'
     }]);
     expect(window.location.hash).toBe(BILLING_HASH);
   });

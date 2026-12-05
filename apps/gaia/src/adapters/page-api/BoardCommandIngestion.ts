@@ -36,6 +36,7 @@ import {
   type BoardBringUpAbandonConfirm,
   type BoardCodeApprovalConfirm,
   type BoardCommentView,
+  type BoardDocumentAgentWrites,
   type BoardJobStopMode,
   type BoardPipelineApproval,
   type BoardProposalMode,
@@ -123,13 +124,13 @@ const TRACK_KINDS = { normal: true, proto: true } as const satisfies Record<Boar
 const PROPOSAL_MODES = { 'ask-first': true, 'auto-apply': true } as const satisfies Record<BoardProposalMode, true>;
 const COMMENT_VIEWS = { preview: true, code: true } as const satisfies Record<BoardCommentView, true>;
 const SETUP_STEPS = {
-  agent:        true,
   billing:      true,
   research:     true,
   constitution: true,
-  design:       true,
+  pipeline:     true,
   apply:        true,
 } as const satisfies Record<BoardSetupStep, true>;
+const DOCUMENT_AGENT_WRITES = { 'ask-first': true, 'auto-apply': true } as const satisfies Record<BoardDocumentAgentWrites, true>;
 
 function oneOfRecord(record: Readonly<Record<string, true>>): FieldRule {
   return { oneOf: Object.keys(record) };
@@ -376,16 +377,20 @@ const COMMAND_SHAPES = {
   },
   'pipeline-setup-billing':    { ...PASSED_OVER_HEAD, setupId: 'text', billing: BILLING_RULE },
   'pipeline-setup-resume':     { ...PASSED_OVER_HEAD, setupId: 'text' },
-  'pipeline-setup-start':      { ...PASSED_OVER_HEAD, agent: PIPELINE_AGENT_RULE, replacesUnreadablePipeline: 'boolean' },
+  'pipeline-setup-start':      { ...PASSED_OVER_HEAD, agent: { optional: PIPELINE_AGENT_RULE }, replacesUnreadablePipeline: 'boolean' },
   'pipeline-setup-start-over': { ...PASSED_OVER_HEAD, setupId: 'text' },
   'pipeline-setup-step':       {
     ...PASSED_OVER_HEAD,
     setupId: 'text',
     step:    oneOfRecord(SETUP_STEPS),
-    move:    { oneOf: ['continue'] },
+    move:    { oneOf: ['continue', 'open'] },
   },
-  'pipeline-update-start':  { ...PASSED_OVER_HEAD },
-  'ticket-deliver-by-hand': {
+  'pipeline-document-agent-start':    { ...PASSED_OVER_HEAD, artifact: PipelineRecordCommandIngestionUtil.artifactRule, writes: oneOfRecord(DOCUMENT_AGENT_WRITES) },
+  'pipeline-document-agent-message':  { ...PASSED_OVER_HEAD, text: 'text' },
+  'pipeline-document-agent-writes':   { ...PASSED_OVER_HEAD, writes: oneOfRecord(DOCUMENT_AGENT_WRITES) },
+  'pipeline-document-agent-proposal': { ...PASSED_OVER_HEAD, move: { oneOf: ['apply', 'discard'] } },
+  'pipeline-update-start':            { ...PASSED_OVER_HEAD },
+  'ticket-deliver-by-hand':           {
     ...PASSED_OVER_HEAD,
     ticketId: 'text',
     branch:   NULLABLE_TEXT,
@@ -729,7 +734,19 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
     case 'pipeline-setup-billing':
       return { kind: document.kind, setupId: document.setupId, billing: billingIn(document.billing) };
     case 'pipeline-setup-start':
-      return { kind: document.kind, agent: pipelineAgentIn(document.agent), replacesUnreadablePipeline: document.replacesUnreadablePipeline };
+      return {
+        kind:                       document.kind,
+        ...(document.agent === undefined ? {} : { agent: pipelineAgentIn(document.agent) }),
+        replacesUnreadablePipeline: document.replacesUnreadablePipeline,
+      };
+    case 'pipeline-document-agent-start':
+      return { kind: document.kind, artifact: PipelineRecordCommandIngestionUtil.artifactIn(document.artifact), writes: document.writes };
+    case 'pipeline-document-agent-message':
+      return { kind: document.kind, text: document.text };
+    case 'pipeline-document-agent-writes':
+      return { kind: document.kind, writes: document.writes };
+    case 'pipeline-document-agent-proposal':
+      return { kind: document.kind, move: document.move };
     case 'pipeline-setup-step':
       return {
         kind:    document.kind,

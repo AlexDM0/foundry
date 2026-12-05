@@ -308,7 +308,7 @@ describe('the aside and the footer', () => {
     expect(controls.sent).toEqual([{
       ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'constitution', move: 'continue'
     }]);
-    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/design');
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/pipeline');
   });
 });
 

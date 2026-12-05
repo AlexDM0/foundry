@@ -126,7 +126,7 @@ describe('the program\'s run and Continue', () => {
     expect(AgentChoiceModel.continueCommandOf('S1', null, exampleBoardAgent())).toBeNull();
     expect(AgentChoiceModel.continueCommandOf('S1', EXAMPLE_PIPELINE_AGENT, exampleBoardAgent({ check: null }))).toBeNull();
     expect(AgentChoiceModel.continueCommandOf('S1', EXAMPLE_PIPELINE_AGENT, exampleBoardAgent())).toEqual({
-      ...VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'agent', move: 'continue'
+      ...VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'billing', move: 'open'
     });
   });
 });

@@ -127,6 +127,13 @@ describe('a setup command forge names otherwise', () => {
     });
   });
 
+  test('a setup start with no agent maps with none, and the agent beside a hook\'s instructions names that hook', () => {
+    expect(BoardCommandMappingUtil.controlCommandOf({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true }))
+      .toEqual({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true });
+    const besideAHook = { kind: 'pipeline-document-agent-start', document: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' } as const;
+    expect(BoardCommandMappingUtil.controlCommandOf(besideAHook)).toEqual(besideAHook);
+  });
+
   test('the design step is forge\'s pipeline step, and the agent step is Billing, behind which the agent is chosen', () => {
     expect(BoardCommandMappingUtil.controlCommandOf({
       kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'

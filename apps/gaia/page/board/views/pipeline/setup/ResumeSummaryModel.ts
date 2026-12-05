@@ -59,9 +59,6 @@ function summaryOf(facts: BoardPipelineSetupDocument, step: BoardSetupStep): str
   const { record, summary } = facts;
   const reached = record.stepStates[step] !== 'not-started' || record.currentStep === step;
   switch (step) {
-    case 'agent':
-      if (record.agent === null) return reached ? 'Not chosen yet' : null;
-      return 'pinned' in record.agent.program ? `A program for this forge only: ${record.agent.program.pinned}` : 'This machine\'s program';
     case 'billing':
       if (record.billing === null) return reached ? 'Not chosen yet' : null;
       return billingTextOf(record.billing);
@@ -76,7 +73,7 @@ function summaryOf(facts: BoardPipelineSetupDocument, step: BoardSetupStep): str
         ? 'Not drafted yet'
         : `Drafted · ${CountTextUtil.countedPhrase(facts.constitutionOutline.sectionCount, 'section', 'sections')}, `
           + CountTextUtil.countedPhrase(facts.constitutionOutline.ruleCount, 'rule', 'rules');
-    case 'design': {
+    case 'pipeline': {
       if (!reached) return null;
       if (record.draft === null) return 'No proposal yet';
       const { build, review, merge } = summary.gateCountByPhase;

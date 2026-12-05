@@ -161,6 +161,10 @@ export type BoardOfferedCommandKind =
   | 'pipeline-setup-start'
   | 'pipeline-setup-start-over'
   | 'pipeline-setup-step'
+  | 'pipeline-document-agent-start'
+  | 'pipeline-document-agent-message'
+  | 'pipeline-document-agent-writes'
+  | 'pipeline-document-agent-proposal'
   | 'pipeline-tools-set'
   | 'pipeline-update-start'
   | 'ticket-approval-move-past'
@@ -200,7 +204,8 @@ export type BoardPipelineApproval = 'tickets' | 'merge' | 'spec' | 'plan';
 
 export type BoardBillingMode = 'subscription' | 'api';
 
-export type BoardSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'apply';
+/** The five steps a setup walks; its agent is chosen behind Billing. */
+export type BoardSetupStep = 'billing' | 'research' | 'constitution' | 'pipeline' | 'apply';
 
 /** Why an agent's program does not run: what the choice names, where the program lies, or how its run with its version arguments ended. */
 export type BoardAgentProgramRefusalCause =
@@ -230,9 +235,25 @@ export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuou
 
 export type BoardGateCandidacy = 'gate' | 'not-a-gate' | 'unsure';
 
-export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'constitution' | 'design'>;
+export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'constitution' | 'pipeline'>;
 
 export type BoardSetupQuestionSubjectKind = 'node' | 'gate' | 'rule' | 'finding';
+
+/** What holds back a setup step's Continue: the agent's work or its open questions, or on Billing what the agent's launch lacks. */
+export type BoardSetupContinueHoldKind =
+  | 'agent-not-started'
+  | 'agent-reading'
+  | 'agent-writing'
+  | 'agent-proposing'
+  | 'questions-open'
+  | 'agent-stopped'
+  | 'no-agent-program'
+  | 'billing-not-chosen'
+  | 'api-key-not-set'
+  | 'cap-invalid';
+
+/** How the pipeline agent beside a board document writes it: each write held for User's word, or saved at once. */
+export type BoardDocumentAgentWrites = 'ask-first' | 'auto-apply';
 
 export type BoardSourceAnnotationKind = 'contributing' | 'research' | 'installed-default';
 

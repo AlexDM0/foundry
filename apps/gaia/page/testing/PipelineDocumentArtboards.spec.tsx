@@ -12,7 +12,7 @@ const TRACKER_ID = 'example-tracker';
 
 test('artboard 9 is the design step over the spec-then-plan board, with no dialog', () => {
   const [designStep] = PIPELINE_DOCUMENT_SCREENS;
-  expect([designStep?.artboard, designStep?.boardRoute]).toEqual(['9', { tab: 'pipeline', item: 'setup/design' }]);
+  expect([designStep?.artboard, designStep?.boardRoute]).toEqual(['9', { tab: 'pipeline', item: 'setup/pipeline' }]);
   expect(designStep?.board.pipeline.setup?.record.draft?.ticketWriting).toBe('spec-then-plan');
   expect(designStep === undefined ? null : pipelineDocumentDialogMarkupOf(designStep, TRACKER_ID)).toBe('');
 });

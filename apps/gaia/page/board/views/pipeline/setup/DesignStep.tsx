@@ -131,7 +131,7 @@ export function DesignStep({
         ? (
           <PipelineAgentPanel
             setup={setup}
-            step="design"
+            step="pipeline"
             followTranscript={followTranscript}
             todayCalendarDate={TimeUtil.calendarDateOf(now.getTime())}
             composerPlaceholder="Ask for a change, or ask why"

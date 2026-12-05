@@ -628,4 +628,6 @@ function commandIn(document: BoardPipelineRecordCommandDocument): BoardPipelineR
   }
 }
 
-export const PipelineRecordCommandIngestionUtil = { shapes: COMMAND_SHAPES, commandIn } as const;
+export const PipelineRecordCommandIngestionUtil = {
+  shapes: COMMAND_SHAPES, commandIn, artifactRule: ARTIFACT_RULE, artifactIn
+} as const;

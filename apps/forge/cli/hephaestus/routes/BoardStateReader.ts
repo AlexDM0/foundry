@@ -6,6 +6,7 @@ import { UsageMarkerFile }                                             from '../
 import { UsageWindowsFile }                                            from '../../../src/adapters/usage-marker/UsageWindowsFile.ts';
 import { LogUtil }                                                     from '../../../src/adapters/utils/LogUtil.ts';
 import type { LogRecord }                                              from '../../../src/domain/tracker-model/@types/LogRecord.ts';
+import type { BillingKeyReadingOf }                                    from '../../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                  from '../../../src/domain/tracker-model/Board.ts';
 import { GitProcess }                                                  from '../../../src/lib/git/GitProcess.ts';
 import { commitCountAheadOf, predictMerges }                           from '../../../src/lib/git/MergeTree.ts';
@@ -18,16 +19,17 @@ import {
   type MergeForecasting,
   type MergeForecasts
 } from '../../../src/services/hephaestus/BoardState.ts';
-import { JobLiveFactsReader }              from '../../../src/services/hephaestus/JobLiveFactsReader.ts';
-import { MainLineReads }                   from '../../../src/services/hephaestus/MainLineReads.ts';
-import { UsageLimits }                     from '../../../src/services/hephaestus/UsageLimits.ts';
-import { mergeTargetRuleOf }               from '../../../src/services/lifecycle/MergeTargets.ts';
-import type { StoreReadFace }              from '../../../src/services/store/BoardStore.ts';
-import { readingBoardOfContents }          from '../../../src/services/tracker/BoardOfContents.ts';
-import type { Workspace }                  from '../../../src/services/tracker/Workspace.ts';
-import { type BranchNames, branchNamesOf } from '../../../src/shared/BranchNames.ts';
-import type { CommandContext }             from '../../CommandContext.ts';
-import { fullDocumentOf }                  from '../../StatusDocuments.ts';
+import { JobLiveFactsReader }               from '../../../src/services/hephaestus/JobLiveFactsReader.ts';
+import { MainLineReads }                    from '../../../src/services/hephaestus/MainLineReads.ts';
+import { UsageLimits }                      from '../../../src/services/hephaestus/UsageLimits.ts';
+import { mergeTargetRuleOf }                from '../../../src/services/lifecycle/MergeTargets.ts';
+import type { StoreReadFace }               from '../../../src/services/store/BoardStore.ts';
+import { readingBoardOfContents }           from '../../../src/services/tracker/BoardOfContents.ts';
+import type { Workspace }                   from '../../../src/services/tracker/Workspace.ts';
+import { type BranchNames, branchNamesOf }  from '../../../src/shared/BranchNames.ts';
+import type { CommandContext }              from '../../CommandContext.ts';
+import { insideHephaestusControlContextOf } from '../../CommandControlContext.ts';
+import { fullDocumentOf }                   from '../../StatusDocuments.ts';
 
 export interface BoardStateSource {
   context:             CommandContext;
@@ -149,6 +151,12 @@ export interface BoardStateRead {
   trackBranchFacts: TrackBranchFactsByEpicKey;
 }
 
+/** The billing's key read as the commands read it inside Hephaestus, by the agent adapter's variable; a context with no adapter reads none. */
+function billingKeyReadingInsideHephaestusOf(context: CommandContext): { billingKeyReadingOf?: BillingKeyReadingOf } {
+  const { billingKeyReadingOf } = insideHephaestusControlContextOf(context.agentAdapter);
+  return billingKeyReadingOf === undefined ? {} : { billingKeyReadingOf };
+}
+
 export function readBoardState(source: BoardStateSource): BoardStateRead {
   const { context, workspace, boardReads } = source;
   const boardContents = boardReads.requireBoard();
@@ -205,6 +213,7 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
       gateProfilesReading,
       mainLine:         source.mainLine ?? null,
       mainLineTexts:    BoardStateAssembly.mainLineTextsOf(source.mainLineReads ?? new MainLineReads(workspace.rootDirectory), workspace.rootDirectory, source.mainLine ?? null),
+      ...billingKeyReadingInsideHephaestusOf(context),
     },
   });
   return {

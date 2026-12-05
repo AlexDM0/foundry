@@ -3,7 +3,7 @@
  * hooks, the applied versions, the one draft with its count of changes, the rules of a new hook, the typed edits and commands of that
  * draft, and where a refused edit falls. Values only: a view words every step key and kind.
  */
-import type { BoardAgentEffort, BoardAgentModel } from './BoardVocabulary.ts';
+import type { BoardAgentEffort, BoardAgentModel, BoardDocumentAgentWrites } from './BoardVocabulary.ts';
 
 export type BoardTicketRoute = 'single-ticket' | 'spec-then-plan';
 
@@ -361,12 +361,15 @@ export interface BoardPipelineDraftRefusalPlace {
 export type BoardDraftChangeAuthor = 'user' | 'pipeline-agent';
 
 /** One saved dialog or one direct action. */
+/** A row a change names: a row of the definition, or the board artifact a write, a copy or a return changed. */
+export type BoardDraftChangeRow = BoardRowReference | { readonly kind: 'artifact'; readonly artifact: BoardArtifactReference };
+
 export interface BoardPipelineDraftChange {
   readonly changeNumber: number;
   readonly by:           BoardDraftChangeAuthor;
   readonly through:      BoardAppliedThrough;
   readonly editKinds:    readonly BoardPipelineDraftEditKind[];
-  readonly rows:         readonly BoardRowReference[];
+  readonly rows:         readonly BoardDraftChangeRow[];
   readonly at:           string;
 }
 
@@ -441,6 +444,16 @@ export interface BoardPipelineDraft extends BoardPipelineDraftSummary {
   readonly leftDialogs:     readonly BoardLeftDialog[];
   /** The update that waits for its board artifacts' commit, or was refused it; `null` otherwise. */
   readonly updateRequest:   BoardPipelineUpdateRequest | null;
+  /** The pipeline agent beside one board artifact of the draft; `null` while none was started. */
+  readonly artifactAgent:   BoardArtifactAgent | null;
+}
+
+/** The pipeline agent beside a board artifact: its job, the artifact, how it writes and the write it holds under "Ask first". */
+export interface BoardArtifactAgent {
+  readonly jobId:        string;
+  readonly artifact:     BoardArtifactReference;
+  readonly writes:       BoardDocumentAgentWrites;
+  readonly proposedEdit: { readonly markdown: string; readonly at: string } | null;
 }
 
 export type BoardPipelineDraftReading =

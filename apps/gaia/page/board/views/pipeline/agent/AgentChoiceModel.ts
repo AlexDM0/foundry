@@ -182,11 +182,11 @@ function startCommandsOf(
   return machineProgram === null ? null : machineChoiceCommandsOf(target, vendor, machineProgram);
 }
 
-/** The agent step's Continue, once the record holds an agent whose program runs; `null` before. */
+/** The agent's choice leads to Billing, where it is chosen behind the billing, once the record holds an agent whose program runs; `null` before. */
 function continueCommandOf(setupId: string, recordAgent: BoardPipelineAgentDocument | null, agent: BoardAgentDocument): BoardCommandDocument | null {
   if (recordAgent === null || agent.check?.verdict !== 'runs') return null;
   return {
-    ...COMMAND_VERSION, kind: 'pipeline-setup-step', setupId, step: 'agent', move: 'continue'
+    ...COMMAND_VERSION, kind: 'pipeline-setup-step', setupId, step: 'billing', move: 'open'
   };
 }
 

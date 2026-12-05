@@ -667,7 +667,7 @@ const ANSWERED_RESEARCH_QUESTION = setupQuestion({
   answer:     { form: 'letters', letters: ['b'], answeredAt: '2026-11-12T09:20:00' },
 });
 
-const OPEN_DESIGN_QUESTION = setupQuestion({ questionId: 'Q3', step: 'design', subject: { kind: 'gate', reference: 'browser-tests' } });
+const OPEN_DESIGN_QUESTION = setupQuestion({ questionId: 'Q3', step: 'pipeline', subject: { kind: 'gate', reference: 'browser-tests' } });
 
 function exampleEdit(changes: Partial<BoardSetupEditDocument> & Pick<BoardSetupEditDocument, 'editId' | 'field'>): BoardSetupEditDocument {
   return {
@@ -713,9 +713,9 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
     setupId:    PIPELINE_FIXTURE_SETUP_ID,
     mode:       'setup',
     stepStates: {
-      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'in-progress', apply: 'not-started',
+      billing: 'done', research: 'done', constitution: 'done', pipeline: 'in-progress', apply: 'not-started',
     },
-    currentStep:     'design',
+    currentStep:     'pipeline',
     billing:         { mode: 'subscription' },
     agent:           EXAMPLE_PIPELINE_AGENT,
     tools:           EXAMPLE_AGENT_TOOLS,
@@ -759,6 +759,9 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
     edits:                      [...USER_EDITS],
     replacesUnreadablePipeline: false,
     check:                      null,
+    shownStep:                  changes.currentStep ?? 'pipeline',
+    leftAt:                     '2026-11-12T10:00:00',
+    agentNotFound:              null,
     ...changes,
   };
 }
@@ -788,6 +791,9 @@ function setupFacts(record: BoardSetupRecordDocument, changes: Partial<BoardPipe
     readByRoles:         ['builder', 'reviewer', 'reReviewer', 'conflictReReviewer'],
     applyState:          null,
     applyRefusal:        null,
+    continueHold:        null,
+    billingKey:          null,
+    apply:               { committedPaths: ['forge/constitution.md'], storageAdapterId: 'files' },
     ...changes,
   };
 }
@@ -1066,7 +1072,7 @@ export function pipelineDraftReadingOf(board: BoardDocument, definition: BoardPi
   return {
     readingVerdict: 'readable',
     draft:          {
-      ...standing.draft, definition, changes, artifactChanges: [], leftDialogs: [], updateRequest: null
+      ...standing.draft, definition, changes, artifactChanges: [], leftDialogs: [], updateRequest: null, artifactAgent: null
     }
   };
 }
@@ -1244,7 +1250,7 @@ function updateRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSet
     setupId:    'S2',
     mode:       'update',
     stepStates: {
-      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started',
+      billing: 'done', research: 'done', constitution: 'done', pipeline: 'done', apply: 'not-started',
     },
     currentStep: 'apply',
     agentJobId:  null,
@@ -1379,7 +1385,7 @@ function specThenPlanState(documentReview: 'on' | 'off'): BoardDocument {
     { field: 'role:specAgent', changeKind: 'new', editId: null },
     { field: 'role:planAgent', changeKind: 'new', editId: null },
   ];
-  return setupState(setupRecord({ draft, edits, readyToContinue: ['design'] }), {}, {
+  return setupState(setupRecord({ draft, edits, readyToContinue: ['pipeline'] }), {}, {
     flow: flowOf({
       pipeline: draft, stage: 'proposal', mark: 'proposed', humanCodeReview: false, applied: false, ticketWriting: 'spec-then-plan', documentReview,
     }, { changeList }),
@@ -1389,9 +1395,9 @@ function specThenPlanState(documentReview: 'on' | 'off'): BoardDocument {
 /** A record whose agent step was reopened after billing was chosen, so billing waits for a recheck. */
 const AGENT_STEP_RECORD = {
   stepStates: {
-    agent: 'in-progress', billing: 'needs-recheck', research: 'not-started', constitution: 'not-started', design: 'not-started', apply: 'not-started',
+    billing: 'needs-recheck', research: 'not-started', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started',
   },
-  currentStep:     'agent',
+  currentStep:     'billing',
   agentJobId:      null,
   findings:        [],
   constitution:    null,
@@ -1412,7 +1418,7 @@ function agentStepState(recordAgent: BoardPipelineAgentDocument | null, agent: B
 function billingStepState(billing: BoardBillingDocument | null): BoardDocument {
   return setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'in-progress', research: 'not-started', constitution: 'not-started', design: 'not-started', apply: 'not-started',
+      billing: 'in-progress', research: 'not-started', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started',
     },
     currentStep:     'billing',
     billing,
@@ -1446,7 +1452,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'agent-step-refused':    () => agentStepState(EXAMPLE_PIPELINE_AGENT, exampleBoardAgent({ check: NOT_RUNNING_CHECK })),
   'A1-not-launched':       () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'not-started', design: 'not-started', apply: 'not-started',
+      billing: 'done', research: 'in-progress', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started',
     },
     currentStep:     'research',
     findings:        [],
@@ -1483,13 +1489,13 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'A0b-apply-pending':  () => setupState(setupRecord(), { applyState: applyState({ state: 'committing' }) }),
   'A0b-recheck':        () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'needs-recheck', design: 'needs-recheck', apply: 'not-started',
+      billing: 'done', research: 'in-progress', constitution: 'needs-recheck', pipeline: 'needs-recheck', apply: 'not-started',
     },
     currentStep: 'research',
   })),
   'A1': () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'in-progress', constitution: 'not-started', design: 'not-started', apply: 'not-started',
+      billing: 'done', research: 'in-progress', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started',
     },
     currentStep:     'research',
     constitution:    null,
@@ -1501,7 +1507,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   }), {}, {}, { jobs: [...boardStateFixture().jobs, PIPELINE_AGENT_JOB] }),
   'A3b': () => setupState(setupRecord({
     stepStates: {
-      agent: 'done', billing: 'done', research: 'done', constitution: 'in-progress', design: 'not-started', apply: 'not-started',
+      billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started',
     },
     currentStep: 'constitution',
     draft:       null,
@@ -1511,7 +1517,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     const keptAnnotations = constitutionDraft().annotations.filter((annotation) => annotation.lineText !== ANCHORED_LINE);
     return setupState(setupRecord({
       stepStates: {
-        agent: 'done', billing: 'done', research: 'done', constitution: 'in-progress', design: 'not-started', apply: 'not-started',
+        billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started',
       },
       currentStep:  'constitution',
       draft:        null,

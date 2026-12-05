@@ -102,6 +102,7 @@ describe('a summary at the known version', () => {
         lastCommand:         'open',
         lastChangedAt:       '2026-11-12T09:00:00.000Z',
         concurrency:         null,
+        pipeline:            null,
         readyTicketCount:    0,
         openIncidents:       0,
         attention:           [],

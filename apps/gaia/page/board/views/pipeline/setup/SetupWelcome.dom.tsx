@@ -43,12 +43,12 @@ describe('the welcome', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  test('lists the steps the setup walks, numbered, each with what it decides, the agent first and current', () => {
+  test('lists the steps the setup walks, numbered, each with what it decides, Billing with the agent first and current', () => {
     renderWelcome('landing-found');
     const steps = within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem');
-    expect(steps.map((step) => step.querySelector('.board-pipeline-welcome-step-number')?.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
-    expect(steps[0]?.textContent).toContain('AgentThe coding agent every job runs.');
-    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual(['step', null, null, null, null, null]);
+    expect(steps.map((step) => step.querySelector('.board-pipeline-welcome-step-number')?.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(steps[0]?.textContent).toContain('BillingThe coding agent every job runs, and how its work is paid for.');
+    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual(['step', null, null, null, null]);
   });
 
   test('its one way in, Start with the agent, leads to the agent step that starts the setup and sends nothing', () => {

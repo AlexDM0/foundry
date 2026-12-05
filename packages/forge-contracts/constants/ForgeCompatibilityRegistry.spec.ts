@@ -1,7 +1,7 @@
 /**
  * Forge's compatibility registry against forge's versions: the guard holds, every entry is a shipped endpoint still needed (7.0 keeps
- * nothing for a forge 6 client), each client is served the endpoint version its forge version introduced, the pipeline record's from 6.0,
- * a ticket's artifacts from 6.1 and its code change from 7.6, and the guard names an entry kept below the minimum, planted here.
+ * nothing for a forge 6 client), each client is served its forge version's endpoint versions, the pipeline record's from 6.0, a ticket's
+ * artifacts from 6.1 and its code change from 7.6, none for 7.7's setup, and the guard names an entry kept below the minimum, planted here.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -24,7 +24,8 @@ const STEPS_IN_THE_RECORD_FORGE: SystemVersion = { major: 7, minor: 3 };
 const GATE_STATISTICS_FORGE: SystemVersion = { major: 7, minor: 4 };
 const BOARD_DOCUMENTS_FORGE: SystemVersion = { major: 7, minor: 5 };
 const TICKET_CODE_CHANGE_FORGE: SystemVersion = { major: 7, minor: 6 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 7 };
+const SETUP_STEPS_FORGE: SystemVersion = { major: 7, minor: 7 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 8 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -90,8 +91,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 7.6 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: TICKET_CODE_CHANGE_FORGE, minimumSupported: EDIT_SESSION_FORGE });
+  test('forge 7.7 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: SETUP_STEPS_FORGE, minimumSupported: EDIT_SESSION_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -100,7 +101,7 @@ describe('forge\'s compatibility registry', () => {
     expect(FORGE_COMPATIBILITY_REGISTRY.filter((entry) => !isKeptEndpoint(entry))).toEqual([]);
   });
 
-  test('a client built for 7.6 calls each endpoint at the listed version, a ticket\'s artifacts, the board documents and a ticket\'s code change included', () => {
+  test('a client built for 7.7 calls each endpoint at the listed version, a ticket\'s artifacts, the board documents and a ticket\'s code change included', () => {
     const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_CODE_CHANGE_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, FORGE_SYSTEM_VERSIONS.current))
       .toEqual(ENDPOINT_VERSIONS_OF_TICKET_CODE_CHANGE_FORGE.map(([, version]) => version));
@@ -157,6 +158,11 @@ describe('forge\'s compatibility registry', () => {
   test('the gates\' statistics, when the prepare steps run and a profile\'s gate id add no endpoint, so a client built for 7.3 calls every endpoint at 7.4\'s', () => {
     const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, STEPS_IN_THE_RECORD_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, GATE_STATISTICS_FORGE));
+  });
+
+  test('the setup\'s five steps, the monitor\'s pipeline and the agent beside a board document add no endpoint, so a client built for 7.6 calls every endpoint at 7.7\'s', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_CODE_CHANGE_FORGE.map(([endpoint]) => endpoint);
+    expect(endpointVersionsAt(currentEndpoints, TICKET_CODE_CHANGE_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, SETUP_STEPS_FORGE));
   });
 
   test('the pipeline\'s versions and its draft are dated 6.0, so a client built for forge 5 is served none of them', () => {

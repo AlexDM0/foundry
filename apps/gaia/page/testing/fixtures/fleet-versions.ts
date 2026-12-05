@@ -116,6 +116,7 @@ function readFromTheRegistryAlone(
     program:             '/Users/alexexample/.bun/bin/forge',
     lastCommand:         null,
     concurrency:         null,
+    pipeline:            null,
     readyTicketCount:    null,
     openIncidents:       null,
     attention:           [],
