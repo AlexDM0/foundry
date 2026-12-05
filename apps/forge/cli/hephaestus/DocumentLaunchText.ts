@@ -90,7 +90,8 @@ function fileAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, fileName
     conversationSection: conversationSectionOf(facts),
     headSection:         headSectionOf(facts),
   }) + constitutionSectionOf(launch) + runContextSectionOf(launch);
-  return { firstMessage, roleBrief: launch.instructions };
+  const roleBrief = launch.instructions.trim() === '' ? `You are the ${job.role ?? job.kind} of job ${job.id}.` : launch.instructions;
+  return { firstMessage, roleBrief };
 }
 
 /** `null` for a job that is no document agent, which the other launch texts word. */

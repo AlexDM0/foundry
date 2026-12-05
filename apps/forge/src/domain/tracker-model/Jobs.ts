@@ -68,6 +68,11 @@ const JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT: readonly JobKind[] = ['agent-hook', 's
 /** The jobs of a phase: none of them runs while its ticket waits, as each enters the hook point only at its end. */
 const PHASE_JOB_KINDS: readonly JobKind[] = ['build', 'review', 'merge', 'merge-agent'];
 
+/** The agent of a file that is no spec or plan: a hook's file stands at its step while its ticket waits at the hook's point. */
+function launchesTheAgentOfAFile(launch: Readonly<JobLaunch>): boolean {
+  return launch.fileName !== undefined && DocumentAgentJobUtil.isDocumentAgent(launch) && DocumentAgentJobUtil.documentOf(launch) === null;
+}
+
 /** A job keeps the newest notes for this many question texts; an older one no question took is dropped. */
 const PENDING_OPTION_NOTES_PER_JOB = 8;
 
@@ -129,7 +134,7 @@ export class Jobs {
   }
 
   launchJob(launch: JobLaunch, at: string): JobChanged {
-    if (!JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT.includes(launch.kind)) {
+    if (!JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT.includes(launch.kind) && !launchesTheAgentOfAFile(launch)) {
       for (const ticketId of launch.ticketIds) this.hookPointMoves.refuseAtAHookPoint(ticketId, 'launch-job');
     }
     const job: Job = {
@@ -296,9 +301,11 @@ export class Jobs {
     return { job: launched.job, logged: [...closed, ...launched.logged] };
   }
 
-  /** The agent of a ticket's file that is no spec or plan: one waiting for its next message resumes; with none on the board a fresh one launches. */
+  /**
+   * The agent of a ticket's file that is no spec or plan: one waiting for its next message resumes; with none on the board a fresh one
+   * launches. A hook's file stands at its step while the ticket waits at that hook's point, so its agent's turn may run there.
+   */
   launchOrResumeAgentOfFile(ticketId: string, agent: DocumentAgentFile, at: string): JobChanged {
-    this.hookPointMoves.refuseAtAHookPoint(ticketId, 'launch-job');
     const waiting = DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, agent.fileName, null);
     if (waiting?.state === 'awaiting-answer') return this.moveJob(waiting.id, 'running', at);
     return this.launchJob({

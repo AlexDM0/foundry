@@ -791,10 +791,13 @@ function documentAgentMayStartFor(ticketId: string, facts: IndexedPlaybookFacts)
   return facts.ticketById.get(ticketId)?.waitsAt === undefined && !(facts.recordHeldTicketIds ?? []).includes(ticketId);
 }
 
-/** A message queued in the session of a file that is no spec or plan starts its agent's turn: a fresh one, or the one waiting for it. */
+/**
+ * A message queued in the session of a file that is no spec or plan starts its agent's turn: a fresh one, or the one waiting for it. The
+ * facts hold only a file at its step, which a hook's file is also while its ticket waits at the hook's point, picked up or not.
+ */
 function fileAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
   return (facts.fileAgentMessages ?? []).flatMap(({ ticketId, agent }): PlaybookStep[] => {
-    if (!documentAgentMayStartFor(ticketId, facts)) return [];
+    if ((facts.recordHeldTicketIds ?? []).includes(ticketId)) return [];
     const live = DocumentAgentJobUtil.liveAgentOfFile(facts.jobs, ticketId, agent.fileName, null);
     if (live !== null && live.state !== 'awaiting-answer') return [];
     return [{

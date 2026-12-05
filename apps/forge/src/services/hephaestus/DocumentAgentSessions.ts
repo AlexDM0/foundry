@@ -333,17 +333,25 @@ function isIdle(trackerDirectory: string, board: Board, job: Readonly<Job>, read
 
 /**
  * Its file needs it no more: the ticket was picked up or left the route, or the document is approved with no edit open. The agent of any
- * other file waits for its next message as long as the ticket is not picked up.
+ * other file is done once its file is past its step; a ticket whose record cannot be used keeps it waiting.
  */
 function documentIsDone(board: Board, job: Readonly<Job>): boolean {
   const ticketId = ticketIdOf(job);
   const status   = board.tickets().find((ticket) => ticket.frontmatter.id === ticketId)?.frontmatter.status;
-  if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return true;
   const kind     = DocumentAgentJobUtil.documentOf(job);
-  const document = kind === null ? null : board.ticketDocuments().documentOf(ticketId, kind);
-  if (kind === null || document === null) return false;
+  if (kind === null) return status === undefined || fileAgentIsDone(board, job);
+  if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return true;
+  const document = board.ticketDocuments().documentOf(ticketId, kind);
+  if (document === null) return false;
   const standing = board.ticketDocuments().standingOf(ticketId, kind);
   return standing === 'approved' && !document.session.proposals.some((proposal) => proposal.state === 'proposed');
+}
+
+function fileAgentIsDone(board: Board, job: Readonly<Job>): boolean {
+  const ticketId = ticketIdOf(job);
+  const fileName = fileNameOfJob(board, job);
+  if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return false;
+  return fileName === null || !board.artifactSessions().fileIsAtItsStep(ticketId, fileName);
 }
 
 /** The k-th message delivered to the job opens its turn k + 1: its first message is turn 1. */

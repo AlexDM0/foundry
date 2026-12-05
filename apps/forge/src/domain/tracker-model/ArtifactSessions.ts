@@ -95,7 +95,10 @@ export class ArtifactSessions {
     return maker !== null && ArtifactStepUtil.rowIsAHook(maker.rowId) ? { fileName, role: 'editing-agent' } : null;
   }
 
-  /** Each file that is no spec or plan, of a ticket on the board, whose session holds a message queued for the file's agent. */
+  /**
+   * Each file that is no spec or plan, of a ticket on the board whose record can be used, standing at its step, whose session holds a message
+   * queued for the file's agent.
+   */
   fileAgentsWithAQueuedMessage(): { ticketId: string; agent: DocumentAgentFile }[] {
     return this.records.artifactSessionRecords.flatMap((sessionRecord) => {
       const ticketId = sessionRecord.ticketNumber;
@@ -103,9 +106,14 @@ export class ArtifactSessions {
       return Object.entries(sessionRecord.files).flatMap(([fileName, session]) => {
         if (!session.messages.some((message) => message.state === 'queued') || this.documentKindOf(ticketId, fileName) !== null) return [];
         const agent = this.agentFileOf(ticketId, fileName);
-        return agent === null ? [] : [{ ticketId, agent }];
+        return agent === null || !this.fileIsAtItsStep(ticketId, fileName) ? [] : [{ ticketId, agent }];
       });
     });
+  }
+
+  /** The file may change now: its ticket's record can be used and the file stands at its step, a hook's file while its hook point waits. */
+  fileIsAtItsStep(ticketId: string, fileName: string): boolean {
+    return this.records.ticketRecordOf(ticketId) !== null && this.artifactMoves.standingOfFile(ticketId, fileName).standing === 'at-its-step';
   }
 
   /** The session the file's agent takes its messages from: a document's in its documents, any other file's in the session record. */
