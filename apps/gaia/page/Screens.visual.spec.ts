@@ -55,6 +55,9 @@ import {
   SPLASH_SIZE_PIXELS,
   splashScreenAddressOf,
   TICKET_DOCUMENT_SCREENS,
+  BOARD_DOCUMENT_SCREENS,
+  boardDocumentScreenDocumentOf,
+  boardDocumentScreenMarkupOf,
   ticketDocumentScreenDocumentOf,
   ticketDocumentScreenMarkupOf,
   TICKETS_SCREENS,
@@ -588,6 +591,61 @@ describe('the ticket document screens', () => {
       for (const inlineStyle of inlineStylesOf(ticketDocumentScreenMarkupOf(screen))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
       for (const theme of SCREEN_THEMES) {
         const screenDocument = ticketDocumentScreenDocumentOf(screen, theme);
+        expect([screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('.board-document-page')]).toEqual([true, true]);
+      }
+    }
+  });
+});
+
+/** What each board document artboard shows, in the words the page draws. */
+const BOARD_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  ED1: [
+    'Pipeline',
+    'Builder',
+    'Instructions',
+    'forge/agents/builder.md',
+    'Your copy',
+    'e85a',
+    'Draft saved',
+    'Forge\'s default changed since you copied it.',
+    'See what changed',
+    'Back to forge\'s default',
+    'Pipeline agent',
+    'Done',
+  ],
+  ED2: ['Pipeline', 'Plan', '.forge/agents/planner.md', 'Forge\'s default', 'b61e', 'Read only', 'Back', 'Copy and change'],
+  ED4: ['forge/agents/builder.md', 'Your copy', 'Draft saved', 'Pipeline agent'],
+  ED5: ['forge/agents/builder.md', 'How you work', 'Pipeline agent'],
+  ED6: ['.forge/agents/builder.md', 'Forge\'s default', 'c4d9', 'Read only', 'Changes since a71f', 'Forge\'s default changed since you copied it. +1, ~1', 'Back to your copy'],
+  ED8: ['Pipeline', 'Board artifacts', 'Constitution', 'forge/constitution.md', '9b3e', 'Draft saved', 'Pipeline agent', 'Done'],
+};
+
+describe('the board document screens', () => {
+  test('ED1, ED2, ED4, ED5, ED6 and ED8 are each painted once, from their own artboard source', () => {
+    expect(BOARD_DOCUMENT_SCREENS.map((screen) => [screen.artboard, screen.designFile])).toEqual([
+      ['ED1', 'colour-PA-InstructionsEditor.dc.html'],
+      ['ED2', 'colour-PA-InstructionsDefault.dc.html'],
+      ['ED4', 'colour-PB-EditorCode.dc.html'],
+      ['ED5', 'colour-PB-EditorSplit.dc.html'],
+      ['ED6', 'colour-PB-InstructionsChanged.dc.html'],
+      ['ED8', 'colour-PC-ConstitutionEditor.dc.html'],
+    ]);
+  });
+
+  test('each screen shows the state its artboard draws, and only a document that can change has the agent beside it', () => {
+    for (const screen of BOARD_DOCUMENT_SCREENS) {
+      const tree = MarkupTree.parse(boardDocumentScreenMarkupOf(screen));
+      const text = MarkupTree.textOf(tree);
+      for (const shown of BOARD_DOCUMENT_SCREEN_STATES[screen.artboard] ?? []) expect([screen.artboard, shown, text.includes(shown)]).toEqual([screen.artboard, shown, true]);
+      expect([screen.artboard, elementsLabelled(tree, 'Pipeline agent').length === 1]).toEqual([screen.artboard, !['ED2', 'ED6'].includes(screen.artboard)]);
+    }
+  });
+
+  test('a screen holds no colour of its own, and its document names its theme and links the documents\' stylesheet', () => {
+    for (const screen of BOARD_DOCUMENT_SCREENS) {
+      for (const inlineStyle of inlineStylesOf(boardDocumentScreenMarkupOf(screen))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+      for (const theme of SCREEN_THEMES) {
+        const screenDocument = boardDocumentScreenDocumentOf(screen, theme);
         expect([screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('.board-document-page')]).toEqual([true, true]);
       }
     }

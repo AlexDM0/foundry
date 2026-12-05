@@ -51,9 +51,10 @@ const BUILDER_DEFAULT_BEFORE = [
   '',
 ].join('\n');
 
-export const BUILDER_DEFAULT_TEXT = textOf(BUILDER_DEFAULT_BEFORE
-  .replace('- Build in small commits, each one green.', '- Build in small commits, each one green and named for what it does.')
-  .replace('## What you deliver', '- Run the gates before you hand the work over.\n\n## What you deliver'), 'c4d9');
+export const BUILDER_DEFAULT_TEXT = textOf(BUILDER_DEFAULT_BEFORE.replace('- Build in small commits, each one green.', [
+  '- Build in small commits, each one green and named for what it does.',
+  '- Run the gates before you hand the work over.',
+].join('\n')), 'c4d9');
 
 /** The default Builder's copy was made from. */
 export const BUILDER_DEFAULT_COPIED_TEXT = textOf(BUILDER_DEFAULT_BEFORE, 'a71f');
@@ -256,3 +257,15 @@ export function fakeBoardArtifactsClient(reading: BoardArtifactsReadingDocument 
     ),
   };
 }
+
+/** The example with the constitution and Builder's copy saved in the draft, as the editor's screens draw them: "Draft saved". */
+export const EDITED_BOARD_ARTIFACTS_READING: BoardArtifactsReadingDocument = {
+  readingVerdict: 'readable',
+  artifacts:      {
+    ...EXAMPLE_BOARD_ARTIFACTS,
+    constitution:     { ...EXAMPLE_BOARD_ARTIFACTS.constitution, inDraft: { change: 'write', text: CONSTITUTION_TEXT } },
+    stepInstructions: EXAMPLE_BOARD_ARTIFACTS.stepInstructions.map((step) => (step.agentStep === 'builder'
+      ? { ...step, copy: { ...step.copy, inDraft: { change: 'write', text: BUILDER_COPY_TEXT } } }
+      : step)),
+  },
+};

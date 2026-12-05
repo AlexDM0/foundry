@@ -8,20 +8,21 @@ import { join }                 from 'node:path';
 import { pathToFileURL }        from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { MarkdownBlocks }                                               from '../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { CommandAnswerDocument, ForgeCommandBody }                 from '../@types/CommandDocument.ts';
-import type { FleetDocument }                                           from '../@types/FleetDocument.ts';
-import type { BoardDecisionDocument }                                   from '../@types/board/BoardDecisionDocuments.ts';
-import type { BoardDocument }                                           from '../@types/board/BoardDocument.ts';
-import type { BoardTicketHookPointDocument }                            from '../@types/board/BoardJobDocuments.ts';
-import type { BoardTicketDocument }                                     from '../@types/board/BoardTicketDocuments.ts';
-import type { BoardTranscriptEntryDocument }                            from '../@types/board/ConversationDocument.ts';
-import { type CommandSender, CommandSenderContext, type CommandStates } from '../api/CommandSender.ts';
-import type { BoardServices }                                           from '../board/@types/BoardServices.ts';
-import { PaintedTranscriptsContext }                                    from '../board/conversation/TranscriptLog.tsx';
-import { ControlSurroundingsContext, type ControlSurroundings }         from '../board/shared/commands/ControlAvailability.ts';
-import { BoardGoToContext, BoardTrackerContext }                        from '../board/shared/routing/BoardRouteLinks.ts';
-import { EXAMPLE_BOARD_ARTIFACTS_READING }                              from '../board/testing/BoardArtifactsFixture.ts';
+import { MarkdownBlocks }                                                  from '../../src/lib/markdown-render/MarkdownBlocks.ts';
+import type { CommandAnswerDocument, ForgeCommandBody }                    from '../@types/CommandDocument.ts';
+import type { FleetDocument }                                              from '../@types/FleetDocument.ts';
+import type { BoardDecisionDocument }                                      from '../@types/board/BoardDecisionDocuments.ts';
+import type { BoardDocument }                                              from '../@types/board/BoardDocument.ts';
+import type { BoardTicketHookPointDocument }                               from '../@types/board/BoardJobDocuments.ts';
+import type { BoardTicketDocument }                                        from '../@types/board/BoardTicketDocuments.ts';
+import type { BoardTranscriptEntryDocument }                               from '../@types/board/ConversationDocument.ts';
+import { type CommandSender, CommandSenderContext, type CommandStates }    from '../api/CommandSender.ts';
+import type { BoardServices }                                              from '../board/@types/BoardServices.ts';
+import { PaintedTranscriptsContext }                                       from '../board/conversation/TranscriptLog.tsx';
+import { ControlSurroundingsContext, type ControlSurroundings }            from '../board/shared/commands/ControlAvailability.ts';
+import { BoardDocumentRoute, type BoardDocumentRouteTarget }               from '../board/shared/routing/BoardDocumentRoute.ts';
+import { BoardGoToContext, BoardTrackerContext }                           from '../board/shared/routing/BoardRouteLinks.ts';
+import { EDITED_BOARD_ARTIFACTS_READING, EXAMPLE_BOARD_ARTIFACTS_READING } from '../board/testing/BoardArtifactsFixture.ts';
 import {
   BRING_UP_JOB,
   codeApprovalTicketOf,
@@ -75,7 +76,9 @@ import {
   TEST_CRITERIA_STATES,
   type EditedFileFixture
 } from '../board/testing/TicketDocumentsFixture.ts';
+import { BoardDocumentView, PaintedBoardDocumentContext, type PaintedBoardDocument }                  from '../board/views/documents/BoardDocumentView.tsx';
 import type { CommentDraft }                                                                          from '../board/views/documents/CommentPopover.tsx';
+import type { DocumentViewMode }                                                                      from '../board/views/documents/DocumentAgentStripModel.ts';
 import { bringOpenQuestionToChatTop, letChatTopFallBetweenItems }                                     from '../board/views/documents/DocumentChat.tsx';
 import { DocumentSelectionModel }                                                                     from '../board/views/documents/DocumentSelectionModel.ts';
 import { followCaretIn }                                                                              from '../board/views/documents/DocumentSplitView.tsx';
@@ -980,6 +983,79 @@ export function ticketDocumentScreenMarkupOf(screen: TicketDocumentScreen): stri
       </BoardGoToContext>
     </BoardTrackerContext>,
   );
+}
+
+/** The board document artboards: a step's copy of its instructions in each view, forge's default, the comparison of the defaults, and the constitution. */
+export type BoardDocumentArtboard = 'ED1' | 'ED2' | 'ED4' | 'ED5' | 'ED6' | 'ED8';
+
+export interface BoardDocumentScreen {
+  readonly artboard:   BoardDocumentArtboard;
+  readonly title:      string;
+  readonly designFile: string;
+  readonly target:     BoardDocumentRouteTarget;
+  readonly view:       DocumentViewMode;
+}
+
+const BUILDER_COPY_TARGET: BoardDocumentRouteTarget = {
+  document: { kind: 'instructions-copy', agentStep: 'builder' }, mode: 'edit', origin: { kind: 'step', stepKey: 'builder' }, comparesTheDefaults: false, earlierCommit: null,
+};
+
+export const BOARD_DOCUMENT_SCREENS: readonly BoardDocumentScreen[] = [
+  {
+    artboard: 'ED1', title: 'Builder instructions', designFile: 'colour-PA-InstructionsEditor.dc.html', target: BUILDER_COPY_TARGET, view: 'preview',
+  },
+  {
+    artboard:   'ED2',
+    title:      'Planner instructions, forge\'s default',
+    designFile: 'colour-PA-InstructionsDefault.dc.html',
+    target:     { ...BUILDER_COPY_TARGET, document: { kind: 'forge-default', agentStep: 'plan' }, origin: { kind: 'step', stepKey: 'plan' } },
+    view:       'preview',
+  },
+  {
+    artboard: 'ED4', title: 'CPB · Builder instructions, the Code view', designFile: 'colour-PB-EditorCode.dc.html', target: BUILDER_COPY_TARGET, view: 'code',
+  },
+  {
+    artboard: 'ED5', title: 'CPB · Builder instructions, the Split view', designFile: 'colour-PB-EditorSplit.dc.html', target: BUILDER_COPY_TARGET, view: 'split',
+  },
+  {
+    artboard:   'ED6',
+    title:      'CPB · Builder instructions, what changed in forge\'s default',
+    designFile: 'colour-PB-InstructionsChanged.dc.html',
+    target:     { ...BUILDER_COPY_TARGET, document: { kind: 'forge-default', agentStep: 'builder' }, comparesTheDefaults: true },
+    view:       'preview',
+  },
+  {
+    artboard:   'ED8',
+    title:      'CPC · Constitution, opened from Board artifacts',
+    designFile: 'colour-PC-ConstitutionEditor.dc.html',
+    target:     { ...BUILDER_COPY_TARGET, document: { kind: 'constitution' }, origin: { kind: 'board-artifacts' } },
+    view:       'preview',
+  },
+];
+
+/** The board document's editor as the board's panel holds it, with every control live, painted from the example's board artifacts. */
+export function boardDocumentScreenMarkupOf(screen: BoardDocumentScreen): string {
+  const painted: PaintedBoardDocument = { artifacts: EDITED_BOARD_ARTIFACTS_READING, view: screen.view };
+  return renderToStaticMarkup(
+    <BoardTrackerContext value={TRACKER_IDS.exampleStorefront}>
+      <BoardGoToContext value={doNothing}>
+        <ControlSurroundingsContext value={PAINTED_CONTROLS}>
+          <PaintedBoardDocumentContext value={painted}>
+            <div className="board-shell" style={{ height: `${TICKET_DOCUMENT_ARTBOARD_SIZE_PIXELS.height}px` }}>
+              <main className="board-panel" data-tab="documents">
+                <BoardDocumentView board={pipelineBoardStateOf('view-mode-with-draft')} route={BoardDocumentRoute.editorRouteOf(screen.target)} />
+              </main>
+            </div>
+          </PaintedBoardDocumentContext>
+        </ControlSurroundingsContext>
+      </BoardGoToContext>
+    </BoardTrackerContext>,
+  );
+}
+
+/** A whole page for a browser, at the artboards' 1440 by 900, in the screen's theme. */
+export function boardDocumentScreenDocumentOf(screen: BoardDocumentScreen, theme: ScreenTheme): string {
+  return documentAround(`Documents ${screen.artboard} ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${boardDocumentScreenMarkupOf(screen)}</div>`);
 }
 
 /** A whole page for a browser, at the artboards' 1440 by 900, in the screen's theme. */
