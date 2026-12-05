@@ -299,9 +299,9 @@ forge ticket add "Double-click a role to edit it" --type ticket --body-file role
 forge ticket ready <id>
 ```
 
-Expect `Ticket #<id> committed`, then a `Next` line naming it as ready. With no `--body-file`, the default ticket
-body lacks `## Brief`, so `ticket ready` refuses it `brief-missing`. The body format is in the
-[CLI reference](../cli.md).
+Expect `Ticket #<id> committed`, then a `Next` line naming it as ready. With no `--body-file`, the ticket's request
+is the template, whose Acceptance and Brief only say what belongs there: replace them before you ready it. The format is
+in the [CLI reference](../cli.md).
 
 ## Watch it run
 

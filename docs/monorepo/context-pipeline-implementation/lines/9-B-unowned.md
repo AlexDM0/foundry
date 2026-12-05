@@ -11,3 +11,8 @@ Paths are from `apps/forge/` unless they start at the root.
 2. **`docs/concepts/ticket-lifecycle.md` and `docs/figures/ticket-lifecycle/variants.png`**: the variants figure and its
    alt text still draw a group ticket and a release ticket, which tracks replaced in forge 5.0; the text beside it is
    right. No decision of the run names it. Proposed owner: whoever next renders the docs' figures.
+3. **Three figures that still draw the status `pending`**, which is `committed` since the rework:
+   `docs/figures/getting-started/draft-ticket-to-ready.png`, `docs/figures/runbook/unhold-outcomes.png` and
+   `docs/figures/running-a-board/status-to-lane.png`, with no source beside them. Their alt texts in
+   `operations/getting-started.md`, `runbook.md` and `running-a-board.md` (9.B's) follow the pictures, so they change with
+   the redrawn figures, not before. Proposed owner: whoever next renders the docs' figures, with item 2.

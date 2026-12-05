@@ -182,8 +182,7 @@ packages/system-versions/   version comparison, for both apps and the contract
     where it requires none. Once an agent has picked it up, its work is stopped first, by the moves the Board has today.
     Since the context pipeline the ticket's text is its delivered file and is read only past its step for everyone
     (decision 149 there), and a ticket's state is kept in the board store; rewinding a ticket to a chosen step is parked
-    (decision 154 there), and `ticket reopen` stays as it is. The content hash of the commit is the version of that
-    file.
+    (decision 154 there), and `ticket reopen` stays as it is. A version of that file is known by its content hash.
 49. Forge and Gaia share only `forge-contracts` and `system-versions`, and neither app imports the other. The tracker
     model, its spec helpers, the readings and the refusal wording stay in `apps/forge`.
 50. The contract's types stand on their own. Forge maps its model into the contract's documents and the contract's
@@ -374,8 +373,9 @@ The forge has one contract with three parts. It is shaped so that it can cross a
   them over the read API, so derived state is built once, on the forge's side. This is what the Overseer does today for
   the Bridge. The board document carries finished facts that no client recomputes: attention entries with a typed
   target, worded notices and warnings, today's figures, open decisions in answering order, the moves and controls each
-  ticket and job offers, resolved priority, stop holds, repeat-review facts, effective pipelines per entity, the
-  unfinished entities draft with its refusals, limits and defaults. Each refusal arrives as its reason code, its
+  ticket and job offers, resolved priority, stop holds, repeat-review facts, the pipeline with its draft and its
+  refusals, limits and defaults; since the context pipeline a board has one pipeline and no entities (decision 139
+  there). Each refusal arrives as its reason code, its
   structured fields and the sentence the command line prints.
 - **A subscription** to changes: the event and job streams of the read API.
 
@@ -416,9 +416,9 @@ Consequences:
   versions, and Gaia's server imports it (`packages/forge-contracts/README.md`). Its types import nothing from forge's
   model, and forge fills them in typed adapters of its own; a change of them is a change of the system version.
 - **Gaia's commands stay under the system versions.** The command endpoint keeps what it has today: the token, and the
-  refusal of commands while an install change holds launches. The contract package holds 9 of the 76 command kinds; the
-  board's command kinds join it with payload types declared in the contract, which only adds and so raises the minor
-  version. Forge maps each command into its model.
+  refusal of commands while an install change holds launches. The board's command kinds are in the contract with
+  payload types declared there; a kind added only adds and so raises the minor version. Forge maps each command into
+  its model.
 
 ## 5. Ports and adapters
 

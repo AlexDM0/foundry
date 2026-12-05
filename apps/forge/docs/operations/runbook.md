@@ -183,15 +183,15 @@ The costs the grid leaves out:
 
 **Confirm:** `forge incidents`.
 
-**Cause:** the session used its [call budget](../glossary.md#call-budget), got the wind-down message and ran past
+**Cause:** the session reached its [turn bound](../glossary.md#turn-bound), got the wind-down message and ran past
 `WIND_DOWN_GRACE_CALLS`, or reported `wound-down` itself.
 
 **Fix:** usually nothing. The first `out-of-calls` incident on a ticket takes its default, a fresh agent. The second
 parks the ticket. If it parks, the ticket is too large: split it, then run
 `forge ticket abandon 003 --reason "Split into smaller tickets"`, or `ticket unhold` it to try once more.
 
-**Avoid:** tickets a [builder](../glossary.md#builder) cannot finish within `BUILDER_API_CALL_BUDGET`; split them when
-filing.
+**Avoid:** tickets a [builder](../glossary.md#builder) cannot finish within the turn bound its step sets (150 by
+default); split them when filing.
 
 ## A gate keeps failing
 
@@ -657,8 +657,11 @@ git init -b main && git commit --allow-empty -m "First commit"
 forge init --project "Example Storefront" --no-hooks
 git add .gitignore && git commit -m "Ignore the tracker"
 forge gate none
-forge ticket add "Double-click a role to edit it" --type ticket
-forge ticket edit 001 --append --body "## Brief
+forge ticket add "Double-click a role to edit it" --type ticket --body "## Acceptance
+
+A1. Double-clicking a role opens its editor.
+
+## Brief
 
 Try a recipe on this ticket."
 forge ticket ready 001
@@ -666,7 +669,7 @@ FORGE_FAKE_AGENT=1 forge start
 forge unpause
 ```
 
-`ticket ready` refuses a ticket with no Brief, so the `ticket edit` line adds one. `FORGE_FAKE_AGENT=1`
+`ticket ready` refuses a ticket with no numbered Acceptance or no Brief, so `--body` gives both. `FORGE_FAKE_AGENT=1`
 launches a scripted agent that spends no subscription. It ends without a valid [report](../glossary.md#report), so
 `ticket show 001` soon reads `parked:failed-passes`.
 
