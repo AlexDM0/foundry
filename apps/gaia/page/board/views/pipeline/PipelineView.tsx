@@ -16,6 +16,7 @@ import type { ProfileLogFollower, TranscriptFollower } from '../../@types/BoardS
 import type { PreferenceStore }                        from '../../preferences/PreferenceStore.ts';
 import { type BoardClock, useTickingNow }              from '../../shared/BoardClock.ts';
 import { CommandButton }                               from '../../shared/commands/CommandButton.tsx';
+import { BoardDocumentRoute }                          from '../../shared/routing/BoardDocumentRoute.ts';
 import { useBoardNavigation }                          from '../../shared/routing/BoardRouteLinks.ts';
 import { TimeUtil }                                    from '../../utils/TimeUtil.ts';
 
@@ -188,6 +189,7 @@ function FlowScreen({
 
 interface ScreenContentProps {
   readonly facts:            PipelineViewFacts;
+  readonly route:            BoardRoute;
   readonly screen:           PipelineScreen;
   readonly followTranscript: TranscriptFollower;
   readonly clock:            BoardClock;
@@ -195,8 +197,9 @@ interface ScreenContentProps {
 }
 
 function ScreenContent({
-  facts, screen, followTranscript, clock, onApplySent
+  facts, route, screen, followTranscript, clock, onApplySent
 }: ScreenContentProps) {
+  const pipelineReturn = BoardDocumentRoute.pipelineReturnOf(route.item);
   const { setup } = facts.pipeline;
   if (screen.screen === 'setup-landing') return <SetupWelcome facts={facts} unreadable={screen.unreadable} />;
   if (screen.screen === 'setup-start') return <AgentStep facts={facts} setup={null} replacesUnreadablePipeline={screen.unreadable !== null} />;
@@ -210,9 +213,17 @@ function ScreenContent({
   if (screen.screen === 'setup-resume' && setup !== null) return <ResumeSummary setup={setup} jobs={facts.jobs} />;
   if (screen.screen === 'forge-settings') return <ForgeSettings facts={facts} />;
   if (screen.screen === 'view') {
-    return <PipelineViewMode facts={facts} earlierVersionNumber={screen.earlierVersionNumber} clock={clock} editRoute={PipelineViewModel.editRoute} />;
+    return (
+      <PipelineViewMode
+        facts={facts}
+        earlierVersionNumber={screen.earlierVersionNumber}
+        clock={clock}
+        editRoute={PipelineViewModel.editRoute}
+        boardArtifactsPanelIsOpen={pipelineReturn?.boardArtifactsPanelIsOpen === true}
+      />
+    );
   }
-  if (screen.screen === 'edit') return <PipelineEditMode facts={facts} clock={clock} />;
+  if (screen.screen === 'edit') return <PipelineEditMode facts={facts} clock={clock} pipelineReturn={pipelineReturn} />;
   if (screen.screen === 'setup-step' && screen.step === 'design' && setup !== null) {
     return (
       <DesignStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />
@@ -263,6 +274,7 @@ export function PipelineView({
         <PipelinePreferencesContext.Provider value={boardStore}>
           <ScreenContent
             facts={facts}
+            route={route}
             screen={screen}
             followTranscript={followTranscript}
             clock={clock}

@@ -1217,3 +1217,27 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 .board-pipeline-storage-foot,
 .board-pipeline-storage-question { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-3); }
 .board-pipeline-storage-question-words { display: flex; flex-direction: column; gap: 2px; margin-right: auto; }
+
+/* The Gates panel's matrix: the heads, each cell's time over its note, the totals; a lone dash where a gate does not run, in --ink-4. */
+.board-pipeline-gates-heads,
+.board-pipeline-gates-totals {
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 72px); gap: 8px; margin: 0; padding: 4px 0; font-size: var(--fs-small); color: var(--ink-muted);
+}
+.board-pipeline-gates-heads::before { content: ""; }
+.board-pipeline-gates-totals { border-top: 1px solid var(--line); font-weight: 600; color: var(--ink); }
+.board-pipeline-gates-cell { display: inline-flex; flex-direction: column; min-width: 72px; font-size: var(--fs-small); color: var(--ink-4); text-align: right; }
+.board-pipeline-gates-cell[data-placed] { color: var(--ink); }
+.board-pipeline-gates-cell-time { font-variant-numeric: tabular-nums; color: var(--ink); }
+.board-pipeline-gates-cell-note { color: var(--ink-muted); }
+
+/* A placed gate in a gate step's dialog: its name, its command, its time here at the right, the pencil and the remove. */
+.board-pipeline-gate-placed { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.board-pipeline-gate-placed-name { font: 600 var(--fs-body)/1.3 var(--font-mono); color: var(--ink); }
+.board-pipeline-gate-placed-command { overflow: hidden; min-width: 0; color: var(--ink-muted); font: var(--fs-small)/1.3 var(--font-mono); white-space: nowrap; text-overflow: ellipsis; }
+.board-pipeline-gate-placed-time { margin-left: auto; font-size: var(--fs-small); color: var(--ink-muted); white-space: nowrap; }
+
+/* "Runs in" of a gate's dialog: each phase with its link, on one line. */
+.board-pipeline-gate-runs-in { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+
+/* A closed Board artifacts row: its source tag or its "Used by" line, then "Open" at the right. */
+.board-pipeline-board-artifacts-end { display: inline-flex; align-items: center; gap: var(--sp-2); }

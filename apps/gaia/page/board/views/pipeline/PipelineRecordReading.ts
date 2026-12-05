@@ -11,6 +11,7 @@ import {
   useState
 } from 'react';
 
+import type { BoardArtifactsReadingDocument } from '../../../@types/board/BoardArtifactsDocuments.ts';
 import type {
   BoardAgentStepKeyDocument,
   BoardApprovalStepKeyDocument,
@@ -25,6 +26,7 @@ import type { GaiaArtifactStoragesDocument }             from '../../../@types/b
 import { PipelineRecordClient, type PipelineRecordRead } from '../../api/PipelineRecordClient.ts';
 import { useBoardClock }                                 from '../../shared/BoardClock.ts';
 import { BoardTrackerContext }                           from '../../shared/routing/BoardRouteLinks.ts';
+import type { PaintedGateDialogs }                       from './dialogs/gates/GateEditing.tsx';
 
 /** Reads a tracker's pipeline record; a DOM spec hands its own relay. */
 export type PipelineRecordReader = (trackerId: string) => PipelineRecordClient;
@@ -54,15 +56,23 @@ export interface PaintedPipelineScreen {
     | { readonly kind: 'edit'; readonly hookId: BoardHookIdDocument; readonly changesTheCode?: boolean }
     | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument; readonly workDoneBy?: 'agent' | 'script' | 'you' };
   /** An approval's dialog is open, with the menu of one of its lists open where asked. */
-  readonly approvalDialog?: { readonly stepKey: BoardApprovalStepKeyDocument; readonly menuIsOpen?: 'mustSignOff' | 'alsoSee' };
+  readonly approvalDialog?:      { readonly stepKey: BoardApprovalStepKeyDocument; readonly menuIsOpen?: 'mustSignOff' | 'alsoSee' };
   /** An agent step's dialog is open: with the menu of "Add context" open, a bound typed, or a Delivers entry renamed, where asked. */
-  readonly stepDialog?:     PaintedStepDialog;
+  readonly stepDialog?:          PaintedStepDialog;
   /** A hook is lifted, by the pointer or the keyboard, over the hook point it would land at. */
-  readonly hookMove?:       { readonly hookId: BoardHookIdDocument; readonly by: 'pointer' | 'keyboard'; readonly toHookPoint: BoardHookPointNameDocument };
+  readonly hookMove?:            { readonly hookId: BoardHookIdDocument; readonly by: 'pointer' | 'keyboard'; readonly toHookPoint: BoardHookPointNameDocument };
   /** The forge refused a move: the hook it returned to, where it was dropped and the forge's sentence. */
-  readonly refusedMove?:    { readonly hookId: BoardHookIdDocument; readonly toHookPoint: BoardHookPointNameDocument; readonly refusal: string };
+  readonly refusedMove?:         { readonly hookId: BoardHookIdDocument; readonly toHookPoint: BoardHookPointNameDocument; readonly refusal: string };
   /** The forge refused "Update pipeline" at a row. */
-  readonly updateRefusal?:  { readonly refusal: string; readonly place: BoardPipelineDraftRefusalPlaceDocument };
+  readonly updateRefusal?:       { readonly refusal: string; readonly place: BoardPipelineDraftRefusalPlaceDocument };
+  /** A gate step's dialog, or a gate's or prepare step's, open at mount. */
+  readonly gateDialogs?:         PaintedGateDialogs;
+  /** The Gates panel is open, with this row open in it. */
+  readonly gatesPanel?:          { readonly openRowId: string | null };
+  /** The Board artifacts panel is open, with this row open in it. */
+  readonly boardArtifactsPanel?: { readonly openRowId: string | null };
+  /** The board artifacts as read. */
+  readonly boardArtifacts?:      BoardArtifactsReadingDocument;
 }
 
 /** An agent step's dialog as a painted screen draws it at mount. */

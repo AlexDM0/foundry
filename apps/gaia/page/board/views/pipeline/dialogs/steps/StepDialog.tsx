@@ -13,22 +13,25 @@ import type {
   BoardPipelineRecordDefinitionDocument
 } from '../../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import {
+  Button,
   Checkbox,
   ChoiceInput,
   ChoiceOption,
   NumberStepper,
+  Tag,
   Text,
   TextField,
   Toggletip,
   View
 } from '../../../../../lib/design-system/DesignSystemInterface.ts';
-import type { PaintedStepDialog } from '../../PipelineRecordReading.ts';
-import { MODEL_WORDS }            from '../../constants/ModelWords.ts';
-import { ArtifactListControl }    from '../../parts/ArtifactListControl.tsx';
-import { DeliversField }          from '../../parts/DeliversField.tsx';
-import { PipelineDialogFrame }    from '../../parts/PipelineDialogFrame.tsx';
-import { ADDED_BY_DEFAULT }       from '../HookDialogModel.ts';
-import { ModelEffortFields }      from '../ModelEffortFields.tsx';
+import type { PaintedStepDialog }                          from '../../PipelineRecordReading.ts';
+import { MODEL_WORDS }                                     from '../../constants/ModelWords.ts';
+import { BoardArtifactsPanelModel, type StepInstructions } from '../../panels/board-artifacts/BoardArtifactsPanelModel.ts';
+import { ArtifactListControl }                             from '../../parts/ArtifactListControl.tsx';
+import { DeliversField }                                   from '../../parts/DeliversField.tsx';
+import { PipelineDialogFrame }                             from '../../parts/PipelineDialogFrame.tsx';
+import { ADDED_BY_DEFAULT }                                from '../HookDialogModel.ts';
+import { ModelEffortFields }                               from '../ModelEffortFields.tsx';
 import {
   MANY_TURNS,
   type StepFieldRefusal,
@@ -43,13 +46,69 @@ export type StepEditAnswer =
   | { readonly verdict: 'refused'; readonly refusal: string; readonly field: string | null }
   | { readonly verdict: 'not-sent' };
 
+/** What the row "Instructions" does: each action hands the edit Save would send, which the dialog keeps as it is left. */
+export interface StepInstructionsActions {
+  /** The step's instructions as read; `null` while they are read. */
+  readonly instructions:    StepInstructions | null;
+  readonly onOpen:          (unsavedEdit: BoardPipelineDraftEditDocument) => void;
+  readonly onCopyAndChange: (unsavedEdit: BoardPipelineDraftEditDocument) => void;
+  readonly onBackToDefault: () => void;
+}
+
 export interface StepDialogProps {
-  readonly stepKey:    BoardAgentStepKeyDocument;
-  readonly definition: BoardPipelineRecordDefinitionDocument;
-  readonly choices:    BoardPipelineChoicesDocument;
-  readonly onSend:     (edit: BoardPipelineDraftEditDocument) => Promise<StepEditAnswer>;
-  readonly onClose:    () => void;
-  readonly painted?:   PaintedStepDialog;
+  readonly stepKey:              BoardAgentStepKeyDocument;
+  readonly definition:           BoardPipelineRecordDefinitionDocument;
+  readonly choices:              BoardPipelineChoicesDocument;
+  readonly onSend:               (edit: BoardPipelineDraftEditDocument) => Promise<StepEditAnswer>;
+  readonly onClose:              () => void;
+  readonly painted?:             PaintedStepDialog;
+  readonly instructionsActions?: StepInstructionsActions;
+  /** The form a dialog left for the editor held, as it opens again; else the step as defined. */
+  readonly formAtMount?:         StepForm;
+}
+
+interface InstructionsRowProps {
+  readonly name:    string;
+  readonly actions: StepInstructionsActions;
+  readonly editOf:  () => BoardPipelineDraftEditDocument;
+}
+
+/** "Builder instructions", its source tag, the source's link, and "Open"; the names carry the step for assistive technology. */
+function InstructionsRow({ name, actions, editOf }: InstructionsRowProps) {
+  const { instructions } = actions;
+  const lowerName = name.trim().toLowerCase();
+  return (
+    <div className="board-pipeline-hook-dialog-instructions">
+      <span className="board-pipeline-hook-dialog-instructions-name">{`${name.trim()} instructions`}</span>
+      {instructions === null
+        ? <Text typeRole="small" muted>Reading the instructions…</Text>
+        : (
+          <>
+            <Tag tone="neutral" text={instructions.sourceText} />
+            {instructions.source === 'board-copy'
+              ? (
+                <Button
+                  label="Back to forge's default"
+                  accessibleName={`Back to forge's default ${lowerName} instructions`}
+                  compact
+                  emphasis="ghost"
+                  onPress={actions.onBackToDefault}
+                />
+              )
+              : (
+                <Button
+                  label="Copy and change"
+                  accessibleName={`Copy and change the ${lowerName} instructions`}
+                  compact
+                  emphasis="ghost"
+                  onPress={() => actions.onCopyAndChange(editOf())}
+                />
+              )}
+            <Button label="Open" accessibleName={`Open ${lowerName} instructions`} compact emphasis="ghost" onPress={() => actions.onOpen(editOf())} />
+          </>
+        )}
+    </div>
+  );
 }
 
 const ABOUT_FILE_NAMES = 'The file it writes; * matches any characters, as in notes-*.md.';
@@ -103,9 +162,9 @@ function HowThePlanIsMade({ way, onChoose }: { readonly way: BoardHowThePlanIsMa
 }
 
 export function StepDialog({
-  stepKey, definition, choices, onSend, onClose, painted
+  stepKey, definition, choices, onSend, onClose, painted, instructionsActions, formAtMount
 }: StepDialogProps) {
-  const [form, setForm] = useState<StepForm>(() => StepDialogModel.paintedFormOf(StepDialogModel.formOf(stepKey, definition), painted));
+  const [form, setForm] = useState<StepForm>(() => StepDialogModel.paintedFormOf(formAtMount ?? StepDialogModel.formOf(stepKey, definition), painted));
   const [forgeRefusal, setForgeRefusal] = useState<StepFieldRefusal | null>(null);
   const [isSending, setIsSending] = useState(false);
   const nameRefusalId = useId();
@@ -200,6 +259,13 @@ export function StepDialog({
           )
           : <Field label="Model and effort"><Text>{`${MODEL_WORDS[form.model]} · ${form.effort}`}</Text></Field>}
         <FieldRefusal refusal={refusalAt('work')} />
+        {instructionsActions === undefined
+          ? null
+          : (
+            <Field label="Instructions">
+              <InstructionsRow name={form.name} actions={instructionsActions} editOf={() => StepDialogModel.editOf(stepKey, form)} />
+            </Field>
+          )}
         <Field label="Context">
           <ArtifactListControl
             label="Context"
@@ -239,8 +305,7 @@ export function StepDialog({
           onAdd={() => change('delivers', { delivers: [...form.delivers, { fileName: '', expects: 'exactly-one' }] })}
           onAddNamed={(fileName) => change('delivers', { delivers: [...form.delivers, { fileName, expects: 'exactly-one' }] })}
           onRemove={(index) => change('delivers', { delivers: form.delivers.filter((_file, i) => i !== index) })}
-          namedButMissing={[]}
-          listedButUnnamed={[]}
+          {...BoardArtifactsPanelModel.deliveryLinesOf(instructionsActions?.instructions?.deliveredNames ?? null, form.delivers.map((file) => file.fileName))}
           aboutFileNames={ABOUT_FILE_NAMES}
         />
         {forgeRefusal?.field === 'delivers' && forgeRefusal.index === null ? <FieldRefusal refusal={forgeRefusal.text} /> : null}

@@ -97,20 +97,20 @@ describe('edit mode', () => {
     expect(client.draftReadCount()).toBe(0);
   });
 
-  test('Ticket and Merge carry segmented controls, Review its switch, and Build none', async () => {
+  test('Ticket and Merge carry segmented controls, Review its switch, and Build only its gate step\'s', async () => {
     await renderEditMode(pipelineBoardStateOf('view-mode'));
     const ticketRoute = within(screen.getByRole('region', { name: 'Ticket' })).getByRole('group', { name: 'How a ticket starts' });
     expect(within(ticketRoute).getByRole('button', { name: 'Spec, then plan' }).getAttribute('aria-pressed')).toBe('true');
     const merge = within(screen.getByRole('region', { name: 'Merge' })).getByRole('group', { name: 'Who approves the merge' });
     expect(within(merge).getByRole('button', { name: 'You approve the code' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('switch', { name: 'Run the review phase' }).getAttribute('aria-checked')).toBe('true');
-    expect(within(screen.getByRole('region', { name: 'Build' })).queryAllByRole('switch')).toEqual([]);
+    expect(within(screen.getByRole('region', { name: 'Build' })).getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual(['Run build gates']);
   });
 
-  test('only the approvals that can be switched off have a switch; a step, an approval and a hook offer a pencil, only a hook a drag handle', async () => {
+  test('only the approvals and the gate steps that can be switched off have a switch; each row with a setting offers a pencil, only a hook a drag handle', async () => {
     await renderEditMode(pipelineBoardStateOf('view-mode'));
     expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual([
-      'Ask for approval of the spec', 'Ask for approval of the plan and test criteria', 'Run the review phase',
+      'Ask for approval of the spec', 'Ask for approval of the plan and test criteria', 'Run build gates', 'Run the review phase', 'Run review gates', 'Run merge gates',
     ]);
     expect(screen.getAllByRole('button', { name: /^Edit / }).map((button) => button.getAttribute('aria-label'))).toEqual([
       'Edit Spec',
@@ -119,12 +119,15 @@ describe('edit mode', () => {
       'Edit Test criteria',
       'Edit Approve the plan and test criteria',
       'Edit Builder',
+      'Edit Build gates',
       'Edit Architecture check',
       'Edit Post to #storefront',
+      'Edit Review gates',
       'Edit Reviewer',
       'Edit Re-review',
       'Edit Approve the code',
       'Edit Staging smoke',
+      'Edit Airlock merge',
       'Edit Changelog note',
     ]);
     expect(screen.getAllByRole('button', { name: /^Move / }).map((button) => button.getAttribute('aria-label'))).toEqual([
@@ -301,7 +304,9 @@ describe('edit mode', () => {
     await renderEditMode(pipelineBoardStateOf('edit-mode-new-board'));
     expect(screen.getByText('Draft · from version 1')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Single ticket' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual(['Ask for approval of the ticket', 'Run the review phase']);
+    expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual([
+      'Ask for approval of the ticket', 'Run build gates', 'Run the review phase', 'Run review gates', 'Run merge gates',
+    ]);
   });
 });
 

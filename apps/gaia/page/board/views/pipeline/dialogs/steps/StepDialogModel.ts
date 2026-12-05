@@ -161,6 +161,28 @@ function formOf(stepKey: BoardAgentStepKeyDocument, definition: BoardPipelineRec
   }
 }
 
+type AgentStepSave = Extract<BoardPipelineDraftEditDocument, { readonly kind: 'save-agent-step' }>;
+
+/** The form a dialog left for the editor of its instructions held: the edit its Save would have sent, else the step as defined. */
+function formOfLeftEdit(stepKey: BoardAgentStepKeyDocument, definition: BoardPipelineRecordDefinitionDocument, unsavedEdit: Readonly<Record<string, unknown>>): StepForm {
+  const form = formOf(stepKey, definition);
+  if (unsavedEdit['kind'] !== 'save-agent-step' || unsavedEdit['stepKey'] !== stepKey) return form;
+  // The forge kept the edit this dialog sent as it left, so it has the shape of a Save of this step.
+  const left = unsavedEdit as unknown as AgentStepSave;
+  return {
+    ...form,
+    name:       left.name,
+    ...(left.context === null ? {} : { context: left.context }),
+    ...(left.delivers === null ? {} : { delivers: left.delivers.map(HookDialogModel.deliveredFileOf) }),
+    ...(left.model === null ? {} : { model: left.model }),
+    ...(left.effort === null ? {} : { effort: left.effort }),
+    ...(left.thresholdLines === null ? {} : { thresholdLines: left.thresholdLines }),
+    ...(left.howThePlanIsMade === null ? {} : { howThePlanIsMade: left.howThePlanIsMade }),
+    ...(left.readsTheCode === null ? {} : { readsTheCode: left.readsTheCode }),
+    boundTurns: left.turnsUntilFirstDelivery ?? left.boundTurns ?? form.boundTurns,
+  };
+}
+
 /** The one edit Save sends: every field the step holds, and `null` for each it does not. */
 function editOf(stepKey: BoardAgentStepKeyDocument, form: StepForm): BoardPipelineDraftEditDocument {
   const stepShape = shapeOf(stepKey);
@@ -226,6 +248,7 @@ export const StepDialogModel = Object.freeze({
   isAgentStepKey,
   shapeOf,
   formOf,
+  formOfLeftEdit,
   paintedFormOf,
   editOf,
   localRefusalsOf,

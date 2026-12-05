@@ -7,6 +7,7 @@ import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/P
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
 import type {
   BoardCodeApproverDocument,
+  BoardLeftDialogOriginDocument,
   BoardPipelineDraftDocument,
   BoardPipelineDraftEditDocument,
   BoardPipelineDraftRefusalPlaceDocument,
@@ -150,6 +151,18 @@ const UPDATE_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRAC
 
 const DISCARD_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-discard' };
 
+/** A dialog left for a board document's editor, with the edit its primary would send; no change of the draft. */
+function dialogLeaveCommandOf(dialog: BoardLeftDialogOriginDocument, unsavedEdit: BoardPipelineDraftEditDocument): BoardCommandDocument {
+  return {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-dialog-leave', dialog, unsavedEdit,
+  };
+}
+
+/** A left dialog saved, cancelled or closed once it was opened again. */
+function dialogDropCommandOf(dialog: BoardLeftDialogOriginDocument): BoardCommandDocument {
+  return { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-dialog-drop', dialog };
+}
+
 /** The name of the row a refusal falls at, as the pipeline shows it: a step's or a hook's; `null` for any other place. */
 function rowNameOf(place: BoardPipelineDraftRefusalPlaceDocument, definition: BoardPipelineRecordDefinitionDocument): string | null {
   const { row } = place;
@@ -181,6 +194,8 @@ export const EditModeModel = Object.freeze({
   discardQuestionOf,
   approvalSwitchOf,
   editCommandOf,
+  dialogLeaveCommandOf,
+  dialogDropCommandOf,
   updateCommand:  UPDATE_COMMAND,
   discardCommand: DISCARD_COMMAND,
 });

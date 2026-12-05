@@ -96,14 +96,14 @@ function factsOf(facts: readonly GatesPanelFact[]): Fact[] {
 /** A cell's words for assistive technology, and the time over the note drawn for the eye. */
 function Cell({ cell }: { readonly cell: GatesPanelCell }) {
   return (
-    <span data-gates-panel-cell={cell.column} data-placed={cell.isPlaced ? '' : undefined}>
+    <span className="board-pipeline-gates-cell" data-gates-panel-cell={cell.column} data-placed={cell.isPlaced ? '' : undefined}>
       <span className="board-pipeline-visually-hidden">{cell.accessibleText}</span>
       <span aria-hidden="true">
         {cell.isPlaced
           ? (
             <>
-              <span>{cell.timeText}</span>
-              <span>{cell.noteText}</span>
+              <span className="board-pipeline-gates-cell-time">{cell.timeText}</span>
+              <span className="board-pipeline-gates-cell-note">{cell.noteText}</span>
             </>
           )
           : '–'}
@@ -191,7 +191,7 @@ export function GatesPanel({
           />
           {editing === undefined ? null : <Button label="Add a prepare step" emphasis="ghost" compact onPress={editing.onAddPrepareStep} />}
           <section aria-label="Where each gate runs">
-            <span aria-hidden="true" data-gates-panel-heads="">
+            <span className="board-pipeline-gates-heads" aria-hidden="true" data-gates-panel-heads="">
               {GATES_PANEL_COLUMNS.map((column) => <span key={column.column}>{column.heading}</span>)}
             </span>
             <DisclosureList
@@ -199,10 +199,10 @@ export function GatesPanel({
               openRowId={openRowId}
               onOpenRow={setOpenRowId}
             />
-            <p data-gates-panel-totals="">
+            <p className="board-pipeline-gates-totals" data-gates-panel-totals="">
               <span>All gates</span>
               {view.totals.map((total) => (
-                <span key={total.column} data-gates-panel-cell={total.column}>
+                <span key={total.column} className="board-pipeline-gates-cell" data-gates-panel-cell={total.column} data-placed="">
                   <span className="board-pipeline-visually-hidden">{total.accessibleText}</span>
                   <span aria-hidden="true">{total.text}</span>
                 </span>

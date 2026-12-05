@@ -3,12 +3,13 @@
  * four phases, the footer with the note of the applied version and its draft, "More for this pipeline" and the button that opens edit
  * mode, and the Artifacts panel, whose names fold a step's Details open.
  */
-import { useEffect, useState }               from 'react';
-import type { BoardPipelineVersionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { ActionBar, Button, Text }           from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { useEffect, useState }                                          from 'react';
+import type { BoardAgentStepKeyDocument, BoardPipelineVersionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { ActionBar, Button, Text }                                      from '../../../../lib/design-system/DesignSystemInterface.ts';
 
 import type { BoardRoute }         from '../../../../shared/BoardRouter.ts';
 import type { BoardClock }         from '../../../shared/BoardClock.ts';
+import { BoardDocumentRoute }      from '../../../shared/routing/BoardDocumentRoute.ts';
 import { useBoardNavigation }      from '../../../shared/routing/BoardRouteLinks.ts';
 import { TimeUtil }                from '../../../utils/TimeUtil.ts';
 import { MoreForThisPipelineMenu } from '../MoreForThisPipelineMenu.tsx';
@@ -19,23 +20,30 @@ import {
   useVersionsReading,
   type RecordReading
 } from '../PipelineRecordReading.ts';
-import type { PipelineViewFacts }                                  from '../PipelineViewModel.ts';
-import { ArtifactsPanel, ArtifactsPanelButton, useArtifactsPanel } from '../panels/ArtifactsPanel.tsx';
-import { EarlierVersionStrip }                                     from './EarlierVersionStrip.tsx';
-import { ViewModeModel, type StampSurroundings }                   from './ViewModeModel.ts';
-import { ViewModePhases }                                          from './ViewModePhases.tsx';
+import type { PipelineViewFacts }                          from '../PipelineViewModel.ts';
+import { GatesPanel }                                      from '../gates/GatesPanel.tsx';
+import { ArtifactsPanel }                                  from '../panels/ArtifactsPanel.tsx';
+import { PipelineSidePanelButtons, usePipelineSidePanels } from '../panels/PipelineSidePanels.tsx';
+import { BoardArtifactsPanel }                             from '../panels/board-artifacts/BoardArtifactsPanel.tsx';
+import { BoardArtifactsPanelModel }                        from '../panels/board-artifacts/BoardArtifactsPanelModel.ts';
+import { useBoardArtifacts }                               from '../panels/board-artifacts/BoardArtifactsReading.ts';
+import { EarlierVersionStrip }                             from './EarlierVersionStrip.tsx';
+import { ViewModeModel, type StampSurroundings }           from './ViewModeModel.ts';
+import { ViewModePhases }                                  from './ViewModePhases.tsx';
 
 const PAGE_TITLE = 'Your pipeline';
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 
 export interface PipelineViewModeProps {
-  readonly facts:                PipelineViewFacts;
+  readonly facts:                     PipelineViewFacts;
   /** The earlier version the route opens; `null` for the applied one. */
-  readonly earlierVersionNumber: number | null;
-  readonly clock:                BoardClock;
+  readonly earlierVersionNumber:      number | null;
+  readonly clock:                     BoardClock;
   /** Where "Edit pipeline" and "Continue editing" lead: edit mode, on a copy of the applied version or on the draft. */
-  readonly editRoute:            BoardRoute;
+  readonly editRoute:                 BoardRoute;
+  /** The Board artifacts panel opens at mount, as the editor of a board document leads back to it. */
+  readonly boardArtifactsPanelIsOpen: boolean;
 }
 
 /** The moment the footer's "applied …" is said against: read again on each new board and each minute, so "just now" ages. */
@@ -68,15 +76,17 @@ function useEarlierVersion(versionNumber: number | null): RecordReading<BoardPip
 }
 
 interface ReadableViewModeProps {
-  readonly applied:              BoardPipelineVersionDocument;
-  readonly draftChangeCount:     number;
-  readonly earlierVersionNumber: number | null;
-  readonly surroundings:         StampSurroundings;
-  readonly editRoute:            BoardRoute;
+  readonly facts:                     PipelineViewFacts;
+  readonly boardArtifactsPanelIsOpen: boolean;
+  readonly applied:                   BoardPipelineVersionDocument;
+  readonly draftChangeCount:          number;
+  readonly earlierVersionNumber:      number | null;
+  readonly surroundings:              StampSurroundings;
+  readonly editRoute:                 BoardRoute;
 }
 
 function ReadableViewMode({
-  applied, draftChangeCount, earlierVersionNumber, surroundings, editRoute
+  facts, boardArtifactsPanelIsOpen, applied, draftChangeCount, earlierVersionNumber, surroundings, editRoute
 }: ReadableViewModeProps) {
   const navigateTo = useBoardNavigation();
   const painted = usePaintedPipelineScreen();
@@ -86,8 +96,20 @@ function ReadableViewMode({
   const earlier = useEarlierVersion(earlierNumber);
   const earlierVersion = earlier.state === 'read' && typeof earlier.reading !== 'string' ? earlier.reading : null;
   const shownDefinition = earlierNumber === null ? applied.definition : earlierVersion?.definition ?? null;
-  const artifactsPanel = useArtifactsPanel();
+  const panels = usePipelineSidePanels(boardArtifactsPanelIsOpen ? 'board-artifacts' : null);
+  const artifactsPanel = panels.artifacts;
   const [shownRow, setShownRow] = useState<ShownPipelineRow | null>(null);
+  // An earlier version's documents are read from its commits, not the panel's main line, so only the applied version reads them.
+  const boardArtifacts = useBoardArtifacts(earlierNumber === null ? String(applied.versionNumber) : null);
+  const figureSources = { statistics: facts.pipeline.record.gateStatistics, profileRuns: facts.pipeline.profileRuns, inSetup: false };
+  const readings = {
+    figureSources,
+    instructionsTextOf: (stepKey: BoardAgentStepKeyDocument) => (
+      earlierNumber === null && boardArtifacts.state === 'read' && boardArtifacts.reading.readingVerdict === 'readable'
+        ? BoardArtifactsPanelModel.stepInstructionsOf(boardArtifacts.reading.artifacts, 'view', stepKey)?.sourceText ?? null
+        : null
+    ),
+  };
   const footer = earlierNumber === null
     ? (
       <ActionBar
@@ -107,7 +129,7 @@ function ReadableViewMode({
       <div className="board-pipeline-view-main">
         <div className="board-pipeline-view-head">
           <Text typeRole="display" element="h2">{PAGE_TITLE}</Text>
-          {shownDefinition === null ? null : <ArtifactsPanelButton panel={artifactsPanel} />}
+          {shownDefinition === null ? null : <PipelineSidePanelButtons panels={panels} />}
         </div>
         {earlierNumber === null
           ? null
@@ -130,7 +152,7 @@ function ReadableViewMode({
           )}
         {shownDefinition === null
           ? null
-          : <ViewModePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition)} shownRow={shownRow} />}
+          : <ViewModePhases key={`phases-${String(earlierNumber ?? 'applied')}`} phases={ViewModeModel.phasesOf(shownDefinition, readings)} shownRow={shownRow} />}
       </div>
       <div className="board-pipeline-view-footer">{footer}</div>
       {artifactsPanel.state === 'closed' || shownDefinition === null
@@ -142,13 +164,42 @@ function ReadableViewMode({
             onShowRow={(rowKey) => setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 })}
           />
         )}
+      {panels['board-artifacts'].state === 'closed' || shownDefinition === null
+        ? null
+        : (
+          <BoardArtifactsPanel
+            reading={boardArtifacts}
+            definition={shownDefinition}
+            mode="view"
+            panel={panels['board-artifacts']}
+            onOpen={(document) => navigateTo(BoardDocumentRoute.editorRouteOf({
+              document, mode: 'view', origin: { kind: 'board-artifacts' }, comparesTheDefaults: false, earlierCommit: null,
+            }))}
+          />
+        )}
+      {panels.gates.state === 'closed' || shownDefinition === null
+        ? null
+        : (
+          <GatesPanel
+            sources={{
+              definition:      shownDefinition,
+              statistics:      facts.pipeline.record.gateStatistics,
+              prepareStepsRun: facts.pipeline.record.prepareStepsRun,
+              profileRuns:     facts.pipeline.profileRuns,
+              stepRunTimes:    facts.pipeline.stepRunTimes,
+              inSetup:         false,
+            }}
+            panel={panels.gates}
+            {...(painted.gatesPanel === undefined ? {} : { openRowIdAtMount: painted.gatesPanel.openRowId })}
+          />
+        )}
     </>
   );
 }
 
 /** View mode is picked only for a readable applied version; an unreadable one is set up again. */
 export function PipelineViewMode({
-  facts, earlierVersionNumber, clock, editRoute
+  facts, earlierVersionNumber, clock, editRoute, boardArtifactsPanelIsOpen
 }: PipelineViewModeProps) {
   const now = useViewModeNow(clock, facts.pipeline);
   const { appliedVersion, draft } = facts.pipeline.record;
@@ -157,6 +208,8 @@ export function PipelineViewMode({
   return (
     <div className="board-pipeline-view">
       <ReadableViewMode
+        facts={facts}
+        boardArtifactsPanelIsOpen={boardArtifactsPanelIsOpen}
         applied={appliedVersion.version}
         draftChangeCount={ViewModeModel.draftChangeCountOf(draft)}
         earlierVersionNumber={earlierVersionNumber}

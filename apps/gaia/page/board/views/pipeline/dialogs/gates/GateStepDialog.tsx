@@ -72,12 +72,10 @@ interface PlacedGateProps {
 
 function PlacedGate({ row, onEditGate, onRemove }: PlacedGateProps) {
   return (
-    <span className="board-pipeline-list-control-entry">
-      <span className="board-pipeline-list-control-file">
-        <span className="board-pipeline-list-control-chip">{row.name}</span>
-        <code className="board-pipeline-gate-command">{row.command}</code>
-        <Text typeRole="small" muted>{`Typical time here: ${row.timeText}`}</Text>
-      </span>
+    <span className="board-pipeline-gate-placed">
+      <span className="board-pipeline-gate-placed-name">{row.name}</span>
+      <code className="board-pipeline-gate-placed-command">{row.command}</code>
+      <span className="board-pipeline-gate-placed-time">{`Typical time here: ${row.timeText}`}</span>
       <IconButton drawing={PENCIL} accessibleName={`Edit gate ${row.name}`} onPress={onEditGate} />
       <IconButton glyph="close" accessibleName={`Remove ${row.name} from this step`} onPress={onRemove} />
     </span>

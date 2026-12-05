@@ -9,7 +9,9 @@ import type {
   BoardApprovalListsDocument,
   BoardApprovalStepDocument,
   BoardContextEntryDocument,
+  BoardAgentStepKeyDocument,
   BoardDeliversEntryDocument,
+  BoardGateFailureActionDocument,
   BoardGateIdDocument,
   BoardHookDocument,
   BoardHookIdDocument,
@@ -31,6 +33,7 @@ import { HookPointNameUtil }                                               from 
 import { TimeUtil, type TimestampSlices }                                  from '../../../utils/TimeUtil.ts';
 import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES }                from '../constants/ArtifactFileNames.ts';
 import { MODEL_WORDS }                                                     from '../constants/ModelWords.ts';
+import { GateFiguresModel, type GateFigureSources }                        from '../gates/GateFiguresModel.ts';
 import { HookPointModel }                                                  from '../hooks/HookPointModel.ts';
 import type { PipelinePhase }                                              from '../parts/PhaseArea.tsx';
 import type { PipelineRowKind }                                            from '../parts/PipelineRow.tsx';
@@ -129,8 +132,16 @@ interface AgentStepSettings {
 }
 
 interface GateStepSettings {
-  readonly name:          string;
-  readonly placedGateIds: readonly BoardGateIdDocument[];
+  readonly name:           string;
+  readonly placedGateIds:  readonly BoardGateIdDocument[];
+  readonly whenAGateFails: BoardGateFailureActionDocument;
+}
+
+/** What a row's Details read beside the definition: each gate's figure, and the words of each agent step's instructions. */
+export interface ViewReadings {
+  readonly figureSources?:      GateFigureSources;
+  /** "Forge's default", "Your copy": the source of a step's instructions, `null` while it is not read. */
+  readonly instructionsTextOf?: (stepKey: BoardAgentStepKeyDocument) => string | null;
 }
 
 /** A row before its Details name is known; `phase` tells a repeated name apart. */
@@ -193,7 +204,7 @@ function boundTextOf(step: AgentStepSettings): string {
 }
 
 /** Every setting of an agent step's dialog, read only: an empty Delivers is left out, and the code reads as Context's last entry. */
-function agentDetailsOf(step: AgentStepSettings): ViewRowDetail[] {
+function agentDetailsOf(step: AgentStepSettings, instructionsText: string | null): ViewRowDetail[] {
   const codeWords = step.readsTheCode === true ? { afterWords: 'A snapshot of the code' } : {};
   const context: ViewRowDetail = {
     label: 'Context',
@@ -204,12 +215,14 @@ function agentDetailsOf(step: AgentStepSettings): ViewRowDetail[] {
   const delivers: ViewRowDetail[] = step.delivers.length === 0 ? [] : [{ label: 'Delivers', value: { kind: 'chips', chips: deliversChipsOf(step.delivers), emptyText: '' } }];
   const howItIsMade = step.howThePlanIsMade === undefined ? [] : [textDetail('How the plan is made', HOW_THE_PLAN_IS_MADE_WORDS[step.howThePlanIsMade])];
   const runsWhen = step.thresholdLines === undefined ? [] : [textDetail('Runs when', `A fix is over ${String(step.thresholdLines)} lines`)];
-  return [agentWorkOf(step), context, ...delivers, textDetail('Bound', boundTextOf(step)), ...howItIsMade, ...runsWhen];
+  const instructions = instructionsText === null ? [] : [textDetail('Instructions', instructionsText)];
+  return [agentWorkOf(step), ...instructions, context, ...delivers, textDetail('Bound', boundTextOf(step)), ...howItIsMade, ...runsWhen];
 }
 
-function agentRow(rowKey: string, phase: PipelinePhase, step: AgentStepSettings): PlacedRow {
+function agentRow(stepKey: BoardAgentStepKeyDocument, phase: PipelinePhase, step: AgentStepSettings, readings: ViewReadings): PlacedRow {
+  const instructionsText = readings.instructionsTextOf?.(stepKey) ?? null;
   return {
-    rowKey, phase, name: step.name, kind: 'agent', tag: null, isOff: false, details: agentDetailsOf(step),
+    rowKey: stepKey, phase, name: step.name, kind: 'agent', tag: null, isOff: false, details: agentDetailsOf(step, instructionsText),
   };
 }
 
@@ -264,20 +277,37 @@ function codeApprovalRow(definition: BoardPipelineRecordDefinitionDocument): Pla
   };
 }
 
-function gateNamesOf(definition: BoardPipelineRecordDefinitionDocument, gateIds: readonly BoardGateIdDocument[]): string[] {
-  return gateIds.flatMap((gateId) => definition.gates.filter((gate) => gate.gateId === gateId).map((gate) => gate.name));
+/** Each placed gate by its name, with its typical time where the figures are read and it has one: "lint · 9 s". */
+function placedGateChipsOf(definition: BoardPipelineRecordDefinitionDocument, gateIds: readonly BoardGateIdDocument[], readings: ViewReadings): string[] {
+  const { figureSources } = readings;
+  return gateIds.flatMap((gateId) => definition.gates.filter((gate) => gate.gateId === gateId).map((gate) => {
+    const timeText = figureSources === undefined ? null : GateFiguresModel.figureTimeTextOf(GateFiguresModel.figureOf(gate, figureSources));
+    return timeText === null ? gate.name : `${gate.name} · ${timeText}`;
+  }));
 }
 
+function whenAGateFailsTextOf(whenAGateFails: BoardGateFailureActionDocument): string {
+  if (whenAGateFails.kind === 'halts-for-you') return 'Halts for you';
+  return `Returns the work, at most ${unitsOf(whenAGateFails.atMostTimes, 'time')}`;
+}
+
+/** A gate step switched off stays in its place, muted and marked "Off", with no Details; Airlock merge is never off, its gates may be. */
 function gateStepRow(
   rowKey: string,
   phase: PipelinePhase,
-  step: GateStepSettings,
+  step: GateStepSettings & { readonly enabled?: boolean; readonly runMergeGates?: boolean },
   definition: BoardPipelineRecordDefinitionDocument,
+  readings: ViewReadings,
   laterDetails: readonly ViewRowDetail[] = [],
 ): PlacedRow {
-  const gates: ViewRowDetail = { label: 'Gates', value: { kind: 'chips', chips: gateNamesOf(definition, step.placedGateIds), emptyText: 'None placed' } };
+  const isOff = step.enabled === false;
+  const runsNoGates = step.runMergeGates === false;
+  const gates: ViewRowDetail = runsNoGates
+    ? textDetail('Gates, typical time', 'Runs no merge gates')
+    : { label: 'Gates, typical time', value: { kind: 'chips', chips: placedGateChipsOf(definition, step.placedGateIds, readings), emptyText: 'No gate placed' } };
+  const failure = runsNoGates ? [] : [textDetail('When a gate fails', whenAGateFailsTextOf(step.whenAGateFails))];
   return {
-    rowKey, phase, name: step.name, kind: 'hephaestus', tag: null, isOff: false, details: [BY_HEPHAESTUS, gates, ...laterDetails],
+    rowKey, phase, name: step.name, kind: 'hephaestus', tag: isOff ? OFF_WORD : null, isOff, details: isOff ? [] : [BY_HEPHAESTUS, gates, ...failure, ...laterDetails],
   };
 }
 
@@ -287,41 +317,41 @@ function fixedRow(rowKey: string, phase: PipelinePhase, name: string, kind: Pipe
   };
 }
 
-function ticketRowsOf({ ticketPhase }: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+function ticketRowsOf({ ticketPhase }: BoardPipelineRecordDefinitionDocument, readings: ViewReadings): PlacedRow[] {
   if (ticketPhase.route === 'single-ticket') {
-    return [agentRow('ticket', 'ticket', ticketPhase.ticket), approvalRow('approve-the-ticket', 'ticket', ticketPhase.ticketApproval)];
+    return [agentRow('ticket', 'ticket', ticketPhase.ticket, readings), approvalRow('approve-the-ticket', 'ticket', ticketPhase.ticketApproval)];
   }
   return [
-    agentRow('spec', 'ticket', ticketPhase.spec),
+    agentRow('spec', 'ticket', ticketPhase.spec, readings),
     approvalRow('approve-the-spec', 'ticket', ticketPhase.specApproval),
-    agentRow('plan', 'ticket', ticketPhase.plan),
+    agentRow('plan', 'ticket', ticketPhase.plan, readings),
     approvalRow('approve-the-plan-and-test-criteria', 'ticket', ticketPhase.planApproval),
   ];
 }
 
-function buildRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+function buildRowsOf(definition: BoardPipelineRecordDefinitionDocument, readings: ViewReadings): PlacedRow[] {
   const { buildPhase } = definition;
   return [
-    agentRow('builder', 'build', buildPhase.builder),
+    agentRow('builder', 'build', buildPhase.builder, readings),
     fixedRow('merge-main-into-the-tree', 'build', MERGE_MAIN_INTO_THE_TREE, 'hephaestus', MERGE_MAIN_LINE),
     fixedRow('builder-fixes-the-merge', 'build', BUILDER_FIXES_THE_MERGE, 'agent', BUILDER_FIXES_THE_MERGE_LINE),
-    gateStepRow('build-gates', 'build', buildPhase.buildGates, definition),
+    gateStepRow('build-gates', 'build', buildPhase.buildGates, definition, readings),
   ];
 }
 
-function reviewRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+function reviewRowsOf(definition: BoardPipelineRecordDefinitionDocument, readings: ViewReadings): PlacedRow[] {
   const { reviewPhase } = definition;
   const { reReview } = reviewPhase;
   const thresholdLines = String(reReview.thresholdLines);
   return [
     fixedRow('merge-main-into-the-tree', 'review', MERGE_MAIN_INTO_THE_TREE, 'hephaestus', MERGE_MAIN_LINE),
-    gateStepRow('review-gates', 'review', reviewPhase.reviewGates, definition),
-    agentRow('reviewer', 'review', reviewPhase.reviewer),
-    { ...agentRow('re-review', 'review', reReview), tag: `If a fix is over ${thresholdLines} lines` },
+    gateStepRow('review-gates', 'review', reviewPhase.reviewGates, definition, readings),
+    agentRow('reviewer', 'review', reviewPhase.reviewer, readings),
+    { ...agentRow('re-review', 'review', reReview, readings), tag: `If a fix is over ${thresholdLines} lines` },
   ];
 }
 
-function mergeRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedRow[] {
+function mergeRowsOf(definition: BoardPipelineRecordDefinitionDocument, readings: ViewReadings): PlacedRow[] {
   const { mergePhase, reviewPhase } = definition;
   const { airlockMerge } = mergePhase;
   const reReviewText = reviewPhase.enabled
@@ -331,7 +361,7 @@ function mergeRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedR
   const doneOnMain: PlacedRow = {
     rowKey: 'done-on-main', phase: 'merge', name: 'Done on main', kind: null, tag: null, isOff: false, details: [],
   };
-  return [...approval, gateStepRow('airlock-merge', 'merge', airlockMerge, definition, [textDetail('Re-review after a conflict', reReviewText)]), doneOnMain];
+  return [...approval, gateStepRow('airlock-merge', 'merge', airlockMerge, definition, readings, [textDetail('Re-review after a conflict', reReviewText)]), doneOnMain];
 }
 
 /** A row's Details name: its own, or with its phase where another row on the page has the same name. */
@@ -475,9 +505,14 @@ function hookPointEntries(hookPoints: readonly BoardHookPointNameDocument[], def
 }
 
 /** The four phases of a definition in their fixed order, as view mode draws them; a phase that is off holds no row. */
-function phasesOf(definition: BoardPipelineRecordDefinitionDocument): ViewPhase[] {
+function phasesOf(definition: BoardPipelineRecordDefinitionDocument, readings: ViewReadings = {}): ViewPhase[] {
   const reviewIsOn = definition.reviewPhase.enabled;
-  const placedRows = [...ticketRowsOf(definition), ...buildRowsOf(definition), ...(reviewIsOn ? reviewRowsOf(definition) : []), ...mergeRowsOf(definition)];
+  const placedRows = [
+    ...ticketRowsOf(definition, readings),
+    ...buildRowsOf(definition, readings),
+    ...(reviewIsOn ? reviewRowsOf(definition, readings) : []),
+    ...mergeRowsOf(definition, readings),
+  ];
   const rowsOf = (phase: PipelinePhase): ViewRow[] => placedRows.filter((row) => row.phase === phase).map((row) => viewRowOf(row, placedRows));
   const ticketSetting = definition.ticketPhase.route === 'single-ticket' ? 'Single ticket' : 'Spec, then plan';
   const mergeSetting = definition.mergePhase.codeApprover === 'you-approve-the-code' ? 'You approve the code' : 'Airlock only';
