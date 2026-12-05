@@ -1,10 +1,17 @@
 /**
- * A board document's versions are the commits of its file on the main line, as `git rev-list` lists them, newest first, whoever made each.
- * Git answers from `src/testing/RecordedGit.ts`.
+ * A board document's versions are the commits of its file on the main line, as `git rev-list` lists them, newest first, whoever made each;
+ * who applied it is the version whose commit is the newest, else that commit. Git answers from `src/testing/RecordedGit.ts`.
  */
-import { afterEach, beforeEach, expect } from 'bun:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test
+} from 'bun:test';
 
 import { BOARD_CONSTITUTION_PATH }                                from '../../shared/constants/BoardDocuments.ts';
+import { pipelineVersionFixture }                                 from '../../testing/BoardFixtures.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
 import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';
@@ -43,4 +50,22 @@ testWhenGitIsRecorded('of a main line git cannot read are unreadable, never an e
   }], async () => BoardDocumentVersions.versionsOf(projectDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH));
 
   expect(reading.verdict).toBe('unreadable');
+});
+
+describe('who applied a board document', () => {
+  const version = pipelineVersionFixture({ versionNumber: 4, application: 'update-pipeline', boardDocumentsCommit: NEWER_COMMIT });
+
+  test('is the version whose "Update pipeline" commit last changed its file', () => {
+    expect(BoardDocumentVersions.applierOf([NEWER_COMMIT, OLDER_COMMIT], [pipelineVersionFixture(), version])).toEqual({
+      by: 'version', versionNumber: 4, appliedBy: 'USER', appliedAt: version.appliedAt, commit: NEWER_COMMIT,
+    });
+  });
+
+  test('is the newest commit of the file where no version made it, as a pull or a merge brings one', () => {
+    expect(BoardDocumentVersions.applierOf([OLDER_COMMIT], [version])).toEqual({ by: 'commit', commit: OLDER_COMMIT });
+  });
+
+  test('is no one for a file the main line never held', () => {
+    expect(BoardDocumentVersions.applierOf([], [version])).toEqual({ by: 'none' });
+  });
 });

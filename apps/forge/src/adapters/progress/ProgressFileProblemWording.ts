@@ -53,6 +53,7 @@ const EXPECTATION_WORDS: Readonly<Record<ProgressFieldExpectation, string>> = {
   'a-request-id':                         'a request id',
   'a-branch':                             'a branch',
   'a-path':                               'a path',
+  'a-file-name':                          'a file name of letters, digits, ., - and _',
   'a-whole-number-of-tokens':             'a whole number of tokens',
   'the-key-of-the-claim-that-started-it': 'the key of the claim that started it',
   'the-id-of-the-ticket-it-reviews':      'the id of the ticket it reviews',

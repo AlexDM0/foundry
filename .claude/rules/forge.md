@@ -54,7 +54,9 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   never rewritten. No move writes a version but through the draft, but a setup's Apply, whose draft is still the setup
   record's own; each version records who applied it and how. A session applies no version: the `gate` verbs that
   apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
-  `DraftEditPayloadSchemas.ts`).
+  `DraftEditPayloadSchemas.ts`). A `gate` verb is refused over a draft that changes a board document, which only
+  "Update pipeline" commits, and checks an agent hook's instructions as "Update pipeline" does
+  (`HookInstructionsCheck.ts`).
 - `eslint.config.js` holds one-letter names (`id-length`: only `i`, `a`, `b`) and inline magic numbers
   (`@typescript-eslint/no-magic-numbers`, its ignore list the arithmetic identities, off in specs, `testing/` and
   `constants/` folders); `architecture/LintRules.spec.ts` plants each mechanised rule's forms and exceptions.
@@ -157,8 +159,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
 - The pipeline definition's format is 10, raised for the agent steps' and the gate steps' fields; a version or a draft
   of format 9 is older and set up again. The draft's own format is 2, raised for its `boardDocumentChanges` and
-  `leftDialogs`, and a version records its `boardDocumentsCommit`; forge stores the two lists empty and the commit null
-  until the board documents are edited in the draft. Every agent step holds its Context (`context`: delivered files and
+  `leftDialogs`, and a version records its `boardDocumentsCommit`, null where it changed no board document; the draft
+  holds `updateRequest` only while "Update pipeline" waits for the board documents' commit, or was refused it. Every
+  agent step holds its Context (`context`: delivered files and
   the constitution, never a file forge keeps); Spec, Ticket and Plan their turns until the first delivery, Plan alone
   how the plan is made; the builder and the reviewers their bound in turns, the reviewers whether they read the code
   (`readsTheCode`). Build gates and Review gates hold their switch (`enabled`), Airlock merge "Run merge gates"
@@ -181,7 +184,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `meta.json` at every hook point, the notes of the reviews of the code only after Approve the code and after the merge;
   no step's or approval's list names either, and a Delivers entry that could deliver one is refused as a name forge
   delivers. A version holds each hook point's hooks; an agent hook's instructions are `forge/agents/<hookId>.md` on the
-  main line, no part of a version. Which hooks of a ticket's wait passed is read from the log, never stored: each run is
+  main line, no part of a version, and "Update pipeline" and every `gate` verb refuse an agent hook whose instructions
+  neither the draft writes nor the main line holds; removing a hook leaves its file. Which hooks of a ticket's wait
+  passed is read from the log, never stored: each run is
   a job whose `job-launched` names its `hookId` and the version of what it reads (`readsVersion`), so a hook runs once
   for each version of what it reads, and its count of returns is read from `hook-point-left` `returned`
   (`HookRunUtil.ts`). A script hook's secret is the name of a machine variable that Talos copies into the child at the
@@ -567,7 +572,13 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - The board's documents live in `forge/` at the tracker's own folder (`BOARD_DOCUMENTS_FOLDER` in
   `src/shared/constants/BoardDocuments.ts`, the program's name), the constitution as `forge/constitution.md`. Only forge
   writes them: any set of changed board documents is one commit, made by an Airlock job of kind `constitution-commit`
-  (`ConstitutionCommits.ts`), whose one caller is Apply. It is the one tracked write of the product to a tracked
+  (`ConstitutionCommits.ts`), whose callers are Apply and "Update pipeline". The constitution and an agent hook's own
+  instructions change only in the pipeline's draft (`write-board-document`, by User or by the pipeline agent beside the
+  editor, a document's first save its one change), and an update whose documents differ from the main line waits for
+  that commit, its version written with the commit as `boardDocumentsCommit` in the hold that lands it
+  (`ConstitutionCommitAirlock.ts`). Forge's default instructions are read only; a rollback changes no document; who
+  applied a document is the version whose commit last changed it, else that commit (`BoardDocumentVersions.ts`). It is
+  the one tracked write of the product to a tracked
   repository's main line outside a ticket's landing. The commit runs no gates, because it changes only those documents,
   and one that changes another path never lands. Customs V20 (`CustomsBoardDocumentsCheck.ts`) refuses a build's or a
   review's branch that, as a whole against its target, changes a path under `forge/`, whichever attempt committed it,

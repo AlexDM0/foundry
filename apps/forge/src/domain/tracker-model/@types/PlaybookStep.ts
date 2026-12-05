@@ -6,6 +6,7 @@ import type { CodeBranchReading, CodeReviewStart }                          from
 import type { DecisionKind, DecisionQuestion }                              from './Decision.ts';
 import type { TicketDocumentKind }                                          from './EditedDocument.ts';
 import type { IncidentDefaultCause, IncidentDeliveryTurn, IncidentOpening } from './Incident.ts';
+import type { DocumentAgentFile }                                           from './Job.ts';
 import type { HookId }                                                      from './Pipeline.ts';
 
 /** `hook-returns-spent`: a hook's no past its count; the ticket is parked at its hook point and keeps it. */
@@ -50,6 +51,8 @@ export type PlaybookStep =
   | { kind: 'await-machine-slot'; ticketId: string }
   // A ticket in the spec-then-plan route whose document needs its agent: a first write or a queued message.
   | { kind: 'launch-document-agent'; ticketId: string; document: TicketDocumentKind }
+  // A message queued in the session of a ticket's file that is no spec or plan, which starts a turn of the file's agent.
+  | { kind: 'launch-document-agent'; ticketId: string; document: null; agent: DocumentAgentFile }
   // A ticket whose hooks at its hook point have passed leaves it, its exit's move made in the same change; it launches at the next pass.
   | { kind: 'leave-hook-point'; ticketId: string; how: 'passed' }
   // The next hook of a waiting ticket is due: its run launches, a job whose id is the run's identity.

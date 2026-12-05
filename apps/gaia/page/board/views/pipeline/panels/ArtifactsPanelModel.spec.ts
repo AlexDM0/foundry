@@ -1,7 +1,7 @@
 /**
- * The Artifacts panel's groups: the files forge keeps, then every step and hook that delivers in run order. A hook's own Context or Reads
- * says who uses a file; a step's file is used by every later agent step as well, until steps have Context lists. "Signed off at" and "Also
- * available at" are read from the lists of each approval and hook done by User, never from where they stand.
+ * The Artifacts panel's groups: the files forge keeps, then every step and hook that delivers in run order. Each step's Context and each
+ * hook's Context or Reads says who uses a file, so a file no later list names is used by nobody. "Signed off at" and "Also available at"
+ * are read from the lists of each approval and hook done by User, never from where they stand.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -28,8 +28,8 @@ describe('the Artifacts panel', () => {
       ]]],
       ['Delivered by Plan', [
         ['plan.md', 'Exactly one', 'Used by Test criteria, Builder, Architecture check, Reviewer, Re-review · signed off at Approve the plan and test criteria'],
-        ['illustration-*.html', 'Any number', 'Used by Builder, Reviewer, Re-review · signed off at Approve the plan and test criteria'],
-        ['notes-*.md', 'At least one, at most 5', 'Used by Builder, Reviewer, Re-review · also available at Approve the plan and test criteria'],
+        ['illustration-*.html', 'Any number', 'Signed off at Approve the plan and test criteria'],
+        ['notes-*.md', 'At least one, at most 5', 'Also available at Approve the plan and test criteria'],
       ]],
       ['Delivered by Test criteria', [['test-criteria.md', 'Exactly one', 'Signed off at Approve the plan and test criteria']]],
       ['Delivered by Architecture check', [['architecture-report.md', 'Exactly one', 'Used by nobody yet']]],
@@ -102,5 +102,14 @@ describe('sign-offs in the Artifacts panel', () => {
     const withHook = exampleRecordDefinition({ hookPoints: { ...DEFINITION.hookPoints, 'after-the-review': [signOffHook] } });
     const report = ArtifactsPanelModel.groupsOf(withHook).find((group) => group.heading === 'Delivered by Architecture check')?.rows[0];
     expect([report?.line, report?.signedOffAt.map((name) => name.rowKey)]).toEqual(['Signed off at Look at the report', ['hook-9']]);
+  });
+
+  test('a step uses only what its own Context names, and a file its Context drops is used by nobody', () => {
+    const definition = exampleRecordDefinition();
+    const builderWithoutThePlan = { ...definition.buildPhase, builder: { ...definition.buildPhase.builder, context: [{ kind: 'constitution' as const }] }, };
+    const plan = ArtifactsPanelModel.groupsOf({ ...definition, buildPhase: builderWithoutThePlan })
+      .flatMap((group) => group.rows).find((row) => row.fileName === 'plan.md');
+    expect(plan?.usedBy.map((name) => name.name)).not.toContain('Builder');
+    expect(plan?.usedBy.map((name) => name.name)).toContain('Reviewer');
   });
 });

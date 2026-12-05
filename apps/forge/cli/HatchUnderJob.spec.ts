@@ -136,6 +136,7 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'pipeline-constitution-draft':   ['pipeline', 'draft-constitution', '--', JSON.stringify({ markdown: CONSTITUTION_TEXT, sources: [] })],
   'pipeline-draft-propose':        ['pipeline', 'propose', '--', '{"edits": [{"field": "review", "value": {"name": "Review"}, "summary": "Review every ticket."}]}'],
   'pipeline-step-ready':           ['pipeline', 'ready', 'research'],
+  'pipeline-board-document-write': ['pipeline', 'write', 'constitution', '--', '# Example Agency'],
   'ticket-document-agent-propose': [
     'document', 'propose', '--', '{"baseVersion":1,"edits":[{"fromLine":3,"toLine":3,"originalLines":["Old line"],"replacementLines":["New line"]}],"summary":"Sharper line"}',
   ],

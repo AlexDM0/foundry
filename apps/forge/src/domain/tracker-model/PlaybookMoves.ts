@@ -10,6 +10,7 @@ import type {
   PlaybookStep
 } from './@types/PlaybookStep.ts';
 import type { Ticket }                                                     from './@types/Ticket.ts';
+import type { ArtifactSessions }                                           from './ArtifactSessions.ts';
 import type { BoardRecords }                                               from './BoardRecords.ts';
 import type { CodeApprovalMoves }                                          from './CodeApprovalMoves.ts';
 import type { Decisions }                                                  from './Decisions.ts';
@@ -34,6 +35,7 @@ import { AppliedPipelineUtil }                         from './utils/AppliedPipe
 
 export interface PlaybookMovesInput {
   records:           BoardRecords;
+  artifactSessions:  ArtifactSessions;
   jobRules:          Jobs;
   jobControls:       JobControls;
   decisionRules:     Decisions;
@@ -109,6 +111,7 @@ export class PlaybookMoves {
       assistantIsOn:               this.input.records.assistantIsOn(),
       reviewIsSet:                 AppliedPipelineUtil.reviewOf(this.input.records.appliedPipeline()) !== null,
       ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.everyEditedDocuments()),
+      fileAgentMessages:           this.input.artifactSessions.fileAgentsWithAQueuedMessage(),
       recordHeldTicketIds:         this.input.records.ticketRecords
         .map((ticket) => ticket.frontmatter.id)
         .filter((ticketId) => this.input.dispatchQueries.ticketIsHeldByItsRecord(ticketId)),
@@ -201,6 +204,7 @@ export class PlaybookMoves {
       case 'await-machine-slot':
         return [];
       case 'launch-document-agent':
+        if (step.document === null) return this.input.jobRules.launchOrResumeAgentOfFile(step.ticketId, step.agent, at).logged;
         return this.input.jobRules.launchOrResumeDocumentAgent(step.ticketId, step.document, at).logged;
       case 'leave-hook-point':
         return this.input.hookPointMoves.leaveHookPoint(step.ticketId, at).logged;

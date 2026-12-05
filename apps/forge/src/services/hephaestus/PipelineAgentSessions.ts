@@ -20,6 +20,7 @@ import type { InterruptionCause, Job }                                          
 import type { Pipeline, PipelineAgent, PipelineBilling }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup, PipelineSetupMode }                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
+import { BoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
 import { PipelineFromDefinitionUtil }                                                     from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
@@ -29,6 +30,7 @@ import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPri
 import type { ShellLineGrammar }                                                          from '../../lib/shell-line/ShellLine.ts';
 import type { BranchNames }                                                               from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                                                  from '../../shared/constants/ProductNames.ts';
+import { boardDocumentPathOf }                                                            from '../control/BoardDocumentsOnTheMainLine.ts';
 import type { AgentNaming }                                                               from '../lifecycle/@types/CustomsSubject.ts';
 import type { CustomsVerdict }                                                            from '../lifecycle/@types/CustomsVerdict.ts';
 import type { RefMovesAllowed }                                                           from '../lifecycle/@types/RefMoves.ts';
@@ -227,18 +229,45 @@ function prepareSnapshot(context: SnapshotContext, board: Board, job: Readonly<J
  */
 export interface PipelineAgentFacts {
   /** The record's mode; with no record, `setup` while no pipeline is stored and `advise` on a stored one. */
-  mode:                  PipelineSetupMode;
+  mode:                      PipelineSetupMode;
   /** The line that runs the pipeline setup skill, as the agent adapter writes it; the first message starts with it. */
-  firstLine:             string;
+  firstLine:                 string;
   /** Null for an agent no record names. */
-  setup:                 Readonly<PipelineSetup> | null;
+  setup:                     Readonly<PipelineSetup> | null;
   /** In the shape of the setup's draft, which the agent proposes edits of. */
-  storedPipeline:        Readonly<Pipeline> | null;
+  storedPipeline:            Readonly<Pipeline> | null;
   /** The installed default constitution, one of the sources the constitution is drafted from; null when the file is missing. */
-  installedConstitution: string | null;
-  gateHistory:           string[];
+  installedConstitution:     string | null;
+  gateHistory:               string[];
   /** The grammar the proposed lines must be written in: the one they run in on this machine. */
-  lineGrammar:           ShellLineGrammar;
+  lineGrammar:               ShellLineGrammar;
+  /**
+   * The board documents the pipeline's edit draft changes, each by its path with the draft's text: the agent beside a document's editor
+   * reads them as labelled data. Absent where no edit draft changes one.
+   */
+  boardDocumentsInTheDraft?: readonly BoardDocumentInTheDraft[];
+}
+
+/** A board document as the edit draft holds it: its project path and its text there. */
+export interface BoardDocumentInTheDraft {
+  path:     string;
+  markdown: string;
+}
+
+/** The documents an edit draft writes; a draft that cannot be read, a setup's, or one changing none gives none. */
+function boardDocumentsInTheDraftOf(board: Board): BoardDocumentInTheDraft[] {
+  let draft: ReturnType<Board['pipelineDraft']>;
+  try {
+    draft = board.pipelineDraft();
+  } catch (refusal) {
+    if (refusal instanceof BoardRefusal) return [];
+    throw refusal;
+  }
+  if (draft === null || draft.purpose !== 'edit') return [];
+  return draft.boardDocumentChanges.flatMap(({ document, change }) => {
+    const path = boardDocumentPathOf(document);
+    return path === null || change.kind === 'remove' ? [] : [{ path, markdown: change.markdown }];
+  });
 }
 
 /** The newest gate runs `advise` reads its optimisations from. */
@@ -264,6 +293,7 @@ function pipelineAgentFactsOf(
   const setup = servedSetupOf(board, job.id);
   const storedPipeline = PipelineFromDefinitionUtil.setupShapeOf(board.appliedPipeline());
   const mode = setup?.mode ?? (storedPipeline === null ? 'setup' : 'advise');
+  const boardDocumentsInTheDraft = boardDocumentsInTheDraftOf(board);
   return {
     mode,
     firstLine:             launch.agentAdapter.instructionBundleLineOf(PRODUCT_NAMES.PIPELINE_SETUP_SKILL, ''),
@@ -272,6 +302,7 @@ function pipelineAgentFactsOf(
     installedConstitution: installedConstitutionOf(launch.rootDirectory),
     gateHistory,
     lineGrammar:           launch.lineGrammar,
+    ...(boardDocumentsInTheDraft.length === 0 ? {} : { boardDocumentsInTheDraft }),
   };
 }
 

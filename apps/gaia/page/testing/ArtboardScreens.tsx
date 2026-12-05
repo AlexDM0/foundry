@@ -1191,8 +1191,9 @@ export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV3' | 'PV5' | 'PV6' | 'PV8'
 
 /** The marks of the pipeline's edit mode that the page builds. */
 export type PipelineEditArtboard =
-  | 'PE1' | 'PE2' | 'PE3' | 'PE4' | 'PE5' | 'PE6' | 'PE7' | 'PE8' | 'PE10' | 'PE11'
-  | 'PD1' | 'PD2' | 'PD3' | 'PD10' | 'PD11' | 'PD15' | 'PD16' | 'PD21' | 'PD22' | 'PD25' | 'PD26' | 'PD27' | 'PD28' | 'PD29';
+  | 'PE1' | 'PE2' | 'PE3' | 'PE4' | 'PE5' | 'PE6' | 'PE7' | 'PE8' | 'PE10' | 'PE11' | 'PE12'
+  | 'PD1' | 'PD2' | 'PD3' | 'PD4' | 'PD5' | 'PD6' | 'PD7' | 'PD10' | 'PD11' | 'PD15' | 'PD16' | 'PD17' | 'PD18' | 'PD19' | 'PD20' | 'PD21' | 'PD22'
+  | 'PD25' | 'PD26' | 'PD27' | 'PD28' | 'PD29' | 'PD30';
 
 export interface PipelineViewScreen {
   readonly mark:       PipelineViewArtboard | PipelineEditArtboard;
@@ -1348,6 +1349,35 @@ const PIPELINE_APPROVAL_SCREENS: readonly PipelineViewScreen[] = [
   hookScreen('PD22', 'CPB · Edit mode, editing Approve the code', 'colour-PB-ApprovalCode.dc.html', { approvalDialog: { stepKey: 'approve-the-code' } }),
 ];
 
+/** The rows whose Details the screen of the merge's Details draws open: both rows without a setting in Build, and Architecture check. */
+const PE12_OPEN_DETAILS = ['merge-main-into-the-tree-build', 'builder-fixes-the-merge-build', 'hook-2'] as const;
+
+/** A bound over 200 turns, as the screen of the bound's warning draws it on Plan. */
+const PD30_BOUND_TURNS = 240;
+
+const PLAN_WITH_SPEC_RENAMED: PaintedPipelineScreen = { stepDialog: { stepKey: 'plan', renamedDelivery: { index: 0, fileName: 'spec.md' } } };
+
+/** Each agent step's dialog in edit mode, Plan also with "Add context" open, a file name refused and a bound over 200 turns; and the merge's Details. */
+const PIPELINE_STEP_SCREENS: readonly PipelineViewScreen[] = [
+  hookScreen('PD4', 'CPG · Spec, then plan, editing the plan step', 'colour-PG-PlanStep.dc.html', { stepDialog: { stepKey: 'plan' } }),
+  hookScreen('PD5', 'CPG · Plan step, adding context', 'colour-PG-PlanStepAddContext.dc.html', { stepDialog: { stepKey: 'plan', contextMenuIsOpen: true } }),
+  hookScreen('PD6', 'CPA · Plan step, a file name refused', 'colour-PA-DeliversRefused.dc.html', PLAN_WITH_SPEC_RENAMED),
+  hookScreen('PD7', 'CPG · Edit mode, editing the builder step', 'colour-PG-LeftBarEditStep.dc.html', { stepDialog: { stepKey: 'builder' } }),
+  hookScreen('PD17', 'CPB · Spec, then plan, editing the spec step', 'colour-PB-StepSpec.dc.html', { stepDialog: { stepKey: 'spec' } }),
+  {
+    mark:       'PD18',
+    title:      'CPB · Single ticket, editing the ticket step',
+    designFile: 'colour-PB-StepTicket.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...editingDraftOf(SINGLE_TICKET_DEFINITION), stepDialog: { stepKey: 'ticket' } },
+  },
+  hookScreen('PD19', 'CPB · Edit mode, editing the reviewer step', 'colour-PB-StepReviewer.dc.html', { stepDialog: { stepKey: 'reviewer' } }),
+  hookScreen('PD20', 'CPB · Edit mode, editing the re-review step', 'colour-PB-StepReReview.dc.html', { stepDialog: { stepKey: 're-review' } }),
+  hookScreen('PD30', 'CPC · A bound over 200 turns', 'colour-PC-BoundWarning.dc.html', { stepDialog: { stepKey: 'plan', boundTurns: PD30_BOUND_TURNS } }),
+  hookScreen('PE12', 'CPB · Edit mode, Details of Merge main into the tree', 'colour-PB-PipelineDetailsMerge.dc.html', { openDetailRowKeys: PE12_OPEN_DETAILS }),
+];
+
 /** Example Storefront's pipeline in edit mode, each screen at the state its artboard draws; every one is painted in both themes. */
 export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
   {
@@ -1418,6 +1448,7 @@ export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
   },
   ...PIPELINE_HOOK_SCREENS,
   ...PIPELINE_APPROVAL_SCREENS,
+  ...PIPELINE_STEP_SCREENS,
 ];
 
 /** Example Storefront in place at the screen's pipeline route, drawn from its board with the screen's state at mount. */

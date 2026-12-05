@@ -12,6 +12,9 @@ const ENTERED_AT = '2026-11-12T09:05:00+00:00';
 
 const BOTH_MOVES: BoardTicketHookDocument['offers'] = ['ticket-hook-run-again', 'ticket-hook-move-past'];
 
+/** A hook that said no is run again or its red accepted; the forge moves past only a hook that could not run. */
+const SAID_NO_MOVES: BoardTicketHookDocument['offers'] = ['ticket-hook-run-again', 'ticket-hook-red-accept'];
+
 /** Test criteria's one run, which ended without delivering `test-criteria.md`. */
 export const TEST_CRITERIA_COULD_NOT_RUN: BoardTicketHookDocument = {
   hook:     TEST_CRITERIA_HOOK,
@@ -49,7 +52,7 @@ export const STAGING_SMOKE_SAID_NO: BoardTicketHookDocument = {
   movesByHand: [{
     kind: 'ticket-hook-run-again', by: 'User', reason: 'Staging was down for a deploy.', at: '2026-11-12T11:19:00+00:00',
   }],
-  offers:       BOTH_MOVES,
+  offers:       SAID_NO_MOVES,
   redsAccepted: [],
 };
 

@@ -78,6 +78,7 @@ const KNOWN_JOB_KEYS = {
   outcome:            true,
   notLaunched:        true,
   hookId:             true,
+  fileName:           true,
 } as const satisfies Record<keyof Job | keyof StoredJob, true>;
 
 function intakeCopyOf(intake: JobIntake): JobIntake {
@@ -313,6 +314,7 @@ function jobOf(stored: StoredJob): Job {
     ...(stored.outcome === undefined ? {} : { outcome: stored.outcome }),
     ...(stored.notLaunched === undefined ? {} : { notLaunched: { cause: stored.notLaunched.cause, programPath: stored.notLaunched.programPath } }),
     ...(stored.hookId === undefined ? {} : { hookId: stored.hookId }),
+    ...(stored.fileName === undefined ? {} : { fileName: stored.fileName }),
   });
 }
 
@@ -441,6 +443,7 @@ function storedJobOf(job: Job): StoredJob {
     ...(job.outcome === undefined ? {} : { outcome: job.outcome }),
     ...(job.notLaunched === undefined ? {} : { notLaunched: { cause: job.notLaunched.cause, programPath: job.notLaunched.programPath } }),
     ...(job.hookId === undefined ? {} : { hookId: job.hookId }),
+    ...(job.fileName === undefined ? {} : { fileName: job.fileName }),
   });
 }
 

@@ -54,14 +54,19 @@ const FIXED_INSTRUCTIONS_RESOURCES: Readonly<Record<FixedAgent, readonly [folder
   'assistant':      ['templates', 'AssistantBrief.md'],
 });
 
-/** A conflict re-review reads Re-review's document; it has no document of its own. */
-const INSTRUCTIONS_AGENT_OF_JOB_ROLE: Readonly<Record<JobRole, InstructionsAgent>> = Object.freeze({
+/**
+ * A conflict re-review reads Re-review's document; it has no document of its own. The editing agent of a hook's file is no step's and no
+ * hook's: forge's launch message is its whole brief.
+ */
+const INSTRUCTIONS_AGENT_OF_JOB_ROLE: Readonly<Record<JobRole, InstructionsAgent | null>> = Object.freeze({
   'builder':              { kind: 'step', agentStep: 'builder' },
   'reviewer':             { kind: 'step', agentStep: 'reviewer' },
   're-reviewer':          { kind: 'step', agentStep: 're-review' },
   'conflict-re-reviewer': { kind: 'step', agentStep: 're-review' },
   'spec-agent':           { kind: 'step', agentStep: 'spec' },
   'plan-agent':           { kind: 'step', agentStep: 'plan' },
+  'ticket-writer':        { kind: 'step', agentStep: 'ticket' },
+  'editing-agent':        null,
   'product-owner':        { kind: 'fixed', agent: 'product-owner' },
   'pipeline-agent':       { kind: 'fixed', agent: 'pipeline-agent' },
   'assistant':            { kind: 'fixed', agent: 'assistant' },

@@ -123,18 +123,18 @@ describe('a ticket whose hook could not run', () => {
 });
 
 describe('a ticket whose hook said no and halts', () => {
-  test('shows the no\'s findings in the merge phase, with both moves', async () => {
+  test('shows the no\'s findings in the merge phase, with its run again and the red\'s accept and no move past', async () => {
     await renderWait(STAGING_SMOKE_WAIT);
     expect(screen.getByText('Staging smoke · Merge phase')).toBeDefined();
     expect(screen.getByRole('alert').textContent).toContain('Staging smoke said no');
     expect(within(screen.getByRole('list', { name: 'Findings of Staging smoke' })).getByText(STAGING_SMOKE_FINDING)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Run Staging smoke again' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Move past Staging smoke' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Accept the red' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Move past Staging smoke' })).toBeNull();
   });
 
   test('"Accept the red", where forge offers it, sends the accept with why', async () => {
-    const controls = await renderWait({ ...STAGING_SMOKE_WAIT, hooks: [{ ...STAGING_SMOKE_SAID_NO, offers: ['ticket-hook-run-again', 'ticket-hook-red-accept'] }] });
-    expect(screen.queryByRole('button', { name: 'Move past Staging smoke' })).toBeNull();
+    const controls = await renderWait(STAGING_SMOKE_WAIT);
     await clickSettled(screen.getByRole('button', { name: 'Accept the red' }));
     const group = screen.getByRole('group', { name: 'Accept the red' });
     typeWhy(group, 'The 502 is staging\'s own outage.');

@@ -2619,6 +2619,79 @@ here: the package, the question, the options, the reading built, and why.
   of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
   [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).
 
+## 6.D
+
+- **Where an update waits for its board documents' commit (6.D).** Options: commit and land in the `pipeline update`
+  command's own hold; a waiting update the main line's Airlock commits, as Apply's request. Built: the Airlock. Why: the
+  main line's landings run one at a time through its slot and the landing lock, and Customs lets a running session's
+  refs move only by a landing a `constitution-commit` job logs; a commit made in the command would race a ticket's
+  landing and refuse every running builder's turn end. The version is written in the hold that lands the commit, so it
+  records `boardDocumentsCommit`, and the spec's "while the update is on its way" is that wait.
+- **The update's wait in the draft (6.D).** Options: raise the draft's format to 3 for a key; an optional key
+  `updateRequest` at format 2, written only while an update waits or was refused, as a ticket's `hookPoint` is. Built:
+  the optional key. Why: the draft of format 2 that holds none reads the same, the frozen problems table is not moved,
+  and 6.B's one raise of the stage stands; `BoardFixtures.ts` (6.C's) builds a draft literal a required key would break.
+- **The update's moves through the Board's draft edit (6.D).** Options: new `Board` methods to ask, hold and refuse the
+  update and keep a left dialog; the Board's existing `editPipelineDraft` with a request that carries the move in place
+  of edits (`updateWait`, `leftDialogMove`), and `updatePipeline` with `boardDocuments`. Built: the second. Why:
+  `Board.ts` is 6.H's, 6.P's, 6.G's and 6.C's in this stage, and the cut names no change of 6.D there; the types are the
+  draft's own. A line to 6.C proposes named `Board` methods once it takes the file.
+- **A waiting update freezes the draft (6.D).** Options: edits go on while the commit waits; every edit, another update,
+  a left dialog and a `gate` verb are refused (`pipeline-update-waiting`), and a discard or a warned rollback drops the
+  draft and its update. Built: frozen. Why: the commit holds the texts the update was asked with, and a version written
+  in the landing's hold must be the draft User applied.
+- **Which update a job serves (6.D).** Options: record the job's id in the draft, as Apply's request does; serve the
+  one waiting update, and check at the landing that the commit holds its texts. Built: the second. Why: a board has one
+  draft, so one update waits at a time, and the texts in the job's worktree tell an earlier, dropped wait's commit apart
+  without a key the draft would have to carry.
+- **A write of the main line's text (6.D).** Options: keep the change; drop it, so the draft no longer differs there.
+  Built: drop, except for a copy, which the main line never holds while the draft makes it; an empty text matches no
+  file. Why: 1.A section 3.6 lets the draft differ only while a change leaves a document unlike the main line; the
+  Board asks git nothing, so the command reads the main line's text before the Board and hands it in.
+- **A document the main line holds already at "Update pipeline" (6.D).** Options: wait for a commit that changes
+  nothing; apply at once with no commit. Built: at once, `boardDocumentsCommit` null; the same where the Airlock finds
+  main holding every text. Why: a change by a pull or a merge makes no version, and an empty commit cannot be made.
+- **A document moved on the main line since its first save (6.D).** Options: write over it; refuse the update
+  `constitution-moved`, keeping the draft. Built: refuse, the request `refused` with the reason, as Apply's. Why: fail
+  closed: the person did not see the main line's new text. The way out is a write of the main line's text, which drops
+  the change, or a discard.
+- **The `gate` verbs over board documents (6.D).** Options: apply the definition and keep the documents in a new draft;
+  refuse (`pipeline-draft-holds-board-documents`). Built: refuse. Why: a verb applies the whole draft as a version at
+  once, and the documents reach the main line only with "Update pipeline", in one commit with the version.
+- **[178] for the `gate` verbs (6.D).** Built: the check moved to `HookInstructionsCheck.ts`, read by "Update pipeline"
+  after the update's, the hooks', the approvals' and the steps' Context checks (6.B's line, item 4), and by every `gate`
+  verb through `SettingControls.gateVerbProblemOf`, after the store's check; the verbs' controls take the context. A
+  `gate` verb's draft holds no document, so it reads only the main line.
+- **Forge's default read only (6.D).** Options: refuse in Gaia only; refuse at the command. Built: the command refuses a
+  write of a step agent's instructions the draft holds no copy of (`instructions-of-forge-default`). A copy the main
+  line holds already is written once 6.M names the copies' files (`lines/6-D-to-6-M.md`).
+- **The pipeline agent's write (6.D).** Options: the pipeline agent edits through `pipeline edit`, which no session may
+  run; a verb of its own. Built: `pipeline write constitution|<hook id>`, kind `pipeline-board-document-write`, relayed
+  under its job and stamped by the role policy, the save by `pipeline-agent` where the stamp names a pipeline agent's job,
+  else User's; a document's first save, by either, is its one change. The role policy's admission is 6.G's
+  (`lines/6-D-to-6-G.md`). The agent gets the draft's documents, by path and text, in its facts
+  (`boardDocumentsInTheDraft`); 6.G words them as labelled data.
+- **Who applied, mechanically (6.D).** Built: `BoardDocumentVersions.applierOf`, the version whose
+  `boardDocumentsCommit` is the newest commit of the file, else that commit (a pull, a merge, a commit by hand), else
+  none (6A reading 15). The commit's author needs a git call the recording does not hold: a line to 6.C, and 6.K
+  serves it.
+- **Left dialogs (6.D).** Built: `pipeline-dialog-leave` and `pipeline-dialog-drop`, a client's moves that count no
+  change and raise no revision; "Add a hook" left the first time takes the next hook id as `reservedHookId`, which a
+  write of its instructions and `add-hook` name; dropping it before the hook was added drops those instructions, the id
+  staying used. The commands are client-only, served by 6.K.
+- **The frozen tables (6.D).** No new problem of a stored pipeline and no new log kind: the draft's waiting update reads
+  through existing problem codes, and the update logs only its job's records, as Apply's commit does; so
+  `FrozenPipelineProblems.json`, `FrozenLogProblems.json` and `FrozenHephaestusLogDetails.json` are not moved, and not
+  retaken. A log kind of the update's wait would need the monitor's activity table (6.E's), a line to 6.K.
+- **A reserved hook id (6.D, review).** Options: `add-hook` takes any issued id no hook holds; it takes only an id a
+  left "Add a hook" of the draft was given, and "Add a hook" left again names only that id. Built: the second
+  (`hook-identifier-not-reserved`). Why: an issued id is never given again (1.A section 3.6); a removed hook's id would
+  otherwise come back on a new hook, with the removed hook's instructions under `forge/agents/` [177].
+- **A document's change before the contract names it (6.D, review).** Options: record `write-board-document` in the
+  change's `editKinds`; record none until the contract's vocabulary holds it. Built: none, the change counted with
+  `editKinds: []` and `rows: []`. Why: Gaia's server reads `editKinds` through a closed vocabulary, so an unknown kind
+  would refuse the whole draft; a line to 6.K adds the kind and the document's row with the contract.
+
 ## 6.L
 
 - **One figure per gate, or one per gate and phase (6.L).** Options: serve the typical time and red count per gate and phase, as the
@@ -2653,6 +2726,97 @@ here: the package, the question, the options, the reading built, and why.
   until 8.A (`lines/6-L-unowned.md` item 4, `lines/6-L-to-6-I.md` item 6). Why: the setup's draft holds no gate ids before Apply, so a
   page in setup could join an entry keyed by id to its gate only through the profile runs; once the setup's draft is the record's
   draft [92], its gates carry ids and the statistics can list them.
+
+## 6.P
+
+- **How a job names its file.** Options: by its role alone; a stored `fileName` on the job. Built: `Job.fileName`, written
+  on every document agent job from now on and stored in `progress.json` beside `hookId` (an optional field, so the
+  progress file's version stays); a spec's or plan's agent with none is still known by its role. Why: a ticket's hooks
+  can make several markdown files, each with its own session, and the role cannot tell them apart; the cut retakes the
+  progress file's frozen table when a stored field changes, and the new roles changed its sentences.
+- **The agent of a hook's markdown file.** Options: the hook's own document (`forge/agents/<hookId>.md`); the Spec
+  agent's; a new fixed agent with a program text; no document. Built: a role of its own, `editing-agent`, which reads no
+  document: forge's launch message (`FileAgentPrompt.md`) is its whole brief, its role brief the one line a job no
+  document speaks for gets, no constitution, on the Spec agent's model and effort. Why: [40] and [95] make the edit
+  session neither a hook nor a step, so the hook's document and the Spec agent's craft are another agent's; a fourth
+  fixed agent changes `AgentInstructions.ts` and the instructions' contract, which no package of the stage gives 6.P.
+- **What the agent of a file that is no spec or plan can change.** Options: line edits proposed in the file's session;
+  a hand-over of the whole file from its job folder; nothing yet. Built: nothing yet: it reads the file (its text where
+  the board holds it, the ticket's own file's current version) and the messages, and answers in its turn; `document
+  propose`, `ready` and `ask` stay the spec's and the plan's, refused `document-agent-not-live` for it, and it has no
+  row to hand over for. Why: an edit of another file is judged on its current version only, with no text of its
+  versions held to merge (`ArtifactSessions.save`); the agent's moves are `DocumentAgentControls.ts` and its requests'
+  hold to the turn end is `HatchInbox.ts`, neither 6.P's (`lines/6-P-unowned.md`).
+- **When a file's agent may run.** Options: the spec's and the plan's gates (a ticket no agent picked up, at no hook
+  point); the file's own step. Built: the file's step: a message starts a turn while the file stands at its step and the
+  ticket's record can be used, a hook's file also while its ticket, picked up or not, waits at the hook's point; the
+  waiting agent ends `closed` once the file is past its step, and waits on while the record is held. Why: a file and its
+  session change only at the file's step, and a person edits a hook's file while the ticket waits at its hook point
+  ([95]); a launch of such an agent at a hook point is allowed in `Jobs.launchJob`, as a hook's run is.
+- **A hook's offer.** Options: queue the notice and mark it later; show it from the open offer and queue nothing; write
+  it as told on queueing. Built: the notice is written `sent` with no delivery number, so it stands in the chat and no
+  agent takes it. Why: `lines/5-D-to-5-B.md` item 6's first option; the stored session format already reads a sent
+  message with no delivery.
+- **Where the spec and the plan are found.** Options: among the opened documents; by the ticket's own steps. Built: by
+  the first Delivers entry of the Spec and Plan steps of the ticket's own version, in the route "Spec, then plan" only,
+  whether or not its documents are opened; a document agent's file is read the same way. Why: `lines/5-J-unowned.md`
+  item 1; the first save of `spec.md` on a draft filed by `ticket add` then opens the documents. The documents recording
+  no longer plants the opened record (`HephaestusFetch.ticketDocuments.recording.spec.ts`); its answers are kept until
+  its next retake (`lines/6-P-to-6-N.md`).
+- **The Playbook's step and its moves.** Options: a step kind of its own; `launch-document-agent` with a second shape.
+  Built: `launch-document-agent` with `document: null` and the file's agent beside the spec's and plan's shape, which
+  stays as it was. `PlaybookMoves.ts`, which section 3 gives 6.C alone, builds the facts and applies the step, so 6.P
+  changed its three lines for them (the input's `artifactSessions`, the facts' `fileAgentMessages`, the step's move).
+  Why: the cut gives 6.P the step and its Done-when needs the turn; 6.C is cut after 6.G and takes the file as it is.
+- **The new roles in frozen sentences.** `FrozenProgressFileProblems.json` and `FrozenLogProblems.json` name every job
+  role in one refusal sentence each; both name `ticket-writer` and `editing-agent` now. Why: the vocabulary is the
+  roles', and the log's table is otherwise unchanged (`lines/6-P-to-6-C.md`).
+
+## 6.F
+
+- **The step dialogs' files (6.F).** Options: move the old `dialogs/AgentStepDialog*` into `dialogs/steps/` and rewrite them; build the
+  new dialog beside them. Built: `dialogs/steps/StepDialog.tsx` with `StepDialogModel.ts` and `StepEditing.tsx`, new; the old
+  `AgentStepDialog*`, `ReviewStepDialog*` and `MergeStepDialog*` stay where they are. Why: they are the old flow view's, which setup's
+  design step still draws ("Add beside, remove last"), and a second component named `AgentStepDialog` would read as the same one.
+- **The Ticket step's model and effort (6.F).** Options: the fields as on Spec; text. Built: "Model and effort" as text, and
+  `save-agent-step` sends `null` for both. Why: the forge keeps the Ticket step's stored pair (6.E's line, the cut's reading "the
+  Ticket agent on the Spec agent's model until 6.G"), so a field there would change nothing.
+- **Instructions in a step's dialog and Details (6.F).** Options: show "Forge's default" for every step; show the row with no source;
+  leave it to 6.J. Built: neither the dialog nor Details shows "Instructions" yet; the place is handed to 6.J
+  (`lines/6-F-to-6-J.md` item 1). Why: the record serves no instructions' source until 6.K, and a tag that may be wrong ("Forge's
+  default" on a board with a copy) is worse than none.
+- **The bound of Spec, Ticket and Plan (6.F).** Options: a field named for the first delivery; "Bound" with its meaning behind "?".
+  Built: "Bound" in turns, with "About the bound" saying it holds until the first delivery and that the conversation has none after,
+  and Details "75 turns until it first delivers". Why: [170]; the specification draws the one field "Bound"; learn-once text sits behind
+  "?" (low cognitive load).
+- **Removing a Delivers entry a later row reads (6.F).** Options: refuse it in place under the row before Save; let the forge refuse
+  it on Save. Built: the forge's `delivery-still-read` on Save, drawn in the dialog at the field or the step. Why: the dialog knows
+  each step's Context but not what the forge counts as read across routes and dormant rows ([174]); one judge, as the hook dialog does.
+- **A Context entry of the route not taken (6.F).** Options: hide it; mark it. Built: kept in the list with "Delivered by nothing on
+  this route", and never offered in the menu. Why: [174] keeps it dormant; the forge's default Context names the ticket's document of
+  both routes ([163] D20).
+- **"Used by" (6.F).** Options: keep a step's file used by every later agent step; read the steps' Context. Built: each later step's
+  Context and each hook's Context or Reads, so `illustration-*.html` and `notes-*.md` are used by nobody in the forge's defaults.
+  Why: [120], `stage-2-leftovers.md` item 9; the record holds the lists now.
+- **The names in an open Artifacts row (6.F).** Built: in edit mode a step's name opens "Edit step", as a hook's and an approval's
+  open theirs; in view mode a name folds that row's Details open. Why: [163] (A4); the step dialogs exist now.
+- **`HookPointModel.ts`'s callers (6.F).** Options: move more of it to `HookPointNameUtil.ts`; leave it. Built: nothing moved; 4.J
+  moved the run order, the names, the dormancy and `hookOf` already, and every caller reads those from `HookPointNameUtil.ts`. What
+  stays (where a hook may land, a dialog's subtitle, the offers) is the pipeline view's alone. Why: nothing has a second consumer.
+- **`AttentionModel.ts`'s "Sign off" (6.F).** Options: route a sign-off to the ticket's artifacts; keep its served place. Built: kept
+  as it is. Why: the board's own waiting list (`WaitingOnUserModel.ts`) routes a sign-off to its served target too, and the fleet
+  follows the board; the text "Sign off" is the board's.
+- **The Code and Split views' changes (6.F).** Options: draw the removed lines inside Code's text; signs in the gutter. Built: Code
+  carries "+", "~" and "−" in a gutter column before the line's number, with what a changed line was and what was removed in its title
+  and in words for a screen reader, the added line tinted; Split draws Preview's marks in its preview while User's text is the saved
+  one. Why: Code's text is a textarea over a mirror, so lines drawn into it would no longer stand under what User edits; the changes
+  are numbered on the saved text. `MarkdownEditor.tsx` took the gutter's `signOf` for it (`lines/6-F-unowned.md` item 1).
+- **A hook's Flint habitat (6.F).** Options: one per hook; one for the editing agent. Built: `editingAgent`, the habitat of every
+  file's session the editing agent runs (a hook's file, or another file no document agent owns); the Ticket agent keeps the spec
+  agent's. Why: the page names a session by its agent, not by the hook, and the editing agent's cues are the document agents'.
+- **"Compact" and "Clear" (6.F).** Built: nothing more; `DocumentChat.tsx` holds them under the head of the Spec, Ticket and Plan
+  agents' panel (5.K), the only place the specification draws them.
+- **The fixture's Ticket step (6.F).** Built: it delivers `ticket.md`, as PD18 draws and the Context of the forge's defaults names.
 
 ## 6.I
 

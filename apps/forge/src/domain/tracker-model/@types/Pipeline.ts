@@ -682,6 +682,46 @@ export interface LeftDialog {
   unsavedEdit: Readonly<Record<string, unknown>>;
 }
 
+/** Why the main line holds the board documents' commit of an update, or refused it: stored codes, worded only for display. */
+export type BoardDocumentsCommitReason =
+  | 'not-on-target-branch'
+  | 'dirty-checkout'
+  | 'target-file-held'
+  | 'git-failed'
+  | 'constitution-commit-unsigned'
+  | 'constitution-commit-unexpected-paths'
+  | 'constitution-moved';
+
+export const BOARD_DOCUMENTS_COMMIT_REASONS: readonly BoardDocumentsCommitReason[] = Object.freeze([
+  'not-on-target-branch',
+  'dirty-checkout',
+  'target-file-held',
+  'git-failed',
+  'constitution-commit-unsigned',
+  'constitution-commit-unexpected-paths',
+  'constitution-moved',
+]);
+
+/** `waiting` for the main line's Airlock, `held` while the main checkout stops the commit's landing, `refused` once the commit could not be made. */
+export type PipelineUpdateRequestState = 'waiting' | 'held' | 'refused';
+
+export const PIPELINE_UPDATE_REQUEST_STATES: readonly PipelineUpdateRequestState[] = Object.freeze(['waiting', 'held', 'refused']);
+
+/**
+ * "Update pipeline" of a draft whose board documents differ from the main line: the version waits for their one commit, which the main
+ * line's Airlock makes and lands, and is written in the hold that lands it. A refused request stays to say why, until the next edit or update.
+ */
+export interface PipelineUpdateRequest {
+  through:       AppliedThrough;
+  state:         PipelineUpdateRequestState;
+  /** Null while waiting. */
+  reason:        BoardDocumentsCommitReason | null;
+  /** The main checkout's files that stop the landing while held; empty otherwise. */
+  blockingFiles: string[];
+  /** Git's own text of a refused commit; null otherwise. */
+  gitFailure:    string | null;
+}
+
 /** The one draft of edit mode, setup and the `gate` verbs; it holds a whole definition, so one of another definition format is refused. */
 export interface PipelineDraftRecord {
   formatVersion:           typeof PIPELINE_DRAFT_FORMAT_VERSION;
@@ -697,6 +737,8 @@ export interface PipelineDraftRecord {
   changes:                 DraftChange[];
   boardDocumentChanges:    BoardDocumentChange[];
   leftDialogs:             LeftDialog[];
+  /** Written only while "Update pipeline" waits for the board documents' commit, or was refused it. */
+  updateRequest?:          PipelineUpdateRequest;
 }
 
 /** One row of the run order: a step, a fixed row, or the hook point between rows. */

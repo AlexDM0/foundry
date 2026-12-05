@@ -6,6 +6,8 @@ import type { AgentStepKey }  from '../constants/PipelineDefaults.ts';
 import type { HookPointName } from './HookPoint.ts';
 import type {
   AppliedThrough,
+  BoardDocument,
+  BoardDocumentsCommitReason,
   CodeApprover,
   DeliversEntry,
   DraftAuthor,
@@ -14,6 +16,7 @@ import type {
   GateFailureAction,
   GateId,
   HookId,
+  LeftDialogOrigin,
   HowThePlanIsMade,
   PrepareStep,
   PrepareStepId,
@@ -89,7 +92,8 @@ export interface SaveApprovalStepEdit {
   askedAgainAfterMergeThresholdLines?: number;
 }
 
-export type DraftEdit =
+/** The edits of the definition the draft holds, which the contract carries today. */
+export type DefinitionDraftEdit =
   | { kind: 'set-ticket-route'; route: TicketRoute }
   | { kind: 'set-review-phase'; enabled: boolean }
   | { kind: 'set-code-approver'; codeApprover: CodeApprover }
@@ -111,18 +115,62 @@ export type DraftEdit =
   | { kind: 'order-prepare-steps'; prepareStepIds: PrepareStepId[] }
   /** "Stored in": tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
   | { kind: 'set-ticket-artifact-storage'; adapterId: string }
-  /** A new hook, appended to the hook point's list under the next id forge issues. */
-  | { kind: 'add-hook'; hookPoint: HookPointName; hook: HookFields }
+  /**
+   * A new hook, appended to the hook point's list under the next id forge issues, or under the id its left "Add a hook" reserved, so the
+   * instructions written for it on the way belong to it.
+   */
+  | { kind: 'add-hook'; hookPoint: HookPointName; hook: HookFields; reservedHookId?: HookId }
   | { kind: 'save-hook'; hookId: HookId; hook: HookFields }
   /** Placed at the end of the hook point's list, its own hook point too. */
   | { kind: 'move-hook'; hookId: HookId; toHookPoint: HookPointName }
   /** Its instructions stay under the board's documents, so a rollback to a version that held it brings it back whole. */
   | { kind: 'remove-hook'; hookId: HookId };
 
+/**
+ * The whole text of a board document, saved by User or by the pipeline agent beside the editor: it changes no definition, and only its
+ * first save in the draft counts as a change.
+ */
+export interface WriteBoardDocumentEdit {
+  kind:     'write-board-document';
+  document: BoardDocument;
+  markdown: string;
+}
+
+export type DraftEdit = DefinitionDraftEdit | WriteBoardDocumentEdit;
+
+/** A board document as the main line holds it while an edit is made: its text and blob, or `null` where the main line holds no such file. */
+export interface BoardDocumentOnTheMainLine {
+  document:   BoardDocument;
+  onMainLine: { markdown: string; blob: string } | null;
+}
+
+/**
+ * A dialog left for another, as its primary would send it: "Add a hook" names its reserved id once forge issued it, and none the first time
+ * it is left.
+ */
+export type LeftDialogMove =
+  | { kind: 'leave'; dialog: LeftDialogOrigin | { kind: 'add-a-hook'; hookPoint: HookPointName }; unsavedEdit: Readonly<Record<string, unknown>> }
+  | { kind: 'drop'; dialog: LeftDialogOrigin };
+
+/**
+ * Forge's own moves of an update that waits for its board documents' commit, never a client's and never a change: "Update pipeline" asks
+ * for it, and the main line's Airlock holds or refuses it.
+ */
+export type UpdateWaitMove =
+  | { kind: 'ask' }
+  | { kind: 'hold'; reason: BoardDocumentsCommitReason; blockingFiles: readonly string[] }
+  | { kind: 'refuse'; reason: BoardDocumentsCommitReason; gitFailure: string | null };
+
 /** One command's edits of the draft: who made them, through which channel, and the revision they were made on, `null` for a `gate` verb. */
 export interface PipelineDraftEditRequest {
-  by:       DraftAuthor;
-  through:  AppliedThrough;
-  revision: number | null;
-  edits:    readonly DraftEdit[];
+  by:                           DraftAuthor;
+  through:                      AppliedThrough;
+  revision:                     number | null;
+  edits:                        readonly DraftEdit[];
+  /** The main line's reading of each board document the edits write, which the caller reads, since the Board asks git nothing. */
+  boardDocumentsOnTheMainLine?: readonly BoardDocumentOnTheMainLine[];
+  /** In place of edits, which it leaves empty: a move of the update's wait for its board documents' commit. */
+  updateWait?:                  UpdateWaitMove;
+  /** In place of edits, which it leaves empty: a dialog kept or dropped, which is no change and raises no revision. */
+  leftDialogMove?:              LeftDialogMove;
 }

@@ -198,6 +198,11 @@ function editedVersionOf(version: BoardArtifactVersionDocument): EditedVersion {
   };
 }
 
+/** The file's edit session is the editing agent's, which no step runs: a hook's file, or any file a step delivers beside its own document. */
+function sessionIsTheEditingAgents(place: DocumentPlace): boolean {
+  return place.agentName === EDITING_AGENT_NAME;
+}
+
 const NO_SESSION: BoardArtifactSessionDocument = {
   proposalMode: 'ask-first', readyAtNumber: null, freshStart: null, agentJobId: null, messages: [], proposals: []
 };
@@ -298,6 +303,7 @@ function changesNoticeOf(artifact: EditedArtifact, changes: readonly LineChange[
 
 export const ArtifactEditorModel = Object.freeze({
   fileNameOfRoute,
+  sessionIsTheEditingAgents,
   artifactCanBeEditedOf,
   editedArtifactOf,
   barOf,

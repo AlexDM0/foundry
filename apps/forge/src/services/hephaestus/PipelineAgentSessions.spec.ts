@@ -319,6 +319,20 @@ test('an agent no record names advises on the stored pipeline, and a missing ins
   expect(facts?.installedConstitution).toBeNull();
 });
 
+test('an agent beside a board document in edit mode reads each document the draft changes, by its path, as the draft holds it', () => {
+  const { board } = boardFixture();
+  board.setNoGates(AT);
+  const edits = [{ kind: 'write-board-document' as const, document: { kind: 'constitution' as const }, markdown: '# Example Agency, edited\n' }];
+  board.editPipelineDraft({
+    by: 'user', through: 'api', revision: null, edits, boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: null }]
+  }, () => null, AT);
+  const { job } = board.startPipelineAgent(AT);
+
+  const facts = PipelineAgentSessions.pipelineAgentFactsOf(board, job, factsLaunch());
+
+  expect(facts?.boardDocumentsInTheDraft).toEqual([{ path: 'forge/constitution.md', markdown: '# Example Agency, edited\n' }]);
+});
+
 testWhenGitIsRecorded('a record whose agent has no snapshot commit takes main\'s tip, once', async () => {
   const { board } = boardFixture();
   board.openSetup({
