@@ -1,7 +1,7 @@
 /**
- * A ticket at an approval on its page: "You must sign off" with each file's preview, its changes since signed off and its sign-off, the
- * files of one pattern under their fold, "Also available", the sign-offs on the ticket beside it, and the footer that sends the findings
- * and signs off every file still open. A file whose version changed while the screen stood open says so under its row.
+ * A ticket at an approval on its page: "You must sign off" with each file's preview, changes and sign-off, a pattern's files under their
+ * fold, "Also available", what they were made from, the sign-offs beside them, and the footer that sends the findings and signs off every
+ * file still open. A file whose version changed while the screen stood open says so under its row.
  */
 import {
   useContext,
@@ -313,6 +313,7 @@ export function TicketApproval({ ticketId, model }: { readonly ticketId: string;
             <ApprovalEntries ticketId={ticketId} entries={model.alsoAvailable} label="Also available" showMe={model.showMe} />
           </>
         )}
+        {model.madeFrom === null ? null : <p className="board-approval-made-from"><Words parts={model.madeFrom} /></p>}
         <ApprovalFooter ticketId={ticketId} model={model} />
       </section>
       <History entries={model.history} />

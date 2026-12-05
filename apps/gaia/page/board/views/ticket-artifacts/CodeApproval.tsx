@@ -1,7 +1,7 @@
 /**
- * A ticket at Approve the code on its page: how the review begins where the branch is behind, the bring-up and a stalled one, the code's
- * row with its commits and files, the files beside it, and the approval bar whose one control approves and is never disabled. Approving
- * with facts to confirm asks once, naming them; nothing here calls a builder or a reviewer back.
+ * A ticket at Approve the code on its page: how the review begins, the bring-up with its gates and a stalled one, the code's row with its
+ * commits, who made each, its files and the diff one press away, the files beside it, and the approval bar whose one control approves and is
+ * never disabled. Approving with facts to confirm asks once, naming them; nothing here calls a builder or a reviewer back.
  */
 import { useContext, useState } from 'react';
 
@@ -14,6 +14,7 @@ import { useControlCommandSequence }     from '../../shared/commands/ControlComm
 import {
   CodeApprovalModel,
   type AbandonedBringUpModel,
+  type BringUpGatesModel,
   type CodeApprovalBarModel,
   type CodeApprovalBlockModel,
   type CodeApprovalConfirmFact,
@@ -21,6 +22,7 @@ import {
   type CodeChangeModel,
   type CodeRowModel
 } from './CodeApprovalModel.ts';
+import type { CodeDiffModel }              from './CodeDiffModel.ts';
 import { ApprovalEntries, History, Words } from './TicketApproval.tsx';
 import { PaintedTicketArtifactsContext }   from './TicketArtifactsReads.ts';
 
@@ -53,7 +55,7 @@ function ChangeLists({ change, label }: { readonly change: CodeChangeModel; read
             <li key={commit.commitDigits} className="board-code-commit">
               <span className="board-artifacts-mono">{commit.commitDigits}</span>
               <span>{commit.subject}</span>
-              <Text muted>{commit.authorName}</Text>
+              <Text muted>{commit.madeByName}</Text>
             </li>
           ))}
         </ul>
@@ -96,7 +98,27 @@ function ResolutionFolds({ row }: { readonly row: CodeRowModel }) {
   );
 }
 
+/** Git's diff as text, each line marked by its sign beside its words, never drawn as markup. */
+function DiffView({ diff }: { readonly diff: CodeDiffModel | null }) {
+  if (diff === null) return <Text muted>Reading the change…</Text>;
+  if (diff.kind === 'not-read') return <p className="board-artifacts-note" role="status">{diff.sentence}</p>;
+  return (
+    <div className="board-code-diff" role="region" aria-label="The diff">
+      {diff.files.map((file) => (
+        <section key={file.path} className="board-code-diff-file" aria-label={file.path}>
+          <p className="board-code-diff-path board-artifacts-mono">{file.path}</p>
+          <ol className="board-code-diff-lines">
+            {file.lines.map((line, index) => <li key={index} className="board-code-diff-line" data-sign={line.sign}>{line.text}</li>)}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function CodeRow({ row, isSigned }: { readonly row: CodeRowModel; readonly isSigned: boolean }) {
+  const painted = useContext(PaintedTicketArtifactsContext);
+  const [diffIsOpen, setDiffIsOpen] = useState(painted.diffIsOpen ?? false);
   return (
     <li className="board-approval-file" data-mark={isSigned ? 'signed-off' : 'open'}>
       <span className="board-approval-mark" data-mark={isSigned ? 'signed-off' : 'open'} role="img" aria-label={isSigned ? 'Signed off' : 'To sign off'}>
@@ -109,6 +131,10 @@ function CodeRow({ row, isSigned }: { readonly row: CodeRowModel; readonly isSig
         {row.gateLines.map((line, index) => <span key={index} className="board-code-gate"><Words parts={line} /></span>)}
         {row.signedLine === null ? null : <Text muted><Words parts={row.signedLine} /></Text>}
         <ResolutionFolds row={row} />
+        {diffIsOpen ? <DiffView diff={row.diff} /> : null}
+      </div>
+      <div className="board-approval-file-actions">
+        <Button label={diffIsOpen ? 'Close the diff' : 'Open the diff'} emphasis="ghost" compact expanded={diffIsOpen} onPress={() => setDiffIsOpen(!diffIsOpen)} />
       </div>
     </li>
   );
@@ -141,6 +167,24 @@ function GoBackControl({ ticketId }: { readonly ticketId: string }) {
   );
 }
 
+/** Each gate the bring-up runs again with how it stands: a pass held, a run going, a wait, a failure. */
+function BringUpGates({ gates }: { readonly gates: BringUpGatesModel }) {
+  return (
+    <div className="board-code-bring-up-gates">
+      <Text bold>{gates.title}</Text>
+      <ul className="board-code-list" aria-label={gates.title}>
+        {gates.gates.map((gate) => (
+          <li key={gate.name} className="board-code-bring-up-gate" data-standing={gate.standing}>
+            <span className="board-code-bring-up-gate-mark" aria-hidden="true" />
+            <span className="board-artifacts-mono">{gate.name}</span>
+            <span className="board-code-bring-up-gate-standing">{gate.standingText}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function bringUpCommandOf(ticketId: string): BoardCommandDocument {
   return { boardCommandVersion: COMMAND_VERSION, kind: 'code-bring-up', ticketId };
 }
@@ -164,6 +208,7 @@ function BeforeTheReview({ ticketId, block }: { readonly ticketId: string; reado
           <Text bold>Your review starts when the branch is up to date.</Text>
           <span className="board-code-working"><Words parts={block.workLine} /></span>
           {block.gatesLine === null ? null : <Text muted>{block.gatesLine}</Text>}
+          {block.gates === null ? null : <BringUpGates gates={block.gates} />}
         </div>
       );
     default:
@@ -171,6 +216,7 @@ function BeforeTheReview({ ticketId, block }: { readonly ticketId: string; reado
         <div className="board-artifacts-alert" role="alert">
           <p className="board-artifacts-alert-title">{block.title}</p>
           <p className="board-artifacts-alert-body">{block.body}</p>
+          {block.gates === null ? null : <BringUpGates gates={block.gates} />}
           <div className="board-artifacts-alert-action">
             {block.offersRunAgain ? <CommandButton label="Run again" command={bringUpCommandOf(ticketId)} /> : null}
             {block.offersGoBack ? <GoBackControl ticketId={ticketId} /> : null}

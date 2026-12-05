@@ -709,7 +709,14 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   and edit mode and painted (PV4, PE9, PE13, PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33). Readings in
   [`run-readings.md`](run-readings.md), "6.J"; lines in `lines/6-J-to-6-O.md` and `lines/6-J-unowned.md`. Open: "Write" from "Add a
   hook" and the pipeline agent's conversation and comments beside a board document (`lines/6-J-unowned.md` items 5 and 6).
-- 6.O Gaia, a ticket's artifacts by its own version: open; depends on 6.J and 6.N.
+- 6.O Gaia, a ticket's artifacts by its own version: built on `claude/forge-context-pipeline-eb2941-6-O`, cut after 6.J and 6.N. A
+  ticket's artifacts page heads with the step it stands at over its phase; it and the approvals read every name and list from the ticket's
+  own pipeline, so a passed hook point's hook keeps its name after a later version dropped it, and "Also available" is the ticket's
+  version's; a hook's file not delivered yet stands under the hook that delivers it, with "After the merge" listed; "Made from" on an
+  approval; on Approve the code who in the ticket's runs made each commit, "Open the diff" with git's diff as text, and a bring-up's
+  gates each with its standing. Painted in both themes (TK1, TK2, TK5, TK9, TK10, TK11, TK13, with TK2-earlier-version, TK9-diff and
+  TK10-gates-running). Readings in [`run-readings.md`](run-readings.md), "6.O"; lines in `lines/6-O-unowned.md`. Open: the ticket form's
+  hook points still read the applied version (item 1 there).
 
 ### Stage 7. Reopening
 

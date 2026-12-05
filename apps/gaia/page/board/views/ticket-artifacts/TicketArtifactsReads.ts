@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
+import type { GaiaTicketCodeChangeDocument }                              from '../../../@types/board/TicketCodeChangeDocuments.ts';
 import { TicketArtifactsClient, type TicketArtifactsRead }                from '../../api/TicketArtifactsClient.ts';
 import { BoardTrackerContext }                                            from '../../shared/routing/BoardRouteLinks.ts';
 
@@ -33,6 +34,10 @@ export interface PaintedTicketArtifacts {
   readonly shownVersions?:     Readonly<Record<string, string>>;
   /** The notes written in the approval of the code's field. */
   readonly codeApprovalNotes?: string;
+  /** The ticket's change, with who made each commit and its diff, as the approval of the code reads it. */
+  readonly codeChange?:        GaiaTicketCodeChangeDocument;
+  /** The diff shown open, as after "Open the diff". */
+  readonly diffIsOpen?:        boolean;
 }
 
 export const PaintedTicketArtifactsContext = createContext<PaintedTicketArtifacts>({});
@@ -45,8 +50,9 @@ const READ_FAILURE_SENTENCES = {
   'no-session':  'This window\'s session ended. Reload the page to open a new one.',
 } as const;
 
-function readingOf<Read>(read: TicketArtifactsRead<Read>): Reading<Read> {
+function readingOf<Read>(read: TicketArtifactsRead<Read>, unreadableSentence: string): Reading<Read> {
   if (read.verdict === 'read') return { state: 'read', reading: read.reading };
+  if (read.verdict === 'unreadable') return { state: 'failed', sentence: unreadableSentence };
   return { state: 'failed', sentence: read.verdict === 'refused' ? read.refusal : READ_FAILURE_SENTENCES[read.verdict] };
 }
 
@@ -59,6 +65,7 @@ export function useArtifactsRead<Read>(
   painted: Read | undefined,
   read: (client: TicketArtifactsClient) => Promise<TicketArtifactsRead<Read>>,
   keepsLastReading = false,
+  unreadableSentence: string = READ_FAILURE_SENTENCES.unreadable,
 ): Reading<Read> {
   const trackerId = useContext(BoardTrackerContext);
   const reader = useContext(TicketArtifactsReaderContext);
@@ -67,12 +74,12 @@ export function useArtifactsRead<Read>(
     if (key === null || trackerId === null || painted !== undefined) return undefined;
     let isMounted = true;
     void read(reader(trackerId)).then((answer) => {
-      if (isMounted) setKeyed({ key, reading: readingOf(answer) });
+      if (isMounted) setKeyed({ key, reading: readingOf(answer, unreadableSentence) });
     });
     return () => {
       isMounted = false;
     };
-  }, [key, trackerId, reader, painted, read]);
+  }, [key, trackerId, reader, painted, read, unreadableSentence]);
   if (painted !== undefined) return { state: 'read', reading: painted };
   if (keyed === null) return { state: 'reading' };
   return keyed.key === key || (keepsLastReading && keyed.reading.state === 'read') ? keyed.reading : { state: 'reading' };

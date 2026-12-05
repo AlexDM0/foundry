@@ -18,7 +18,7 @@ import {
   artifactsTicket,
   exampleArtifactVersion
 } from './TicketArtifactsFixture.ts';
-import { exampleTicketPipeline } from './TicketPipelineFixture.ts';
+import { exampleTicketPipelineAt } from './TicketPipelineFixture.ts';
 
 export type TicketApprovalFixtureName = 'waiting' | 'changed-while-open' | 'every-file-signed' | 'file-withdrawn';
 
@@ -42,9 +42,19 @@ const NOTES_RISKS = exampleArtifactVersion('5a71', '2026-11-12T06:05:00+00:00', 
 
 const CRITERIA_FIRST = exampleArtifactVersion('51ab', '2026-11-12T06:27:00+00:00', 'hook-1');
 
-const CRITERIA_AGAIN = exampleArtifactVersion('7d02', '2026-11-12T08:27:00+00:00', 'hook-1');
+const MAIN_LINE_COMMIT = '3e1b77'.padEnd(40, '0');
 
-const CRITERIA_CHANGED_WHILE_OPEN = exampleArtifactVersion('e4a7', '2026-11-12T09:28:00+00:00', 'hook-1');
+/** Test criteria read the spec and the edited plan, from the main line at 3e1b77. */
+function madeFromSpecAndPlan(version: BoardArtifactVersionDocument): BoardArtifactVersionDocument {
+  return {
+    ...version,
+    madeFrom: { files: [{ fileName: 'spec.md', version: SPEC.version }, { fileName: 'plan.md', version: PLAN_EDITED.version }], mainCommit: MAIN_LINE_COMMIT },
+  };
+}
+
+const CRITERIA_AGAIN = madeFromSpecAndPlan(exampleArtifactVersion('7d02', '2026-11-12T08:27:00+00:00', 'hook-1'));
+
+const CRITERIA_CHANGED_WHILE_OPEN = madeFromSpecAndPlan(exampleArtifactVersion('e4a7', '2026-11-12T09:28:00+00:00', 'hook-1'));
 
 function signOff(version: BoardArtifactVersionDocument, at: string, approvalRowId = PLAN_APPROVAL): BoardArtifactSignOffDocument {
   return { version: version.version, approvalRowId, at };
@@ -131,7 +141,7 @@ export function ticketApprovalArtifactsOf(name: TicketApprovalFixtureName): Gaia
     storageAdapterId:       'files',
     folder:                 ARTIFACTS_TICKET_FOLDER,
     currentStep:            'approve-the-plan-and-test-criteria',
-    pipeline:               exampleTicketPipeline(),
+    pipeline:               exampleTicketPipelineAt('approve-the-plan-and-test-criteria'),
     listing:                { verdict: 'listed', artifacts: artifactListOf(name) },
   };
 }

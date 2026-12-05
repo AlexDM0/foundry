@@ -72,13 +72,31 @@ describe('a ticket\'s artifacts', () => {
     await renderArtifacts('building');
     expect(screen.getByRole('heading', { name: '#142 · Retry failed webhook deliveries' })).toBeDefined();
     const table = screen.getByRole('table', { name: 'Artifacts' });
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['File', 'Delivered', 'Sign-off', 'Action', 'Ticket', 'Build']);
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    expect(headers).toEqual(['File', 'Delivered', 'Sign-off', 'Action', 'Ticket', 'Build', 'After the merge']);
     expect(rowNamed('spec.md').textContent).toContain('Version 2b7e · Spec, yesterday 15:40');
     expect(rowNamed('spec.md').textContent).toContain('Signed off by you at 2b7e · yesterday 16:10');
     expect(rowNamed('notes-risks.md').textContent).toContain('Also available');
     expect(rowNamed('meta.json').textContent).toContain('Kept by forge, today 08:41');
     expect(rowNamed('architecture-report.md').getAttribute('data-muted')).toBe('');
     expect(screen.getByText('Stored in: Files')).toBeDefined();
+    expect(rowNamed('changelog-note.md').textContent).toContain('Not delivered yet · Changelog note');
+  });
+
+  test('heads the page with the step the ticket stands at over its phase, read from the ticket\'s own pipeline', async () => {
+    await renderArtifacts('building');
+    const head = screen.getByRole('heading', { name: '#142 · Retry failed webhook deliveries' }).closest('.board-artifacts-head-stack');
+    expect(head?.textContent).toContain('Builder');
+    expect(head?.textContent).toContain('Build phase');
+    cleanup();
+    await renderArtifacts('nothing-delivered');
+    const writing = screen.getByRole('heading', { name: '#142 · Retry failed webhook deliveries' }).closest('.board-artifacts-head-stack');
+    expect([writing?.textContent?.includes('Spec'), writing?.textContent?.includes('Ticket phase')]).toEqual([true, true]);
+  });
+
+  test('a ticket filed under an earlier version names a hook its passed hook point held, though the applied version dropped it', async () => {
+    await renderArtifacts('filed-under-an-earlier-version');
+    expect(rowNamed('security-report.md').textContent).toContain('Version 5e6f · Security scan, today 08:58');
   });
 
   test('opens a markdown file in the editor and previews an HTML one, and folds out a file\'s earlier versions', async () => {

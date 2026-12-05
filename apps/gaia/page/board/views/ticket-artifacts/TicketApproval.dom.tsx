@@ -123,6 +123,11 @@ describe('a ticket at an approval', () => {
     expect(fileRowOf('test-criteria.md').textContent).toContain('Signed off at 51ab · changed since');
   });
 
+  test('says what the files to sign off were made from: the ticket\'s version, the other files the run read, and the main line', async () => {
+    await renderApproval('waiting');
+    expect(screen.getByText(/^Made from:/).textContent).toBe('Made from: ticket version 2b7e · plan.md version 4f1c · main at 3e1b77');
+  });
+
   test('"Sign off" signs that file off at the version shown, and forge\'s refusal shows beside it', async () => {
     const { controls } = await renderApproval('waiting');
     await clickSettled(screen.getByRole('button', { name: 'Sign off illustration-1.html' }));

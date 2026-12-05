@@ -1,28 +1,29 @@
 /**
- * A ticket at an approval, or at a hook done by User, as its page shows it, pure: the head's ask, "You must sign off" with each file's
- * version, sign-off and changes since it was signed off, the files of one Delivers pattern folded under it, a withdrawn file kept but not
- * counted, "Also available", the sign-offs and versions of the ticket's files, and what "Sign off all" and the findings send.
+ * A ticket at an approval, or at a hook done by User, as its page shows it, pure: the head's ask, "You must sign off" with each file's state,
+ * a pattern's files folded, a withdrawn file kept but not counted, "Also available", what the files were made from, the files' history, and
+ * what "Sign off all" and the findings send; every list and name from the pipeline the ticket runs on, not a version applied after it.
  */
 import type { BoardTicketSignOffDocument } from '../../../@types/board/BoardCommandDocument.ts';
 import type {
   BoardApprovalListsDocument,
   BoardHookPointNameDocument,
-  BoardPipelineRecordDefinitionDocument,
+  BoardPipelinePhasesDocument,
   BoardShowMeDocument,
   BoardSignOffHookEntryDocument
 } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardApprovalFileDocument, BoardTicketApprovalDocument }    from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardArtifactVersionDocument, BoardTicketArtifactDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
-import { BoardRouter, type BoardRoute }                                   from '../../../shared/BoardRouter.ts';
-import { ElapsedTimeUtil }                                                from '../../utils/ElapsedTimeUtil.ts';
-import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                    from '../../utils/HookPointNameUtil.ts';
-import { TimeUtil }                                                       from '../../utils/TimeUtil.ts';
+import type { BoardApprovalFileDocument, BoardTicketApprovalDocument }                                 from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardArtifactVersionDocument, BoardTicketArtifactDocument, BoardTicketPipelineDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
+import { BoardRouter, type BoardRoute }                                                                from '../../../shared/BoardRouter.ts';
+import { ElapsedTimeUtil }                                                                             from '../../utils/ElapsedTimeUtil.ts';
+import { HookPointNameUtil }                                                                           from '../../utils/HookPointNameUtil.ts';
+import { TimeUtil }                                                                                    from '../../utils/TimeUtil.ts';
 import {
   SHOWN_VERSION_DIGITS,
   TicketArtifactsModel,
   type ArtifactShowing,
   type ArtifactStampSurroundings
 } from './TicketArtifactsModel.ts';
+import { TicketPipelineUtil } from './utils/TicketPipelineUtil.ts';
 
 /** How many hex digits of a commit the code's row shows. */
 const SHOWN_COMMIT_DIGITS = 6;
@@ -95,6 +96,8 @@ export interface ApprovalPageModel {
   readonly signedCountText: string;
   readonly mustSignOff:     readonly ApprovalEntryModel[];
   readonly alsoAvailable:   readonly ApprovalEntryModel[];
+  /** "Made from: ticket version 9a20 · main at 3e1b77"; `null` where no file to sign off was made by a run. */
+  readonly madeFrom:        readonly ApprovalWordPart[] | null;
   readonly history:         readonly ApprovalHistoryEntryModel[];
   /** Every file still open at the version shown, but one that changed while the screen stood open; `null` when none is left. */
   readonly signOffAll:      readonly BoardTicketSignOffDocument[] | null;
@@ -102,11 +105,11 @@ export interface ApprovalPageModel {
   readonly showMe:          BoardShowMeDocument;
 }
 
-/** What the page reads beside the approval: the ticket's files, the applied definition, the clock and the versions first shown. */
+/** What the page reads beside the approval: the ticket's files, the pipeline it runs on, the clock and the versions first shown. */
 export interface ApprovalSurroundings extends ArtifactStampSurroundings {
   readonly ticketId:      string;
   readonly artifacts:     readonly BoardTicketArtifactDocument[];
-  readonly definition:    BoardPipelineRecordDefinitionDocument | null;
+  readonly pipeline:      BoardTicketPipelineDocument | null;
   /** The ticket's hook point, which names the phase of a hook done by User. */
   readonly hookPoint:     BoardHookPointNameDocument | null;
   readonly shownVersions: Readonly<Record<string, string>>;
@@ -142,28 +145,23 @@ function capitalized(words: string): string {
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
-function listsOfStep(rowId: TicketPhaseApproval, definition: BoardPipelineRecordDefinitionDocument): BoardApprovalListsDocument<BoardSignOffHookEntryDocument> {
-  if (rowId === 'approve-the-spec') return definition.ticketPhase.specApproval;
-  return rowId === 'approve-the-plan-and-test-criteria' ? definition.ticketPhase.planApproval : definition.ticketPhase.ticketApproval;
+function listsOfStep(rowId: TicketPhaseApproval, phases: BoardPipelinePhasesDocument): BoardApprovalListsDocument<BoardSignOffHookEntryDocument> {
+  if (rowId === 'approve-the-spec') return phases.ticketPhase.specApproval;
+  return rowId === 'approve-the-plan-and-test-criteria' ? phases.ticketPhase.planApproval : phases.ticketPhase.ticketApproval;
 }
 
-/** The approval's lists as the applied definition holds them; `null` where the definition is not read or names no such row. */
-function listsOf(approvalRowId: string, definition: BoardPipelineRecordDefinitionDocument | null): BoardApprovalListsDocument<BoardSignOffHookEntryDocument> | null {
-  if (definition === null) return null;
-  if (isTicketPhaseApproval(approvalRowId)) return listsOfStep(approvalRowId, definition);
-  if (approvalRowId === APPROVE_THE_CODE) return definition.mergePhase.codeApproval;
-  const hook = HookPointNameUtil.hookOf(approvalRowId, definition);
+/** The approval's lists as the ticket's own pipeline holds them; `null` before it is read, or where it names no such row. */
+function listsOf(approvalRowId: string, pipeline: BoardTicketPipelineDocument | null): BoardApprovalListsDocument<BoardSignOffHookEntryDocument> | null {
+  if (pipeline === null) return null;
+  if (isTicketPhaseApproval(approvalRowId)) return listsOfStep(approvalRowId, pipeline);
+  if (approvalRowId === APPROVE_THE_CODE) return pipeline.mergePhase.codeApproval;
+  const hook = TicketPipelineUtil.hookOf(approvalRowId, pipeline);
   return hook?.workDoneBy === 'you' ? hook : null;
 }
 
-function hookPointOfHook(hookId: string, definition: BoardPipelineRecordDefinitionDocument | null): BoardHookPointNameDocument | null {
-  if (definition === null) return null;
-  return HOOK_POINTS_IN_RUN_ORDER.find((hookPoint) => definition.hookPoints[hookPoint].some((hook) => hook.hookId === hookId)) ?? null;
-}
-
 /** Where a ticket goes once a hook done by User at this hook point lets it pass. */
-function afterHookPointOf(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): string | null {
-  const { ticketPhase, reviewPhase, mergePhase } = definition;
+function afterHookPointOf(hookPoint: BoardHookPointNameDocument, phases: BoardPipelinePhasesDocument): string | null {
+  const { ticketPhase, reviewPhase, mergePhase } = phases;
   switch (hookPoint) {
     case 'after-the-spec-or-ticket-step':
       if (ticketPhase.route === 'single-ticket') return ticketPhase.ticketApproval.enabled ? ticketPhase.ticketApproval.name : 'Build';
@@ -183,10 +181,10 @@ function afterHookPointOf(hookPoint: BoardHookPointNameDocument, definition: Boa
   }
 }
 
-function nextStopOf(approvalRowId: string, hookPoint: BoardHookPointNameDocument | null, definition: BoardPipelineRecordDefinitionDocument | null): string | null {
-  if (approvalRowId === 'approve-the-spec') return definition?.ticketPhase.plan.name ?? 'Plan';
+function nextStopOf(approvalRowId: string, hookPoint: BoardHookPointNameDocument | null, pipeline: BoardTicketPipelineDocument | null): string | null {
+  if (approvalRowId === 'approve-the-spec') return pipeline?.ticketPhase.plan.name ?? 'Plan';
   if (isTicketPhaseApproval(approvalRowId)) return 'Build';
-  return hookPoint === null || definition === null ? null : afterHookPointOf(hookPoint, definition);
+  return hookPoint === null || pipeline === null ? null : afterHookPointOf(hookPoint, pipeline);
 }
 
 function phaseNameOf(approvalRowId: string, hookPoint: BoardHookPointNameDocument | null): string {
@@ -206,7 +204,7 @@ function madeByWordsOf(version: BoardArtifactVersionDocument, surroundings: Appr
   const when = TicketArtifactsModel.whenTextOf(version.at, surroundings);
   const { deliveredBy } = version;
   if (deliveredBy.kind === 'person' || deliveredBy.kind === 'edit-session') return `edited by you, ${when}`;
-  return `delivered by ${TicketArtifactsModel.rowNameIn(deliveredBy.rowId, surroundings.definition)}, ${when}`;
+  return `delivered by ${TicketArtifactsModel.rowNameIn(deliveredBy.rowId, surroundings.pipeline)}, ${when}`;
 }
 
 function versionLineOf(artifact: BoardTicketArtifactDocument | null, version: string, surroundings: ApprovalSurroundings): ApprovalWordPart[] {
@@ -294,7 +292,8 @@ function withdrawingStampOf(artifact: BoardTicketArtifactDocument, surroundings:
 }
 
 function delivererNameOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): string {
-  return artifact.deliveringRowId === null ? 'Forge' : TicketArtifactsModel.rowNameIn(artifact.deliveringRowId, surroundings.definition);
+  const delivererId = artifact.deliveringRowId ?? artifact.deliveringHookId;
+  return delivererId === null ? 'Forge' : TicketArtifactsModel.rowNameIn(delivererId, surroundings.pipeline);
 }
 
 function withdrawnRowOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): ApprovalFileRowModel {
@@ -422,7 +421,7 @@ function versionEntriesOf(artifact: BoardTicketArtifactDocument, surroundings: A
       at:    version.at,
       entry: {
         key,
-        title: [text(`${TicketArtifactsModel.rowNameIn(deliveredBy.rowId, surroundings.definition)} ran again`)],
+        title: [text(`${TicketArtifactsModel.rowNameIn(deliveredBy.rowId, surroundings.pipeline)} ran again`)],
         line:  [text('New version '), mono(digitsOf(version.version)), text(' of '), mono(artifact.fileName), text(askedAgain ? '; asked again' : '')],
       },
     };
@@ -438,7 +437,7 @@ function signOffEntriesOf(artifact: BoardTicketArtifactDocument, approvalRowId: 
       line:  [
         text('At version '),
         mono(digitsOf(signOff.version)),
-        ...(signOff.approvalRowId === approvalRowId ? [] : [text(` · ${TicketArtifactsModel.rowNameIn(signOff.approvalRowId, surroundings.definition)}`)]),
+        ...(signOff.approvalRowId === approvalRowId ? [] : [text(` · ${TicketArtifactsModel.rowNameIn(signOff.approvalRowId, surroundings.pipeline)}`)]),
       ],
     },
   }));
@@ -502,7 +501,7 @@ function codeApprovalFilesOf(
   notesLines: Readonly<Record<string, readonly ApprovalWordPart[]>>,
   surroundings: ApprovalSurroundings,
 ): CodeApprovalFilesModel {
-  const lists = listsOf(APPROVE_THE_CODE, surroundings.definition);
+  const lists = listsOf(APPROVE_THE_CODE, surroundings.pipeline);
   const artifactFiles = approval?.files.filter((file) => file.subject.kind === 'artifact') ?? [];
   const mustRows = mustSignOffRowsOf({
     approvalRowId: APPROVE_THE_CODE, waitingSince: '', files: artifactFiles, movePastOffered: false,
@@ -524,28 +523,54 @@ function codeApprovalFilesOf(
   };
 }
 
+/** "ticket version 9a20" for the ticket's own document, the name and version of any other file the run read. */
+function madeFromFileParts(file: { readonly fileName: string; readonly version: string }, ownDocumentName: string | null): ApprovalWordPart[] {
+  if (file.fileName === ownDocumentName) return [text('ticket version '), mono(digitsOf(file.version))];
+  return [mono(file.fileName), text(' version '), mono(digitsOf(file.version))];
+}
+
+/** What the run that made the first file to sign off read: the ticket's version first, each other file at its version, and the main line's commit. */
+function madeFromOf(approval: BoardTicketApprovalDocument, surroundings: ApprovalSurroundings): ApprovalWordPart[] | null {
+  const madeFrom = approval.files.flatMap((file) => {
+    if (file.subject.kind !== 'artifact') return [];
+    const artifact = artifactOf(file.subject.fileName, surroundings);
+    const version = artifact === null ? undefined : versionsOf(artifact).find((candidate) => candidate.version === file.currentVersion);
+    return version?.madeFrom ?? [];
+  })[0];
+  if (madeFrom === undefined) return null;
+  const ownDocumentName = TicketPipelineUtil.ownDocumentNameOf(surroundings.pipeline);
+  const ticketVersionFirst = [...madeFrom.files].sort((a, b) => Number(b.fileName === ownDocumentName) - Number(a.fileName === ownDocumentName));
+  const pieces = [
+    ...ticketVersionFirst.map((file) => madeFromFileParts(file, ownDocumentName)),
+    ...(madeFrom.mainCommit === null ? [] : [[text('main at '), mono(madeFrom.mainCommit.slice(0, SHOWN_COMMIT_DIGITS))]]),
+  ];
+  if (pieces.length === 0) return null;
+  return [text('Made from: '), ...pieces.flatMap((piece, index) => (index === 0 ? piece : [text(' · '), ...piece]))];
+}
+
 /** `null` at Approve the code, whose page is the code's own. */
 function approvalModelOf(approval: BoardTicketApprovalDocument, surroundings: ApprovalSurroundings): ApprovalPageModel | null {
   const { approvalRowId } = approval;
   if (approvalRowId === APPROVE_THE_CODE) return null;
-  const { definition } = surroundings;
-  const lists = listsOf(approvalRowId, definition);
-  const hookPoint = isTicketPhaseApproval(approvalRowId) ? null : surroundings.hookPoint ?? hookPointOfHook(approvalRowId, definition);
+  const { pipeline } = surroundings;
+  const lists = listsOf(approvalRowId, pipeline);
+  const hookPoint = isTicketPhaseApproval(approvalRowId) ? null : surroundings.hookPoint ?? TicketPipelineUtil.hookPointOfHook(approvalRowId, pipeline);
   const mustRows = mustSignOffRowsOf(approval, lists, surroundings);
   const signedCount = approval.files.filter((file) => file.standing === 'signed-off').length;
   const everyFileSigned = signedCount === approval.files.length;
-  const nextStop = nextStopOf(approvalRowId, hookPoint, definition);
+  const nextStop = nextStopOf(approvalRowId, hookPoint, pipeline);
   const age = ElapsedTimeUtil.ageSinceText(approval.waitingSince, surroundings.now);
   // A file that changed while the screen stood open waits for its own "Sign off", once User looked at the new version.
   const openSignOffs = mustRows.flatMap((row) => (row.changedWhileOpen ? [] : row.signOff ?? []));
   return {
-    approvalName:    TicketArtifactsModel.rowNameIn(approvalRowId, definition),
+    approvalName:    TicketArtifactsModel.rowNameIn(approvalRowId, pipeline),
     phaseName:       phaseNameOf(approvalRowId, hookPoint),
     tagText:         everyFileSigned ? `Going on${nextStop === null ? '' : ` to ${nextStop}`}` : `Waiting on you${age === null ? '' : ` · ${age}`}`,
     everyFileSigned,
     signedCountText: `${String(signedCount)} of ${String(approval.files.length)} signed off`,
     mustSignOff:     entriesOf(mustRows, surroundings),
     alsoAvailable:   entriesOf(alsoAvailableRowsOf(lists, new Set(mustRows.map((row) => row.key)), surroundings), surroundings),
+    madeFrom:        madeFromOf(approval, surroundings),
     history:         historyOf(approvalRowId, surroundings),
     signOffAll:      openSignOffs.length === 0 ? null : openSignOffs,
     findings:        findingsOf(approval, surroundings),

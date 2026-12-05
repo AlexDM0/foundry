@@ -16,6 +16,7 @@ import type { BoardDocument }                                              from 
 import type { BoardTicketHookPointDocument }                               from '../@types/board/BoardJobDocuments.ts';
 import type { BoardTicketDocument }                                        from '../@types/board/BoardTicketDocuments.ts';
 import type { BoardTranscriptEntryDocument }                               from '../@types/board/ConversationDocument.ts';
+import type { GaiaTicketArtifactsDocument }                                from '../@types/board/TicketArtifactsDocuments.ts';
 import { type CommandSender, CommandSenderContext, type CommandStates }    from '../api/CommandSender.ts';
 import type { BoardServices }                                              from '../board/@types/BoardServices.ts';
 import { PaintedTranscriptsContext }                                       from '../board/conversation/TranscriptLog.tsx';
@@ -24,6 +25,7 @@ import { BoardDocumentRoute, type BoardDocumentRouteTarget }               from 
 import { BoardGoToContext, BoardTrackerContext }                           from '../board/shared/routing/BoardRouteLinks.ts';
 import { EDITED_BOARD_ARTIFACTS_READING, EXAMPLE_BOARD_ARTIFACTS_READING } from '../board/testing/BoardArtifactsFixture.ts';
 import {
+  AIRLOCK_FIX_ENDED_JOB,
   BRING_UP_JOB,
   codeApprovalTicketOf,
   paintedCodeApprovalOf,
@@ -52,6 +54,7 @@ import { approvalTicketOf, paintedTicketApprovalOf, type TicketApprovalFixtureNa
 import {
   ARTIFACT_STORAGES_FIXTURE,
   ARTIFACTS_TICKET_ID,
+  artifactsTicket,
   MARKDOWN_ARTIFACT_TEXT,
   ticketArtifactsOf,
   withArtifactsTicket,
@@ -76,6 +79,7 @@ import {
   TEST_CRITERIA_STATES,
   type EditedFileFixture
 } from '../board/testing/TicketDocumentsFixture.ts';
+import { exampleTicketPipelineAt }                                                                    from '../board/testing/TicketPipelineFixture.ts';
 import { BoardDocumentView, PaintedBoardDocumentContext, type PaintedBoardDocument }                  from '../board/views/documents/BoardDocumentView.tsx';
 import type { CommentDraft }                                                                          from '../board/views/documents/CommentPopover.tsx';
 import type { DocumentViewMode }                                                                      from '../board/views/documents/DocumentAgentStripModel.ts';
@@ -1660,7 +1664,24 @@ export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: 
 
 /** The marks of a ticket's page that the page builds, its artifacts and a ticket at an approval, with the variants no artboard draws. */
 export type TicketArtifactsArtboard =
-  'TK1' | 'TK2' | 'TK3' | 'TK4' | 'TK5' | 'TK6' | 'TK6-meta' | 'TK6-storage' | 'TK7' | 'TK8' | 'TK8-said-no' | 'TK9' | 'TK10' | 'TK11' | 'TK13';
+  | 'TK1'
+  | 'TK2'
+  | 'TK2-earlier-version'
+  | 'TK3'
+  | 'TK4'
+  | 'TK5'
+  | 'TK6'
+  | 'TK6-meta'
+  | 'TK6-storage'
+  | 'TK7'
+  | 'TK8'
+  | 'TK8-said-no'
+  | 'TK9'
+  | 'TK9-diff'
+  | 'TK10'
+  | 'TK10-gates-running'
+  | 'TK11'
+  | 'TK13';
 
 export interface TicketArtifactsScreen {
   readonly mark:          TicketArtifactsArtboard;
@@ -1675,6 +1696,8 @@ export interface TicketArtifactsScreen {
   readonly approval?:     TicketApprovalFixtureName;
   /** The state of the approval of the code the ticket waits at; absent for a ticket at none. */
   readonly codeApproval?: CodeApprovalFixtureName;
+  /** The code's diff shown open, as after "Open the diff". */
+  readonly diffIsOpen?:   boolean;
 }
 
 /** Example Storefront's example ticket on its artifacts page, each screen at the state its artboard draws; every one is painted in both themes. */
@@ -1689,6 +1712,13 @@ export const TICKET_ARTIFACTS_SCREENS: readonly TicketArtifactsScreen[] = [
   },
   {
     mark: 'TK2', title: 'CPA · A ticket in Build, its artifacts', designFile: 'colour-PA-TicketArtifacts.dc.html', fixture: 'building', openFile: null,
+  },
+  {
+    mark:       'TK2-earlier-version',
+    title:      'A ticket filed under an earlier version, a hook since dropped',
+    designFile: null,
+    fixture:    'filed-under-an-earlier-version',
+    openFile:   null,
   },
   {
     mark: 'TK5', title: 'CPB · A ticket before anything was delivered', designFile: 'colour-PB-TicketNothingDelivered.dc.html', fixture: 'nothing-delivered', openFile: null,
@@ -1746,12 +1776,29 @@ export const TICKET_ARTIFACTS_SCREENS: readonly TicketArtifactsScreen[] = [
     codeApproval: 'behind',
   },
   {
+    mark:         'TK9-diff',
+    title:        'Approving the code, the diff open',
+    designFile:   null,
+    fixture:      'building',
+    openFile:     null,
+    codeApproval: 'behind',
+    diffIsOpen:   true,
+  },
+  {
     mark:         'TK10',
     title:        'CPC · Approving the code, being brought up to date',
     designFile:   'colour-PC-CodeApprovalUpdating.dc.html',
     fixture:      'building',
     openFile:     null,
     codeApproval: 'bringing-up',
+  },
+  {
+    mark:         'TK10-gates-running',
+    title:        'Approving the code, its gates running after the bring-up',
+    designFile:   null,
+    fixture:      'building',
+    openFile:     null,
+    codeApproval: 'bringing-up-gating',
   },
   {
     mark:         'TK11',
@@ -1774,7 +1821,14 @@ export const TICKET_ARTIFACTS_SCREENS: readonly TicketArtifactsScreen[] = [
 function screenTicketOf(screen: TicketArtifactsScreen): BoardTicketDocument | undefined {
   if (screen.codeApproval !== undefined) return codeApprovalTicketOf(screen.codeApproval);
   if (screen.approval !== undefined) return approvalTicketOf(screen.approval);
-  return screen.hookWait === undefined ? undefined : hookWaitTicket(screen.hookWait);
+  if (screen.hookWait !== undefined) return hookWaitTicket(screen.hookWait);
+  if (screen.fixture === 'nothing-delivered') return artifactsTicket({ status: 'draft' });
+  return screen.fixture === 'filed-under-an-earlier-version' ? artifactsTicket({ status: 'in-review' }) : undefined;
+}
+
+/** The list a ticket waiting at a hook point reads, standing at that hook point. */
+function hookWaitArtifactsAt(hookWait: BoardTicketHookPointDocument): GaiaTicketArtifactsDocument {
+  return { ...hookWaitArtifacts(), currentStep: hookWait.hookPoint, pipeline: exampleTicketPipelineAt(hookWait.hookPoint) };
 }
 
 export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, theme: ScreenTheme): string {
@@ -1787,10 +1841,10 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
     fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute }),
     viewState:     'as-routed',
   };
-  const approvalPainted = screen.codeApproval === undefined ? null : paintedCodeApprovalOf(screen.codeApproval);
+  const approvalPainted = screen.codeApproval === undefined ? null : paintedCodeApprovalOf(screen.codeApproval, screen.diffIsOpen ?? false);
   const painted: PaintedTicketArtifacts = approvalPainted === null && screen.approval === undefined
     ? {
-      artifacts:     screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifacts(),
+      artifacts:     screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifactsAt(screen.hookWait),
       storages:      ARTIFACT_STORAGES_FIXTURE,
       fileText:      MARKDOWN_ARTIFACT_TEXT,
       folderIsShown: false,
@@ -1798,8 +1852,9 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
     : { ...(approvalPainted ?? paintedTicketApprovalOf(screen.approval ?? 'waiting')), storages: ARTIFACT_STORAGES_FIXTURE };
   const ticket = screenTicketOf(screen);
   const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
-  const jobs = screen.codeApproval === 'bringing-up' ? [...pipelineBoard.jobs, BRING_UP_JOB] : pipelineBoard.jobs;
-  const board = withArtifactsTicket({ ...pipelineBoard, jobs }, ticket);
+  const board = withArtifactsTicket(screen.codeApproval === undefined
+    ? pipelineBoard
+    : { ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB], endedJobs: [AIRLOCK_FIX_ENDED_JOB] }, ticket);
   return screenMarkupOf(storefrontInPlace, theme, board, 'build', new Map(), null, {}, painted);
 }
 

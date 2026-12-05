@@ -1,20 +1,21 @@
 /**
- * A ticket's artifacts as its page shows them, pure: the files in the pipeline's order grouped by phase, each with what it delivered, its
- * earlier versions, its sign-off and the action that opens it, a markdown file in the editor; the alerts over the list, for a file changed
- * outside forge or a ticket whose record holds it; a file of a hook that could not run as not delivered; and how a file is shown by its name.
+ * A ticket's artifacts as its page shows them, pure: the files by phase in the pipeline's order, each with what it delivered, its earlier
+ * versions, its sign-off and its open action; the alerts of a file changed outside forge or a held ticket; a hook's file that could not run
+ * as not delivered; where the ticket stands; and how a file is shown. Every name is read from the pipeline the ticket runs on.
  */
-import type { BoardDeliversEntryDocument, BoardPipelineRecordDefinitionDocument, BoardStepKeyDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardDeliversEntryDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type {
   BoardArtifactDelivererDocument,
   BoardArtifactGroupDocument,
   BoardArtifactVersionDocument,
   BoardHeldTicketRecordDocument,
   BoardTicketArtifactDocument,
+  BoardTicketPipelineDocument,
   GaiaTicketArtifactsDocument
 } from '../../../@types/board/TicketArtifactsDocuments.ts';
-import { BoardRouter, type BoardRoute }   from '../../../shared/BoardRouter.ts';
-import { HookPointNameUtil }              from '../../utils/HookPointNameUtil.ts';
-import { TimeUtil, type TimestampSlices } from '../../utils/TimeUtil.ts';
+import { BoardRouter, type BoardRoute }              from '../../../shared/BoardRouter.ts';
+import { TimeUtil, type TimestampSlices }            from '../../utils/TimeUtil.ts';
+import { TicketPipelineUtil, type TicketPlaceWords } from './utils/TicketPipelineUtil.ts';
 
 /** How many hex digits of a version's SHA-256 a view shows. */
 export const SHOWN_VERSION_DIGITS = 4;
@@ -31,35 +32,12 @@ const GROUP_TITLES: Readonly<Record<BoardArtifactGroupDocument, string>> = {
 
 const GROUP_ORDER: readonly BoardArtifactGroupDocument[] = ['ticket', 'build', 'review', 'merge', 'after-the-merge'];
 
-/** Each step's name in the pipeline forge proposes, for a ticket read before its pipeline's definition is. */
-const DEFAULT_STEP_NAMES: Readonly<Record<BoardStepKeyDocument, string>> = {
-  'spec':                               'Spec',
-  'approve-the-spec':                   'Approve the spec',
-  'plan':                               'Plan',
-  'approve-the-plan-and-test-criteria': 'Approve the plan and test criteria',
-  'ticket':                             'Ticket',
-  'approve-the-ticket':                 'Approve the ticket',
-  'builder':                            'Builder',
-  'build-gates':                        'Build gates',
-  'review-gates':                       'Review gates',
-  'reviewer':                           'Reviewer',
-  're-review':                          'Re-review',
-  'approve-the-code':                   'Approve the code',
-  'airlock-merge':                      'Airlock merge',
-};
-
-const DONE_ON_MAIN_NAME = 'Done on main';
-
 const NOT_DELIVERED_TEXT = 'Not delivered';
 
-type StepNames = Readonly<Record<BoardStepKeyDocument, string>>;
-
-/** The names a row's key reads as: each step's, and each hook's of the definition read. */
+/** The names a row's key reads as, from the ticket's own pipeline, and the hook that could not run, whose files read "Not delivered". */
 interface RowNames {
-  readonly steps:                 StepNames;
-  readonly definition:            BoardPipelineRecordDefinitionDocument | null;
-  /** The files of a hook whose run could not run, by their Delivers names: they read "Not delivered", not "Not delivered yet". */
-  readonly notDeliveredFileNames: readonly string[];
+  readonly pipeline:          BoardTicketPipelineDocument | null;
+  readonly couldNotRunHookId: string | null;
 }
 
 /** How a file is shown: a markdown document drawn by the page, HTML run in its own frame, or any other file as its text. */
@@ -141,42 +119,8 @@ function versionDigitsOf(version: string): string {
   return version.slice(0, SHOWN_VERSION_DIGITS);
 }
 
-function stepNamesOf(definition: BoardPipelineRecordDefinitionDocument | null): StepNames {
-  if (definition === null) return DEFAULT_STEP_NAMES;
-  const {
-    ticketPhase, buildPhase, reviewPhase, mergePhase
-  } = definition;
-  return {
-    'spec':                               ticketPhase.spec.name,
-    'approve-the-spec':                   ticketPhase.specApproval.name,
-    'plan':                               ticketPhase.plan.name,
-    'approve-the-plan-and-test-criteria': ticketPhase.planApproval.name,
-    'ticket':                             ticketPhase.ticket.name,
-    'approve-the-ticket':                 ticketPhase.ticketApproval.name,
-    'builder':                            buildPhase.builder.name,
-    'build-gates':                        buildPhase.buildGates.name,
-    'review-gates':                       reviewPhase.reviewGates.name,
-    'reviewer':                           reviewPhase.reviewer.name,
-    're-review':                          reviewPhase.reReview.name,
-    'approve-the-code':                   mergePhase.codeApproval.name,
-    'airlock-merge':                      mergePhase.airlockMerge.name,
-  };
-}
-
-function isStepKey(rowId: string): rowId is BoardStepKeyDocument {
-  return Object.hasOwn(DEFAULT_STEP_NAMES, rowId);
-}
-
-function rowNamesOf(definition: BoardPipelineRecordDefinitionDocument | null, notDeliveredFileNames: readonly string[] = []): RowNames {
-  return { steps: stepNamesOf(definition), definition, notDeliveredFileNames };
-}
-
-/** A row's name by its key; a row this page knows no name of, such as a hook of another version, by its key itself. */
 function rowNameOf(rowId: string, rowNames: RowNames): string {
-  if (rowId === 'done-on-main') return DONE_ON_MAIN_NAME;
-  if (isStepKey(rowId)) return rowNames.steps[rowId];
-  const hook = rowNames.definition === null ? null : HookPointNameUtil.hookOf(rowId, rowNames.definition);
-  return hook?.name ?? rowId;
+  return TicketPipelineUtil.rowNameOf(rowId, rowNames.pipeline);
 }
 
 function delivererNameOf(deliverer: BoardArtifactDelivererDocument, rowNames: RowNames): string {
@@ -219,8 +163,9 @@ function deliveredCellOf(artifact: BoardTicketArtifactDocument, rowNames: RowNam
     return { kind: 'words', text: writtenAt === null ? 'Kept by forge' : `Kept by forge, ${whenTextOf(writtenAt, surroundings)}` };
   }
   if (artifact.standing === 'not-delivered-yet' || currentVersion === null) {
-    if (rowNames.notDeliveredFileNames.includes(artifact.deliversEntry?.fileName ?? artifact.fileName)) return { kind: 'words', text: NOT_DELIVERED_TEXT };
-    const deliverer = artifact.deliveringRowId === null ? '' : ` · ${rowNameOf(artifact.deliveringRowId, rowNames)}`;
+    if (artifact.deliveringHookId !== null && artifact.deliveringHookId === rowNames.couldNotRunHookId) return { kind: 'words', text: NOT_DELIVERED_TEXT };
+    const delivererId = artifact.deliveringRowId ?? artifact.deliveringHookId;
+    const deliverer = delivererId === null ? '' : ` · ${rowNameOf(delivererId, rowNames)}`;
     return { kind: 'words', text: `Not delivered yet${deliverer}${expectationTextOf(artifact.deliversEntry)}` };
   }
   return {
@@ -340,18 +285,14 @@ function heldAlertOf(record: BoardHeldTicketRecordDocument, offersFolder: boolea
   }
 }
 
-function listModelOf(
-  document: GaiaTicketArtifactsDocument,
-  definition: BoardPipelineRecordDefinitionDocument | null,
-  surroundings: ArtifactStampSurroundings,
-  notDeliveredFileNames: readonly string[] = []
-): TicketArtifactsListModel {
+/** `couldNotRunHookId` names the hook the ticket waits on that could not run, whose files read "Not delivered". */
+function listModelOf(document: GaiaTicketArtifactsDocument, surroundings: ArtifactStampSurroundings, couldNotRunHookId: string | null = null): TicketArtifactsListModel {
   const offersFolder = document.folder !== null;
   if (document.listing.verdict === 'held') return { alerts: [heldAlertOf(document.listing.record, offersFolder)], groups: [] };
   const { artifacts } = document.listing;
   return {
     alerts: artifacts.filter((artifact) => artifact.standing === 'damaged').map((artifact) => damagedFileAlertOf(artifact, offersFolder)),
-    groups: groupsOf(document.ticketId, artifacts, rowNamesOf(definition, notDeliveredFileNames), surroundings),
+    groups: groupsOf(document.ticketId, artifacts, { pipeline: document.pipeline, couldNotRunHookId }, surroundings),
   };
 }
 
@@ -360,7 +301,6 @@ function openedArtifactOf(
   document: GaiaTicketArtifactsDocument,
   fileName: string,
   version: string | null,
-  definition: BoardPipelineRecordDefinitionDocument | null,
   surroundings: ArtifactStampSurroundings
 ): OpenedArtifactModel | null {
   if (document.listing.verdict !== 'listed') return null;
@@ -374,7 +314,7 @@ function openedArtifactOf(
     showing:       showingOf(fileName),
     version:       version === null ? null : shown.version,
     versionDigits: versionDigitsOf(shown.version),
-    line:          `${openedVersionLeadOf(artifact, shown)} · ${madeByTextOf(shown, rowNamesOf(definition), surroundings)}`,
+    line:          `${openedVersionLeadOf(artifact, shown)} · ${madeByTextOf(shown, { pipeline: document.pipeline, couldNotRunHookId: null }, surroundings)}`,
   };
 }
 
@@ -384,8 +324,13 @@ function openedVersionLeadOf(artifact: BoardTicketArtifactDocument, shown: Board
   return artifact.standing === 'withdrawn' ? 'Withdrawn · the last version' : 'The current version';
 }
 
-function rowNameIn(rowId: string, definition: BoardPipelineRecordDefinitionDocument | null): string {
-  return rowNameOf(rowId, rowNamesOf(definition));
+function rowNameIn(rowId: string, pipeline: BoardTicketPipelineDocument | null): string {
+  return TicketPipelineUtil.rowNameOf(rowId, pipeline);
+}
+
+/** Where the ticket stands now, by the step or hooks its own pipeline names. */
+function placeOf(document: GaiaTicketArtifactsDocument): TicketPlaceWords {
+  return TicketPipelineUtil.placeWordsOf(document.currentStep, document.pipeline);
 }
 
 export const TicketArtifactsModel = Object.freeze({
@@ -394,4 +339,5 @@ export const TicketArtifactsModel = Object.freeze({
   showingOf,
   whenTextOf,
   rowNameIn,
+  placeOf,
 });

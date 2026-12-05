@@ -1498,12 +1498,10 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   design's second line, which forge does not word.
 - **"Update pipeline" refused at a row shows forge's sentence alone in the box under the row,** with no title of Gaia's, since forge
   refuses one problem at a time in one sentence.
-- **A ticket's artifacts page heads with the ticket's title and its state,** not its step and phase ("Builder", "Build phase"), which the
-  board document does not name yet.
+- **A ticket standing at a hook point while its hooks run is headed by its hooks' names over the hook point's phase,** "Architecture
+  check, Post to #storefront" over "Build phase", and one done on the main line by "Done on main" with no phase; no artboard draws either.
 - **"Show the ticket's folder" in place of "Open the ticket's folder" shows the folder's path under the alert,** since Gaia has no way
   yet to open a folder in Finder; the control takes the specification's label when it can.
-- **TK2 and TK5 are drawn without the group "After the merge"** and its `changelog-note.md`: only a hook after the merge delivers there,
-  and no pipeline has hooks yet. The page lists the group last once the forge lists a file in it.
 - **A markdown artifact opens read only, drawn from its text in a sandboxed frame,** as a ticket's description is; the editor that edits and
   signs off a ticket's artifact (ED3) comes with the markdown editor's later stages.
 - **"Run <hook> again" asks why, as "Move past <hook>" does,** where TK8 draws a plain button that starts the hook at once: forge keeps
@@ -1512,13 +1510,13 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **A hook that said no and halts for you shows the same alert as one that could not run,** titled "<Hook> said no" over its findings,
   with the moves forge takes on it; no artboard draws it.
 - **A ticket's form lists its hook points under "Hooks",** each placed passed, waiting here or ahead, and at the one it waits at each
-  hook's standing, runs and moves by hand; no artboard draws it. A hook point it passed reads from the applied version, the one list the
-  board carries outside a wait.
+  hook's standing, runs and moves by hand; no artboard draws it. On the form a hook point it passed reads from the applied version, the
+  one list the board carries outside a wait; the artifacts page and the approvals read every list and name from the ticket's own version.
 - **A ticket at an approval is shown on its artifacts page,** the page a ticket waiting on you opens on, with the whole list one press away
   under "All artifacts of the ticket", folded: the approval asks only for its own files, and the list keeps every other file in reach.
   The ticket's form leads there with "Sign off the files" in place of "Open the artifacts" while the ticket waits for your sign-off.
-- **"Made from: ticket version … · main at …" is not shown:** the board serves neither the ticket's version nor the main line's commit
-  an approval was made from.
+- **"Made from" names every file the run read beside the ticket's version,** "Made from: ticket version `2b7e` · `plan.md` version `4f1c`
+  · main at `3e1b77`", read from the first file to sign off that a run made; an approval of files no run made shows no line.
 - **"Sign off all" names each open file at the version on screen,** not every open file at whatever version is current, so a file
   that changed before the board brought it is refused as "Sign off" refuses it, and one the page already shows as changed is left out:
   it waits for its own "Sign off" once you looked at the new version.
@@ -1531,17 +1529,19 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **A ticket's form shows the answered questions and the waived Acceptance items** under "Answered questions" and "Waived", each answer
   with where it was asked and when, each waiver with its reason, or "Waived in the ticket" where the ticket's text marks it; no artboard
   draws them.
-- **The approval of the code shows no "Open the diff":** the board serves the change's commits and files with their counts, which the
-  code's row lists, but no diff to read; the person reads the change with their own tools on the ticket's branch (decision 128).
-- **Being brought up to date names the agent at work and the gates that run again after it,** not each gate with "Waiting": the board
-  serves the bring-up's job, not the gates it is running. Where the Review phase is off the Builder brings the branch up to date and the
-  build's gates run again; where that phase places no gate, none run, and the screen names none (decisions 129 and 163).
+- **"Open the diff" folds the diff open under the code's row,** file by file as git's text with each line's sign, and "Close the diff" folds
+  it away, not a view of its own: the change is read beside its commits and files.
+- **Being brought up to date lists each gate with how it stands, "Waiting", "Running", "Passed", "Failed" or "Could not run",** with a
+  dashed ring, a ring, a fill and a crimson fill, and a stalled bring-up lists them in its box; where forge lists no gate, the line "Then
+  the review gates run again." names their phase. Where the Review phase is off the Builder brings the branch up to date and the build's
+  gates run again; where that phase places no gate, none run, and the screen names none (decisions 129 and 163).
 - **Approving with a fact to confirm opens one question under the field,** naming each fact (the uncommitted paths in forge's worktree of
   the ticket, a commit that does not descend from where the review started), with "Approve anyway" and "Cancel"; "Approve the code"
   itself is never disabled. A fact forge names that the board did not show yet opens the same question.
 - **A stall reads "Could not bring up to date"** in the failure box over the list, why the agent ended, "Run again" and "Review it as it
   was before"; going back asks once, naming the paths it drops, where forge finds uncommitted changes. An abandoned bring-up reads its
   reason, where the branch went back to, the commits taken off and the paths dropped, above "You must sign off".
-- **A commit's author reads as git names it,** not "You" for a person's commit: the board serves the author's name only.
+- **Who made a commit reads as the ticket's runs name it:** the step, hook or agent ("Builder", "Reviewer", "Merge main into the tree",
+  "Airlock merge", a hook's name), "You" for a person's at a review, and git's author for a commit no run made.
 - **The Kanban leads each lane with the tickets at Approve the code, "Waiting for User's approval of the code",** where it led the Merge
   queue with the tickets waiting for User's accept.
