@@ -30,7 +30,6 @@ import { boardStoreIn }                                                        f
 import { createArgumentParser }                                                from '../../arguments/ArgumentParser.ts';
 import { createCapturedCommandContext }                                        from '../../testing/CapturedCommandContext.ts';
 import { createInitializedRecordedGitRepository }                              from '../../testing/InitializedScratchRepository.ts';
-import { MAIN_WITHOUT_A_CONSTITUTION }                                         from '../../testing/RecordedGitStages.ts';
 import { COMMAND_ROUTE_KINDS, answerControlCommand, type CommandRouteRequest } from './CommandRoute.ts';
 
 const FROZEN_NOW = new Date('2026-11-19T10:00:00+01:00');
@@ -244,31 +243,24 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
     expect(progressText()).toBe(progressBefore);
   });
 
-  test('a typed draft edit lands, a role edit keeps its document reading rules, and an edit written as a field string is malformed', async () => {
+  test('a draft edit of the retired setup record is refused setup-mode-retired, naming edit mode, and writes nothing', async () => {
     const agent = { vendor: fakeAgentAdapter().vendor, program: { pinned: process.execPath } };
     const startBody: ForgeBoardCommand = {
       kind: 'pipeline-setup-start', agent, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
     };
-    const started = await recordedGit.playStage(MAIN_WITHOUT_A_CONSTITUTION, async () => await answerOf(startBody));
-    expect(started.status).toBe(200);
+    expect((await answerOf(startBody)).status).toBe(200);
+    const setupBefore = storedSetup();
     const typedEdit: ForgeBoardCommand = {
-      kind:          'pipeline-draft-edit',
-      setupId:       'S1',
-      draftRevision: 0,
-      edits:         [
-        { target: 'review', value: { name: 'Example review' } },
-        { target: 'role', role: 'reviewer', value: { effort: 'high', documents: { plan: 'always' } } },
-      ],
+      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'review', value: { name: 'Example review' } }]
     };
 
-    expect(await answerOf(typedEdit)).toEqual({ status: 200, body: { controlVersion: 3, outcome: 'done', result: expect.anything() } });
-    expect(storedSetup().draft?.review).toEqual({ name: 'Example review' });
-    expect(storedSetup().draft?.agents?.reviewer).toEqual({ effort: 'high', documents: { plan: 'always' } });
-    const fieldStringEdit = {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 1, edits: [{ field: 'review', value: null }]
-    };
-    expect(await answerOf(fieldStringEdit)).toEqual(MALFORMED_ANSWER);
-    expect(storedSetup().draft?.review).toEqual({ name: 'Example review' });
+    expect(await answerOf(typedEdit)).toEqual({
+      status: 409,
+      body:   {
+        controlVersion: 3, refusal: 'setup-mode-retired', fields: { commandKind: 'pipeline-draft-edit' }, text: expect.stringContaining('`forge pipeline edit`')
+      },
+    });
+    expect(storedSetup()).toEqual(setupBefore);
   });
 
   test('an edit session comment whose anchor holds a key it does not name answers 400 malformed-body and writes nothing', async () => {

@@ -21,7 +21,12 @@ import type {
   PictureReferenceDocument,
   TicketSignOffDocument
 } from 'forge-contracts/BoardCommand';
-import type { ConstitutionSourcesDocument, PipelineBillingDocument, PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
+import type {
+  ConstitutionSourcesDocument,
+  PipelineBillingDocument,
+  PipelineDraftEditDocument,
+  PipelineSetupStep as PipelineSetupStepDocument
+} from 'forge-contracts/BoardPipelineDocuments';
 import {
   BRING_UP_ABANDON_CONFIRMS,
   CODE_APPROVAL_CONFIRMS,
@@ -43,13 +48,11 @@ import type {
 import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
 import { STEP_KEYS }                    from '../../../domain/tracker-model/@types/Pipeline.ts';
 import { HOOK_POINT_NAMES }             from '../../../domain/tracker-model/constants/HookPointVocabulary.ts';
-import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
 import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
 import { JsonRecordUtil }               from '../../../lib/json-record/JsonRecordUtil.ts';
 import { BOARD_COMMAND_CONTRACT_KINDS } from '../../../shared/constants/HephaestusApiContracts.ts';
 import { DraftEditPayloadSchemas }      from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
-import { SetupPayloadSchemas }          from '../../pipeline-setup/SetupPayloadSchemas.ts';
 
 /**
  * Every command a view sends of the contract's board kinds: the board's own, from forge 4.2 the user's approval of a ticket's document,
@@ -70,6 +73,9 @@ const TRACKER_CLEAR_SCOPES = ['tasks-and-log', 'everything'] as const;
 const BILLING_KEYS: readonly string[] = ['mode', 'maxBudgetUsd'];
 
 const CONSTITUTION_SOURCE_KEYS = ['contributing', 'research', 'installedDefault'] as const;
+
+/** The setup steps the contract names, `agent` and `design` among them, which forge maps to its own steps. */
+const CONTRACT_SETUP_STEPS = ['agent', 'billing', 'research', 'constitution', 'design', 'apply'] as const satisfies readonly PipelineSetupStepDocument[];
 
 const COMMENT_VIEWS = ['preview', 'code'] as const satisfies readonly CommentView[];
 
@@ -260,14 +266,10 @@ function constitutionSourcesOf(record: BodyRecord): { draftedFrom?: Constitution
   return { draftedFrom: { contributing: booleanAt(sources, 'contributing'), research: booleanAt(sources, 'research'), installedDefault: booleanAt(sources, 'installedDefault') }, };
 }
 
-/** Each edit read by its target, as forge reads a typed edit; a field string is no typed edit. */
-function draftEditsOf(value: unknown): PipelineDraftEditDocument[] {
+/** The retired setup draft's edits, read as a list only: forge refuses the kind whatever its edits hold. */
+function retiredDraftEditsOf(value: unknown): PipelineDraftEditDocument[] {
   if (!Array.isArray(value) || value.length === 0) malformed();
-  return value.map((edit: unknown, index) => {
-    const reading = SetupPayloadSchemas.typedDraftEditReadingOf(edit, index);
-    if (reading.verdict === 'malformed') malformed();
-    return reading.value;
-  });
+  return value as PipelineDraftEditDocument[];
 }
 
 /** Each edit of the one draft read into its closed shape, as forge's applier reads it, a board document's edit among them. */
@@ -463,7 +465,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     kind:          'pipeline-draft-edit',
     setupId:       textAt(body, 'setupId'),
     draftRevision: wholeNumberAt(body, 'draftRevision'),
-    edits:         draftEditsOf(valueAt(body, 'edits')),
+    edits:         retiredDraftEditsOf(valueAt(body, 'edits')),
   }),
   'pipeline-draft-undo':   (body) => ({ kind: 'pipeline-draft-undo', setupId: textAt(body, 'setupId'), editId: textAt(body, 'editId') }),
   'pipeline-setup-answer': (body) => ({
@@ -482,7 +484,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'pipeline-setup-step':       (body) => {
     if (valueAt(body, 'move') !== 'continue') malformed();
     return {
-      kind: 'pipeline-setup-step', setupId: textAt(body, 'setupId'), step: oneOf(PIPELINE_SETUP_STEPS, body, 'step'), move: 'continue'
+      kind: 'pipeline-setup-step', setupId: textAt(body, 'setupId'), step: oneOf(CONTRACT_SETUP_STEPS, body, 'step'), move: 'continue'
     };
   },
   'pipeline-tools-set':        (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),

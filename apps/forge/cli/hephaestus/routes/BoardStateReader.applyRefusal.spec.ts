@@ -10,11 +10,9 @@ import { BoardDocumentAssembly }                          from '../../../src/ser
 import type { BoardStore }                                from '../../../src/services/store/BoardStore.ts';
 import { createLocalFilesBoardStore }                     from '../../../src/services/store/LocalFilesBoardStore.ts';
 import { workspacePathsFor }                              from '../../../src/services/tracker/Workspace.ts';
-import { pipelineVersionFixture }                         from '../../../src/testing/BoardFixtures.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                        from '../../../src/testing/LockTakers.ts';
 import { nativePlatformPorts }                            from '../../../src/testing/NativePlatformPorts.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../../src/testing/ScratchWorkspace.ts';
-import { writePipelineVersion }                           from '../../../src/testing/StoredPipelineRecords.ts';
 import { talosChildReadingsWith }                         from '../../../src/testing/TalosChildReadings.ts';
 import { createCapturedCommandContext }                   from '../../testing/CapturedCommandContext.ts';
 import { readBoardState }                                 from './BoardStateReader.ts';
@@ -23,8 +21,8 @@ const STARTED_AT = '2026-11-21T09:00:00+01:00';
 const CHANGED_AT = '2026-11-21T10:00:00+01:00';
 const FROZEN_NOW = new Date('2026-11-21T11:00:00+01:00');
 
-const UPDATE_OPENING: PipelineSetupOpening = {
-  mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
+const SETUP_OPENING: PipelineSetupOpening = {
+  agent: null, agentNotFound: null, billing: null, offeredBillingModesOf: () => [], replacesUnreadablePipeline: false
 };
 
 const repositoryDirectory = createScratchDirectory('board-state-apply-refusal');
@@ -32,13 +30,12 @@ afterAll(() => removeScratchDirectory(repositoryDirectory));
 
 const workspace = workspacePathsFor(repositoryDirectory);
 
-async function storeWithAnOpenUpdate(): Promise<{ store: BoardStore; setupId: string }> {
+async function storeWithAnOpenSetup(): Promise<{ store: BoardStore; setupId: string }> {
   const store = createLocalFilesBoardStore({ workspace, now: () => FROZEN_NOW, lockTaker: LIVE_HOLDERS_LOCK_TAKER });
   await store.initialise({ project: 'Example Agency', startedAt: STARTED_AT, trackerId: 'example-tracker' });
-  writePipelineVersion(workspace, pipelineVersionFixture());
   const opened = await store.transactions.transact({
     at:     CHANGED_AT,
-    mutate: (transaction) => transaction.board.openSetup(UPDATE_OPENING, transaction.at).setup.setupId,
+    mutate: (transaction) => transaction.board.openSetup(SETUP_OPENING, transaction.at).setup.setupId,
   });
   return { store, setupId: opened.result };
 }
@@ -47,7 +44,7 @@ async function askAQuestion(store: BoardStore, setupId: string): Promise<string>
   const asked = await store.transactions.transact({
     at:     CHANGED_AT,
     mutate: (transaction) => transaction.board.askSetupQuestion(setupId, {
-      step: 'design', subject: null, question: 'Run the tests on merge?', context: '', optionTexts: ['Yes', 'No'], recommendedLetters: ['a'], multiple: false
+      step: 'pipeline', subject: null, question: 'Run the tests on merge?', context: '', optionTexts: ['Yes', 'No'], recommendedLetters: ['a'], multiple: false
     }, transaction.at).setup.questions.at(-1)?.questionId ?? '',
   });
   return asked.result;
@@ -77,7 +74,7 @@ function servedPipelineSetupOf(store: BoardStore) {
 }
 
 test('an open question is served as the Apply refusal setup-question-open, and none once User answers it', async () => {
-  const { store, setupId } = await storeWithAnOpenUpdate();
+  const { store, setupId } = await storeWithAnOpenSetup();
 
   const questionId = await askAQuestion(store, setupId);
   const refused = servedPipelineSetupOf(store);

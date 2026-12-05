@@ -1,7 +1,7 @@
 /**
  * The control contexts commands apply with: setup messages in this agent adapter's names, the board's documents on the main line, forge's
- * installed defaults a copy is made from, the adapter's billing ways and a track-merge ticket's words. The command line reads the live
- * Hephaestus from the newest lock; inside Hephaestus no other Hephaestus owns the board.
+ * installed defaults a copy is made from, the adapter's billing ways with their keys' presence and a track-merge ticket's words. The
+ * command line reads the live Hephaestus from the newest lock; inside Hephaestus no other Hephaestus owns the board.
  */
 import type { AgentAdapter }                   from '../src/lib/agent-launch/AgentAdapter.ts';
 import { AgentBillingUtil }                    from '../src/lib/agent-launch/utils/AgentBillingUtil.ts';
@@ -11,6 +11,7 @@ import { HephaestusLock }                      from '../src/services/hephaestus/
 import { InstructionFiles }                    from '../src/services/hephaestus/InstructionFiles.ts';
 import { mainLineOf }                          from '../src/services/lifecycle/MergeTargets.ts';
 import type { ControlContext, LiveHephaestus } from '../src/shared/@types/ControlContext.ts';
+import { agentVariableIsSet }                  from '../src/shared/Environment.ts';
 import { agentAdapterOfThisProcess }           from './CommandContext.ts';
 import { PipelineAgentWording }                from './PipelineAgentWording.ts';
 import { TRACK_MERGE_TICKET_WORDS }            from './TrackMergeTicketWords.ts';
@@ -25,7 +26,11 @@ function controlContextWith(liveHephaestusOf: ControlContext['liveHephaestusOf']
       return reading.verdict === 'read' ? { agentStep, markdown: reading.markdown, contentHash: reading.contentHash } : null;
     },
     liveHephaestusOf,
-    offeredBillingModesOf:   (vendor: string) => AgentBillingUtil.offeredModesOf(agentAdapter, vendor),
+    offeredBillingModesOf: (vendor: string) => AgentBillingUtil.offeredModesOf(agentAdapter, vendor),
+    billingKeyReadingOf:   (agent, billing) => {
+      const keyVariableName = agent.vendor === agentAdapter.vendor ? AgentBillingUtil.keyVariableNameOf(agentAdapter.billingOptions, billing.mode) : null;
+      return keyVariableName === null ? null : { keyVariableName, isSet: agentVariableIsSet(keyVariableName) };
+    },
     trackMergeTicketWording: TRACK_MERGE_TICKET_WORDS,
   });
 }

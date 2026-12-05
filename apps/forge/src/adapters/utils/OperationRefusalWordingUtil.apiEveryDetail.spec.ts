@@ -281,33 +281,31 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'setup-in-progress':         { reason: 'setup-in-progress', setupId: 'S1' },
   'no-setup-open':             { reason: 'no-setup-open', setupId: 'S1' },
   'pipeline-setup-unreadable': { reason: 'pipeline-setup-unreadable', problem: { code: 'missing', field: 'setupId' } },
-  'no-pipeline-to-update':     { reason: 'no-pipeline-to-update', mode: 'update' },
   'pipeline-apply-pending':    { reason: 'pipeline-apply-pending', setupId: 'S1' },
   'no-apply-pending':          { reason: 'no-apply-pending', setupId: 'S1' },
   'pipeline-check-running':    { reason: 'pipeline-check-running', setupId: 'S1' },
   'no-gate-to-check':          { reason: 'no-gate-to-check', setupId: 'S1' },
   'setup-question-open':       { reason: 'setup-question-open', setupId: 'S1', questionIds: ['Q1'] },
-  'setup-step-needs-recheck':  { reason: 'setup-step-needs-recheck', setupId: 'S1', steps: ['design'] },
+  'setup-step-needs-recheck':  { reason: 'setup-step-needs-recheck', setupId: 'S1', steps: ['pipeline'] },
   'setup-snapshot-touched':    { reason: 'setup-snapshot-touched', setupId: 'S1' },
-  'pipeline-moved':            {
-    reason: 'pipeline-moved', setupId: 'S1', baseContentHash: 'hash-example', contentHash: null
-  },
-  'constitution-moved': {
+  'pipeline-moved':            { reason: 'pipeline-moved', setupId: 'S1', appliedVersionNumber: 2 },
+  'constitution-moved':        {
     reason: 'constitution-moved', setupId: 'S1', baseBlob: 'blob-example', mainBlob: null
   },
   'billing-cap-not-positive':    { reason: 'billing-cap-not-positive', maxBudgetUsd: 0 },
-  'setup-agent-not-chosen':      { reason: 'setup-agent-not-chosen', setupId: 'S1' },
-  'setup-billing-not-chosen':    { reason: 'setup-billing-not-chosen', setupId: 'S1' },
   'setup-resume-before-billing': { reason: 'setup-resume-before-billing', setupId: 'S1' },
   'setup-billing-before-agent':  { reason: 'setup-billing-before-agent', setupId: 'S1' },
   'billing-not-offered':         {
     reason: 'billing-not-offered', setupId: 'S1', vendor: 'example-agent', mode: 'api'
   },
   'setup-step-not-current': {
-    reason: 'setup-step-not-current', setupId: 'S1', step: 'design', currentStep: 'research'
+    reason: 'setup-step-not-current', setupId: 'S1', step: 'pipeline', currentStep: 'research'
   },
-  'setup-step-not-reached':      { reason: 'setup-step-not-reached', setupId: 'S1', step: 'apply' },
-  'setup-step-not-continued':    { reason: 'setup-step-not-continued', setupId: 'S1', step: 'apply' },
+  'setup-step-not-reached':   { reason: 'setup-step-not-reached', setupId: 'S1', step: 'apply' },
+  'setup-step-not-continued': { reason: 'setup-step-not-continued', setupId: 'S1', step: 'apply' },
+  'setup-continue-held':      {
+    reason: 'setup-continue-held', setupId: 'S1', step: 'research', hold: { kind: 'questions-open', count: 1 }
+  },
   'unknown-setup-question':      { reason: 'unknown-setup-question', setupId: 'S1', questionId: 'Q9' },
   'empty-setup-answer':          { reason: 'empty-setup-answer', setupId: 'S1', questionId: 'Q1' },
   'setup-question-option-count': {
@@ -318,21 +316,9 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'several-letters-on-single-select-setup-question': { reason: 'several-letters-on-single-select-setup-question', letters: ['A', 'B'] },
   'constitution-empty':                              { reason: 'constitution-empty' },
   'constitution-too-long':                           { reason: 'constitution-too-long', characterCount: 9000, limit: 8000 },
-  'constitution-source-unanchored':                  { reason: 'constitution-source-unanchored', lineText: 'Example line', occurrence: 2 },
-  'constitution-source-repeated':                    { reason: 'constitution-source-repeated', lineText: 'Example line', occurrence: 1 },
-  'constitution-source-not-ticked':                  {
-    reason: 'constitution-source-not-ticked', lineText: 'Example line', occurrence: 1, kind: 'research'
-  },
-  'constitution-draft-stale': {
-    reason: 'constitution-draft-stale', setupId: 'S1', revision: 2, currentRevision: 3
-  },
-  'pipeline-draft-stale': {
+  'pipeline-draft-stale':                            {
     reason: 'pipeline-draft-stale', setupId: 'S1', revision: 2, currentRevision: 3
   },
-  'no-draft-edits':                         { reason: 'no-draft-edits', setupId: 'S1' },
-  'draft-edit-name-mismatch':               { reason: 'draft-edit-name-mismatch', field: 'gates.verify', name: 'lint' },
-  'prepare-order-not-a-reorder':            { reason: 'prepare-order-not-a-reorder', names: ['install'], prepareNames: ['install', 'build'] },
-  'unknown-setup-edit':                     { reason: 'unknown-setup-edit', setupId: 'S1', editId: 'E9' },
   'draft-edit-field-not-of-its-step':       { reason: 'draft-edit-field-not-of-its-step', stepKey: 'ticket', field: 'model' },
   'unknown-gate-identifier':                { reason: 'unknown-gate-identifier', gateId: 'gate-9', gateIds: ['gate-1'] },
   'unknown-prepare-step-identifier':        { reason: 'unknown-prepare-step-identifier', prepareStepId: 'prepare-9', prepareStepIds: [] },
@@ -359,7 +345,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'rollback-to-the-applied-version':        { reason: 'rollback-to-the-applied-version', versionNumber: 2 },
   'names-more-than-one-gate':               { reason: 'names-more-than-one-gate', name: 'Lint', gateIds: ['gate-1', 'gate-3'] },
   'names-more-than-one-prepare-step':       { reason: 'names-more-than-one-prepare-step', name: 'Install', prepareStepIds: ['prepare-1', 'prepare-2'] },
-  'setup-edit-already-undone':              { reason: 'setup-edit-already-undone', setupId: 'S1', editId: 'E1' },
   'gate-profiles-unreadable':               { reason: 'gate-profiles-unreadable', problem: { code: 'missing', field: 'runs' } },
   'gate-profile-running':                   {
     reason: 'gate-profile-running', gateName: 'verify', phase: 'merge', profileRunId: 'P1'
@@ -432,6 +417,7 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   },
   'commit-does-not-resolve':       { kind: 'commit-does-not-resolve', ticketId: '004', commit: 'abc1234' },
   'command-replaced':              { kind: 'command-replaced', commandKind: 'merge-accept', replacedBy: 'code approve' },
+  'setup-mode-retired':            { kind: 'setup-mode-retired', commandKind: 'pipeline-update-start' },
   'code-approval-needs-a-confirm': {
     kind: 'code-approval-needs-a-confirm', ticketId: '004', uncommittedPaths: ['README.md'], worktree: '/example/worktree', reviewStart: null, commit: 'abc123'
   },

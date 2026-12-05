@@ -927,49 +927,50 @@ never carries it.
                               Under the product owner's own job it names no job.
 
   advise [--json]
-                              Open an advise record on the stored pipeline and record its pipeline
-                              agent job (no ticket, no build slot), which Hephaestus launches as
-                              a session on a main-line snapshot: it reads the repository and the
-                              gate history, never writes it, and proposes edits of the record's
-                              draft. Nothing starts one by itself; job stop closes it and job
-                              message opens it again.
+                              Retired, refused setup-mode-retired: change an applied pipeline in
+                              edit mode, with pipeline edit, write and update.
 
-  pipeline setup --agent machine|<path> [--billing subscription|api] [--max-budget-usd <n>]
+  pipeline setup [--agent machine|<path>] [--billing subscription|api] [--max-budget-usd <n>]
                  [--replace-unreadable] [--json]
   pipeline billing <S> subscription|api [--max-budget-usd <n>] [--json]
   pipeline agent <S> machine|<path> [--json]
   pipeline continue <S> <step> [--json]
+  pipeline open <S> <step> [--json]
   pipeline answer <S> <Q> <letters>... | -- <text> [--json]
-  pipeline constitution <S> --revision <n> [--file <path>|-] [--sources <source>,…|none] [--json]
   pipeline check <S> [--json]
   pipeline start-over <S> [--json]
   pipeline resume <S> [--json]
   pipeline apply <S> --revision <n> [--resume] [--json]
   pipeline apply-cancel <S> [--json]
                               The pipeline setup record, <data>/pipeline-setup.json, one open at a
-                              time (setup-in-progress): setup opens a first one with the agent's
-                              program, the machine's or a path, run once first, at the billing
-                              step, or with --billing past it with its pipeline agent started
-                              (--replace-unreadable lets its Apply write over an unreadable
-                              pipeline, every version file of it). billing chooses one of the ways
-                              the record's agent bills; agent changes the program the record's
-                              pipeline agent runs, and asks the billing again when the new agent
-                              does not bill that way; continue completes the current step (agent,
-                              billing, research, constitution, design), and the billing step's
-                              continue starts the pipeline agent; answer answers a setup question;
-                              constitution stores the whole text from a file or standard input and
-                              the SOURCES ticks (contributing, research, installed-default); check
-                              has Hephaestus run the gates the draft changes or adds two times in
-                              a fresh worktree of main, with no writes folder granted, and send
-                              the result to the agent; start-over removes the record and stops its
-                              agent; resume opens the agent again, and when main moved it moves
-                              the snapshot to main's tip and sends research to a recheck. A stale
-                              --revision is refused at exit 1. An answer, constitution, check or
-                              continue also messages the pipeline agent, and opens it again when a
-                              stop closed it. apply stores the draft as the first version once
-                              main holds its constitution as ${BOARD_CONSTITUTION_PATH} (--resume also
-                              resumes the board), and closes the record; until then the request
-                              waits for the constitution commit, and apply-cancel clears it.
+                              time (setup-in-progress), and its draft, the one draft of purpose
+                              setup, which opens on ${PRODUCT_NAMES.PROGRAM}'s default: setup opens one with the
+                              agent's program, a path, or the machine's, which it finds when
+                              --agent is left out (none found opens with no agent, chosen with
+                              agent), run once first, at the billing step, or with --billing past
+                              it with its pipeline agent started (--replace-unreadable lets its
+                              Apply write over unreadable versions). The steps are billing,
+                              research, constitution, pipeline and apply. billing chooses one of
+                              the ways the record's agent bills; agent changes the program, and
+                              asks the billing again when the new agent does not bill that way;
+                              continue completes the current step, refused setup-continue-held
+                              while the agent has not finished the step, a question of it is
+                              open, or billing lacks an agent, a billing, a valid cap or its API
+                              key; the billing step's continue starts the pipeline agent; open
+                              shows a step already reached, as Back does; answer answers a setup
+                              question; check has Hephaestus run the gates the draft changes or
+                              adds two times in a fresh worktree of main, with no writes folder
+                              granted, and send the result to the agent; start-over removes the
+                              record and its draft and stops its agent; resume opens the agent
+                              again, and when main moved it moves the snapshot to main's tip and
+                              sends research to a recheck. A stale --revision is refused at exit
+                              1. An answer, check or continue, and an edit or write of the draft,
+                              also messages the pipeline agent, and opens it again when a stop
+                              closed it. apply stores the draft as the first version once main
+                              holds its constitution as ${BOARD_CONSTITUTION_PATH} (--resume also
+                              resumes the board), and closes the record and the draft; until then
+                              the request waits for the constitution commit, and apply-cancel
+                              clears it.
   pipeline versions [--json]
   pipeline edit --revision <n> (-- <json> | --file <path>|-) [--json]
   pipeline update [--json]
@@ -999,13 +1000,14 @@ never carries it.
                               documents differ from main it waits for the Airlock to commit them
                               first; discard drops it; rollback applies an earlier version's
                               pipeline as the next version, drops an open draft and changes no
-                              board document. A stale revision, a draft made on another version,
-                              one that changes nothing and an edit beside an open setup record are
-                              refused at exit 1.
-  pipeline profile <gate> build|review|merge [<S>] [--json]
+                              board document. During a setup, edit and write change the setup's
+                              draft, and update, discard and rollback are refused. A stale
+                              revision, a draft made on another version and one that changes
+                              nothing are refused at exit 1.
+  pipeline profile <gate> build|review|merge [<S>|--draft] [--json]
   pipeline profile-stop <P> [--json]
-                              Profile one gate in one phase, once, from setup <S>'s draft or with
-                              no <S> the stored pipeline: Hephaestus runs the prepare steps and
+                              Profile one gate in one phase, once, from the pipeline's one draft
+                              with <S> or --draft, else from the applied pipeline: Hephaestus runs the prepare steps and
                               the gate in a fresh worktree of main, with no writes folder granted,
                               and records the time in <data>/gate-profiles.json. It only informs:
                               no green, no gate-ran. gate-profile-running while that gate and

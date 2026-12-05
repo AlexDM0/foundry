@@ -14,6 +14,7 @@ import { OperationRefusal }                             from '../../shared/Opera
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                       from '../../testing/EchoedControlContext.ts';
 import { NO_UNREADABLE_RECORDS }                        from '../../testing/FixtureRecordAllocation.ts';
+import { setupWithAConstitutionOf }                     from '../../testing/SetupDraftFixtures.ts';
 import type { BoardTransaction }                        from '../tracker/BoardTransaction.ts';
 import { ControlService }                               from './ControlService.ts';
 
@@ -161,12 +162,9 @@ describe('all and network-outage', () => {
   });
 
   test('all lets an Apply a start held interrupted wait for its constitution commit again', () => {
-    const { board, records } = boardWithTickets([]);
-    const { setupId } = board.openSetup({
-      mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
-    }, AT).setup;
-    board.editConstitution(setupId, { revision: 0, markdown: '# Rules\n- Name things in full.\n' }, AT);
-    board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
+    const { board, records } = boardFixture();
+    const { setupId, draftRevision } = setupWithAConstitutionOf(board, '# Rules\n- Name things in full.\n', AT);
+    board.requestApply(setupId, { draftRevision, resumesBoard: false, mainConstitution: null }, AT);
     board.holdApply(setupId, { reason: 'interrupted', blockingFiles: [] }, AT);
     const countBefore = records.length;
 

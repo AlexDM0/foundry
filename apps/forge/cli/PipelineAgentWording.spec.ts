@@ -1,7 +1,7 @@
 /**
- * The message a User setup move sends the pipeline agent. An edit carries what changed, since the agent has no read of the record; a Continue
- * carries the next step's block unless the session already works under it; a resume names how far main moved; and a check's end gives each gate's
- * verdict, or why it could not run.
+ * The message a User setup move sends the pipeline agent. A change of the setup's draft carries its rows and the constitution's text, since
+ * the agent has no read of the record; a Continue carries the next step's block unless the session already works under it; a resume names
+ * how far main moved; and a check's end gives each gate's verdict, or why it could not run.
  */
 import { expect, test } from 'bun:test';
 
@@ -19,81 +19,40 @@ test.each<[SetupMessage, string]>([
     kind: 'question-answered', setupId: 'S1', questionId: 'Q4', reply: { text: 'Only on the main line.' }
   }, 'User answered Q4: Only on the main line.'],
   [{
-    kind: 'step-continued', setupId: 'S1', mode: 'setup', step: 'billing', currentStep: 'research'
+    kind: 'step-continued', setupId: 'S1', step: 'billing', currentStep: 'research'
   }, 'User completed the billing step. The current step is research.'],
   [
     {
-      kind: 'draft-edit-undone', setupId: 'S1', draftRevision: 6, editId: 'E6', field: 'gate:lint', changes: [{ field: 'gate:lint', value: null }]
+      kind: 'setup-draft-changed', setupId: 'S1', draftRevision: 6, editKinds: ['remove-gate'], rows: [{ kind: 'gate', gateId: 'gate-3' }], constitution: null
     },
-    'User undid edit E6 (gate:lint) of the draft pipeline (revision 6).\n\n'
-      + 'The draft now holds these values:\n- `gate:lint`: null (the draft holds no value here)',
-  ],
-  [
-    {
-      kind: 'draft-discarded', setupId: 'S1', draftRevision: 7, changes: []
-    },
-    'User discarded all proposed changes to the draft pipeline (revision 7).\n\nNo value of the draft changed.',
+    'User changed the draft (revision 6): gate gate-3. Keep User\'s change when you propose a change.',
   ],
 ])('%o is worded for the agent', (message, wording) => {
   expect(PipelineAgentWording.setupMessageWordingOf(message, PROMPT_FILLS)).toBe(wording);
 });
 
-test('a constitution edit carries the whole new text and the new SOURCES ticks, so the agent keeps User\'s change without a read', () => {
+test('a change of the constitution carries its whole new text, fenced past any fence it holds, so the agent keeps User\'s change without a read', () => {
   const wording = PipelineAgentWording.setupMessageWordingOf({
-    kind:        'constitution-edited',
-    setupId:     'S1',
-    revision:    4,
-    markdown:    '## Rules\n\n- Example rule with ``` a fence.\n',
-    draftedFrom: { contributing: true, research: false, installedDefault: true },
-  }, PROMPT_FILLS);
-  expect(wording).toBe([
-    'User changed the constitution (revision 4). Keep User\'s change when you change the constitution.',
-    'The full text is now:',
-    '````markdown\n## Rules\n\n- Example rule with ``` a fence.\n````',
-    'The SOURCES ticks now select: CONTRIBUTING.md, the installed default constitution.',
-  ].join('\n\n'));
-  expect(wording).not.toContain('again');
-});
-
-test('a constitution edit of the ticks alone carries no text, and one of the text alone no ticks', () => {
-  const ticksOnly = PipelineAgentWording.setupMessageWordingOf({
-    kind: 'constitution-edited', setupId: 'S1', revision: 5, markdown: null, draftedFrom: { contributing: false, research: false, installedDefault: false }
-  }, PROMPT_FILLS);
-  expect(ticksOnly).toBe('User changed the constitution (revision 5). Keep User\'s change when you change the constitution.\n\nThe SOURCES ticks now select: none.');
-  const textOnly = PipelineAgentWording.setupMessageWordingOf({
-    kind: 'constitution-edited', setupId: 'S1', revision: 6, markdown: 'Example text.', draftedFrom: null
-  }, PROMPT_FILLS);
-  expect(textOnly).not.toContain('SOURCES');
-  expect(textOnly).toContain('```markdown\nExample text.\n```');
-});
-
-test('a draft edit carries each changed field with its value now as JSON, so the agent never reads the draft again', () => {
-  const wording = PipelineAgentWording.setupMessageWordingOf({
-    kind:          'draft-edited',
+    kind:          'setup-draft-changed',
     setupId:       'S1',
-    draftRevision: 5,
-    editIds:       ['E6', 'E7'],
-    fields:        ['gate:lint', 'phase-order:build'],
-    changes:       [
-      { field: 'gate:lint', value: { name: 'lint', run: 'bun run lint' } },
-      { field: 'phase-order:build', value: ['lint', 'test'] },
-    ],
+    draftRevision: 4,
+    editKinds:     ['write-board-document'],
+    rows:          [{ kind: 'board-document', document: { kind: 'constitution' } }],
+    constitution:  '## Rules\n\n- Example rule with ``` a fence.\n',
   }, PROMPT_FILLS);
   expect(wording).toBe([
-    'User changed the draft pipeline (revision 5): gate:lint, phase-order:build. Keep User\'s change when you propose a change.',
-    '',
-    'The draft now holds these values:',
-    '- `gate:lint`: {"name":"lint","run":"bun run lint"}',
-    '- `phase-order:build`: ["lint","test"]',
-  ].join('\n'));
+    'User changed the draft (revision 4): forge/constitution.md. Keep User\'s change when you propose a change.',
+    'The constitution\'s full text is now:',
+    '````markdown\n## Rules\n\n- Example rule with ``` a fence.\n````',
+  ].join('\n\n'));
 });
 
 test.each([
   ['research', 'constitution', '### Constitution'],
-  ['constitution', 'design', '### Pipeline design'],
+  ['constitution', 'pipeline', '### Pipeline design'],
 ] as const)('a Continue from %s carries the block of the %s step', (step, currentStep, heading) => {
   const wording = PipelineAgentWording.setupMessageWordingOf({
-    kind: 'step-continued', setupId: 'S1', mode: 'setup', step, currentStep
+    kind: 'step-continued', setupId: 'S1', step, currentStep
   }, PROMPT_FILLS);
 
   expect(wording.startsWith(`User completed the ${step} step. The current step is ${currentStep}.\n\n${heading}\n`)).toBe(true);

@@ -18,10 +18,10 @@ import type {
   PipelineUpdateRequestState,
   StepKey
 } from './@types/Pipeline.ts';
-import type { PipelineProblem }                                            from './@types/PipelineProblem.ts';
-import type { PipelineSetupMode, PipelineSetupStep, SourceAnnotationKind } from './@types/PipelineSetup.ts';
-import type { PipelineSetupProblem }                                       from './@types/PipelineSetupProblem.ts';
-import type { TaskStatus }                                                 from './@types/Task.ts';
+import type { PipelineProblem }                      from './@types/PipelineProblem.ts';
+import type { PipelineSetupStep, SetupContinueHold } from './@types/PipelineSetup.ts';
+import type { PipelineSetupProblem }                 from './@types/PipelineSetupProblem.ts';
+import type { TaskStatus }                           from './@types/Task.ts';
 import type {
   IncompleteTicket,
   AgentPair,
@@ -151,7 +151,6 @@ export type BoardRefusalDetail =
   | { reason: 'setup-in-progress'; setupId: string }
   | { reason: 'no-setup-open'; setupId: string }
   | { reason: 'pipeline-setup-unreadable'; problem: PipelineSetupProblem }
-  | { reason: 'no-pipeline-to-update'; mode: PipelineSetupMode }
   | { reason: 'pipeline-apply-pending'; setupId: string }
   | { reason: 'no-apply-pending'; setupId: string }
   | { reason: 'pipeline-check-running'; setupId: string }
@@ -159,11 +158,9 @@ export type BoardRefusalDetail =
   | { reason: 'setup-question-open'; setupId: string; questionIds: readonly string[] }
   | { reason: 'setup-step-needs-recheck'; setupId: string; steps: readonly PipelineSetupStep[] }
   | { reason: 'setup-snapshot-touched'; setupId: string }
-  | { reason: 'pipeline-moved'; setupId: string; baseContentHash: string | null; contentHash: string | null }
+  | { reason: 'pipeline-moved'; setupId: string; appliedVersionNumber: number }
   | { reason: 'constitution-moved'; setupId: string; baseBlob: string | null; mainBlob: string | null }
   | { reason: 'billing-cap-not-positive'; maxBudgetUsd: number }
-  | { reason: 'setup-agent-not-chosen'; setupId: string }
-  | { reason: 'setup-billing-not-chosen'; setupId: string }
   | { reason: 'setup-resume-before-billing'; setupId: string }
   /** Billing is one of the agent's ways to bill, so a record that names no agent takes none. */
   | { reason: 'setup-billing-before-agent'; setupId: string }
@@ -172,6 +169,8 @@ export type BoardRefusalDetail =
   | { reason: 'setup-step-not-current'; setupId: string; step: PipelineSetupStep; currentStep: PipelineSetupStep }
   | { reason: 'setup-step-not-reached'; setupId: string; step: PipelineSetupStep }
   | { reason: 'setup-step-not-continued'; setupId: string; step: PipelineSetupStep }
+  /** What holds back the step's Continue: the agent has not finished its work there, a question of it is open, or Billing lacks a part. */
+  | { reason: 'setup-continue-held'; setupId: string; step: PipelineSetupStep; hold: SetupContinueHold }
   | { reason: 'unknown-setup-question'; setupId: string; questionId: string }
   | { reason: 'empty-setup-answer'; setupId: string; questionId: string }
   | { reason: 'setup-question-option-count'; optionCount: number; minimum: number; maximum: number }
@@ -180,15 +179,7 @@ export type BoardRefusalDetail =
   | { reason: 'several-letters-on-single-select-setup-question'; letters: readonly string[] }
   | { reason: 'constitution-empty' }
   | { reason: 'constitution-too-long'; characterCount: number; limit: number }
-  | { reason: 'constitution-source-unanchored'; lineText: string; occurrence: number }
-  | { reason: 'constitution-source-repeated'; lineText: string; occurrence: number }
-  | { reason: 'constitution-source-not-ticked'; lineText: string; occurrence: number; kind: SourceAnnotationKind }
-  | { reason: 'constitution-draft-stale'; setupId: string; revision: number; currentRevision: number }
   | { reason: 'pipeline-draft-stale'; setupId: string; revision: number; currentRevision: number }
-  | { reason: 'no-draft-edits'; setupId: string }
-  | { reason: 'draft-edit-name-mismatch'; field: string; name: string }
-  | { reason: 'prepare-order-not-a-reorder'; names: readonly string[]; prepareNames: readonly string[] }
-  | { reason: 'unknown-setup-edit'; setupId: string; editId: string }
   | { reason: 'draft-edit-field-not-of-its-step'; stepKey: StepKey; field: string }
   | { reason: 'unknown-gate-identifier'; gateId: string; gateIds: readonly string[] }
   | { reason: 'unknown-prepare-step-identifier'; prepareStepId: string; prepareStepIds: readonly string[] }
@@ -225,7 +216,6 @@ export type BoardRefusalDetail =
   | { reason: 'rollback-to-the-applied-version'; versionNumber: number }
   | { reason: 'names-more-than-one-gate'; name: string; gateIds: readonly string[] }
   | { reason: 'names-more-than-one-prepare-step'; name: string; prepareStepIds: readonly string[] }
-  | { reason: 'setup-edit-already-undone'; setupId: string; editId: string }
   | { reason: 'gate-profiles-unreadable'; problem: GateProfilesProblem }
   | { reason: 'gate-profile-running'; gateName: string; phase: GatePhase; profileRunId: string }
   | { reason: 'unknown-profile-run'; profileRunId: string }

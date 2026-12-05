@@ -1,13 +1,12 @@
 /**
- * `advise` opens an advise record on the stored pipeline and records its pipeline agent job, which Hephaestus launches on a main-line
- * snapshot to propose edits of the record's draft.
+ * `advise` is retired: the files installed before it went still name it, so it stays a verb, and its kind is refused
+ * `setup-mode-retired`, which names edit mode, the way to change an applied pipeline now.
  */
 import type { ControlCommandOf } from '../../src/shared/@types/ControlCommand.ts';
 import { PRODUCT_NAMES }         from '../../src/shared/constants/ProductNames.ts';
 import { applyCommandOfVerb }    from '../ApplyCommandOfVerb.ts';
 import type { CommandHandler }   from '../CommandHandler.ts';
 import { hatchWhenUnderJob }     from '../HatchUnderJob.ts';
-import { OutputUtil }            from '../utils/OutputUtil.ts';
 
 const { PROGRAM } = PRODUCT_NAMES;
 
@@ -18,9 +17,5 @@ export const adviseCommand: CommandHandler = async (commandArguments, context) =
   commandArguments.rejectExtraPositionals(1, ADVISE_USAGE);
   const command: ControlCommandOf<'pipeline-agent-advise'> = { kind: 'pipeline-agent-advise' };
   await hatchWhenUnderJob(context, command);
-  const { setup, logged } = (await applyCommandOfVerb(commandArguments, context, command)).result;
-  const jobId = setup.agentJobId ?? '';
-  OutputUtil.printEntity(commandArguments, context, { setupId: setup.setupId, jobId, logged }, OutputUtil.loggedSentencesOf(logged));
-  context.standardError(`Hephaestus launches the pipeline agent of job ${jobId} for pipeline setup ${setup.setupId}; follow it with `
-    + `\`${PROGRAM} job attach ${jobId}\`.`);
+  await applyCommandOfVerb(commandArguments, context, command);
 };

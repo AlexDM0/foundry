@@ -74,13 +74,13 @@ function freshBoard(): Board {
 }
 
 describe('a write of a board document', () => {
-  test('changes the draft once at its first save, keeping the main line\'s blob, and a later save counts no change', () => {
+  test('changes the draft once at its first save, a write-board-document at the document\'s row, keeping the main line\'s blob, and a later save counts no change', () => {
     const board = freshBoard();
     applied(board, written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0));
     applied(board, written(CONSTITUTION, `${EDITED_CONSTITUTION_TEXT}- Test the checkout.\n`, 1));
 
     const draft = board.pipelineDraft();
-    expect(draft?.changes).toMatchObject([{ by: 'user', editKinds: [], rows: [] }]);
+    expect(draft?.changes).toMatchObject([{ by: 'user', editKinds: ['write-board-document'], rows: [{ kind: 'board-document', document: { kind: 'constitution' } }] }]);
     const change = { kind: 'write' as const, markdown: `${EDITED_CONSTITUTION_TEXT}- Test the checkout.\n` };
     expect(draft?.boardDocumentChanges).toEqual([{ document: CONSTITUTION, change, mainBlobWhenStarted: MAIN_CONSTITUTION_BLOB }]);
     expect(draft === null ? false : board.pipelineDraftDiffers(draft)).toBe(true);

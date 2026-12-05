@@ -22,8 +22,8 @@ import type {
   PipelineNodeMark,
   ResolvedInstructionEntry
 } from '../../domain/tracker-model/@types/PipelineFacts.ts';
-import type { PipelineDraftField } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { AgentPair }          from '../../domain/tracker-model/@types/Ticket.ts';
+import type { PipelineDraftField } from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
 import type { PipelineChangeKind } from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
 import { PipelineChangeUtil }      from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
 import { TicketWritingUtil }       from '../../domain/tracker-model/utils/TicketWritingUtil.ts';

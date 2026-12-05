@@ -82,33 +82,32 @@ describe('BoardPipelineMappingUtil.appliedPipelineOf', () => {
 describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
   const setup: PipelineSetupFacts = {
     record: {
-      formatVersion:   5,
-      setupId:         'S2',
-      mode:            'advise',
-      baseContentHash: 'example-hash',
-      stepStates:      {
-        agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'in-progress'
+      formatVersion: 6,
+      setupId:       'S2',
+      stepStates:    {
+        billing: 'done', research: 'done', constitution: 'done', pipeline: 'done', apply: 'in-progress'
       },
       currentStep:                'apply',
+      shownStep:                  'pipeline',
+      leftAt:                     '2026-11-12T10:00:00+01:00',
       billing:                    { mode: 'subscription' },
       agent:                      { vendor: 'example-agent', program: { follows: 'machine' } },
+      agentNotFound:              null,
       agentJobId:                 null,
       snapshotCommit:             null,
-      readyToContinue:            [],
+      readyToContinue:            ['pipeline'],
       findings:                   [],
       questions:                  [],
-      constitution:               null,
-      draft:                      null,
-      draftRevision:              0,
-      edits:                      [],
       replacesUnreadablePipeline: true,
       applyRequest:               {
         draftRevision: 0, resumesBoard: true, commitJobId: 'J5', state: 'held', reason: 'dirty-checkout'
       },
-      nextNumbers: { finding: 1, question: 1, edit: 1 },
+      nextNumbers: { finding: 1, question: 1 },
       extra:       [['unknown-key', 1]],
     },
-    summary: {
+    draftRevision: 7,
+    draftPipeline: null,
+    summary:       {
       stackItemCount: 1, scriptCount: 2, answeredResearchQuestionCount: 0, prepareStepCount: 1, gateCountByPhase: { build: 2, review: 1, merge: 0 }, userEditsKeptCount: 3
     },
     openQuestionCount:    0,
@@ -127,8 +126,33 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
   test('maps the record with no check as null, and none of its stored bookkeeping', () => {
     const document = BoardPipelineMappingUtil.pipelineSetupOf(setup);
     expect(document?.record.check).toBeNull();
-    expect(document?.record.stepStates).toEqual(setup.record.stepStates);
     expect(document === null ? [] : ['formatVersion', 'nextNumbers', 'extra'].filter((field) => Object.hasOwn(document.record, field))).toEqual([]);
+  });
+
+  test('serves the record as the contract still carries it: the Pipeline step as design, the agent step done with an agent, one mode', () => {
+    const document = BoardPipelineMappingUtil.pipelineSetupOf(setup);
+    expect(document?.record).toMatchObject({
+      mode:            'setup',
+      baseContentHash: null,
+      stepStates:      {
+        agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'in-progress'
+      },
+      currentStep:     'apply',
+      readyToContinue: ['design'],
+      constitution:    null,
+      draft:           null,
+      draftRevision:   7,
+      edits:           [],
+    });
+    expect(document === null ? [] : ['formatVersion', 'nextNumbers', 'extra'].filter((field) => Object.hasOwn(document.record, field))).toEqual([]);
+  });
+
+  test('serves the setup\'s draft as the record\'s pipeline, which the contract still carries there', () => {
+    const draftPipeline = {
+      version: 5, prepare: [], gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'], review: [], merge: [] }
+    } as const;
+    const document = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, draftPipeline: structuredClone(draftPipeline) as never });
+    expect(document?.record.draft).toMatchObject({ gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'] } });
   });
 
   test('maps the facts around the record field by field', () => {
@@ -140,11 +164,9 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
   });
 
   test('serves the Apply refusal as the command words it: the Board\'s, main\'s unreadable constitution, or null', () => {
-    const boardRefusal = {
-      reason: 'pipeline-moved', setupId: 'S2', baseContentHash: 'example-hash', contentHash: 'other-hash'
-    } as const;
+    const boardRefusal = { reason: 'pipeline-moved', setupId: 'S2', appliedVersionNumber: 2 } as const;
     const refused = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, applyRefusal: { kind: 'board-refusal', boardRefusal } });
-    expect([refused?.applyRefusal?.code, refused?.applyRefusal?.fields]).toEqual(['pipeline-moved', { setupId: 'S2', baseContentHash: 'example-hash', contentHash: 'other-hash' }]);
+    expect([refused?.applyRefusal?.code, refused?.applyRefusal?.fields]).toEqual(['pipeline-moved', { setupId: 'S2', appliedVersionNumber: 2 }]);
     expect(refused?.applyRefusal?.sentence).not.toBe('');
     const problem = { code: 'main-line-unresolved', mainLine: 'main' } as const;
     const unreadable = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, applyRefusal: { kind: 'main-constitution-unreadable', problem } });

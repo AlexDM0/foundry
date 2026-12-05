@@ -1,30 +1,24 @@
 /**
  * User's kinds of the pipeline setup record. A body is untrusted JSON, so each applier refuses `malformed-setup-command` before the Board is touched.
- * A start with its billing, the billing step's Continue and an advise launch the record's pipeline agent, and each move that changes the record
- * messages it in the same hold.
+ * A start with its agent and billing and the billing step's Continue launch the record's pipeline agent, and each move that changes the record
+ * messages it in the same hold. The update and advise records and the setup record's own draft are retired, and their kinds refused.
  */
-import { PipelineFile }                                                              from '../../adapters/pipeline/PipelineFile.ts';
-import { SetupPayloadSchemas }                                                       from '../../adapters/pipeline-setup/SetupPayloadSchemas.ts';
 import type { PipelineApplyChanged, PipelineSetupChanged, PipelineSetupStartedOver } from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { Pipeline, PipelineAgent, PipelineBilling }                             from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineAgent, PipelineBilling }                                       from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
-  ConstitutionSources,
+  BillingKeyReadingOf,
   MainConstitution,
-  PipelineDraftEdit,
-  PipelineSetupOpening,
   PipelineSetupStep,
+  SetupAgentNotFound,
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                             from '../../domain/tracker-model/Board.ts';
 import { PIPELINE_SETUP_STEPS }                                   from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { PipelineChangeUtil }                                     from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
-import { PipelineFromDefinitionUtil }                             from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
-import { PipelineUtil }                                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { GitProcess }                                             from '../../lib/git/GitProcess.ts';
 import { commitCountAheadOf }                                     from '../../lib/git/MergeTree.ts';
 import { JsonRecordUtil }                                         from '../../lib/json-record/JsonRecordUtil.ts';
 import type { ControlCommandKind, ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext, DraftFieldValue, SetupMessage }     from '../../shared/@types/ControlContext.ts';
+import type { ControlContext, SetupMessage }                      from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                                       from '../../shared/OperationRefusal.ts';
 import { mainLineOf }                                             from '../lifecycle/MergeTargets.ts';
 import type { BoardTransaction }                                  from '../tracker/BoardTransaction.ts';
@@ -35,8 +29,6 @@ interface SentCommand {
 }
 
 const BILLING_KEYS = ['mode', 'maxBudgetUsd'];
-
-const CONSTITUTION_SOURCE_KEYS = ['contributing', 'research', 'installedDefault'] as const;
 
 const OPTION_LETTERS_PATTERN = /^[a-z]+$/u;
 
@@ -53,6 +45,11 @@ export function textFieldOf(command: SentCommand, field: string): string {
   if (typeof value !== 'string' || value.trim() === '') refuseMalformedSetupCommand(command.kind, field);
   return value;
 }
+
+/** Every billing's key reads as set where the caller reads none, so a hold never names a key nobody read. */
+const NO_BILLING_KEY_READ: BillingKeyReadingOf = () => null;
+
+const SETUP_STEP_MOVES = ['continue', 'open'] as const;
 
 function revisionFieldOf(command: SentCommand, field: string): number {
   const value = fieldOf(command, field);
@@ -107,31 +104,6 @@ function replyFieldOf(command: SentCommand): SetupQuestionReply {
   return { letters: choices.flatMap((choice) => [...choice]) };
 }
 
-function sourcesFieldOf(command: SentCommand): ConstitutionSources | undefined {
-  const value = fieldOf(command, 'draftedFrom');
-  if (value === undefined) return undefined;
-  const isWhole = JsonRecordUtil.valueIsAPlainObject(value) && Object.keys(value).length === CONSTITUTION_SOURCE_KEYS.length
-    && CONSTITUTION_SOURCE_KEYS.every((key) => typeof value[key] === 'boolean');
-  if (!isWhole) refuseMalformedSetupCommand(command.kind, 'draftedFrom');
-  return { contributing: value['contributing'] === true, research: value['research'] === true, installedDefault: value['installedDefault'] === true };
-}
-
-function markdownFieldOf(command: SentCommand): string | undefined {
-  const value = fieldOf(command, 'markdown');
-  if (value !== undefined && typeof value !== 'string') refuseMalformedSetupCommand(command.kind, 'markdown');
-  return value;
-}
-
-function draftEditsFieldOf(command: SentCommand): PipelineDraftEdit[] {
-  const edits = fieldOf(command, 'edits');
-  if (!Array.isArray(edits) || edits.length === 0) refuseMalformedSetupCommand(command.kind, 'edits');
-  return edits.map((edit: unknown, index) => {
-    const reading = SetupPayloadSchemas.typedDraftEditReadingOf(edit, index);
-    if (reading.verdict === 'malformed') refuseMalformedSetupCommand(command.kind, reading.field);
-    return reading.value;
-  });
-}
-
 /**
  * The record's pipeline agent hears User's move in the same hold, so the next turn starts from it: a live one gets the message, and one a
  * stop closed opens again with its conversation. A record with no agent, an agent whose input is closing, or one that ended otherwise gets
@@ -169,57 +141,38 @@ function mainConstitutionOf(change: BoardTransaction, context: ControlContext): 
   return reading.verdict === 'read' ? reading.constitution : null;
 }
 
-/**
- * Main's constitution that a record opens on, with the stored sources of that very text; main is read only where the Board can open a
- * record, so a refused start asks git nothing.
- */
-function openingConstitutionOf(change: BoardTransaction, context: ControlContext): Pick<PipelineSetupOpening, 'mainConstitution' | 'storedAnnotations'> {
-  const mainConstitution = change.board.pipelineSetup() === null ? mainConstitutionOf(change, context) : null;
-  const storedSources    = change.board.storedConstitutionSources();
-  const storedAnnotations = mainConstitution !== null && storedSources?.blob === mainConstitution.blob ? storedSources.annotations : [];
-  return { mainConstitution, storedAnnotations };
+/** Where the check before the hold found no agent: why, as it stored it; absent where it found one or the start named one. */
+function agentNotFoundFieldOf(command: SentCommand): SetupAgentNotFound | null {
+  const value = fieldOf(command, 'agentNotFound');
+  if (value === undefined) return null;
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) refuseMalformedSetupCommand(command.kind, 'agentNotFound');
+  const { cause, programPath } = value;
+  if (typeof cause !== 'string' || (programPath !== null && typeof programPath !== 'string')) refuseMalformedSetupCommand(command.kind, 'agentNotFound');
+  return { cause, programPath };
 }
 
 /**
- * The chosen agent starts a first setup, which opens on main's `forge/constitution.md` too, so its Apply never writes over a file unseen. With no billing
- * the record opens at the billing step, whose Continue launches the agent. A stored record that cannot be read, such as one of an older format, is
- * started over first, as User's start over would.
+ * A setup starts with the agent sent or the one the check before the hold found, or with none and why; with an agent and a billing its
+ * pipeline agent launches at once, else the record opens at Billing, whose Continue launches it. A stored record that cannot be read, such as
+ * one of an older format, is started over first, as User's start over would.
  */
 function startSetup(command: CommandOf<'pipeline-setup-start'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const agent = agentFieldOf(command);
+  const agent = fieldOf(command, 'agent') === undefined ? null : agentFieldOf(command);
   const billing = fieldOf(command, 'billing') === undefined ? null : billingFieldOf(command);
   const replacesUnreadablePipeline = fieldOf(command, 'replacesUnreadablePipeline');
   if (typeof replacesUnreadablePipeline !== 'boolean') refuseMalformedSetupCommand(command.kind, 'replacesUnreadablePipeline');
   const discarded = change.board.discardUnreadableSetup(change.at);
   const discardLogged = discarded === null ? [] : withItsAgentsStopped(discarded, change).logged;
   const opened = change.board.openSetup({
-    mode: 'setup', billing, agent, offeredBillingModesOf: context.offeredBillingModesOf, replacesUnreadablePipeline, ...openingConstitutionOf(change, context)
+    agent, agentNotFound: agent === null ? agentNotFoundFieldOf(command) : null, billing, offeredBillingModesOf: context.offeredBillingModesOf, replacesUnreadablePipeline
   }, change.at);
-  const started = billing === null ? opened : startedAgentOf(opened, change);
+  const started = opened.setup.currentStep === 'billing' ? opened : startedAgentOf(opened, change);
   return { setup: started.setup, logged: [...discardLogged, ...started.logged] };
 }
 
-/**
- * An update or advise starts from the stored pipeline, so an older or malformed file refuses with its own reason; its billing is the
- * stored one, none when the pipeline stores none, and its constitution main's text with the stored sources of that very text.
- */
-function updateOpeningOf(mode: 'update' | 'advise', change: BoardTransaction, context: ControlContext): PipelineSetupOpening {
-  requireReadablePipeline(change);
-  const billing = change.board.appliedPipeline()?.boardSettings.billing ?? null;
-  const agent = change.board.appliedPipeline()?.boardSettings.agent ?? null;
-  const constitutionOpening = change.board.appliedPipeline() === null ? { mainConstitution: null, storedAnnotations: [] } : openingConstitutionOf(change, context);
-  return {
-    mode, billing, agent, replacesUnreadablePipeline: false, ...constitutionOpening
-  };
-}
-
-function startUpdate(_command: CommandOf<'pipeline-update-start'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  return change.board.openSetup(updateOpeningOf('update', change, context), change.at);
-}
-
-/** `advise` opens an advise record on the stored pipeline and launches its pipeline agent, which proposes edits of the record's draft. */
-export function startAdvice(_command: CommandOf<'pipeline-agent-advise'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  return startedAgentOf(change.board.openSetup(updateOpeningOf('advise', change, context), change.at), change);
+/** The update and advise records and the setup record's own draft are gone: edit mode changes an applied pipeline, and the draft is the one draft. */
+function refuseARetiredKind(command: SentCommand): never {
+  throw new OperationRefusal('refused', { kind: 'setup-mode-retired', commandKind: command.kind });
 }
 
 function setBilling(command: CommandOf<'pipeline-setup-billing'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
@@ -230,18 +183,22 @@ function setAgent(command: CommandOf<'pipeline-setup-agent'>, change: BoardTrans
   return change.board.setSetupAgent(textFieldOf(command, 'setupId'), agentFieldOf(command), context.offeredBillingModesOf, change.at);
 }
 
-/** The billing step's Continue launches the record's pipeline agent, billed as the step chose, on the agent the setup started with. */
+/** The billing step's Continue launches the record's pipeline agent, billed as the step chose, on the agent chosen behind it. */
 function startedAgentAfterTheBillingStep(changed: PipelineSetupChanged, change: BoardTransaction, step: PipelineSetupStep): PipelineSetupChanged {
-  return step === 'billing' && changed.setup.agentJobId === null && changed.setup.mode === 'setup' ? startedAgentOf(changed, change) : changed;
+  return step === 'billing' && changed.setup.agentJobId === null ? startedAgentOf(changed, change) : changed;
 }
 
+/** Continue, refused while its step's hold stands; or a step already reached opened, as "Back" and a finished step's link open it. */
 function moveStep(command: CommandOf<'pipeline-setup-step'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
   const setupId = textFieldOf(command, 'setupId');
   const step    = stepFieldOf(command);
-  if (fieldOf(command, 'move') !== 'continue') refuseMalformedSetupCommand(command.kind, 'move');
-  const changed = startedAgentAfterTheBillingStep(change.board.continueSetupStep(setupId, step, change.at), change, step);
+  const move    = SETUP_STEP_MOVES.find((candidate) => candidate === fieldOf(command, 'move'));
+  if (move === undefined) refuseMalformedSetupCommand(command.kind, 'move');
+  if (move === 'open') return change.board.openSetupStep(setupId, step, change.at);
+  const continued = change.board.continueSetupStep(setupId, step, context.billingKeyReadingOf ?? NO_BILLING_KEY_READ, change.at);
+  const changed = startedAgentAfterTheBillingStep(continued, change, step);
   return messagedToTheAgent(changed, change, context, {
-    kind: 'step-continued', setupId, mode: changed.setup.mode, step, currentStep: changed.setup.currentStep
+    kind: 'step-continued', setupId, step, currentStep: changed.setup.currentStep
   });
 }
 
@@ -324,93 +281,12 @@ function answerQuestion(command: CommandOf<'pipeline-setup-answer'>, change: Boa
   });
 }
 
-function editConstitution(command: CommandOf<'pipeline-constitution-edit'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const setupId     = textFieldOf(command, 'setupId');
-  const revision    = revisionFieldOf(command, 'revision');
-  const markdown    = markdownFieldOf(command);
-  const draftedFrom = sourcesFieldOf(command);
-  if (markdown === undefined && draftedFrom === undefined) refuseMalformedSetupCommand(command.kind, 'markdown');
-  const edit    = { revision, ...(markdown === undefined ? {} : { markdown }), ...(draftedFrom === undefined ? {} : { draftedFrom }) };
-  const changed = change.board.editConstitution(setupId, edit, change.at);
-  const { constitution } = changed.setup;
-  return messagedToTheAgent(changed, change, context, {
-    kind:        'constitution-edited',
-    setupId,
-    revision:    constitution?.revision ?? revision,
-    markdown:    markdown === undefined ? null : constitution?.markdown ?? markdown,
-    draftedFrom: draftedFrom === undefined ? null : { ...(constitution?.draftedFrom ?? draftedFrom) },
-  });
-}
-
-/**
- * The draft a move would leave must pass the `pipeline.json` validator. It is checked before the Board is touched, since a relayed command
- * shares Hephaestus's hold, which a refusal does not undo, so no move leaves a record the board cannot read.
- */
-export function requireStorableDraft(setupId: string, draft: Readonly<Pipeline>): void {
-  const reading = PipelineFile.documentReadingOf(PipelineFile.storedDocumentOf(draft));
-  if (reading.verdict === 'readable') return;
-  throw new OperationRefusal('refused', { kind: 'pipeline-draft-invalid', setupId, problem: reading.verdict === 'malformed' ? reading.problem : null });
-}
-
-/** The draft a move works on: the record's own, else the base it starts from, the stored pipeline or the minimal one. */
-function workingDraftOf(board: Board): Pipeline {
-  return structuredClone(board.pipelineSetup()?.draft ?? PipelineFromDefinitionUtil.setupShapeOf(board.appliedPipeline()) ?? PipelineUtil.minimalPipelineOf()) as Pipeline;
-}
-
-/** Each field a move changed with its value now, so the agent, which cannot read the record, keeps the draft as User left it. */
-function draftChangesOf(before: Readonly<Pipeline>, changed: PipelineSetupChanged): DraftFieldValue[] {
-  const after = changed.setup.draft ?? PipelineUtil.minimalPipelineOf();
-  return PipelineChangeUtil.changesBetween(before, after, false).map(({ field, after: value }) => ({ field, value }));
-}
-
-/** The edits land together at the next revision. */
-function editDraft(command: CommandOf<'pipeline-draft-edit'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const setupId  = textFieldOf(command, 'setupId');
-  const revision = revisionFieldOf(command, 'draftRevision');
-  const edits    = draftEditsFieldOf(command).map((edit) => ({ edit, summary: '' }));
-  const before   = workingDraftOf(change.board);
-  const request  = { by: 'user' as const, revision, edits };
-  requireStorableDraft(setupId, change.board.draftAfterEdits(setupId, request));
-  const changed  = change.board.editDraft(setupId, request, change.at);
-  const newEdits = changed.setup.edits.slice(-edits.length);
-  return messagedToTheAgent(changed, change, context, {
-    kind:          'draft-edited',
-    setupId,
-    draftRevision: changed.setup.draftRevision,
-    editIds:       newEdits.map((edit) => edit.editId),
-    fields:        newEdits.map((edit) => edit.field),
-    changes:       draftChangesOf(before, changed),
-  });
-}
-
-function undoDraftEdit(command: CommandOf<'pipeline-draft-undo'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const setupId = textFieldOf(command, 'setupId');
-  const editId  = textFieldOf(command, 'editId');
-  const before  = workingDraftOf(change.board);
-  requireStorableDraft(setupId, change.board.draftAfterUndo(setupId, editId));
-  const changed = change.board.undoDraftEdit(setupId, editId, change.at);
-  const undone  = changed.setup.edits.find((edit) => edit.editId === editId);
-  if (undone === undefined) return changed;
-  return messagedToTheAgent(changed, change, context, {
-    kind: 'draft-edit-undone', setupId, draftRevision: changed.setup.draftRevision, editId, field: undone.field, changes: draftChangesOf(before, changed)
-  });
-}
-
-function discardDraft(command: CommandOf<'pipeline-draft-discard'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
-  const setupId = textFieldOf(command, 'setupId');
-  const before  = workingDraftOf(change.board);
-  const changed = change.board.discardDraft(setupId, change.at);
-  return messagedToTheAgent(changed, change, context, {
-    kind: 'draft-discarded', setupId, draftRevision: changed.setup.draftRevision, changes: draftChangesOf(before, changed)
-  });
-}
-
 /** Hephaestus runs the queued check at its next pass; the agent hears which gates it runs. */
 function requestCheck(command: CommandOf<'pipeline-check'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
   const setupId = textFieldOf(command, 'setupId');
   const changed = change.board.requestPipelineCheck(setupId, change.at);
   return messagedToTheAgent(changed, change, context, {
-    kind: 'check-requested', setupId, draftRevision: changed.setup.draftRevision, gateNames: changed.setup.check?.gateNames ?? []
+    kind: 'check-requested', setupId, draftRevision: changed.setup.check?.draftRevision ?? 0, gateNames: changed.setup.check?.gateNames ?? []
   });
 }
 
@@ -456,11 +332,12 @@ export const PIPELINE_SETUP_CONTROLS = {
   'pipeline-setup-start-over':  startOver,
   'pipeline-setup-resume':      resumeSetup,
   'pipeline-setup-answer':      answerQuestion,
-  'pipeline-constitution-edit': editConstitution,
-  'pipeline-update-start':      startUpdate,
-  'pipeline-draft-edit':        editDraft,
-  'pipeline-draft-undo':        undoDraftEdit,
-  'pipeline-draft-discard':     discardDraft,
+  'pipeline-constitution-edit': refuseARetiredKind,
+  'pipeline-update-start':      refuseARetiredKind,
+  'pipeline-agent-advise':      refuseARetiredKind,
+  'pipeline-draft-edit':        refuseARetiredKind,
+  'pipeline-draft-undo':        refuseARetiredKind,
+  'pipeline-draft-discard':     refuseARetiredKind,
   'pipeline-check':             requestCheck,
   'pipeline-apply':             applySetup,
   'pipeline-apply-cancel':      cancelApply,

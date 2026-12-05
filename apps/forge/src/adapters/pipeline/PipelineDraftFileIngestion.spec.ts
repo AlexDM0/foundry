@@ -128,6 +128,7 @@ describe('an older draft', () => {
     ['a definition of the format before the approvals\' lists', { definitionFormatVersion: 8 }],
     ['a definition of the format before the steps\' Context, bounds and gate steps\' switches', { definitionFormatVersion: 9 }],
     ['a draft of the format before its board documents and left dialogs', { formatVersion: 1 }],
+    ['a draft of the format before a board document\'s change named its kind and row', { formatVersion: 2 }],
     ['a definition of a later format', { definitionFormatVersion: 11 }],
     ['no definition format', { definitionFormatVersion: undefined }],
   ])('%s is older', (_case, overrides) => {
@@ -156,7 +157,7 @@ const GATE_ROW_BY_NAME_PROBLEM = { code: 'not-an-identifier', field: 'changes[0]
 
 describe('a malformed draft', () => {
   test.each<[string, Record<string, unknown>, unknown]>([
-    ['a higher draft format', { formatVersion: 3 }, { code: 'newer-format', field: 'formatVersion', storedVersion: 3 }],
+    ['a higher draft format', { formatVersion: 4 }, { code: 'newer-format', field: 'formatVersion', storedVersion: 4 }],
     ['a definition format that is no number', { definitionFormatVersion: 'six' }, { code: 'not-a-whole-number', field: 'definitionFormatVersion' }],
     ['an unknown key', { undoneChanges: [] }, { code: 'unknown-pipeline-key', key: 'undoneChanges' }],
     ['no board document changes', { boardDocumentChanges: undefined }, { code: 'missing', field: 'boardDocumentChanges' }],

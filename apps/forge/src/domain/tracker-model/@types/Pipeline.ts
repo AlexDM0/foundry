@@ -163,7 +163,7 @@ export const PIPELINE_DEFINITION_FORMAT_VERSION = 10;
 
 export const BOARD_SETTINGS_FORMAT_VERSION = 1;
 
-export const PIPELINE_DRAFT_FORMAT_VERSION = 2;
+export const PIPELINE_DRAFT_FORMAT_VERSION = 3;
 
 /** The steps of forge, each a named field of its phase, keyed so that no rename moves it. */
 export type StepKey =
@@ -582,7 +582,10 @@ export type DraftEditKind =
   | 'add-hook'
   | 'save-hook'
   | 'move-hook'
-  | 'remove-hook';
+  | 'remove-hook'
+  | 'write-board-document'
+  | 'copy-instructions'
+  | 'return-instructions-to-default';
 
 export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'set-ticket-route',
@@ -604,16 +607,23 @@ export const DRAFT_EDIT_KINDS: readonly DraftEditKind[] = Object.freeze([
   'save-hook',
   'move-hook',
   'remove-hook',
+  'write-board-document',
+  'copy-instructions',
+  'return-instructions-to-default',
 ]);
 
 export type PhaseWithASwitch = 'ticket' | 'review' | 'merge';
 
-export type RowReference =
+/** A row of the definition: what a dialog and a reader name. */
+export type DefinitionRowReference =
   | { kind: 'step'; stepKey: StepKey }
   | { kind: 'hook'; hookId: HookId }
   | { kind: 'gate'; gateId: GateId }
   | { kind: 'prepare-step'; prepareStepId: PrepareStepId }
   | { kind: 'phase'; phase: PhaseWithASwitch };
+
+/** A row a change names: one of the definition, or a board document the draft changes. */
+export type RowReference = DefinitionRowReference | { kind: 'board-document'; document: BoardDocument };
 
 export type DraftAuthor = 'user' | 'pipeline-agent';
 
@@ -667,7 +677,7 @@ export interface BoardDocumentChange {
 
 /** The dialog a left dialog was: a row's own, or one that adds a row and has none yet. */
 export type LeftDialogOrigin =
-  | { kind: 'row'; row: RowReference }
+  | { kind: 'row'; row: DefinitionRowReference }
   | { kind: 'add-a-hook'; hookPoint: HookPointName; reservedHookId: HookId }
   | { kind: 'new-gate'; placeInGateStep: Extract<StepKey, 'build-gates' | 'review-gates' | 'airlock-merge'> | null }
   | { kind: 'add-a-prepare-step' };

@@ -18,7 +18,8 @@ import type {
   CopyableAgentStep,
   InstructionEntry,
   Pipeline,
-  PipelineAgentRole
+  PipelineAgentRole,
+  PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading, PipelineSetup }                                from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                 from '../../domain/tracker-model/Board.ts';
@@ -250,6 +251,8 @@ function instructionsReadingOf(projectDirectory: string, mainLine: string, agent
 /** What a launch knows of the board beside the job: the setup record a pipeline agent serves, and what the step's Context and the versions say. */
 export interface LaunchReadingOptions {
   setup?:                           Readonly<PipelineSetup> | null;
+  /** The setup's draft, whose constitution the setup's pipeline agent reads. */
+  setupDraft?:                      Readonly<PipelineDraftRecord> | null;
   /** A step's Context names the constitution; the pipeline forge proposes does for every step. */
   stepContextNamesTheConstitution?: boolean;
   /** A version committed the board's documents, so a copy may stand on the main line before the main checkout shows it. */
@@ -261,11 +264,12 @@ interface DraftConstitution {
   markdown: string | null;
 }
 
-/** The record's draft when the job is its pipeline agent; `null` when the open record serves no such job. */
-function draftConstitutionOf(setup: Readonly<PipelineSetup> | null, job: Readonly<Job>): DraftConstitution | null {
+/** The setup draft's constitution when the job is the setup's pipeline agent; `null` when the open record serves no such job. */
+function draftConstitutionOf(setup: Readonly<PipelineSetup> | null, setupDraft: Readonly<PipelineDraftRecord> | null, job: Readonly<Job>): DraftConstitution | null {
   const agent = instructionsAgentOf(job);
   if (setup === null || setup.agentJobId !== job.id || agent?.kind !== 'fixed' || agent.agent !== 'pipeline-agent') return null;
-  return { markdown: setup.constitution?.markdown ?? null };
+  const held = setupDraft?.boardDocumentChanges.find((change) => change.document.kind === 'constitution') ?? null;
+  return { markdown: held === null || held.change.kind === 'remove' ? null : held.change.markdown };
 }
 
 type ConstitutionReading = { verdict: 'read'; markdown: string; file: InstructionFileRead | null } | { verdict: 'none' } | InstructionsRefusal;
@@ -290,9 +294,9 @@ function boardConstitutionReadingOf(projectDirectory: string, mainLine: string, 
 
 /** The pipeline agent the open setup record serves gets the record's draft, never a file, and none while nothing is drafted. */
 function constitutionReadingOf(
-  projectDirectory: string, mainLine: string, trackedConstitutionPath: string | null, job: Readonly<Job>, setup: Readonly<PipelineSetup> | null,
+  projectDirectory: string, mainLine: string, trackedConstitutionPath: string | null, job: Readonly<Job>, options: LaunchReadingOptions,
 ): ConstitutionReading {
-  const draft = draftConstitutionOf(setup, job);
+  const draft = draftConstitutionOf(options.setup ?? null, options.setupDraft ?? null, job);
   if (draft === null) return boardConstitutionReadingOf(projectDirectory, mainLine, trackedConstitutionPath);
   return draft.markdown === null ? { verdict: 'none' } : { verdict: 'read', markdown: draft.markdown, file: null };
 }
@@ -309,7 +313,7 @@ function launchReadingFor(
   job: Readonly<Job>,
   options: LaunchReadingOptions = {},
 ): LaunchInstructionsReading {
-  const { setup = null, stepContextNamesTheConstitution = true, boardDocumentsWereCommitted = false } = options;
+  const { stepContextNamesTheConstitution = true, boardDocumentsWereCommitted = false } = options;
   const agent = instructionsAgentOf(job);
   if (agent === null || agent.kind === 'hook') return {
     verdict: 'read', instructions: '', constitution: null, files: []
@@ -320,7 +324,7 @@ function launchReadingFor(
   if (!getsTheConstitution(agent, stepContextNamesTheConstitution)) return {
     verdict: 'read', instructions: instructions.markdown, constitution: null, files: instructionsFiles
   };
-  const constitution = constitutionReadingOf(projectDirectory, mainLine, trackedConstitutionPath, job, setup);
+  const constitution = constitutionReadingOf(projectDirectory, mainLine, trackedConstitutionPath, job, options);
   if (constitution.verdict === 'instructions-missing' || constitution.verdict === 'main-line-unreadable') return constitution;
   if (constitution.verdict === 'none') return {
     verdict: 'read', instructions: instructions.markdown, constitution: null, files: instructionsFiles

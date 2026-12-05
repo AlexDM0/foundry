@@ -105,12 +105,11 @@ describe('a tool named alone', () => {
     expect(await AgentCommandPreparation.preparedCommandOf(removed, contextOf(monitorFolder, []))).toBe(removed);
   }));
 
-  test('in a draft edit is found too, and one found nowhere refuses the command naming where forge looked', withMonitorFolder(async (monitorFolder) => {
-    const edit: ControlCommand = {
+  test('one found nowhere refuses the command naming where forge looked, and a retired draft edit passes untouched', withMonitorFolder(async (monitorFolder) => {
+    const retiredEdit: ControlCommand = {
       kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'tools', value: [{ name: 'git', path: '' }] }]
     };
-    const foundEdits = [{ target: 'tools' as const, value: [{ name: 'git', path: '/usr/bin/git' }] }];
-    expect(await AgentCommandPreparation.preparedCommandOf(edit, contextOf(monitorFolder, []))).toEqual({ ...edit, edits: foundEdits });
+    expect(await AgentCommandPreparation.preparedCommandOf(retiredEdit, contextOf(monitorFolder, []))).toBe(retiredEdit);
     const missing: ControlCommand = { kind: 'pipeline-tools-set', tools: [{ name: 'pnpm', path: '' }] };
     const refusal = await refusalOf(() => AgentCommandPreparation.preparedCommandOf(missing, contextOf(monitorFolder, [])));
     expect(refusal).toEqual({ kind: 'tool-not-found', name: 'pnpm', searchedFolders: ['/home/example/.bun/bin', '/usr/bin'] });
@@ -129,10 +128,6 @@ describe('a tool named with its path', () => {
         verdict: 'refused', cause: 'inside-forbidden-root', path: PLANTED_TOOL, forbiddenRoot: REPOSITORY
       }
     });
-    const plantedInADraft: ControlCommand = {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'tools', value: [{ name: 'bun', path: PLANTED_TOOL }] }]
-    };
-    expect(await refusalOfCommand(plantedInADraft)).toMatchObject({ kind: 'tool-refused' });
     const gone: ControlCommand = { kind: 'pipeline-tools-set', tools: [{ name: 'gh', path: '/opt/example/bin/gh' }] };
     expect(await refusalOfCommand(gone)).toEqual({ kind: 'tool-refused', name: 'gh', refusal: { verdict: 'refused', cause: 'not-there', path: '/opt/example/bin/gh' } });
   }));

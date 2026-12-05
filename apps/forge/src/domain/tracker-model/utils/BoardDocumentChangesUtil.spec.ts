@@ -21,7 +21,7 @@ const ON_MAIN: BoardDocumentOnTheMainLine = { document: CONSTITUTION, onMainLine
 
 function draftOf(changes: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
   return {
-    formatVersion:           2,
+    formatVersion:           3,
     definitionFormatVersion: 10,
     purpose:                 'edit',
     baseVersionNumber:       1,

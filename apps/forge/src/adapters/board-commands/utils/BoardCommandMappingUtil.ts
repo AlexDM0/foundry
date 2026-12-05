@@ -11,25 +11,13 @@ import type {
   DecisionAnswerFormDocument,
   PictureReferenceDocument
 } from 'forge-contracts/BoardCommand';
-import type {
-  AgentStepSettingsDocument,
-  InstructionEntryDocument,
-  PipelineDraftEditDocument,
-  PipelineGateDocument,
-  PipelineStepsDraftEditDocument
-} from 'forge-contracts/BoardPipelineDocuments';
+import type { PipelineSetupStep as PipelineSetupStepDocument } from 'forge-contracts/BoardPipelineDocuments';
 
-import type { CommentAnchor, DiagramAnchor, LineRange } from '../../../domain/tracker-model/@types/ArtifactSession.ts';
-import type { DecisionAnswerForm }                      from '../../../domain/tracker-model/@types/Decision.ts';
-import type { PictureReference }                        from '../../../domain/tracker-model/@types/Job.ts';
-import type {
-  AgentStepSettings,
-  InstructionEntry,
-  PipelineAgent,
-  PipelineGate,
-  PipelineTool
-} from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDraftEdit, PipelineStepsDraftEdit }                   from '../../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { CommentAnchor, DiagramAnchor, LineRange }                     from '../../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { DecisionAnswerForm }                                          from '../../../domain/tracker-model/@types/Decision.ts';
+import type { PictureReference }                                            from '../../../domain/tracker-model/@types/Job.ts';
+import type { PipelineAgent, PipelineTool }                                 from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetupStep }                                           from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { TicketLineChoice }                                            from '../../../domain/tracker-model/@types/Track.ts';
 import type { ChartRangeRequest as ForgeChartRangeRequest, ControlCommand } from '../../../shared/@types/ControlCommand.ts';
 import type { BoardContractCommand }                                        from './BoardCommandReadingUtil.ts';
@@ -54,64 +42,6 @@ function picturesOf(pictures: readonly PictureReferenceDocument[] | undefined): 
   return pictures === undefined ? {} : { pictures: pictures.map((picture) => ({ pictureId: picture.pictureId, name: picture.name })) };
 }
 
-function gateOf(gate: PipelineGateDocument): PipelineGate {
-  return {
-    name: gate.name,
-    run:  gate.run,
-    ...(gate.fix === undefined ? {} : { fix: gate.fix }),
-    ...(gate.in === undefined ? {} : { in: gate.in }),
-    ...(gate.definedBy === undefined ? {} : { definedBy: [...gate.definedBy] }),
-    ...(gate.network === undefined ? {} : { network: [...gate.network] }),
-    ...(gate.writes === undefined ? {} : { writes: [...gate.writes] }),
-    ...(gate.forgeOnly === undefined ? {} : { forgeOnly: gate.forgeOnly }),
-  };
-}
-
-function instructionEntryOf(entry: InstructionEntryDocument): InstructionEntry {
-  switch (entry.kind) {
-    case 'constitution':
-      return { kind: 'constitution' };
-    case 'default-brief':
-      return { kind: 'default-brief', role: entry.role };
-    case 'file':
-      return { kind: 'file', path: entry.path };
-  }
-}
-
-function documentReadingRulesOf(documents: NonNullable<AgentStepSettingsDocument['documents']>): NonNullable<AgentStepSettings['documents']> {
-  return {
-    ...(documents.spec === undefined ? {} : { spec: documents.spec }),
-    ...(documents.plan === undefined ? {} : { plan: documents.plan }),
-  };
-}
-
-function agentSettingsOf(settings: AgentStepSettingsDocument | null): AgentStepSettings | null {
-  if (settings === null) return null;
-  return {
-    ...(settings.model === undefined ? {} : { model: settings.model }),
-    ...(settings.effort === undefined ? {} : { effort: settings.effort }),
-    ...(settings.instructions === undefined ? {} : { instructions: settings.instructions.map(instructionEntryOf) }),
-    ...(settings.documents === undefined ? {} : { documents: documentReadingRulesOf(settings.documents) }),
-  };
-}
-
-function stepsEditOf(edit: PipelineStepsDraftEditDocument): PipelineStepsDraftEdit {
-  switch (edit.target) {
-    case 'gate':
-      return { target: 'gate', name: edit.name, value: edit.value === null ? null : gateOf(edit.value) };
-    case 'phase-order':
-      return { target: 'phase-order', phase: edit.phase, names: [...edit.names] };
-    case 'prepare':
-      return { target: 'prepare', name: edit.name, value: edit.value === null ? null : { ...edit.value } };
-    case 'prepare-order':
-      return { target: 'prepare-order', names: [...edit.names] };
-    case 'review':
-      return { target: 'review', value: edit.value === null ? null : { ...edit.value, ...(edit.value.reReview === undefined ? {} : { reReview: { ...edit.value.reReview } }) } };
-    case 'constitution':
-      return { target: 'constitution', value: edit.value === null ? null : { path: edit.value.path } };
-  }
-}
-
 /** A new track's proposal names its kind `trackKind` on the wire, where the model's proposal calls it `kind`. */
 function lineChoiceOf(line: BoardTicketLineChoiceDocument): TicketLineChoice {
   switch (line.kind) {
@@ -129,21 +59,15 @@ function lineChoiceOf(line: BoardTicketLineChoiceDocument): TicketLineChoice {
   }
 }
 
-/** The contract's typed draft edit as the model's, target for target. */
-function draftEditOf(edit: PipelineDraftEditDocument): PipelineDraftEdit {
-  switch (edit.target) {
-    case 'role':
-      return { target: 'role', role: edit.role, value: agentSettingsOf(edit.value) };
-    case 'airlock':
-      return { target: 'airlock', value: edit.value === null ? null : { ...(edit.value.reReview === undefined ? {} : { reReview: { ...edit.value.reReview } }) } };
-    case 'tools':
-      return { target: 'tools', value: toolsOf(edit.value) };
-    case 'approval':
-      return { target: 'approval', approval: edit.approval, value: edit.value };
-    case 'ticket-writing':
-      return { target: 'ticket-writing', value: edit.value };
+/** The contract's setup step as forge's: `design` is forge's `pipeline`, and `agent`, chosen behind Billing now, is Billing. */
+function setupStepOf(step: PipelineSetupStepDocument): PipelineSetupStep {
+  switch (step) {
+    case 'agent':
+      return 'billing';
+    case 'design':
+      return 'pipeline';
     default:
-      return stepsEditOf(edit);
+      return step;
   }
 }
 
@@ -195,10 +119,10 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'code-review-as-it-is':  (command) => ({ kind: 'code-review-as-it-is', ticketReference: command.ticketReference }),
   'decision-answer':       (command) => ({ kind: 'decision-answer', decisionId: command.decisionId, answer: answerOf(command.answer) }),
   'gate-profile-start':    (command) => ({
-    kind:     'gate-profile-start',
-    setupId:  command.setupId,
-    gateName: command.gateName,
-    phase:    command.phase,
+    kind:      'gate-profile-start',
+    fromDraft: command.setupId !== null,
+    gateName:  command.gateName,
+    phase:     command.phase,
   }),
   'gate-profile-stop': (command) => ({ kind: 'gate-profile-stop', profileRunId: command.profileRunId }),
   'intake-close':      (command) => ({
@@ -236,7 +160,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
     kind:          'pipeline-draft-edit',
     setupId:       command.setupId,
     draftRevision: command.draftRevision,
-    edits:         command.edits.map(draftEditOf),
+    edits:         [...command.edits],
   }),
   'pipeline-draft-undo':   (command) => ({ kind: 'pipeline-draft-undo', setupId: command.setupId, editId: command.editId }),
   'pipeline-setup-answer': (command) => ({
@@ -253,7 +177,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   }),
   'pipeline-setup-start-over': (command) => ({ kind: 'pipeline-setup-start-over', setupId: command.setupId }),
   'pipeline-setup-step':       (command) => ({
-    kind: 'pipeline-setup-step', setupId: command.setupId, step: command.step, move: command.move
+    kind: 'pipeline-setup-step', setupId: command.setupId, step: setupStepOf(command.step), move: command.move
   }),
   'pipeline-tools-set':        (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
   'pipeline-update-start':     () => ({ kind: 'pipeline-update-start' }),
@@ -343,7 +267,6 @@ function controlCommandOf(command: BoardContractCommand): ControlCommand {
 
 export const BoardCommandMappingUtil = Object.freeze({
   controlCommandOf,
-  draftEditOf,
   /** The mapper of each board kind, keyed by kind, so a spec can hold that every kind a client sends is ingested. */
   mapperOfKind: MAPPER_OF_KIND,
 });

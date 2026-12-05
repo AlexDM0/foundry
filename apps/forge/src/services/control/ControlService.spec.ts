@@ -191,7 +191,7 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-discard':              { kind: 'pipeline-discard' },
   'pipeline-rollback':             { kind: 'pipeline-rollback', versionNumber: 1 },
   'gate-profile-start':            {
-    kind: 'gate-profile-start', setupId: 'S1', gateName: 'test', phase: 'merge'
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'test', phase: 'merge'
   },
   'gate-profile-stop': { kind: 'gate-profile-stop', profileRunId: 'P1' },
   'pipeline-apply':    {
@@ -228,12 +228,9 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     jobId:    'J4',
     setupId:  'S1',
     markdown: '# Example Agency\n\n- Keep the basket page fast.\n',
-    sources:  [{
-      lineText: '- Keep the basket page fast.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-    }],
   },
   'pipeline-draft-propose': {
-    kind: 'pipeline-draft-propose', jobId: 'J4', setupId: 'S1', edits: [{ field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' }]
+    kind: 'pipeline-draft-propose', jobId: 'J4', setupId: 'S1', edits: [{ kind: 'set-review-phase', enabled: true }]
   },
   'pipeline-step-ready': {
     kind: 'pipeline-step-ready', jobId: 'J4', setupId: 'S1', step: 'research'

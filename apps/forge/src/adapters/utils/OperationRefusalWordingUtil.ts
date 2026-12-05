@@ -257,6 +257,22 @@ function boardDocumentNameOf(document: Extract<BoardRefusalDetail, { reason: 'bo
   return document.kind === 'instructions-copy' ? `copy of the instructions of ${document.agentStep}` : `instructions of ${document.hookId}`;
 }
 
+/** What holds back a setup step's Continue, as the clause after its colon. */
+function continueHoldPhraseOf(hold: Extract<BoardRefusalDetail, { reason: 'setup-continue-held' }>['hold']): string {
+  switch (hold.kind) {
+    case 'agent-not-started':  return 'its pipeline agent has not started; resume the setup to start it';
+    case 'agent-reading':      return 'the pipeline agent is still reading the repository';
+    case 'agent-writing':      return 'the pipeline agent is still writing the constitution';
+    case 'agent-proposing':    return 'the pipeline agent is still proposing the pipeline';
+    case 'questions-open':     return `answer ${hold.count === 1 ? '1 question' : `${hold.count} questions`} of the step first`;
+    case 'agent-stopped':      return 'the pipeline agent stopped before it finished the step; resume the setup to start it again';
+    case 'no-agent-program':   return 'no program of the agent was found on this machine; choose the agent\'s program first';
+    case 'billing-not-chosen': return 'choose how the agent bills first';
+    case 'api-key-not-set':    return `the API key is not set: set ${hold.keyVariableName} where Hephaestus runs, or bill by subscription`;
+    case 'cap-invalid':        return 'the cap per launch is not a positive number of dollars';
+  }
+}
+
 function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChannel): string {
   if (detailIsATrackRefusal(detail)) return trackRefusalSentenceOf(detail, channel);
   switch (detail.reason) {
@@ -493,8 +509,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The pipeline setup record cannot be read: ${PipelineSetupProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN} `
         + 'Start the setup over, which removes the record, '
         + 'or repair pipeline-setup.json in the data folder.';
-    case 'no-pipeline-to-update':
-      return `No pipeline is stored, so there is nothing to ${detail.mode === 'advise' ? 'advise on' : 'update'}: set the pipeline up first. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-apply-pending':
       return `Pipeline setup ${detail.setupId} waits for its Apply to land, so it cannot change now: cancel the Apply first. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-check-running':
@@ -511,17 +525,15 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The pipeline agent of pipeline setup ${detail.setupId} changed its snapshot, so its findings cannot be trusted: resume the setup `
         + `to check the snapshot out again, then apply. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-moved':
-      return `The stored pipeline changed since pipeline setup ${detail.setupId} opened (content hash ${detail.contentHash ?? 'none'}, not `
-        + `${detail.baseContentHash ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
+      return `Version ${detail.appliedVersionNumber} of the pipeline was applied since pipeline setup ${detail.setupId} opened, so the Apply would `
+        + `overwrite it. ${NOTHING_WAS_WRITTEN} Start the setup over, or change the pipeline in edit mode.`;
+    case 'setup-continue-held':
+      return `Pipeline setup ${detail.setupId} did not continue the ${detail.step} step: ${continueHoldPhraseOf(detail.hold)}. ${NOTHING_WAS_WRITTEN}`;
     case 'constitution-moved':
       return `The constitution ${BOARD_CONSTITUTION_PATH} on the main line changed since pipeline setup ${detail.setupId} opened (blob ${detail.mainBlob ?? 'none'}, not `
         + `${detail.baseBlob ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
     case 'billing-cap-not-positive':
       return `A budget cap of ${detail.maxBudgetUsd} USD is not above 0: give a positive cap, or none. ${NOTHING_WAS_WRITTEN}`;
-    case 'setup-agent-not-chosen':
-      return `Pipeline setup ${detail.setupId} has no agent yet, so the agent step was not continued: choose the agent's program first. ${NOTHING_WAS_WRITTEN}`;
-    case 'setup-billing-not-chosen':
-      return `Pipeline setup ${detail.setupId} has no billing yet, so the billing step was not continued: choose how the agent bills first. ${NOTHING_WAS_WRITTEN}`;
     case 'setup-resume-before-billing':
       return `Pipeline setup ${detail.setupId} has no billing yet, so its pipeline agent was not resumed: `
         + `choose how the agent bills, then continue the billing step. ${NOTHING_WAS_WRITTEN}`;
@@ -557,30 +569,9 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The constitution has no text. ${NOTHING_WAS_WRITTEN}`;
     case 'constitution-too-long':
       return `The constitution holds ${detail.characterCount} characters, and it may hold at most ${detail.limit}. ${NOTHING_WAS_WRITTEN}`;
-    case 'constitution-source-unanchored':
-      return `A source names the line ${JSON.stringify(detail.lineText)} (occurrence ${detail.occurrence}), and the constitution does not hold `
-        + `that line that many times. ${NOTHING_WAS_WRITTEN}`;
-    case 'constitution-source-repeated':
-      return `Two sources name the line ${JSON.stringify(detail.lineText)} (occurrence ${detail.occurrence}); a line takes one source. ${NOTHING_WAS_WRITTEN}`;
-    case 'constitution-source-not-ticked':
-      return `A source names the line ${JSON.stringify(detail.lineText)} (occurrence ${detail.occurrence}) as ${detail.kind}, and the SOURCES `
-        + `ticks of the setup do not select ${detail.kind}. ${NOTHING_WAS_WRITTEN} Name only the sources the ticks select.`;
-    case 'constitution-draft-stale':
-      return `The constitution of pipeline setup ${detail.setupId} is at revision ${detail.currentRevision}, not ${detail.revision}: `
-        + `it changed since it was read. ${NOTHING_WAS_WRITTEN} Read it again, then edit.`;
     case 'pipeline-draft-stale':
       return `The draft pipeline of pipeline setup ${detail.setupId} is at revision ${detail.currentRevision}, not ${detail.revision}: `
         + `it changed since it was read. ${NOTHING_WAS_WRITTEN} Read it again, then edit.`;
-    case 'no-draft-edits':
-      return `The edit of pipeline setup ${detail.setupId} names no change. ${NOTHING_WAS_WRITTEN}`;
-    case 'draft-edit-name-mismatch':
-      return `The edit of ${detail.field} names ${detail.name}: a gate or prepare step keeps the name its field gives it. ${NOTHING_WAS_WRITTEN}`;
-    case 'prepare-order-not-a-reorder':
-      return 'The prepare steps were not reordered: '
-        + `${detail.prepareNames.length === 0 ? 'there is none' : `name each of ${detail.prepareNames.join(', ')} once, and no other step`}. `
-        + NOTHING_WAS_WRITTEN;
-    case 'unknown-setup-edit':
-      return `Pipeline setup ${detail.setupId} has no edit ${detail.editId}. ${NOTHING_WAS_WRITTEN}`;
     case 'draft-edit-field-not-of-its-step':
       return `The edit of step ${detail.stepKey} ${detail.field === 'model' || detail.field === 'effort' || detail.field === 'thresholdLines'
         || detail.field === 'reReviewAfterConflictThresholdLines' ? 'gives or leaves out' : 'names'} ${detail.field}, which that step does not take that way. `
@@ -654,8 +645,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'names-more-than-one-prepare-step':
       return `${detail.prepareStepIds.length} prepare steps are named ${detail.name}: ${detail.prepareStepIds.join(', ')}. ${NOTHING_WAS_WRITTEN}`
         + adviceFor(channel, ' Edit the draft by id with `' + PRODUCT_NAMES.PROGRAM + ' pipeline edit`.', '');
-    case 'setup-edit-already-undone':
-      return `Edit ${detail.editId} of pipeline setup ${detail.setupId} is already undone. ${NOTHING_WAS_WRITTEN}`;
     case 'dependency-loop':
       return `That would make tickets wait on each other in a circle: ${detail.loopTicketIds.map((ticketId) => `#${ticketId}`).join(' → ')}.`;
     case 'priority-unchanged':
@@ -1180,6 +1169,9 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
         + adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} crash-log\` with no number prints the newest.`, 'ask for none to read the newest.');
     case 'command-replaced':
       return `${detail.commandKind} is gone: ${detail.replacedBy} does its work now. ${NOTHING_WAS_WRITTEN}`;
+    case 'setup-mode-retired':
+      return `${detail.commandKind} is retired: change an applied pipeline in edit mode, `
+        + `${adviceFor(channel, `with \`${PRODUCT_NAMES.PROGRAM} pipeline edit\``, 'in its Pipeline tab')}, and a setup through its one draft. ${NOTHING_WAS_WRITTEN}`;
     case 'code-approval-needs-a-confirm': {
       const facts = [
         ...(detail.uncommittedPaths.length === 0 ? [] : [`${detail.uncommittedPaths.length} uncommitted paths in ${detail.worktree} are not part of what is signed off`]),

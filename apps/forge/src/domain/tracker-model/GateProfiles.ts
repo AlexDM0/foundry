@@ -1,7 +1,7 @@
 /**
  * The gate profile runs' moves: User's press queues one gate in one phase, Hephaestus runs it and records its end, and User's Stop ends it.
  * A second press while that gate and phase have a run queued or running refuses, and only the newest run of a gate and phase is kept, the
- * gate found by its id. The gate is read from the open setup's draft, or with no setup named from the stored pipeline.
+ * gate found by its id. The gate is read from the pipeline's one draft, a setup's or an edit draft, or else from the applied pipeline.
  */
 import type { GateProfileChanged }     from './@types/BoardChanges.ts';
 import type {
@@ -13,27 +13,22 @@ import type {
 } from './@types/GateProfile.ts';
 import type {
   GateId,
-  Pipeline,
   PipelineDefinition,
   PipelineGate,
-  PipelineStep,
-  PipelineVersionRecord
+  PipelineStep
 } from './@types/Pipeline.ts';
 import type { BoardRecords }           from './BoardRecords.ts';
 import { BoardRefusal }                from './BoardRefusal.ts';
-import type { PipelineSetupRecord }    from './PipelineSetupRecord.ts';
+import type { PipelineDraftMoves }     from './PipelineDraftMoves.ts';
 import {
   FIRST_GATE_PROFILE_RUN_NUMBER,
   GATE_PROFILE_RUN_ID_PREFIX,
   GATE_PROFILES_FORMAT_VERSION,
   UNFINISHED_GATE_PROFILE_RUN_STATES
 } from './constants/GateProfileVocabulary.ts';
-import { NO_IDENTIFIERS_ISSUED }            from './constants/PipelineDefaults.ts';
-import { AppliedPipelineUtil }              from './utils/AppliedPipelineUtil.ts';
-import { PipelineDefinitionOfPipelineUtil } from './utils/PipelineDefinitionOfPipelineUtil.ts';
-import { PipelineDefinitionUtil }           from './utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }       from './utils/PipelineFromDefinitionUtil.ts';
-import { TicketBodyHashUtil }               from './utils/TicketBodyHashUtil.ts';
+import { AppliedPipelineUtil }        from './utils/AppliedPipelineUtil.ts';
+import { PipelineFromDefinitionUtil } from './utils/PipelineFromDefinitionUtil.ts';
+import { TicketBodyHashUtil }         from './utils/TicketBodyHashUtil.ts';
 
 /** The gates a profile may run from one pipeline, with each gate's id by the name the run executes it under. */
 interface GatesToProfile {
@@ -59,8 +54,7 @@ function gateHashOf(gate: GateProfileRequest['gate']): string {
 export class GateProfiles {
   constructor(
     private readonly records: BoardRecords,
-    private readonly setupRecord: PipelineSetupRecord,
-    private readonly appliedVersion: () => Readonly<PipelineVersionRecord> | null,
+    private readonly pipelineDraftMoves: PipelineDraftMoves,
   ) {}
 
   /** Refuses `gate-profile-running` while the gate and phase have a run queued or running; an ended run of them makes way for the new one. */
@@ -76,7 +70,7 @@ export class GateProfiles {
     const run: GateProfileRun = {
       profileRunId:        `${GATE_PROFILE_RUN_ID_PREFIX}${profiles.nextRunNumber}`,
       gateId:              request.gateId,
-      fromDraft:           request.setupId !== null,
+      fromDraft:           request.fromDraft,
       phase:               request.phase,
       gate:                structuredClone(request.gate),
       gateHash:            gateHashOf(request.gate),
@@ -139,11 +133,11 @@ export class GateProfiles {
   }
 
   /**
-   * The gate a profile runs, with its id: from the open setup's draft, or with no setup named the stored pipeline. Refused `no-setup-open`
-   * for another record and `unknown-gate` for a gate it lacks.
+   * The gate a profile runs, with its id: from the pipeline's one draft, or else the applied pipeline. Refused `unknown-gate` for a gate
+   * it lacks, and with no draft open.
    */
-  gateToProfileOf(setupId: string | null, gateName: string): GateToProfile {
-    const source = setupId === null ? this.appliedGatesToProfile() : this.draftGatesToProfile(this.setupRecord.openSetupOf(setupId).draft);
+  gateToProfileOf(fromDraft: boolean, gateName: string): GateToProfile {
+    const source = fromDraft ? this.draftGatesToProfile() : this.appliedGatesToProfile();
     const gate   = source?.gates.find((candidate) => candidate.name === gateName);
     const gateId = source?.gateIdOfName.get(gateName);
     if (source === null || gate === undefined || gateId === undefined) {
@@ -163,14 +157,16 @@ export class GateProfiles {
     };
   }
 
-  /** A setup's draft, whose gates hold no ids yet: each gate's id is the one its Apply gives it, kept from the applied version or issued next. */
-  private draftGatesToProfile(draft: Readonly<Pipeline> | null): GatesToProfile | null {
+  /** The one draft's gates and prepare steps as a run executes them, each gate's id by its run name; `null` while no draft is open. */
+  private draftGatesToProfile(): GatesToProfile | null {
+    const draft = this.pipelineDraftMoves.draft();
     if (draft === null) return null;
-    const applied = this.appliedVersion();
-    const base = applied === null
-      ? { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } }
-      : { definition: applied.definition, identifiersIssued: applied.identifiersIssued };
-    return { prepare: draft.prepare, gates: draft.gates, gateIdOfName: gateIdOfRunNameOf(PipelineDefinitionOfPipelineUtil.definitionOf(draft, base).definition) };
+    const asApplied = { definition: draft.definition, boardSettings: this.pipelineDraftMoves.boardSettings() ?? { formatVersion: 1 as const } };
+    return {
+      prepare:      AppliedPipelineUtil.prepareStepsOf(asApplied),
+      gates:        AppliedPipelineUtil.runGatesOf(asApplied),
+      gateIdOfName: gateIdOfRunNameOf(draft.definition),
+    };
   }
 
   /** What the hold writes for the profile runs: the runs, or `unchanged`. */

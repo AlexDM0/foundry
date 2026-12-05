@@ -86,7 +86,7 @@ import {
   type PlanAgentStep,
   type PrepareStep,
   type ReviewerStep,
-  type RowReference,
+  type DefinitionRowReference,
   type ScriptHook,
   type SignOffHook,
   type StepApprovalEntry,
@@ -369,7 +369,7 @@ function versionsOf(reading: PipelineVersionsReading): PipelineVersionsDocument 
   }
 }
 
-function rowOf(row: Readonly<RowReference>): RowReferenceDocument {
+function rowOf(row: Readonly<DefinitionRowReference>): RowReferenceDocument {
   switch (row.kind) {
     case 'step':
       return { kind: 'step', stepKey: row.stepKey };
@@ -390,7 +390,8 @@ function changeOf(change: Readonly<DraftChange>): DraftChangeDocument {
     by:           change.by,
     through:      change.through,
     editKinds:    [...change.editKinds],
-    rows:         change.rows.map(rowOf),
+    // A board document's row reaches the contract with the contract's next minor; until then it is left out.
+    rows:         change.rows.flatMap((row) => (row.kind === 'board-document' ? [] : [rowOf(row)])),
     at:           change.at,
   };
 }

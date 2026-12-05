@@ -27,7 +27,7 @@ import {
   type PipelineDefinition,
   type PipelineDraftRecord,
   type PipelineVersionRecord,
-  type RowReference
+  type DefinitionRowReference
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading }                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { HOOK_POINT_NAMES }                                                      from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
@@ -184,7 +184,7 @@ function hookAgentInstructionsOf(hook: Readonly<HookAtAHookPoint>, hookPointIsIn
 }
 
 function boardArtifactsOf(definition: Readonly<PipelineDefinition>, documents: DocumentsOfASide): BoardArtifacts {
-  const constitutionUsedBy: RowReference[] = [];
+  const constitutionUsedBy: DefinitionRowReference[] = [];
   const instructions: AgentInstructions[] = [];
   const takenRoute = PipelineRunOrderUtil.runOrderOf(definition.ticketPhase.route);
   for (const row of takenRoute) {

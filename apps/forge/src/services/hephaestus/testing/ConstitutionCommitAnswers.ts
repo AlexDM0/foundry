@@ -58,16 +58,22 @@ export function commitWorktreeOf(repository: string, jobId: string, worktreesRoo
 }
 
 /**
- * A merge gate stored, an update record opened on main's constitution, User's edit of its text, and Apply requested: the request waits
+ * A setup opened, a merge gate put in its draft, User's change of main's constitution in the draft, and Apply requested: the request waits
  * for its commit. Returns the record's id.
  */
 export function requestConstitutionApply(board: Board, resumesBoard = false): string {
-  board.addGate({ name: PLANTED_MERGE_GATE, run: 'bun test' }, HARNESS_AT, ['merge']);
   const { setupId } = board.openSetup({
-    mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: MAIN_CONSTITUTION, storedAnnotations: []
+    agent: null, agentNotFound: null, billing: null, offeredBillingModesOf: () => [], replacesUnreadablePipeline: false
   }, HARNESS_AT).setup;
-  board.editConstitution(setupId, { revision: 0, markdown: DRAFT_CONSTITUTION_TEXT }, HARNESS_AT);
-  board.requestApply(setupId, { draftRevision: 0, resumesBoard, mainConstitution: MAIN_CONSTITUTION }, HARNESS_AT);
+  board.addGate({ name: PLANTED_MERGE_GATE, run: 'bun test' }, HARNESS_AT, ['merge']);
+  const { draft } = board.editPipelineDraft({
+    by:                          'user',
+    through:                     'command-line',
+    revision:                    null,
+    edits:                       [{ kind: 'write-board-document', document: { kind: 'constitution' }, markdown: DRAFT_CONSTITUTION_TEXT }],
+    boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: { markdown: MAIN_CONSTITUTION.markdown, blob: MAIN_CONSTITUTION.blob } }],
+  }, () => null, HARNESS_AT);
+  board.requestApply(setupId, { draftRevision: draft?.revision ?? 0, resumesBoard, mainConstitution: MAIN_CONSTITUTION }, HARNESS_AT);
   return setupId;
 }
 

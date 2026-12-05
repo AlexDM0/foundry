@@ -65,13 +65,17 @@ export type GateProfilesReading =
   | { verdict: 'readable'; profiles: GateProfiles }
   | { verdict: 'malformed'; problem: GateProfilesProblem };
 
-/** User's press: one gate in one phase, with the prepare steps of the pipeline the gate came from; `setupId` names the open setup's draft. */
+/**
+ * User's press: one gate in one phase, with the prepare steps of the pipeline the gate came from; `fromDraft` reads it from the one draft,
+ * and `setupId` names the open setup for the log while a setup's draft is open.
+ */
 export interface GateProfileRequest {
-  setupId: string | null;
-  gateId:  GateId;
-  phase:   GatePhase;
-  gate:    ProfiledGate;
-  prepare: readonly PipelineStep[];
+  fromDraft: boolean;
+  setupId:   string | null;
+  gateId:    GateId;
+  phase:     GatePhase;
+  gate:      ProfiledGate;
+  prepare:   readonly PipelineStep[];
 }
 
 /** The gate a profile runs with its id, and the pipeline it is read from. */

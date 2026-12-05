@@ -31,13 +31,13 @@ import type {
   StartKind,
   StartOrigin
 }                                                                        from './Job.ts';
-import type { MadeFrom }                                                     from './MadeFrom.ts';
-import type { PipelineBilling }                                              from './Pipeline.ts';
-import type { PipelineSetupMode, PipelineSetupStep, PipelineSetupStepState } from './PipelineSetup.ts';
-import type { ReviewClaim, ReviewFinding, ReviewVerdict }                    from './ReviewRecord.ts';
-import type { AgentPair, TicketPriority, TicketSize }                        from './Ticket.ts';
-import type { TrackKind, TrackKindPendingCause, TrackMergeKind }             from './Track.ts';
-import type { HephaestusState, ViewRange }                                   from './TrackerProgress.ts';
+import type { MadeFrom }                                                 from './MadeFrom.ts';
+import type { PipelineBilling }                                          from './Pipeline.ts';
+import type { LoggedSetupMode, LoggedSetupStep, PipelineSetupStepState } from './PipelineSetup.ts';
+import type { ReviewClaim, ReviewFinding, ReviewVerdict }                from './ReviewRecord.ts';
+import type { AgentPair, TicketPriority, TicketSize }                    from './Ticket.ts';
+import type { TrackKind, TrackKindPendingCause, TrackMergeKind }         from './Track.ts';
+import type { HephaestusState, ViewRange }                               from './TrackerProgress.ts';
 
 export type HatchRefusalStatus = (typeof HATCH_REFUSAL_STATUSES)[number];
 
@@ -110,11 +110,11 @@ interface ValueOfFieldShape {
   'lost-line-kind':           LostLineKind;
   'optional-gate-phase':      GatePhase;
   'pipeline-step-ending':     PipelineStepEnding;
-  'setup-mode':               PipelineSetupMode;
+  'setup-mode':               LoggedSetupMode;
   'billing-mode':             PipelineBilling['mode'];
-  'setup-step':               PipelineSetupStep;
+  'setup-step':               LoggedSetupStep;
   'setup-step-state':         PipelineSetupStepState;
-  'setup-steps':              readonly PipelineSetupStep[];
+  'setup-steps':              readonly LoggedSetupStep[];
   'setup-item-ids':           readonly string[];
   'draft-fields':             readonly string[];
   'gate-profile-ending':      GateProfileRunEnding;

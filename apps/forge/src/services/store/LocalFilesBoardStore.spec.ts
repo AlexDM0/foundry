@@ -53,7 +53,7 @@ const EXAMPLE_ENTITIES = {
 };
 
 const EVERY_RECORD_REFERENCE: readonly RecordReference[] = (
-  ['progress', 'pipeline', 'pipeline-setup', 'gate-profiles', 'constitution-sources', 'log', 'unfinished-write'] as const
+  ['progress', 'pipeline', 'pipeline-setup', 'gate-profiles', 'log', 'unfinished-write'] as const
 ).map((record) => ({ record }));
 
 let repositoryRoot = '';

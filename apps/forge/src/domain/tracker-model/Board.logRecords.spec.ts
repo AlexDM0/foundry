@@ -14,11 +14,11 @@ const LOGGED_AT = '2026-09-26T10:15:00+02:00';
 const RECORD_KIND_COUNT = Object.keys(LOG_RECORD_SCHEMA).length - RETIRED_LOG_RECORD_KINDS.length;
 
 /**
- * Six kinds are logged twice (`draft-claimed`, `draft-opened`, `ticket-held`, `pipeline-approval-set`, `gate-profile-requested`,
- * `pipeline-setup-opened`), four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`) and
+ * Seven kinds are logged twice (`draft-claimed`, `draft-opened`, `ticket-held`, `pipeline-approval-set`, `gate-profile-requested`,
+ * `pipeline-setup-opened`, `pipeline-draft-changed`), four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`) and
  * `pipeline-version-applied` five times, once per `gate` verb that changes the pipeline, each repeat storing different fields.
  */
-const RECORD_COUNT = RECORD_KIND_COUNT + 6 + 8 + 4;
+const RECORD_COUNT = RECORD_KIND_COUNT + 7 + 8 + 4;
 
 const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"note","fields":{"text":"Example note from the orchestrator"}}',
@@ -155,16 +155,13 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-resumed","setupId":"S1","fields":{"snapshotCommit":"e5f60718293a4b5c6d7e8f9012345678901234ab",'
     + '"changedPaths":["package.json"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-step-moved","setupId":"S1","fields":{"step":"research","state":"done","currentStep":"constitution","needsRecheck":[]}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-constitution-set","setupId":"S1","fields":{"by":"agent","revision":1}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-edited","setupId":"S1","fields":{"by":"agent","revision":1,"editIds":["E1","E2"],'
-    + '"fields":["review","gate:tests"]}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-undone","setupId":"S1","fields":{"editId":"E1","field":"review","revision":2}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-check-requested","setupId":"S1","fields":{"revision":2,"gateNames":["tests"]}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-discarded","setupId":"S1","fields":{"revision":3}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-requested","setupId":"S1","fields":{"revision":3,"resumesBoard":false}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-step-opened","setupId":"S1","fields":{"step":"research"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-changed","fields":{"by":"pipeline-agent","through":"command-line","revision":1,"changeCount":1}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-check-requested","setupId":"S1","fields":{"revision":1,"gateNames":["tests"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-requested","setupId":"S1","fields":{"revision":1,"resumesBoard":false}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-held","setupId":"S1","fields":{"reason":"dirty-checkout","blockingFiles":["forge/constitution.md"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-refused","setupId":"S1","fields":{"reason":"git-failed","gitFailure":"fatal: example failure"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-cancelled","setupId":"S1","fields":{"revision":3,"state":"refused"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-cancelled","setupId":"S1","fields":{"revision":1,"state":"refused"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-discarded","setupId":"S1","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-opened","setupId":"S2","fields":{"mode":"setup","replacesUnreadablePipeline":false}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-applied","setupId":"S2","fields":{"revision":0,"resumesBoard":false,'

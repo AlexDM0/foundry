@@ -6,17 +6,20 @@ import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                                      from '../../src/domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                 from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup }                            from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
-import type { ShellLineGrammar }                         from '../../src/lib/shell-line/ShellLine.ts';
-import type { JobLaunchFacts }                           from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import type { PipelineAgentFacts }                       from '../../src/services/hephaestus/PipelineAgentSessions.ts';
-import { filledTemplateOf, productNameTemplateValuesOf } from '../../src/shared/FilledTemplate.ts';
-import { PRODUCT_NAMES }                                 from '../../src/shared/constants/ProductNames.ts';
-import { fakeAgentAdapter }                              from '../../src/testing/FakeAgentAdapter.ts';
-import { LINE_GRAMMAR_WORDING }                          from '../LineGrammarWording.ts';
-import { HephaestusWording }                             from './HephaestusWording.ts';
+import type { Job }                                                          from '../../src/domain/tracker-model/@types/Job.ts';
+import type { PipelineDraftRecord }                                          from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import { PIPELINE_DEFINITION_FORMAT_VERSION, PIPELINE_DRAFT_FORMAT_VERSION } from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                                                from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
+import { NO_IDENTIFIERS_ISSUED }                                             from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
+import { PipelineDefinitionUtil }                                            from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import type { ShellLineGrammar }                                             from '../../src/lib/shell-line/ShellLine.ts';
+import type { JobLaunchFacts }                                               from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
+import type { PipelineAgentFacts }                                           from '../../src/services/hephaestus/PipelineAgentSessions.ts';
+import { filledTemplateOf, productNameTemplateValuesOf }                     from '../../src/shared/FilledTemplate.ts';
+import { PRODUCT_NAMES }                                                     from '../../src/shared/constants/ProductNames.ts';
+import { fakeAgentAdapter }                                                  from '../../src/testing/FakeAgentAdapter.ts';
+import { LINE_GRAMMAR_WORDING }                                              from '../LineGrammarWording.ts';
+import { HephaestusWording }                                                 from './HephaestusWording.ts';
 
 const AGENT_ADAPTER = fakeAgentAdapter();
 
@@ -32,27 +35,47 @@ const PIPELINE_AGENT_JOB = {
   id: 'J9', kind: 'pipeline-agent', ticketIds: [], attempt: 1
 } as unknown as Readonly<Job>;
 
-const DRAFT: Pipeline = {
-  version: 5,
-  prepare: [{ name: 'install', run: 'bun install --frozen-lockfile' }],
-  gates:   [{ name: 'test', run: 'bun test' }],
-  phases:  { build: ['test'], review: ['test'], merge: [] },
-};
-
 const CONSTITUTION_MARKDOWN = '# Constitution\n\n## Tests\n\n- Each module has a spec beside it.\n\n```ts\nconst example = 1;\n```\n';
+
+/** The setup's draft: forge's default with one prepare step, the constitution written, and one change of the agent's. */
+const SETUP_DRAFT: PipelineDraftRecord = {
+  formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
+  definitionFormatVersion: PIPELINE_DEFINITION_FORMAT_VERSION,
+  purpose:                 'setup',
+  baseVersionNumber:       null,
+  revision:                3,
+  identifiersIssued:       { ...NO_IDENTIFIERS_ISSUED, prepareSteps: 1 },
+  definition:              {
+    ...PipelineDefinitionUtil.defaultDefinitionOf(),
+    prepareSteps: [{
+      prepareStepId: 'prepare-1', name: 'install', folder: null, command: 'bun install --frozen-lockfile', network: { kind: 'does-not-reach' }
+    }],
+  },
+  changes: [{
+    changeNumber: 1,
+    by:           'pipeline-agent',
+    through:      'command-line',
+    editKinds:    ['add-prepare-step'],
+    rows:         [{ kind: 'prepare-step', prepareStepId: 'prepare-1' }],
+    at:           '2026-11-12T10:00:00+01:00',
+  }],
+  boardDocumentChanges: [{ document: { kind: 'constitution' }, change: { kind: 'write', markdown: CONSTITUTION_MARKDOWN }, mainBlobWhenStarted: null }],
+  leftDialogs:          [],
+};
 
 function setupAt(currentStep: PipelineSetup['currentStep']): PipelineSetup {
   return {
-    formatVersion:   5,
-    setupId:         'S1',
-    mode:            'setup',
-    baseContentHash: null,
-    stepStates:      {
-      agent: 'done', billing: 'done', research: 'done', constitution: 'in-progress', design: 'not-started', apply: 'not-started'
+    formatVersion: 6,
+    setupId:       'S1',
+    stepStates:    {
+      billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started'
     },
     currentStep,
+    shownStep:       currentStep,
+    leftAt:          '2026-11-12T10:00:00+01:00',
     billing:         { mode: 'subscription' },
     agent:           { vendor: 'example-agent', program: { follows: 'machine' } },
+    agentNotFound:   null,
     agentJobId:      'J9',
     snapshotCommit:  null,
     readyToContinue: [],
@@ -78,23 +101,9 @@ function setupAt(currentStep: PipelineSetup['currentStep']): PipelineSetup {
       multiple:    false,
       answer:      { letters: ['b'], answeredAt: '2026-11-12T10:00:00+01:00' },
     }],
-    constitution: {
-      markdown:    CONSTITUTION_MARKDOWN,
-      annotations: [{
-        lineText: '- Each module has a spec beside it.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-      }],
-      draftedFrom: { contributing: true, research: false, installedDefault: true },
-      baseBlob:    null,
-      revision:    2,
-    },
-    draft:         DRAFT,
-    draftRevision: 3,
-    edits:         [{
-      editId: 'E1', by: 'agent', field: 'gate:test', summary: 'Run the unit tests in the build and review phases.', undone: false
-    }],
     replacesUnreadablePipeline: false,
     applyRequest:               null,
-    nextNumbers:                { finding: 2, question: 2, edit: 2 },
+    nextNumbers:                { finding: 2, question: 2 },
     extra:                      [],
   };
 }
@@ -109,12 +118,10 @@ function factsWith(pipelineAgent: Partial<PipelineAgentFacts>, confinement: JobL
     airlock:                null,
     assistant:              null,
     pipelineAgent:          {
-      mode:                  'setup',
       firstLine:             SKILL_LINE,
       setup:                 null,
-      storedPipeline:        null,
+      setupDraft:            null,
       installedConstitution: null,
-      gateHistory:           [],
       lineGrammar:           'posix-shell',
       ...pipelineAgent,
     },
@@ -166,7 +173,7 @@ describe('the current step\'s block', () => {
     ['billing', '### Research'],
     ['research', '### Research'],
     ['constitution', '### Constitution'],
-    ['design', '### Pipeline design'],
+    ['pipeline', '### Pipeline design'],
     ['apply', '### Pipeline design'],
   ] as const)('at the %s step it is %s', (currentStep, heading) => {
     const message = firstMessageOf(factsWith({ setup: setupAt(currentStep) }));
@@ -185,21 +192,8 @@ describe('the current step\'s block', () => {
     expect(firstMessageOf(factsWith({}))).toContain('## Your step\n\n### Research\n');
   });
 
-  test('an advise session reads the advise block, the design rules and the gate history, on the stored pipeline', () => {
-    const message = firstMessageOf(factsWith({
-      mode: 'advise', storedPipeline: DRAFT, gateHistory: ['2026-11-12T10:00:00+01:00 green tree 4b825dc'], installedConstitution: '# Installed\n'
-    }));
-
-    expect(message).toContain('### Advice on the stored pipeline');
-    expect(message).toContain('### Pipeline design');
-    expect(message).toContain('Do not file a ticket.');
-    expect(message).toContain('2026-11-12T10:00:00+01:00 green tree 4b825dc');
-    expect(message).toContain('"run": "bun test"');
-    expect(message).not.toContain('# Installed');
-  });
-
   test('each step block names its step of the skill only', () => {
-    const stepNames = [['research', 'research'], ['constitution', 'constitution'], ['design', 'pipeline design']] as const;
+    const stepNames = [['research', 'research'], ['constitution', 'constitution'], ['pipeline', 'pipeline design']] as const;
     for (const [currentStep, stepName] of stepNames) {
       expect(firstMessageOf(factsWith({ setup: setupAt(currentStep) }))).toContain(`Do the ${stepName} step of the \`${PRODUCT_NAMES.PIPELINE_SETUP_SKILL}\` skill.`);
     }
@@ -222,29 +216,28 @@ describe('the current step\'s block', () => {
   });
 });
 
-test('carries the record\'s facts: findings, questions with answers, the constitution with its sources, the draft and the edits', () => {
-  const message = firstMessageOf(factsWith({ setup: setupAt('constitution'), installedConstitution: '# Installed default\n' }));
+test('carries the record\'s facts and its draft\'s: findings, questions with answers, the constitution, the draft and its changes', () => {
+  const message = firstMessageOf(factsWith({ setup: setupAt('constitution'), setupDraft: SETUP_DRAFT, installedConstitution: '# Installed default\n' }));
 
-  expect(message).toContain('Setup S1, mode setup. The current step is constitution.');
+  expect(message).toContain('Setup S1. The current step is constitution.');
   expect(message).toContain('- F1 scripts, Unit tests; script `test` runs `bun test`: Runs the unit tests (gate) [package.json] Needs a recheck.');
   expect(message).toContain('- Q1 (research, finding F1): May the tests reach the network?\n  a) No (recommended)\n  b) Yes, the registry only\n  Answer: b');
-  expect(message).toContain('The SOURCES ticks select: CONTRIBUTING.md, the installed default constitution.');
   expect(message).toContain(`\`\`\`\`markdown\n${CONSTITUTION_MARKDOWN}\`\`\`\``);
-  expect(message).toContain('- Line "- Each module has a spec beside it." (occurrence 1): contributing, CONTRIBUTING.md');
   expect(message).toContain('Revision 3.');
   expect(message).toContain('"name": "install"');
-  expect(message).toContain('- E1 by agent, gate:test: Run the unit tests in the build and review phases.');
+  expect(message).toContain('- Change 1 by pipeline-agent: add-prepare-step');
   expect(message).toContain('# Installed default');
+  expect(message).not.toContain('SOURCES');
 });
 
-test('a record with no constitution yet names the SOURCES ticks a first draft is held to', () => {
-  const message = firstMessageOf(factsWith({ setup: { ...setupAt('constitution'), constitution: null } }));
+test('a draft that does not change the constitution yet says so', () => {
+  const message = firstMessageOf(factsWith({ setup: setupAt('constitution'), setupDraft: { ...SETUP_DRAFT, boardDocumentChanges: [] } }));
 
-  expect(message).toContain('No constitution is drafted yet. The SOURCES ticks select: CONTRIBUTING.md, the research findings.');
+  expect(message).toContain('The draft does not change forge/constitution.md yet.');
 });
 
 test('a fresh session in place of a replaced one gets the same first message, after its note', () => {
-  const facts = factsWith({ setup: setupAt('design') });
+  const facts = factsWith({ setup: setupAt('pipeline'), setupDraft: SETUP_DRAFT });
   const replaced = firstMessageOf({ ...facts, earlierSessionReplaced: true });
 
   expect(replaced.endsWith(`\n\n${firstMessageOf(facts)}`)).toBe(true);

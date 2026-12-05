@@ -37,9 +37,6 @@ describe('a body of a board kind', () => {
       kind: 'pipeline-apply', setupId: 'S1', draftRevision: 1.5, resumesBoard: false
     }],
     ['a billing with a key it does not hold', { kind: 'pipeline-setup-start', billing: { mode: 'subscription', key: 'secret' }, replacesUnreadablePipeline: false }],
-    ['a draft edit written as a field string', {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ field: 'review', value: null }]
-    }],
     ['no draft edit', {
       kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: []
     }],

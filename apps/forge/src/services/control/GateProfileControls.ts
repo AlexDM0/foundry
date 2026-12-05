@@ -1,5 +1,5 @@
 /**
- * User's gate profile kinds: a start queues one gate in one phase from the open setup's draft or the stored pipeline; a stop ends a queued
+ * User's gate profile kinds: a start queues one gate in one phase from the pipeline's one draft or the applied pipeline; a stop ends a queued
  * run or asks Hephaestus to end a running one. Only User's press sends them, and each field of the untrusted body is checked before the Board is touched.
  */
 import type { GateProfileChanged }                  from '../../domain/tracker-model/@types/BoardChanges.ts';
@@ -19,8 +19,10 @@ function phaseFieldOf(command: GateProfileStartCommand): GatePhase {
   return phase;
 }
 
-function setupIdFieldOf(command: GateProfileStartCommand): string | null {
-  return Object.hasOwn(command, 'setupId') && command.setupId === null ? null : textFieldOf(command, 'setupId');
+function fromDraftFieldOf(command: GateProfileStartCommand): boolean {
+  const fromDraft = Object.hasOwn(command, 'fromDraft') ? command.fromDraft : undefined;
+  if (typeof fromDraft !== 'boolean') refuseMalformedSetupCommand(command.kind, 'fromDraft');
+  return fromDraft;
 }
 
 /** What a profile runs of the gate: never its `writes`, which a profile is not granted, nor its fix. */
@@ -34,13 +36,14 @@ function profiledGateOf(gate: Readonly<PipelineGate>): ProfiledGate {
 }
 
 function startGateProfile(command: GateProfileStartCommand, change: BoardTransaction): GateProfileChanged {
-  const setupId  = setupIdFieldOf(command);
-  const gateName = textFieldOf(command, 'gateName');
-  const phase    = phaseFieldOf(command);
-  if (setupId === null) requireReadablePipeline(change);
-  const source   = change.board.gateToProfileOf(setupId, gateName);
+  const fromDraft = fromDraftFieldOf(command);
+  const gateName  = textFieldOf(command, 'gateName');
+  const phase     = phaseFieldOf(command);
+  if (!fromDraft) requireReadablePipeline(change);
+  const source    = change.board.gateToProfileOf(fromDraft, gateName);
   return change.board.queueGateProfile({
-    setupId,
+    fromDraft,
+    setupId: fromDraft ? change.board.pipelineSetup()?.setupId ?? null : null,
     gateId:  source.gateId,
     phase,
     gate:    profiledGateOf(source.gate),

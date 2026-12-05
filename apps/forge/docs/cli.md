@@ -38,7 +38,7 @@ Look a command up by its first word, or a stored file by its name.
 | `<data>/pipeline.json` | [The gate pipeline as its readers read it](#datapipelinejson) |
 | `<data>/pipeline-setup.json` | [The pipeline setup record](#datapipeline-setupjson) |
 | `<data>/gate-profiles.json`, `<data>/gate-profile-runs/` | [The gate profile runs](#datagate-profilesjson) |
-| `<data>/constitution-sources.json` | [The constitution's sources](#dataconstitution-sourcesjson) |
+| `<data>/constitution-sources.json` | [No longer read or written](#dataconstitution-sourcesjson) |
 | `<data>/log.jsonl` | [The log and its kinds](#datalogjsonl) |
 | `<data>/pictures/` | [The pictures](#datapictures) |
 | `<data>/hold-journal.json` | [The hold journal](#datahold-journaljson) |
@@ -136,9 +136,9 @@ The trackers of a repository meet in `<git common dir>/forge/`, which every work
 ### Locking
 
 Every mutating command takes the tracker's lock. It reads, changes and writes in one hold, in this order:
-`progress.json`, `pipeline.json` when it changed, `constitution-sources.json` when an Apply stored the constitution's
-sources, the tickets, each changed ticket's documents (every version's text before the record naming it), the epics,
-the filing drafts, `gate-profiles.json` when a profile move changed it, `log.jsonl`
+`progress.json`, `pipeline.json` when it changed, the tickets, each changed ticket's documents (every version's text
+before the record naming it), the epics, the filing drafts, `gate-profiles.json` when a profile move changed it,
+`log.jsonl`
 when it logged something, then `pipeline-setup.json` when a setup move changed or removed it. A ticket's state is
 therefore never ahead of the progress file, a log line never describes a change that was not stored, and an Apply
 closes its setup record after everything it stored. A file whose bytes on disk already are its new contents is left in
@@ -224,7 +224,7 @@ released program's, so an `AGENT_PROGRESS_ROOT` in the environment does nothing 
 - A gate, a prepare step and a gate's fix search exactly what an agent of the forge searches: the folders of the
   [tools](#datapipelinejson) the pipeline names and approves, then the system's (`/usr/bin`, `/bin`, `/usr/sbin`,
   `/sbin`), and nothing else of Hephaestus's own `PATH`. A pipeline check and a gate profile search the folders of the
-  programs their own steps run that the machine has. So what the design step shows as found is what the gates run, and
+  programs their own steps run that the machine has. So what the pipeline step shows as found is what the gates run, and
   a Hephaestus started with a bare `PATH`, as from Finder, runs the same gates.
 
 > **As built.** The hook guard also needs the program on `PATH`.
@@ -1108,7 +1108,7 @@ before the first listing is out of reach, as it is on POSIX.
 | `gate approval merge on\|off [--json]` | Switch merge approval, the code approver of the merge phase, applied as the next version, with one log line of kind `pipeline-approval-set`. Off, as with no key, the Airlocks work as without it. On, for a landing on the main line (a ticket on no track and a merge-to-main ticket; never a landing on a track), a ticket in review done waits at Approve the code until User runs `code approve`: see [Merge approval](#merge-approval). Refused as `gate approval tickets` is. |
 | `gate assistant on\|off [--json]` | Switch the board's [Assistant](#the-assistant), stored as `assistant: true` in the [board settings](#databoard-settingsjson) while on and as no key while off, with one log line (`Assistant set on`, kind `pipeline-assistant-set`). A new board has it off. On, the next pass boots an Assistant. Off, no pass boots one; a live one is asked to wind down in the same hold (`job-stop-requested`, mode `wind-down`), finishes its turn and ends `closed`, and every open incident takes its default with the cause `assistant-off`, one delivered in a turn still open once that turn closes. A wind-down once asked stands when the switch goes on again: that Assistant ends, and the next pass boots a fresh one. One that is interrupted or quiet while it winds down ends `closed` too, never a failed boot. Where the `assistant` key leaves the board settings another way, the next pass asks a live Assistant to wind down the same way. Any other switch word is refused at exit 1 with nothing written. A board with no version applied takes it too, in its board settings. It prints what `gate approval` prints. No role an agent runs under may relay it. |
 | `gate reach <path>…\|none [--json]` | Store the repository paths besides the project that a ticket may change as `reach` in the board settings, with one log line (`Reach set to <paths>`, kind `pipeline-reach-set`). Each path starts with `/`, the repository's root, and holds no `..` or backslash; `none` clears the list. A path named twice is refused at exit 1 with nothing written. A board with no version applied takes it too, in its board settings. No role an agent runs under may relay it. |
-| `gate agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--json]` | Set the board's agent, stored as `agent` in the board settings (`pipeline-agent-set`), with one log line (`Agent set to <vendor>, the machine's program`, kind `pipeline-agent-set`): `machine` follows this machine's program of the agent (`machine agent`), and a path pins that program to this board. The program runs once first, as `machine agent <path>` runs it, and one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. `--billing`, one of the ways the agent's vendor bills with an optional cap as `pipeline billing` takes them, is stored as `billing` with the agent; a way the vendor does not bill is refused `billing-not-offered`. Without it, a stored `billing`, or the `billing` of an open update or advise record, that the new agent's vendor does not bill by is refused `billing-not-offered` at exit 1 with nothing written, since the billing is User's choice. An open setup record takes the same agent; an update or advise record takes the billing sent too, and a first setup's record clears a billing the new vendor does not bill by and asks its billing step again. A board with no version applied takes it too, in its board settings, and an open setup record takes it with the billing sent as `pipeline billing` would. Every job that [stood not launched](#a-launch-that-is-not-launched) launches again. No role an agent runs under may run it. |
+| `gate agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--json]` | Set the board's agent, stored as `agent` in the board settings (`pipeline-agent-set`), with one log line (`Agent set to <vendor>, the machine's program`, kind `pipeline-agent-set`): `machine` follows this machine's program of the agent (`machine agent`), and a path pins that program to this board. The program runs once first, as `machine agent <path>` runs it, and one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. `--billing`, one of the ways the agent's vendor bills with an optional cap as `pipeline billing` takes them, is stored as `billing` with the agent; a way the vendor does not bill is refused `billing-not-offered`. Without it, a stored `billing` that the new agent's vendor does not bill by is refused `billing-not-offered` at exit 1 with nothing written, since the billing is User's choice. An open setup record takes the same agent, clears a billing the new vendor does not bill by and asks its billing step again. A board with no version applied takes it too, in its board settings, and an open setup record takes it with the billing sent as `pipeline billing` would. Every job that [stood not launched](#a-launch-that-is-not-launched) launches again. No role an agent runs under may run it. |
 | `gate tools <name>[=<path>]…\|pipeline [--json]` | Store the programs whose folders an agent's search path holds as `tools` in the board settings (`pipeline-tools-set`), with one log line (`Tools set to <paths>`, kind `pipeline-tools-set`). A name alone is found in the places installers put programs on the OS (the `ProgramFolders` port), in order. On macOS: `~/.bun/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, nvm's newest node, then `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`. On Linux: `~/.bun/bin`, `/usr/local/bin`, `~/.local/bin`, `/home/linuxbrew/.linuxbrew/bin`, `/snap/bin`, nvm's newest node, then the same four. On Windows: `%USERPROFILE%\.local\bin`, `%USERPROFILE%\.bun\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`, `%ProgramFiles%\nodejs`, `%ProgramFiles%\Git\cmd`, then `System32`, the system root, `System32\Wbem` and `System32\WindowsPowerShell\v1.0` under `%SystemRoot%`. One found nowhere is refused `tool-not-found`. A `<path>` that is no program, or that lies inside a registered forge's repository or this forge's worktrees, is refused `tool-refused`. `pipeline` removes the key, so the tools follow the pipeline again. An open update's draft takes the same list, so its Apply keeps it. A board with no version applied takes it too, in its board settings. No role an agent runs under may run it. |
 | `gate look-again [--json]` | Launch again every job that stood not launched for its agent's program (`agent-look-again`), each logged `job-launch-retried`. From a client the forge also runs its program once more, so the views read whether it runs now. No role an agent runs under may run it. |
 | `gate retry <J> [--incident <I>] [--json]` | Settle job `J`'s `gate-cannot-run` or `sandbox-unavailable` incident (`incident-handled`): a merge job's [Airlock](glossary.md#airlock) gates its merged tree again on the next sweep, and an ended build's ticket is free for its next attempt. Without `--incident` it takes `J`'s one open incident that allows it; with none there is nothing to do. |
@@ -1232,36 +1232,36 @@ question and edit id is read in either case (`s1`, `S1`).
 
 | command | what it does |
 |---|---|
-| `pipeline setup --agent machine\|<path> [--billing subscription\|api] [--max-budget-usd <n>] [--replace-unreadable] [--json]` | Open the record of a first setup (`pipeline-setup-start`), logged `pipeline-setup-opened`. The agent's program comes first, since the agent's vendor decides how it can bill: `machine` follows this machine's program, a path pins one to this forge, and the program runs once first, as `pipeline agent` runs it. With the agent alone the record opens at the billing step with the agent step done and its `billing` `null`; no pipeline agent launches before the billing step is done, and its Continue launches the record's [pipeline agent](#advise) in the same hold, `launching`, billed as the record says, and the record names it as `agentJobId`. With `--billing` too, one of the ways the agent's vendor bills (its agent adapter's `billingOptions`), with an optional cap, the record opens at the research step with both steps done, and its pipeline agent launches at once; a way the vendor does not bill is refused `billing-not-offered`. `--replace-unreadable` lets its Apply write over a `pipeline.json` the board cannot read. When main holds a `forge/constitution.md`, the record's constitution starts from it byte for byte, its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob; a main whose `forge/constitution.md` git cannot read is refused `main-constitution-unreadable` at exit 2. Refused `setup-in-progress` beside an open record. No role an agent runs under may run it. |
+| `pipeline setup [--agent machine\|<path>] [--billing subscription\|api] [--max-budget-usd <n>] [--replace-unreadable] [--json]` | Open the record of a first setup (`pipeline-setup-start`), logged `pipeline-setup-opened`, and its draft, the pipeline's [one draft](#datapipeline-draftjson) of purpose `setup`, made on the applied version or, with none applied, on forge's default. The agent's program comes first, since the agent's vendor decides how it can bill: `machine` follows this machine's program, a path pins one to this forge, and the program runs once first, as `pipeline agent` runs it. With `--agent` left out the command looks for the machine's program before the hold: found, the record takes it; not found, the record opens with no agent and keeps why (`agentNotFound`, the cause and the path looked at), for `pipeline agent` to choose one at the billing step. With no billing, or no agent, the record opens at the billing step with its `billing` `null`; no pipeline agent launches before the billing step is done, and its Continue launches the record's [pipeline agent](#the-pipeline-agent) in the same hold, `launching`, billed as the record says, and the record names it as `agentJobId`. With an agent and `--billing`, one of the ways the agent's vendor bills (its agent adapter's `billingOptions`), with an optional cap, the record opens at the research step with billing done, and its pipeline agent launches at once; a way the vendor does not bill is refused `billing-not-offered`. `--replace-unreadable` lets its Apply write over versions the board cannot read. Refused `setup-in-progress` beside an open record, and `pipeline-draft-open` beside an edit draft with changes (one with none is dropped). No role an agent runs under may run it. |
 | `pipeline versions [--json]` | Print every applied version, lowest first, with how, through which channel and when it was applied and the version a rollback copied, and the one draft with its base version, its revision and its count of changes. Read-only, no lock. `--json` prints `{ versions, draft, draftIsReadable }`. |
 | `pipeline edit --revision <n> (-- <json> \| --file <path>\|-) [--json]` | Edit the pipeline's one draft (`pipeline-edit`), logged `pipeline-draft-changed`: the edits, one JSON object or a list, are one change, each a kind of edit with its closed shape (`set-ticket-route`, `set-review-phase`, `set-code-approver`, `set-step-switch`, `save-agent-step`, `save-gate-step`, `save-approval-step`, `define-gate`, `save-gate`, `remove-gate`, `add-prepare-step`, `save-prepare-step`, `remove-prepare-step`, `order-prepare-steps`, `add-hook` (`{ hookPoint, hook }`, appended under the next `hook-<n>`), `save-hook` (`{ hookId, hook }`, the whole hook, whose kind of work may change), `move-hook` (`{ hookId, toHookPoint }`, placed last there, a dormant hook point too), `remove-hook` (`{ hookId }`, its instructions left under `forge/agents/`), `write-board-document` (`{ document, markdown }`, the whole text of `{ "kind": "constitution" }`, of a step's copy `{ "kind": "instructions-copy", "agentStep" }` or of an agent hook's own instructions `{ "kind": "hook-instructions", "hookId" }`, whose first save in the draft is the one change and whose main line text drops it from the draft again; forge's default is read only, so a step the draft and the main line hold no copy of is `instructions-of-forge-default`, a hook the draft holds as no agent hook and no left "Add a hook" reserved is `board-document-of-no-agent-hook`, and a main line git cannot read refuses `board-document-unread-on-the-main-line`), `copy-instructions` (`{ agentStep }`, one of `spec`, `ticket`, `plan`, `builder`, `reviewer` and `re-review`, any other step malformed: forge's installed default under `<data>/agents/` into the draft as the copy and its origin, one change; a step the draft or the main line holds a copy of already is `instructions-already-copied`, and a default not installed `default-instructions-unread`) and `return-instructions-to-default` (`{ agentStep }`: drops a copy only the draft holds, or removes the main line's copy and its origin at the update, one change; a step on forge's default is `instructions-of-forge-default`); `add-hook` may name the `reservedHookId` a left "Add a hook" was given (`hook-identifier-not-reserved` otherwise); a gate, prepare step or hook is named by its id (`gate-<n>`, `prepare-<n>`, `hook-<n>`), which forge issues. The draft opens on a copy of the applied version where none is open; `--revision` is the revision read, `0` for a draft not yet open, and a stale one is refused `pipeline-draft-revision-stale`. An edit that leaves the draft equal to its base empties its changes. A misshapen edit is refused `malformed-setup-command`, an edited pipeline the board cannot run `pipeline-draft-refused` naming its field, and an edit beside an open setup record `setup-in-progress`. `--json` prints `{ draft, logged }`. |
 | `pipeline update [--json]` | Apply the draft as the next version (`pipeline-update`), logged `pipeline-version-applied`, recorded as applied by User from the command line, and remove the draft in the same hold. A draft whose board documents differ from the main line waits instead: it holds `updateRequest` `waiting`, takes no edit, no other update and no `gate` verb (`pipeline-update-waiting`), and the main line's Airlock commits the documents in one [constitution commit](#the-constitution-commit), writing the version, with that commit as its `boardDocumentsCommit`, in the hold that lands it; the command then says that the update waits, and `--json` prints `{ draft, logged }`. Documents the main line holds already apply at once with no commit. Refused `no-pipeline-draft`, `pipeline-draft-unchanged`, and `pipeline-draft-base-stale` for a draft made on an earlier version; refused `pipeline-draft-refused` for an agent hook with no instructions written in the draft and none on the main line (`has-no-instructions`, or `instructions-unreadable` when the main line cannot be read). `--json` prints `{ version, logged }`. |
 | `pipeline write constitution\|<step>\|<hook id> (-- <text> \| --file <path>\|-) [--json]` | Write the whole text of the constitution, of a step's copy (`spec`, `ticket`, `plan`, `builder`, `reviewer`, `re-review`) or of an agent hook's own instructions into the draft (`pipeline-board-document-write`), as `pipeline edit`'s `write-board-document` does, on whatever revision the draft is at. Under the pipeline agent's job it relays, and its save joins the draft as the agent's own; outside a job it is User's. A document's first save, by either, is its one change. |
 | `pipeline discard [--json]` | Drop the draft and its changes (`pipeline-discard`), logged `pipeline-draft-dropped` with its count of changes; a draft that cannot be read is dropped too. |
 | `pipeline rollback <version> [--json]` | Apply that earlier version's pipeline as the next version (`pipeline-rollback`), logged `pipeline-version-applied` with `rolledBackTo`; the identifier counters stay where they are, and no board document changes. A draft with changes is never dropped unwarned: the rollback is refused `pipeline-draft-open` at exit 1 until `pipeline discard` drops it, and a draft with none goes with the rollback. A client drops it with the command's `discardsDraft: true`, sent after its own warning, and the log line names the changes discarded. Refused `unknown-pipeline-version` and `rollback-to-the-applied-version`. |
-| `pipeline-update-start`, only from a client | Open an update record on the stored pipeline: its draft is the stored pipeline, billed as it is (the record's `billing` is the stored one, `null` when the pipeline stores none), at the design step, with no agent until `pipeline resume` asks for one. Its constitution starts from main's `forge/constitution.md` byte for byte (empty when main holds none, as a main line with no commit yet does), its `baseBlob` main's blob id of that file, with the sources of [`constitution-sources.json`](#dataconstitution-sourcesjson) only when they were stored for that same blob. An older or malformed `pipeline.json` is refused with its own reason, and no pipeline as `no-pipeline-to-update`; a main whose `forge/constitution.md` git cannot read is refused `main-constitution-unreadable` at exit 2. |
-| `pipeline billing <S> subscription\|api [--max-budget-usd <n>] [--json]` | Choose the record's billing (`pipeline-setup-billing`), which bills its pipeline agent and which Apply stores in `pipeline.json` beside the agent, so every job after Apply launches billed that way; a record whose `billing` is `null` leaves the stored billing as it is at Apply, logged `pipeline-setup-billing-set`: one of the ways the record's agent's vendor bills, as its agent adapter names them, else refused `billing-not-offered`. A record that names no agent, an update over a pipeline without one, is refused `setup-billing-before-agent`. A cap of 0 or below is refused `billing-cap-not-positive`. It moves no step. |
-| `pipeline agent <S> machine\|<path> [--json]` | Choose the agent the record's pipeline agent runs on and Apply stores (`pipeline-setup-agent`), logged `pipeline-setup-agent-set`: `machine` follows this machine's program, a path pins one to this forge. The program runs once first, as `machine agent <path>` runs it; one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. It moves no step, but when the new agent's vendor does not bill by the record's billing, the billing is cleared to `null` and the billing step is asked again: reopened when the record stands past it, every later done step then `needs-recheck`; a billing the vendor bills by is kept, cap and all. Every job that stood not launched launches again. No role an agent runs under may run it, nor `pipeline setup`. |
-| `pipeline continue <S> <step> [--json]` | User's Continue (`pipeline-setup-step`): the current step is done and the next opens, logged `pipeline-setup-step-moved`. On a step that needs a recheck it is the only way out. A first setup opens past the agent step, so `agent` is current only in a record a reopen left there; its Continue is refused `setup-agent-not-chosen` while the record holds no agent. The `billing` step's Continue is refused `setup-billing-not-chosen` while the record's `billing` is `null`, and launches the record's pipeline agent. Another step than the current one is refused `setup-step-not-current`, and `apply` as `setup-step-not-continued`. |
+| `pipeline-update-start`, `pipeline-agent-advise`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `pipeline-draft-undo` and `pipeline-draft-discard`, from a client | Retired: an applied pipeline changes in edit mode, through the one draft, and a setup through its own draft, so each is refused `setup-mode-retired`, naming edit mode, with nothing written. |
+| `pipeline billing <S> subscription\|api [--max-budget-usd <n>] [--json]` | Choose the record's billing (`pipeline-setup-billing`), which bills its pipeline agent and which Apply stores in `pipeline.json` beside the agent, so every job after Apply launches billed that way; a record whose `billing` is `null` leaves the stored billing as it is at Apply, logged `pipeline-setup-billing-set`: one of the ways the record's agent's vendor bills, as its agent adapter names them, else refused `billing-not-offered`. A record that names no agent is refused `setup-billing-before-agent`. A cap of 0 or below is refused `billing-cap-not-positive`. It moves no step. |
+| `pipeline agent <S> machine\|<path> [--json]` | Choose the agent the record's pipeline agent runs on and Apply stores (`pipeline-setup-agent`), logged `pipeline-setup-agent-set`: `machine` follows this machine's program, a path pins one to this forge. The program runs once first, as `machine agent <path>` runs it; one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. It clears the record's `agentNotFound`. It moves no step, but when the new agent's vendor does not bill by the record's billing, the billing is cleared to `null` and the billing step is asked again: reopened when the record stands past it, every later done step then `needs-recheck`; a billing the vendor bills by is kept, cap and all. Every job that stood not launched launches again. No role an agent runs under may run it, nor `pipeline setup`. |
+| `pipeline continue <S> billing\|research\|constitution\|pipeline [--json]` | User's Continue (`pipeline-setup-step`, move `continue`): the current step is done and the next opens, shown, logged `pipeline-setup-step-moved`. The steps are `billing`, `research`, `constitution`, `pipeline` and `apply`. On a step that needs a recheck it is the only way out. While the step is not finished it is refused `setup-continue-held`, naming the hold: at `billing` the record has no agent (`no-agent-program`), no billing (`billing-not-chosen`), a cap of 0 or below (`cap-invalid`) or, billed by API key, the key's variable is not set in the environment of the forge that runs the command (`api-key-not-set`, naming the variable); at `research`, `constitution` and `pipeline` a question of the step is open (`questions-open`, with their count), or the agent has not said the step is done (`pipeline ready`): it has not started (`agent-not-started`), it ended (`agent-stopped`), or it is still reading, writing or proposing (`agent-reading`, `agent-writing`, `agent-proposing`). The `billing` step's Continue launches the record's pipeline agent. A Continue of a done step shown before the current one shows the step after it. Another step than the current one is refused `setup-step-not-current`, and `apply` as `setup-step-not-continued`. |
+| `pipeline open <S> billing\|research\|constitution\|pipeline\|apply [--json]` | Show a step already reached (`pipeline-setup-step`, move `open`), as Back does, logged `pipeline-setup-step-opened`: the record keeps it as `shownStep` with the time as `leftAt`, so a setup opened again shows the step User left. It moves no step and messages no agent. A step not reached is refused `setup-step-not-reached`. |
 | `pipeline answer <S> <Q> <letters>... \| -- <text> [--json]` | Answer a setup question (`pipeline-setup-answer`) with option letters (`a`, or `a c` on a question that takes several) or free text, logged `pipeline-question-answered`; answering again replaces the answer. |
-| `pipeline constitution <S> --revision <n> [--file <path>\|-] [--sources <source>,…\|none] [--json]` | Store User's constitution (`pipeline-constitution-edit`), logged `pipeline-constitution-set`: the whole text from the file, or from standard input with `--file -`, byte for byte (an empty file clears it), and the SOURCES ticks, the sources named on (`contributing`, `research`, `installed-default`) and the others off. Give the text, the sources or both. `--revision` is the constitution revision User read; another is refused `constitution-draft-stale`. |
-| `pipeline check <S> [--json]` | Ask Hephaestus to [check](#pipeline-checks) the gates the draft changes or adds (`pipeline-check`), logged `pipeline-check-requested`: the record's `check` is `queued` with those gate names and the draft revision. A draft that changes or adds no gate is refused `no-gate-to-check`, and a second press while the check is `queued` or `running` `pipeline-check-running`. |
-| `pipeline start-over <S> [--json]` | Remove the record (`pipeline-setup-start-over`), logged `pipeline-setup-discarded`, and stop its live agent in the same hold. The setup id is not used again. |
-| `pipeline profile <gate> build\|review\|merge [<S>] [--json]` | Queue a [gate profile](#gate-profiles) (`gate-profile-start`), logged `gate-profile-requested`: that one gate in that one phase, once, as setup `<S>`'s draft defines it, or with no `<S>` as the stored pipeline does. `--json` prints `{ run, logged }`. A gate the source does not define is refused `unknown-gate`, a setup that is not the open one `no-setup-open`, and a second press while that gate and phase have a run `queued` or `running` `gate-profile-running`. |
+| `pipeline check <S> [--json]` | Ask Hephaestus to [check](#pipeline-checks) the gates the setup's draft changes or adds against forge's default (`pipeline-check`), logged `pipeline-check-requested`: the record's `check` is `queued` with those gate names and the draft revision. A draft that changes or adds no gate is refused `no-gate-to-check`, and a second press while the check is `queued` or `running` `pipeline-check-running`. |
+| `pipeline start-over <S> [--json]` | Remove the record and its draft (`pipeline-setup-start-over`), logged `pipeline-setup-discarded`, and stop its live agent in the same hold. The setup id is not used again. |
+| `pipeline profile <gate> build\|review\|merge [<S>\|--draft] [--json]` | Queue a [gate profile](#gate-profiles) (`gate-profile-start`), logged `gate-profile-requested`: that one gate in that one phase, once, as the one draft defines it (`fromDraft`), the setup's draft with `<S>` or the edit draft with `--draft`, or with neither as the applied version does. `--json` prints `{ run, logged }`. A gate the source does not define is refused `unknown-gate`, a setup that is not the open one `no-setup-open`, and a second press while that gate and phase have a run `queued` or `running` `gate-profile-running`. |
 | `pipeline profile-stop <P> [--json]` | Stop a gate profile (`gate-profile-stop`): a queued run is `stopped` at once, logged `gate-profile-stopped`; a running one is marked, and Hephaestus ends its process tree and records it `stopped`, with no duration. An ended run is left as it is. An unknown id is refused `unknown-profile-run`. |
 | `pipeline apply <S> --revision <n> [--resume] [--json]` | Apply the draft at revision `n` (`pipeline-apply`) in [two stages](#apply). With `--resume` the board resumes once the pipeline is stored. `--json` prints `{ outcome, setup, logged }`: `outcome` is `committing` while the request waits for the constitution commit, `applied` once the pipeline is stored and the record closed, or `already-applied` for a revision an earlier Apply of the record already stored. |
-| `pipeline apply-cancel <S> [--json]` | Clear the record's Apply request (`pipeline-apply-cancel`), committing, held or refused, logged `pipeline-apply-cancelled`: the record is back at the design step, `in-progress` and editable, the apply step is `not-started` again, and the stored pipeline stays as it was. With no request it is refused `no-apply-pending`. |
+| `pipeline apply-cancel <S> [--json]` | Clear the record's Apply request (`pipeline-apply-cancel`), committing, held or refused, logged `pipeline-apply-cancelled`: the record is back at the pipeline step, `in-progress`, shown and editable, the apply step is `not-started` again, and the stored pipeline stays as it was. With no request it is refused `no-apply-pending`. |
 | `pipeline resume <S> [--json]` | Open the record's pipeline agent again (`pipeline-setup-resume`). When main moved past the record's `snapshotCommit`, the record first takes main's tip and the paths that changed, logged `pipeline-setup-resumed`; a done research step and every finding that names a changed path need a recheck, and Hephaestus checks the snapshot out at the new commit before the agent's next launch. The message names how many commits main moved and the paths. A record with no agent, or one whose agent ended other than by a stop, gets a new agent, which starts from the record. A first setup whose `billing` is `null` is refused `setup-resume-before-billing`: no pipeline agent starts before the billing step chose a billing, and that step's Continue starts it. Refused `pipeline-apply-pending` while an Apply waits. |
 
-An answer, a constitution edit, a draft edit, an Undo, a discard, a check and a Continue also message the record's
-pipeline agent in the same hold, logged `job-messaged` with `byHephaestus`, when its job is live and not stopping, so
-its next turn starts from User's move; an agent a stop closed is opened again with the message, logged `job-reopened`
-with `byHephaestus`. Its transcript reads the message as Hephaestus's chat, never as User's words. The agent cannot read
-the record, so the message carries what the move changed: a constitution edit the whole new text and the new SOURCES
-ticks, each when it changed; a draft edit, an Undo and a discard each draft field the move changed, with the value the
-draft holds there now (`null` for none). A record with no agent, or with one that ended otherwise, gets no message: the
-record is what a later agent starts from. A body sent to `POST /api/commands` that lacks a field or holds one of the
-wrong shape is refused `malformed-setup-command`, naming the field (`edits[0].value`);
+An answer, a check, a Continue and User's edit or write of the setup's draft also message the record's pipeline agent
+in the same hold, logged `job-messaged` with `byHephaestus`, when its job is live and not stopping, so its next turn
+starts from User's move; an agent a stop closed is opened again with the message, logged `job-reopened` with
+`byHephaestus`. Its transcript reads the message as Hephaestus's chat, never as User's words. The agent cannot read the
+record, so the message carries what the move changed: a change of the draft its revision, its edit kinds and rows, and
+the constitution's whole text when the change wrote it. A record with no agent, or with one that ended otherwise, gets
+no message: the record is what a later agent starts from. User's change of the draft at a step before the current one
+reopens that step; the agent's own takes back its word that the step is done. A body sent to `POST /api/commands` that
+lacks a field or holds one of the wrong shape is refused `malformed-setup-command`, naming the field (`edits[0].kind`);
 [Refusals](reference/refusals.md#pipeline-setup) words every setup refusal.
 
 Hephaestus's board state carries the record as `pipelineSetup` (the [Hephaestus
@@ -1354,10 +1354,10 @@ git cannot read (`main-constitution-unreadable`, exit 2), since it reads that fi
 with no commit yet holds none, so it is not refused); another revision while an earlier request waits
 (`pipeline-apply-pending`); a revision other than the draft's (`pipeline-draft-stale`); an open setup question
 (`setup-question-open`, naming the questions); a step before Apply that needs a recheck (`setup-step-needs-recheck`); a
-snapshot a turn end found touched (`setup-snapshot-touched`); a constitution on main that is not the one the record
-opened on (`constitution-moved`), unless main already holds the draft's text; a draft with no constitution text while
-main holds one (`constitution-empty`); and a stored pipeline whose content hash is neither the record's
-`baseContentHash` nor this draft's as applied (`pipeline-moved`). Then:
+snapshot a turn end found touched (`setup-snapshot-touched`); a constitution on main that is not the one the draft's
+change of it started on (`constitution-moved`), unless main already holds the draft's text; a draft that writes no
+constitution while main holds none (`constitution-empty`); and a version applied since the setup's draft was made on
+another, not by this draft's own Apply (`pipeline-moved`, naming that version). Then:
 
 - When main already holds the draft's text byte for byte as `forge/constitution.md`, or the draft has no text and main
   no file, stage 2 runs in the same hold and no commit is made.
@@ -1370,16 +1370,17 @@ main holds one (`constitution-empty`); and a stored pipeline whose content hash 
 Stage 2 runs in the stage 1 hold, in the hold that records the constitution commit's landing, or in the sweep hold that
 finds main already holding the draft's text. It writes, in the hold's order: `progress.json` (the commit job ended when
 a commit landed, an open `checks-not-set` decision withdrawn, logged `decision-withdrawn`, and the board resumed with
-`--resume`, logged `hephaestus-set`); `pipeline.json`, the whole draft with `constitution.path` set to
-`forge/constitution.md` when the draft holds a constitution; `constitution-sources.json`, the agent's sources keyed by
-the blob id of the text main holds; `log.jsonl` (the commit job's `merge-landed` and `job-ended` when a commit landed,
-then `pipeline-applied` with the changed, new and removed field names and the constitution commit, or `null`); and last
-the removal of `pipeline-setup.json`. The same hold asks the record's live pipeline agent to stop, logged
-`job-stop-requested` (one with no session ends `closed` at once), and once no pipeline agent is left Hephaestus removes
-the snapshot under `<worktrees>/pipeline-agent/`. Nothing is written under `<data>/`'s installed defaults, and nothing
-but the commit's fast-forward writes `forge/constitution.md` in the main checkout.
+`--resume`, logged `hephaestus-set`); the draft's definition as the next version under `<data>/pipeline-versions/`,
+when it differs from the applied one; the record's billing and agent in `board-settings.json`, beside the settings
+already there; `log.jsonl` (the commit job's `merge-landed` and `job-ended` when a commit landed, then
+`pipeline-applied` with the rows the draft changed, such as `gate:gate-1` and `board-document:constitution`, and the
+constitution commit, or `null`); and last the removal of `pipeline-setup.json` and of the draft. The same hold asks
+the record's live pipeline agent to stop, logged `job-stop-requested` (one with no session ends `closed` at once), and
+once no pipeline agent is left Hephaestus removes the snapshot under `<worktrees>/pipeline-agent/`. Nothing is written
+under `<data>/`'s installed defaults, and nothing but the commit's fast-forward writes `forge/constitution.md` in the
+main checkout.
 
-Apply is idempotent by setup and revision. A pipeline this draft already stored is no one else's move, so a retried
+Apply is idempotent by setup and revision. A version this draft already stored is no one else's move, so a retried
 Apply finishes what is missing and never refuses `pipeline-moved`; the same revision while its request waits answers
 with that request; and a revision the log already holds as applied answers `already-applied`. Every hold commits
 through the [hold journal](#datahold-journaljson), so an Apply cut short is finished by the next holder. At its start
@@ -1404,9 +1405,9 @@ agent may relay only these and `question options`; every ticket verb and every o
 |---|---|---|
 | `pipeline finding` (`pipeline-finding-record`) | `{topic, label, value?, sourcePaths?, script?: {name, run, meaning, gateCandidate, needs?}}` | Record a finding `F<n>`, logged `pipeline-finding-recorded`. A source path stays inside the repository. |
 | `pipeline ask` (`pipeline-question-ask`) | `{step, subject?: {kind, reference}, question, context?, options, recommended, multiple?}` | Ask User a setup question `Q<n>`, logged `pipeline-question-asked`: two to four options (`setup-question-option-count`), lettered `a` on in order, and exactly one recommended letter unless `multiple` (`setup-question-without-recommendation`, `several-letters-on-single-select-setup-question`). An option offering "Other" is refused: a client offers free text itself. |
-| `pipeline draft-constitution` (`pipeline-constitution-draft`) | `{markdown, sources: [{lineText, occurrence, kind, path}]}` | Store the whole constitution byte for byte, logged `pipeline-constitution-set` by the agent. Refused: an empty text (`constitution-empty`), one over 20,000 characters (`constitution-too-long`), a source whose line the text does not hold `occurrence` times (`constitution-source-unanchored`), two sources on one line (`constitution-source-repeated`), a source of a kind the record's SOURCES ticks do not select (`constitution-source-not-ticked`; with no constitution yet, the ticks are `contributing` and `research`), and a source path outside the repository. Under a job the markdown travels beside the command, as a ticket body does. |
-| `pipeline propose` (`pipeline-draft-propose`) | `{edits: [{field, value, summary}]}` | Edit the draft in one move, logged `pipeline-draft-edited` by the agent, each edit with its own summary sentence. A field outside the record's closed list is refused, and so is a draft `pipeline.json`'s validator would refuse (`pipeline-draft-invalid`), checked before the record changes. The agent's first proposal also records each [tree finding](#gate-profiles) of the snapshot as a `note` finding. |
-| `pipeline ready <step>` (`pipeline-step-ready`) | none: `research`, `constitution` or `design` | Suggest that User may continue the current step, kept in `readyToContinue` and logged `pipeline-step-ready-suggested` once; it moves no step. Another step is refused `setup-step-not-current`. |
+| `pipeline draft-constitution` (`pipeline-constitution-draft`) | `{markdown}` | Write the whole constitution byte for byte into the setup's draft, as its `forge/constitution.md` board document, one change by the pipeline agent, logged `pipeline-draft-changed`. Refused: an empty text (`constitution-empty`), one over 20,000 characters (`constitution-too-long`). Under a job the markdown travels beside the command, as a ticket body does. |
+| `pipeline propose` (`pipeline-draft-propose`) | `{edits: [<edit>]}` | Edit the setup's draft in one change by the pipeline agent, logged `pipeline-draft-changed`, each edit one of the closed kinds `pipeline edit` takes. A misshapen edit is refused `malformed-setup-command` naming it, and a draft the board cannot run `pipeline-draft-refused`, checked before the draft changes. The agent's first proposal also records each [tree finding](#gate-profiles) of the snapshot as a `note` finding. |
+| `pipeline ready <step>` (`pipeline-step-ready`) | none: `research`, `constitution` or `pipeline` | Suggest that User may continue the current step, kept in `readyToContinue` and logged `pipeline-step-ready-suggested` once; it moves no step. Another step is refused `setup-step-not-current`. |
 
 ### Review statistics
 
@@ -1785,7 +1786,7 @@ forge question options -- '{"question": "Which export format?", "options": [{"la
 | `resume --all [--json]` | Resume every job that waits for an instruction and lift every `interrupted:` hold, in one hold; nothing waiting is nothing to do, exit 0. |
 | `resume --network-outage [--json]` | Resume every job that ended on a network outage, in one hold; nothing waiting is nothing to do, exit 0. |
 | `intake -- <text> [--json]` | Record a `product-owner` job with no ticket and no launch slot, `launching`, with Hephaestus up or down; several may run at once. Hephaestus launches it in `<worktrees>/sessions/<J>/`, its first line `/<agent-po skill> <text>`, skills on, WebFetch and WebSearch allowed and Bash `allowedDomains: []`; it files draft tickets through its Hatch folder and never readies one. Follow-ups are `job message` turns. |
-| `advise [--json]` | Record a [pipeline agent](glossary.md#pipeline-agent) job with no ticket, no target and no launch slot, `launching`, with Hephaestus up or down; its mode is `setup` with no pipeline and `advise` with one. Besides `pipeline setup`, it is the only thing that starts one. [Where it runs and what it writes](#advise) is below. |
+| `advise [--json]` | Retired: refused `setup-mode-retired`. An applied pipeline changes in edit mode (`pipeline edit`, `pipeline write`, `pipeline update`), and [the pipeline agent](#the-pipeline-agent) starts with `pipeline setup` alone. |
 | `intake close <J> [--set <id,id>]... [--json]` | Close the [product owner](glossary.md#product-owner)'s input (`job-not-intake` for another kind of job, `job-finished` once closed). Under the product owner's own job it names no job: Hephaestus stamps its own. [What follows](#intake-close) is below. |
 | `intake title <J> -- <title> [--json]` | Give the intake a short title, kept on the job as `intake.title` and logged `intake-titled`, with Hephaestus up or down; a later title replaces it. Refused `job-not-intake` for another kind of job and `intake-title-empty` for a blank title. Under the product owner's own job it names no job: Hephaestus stamps its own. [Who runs it](#intake-title) is below. |
 
@@ -1859,13 +1860,11 @@ argument that starts with `J` is a job, any other a ticket. Under a job the Boun
 > **As built.** A `job stop` does not stop a merge. It sends no frame to a merge agent. On POSIX, a stop reaches the
 > groups below a job only through a live parent, so a tree whose leader died with its Talos stays unreachable.
 
-#### `advise`
+#### The pipeline agent
 
 Nothing starts a pipeline agent by itself: with no pipeline stored the lifecycle opens `checks-not-set` and waits for
-User's `pipeline setup`, and a paused board does not hold the launch. `advise` opens an advise record on the stored
-pipeline, as a client's `pipeline-update-start` opens an update record, and launches its agent in the same hold; with
-no pipeline stored it is refused `no-pipeline-to-update`, and beside an open record `setup-in-progress`. `--json`
-prints `{ setupId, jobId, logged }`. The agent is a session, like the product owner: a turn's `result` never ends it,
+User's `pipeline setup`, and a paused board does not hold the launch. Only the setup's billing step, or `pipeline setup`
+with its billing, launches one. The agent is a session, like the product owner: a turn's `result` never ends it,
 `job stop` closes it, and a message opens it again with its conversation. A crashed one resumes, also while no
 pipeline is stored.
 
@@ -1887,11 +1886,10 @@ Apply refuses `setup-snapshot-touched` until a resume checks the snapshot out at
 A stored open `pipeline-proposal` decision, which an earlier release opened for the one-shot proposal, is withdrawn at
 the next pass (`decision-withdrawn`).
 
-The agent's first message holds its current step's instructions and the facts of its record: the findings, the
-questions with their answers, the constitution with its sources, the draft and its edits. A fresh session in place of
-a replaced one gets the same message, built again from the record, which is the agent's memory. User's Continue sends
-the next step's instructions as a message. An advise record's agent reads the stored pipeline and the newest 200 gate
-runs, and is told to propose edits of the record's draft and to file no ticket; User applies the edits User keeps.
+The agent's first message holds its current step's instructions and the facts of its record and its draft: the
+findings, the questions with their answers, the setup draft's constitution, its pipeline and its changes. A fresh
+session in place of a replaced one gets the same message, built again from the record and the draft, which are the
+agent's memory. User's Continue sends the next step's instructions as a message.
 
 #### `intake close`
 
@@ -2773,10 +2771,15 @@ hands them over once.
 
 #### `<data>/pipeline-draft.json`
 
-The one draft of the pipeline, while one is open: the whole definition being edited, the version it was made on
-(`baseVersionNumber`, `null` where none was applied), its `revision`, raised by every edit, its counters, and its
-`changes`, one per command (`changeNumber`, `by`, `through`, `editKinds`, `rows`, `at`), emptied whenever the draft no
-longer differs from its base and changes no board document. `boardDocumentChanges` holds each board document the draft
+The one draft of the pipeline, while one is open, of draft format 3: its `purpose`, `edit` or `setup` (the open setup
+record's own, made with it and removed with it or by its Apply), the whole definition being edited, the version it was
+made on (`baseVersionNumber`, `null` where none was applied), its `revision`, raised by every edit, its counters, and
+its `changes`, one per command (`changeNumber`, `by`, `through`, `editKinds`, `rows`, `at`), emptied whenever the draft
+no longer differs from its base and changes no board document. A board document's change is a change like any other:
+its kind (`write-board-document`, `copy-instructions` or `return-instructions-to-default`) and a row
+`{ "kind": "board-document", document }`. A setup's draft opens on the applied version, or on forge's default with
+none applied; it is edited by the same commands, while `pipeline update`, `pipeline discard` and `pipeline rollback`
+refuse `setup-in-progress` beside it. `boardDocumentChanges` holds each board document the draft
 changes (`document`, `change`, and `mainBlobWhenStarted`, main's blob at its first save), and `leftDialogs` each dialog
 left for the editor with its unsaved values (`pipeline-dialog-leave` and `pipeline-dialog-drop`, a client's moves that
 count no change; "Add a hook" left the first time takes the next hook id as `reservedHookId`). `updateRequest` is
@@ -2784,8 +2787,9 @@ written only while `pipeline update` waits for the board documents' commit, or w
 `waiting`, `held` or `refused`, `reason`, `blockingFiles`, `gitFailure`). `pipeline edit` and the `gate` verbs edit it;
 `pipeline update` and `pipeline rollback` remove it in the hold that applies a version, and `pipeline discard` drops it.
 A `gate` verb is refused over a draft that changes a board document (`pipeline-draft-holds-board-documents`), and over
-an agent hook with no instructions on the main line, as `pipeline update` is. A draft of another definition format is
-refused as older; `pipeline discard` drops one that cannot be read.
+an agent hook with no instructions on the main line, as `pipeline update` is; during a setup a `gate` verb edits the
+setup's draft and applies nothing, and a `gate` setting the board settings writes them, a version applied or not. A
+draft of another definition format is refused as older; `pipeline discard` drops one that cannot be read.
 
 #### `<data>/board-settings.json`
 
@@ -2894,28 +2898,29 @@ starts.
 
 ### `<data>/pipeline-setup.json`
 
-The one open pipeline setup record, beside `progress.json`: a first setup, an update or an advise session of the
-pipeline agent, saved as each answer, edit and finding happens, so every step can resume. Only an Apply writes
-`pipeline.json` from it. The [`pipeline` verbs](#pipeline-setup) and the same commands from a client write it through
-the lock, atomically; a start over removes it. This is format version 5, the agent step first: its draft is read as
-`pipeline.json` is.
+The one open pipeline setup record, beside `progress.json`: a first setup with the pipeline agent, saved as each
+answer and finding happens, so every step can resume. Its pipeline and constitution are not here: they are the setup's
+draft, the pipeline's [one draft](#datapipeline-draftjson) of purpose `setup`. Only an Apply writes a version from it.
+The [`pipeline` verbs](#pipeline-setup) and the same commands from a client write it through the lock, atomically; a
+start over removes it with its draft. This is format version 6, the billing step first.
 
 ```jsonc
 {
-  "formatVersion": 5,                            // only this version is read; an older record is started over
+  "formatVersion": 6,                            // only this version is read; an older record is set up again
   "setupId": "S1",                               // S<n>, from progress.json's nextSetupId, never reused
-  "mode": "setup",                               // setup | update | advise
-  "baseContentHash": null,                       // the stored pipeline's content hash when an update or advise opened
   "stepStates": {                                // not-started | in-progress | done | needs-recheck
-    "agent": "done", "billing": "done", "research": "in-progress", "constitution": "not-started", "design": "not-started",
+    "billing": "done", "research": "in-progress", "constitution": "not-started", "pipeline": "not-started",
     "apply": "not-started"
   },
   "currentStep": "research",
-  "billing": { "mode": "subscription" },         // as pipeline.json's billing; null until chosen
-  "agent": { "vendor": "claude-code", "program": { "follows": "machine" } },  // as pipeline.json's agent; a first setup starts with it
+  "shownStep": "research",                       // the step User looks at; Back and pipeline open move it
+  "leftAt": "2026-11-12T10:00:00+01:00",         // when the shown step opened
+  "billing": { "mode": "subscription" },         // as the board settings' billing; null until chosen
+  "agent": { "vendor": "claude-code", "program": { "follows": "machine" } },  // as the board settings' agent; null until chosen
+  "agentNotFound": null,                         // or { cause, programPath }: why a start found no agent
   "agentJobId": null,
   "snapshotCommit": null,                        // the main commit the agent's snapshot holds
-  "readyToContinue": [],                         // the agent's suggestion; it never moves a step
+  "readyToContinue": [],                         // the agent's word that a step is done; it never moves a step
   "findings": [
     { "findingId": "F1", "topic": "scripts", "label": "Tests", "value": "bun test", "sourcePaths": ["package.json"],
       "script": null, "needsRecheck": false }   // topic: stack | scripts | conventions | continuous-integration | note
@@ -2925,57 +2930,44 @@ the lock, atomically; a start over removes it. This is format version 5, the age
       "question": "Is the test run a gate?", "context": "", "options": [{ "letter": "a", "text": "Yes" },
       { "letter": "b", "text": "No" }], "recommended": ["a"], "multiple": false, "answer": null }
   ],
-  "constitution": null,                          // or { markdown, annotations, draftedFrom, baseBlob, revision }
-  "draft": null,                                 // or the whole pipeline being designed, as pipeline.json
-  "draftRevision": 0,
-  "edits": [],                                   // { editId, by: agent | user, field, summary, undone }
   "replacesUnreadablePipeline": false,
   "applyRequest": null,                          // or { draftRevision, resumesBoard, commitJobId, state, reason }
   "check": { "draftRevision": 0, "gateNames": ["tests"], "state": "queued", "result": null, "reason": null },
-  "nextNumbers": { "finding": 2, "question": 2, "edit": 1 }
+  "nextNumbers": { "finding": 2, "question": 2 }
 }
 ```
 
-- The constitution's `markdown` is the whole text, as `forge/constitution.md` will hold it, kept byte for byte. Its
-  sources are `annotations` beside it, never in the text: each names one whole line (`lineText`, without its line
-  ending), its `occurrence` among equal lines (from 1), a `kind` (`contributing`, `research` or `installed-default`) and
-  a `path` or `null`. A source whose line the text does not hold that many times is refused
-  (`constitution-source-unanchored`), and so is a second source on one line. When User edits the text, each source stays
-  while its line still occurs that many times, so an edited line loses its source. `draftedFrom` holds the three SOURCES
-  ticks; `baseBlob` is main's blob of `forge/constitution.md` when the record opened, or `null`.
-- An edit's `field` is one of `gate:<name>`, `phase-order:<phase>`, `prepare:<name>`, `prepare-order`, `role:<role>`,
-  `review`, `airlock`, `tools`, `approval:<approval>`, `ticket-writing` and `constitution`. Undo writes the base
-  pipeline's value of that field back: the stored pipeline's, or the minimal one's for a first setup.
 - Only one record is open at a time: a second opening is refused (`setup-in-progress`), and so is an opening while the
   pipeline's one draft has changes (`pipeline-draft-open`); a draft with none is dropped with the opening. Only a step
   at or before the current one reopens (`setup-step-not-reached`). Reopening a step sets every later `done` step to
-  `needs-recheck`, never `not-started`; Continue on that step sets it `done`, the only way out of a recheck. In a first
-  setup, User's answer or edit at a step before the current one reopens that step; the agent's moves never move a step.
-  An answer with no letter and no text is refused (`empty-setup-answer`). While `applyRequest` is `committing` or
-  `held`, every setup move but the Apply's own, and every `gate` write, is refused (`pipeline-apply-pending`).
+  `needs-recheck`, never `not-started`; Continue on that step sets it `done`, the only way out of a recheck. User's
+  answer or change of the draft at a step before the current one reopens that step; the agent's moves never move a
+  step, and its later finding, question or change of a step takes back its word that the step is done. An answer with
+  no letter and no text is refused (`empty-setup-answer`). While `applyRequest` is `committing` or `held`, every setup
+  move but the Apply's own, and every `gate` write, is refused (`pipeline-apply-pending`).
 - `applyRequest` is [Apply](#apply)'s stage 1: `draftRevision`, `resumesBoard`, `commitJobId` (the Airlock's commit
   job, or `null`), `state` (`committing`, `held` or `refused`) and `reason`, a stored code while `held` or `refused`:
   `not-on-target-branch`, `dirty-checkout`, `target-file-held`, `git-failed`, `constitution-commit-unsigned`,
-  `constitution-commit-unexpected-paths`, `constitution-moved`, `pipeline-moved` (the stored pipeline changed by hand
-  while the commit waited). A constitution commit job's claim sets `commitJobId` and `committing`, a held one too; its
-  end without a landing sets `commitJobId` back to `null`. A refused request leaves the record editable, and a new Apply
-  replaces it. Apply's stage 2 removes the file.
+  `constitution-commit-unexpected-paths`, `constitution-moved`, `pipeline-moved` (a version applied while the commit
+  waited). A constitution commit job's claim sets `commitJobId` and `committing`, a held one too; its end without a
+  landing sets `commitJobId` back to `null`. A refused request leaves the record editable, and a new Apply replaces it.
+  Apply's stage 2 removes the file.
 - `check` is absent until User first asks for a [check](#pipeline-checks), and then holds the newest one:
-  `draftRevision`, `gateNames` (the gates the draft changes or adds, in draft order), `state` (`queued`, `running`,
-  `checked`, `cannot-run` or `stopped`), `result` and `reason`. `result` is set only once `checked`: `snapshotCommit`
-  (main's tip the worktree held), `prepare` (`failedSteps`, the first failed prepare step of each run or `null`, and
-  `output`) and `gates`, each with its `name`, the two runs' `outcomes` (`passed`, `failed`, `cannot-run`), their
-  `durationsMilliseconds` (recorded and shown only), its `verdict` (`green`, `red`, `cannot-run` or `disagreeing`) and
-  `output`, the last 4,000 characters of the last red or unrunnable run's output. `reason` is set only once
-  `cannot-run`.
+  `draftRevision`, `gateNames` (the gates the draft changes or adds against forge's default, in draft order), `state`
+  (`queued`, `running`, `checked`, `cannot-run` or `stopped`), `result` and `reason`. `result` is set only once
+  `checked`: `snapshotCommit` (main's tip the worktree held), `prepare` (`failedSteps`, the first failed prepare step of
+  each run or `null`, and `output`) and `gates`, each with its `name`, the two runs' `outcomes` (`passed`, `failed`,
+  `cannot-run`), their `durationsMilliseconds` (recorded and shown only), its `verdict` (`green`, `red`, `cannot-run` or
+  `disagreeing`) and `output`, the last 4,000 characters of the last red or unrunnable run's output. `reason` is set
+  only once `cannot-run`.
 - Keys the CLI does not know are kept at the top level, in their stored order, after its own, so a read and a write
   leave the file byte for byte. A file that is not JSON, has another `formatVersion`, lacks a key, holds a value of the
   wrong shape or an unknown key below the top level is malformed: the board reads no open record, every setup move but
   `pipeline start-over` and `pipeline setup` refuses `pipeline-setup-unreadable` with the reason and nothing writes over
   the file, and every other command runs as before. `pipeline start-over`, with any setup id, removes the unreadable
   record, logged `pipeline-setup-discarded` with that id, and stops every pipeline agent on the board; `pipeline setup`
-  does the same first, logged with the newest setup id the board numbered, then opens its record. Nothing migrates a
-  record.
+  does the same first, logged with the newest setup id the board numbered, then opens its record. A record of format 5,
+  an earlier release's, is set up again this way, never migrated.
 
 ### `<data>/gate-profiles.json`
 
@@ -3017,26 +3009,8 @@ version 1.
 
 ### `<data>/constitution-sources.json`
 
-The pipeline agent's sources of the constitution the main line holds, beside `pipeline.json`, never tracked. Only an
-[Apply](#apply)'s stage 2 writes it, through the lock and atomically; nothing ever writes a source into
-`forge/constitution.md`. This is format version 1.
-
-```json
-{
-  "formatVersion": 1,
-  "blob": "<the blob id of the forge/constitution.md text these sources belong to>",
-  "annotations": [
-    { "lineText": "- Keep the basket page fast.", "occurrence": 1, "kind": "research", "path": "package.json" }
-  ]
-}
-```
-
-An annotation is as the [setup record](#datapipeline-setupjson) holds it. The sources belong to one text: `pipeline
-setup`, `pipeline update` and `advise` start their constitution with them only when `blob` is main's blob id of
-`forge/constitution.md`, so the sources of another text never show. Keys the CLI does not know are kept at the top
-level, in their stored order, so a read and a write leave the file byte for byte. A file that is not JSON, has another
-`formatVersion`, has no `blob` or a malformed annotation is malformed: its sources show nowhere, nothing but an Apply
-writes over it, and every command runs as before.
+An earlier release kept the pipeline agent's sources of the constitution here. Forge no longer reads or writes it: the
+constitution is a board document of the draft, with no sources. A file left in the data folder is ignored.
 
 ### `<data>/log.jsonl`
 
@@ -3131,33 +3105,31 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 
 | kind | ids | fields |
 |---|---|---|
-| `pipeline-setup-opened` | `setupId` | `mode` (`setup`, `update` or `advise`), `replacesUnreadablePipeline` |
+| `pipeline-setup-opened` | `setupId` | `mode` (`setup`; `update` and `advise` only in an older log), `replacesUnreadablePipeline` |
 | `pipeline-setup-billing-set` | `setupId` | `mode` (`subscription` or `api`), `maxBudgetUsd` only for a cap |
 | `pipeline-setup-agent-set` | `setupId` | `vendor`, `program`: `machine` or the pinned path |
 | `pipeline-setup-step-moved` | `setupId` | `step`, its new `state`, the `currentStep`, and `needsRecheck`: the later steps a reopening sent back |
+| `pipeline-setup-step-opened` | `setupId` | `step`: User shows a step already reached (`pipeline open`, Back); no step moves |
 | `pipeline-setup-resumed` | `setupId` | `snapshotCommit`, `changedPaths` (changed on main since the earlier snapshot) |
 | `pipeline-snapshot-touched` | `setupId` | `check` and `reason` of the Customs refusal at a turn end of the pipeline agent; Apply refuses `setup-snapshot-touched` until the next `pipeline-setup-resumed` |
 | `pipeline-finding-recorded` | `setupId` | `findingId`, `topic` |
 | `pipeline-question-asked` | `setupId` | `questionId`, `step` |
 | `pipeline-question-answered` | `setupId` | `questionId`, `answer`: the option letters joined by commas, or the free text |
 | `pipeline-step-ready-suggested` | `setupId` | `step`: the pipeline agent suggests User may continue it; no step moves |
-| `pipeline-constitution-set` | `setupId` | `by` (`agent` or `user`), `revision` |
-| `pipeline-draft-edited` | `setupId` | `by`, the draft's new `revision`, `editIds` and their `fields`, in order |
-| `pipeline-draft-undone` | `setupId` | `editId`, `field`, `revision` |
-| `pipeline-draft-discarded` | `setupId` | `revision` |
+| `pipeline-constitution-set`, `pipeline-draft-edited`, `pipeline-draft-undone`, `pipeline-draft-discarded` | `setupId` | retired: still read, never logged, since the setup's draft is the one draft, whose changes log `pipeline-draft-changed` |
 | `pipeline-setup-discarded` | `setupId` | none |
 | `pipeline-check-requested` | `setupId` | `revision`, `gateNames`: the gates of that draft revision a check runs two times |
 | `pipeline-apply-requested` | `setupId` | `revision`, `resumesBoard`: the Apply waits for the constitution commit |
 | `pipeline-apply-held` | `setupId` | `reason`: the constitution commit waits, for this stored code; `blockingFiles`: the files of the main checkout that stop the fast-forward, or the files another process holds open |
 | `pipeline-apply-refused` | `setupId` | `reason`: the constitution commit was refused, for this stored code; `gitFailure`: git's own text when git refused, else `null` |
 | `pipeline-apply-cancelled` | `setupId` | `revision`, `state`: the request's state when User cancelled it |
-| `pipeline-applied` | `setupId` | `revision`, `resumesBoard`, `changedFields`, `newFields` and `removedFields` (draft field names), `constitutionCommit` (`null` when no commit was made) |
+| `pipeline-applied` | `setupId` | `revision`, `resumesBoard`, `changedFields` (the rows the draft changed, such as `gate:gate-1` and `board-document:constitution`), `newFields` and `removedFields` (empty, kept for older logs), `constitutionCommit` (`null` when no commit was made) |
 
 #### Gate profile records
 
 | kind | ids | fields |
 |---|---|---|
-| `gate-profile-requested` | `profileRunId` | `gateName`, `phase`, `setupId` (`null` for a gate of the stored pipeline) |
+| `gate-profile-requested` | `profileRunId` | `gateName`, `phase`, `setupId` (the open setup's id for a gate of its draft, `null` otherwise) |
 | `gate-profiled` | `profileRunId` | `gateName`, `phase`, `state` (`passed`, `red`, `cannot-run` or `timed-out`), `elapsedMilliseconds` |
 | `gate-profile-stopped` | `profileRunId` | `gateName`, `phase`: User's Stop, or a Hephaestus start that found the run left running; no result |
 

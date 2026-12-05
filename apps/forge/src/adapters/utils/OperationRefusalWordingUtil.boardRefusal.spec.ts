@@ -454,16 +454,39 @@ test.each<[BoardRefusalDetail, string]>([
     'The pipeline setup record cannot be read: setupId is missing. Nothing was written. Start the setup over, which removes the record, '
       + 'or repair pipeline-setup.json in the data folder.',
   ],
-  [{ reason: 'no-pipeline-to-update', mode: 'update' }, 'No pipeline is stored, so there is nothing to update: set the pipeline up first. Nothing was written.'],
   [{ reason: 'pipeline-apply-pending', setupId: 'S1' }, 'Pipeline setup S1 waits for its Apply to land, so it cannot change now: cancel the Apply first. Nothing was written.'],
   [{ reason: 'billing-cap-not-positive', maxBudgetUsd: 0 }, 'A budget cap of 0 USD is not above 0: give a positive cap, or none. Nothing was written.'],
   [
     {
-      reason: 'setup-step-not-current', setupId: 'S1', step: 'design', currentStep: 'research'
+      reason: 'setup-step-not-current', setupId: 'S1', step: 'pipeline', currentStep: 'research'
     },
-    'Pipeline setup S1 is at the research step, not design, so design was not continued. Nothing was written.',
+    'Pipeline setup S1 is at the research step, not pipeline, so pipeline was not continued. Nothing was written.',
   ],
-  [{ reason: 'setup-step-not-reached', setupId: 'S1', step: 'design' }, 'Pipeline setup S1 has not reached the design step, so it cannot go back to it. Nothing was written.'],
+  [{ reason: 'setup-step-not-reached', setupId: 'S1', step: 'pipeline' }, 'Pipeline setup S1 has not reached the pipeline step, so it cannot go back to it. Nothing was written.'],
+  [
+    {
+      reason: 'setup-continue-held', setupId: 'S1', step: 'research', hold: { kind: 'agent-reading' }
+    },
+    'Pipeline setup S1 did not continue the research step: the pipeline agent is still reading the repository. Nothing was written.',
+  ],
+  [
+    {
+      reason: 'setup-continue-held', setupId: 'S1', step: 'constitution', hold: { kind: 'questions-open', count: 2 }
+    },
+    'Pipeline setup S1 did not continue the constitution step: answer 2 questions of the step first. Nothing was written.',
+  ],
+  [
+    {
+      reason: 'setup-continue-held', setupId: 'S1', step: 'billing', hold: { kind: 'api-key-not-set', keyVariableName: 'EXAMPLE_AGENT_KEY' }
+    },
+    'Pipeline setup S1 did not continue the billing step: the API key is not set: set EXAMPLE_AGENT_KEY where Hephaestus runs, or bill by '
+      + 'subscription. Nothing was written.',
+  ],
+  [
+    { reason: 'pipeline-moved', setupId: 'S1', appliedVersionNumber: 2 },
+    'Version 2 of the pipeline was applied since pipeline setup S1 opened, so the Apply would overwrite it. Nothing was written. Start the '
+      + 'setup over, or change the pipeline in edit mode.',
+  ],
   [{ reason: 'setup-step-not-continued', setupId: 'S1', step: 'apply' }, 'The apply step of pipeline setup S1 ends with an Apply, not a Continue. Nothing was written.'],
   [{ reason: 'unknown-setup-question', setupId: 'S1', questionId: 'Q9' }, 'Pipeline setup S1 has no question Q9. Nothing was written.'],
   [
@@ -482,40 +505,10 @@ test.each<[BoardRefusalDetail, string]>([
   [{ reason: 'constitution-empty' }, 'The constitution has no text. Nothing was written.'],
   [{ reason: 'constitution-too-long', characterCount: 20_001, limit: 20_000 }, 'The constitution holds 20001 characters, and it may hold at most 20000. Nothing was written.'],
   [
-    { reason: 'constitution-source-unanchored', lineText: '- Keep it small.', occurrence: 2 },
-    'A source names the line "- Keep it small." (occurrence 2), and the constitution does not hold that line that many times. Nothing was written.',
-  ],
-  [
-    { reason: 'constitution-source-repeated', lineText: '- Keep it small.', occurrence: 1 },
-    'Two sources name the line "- Keep it small." (occurrence 1); a line takes one source. Nothing was written.',
-  ],
-  [
-    {
-      reason: 'constitution-source-not-ticked', lineText: '- Keep it small.', occurrence: 1, kind: 'installed-default'
-    },
-    'A source names the line "- Keep it small." (occurrence 1) as installed-default, and the SOURCES ticks of the setup do not select '
-      + 'installed-default. Nothing was written. Name only the sources the ticks select.',
-  ],
-  [
-    {
-      reason: 'constitution-draft-stale', setupId: 'S1', revision: 1, currentRevision: 2
-    },
-    'The constitution of pipeline setup S1 is at revision 2, not 1: it changed since it was read. Nothing was written. Read it again, then edit.',
-  ],
-  [
     {
       reason: 'pipeline-draft-stale', setupId: 'S1', revision: 3, currentRevision: 4
     },
     'The draft pipeline of pipeline setup S1 is at revision 4, not 3: it changed since it was read. Nothing was written. Read it again, then edit.',
-  ],
-  [{ reason: 'no-draft-edits', setupId: 'S1' }, 'The edit of pipeline setup S1 names no change. Nothing was written.'],
-  [
-    { reason: 'draft-edit-name-mismatch', field: 'gate:test', name: 'lint' },
-    'The edit of gate:test names lint: a gate or prepare step keeps the name its field gives it. Nothing was written.',
-  ],
-  [
-    { reason: 'prepare-order-not-a-reorder', names: ['build'], prepareNames: ['install', 'build'] },
-    'The prepare steps were not reordered: name each of install, build once, and no other step. Nothing was written.',
   ],
   [
     { reason: 'pipeline-draft-open', changeCount: 1 },
@@ -525,8 +518,6 @@ test.each<[BoardRefusalDetail, string]>([
     { reason: 'pipeline-draft-open', changeCount: 2 },
     'The pipeline has a draft with 2 changes, and a board has one draft: update the pipeline or discard the changes first. Nothing was written.',
   ],
-  [{ reason: 'unknown-setup-edit', setupId: 'S1', editId: 'E9' }, 'Pipeline setup S1 has no edit E9. Nothing was written.'],
-  [{ reason: 'setup-edit-already-undone', setupId: 'S1', editId: 'E1' }, 'Edit E1 of pipeline setup S1 is already undone. Nothing was written.'],
 ])('the pipeline setup refusal %o words as its sentence', (detail, message) => {
   expect(messageOf(detail)).toBe(message);
 });

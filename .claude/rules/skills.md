@@ -25,8 +25,8 @@ paths:
   forge's own model and effort, which no board sets. An instructions document holds the craft only and no placeholder:
   the job's facts are in Hephaestus's launch message under `resources/prompts/`, and the constitution reaches a step's
   agent whose Context names it, and the pipeline agent, as data in that message.
-- The pipeline agent loads its skill as its first line, as the product owner does. Only `pipeline setup`,
-  `pipeline update` and `advise` start one. Hephaestus starts no new one by itself: it only resumes a pipeline agent
+- The pipeline agent loads its skill as its first line, as the product owner does. Only `pipeline setup` starts
+  one, at its billing step. Hephaestus starts no new one by itself: it only resumes a pipeline agent
   that a stop interrupted. Its first message is `resources/prompts/PipelineAgentPrompt.md` with the setup record's
   facts and the current step's prompt, which names the step of the skill only; the rules live in the skill. Its role
   brief is `resources/templates/PipelineAgentBrief.md`.

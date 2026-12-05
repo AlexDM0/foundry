@@ -1313,13 +1313,11 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
       mutate:    (change) => {
         change.board.setHephaestusState('paused', change.at);
         const opening = {
-          mode:                       'setup',
-          billing:                    { mode: 'subscription' },
           agent:                      EXAMPLE_PIPELINE_AGENT,
+          agentNotFound:              null,
+          billing:                    { mode: 'subscription' },
           offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
           replacesUnreadablePipeline: false,
-          mainConstitution:           null,
-          storedAnnotations:          [],
         } as const;
         openSetupId = change.board.openSetup(opening, change.at).setup.setupId;
       },

@@ -273,7 +273,7 @@ describe('a request that changes while its job runs', () => {
         if (!askedAgain) {
           askedAgain = true;
           board.cancelApply(setupId, HARNESS_AT);
-          board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION }, HARNESS_AT);
+          board.requestApply(setupId, { draftRevision: board.pipelineSetupDraft()?.revision ?? 0, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION }, HARNESS_AT);
         }
         return false;
       },

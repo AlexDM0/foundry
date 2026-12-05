@@ -118,7 +118,6 @@ import {
   type DeliversEntry,
   type Hook,
   type HookId,
-  type Pipeline,
   type PipelineAgent,
   type PipelineApproval,
   type PipelineBilling,
@@ -139,10 +138,7 @@ import type {
   ApplyMainReading,
   ApplyRefusal,
   ApplyRequesting,
-  ConstitutionEdit,
-  ConstitutionSetting,
-  ConstitutionSourcesReading,
-  DraftEditRequest,
+  BillingKeyReadingOf,
   OfferedBillingModesOf,
   PipelineCheckEnding,
   PipelineCheckStart,
@@ -153,9 +149,9 @@ import type {
   ResearchFindingRecording,
   SetupQuestionAsking,
   SetupQuestionReply,
+  SetupContinueHold,
   SetupQuestionStep,
-  SnapshotRefusal,
-  StoredConstitutionSources
+  SnapshotRefusal
 } from './@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording, PlaybookObservations } from './@types/PlaybookStep.ts';
 import type { DisplayState, Task, TaskStatus }                       from './@types/Task.ts';
@@ -200,7 +196,7 @@ import {
 } from './ApprovalSignOffs.ts';
 import { ArtifactSessions }                      from './ArtifactSessions.ts';
 import { BoardRecords, noStoredPipelineRecords } from './BoardRecords.ts';
-import { type BoardRefusalDetail }               from './BoardRefusal.ts';
+import { BoardRefusal, type BoardRefusalDetail } from './BoardRefusal.ts';
 import {
   CodeApprovalMoves,
   type AbandonedBringUp,
@@ -253,8 +249,6 @@ import {
 } from './PipelineDraftMoves.ts';
 import { PipelineSetupApplies }        from './PipelineSetupApplies.ts';
 import { PipelineSetupChecks }         from './PipelineSetupChecks.ts';
-import { PipelineSetupConstitutions }  from './PipelineSetupConstitutions.ts';
-import { PipelineSetupDraftEdits }     from './PipelineSetupDraftEdits.ts';
 import { PipelineSetupRecord }         from './PipelineSetupRecord.ts';
 import { PipelineSetups }              from './PipelineSetups.ts';
 import { PlaybookMoves }               from './PlaybookMoves.ts';
@@ -304,8 +298,6 @@ export interface BoardInput {
   pipelineSetup?:                PipelineSetupReading;
   /** `gate-profiles.json` as read; absent reads as no run. */
   gateProfiles?:                 GateProfilesReading;
-  /** `constitution-sources.json` as read; absent reads as none stored. */
-  constitutionSources?:          ConstitutionSourcesReading;
   /** The main checkout holds the board's constitution at the tracker's folder; absent reads as not. */
   constitutionInCheckout?:       boolean;
   /** The tickets' session records, one for each ticket whose documents are opened; absent reads as none. */
@@ -366,9 +358,6 @@ export class Board {
 
   private readonly pipelineSetups: PipelineSetups;
 
-  private readonly setupConstitutions: PipelineSetupConstitutions;
-
-  private readonly setupDraftEdits: PipelineSetupDraftEdits;
 
   private readonly setupChecks: PipelineSetupChecks;
 
@@ -423,7 +412,7 @@ export class Board {
 
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
-      input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
+      input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' },
       input.artifactSessionRecords ?? [], input.unreadableArtifactSessionIds ?? [], input.pipelineRecords ?? noStoredPipelineRecords());
     this.records.ticketRecordReadings = input.ticketRecordReadings ?? new Map();
     this.constitutionInCheckout = input.constitutionInCheckout ?? false;
@@ -474,20 +463,20 @@ export class Board {
     this.draftRules         = new Drafts(this.records);
     this.draftContents      = new DraftContents(this.records, this.draftRules);
     this.setupRecord        = new PipelineSetupRecord(this.records);
-    this.gateProfiles       = new GateProfiles(this.records, this.setupRecord, () => this.pipelineDraftMoves.appliedVersion());
+    this.gateProfiles       = new GateProfiles(this.records, this.pipelineDraftMoves);
     this.jobRules           = new Jobs(this.records, this.ticketDocumentRules, this.hookPointMoves);
     this.mergeQueueMarks    = new MergeQueueMarks(this.records, this.hookPointMoves);
     this.decisionRules      = new Decisions(this.records);
     this.codeApprovalMoves  = new CodeApprovalMoves(this.records, this.jobRules, this.hookPointMoves, this.approvalSignOffs, this.ticketCommits);
     this.airlockClaims      = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks, this.codeApprovalMoves);
     this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
-    this.setupConstitutions = new PipelineSetupConstitutions(this.records, this.setupRecord);
-    this.setupDraftEdits    = new PipelineSetupDraftEdits(this.records, this.setupRecord);
-    this.setupChecks        = new PipelineSetupChecks(this.records, this.setupRecord);
+    this.setupChecks        = new PipelineSetupChecks(this.records, this.setupRecord, this.pipelineDraftMoves);
     this.incidentRules      = new Incidents(this.records, this.decisionRules);
     this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketDocumentRules);
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
-    this.setupApplies       = new PipelineSetupApplies(this.records, this.setupRecord, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls);
+    this.setupApplies       = new PipelineSetupApplies(
+      this.records, this.setupRecord, this.pipelineDraftMoves, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls,
+    );
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves, this.hookPointMoves);
     this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.codeApprovalMoves, this.hookPointMoves);
     this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules);
@@ -1078,11 +1067,9 @@ export class Board {
     return this.pipelineSetups.setAgent(agent, billing, offeredBillingModesOf, at);
   }
 
-  /** The tools whose folders an agent's search path holds, in an open update's draft too; `null` follows the pipeline's programs again. */
+  /** The tools whose folders an agent's search path holds; `null` follows the pipeline's programs again. */
   setTools(tools: readonly PipelineTool[] | null, at: string): PipelineChanged {
-    const changed = this.trackerChanges.setTools(tools, at);
-    this.pipelineSetups.followToolsChange(tools);
-    return changed;
+    return this.trackerChanges.setTools(tools, at);
   }
 
   /** The agent named in the board settings, else in the open setup record; `null` when neither names one. */
@@ -1227,7 +1214,7 @@ export class Board {
     return this.draftContents.dropDraftItem(draftId, itemId, at);
   }
 
-  /** Refuses `setup-in-progress` beside an open record, and `no-pipeline-to-update` for an update or advise with no stored pipeline. */
+  /** Refuses `setup-in-progress` beside an open record, and `pipeline-draft-open` beside an edit draft with changes. */
   openSetup(opening: PipelineSetupOpening, at: string): PipelineSetupChanged {
     return this.pipelineSetups.openSetup(opening, at);
   }
@@ -1241,8 +1228,19 @@ export class Board {
     return this.pipelineSetups.setSetupAgent(setupId, agent, offeredBillingModesOf, at);
   }
 
-  continueSetupStep(setupId: string, step: PipelineSetupStep, at: string): PipelineSetupChanged {
-    return this.pipelineSetups.continueSetupStep(setupId, step, at);
+  /** Refused `setup-continue-held` while the step's hold stands; `billingKeyReadingOf` reads the billing's API key, which the Board cannot. */
+  continueSetupStep(setupId: string, step: PipelineSetupStep, billingKeyReadingOf: BillingKeyReadingOf, at: string): PipelineSetupChanged {
+    return this.pipelineSetups.continueSetupStep(setupId, step, billingKeyReadingOf, at);
+  }
+
+  /** What holds back the step's Continue now, `null` when nothing does: what a client shows before a press. */
+  setupContinueHoldOf(setup: Readonly<PipelineSetup>, step: PipelineSetupStep, billingKeyReadingOf: BillingKeyReadingOf): SetupContinueHold | null {
+    return this.pipelineSetups.continueHoldOf(setup, step, billingKeyReadingOf);
+  }
+
+  /** "Back" or a finished step's link: the step shown from now on, on any client. */
+  openSetupStep(setupId: string, step: PipelineSetupStep, at: string): PipelineSetupChanged {
+    return this.pipelineSetups.openSetupStep(setupId, step, at);
   }
 
   suggestSetupStepReady(setupId: string, step: SetupQuestionStep, at: string): PipelineSetupChanged {
@@ -1279,36 +1277,6 @@ export class Board {
 
   answerSetupQuestion(setupId: string, questionId: string, reply: SetupQuestionReply, at: string): PipelineSetupChanged {
     return this.pipelineSetups.answerSetupQuestion(setupId, questionId, reply, at);
-  }
-
-  setConstitution(setupId: string, setting: ConstitutionSetting, at: string): PipelineSetupChanged {
-    return this.setupConstitutions.setConstitution(setupId, setting, at);
-  }
-
-  editConstitution(setupId: string, edit: ConstitutionEdit, at: string): PipelineSetupChanged {
-    return this.setupConstitutions.editConstitution(setupId, edit, at);
-  }
-
-  /** The draft the edits would leave, with nothing stored; refused as `editDraft` refuses them. */
-  draftAfterEdits(setupId: string, request: DraftEditRequest): Pipeline {
-    return this.setupDraftEdits.draftAfterEdits(setupId, request);
-  }
-
-  editDraft(setupId: string, request: DraftEditRequest, at: string): PipelineSetupChanged {
-    return this.setupDraftEdits.editDraft(setupId, request, at);
-  }
-
-  /** The draft the Undo would leave, with nothing stored; refused as `undoDraftEdit` refuses it. */
-  draftAfterUndo(setupId: string, editId: string): Pipeline {
-    return this.setupDraftEdits.draftAfterUndo(setupId, editId);
-  }
-
-  undoDraftEdit(setupId: string, editId: string, at: string): PipelineSetupChanged {
-    return this.setupDraftEdits.undoDraftEdit(setupId, editId, at);
-  }
-
-  discardDraft(setupId: string, at: string): PipelineSetupChanged {
-    return this.setupDraftEdits.discardDraft(setupId, at);
   }
 
   startOverSetup(setupId: string, at: string): PipelineSetupStartedOver {
@@ -1403,9 +1371,9 @@ export class Board {
     return this.setupApplies.refuseApply(setupId, refusal, at);
   }
 
-  /** Whether stage 2 would refuse `pipeline-moved`: the stored pipeline is neither the record's base nor its draft as applied. */
-  storedPipelineMovedSince(setupId: string, reading: ApplyMainReading): boolean {
-    return this.setupApplies.storedPipelineMovedSince(setupId, reading);
+  /** Whether stage 2 would refuse `pipeline-moved`: a version stands that is not this setup's own Apply of its draft. */
+  storedPipelineMovedSince(setupId: string): boolean {
+    return this.setupApplies.storedPipelineMovedSince(setupId);
   }
 
   /** Clears the record's Apply request, which leaves it editable at the design step; refused `no-apply-pending` with none. */
@@ -1413,21 +1381,13 @@ export class Board {
     return this.setupApplies.cancelApply(setupId, at);
   }
 
-  storedConstitutionSources(): Readonly<StoredConstitutionSources> | null {
-    return this.setupApplies.storedConstitutionSources();
-  }
-
   /**
    * Whether the board may have its own constitution: an Apply committed one, or the main checkout shows one, as a pull or a clone brings it.
    * A launch then reads it from the main line, and the installed default only where the main line holds none.
    */
   constitutionIsTracked(): boolean {
-    const appliedOne = this.setupApplies.constitutionSourcesWrite().write === 'sources' || this.records.constitutionSourcesReading.verdict !== 'absent';
+    const appliedOne = [...this.records.storedLogRecords, ...this.records.loggedRecords].some((record) => record.kind === 'pipeline-applied');
     return appliedOne || this.constitutionInCheckout;
-  }
-
-  constitutionSourcesWrite(): { write: 'sources'; sources: StoredConstitutionSources } | { write: 'unchanged' } {
-    return this.setupApplies.constitutionSourcesWrite();
   }
 
   /** Abandoning a ticket hands its unstarted findings to User's review in the same hold. */
@@ -1865,9 +1825,17 @@ export class Board {
     return this.pipelineDraftMoves.draftAfterEdits(request, problemOf, at);
   }
 
-  /** Opens the draft on the applied version when none is open; refuses a stale revision, an unknown row and a definition forge cannot run. */
+  /**
+   * Opens the draft on the applied version when none is open; refuses a stale revision, an unknown row and a definition forge cannot run.
+   * During a setup it edits the setup's draft: User's change of the constitution or the pipeline is a change of that step, and the agent's
+   * takes back its word on it.
+   */
   editPipelineDraft(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftChanged {
-    return this.pipelineDraftMoves.editDraft(request, problemOf, at);
+    const changed = this.pipelineDraftMoves.editDraft(request, problemOf, at);
+    if (changed.draft?.purpose !== 'setup' || request.edits.length === 0) return changed;
+    const writesTheConstitutionOnly = request.edits.every((edit) => edit.kind === 'write-board-document' && edit.document.kind === 'constitution');
+    const step = writesTheConstitutionOnly ? 'constitution' : 'pipeline';
+    return { ...changed, logged: [...changed.logged, ...this.pipelineSetups.recordSetupDraftChange(request.by, step, at)] };
   }
 
   /** Drops the draft and its changes; refuses `no-pipeline-draft` while none is open. */
@@ -2032,6 +2000,16 @@ export class Board {
     return this.setupRecord.openSetupRecord();
   }
 
+  /** The setup's draft, the one draft of purpose `setup`; `null` while none is open or the draft cannot be read. */
+  pipelineSetupDraft(): Readonly<PipelineDraftRecord> | null {
+    try {
+      return this.pipelineDraftMoves.setupDraft();
+    } catch (refusal) {
+      if (refusal instanceof BoardRefusal) return null;
+      throw refusal;
+    }
+  }
+
   openSetupOf(setupId: string): Readonly<PipelineSetup> {
     return this.setupRecord.openSetupOf(setupId);
   }
@@ -2040,8 +2018,8 @@ export class Board {
     return this.pipelineSetups.requireResumableSetup(setupId);
   }
 
-  gateToProfileOf(setupId: string | null, gateName: string): GateToProfile {
-    return this.gateProfiles.gateToProfileOf(setupId, gateName);
+  gateToProfileOf(fromDraft: boolean, gateName: string): GateToProfile {
+    return this.gateProfiles.gateToProfileOf(fromDraft, gateName);
   }
 
   pipelineSetupWrite(): { write: 'record'; setup: PipelineSetup } | { write: 'removed' } | { write: 'unchanged' } {

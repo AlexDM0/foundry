@@ -38,7 +38,7 @@ interface Scene {
 function sceneOf(reading: TicketRecordReading = { verdict: 'read', record: { formatVersion: 1, ticketNumber: TICKET_ID, entries: [] } }): Scene {
   const progress = emptyProgressFor({ project: 'Example Agency shop', startedAt: AT, trackerId: 'example-tracker' });
   const records = new BoardRecords(progress, [ticketFixture({ id: TICKET_ID, status: 'in-progress' })], [], [], createLogger(() => undefined), [],
-    { verdict: 'absent' }, { verdict: 'absent' }, { verdict: 'absent' }, []);
+    { verdict: 'absent' }, { verdict: 'absent' }, []);
   records.ticketRecordReadings = new Map([[TICKET_ID, reading]]);
   const artifactMoves = new TicketArtifactMoves(records, () => {
     throw new Error('the commit entries read no hook point');

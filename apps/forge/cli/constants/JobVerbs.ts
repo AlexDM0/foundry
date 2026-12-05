@@ -30,8 +30,14 @@ export const READ_ONLY_VERBS_UNDER_A_JOB: readonly string[] = [
   'pipeline versions',
 ];
 
-/** Verbs that build a kind whose own verb is named above: `job wind-down` is a `job-stop` of mode `wind-down`. */
-export const OTHER_VERBS_OF_CONTROL_KIND: Readonly<Partial<Record<ControlCommandKind, readonly string[]>>> = { 'job-stop': ['job wind-down'], };
+/**
+ * Verbs that build a kind whose own verb is named below: `job wind-down` is a `job-stop` of mode `wind-down`, `pipeline open` a
+ * `pipeline-setup-step` of move `open`.
+ */
+export const OTHER_VERBS_OF_CONTROL_KIND: Readonly<Partial<Record<ControlCommandKind, readonly string[]>>> = {
+  'job-stop':            ['job wind-down'],
+  'pipeline-setup-step': ['pipeline open'],
+};
 
 /**
  * Kinds only User sends: a client holding the token, or the verb outside a job. Under a job the verb is refused
@@ -104,13 +110,15 @@ export const BY_HAND_COMMAND_KINDS = Object.freeze(Object.keys(BY_HAND_VERB_OF_C
 
 /**
  * Kinds only a client sends, which no verb builds: User's moves on a ticket's documents and on any markdown file's edit session, a dialog's
- * check of a draft edit, and the update record's draft, whose verbs the one draft took over. Never relayed from a job.
+ * check of a draft edit, and the retired kinds of the update record and of the setup record's own draft, whose verbs the one draft took
+ * over. Never relayed from a job.
  */
 export const CLIENT_ONLY_CONTROL_KINDS = [
   'pipeline-edit-check',
   'pipeline-dialog-leave',
   'pipeline-dialog-drop',
   'pipeline-update-start',
+  'pipeline-constitution-edit',
   'pipeline-draft-edit',
   'pipeline-draft-undo',
   'pipeline-draft-discard',
@@ -206,7 +214,6 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'pipeline-setup-start-over':     'pipeline start-over',
   'pipeline-setup-resume':         'pipeline resume',
   'pipeline-setup-answer':         'pipeline answer',
-  'pipeline-constitution-edit':    'pipeline constitution',
   'gate-profile-start':            'pipeline profile',
   'gate-profile-stop':             'pipeline profile-stop',
   'pipeline-apply':                'pipeline apply',

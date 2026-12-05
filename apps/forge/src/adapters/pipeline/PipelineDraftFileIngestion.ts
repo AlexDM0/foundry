@@ -24,6 +24,7 @@ import {
   type PipelineDraftPurpose,
   type PipelineDraftRecord,
   type PipelineUpdateRequest,
+  type DefinitionRowReference,
   type RowReference,
   STEP_KEYS
 } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -58,7 +59,8 @@ const CHANGE_KEYS = ['changeNumber', 'by', 'through', 'editKinds', 'rows', 'at']
 
 const PURPOSES: readonly PipelineDraftPurpose[] = ['edit', 'setup'];
 const AUTHORS: readonly DraftAuthor[] = ['user', 'pipeline-agent'];
-const ROW_KINDS: readonly RowReference['kind'][] = ['step', 'hook', 'gate', 'prepare-step', 'phase'];
+const DEFINITION_ROW_KINDS: readonly DefinitionRowReference['kind'][] = ['step', 'hook', 'gate', 'prepare-step', 'phase'];
+const ROW_KINDS: readonly RowReference['kind'][] = [...DEFINITION_ROW_KINDS, 'board-document'];
 const PHASES_WITH_A_SWITCH: readonly PhaseWithASwitch[] = ['ticket', 'review', 'merge'];
 const GATE_STEP_KEYS = ['build-gates', 'review-gates', 'airlock-merge'] as const;
 const BOARD_DOCUMENT_CHANGE_KEYS = ['document', 'change', 'mainBlobWhenStarted'] as const satisfies readonly (keyof BoardDocumentChange)[];
@@ -88,6 +90,17 @@ function identifierOf(value: unknown, field: string, counter: 'hooks' | 'gates' 
 function rowReferenceOf(value: unknown, field: string): MappedField<RowReference> {
   if (!JsonRecordUtil.valueIsAPlainObject(value)) return { problem: { code: 'not-an-object', field } };
   const kind = PipelineRecordFileUtil.wordOf(value['kind'], `${field}.kind`, ROW_KINDS);
+  if ('problem' in kind) return kind;
+  if (kind.value !== 'board-document') return definitionRowReferenceOf(value, field);
+  const record = closedRecordOf(value, field, ['kind', 'document']);
+  if ('problem' in record) return record;
+  const document = boardDocumentOf(record.value['document'], `${field}.document`);
+  return 'problem' in document ? document : { value: { kind: 'board-document', document: document.value } };
+}
+
+function definitionRowReferenceOf(value: unknown, field: string): MappedField<DefinitionRowReference> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return { problem: { code: 'not-an-object', field } };
+  const kind = PipelineRecordFileUtil.wordOf(value['kind'], `${field}.kind`, DEFINITION_ROW_KINDS);
   if ('problem' in kind) return kind;
   switch (kind.value) {
     case 'step': {
@@ -203,7 +216,7 @@ function leftDialogOriginOf(value: unknown, field: string): MappedField<LeftDial
     case 'row': {
       const record = closedRecordOf(value, field, ['kind', 'row']);
       if ('problem' in record) return record;
-      const row = rowReferenceOf(record.value['row'], `${field}.row`);
+      const row = definitionRowReferenceOf(record.value['row'], `${field}.row`);
       return 'problem' in row ? row : { value: { kind: 'row', row: row.value } };
     }
     case 'add-a-hook': {

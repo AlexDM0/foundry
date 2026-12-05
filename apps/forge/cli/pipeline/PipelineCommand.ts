@@ -1,5 +1,5 @@
 /**
- * `pipeline setup|billing|agent|continue|start-over|resume|answer|constitution|check|apply|apply-cancel`: User's verbs of the pipeline setup
+ * `pipeline setup|billing|agent|continue|open|start-over|resume|answer|check|apply|apply-cancel`: User's verbs of the pipeline setup
  * record; `pipeline versions|edit|update|discard|rollback`: User's verbs of the pipeline's one draft and its versions; `pipeline
  * profile|profile-stop`: User's gate profiles; `pipeline finding|ask|draft-constitution|propose|ready`: the pipeline agent's, relayed under its job.
  */
@@ -12,8 +12,7 @@ import { cancelPipelineApply }                       from './PipelineApplyCancel
 import { askPipelineQuestion }                       from './PipelineAsk.ts';
 import { setPipelineBilling }                        from './PipelineBilling.ts';
 import { checkPipelineDraft }                        from './PipelineCheck.ts';
-import { editPipelineConstitution }                  from './PipelineConstitution.ts';
-import { continuePipelineStep }                      from './PipelineContinue.ts';
+import { continuePipelineStep, openPipelineStep }    from './PipelineContinue.ts';
 import { discardPipelineDraft }                      from './PipelineDiscard.ts';
 import { draftPipelineConstitution }                 from './PipelineDraftConstitution.ts';
 import { editPipelineDraft }                         from './PipelineEdit.ts';
@@ -38,10 +37,10 @@ const SUBCOMMANDS: Readonly<Record<PipelineSubcommand, CommandHandler>> = {
   'billing':            setPipelineBilling,
   'agent':              setPipelineAgent,
   'continue':           continuePipelineStep,
+  'open':               openPipelineStep,
   'start-over':         startPipelineSetupOver,
   'resume':             resumePipelineSetup,
   'answer':             answerPipelineQuestion,
-  'constitution':       editPipelineConstitution,
   'versions':           listPipelineVersions,
   'edit':               editPipelineDraft,
   'update':             updatePipeline,

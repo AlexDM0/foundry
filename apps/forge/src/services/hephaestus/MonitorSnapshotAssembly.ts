@@ -164,6 +164,7 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'pipeline-setup-opened':            'forge',
   'pipeline-setup-billing-set':       null,
   'pipeline-setup-step-moved':        'forge',
+  'pipeline-setup-step-opened':       null,
   'pipeline-step-ready-suggested':    'needs-user',
   'pipeline-setup-resumed':           'forge',
   'pipeline-snapshot-touched':        'forge',
