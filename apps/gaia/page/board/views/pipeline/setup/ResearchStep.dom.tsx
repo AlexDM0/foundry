@@ -1,6 +1,7 @@
 /**
- * Research against fake controls: the layers with their counts and summaries, a finding's verdict and needs, "Not right" handing the finding
- * to the composer, "Rechecking" until forge records the finding again, and the agent still reading, before and after its first finding.
+ * Research in the setup's frame against fake controls: the layers with their counts and summaries, a finding's verdict and needs, "Not right"
+ * handing the finding to the panel's composer, "Rechecking" once that message is sent and until forge records the finding again, a question's
+ * subject opening its finding, and the agent still reading, before and after its first finding.
  */
 import {
   act,
@@ -116,6 +117,18 @@ describe('"Not right"', () => {
     expect(screen.queryByText('About browser-tests')).toBeNull();
   });
 
+  test('the message sent with its chip names the finding, and the finding shows "Rechecking" from then on', async () => {
+    const controls = renderResearch();
+    await clickSettled(screen.getByRole('button', { name: 'Tell the agent the browser-tests finding is not right' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message the pipeline agent' }), { target: { value: 'It also needs Redis.' } });
+    await clickSettled(screen.getByRole('button', { name: 'Send' }));
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'job-message', jobId: 'J4', text: 'About browser-tests: It also needs Redis.', pictures: [], incidentId: null
+    }]);
+    expect(screen.queryByText('About browser-tests')).toBeNull();
+    expect(within(screen.getByRole('listitem', { name: 'browser-tests' })).getByText('Rechecking')).toBeDefined();
+  });
+
   test('a correction sent shows "Rechecking" until forge records the finding again', () => {
     const findingsOf = (board: BoardDocument) => setupOf(board).record.findings;
     const firstBoard = pipelineBoardStateOf('A1');
@@ -152,6 +165,22 @@ describe('"Not right"', () => {
   });
 });
 
+describe('a question about a finding', () => {
+  test('names the finding, and its link opens the finding\'s layer with the row ringed', async () => {
+    const board = pipelineBoardStateOf('A1');
+    const setup = setupOf(board);
+    const [question] = setup.record.questions;
+    if (question === undefined) throw new Error('the fixture A1 has a question');
+    const aboutSpecs = { ...question, subject: { kind: 'finding', reference: 'F2' } } as const;
+    renderResearch(withPipelineFacts(board, { setup: { ...setup, record: { ...setup.record, questions: [aboutSpecs] } } }));
+    const conventions = screen.getByRole('region', { name: 'What the agent found' }).querySelector<HTMLDetailsElement>('details[data-topic="conventions"]');
+    expect(conventions?.open).toBe(false);
+    await clickSettled(screen.getByRole('button', { name: 'Specs' }));
+    expect(conventions?.open).toBe(true);
+    expect(screen.getByRole('listitem', { name: 'Specs' }).getAttribute('data-ring')).toBe('selected');
+  });
+});
+
 describe('while the agent still reads', () => {
   test('shows the layers found so far, then "Still reading", and Continue waits', () => {
     renderResearch(readingBoard());
@@ -178,9 +207,13 @@ describe('the actions', () => {
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/constitution');
   });
 
-  test('the footer leads Back to billing', () => {
-    renderResearch();
-    const footer = screen.getByRole('region', { name: 'Research actions' });
-    expect(within(footer).getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/billing');
+  test('the footer leads Back to billing, telling forge the step shown', async () => {
+    const controls = renderResearch();
+    const footer = screen.getByRole('region', { name: 'Setup actions' });
+    await clickSettled(within(footer).getByRole('button', { name: 'Back' }));
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'billing', move: 'open'
+    }]);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/billing');
   });
 });

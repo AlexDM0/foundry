@@ -9,6 +9,7 @@ import type { BoardArtifactAgentDocument, BoardArtifactReferenceDocument } from 
 import type { BoardDocumentAgentWrites }                                   from '../../../@types/board/BoardVocabulary.ts';
 import type { BoardTranscriptEntryDocument }                               from '../../../@types/board/ConversationDocument.ts';
 import { ChatThreadModelUtil }                                             from '../../conversation/ChatThreadModel.ts';
+import { DocumentCommentUtil, type DocumentComment }                       from '../../utils/DocumentCommentUtil.ts';
 import { JobStateUtil }                                                    from '../../utils/JobStateUtil.ts';
 import { LineChangesUtil, type LineChange }                                from '../../utils/LineChangesUtil.ts';
 
@@ -29,13 +30,6 @@ export interface DocumentAgentHeadText {
 }
 
 export type CommentState = 'waiting' | 'answering' | 'applied';
-
-/** A comment User sent: what it quotes, on which line, and what it says. */
-export interface DocumentComment {
-  readonly line:  number;
-  readonly quote: string;
-  readonly text:  string;
-}
 
 export type ConversationItem =
   | { readonly kind: 'agent'; readonly key: string; readonly prose: string }
@@ -59,8 +53,6 @@ const HEAD_TEXTS: Readonly<Record<Exclude<DocumentAgentHead, 'idle'>, DocumentAg
   'stopped':        { text: 'Stopped', look: 'failed' },
   'failed':         { text: 'Failed', look: 'failed' },
 };
-
-const COMMENT_PATTERN = /^Comment on line (\d+): "([^\n]*)"\n\n([\s\S]*)$/u;
 
 const MARKDOWN_LINK_PATTERN = /!?\[([^\]]*)\]\([^)]*\)/gu;
 
@@ -127,17 +119,6 @@ function proposalCommandOf(move: 'apply' | 'discard'): BoardCommandDocument {
   return { ...COMMAND_VERSION, kind: 'pipeline-document-agent-proposal', move };
 }
 
-/** A comment travels as a message that names its line and quotes its text, so the agent and the transcript both read it. */
-function commentMessageOf(comment: DocumentComment): string {
-  return `Comment on line ${String(comment.line)}: "${comment.quote}"\n\n${comment.text}`;
-}
-
-function commentOf(messageText: string): DocumentComment | null {
-  const match = COMMENT_PATTERN.exec(messageText);
-  if (match === null) return null;
-  return { line: Number(match[1]), quote: match[2] ?? '', text: match[3] ?? '' };
-}
-
 /**
  * Waiting until the agent says anything after it; answering while the agent's newest turn works on it or holds its proposal; applied once
  * the agent's turn after it ended.
@@ -150,11 +131,11 @@ function commentStateOf(agentTurnsAfter: number, isNewestComment: boolean, agent
 function conversationOf(entries: readonly BoardTranscriptEntryDocument[], head: DocumentAgentHead): ConversationItem[] {
   const items = ChatThreadModelUtil.threadItemsOf(entries, []);
   const agentIsAtWork = head === 'working' || head === 'proposal-ready';
-  const commentPositions = items.flatMap((item, i) => (item.kind === 'user-message' && commentOf(item.text) !== null ? [i] : []));
+  const commentPositions = items.flatMap((item, i) => (item.kind === 'user-message' && DocumentCommentUtil.commentOf(item.text) !== null ? [i] : []));
   return items.flatMap((item, i): ConversationItem[] => {
     if (item.kind === 'agent-turn') return item.prose === '' ? [] : [{ kind: 'agent', key: item.key, prose: item.prose }];
     if (item.kind !== 'user-message') return [];
-    const comment = commentOf(item.text);
+    const comment = DocumentCommentUtil.commentOf(item.text);
     if (comment === null) return [{ kind: 'user', key: item.key, text: item.text }];
     const agentTurnsAfter = items.slice(i + 1).filter((later) => later.kind === 'agent-turn').length;
     const number = commentPositions.indexOf(i) + 1;
@@ -220,8 +201,6 @@ export const DocumentAgentPanelModel = Object.freeze({
   messageCommandOf,
   writesCommandOf,
   proposalCommandOf,
-  commentMessageOf,
-  commentOf,
   conversationOf,
   commentsOf,
   commentMarkOf,

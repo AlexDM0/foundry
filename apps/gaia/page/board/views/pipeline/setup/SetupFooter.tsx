@@ -1,6 +1,7 @@
 /**
  * The setup frame's footer: "Back" to the step before (none on Billing), "Draft saved", and the one primary with the words of what holds it
- * back. "Back" and Continue each send their move and then show the step it opened; Apply hands its own primary.
+ * back. "Back" and Continue each send their move and then show the step it opened; Apply hands its own primary, and the Pipeline step a
+ * notice of an edit forge refused.
  */
 import type { ReactNode } from 'react';
 
@@ -22,10 +23,16 @@ export interface SetupFooterProps {
   readonly stepContinue?:    SetupStepContinue | null;
   /** The step's own primary in place of Continue, as Apply's "Apply pipeline". */
   readonly primary?:         ReactNode;
+  /** The step holds "Back" for its own reason beside an Apply under way. */
+  readonly backIsHeld?:      boolean;
+  /** Whether the step's draft stands saved; the Pipeline step says nothing before its draft is read. */
+  readonly draftIsSaved?:    boolean;
+  /** A line before the hold's words, as forge's sentence of an edit it refused. */
+  readonly notice?:          ReactNode;
 }
 
 export function SetupFooter({
-  setup, shownStep, agentDisplayName, stepContinue = null, primary
+  setup, shownStep, agentDisplayName, stepContinue = null, primary, backIsHeld = false, draftIsSaved = true, notice = null
 }: SetupFooterProps) {
   const navigateTo = useBoardNavigation();
   const back = SetupFrameModel.backMoveOf(setup, shownStep);
@@ -39,15 +46,16 @@ export function SetupFooter({
           {back === null ? null : (
             <CommandButton
               label="Back"
-              command={SetupFrameModel.backIsHeld(setup) ? null : back.commands}
+              command={backIsHeld || SetupFrameModel.backIsHeld(setup) ? null : back.commands}
               onApplied={() => navigateTo(back.route)}
             />
           )}
-          <span role="status"><Text muted>{DRAFT_SAVED_TEXT}</Text></span>
+          {draftIsSaved ? <span role="status"><Text muted>{DRAFT_SAVED_TEXT}</Text></span> : null}
         </>
       )}
       end={ownPrimary ?? (continuePrimary === null ? null : (
         <>
+          {notice}
           {continuePrimary.holdText === null ? null : <Text muted>{continuePrimary.holdText}</Text>}
           <CommandButton
             label={continuePrimary.label}

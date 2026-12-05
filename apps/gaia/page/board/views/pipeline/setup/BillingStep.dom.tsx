@@ -1,6 +1,7 @@
 /**
- * Billing against fake controls: the agent found with "Change", the ways it bills saved as they are chosen, Continue saving the shown choice
- * while the record holds none, and each state Billing shows in place from forge's hold: no agent program, the key not set, an invalid cap.
+ * Billing in the setup's frame against fake controls: the agent found with "Change", the ways it bills saved as they are chosen, the frame's
+ * Continue saving the shown choice while the record holds another, also on a Billing opened again, and each state Billing shows in place
+ * from forge's hold, its words beside Continue: no agent program, the key not set, an invalid cap.
  */
 import {
   cleanup,
@@ -132,6 +133,7 @@ describe('Billing in place', () => {
     expect((screen.getByLabelText('Subscription') as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByLabelText('API key') as HTMLInputElement).disabled).toBe(true);
     expect(continueButton().disabled).toBe(true);
+    expect(screen.getByText('Install Example Agent to continue')).toBeDefined();
   });
 
   test('with the API key chosen and not set, "Not set" stands beside its variable with what to do', () => {
@@ -142,6 +144,7 @@ describe('Billing in place', () => {
     expect(screen.getByText('Not set')).toBeDefined();
     expect(screen.getByText(`Hephaestus's environment has no ${EXAMPLE_AGENT_KEY_VARIABLE_NAME}. Set it and restart Hephaestus.`)).toBeDefined();
     expect(continueButton().disabled).toBe(true);
+    expect(screen.getByText('Set the API key to continue')).toBeDefined();
   });
 
   test('a key that is set shows no "Not set"', () => {
@@ -157,6 +160,7 @@ describe('Billing in place', () => {
     const refusal = screen.getByText('Enter an amount above 0, such as 5 or 2.50.');
     expect(cap.getAttribute('aria-describedby')).toBe(refusal.id);
     expect(continueButton().disabled).toBe(true);
+    expect(screen.getByText('Fix the cap to continue')).toBeDefined();
   });
 
   test('a cap typed that is no number is invalid at once and is not sent', async () => {
@@ -167,28 +171,34 @@ describe('Billing in place', () => {
     await clickSettled(cap);
     expect(cap.getAttribute('aria-invalid')).toBe('true');
     expect(controls.sent).toEqual([]);
+    expect(continueButton().disabled).toBe(true);
   });
 });
 
-describe('Billing reopened past billing', () => {
-  test('offers the way back to the current step in place of a Continue', () => {
-    renderBilling(pipelineBoardStateOf('A0b-running'));
-    expect(screen.queryByRole('button', { name: 'Continue to research' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back to pipeline design' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/pipeline');
+describe('Billing opened again past billing', () => {
+  const reopened = (): BoardDocument => boardWithSetup('A0b-running', {}, { shownStep: 'billing' });
+
+  test('has no "Back", and its Continue opens the research with nothing held', async () => {
+    const controls = renderBilling(reopened());
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await clickSettled(continueButton());
+    expect(controls.sent).toEqual([CONTINUE]);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/research');
   });
 
   test('a billing change is saved to the record as it is chosen', async () => {
-    const controls = renderBilling(pipelineBoardStateOf('A0b-running'));
+    const controls = renderBilling(reopened());
     await clickSettled(screen.getByLabelText('API key'));
     expect(controls.sent).toEqual([{
       ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'api', maximumBudgetDollars: null }
     }]);
   });
 
-  test('the pipeline agent\'s panel introduces Flint before the agent starts', () => {
+  test('the pipeline agent\'s panel says it starts when Billing continues, its composer closed', () => {
     renderBilling(pipelineBoardStateOf('A0b-at-billing'));
     const panel = screen.getByRole('complementary', { name: 'Pipeline agent' });
     expect(within(panel).getByText('Not started')).toBeDefined();
-    expect(within(panel).getByRole('heading', { name: 'Meet Flint' })).toBeDefined();
+    expect(within(panel).getByText('It starts when you continue.')).toBeDefined();
+    expect((within(panel).getByRole('textbox', { name: 'Message the pipeline agent' }) as HTMLTextAreaElement).disabled).toBe(true);
   });
 });

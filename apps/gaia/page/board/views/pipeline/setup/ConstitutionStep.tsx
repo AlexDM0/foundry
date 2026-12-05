@@ -1,88 +1,58 @@
 /**
- * The constitution step: its question over the editor of the draft's `forge/constitution.md`, with no sources and no readers, beside the
- * pipeline agent's panel. The board's shell hands the editor in, since the editor is the documents view's; the setup's frame takes the
- * step's place once it routes the five steps.
+ * Constitution in the setup's frame: the editor of the draft's `forge/constitution.md`, with no sources and no readers, beside the pipeline
+ * agent's panel. The board's shell hands the editor in, since the editor is the documents view's; a selection in it becomes the composer's
+ * comment on that line.
  */
-import type { ReactNode }                  from 'react';
-import type { BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import {
-  ActionBar,
-  Button,
-  Text,
-  View
-} from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { TranscriptFollower }                      from '../../../@types/BoardServices.ts';
-import { type BoardClock, useTickingNow }               from '../../../shared/BoardClock.ts';
-import { CommandButton }                                from '../../../shared/commands/CommandButton.tsx';
-import { useBoardHrefOf, useBoardNavigation }           from '../../../shared/routing/BoardRouteLinks.ts';
-import { TimeUtil }                                     from '../../../utils/TimeUtil.ts';
-import { PipelinePage }                                 from '../PipelinePage.tsx';
-import { PipelinePanel }                                from '../PipelinePanel.tsx';
-import { PipelineViewModel, type PipelineViewFacts }    from '../PipelineViewModel.ts';
-import { AgentMeter }                                   from '../agent-panel/AgentMeter.tsx';
-import { AgentSessionModel }                            from '../agent-panel/AgentSessionModel.ts';
-import { PipelineAgentPanel }                           from '../agent-panel/PipelineAgentPanel.tsx';
-import { BillingStepModel }                             from './BillingStepModel.ts';
-import { CONSTITUTION_QUESTION, ConstitutionStepModel } from './ConstitutionStepModel.ts';
+import type { ReactNode } from 'react';
+
+import type { BoardPipelineSetupDocument }         from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { TranscriptFollower }                 from '../../../@types/BoardServices.ts';
+import { useTickingNow }                           from '../../../shared/BoardClock.ts';
+import { TimeUtil }                                from '../../../utils/TimeUtil.ts';
+import type { PipelineViewFacts }                  from '../PipelineViewModel.ts';
+import { SetupAgentPanel }                         from '../agent-panel/SetupAgentPanel.tsx';
+import { useSetupComposerChip }                    from '../agent-panel/SetupComposerChip.ts';
+import { ConstitutionStepModel }                   from './ConstitutionStepModel.ts';
+import { SetupFrame, type SetupFrameSurroundings } from './SetupFrame.tsx';
+
+/** What the editor of the setup's constitution is told: whether the agent still writes the first draft, and where a selection goes. */
+export interface SetupConstitutionEditorSurroundings {
+  readonly agentWrites:  boolean;
+  readonly onSelectText: (selection: { readonly line: number; readonly quote: string }) => void;
+}
+
+/** Draws the editor of the setup's constitution; the board's shell hands it in. */
+export type SetupConstitutionEditorSlot = (surroundings: SetupConstitutionEditorSurroundings) => ReactNode;
 
 export interface ConstitutionStepProps {
   readonly facts:            PipelineViewFacts;
   readonly setup:            BoardPipelineSetupDocument;
+  readonly frame:            SetupFrameSurroundings;
   readonly followTranscript: TranscriptFollower;
-  readonly clock:            BoardClock;
-  /** The editor of the setup's constitution, which the board's shell hands in; none draws only the question. */
-  readonly editor?:          ReactNode;
+  /** The editor of the setup's constitution; with none the step draws its question alone. */
+  readonly editor:           SetupConstitutionEditorSlot | null;
 }
 
 export function ConstitutionStep({
-  facts, setup, followTranscript, clock, editor = null
+  facts, setup, frame, followTranscript, editor
 }: ConstitutionStepProps) {
-  const hrefOf = useBoardHrefOf();
-  const navigateTo = useBoardNavigation();
-  const { record } = setup;
-  const agentState = ConstitutionStepModel.agentStateOf(setup, AgentSessionModel.setupSessionStateOf(setup, facts.jobs));
-  const now = useTickingNow(clock, false);
-  const main = (
-    <View gap="sixteen">
-      <Text typeRole="page" element="h2">{CONSTITUTION_QUESTION}</Text>
-      {editor}
-    </View>
-  );
+  const now = useTickingNow(frame.clock, false);
+  const { setChip } = useSetupComposerChip();
   const panel = (
-    <PipelinePanel
-      label="Pipeline agent"
-      title="Pipeline agent"
-      status={ConstitutionStepModel.panelStatusOf(agentState)}
-      headEnd={<AgentMeter meter={BillingStepModel.pipelineAgentMeterOf(record, facts)} />}
-    >
-      <PipelineAgentPanel
-        setup={setup}
-        step="constitution"
-        followTranscript={followTranscript}
-        todayCalendarDate={TimeUtil.calendarDateOf(now.getTime())}
-        composerPlaceholder="Message, or select text to comment"
-        jobs={facts.jobs}
-        showsAgentStrip
-      />
-    </PipelinePanel>
-  );
-  const footer = (
-    <ActionBar
-      label="Constitution actions"
-      start={<Text muted>Draft saved</Text>}
-      end={(
-        <>
-          <Button label="Back" href={hrefOf(PipelineViewModel.setupStepRouteOf('research'))} />
-          <CommandButton
-            label="Continue to pipeline"
-            command={ConstitutionStepModel.continueCommandOf(setup)}
-            primary
-            attention={ConstitutionStepModel.continueHasAttention(setup)}
-            onApplied={() => navigateTo(PipelineViewModel.setupStepRouteOf('pipeline'))}
-          />
-        </>
-      )}
+    <SetupAgentPanel
+      setup={setup}
+      step="constitution"
+      boardJobs={{ jobs: facts.jobs, endedJobs: facts.endedJobs }}
+      followTranscript={followTranscript}
+      todayCalendarDate={TimeUtil.calendarDateOf(now.getTime())}
     />
   );
-  return <PipelinePage main={main} panel={panel} footer={footer} />;
+  return (
+    <SetupFrame {...frame} setup={setup} step="constitution" panel={panel}>
+      {editor?.({
+        agentWrites:  ConstitutionStepModel.agentWrites(setup),
+        onSelectText: ({ line, quote }) => setChip({ kind: 'comment', line, quote }),
+      }) ?? null}
+    </SetupFrame>
+  );
 }

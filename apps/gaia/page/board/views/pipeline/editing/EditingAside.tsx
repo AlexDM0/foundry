@@ -18,7 +18,6 @@ import { ApplyChangesDialogModel }                             from '../apply/Ap
 import { ChangeList }                                          from '../apply/ChangeList.tsx';
 import { InFlightNote }                                        from '../apply/InFlightNote.tsx';
 import { BillingStepModel }                                    from '../setup/BillingStepModel.ts';
-import { DesignStepModel }                                     from '../setup/DesignStepModel.ts';
 import { PipelineEditingModel }                                from './PipelineEditingModel.ts';
 
 type PanelTab = 'changes' | 'agent';
@@ -53,7 +52,7 @@ export function EditingAside({
           key:            'changes',
           label:          'Changes',
           countBadge:     <CountBadge count={changeList.length} tone="neutral" />,
-          accessibleName: DesignStepModel.changesTabNameOf(changeList.length),
+          accessibleName: PipelineEditingModel.changesTabNameOf(changeList.length),
         },
         { key: 'agent', label: 'Pipeline agent' },
       ]}

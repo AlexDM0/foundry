@@ -1,7 +1,7 @@
 /**
- * The Pipeline tab: the screen `PipelineViewModel.screenOf` picks from the board's pipeline facts and the route, drawn as a setup step or
- * the Focus layout of the flow. One modal dialog is open at a time, and an Apply sent from this view shows its toast once the facts carry
- * the version it made. The help panel opens over every screen.
+ * The Pipeline tab: the screen `PipelineViewModel.screenOf` picks, the setup's welcome, an open setup's step in its frame, view or edit
+ * mode, or the Focus layout of the flow. One modal dialog is open at a time, an Apply sent from the flow shows its toast once the facts
+ * carry the version it made, and the help panel opens over every screen.
  */
 import { useEffect, useState } from 'react';
 import {
@@ -39,26 +39,24 @@ import { LiveFooter }                                                     from '
 import { LivePipelineModel, type LiveToastView }                          from './live/LivePipelineModel.ts';
 import { MinimalPipelineNote }                                            from './live/MinimalPipelineNote.tsx';
 import { MinimalPipelineNoteModel }                                       from './live/MinimalPipelineNoteModel.ts';
-import { AgentStep }                                                      from './setup/AgentStep.tsx';
-import { BillingStep }                                                    from './setup/BillingStep.tsx';
-import { ConstitutionStep }                                               from './setup/ConstitutionStep.tsx';
-import { DesignStep }                                                     from './setup/DesignStep.tsx';
-import { ResearchStep }                                                   from './setup/ResearchStep.tsx';
-import { ResumeSummary }                                                  from './setup/ResumeSummary.tsx';
+import type { SetupConstitutionEditorSlot }                               from './setup/ConstitutionStep.tsx';
+import { SetupStepView }                                                  from './setup/SetupStepView.tsx';
 import { SetupWelcome }                                                   from './setup/SetupWelcome.tsx';
 import { PipelineHelpPanel, useHelpPanel }                                from './view/PipelineHelpPanel.tsx';
 import { PipelineViewMode }                                               from './view/PipelineViewMode.tsx';
 
 export interface PipelineViewProps {
-  readonly facts:            PipelineViewFacts;
-  readonly route:            BoardRoute;
+  readonly facts:               PipelineViewFacts;
+  readonly route:               BoardRoute;
   /** Follows the pipeline agent's transcript for its chat. */
-  readonly followTranscript: TranscriptFollower;
+  readonly followTranscript:    TranscriptFollower;
   /** Follows a gate profile's output on its stream route for the gate dialog's log. */
-  readonly followProfileLog: ProfileLogFollower;
-  readonly clock:            BoardClock;
+  readonly followProfileLog:    ProfileLogFollower;
+  readonly clock:               BoardClock;
   /** Keeps User's choices on the pipeline pages; null keeps them only while a page is mounted. */
-  readonly boardStore:       PreferenceStore | null;
+  readonly boardStore:          PreferenceStore | null;
+  /** The editor of the setup's constitution, which the board's shell hands in, since the editor is the documents view's. */
+  readonly constitutionEditor?: SetupConstitutionEditorSlot | null;
 }
 
 interface FlowScreenProps {
@@ -188,29 +186,35 @@ function FlowScreen({
 }
 
 interface ScreenContentProps {
-  readonly facts:            PipelineViewFacts;
-  readonly route:            BoardRoute;
-  readonly screen:           PipelineScreen;
-  readonly followTranscript: TranscriptFollower;
-  readonly clock:            BoardClock;
-  readonly onApplySent:      (resumesBoard: boolean) => void;
+  readonly facts:              PipelineViewFacts;
+  readonly route:              BoardRoute;
+  readonly screen:             PipelineScreen;
+  readonly followTranscript:   TranscriptFollower;
+  readonly clock:              BoardClock;
+  readonly onApplySent:        (resumesBoard: boolean) => void;
+  readonly constitutionEditor: SetupConstitutionEditorSlot | null;
 }
 
 function ScreenContent({
-  facts, route, screen, followTranscript, clock, onApplySent
+  facts, route, screen, followTranscript, clock, onApplySent, constitutionEditor
 }: ScreenContentProps) {
   const pipelineReturn = BoardDocumentRoute.pipelineReturnOf(route.item);
   const { setup } = facts.pipeline;
   if (screen.screen === 'setup-landing') return <SetupWelcome facts={facts} unreadable={screen.unreadable} />;
-  if (screen.screen === 'setup-start') return <AgentStep facts={facts} setup={null} replacesUnreadablePipeline={screen.unreadable !== null} />;
-  if (screen.screen === 'setup-agent' && setup !== null) return <AgentStep facts={facts} setup={setup} replacesUnreadablePipeline={false} />;
-  if (screen.screen === 'setup-step' && screen.step === 'billing' && setup !== null) return <BillingStep facts={facts} setup={setup} />;
-  if (screen.screen === 'setup-step' && screen.step === 'research' && setup !== null) {
-    return <ResearchStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} />;
+  const setupStep = screen.screen === 'constitution-edit' ? 'constitution' : (screen.screen === 'setup-step' ? screen.step : null);
+  if (setupStep !== null && setup !== null) {
+    return (
+      <SetupStepView
+        facts={facts}
+        setup={setup}
+        step={setupStep}
+        followTranscript={followTranscript}
+        clock={clock}
+        pipelineReturn={pipelineReturn}
+        constitutionEditor={constitutionEditor}
+      />
+    );
   }
-  const constitutionIsShown = (screen.screen === 'setup-step' && screen.step === 'constitution') || screen.screen === 'constitution-edit';
-  if (constitutionIsShown && setup !== null) return <ConstitutionStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} />;
-  if (screen.screen === 'setup-resume' && setup !== null) return <ResumeSummary setup={setup} jobs={facts.jobs} />;
   if (screen.screen === 'forge-settings') return <ForgeSettings facts={facts} />;
   if (screen.screen === 'view') {
     return (
@@ -224,12 +228,6 @@ function ScreenContent({
     );
   }
   if (screen.screen === 'edit') return <PipelineEditMode facts={facts} clock={clock} pipelineReturn={pipelineReturn} />;
-  // The Pipeline step draws today's design step until the setup's own frame routes its five steps.
-  if (screen.screen === 'setup-step' && screen.step === 'pipeline' && setup !== null) {
-    return (
-      <DesignStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />
-    );
-  }
   if (screen.screen !== 'flow') return <h2 className="board-pipeline-title">{PipelineViewModel.screenTitleOf(screen)}</h2>;
   return <FlowScreen facts={facts} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />;
 }
@@ -259,7 +257,7 @@ function useAppliedToast(facts: PipelineViewFacts): { toast: LiveToastView | nul
 }
 
 export function PipelineView({
-  facts, route, followTranscript, followProfileLog, clock, boardStore
+  facts, route, followTranscript, followProfileLog, clock, boardStore, constitutionEditor = null
 }: PipelineViewProps) {
   const screen = PipelineViewModel.screenOf(facts, route);
   const setupRouteIsLeft = PipelineViewModel.setupRouteIsLeftOf(screen, route);
@@ -280,6 +278,7 @@ export function PipelineView({
             followTranscript={followTranscript}
             clock={clock}
             onApplySent={appliedToast.awaitApply}
+            constitutionEditor={constitutionEditor}
           />
         </PipelinePreferencesContext.Provider>
       </ProfileLogFollowerContext.Provider>

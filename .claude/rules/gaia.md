@@ -141,7 +141,8 @@ its Deviations from them, each with why.
     holds, a ring changes, dashed waits; no shadow at rest; mono for machine values. Gaia draws Flint only in the forge
     route, one per forge, and calls no model (a forge's own figure, such as its tokens today, is passed on as the forge
     reports it). `apps/gaia/page/Screens.visual.spec.ts` paints every artboard from
-    `apps/gaia/page/testing/ArtboardScreens.tsx` in light and dark for the by-eye pass against the artboards
+    `apps/gaia/page/testing/ArtboardScreens.tsx`, with the screen lists beside it (`SetupArtboards.ts`,
+    `TrackArtboards.tsx`), in light and dark for the by-eye pass against the artboards
     (`apps/gaia/docs/design/README.md`).
 13. **Code documents itself.** `apps/gaia/architecture/CommentRuns.spec.ts` holds, over the server, the page and each
     library, that an inline comment outside a docblock is one or two lines, that no comment runs past five lines, and
@@ -180,7 +181,8 @@ page/@types/board/ the page's board contract, Gaia's own, never the forge's
 page/board/        the board's views, Gaia's own; a page view may draw the board, the board imports no page view (`page/views/`) and
                    not the page shell (`page/shell/`) (rule 10)
 page/board/shell/  the board's frame, which composes every tab's view; only `page/board/Board.tsx` and `page/board/testing/` import it
-page/board/views/  one folder per tab or panel; no view imports another
+page/board/views/  one folder per tab or panel; no view imports another, and the shell hands one view's part to another (the
+                   setup's constitution editor, the documents view's, to the Pipeline tab)
 page/board/shared/ what the board's views and its shell read alike, hoisted once a second of them needs it; imports no view and no
                    shell
 ```

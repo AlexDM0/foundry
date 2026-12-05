@@ -3599,3 +3599,39 @@ here: the package, the question, the options, the reading built, and why.
 - **The head of the agent beside a document (8.G).** Options: the setup panel's head words; a state word at every moment. Built: "Not started" with no agent or one beside another document, "Failed" for a
   refused launch, "Stopped" once its job left the board, "Proposal ready" while it holds a proposed edit, "Working" while its turn runs,
   and no state word between turns. Why: forge serves that agent no questions, and a state word between turns would claim work.
+
+## 8.I
+
+- **The router reads the shown step alone (8.I).** Options: honour a `setup/<step>` route the record has reached, else the shown step;
+  the record's `shownStep` whatever the route. Built: every route of an open setup shows `shownStep`; "Back", Continue and a step's link
+  still send their move and then follow the step's route, which only names it in the address. Why: forge moves the shown step, so every
+  client and a reload come back to the step left [117]; a route that won would show one step while the indicator marks another.
+- **The agent's choice behind Billing (8.I).** Options: keep `setup/agent` for a record; route the agent's choice to Billing. Built:
+  `setup/agent` is gone, a record opens on its shown step, and a fix of the agent's program leads to Billing, whose "Change the agent"
+  holds the choice, by the move that opens Billing while the setup shows another step (a route alone shows nothing); a forge with no record leads to the welcome, which starts the setup with no agent. Why: the agent is chosen behind
+  Billing [139], and no second screen chooses it.
+- **The Pipeline and Apply steps in the frame (8.I).** Options: move both into `SetupFrame`'s layout; keep edit mode's layout for Pipeline
+  and draw the frame's head and footer in it. Built: Apply is drawn by `SetupFrame`; Pipeline keeps edit mode's layout with the frame's
+  `SetupStepHead` and `SetupFooter`, one wording of the hold (`SetupFrameModel.holdTextOf`). Why: the Pipeline step is edit mode [82],
+  whose side panels take the agent's place inside its layout.
+- **One reading of the agent's state (8.I).** Options: keep `PipelineStepModel`'s state words beside the panel's; read the panel's. Built:
+  the side panel's way back reads `SetupAgentPanelModel.headWordsOf`, and the Pipeline step's own state model went. Why: two functions of
+  the same words drift.
+- **A question's subject named as the page names it (8.I).** Options: the reference forge serves (`gate-4`, `hook-2`); the name of the
+  row or gate in the draft. Built: the Pipeline step names a node or gate subject from the draft's definition, a finding by its label, a
+  rule by forge's reference as plain text. Why: the design draws "About e2e", and an id means nothing to User.
+- **The chip of a comment (8.I).** Options: no chip for a selection; a chip named by the line. Built: a selection in the setup's
+  constitution is the composer's chip "Comment on line 9", sent as the editor sends a comment (`DocumentCommentUtil`, hoisted to
+  `page/board/utils/` for its second reader). Why: the composer's placeholder says "select text to comment", and the agent reads both
+  comments the same way.
+- **A launch forge refused, on every step (8.I).** Options: Research alone shows "Not launched"; every step the agent works at. Built: the
+  frame shows forge's reason with its fix and "Look again" under the title on Billing, Research, Constitution and Pipeline. Why: the
+  panel's "Failed" says nothing of why; the reason is forge's sentence.
+- **The old setup's dead parts (8.I).** Options: leave `apply/ApplyDialog*` and artboards 9 and 10 for 9.A; remove them with the design
+  step that drew them. Built: removed, with the design step's tools specs and the old setup's styles. Why: no route reaches them, so
+  their specs could only render them by hand, and a dead artboard paints nothing the page shows. `editing/`, `ApplyChangesDialog*`,
+  `PipelineAgentPanel.tsx`, `AgentStrip.tsx` and `AgentMeter.tsx` stay: the retired update mode's flow still draws them, 9.A's.
+- **The panel head's marks (8.I).** Options: keep the pulsing signal dot for every state but ready and failed; the marks the design
+  draws. Built: "Not started" a dashed graphite ring, "Working" a pulsing graphite dot, a question the still signal dot that sends out a
+  ring with its words in the link colour, "Proposal ready" no mark, "Stopped" and "Failed" the crimson diamond with crimson words, for
+  every panel built on `PipelinePanel`. Why: the design's table of the agent's panel.

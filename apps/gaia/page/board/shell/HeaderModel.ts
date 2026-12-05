@@ -171,11 +171,6 @@ function setupProgressOf(board: BoardDocument): SetupProgress {
   return { stage: 'setting-up', stepNumber: PIPELINE_SETUP_STEPS.indexOf(record.currentStep) + 1, stepCount: PIPELINE_SETUP_STEPS.length };
 }
 
-/** On the agent step that starts a setup, before a record opens, the setup stands at its first step. */
-export function setupProgressOnStartingStepOf(setupSteps: readonly SetupStepView[]): SetupProgress {
-  return { stage: 'setting-up', stepNumber: 1, stepCount: setupSteps.length };
-}
-
 /** A job not launched because the board has no agent yet says only what the setup is there to choose. */
 function waitsOnlyForAnAgent(notice: BoardNoticeDocument): boolean {
   return notice.kind === AGENT_PROGRAM_REFUSED && PipelineViewModel.isNotLaunchedForWantOfAnAgent(notice.facts['cause']);

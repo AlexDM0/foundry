@@ -6,8 +6,7 @@
 import { act }                                from '@testing-library/react';
 import { createElement, useEffect, useState } from 'react';
 
-import type { BoardAgentDocument, BoardPipelineAgentDocument } from '../../@types/board/BoardAgentDocuments.ts';
-import type { BoardDocument, BoardUsageWindowDocument }        from '../../@types/board/BoardDocument.ts';
+import type { BoardDocument, BoardUsageWindowDocument } from '../../@types/board/BoardDocument.ts';
 import type {
   BoardAgentPairDocument,
   BoardAppliedPipelineDocument,
@@ -100,8 +99,6 @@ export type PipelineFixtureName =
   | 'A1-not-launched'
   | 'landing-found'
   | 'landing-nothing-found'
-  | 'agent-step-chosen'
-  | 'agent-step-refused'
   | 'A5-no-agent'
   | 'forge-settings'
   | 'forge-settings-billing-not-offered'
@@ -1392,29 +1389,7 @@ function specThenPlanState(documentReview: 'on' | 'off'): BoardDocument {
   });
 }
 
-/** A record whose agent step was reopened after billing was chosen, so billing waits for a recheck. */
-const AGENT_STEP_RECORD = {
-  stepStates: {
-    billing: 'needs-recheck', research: 'not-started', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started',
-  },
-  currentStep:     'billing',
-  agentJobId:      null,
-  findings:        [],
-  constitution:    null,
-  draft:           null,
-  draftRevision:   0,
-  edits:           [],
-  readyToContinue: [],
-  questions:       [],
-  tools:           [],
-} as const satisfies Partial<BoardSetupRecordDocument>;
-
-/** The setup at its agent step, with the record's agent and the forge's agent facts as given. */
-function agentStepState(recordAgent: BoardPipelineAgentDocument | null, agent: BoardAgentDocument): BoardDocument {
-  return setupState(setupRecord({ ...AGENT_STEP_RECORD, agent: recordAgent }), { agentJobState: null }, {}, { agent });
-}
-
-/** A record the agent step started, at its billing step with the billing as given and no pipeline agent launched yet. */
+/** A record a start opened, at its billing step with the billing as given and no pipeline agent launched yet. */
 function billingStepState(billing: BoardBillingDocument | null): BoardDocument {
   return setupState(setupRecord({
     stepStates: {
@@ -1448,8 +1423,6 @@ const UNCHOSEN_AGENT = exampleBoardAgent({
 const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument>> = {
   'landing-found':         () => pipelineBoardState({}, { agent: UNCHOSEN_AGENT }),
   'landing-nothing-found': () => pipelineBoardState({}, { agent: nothingFoundBoardAgent() }),
-  'agent-step-chosen':     () => agentStepState(EXAMPLE_PIPELINE_AGENT, exampleBoardAgent()),
-  'agent-step-refused':    () => agentStepState(EXAMPLE_PIPELINE_AGENT, exampleBoardAgent({ check: NOT_RUNNING_CHECK })),
   'A1-not-launched':       () => setupState(setupRecord({
     stepStates: {
       billing: 'done', research: 'in-progress', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started',

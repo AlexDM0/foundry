@@ -145,14 +145,14 @@ describe('view mode', () => {
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline');
   });
 
-  test('an applied version that cannot be read lands on the setup with its reason, and the setup can start', async () => {
+  test('an applied version that cannot be read lands on the setup with its reason, also under a setup route', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode-unreadable'));
     expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).toBe('setup-landing');
     expect(screen.getByText('The pipeline cannot be read: versions/3.json: gates[1] has no command. A new setup replaces it when it is applied.')).toBeDefined();
     expect(screen.queryByRole('region', { name: 'Ticket' })).toBeNull();
     cleanup();
-    await renderViewMode(pipelineBoardStateOf('view-mode-unreadable'), 'setup/agent');
-    expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).toBe('setup-start');
+    await renderViewMode(pipelineBoardStateOf('view-mode-unreadable'), 'setup/billing');
+    expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).toBe('setup-landing');
     expect(window.location.hash).not.toBe('#forge/example-tracker/pipeline');
   });
 });

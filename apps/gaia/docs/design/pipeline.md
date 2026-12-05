@@ -1462,10 +1462,6 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   instructions yet; a hook not added yet reads "No instructions yet" with no "Write": its instructions are written once "Add hook" placed
   it, since Gaia reserves no hook id for a dialog on its way to the editor. "Update pipeline" refuses an agent hook whose document is
   missing, at its row, in forge's words, with "Write" in the box (decision 178), which opens the hook's instructions in the editor.
-- **A board document has no comments and no conversation with the pipeline agent yet:** forge starts that agent only for a setup and
-  serves no command that starts it or sends it a message beside a board document, so the agent's column beside a document that can change
-  says "Not started" and that what it writes joins the draft, with no composer, no "Ask first" | "Auto-apply" and no comment chips. Its
-  saves through `pipeline write` reach the draft as the person's do.
 - **A hook's own instructions are named by the hook in the editor bar,** "Architecture check instructions", with their path under
   "Stored at" in the Board artifacts panel, where the bar names a board artifact by its stored path: the hook's id in the path means
   nothing to the person.
@@ -1545,3 +1541,18 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   "Airlock merge", a hook's name), "You" for a person's at a review, and git's author for a commit no run made.
 - **The Kanban leads each lane with the tickets at Approve the code, "Waiting for User's approval of the code",** where it led the Merge
   queue with the tickets waiting for User's accept.
+- **The setup's steps stand in the Focus layout every pipeline page shares:** the main column beside the agent's panel as a card whose
+  width User drags, over the footer bar that runs under both, where the artboards draw the panel as an edge-to-edge column and the footer
+  under the main column alone. The Pipeline step keeps edit mode's layout, the panel at 380 px beside the phases. One frame for every
+  pipeline page keeps a step from moving its parts as User walks from one to the next.
+- **Research has five layers, with no "Layout":** forge records no layout finding, so a sixth fold would always read "None found".
+- **The setup's Constitution offers no "Ask first" | "Auto-apply":** forge refuses the agent beside a document while a setup is open, and
+  the setup's agent writes its draft itself; the panel is the setup's.
+- **A comment is made on a selection in Preview and in Split's preview, not in Code,** and the setup's composer names it "Comment on line
+  9" with "Remove Comment on line 9"; it is sent as the editor sends a comment.
+- **Beside a board document the panel shows no "N questions for you",** since forge serves that agent no questions, and an agent between
+  turns shows no state word.
+- **A question about a rule of the constitution names the rule as plain text,** not a link: the editor finds no rule by its name, so
+  there is nothing to open. A row, a gate and a finding are links.
+- **A launch forge refused shows "Not launched" with forge's reason under the step's title on every step the agent works at,** with the
+  way to fix it and "Look again", beside the panel's "Failed".

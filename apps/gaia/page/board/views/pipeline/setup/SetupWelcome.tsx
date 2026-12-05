@@ -13,8 +13,7 @@ import { CommandButton }                                                      fr
 import { useBoardNavigation }                                                 from '../../../shared/routing/BoardRouteLinks.ts';
 import { PipelineViewModel, type PipelineViewFacts, type UnreadablePipeline } from '../PipelineViewModel.ts';
 import { ProgramPathText }                                                    from '../agent/ProgramPathText.tsx';
-import { PIPELINE_WHAT_IT_IS }                                                from './SetupIntro.tsx';
-import { SetupWelcomeModel, type WelcomeAgentLine }                           from './SetupWelcomeModel.ts';
+import { PIPELINE_WHAT_IT_IS, SetupWelcomeModel, type WelcomeAgentLine }      from './SetupWelcomeModel.ts';
 
 export interface SetupWelcomeProps {
   readonly facts:      PipelineViewFacts;

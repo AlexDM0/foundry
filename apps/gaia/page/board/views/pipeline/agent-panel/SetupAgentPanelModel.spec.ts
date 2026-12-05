@@ -1,7 +1,7 @@
 /**
  * The setup agent panel's model. What matters: each head state comes from forge's facts in order (no job, a refused launch or a failed
- * end, open questions, the agent's word, also of an agent forge closed, else working or stopped) with its words; the composer is open
- * while the agent works or waits; an answer reads as its letters with their options; a message carries its chip's words first.
+ * end, open questions, the agent's word, else working or stopped) with its words; the composer is open while the agent works or waits; an
+ * answer reads as its letters; a message carries its chip's words first, or travels as a comment on a line.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -104,10 +104,23 @@ describe('a question', () => {
 
 describe('the composer', () => {
   test('a message carries its chip\'s words first, and blanks send nothing', () => {
-    expect(SetupAgentPanelModel.messageCommandOf('J4', { subjectName: 'e2e' }, ' It also needs Redis. ')).toEqual({
+    expect(SetupAgentPanelModel.messageCommandOf('J4', { kind: 'subject', subjectName: 'e2e', findingId: 'F3' }, ' It also needs Redis. ')).toEqual({
       ...SENT_COMMAND_VERSION, kind: 'job-message', jobId: 'J4', text: 'About e2e: It also needs Redis.', pictures: [], incidentId: null
     });
     expect(SetupAgentPanelModel.messageCommandOf('J4', null, '  ')).toBeNull();
     expect(SetupAgentPanelModel.messageCommandOf(null, null, 'Hello')).toBeNull();
+  });
+
+  test('a comment chip sends the message as the editor sends a comment on its line, and names that line', () => {
+    const chip = { kind: 'comment', line: 9, quote: 'Name every identifier in full words.' } as const;
+    expect(SetupAgentPanelModel.chipTextOf(chip)).toBe('Comment on line 9');
+    expect(SetupAgentPanelModel.messageCommandOf('J4', chip, 'Also for files.')).toEqual({
+      ...SENT_COMMAND_VERSION,
+      kind:       'job-message',
+      jobId:      'J4',
+      text:       'Comment on line 9: "Name every identifier in full words."\n\nAlso for files.',
+      pictures:   [],
+      incidentId: null,
+    });
   });
 });

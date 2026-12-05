@@ -1,7 +1,10 @@
 /**
  * "What the agent found": each layer a fold with its count and one-line summary, the scripts open first. A finding's row shows its name and
- * meaning, its command and file in mono, a script's verdict and needs, and "Not right", or "Rechecking" while a correction waits on it.
+ * meaning, its command and file in mono, a script's verdict and needs, and "Not right", or "Rechecking" while a correction waits on it. A
+ * finding a question's subject opened opens its layer and comes into view.
  */
+import { useEffect, useRef } from 'react';
+
 import {
   BusyIndicator,
   Button,
@@ -19,9 +22,19 @@ import {
 
 const OPEN_FIRST_TOPIC = 'scripts';
 
-function FindingRowView({ row, onNotRight }: { readonly row: FindingRow; readonly onNotRight: (subject: FindingSubject) => void }) {
+interface FindingRowViewProps {
+  readonly row:        FindingRow;
+  readonly isShown:    boolean;
+  readonly onNotRight: (subject: FindingSubject) => void;
+}
+
+function FindingRowView({ row, isShown, onNotRight }: FindingRowViewProps) {
+  const rowRef = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (isShown) rowRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isShown]);
   return (
-    <li className="board-pipeline-research-finding" aria-label={row.name}>
+    <li className="board-pipeline-research-finding" aria-label={row.name} ref={rowRef} data-ring={isShown ? 'selected' : undefined}>
       <Row centerY gap="eight" wrap>
         <Text bold>{row.name}</Text>
         {row.meaning === null ? null : <Text muted>{row.meaning}</Text>}
@@ -49,9 +62,16 @@ function FindingRowView({ row, onNotRight }: { readonly row: FindingRow; readonl
   );
 }
 
-function LayerFold({ layer, onNotRight }: { readonly layer: ResearchLayer; readonly onNotRight: (subject: FindingSubject) => void }) {
+interface LayerFoldProps {
+  readonly layer:          ResearchLayer;
+  readonly shownFindingId: string | null;
+  readonly onNotRight:     (subject: FindingSubject) => void;
+}
+
+function LayerFold({ layer, shownFindingId, onNotRight }: LayerFoldProps) {
+  const holdsTheShownFinding = layer.rows.some((row) => row.findingId === shownFindingId);
   return (
-    <details className="board-pipeline-research-layer" open={layer.topic === OPEN_FIRST_TOPIC} data-topic={layer.topic}>
+    <details className="board-pipeline-research-layer" open={layer.topic === OPEN_FIRST_TOPIC || holdsTheShownFinding} data-topic={layer.topic}>
       <summary className="board-pipeline-research-layer-head">
         <span className="board-pipeline-research-layer-chevron" aria-hidden="true"><FlowGlyph glyph="chevron" /></span>
         <Text bold element="h4">{layer.title}</Text>
@@ -62,7 +82,7 @@ function LayerFold({ layer, onNotRight }: { readonly layer: ResearchLayer; reado
         ? null
         : (
           <ul className="board-pipeline-research-findings" aria-label={`${layer.title} findings`}>
-            {layer.rows.map((row) => <FindingRowView key={row.findingId} row={row} onNotRight={onNotRight} />)}
+            {layer.rows.map((row) => <FindingRowView key={row.findingId} row={row} isShown={row.findingId === shownFindingId} onNotRight={onNotRight} />)}
           </ul>
         )}
     </details>
@@ -70,17 +90,20 @@ function LayerFold({ layer, onNotRight }: { readonly layer: ResearchLayer; reado
 }
 
 export interface ResearchLayersProps {
-  readonly layers:       readonly ResearchLayer[];
+  readonly layers:         readonly ResearchLayer[];
   /** The agent still reads: "Still reading" follows the layers found so far. */
-  readonly stillReading: boolean;
-  readonly onNotRight:   (subject: FindingSubject) => void;
+  readonly stillReading:   boolean;
+  readonly shownFindingId: string | null;
+  readonly onNotRight:     (subject: FindingSubject) => void;
 }
 
-export function ResearchLayers({ layers, stillReading, onNotRight }: ResearchLayersProps) {
+export function ResearchLayers({
+  layers, stillReading, shownFindingId, onNotRight
+}: ResearchLayersProps) {
   return (
     <section className="board-pipeline-research-layers" aria-label="What the agent found">
       <Text typeRole="title" element="h3">What the agent found</Text>
-      {layers.map((layer) => <LayerFold key={layer.topic} layer={layer} onNotRight={onNotRight} />)}
+      {layers.map((layer) => <LayerFold key={layer.topic} layer={layer} shownFindingId={shownFindingId} onNotRight={onNotRight} />)}
       {stillReading
         ? (
           <Row centerY gap="eight">

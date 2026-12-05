@@ -1,6 +1,6 @@
 /**
  * The billing step's model, pure. A choice is saved as it is made, so forge's hold reads it; Continue saves the shown choice first while the
- * record holds none. The cap is sent as typed once it is a number, and forge holds Continue on one that is not above 0.
+ * record holds another. The cap is sent as typed once it is a number, and forge holds Continue on one that is not above 0.
  */
 import { PAGE_CONTRACT_VERSIONS }                                                          from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardAgentBillingOptionDocument, BoardAgentDocument }                        from '../../../../@types/board/BoardAgentDocuments.ts';
@@ -8,9 +8,8 @@ import type { BoardCommandDocument }                                            
 import type { BoardDocument }                                                              from '../../../../@types/board/BoardDocument.ts';
 import type { BoardBillingDocument, BoardPipelineSetupDocument, BoardSetupRecordDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import { CountTextUtil }                                                                   from '../../../../shared/utils/CountTextUtil.ts';
-import type { PanelStatus }                                                                from '../PipelinePanel.tsx';
 import { AgentChoiceModel }                                                                from '../agent/AgentChoiceModel.ts';
-import { NOT_LAUNCHED_PANEL_STATUS, type AgentSessionState }                               from '../agent-panel/AgentSessionModel.ts';
+import { SetupFrameModel, type SetupStepContinue }                                         from './SetupFrameModel.ts';
 
 export type BillingMode = BoardBillingDocument['mode'];
 
@@ -39,9 +38,6 @@ export interface BillingCard {
   readonly capsEachLaunch:  boolean;
 }
 
-/** The step's question, the page title of Billing. */
-export const BILLING_QUESTION = 'How are your agents paid for?';
-
 /** The fact line "Agent": the agent found or chosen by its name, or none found on this machine. */
 export type BillingAgentFact = { readonly found: true; readonly displayName: string } | { readonly found: false };
 
@@ -52,15 +48,6 @@ const BILLING_MODE_LABELS: Readonly<Record<BillingMode, string>> = { subscriptio
 
 /** The facts the cards read: the vendors the forge knows, with how each bills. */
 export type BillingFacts = Pick<BoardDocument, 'agent'>;
-
-/** What the pipeline agent does once started, after "When you start it, Flint:"; the fourth: a profile runs only when asked. */
-export const HOW_IT_WORKS_LINES: readonly string[] = [
-  'Reads a snapshot of main: the scripts, the lockfile and the tests.',
-  'Drafts the constitution that every builder and reviewer reads.',
-  'Proposes the prepare steps, the gates, the review, and each agent\'s model, effort and brief.',
-  'Profiles a gate in a phase when you ask, and shows its time. The time only informs.',
-  'Talks it through with you. You change any part, then apply it.',
-];
 
 /** The ways the record's agent bills, its default first, as its vendor serves them; none while the forge names none. */
 function billingOptionsOf(facts: BillingFacts, record: Pick<BoardSetupRecordDocument, 'agent'>): readonly BoardAgentBillingOptionDocument[] {
@@ -126,19 +113,6 @@ function billingChangeCommandOf(record: BoardSetupRecordDocument, choice: Billin
   };
 }
 
-/**
- * The Continue of a record at the billing step: the choice saved first when it is not the record's, then the step's Continue, which opens
- * the research and launches the pipeline agent; `null` at any other step, or while the cap cannot be sent.
- */
-function continueCommandsOf(record: BoardSetupRecordDocument, choice: BillingChoice, cards: readonly BillingCard[]): readonly BoardCommandDocument[] | null {
-  if (record.currentStep !== 'billing' || billingOf(choice, cards) === null) return null;
-  const change = billingChangeCommandOf(record, choice, cards);
-  const continueCommand: BoardCommandDocument = {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-setup-step', setupId: record.setupId, step: 'billing', move: 'continue'
-  };
-  return change === null ? [continueCommand] : [change, continueCommand];
-}
-
 /** The agent found or chosen, or none while forge found no program of it. */
 function agentFactOf(facts: BillingFacts, record: Pick<BoardSetupRecordDocument, 'agent' | 'agentNotFound'>): BillingAgentFact {
   if (record.agentNotFound !== null) return { found: false };
@@ -163,6 +137,26 @@ function capIsInvalid(choice: BillingChoice, setup: Pick<BoardPipelineSetupDocum
 /** Continue waits on what Billing shows in place: no agent program, the key not set, or an invalid cap; a choice not yet made is saved by it. */
 function continueIsHeld(setup: Pick<BoardPipelineSetupDocument, 'continueHold'>): boolean {
   return setup.continueHold !== null && setup.continueHold.kind !== 'billing-not-chosen';
+}
+
+/**
+ * What Billing adds to the frame's Continue: the choice shown saved first while the record holds another, also on a Billing opened again
+ * by "Back"; and the step's own words of what holds it: forge's hold while the walk stands at Billing, else a cap typed that is no number.
+ */
+function stepContinueOf(
+  setup: Pick<BoardPipelineSetupDocument, 'record' | 'continueHold'>,
+  choice: BillingChoice,
+  cards: readonly BillingCard[],
+  agentDisplayName: string,
+): SetupStepContinue {
+  const { record } = setup;
+  const change = billingChangeCommandOf(record, choice, cards);
+  const commandsBefore = change === null ? [] : [change];
+  if (record.currentStep === 'billing' && setup.continueHold !== null && continueIsHeld(setup)) {
+    return { commandsBefore, holdText: SetupFrameModel.holdTextOf(setup.continueHold, agentDisplayName) };
+  }
+  if (billingOf(choice, cards) === null) return { commandsBefore, holdText: SetupFrameModel.holdTextOf({ kind: 'cap-invalid' }, agentDisplayName) };
+  return { commandsBefore, holdText: null };
 }
 
 function pendingTicketCountOf(tickets: readonly { readonly status: string }[]): number {
@@ -195,26 +189,18 @@ function pipelineAgentMeterOf(record: BoardSetupRecordDocument | null, facts: Pi
   };
 }
 
-/** The panel head's dot and word: not started before the billing's Continue launches it, then whether its job runs, or that forge did not. */
-function panelStatusOf(record: BoardSetupRecordDocument, sessionState: AgentSessionState): PanelStatus {
-  if (record.agentJobId === null) return { tone: 'idle', text: 'Not started' };
-  if (sessionState === 'not-launched') return NOT_LAUNCHED_PANEL_STATUS;
-  return sessionState === 'stopped' ? { tone: 'idle', text: 'Stopped' } : { tone: 'working', text: 'Running' };
-}
-
 export const BillingStepModel = Object.freeze({
   billingOptionsOf,
   billingCardsOf,
   billingChoiceOf,
   billingOf,
   billingChangeCommandOf,
-  continueCommandsOf,
   pendingTicketCountOf,
   waitingTicketsTextOf,
   pipelineAgentMeterOf,
-  panelStatusOf,
   agentFactOf,
   missingKeyVariableOf,
   capIsInvalid,
   continueIsHeld,
+  stepContinueOf,
 });

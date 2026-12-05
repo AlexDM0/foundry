@@ -32,6 +32,7 @@ import { Composer }                         from '../../conversation/Composer.ts
 import { useTranscript }                    from '../../conversation/TranscriptLog.tsx';
 import { useControlCommandSequence }        from '../../shared/commands/ControlCommandSender.ts';
 import { BoardTrackerContext }              from '../../shared/routing/BoardRouteLinks.ts';
+import { DocumentCommentUtil }              from '../../utils/DocumentCommentUtil.ts';
 import { LineChangesUtil, type LineChange } from '../../utils/LineChangesUtil.ts';
 import {
   DocumentAgentPanelModel,
@@ -265,7 +266,7 @@ export function DocumentAgentPanel({
         attachments={chip}
         commandOf={(text) => {
           if (!composerIsEnabled || text.trim() === '') return null;
-          const message = selection === null ? text : DocumentAgentPanelModel.commentMessageOf({ line: selection.line, quote: selection.quote, text });
+          const message = selection === null ? text : DocumentCommentUtil.messageOf({ line: selection.line, quote: selection.quote, text });
           return DocumentAgentPanelModel.messageCommandOf(message);
         }}
         onApplied={() => {

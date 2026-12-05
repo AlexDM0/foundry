@@ -33,8 +33,6 @@ import {
   MONITOR_WARNING_SCREENS,
   OUTAGE_ENDINGS_SCREENS,
   type PageArtboard,
-  pipelineDocumentScreenDocumentOf,
-  pipelineDocumentScreenMarkupOf,
   PIPELINE_EDIT_SCREENS,
   TICKET_ARTIFACTS_SCREENS,
   ticketArtifactsScreenDocumentOf,
@@ -46,7 +44,6 @@ import {
   screenDocumentOf,
   SCREEN_THEMES,
   screenMarkupOf,
-  SETUP_SCREENS,
   setupScreenDocumentOf,
   setupScreenMarkupOf,
   SPLASH_MARK_SIZE_PIXELS,
@@ -73,7 +70,7 @@ import {
 import { DesignSystemStylesheet }         from './testing/DesignSystemStylesheet.ts';
 import { type MarkupElement, MarkupTree } from './testing/MarkupTree.ts';
 import { PackageStylesheet }              from './testing/PackageStylesheet.ts';
-import { PIPELINE_DOCUMENT_SCREENS }      from './testing/PipelineDocumentArtboards.tsx';
+import { SETUP_SCREENS }                  from './testing/SetupArtboards.ts';
 import { TRACK_SCREENS }                  from './testing/TrackArtboards.tsx';
 
 const STYLESHEETS = ['tokens.css', 'gaia.css'].map((fileName) => readFileSync(join(import.meta.dir, 'styles', fileName), 'utf8'));
@@ -611,13 +608,31 @@ const BOARD_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> 
     'See what changed',
     'Back to forge\'s default',
     'Pipeline agent',
+    'Ask first',
+    'Auto-apply',
     'Done',
   ],
   ED2: ['Pipeline', 'Plan', '.forge/agents/planner.md', 'Forge\'s default', 'b61e', 'Read only', 'Back', 'Copy and change'],
-  ED4: ['forge/agents/builder.md', 'Your copy', 'Draft saved', 'Pipeline agent'],
-  ED5: ['forge/agents/builder.md', 'How you work', 'Pipeline agent'],
+  ED4: ['forge/agents/builder.md', 'Your copy', 'Draft saved', 'Pipeline agent', 'Conversation', 'Ask first', 'Auto-apply'],
+  ED5: ['forge/agents/builder.md', 'How you work', 'Pipeline agent', 'Conversation', 'Ask first', 'Auto-apply'],
   ED6: ['.forge/agents/builder.md', 'Forge\'s default', 'c4d9', 'Read only', 'Changes since a71f', 'Forge\'s default changed since you copied it. +1, ~1', 'Back to your copy'],
-  ED8: ['Pipeline', 'Board artifacts', 'Constitution', 'forge/constitution.md', '9b3e', 'Draft saved', 'Pipeline agent', 'Done'],
+  ED8: [
+    'Pipeline',
+    'Board artifacts',
+    'Constitution',
+    'forge/constitution.md',
+    '9b3e',
+    'Draft saved',
+    'Pipeline agent',
+    'Working',
+    'Ask first',
+    'Auto-apply',
+    'C1 · line 9',
+    'applied',
+    'C2 · line 4',
+    'answering',
+    'Done',
+  ],
 };
 
 describe('the board document screens', () => {
@@ -647,36 +662,6 @@ describe('the board document screens', () => {
       for (const theme of SCREEN_THEMES) {
         const screenDocument = boardDocumentScreenDocumentOf(screen, theme);
         expect([screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('.board-document-page')]).toEqual([true, true]);
-      }
-    }
-  });
-});
-
-/** What each pipeline documents artboard shows, in the words the page draws: 9 the Ticket phase open, 10 the reviewer's documents. */
-const PIPELINE_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  9:  ['Phase 1 of 4', 'How a ticket is written', 'Human spec review', 'plan.md', 'An approved plan'],
-  10: ['Phase 3 of 4', 'Pipeline documents', 'Reads the spec and the plan, always.', 'Reset to default'],
-};
-
-describe('the pipeline document screens', () => {
-  test('artboards 9 and 10 are each painted once', () => {
-    expect(PIPELINE_DOCUMENT_SCREENS.map((screen) => screen.artboard)).toEqual(['9', '10']);
-  });
-
-  test('each screen shows the phase and the state its artboard draws', () => {
-    for (const screen of PIPELINE_DOCUMENT_SCREENS) {
-      const text = MarkupTree.textOf(MarkupTree.parse(pipelineDocumentScreenMarkupOf(screen, 'light')));
-      for (const shown of PIPELINE_DOCUMENT_SCREEN_STATES[screen.artboard] ?? []) expect([screen.artboard, text.includes(shown)]).toEqual([screen.artboard, true]);
-    }
-  });
-
-  test('a screen holds no colour of its own, its document names its theme, and only artboard 10 opens a dialog', () => {
-    for (const screen of PIPELINE_DOCUMENT_SCREENS) {
-      for (const theme of SCREEN_THEMES) {
-        for (const inlineStyle of inlineStylesOf(pipelineDocumentScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
-        const screenDocument = pipelineDocumentScreenDocumentOf(screen, theme);
-        expect([screen.artboard, screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('showModal()')])
-          .toEqual([screen.artboard, true, screen.artboard === '10']);
       }
     }
   });
@@ -945,9 +930,9 @@ describe('the Tickets screens', () => {
   });
 });
 
-/** What each onboarding screen shows, in the words the page draws, by its title. */
+/** What each setup screen shows, in the words the page draws, by its mark. */
 const SETUP_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  'Welcome to a new forge': [
+  'SU0': [
     'Not set up yet',
     '~/development/example-storefront',
     'Set up Example Storefront\'s pipeline',
@@ -955,17 +940,68 @@ const SETUP_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
     'Start with the agent',
     '4 tickets wait for a pipeline; none of them builds yet.',
   ],
-  'Setup step 1, Agent':    ['Setting up · step 1 of 5', 'Step 1 of 5', 'Which agent builds Example Storefront', 'Where forge looked', 'Continue to billing'],
-  'Setup step 3, Research': ['Setting up · step 2 of 5', 'Step 2 of 5', 'What Example Storefront is made of', 'Continue to constitution'],
+  'SU1': [
+    'Setting up · step 1 of 5',
+    'How are your agents paid for?',
+    'Found',
+    'Subscription',
+    'Default',
+    'Cap per launch',
+    'Not started',
+    'It starts when you continue.',
+    'Continue to research',
+  ],
+  'SU1b': ['No agent program found', 'Install Example Agent to continue'],
+  'SU1c': ['Not set', 'Set it and restart Hephaestus.', 'Set the API key to continue'],
+  'SU1d': ['Enter an amount above 0, such as 5 or 2.50.', 'Fix the cap to continue'],
+  'SU2':  [
+    'Setting up · step 2 of 5',
+    'Did the agent read your repository right?',
+    'What the agent found',
+    'Can be a gate',
+    'Needs network',
+    'Not right',
+    'Proposal ready',
+    'I read 23 files and ran nothing.',
+  ],
+  'SU2b': ['Still reading', 'Working', 'The agent is still reading'],
+  'SU2c': ['About browser-tests'],
+  'SU4':  [
+    'Are these the rules every agent works by?',
+    'forge/constitution.md',
+    '1 question for you',
+    'Are prices whole cents in the admin app too?',
+    'Recommended',
+    'Answer 1 question to continue',
+  ],
+  'SU4b': ['Drafting', 'Writing the first draft', 'The agent is still writing'],
+  'SU4c': ['You left off here on 10 November.'],
+  'SU5':  [
+    'Is this how every ticket should travel?',
+    'Proposed',
+    'Board artifacts',
+    '2 questions for you',
+    'e2e',
+    'Architecture check',
+    'Answer 2 questions to continue',
+    'Continue to apply',
+  ],
+  'SU5-proposing': ['Working', 'The agent is still proposing'],
+  'SU5b':          ['Gates', 'Build, benchmark: 9 s', 'Pipeline agent'],
+  'SU5c':          ['Failed', 'It ended before it finished the proposal.', 'What it proposed so far is kept in the draft.', 'Start again', 'Start the agent again to continue'],
+  'SU5d':          ['1 question for you', 'a Yes, at merge only', 'e2e now runs in Airlock merge only.', 'Answer 1 question to continue'],
+  'SU5e':          ['Proposal ready', 'Architecture check returns the work at most 2 times.'],
+  'SU5f':          ['Artifacts', 'Delivered by Plan', 'Stored in: Files'],
+  'SU6':           ['Apply this pipeline?', '3 files, as one commit to main', 'forge/agents/reviewer.md', 'Becomes version 1', 'Stored in', 'Apply pipeline'],
+  'SU6b':          ['Where tickets\' artifacts are stored', 'Save'],
+  'SU6c':          ['Not applied: A file of the main checkout is held: forge/constitution.md.', 'Apply pipeline'],
+  'SU6d':          ['Applying'],
 };
 
-/**
- * What the onboarding leaves out: the bar's status line and controls, the running versions, the not-launched banners, the board's header
- * and the question panel.
- */
-const LEFT_OUT_OF_SETUP = ['wait on you', 'Pause', 'Open in new tab', 'Restart Hephaestus', 'is not launched', 'Set up the pipeline', 'saved as you go ·'];
+/** What the setup leaves out: the bar's status line and controls, the running versions, the not-launched banners and the question panel. */
+const LEFT_OUT_OF_SETUP = ['wait on you', 'Pause', 'Open in new tab', 'Restart Hephaestus', 'is not launched', 'saved as you go ·', 'Draft · from version', 'Update pipeline'];
 
-/** The step the forge bar's stepper marks current, by its label; `null` with no stepper in the bar. */
+/** The step the forge bar's indicator marks current, by its label; `null` with no indicator in the bar. */
 function currentSetupStepOf(markup: string): string | null {
   const forgeBar = MarkupTree.onlyElementIn(MarkupTree.parse(markup), (element) => element.attributes['class'] === 'gaia-forge-frame-bar');
   const [stepper] = elementsLabelled(forgeBar, 'Setup steps');
@@ -974,32 +1010,72 @@ function currentSetupStepOf(markup: string): string | null {
   return currentStep === undefined ? '' : MarkupTree.textOf(currentStep);
 }
 
-describe('the onboarding screens', () => {
-  test('the welcome, the agent step and the research step are each painted once, from their own artboard source', () => {
-    expect(SETUP_SCREENS.map((screen) => screen.designFile)).toEqual(['onboarding/Main.dc.html', 'onboarding/AgentStep.dc.html', 'onboarding/ResearchStep.dc.html']);
+/** The step each setup screen's frame shows, by its mark; the welcome shows none. */
+const SHOWN_STEP_OF_SETUP_SCREEN: Readonly<Record<string, string | null>> = {
+  SU0: null, SU1: 'Billing', SU2: 'Research', SU4: 'Constitution', SU5: 'Pipeline', SU6: 'Apply',
+};
+
+describe('the setup screens', () => {
+  test('SU0 to SU6d are each painted once, from their own artboard source, SU3 not built and SU7 a screen of view mode', () => {
+    expect(SETUP_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
+      ['SU0', 'onboarding/Main.dc.html'],
+      ['SU1', 'colour-PO-1-Billing.dc.html'],
+      ['SU1b', 'colour-PB-BillingNoAgent.dc.html'],
+      ['SU1c', 'colour-PB-BillingKeyMissing.dc.html'],
+      ['SU1d', 'colour-PB-BillingCapInvalid.dc.html'],
+      ['SU2', 'colour-PO-2-Research.dc.html'],
+      ['SU2b', 'colour-PO-2b-ResearchRunning.dc.html'],
+      ['SU2c', 'colour-PB-ResearchNotRight.dc.html'],
+      ['SU4', 'colour-PO-4-Constitution.dc.html'],
+      ['SU4b', 'colour-PO-4b-ConstitutionDrafting.dc.html'],
+      ['SU4c', 'colour-PC-SetupResume.dc.html'],
+      ['SU5', 'colour-PO-6-Pipeline.dc.html'],
+      ['SU5-proposing', null],
+      ['SU5b', 'colour-PO-6b-PipelineGates.dc.html'],
+      ['SU5c', 'colour-PO-6c-PipelineAgentFailed.dc.html'],
+      ['SU5d', 'colour-PB-PipelineAnswered.dc.html'],
+      ['SU5e', 'colour-PB-PipelineAllAnswered.dc.html'],
+      ['SU5f', 'colour-PB-SetupArtifacts.dc.html'],
+      ['SU6', 'colour-PO-7-Apply.dc.html'],
+      ['SU6b', 'colour-PO-7b-ApplyStorage.dc.html'],
+      ['SU6c', 'colour-PO-7c-ApplyRefused.dc.html'],
+      ['SU6d', 'colour-PB-Applying.dc.html'],
+    ]);
   });
 
-  test('each screen shows the state its artboard draws, and nothing of the forge but the onboarding', () => {
+  test('each screen shows the state its artboard draws, and nothing of the forge but the setup', () => {
     for (const screen of SETUP_SCREENS) {
       const markup = setupScreenMarkupOf(screen, 'light');
       const text = MarkupTree.textOf(MarkupTree.parse(markup));
-      for (const shown of SETUP_SCREEN_STATES[screen.title] ?? []) expect([screen.title, shown, text.includes(shown)]).toEqual([screen.title, shown, true]);
-      for (const leftOut of LEFT_OUT_OF_SETUP) expect([screen.title, leftOut, text.includes(leftOut)]).toEqual([screen.title, leftOut, false]);
-      expect([screen.title, markup.includes('class="board-header"'), markup.includes('gaia-forge-frame-bar-status'), markup.includes('board-question-panel')])
-        .toEqual([screen.title, false, false, false]);
+      for (const shown of SETUP_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
+      for (const leftOut of LEFT_OUT_OF_SETUP) expect([screen.mark, leftOut, text.includes(leftOut)]).toEqual([screen.mark, leftOut, false]);
+      expect([screen.mark, markup.includes('class="board-header"'), markup.includes('gaia-forge-frame-bar-status'), markup.includes('board-question-panel')])
+        .toEqual([screen.mark, false, false, false]);
     }
   });
 
-  test('the stepper in the forge\'s bar marks the step the page and the rail name, and the welcome shows none', () => {
-    expect(SETUP_SCREENS.map((screen) => currentSetupStepOf(setupScreenMarkupOf(screen, 'light')))).toEqual([null, 'Billing', 'Research']);
+  test('the indicator marks the step the frame shows, none on the welcome, and the agent\'s panel stands beside each step but Apply or a side panel', () => {
+    for (const screen of SETUP_SCREENS) {
+      const markup = setupScreenMarkupOf(screen, 'light');
+      const tree = MarkupTree.parse(markup);
+      const shownStep = SHOWN_STEP_OF_SETUP_SCREEN[screen.mark];
+      if (shownStep !== undefined) expect([screen.mark, currentSetupStepOf(markup)]).toEqual([screen.mark, shownStep]);
+      const frameStep = MarkupTree.elementsIn(tree, (element) => element.attributes['data-setup-frame-step'] !== undefined)[0]?.attributes['data-setup-frame-step'] ?? null;
+      const panelIsShown = elementsLabelled(tree, 'Pipeline agent').length > 0;
+      const sidePanelIsOpen = screen.painted.gatesPanel !== undefined || screen.painted.artifactsPanel !== undefined;
+      expect([screen.mark, panelIsShown]).toEqual([screen.mark, frameStep !== null && frameStep !== 'apply' && !sidePanelIsOpen]);
+    }
   });
 
-  test('a screen holds no colour of its own, and its document names its theme', () => {
+  test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
     for (const screen of SETUP_SCREENS) {
-      for (const theme of SCREEN_THEMES) {
-        for (const inlineStyle of inlineStylesOf(setupScreenMarkupOf(screen, theme))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
-        expect(setupScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)).toBe(true);
-      }
+      const texts = SCREEN_THEMES.map((theme) => {
+        const markup = setupScreenMarkupOf(screen, theme);
+        for (const inlineStyle of inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        expect([screen.mark, setupScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.mark, true]);
+        return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
+      });
+      expect([screen.mark, texts[0] === texts[1]]).toEqual([screen.mark, true]);
     }
   });
 });

@@ -1,9 +1,11 @@
 /**
  * The setup frame's model, pure: each step's question as the page title with its "?" and help text, the line that says where User left off,
- * and the footer's moves and words: "Back" to the step before, Continue to the next with the hold forge serves worded, and the primary's
- * label.
+ * why forge did not launch the agent, and the footer's moves and words: "Back" to the step before, Continue to the next with the hold forge
+ * serves worded, and the primary's label.
  */
+import type { BoardJobNotLaunchedDocument }                                from '../../../../@types/board/BoardAgentDocuments.ts';
 import type { BoardCommandDocument }                                       from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardJobDocument }                                           from '../../../../@types/board/BoardJobDocuments.ts';
 import type { BoardPipelineSetupDocument, BoardSetupContinueHoldDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardSetupStep }                                             from '../../../../@types/board/BoardVocabulary.ts';
 import type { BoardRoute }                                                 from '../../../../shared/BoardRouter.ts';
@@ -70,6 +72,11 @@ export interface SetupStepContinue {
 export type SetupFooterPrimary =
   | { readonly label: string; readonly move: SetupFooterMove; readonly holdText: null }
   | { readonly label: string; readonly move: null; readonly holdText: string };
+
+/** Why the pipeline agent's job stands not launched, as forge words it; `null` while it launched or no job stands. */
+function notLaunchedOf(setup: Pick<BoardPipelineSetupDocument, 'record'>, jobs: readonly Pick<BoardJobDocument, 'id' | 'notLaunched'>[]): BoardJobNotLaunchedDocument | null {
+  return jobs.find((job) => job.id === setup.record.agentJobId)?.notLaunched ?? null;
+}
 
 function questionOf(step: BoardSetupStep): string {
   return STEP_QUESTIONS[step];
@@ -179,6 +186,7 @@ function continuePrimaryOf(
 }
 
 export const SetupFrameModel = Object.freeze({
+  notLaunchedOf,
   questionOf,
   helpOf,
   resumeLineOf,

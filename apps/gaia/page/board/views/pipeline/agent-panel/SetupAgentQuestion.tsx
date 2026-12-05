@@ -3,7 +3,7 @@
  * lettered answers with "Recommended" on the one the agent advises and "Answer", disabled until a letter is picked; answered, the quiet
  * group "Answered question" with the question in muted ink and User's answer as User's message.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { BoardResearchFindingDocument, BoardSetupQuestionDocument, BoardSetupQuestionSubjectDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import {
@@ -28,10 +28,18 @@ export interface SetupAgentQuestionProps {
   readonly findings:       readonly BoardResearchFindingDocument[];
   /** Opens what a question is about: its row, its gate or its rule, as the step shows it; without it the subject is plain text. */
   readonly onOpenSubject?: (subject: BoardSetupQuestionSubjectDocument) => void;
+  /** The question a step asked to see, as the Gates panel's "see the question" does: it is brought into view. */
+  readonly isFocused?:     boolean;
+  /** A subject's name as the step shows it, as a hook's or a gate's; `null` falls back to the panel's own naming. */
+  readonly subjectNameOf?: (subject: BoardSetupQuestionSubjectDocument) => string | null;
 }
 
-function SubjectLine({ subject, findings, onOpenSubject }: Pick<SetupAgentQuestionProps, 'findings' | 'onOpenSubject'> & { readonly subject: BoardSetupQuestionSubjectDocument }) {
-  const subjectName = SetupAgentPanelModel.subjectNameOf(subject, findings);
+type SubjectLineProps = Pick<SetupAgentQuestionProps, 'findings' | 'onOpenSubject' | 'subjectNameOf'> & { readonly subject: BoardSetupQuestionSubjectDocument };
+
+function SubjectLine({
+  subject, findings, onOpenSubject, subjectNameOf
+}: SubjectLineProps) {
+  const subjectName = subjectNameOf?.(subject) ?? SetupAgentPanelModel.subjectNameOf(subject, findings);
   return (
     <Row centerY gap="four">
       <Text muted>About</Text>
@@ -42,7 +50,7 @@ function SubjectLine({ subject, findings, onOpenSubject }: Pick<SetupAgentQuesti
 
 function AnsweredQuestion({ question, answerText }: { readonly question: string; readonly answerText: string }) {
   return (
-    <section aria-label={ANSWERED_GROUP_LABEL}>
+    <section aria-label={ANSWERED_GROUP_LABEL} data-setup-question="answered">
       <View gap="four">
         <Text muted>{question}</Text>
         <Text>{answerText}</Text>
@@ -52,8 +60,12 @@ function AnsweredQuestion({ question, answerText }: { readonly question: string;
 }
 
 export function SetupAgentQuestion({
-  setupId, question, findings, onOpenSubject
+  setupId, question, findings, onOpenSubject, isFocused = false, subjectNameOf
 }: SetupAgentQuestionProps) {
+  const cardRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (isFocused) cardRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isFocused]);
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [answerIsSent, setAnswerIsSent] = useState(false);
   const card = PipelineAgentPanelModel.questionCardsOf([question], question.step, findings)[0];
@@ -65,9 +77,18 @@ export function SetupAgentQuestion({
   if (answerText !== null) return <AnsweredQuestion question={question.question} answerText={answerText} />;
   if (card === undefined) return null;
   return (
-    <section aria-label={QUESTION_CARD_LABEL}>
+    <section aria-label={QUESTION_CARD_LABEL} ref={cardRef} data-setup-question="open" data-focused={isFocused ? '' : undefined}>
       <View gap="four">
-        {question.subject === null ? null : <SubjectLine subject={question.subject} findings={findings} {...(onOpenSubject === undefined ? {} : { onOpenSubject })} />}
+        {question.subject === null
+          ? null
+          : (
+            <SubjectLine
+              subject={question.subject}
+              findings={findings}
+              {...(onOpenSubject === undefined ? {} : { onOpenSubject })}
+              {...(subjectNameOf === undefined ? {} : { subjectNameOf })}
+            />
+          )}
         <MultipleChoiceQuestion
           eyebrow={QUESTION_CARD_LABEL}
           question={card.question}

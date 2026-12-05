@@ -10,21 +10,24 @@ import {
   Row,
   Tag
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { useControlCommand }    from '../../../shared/commands/ControlCommandSender.ts';
-import { SetupAgentPanelModel } from './SetupAgentPanelModel.ts';
-import { useSetupComposerChip } from './SetupComposerChip.ts';
+import { useControlCommand }                            from '../../../shared/commands/ControlCommandSender.ts';
+import { SetupAgentPanelModel }                         from './SetupAgentPanelModel.ts';
+import { type SetupComposerChip, useSetupComposerChip } from './SetupComposerChip.ts';
 
 export interface SetupAgentComposerProps {
-  readonly agentJobId: string | null;
-  readonly isOpen:     boolean;
+  readonly agentJobId:  string | null;
+  readonly isOpen:      boolean;
+  /** Told of a message sent with its chip, as Research marks the finding a correction is about. */
+  readonly onChipSent?: (chip: SetupComposerChip) => void;
 }
 
-export function SetupAgentComposer({ agentJobId, isOpen }: SetupAgentComposerProps) {
+export function SetupAgentComposer({ agentJobId, isOpen, onChipSent }: SetupAgentComposerProps) {
   const [text, setText] = useState('');
   const { chip, setChip } = useSetupComposerChip();
   const command = isOpen ? SetupAgentPanelModel.messageCommandOf(agentJobId, chip, text) : null;
   const sender = useControlCommand(command, {
     onApplied: () => {
+      if (chip !== null) onChipSent?.(chip);
       setText('');
       setChip(null);
     },

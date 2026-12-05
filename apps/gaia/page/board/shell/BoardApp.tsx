@@ -55,9 +55,10 @@ import { BOARD_TAB_VIEWS }                                                      
 import { ConnectionBanners }                                                             from './ConnectionBanners.tsx';
 import { DetailPanelHost }                                                               from './DetailPanelHost.tsx';
 import { Header }                                                                        from './Header.tsx';
-import { type HeaderModel, headerModelOf, setupProgressOnStartingStepOf }                from './HeaderModel.ts';
+import { type HeaderModel, headerModelOf }                                               from './HeaderModel.ts';
 import { IncidentNotice }                                                                from './IncidentNotice.tsx';
 import { IncidentNoticeModelUtil }                                                       from './IncidentNoticeModel.ts';
+import { SetupForgeMenuItems }                                                           from './SetupForgeMenuItems.tsx';
 import { SetupStepBar }                                                                  from './SetupStepBar.tsx';
 import { WaitingOnUserModel }                                                            from './WaitingOnUserModel.ts';
 
@@ -138,13 +139,14 @@ function useBoardReading(services: BoardServices): {
 }
 
 /**
- * The head's part in setup: the step bar while a setup record walks its steps, and on the agent step that starts one, where the stepper's
- * Agent is current; on the welcome before a record opens the head shows none.
+ * The head's part in setup: the step bar and the setup's items of "More for this forge" while a setup record walks its steps; on the
+ * welcome before a record opens the head shows neither.
  */
-function setupHeadOf({ setupSteps, setupProgress }: HeaderModel, agentStepStartsSetup: boolean): BoardSetupHead | null {
+function setupHeadOf({ setupSteps, setupProgress }: HeaderModel, board: BoardDocument | null): BoardSetupHead | null {
   if (setupSteps === null || setupProgress === null) return null;
-  const progress = setupProgress.stage === 'not-started' && agentStepStartsSetup ? setupProgressOnStartingStepOf(setupSteps) : setupProgress;
-  return { stepBar: progress.stage === 'setting-up' ? <SetupStepBar steps={setupSteps} /> : null, progress };
+  const setup = board?.pipeline.setup ?? null;
+  if (setupProgress.stage !== 'setting-up' || setup === null) return { stepBar: null, progress: setupProgress };
+  return { stepBar: <SetupStepBar steps={setupSteps} />, progress: setupProgress, menuItems: <SetupForgeMenuItems setup={setup} /> };
 }
 
 export function BoardApp({
@@ -227,8 +229,7 @@ export function BoardApp({
   }, [routedQuestionIsOpen, routedQuestionId, openQuestionPanel]);
   const flintBoardReading = useMemo((): BoardReading => ({ board, connection, refusedCommandCount }), [board, connection, refusedCommandCount]);
   const headerModel = headerModelOf(board, services.now(), connection);
-  const agentStepStartsSetup = board !== null && shownRoute.tab === 'pipeline' && PipelineViewModel.screenOf(board, shownRoute).screen === 'setup-start';
-  const setupHead = setupHeadOf(headerModel, agentStepStartsSetup);
+  const setupHead = setupHeadOf(headerModel, board);
   const TabView = tabViews[shownRoute.tab];
   const { tab: shownTab, item: shownItem } = shownRoute;
   const tabFilters = useBoardTabFilters(board, shownTab, boardStore, boardNow);
