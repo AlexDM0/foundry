@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
+import type { BoardTicketArtifactDocument }              from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BoardRouter }                                   from '../../../shared/BoardRouter.ts';
 import { hookWaitArtifacts }                             from '../../testing/HookWaitFixture.ts';
 import { EXAMPLE_BOARD_LIMITS }                          from '../../testing/PageLimitsFixture.ts';
 import { PIPELINE_FIXTURE_NOW, exampleRecordDefinition } from '../../testing/PipelineFixture.ts';
 import {
   ARTIFACTS_TICKET_ID,
+  exampleArtifactVersion,
   META_DAMAGED_REASON,
   STORAGE_UNREACHABLE_REASON,
   ticketArtifactsOf
@@ -53,7 +55,7 @@ describe('a ticket\'s artifacts in its build', () => {
       '2 earlier versions',
       ['8e44', '1a90'],
     ]);
-    expect(spec.open).toEqual({ label: 'Open', accessibleName: 'Open spec.md', route: BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID, { fileName: 'spec.md', version: null }) });
+    expect(spec.open).toEqual({ label: 'Open', accessibleName: 'Open spec.md', route: BoardRouter.artifactEditorRouteOf(ARTIFACTS_TICKET_ID, 'spec.md') });
     expect(rowOf('building', 'illustration-retry-flow.html').open?.label).toBe('Preview');
   });
 
@@ -61,6 +63,24 @@ describe('a ticket\'s artifacts in its build', () => {
     expect(rowOf('building', 'spec.md').signOff).toEqual({ kind: 'signed-off', versionDigits: '2b7e', trail: ' · yesterday 16:10' });
     expect(rowOf('building', 'notes-risks.md').signOff).toEqual({ kind: 'also-available' });
     expect(rowOf('building', 'architecture-report.md').signOff).toEqual({ kind: 'none' });
+  });
+
+  test('the notes of a review stand right after meta.json, kept by forge, and open in the editor', () => {
+    const building = ticketArtifactsOf('building');
+    if (building.listing.verdict !== 'listed') throw new Error('the list is held');
+    const meta = building.listing.artifacts.find((artifact) => artifact.fileName === 'meta.json');
+    if (meta === undefined) throw new Error('no meta.json');
+    const notesVersion = exampleArtifactVersion('8c3d', '2026-11-12T08:50:00+00:00', 'approve-the-code');
+    const notes: BoardTicketArtifactDocument = {
+      ...meta, fileName: 'code-approval-notes-1.md', lastWrittenAt: null, currentVersion: notesVersion,
+    };
+    const artifacts = [...building.listing.artifacts.slice(0, 2), notes, ...building.listing.artifacts.slice(2)];
+    const rows = TicketArtifactsModel.listModelOf({ ...building, listing: { verdict: 'listed', artifacts } }, DEFINITION, SURROUNDINGS).groups[0]?.rows ?? [];
+    const notesRow = rows[2];
+    expect(rows.slice(0, 3).map((row) => row.fileName)).toEqual(['spec.md', 'meta.json', 'code-approval-notes-1.md']);
+    expect([notesRow === undefined ? null : deliveredTextOf(notesRow), notesRow?.open?.route]).toEqual([
+      'Kept by forge, today 08:50', BoardRouter.artifactEditorRouteOf(ARTIFACTS_TICKET_ID, 'code-approval-notes-1.md'),
+    ]);
   });
 
   test('meta.json is kept by forge, with the time of its last entry and nothing to sign off', () => {

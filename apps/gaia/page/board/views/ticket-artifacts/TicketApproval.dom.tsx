@@ -1,8 +1,7 @@
 /**
- * A ticket at an approval on its page in a happy-dom document. What matters: each control sends its one command, "Sign off" a file at the
- * version shown and "Sign off all" every open file, forge's refusal shows beside the control; a file whose version moves while the page
- * stands open says so and its sign-off names the new version; a withdrawn file offers no sign-off; every file signed off leaves nothing
- * to send; Preview and the changes fold open in place; and the findings go to the planner.
+ * A ticket at an approval on its page in a happy-dom document. What matters: each control sends its one command at the version shown, with
+ * forge's refusal beside it; a file whose version moves while the page stands open says so; a withdrawn file offers no sign-off; every file
+ * signed off leaves nothing to send; Preview and the changes fold open in place; and the findings go to the planner.
  */
 import {
   act,

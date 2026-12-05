@@ -1,8 +1,7 @@
 /**
- * A ticket at an approval as its page words it. What matters: each file reads its version, its sign-off or its changes since signed off;
- * the files of one pattern fold under it; a withdrawn file stays but is not counted nor signed; a file whose version moved while the screen
- * stood open says so; "Sign off all" names only the open files at the versions shown; the history keeps every sign-off, edit, new version
- * and withdrawal in order; and Approve the code is not this page's.
+ * A ticket at an approval as its page words it. What matters: each file's version, sign-off or changes since signed off; a pattern's fold;
+ * a withdrawn file kept but neither counted nor signed; a file that moved while the screen stood open; "Sign off all" at the versions shown;
+ * the history in order; and Approve the code left to its own page.
  */
 import { describe, expect, test } from 'bun:test';
 

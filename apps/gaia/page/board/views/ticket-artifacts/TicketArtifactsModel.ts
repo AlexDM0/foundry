@@ -1,7 +1,7 @@
 /**
  * A ticket's artifacts as its page shows them, pure: the files in the pipeline's order grouped by phase, each with what it delivered, its
- * earlier versions, its sign-off and the action that opens it; the alerts over the list, for a file changed outside forge or a ticket whose
- * record holds it; a file of a hook that could not run as not delivered; and how a file is shown by its name.
+ * earlier versions, its sign-off and the action that opens it, a markdown file in the editor; the alerts over the list, for a file changed
+ * outside forge or a ticket whose record holds it; a file of a hook that could not run as not delivered; and how a file is shown by its name.
  */
 import type { BoardDeliversEntryDocument, BoardPipelineRecordDefinitionDocument, BoardStepKeyDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type {
@@ -244,13 +244,14 @@ function signOffCellOf(artifact: BoardTicketArtifactDocument, surroundings: Arti
 function openActionOf(ticketId: string, artifact: BoardTicketArtifactDocument): ArtifactOpenAction | null {
   const shownVersion = artifact.currentVersion;
   if (shownVersion === null || artifact.standing === 'damaged' || artifact.standing === 'not-delivered-yet') return null;
-  const label = showingOf(artifact.fileName) === 'html' ? 'Preview' : 'Open';
-  const version = artifact.standing === 'withdrawn' ? shownVersion.version : null;
-  return {
-    label,
-    accessibleName: `${label} ${artifact.fileName}`,
-    route:          BoardRouter.artifactsRouteOf(ticketId, { fileName: artifact.fileName, version }),
-  };
+  const showing = showingOf(artifact.fileName);
+  const label = showing === 'html' ? 'Preview' : 'Open';
+  const isWithdrawn = artifact.standing === 'withdrawn';
+  // The editor opens a file at its current version, so a withdrawn file's last version is read on its own page.
+  const route = showing === 'markdown' && !isWithdrawn
+    ? BoardRouter.artifactEditorRouteOf(ticketId, artifact.fileName)
+    : BoardRouter.artifactsRouteOf(ticketId, { fileName: artifact.fileName, version: isWithdrawn ? shownVersion.version : null });
+  return { label, accessibleName: `${label} ${artifact.fileName}`, route };
 }
 
 function earlierVersionsOf(ticketId: string, artifact: BoardTicketArtifactDocument, rowNames: RowNames, surroundings: ArtifactStampSurroundings): EarlierVersionModel[] {

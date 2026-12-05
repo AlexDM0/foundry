@@ -9,7 +9,7 @@ export interface AnsweredQuestionModel {
   readonly key:        string;
   readonly question:   string;
   readonly answer:     string;
-  /** "Asked in E3 by its plan job". */
+  /** Where the question was asked, and by which kind of job. */
   readonly askedLine:  string;
   readonly answeredAt: StampModel;
 }

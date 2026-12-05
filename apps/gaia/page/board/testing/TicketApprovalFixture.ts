@@ -191,14 +191,13 @@ export const TICKET_APPROVAL_FILE_TEXTS: Readonly<Record<string, string>> = {
   [`notes-risks.md@${NOTES_RISKS.version}`]:                   '# Risks\n\n- A burst of failures to one endpoint can hold its deliveries for 10 minutes.\n',
 };
 
-/** What each painted screen shows read and opened; the changed file was first shown at its version before. */
+/** What each painted screen shows read and opened; each preview stays folded, since a server render draws no frame. */
 export function paintedTicketApprovalOf(name: TicketApprovalFixtureName): PaintedTicketArtifacts {
   return {
-    artifacts:      ticketApprovalArtifactsOf(name),
-    fileTexts:      TICKET_APPROVAL_FILE_TEXTS,
-    openedPreviews: name === 'waiting' ? ['illustration-1.html', 'notes-risks.md'] : [],
-    openedChanges:  ['test-criteria.md'],
-    shownVersions:  name === 'changed-while-open' ? { 'test-criteria.md': CRITERIA_AGAIN.version } : {},
+    artifacts:     ticketApprovalArtifactsOf(name),
+    fileTexts:     TICKET_APPROVAL_FILE_TEXTS,
+    openedChanges: ['test-criteria.md'],
+    shownVersions: name === 'changed-while-open' ? { 'test-criteria.md': CRITERIA_AGAIN.version } : {},
   };
 }
 

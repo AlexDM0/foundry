@@ -20,18 +20,17 @@ export const TicketArtifactsReaderContext = createContext<TicketArtifactsReader>
 
 /** What a painted screen shows as read and as opened, since a server render runs no read and no click. */
 export interface PaintedTicketArtifacts {
-  readonly artifacts?:      GaiaTicketArtifactsDocument;
-  readonly fileText?:       string;
-  readonly storages?:       GaiaArtifactStoragesDocument;
+  readonly artifacts?:     GaiaTicketArtifactsDocument;
+  readonly fileText?:      string;
+  readonly storages?:      GaiaArtifactStoragesDocument;
   /** The ticket's folder shown under its alert, as after "Show the ticket's folder". */
-  readonly folderIsShown?:  boolean;
+  readonly folderIsShown?: boolean;
   /** A file's text by `<file name>@<version>`, for the approval's previews and changes. */
-  readonly fileTexts?:      Readonly<Record<string, string>>;
-  /** The files of an approval shown unfolded, and those whose changes since signed off are shown. */
-  readonly openedPreviews?: readonly string[];
-  readonly openedChanges?:  readonly string[];
+  readonly fileTexts?:     Readonly<Record<string, string>>;
+  /** The files of an approval whose changes since signed off are shown. */
+  readonly openedChanges?: readonly string[];
   /** The version of each file the approval showed first, as if the screen had stood open since. */
-  readonly shownVersions?:  Readonly<Record<string, string>>;
+  readonly shownVersions?: Readonly<Record<string, string>>;
 }
 
 export const PaintedTicketArtifactsContext = createContext<PaintedTicketArtifacts>({});

@@ -134,8 +134,7 @@ function FileRow({ ticketId, row, showMe }: { readonly ticketId: string; readonl
   const painted = useContext(PaintedTicketArtifactsContext);
   const hrefOf = useBoardHrefOf();
   const alertId = useId();
-  const startsPreviewed = painted.openedPreviews?.includes(row.key) ?? (showMe === 'the-whole-artifact' && row.changes !== null);
-  const [isPreviewed, setIsPreviewed] = useState(startsPreviewed);
+  const [isPreviewed, setIsPreviewed] = useState(showMe === 'the-whole-artifact' && row.changes !== null);
   const previewLabel = isPreviewed ? 'Close' : 'Preview';
   const changesStartOpen = painted.openedChanges?.includes(row.key) ?? showMe === 'what-changed-since-signed-off';
   return (
