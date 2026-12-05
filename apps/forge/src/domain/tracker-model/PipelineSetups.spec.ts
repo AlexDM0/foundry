@@ -152,7 +152,7 @@ describe('a record no move but a start over can change', () => {
     const { board } = openedBoard();
     const setup = openSetupOf(board) as PipelineSetup;
     setup.applyRequest = {
-      draftRevision: 0, resumesBoard: false, commitJobId: null, state, reason: null
+      draftRevision: 0, resumesBoard: false, through: 'command-line', commitJobId: null, state, reason: null
     };
 
     for (const move of [

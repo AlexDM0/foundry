@@ -292,6 +292,9 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'constitution-moved':        {
     reason: 'constitution-moved', setupId: 'S1', baseBlob: 'blob-example', mainBlob: null
   },
+  'board-document-on-main': {
+    reason: 'board-document-on-main', setupId: 'S1', document: { kind: 'constitution' }, baseBlob: null, mainBlob: 'blob-example'
+  },
   'billing-cap-not-positive':    { reason: 'billing-cap-not-positive', maxBudgetUsd: 0 },
   'setup-resume-before-billing': { reason: 'setup-resume-before-billing', setupId: 'S1' },
   'setup-billing-before-agent':  { reason: 'setup-billing-before-agent', setupId: 'S1' },

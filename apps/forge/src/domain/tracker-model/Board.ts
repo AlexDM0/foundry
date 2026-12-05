@@ -1353,9 +1353,12 @@ export class Board {
     return this.setupApplies.applyRefusalOf(setupId, reading);
   }
 
-  /** Stage 1 of an Apply: it refuses, waits for the constitution commit, or runs stage 2 at once when main already holds the text. */
-  requestApply(setupId: string, requesting: ApplyRequesting, at: string): PipelineApplyChanged {
-    return this.setupApplies.withTheAppliedSetupAgentStopped(this.setupApplies.requestApply(setupId, requesting, at), at);
+  /**
+   * Stage 1 of an Apply: it refuses, the draft's checks by `problemOf` among its refusals, waits for the commit of the draft's board documents,
+   * or runs stage 2 at once when main already holds every text.
+   */
+  requestApply(setupId: string, requesting: ApplyRequesting, problemOf: DefinitionProblemOf, at: string): PipelineApplyChanged {
+    return this.setupApplies.withTheAppliedSetupAgentStopped(this.setupApplies.requestApply(setupId, requesting, problemOf, at), at);
   }
 
   /**

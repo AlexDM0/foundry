@@ -1,20 +1,21 @@
 /** The board settings kinds of the control contract: the concurrency limit and the gate pipeline the `gate` verbs write. */
-import { PipelineFile }                       from '../../adapters/pipeline/PipelineFile.ts';
-import type { Logged }                        from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { DefinitionProblemOf }           from '../../domain/tracker-model/PipelineDraftMoves.ts';
-import { CONCURRENCY_LIMIT_CEILING_AGENTS }   from '../../domain/tracker-model/constants/ConcurrencyLimits.ts';
-import { ApprovalRulesUtil }                  from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
-import { BoardSettingsUtil }                  from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
-import { DeliveringRowsUtil }                 from '../../domain/tracker-model/utils/DeliveringRowsUtil.ts';
-import { HookRulesUtil }                      from '../../domain/tracker-model/utils/HookRulesUtil.ts';
-import { ReaderRulesUtil }                    from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
-import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }                from '../../shared/@types/ControlContext.ts';
-import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
-import { INSTALLED_ARTIFACT_STORAGES }        from '../artifact-storage/InstalledArtifactStorages.ts';
-import type { BoardTransaction }              from '../tracker/BoardTransaction.ts';
-import { hookInstructionsProblemOf }          from './HookInstructionsCheck.ts';
-import { messagedToTheSetupAgentOf }          from './SetupAgentMessages.ts';
+import { PipelineFile }                             from '../../adapters/pipeline/PipelineFile.ts';
+import type { Logged }                              from '../../domain/tracker-model/@types/BoardChanges.ts';
+import type { AppliedThrough, BoardDocumentChange } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DefinitionProblemOf }                 from '../../domain/tracker-model/PipelineDraftMoves.ts';
+import { CONCURRENCY_LIMIT_CEILING_AGENTS }         from '../../domain/tracker-model/constants/ConcurrencyLimits.ts';
+import { ApprovalRulesUtil }                        from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
+import { BoardSettingsUtil }                        from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
+import { DeliveringRowsUtil }                       from '../../domain/tracker-model/utils/DeliveringRowsUtil.ts';
+import { HookRulesUtil }                            from '../../domain/tracker-model/utils/HookRulesUtil.ts';
+import { ReaderRulesUtil }                          from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
+import type { ControlCommandOf as CommandOf }       from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                      from '../../shared/@types/ControlContext.ts';
+import { OperationRefusal }                         from '../../shared/OperationRefusal.ts';
+import { INSTALLED_ARTIFACT_STORAGES }              from '../artifact-storage/InstalledArtifactStorages.ts';
+import type { BoardTransaction }                    from '../tracker/BoardTransaction.ts';
+import { hookInstructionsProblemOf }                from './HookInstructionsCheck.ts';
+import { messagedToTheSetupAgentOf }                from './SetupAgentMessages.ts';
 
 /** An older or damaged pipeline is never written over: it is set up again, which replaces every version file. */
 export function requireReadablePipeline(change: BoardTransaction): void {
@@ -46,6 +47,20 @@ export const definitionProblemOf: DefinitionProblemOf = (definition) => {
 export const updateProblemOf: DefinitionProblemOf = (definition) => (
   definitionProblemOf(definition) ?? DeliveringRowsUtil.crossRowProblemOf(definition, { wildcardClashes: true })
 );
+
+/** The checks of "Update pipeline" and of Apply: the update's, the hooks', the approvals', the steps' Context, then each agent hook's instructions. */
+export function draftUpdateProblemOf(boardDocumentChanges: readonly BoardDocumentChange[], change: BoardTransaction, context: ControlContext): DefinitionProblemOf {
+  return (definition) => updateProblemOf(definition)
+    ?? HookRulesUtil.updateProblemOf(definition)
+    ?? ApprovalRulesUtil.updateProblemOf(definition)
+    ?? ReaderRulesUtil.updateProblemOf(definition)
+    ?? hookInstructionsProblemOf(definition, boardDocumentChanges, change, context);
+}
+
+/** The channel a version records; a relayed verb and the command line are both `command-line`. */
+export function commandChannelOf(context: ControlContext): AppliedThrough {
+  return context.commandChannel ?? 'command-line';
+}
 
 /**
  * A `gate` verb applies the whole draft as the next version, so it meets "Update pipeline"'s checks in their order, an agent hook with no

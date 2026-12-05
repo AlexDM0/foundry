@@ -160,6 +160,8 @@ export type BoardRefusalDetail =
   | { reason: 'setup-snapshot-touched'; setupId: string }
   | { reason: 'pipeline-moved'; setupId: string; appliedVersionNumber: number }
   | { reason: 'constitution-moved'; setupId: string; baseBlob: string | null; mainBlob: string | null }
+  /** A board document Apply would write that main holds as another file than the setup's draft started from, or no longer holds. */
+  | { reason: 'board-document-on-main'; setupId: string; document: BoardDocument; baseBlob: string | null; mainBlob: string | null }
   | { reason: 'billing-cap-not-positive'; maxBudgetUsd: number }
   | { reason: 'setup-resume-before-billing'; setupId: string }
   /** Billing is one of the agent's ways to bill, so a record that names no agent takes none. */

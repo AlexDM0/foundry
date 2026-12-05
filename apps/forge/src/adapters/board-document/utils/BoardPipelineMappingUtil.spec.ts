@@ -100,7 +100,7 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
       questions:                  [],
       replacesUnreadablePipeline: true,
       applyRequest:               {
-        draftRevision: 0, resumesBoard: true, commitJobId: 'J5', state: 'held', reason: 'dirty-checkout'
+        draftRevision: 0, resumesBoard: true, through: 'command-line', commitJobId: 'J5', state: 'held', reason: 'dirty-checkout'
       },
       nextNumbers: { finding: 1, question: 1 },
       extra:       [['unknown-key', 1]],
@@ -118,7 +118,14 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
     annotations:          [],
     readByRoles:          ['builder'],
     applyState:           {
-      draftRevision: 0, resumesBoard: true, commitJobId: 'J5', state: 'held', reason: 'dirty-checkout', blockingFiles: ['README.md'], ticketIdHoldingMain: null
+      draftRevision:       0,
+      resumesBoard:        true,
+      through:             'command-line',
+      commitJobId:         'J5',
+      state:               'held',
+      reason:              'dirty-checkout',
+      blockingFiles:       ['README.md'],
+      ticketIdHoldingMain: null,
     },
     applyRefusal: null,
   };
@@ -158,7 +165,9 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
   test('maps the facts around the record field by field', () => {
     const document = BoardPipelineMappingUtil.pipelineSetupOf(setup);
     expect(document?.summary).toEqual(setup.summary);
-    expect(document?.applyState).toEqual(setup.applyState);
+    // The contract carries no Apply's channel, which only the version records.
+    const servedWithTheChannel: unknown = { ...document?.applyState, through: 'command-line' };
+    expect(servedWithTheChannel).toEqual(setup.applyState);
     expect([document?.mainMovedByCommits, document?.readByRoles]).toEqual([4, ['builder']]);
     expect(document !== null && Object.hasOwn(document, 'entities')).toBe(false);
   });

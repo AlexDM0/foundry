@@ -5,12 +5,14 @@
 import type { DraftAnswer, DraftQuestionOption } from './Draft.ts';
 import type { GateOutcome }                      from './Job.ts';
 import type {
+  AppliedThrough,
   PipelineAgent,
   PipelineBilling,
   PipelineGate,
   PipelineStep
 } from './Pipeline.ts';
-import type { PipelineSetupProblem } from './PipelineSetupProblem.ts';
+import type { BoardDocumentOnTheMainLine } from './PipelineDraftEdit.ts';
+import type { PipelineSetupProblem }       from './PipelineSetupProblem.ts';
 
 /** The setup record's stored format, the only one read: an older record is set up anew. */
 export const PIPELINE_SETUP_FORMAT_VERSION = 6;
@@ -109,11 +111,13 @@ export interface ApplyRefusal {
   gitFailure: string | null;
 }
 
-/** Stage 1 of an Apply, waiting for the Airlock's commit of `forge/constitution.md` before the pipeline is stored. */
+/** Stage 1 of an Apply, waiting for the Airlock's commit of the board documents the setup's draft changes before the pipeline is stored. */
 export interface ApplyRequest {
   /** The revision of the setup's draft the request applies. */
   draftRevision: number;
   resumesBoard:  boolean;
+  /** The channel the Apply was asked through, which the version records. */
+  through:       AppliedThrough;
   /** The Airlock's constitution commit job; null when no job holds the commit yet. */
   commitJobId:   string | null;
   state:         ApplyRequestState;
@@ -268,22 +272,29 @@ export type MainConstitutionReading =
   | { verdict: 'read'; constitution: MainConstitution }
   | { verdict: 'unreadable'; problem: MainConstitutionProblem };
 
-/** What main holds when an Apply reads it: its `forge/constitution.md`. */
+/** What main holds when an Apply reads it: its `forge/constitution.md`, and the other board documents the setup's draft changes. */
 export interface ApplyMainReading {
   /** Null when main holds no `forge/constitution.md`. */
-  mainConstitution: MainConstitution | null;
+  mainConstitution:     MainConstitution | null;
+  /** Each other board document the draft changes; one left out was not read, so main is not taken to hold its text, and only the commit judges it. */
+  otherBoardDocuments?: readonly BoardDocumentOnTheMainLine[];
 }
 
-/** Stage 1 of an Apply: the draft revision User saw, whether the board resumes, and main as the caller read it. */
+/** Stage 1 of an Apply: the draft revision User saw, whether the board resumes, its channel, and main as the caller read it. */
 export interface ApplyRequesting extends ApplyMainReading {
   draftRevision: number;
   resumesBoard:  boolean;
+  through:       AppliedThrough;
 }
 
-/** Stage 2 of an Apply: what main holds once the constitutions are there, and the commit that put them there, null when none was made. */
+/**
+ * Stage 2 of an Apply: what main holds once the board documents are there, the channel the version records, and the commit that put them
+ * there, null when none was made.
+ */
 export interface ApplyFinishing extends ApplyMainReading {
   draftRevision:      number;
   resumesBoard:       boolean;
+  through:            AppliedThrough;
   constitutionCommit: string | null;
 }
 

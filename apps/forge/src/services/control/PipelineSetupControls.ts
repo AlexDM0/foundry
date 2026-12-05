@@ -5,6 +5,7 @@
  */
 import type { PipelineApplyChanged, PipelineSetupChanged, PipelineSetupStartedOver } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { PipelineAgent, PipelineBilling }                                       from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { BoardDocumentOnTheMainLine }                                           from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
   BillingKeyReadingOf,
   MainConstitution,
@@ -12,17 +13,19 @@ import type {
   SetupAgentNotFound,
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import { PIPELINE_SETUP_STEPS }                                   from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { GitProcess }                                             from '../../lib/git/GitProcess.ts';
-import { commitCountAheadOf }                                     from '../../lib/git/MergeTree.ts';
-import { JsonRecordUtil }                                         from '../../lib/json-record/JsonRecordUtil.ts';
-import type { ControlCommandKind, ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext, SetupMessage }                      from '../../shared/@types/ControlContext.ts';
-import { OperationRefusal }                                       from '../../shared/OperationRefusal.ts';
-import { mainLineOf }                                             from '../lifecycle/MergeTargets.ts';
-import type { BoardTransaction }                                  from '../tracker/BoardTransaction.ts';
-import { requireReadablePipeline }                                from './SettingControls.ts';
-import { agentTakesAMessage, messagedToTheSetupAgent }            from './SetupAgentMessages.ts';
+import { BoardRefusal }                                                    from '../../domain/tracker-model/BoardRefusal.ts';
+import { PIPELINE_SETUP_STEPS }                                            from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
+import { GitProcess }                                                      from '../../lib/git/GitProcess.ts';
+import { commitCountAheadOf }                                              from '../../lib/git/MergeTree.ts';
+import { JsonRecordUtil }                                                  from '../../lib/json-record/JsonRecordUtil.ts';
+import type { ControlCommandKind, ControlCommandOf as CommandOf }          from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext, SetupMessage }                               from '../../shared/@types/ControlContext.ts';
+import { OperationRefusal }                                                from '../../shared/OperationRefusal.ts';
+import { mainLineOf }                                                      from '../lifecycle/MergeTargets.ts';
+import type { BoardTransaction }                                           from '../tracker/BoardTransaction.ts';
+import { boardDocumentsOnTheMainLineOf }                                   from './BoardDocumentsOnTheMainLine.ts';
+import { commandChannelOf, draftUpdateProblemOf, requireReadablePipeline } from './SettingControls.ts';
+import { agentTakesAMessage, messagedToTheSetupAgent }                     from './SetupAgentMessages.ts';
 
 interface SentCommand {
   kind: ControlCommandKind;
@@ -288,27 +291,50 @@ function revisionAndResumeOf(command: CommandOf<'pipeline-apply'>): { draftRevis
   return { draftRevision, resumesBoard };
 }
 
+/** Main's text of each board document the setup's draft changes but the constitution, which is read on its own. */
+function otherBoardDocumentsOf(change: BoardTransaction, context: ControlContext): BoardDocumentOnTheMainLine[] {
+  const documents = (change.board.pipelineDraft()?.boardDocumentChanges ?? []).map(({ document }) => document).filter((document) => document.kind !== 'constitution');
+  return boardDocumentsOnTheMainLineOf(documents, change, context);
+}
+
+/** The same, `null` where git cannot read one or the draft cannot be read. */
+function readOtherBoardDocumentsOf(change: BoardTransaction, context: ControlContext): BoardDocumentOnTheMainLine[] | null {
+  try {
+    return otherBoardDocumentsOf(change, context);
+  } catch (refusal) {
+    if (refusal instanceof BoardRefusal) return null;
+    throw refusal;
+  }
+}
+
 /**
- * Stage 1 of an Apply. An unreadable `pipeline.json` is replaced only by a record opened to replace it; main's constitution is read for
- * the Board, and the Board refuses, waits for the constitution commit, or applies at once when main already holds the draft's text.
+ * Stage 1 of an Apply. An unreadable `pipeline.json` is replaced only by a record opened to replace it; main's text of every board document
+ * the draft changes is read for the Board, and the Board runs the checks of "Update pipeline", refuses, waits for the commit of the
+ * documents, or applies at once when main already holds every text.
  */
 function applySetup(command: CommandOf<'pipeline-apply'>, change: BoardTransaction, context: ControlContext): PipelineApplyChanged {
   const setupId = textFieldOf(command, 'setupId');
   const { draftRevision, resumesBoard } = revisionAndResumeOf(command);
   if (change.board.pipelineSetup()?.replacesUnreadablePipeline !== true) requireReadablePipeline(change);
   const mainConstitution = mainConstitutionOf(change, context);
-  return change.board.requestApply(setupId, { draftRevision, resumesBoard, mainConstitution }, change.at);
+  const otherBoardDocuments = otherBoardDocumentsOf(change, context);
+  const problemOf = draftUpdateProblemOf(change.board.pipelineDraft()?.boardDocumentChanges ?? [], change, context);
+  return change.board.requestApply(setupId, {
+    draftRevision, resumesBoard, through: commandChannelOf(context), mainConstitution, otherBoardDocuments
+  }, problemOf, change.at);
 }
 
 /**
  * At Hephaestus's start, in its first hold: an Apply cut short after it stored the pipeline finishes. Main is read only while a record
- * and a pipeline are both stored, and a read git cannot answer leaves the record for the next start.
+ * and a pipeline are both stored, and a read git cannot answer, or a draft that cannot be read, leaves the record for the next start.
  */
 export function finishHalfAppliedSetup(change: BoardTransaction, context: ControlContext): PipelineApplyChanged | null {
   if (change.board.pipelineSetup() === null || change.board.appliedPipeline() === null) return null;
   const reading = context.mainConstitutionOf(change.workspace.rootDirectory);
   if (reading.verdict === 'unreadable') return null;
-  return change.board.finishHalfAppliedSetup({ mainConstitution: reading.verdict === 'read' ? reading.constitution : null }, change.at);
+  const otherBoardDocuments = readOtherBoardDocumentsOf(change, context);
+  if (otherBoardDocuments === null) return null;
+  return change.board.finishHalfAppliedSetup({ mainConstitution: reading.verdict === 'read' ? reading.constitution : null, otherBoardDocuments }, change.at);
 }
 
 function cancelApply(command: CommandOf<'pipeline-apply-cancel'>, change: BoardTransaction): PipelineSetupChanged {

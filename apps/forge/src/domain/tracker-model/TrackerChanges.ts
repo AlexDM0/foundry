@@ -11,6 +11,7 @@ import type { PipelineStepRun }                           from './@types/Job.ts'
 import type { LogRecordFieldsOf }                         from './@types/LogRecord.ts';
 import {
   type AppliedPipeline,
+  type AppliedThrough,
   BOARD_SETTINGS_FORMAT_VERSION,
   type BoardSettingsRecord,
   type GateDefinition,
@@ -254,7 +255,7 @@ export class TrackerChanges {
    * into the board settings beside the settings already there; unreadable versions and settings are replaced, and the draft goes in the same
    * hold. Apply logs the change itself.
    */
-  applySetupDraft(draft: Readonly<PipelineDraftRecord>, chosen: SetupChoices, at: string): void {
+  applySetupDraft(draft: Readonly<PipelineDraftRecord>, chosen: SetupChoices, through: AppliedThrough, at: string): void {
     const { versionsReading, boardSettingsReading } = this.records.pipelineRecords;
     const replacesUnreadableVersions = versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed';
     const appliedVersion = replacesUnreadableVersions ? null : this.pipelineDraftMoves.appliedVersion();
@@ -266,7 +267,7 @@ export class TrackerChanges {
         appliedAt:            at,
         appliedBy:            'USER',
         application:          'apply-pipeline',
-        appliedThrough:       'command-line',
+        appliedThrough:       through,
         identifiersIssued:    { ...draft.identifiersIssued },
         definition:           structuredClone(draft.definition) as PipelineDefinition,
         boardDocumentsCommit: null,
@@ -280,6 +281,7 @@ export class TrackerChanges {
     const settingsDiffer = !boardSettingsAreTheSame(boardSettings, storedSettings ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION });
     if (replacesUnreadableVersions || settingsAreUnreadable || settingsDiffer) writes.boardSettings = boardSettings;
     writes.removesUnreadablePipeline = replacesUnreadableVersions;
+    writes.removesConstitutionSources = true;
     this.pipelineDraftMoves.dropSetupDraft();
   }
 

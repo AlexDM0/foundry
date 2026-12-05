@@ -1348,9 +1348,13 @@ presses again.
 
 #### Apply
 
-Apply turns the record's draft into `pipeline.json`. The constitution is the tracked file `forge/constitution.md` at the
-tracker's own folder, a [board document](#board-documents) that only forge's commit on the main line changes, so Apply
-has two stages.
+Apply turns the record's draft into the next [version](#datapipeline-versionsnjson), version 1 on a first setup. The
+files it commits are exactly the [board documents](#board-documents) the draft changes (its `boardDocumentChanges`, as
+"Update pipeline" lists an edit draft's): the constitution `forge/constitution.md` and each step's copy of its
+instructions with its origin under `copied-from/`, or an agent hook's own instructions. Only forge's commit on the main
+line changes them, so Apply has two stages. The draft is made on the version applied when the setup opened, or forge's
+default with none, so a setup can run again on a board that holds a version; its Apply is refused only for a version
+applied meanwhile. The pipeline agent has no part in Apply.
 
 Stage 1 is the `pipeline apply` hold. It refuses, in this order: an older or malformed `pipeline.json`, unless the
 record was opened with `--replace-unreadable` (`older-pipeline`, `malformed-pipeline`); a main whose constitution
@@ -1358,25 +1362,33 @@ git cannot read (`main-constitution-unreadable`, exit 2), since it reads that fi
 with no commit yet holds none, so it is not refused); another revision while an earlier request waits
 (`pipeline-apply-pending`); a revision other than the draft's (`pipeline-draft-stale`); an open setup question
 (`setup-question-open`, naming the questions); a step before Apply that needs a recheck (`setup-step-needs-recheck`); a
-snapshot a turn end found touched (`setup-snapshot-touched`); a constitution on main that is not the one the draft's
-change of it started on (`constitution-moved`), unless main already holds the draft's text; a draft that writes no
-constitution while main holds none (`constitution-empty`); and a version applied since the setup's draft was made on
-another, not by this draft's own Apply (`pipeline-moved`, naming that version). Then:
+snapshot a turn end found touched (`setup-snapshot-touched`); the checks of `pipeline update` on the
+draft, at their row (`pipeline-draft-refused`: a storage not installed on this machine, `storage-not-installed`, and an
+agent hook with no instructions in the draft or on the main line, `has-no-instructions`, among them); a file Apply would
+write that main holds as another file than the one the draft's change of it started on, or no longer holds
+(`board-document-on-main`, naming its path), unless main already holds the draft's text; a draft that removes the
+constitution main holds (`constitution-empty`); and a version applied since the setup's draft was made on another, not
+by this draft's own Apply (`pipeline-moved`, naming that version). Each refusal leaves the record at the apply step as
+it was, and nothing is written. A move of anything else on main is no refusal: the commit is made on main's tip. Then:
 
-- When main already holds the draft's text byte for byte as `forge/constitution.md`, or the draft has no text and main
-  no file, stage 2 runs in the same hold and no commit is made.
+- When main already holds every text of the draft byte for byte, and the draft makes no copy, whose origin the commit
+  writes beside it, stage 2 runs in the same hold and no commit is made; so does a draft that changes no board
+  document.
 - Otherwise the record stores `applyRequest`, state `committing`, logged `pipeline-apply-requested`, and nothing else is
   written: the stored pipeline and the board stay as they are. Until stage 2 or a cancel, every other setup move and
   every `gate` write is refused `pipeline-apply-pending`, so the revision being committed and the pipeline it was
-  checked against cannot change. The commit of `forge/constitution.md` to the main line is the Airlock's
-  ([The constitution commit](#the-constitution-commit)); until it lands the request waits.
+  checked against cannot change. The request keeps the channel it was asked through (`through`). The one commit of
+  the draft's board documents to the main line is the Airlock's ([The constitution commit](#the-constitution-commit));
+  until it lands the request waits.
 
 Stage 2 runs in the stage 1 hold, in the hold that records the constitution commit's landing, or in the sweep hold that
 finds main already holding the draft's text. It writes, in the hold's order: `progress.json` (the commit job ended when
 a commit landed, an open `checks-not-set` decision withdrawn, logged `decision-withdrawn`, and the board resumed with
 `--resume`, logged `hephaestus-set`); the draft's definition as the next version under `<data>/pipeline-versions/`,
-when it differs from the applied one; the record's billing and agent in `board-settings.json`, beside the settings
-already there; `log.jsonl` (the commit job's `merge-landed` and `job-ended` when a commit landed, then
+when it differs from the applied one, with `application` `apply-pipeline` and the request's channel as its
+`appliedThrough` (`command-line`, or `api` for an Apply posted to Hephaestus); the record's billing and agent in
+`board-settings.json`, beside the settings already there, so a setting a command wrote before the first version stays;
+the removal of a `constitution-sources.json` an older setup stored, which nothing reads; `log.jsonl` (the commit job's `merge-landed` and `job-ended` when a commit landed, then
 `pipeline-applied` with the rows the draft changed, such as `gate:gate-1` and `board-document:constitution`, and the
 constitution commit, or `null`); and last the removal of `pipeline-setup.json` and of the draft. The same hold asks
 the record's live pipeline agent to stop, logged `job-stop-requested` (one with no session ends `closed` at once), and
@@ -2143,13 +2155,13 @@ them, each change one commit of its own to the main line ([The constitution comm
 
 #### The constitution commit
 
-[Apply](#apply)'s stage 1 leaves a request whose `forge/constitution.md` main lacks, and `pipeline update` leaves the
+[Apply](#apply)'s stage 1 leaves a request whose board documents main lacks, and `pipeline update` leaves the
 draft's `updateRequest` whose board documents main lacks. The main line's Airlock commits those texts in a
 `constitution-commit` job, role `null`, no ticket, no agent and no Customs. It is the one write of this
 program to the main line outside a ticket's landing. The job runs no gate of any phase, takes no gate slot and opens no
 `merge-refused` decision: the commit changes only the listed [board documents](#board-documents), and the path check
-below lets nothing else land. The commit takes any set of changed board documents, one commit for all of them; an Apply
-gives it the constitution alone, an update each document its draft changes. For an update the table below holds with
+below lets nothing else land. The commit takes any set of changed board documents, one commit for all of them: an Apply
+and an update each give it every document their draft changes. For an update the table below holds with
 the draft's `updateRequest` in place of Apply's request: its landing's hold writes the next version, with the commit as
 its `boardDocumentsCommit`, and removes the draft; a refusal leaves it `refused` with the reason and git's text, the
 draft keeping its changes; a held one is `held` with the blocking files; `pipeline discard` drops the draft and the
@@ -2157,7 +2169,7 @@ update, which ends a running job `stopped`. No record names the update's job, so
 the draft's texts, and a start that finds the job cut short leaves the update waiting for the next one.
 
 - **Allocation.** Each sweep, while a request waits (`committing` with no live job, or `held`) and no job holds the
-  main line's slot, the Airlock reads main's `forge/constitution.md` first. Main already holding the draft's text
+  main line's slot, the Airlock reads main's text of each listed document first. Main already holding every text
   finishes Apply at once, with no job and no commit. Otherwise the job is claimed on main's tip, before any ticket
   candidate, also while the board is paused, and the request becomes `committing` under it. While a ticket holds the
   slot, or the main line is held, the request waits, and so does every ticket of the main line.
@@ -2165,20 +2177,19 @@ the draft's texts, and a start that finds the job cut short leaves the update wa
   job logs `job-launched`, then `merge-landed` (kind `landed`) and `job-ended` (outcome `committed`, with the commit)
   when it lands; it logs no `merge-started`.
 - **Commit.** In a detached worktree of the slot's `targetTip` at `<worktrees>/constitution-commits/<J>/`, which the
-  job owns: main's blob of each listed document at that tip must be the one the change read, the constitution's the
-  record's `baseBlob`; each text is written byte for byte, staged with `git add -- <paths>` and committed with
+  job owns: main's blob of each listed document at that tip must be the one the change read; each text is written byte for byte, staged with `git add -- <paths>` and committed with
   `git commit --no-verify -q -m <subject>`, hooks off, in Hephaestus's own process and with the repository's own
   configuration. The subject of the constitution alone is `Add the repository constitution` when main had no such
   file, else `Update the repository constitution`; any other set shares `Update the board documents`; no body. No call
   overrides `commit.gpgsign`. The commit may change only the paths it lists against the tip, so an Apply's commit
-  changes exactly `forge/constitution.md`.
+  changes exactly the files its draft lists.
 - **Landing.** The same compare-and-swap fast-forward of the main checkout a ticket's landing uses, with no Acceptance
   check. The landing's hold runs Apply's stage 2. The worktree is removed after the hold, and after every end of the
   job.
 
 | what happens | what Hephaestus does | moves for User |
 | --- | --- | --- |
-| main's `forge/constitution.md` changed since the record opened | the job ends `failed`; the request is `refused`, `constitution-moved` | start the update again |
+| a listed document changed on main since the draft's change read it | the job ends `failed`; the request is `refused`, `constitution-moved`, and a new Apply names the file (`board-document-on-main`) | move or remove the file on main, then Apply again |
 | git cannot make the commit where the repository sets `commit.gpgsign` (no agent, or a pinentry the detached Hephaestus cannot answer) | the job ends `failed`; the request is `refused`, `constitution-commit-unsigned`, with git's text in `pipeline-apply-refused`; no commit exists | commit the text as `forge/constitution.md` by hand, signed, then Apply again |
 | git cannot make the commit otherwise | the same, `git-failed` | Apply again |
 | the commit changes any other path | the job ends `failed` before landing; the request is `refused`, `constitution-commit-unexpected-paths` | Apply again |
@@ -2792,7 +2803,7 @@ written only while `pipeline update` waits for the board documents' commit, or w
 `pipeline update` and `pipeline rollback` remove it in the hold that applies a version, and `pipeline discard` drops it.
 A `gate` verb is refused over a draft that changes a board document (`pipeline-draft-holds-board-documents`), and over
 an agent hook with no instructions on the main line, as `pipeline update` is; during a setup a `gate` verb edits the
-setup's draft and applies nothing, and a `gate` setting the board settings writes them, a version applied or not. A
+setup's draft and applies nothing, and the setup's pipeline agent hears that change as it hears `pipeline edit`, and a `gate` setting the board settings writes them, a version applied or not. A
 draft of another definition format is refused as older; `pipeline discard` drops one that cannot be read.
 
 #### `<data>/board-settings.json`
@@ -2949,7 +2960,8 @@ start over removes it with its draft. This is format version 6, the billing step
   step, and its later finding, question or change of a step takes back its word that the step is done. An answer with
   no letter and no text is refused (`empty-setup-answer`). While `applyRequest` is `committing` or `held`, every setup
   move but the Apply's own, and every `gate` write, is refused (`pipeline-apply-pending`).
-- `applyRequest` is [Apply](#apply)'s stage 1: `draftRevision`, `resumesBoard`, `commitJobId` (the Airlock's commit
+- `applyRequest` is [Apply](#apply)'s stage 1: `draftRevision`, `resumesBoard`, `through` (the channel the Apply was
+  asked through, `command-line` or `api`, which the version records), `commitJobId` (the Airlock's commit
   job, or `null`), `state` (`committing`, `held` or `refused`) and `reason`, a stored code while `held` or `refused`:
   `not-on-target-branch`, `dirty-checkout`, `target-file-held`, `git-failed`, `constitution-commit-unsigned`,
   `constitution-commit-unexpected-paths`, `constitution-moved`, `pipeline-moved` (a version applied while the commit

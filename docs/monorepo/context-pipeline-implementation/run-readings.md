@@ -3344,3 +3344,32 @@ here: the package, the question, the options, the reading built, and why.
   their frozen specs after the format raise and checking each changed sentence against the field it names.
   `FrozenConstitutionSourcesProblems.json` is removed with the file it describes. Why: the setup record's format moved
   once, and a stored log keeps the steps of earlier setups.
+
+## 8.C
+
+- **Where Apply's channel is kept (8.C).** Options: in the log's `pipeline-apply-requested`, read back at stage 2; in
+  the setup record's Apply request; in the setup's draft. Built: the request's `through`, in format 6 with no raise.
+  Why: the request is what stage 2 reads in the Airlock's hold, and data is not derived from the log; format 6 is this
+  stage's own and no release holds it, so a record with a request and no channel exists only on a board of the run.
+- **What Apply judges of main (8.C).** Options: the constitution alone, as before; every document the draft changes.
+  Built: every document, each against the main line's blob its change started from: another file, or none where there
+  was one, refuses `board-document-on-main` with the path and both blobs; main's text equal to the draft's is no
+  refusal; a move of anything else on main is applied over, the commit made on main's tip. A document the caller did
+  not read is judged by the commit alone. Why: SU6c names a file already on main, SU6d applies on a moved main by
+  itself, and a removed base has no other honest sentence.
+- **A copy is never held by main (8.C).** Options: apply at once when main holds the copy's text; always commit a copy.
+  Built: always commit, as "Update pipeline" does. Why: a copy writes its origin under `copied-from/` beside it.
+- **The draft's checks at Apply (8.C).** Options: in the view's verdict and the request; in the request only. Built:
+  the request only, after the record's own refusals and before main is judged; the view's verdict reads no main line
+  hook document and no installed storage. Why: SU6c shows both refusals after the attempt, and the checks need what
+  only the command reads.
+- **A setup over a readable version (8.C, review 8.A-D3).** Options: refuse its start or its Apply beside a readable
+  version, as 1A section 2 says; keep 8.A's draft made on the applied version, refused only for a version applied
+  meanwhile. Built: 8.A's, said in `docs/cli.md`, "Apply". Why: the Airlock specs and a setup again need it, and the
+  refusal then names the version that moved.
+- **The stored reason of an Apply the Airlock refuses (8.C).** Options: store `board-document-on-main`; keep
+  `constitution-moved`. Built: keep, the next Apply naming the file. Why: the stored reason is the contract's closed
+  union, 8.D's in this stage (`lines/8-C-unowned.md` item 9).
+- **The Board's moves of a left dialog (8.C).** Options: `leaveDraftDialog` and `dropDraftDialog`; one move. Built:
+  `moveLeftDraftDialog` over the command's own `LeftDialogMove`, beside `askPipelineUpdate`, `holdPipelineUpdate` and
+  `refusePipelineUpdate`. Why: the command carries the move whole, and the draft's one move already judges its kind.

@@ -52,8 +52,10 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
 - The pipeline is written only through its one draft (`PipelineDraftMoves.ts`): an edit, Gaia's or a `gate` verb's,
   changes the draft, and an update, a `gate` verb or a rollback applies it as the next version file, written once and
   never rewritten. No move writes a version but through the draft: a setup's draft is the one draft of purpose `setup`,
-  which only its Apply applies, and beside which a `gate` verb edits the draft and applies nothing; each version records
-  who applied it and how. A session applies no version: the `gate` verbs that
+  which only its Apply applies, and beside which a `gate` verb edits the draft and applies nothing (the setup's pipeline
+  agent hears that edit as it hears `pipeline edit`); each version records who applied it and how, an Apply the channel
+  its request was asked through. An Apply runs the checks of "Update pipeline" on the setup's draft and commits exactly
+  the board documents that draft changes, in the one commit, or none where main holds every text already. A session applies no version: the `gate` verbs that
   apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
   `DraftEditPayloadSchemas.ts`). A `gate` verb is refused over a draft that changes a board document, which only
   "Update pipeline" commits, and checks an agent hook's instructions as "Update pipeline" does
@@ -163,6 +165,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   for a board document's change counted with its edit kind and row; a draft of format 2 is older, which `pipeline
   discard` drops. The setup record's format is 6, raised when its pipeline and constitution moved into the setup's
   draft and its steps became billing, research, constitution, pipeline and apply; a record of format 5 is set up again.
+  Its Apply request keeps the channel it was asked through (`through`), which the version records.
   A version records its `boardDocumentsCommit`, null where it changed no board document; the draft
   holds `updateRequest` only while "Update pipeline" waits for the board documents' commit, or was refused it. Every
   agent step holds its Context (`context`: delivered files and

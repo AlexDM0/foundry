@@ -1,16 +1,22 @@
 /**
- * The setup record's Apply: the request checks the record and waits for main to hold the setup draft's constitution; the finish stores the
- * draft as a version with the setup's billing and agent, logs and closes the record and its draft, idempotent by setup and draft revision.
+ * The setup record's Apply: the request checks the record and the draft, and waits for main to hold the board documents the setup's draft
+ * changes; the finish stores the draft as a version with the setup's billing and agent and its channel, logs and closes the record and its
+ * draft, idempotent by setup and draft revision.
  */
-import type { Logged, PipelineApplyChanged, PipelineSetupChanged }     from './@types/BoardChanges.ts';
-import type { BoardDocumentChange, PipelineDraftRecord, RowReference } from './@types/Pipeline.ts';
+import type { Logged, PipelineApplyChanged, PipelineSetupChanged } from './@types/BoardChanges.ts';
+import type {
+  BoardDocument,
+  BoardDocumentChange,
+  PipelineDraftRecord,
+  RowReference
+} from './@types/Pipeline.ts';
+import type { BoardDocumentOnTheMainLine } from './@types/PipelineDraftEdit.ts';
 import type {
   ApplyFinishing,
   ApplyHolding,
   ApplyMainReading,
   ApplyRefusal,
   ApplyRequesting,
-  MainConstitution,
   PipelineSetup
 } from './@types/PipelineSetup.ts';
 import type { BoardRecords }                                                            from './BoardRecords.ts';
@@ -18,7 +24,7 @@ import { BoardRefusal, type BoardRefusalDetail }                                
 import type { Decisions }                                                               from './Decisions.ts';
 import type { JobControls }                                                             from './JobControls.ts';
 import type { Jobs }                                                                    from './Jobs.ts';
-import type { PipelineDraftMoves }                                                      from './PipelineDraftMoves.ts';
+import type { DefinitionProblemOf, PipelineDraftMoves }                                 from './PipelineDraftMoves.ts';
 import type { PipelineSetupRecord }                                                     from './PipelineSetupRecord.ts';
 import type { TrackerChanges }                                                          from './TrackerChanges.ts';
 import { PIPELINE_APPLIED_DECISION_REASON }                                             from './constants/DecisionAndIncidentVocabulary.ts';
@@ -26,23 +32,32 @@ import { INTERRUPTED_APPLY_REASON, PENDING_APPLY_REQUEST_STATES, PIPELINE_SETUP_
 import { BoardDocumentChangesUtil }                                                     from './utils/BoardDocumentChangesUtil.ts';
 import { PipelineDefinitionUtil }                                                       from './utils/PipelineDefinitionUtil.ts';
 
-/** The draft's change of `forge/constitution.md`; `null` while the draft leaves it as the main line holds it. */
-function constitutionChangeOf(draft: Readonly<PipelineDraftRecord> | null): Readonly<BoardDocumentChange> | null {
-  return draft?.boardDocumentChanges.find((change) => change.document.kind === 'constitution') ?? null;
+/** What main holds of a document the draft changes: its text and blob, `null` for no file, `undefined` where the caller did not read it. */
+function mainLineTextOf(document: Readonly<BoardDocument>, reading: ApplyMainReading): BoardDocumentOnTheMainLine['onMainLine'] | undefined {
+  if (document.kind === 'constitution') return reading.mainConstitution === null ? null : { markdown: reading.mainConstitution.markdown, blob: reading.mainConstitution.blob };
+  return reading.otherBoardDocuments?.find((read) => BoardDocumentChangesUtil.documentsAreEqual(read.document, document))?.onMainLine;
 }
 
-/**
- * The constitution text Apply leaves on main: the draft's, or main's own where the draft does not change it; `null` for no text, which main
- * matches only by holding no file either.
- */
-function draftConstitutionTextOf(draft: Readonly<PipelineDraftRecord> | null, mainConstitution: MainConstitution | null): string | null {
-  const change = constitutionChangeOf(draft);
-  const markdown = change === null || change.change.kind === 'remove' ? mainConstitution?.markdown ?? '' : change.change.markdown;
-  return markdown === '' ? null : markdown;
+/** The text Apply leaves of the document, `null` for no file: an empty text writes none. */
+function textApplyLeavesOf(held: Readonly<BoardDocumentChange>): string | null {
+  if (held.change.kind === 'remove' || held.change.markdown === '') return null;
+  return held.change.markdown;
 }
 
-function mainHoldsTheDraftText(draft: Readonly<PipelineDraftRecord> | null, mainConstitution: MainConstitution | null): boolean {
-  return draftConstitutionTextOf(draft, mainConstitution) === (mainConstitution?.markdown ?? null);
+/** Main holds the text Apply leaves of the document already; one not read is not taken to hold it. */
+function mainHoldsTheText(held: Readonly<BoardDocumentChange>, reading: ApplyMainReading): boolean {
+  const onMainLine = mainLineTextOf(held.document, reading);
+  return onMainLine !== undefined && (onMainLine?.markdown ?? null) === textApplyLeavesOf(held);
+}
+
+/** Main holds every text the draft leaves, as once Apply's commit landed. */
+function mainHoldsEveryDraftText(draft: Readonly<PipelineDraftRecord> | null, reading: ApplyMainReading): boolean {
+  return (draft?.boardDocumentChanges ?? []).every((held) => mainHoldsTheText(held, reading));
+}
+
+/** No commit is due: main holds every text already, and the draft makes no copy, whose origin a commit would write beside it. */
+function appliesWithoutACommit(draft: Readonly<PipelineDraftRecord> | null, reading: ApplyMainReading): boolean {
+  return (draft?.boardDocumentChanges ?? []).every((held) => held.change.kind !== 'copy-from-default' && mainHoldsTheText(held, reading));
 }
 
 /** A row of the draft's changes as the applied record names it, such as `step:builder` or `board-document:constitution`. */
@@ -69,20 +84,26 @@ export class PipelineSetupApplies {
   ) {}
 
   /**
-   * Stage 1. A revision already waiting or already applied answers as it stands; otherwise `applyRequestVerdictOf` refuses what blocks it.
-   * When main holds the draft's text stage 2 runs at once, else the request waits for the constitution commit and nothing else is written.
+   * Stage 1. A revision already waiting or already applied answers as it stands; otherwise `applyRequestVerdictOf` refuses what blocks it,
+   * the checks of "Update pipeline" by `problemOf` among them. When main holds every text of the draft and it makes no copy, stage 2 runs at
+   * once; else the request waits for the Airlock's commit of the draft's board documents and nothing else is written.
    */
-  requestApply(setupId: string, requesting: ApplyRequesting, at: string): PipelineApplyChanged {
+  requestApply(setupId: string, requesting: ApplyRequesting, problemOf: DefinitionProblemOf, at: string): PipelineApplyChanged {
     const reading = this.records.pipelineSetupReading;
     if (reading.verdict === 'malformed') throw new BoardRefusal({ reason: 'pipeline-setup-unreadable', problem: reading.problem });
     if ((reading.verdict === 'absent' || reading.setup.setupId !== setupId) && this.revisionWasApplied(setupId, requesting.draftRevision)) {
       return { logged: [], outcome: 'already-applied', setup: null };
     }
     const setup = this.setupRecord.requireOpenSetup(setupId);
-    if (this.applyRequestVerdictOf(setup, requesting) === 'committing') return { logged: [], outcome: 'committing', setup };
-    if (mainHoldsTheDraftText(this.pipelineDraftMoves.setupDraft(), requesting.mainConstitution)) return this.finishApply(setupId, { ...requesting, constitutionCommit: null }, at);
+    if (this.applyRequestVerdictOf(setup, requesting, problemOf) === 'committing') return { logged: [], outcome: 'committing', setup };
+    if (appliesWithoutACommit(this.pipelineDraftMoves.setupDraft(), requesting)) return this.finishApply(setupId, { ...requesting, constitutionCommit: null }, at);
     setup.applyRequest = {
-      draftRevision: requesting.draftRevision, resumesBoard: requesting.resumesBoard, commitJobId: null, state: 'committing', reason: null
+      draftRevision: requesting.draftRevision,
+      resumesBoard:  requesting.resumesBoard,
+      through:       requesting.through,
+      commitJobId:   null,
+      state:         'committing',
+      reason:        null,
     };
     this.setupRecord.store(setup);
     const fields = { revision: requesting.draftRevision, resumesBoard: requesting.resumesBoard };
@@ -91,7 +112,7 @@ export class PipelineSetupApplies {
 
   /**
    * The refusal a request to apply the open record's current draft meets now, `null` when it would proceed or already waits: stage 1's
-   * checks against `reading`, main's texts as the caller read them, shared with `requestApply`.
+   * checks against `reading`, main's texts as the caller read them, shared with `requestApply`. The draft's own checks wait for the request.
    */
   applyRefusalOf(setupId: string, reading: ApplyMainReading): BoardRefusalDetail | null {
     const setup = this.setupRecord.openSetupRecord();
@@ -120,7 +141,7 @@ export class PipelineSetupApplies {
       }
       this.refuseTextMissingOnMain(setup, draft, finishing);
       this.refuseMovedPipeline(setup, draft);
-      this.trackerChanges.applySetupDraft(draft, { billing: setup.billing, agent: setup.agent }, at);
+      this.trackerChanges.applySetupDraft(draft, { billing: setup.billing, agent: setup.agent }, finishing.through, at);
     }
     const changedFields = [...new Set((draft?.changes ?? []).flatMap((change) => change.rows.map(rowNameOf)))];
     const logged = this.decisionRules.decisions().filter((decision) => decision.kind === 'checks-not-set')
@@ -153,9 +174,12 @@ export class PipelineSetupApplies {
   finishHalfAppliedSetup(reading: ApplyMainReading, at: string): PipelineApplyChanged | null {
     const setup = this.setupRecord.openSetupRecord();
     const draft = this.readableSetupDraft();
-    if (setup === null || draft === 'unreadable' || !this.draftIsApplied(draft) || !mainHoldsTheDraftText(draft, reading.mainConstitution)) return null;
+    if (setup === null || draft === 'unreadable' || !this.draftIsApplied(draft) || !mainHoldsEveryDraftText(draft, reading)) return null;
+    // The version is stored already, so the channel is the request's only where one is stored, and no version records it again.
+    const through = setup.applyRequest?.through ?? 'command-line';
+    const draftRevision = draft?.revision ?? setup.applyRequest?.draftRevision ?? 0;
     return this.finishApply(setup.setupId, {
-      ...reading, draftRevision: draft?.revision ?? setup.applyRequest?.draftRevision ?? 0, resumesBoard: setup.applyRequest?.resumesBoard ?? false, constitutionCommit: null
+      ...reading, draftRevision, resumesBoard: setup.applyRequest?.resumesBoard ?? false, through, constitutionCommit: null
     }, at);
   }
 
@@ -262,7 +286,11 @@ export class PipelineSetupApplies {
    * Stage 1 of a request of `draftRevision` against main's texts: `committing` when that revision already waits, else its refusals in the
    * order a request meets them, or `proceeds`.
    */
-  private applyRequestVerdictOf(setup: Readonly<PipelineSetup>, requesting: ApplyMainReading & { draftRevision: number }): 'committing' | 'proceeds' {
+  private applyRequestVerdictOf(
+    setup: Readonly<PipelineSetup>,
+    requesting: ApplyMainReading & { draftRevision: number },
+    problemOf?: DefinitionProblemOf,
+  ): 'committing' | 'proceeds' {
     const { applyRequest, setupId } = setup;
     const pendingStates: readonly string[] = PENDING_APPLY_REQUEST_STATES;
     if (applyRequest !== null && pendingStates.includes(applyRequest.state)) {
@@ -271,7 +299,9 @@ export class PipelineSetupApplies {
     }
     const draft = this.requireSetupDraft();
     this.refuseUnappliable(setup, draft, requesting.draftRevision);
-    this.refuseMovedConstitution(setup, draft, requesting.mainConstitution);
+    const problem = problemOf?.(draft.definition) ?? null;
+    if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
+    this.refuseDocumentsMovedOnMain(setup, draft, requesting);
     this.refuseMovedPipeline(setup, draft);
     return 'proceeds';
   }
@@ -308,24 +338,34 @@ export class PipelineSetupApplies {
   }
 
   /**
-   * Main's `forge/constitution.md` must be the one the draft's change started on, unless main already holds the draft's text, as after a hand
-   * commit of it. A draft with no text cannot remove a file main holds.
+   * Each document the draft changes must be on main as the change found it, unless main already holds the draft's text, as after a hand
+   * commit of it; a move of anything else on main is applied over. A document the caller did not read is judged by the commit alone. A draft
+   * with no constitution cannot remove the one main holds.
    */
-  private refuseMovedConstitution(setup: Readonly<PipelineSetup>, draft: Readonly<PipelineDraftRecord>, mainConstitution: MainConstitution | null): void {
-    if (mainHoldsTheDraftText(draft, mainConstitution)) return;
-    const baseBlob = constitutionChangeOf(draft)?.mainBlobWhenStarted ?? null;
-    const mainBlob = mainConstitution?.blob ?? null;
-    if (baseBlob !== mainBlob) throw new BoardRefusal({
-      reason: 'constitution-moved', setupId: setup.setupId, baseBlob, mainBlob
-    });
-    if (draftConstitutionTextOf(draft, mainConstitution) === null) throw new BoardRefusal({ reason: 'constitution-empty' });
+  private refuseDocumentsMovedOnMain(setup: Readonly<PipelineSetup>, draft: Readonly<PipelineDraftRecord>, reading: ApplyMainReading): void {
+    for (const held of draft.boardDocumentChanges) {
+      const onMainLine = mainLineTextOf(held.document, reading);
+      if (onMainLine === undefined || mainHoldsTheText(held, reading)) continue;
+      const mainBlob = onMainLine?.blob ?? null;
+      if (mainBlob !== held.mainBlobWhenStarted) {
+        throw new BoardRefusal({
+          reason: 'board-document-on-main', setupId: setup.setupId, document: held.document, baseBlob: held.mainBlobWhenStarted, mainBlob
+        });
+      }
+      if (held.document.kind === 'constitution' && textApplyLeavesOf(held) === null) throw new BoardRefusal({ reason: 'constitution-empty' });
+    }
   }
 
-  /** Stage 2 finds the draft's text on main. */
+  /** Stage 2 finds every text of the draft on main. */
   private refuseTextMissingOnMain(setup: Readonly<PipelineSetup>, draft: Readonly<PipelineDraftRecord>, reading: ApplyMainReading): void {
-    if (mainHoldsTheDraftText(draft, reading.mainConstitution)) return;
+    const missing = draft.boardDocumentChanges.find((held) => !mainHoldsTheText(held, reading));
+    if (missing === undefined) return;
     throw new BoardRefusal({
-      reason: 'constitution-moved', setupId: setup.setupId, baseBlob: constitutionChangeOf(draft)?.mainBlobWhenStarted ?? null, mainBlob: reading.mainConstitution?.blob ?? null
+      reason:   'board-document-on-main',
+      setupId:  setup.setupId,
+      document: missing.document,
+      baseBlob: missing.mainBlobWhenStarted,
+      mainBlob: mainLineTextOf(missing.document, reading)?.blob ?? null,
     });
   }
 

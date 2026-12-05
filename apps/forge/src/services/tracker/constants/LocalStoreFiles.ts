@@ -8,6 +8,7 @@ export const LOCAL_STORE_FILES = {
   BOARD_SETTINGS_FILE_NAME:               'board-settings.json',
   PIPELINE_SETUP_FILE_NAME:               'pipeline-setup.json',
   GATE_PROFILES_FILE_NAME:                'gate-profiles.json',
+  RETIRED_CONSTITUTION_SOURCES_FILE_NAME: 'constitution-sources.json',
   LOG_FILE_NAME:                          'log.jsonl',
   TICKET_STATES_DIRECTORY_NAME:           'ticket-states',
   /** The ticket files of the format before the ticket states; a board that holds one is refused as older and set up again. */
