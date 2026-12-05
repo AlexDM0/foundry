@@ -112,6 +112,14 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
     expect(storedSetup().setupId).toBe('S1');
   });
 
+  test('pipeline billing names an API billing with its cap per launch, which the stored record keeps', async () => {
+    await run(['pipeline', 'setup', '--agent', process.execPath]);
+
+    await run(['pipeline', 'billing', 'S1', 'api', '--max-budget-usd', '15']);
+
+    expect(storedSetup()).toMatchObject({ billing: { mode: 'api', maxBudgetUsd: 15 }, currentStep: 'billing', agentJobId: null });
+  });
+
   test('pipeline setup with the agent alone opens at billing, pipeline billing and pipeline continue move the stored record, and Continue waits for the agent', async () => {
     await run(['pipeline', 'setup', '--agent', process.execPath]);
     expect(storedSetup()).toMatchObject({ billing: null, currentStep: 'billing', agentJobId: null });
