@@ -448,7 +448,7 @@ const RELAY_PATHS: readonly { readonly method: 'GET' | 'POST'; readonly endpoint
   { method: 'POST', endpoint: 'forges/example-storefront-7c41/pictures' },
   { method: 'GET', endpoint: 'forges/example-storefront-7c41/pictures/6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0' },
   { method: 'POST', endpoint: 'forges/example-storefront-7c41/commands' },
-  { method: 'GET', endpoint: 'forges/example-storefront-7c41/tickets/001/documents' },
+  { method: 'GET', endpoint: 'forges/example-storefront-7c41/tickets/001/artifacts' },
 ];
 
 /** One byte over the bound of every route but the picture upload. */
@@ -471,6 +471,13 @@ describe('the relay of a forge\'s board', () => {
       expect([endpoint, unversioned.status, (await unversioned.text()).includes('"forge-not-registered"')]).toEqual([endpoint, 404, false]);
     }
     expect(hephaestusFetch.callsAnswered()).toEqual([]);
+  });
+
+  test('serves no route for a ticket\'s spec and plan of their own, which the ticket\'s artifacts replaced', async () => {
+    const pageServer = await servingPageServer();
+    const cookie = await sessionCookieOf(pageServer);
+    const answer = await answerOf(pageServer, '/api/v1/forges/example-storefront-7c41/tickets/001/documents', { headers: { cookie } });
+    expect([answer.status, (await answer.text()).includes('"forge-not-registered"')]).toEqual([404, false]);
   });
 
   test('refuses a body one byte over the bound on Gaia\'s commands route, and over a ticket document\'s bound on a forge\'s, and takes it on the picture route', async () => {
@@ -555,7 +562,7 @@ describe('the versioned paths', () => {
     const response = await answerOf(pageServer, '/api/versions');
     expect([response.status, response.headers.get('cache-control')]).toEqual([200, 'no-store']);
     expect(await response.json()).toEqual({ current: GAIA_SYSTEM_VERSION, minimumSupported: MINIMUM_SUPPORTED_GAIA_VERSION });
-    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 20 }, { major: 4, minor: 0 }]);
+    expect([GAIA_SYSTEM_VERSION, MINIMUM_SUPPORTED_GAIA_VERSION]).toEqual([{ major: 4, minor: 20 }, { major: 4, minor: 16 }]);
   });
 
   test('serve /api/versions at no versioned path', async () => {

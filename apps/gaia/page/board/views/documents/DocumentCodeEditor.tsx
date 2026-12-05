@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { MarkdownBlocks }                    from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { MarkdownEditor }                    from '../../markdown-editor/MarkdownEditor.tsx';
 import type {
   EditorLine,

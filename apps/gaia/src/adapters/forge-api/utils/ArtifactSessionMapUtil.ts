@@ -16,8 +16,7 @@ import type {
 } from 'forge-contracts/ArtifactSessionDocuments';
 
 import type { BoardCommentView, BoardDocumentMessageSender } from '../../../shared/@types/board/BoardVocabulary.ts';
-import type { BoardArtifactSession, BoardFreshStart }        from '../../../shared/@types/board/TicketArtifacts.ts';
-import type * as Gaia                                        from '../../../shared/@types/board/TicketDocuments.ts';
+import type * as Gaia                                        from '../../../shared/@types/board/TicketArtifacts.ts';
 import { VocabularyMapUtil }                                 from './VocabularyMapUtil.ts';
 
 const VOCABULARIES = VocabularyMapUtil.vocabularies;
@@ -26,7 +25,7 @@ const DOCUMENT_MESSAGE_SENDER = { person: 'person', board: 'board' } as const sa
 
 const COMMENT_VIEW = { preview: 'preview', code: 'code' } as const satisfies Record<CommentView, BoardCommentView>;
 
-const FRESH_START = { compact: 'compact', clear: 'clear' } as const satisfies Record<FreshStartDocument, BoardFreshStart>;
+const FRESH_START = { compact: 'compact', clear: 'clear' } as const satisfies Record<FreshStartDocument, Gaia.BoardFreshStart>;
 
 const OFFERED_VERSION_MAKER = { agent: 'agent', script: 'script' } as const satisfies Record<OfferedVersionMakerDocument['kind'], OfferedVersionMakerDocument['kind']>;
 
@@ -109,7 +108,7 @@ function proposalOf(proposal: DocumentProposalDocument): Gaia.BoardDocumentPropo
   };
 }
 
-function sessionOf(session: ArtifactSessionDocument): BoardArtifactSession {
+function sessionOf(session: ArtifactSessionDocument): Gaia.BoardArtifactSession {
   return {
     proposalMode:  VocabularyMapUtil.gaiaValueOf(VOCABULARIES.proposalMode, session.proposalMode),
     readyAtNumber: session.readyAtNumber,

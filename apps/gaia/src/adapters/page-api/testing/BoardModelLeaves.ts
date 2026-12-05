@@ -24,7 +24,7 @@ export function markdownLeftAsWritten(markdown: string): string {
  * The keys only the page contract carries: a document's version, who refused, Gaia's own count of other forges following the machine's
  * program.
  */
-const PAGE_ONLY_KEYS: ReadonlySet<string> = new Set(['boardVersion', 'ticketDocumentsVersion', 'refusedBy', 'otherForgesFollowingMachine']);
+const PAGE_ONLY_KEYS: ReadonlySet<string> = new Set(['boardVersion', 'refusedBy', 'otherForgesFollowingMachine']);
 
 const EMPTY_LIST_LEAF = '[]';
 const EMPTY_RECORD_LEAF = '{}';

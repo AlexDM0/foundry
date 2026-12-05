@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { MarkdownBlocks }                     from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { BoardDocumentProposalDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentProposalDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import {
   DOCUMENTS_TICKET_ID,
   FALLBACK_LINE,

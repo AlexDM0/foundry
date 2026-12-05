@@ -837,7 +837,10 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   file of 1.0 refused and set up again by the next change; `reportsNoPipeline` removed. Readings in [`run-readings.md`](run-readings.md),
   "9.L"; lines in `lines/9-L-to-9-E.md`, `9-L-to-9-F.md` and `9-L-to-9-M.md`. Open: the fleet document's version raise and the
   `merge-accept` kind's removal, 9.E's; `screens.md`'s row, 9.F's.
-- 9.O Gaia: the interim documents route removed: open.
+- 9.O Gaia: the interim documents route removed: built on `claude/forge-context-pipeline-eb2941-9-O`, cut from C9. The
+  route, its relay, composer, mappers, client, page types and log kind are gone; the editor's types moved beside the
+  ticket's artifacts; the route left the registry with the minimum supported raised to 4.16. The recording stays, read by
+  other specs. Lines to 9.E and 9.M in `lines/9-O-to-9-E.md` and `lines/9-O-to-9-M.md`.
 - 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: built on `claude/forge-context-pipeline-eb2941-9-Q`; lines to 9.E, 9.J, 9.N, 9.C and 9.A. Open: a job's gate and install steps log `cannot-run` once 9.J (or 9.A) takes `lines/9-Q-to-9-J.md`.
 - 9.E Contract, forge's mappers and Gaia's server: open, after 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O and 9.Q.
 - 9.N Forge's recordings and the end to end: open, after 9.H, 9.I, 9.J, 9.K and 9.Q.

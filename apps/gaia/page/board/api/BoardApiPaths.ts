@@ -51,11 +51,6 @@ function commandsPathOf(trackerId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/commands'), GAIA_ENDPOINT_VERSIONS.forgeCommands);
 }
 
-function ticketDocumentsPathOf(trackerId: string, ticketId: string): string {
-  const endpoint = forgeEndpointOf(trackerId, `/tickets/${encodeURIComponent(ticketId)}/documents`);
-  return ApiPathUtil.versionedPathOf(endpoint, GAIA_ENDPOINT_VERSIONS.forgeTicketDocuments);
-}
-
 function pipelineVersionsPathOf(trackerId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/pipeline/versions'), GAIA_ENDPOINT_VERSIONS.forgePipelineVersions);
 }
@@ -111,7 +106,6 @@ export const BoardApiPaths = {
   picturesPathOf,
   picturePathOf,
   commandsPathOf,
-  ticketDocumentsPathOf,
   pipelineVersionsPathOf,
   pipelineVersionPathOf,
   pipelineDraftPathOf,
