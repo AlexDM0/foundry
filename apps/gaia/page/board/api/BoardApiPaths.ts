@@ -1,7 +1,7 @@
 /**
- * The address of each route of Gaia's relay of one forge's board, at the version `GAIA_ENDPOINT_VERSIONS` names: the board, its event
- * stream, a job's and a gate profile's streams after a cursor, the pictures, the commands, a ticket's documents, the pipeline's versions,
- * one version and its draft, a ticket's artifacts with a file's bytes, and the installed storages. Each tracker id and item id is encoded once.
+ * The address of each route of Gaia's relay of one forge's board, at its version: the board and its streams, the pictures, the commands,
+ * a ticket's documents, the pipeline's versions, draft and board artifacts with their versions, a ticket's artifacts with a file's bytes,
+ * and the installed storages. Each tracker id and item id is encoded once.
  */
 import { ApiPathUtil }            from '../../../src/lib/api-paths/ApiPathUtil.ts';
 import { GAIA_ENDPOINT_VERSIONS } from '../../../src/shared/constants/GaiaSystemVersions.ts';
@@ -68,6 +68,21 @@ function pipelineDraftPathOf(trackerId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/pipeline/draft'), GAIA_ENDPOINT_VERSIONS.forgePipelineDraft);
 }
 
+function boardDocumentsPathOf(trackerId: string): string {
+  return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/pipeline/board-documents'), GAIA_ENDPOINT_VERSIONS.forgeBoardDocuments);
+}
+
+/** `boardDocument` is `constitution`, a copyable step's key, or a hook's id. */
+function boardDocumentVersionsPathOf(trackerId: string, boardDocument: string): string {
+  const endpoint = forgeEndpointOf(trackerId, `/pipeline/board-documents/${encodeURIComponent(boardDocument)}/versions`);
+  return ApiPathUtil.versionedPathOf(endpoint, GAIA_ENDPOINT_VERSIONS.forgeBoardDocumentVersions);
+}
+
+function boardDocumentVersionPathOf(trackerId: string, boardDocument: string, commit: string): string {
+  const endpoint = forgeEndpointOf(trackerId, `/pipeline/board-documents/${encodeURIComponent(boardDocument)}/versions/${encodeURIComponent(commit)}`);
+  return ApiPathUtil.versionedPathOf(endpoint, GAIA_ENDPOINT_VERSIONS.forgeBoardDocumentVersion);
+}
+
 function ticketArtifactsPathOf(trackerId: string, ticketId: string): string {
   const endpoint = forgeEndpointOf(trackerId, `/tickets/${encodeURIComponent(ticketId)}/artifacts`);
   return ApiPathUtil.versionedPathOf(endpoint, GAIA_ENDPOINT_VERSIONS.forgeTicketArtifacts);
@@ -96,6 +111,9 @@ export const BoardApiPaths = {
   pipelineVersionsPathOf,
   pipelineVersionPathOf,
   pipelineDraftPathOf,
+  boardDocumentsPathOf,
+  boardDocumentVersionsPathOf,
+  boardDocumentVersionPathOf,
   ticketArtifactsPathOf,
   ticketArtifactFilePathOf,
   artifactStoragesPathOf,

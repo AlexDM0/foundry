@@ -68,19 +68,23 @@ export interface ForgeClient {
   readonly followProfileStream: (
     access: HephaestusAccess, profileRunId: string, after: string | null, lastEventId: string | null, onEvent: (event: ForgeStreamEvent) => void,
   ) => ForgeStreamFollow;
-  readonly uploadPicture:        (access: HephaestusAccess, bytes: Uint8Array, mediaType: string) => Promise<ForgePictureUploadAnswer>;
-  readonly pictureOf:            (access: HephaestusAccess, pictureId: string) => Promise<ForgePictureAnswer>;
+  readonly uploadPicture:           (access: HephaestusAccess, bytes: Uint8Array, mediaType: string) => Promise<ForgePictureUploadAnswer>;
+  readonly pictureOf:               (access: HephaestusAccess, pictureId: string) => Promise<ForgePictureAnswer>;
   /** Unlike `send`, keeps the forge's status and its whole body, so an install hold (423) reads apart from a refusal. */
-  readonly sendBoardCommand:     (access: HephaestusAccess, body: JsonObject) => Promise<ForgeBoardCommandAnswer>;
+  readonly sendBoardCommand:        (access: HephaestusAccess, body: JsonObject) => Promise<ForgeBoardCommandAnswer>;
   /** Each read of the pipeline's record keeps the forge's status and whole body, so a refusal reads with the forge's code, fields and sentence. */
-  readonly pipelineVersionsOf:   (access: HephaestusAccess) => Promise<ForgePipelineRecordAnswer>;
-  readonly pipelineVersionOf:    (access: HephaestusAccess, versionNumber: number) => Promise<ForgePipelineRecordAnswer>;
-  readonly pipelineDraftOf:      (access: HephaestusAccess) => Promise<ForgePipelineRecordAnswer>;
+  readonly pipelineVersionsOf:      (access: HephaestusAccess) => Promise<ForgePipelineRecordAnswer>;
+  readonly pipelineVersionOf:       (access: HephaestusAccess, versionNumber: number) => Promise<ForgePipelineRecordAnswer>;
+  readonly pipelineDraftOf:         (access: HephaestusAccess) => Promise<ForgePipelineRecordAnswer>;
+  /** The board's documents, one document's versions and its text at one of them, read as the pipeline's record is. */
+  readonly boardDocumentsOf:        (access: HephaestusAccess) => Promise<ForgePipelineRecordAnswer>;
+  readonly boardDocumentVersionsOf: (access: HephaestusAccess, boardDocument: string) => Promise<ForgePipelineRecordAnswer>;
+  readonly boardDocumentVersionOf:  (access: HephaestusAccess, boardDocument: string, commit: string) => Promise<ForgePipelineRecordAnswer>;
   /** A ticket's artifacts, keeping the forge's status and whole body, so an unknown ticket (404) reads with the forge's own refusal. */
-  readonly ticketArtifactsOf:    (access: HephaestusAccess, ticketId: string) => Promise<ForgeTicketArtifactsAnswer>;
+  readonly ticketArtifactsOf:       (access: HephaestusAccess, ticketId: string) => Promise<ForgeTicketArtifactsAnswer>;
   /** A ticket's file as bytes, at `version` or the current one when `null`. */
-  readonly ticketArtifactFileOf: (access: HephaestusAccess, ticketId: string, fileName: string, version: string | null) => Promise<ForgeTicketArtifactFileAnswer>;
-  readonly artifactStoragesOf:   (access: HephaestusAccess) => Promise<ForgeTicketArtifactsAnswer>;
+  readonly ticketArtifactFileOf:    (access: HephaestusAccess, ticketId: string, fileName: string, version: string | null) => Promise<ForgeTicketArtifactFileAnswer>;
+  readonly artifactStoragesOf:      (access: HephaestusAccess) => Promise<ForgeTicketArtifactsAnswer>;
 }
 
 const HEPHAESTUS_REQUEST_TIMEOUT_MILLISECONDS = 5_000;
@@ -88,25 +92,28 @@ const MONITOR_STREAM_OPEN_TIMEOUT_MILLISECONDS = 5_000;
 
 /** Each endpoint below `/api/`, without its version; a `{<name>}` segment is filled per call. */
 const HEPHAESTUS_ENDPOINTS = {
-  identity:           'identity',
-  summary:            'summary',
-  monitor:            'monitor',
-  monitorEvents:      'monitor/events',
-  commands:           'commands',
-  board:              'board',
-  presence:           'presence',
-  crashLog:           'crash-log',
-  events:             'events',
-  jobStream:          'jobs/{jobId}/stream',
-  profileStream:      'profiles/{profileRunId}/stream',
-  pictures:           'pictures',
-  picture:            'pictures/{pictureId}',
-  pipelineVersions:   'pipeline/versions',
-  pipelineVersion:    'pipeline/versions/{versionNumber}',
-  pipelineDraft:      'pipeline/draft',
-  ticketArtifacts:    'tickets/{ticketId}/artifacts',
-  ticketArtifactFile: 'tickets/{ticketId}/artifacts/{fileName}',
-  artifactStorages:   'artifact-storages',
+  identity:              'identity',
+  summary:               'summary',
+  monitor:               'monitor',
+  monitorEvents:         'monitor/events',
+  commands:              'commands',
+  board:                 'board',
+  presence:              'presence',
+  crashLog:              'crash-log',
+  events:                'events',
+  jobStream:             'jobs/{jobId}/stream',
+  profileStream:         'profiles/{profileRunId}/stream',
+  pictures:              'pictures',
+  picture:               'pictures/{pictureId}',
+  pipelineVersions:      'pipeline/versions',
+  pipelineVersion:       'pipeline/versions/{versionNumber}',
+  pipelineDraft:         'pipeline/draft',
+  boardDocuments:        'pipeline/board-documents',
+  boardDocumentVersions: 'pipeline/board-documents/{boardDocument}/versions',
+  boardDocumentVersion:  'pipeline/board-documents/{boardDocument}/versions/{commit}',
+  ticketArtifacts:       'tickets/{ticketId}/artifacts',
+  ticketArtifactFile:    'tickets/{ticketId}/artifacts/{fileName}',
+  artifactStorages:      'artifact-storages',
 } as const;
 
 export type HephaestusEndpointName = keyof typeof HEPHAESTUS_ENDPOINTS;
@@ -273,6 +280,18 @@ export function forgeClientOf(settings: ForgeClientSettings): ForgeClient {
     return pipelineRecordReadOf(access, endpointPathOf('pipelineDraft'));
   }
 
+  async function boardDocumentsOf(access: HephaestusAccess): Promise<ForgePipelineRecordAnswer> {
+    return pipelineRecordReadOf(access, endpointPathOf('boardDocuments'));
+  }
+
+  async function boardDocumentVersionsOf(access: HephaestusAccess, boardDocument: string): Promise<ForgePipelineRecordAnswer> {
+    return pipelineRecordReadOf(access, endpointPathOf('boardDocumentVersions', { boardDocument }));
+  }
+
+  async function boardDocumentVersionOf(access: HephaestusAccess, boardDocument: string, commit: string): Promise<ForgePipelineRecordAnswer> {
+    return pipelineRecordReadOf(access, endpointPathOf('boardDocumentVersion', { boardDocument, commit }));
+  }
+
   async function ticketArtifactsOf(access: HephaestusAccess, ticketId: string): Promise<ForgeTicketArtifactsAnswer> {
     const artifactsPath = endpointPathOf('ticketArtifacts', { ticketId });
     return boardCommandAnswerOf(await hephaestusFetch.request(hephaestusRequestOf(access.hephaestusUrl, 'GET', artifactsPath, access.bearerToken, null)));
@@ -393,6 +412,9 @@ export function forgeClientOf(settings: ForgeClientSettings): ForgeClient {
     pipelineVersionsOf,
     pipelineVersionOf,
     pipelineDraftOf,
+    boardDocumentsOf,
+    boardDocumentVersionsOf,
+    boardDocumentVersionOf,
     ticketArtifactsOf,
     ticketArtifactFileOf,
     artifactStoragesOf,

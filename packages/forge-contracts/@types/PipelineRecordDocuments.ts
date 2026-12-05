@@ -37,6 +37,9 @@ export type StepKeyDocument =
 
 export type AgentStepKeyDocument = Extract<StepKeyDocument, 'spec' | 'plan' | 'ticket' | 'builder' | 'reviewer' | 're-review'>;
 
+/** The six step agents whose instructions a board may copy; the product owner, the pipeline agent and the Assistant are not. From forge 7.5. */
+export type CopyableAgentStepDocument = AgentStepKeyDocument;
+
 export type GateStepKeyDocument = Extract<StepKeyDocument, 'build-gates' | 'review-gates' | 'airlock-merge'>;
 
 export type SwitchableApprovalStepKeyDocument = Extract<StepKeyDocument, 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket'>;
@@ -309,13 +312,15 @@ export type AppliedThroughDocument = 'command-line' | 'api';
 
 /** One applied version without its definition. */
 export interface PipelineVersionSummaryDocument {
-  readonly versionNumber:  number;
-  readonly appliedAt:      string;
-  readonly appliedBy:      'USER';
-  readonly application:    PipelineApplicationKindDocument;
-  readonly appliedThrough: AppliedThroughDocument;
+  readonly versionNumber:        number;
+  readonly appliedAt:            string;
+  readonly appliedBy:            'USER';
+  readonly application:          PipelineApplicationKindDocument;
+  readonly appliedThrough:       AppliedThroughDocument;
   /** On a rollback, the version whose definition this one copies; `null` otherwise. */
-  readonly rolledBackTo:   number | null;
+  readonly rolledBackTo:         number | null;
+  /** From forge 7.5: the main line's commit of the board documents this version's update landed; `null` where it committed none. */
+  readonly boardDocumentsCommit: string | null;
 }
 
 export interface PipelineVersionDocument extends PipelineVersionSummaryDocument {
@@ -375,19 +380,84 @@ export interface DraftChangeDocument {
 
 export type PipelineDraftPurposeDocument = 'edit' | 'setup';
 
+/** A board document the draft may change: the constitution, a step's copy of forge's default instructions, or an agent hook's own. From forge 7.5. */
+export type BoardDocumentDocument =
+  | { readonly kind: 'constitution' }
+  | { readonly kind: 'instructions-copy'; readonly agentStep: CopyableAgentStepDocument }
+  | { readonly kind: 'hook-instructions'; readonly hookId: HookIdDocument };
+
+/** What the draft does to a board document: writes its text, makes a copy of forge's default, or removes it. From forge 7.5. */
+export type BoardDocumentChangeKindDocument = 'write' | 'copy-from-default' | 'remove';
+
+/** A board document the draft changes; its text is served by `GET /api/v1/pipeline/board-documents`. From forge 7.5. */
+export interface BoardDocumentChangeDocument {
+  readonly document: BoardDocumentDocument;
+  readonly change:   BoardDocumentChangeKindDocument;
+}
+
+/** The dialog a left dialog was: a row's own, or one that adds a row and has none yet. From forge 7.5. */
+export type LeftDialogOriginDocument =
+  | { readonly kind: 'row'; readonly row: RowReferenceDocument }
+  | { readonly kind: 'add-a-hook'; readonly hookPoint: HookPointNameDocument; readonly reservedHookId: HookIdDocument }
+  | { readonly kind: 'new-gate'; readonly placeInGateStep: GateStepKeyDocument | null }
+  | { readonly kind: 'add-a-prepare-step' };
+
+/** The edit a left dialog's primary would send, its `kind` a draft edit's; unchecked but for its kind until it is sent. From forge 7.5. */
+export type UnsavedEditDocument = { readonly [field: string]: unknown };
+
+/**
+ * A dialog left for another, with the unsaved values its primary would send, so coming back shows it as it was left: no change, never
+ * counted, never applied. From forge 7.5.
+ */
+export interface LeftDialogDocument {
+  readonly dialog:      LeftDialogOriginDocument;
+  readonly unsavedEdit: UnsavedEditDocument;
+}
+
+/** Why the main line holds the board documents' commit of an update, or refused it, as a code a view words. From forge 7.5. */
+export type BoardDocumentsCommitReasonDocument =
+  | 'not-on-target-branch'
+  | 'dirty-checkout'
+  | 'target-file-held'
+  | 'git-failed'
+  | 'constitution-commit-unsigned'
+  | 'constitution-commit-unexpected-paths'
+  | 'constitution-moved';
+
+/**
+ * "Update pipeline" of a draft whose board documents differ from the main line: `waiting` for the main line's Airlock to commit them,
+ * `held` while the main checkout stops the commit's landing, `refused` once it could not be made. From forge 7.5.
+ */
+export interface PipelineUpdateRequestDocument {
+  readonly through:       AppliedThroughDocument;
+  readonly state:         'waiting' | 'held' | 'refused';
+  /** `null` while waiting. */
+  readonly reason:        BoardDocumentsCommitReasonDocument | null;
+  /** The main checkout's files that stop the landing while held; empty otherwise. */
+  readonly blockingFiles: readonly string[];
+  /** Git's own text of a refused commit; `null` otherwise. */
+  readonly gitFailure:    string | null;
+}
+
 /** The one draft: of edit mode, or of a setup, which only an Apply applies. */
 export interface PipelineDraftDocument {
-  readonly purpose:           PipelineDraftPurposeDocument;
+  readonly purpose:              PipelineDraftPurposeDocument;
   /** The version the draft copies; `null` where no version exists. */
-  readonly baseVersionNumber: number | null;
+  readonly baseVersionNumber:    number | null;
   /** The revision an edit names; an edit of an earlier one is refused. */
-  readonly revision:          number;
-  readonly definition:        PipelineRecordDefinitionDocument;
-  readonly changes:           readonly DraftChangeDocument[];
+  readonly revision:             number;
+  readonly definition:           PipelineRecordDefinitionDocument;
+  readonly changes:              readonly DraftChangeDocument[];
   /** "Discard N changes?": zero whenever the draft no longer differs from its base. */
-  readonly changeCount:       number;
+  readonly changeCount:          number;
   /** Update and Discard are offered only while the draft differs from its base. */
-  readonly differs:           boolean;
+  readonly differs:              boolean;
+  /** From forge 7.5: the board documents "Update pipeline" commits with the version. */
+  readonly boardDocumentChanges: readonly BoardDocumentChangeDocument[];
+  /** From forge 7.5. */
+  readonly leftDialogs:          readonly LeftDialogDocument[];
+  /** From forge 7.5: the update that waits for its board documents' commit, or was refused it; `null` otherwise. */
+  readonly updateRequest:        PipelineUpdateRequestDocument | null;
 }
 
 /** `GET /api/v1/pipeline/draft`. */
@@ -547,14 +617,30 @@ export type DraftEditDocument =
   | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly PrepareStepIdDocument[] }
   /** "Stored in", from forge 6.1: tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
   | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string }
-  /** From forge 6.2: a new hook, appended to the hook point's list under the next id forge issues. */
-  | { readonly kind: 'add-hook'; readonly hookPoint: HookPointNameDocument; readonly hook: HookFieldsDocument }
+  /**
+   * From forge 6.2: a new hook, appended to the hook point's list under the next id forge issues; from forge 7.5 under the id its left "Add a
+   * hook" reserved, so the instructions written for it on the way belong to it.
+   */
+  | { readonly kind: 'add-hook'; readonly hookPoint: HookPointNameDocument; readonly hook: HookFieldsDocument; readonly reservedHookId?: HookIdDocument }
   /** The whole hook; its kind of work may change. */
   | { readonly kind: 'save-hook'; readonly hookId: HookIdDocument; readonly hook: HookFieldsDocument }
   /** Placed last at the hook point, a dormant one or its own too. */
   | { readonly kind: 'move-hook'; readonly hookId: HookIdDocument; readonly toHookPoint: HookPointNameDocument }
   /** Its instructions stay under `forge/agents/`. */
-  | { readonly kind: 'remove-hook'; readonly hookId: HookIdDocument };
+  | { readonly kind: 'remove-hook'; readonly hookId: HookIdDocument }
+  /** From forge 7.5: a board document's whole text; it changes no definition, and only its first save in the draft counts as a change. */
+  | { readonly kind: 'write-board-document'; readonly document: BoardDocumentDocument; readonly markdown: string }
+  /** From forge 7.5, "Copy and change": the draft holds a copy of forge's default for the step, with the default's text as its origin. */
+  | { readonly kind: 'copy-instructions'; readonly agentStep: CopyableAgentStepDocument }
+  /** From forge 7.5, "Back to forge's default": the draft holds the step's copy no longer, and an update removes it and its origin. */
+  | { readonly kind: 'return-instructions-to-default'; readonly agentStep: CopyableAgentStepDocument };
+
+/** A dialog left for another, as its primary would send it: "Add a hook" names its reserved id once forge issued it. From forge 7.5. */
+export type LeftDialogLeaveDocument = {
+  readonly kind:        'leave';
+  readonly dialog:      LeftDialogOriginDocument | { readonly kind: 'add-a-hook'; readonly hookPoint: HookPointNameDocument };
+  readonly unsavedEdit: UnsavedEditDocument;
+};
 
 /** The commands of the one draft and its versions, from forge 6.0. */
 export type ForgePipelineRecordCommand =
@@ -565,9 +651,20 @@ export type ForgePipelineRecordCommand =
   | { readonly kind: 'pipeline-update' }
   | { readonly kind: 'pipeline-discard' }
   /** `discardsDraft` only after the view warned that the draft's changes go; without it a draft with changes refuses the rollback. */
-  | { readonly kind: 'pipeline-rollback'; readonly versionNumber: number; readonly discardsDraft?: boolean };
+  | { readonly kind: 'pipeline-rollback'; readonly versionNumber: number; readonly discardsDraft?: boolean }
+  /** From forge 7.5: a dialog left for another with its unsaved values, which is no change and raises no revision. */
+  | { readonly kind: 'pipeline-dialog-leave'; readonly move: LeftDialogLeaveDocument }
+  /** From forge 7.5: a left dialog saved, cancelled or closed. No change. */
+  | { readonly kind: 'pipeline-dialog-drop'; readonly move: { readonly kind: 'drop'; readonly dialog: LeftDialogOriginDocument } };
 
-/** The `result` of a command of the one draft: the draft it left, `null` once removed, or the version it applied. */
+/**
+ * The `result` of a command of the one draft: the draft it left, `null` once removed, or the version it applied. From forge 7.5 an update of
+ * a draft whose board documents differ from the main line answers the draft, whose `updateRequest` waits for their commit.
+ */
 export type PipelineRecordCommandResultDocument =
-  | { readonly kind: 'pipeline-edit' | 'pipeline-edit-check' | 'pipeline-discard'; readonly draft: PipelineDraftDocument | null }
+  | {
+    readonly kind:  'pipeline-edit' | 'pipeline-edit-check' | 'pipeline-discard' | 'pipeline-dialog-leave' | 'pipeline-dialog-drop';
+    readonly draft: PipelineDraftDocument | null;
+  }
+  | { readonly kind: 'pipeline-update'; readonly draft: PipelineDraftDocument }
   | { readonly kind: 'pipeline-update' | 'pipeline-rollback'; readonly version: PipelineVersionDocument };

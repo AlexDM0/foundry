@@ -237,6 +237,9 @@ const VERSIONED_ENDPOINTS = [
   'tickets/{ticketId}/artifacts',
   'tickets/{ticketId}/artifacts/{fileName}',
   'artifact-storages',
+  'pipeline/board-documents',
+  'pipeline/board-documents/{boardDocument}/versions',
+  'pipeline/board-documents/{boardDocument}/versions/{commit}',
 ];
 const EXAMPLE_ARTIFACT_BYTES = Uint8Array.from([0x23, 0x20, 0x00, 0xff, 0x0a]);
 const EXAMPLE_ARTIFACT_VERSION = 'b'.repeat(64);
@@ -383,6 +386,9 @@ describe('the versioned paths', () => {
       { endpoint: 'tickets/{ticketId}/artifacts', values: { ticketId: '004' } },
       { endpoint: 'tickets/{ticketId}/artifacts/{fileName}', values: { ticketId: '004', fileName: 'summary.md' } },
       { endpoint: 'artifact-storages' },
+      { endpoint: 'pipeline/board-documents' },
+      { endpoint: 'pipeline/board-documents/{boardDocument}/versions', values: { boardDocument: 'builder' } },
+      { endpoint: 'pipeline/board-documents/{boardDocument}/versions/{commit}', values: { boardDocument: 'hook-3', commit: 'a71f'.repeat(10) } },
     ];
     for (const {
       endpoint, values = {}, method, body
@@ -394,6 +400,12 @@ describe('the versioned paths', () => {
       expect(versioned, endpoint).toEqual(unversioned);
       expect(unversioned[0], endpoint).toBe(200);
     }
+  });
+
+  test('names the board document and the commit its path holds to the pipeline record route', async () => {
+    const path = servedPathOf('pipeline/board-documents/{boardDocument}/versions/{commit}', { boardDocument: 'constitution', commit: 'c4d9'.repeat(10) });
+    const answer = await versionedHandlerOf().answer(requestTo(path), PORT);
+    expect(await answer.json()).toEqual({ kind: 'board-document-version', boardDocument: 'constitution', commit: 'c4d9'.repeat(10) });
   });
 
   test('keeps the unversioned route\'s guards: no token is a 401, and every answer carries the API\'s policy', async () => {

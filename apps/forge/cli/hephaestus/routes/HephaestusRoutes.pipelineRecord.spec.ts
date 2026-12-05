@@ -1,7 +1,7 @@
 /**
- * The pipeline record at the routes, read from the store and commanded as a client. What matters: a client's update records `api`; the
- * applied version is the stored one; an unknown version is 404; each step, gate step, hook and approval edit answers its draft, and a
- * refused one the row and the field or list entry it falls at, a refusal raised inside an edit and a refused "Update pipeline" too.
+ * The pipeline record at the routes, read from the store and commanded as a client: a client's update records `api`; the applied version
+ * is the stored one; an unknown version or board document is 404; each edit answers its draft, and a refused one the row and field it
+ * falls at, a refusal raised inside an edit and a refused "Update pipeline" too.
  */
 import {
   afterEach,
@@ -137,6 +137,15 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     const unknownVersion = { refusal: 'unknown-pipeline-version', fields: { versionNumber: 1, versionNumbers: [] }, text: expect.any(String) };
     expect(routes.pipelineRecord({ kind: 'version', versionNumber: '1' })).toEqual({ status: 404, body: unknownVersion });
     expect(routes.pipelineRecord({ kind: 'version', versionNumber: 'first' })).toEqual({ status: 404, body: { refusal: 'not-found' } });
+  });
+
+  test('a board document a path does not name, a copy\'s file name or a step no board may copy, is 404 before git is asked', () => {
+    const { routes } = routesOf();
+
+    for (const boardDocument of ['planner', 'approve-the-code', 'copied-from']) {
+      expect(routes.pipelineRecord({ kind: 'board-document-versions', boardDocument }), boardDocument).toEqual({ status: 404, body: { refusal: 'not-found' } });
+      expect(routes.pipelineRecord({ kind: 'board-document-version', boardDocument, commit: 'a'.repeat(40) })).toEqual({ status: 404, body: { refusal: 'not-found' } });
+    }
   });
 
   test('versions forge cannot read answer their verdict at every route, a number they may hold among them', () => {

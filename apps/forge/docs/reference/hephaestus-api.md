@@ -59,6 +59,9 @@ sentence the command line prints, which may name a command. A bare verb such as 
 | `GET /api/tickets/<ticket>/artifacts/<name>?version=<v>` | bearer token; `<name>` a file name of letters, digits, `.`, `-` and `_` | The file's bytes at `<v>`, at its current version without one, as `application/octet-stream` with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store`, from forge 6.1 | 401 `unauthorized`; 404 `{refusal: 'artifact-not-served', verdict}` for a file not delivered, withdrawn (without a version), damaged, unreachable or of a record that cannot be used; 404 the refusal document of `no-readable-ticket`; 404 `not-found` for a version that is no SHA-256 | a monitor |
 | `GET /api/artifact-storages` | bearer token | `ForgeArtifactStoragesDocument`: each storage installed on the machine with its reachability, and the applied version's choice, `null` while none is applied, from forge 6.1 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/draft` | bearer token | `PipelineDraftReadingDocument`, the one draft with its changes, their count and whether it differs from its base, from forge 6.0 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
+| `GET /api/pipeline/board-documents` | bearer token | `BoardDocumentsReadingDocument`: the board's documents on the main line and in the draft, each step's instructions with forge's default and the copy's origin, and the Board artifacts of the applied version and of the draft, or `main-line-unreadable` with the path git could not answer for, from forge 7.5, see [The board's documents](#the-boards-documents) | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
+| `GET /api/pipeline/board-documents/<document>/versions` | bearer token; `<document>` `constitution`, a copyable step's key or a hook's id | `BoardDocumentVersionsReadingDocument`: the commits of the main line that changed the document's file, newest first, from forge 7.5 | 401 `unauthorized`; 404 `not-found` for a segment that names no board document | a monitor |
+| `GET /api/pipeline/board-documents/<document>/versions/<commit>` | bearer token; `<commit>` hex digits | `BoardDocumentVersionReadingDocument`: the document's text at that commit, from forge 7.5 | 401 `unauthorized`; 404 `not-found` for a segment that names no board document, or a commit that is none of its versions or removed the file | a monitor |
 | `POST /api/pictures` | bearer token; a raw body, the picture's bytes | `{pictureId, bytes, mediaType}`: the picture stored owner-only as `<data>/pictures/<pictureId>.<extension>`, its id the sha256 of its bytes and its type read from its first bytes, never from `Content-Type` | 400 `malformed-body` for an empty body; 401 `unauthorized`; 413 `{refusal: 'picture-too-large', fields, text}` over `PICTURE_SIZE_LIMIT_BYTES`, the largest picture whose base64 fits the vendor's `PICTURE_ENCODED_SIZE_LIMIT_BYTES`, refused unread on a `Content-Length` over it and read no further than past it otherwise; 415 `{refusal: 'picture-type-unsupported', fields, text}` for a type outside `ACCEPTED_PICTURE_MEDIA_TYPES` | a monitor |
 | `GET /api/pictures/<id>` | bearer token; `<id>` 64 hex digits | The picture's bytes with its stored type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store` | 401 `unauthorized`; 404 `not-found` | a monitor |
 | `POST /api/nudge` | none | `{outcome: 'done'}`; schedules a [Pass](../glossary.md#pass), any body ignored | none | every CLI verb that wrote the tracker |
@@ -660,7 +663,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `7.4` and `7.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `7.5` and `7.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -847,6 +850,12 @@ Forge 7.4 serves the gates' statistics and when the prepare steps run in the boa
 `prepareStepsRun`), and names each profile run's gate by its id (`profileRuns[].gateId`), the key `gate-profiles.json` keeps a run by.
 No endpoint changes its version and no new one is served, so the registry gains no entry.
 
+Forge 7.5 serves the board's documents: `GET /api/v1/pipeline/board-documents`, a document's versions and one version's text, three
+new endpoints with an entry each; the draft's `boardDocumentChanges`, `leftDialogs` and `updateRequest`, a version's
+`boardDocumentsCommit`; the edits `write-board-document`, `copy-instructions` and `return-instructions-to-default`, `add-hook`'s
+`reservedHookId`, and the commands `pipeline-dialog-leave` and `pipeline-dialog-drop`. A `pipeline-update` whose board documents wait for
+their commit answers the draft in place of a version. Every change adds, so the minor rises.
+
 The system version is set by interoperability, never by a package's version:
 
 - A change that only adds, such as a key, a route, a command kind, a message kind or an event, raises the minor. Every
@@ -893,6 +902,9 @@ id check are the same. An answer carries no endpoint version. A version or an en
 | tickets/{ticketId}/artifacts | `GET /api/v1/tickets/<ticket>/artifacts`, from 6.1 |
 | tickets/{ticketId}/artifacts/{fileName} | `GET /api/v1/tickets/<ticket>/artifacts/<name>?version=<v>`, from 6.1 |
 | artifact-storages | `GET /api/v1/artifact-storages`, from 6.1 |
+| pipeline/board-documents | `GET /api/v1/pipeline/board-documents`, from 7.5 |
+| pipeline/board-documents/{boardDocument}/versions | `GET /api/v1/pipeline/board-documents/<document>/versions`, from 7.5 |
+| pipeline/board-documents/{boardDocument}/versions/{commit} | `GET /api/v1/pipeline/board-documents/<document>/versions/<commit>`, from 7.5 |
 
 Forge 4.0 serves the summary, the monitor, its stream, the board and the board's event stream, whose `board` event
 carries the board's state, at their next version and the older one no more: `/api/v2/summary`, `/api/v4/monitor`,
@@ -1135,6 +1147,42 @@ gates". A step's refusal is at its row, at the field or at `context[<n>]`, a gat
 an edit, as `delivery-still-read` when a save takes away the one deliverer of a file a hook reads or a move places that hook before it, is
 placed in the definition the edits made up to it, so it falls at the hook's row; a refused `pipeline-update` is placed in the stored draft.
 `pipeline-edit-check` is answered on a read: it takes no hold, wakes no pass and is answered while launches are held.
+
+From forge 7.5 the draft names the board documents it changes (`boardDocumentChanges`, each `{document, change}`, the change `write`,
+`copy-from-default` or `remove`; the text is served by [the board's documents](#the-boards-documents)), the dialogs left for another
+(`leftDialogs`, each its origin and the unsaved values its primary would send), and the update that waits for its board documents'
+commit (`updateRequest`: `through`, `state` `waiting`, `held` or `refused`, `reason`, `blockingFiles`, `gitFailure`; `null` otherwise). A
+version names the commit of the board documents its update landed (`boardDocumentsCommit`). The edits `write-board-document`
+`{document, markdown}` (the constitution, a step's copy or an agent hook's own; only its first save counts as a change),
+`copy-instructions` `{agentStep}` ("Copy and change", refused `instructions-already-copied` for a step the board holds a copy of, and
+`default-instructions-unread` where the install lacks the default) and `return-instructions-to-default` `{agentStep}` ("Back to forge's
+default", refused `instructions-of-forge-default` for a step on the default) change the draft's board documents; a step outside the six is
+a malformed body. `add-hook` takes the `reservedHookId` a left "Add a hook" was given. `pipeline-dialog-leave` `{move: {kind: 'leave',
+dialog, unsavedEdit}}` keeps a dialog left for another (an "Add a hook" left the first time with no `reservedHookId`, which forge then
+issues) and `pipeline-dialog-drop` `{move: {kind: 'drop', dialog}}` forgets it; neither is a change, and each answers the draft. A
+`pipeline-update` of a draft whose board documents differ from the main line answers the draft, its `updateRequest` waiting, in place of
+the version, which is written once the main line's Airlock lands their commit.
+
+## The board's documents
+
+From forge 7.5 (`packages/forge-contracts`, `BoardDocumentsDocuments`, mapped by
+`src/adapters/board-document/utils/BoardDocumentsMappingUtil.ts` from `src/services/hephaestus/BoardDocumentsReading.ts`) the board's
+documents are read fresh for each request, at the main line's tip and from the install:
+
+- `GET /api/pipeline/board-documents` holds the constitution, each of the six steps' instructions (`stepInstructions`: forge's default
+  with its path under the data folder, the board's copy `forge/agents/<name>.md`, the default's text the copy was made from, `origin`,
+  the draft's while the draft makes the copy, else `copied-from/<name>.md` on the main line, and `defaultChangedSinceCopied`), and each
+  agent hook's own instructions of the applied version and the draft (`hookInstructions`). Each document is a `BoardDocumentStateDocument`:
+  its `path`, its text on the main line with who applied it (the version whose update commit last changed the file, else that commit, as a
+  pull brings one), and the draft's change with the text it leaves. `applied` and `draft` are the Board artifacts of each definition:
+  `constitutionUsedBy`, each step and hook in use whose Context or Reads hold it, in run order, and `instructions`, each agent in run order,
+  then the other route's steps, with its name, whether it is in use, its source (`forge-default`, `board-copy`, `hook-own`), the path and
+  version of the document it reads, and the file names under its "What you deliver" (`null` with no such section). A main line git cannot
+  read answers `main-line-unreadable` with the path, never a document as absent.
+- `GET /api/pipeline/board-documents/<document>/versions` lists the commits of the main line that changed the file, newest first, each
+  with its text's version (`null` where it removed the file) and who applied it; `.../versions/<commit>` serves its text there, read only.
+  `<document>` is `constitution`, a copyable step's key (`builder`) or a hook's id (`hook-3`); `copied-from/` is forge's bookkeeping and
+  has no route.
 
 ## A ticket's artifacts
 

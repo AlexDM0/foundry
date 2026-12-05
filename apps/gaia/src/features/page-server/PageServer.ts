@@ -215,6 +215,16 @@ function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
       return pipelineRecord.versionAnswerFor(trackerId, itemId);
     }),
     relayRoute('GET', 'forgePipelineDraft', (_request, endpoint) => pipelineRecord.draftAnswerFor(relayValuesOf('forgePipelineDraft', endpoint).trackerId)),
+    relayRoute('GET', 'forgeBoardDocuments', (_request, endpoint) => pipelineRecord.boardDocumentsAnswerFor(relayValuesOf('forgeBoardDocuments', endpoint).trackerId)),
+    relayRoute('GET', 'forgeBoardDocumentVersions', (_request, endpoint) => {
+      const { trackerId, itemId } = relayValuesOf('forgeBoardDocumentVersions', endpoint);
+      return pipelineRecord.boardDocumentVersionsAnswerFor(trackerId, itemId);
+    }),
+    relayRoute('GET', 'forgeBoardDocumentVersion', (_request, endpoint) => {
+      const values = BoardRelayEndpointUtil.valuesOf('forgeBoardDocumentVersion', endpoint);
+      if (values?.itemId == null || values.fileName === null) throw new Error(`The forgeBoardDocumentVersion route answered ${endpoint}, which it does not match.`);
+      return pipelineRecord.boardDocumentVersionAnswerFor(values.trackerId, values.itemId, values.fileName);
+    }),
     relayRoute('GET', 'forgeTicketArtifacts', (_request, endpoint) => {
       const { trackerId, itemId } = relayValuesOf('forgeTicketArtifacts', endpoint);
       return ticketArtifacts.artifactsAnswerFor(trackerId, itemId);

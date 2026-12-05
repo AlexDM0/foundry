@@ -6,7 +6,7 @@
     "operatingSystem": "darwin",
     "system": "forge",
     "source": "recorded",
-    "systemVersion": "install version 57, code 226a625b1174"
+    "systemVersion": "install version 57, code b8919d130f07"
   },
   "answers": [
     {
@@ -25,7 +25,7 @@
         "verdict": "answered",
         "status": 200,
         "contentType": "application/json;charset=utf-8",
-        "bodyText": "{\"readingVerdict\":\"readable\",\"versions\":[{\"versionNumber\":1,\"appliedAt\":\"2026-12-05T11:30:46+01:00\",\"appliedBy\":\"USER\",\"application\":\"update-pipeline\",\"appliedThrough\":\"command-line\",\"rolledBackTo\":null},{\"versionNumber\":2,\"appliedAt\":\"2026-12-05T11:30:46+01:00\",\"appliedBy\":\"USER\",\"application\":\"update-pipeline\",\"appliedThrough\":\"api\",\"rolledBackTo\":null},{\"versionNumber\":3,\"appliedAt\":\"2026-12-05T11:30:46+01:00\",\"appliedBy\":\"USER\",\"application\":\"rollback\",\"appliedThrough\":\"api\",\"rolledBackTo\":1}],\"appliedVersionNumber\":3}",
+        "bodyText": "{\"readingVerdict\":\"readable\",\"versions\":[{\"versionNumber\":1,\"appliedAt\":\"2026-12-05T13:10:58+01:00\",\"appliedBy\":\"USER\",\"application\":\"update-pipeline\",\"appliedThrough\":\"command-line\",\"rolledBackTo\":null,\"boardDocumentsCommit\":null},{\"versionNumber\":2,\"appliedAt\":\"2026-12-05T13:10:58+01:00\",\"appliedBy\":\"USER\",\"application\":\"update-pipeline\",\"appliedThrough\":\"api\",\"rolledBackTo\":null,\"boardDocumentsCommit\":null},{\"versionNumber\":3,\"appliedAt\":\"2026-12-05T13:10:58+01:00\",\"appliedBy\":\"USER\",\"application\":\"rollback\",\"appliedThrough\":\"api\",\"rolledBackTo\":1,\"boardDocumentsCommit\":null}],\"appliedVersionNumber\":3}",
         "bodyBytes": null
       }
     }

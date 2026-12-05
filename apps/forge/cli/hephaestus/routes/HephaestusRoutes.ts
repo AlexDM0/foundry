@@ -1,22 +1,26 @@
 /**
- * The routes Hephaestus's API serves: the state, summary, monitor snapshot, presence and crash logs read fresh each request, the commands
- * with each refusal's sentence, a job's transcript and files, a gate profile's output, the pipeline's versions and draft, a ticket's
+ * The routes Hephaestus's API serves: the state, summary, monitor snapshot, presence and crash logs, the commands with each refusal's
+ * sentence, a job's transcript and files, a gate profile's output, the pipeline's versions, draft and board documents, a ticket's
  * artifacts with the installed storages, and the pictures User uploads and a transcript names. Hephaestus serves no page.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';
 
-import type { HephaestusLog }        from '../../../src/adapters/@types/HephaestusLogRecord.ts';
-import { PipelineRecordMappingUtil } from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
-import { RefusalDocumentUtil }       from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
-import type { LogRecord }            from '../../../src/domain/tracker-model/@types/LogRecord.ts';
-import type { BoardRefusalDetail }   from '../../../src/domain/tracker-model/BoardRefusal.ts';
-import { BoardDocumentAssembly }     from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
-import { BoardStateAssembly }        from '../../../src/services/hephaestus/BoardState.ts';
-import { codeApprovalGitReadsOf }    from '../../../src/services/hephaestus/CodeApprovalGitReads.ts';
-import type { EventBroker }          from '../../../src/services/hephaestus/EventBroker.ts';
-import { GateProfiling }             from '../../../src/services/hephaestus/GateProfiling.ts';
-import { hephaestusFilesIn }         from '../../../src/services/hephaestus/HephaestusFiles.ts';
+import type { HephaestusLog }                             from '../../../src/adapters/@types/HephaestusLogRecord.ts';
+import { BoardDocumentsMappingUtil }                      from '../../../src/adapters/board-document/utils/BoardDocumentsMappingUtil.ts';
+import { PipelineRecordMappingUtil }                      from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import { RefusalDocumentUtil }                            from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
+import type { LogRecord }                                 from '../../../src/domain/tracker-model/@types/LogRecord.ts';
+import type { BoardDocument, PipelineVersionRecord }      from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { BoardRefusalDetail }                        from '../../../src/domain/tracker-model/BoardRefusal.ts';
+import { BoardDocumentAssembly }                          from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
+import { BoardDocumentVersions }                          from '../../../src/services/hephaestus/BoardDocumentVersions.ts';
+import { BoardDocumentsReading, type BoardDocumentReads } from '../../../src/services/hephaestus/BoardDocumentsReading.ts';
+import { BoardStateAssembly }                             from '../../../src/services/hephaestus/BoardState.ts';
+import { codeApprovalGitReadsOf }                         from '../../../src/services/hephaestus/CodeApprovalGitReads.ts';
+import type { EventBroker }                               from '../../../src/services/hephaestus/EventBroker.ts';
+import { GateProfiling }                                  from '../../../src/services/hephaestus/GateProfiling.ts';
+import { hephaestusFilesIn }                              from '../../../src/services/hephaestus/HephaestusFiles.ts';
 import {
   HephaestusServer,
   type AnswerKind,
@@ -27,11 +31,13 @@ import {
   type TicketArtifactFileAnswer,
   type TranscriptFollower
 } from '../../../src/services/hephaestus/HephaestusServer.ts';
+import { InstructionFiles }                                                    from '../../../src/services/hephaestus/InstructionFiles.ts';
 import { JobTranscript }                                                       from '../../../src/services/hephaestus/JobTranscript.ts';
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts }                from '../../../src/services/hephaestus/MonitorSnapshotAssembly.ts';
 import type { MonitorStream }                                                  from '../../../src/services/hephaestus/MonitorStream.ts';
 import { TicketArtifactsAssembly }                                             from '../../../src/services/hephaestus/TicketArtifactsAssembly.ts';
 import type { UnreadableBoardFiles }                                           from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
+import { mainLineOf }                                                          from '../../../src/services/lifecycle/MergeTargets.ts';
 import type { StoreReadFace }                                                  from '../../../src/services/store/BoardStore.ts';
 import { readingBoardOfContents }                                              from '../../../src/services/tracker/BoardOfContents.ts';
 import { PictureStore, type PictureStoring }                                   from '../../../src/services/tracker/PictureStore.ts';
@@ -145,8 +151,53 @@ function pipelineVersionAnswerOf(boardReads: StoreReadFace, versionNumberText: s
   return boardRefusalAnswerOf({ reason: 'unknown-pipeline-version', versionNumber, versionNumbers });
 }
 
-/** The pipeline's versions, one version, or the one draft with whether it differs from its base, read fresh for the request. */
-function pipelineRecordAnswerOf(boardReads: StoreReadFace, request: PipelineRecordRequest): RouteAnswer {
+/** Git at the main line's tip and the install, as the draft's commands read the board's documents. */
+function boardDocumentReadsOf(projectDirectory: string): BoardDocumentReads {
+  const mainLine = mainLineOf(projectDirectory);
+  return {
+    mainLineDocumentOf: (path) => InstructionFiles.mainConstitutionOf(projectDirectory, mainLine, path),
+    commitsOf:          (path) => BoardDocumentVersions.versionsOf(projectDirectory, mainLine, path),
+    documentAt:         (commit, path) => InstructionFiles.mainConstitutionAt(projectDirectory, commit, path),
+    defaultOf:          (agentStep) => InstructionFiles.defaultInstructionsReadingOf(projectDirectory, agentStep),
+  };
+}
+
+/** Every applied version, the newest last, and the draft; none of either where forge cannot read them, which their own routes answer. */
+function boardDocumentsAnswerOf(boardReads: StoreReadFace, projectDirectory: string): RouteAnswer {
+  const versions = readableVersionsOf(boardReads);
+  const draftReading = boardReads.readPipelineDraft();
+  const served = BoardDocumentsReading.boardDocumentsOf({
+    appliedVersion: versions.at(-1) ?? null,
+    versions,
+    draft:          draftReading.verdict === 'readable' ? draftReading.draft : null,
+    reads:          boardDocumentReadsOf(projectDirectory),
+  });
+  return HephaestusServer.routeAnswerOf('answered', BoardDocumentsMappingUtil.boardDocumentsReadingOf(served));
+}
+
+function readableVersionsOf(boardReads: StoreReadFace): readonly PipelineVersionRecord[] {
+  const reading = boardReads.readPipelineVersions();
+  return reading.verdict === 'readable' ? reading.versions : [];
+}
+
+/** A board document's versions, or its text at one of them; a segment that names no board document, or a commit of none of them, is 404. */
+function boardDocumentVersionsAnswerOf(boardReads: StoreReadFace, projectDirectory: string, request: Extract<PipelineRecordRequest, { boardDocument: string }>): RouteAnswer {
+  const document: BoardDocument | null = BoardDocumentsMappingUtil.boardDocumentOfKey(request.boardDocument);
+  if (document === null) return HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' });
+  const reads = boardDocumentReadsOf(projectDirectory);
+  if (request.kind === 'board-document-versions') {
+    const served = BoardDocumentsReading.versionsOfDocument(reads, document, readableVersionsOf(boardReads));
+    return HephaestusServer.routeAnswerOf('answered', BoardDocumentsMappingUtil.versionsReadingOf(served));
+  }
+  const version = BoardDocumentsMappingUtil.versionReadingOf(BoardDocumentsReading.versionOfDocument(reads, document, request.commit));
+  return version === null ? HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' }) : HephaestusServer.routeAnswerOf('answered', version);
+}
+
+/**
+ * The pipeline's versions, one version, the one draft with whether it differs from its base, or the board's documents, read fresh for the
+ * request.
+ */
+function pipelineRecordAnswerOf(boardReads: StoreReadFace, projectDirectory: string, request: PipelineRecordRequest): RouteAnswer {
   switch (request.kind) {
     case 'versions':
       return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.versionsOf(boardReads.readPipelineVersions()));
@@ -156,6 +207,11 @@ function pipelineRecordAnswerOf(boardReads: StoreReadFace, request: PipelineReco
       const board = readingBoardOfContents(boardReads.requireBoard());
       return HephaestusServer.routeAnswerOf('answered', PipelineRecordMappingUtil.draftReadingOf(boardReads.readPipelineDraft(), (draft) => board.pipelineDraftDiffers(draft)));
     }
+    case 'board-documents':
+      return boardDocumentsAnswerOf(boardReads, projectDirectory);
+    case 'board-document-versions':
+    case 'board-document-version':
+      return boardDocumentVersionsAnswerOf(boardReads, projectDirectory, request);
   }
 }
 
@@ -175,7 +231,7 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
     token:              request.token,
     started:            request.started,
     command:            (body) => answerControlCommand(body, { ...request, context }),
-    pipelineRecord:     (pipelineRecordRequest) => pipelineRecordAnswerOf(boardReads, pipelineRecordRequest),
+    pipelineRecord:     (pipelineRecordRequest) => pipelineRecordAnswerOf(boardReads, workspace.rootDirectory, pipelineRecordRequest),
     ticketArtifacts:    (ticketReference) => ticketArtifactsAnswerOf(boardReads, ticketReference),
     ticketArtifactFile: (ticketReference, fileName, version) => ticketArtifactFileAnswerOf(boardReads, ticketReference, fileName, version),
     artifactStorages:   async () => HephaestusServer.routeAnswerOf('answered', await TicketArtifactsAssembly.artifactStoragesOf(boardReads)),

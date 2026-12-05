@@ -188,9 +188,10 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-3', 'prepare-1'] },
   { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
   {
-    kind:      'add-hook',
-    hookPoint: 'after-the-build',
-    hook:      {
+    kind:           'add-hook',
+    hookPoint:      'after-the-build',
+    reservedHookId: 'hook-4',
+    hook:           {
       name:         'Example security review',
       workDoneBy:   'agent',
       model:        'opus',
@@ -232,6 +233,9 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
   },
   { kind: 'move-hook', hookId: 'hook-2', toHookPoint: 'after-the-merge' },
   { kind: 'remove-hook', hookId: 'hook-1' },
+  { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'hook-4' }, markdown: '# Example security review\n\n## What you deliver\n' },
+  { kind: 'copy-instructions', agentStep: 'builder' },
+  { kind: 'return-instructions-to-default', agentStep: 're-review' },
 ];
 
 /** A comment on a diagram node in Preview, which carries every key an anchor has. */
@@ -255,9 +259,16 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'pipeline-edit-check': {
     ...VERSION, kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }]
   },
-  'pipeline-update':   { ...VERSION, kind: 'pipeline-update' },
-  'pipeline-discard':  { ...VERSION, kind: 'pipeline-discard' },
-  'pipeline-rollback': {
+  'pipeline-update':       { ...VERSION, kind: 'pipeline-update' },
+  'pipeline-discard':      { ...VERSION, kind: 'pipeline-discard' },
+  'pipeline-dialog-leave': {
+    ...VERSION,
+    kind:        'pipeline-dialog-leave',
+    dialog:      { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: null },
+    unsavedEdit: { kind: 'add-hook', hookPoint: 'after-the-build' },
+  },
+  'pipeline-dialog-drop': { ...VERSION, kind: 'pipeline-dialog-drop', dialog: { kind: 'row', row: { kind: 'step', stepKey: 'builder' } } },
+  'pipeline-rollback':    {
     ...VERSION, kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true
   },
   'hephaestus-pause':        { ...VERSION, kind: 'hephaestus-pause' },

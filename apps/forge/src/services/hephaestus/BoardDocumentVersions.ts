@@ -3,30 +3,17 @@
  * origin of a step's copy, the default's text it was made from. Forge keeps no second store of them, so a change that came by a pull or a
  * merge is a version as any of forge's own commits is, and makes no version of the pipeline.
  */
-import type {
-  CopyableAgentStep,
-  PipelineDraftRecord,
-  PipelineVersionRecord,
-  UserId
-} from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { MainConstitutionProblem, MainConstitutionReading } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { GitRunFailure }                                    from '../../lib/git/@types/GitProblem.ts';
-import { GitProcess }                                            from '../../lib/git/GitProcess.ts';
-import { InstructionFiles }                                      from './InstructionFiles.ts';
+import type { BoardDocumentApplier }                                          from '../../domain/tracker-model/@types/BoardDocumentsView.ts';
+import type { CopyableAgentStep, PipelineDraftRecord, PipelineVersionRecord } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { MainConstitutionProblem, MainConstitutionReading }              from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { GitRunFailure }                                                 from '../../lib/git/@types/GitProblem.ts';
+import { GitProcess }                                                         from '../../lib/git/GitProcess.ts';
+import { InstructionFiles }                                                   from './InstructionFiles.ts';
 
 /** `commits` is empty for a document the main line never held; a main line git cannot read is `unreadable`, never an empty history. */
 export type BoardDocumentVersionsReading =
   | { verdict: 'read'; commits: readonly string[] }
   | { verdict: 'unreadable'; problem: GitRunFailure };
-
-/**
- * Who applied a board document as the main line holds it: the version whose "Update pipeline" commit last changed its file, or, for a
- * change no version made (a pull, a merge, a commit by hand), that commit, whose author is the only record left. `none`: never held.
- */
-export type BoardDocumentApplier =
-  | { by: 'version'; versionNumber: number; appliedBy: UserId; appliedAt: string; commit: string }
-  | { by: 'commit'; commit: string }
-  | { by: 'none' };
 
 /**
  * The origin of the copy the editor shows: the draft's where the draft makes the copy from the default, else the main line's

@@ -28,9 +28,21 @@ import {
   PROPOSAL_MODES,
   TICKET_DOCUMENT_KINDS
 } from 'forge-contracts/BoardVocabulary';
-import type { DraftEditDocument, ForgePipelineRecordCommand } from 'forge-contracts/PipelineRecordDocuments';
+import type {
+  DraftEditDocument,
+  ForgePipelineRecordCommand,
+  GateIdDocument,
+  GateStepKeyDocument,
+  HookIdDocument,
+  LeftDialogLeaveDocument,
+  LeftDialogOriginDocument,
+  PrepareStepIdDocument,
+  RowReferenceDocument
+} from 'forge-contracts/PipelineRecordDocuments';
 
 import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
+import { STEP_KEYS }                    from '../../../domain/tracker-model/@types/Pipeline.ts';
+import { HOOK_POINT_NAMES }             from '../../../domain/tracker-model/constants/HookPointVocabulary.ts';
 import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
 import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
@@ -258,11 +270,11 @@ function draftEditsOf(value: unknown): PipelineDraftEditDocument[] {
   });
 }
 
-/** Each edit of the one draft read into its closed shape, as forge's applier reads it. */
+/** Each edit of the one draft read into its closed shape, as forge's applier reads it, a board document's edit among them. */
 function oneDraftEditsOf(value: unknown): DraftEditDocument[] {
   if (!Array.isArray(value) || value.length === 0) malformed();
   return value.map((edit: unknown, index) => {
-    const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
+    const reading = DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, index);
     if (reading.verdict === 'malformed') malformed();
     return reading.value;
   });
@@ -282,6 +294,69 @@ function recordOfKeys(value: unknown, keys: readonly string[]): BodyRecord {
   const record = recordOf(value);
   if (Object.keys(record).some((key) => !keys.includes(key))) malformed();
   return record;
+}
+
+const GATE_STEP_KEYS: readonly GateStepKeyDocument[] = ['build-gates', 'review-gates', 'airlock-merge'];
+
+const PHASES_WITH_A_SWITCH = ['ticket', 'review', 'merge'] as const;
+
+/** An id forge issues, `<prefix>-<n>` with `n` a whole number from 1. */
+function issuedIdAt<Identifier extends string>(record: BodyRecord, key: string, prefix: string): Identifier {
+  const value = textAt(record, key);
+  if (!new RegExp(`^${prefix}-[1-9][0-9]*$`).test(value)) malformed();
+  return value as Identifier;
+}
+
+function rowReferenceOf(value: unknown): RowReferenceDocument {
+  const row = recordOf(value);
+  switch (valueAt(row, 'kind')) {
+    case 'step':         return { kind: 'step', stepKey: oneOf(STEP_KEYS, row, 'stepKey') };
+    case 'hook':         return { kind: 'hook', hookId: issuedIdAt<HookIdDocument>(row, 'hookId', 'hook') };
+    case 'gate':         return { kind: 'gate', gateId: issuedIdAt<GateIdDocument>(row, 'gateId', 'gate') };
+    case 'prepare-step': return { kind: 'prepare-step', prepareStepId: issuedIdAt<PrepareStepIdDocument>(row, 'prepareStepId', 'prepare') };
+    case 'phase':        return { kind: 'phase', phase: oneOf(PHASES_WITH_A_SWITCH, row, 'phase') };
+    default:             return malformed();
+  }
+}
+
+/** A left dialog's origin; "Add a hook" without its reserved id only where `reservedHookIdMayBeAbsent`, the first time it is left. */
+function leftDialogOriginOf(value: unknown, reservedHookIdMayBeAbsent: boolean): LeftDialogLeaveDocument['dialog'] {
+  const dialog = recordOf(value);
+  switch (valueAt(dialog, 'kind')) {
+    case 'row':
+      return { kind: 'row', row: rowReferenceOf(valueAt(dialog, 'row')) };
+    case 'add-a-hook': {
+      const hookPoint = oneOf(HOOK_POINT_NAMES, dialog, 'hookPoint');
+      if (valueAt(dialog, 'reservedHookId') === undefined && reservedHookIdMayBeAbsent) return { kind: 'add-a-hook', hookPoint };
+      return { kind: 'add-a-hook', hookPoint, reservedHookId: issuedIdAt<HookIdDocument>(dialog, 'reservedHookId', 'hook') };
+    }
+    case 'new-gate':
+      return { kind: 'new-gate', placeInGateStep: valueAt(dialog, 'placeInGateStep') === null ? null : oneOf(GATE_STEP_KEYS, dialog, 'placeInGateStep') };
+    case 'add-a-prepare-step':
+      return { kind: 'add-a-prepare-step' };
+    default:
+      return malformed();
+  }
+}
+
+/** The unsaved values are the edit the dialog's primary would send, checked only then; here only their kind of edit is. */
+function unsavedEditOf(value: unknown): LeftDialogLeaveDocument['unsavedEdit'] {
+  const unsavedEdit = recordOf(value);
+  oneOf(DraftEditPayloadSchemas.DRAFT_EDIT_KINDS, unsavedEdit, 'kind');
+  return { ...unsavedEdit };
+}
+
+function leftDialogLeaveOf(value: unknown): LeftDialogLeaveDocument {
+  const move = recordOf(value);
+  if (valueAt(move, 'kind') !== 'leave') malformed();
+  return { kind: 'leave', dialog: leftDialogOriginOf(valueAt(move, 'dialog'), true), unsavedEdit: unsavedEditOf(valueAt(move, 'unsavedEdit')) };
+}
+
+function leftDialogDropOf(value: unknown): { kind: 'drop'; dialog: LeftDialogOriginDocument } {
+  const move = recordOf(value);
+  if (valueAt(move, 'kind') !== 'drop') malformed();
+  const dialog = leftDialogOriginOf(valueAt(move, 'dialog'), false);
+  return dialog.kind === 'add-a-hook' && !('reservedHookId' in dialog) ? malformed() : { kind: 'drop', dialog };
 }
 
 function versionNumberOrNullAt(record: BodyRecord, key: string): number | null {
@@ -417,6 +492,8 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'pipeline-update':           () => ({ kind: 'pipeline-update' }),
   'pipeline-discard':          () => ({ kind: 'pipeline-discard' }),
   'pipeline-rollback':         (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
+  'pipeline-dialog-leave':     (body) => ({ kind: 'pipeline-dialog-leave', move: leftDialogLeaveOf(valueAt(body, 'move')) }),
+  'pipeline-dialog-drop':      (body) => ({ kind: 'pipeline-dialog-drop', move: leftDialogDropOf(valueAt(body, 'move')) }),
   'ticket-approval-move-past': (body) => ({ kind: 'ticket-approval-move-past', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
   'ticket-deliver-by-hand':    (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')

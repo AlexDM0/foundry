@@ -987,7 +987,13 @@ function recordVersion(
   application: BoardPipelineVersionDocument['application'],
 ): BoardPipelineVersionDocument {
   return {
-    versionNumber, appliedAt, application, appliedThrough: 'api', rolledBackTo: null, definition: VERSION_DEFINITIONS[versionNumber] ?? exampleRecordDefinition(),
+    versionNumber,
+    appliedAt,
+    application,
+    appliedThrough:       'api',
+    rolledBackTo:         null,
+    boardDocumentsCommit: null,
+    definition:           VERSION_DEFINITIONS[versionNumber] ?? exampleRecordDefinition(),
   };
 }
 
@@ -1054,7 +1060,12 @@ export function pipelineDraftReadingOf(board: BoardDocument, definition: BoardPi
   const standing = board.pipeline.record.draft;
   if (standing.readingVerdict !== 'readable') return standing;
   const changes = Array.from({ length: standing.draft.changeCount }, (_change, changeIndex) => draftChange(changeIndex + 1));
-  return { readingVerdict: 'readable', draft: { ...standing.draft, definition, changes } };
+  return {
+    readingVerdict: 'readable',
+    draft:          {
+      ...standing.draft, definition, changes, artifactChanges: [], leftDialogs: [], updateRequest: null
+    }
+  };
 }
 
 /** The draft of `edit-mode-review-off`: Review off and the Airlock alone approving the merge, three changes from version 3. */
