@@ -103,6 +103,15 @@ function countedBoardDocumentEditsOf(
     || (!changes(draft.boardDocumentChanges, edit) && changes(changesAfter, edit)));
 }
 
+/**
+ * A hook removed in a setup's draft takes its instructions out of the draft, so Apply commits no file for it; a file main holds already
+ * stays, as after any removal of a hook.
+ */
+function withoutTheInstructionsOfRemovedHooks(changes: readonly BoardDocumentChange[], edits: readonly DraftEdit[]): BoardDocumentChange[] {
+  const removedHookIds = new Set(edits.flatMap((edit) => (edit.kind === 'remove-hook' ? [edit.hookId] : [])));
+  return changes.filter(({ document }) => document.kind !== 'hook-instructions' || !removedHookIds.has(document.hookId));
+}
+
 /** An edit or a new update clears a refused request: it said why the last update did not land. */
 function withoutUpdateRequest(draft: Readonly<PipelineDraftRecord>): PipelineDraftRecord {
   const copy = { ...draft };
@@ -519,13 +528,14 @@ export class PipelineDraftMoves {
     const problem = problemOf(definition);
     if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
     const written = BoardDocumentChangesUtil.changesAfterEdits(draft, definition, request.edits, request.boardDocumentsOnTheMainLine ?? [], request.defaultInstructions ?? []);
-    for (const counted of countedBoardDocumentEditsOf(draft, request.edits, written.boardDocumentChanges)) {
+    const boardDocumentChanges = draft.purpose === 'setup' ? withoutTheInstructionsOfRemovedHooks(written.boardDocumentChanges, request.edits) : written.boardDocumentChanges;
+    for (const counted of countedBoardDocumentEditsOf(draft, request.edits, boardDocumentChanges)) {
       const row: RowReference = { kind: 'board-document', document: BoardDocumentChangesUtil.documentOfEdit(counted) };
       rows.set(rowKeyOf(row), row);
       if (!editKinds.includes(counted.kind)) editKinds.push(counted.kind);
     }
     const editedDraft: PipelineDraftRecord = {
-      ...withoutUpdateRequest(draft), revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes], boardDocumentChanges: written.boardDocumentChanges,
+      ...withoutUpdateRequest(draft), revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes], boardDocumentChanges,
     };
     const differs = this.draftDiffers(editedDraft);
     if (!differs) editedDraft.changes = [];

@@ -1351,7 +1351,8 @@ presses again.
 Apply turns the record's draft into the next [version](#datapipeline-versionsnjson), version 1 on a first setup. The
 files it commits are exactly the [board documents](#board-documents) the draft changes (its `boardDocumentChanges`, as
 "Update pipeline" lists an edit draft's): the constitution `forge/constitution.md` and each step's copy of its
-instructions with its origin under `copied-from/`, or an agent hook's own instructions. Only forge's commit on the main
+instructions with its origin under `copied-from/`, or an agent hook's own instructions. A hook removed in the setup's
+draft takes its instructions out of the draft, so Apply commits no file for it. Only forge's commit on the main
 line changes them, so Apply has two stages. The draft is made on the version applied when the setup opened, or forge's
 default with none, so a setup can run again on a board that holds a version; its Apply is refused only for a version
 applied meanwhile. The pipeline agent has no part in Apply.

@@ -47,3 +47,6 @@ file 8.C did not change.
 11. **The relayed constitution write reads main** (`lines/8-A-unowned.md` item 1, proposed for 8.C): nothing changed;
     `HephaestusDrivePass.boardSetup.spec.ts` holds that the read is the recorded flow's
     `rev-parse --verify --quiet --end-of-options <main tip>:forge/constitution.md`.
+12. **Two specs' calls of `requestApply`** (taken, review 8.C-D2): `src/services/control/ResumeControls.spec.ts` and
+    `src/services/hephaestus/DrivePass.heldTargets.spec.ts` pass the request's `through` and a `problemOf`, as
+    `Board.requestApply` now asks; nothing else changed. Proposed owner: 9.A.

@@ -15,7 +15,8 @@ import type {
   PipelineSetup,
   PipelineSetupOpening
 } from './@types/PipelineSetup.ts';
-import type { Board } from './Board.ts';
+import type { Board }             from './Board.ts';
+import { PipelineDefinitionUtil } from './utils/PipelineDefinitionUtil.ts';
 
 const AT = '2026-11-12T10:00:00+01:00';
 
@@ -200,6 +201,26 @@ describe('the board documents Apply commits', () => {
       { kind: 'constitution' }, { kind: 'instructions-copy', agentStep: 'builder' }, { kind: 'instructions-copy', agentStep: 'reviewer' },
     ]);
     expect(board.pipelineVersions()).toEqual([]);
+  });
+
+  test('a hook removed in the setup\'s draft leaves no file: its instructions go with it, and the Apply commits nothing for it', () => {
+    const { board, setupId } = setupWithNoDocumentAtApply();
+    const edit = (edits: Parameters<Board['editPipelineDraft']>[0]['edits']): void => {
+      board.editPipelineDraft({
+        by: 'user', through: 'command-line', revision: null, edits, boardDocumentsOnTheMainLine: [{ document: { kind: 'hook-instructions', hookId: 'hook-1' }, onMainLine: null }],
+      }, () => null, AT);
+    };
+    edit([{ kind: 'add-hook', hookPoint: 'after-the-build', hook: PipelineDefinitionUtil.newHookFieldsOf('agent', 'Architecture check') }]);
+    edit([{ kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'hook-1' }, markdown: '# Architecture check\n' }]);
+    expect(board.pipelineDraft()?.boardDocumentChanges.map(({ document }) => document)).toEqual([{ kind: 'hook-instructions', hookId: 'hook-1' }]);
+
+    edit([{ kind: 'remove-hook', hookId: 'hook-1' }]);
+    const applied = board.requestApply(setupId, {
+      draftRevision: board.pipelineDraft()?.revision ?? 0, resumesBoard: false, mainConstitution: null, through: 'command-line', otherBoardDocuments: [],
+    }, () => null, AT);
+
+    expect(applied.outcome).toBe('applied');
+    expect(board.pipelineVersions()).toMatchObject([{ versionNumber: 1, boardDocumentsCommit: null }]);
   });
 
   test('a copy main holds already, which the setup did not start from, refuses board-document-on-main naming it; one not read is left to the commit', () => {

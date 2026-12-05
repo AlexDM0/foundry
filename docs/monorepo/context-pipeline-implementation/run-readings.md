@@ -3402,3 +3402,8 @@ here: the package, the question, the options, the reading built, and why.
 - **The Apply's commit job in the recorded flow (8.C).** Options: a place for any job's commit worktree; the job the
   walk makes. Built: `J2`, the second job of a board whose first is the setup's pipeline agent; a setup come back to
   keeps its agent's job, so both end to end specs meet `J2`. Why: git is asked with the worktree's whole path.
+- **A hook removed in the setup's draft (8.C, review).** Options: keep its instructions in the draft, so Apply commits
+  `forge/agents/<hookId>.md` for a hook no version holds; take them out with the hook. Built: the second, for a draft
+  of purpose `setup` only, in `PipelineDraftMoves.ts`; a file main holds already stays, and an edit draft keeps
+  "Update pipeline"'s behaviour. Why: [177] keeps a removed hook's file so a rollback brings it back, and no rollback
+  reaches a hook only a setup's draft held; the cut gives 8.C "a hook removed in the setup's draft leaves no file".
