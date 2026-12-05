@@ -2183,13 +2183,15 @@ export class Board {
     return this.startAgentAfresh(agent, freshStart, () => this.ticketDocumentRules.markFreshStart(ticketId, document, freshStart), at);
   }
 
-  /** User's Compact or Clear of the agent of any file's session, as `startDocumentAgentAfresh` does for the spec's and the plan's. */
+  /**
+   * User's Compact or Clear of the agent of any file's session, as `startDocumentAgentAfresh` does for the spec's and the plan's. A spec or a
+   * plan whose documents are not opened has no agent, so it changes nothing.
+   */
   startAgentOfFileAfresh(
     ticketId: string, fileName: string, freshStart: FreshStart, at: string,
   ): { changed: boolean; jobId: string | null; logged: readonly LogRecord[] } {
     const document = this.artifactSessionRules.documentKindOf(ticketId, fileName);
-    if (document !== null) return this.startDocumentAgentAfresh(ticketId, document, freshStart, at);
-    const agent = DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, fileName, null);
+    const agent = DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, fileName, document);
     return this.startAgentAfresh(agent, freshStart, () => this.artifactSessionRules.markFreshStart(ticketId, fileName, freshStart), at);
   }
 

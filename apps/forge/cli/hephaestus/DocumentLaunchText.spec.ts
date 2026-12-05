@@ -54,6 +54,7 @@ describe('the launch of the agent of a file that is no spec or plan', () => {
     expect(text?.firstMessage).toContain('Version 2, with line numbers:\n\n1| # Basket total');
     expect(text?.firstMessage).toContain('### constitution.md');
     expect(text?.firstMessage).not.toContain('document propose');
+    expect(text?.firstMessage).toContain('Your instructions can tell you to write, edit or deliver the file. In this session, do not do this.');
   });
 
   test('the editing agent of a hook\'s file is told its role in one line, and that the board holds no text of its file', () => {

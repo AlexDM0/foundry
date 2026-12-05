@@ -20,3 +20,10 @@ Paths are from `apps/forge/`.
    logs `ticket-document-snapshot-touched` with the file's name, and refuses none of its requests at the turn end, since
    `HatchInbox` holds only a spec's or a plan's to then (`lines/6-P-unowned.md` item 1). Where the file's agent gets
    moves of its own, widen `document` to name its file.
+5. **A compacted agent's successor is found by role, not by file.**
+   `DocumentAgentSessions.previousAgentWasCompacted` reads the `job-launched` records of the same kind, role and ticket,
+   and `job-launched` names no file. A ticket can have two markdown files that hooks made, each with an `editing-agent`:
+   a Compact of one file's agent then gives the next agent of the other file the "earlier session shorter" section, and
+   an end of the other file's agent after the Compact makes the compacted file's next agent start as after a Clear. Add
+   the job's `fileName` to the fields of `job-launched` (the log's types and `FrozenLogProblems.json`), and match the
+   earlier agents by it there.

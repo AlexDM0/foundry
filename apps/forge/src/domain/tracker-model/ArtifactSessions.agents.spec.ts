@@ -177,4 +177,11 @@ describe('the spec and the plan', () => {
     expect(world.board.editedDocumentsOf('001')?.documents.map((document) => document.kind)).toEqual(['spec', 'plan']);
     expect(world.records.some((record) => record.kind === 'ticket-documents-opened')).toBe(true);
   });
+
+  test('have no agent to compact or clear before their documents are opened, so each changes nothing', () => {
+    const world = specDraftWorld();
+    expect(world.board.startAgentOfFileAfresh('001', 'spec.md', 'compact', HOOK_RUN_AT)).toEqual({ changed: false, jobId: null, logged: [] });
+    expect(world.board.startAgentOfFileAfresh('001', 'plan.md', 'clear', HOOK_RUN_AT)).toEqual({ changed: false, jobId: null, logged: [] });
+    expect(world.board.editedDocumentsOf('001')).toBeNull();
+  });
 });

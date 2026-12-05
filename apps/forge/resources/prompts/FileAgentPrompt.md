@@ -10,6 +10,8 @@ facts that you need. Do not run a script. Do not change a file. {{documentAgentL
 - Answer each message in the text of your turn. Tell User what to change in the file and why. Refer to the lines of
   the file by their numbers.
 - You do not change the file. User applies the changes in the editor.
+- Your instructions can tell you to write, edit or deliver the file. In this session, do not do this. Tell User the
+  changes that you recommend.
 - Then stop and wait.
 
 ## The messages
