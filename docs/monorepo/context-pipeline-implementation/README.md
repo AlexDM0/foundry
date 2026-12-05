@@ -810,7 +810,13 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
 - 9.I Forge: board documents, instructions and their copies: open.
 - 9.J Forge: gate steps by the ticket's version: open.
 - 9.K Forge: attention, red handoffs and retired internals: open.
-- 9.L Gaia: the inbox, the fleet and the settings: open.
+- 9.L Gaia: the inbox, the fleet and the settings: built on `claude/forge-context-pipeline-eb2941-9-L`. A waiting `sign-off` in the
+  inbox and in the fleet opens the ticket's artifacts, the approval; the questions panel's Acceptance marks a waiver User granted; the
+  fleet's `hook-wait` and `ticket-held` open the artifacts of the ticket their served place names; the inbox says "Approve" for
+  `merge-accept`; the setting is `reviews-and-code-approvals` in Gaia's settings and the fleet document, Gaia's settings format 2.0, a
+  file of 1.0 refused and set up again by the next change; `reportsNoPipeline` removed. Readings in [`run-readings.md`](run-readings.md),
+  "9.L"; lines in `lines/9-L-to-9-E.md`, `9-L-to-9-F.md` and `9-L-to-9-M.md`. Open: the fleet document's version raise and the
+  `merge-accept` kind's removal, 9.E's; `screens.md`'s row, 9.F's.
 - 9.O Gaia: the interim documents route removed: open.
 - 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: open.
 - 9.E Contract, forge's mappers and Gaia's server: open, after 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O and 9.Q.
