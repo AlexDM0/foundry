@@ -124,7 +124,9 @@ describe('the agent and billing steps', () => {
   test('Apply stores the record\'s billing beside its agent, so every job after it launches billed that way', () => {
     const { board } = boardFixture();
     const { setupId } = board.openSetup({ ...WITHOUT_BILLING, billing: { mode: 'api', maxBudgetUsd: 6 } }, AT).setup;
-    board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
+    board.requestApply(setupId, {
+      draftRevision: 0, resumesBoard: false, mainConstitution: null, through: 'command-line'
+    }, () => null, AT);
     expect(appliedPipelineShapeOf(board)?.billing).toEqual({ mode: 'api', maxBudgetUsd: 6 });
   });
 
@@ -132,19 +134,25 @@ describe('the agent and billing steps', () => {
     const { board } = boardFixture();
     board.setAgent(EXAMPLE_PIPELINE_AGENT, { mode: 'api' }, EVERY_BILLING_MODE_OFFERED, AT);
     const { setupId } = board.openSetup(WITHOUT_BILLING, AT).setup;
-    board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
+    board.requestApply(setupId, {
+      draftRevision: 0, resumesBoard: false, mainConstitution: null, through: 'command-line'
+    }, () => null, AT);
     expect(appliedPipelineShapeOf(board)?.billing).toEqual({ mode: 'api' });
 
     const withoutBilling = boardFixture().board;
     const { setup } = withoutBilling.openSetup(WITHOUT_BILLING, AT);
-    withoutBilling.requestApply(setup.setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
+    withoutBilling.requestApply(setup.setupId, {
+      draftRevision: 0, resumesBoard: false, mainConstitution: null, through: 'command-line'
+    }, () => null, AT);
     expect(appliedPipelineShapeOf(withoutBilling)).not.toHaveProperty('billing');
   });
 
   test('Apply stores the record\'s agent in the pipeline', () => {
     const { board } = boardFixture();
     const { setupId } = board.openSetup({ ...WITHOUT_BILLING, agent: PINNED_AGENT, billing: { mode: 'subscription' } }, AT).setup;
-    board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
+    board.requestApply(setupId, {
+      draftRevision: 0, resumesBoard: false, mainConstitution: null, through: 'command-line'
+    }, () => null, AT);
     expect(appliedPipelineShapeOf(board)?.agent).toEqual(PINNED_AGENT);
   });
 });

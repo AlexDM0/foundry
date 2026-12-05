@@ -5,6 +5,7 @@
  */
 import { join } from 'node:path';
 
+import { CONSTITUTION_COMMITS_FOLDER }              from '../services/hephaestus/ConstitutionCommits.ts';
 import { branchNamesOf }                            from '../shared/BranchNames.ts';
 import { BOARD_CONSTITUTION_PATH, boardCopyPathOf } from '../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                            from '../shared/constants/ProductNames.ts';
@@ -34,6 +35,9 @@ export const RECORDED_FLOW_PLACEHOLDERS = {
   FIXED_TREE:           '<fixed tree>',
   /** The empty commit forge adds for a review round that changed nothing, on the ticket tip; its tree is the ticket tree. */
   REVIEWED_TIP:         '<reviewed tip>',
+  /** The commit of a setup's Apply in its own worktree, on the main line's tip, before the main line takes it. */
+  CONSTITUTION_TIP:     '<constitution tip>',
+  CONSTITUTION_TREE:    '<constitution tree>',
 } as const;
 
 type FlowPlaceholder = typeof RECORDED_FLOW_PLACEHOLDERS[keyof typeof RECORDED_FLOW_PLACEHOLDERS];
@@ -53,6 +57,8 @@ export const REPLAYED_OBJECT_IDS: Readonly<Record<ObjectPlaceholder, string>> = 
   [RECORDED_FLOW_PLACEHOLDERS.FIXED_TIP]:            'a'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.FIXED_TREE]:           'b'.repeat(40),
   [RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP]:         'c'.repeat(40),
+  [RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP]:     'd'.repeat(40),
+  [RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE]:    'e'.repeat(40),
 };
 
 export const RECORDED_FLOW_PLACES = {
@@ -61,6 +67,7 @@ export const RECORDED_FLOW_PLACES = {
   TICKET_WORKTREE:         'ticket worktree',
   PIPELINE_AGENT_WORKTREE: 'pipeline agent worktree',
   DOCUMENT_AGENT_WORKTREE: 'document agent worktree',
+  CONSTITUTION_COMMIT:     'constitution commit worktree',
   PROJECT_FOLDER:          'project folder',
   PROJECT_TICKET_WORKTREE: 'project ticket worktree',
   PROJECT_SESSION_FOLDER:  'project session folder',
@@ -74,6 +81,10 @@ const TICKET_WORKTREE_FOLDER = join(WORKTREES, RECORDED_FLOW_TICKET_BRANCH);
 const PIPELINE_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'pipeline-agent', 'S1');
 /** The first ticket's spec snapshot, which its spec agent reads. */
 const DOCUMENT_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-spec');
+/** The job of the first setup's Apply commit, the second job of a board whose first is the setup's pipeline agent. */
+export const RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID = 'J2';
+/** The worktree the Apply commits in, on the main line's tip. */
+const CONSTITUTION_COMMIT_WORKTREE_FOLDER = join(WORKTREES, CONSTITUTION_COMMITS_FOLDER, RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID);
 
 /** The tracker of the folder flow: its project folder below the repository and its branch namespace. */
 export const RECORDED_FOLDER_FLOW_PROJECT = { prefix: 'apps/example', namespace: 'example' } as const;
@@ -91,6 +102,7 @@ export const RECORDED_FLOW_PLACE_FOLDERS: readonly (readonly [RecordedFlowPlace,
   [RECORDED_FLOW_PLACES.TICKET_WORKTREE, TICKET_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.PIPELINE_AGENT_WORKTREE, PIPELINE_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.DOCUMENT_AGENT_WORKTREE, DOCUMENT_AGENT_WORKTREE_FOLDER],
+  [RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, CONSTITUTION_COMMIT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.SESSION_FOLDER, join(WORKTREES, 'sessions')],
   [RECORDED_FLOW_PLACES.MAIN_CHECKOUT, RECORDED_FLOW_PLACEHOLDERS.REPOSITORY],
 ];
@@ -114,6 +126,11 @@ export type RecordedFlowStageName =
   | 'builder copy committed'
   | 'builder copy worktree made'
   | 'ticket branch checked out elsewhere'
+  | 'constitution commit worktree made'
+  | 'constitution committed'
+  | 'constitution landed'
+  | 'setup applied'
+  | 'constitution worktree made'
   | 'main moved'
   | 'main merged in'
   | 'merged branch landed'
@@ -534,6 +551,72 @@ const RESOLUTION_READS = callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [
 const RESOLVED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', MERGED_TIP], nextStage: 'resolved branch landed' }]);
 
 
+/** The constitution a setup's pipeline agent drafts, which the setup's Apply commits to the main line. */
+export const RECORDED_FLOW_SETUP_CONSTITUTION = { path: BOARD_CONSTITUTION_PATH, text: '# Example Agency\n\n## Rules\n- Keep the basket page fast.\n' } as const;
+
+const { CONSTITUTION_TIP, CONSTITUTION_TREE, MAIN_TREE } = RECORDED_FLOW_PLACEHOLDERS;
+
+/** The calls a stage asks once the constitution's commit landed: the main line's tip and tree are that commit's. */
+function onTheLandedConstitution(calls: readonly RecordedFlowCall[]): RecordedFlowCall[] {
+  const landedArgumentOf = (argument: string): string => argument.replaceAll(MAIN_TIP, CONSTITUTION_TIP).replaceAll(MAIN_TREE, CONSTITUTION_TREE);
+  return calls.map((call) => ({ ...call, gitArguments: call.gitArguments.map(landedArgumentOf) }));
+}
+
+/** The setup's Apply commits its board documents in a worktree of its own, detached at the main line's tip. */
+const CONSTITUTION_COMMIT_WORKTREE_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments: ['worktree', 'add', '--quiet', '--detach', CONSTITUTION_COMMIT_WORKTREE_FOLDER, MAIN_TIP],
+  nextStage:    'constitution commit worktree made',
+  leavesFolder: CONSTITUTION_COMMIT_WORKTREE_FOLDER,
+}]);
+
+/** The constitution written into that worktree, staged and committed; the commit is the main line's tip one ahead. */
+const CONSTITUTION_COMMIT = callsIn(RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, [
+  ['add', '--', RECORDED_FLOW_SETUP_CONSTITUTION.path],
+  { gitArguments: ['commit', '--no-verify', '-q', '-m', 'Add the repository constitution'], nextStage: 'constitution committed' },
+]);
+
+/** What the Apply's job asks of its commit, and its landing: the paths, the blob, the main checkout, and the fast-forward. */
+const CONSTITUTION_COMMIT_READS = [
+  ...callsIn(RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, [
+    resolved('HEAD'),
+    ['diff', '--name-only', '--no-renames', '-z', MAIN_TIP, CONSTITUTION_TIP, '--'],
+  ]),
+  ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+    ['rev-parse', '--verify', '--quiet', '--end-of-options', `${CONSTITUTION_TIP}:${RECORDED_FLOW_SETUP_CONSTITUTION.path}`],
+    { gitArguments: ['merge-base', '--is-ancestor', CONSTITUTION_TIP, MAIN_TIP], exitCode: NEGATIVE },
+    ['status', '--porcelain=v1', '--untracked-files=no'],
+    ['diff', '--name-only', '--no-renames', '-z', 'HEAD', CONSTITUTION_TIP, '--'],
+    { gitArguments: ['merge', '--ff-only', '--quiet', CONSTITUTION_TIP], nextStage: 'constitution landed' },
+  ]),
+];
+
+/** Once the main line holds the constitution: its blob and its text at the main line's tip. */
+const LANDED_CONSTITUTION_READS = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+  ['rev-parse', '--verify', '--quiet', '--end-of-options', `${CONSTITUTION_TIP}:${RECORDED_FLOW_SETUP_CONSTITUTION.path}`],
+  ['show', `${CONSTITUTION_TIP}:${RECORDED_FLOW_SETUP_CONSTITUTION.path}`],
+  ['status', '--porcelain=v1', '--untracked-files=no'],
+]);
+
+/** The Apply's worktree goes after its landing; the setup's snapshot once its pipeline agent stopped. */
+const CONSTITUTION_COMMIT_WORKTREE_REMOVE = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments:  ['worktree', 'remove', '--force', CONSTITUTION_COMMIT_WORKTREE_FOLDER],
+  removesFolder: CONSTITUTION_COMMIT_WORKTREE_FOLDER,
+}]);
+
+const APPLIED_SETUP_AGENT_WORKTREE_REMOVE = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments:  ['worktree', 'remove', '--force', PIPELINE_AGENT_WORKTREE_FOLDER],
+  nextStage:     'setup applied',
+  removesFolder: PIPELINE_AGENT_WORKTREE_FOLDER,
+}]);
+
+/** A launch after a version committed the board's documents asks git for the board's copy of its instructions, which the main line lacks. */
+const BUILDER_COPY_READ_ARGUMENTS = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${CONSTITUTION_TIP}:${boardCopyPathOf('builder')}`];
+const BUILDER_COPY_MISSING = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: BUILDER_COPY_READ_ARGUMENTS, exitCode: NEGATIVE }]);
+
+const SETUP_AGENT_STANDING = [...MAIN_LINE_STANDING, ...PIPELINE_AGENT_WORKTREE_READS];
+
+const LANDED_SETUP_AGENT_STANDING = onTheLandedConstitution(SETUP_AGENT_STANDING);
+
 /** The file the folder flow's builder commits in the project folder, and the message of its commit. */
 export const RECORDED_FOLDER_FLOW_COMMIT = { path: `${RECORDED_FOLDER_FLOW_PROJECT.prefix}/built.txt`, text: 'built\n', message: 'Build the example' } as const;
 /** The file the folder flow's ticket branch and moved main line both change, each its own way, in the project folder. */
@@ -718,7 +801,13 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
     ...TICKET_WORKTREE_ADD,
   ],
   'pipeline agent worktree made': [
-    ...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING, ...PIPELINE_AGENT_WORKTREE_READS, ...PIPELINE_SETUP_MAIN_READS, ...PIPELINE_AGENT_WORKTREE_REMOVE,
+    ...MAIN_CHECKOUT_READS,
+    ...SESSION_FOLDER_READS,
+    ...TICKET_BRANCH_MISSING,
+    ...PIPELINE_AGENT_WORKTREE_READS,
+    ...PIPELINE_SETUP_MAIN_READS,
+    ...PIPELINE_AGENT_WORKTREE_REMOVE,
+    ...CONSTITUTION_COMMIT_WORKTREE_ADD,
   ],
   'document agent worktree made': [
     ...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING, ...DOCUMENT_AGENT_WORKTREE_READS, ...DOCUMENT_AGENT_WORKTREE_REMOVE,
@@ -749,6 +838,14 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   'builder copy committed':              [...MAIN_LINE_STANDING, ...MAIN_CONSTITUTION_READ, ...BUILDER_COPY_READS, ...ticketWorktreeAddTo('builder copy worktree made')],
   'builder copy worktree made':          [...WORKTREE_STANDING, ...BUILDER_COPY_READS],
   'ticket branch checked out elsewhere': [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...WORKTREE_ADD_REFUSED],
+  'constitution commit worktree made':   CONSTITUTION_COMMIT,
+  'constitution committed':              [...SETUP_AGENT_STANDING, ...PIPELINE_SETUP_MAIN_READS, ...CONSTITUTION_COMMIT_READS],
+  // The Apply's worktree is removed last in the stage, as Hephaestus removes it right after the landing's hold.
+  'constitution landed':                 [
+    ...LANDED_SETUP_AGENT_STANDING, ...LANDED_CONSTITUTION_READS, ...CONSTITUTION_COMMIT_WORKTREE_REMOVE, ...APPLIED_SETUP_AGENT_WORKTREE_REMOVE,
+  ],
+  'setup applied':              [...onTheLandedConstitution(MAIN_LINE_STANDING), ...LANDED_CONSTITUTION_READS, ...ticketWorktreeAddTo('constitution worktree made')],
+  'constitution worktree made': [...onTheLandedConstitution(WORKTREE_STANDING), ...LANDED_CONSTITUTION_READS, ...BUILDER_COPY_MISSING],
   ...FOLDER_FLOW_STAGES,
 };
 

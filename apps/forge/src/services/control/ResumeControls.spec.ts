@@ -164,7 +164,9 @@ describe('all and network-outage', () => {
   test('all lets an Apply a start held interrupted wait for its constitution commit again', () => {
     const { board, records } = boardFixture();
     const { setupId, draftRevision } = setupWithAConstitutionOf(board, '# Rules\n- Name things in full.\n', AT);
-    board.requestApply(setupId, { draftRevision, resumesBoard: false, mainConstitution: null }, AT);
+    board.requestApply(setupId, {
+      draftRevision, resumesBoard: false, mainConstitution: null, through: 'command-line'
+    }, () => null, AT);
     board.holdApply(setupId, { reason: 'interrupted', blockingFiles: [] }, AT);
     const countBefore = records.length;
 

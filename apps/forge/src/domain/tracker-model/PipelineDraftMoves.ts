@@ -7,6 +7,7 @@ import type { Logged, PipelineDraftChanged, PipelineVersionApplied } from './@ty
 import {
   type AppliedThrough,
   type BoardDocumentChange,
+  type BoardDocumentsCommitReason,
   type BoardSettingsRecord,
   type DocumentAgentWrites,
   type DraftChange,
@@ -27,8 +28,7 @@ import type {
   BoardDocumentOnTheMainLine,
   DraftEdit,
   LeftDialogMove,
-  PipelineDraftEditRequest,
-  UpdateWaitMove
+  PipelineDraftEditRequest
 } from './@types/PipelineDraftEdit.ts';
 import type { PipelineProblem }       from './@types/PipelineProblem.ts';
 import type { BoardRecords }          from './BoardRecords.ts';
@@ -101,6 +101,15 @@ function countedBoardDocumentEditsOf(
   };
   return edits.filter(BoardDocumentChangesUtil.isBoardDocumentEdit).filter((edit) => edit.kind !== 'write-board-document'
     || (!changes(draft.boardDocumentChanges, edit) && changes(changesAfter, edit)));
+}
+
+/**
+ * A hook removed in a setup's draft takes its instructions out of the draft, so Apply commits no file for it; a file main holds already
+ * stays, as after any removal of a hook.
+ */
+function withoutTheInstructionsOfRemovedHooks(changes: readonly BoardDocumentChange[], edits: readonly DraftEdit[]): BoardDocumentChange[] {
+  const removedHookIds = new Set(edits.flatMap((edit) => (edit.kind === 'remove-hook' ? [edit.hookId] : [])));
+  return changes.filter(({ document }) => document.kind !== 'hook-instructions' || !removedHookIds.has(document.hookId));
 }
 
 /** An edit or a new update clears a refused request: it said why the last update did not land. */
@@ -193,13 +202,8 @@ export class PipelineDraftMoves {
     return this.editedDraftOf(request, problemOf, at).draft;
   }
 
-  /**
-   * One command's edits are one change; a draft that no longer differs from its base counts none. A request that carries a move of the
-   * update's wait instead moves that wait, which is no change.
-   */
+  /** One command's edits are one change; a draft that no longer differs from its base counts none. */
   editDraft(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftChanged {
-    if (request.updateWait !== undefined) return this.movedUpdateWait(request.updateWait, request.through, problemOf);
-    if (request.leftDialogMove !== undefined) return this.movedLeftDialog(request.leftDialogMove);
     const { draft } = this.editedDraftOf(request, problemOf, at);
     this.records.pipelineRecordWrites.draft = { write: 'written', draft };
     const fields = {
@@ -360,24 +364,25 @@ export class PipelineDraftMoves {
     if (documentCount > 0) throw new BoardRefusal({ reason: 'pipeline-draft-holds-board-documents', documentCount });
   }
 
-  /**
-   * "Update pipeline" of a draft whose board documents differ from the main line asks the Airlock for their commit, after the checks of an
-   * update; the Airlock holds or refuses the wait, a move that finds no wait leaves the draft as it is.
-   */
-  private movedUpdateWait(move: UpdateWaitMove, through: AppliedThrough, problemOf: DefinitionProblemOf): PipelineDraftChanged {
-    if (move.kind === 'ask') return this.askedUpdate(through, problemOf);
+  /** The main checkout stops the landing of the update's commit: the update keeps waiting, held, with the files in the way. No change. */
+  holdUpdate(reason: BoardDocumentsCommitReason, blockingFiles: readonly string[]): PipelineDraftChanged {
+    return this.movedUpdateWait((through) => ({
+      through, state: 'held', reason, blockingFiles: [...blockingFiles], gitFailure: null
+    }));
+  }
+
+  /** The update's commit cannot be made: the update stops waiting, refused, with git's text. No change. */
+  refuseUpdate(reason: BoardDocumentsCommitReason, gitFailure: string | null): PipelineDraftChanged {
+    return this.movedUpdateWait((through) => ({
+      through, state: 'refused', reason, blockingFiles: [], gitFailure
+    }));
+  }
+
+  /** A move that finds no update waiting leaves the draft as it is. */
+  private movedUpdateWait(updateRequestOf: (through: AppliedThrough) => NonNullable<PipelineDraftRecord['updateRequest']>): PipelineDraftChanged {
     const draft = this.draft();
-    if (draft === null || !updateWaits(draft)) return { logged: [], draft };
-    const moved: PipelineDraftRecord = {
-      ...draft,
-      updateRequest: move.kind === 'hold'
-        ? {
-          through: draft.updateRequest?.through ?? through, state: 'held', reason: move.reason, blockingFiles: [...move.blockingFiles], gitFailure: null
-        }
-        : {
-          through: draft.updateRequest?.through ?? through, state: 'refused', reason: move.reason, blockingFiles: [], gitFailure: move.gitFailure
-        },
-    };
+    if (draft?.updateRequest === undefined || !updateWaits(draft)) return { logged: [], draft };
+    const moved: PipelineDraftRecord = { ...draft, updateRequest: updateRequestOf(draft.updateRequest.through) };
     this.records.pipelineRecordWrites.draft = { write: 'written', draft: moved };
     return { logged: [], draft: moved };
   }
@@ -387,7 +392,7 @@ export class PipelineDraftMoves {
    * next hook id, never issued again. Dropping "Add a hook" before its hook was added drops the instructions written for it too, and
    * their change where the draft then no longer differs.
    */
-  private movedLeftDialog(move: LeftDialogMove): PipelineDraftChanged {
+  moveLeftDialog(move: LeftDialogMove): PipelineDraftChanged {
     const draft = this.draftToEdit();
     this.refuseWhileTheUpdateWaits(draft);
     const sameDialog = (first: unknown, second: unknown): boolean => JSON.stringify(first) === JSON.stringify(second);
@@ -422,7 +427,11 @@ export class PipelineDraftMoves {
     return { logged: [], draft: moved };
   }
 
-  private askedUpdate(through: AppliedThrough, problemOf: DefinitionProblemOf): PipelineDraftChanged {
+  /**
+   * "Update pipeline" of a draft whose board documents differ from the main line asks the Airlock for their commit, after the checks of an
+   * update. No change.
+   */
+  askUpdate(through: AppliedThrough, problemOf: DefinitionProblemOf): PipelineDraftChanged {
     this.refuseBesideAnOpenSetup();
     this.refuseUnreadableVersions();
     const draft = this.draft();
@@ -519,13 +528,14 @@ export class PipelineDraftMoves {
     const problem = problemOf(definition);
     if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
     const written = BoardDocumentChangesUtil.changesAfterEdits(draft, definition, request.edits, request.boardDocumentsOnTheMainLine ?? [], request.defaultInstructions ?? []);
-    for (const counted of countedBoardDocumentEditsOf(draft, request.edits, written.boardDocumentChanges)) {
+    const boardDocumentChanges = draft.purpose === 'setup' ? withoutTheInstructionsOfRemovedHooks(written.boardDocumentChanges, request.edits) : written.boardDocumentChanges;
+    for (const counted of countedBoardDocumentEditsOf(draft, request.edits, boardDocumentChanges)) {
       const row: RowReference = { kind: 'board-document', document: BoardDocumentChangesUtil.documentOfEdit(counted) };
       rows.set(rowKeyOf(row), row);
       if (!editKinds.includes(counted.kind)) editKinds.push(counted.kind);
     }
     const editedDraft: PipelineDraftRecord = {
-      ...withoutUpdateRequest(draft), revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes], boardDocumentChanges: written.boardDocumentChanges,
+      ...withoutUpdateRequest(draft), revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes], boardDocumentChanges,
     };
     const differs = this.draftDiffers(editedDraft);
     if (!differs) editedDraft.changes = [];

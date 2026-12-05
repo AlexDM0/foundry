@@ -18,7 +18,7 @@ import type { UnreadableTracker }                            from '../../shared/
 import { type BranchNamespaceRefusal, branchNamesOf }        from '../../shared/BranchNames.ts';
 import type { OperationRefusal }                             from '../../shared/OperationRefusal.ts';
 import type { OperationRefusalDetail }                       from '../../shared/OperationRefusal.ts';
-import { BOARD_CONSTITUTION_PATH }                           from '../../shared/constants/BoardDocuments.ts';
+import { BOARD_CONSTITUTION_PATH, boardDocumentPathOf }      from '../../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                                     from '../../shared/constants/ProductNames.ts';
 import { ROOT_OVERRIDE_VARIABLE }                            from '../../shared/constants/RootOverrideVariable.ts';
 import { AgentProgramWordingUtil }                           from '../../shared/utils/AgentProgramWordingUtil.ts';
@@ -255,6 +255,15 @@ function trackRefusalSentenceOf(detail: TrackRefusalDetail, channel: RefusalChan
 function boardDocumentNameOf(document: Extract<BoardRefusalDetail, { reason: 'board-document-unread-on-the-main-line' }>['document']): string {
   if (document.kind === 'constitution') return 'constitution';
   return document.kind === 'instructions-copy' ? `copy of the instructions of ${document.agentStep}` : `instructions of ${document.hookId}`;
+}
+
+/** The file stays as main holds it: the Apply would overwrite a file forge did not write, or write back one someone removed. */
+function boardDocumentOnMainSentenceOf(detail: Extract<BoardRefusalDetail, { reason: 'board-document-on-main' }>): string {
+  const path = boardDocumentPathOf(detail.document);
+  const notApplied = `Pipeline setup ${detail.setupId} was not applied:`;
+  if (detail.mainBlob === null) return `${notApplied} ${path} was removed from the main line since the setup read it. Restore it, or start the setup over. ${NOTHING_WAS_WRITTEN}`;
+  const found = detail.baseBlob === null ? 'already exists on the main line' : 'changed on the main line since the setup read it';
+  return `${notApplied} ${path} ${found}, and ${PRODUCT_NAMES.PROGRAM} did not write it. Move or remove it on the main line, then apply again. ${NOTHING_WAS_WRITTEN}`;
 }
 
 /** What holds back a setup step's Continue, as the clause after its colon. */
@@ -540,6 +549,8 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'constitution-moved':
       return `The constitution ${BOARD_CONSTITUTION_PATH} on the main line changed since pipeline setup ${detail.setupId} opened (blob ${detail.mainBlob ?? 'none'}, not `
         + `${detail.baseBlob ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
+    case 'board-document-on-main':
+      return boardDocumentOnMainSentenceOf(detail);
     case 'billing-cap-not-positive':
       return `A budget cap of ${detail.maxBudgetUsd} USD is not above 0: give a positive cap, or none. ${NOTHING_WAS_WRITTEN}`;
     case 'setup-resume-before-billing':
