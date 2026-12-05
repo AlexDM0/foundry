@@ -493,7 +493,19 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   as `hook-wait` until 5.I emits `sign-off` (`lines/5-L-to-5-I.md` item 1).
 - 5.I The commits at every run, and the approval of the code at the Airlock: open; after 5.C and 5.H.
 - 5.M Gaia, a ticket at an approval: open; after 5.K and 5.L.
-- 5.N Contract and Gaia's server, the approval of the code, halts and moves by hand: open; after 5.C and 5.L.
+- 5.N Contract and Gaia's server, the approval of the code, halts and moves by hand: built on `claude/forge-context-pipeline-eb2941-5-N`,
+  cut after 5.C and 5.L. A ticket at Approve the code carries `codeApproval` (its stage, the review's number, the review under way, an ask
+  again with the agent's change at the merge, an abandoned or stalled bring-up, the gates it last passed, the summary git reads of its
+  branch for `GET /api/v6/board` alone, the notes of earlier reviews and its offers); every ticket its `movesByHand`; an approval its
+  `movePastOffered`; a hook of a wait its `redsAccepted` and the offer of the accept; the view reads each hook's standing from the Board
+  (`lines/5-C-to-5-N.md`). The board commands `code-approve`, `code-bring-up`, `code-review-as-it-is`, `code-bring-up-abandon`,
+  `ticket-approval-move-past` and `ticket-hook-red-accept`, with `merge-accept` and `merge-update` gone from the contract and its mappers;
+  the attention kinds `code-asked-again` and `bring-up-stalled` declared and named in Gaia's inbox. Forge 7.2 with minimum 7.0, contracts
+  7.2.0, Gaia 4.15; `hephaestus-fetch-board`, `-supported-forge`, `-ticket-documents` and `-versions` retaken at 7.2. `bun run verify`
+  green. Took `lines/5-C-to-5-N.md` and 5.G section 9's line to the contract; readings in [`run-readings.md`](run-readings.md), "5.N";
+  lines in [`lines/5-N-to-5-I.md`](lines/5-N-to-5-I.md), [`lines/5-N-to-5-O.md`](lines/5-N-to-5-O.md) and
+  [`lines/5-N-unowned.md`](lines/5-N-unowned.md). Open: forge words neither new attention kind until 5.I takes
+  `lines/5-N-to-5-I.md` item 1, and the summary's two git call shapes wait for their recording (item 4).
 - 5.O Gaia, the approval of the code: open; after 5.M and 5.N.
 
 ### Stage 6. Forge's own steps, instructions and gates

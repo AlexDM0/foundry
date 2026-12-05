@@ -60,14 +60,21 @@ export const ATTENTION_KIND_WORDING: Readonly<Record<BoardAttentionKind, Attenti
   'ticket-held':        { text: 'Held', state: 'paused', isFailure: true },
   'hook-wait':          { text: 'Hook', state: 'paused', isFailure: true },
   'sign-off':           { text: 'Sign off', state: 'ready-for-review', isFailure: false },
+  'code-asked-again':   { text: 'Asked again', state: 'ready-for-review', isFailure: false },
+  'bring-up-stalled':   { text: 'Stalled', state: 'paused', isFailure: true },
 };
 
 export const NOTHING_WAITING: WaitingOnUser = {
   escalated: [], byAge: [], total: 0, escalatedCount: 0
 };
 
-/** The drafts, the tickets for User's review or sign-off, a held ticket and one that waits at a hook, which live in Tickets only. */
-const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['draft-ticket', 'filing-draft', 'review', 'ticket-held', 'hook-wait', 'sign-off']);
+/**
+ * The drafts, the tickets for User's review or sign-off, a held ticket, one that waits at a hook, and one whose code is asked again or whose
+ * bring-up stalled, which live in Tickets only.
+ */
+const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set([
+  'draft-ticket', 'filing-draft', 'review', 'ticket-held', 'hook-wait', 'sign-off', 'code-asked-again', 'bring-up-stalled',
+]);
 
 /** A held ticket and one whose hook could not run open on its artifacts, where the alert says why and offers what to do. */
 const ARTIFACTS_ROUTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['ticket-held', 'hook-wait']);

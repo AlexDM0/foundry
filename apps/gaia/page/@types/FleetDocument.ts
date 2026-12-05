@@ -86,6 +86,8 @@ export type FleetDocumentAttentionKind =
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled'
   | 'forge-crashed'
   | 'forge-down'
   | 'forge-hung'

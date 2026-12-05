@@ -153,7 +153,16 @@ standing), its `waivers` and its `answeredQuestions`; what waits on User's kind 
 `waiting since`, counted on Tickets and opening the ticket; and the board command `ticket-sign-off` (`{ticketId, signOffs}`, `signOffs`
 each `{file, version}`, `null` for the code or for the version shown, or `null` for every open file), sent as the forge's
 `ticket-sign-off`. Forge 7.1 serves no `commit` on a ticket, so the page's `commit` reads `null` until the page drops it. No route and no
-page contract version changes.
+page contract version changes. Gaia 4.15 reads forge 7.2 and only adds: a ticket's `codeApproval` at Approve the code (its stage, the
+review's number, the review under way, an ask again with the agent's change at the merge, an abandoned or stalled bring-up, the gates the
+code last passed, the summary git read of its branch, the notes of earlier reviews and the moves the forge takes), its `movesByHand`, an
+approval's `movePastOffered`, a hook's `redsAccepted` and its offer `ticket-hook-red-accept`; what waits on User's kinds
+`code-asked-again` ("Asked again") and `bring-up-stalled` ("Stalled"), counted on Tickets and opening the ticket; and the board commands
+`code-approve` (`{ticketId, notes, confirmed}`), `code-bring-up`, `code-review-as-it-is`, `code-bring-up-abandon` (`{ticketId,
+confirmed}`), `ticket-approval-move-past` (`{ticketId, reason}`) and `ticket-hook-red-accept` (`{ticketId, hookId, reason}`), each sent as
+the forge's kind. Forge 7.2 takes no `merge-accept` or `merge-update`: the page's two kinds of those names, which only views that predate
+the approval of the code send, go to the forge as `code-approve` with no notes and nothing confirmed and as `code-bring-up`. No route and
+no page contract version changes.
 
 ## Versioned contracts
 
@@ -190,7 +199,7 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 7.1: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 7.2: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate
@@ -199,7 +208,8 @@ recommendation, escalated to User; an open incident and a defaulted one's notice
 leaves them, since the fake agent asks nothing; and an update setup whose agent's open question
 Apply refuses as `setup-question-open`), and refused
 another's token; the board's event stream from its start and from its first event's id; a board command applied,
-refused with its code, fields and sentence, a sign-off refused at a ticket at no approval, of an unknown kind, and answered 423 while launches are held for an install change, with the
+refused with its code, fields and sentence, a sign-off refused at a ticket at no approval, a red's accept and a move by hand refused
+there, an approval of the code and a bring-up refused off Approve the code, of an unknown kind, and answered 423 while launches are held for an install change, with the
 board's notice in that hold; a picture accepted and read back, refused as too large and as no picture; a product owner job's stream (its handshake
 and an empty history, since the fake agent writes no conversation) and a gate profile run's output; the first setup record at its billing
 step, started with its agent, with no billing chosen; and an intake's product owner standing not launched once the program its agent was pinned to is gone, with the

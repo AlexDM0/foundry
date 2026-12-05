@@ -116,6 +116,8 @@ const TICKET_READINGS = {
   approval:          null,
   waivers:           [],
   answeredQuestions: [],
+  codeApproval:      null,
+  movesByHand:       [],
 } as const;
 
 const DOCUMENTS_SUMMARY = {
@@ -152,8 +154,11 @@ describe('BoardPageMappingUtil.pageOf', () => {
       offers:            TICKET_READINGS.offers,
       waivers:           [],
       answeredQuestions: [],
+      movesByHand:       [],
     }]);
-    const fieldsNoReaderNames = ['model', 'effort', 'extra', 'contentHash', 'filePath', 'size', 'track', 'trackMerge', 'trackProposal', 'documents', 'commit', 'approval'];
+    const fieldsNoReaderNames = [
+      'model', 'effort', 'extra', 'contentHash', 'filePath', 'size', 'track', 'trackMerge', 'trackProposal', 'documents', 'commit', 'approval', 'codeApproval',
+    ];
     expect(page.tickets[0] === undefined ? [] : Object.keys(page.tickets[0]).filter((field) => fieldsNoReaderNames.includes(field))).toEqual([]);
   });
 
@@ -182,12 +187,13 @@ describe('BoardPageMappingUtil.pageOf', () => {
           subject: { kind: 'code' }, currentVersion: 'e'.repeat(40), signedVersion: null, standing: 'to-sign-off'
         },
       ],
-    }, AT);
+    }, AT, false);
     const pageAtApproval = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => ({ ...TICKET_READINGS, approval }), NO_TRACK_READINGS);
     expect(pageAtApproval.tickets[0]?.approval).toEqual({
-      approvalRowId: 'approve-the-plan-and-test-criteria',
-      waitingSince:  AT,
-      files:         [
+      approvalRowId:   'approve-the-plan-and-test-criteria',
+      waitingSince:    AT,
+      movePastOffered: false,
+      files:           [
         {
           subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: 'c'.repeat(64), signedVersion: 'd'.repeat(64), standing: 'asked-again'
         },

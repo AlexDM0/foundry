@@ -8,6 +8,7 @@ import type { BoardTicketApprovalDocument, BoardTicketDraftDocument } from 'forg
 import type { ForgeBoardDocument }                                    from 'forge-contracts/ForgeBoardDocument';
 
 import type { TrackBranchFactsByEpicKey, TrackCommandRefusals }          from '../../adapters/@types/BoardStateParts.ts';
+import type { CodeApprovalGitReads }                                     from '../../adapters/@types/CodeApprovalParts.ts';
 import { BoardAgentMappingUtil }                                         from '../../adapters/board-document/utils/BoardAgentMappingUtil.ts';
 import { BoardConversationMappingUtil }                                  from '../../adapters/board-document/utils/BoardConversationMappingUtil.ts';
 import { BoardJobMappingUtil }                                           from '../../adapters/board-document/utils/BoardJobMappingUtil.ts';
@@ -15,8 +16,10 @@ import { BoardMergeQueueMappingUtil }                                    from '.
 import { BoardPageMappingUtil, type TicketReadings, type TrackReadings } from '../../adapters/board-document/utils/BoardPageMappingUtil.ts';
 import { BoardPipelineMappingUtil }                                      from '../../adapters/board-document/utils/BoardPipelineMappingUtil.ts';
 import { BoardReadingMappingUtil }                                       from '../../adapters/board-document/utils/BoardReadingMappingUtil.ts';
+import { CodeApprovalMappingUtil }                                       from '../../adapters/board-document/utils/CodeApprovalMappingUtil.ts';
 import { PipelineRecordMappingUtil }                                     from '../../adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import type { LineRange }                                                from '../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { CodeApprovalStage }                                        from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { Decision }                                                 from '../../domain/tracker-model/@types/Decision.ts';
 import type { LogRecord }                                                from '../../domain/tracker-model/@types/LogRecord.ts';
 import { answeredQuestionsByTicketOf }                                   from '../../domain/tracker-model/AnsweredQuestions.ts';
@@ -30,6 +33,7 @@ import { todayCalendarDateOf, todayFiguresOf }                           from '.
 import { NoticeWordingUtil }                                             from '../../shared/monitor/utils/NoticeWordingUtil.ts';
 import { OpenDecisionsUtil }                                             from '../../shared/monitor/utils/OpenDecisionsUtil.ts';
 import type { BoardState }                                               from './BoardState.ts';
+import { CodeApprovalAssembly }                                          from './CodeApprovalAssembly.ts';
 import { DraftProgressReading }                                          from './DraftProgressReading.ts';
 import { TicketDocumentsAssembly }                                       from './TicketDocumentsAssembly.ts';
 
@@ -39,14 +43,20 @@ export interface BoardDocumentSource {
   board:            Pick<
     Board,
     | 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
-    | 'hookWaitsOf' | 'signOffWaitsOf' | 'hookOfRun' | 'pipelineVersions' | 'approvalWaitOf' | 'waiversOfTicket' | 'jobs'
+    | 'hookWaitsOf' | 'signOffWaitsOf' | 'hookOfRun' | 'pipelineVersions' | 'approvalWaitOf' | 'waiversOfTicket' | 'jobs' | 'hookRunStandingsOf'
+    | 'movesByHandOf' | 'ticketIsAtApproveTheCode' | 'codeApprovalStandingOf' | 'codeApprovalOffersOf'
   >;
-  logRecords:       readonly LogRecord[];
+  logRecords:            readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
-  trackBranchFacts: TrackBranchFactsByEpicKey;
+  trackBranchFacts:      TrackBranchFactsByEpicKey;
   /** Today is this moment's local calendar date; the moment is only shown, never compared. */
-  now:              Date;
+  now:                   Date;
+  /** The git of a ticket at Approve the code; without it its branch reads as unknown and no summary is served. */
+  codeApprovalGitReads?: CodeApprovalGitReads;
 }
+
+/** The log's kinds of a move User makes by hand on a ticket, so the Board is asked for the moves only of a ticket the log holds one for. */
+const MOVE_BY_HAND_RECORD_KINDS: ReadonlySet<LogRecord['kind']> = new Set(['hook-moved-past', 'hook-red-accepted', 'approval-moved-past']);
 
 /** The refusal each of a track's four commands would meet now, for every track of the board; `null` where the command would proceed. */
 function trackCommandRefusalsOf(board: BoardDocumentSource['board']): TrackCommandRefusals {
@@ -89,14 +99,21 @@ function hookPointOf(source: BoardDocumentSource, hookWaits: readonly HookWait[]
     forecastSteps: state.ticketForecasts.find((forecast) => forecast.ticketId === ticket.id)?.steps ?? [],
     wait:          hookWaits.find((wait) => wait.ticketId === ticket.id) ?? null,
     logRecords:    source.logRecords,
+    standings:     board.hookRunStandingsOf(ticket.id),
   }));
 }
 
-/** The approval the ticket waits at for User's sign-offs: a hook done by User since its hook point was entered, any other since its last change. */
-function approvalOf(board: BoardDocumentSource['board'], signOffSinceByTicket: ReadonlyMap<string, string>, ticket: PageTicket): BoardTicketApprovalDocument | null {
+/**
+ * The approval the ticket waits at for User's sign-offs: a hook done by User since its hook point was entered, any other since its last
+ * change. At Approve the code the move by hand is offered by the stage `codeStage` names.
+ */
+function approvalOf(
+  board: BoardDocumentSource['board'], signOffSinceByTicket: ReadonlyMap<string, string>, ticket: PageTicket, codeStage: CodeApprovalStage | null,
+): BoardTicketApprovalDocument | null {
   const wait = board.approvalWaitOf(ticket.id);
   if (wait === null) return null;
-  return BoardPageMappingUtil.ticketApprovalOf(wait, signOffSinceByTicket.get(ticket.id) ?? ticket.updated);
+  const movePastOffered = CodeApprovalAssembly.movePastIsOffered(wait.approvalRowId, codeStage);
+  return BoardPageMappingUtil.ticketApprovalOf(wait, signOffSinceByTicket.get(ticket.id) ?? ticket.updated, movePastOffered);
 }
 
 function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => TicketReadings {
@@ -106,18 +123,22 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
   const answeredQuestionsByTicket = answeredQuestionsByTicketOf(source.logRecords, board.jobs());
   const { boardFacts, progress } = state.page.payload;
   const boardFactsById = new Map(boardFacts.tickets.map((facts) => [facts.ticketId, facts]));
+  const ticketIdsMovedByHand = new Set(source.logRecords.flatMap((record) => (MOVE_BY_HAND_RECORD_KINDS.has(record.kind) && 'ticketId' in record ? [record.ticketId] : [])));
   return (ticket) => {
     const facts = boardFactsById.get(ticket.id);
     const ownRow = facts?.ownRowPosition === null || facts === undefined ? undefined : progress.tasks[facts.ownRowPosition];
+    const codeApproval = CodeApprovalAssembly.codeApprovalFactsOf(board, source.logRecords, ticket.id, ownRow, source.codeApprovalGitReads ?? null);
     return {
       facts:             BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow, board.ticketLineOf(ticket.id)),
       offers:            BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id)),
       documents:         TicketDocumentsAssembly.documentsSummaryOf(ticket, board.editedDocumentsOf(ticket.id)),
       draft:             draftOf(source, ticket),
       hookPoint:         hookPointOf(source, hookWaits, ticket),
-      approval:          approvalOf(board, signOffSinceByTicket, ticket),
+      approval:          approvalOf(board, signOffSinceByTicket, ticket, codeApproval?.standing.stage ?? null),
       waivers:           BoardPageMappingUtil.ticketWaiversOf(board.waiversOfTicket(ticket.id)),
       answeredQuestions: (answeredQuestionsByTicket.get(ticket.id) ?? []).map(BoardPageMappingUtil.answeredQuestionOf),
+      codeApproval:      codeApproval === null ? null : CodeApprovalMappingUtil.codeApprovalOf(codeApproval),
+      movesByHand:       ticketIdsMovedByHand.has(ticket.id) ? board.movesByHandOf(ticket.id).map(CodeApprovalMappingUtil.moveByHandOf) : [],
     };
   };
 }

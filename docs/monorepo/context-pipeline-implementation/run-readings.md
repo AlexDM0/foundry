@@ -2140,3 +2140,48 @@ here: the package, the question, the options, the reading built, and why.
 - **The view's standings.** Built: `Board.hookRunStandingsOf` answers each hook as the Board's moves read it, and the
   view reads it where given, else the forecast or the log as before. Why: `BoardDocumentAssembly.ts`, which builds the
   view's facts, is 5.N's next; the switch is a line (`lines/5-C-to-5-N.md` item 5, `lines/5-C-to-5-I.md` item 7).
+
+## 5.N
+
+- **Where the approval of the code is served.** Options: on the ticket's `approval` beside its files; a ticket's `codeApproval` of its
+  own; the ticket's artifacts. Built: `codeApproval` on the board document's ticket, present only at Approve the code, beside `approval`,
+  which names the code as a file to sign off. Why: the standing, the review's number and the stage's facts change with every pass, as the
+  wait does (5.L's reading), and the approval's own list stays the same shape for every approval.
+- **The summary's git.** Options: read on every board read, the monitor and the state included; read only when the board document is
+  served; not read, the page asking a route of its own. Built: read only by `GET /api/v6/board`, through `CodeApprovalGitReads.ts` handed
+  to the assembly, and only for a ticket at Approve the code; the summary is `null` where none is handed in. Why: the monitor and the state
+  are read on every pass and by the frozen route, and the branch's commits and files are what the user reviews, which only the page reads.
+  The new call shapes (`log -z --format`, `diff --numstat -z`) have no recorded answer yet; their parsers are pure and tested on their own,
+  and the recording is a line to 5.I (`lines/5-N-to-5-I.md` item 4).
+- **"Who made it" of a commit.** Options: the run that made it, from 5.H's `commit-recorded` entries; git's author. Built: git's author
+  name. Why: a person's commit carries the person's name and an agent's the name its run commits under; mapping commits to runs needs
+  5.H's entries at every site, which 5.I writes.
+- **The gates.** Built: the phase of the ticket's newest green run and whether it judged the branch's tree as it is now
+  (`greenIsCurrent`), from the row's `greenPhase` and `greenTree` and git's tree of the branch. Why: that is what "Build gates passed",
+  "Review gates passed" and "at <commit>" after a person's commit read; the gates' own lines are in the pipeline the page holds.
+- **The agent's change at the merge.** Options: serve the commits only; serve the change measured as the ask again measured it. Built:
+  `askedAgain.resolution`, the merge's resolution against git's automatic merge of its parents plus every commit after it up to the code
+  put before User, with the first-parent commits; the whole change is the summary's. Why: [163] puts the resolution before User with the
+  whole change one step away, and 5.G reading 4 measures it this way.
+- **A record of this pass.** Options: a Board query of the records of this pass; the review's number. Built: the `code-review-started`,
+  `code-asked-again` and `code-bring-up-abandoned` records whose `review` is the standing's review. Why: N rises only with an approval,
+  so a record of an earlier review never stands for the open one, and the domain's pass start stays its own.
+- **The move by hand's offer.** Options: in `MoveOffers.ts`; in the board document's assembly. Built: in `CodeApprovalAssembly.ts`, the
+  same rule `ApprovalMovesByHand.movePastApproval` and `CodeApprovalMoves.moveByHand` take (a hook done by User, ticket review, Approve
+  the code in `choosing`, `in-review` and `bring-up-stalled`). Why: `MoveOffers.ts` is the chain's, 5.I's while 5.N ran; hoisting it is
+  a line (`lines/5-N-to-5-I.md` item 2).
+- **The attention kinds.** Options: a kind for a hook that halts for User; the `hook-wait` entry with `said-no`. Built: no new kind for a
+  halt, as 5.C words it (`lines/5-C-to-5-N.md` item 6): its findings carry a script's output and Gaia shows them on the hook. The kinds
+  `code-asked-again` and `bring-up-stalled` are declared in the contract and named in Gaia's inbox ("Asked again", "Stalled", counted on
+  Tickets); forge's entries are a line to 5.I, which holds `AttentionEntries.ts` (`lines/5-N-to-5-I.md` item 1). The attention kind
+  `merge-accept` stays while forge still words a ticket waiting for its merge with it.
+- **`merge-accept` and `merge-update`.** Built: gone from the contract's command kinds and both mappers; forge's control kinds stay,
+  refused `command-replaced` from the command line, and their removal is 9.A's. Gaia's page kinds of those names stay while the detail
+  panel and the Kanban, 5.M's and 5.O's, name them; Gaia's server sends them as `code-approve` with no notes and nothing confirmed and as
+  `code-bring-up`. Why: forge offers neither any more, so no view enables them, and a stale page still reaches the command that replaced
+  them.
+- **The versions.** Built: forge 7.2, minimum 7.0, contracts 7.2.0, Gaia 4.15; no page contract version changes, since page and server
+  ship together and the page only gains kinds and keys. Recordings retaken from this repository's forge at 7.2: `hephaestus-fetch-board`
+  with a red's accept, a move by hand, an approval of the code and a bring-up refused, `-supported-forge`, `-ticket-documents`, and
+  `-versions` with the unversioned forge of a scratch clone of `202fd249b^`. A confirm of the approval is a refusal with its facts, relayed
+  as any refusal is; no recording holds one, since a scratch forge reaches Approve the code only through a build and a review.

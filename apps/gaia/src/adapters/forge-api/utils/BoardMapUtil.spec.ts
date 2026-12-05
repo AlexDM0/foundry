@@ -281,7 +281,8 @@ describe('a ticket waiting at a hook point', () => {
       movesByHand: [{
         kind: 'ticket-hook-run-again', by: 'USER', reason: 'The example service is back.', at: '2026-12-04T10:02:00+01:00'
       }],
-      offers: ['ticket-hook-run-again', 'ticket-hook-move-past'],
+      offers:       ['ticket-hook-run-again', 'ticket-hook-move-past'],
+      redsAccepted: [],
     }],
   } as const;
 
@@ -323,9 +324,10 @@ describe('a ticket waiting at a hook point', () => {
 
 describe('a ticket at an approval', () => {
   const APPROVAL = {
-    approvalRowId: 'approve-the-plan-and-test-criteria',
-    waitingSince:  '2026-12-04T10:00:00+01:00',
-    files:         [
+    approvalRowId:   'approve-the-plan-and-test-criteria',
+    waitingSince:    '2026-12-04T10:00:00+01:00',
+    movePastOffered: false,
+    files:           [
       {
         subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: 'c'.repeat(64), signedVersion: 'd'.repeat(64), standing: 'asked-again'
       },
@@ -363,5 +365,81 @@ describe('a ticket at an approval', () => {
     const unknownSubject = { ...APPROVAL, files: [{ ...APPROVAL.files[0], subject: { kind: 'example-subject' } }] };
     expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atTheApproval(unknownStanding)).board).toBeNull();
     expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atTheApproval(unknownSubject)).board).toBeNull();
+  });
+});
+
+describe('a ticket at Approve the code', () => {
+  const SIGNED_COMMIT = '1'.repeat(40);
+  const PUT_BEFORE_USER = '2'.repeat(40);
+  const CHANGE = {
+    fromCommit: SIGNED_COMMIT,
+    toCommit:   PUT_BEFORE_USER,
+    commits:    [{ commit: PUT_BEFORE_USER, subject: 'Resolve the conflict in the delivery worker', authorName: 'Reviewer' }],
+    files:      [{ path: 'src/worker.ts', linesAdded: 612, linesRemoved: 188 }, { path: 'assets/logo.png', linesAdded: null, linesRemoved: null }],
+  } as const;
+  const CODE_APPROVAL = {
+    stage:        'in-review',
+    review:       2,
+    bringUpJobId: null,
+    stall:        null,
+    reviewStart:  { how: 'up-to-date', commit: PUT_BEFORE_USER, startedAt: '2026-12-04T10:00:00+01:00' },
+    askedAgain:   {
+      because:        'agent-change-at-the-merge',
+      signedCommit:   SIGNED_COMMIT,
+      putBeforeUser:  PUT_BEFORE_USER,
+      mergeCommit:    '3'.repeat(40),
+      changedLines:   800,
+      thresholdLines: 50,
+      resolution:     CHANGE,
+    },
+    abandonedBringUp: null,
+    signedCommit:     null,
+    movedByHandAt:    null,
+    gates:            { greenPhase: 'merge', greenIsCurrent: true },
+    summary:          {
+      branch:                  'ticket-001',
+      target:                  'main',
+      branchCommit:            PUT_BEFORE_USER,
+      commitsBehind:           0,
+      change:                  CHANGE,
+      uncommittedPaths:        [],
+      descendsFromReviewStart: 'descends',
+    },
+    earlierNotes: [{
+      review: 1, fileName: 'code-approval-notes-1.md', signedCommit: SIGNED_COMMIT, signedAt: '2026-12-04T09:00:00+01:00'
+    }],
+    offers: ['code-approve', 'ticket-approval-move-past'],
+  } as const;
+  const MOVES_BY_HAND = [
+    {
+      move: 'accept-red', hookId: 'hook-2', jobId: 'J7', by: 'USER', reason: 'Fails on an unrelated file.', at: '2026-12-04T08:00:00+01:00'
+    },
+    {
+      move: 'move-past-approval', approval: 'approve-the-code', commit: SIGNED_COMMIT, by: 'USER', reason: 'Reviewed outside forge.', at: '2026-12-04T08:30:00+01:00'
+    },
+  ] as const;
+
+  async function atApproveTheCode(codeApproval: unknown, movesByHand: unknown): Promise<ForgeBoardDocument> {
+    const document = await recordedDocument();
+    const [firstTicket, ...otherTickets] = document.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    return { ...document, page: { ...document.page, tickets: [{ ...firstTicket, codeApproval, movesByHand }, ...otherTickets] } } as unknown as ForgeBoardDocument;
+  }
+
+  test('ingests its stage, the review asked again with the agent\'s change, the summary git read and its offers, and the moves by hand', async () => {
+    const reading = new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atApproveTheCode(CODE_APPROVAL, MOVES_BY_HAND));
+    if (reading.board === null) throw new Error(`The board at Approve the code does not ingest: ${reading.reason.invalidKeys.join(', ')}`);
+    const [mappedTicket, ...otherMappedTickets] = reading.board.page.tickets;
+    expect([mappedTicket?.codeApproval, mappedTicket?.movesByHand]).toEqual([CODE_APPROVAL, MOVES_BY_HAND]);
+    expect(otherMappedTickets.filter((ticket) => 'codeApproval' in ticket)).toEqual([]);
+  });
+
+  test('refuses a stage, an offer or a move by hand the forge does not name', async () => {
+    const unknownStage = { ...CODE_APPROVAL, stage: 'example-stage' };
+    const retiredOffer = { ...CODE_APPROVAL, offers: ['merge-accept'] };
+    const unknownMove = [{ ...MOVES_BY_HAND[0], move: 'example-move' }];
+    expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atApproveTheCode(unknownStage, [])).board).toBeNull();
+    expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atApproveTheCode(retiredOffer, [])).board).toBeNull();
+    expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atApproveTheCode(CODE_APPROVAL, unknownMove)).board).toBeNull();
   });
 });

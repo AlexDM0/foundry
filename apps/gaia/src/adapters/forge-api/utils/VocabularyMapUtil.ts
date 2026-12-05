@@ -15,8 +15,8 @@ import type {
   BoardSessionLastLineDocument,
   BoardSubagentDocument,
 } from 'forge-contracts/BoardJobDocuments';
-import type { BoardMergePrediction }   from 'forge-contracts/BoardMergeQueueDocument';
-import type { BoardHephaestusSetting } from 'forge-contracts/BoardPageDocuments';
+import type { BoardMergePrediction }                                   from 'forge-contracts/BoardMergeQueueDocument';
+import type { BoardCodeApprovalOfferDocument, BoardHephaestusSetting } from 'forge-contracts/BoardPageDocuments';
 import type {
   ApplyRequestReason,
   ApplyRequestState,
@@ -61,6 +61,11 @@ import type {
 import type {
   AgentEffort,
   AgentModel,
+  BringUpAbandonCause,
+  CodeApprovalStage,
+  CodeAskedAgainCause,
+  CodeReviewStart,
+  CommitDescentDocument,
   DisplayState,
   DocumentMessageState,
   DocumentProposalState,
@@ -212,6 +217,8 @@ const ATTENTION_KIND = {
   'ticket-held':        'ticket-held',
   'hook-wait':          'hook-wait',
   'sign-off':           'sign-off',
+  'code-asked-again':   'code-asked-again',
+  'bring-up-stalled':   'bring-up-stalled',
 } as const satisfies Record<BoardAttentionKind, Gaia.BoardAttentionKind>;
 
 const ATTENTION_STAMP_WORD = {
@@ -254,9 +261,52 @@ const HOOK_RUN_OUTCOME = {
 } as const satisfies Record<BoardHookRunOutcomeDocument, Gaia.BoardHookRunOutcome>;
 
 const HOOK_MOVE_KIND = {
-  'ticket-hook-run-again': 'ticket-hook-run-again',
-  'ticket-hook-move-past': 'ticket-hook-move-past',
+  'ticket-hook-run-again':  'ticket-hook-run-again',
+  'ticket-hook-move-past':  'ticket-hook-move-past',
+  'ticket-hook-red-accept': 'ticket-hook-red-accept',
 } as const satisfies Record<BoardHookMoveKindDocument, Gaia.BoardHookMoveKind>;
+
+const CODE_APPROVAL_STAGE = {
+  'choosing':         'choosing',
+  'bringing-up':      'bringing-up',
+  'bring-up-stalled': 'bring-up-stalled',
+  'in-review':        'in-review',
+  'signed-off':       'signed-off',
+  'moved-by-hand':    'moved-by-hand',
+} as const satisfies Record<CodeApprovalStage, Gaia.BoardCodeApprovalStage>;
+
+const CODE_REVIEW_START = {
+  'up-to-date':         'up-to-date',
+  'as-it-is':           'as-it-is',
+  'brought-up-to-date': 'brought-up-to-date',
+  'bring-up-abandoned': 'bring-up-abandoned',
+} as const satisfies Record<CodeReviewStart, Gaia.BoardCodeReviewStart>;
+
+const BRING_UP_ABANDON_CAUSE = {
+  'red-past-its-count':      'red-past-its-count',
+  'cannot-resolve':          'cannot-resolve',
+  'review-as-it-was-before': 'review-as-it-was-before',
+  'stopped-by-user':         'stopped-by-user',
+} as const satisfies Record<BringUpAbandonCause, Gaia.BoardBringUpAbandonCause>;
+
+const CODE_ASKED_AGAIN_CAUSE = {
+  'agent-change-at-the-merge':  'agent-change-at-the-merge',
+  'changed-after-the-sign-off': 'changed-after-the-sign-off',
+} as const satisfies Record<CodeAskedAgainCause, Gaia.BoardCodeAskedAgainCause>;
+
+const COMMIT_DESCENT = {
+  'descends':         'descends',
+  'does-not-descend': 'does-not-descend',
+  'unknown':          'unknown',
+} as const satisfies Record<CommitDescentDocument, Gaia.BoardCommitDescent>;
+
+const CODE_APPROVAL_OFFER = {
+  'code-approve':              'code-approve',
+  'code-review-as-it-is':      'code-review-as-it-is',
+  'code-bring-up':             'code-bring-up',
+  'code-bring-up-abandon':     'code-bring-up-abandon',
+  'ticket-approval-move-past': 'ticket-approval-move-past',
+} as const satisfies Record<BoardCodeApprovalOfferDocument, Gaia.BoardCodeApprovalOffer>;
 
 const INTERRUPTION_CAUSE = {
   'child-lost':            'child-lost',
@@ -310,6 +360,10 @@ const MERGE_PREDICTION = {
 const OFFERED_COMMAND_KIND = {
   'agent-look-again':           'agent-look-again',
   'chart-range-set':            'chart-range-set',
+  'code-approve':               'code-approve',
+  'code-bring-up':              'code-bring-up',
+  'code-bring-up-abandon':      'code-bring-up-abandon',
+  'code-review-as-it-is':       'code-review-as-it-is',
   'decision-answer':            'decision-answer',
   'gate-profile-start':         'gate-profile-start',
   'gate-profile-stop':          'gate-profile-stop',
@@ -318,8 +372,6 @@ const OFFERED_COMMAND_KIND = {
   'job-fresh':                  'job-fresh',
   'job-message':                'job-message',
   'job-stop':                   'job-stop',
-  'merge-accept':               'merge-accept',
-  'merge-update':               'merge-update',
   'pipeline-agent-advise':      'pipeline-agent-advise',
   'pipeline-agent-set':         'pipeline-agent-set',
   'pipeline-apply':             'pipeline-apply',
@@ -339,9 +391,11 @@ const OFFERED_COMMAND_KIND = {
   'pipeline-setup-step':        'pipeline-setup-step',
   'pipeline-tools-set':         'pipeline-tools-set',
   'pipeline-update-start':      'pipeline-update-start',
+  'ticket-approval-move-past':  'ticket-approval-move-past',
   'ticket-deliver-by-hand':     'ticket-deliver-by-hand',
   'ticket-hold':                'ticket-hold',
   'ticket-hook-move-past':      'ticket-hook-move-past',
+  'ticket-hook-red-accept':     'ticket-hook-red-accept',
   'ticket-hook-run-again':      'ticket-hook-run-again',
   'ticket-network':             'ticket-network',
   'ticket-park':                'ticket-park',
@@ -655,6 +709,12 @@ const BOARD_VOCABULARIES = {
   hookStanding:             HOOK_STANDING,
   hookRunOutcome:           HOOK_RUN_OUTCOME,
   hookMoveKind:             HOOK_MOVE_KIND,
+  codeApprovalStage:        CODE_APPROVAL_STAGE,
+  codeReviewStart:          CODE_REVIEW_START,
+  bringUpAbandonCause:      BRING_UP_ABANDON_CAUSE,
+  codeAskedAgainCause:      CODE_ASKED_AGAIN_CAUSE,
+  commitDescent:            COMMIT_DESCENT,
+  codeApprovalOffer:        CODE_APPROVAL_OFFER,
   interruptionCause:        INTERRUPTION_CAUSE,
   resumeWait:               RESUME_WAIT,
   jobStopRequest:           JOB_STOP_REQUEST,

@@ -22,8 +22,13 @@ import type {
   TicketSignOffDocument
 } from 'forge-contracts/BoardCommand';
 import type { ConstitutionSourcesDocument, PipelineBillingDocument, PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
-import { PROPOSAL_MODES, TICKET_DOCUMENT_KINDS }                                                from 'forge-contracts/BoardVocabulary';
-import type { DraftEditDocument, ForgePipelineRecordCommand }                                   from 'forge-contracts/PipelineRecordDocuments';
+import {
+  BRING_UP_ABANDON_CONFIRMS,
+  CODE_APPROVAL_CONFIRMS,
+  PROPOSAL_MODES,
+  TICKET_DOCUMENT_KINDS
+} from 'forge-contracts/BoardVocabulary';
+import type { DraftEditDocument, ForgePipelineRecordCommand } from 'forge-contracts/PipelineRecordDocuments';
 
 import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
 import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
@@ -101,6 +106,14 @@ function oneOf<Word extends string>(words: readonly Word[], record: BodyRecord, 
   const word  = words.find((candidate) => candidate === value);
   if (word === undefined) malformed();
   return word;
+}
+
+/** A list of words of one closed list, each at most once, in the order sent. */
+function wordListOf<Word extends string>(words: readonly Word[], value: unknown): Word[] {
+  if (!Array.isArray(value)) malformed();
+  const listed = value.map((item: unknown) => words.find((candidate) => candidate === item) ?? malformed());
+  if (new Set(listed).size !== listed.length) malformed();
+  return listed;
 }
 
 function recordOf(value: unknown): BodyRecord {
@@ -324,10 +337,23 @@ function fileAddressOf(body: BodyRecord): Pick<ForgeArtifactSessionCommand, 'tic
 }
 
 const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
-  'agent-look-again':   () => ({ kind: 'agent-look-again' }),
-  'chart-range-set':    (body) => ({ kind: 'chart-range-set', range: chartRangeOf(valueAt(body, 'range')) }),
-  'decision-answer':    (body) => ({ kind: 'decision-answer', decisionId: textAt(body, 'decisionId'), answer: answerOf(valueAt(body, 'answer')) }),
-  'gate-profile-start': (body) => {
+  'agent-look-again': () => ({ kind: 'agent-look-again' }),
+  'chart-range-set':  (body) => ({ kind: 'chart-range-set', range: chartRangeOf(valueAt(body, 'range')) }),
+  'code-approve':     (body) => ({
+    kind:            'code-approve',
+    ticketReference: textAt(body, 'ticketReference'),
+    notes:           textAt(body, 'notes'),
+    confirmed:       wordListOf(CODE_APPROVAL_CONFIRMS, valueAt(body, 'confirmed')),
+  }),
+  'code-bring-up':         (body) => ({ kind: 'code-bring-up', ticketReference: textAt(body, 'ticketReference') }),
+  'code-bring-up-abandon': (body) => ({
+    kind:            'code-bring-up-abandon',
+    ticketReference: textAt(body, 'ticketReference'),
+    confirmed:       wordListOf(BRING_UP_ABANDON_CONFIRMS, valueAt(body, 'confirmed')),
+  }),
+  'code-review-as-it-is': (body) => ({ kind: 'code-review-as-it-is', ticketReference: textAt(body, 'ticketReference') }),
+  'decision-answer':      (body) => ({ kind: 'decision-answer', decisionId: textAt(body, 'decisionId'), answer: answerOf(valueAt(body, 'answer')) }),
+  'gate-profile-start':   (body) => {
     const setupId = valueAt(body, 'setupId');
     if (setupId !== null && typeof setupId !== 'string') malformed();
     return {
@@ -342,8 +368,6 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
     kind: 'job-message', jobId: textAt(body, 'jobId'), text: textAt(body, 'text'), ...picturesOf(body), ...optionalTextAt(body, 'incidentId')
   }),
   'job-stop':              (body) => ({ kind: 'job-stop', jobId: textAt(body, 'jobId'), mode: oneOf(JOB_STOP_MODES, body, 'mode') }),
-  'merge-accept':          (body) => ({ kind: 'merge-accept', ticketReference: textAt(body, 'ticketReference') }),
-  'merge-update':          (body) => ({ kind: 'merge-update', ticketReference: textAt(body, 'ticketReference') }),
   'pipeline-agent-advise': () => ({ kind: 'pipeline-agent-advise' }),
   'pipeline-apply':        (body) => ({
     kind: 'pipeline-apply', setupId: textAt(body, 'setupId'), draftRevision: wholeNumberAt(body, 'draftRevision'), resumesBoard: booleanAt(body, 'resumesBoard')
@@ -386,19 +410,23 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
       kind: 'pipeline-setup-step', setupId: textAt(body, 'setupId'), step: oneOf(PIPELINE_SETUP_STEPS, body, 'step'), move: 'continue'
     };
   },
-  'pipeline-tools-set':     (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
-  'pipeline-update-start':  () => ({ kind: 'pipeline-update-start' }),
-  'pipeline-edit':          (body) => ({ kind: 'pipeline-edit', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
-  'pipeline-edit-check':    (body) => ({ kind: 'pipeline-edit-check', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
-  'pipeline-update':        () => ({ kind: 'pipeline-update' }),
-  'pipeline-discard':       () => ({ kind: 'pipeline-discard' }),
-  'pipeline-rollback':      (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
-  'ticket-deliver-by-hand': (body) => ({
+  'pipeline-tools-set':        (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
+  'pipeline-update-start':     () => ({ kind: 'pipeline-update-start' }),
+  'pipeline-edit':             (body) => ({ kind: 'pipeline-edit', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-edit-check':       (body) => ({ kind: 'pipeline-edit-check', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-update':           () => ({ kind: 'pipeline-update' }),
+  'pipeline-discard':          () => ({ kind: 'pipeline-discard' }),
+  'pipeline-rollback':         (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
+  'ticket-approval-move-past': (body) => ({ kind: 'ticket-approval-move-past', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
+  'ticket-deliver-by-hand':    (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')
   }),
   'ticket-hold':           (body) => ({ kind: 'ticket-hold', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
   'ticket-hook-move-past': (body) => ({
     kind: 'ticket-hook-move-past', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')
+  }),
+  'ticket-hook-red-accept': (body) => ({
+    kind: 'ticket-hook-red-accept', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')
   }),
   'ticket-hook-run-again': (body) => ({
     kind: 'ticket-hook-run-again', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')

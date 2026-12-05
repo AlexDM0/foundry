@@ -48,9 +48,23 @@ const CONCURRENCY_SHAPE = {
   ticketsWaitingForMachineSlot: NULLABLE_WHOLE_NUMBER,
 } as const satisfies ShapeOf<MonitorConcurrencyDocument>;
 
+const ATTENTION_KINDS = [
+  'escalated-question',
+  'question',
+  'draft-ticket',
+  'filing-draft',
+  'review',
+  'merge-accept',
+  'ticket-held',
+  'hook-wait',
+  'sign-off',
+  'code-asked-again',
+  'bring-up-stalled',
+] as const satisfies readonly MonitorAttentionEntryDocument['kind'][];
+
 const ATTENTION_ENTRY_SHAPE = {
   key:                     'text',
-  kind:                    { oneOf: ['escalated-question', 'question', 'draft-ticket', 'filing-draft', 'review', 'merge-accept', 'ticket-held', 'hook-wait', 'sign-off'] },
+  kind:                    { oneOf: ATTENTION_KINDS },
   idText:                  'text',
   ticketIds:               'text-list',
   subject:                 'text',
