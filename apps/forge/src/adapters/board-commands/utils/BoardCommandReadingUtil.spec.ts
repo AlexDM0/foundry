@@ -7,13 +7,15 @@ import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardTicketLineChoiceDocument }           from 'forge-contracts/BoardCommand';
-import { BOARD_COMMAND_SAMPLES, COMMENT_ANCHOR_SAMPLE } from '../../../testing/BoardCommandSamples.ts';
-import { BoardCommandReadingUtil }                      from './BoardCommandReadingUtil.ts';
+import type { BoardTicketLineChoiceDocument }                 from 'forge-contracts/BoardCommand';
+import { BOARD_COMMAND_SAMPLES, COMMENT_ANCHOR_SAMPLE }       from '../../../testing/BoardCommandSamples.ts';
+import { BoardCommandReadingUtil, type BoardContractCommand } from './BoardCommandReadingUtil.ts';
 
 function bodyOf(value: unknown): Record<string, unknown> {
   return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 }
+
+const PREPARE_STEP_LEFT = { kind: 'leave', dialog: { kind: 'add-a-prepare-step' } } as const;
 
 describe('a body of a board kind', () => {
   for (const command of Object.values(BOARD_COMMAND_SAMPLES)) {
@@ -189,6 +191,12 @@ describe('a body of a board kind', () => {
     ['a switch of an agent step', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-step-switch', stepKey: 'builder', enabled: false }] }],
     ['a hook moved to no hook point', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-deploy' }] }],
     ['a hook named by no id forge issues', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'gate-1' }] }],
+    ['a copy of an agent no board may copy', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'copy-instructions', agentStep: 'approve-the-code' }] }],
+    ['a board document of no kind forge knows', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'write-board-document', document: { kind: 'readme' }, markdown: '' }] }],
+    ['"Add a hook" dropped with no reserved id', { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build' } } }],
+    ['a dialog left with no unsaved values', { kind: 'pipeline-dialog-leave', move: { kind: 'leave', dialog: { kind: 'add-a-prepare-step' } } }],
+    ['a dialog left with values of no kind of edit', { kind: 'pipeline-dialog-leave', move: { ...PREPARE_STEP_LEFT, unsavedEdit: { name: 'Example' } } }],
+    ['a left dialog of a row no kind names', { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'row', row: { kind: 'column' } } } }],
     ['a kind outside the board\'s', { kind: 'ticket-add', title: 'Example' }],
     ['a control contract kind', { kind: 'hephaestus-pause' }],
   ])('%s reads as null', (_case, body) => {
@@ -221,6 +229,31 @@ describe('a body of a board kind', () => {
 
     expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'pipeline-edit', revision: 2, edits: [switchedOff, countless] }))
       .toEqual({ kind: 'pipeline-edit', revision: 2, edits: [switchedOff, returnsTwice] });
+  });
+
+  test('a board document\'s edits read as sent, and "Add a hook" names the id its left dialog reserved', () => {
+    const sampledHook = BOARD_COMMAND_SAMPLES['pipeline-edit'].edits.find((edit) => edit.kind === 'add-hook');
+    if (sampledHook === undefined) throw new Error('The samples add no hook');
+    const command: BoardContractCommand = {
+      kind:     'pipeline-edit',
+      revision: 1,
+      edits:    [
+        { kind: 'write-board-document', document: { kind: 'instructions-copy', agentStep: 'builder' }, markdown: '# Builder\n' },
+        { kind: 'copy-instructions', agentStep: 'reviewer' },
+        { kind: 'return-instructions-to-default', agentStep: 're-review' },
+        { ...sampledHook, reservedHookId: 'hook-4' },
+      ],
+    };
+    expect(BoardCommandReadingUtil.boardCommandOf(command)).toEqual(command);
+  });
+
+  test('a dialog left the first time as "Add a hook" reads with no reserved id, and one dropped names it', () => {
+    const firstLeft = { kind: 'add-a-hook', hookPoint: 'after-the-review' } as const;
+    const unsavedEdit = { kind: 'add-hook', hookPoint: 'after-the-review' };
+    const leave: BoardContractCommand = { kind: 'pipeline-dialog-leave', move: { kind: 'leave', dialog: firstLeft, unsavedEdit } };
+    const drop: BoardContractCommand = { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { ...firstLeft, reservedHookId: 'hook-2' } } };
+    const newGate: BoardContractCommand = { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'new-gate', placeInGateStep: null } } };
+    for (const body of [leave, drop, newGate]) expect(BoardCommandReadingUtil.boardCommandOf(body)).toEqual(body);
   });
 
   test('a first save reads with a null base version', () => {

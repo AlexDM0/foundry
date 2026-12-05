@@ -12,7 +12,7 @@ import { PipelineRecordMappingUtil, type PipelineRecordCommandOutcome }       fr
 import { MachineConfigFile }                                                  from '../../../src/adapters/machine-config/MachineConfigFile.ts';
 import { RefusalDocumentUtil }                                                from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
 import type { PipelineChanged, PipelineDraftChanged, PipelineVersionApplied } from '../../../src/domain/tracker-model/@types/BoardChanges.ts';
-import type { PipelineDefinition }                                            from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition, PipelineDraftRecord }                       from '../../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineDraftEditRequest }                                      from '../../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { StoredPipelineRecords }                                         from '../../../src/domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { refusalIsBoardRefusal }                                              from '../../../src/domain/tracker-model/BoardRefusal.ts';
@@ -74,7 +74,7 @@ function controlContextOf(request: CommandRouteRequest): ControlContext {
 }
 
 const PIPELINE_RECORD_COMMAND_KINDS: readonly PipelineRecordCommandOutcome['kind'][] = [
-  'pipeline-edit', 'pipeline-edit-check', 'pipeline-update', 'pipeline-discard', 'pipeline-rollback'
+  'pipeline-edit', 'pipeline-edit-check', 'pipeline-update', 'pipeline-discard', 'pipeline-rollback', 'pipeline-dialog-leave', 'pipeline-dialog-drop'
 ];
 
 function isPipelineRecordCommandKind(kind: string): kind is PipelineRecordCommandOutcome['kind'] {
@@ -88,15 +88,20 @@ function gateVerbResultOf(result: unknown): unknown {
   return { ...rest, pipeline: PipelineFromDefinitionUtil.setupShapeOf(appliedPipeline) };
 }
 
+/** What a command of the one draft left; an update whose board documents wait for their commit leaves the draft, not a version. */
+function outcomeOf(kind: PipelineRecordCommandOutcome['kind'], result: PipelineVersionApplied | PipelineDraftChanged): PipelineRecordCommandOutcome {
+  if ('version' in result) return { kind: kind === 'pipeline-rollback' ? kind : 'pipeline-update', version: result.version };
+  // Only an update answers a draft in place of a version, and it keeps the draft it waits on.
+  if (kind === 'pipeline-update' || kind === 'pipeline-rollback') return { kind: 'pipeline-update', draft: result.draft as PipelineDraftRecord };
+  return { kind, draft: result.draft };
+}
+
 /** A command of the one draft answers the contract's draft or version; every other kind its applier's own result. */
 function resultOf(command: ControlCommand, result: unknown, boardStore: BoardStore): unknown {
   const { kind } = command;
   if (!isPipelineRecordCommandKind(kind)) return gateVerbResultOf(result);
   const board = readingBoardOfContents(boardStore.reads.requireBoard());
-  const outcome: PipelineRecordCommandOutcome = kind === 'pipeline-update' || kind === 'pipeline-rollback'
-    ? { kind, version: (result as PipelineVersionApplied).version }
-    : { kind, draft: (result as PipelineDraftChanged).draft };
-  return PipelineRecordMappingUtil.commandResultOf(outcome, (draft) => board.pipelineDraftDiffers(draft));
+  return PipelineRecordMappingUtil.commandResultOf(outcomeOf(kind, result as PipelineVersionApplied | PipelineDraftChanged), (draft) => board.pipelineDraftDiffers(draft));
 }
 
 const RUNTIME_COMMAND_KINDS: readonly RuntimeHephaestusCommand['kind'][] = ['hephaestus-stop', 'hephaestus-restart', 'talos-restart'];

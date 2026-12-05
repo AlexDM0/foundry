@@ -53,6 +53,8 @@ function writtenVersionNumberOf(result: unknown): number | null {
 
 const RESULT_KEY = 'result';
 const PLACE_KEY = 'place';
+const VERSION_KEY = 'version';
+const DRAFT_KEY = 'draft';
 
 type PipelineRecordResultReading =
   | { readonly verdict: 'none' }
@@ -67,6 +69,10 @@ function pipelineRecordResultOf(result: unknown): PipelineRecordResultReading {
   const shape = PIPELINE_RECORD_COMMAND_RESULT_SHAPES[kind as PipelineRecordCommandResultDocument['kind']];
   const invalidKeys = DocumentShapeUtil.invalidKeysOf(result, shape);
   if (invalidKeys.length > 0) return { verdict: 'unreadable', invalidKeys: invalidKeys.map((key) => `${RESULT_KEY}.${key}`) };
+  // An update answers the version it applied or the draft that waits for its board documents' commit: one of the two, never neither.
+  if (resultRecord !== null && !Object.hasOwn(resultRecord, VERSION_KEY) && !Object.hasOwn(resultRecord, DRAFT_KEY)) {
+    return { verdict: 'unreadable', invalidKeys: [`${RESULT_KEY}.${VERSION_KEY}`] };
+  }
   return { verdict: 'read', result: PipelineRecordMapUtil.commandResultOf(result as PipelineRecordCommandResultDocument) };
 }
 

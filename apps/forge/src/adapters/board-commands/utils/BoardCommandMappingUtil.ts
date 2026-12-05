@@ -262,6 +262,8 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'pipeline-update':           () => ({ kind: 'pipeline-update' }),
   'pipeline-discard':          () => ({ kind: 'pipeline-discard' }),
   'pipeline-rollback':         (command) => ({ kind: 'pipeline-rollback', versionNumber: command.versionNumber, ...optionalOf('discardsDraft', command.discardsDraft) }),
+  'pipeline-dialog-leave':     (command) => ({ kind: 'pipeline-dialog-leave', move: DraftEditMappingUtil.leftDialogLeaveOf(command.move) }),
+  'pipeline-dialog-drop':      (command) => ({ kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: DraftEditMappingUtil.leftDialogOriginOf(command.move.dialog) } }),
   'ticket-approval-move-past': (command) => ({ kind: 'ticket-approval-move-past', ticketReference: command.ticketReference, reason: command.reason }),
   'ticket-deliver-by-hand':    (command) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: command.ticketReference, ...optionalOf('branch', command.branch), ...optionalOf('commit', command.commit)

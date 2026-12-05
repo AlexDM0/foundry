@@ -111,9 +111,9 @@ export const TICKET_DOCUMENTS_SITUATIONS = [
 export type TicketDocumentsSituation = typeof TICKET_DOCUMENTS_SITUATIONS[number];
 
 /**
- * Example Catalogue's pipeline record, one recording per endpoint: its versions, none and then three; one version, and a number with none;
- * its draft, none, opened, checked, its steps, gates, hooks and approvals edited and refused at their rows, a refusal raised inside an edit,
- * Update refused and applied, discarded, a rollback refused beside it and one that discards it.
+ * Example Catalogue's pipeline record, one recording per endpoint: its versions, one version, its draft edited and refused at its rows,
+ * Update refused and applied, discarded and rolled back; and Example Gallery's board documents, a copy committed by hand with its versions
+ * and text, a copy and a write in the draft with their refusals, a dialog left and dropped, and Update waiting for their commit.
  */
 export const PIPELINE_RECORD_SITUATIONS = [
   'pipeline-versions-absent',
@@ -137,6 +137,18 @@ export const PIPELINE_RECORD_SITUATIONS = [
   'pipeline-draft-discarded',
   'pipeline-rollback-refused',
   'pipeline-rolled-back',
+  'board-documents-read',
+  'board-document-versions-read',
+  'board-document-version-read',
+  'board-document-version-unknown',
+  'board-document-unknown',
+  'board-documents-copied',
+  'board-documents-copy-refused',
+  'board-documents-written',
+  'board-documents-return-refused',
+  'pipeline-dialog-left',
+  'pipeline-dialog-dropped',
+  'board-documents-update-waiting',
 ] as const;
 
 export type PipelineRecordSituation = typeof PIPELINE_RECORD_SITUATIONS[number];
@@ -222,6 +234,7 @@ export const HEPHAESTUS_RECORDING_NAMES = [
   'hephaestus-fetch-pipeline-versions',
   'hephaestus-fetch-pipeline-version',
   'hephaestus-fetch-pipeline-draft',
+  'hephaestus-fetch-board-documents',
   'hephaestus-fetch-ticket-artifacts',
   'hephaestus-fetch-other-programs',
 ] as const;

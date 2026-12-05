@@ -86,6 +86,8 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'pipeline-update':                   true,
   'pipeline-discard':                  true,
   'pipeline-rollback':                 true,
+  'pipeline-dialog-leave':             true,
+  'pipeline-dialog-drop':              true,
   'ticket-approval-move-past':         true,
   'ticket-deliver-by-hand':            true,
   'ticket-hold':                       true,

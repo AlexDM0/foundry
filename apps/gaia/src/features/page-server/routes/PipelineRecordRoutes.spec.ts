@@ -1,7 +1,7 @@
 /**
- * The pipeline record's three routes over the recorded forge: each read reaches the page at its contract version, uncached and with no token;
- * a version with no file answers the forge's refusal unchanged; a segment that is no whole number from 1 never reaches the forge; a forge
- * that does not answer and a body that does not ingest, logged with its keys, answer Gaia's refusals.
+ * The pipeline record's routes over the recorded forge: each read reaches the page at its contract version, uncached and with no token; a
+ * version with no file answers the forge's refusal unchanged, a board document's commit of no version Gaia's not found; a version segment
+ * that is no whole number never reaches the forge; a forge that does not answer and a body that does not ingest answer Gaia's refusals.
  */
 import {
   afterEach,
@@ -11,9 +11,15 @@ import {
   test
 } from 'bun:test';
 
-import { PipelineRecordIngestion }                                                                  from '../../../adapters/forge-api/PipelineRecordIngestion.ts';
-import { RECORDED_VERSION_NUMBERS, recordedPipelineDraftAnswerOf, recordedPipelineVersionAnswerOf } from '../../../adapters/forge-api/testing/PipelineRecordRecordings.ts';
-import { PipelineRecordDocumentMapUtil }                                                            from '../../../adapters/page-api/PipelineRecordDocumentMapUtil.ts';
+import { PipelineRecordIngestion }  from '../../../adapters/forge-api/PipelineRecordIngestion.ts';
+import {
+  RECORDED_COMMIT_OF_NO_VERSION,
+  RECORDED_HAND_COMMIT,
+  RECORDED_VERSION_NUMBERS,
+  recordedPipelineDraftAnswerOf,
+  recordedPipelineVersionAnswerOf
+} from '../../../adapters/forge-api/testing/PipelineRecordRecordings.ts';
+import { PipelineRecordDocumentMapUtil } from '../../../adapters/page-api/PipelineRecordDocumentMapUtil.ts';
 import {
   recordedHephaestusFetch,
   recordedPipelineRecordAnswersOf,
@@ -80,6 +86,24 @@ describe('the pipeline record\'s routes, over the recorded forge', () => {
     expect([unknown.status, await unknown.json()]).toEqual([409, {
       refusedBy: 'forge', code: 'unknown-pipeline-version', fields: (body as { readonly fields: unknown }).fields, text: (body as { readonly text: string }).text,
     }]);
+  });
+
+  test('answer the board documents, a board document\'s versions and its text, at the board artifacts\' contract version', async () => {
+    const documents = await routesOver(readAnswersOf('board-documents-read')).boardDocumentsAnswerFor(STOREFRONT_TRACKER_ID);
+    expect([documents.status, documents.headers.get('cache-control')]).toEqual([200, 'no-store']);
+    expect(await documents.json()).toMatchObject({ boardArtifactsVersion: 1, artifacts: { readingVerdict: 'readable', artifacts: { draft: null } } });
+    const versions = await routesOver(readAnswersOf('board-document-versions-read')).boardDocumentVersionsAnswerFor(STOREFRONT_TRACKER_ID, 'reviewer');
+    expect(await versions.json()).toMatchObject({ boardArtifactsVersion: 1, versions: { readingVerdict: 'readable', versions: [{ commit: RECORDED_HAND_COMMIT }] } });
+    const version = await routesOver(readAnswersOf('board-document-version-read')).boardDocumentVersionAnswerFor(STOREFRONT_TRACKER_ID, 'reviewer', RECORDED_HAND_COMMIT);
+    expect(await version.json()).toMatchObject({ boardArtifactsVersion: 1, version: { readingVerdict: 'readable', commit: RECORDED_HAND_COMMIT } });
+  });
+
+  test('answer a board document\'s commit of no version, and a document no path names, as Gaia\'s not found', async () => {
+    const routes = routesOver([...readAnswersOf('board-document-version-unknown')]);
+    const unknownCommit = await routes.boardDocumentVersionAnswerFor(STOREFRONT_TRACKER_ID, 'reviewer', RECORDED_COMMIT_OF_NO_VERSION);
+    expect([unknownCommit.status, await unknownCommit.json()]).toMatchObject([404, { refusedBy: 'gaia', code: 'not-found' }]);
+    const unknownDocument = await routesOver(readAnswersOf('board-document-unknown')).boardDocumentVersionsAnswerFor(STOREFRONT_TRACKER_ID, 'planner');
+    expect(unknownDocument.status).toBe(404);
   });
 
   test('answer a version segment that is no whole number from 1 as not found, and ask the forge nothing', async () => {

@@ -141,9 +141,23 @@ describe('answerOf, on the recorded commands of the pipeline\'s draft', () => {
     }
   });
 
-  test('names the keys of a misshapen result, and shows a place Gaia cannot read at the top', () => {
+  test('reads the draft an Update leaves waiting for its board documents\' commit, a copy among them, and a dialog left under its reserved hook', async () => {
+    const waiting = await recordedPipelineCommandAnswerOf('board-documents-update-waiting');
+    const waitingDraft = { updateRequest: { through: 'api' }, artifactChanges: [{ artifact: { agentStep: 'builder' } }] };
+    expect(INGESTION.answerOf(waiting.status, waiting.body)).toMatchObject({ outcome: 'applied', pipelineRecordResult: { kind: 'pipeline-update', draft: waitingDraft } });
+    const left = await recordedPipelineCommandAnswerOf('pipeline-dialog-left');
+    const reservedAddAHook = { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-1' };
+    expect(INGESTION.answerOf(left.status, left.body)).toMatchObject({ outcome: 'applied', pipelineRecordResult: { draft: { leftDialogs: [{ dialog: reservedAddAHook }] } } });
+    const refused = await recordedPipelineCommandAnswerOf('board-documents-copy-refused');
+    const alreadyCopied = { code: 'instructions-already-copied', fields: { agentStep: 'builder' } };
+    expect(INGESTION.answerOf(refused.status, refused.body)).toMatchObject({ outcome: 'refused', refusal: alreadyCopied });
+  });
+
+  test('names the keys of a misshapen result, an Update with neither version nor draft among them, and shows a place Gaia cannot read at the top', () => {
     const misshapen = { controlVersion: 3, outcome: 'done', result: { kind: 'pipeline-update', version: {} } };
     expect(INGESTION.answerOf(200, misshapen)).toMatchObject({ outcome: 'unreadable', invalidKeys: expect.arrayContaining(['result.version.versionNumber']) });
+    const neither = { controlVersion: 3, outcome: 'done', result: { kind: 'pipeline-update' } };
+    expect(INGESTION.answerOf(200, neither)).toMatchObject({ outcome: 'unreadable', invalidKeys: ['result.version'] });
     const refusal = {
       controlVersion: 3, refusal: 'pipeline-draft-refused', fields: { place: { row: 'gate-1' } }, text: 'Example.'
     };

@@ -22,7 +22,8 @@ const APPROVAL_WAITS_FORGE: SystemVersion = { major: 7, minor: 1 };
 const CODE_APPROVAL_FORGE: SystemVersion = { major: 7, minor: 2 };
 const STEPS_IN_THE_RECORD_FORGE: SystemVersion = { major: 7, minor: 3 };
 const GATE_STATISTICS_FORGE: SystemVersion = { major: 7, minor: 4 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 5 };
+const BOARD_DOCUMENTS_FORGE: SystemVersion = { major: 7, minor: 5 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 6 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -61,7 +62,16 @@ const ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE: readonly (readonly [string, n
   ...TICKET_ARTIFACTS_ENDPOINTS.map((endpoint) => [endpoint, 1] as const),
 ];
 
-const CURRENT_ENDPOINT_LABELS = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint, version]) => `endpoint ${endpoint} at v${version}`);
+const BOARD_DOCUMENTS_ENDPOINTS = [
+  'pipeline/board-documents', 'pipeline/board-documents/{boardDocument}/versions', 'pipeline/board-documents/{boardDocument}/versions/{commit}'
+];
+
+const ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE: readonly (readonly [string, number])[] = [
+  ...ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE,
+  ...BOARD_DOCUMENTS_ENDPOINTS.map((endpoint) => [endpoint, 1] as const),
+];
+
+const CURRENT_ENDPOINT_LABELS = ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE.map(([endpoint, version]) => `endpoint ${endpoint} at v${version}`);
 
 function endpointVersionsAt(endpoints: readonly string[], clientVersion: SystemVersion): (number | null)[] {
   return endpoints.map((endpoint) => CompatibilityRegistryUtil.endpointVersionAt(FORGE_COMPATIBILITY_REGISTRY, endpoint, clientVersion));
@@ -72,8 +82,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 7.4 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: GATE_STATISTICS_FORGE, minimumSupported: EDIT_SESSION_FORGE });
+  test('forge 7.5 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: BOARD_DOCUMENTS_FORGE, minimumSupported: EDIT_SESSION_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -82,10 +92,16 @@ describe('forge\'s compatibility registry', () => {
     expect(FORGE_COMPATIBILITY_REGISTRY.filter((entry) => !isKeptEndpoint(entry))).toEqual([]);
   });
 
-  test('a client built for 7.0 calls each endpoint at the listed version, the pipeline record and a ticket\'s artifacts included', () => {
-    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
+  test('a client built for 7.5 calls each endpoint at the listed version, the pipeline record, a ticket\'s artifacts and the board documents included', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, FORGE_SYSTEM_VERSIONS.current))
-      .toEqual(ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([, version]) => version));
+      .toEqual(ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE.map(([, version]) => version));
+  });
+
+  test('the board documents\' endpoints are dated 7.5, so a client built for 7.4 is served none of them', () => {
+    const entries = FORGE_COMPATIBILITY_REGISTRY.filter((entry) => entry.kind === 'endpoint' && BOARD_DOCUMENTS_ENDPOINTS.includes(entry.endpoint));
+    expect(entries.map((entry) => entry.introducedIn)).toEqual(BOARD_DOCUMENTS_ENDPOINTS.map(() => BOARD_DOCUMENTS_FORGE));
+    expect(endpointVersionsAt(BOARD_DOCUMENTS_ENDPOINTS, GATE_STATISTICS_FORGE)).toEqual(BOARD_DOCUMENTS_ENDPOINTS.map(() => null));
   });
 
   test('a ticket\'s artifacts and the installed storages are dated 6.1, so a client built for 6.0 is served none of them', () => {

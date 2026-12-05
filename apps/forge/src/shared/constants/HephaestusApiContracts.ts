@@ -80,6 +80,8 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'pipeline-update',
   'pipeline-discard',
   'pipeline-rollback',
+  'pipeline-dialog-leave',
+  'pipeline-dialog-drop',
   'ticket-approval-move-past',
   'ticket-deliver-by-hand',
   'ticket-hold',

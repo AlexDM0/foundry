@@ -9,6 +9,9 @@ import type {
   AgentStepDocument,
   ApprovalEntryDocument,
   ApprovalStepDocument,
+  BoardDocumentChangeDocument,
+  BoardDocumentDocument,
+  BoardDocumentsCommitReasonDocument,
   BoardPipelineRecordDocument,
   BuilderStepDocument,
   CodeApprovalStepDocument,
@@ -32,12 +35,16 @@ import type {
   HookPointNameDocument,
   HookPointOffersDocument,
   HookRulesDocument,
+  LeftDialogDocument,
+  LeftDialogLeaveDocument,
+  LeftDialogOriginDocument,
   NetworkReachDocument,
   PipelineDraftDocument,
   PipelineDraftReadingDocument,
   PipelineDraftRefusalPlaceDocument,
   PipelineRecordCommandResultDocument,
   PipelineRecordDefinitionDocument,
+  PipelineUpdateRequestDocument,
   PipelineVersionDocument,
   PipelineVersionReadingDocument,
   PipelineVersionsDocument,
@@ -158,25 +165,28 @@ const CHANGE_AUTHOR = { 'user': 'user', 'pipeline-agent': 'pipeline-agent' } as 
 const PHASE_WITH_A_SWITCH = { ticket: 'ticket', review: 'review', merge: 'merge' } as const satisfies BothWays<Gaia.BoardPhaseWithASwitch, Gaia.BoardPhaseWithASwitch>;
 
 const DRAFT_EDIT_KIND = {
-  'set-ticket-route':            'set-ticket-route',
-  'set-review-phase':            'set-review-phase',
-  'set-code-approver':           'set-code-approver',
-  'set-step-switch':             'set-step-switch',
-  'save-agent-step':             'save-agent-step',
-  'save-gate-step':              'save-gate-step',
-  'save-approval-step':          'save-approval-step',
-  'define-gate':                 'define-gate',
-  'save-gate':                   'save-gate',
-  'remove-gate':                 'remove-gate',
-  'add-prepare-step':            'add-prepare-step',
-  'save-prepare-step':           'save-prepare-step',
-  'remove-prepare-step':         'remove-prepare-step',
-  'order-prepare-steps':         'order-prepare-steps',
-  'set-ticket-artifact-storage': 'set-ticket-artifact-storage',
-  'add-hook':                    'add-hook',
-  'save-hook':                   'save-hook',
-  'move-hook':                   'move-hook',
-  'remove-hook':                 'remove-hook',
+  'set-ticket-route':               'set-ticket-route',
+  'set-review-phase':               'set-review-phase',
+  'set-code-approver':              'set-code-approver',
+  'set-step-switch':                'set-step-switch',
+  'save-agent-step':                'save-agent-step',
+  'save-gate-step':                 'save-gate-step',
+  'save-approval-step':             'save-approval-step',
+  'define-gate':                    'define-gate',
+  'save-gate':                      'save-gate',
+  'remove-gate':                    'remove-gate',
+  'add-prepare-step':               'add-prepare-step',
+  'save-prepare-step':              'save-prepare-step',
+  'remove-prepare-step':            'remove-prepare-step',
+  'order-prepare-steps':            'order-prepare-steps',
+  'set-ticket-artifact-storage':    'set-ticket-artifact-storage',
+  'add-hook':                       'add-hook',
+  'save-hook':                      'save-hook',
+  'move-hook':                      'move-hook',
+  'remove-hook':                    'remove-hook',
+  'write-board-document':           'write-board-document',
+  'copy-instructions':              'copy-instructions',
+  'return-instructions-to-default': 'return-instructions-to-default',
 } as const satisfies BothWays<DraftEditDocument['kind'], Gaia.BoardPipelineDraftEditKind>;
 
 const HOOK_POINT_NAME = {
@@ -229,34 +239,60 @@ const ONCE_PER_WORKTREE_AND_MERGE = 'once-per-worktree-and-after-each-merge-of-t
 const PREPARE_STEPS_RUN = { [ONCE_PER_WORKTREE_AND_MERGE]: ONCE_PER_WORKTREE_AND_MERGE } as const satisfies BothWays<PrepareStepsRunDocument, Gaia.BoardPrepareStepsRun>;
 
 const RECORD_COMMAND_KIND = {
-  'pipeline-edit':       'pipeline-edit',
-  'pipeline-edit-check': 'pipeline-edit-check',
-  'pipeline-update':     'pipeline-update',
-  'pipeline-discard':    'pipeline-discard',
-  'pipeline-rollback':   'pipeline-rollback',
+  'pipeline-edit':         'pipeline-edit',
+  'pipeline-edit-check':   'pipeline-edit-check',
+  'pipeline-update':       'pipeline-update',
+  'pipeline-discard':      'pipeline-discard',
+  'pipeline-rollback':     'pipeline-rollback',
+  'pipeline-dialog-leave': 'pipeline-dialog-leave',
+  'pipeline-dialog-drop':  'pipeline-dialog-drop',
 } as const satisfies BothWays<ForgePipelineRecordCommand['kind'], Gaia.BoardPipelineRecordCommandKind>;
+
+const ARTIFACT_CHANGE_KIND = {
+  'write':             'write',
+  'copy-from-default': 'copy-from-default',
+  'remove':            'remove',
+} as const satisfies BothWays<BoardDocumentChangeDocument['change'], Gaia.BoardArtifactChangeKind>;
+
+const ARTIFACTS_COMMIT_REASON = {
+  'not-on-target-branch':                 'not-on-target-branch',
+  'dirty-checkout':                       'dirty-checkout',
+  'target-file-held':                     'target-file-held',
+  'git-failed':                           'git-failed',
+  'constitution-commit-unsigned':         'constitution-commit-unsigned',
+  'constitution-commit-unexpected-paths': 'constitution-commit-unexpected-paths',
+  'constitution-moved':                   'constitution-moved',
+} as const satisfies BothWays<BoardDocumentsCommitReasonDocument, Gaia.BoardArtifactsCommitReason>;
+
+type UpdateRequestState = Gaia.BoardPipelineUpdateRequest['state'];
+
+const UPDATE_REQUEST_STATE = { waiting: 'waiting', held: 'held', refused: 'refused' } as const satisfies BothWays<PipelineUpdateRequestDocument['state'], UpdateRequestState>;
 
 /** Every value list of the record, by the name a shape's `oneOf` reads it under. */
 const RECORD_VOCABULARIES = {
-  agentModel:           AGENT_MODEL,
-  agentEffort:          AGENT_EFFORT,
-  ticketRoute:          TICKET_ROUTE,
-  codeApprover:         CODE_APPROVER,
-  stepKey:              STEP_KEY,
-  applicationKind:      APPLICATION_KIND,
-  appliedThrough:       APPLIED_THROUGH,
-  draftPurpose:         DRAFT_PURPOSE,
-  changeAuthor:         CHANGE_AUTHOR,
-  phaseWithASwitch:     PHASE_WITH_A_SWITCH,
-  draftEditKind:        DRAFT_EDIT_KIND,
-  recordCommandKind:    RECORD_COMMAND_KIND,
-  agentHookCodeAccess:  AGENT_HOOK_CODE_ACCESS,
-  scriptHookCodeAccess: SCRIPT_HOOK_CODE_ACCESS,
-  showMe:               SHOW_ME,
-  keptByForgeFile:      KEPT_BY_FORGE_FILE,
-  howThePlanIsMade:     HOW_THE_PLAN_IS_MADE,
-  gateStatisticsSource: GATE_STATISTICS_SOURCE,
-  prepareStepsRun:      PREPARE_STEPS_RUN,
+  agentModel:            AGENT_MODEL,
+  agentEffort:           AGENT_EFFORT,
+  ticketRoute:           TICKET_ROUTE,
+  codeApprover:          CODE_APPROVER,
+  stepKey:               STEP_KEY,
+  applicationKind:       APPLICATION_KIND,
+  appliedThrough:        APPLIED_THROUGH,
+  draftPurpose:          DRAFT_PURPOSE,
+  changeAuthor:          CHANGE_AUTHOR,
+  phaseWithASwitch:      PHASE_WITH_A_SWITCH,
+  draftEditKind:         DRAFT_EDIT_KIND,
+  recordCommandKind:     RECORD_COMMAND_KIND,
+  agentHookCodeAccess:   AGENT_HOOK_CODE_ACCESS,
+  scriptHookCodeAccess:  SCRIPT_HOOK_CODE_ACCESS,
+  showMe:                SHOW_ME,
+  keptByForgeFile:       KEPT_BY_FORGE_FILE,
+  howThePlanIsMade:      HOW_THE_PLAN_IS_MADE,
+  gateStatisticsSource:  GATE_STATISTICS_SOURCE,
+  prepareStepsRun:       PREPARE_STEPS_RUN,
+  artifactChangeKind:    ARTIFACT_CHANGE_KIND,
+  artifactsCommitReason: ARTIFACTS_COMMIT_REASON,
+  updateRequestState:    UPDATE_REQUEST_STATE,
+  hookPointName:         HOOK_POINT_NAME,
 } as const;
 
 export type PipelineRecordVocabularyName = keyof typeof RECORD_VOCABULARIES;
@@ -528,11 +564,12 @@ function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipeli
 
 function versionSummaryOf(summary: PipelineVersionSummaryDocument): BoardPipelineVersionSummary {
   return {
-    versionNumber:  summary.versionNumber,
-    appliedAt:      summary.appliedAt,
-    application:    APPLICATION_KIND[summary.application],
-    appliedThrough: APPLIED_THROUGH[summary.appliedThrough],
-    rolledBackTo:   summary.rolledBackTo,
+    versionNumber:        summary.versionNumber,
+    appliedAt:            summary.appliedAt,
+    application:          APPLICATION_KIND[summary.application],
+    appliedThrough:       APPLIED_THROUGH[summary.appliedThrough],
+    rolledBackTo:         summary.rolledBackTo,
+    boardDocumentsCommit: summary.boardDocumentsCommit,
   };
 }
 
@@ -585,6 +622,45 @@ function draftChangeOf(change: DraftChangeDocument): BoardPipelineDraftChange {
   };
 }
 
+function artifactOf(document: BoardDocumentDocument): Gaia.BoardArtifactReference {
+  switch (document.kind) {
+    case 'constitution':      return { kind: 'constitution' };
+    case 'instructions-copy': return { kind: 'instructions-copy', agentStep: STEP_KEY[document.agentStep] };
+    case 'hook-instructions': return { kind: 'hook-instructions', hookId: document.hookId };
+  }
+}
+
+function artifactOut(artifact: Gaia.BoardArtifactReference): BoardDocumentDocument {
+  switch (artifact.kind) {
+    case 'constitution':      return { kind: 'constitution' };
+    case 'instructions-copy': return { kind: 'instructions-copy', agentStep: STEP_KEY[artifact.agentStep] };
+    case 'hook-instructions': return { kind: 'hook-instructions', hookId: artifact.hookId };
+  }
+}
+
+function leftDialogOriginOf(origin: LeftDialogOriginDocument): Gaia.BoardLeftDialogOrigin {
+  switch (origin.kind) {
+    case 'row':                return { kind: 'row', row: rowReferenceOf(origin.row) };
+    case 'add-a-hook':         return { kind: 'add-a-hook', hookPoint: HOOK_POINT_NAME[origin.hookPoint], reservedHookId: origin.reservedHookId };
+    case 'new-gate':           return { kind: 'new-gate', placeInGateStep: origin.placeInGateStep === null ? null : STEP_KEY[origin.placeInGateStep] };
+    case 'add-a-prepare-step': return { kind: 'add-a-prepare-step' };
+  }
+}
+
+function leftDialogOf(leftDialog: LeftDialogDocument): Gaia.BoardLeftDialog {
+  return { dialog: leftDialogOriginOf(leftDialog.dialog), unsavedEdit: { ...leftDialog.unsavedEdit } };
+}
+
+function updateRequestOf(request: PipelineUpdateRequestDocument): Gaia.BoardPipelineUpdateRequest {
+  return {
+    through:       APPLIED_THROUGH[request.through],
+    state:         UPDATE_REQUEST_STATE[request.state],
+    reason:        request.reason === null ? null : ARTIFACTS_COMMIT_REASON[request.reason],
+    blockingFiles: request.blockingFiles,
+    gitFailure:    request.gitFailure,
+  };
+}
+
 function draftOf(draft: PipelineDraftDocument): BoardPipelineDraft {
   return {
     purpose:           DRAFT_PURPOSE[draft.purpose],
@@ -594,6 +670,9 @@ function draftOf(draft: PipelineDraftDocument): BoardPipelineDraft {
     differs:           draft.differs,
     definition:        definitionOf(draft.definition),
     changes:           draft.changes.map(draftChangeOf),
+    artifactChanges:   draft.boardDocumentChanges.map((change) => ({ artifact: artifactOf(change.document), change: ARTIFACT_CHANGE_KIND[change.change] })),
+    leftDialogs:       draft.leftDialogs.map(leftDialogOf),
+    updateRequest:     draft.updateRequest === null ? null : updateRequestOf(draft.updateRequest),
   };
 }
 
@@ -667,16 +746,19 @@ function refusalPlaceOf(place: PipelineDraftRefusalPlaceDocument): BoardPipeline
   return { row: place.row === null ? null : rowReferenceOf(place.row), field: place.field };
 }
 
+/** An update whose board artifacts wait for their commit answers its draft in place of a version. */
 function commandResultOf(result: PipelineRecordCommandResultDocument): BoardPipelineRecordCommandResult {
-  switch (result.kind) {
-    case 'pipeline-edit':
-    case 'pipeline-edit-check':
-    case 'pipeline-discard':
-      return { kind: RECORD_COMMAND_KIND[result.kind], draft: result.draft === null ? null : draftOf(result.draft) };
-    case 'pipeline-update':
-    case 'pipeline-rollback':
-      return { kind: RECORD_COMMAND_KIND[result.kind], version: versionOf(result.version) };
-  }
+  if ('version' in result) return { kind: RECORD_COMMAND_KIND[result.kind], version: versionOf(result.version) };
+  if (result.kind === 'pipeline-update') return { kind: 'pipeline-update', draft: draftOf(result.draft) };
+  return { kind: RECORD_COMMAND_KIND[result.kind], draft: result.draft === null ? null : draftOf(result.draft) };
+}
+
+function leftDialogLeaveOut(command: Extract<Gaia.BoardPipelineRecordCommand, { kind: 'pipeline-dialog-leave' }>): LeftDialogLeaveDocument {
+  const { dialog } = command;
+  const dialogOut = dialog.kind === 'add-a-hook' && dialog.reservedHookId === null
+    ? { kind: 'add-a-hook' as const, hookPoint: HOOK_POINT_NAME[dialog.hookPoint] }
+    : leftDialogOriginOut(dialog as Gaia.BoardLeftDialogOrigin);
+  return { kind: 'leave', dialog: dialogOut, unsavedEdit: command.unsavedEdit };
 }
 
 /** A contract key that is absent rather than `null`: present only when Gaia's value is. */
@@ -766,6 +848,25 @@ function hookFieldsOut(hook: BoardHookFields): HookFieldsDocument {
   };
 }
 
+function rowReferenceOut(row: BoardRowReference): RowReferenceDocument {
+  switch (row.kind) {
+    case 'step':         return { kind: 'step', stepKey: STEP_KEY[row.stepKey] };
+    case 'hook':         return { kind: 'hook', hookId: row.hookId };
+    case 'gate':         return { kind: 'gate', gateId: row.gateId };
+    case 'prepare-step': return { kind: 'prepare-step', prepareStepId: row.prepareStepId };
+    case 'phase':        return { kind: 'phase', phase: PHASE_WITH_A_SWITCH[row.phase] };
+  }
+}
+
+function leftDialogOriginOut(origin: Gaia.BoardLeftDialogOrigin): LeftDialogOriginDocument {
+  switch (origin.kind) {
+    case 'row':                return { kind: 'row', row: rowReferenceOut(origin.row) };
+    case 'add-a-hook':         return { kind: 'add-a-hook', hookPoint: HOOK_POINT_NAME[origin.hookPoint], reservedHookId: origin.reservedHookId };
+    case 'new-gate':           return { kind: 'new-gate', placeInGateStep: origin.placeInGateStep === null ? null : STEP_KEY[origin.placeInGateStep] };
+    case 'add-a-prepare-step': return { kind: 'add-a-prepare-step' };
+  }
+}
+
 function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
   switch (edit.kind) {
     case 'set-ticket-route':
@@ -834,13 +935,23 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
     case 'set-ticket-artifact-storage':
       return { kind: edit.kind, adapterId: edit.adapterId };
     case 'add-hook':
-      return { kind: edit.kind, hookPoint: HOOK_POINT_NAME[edit.hookPoint], hook: hookFieldsOut(edit.hook) };
+      return {
+        kind:      edit.kind,
+        hookPoint: HOOK_POINT_NAME[edit.hookPoint],
+        hook:      hookFieldsOut(edit.hook),
+        ...edit.reservedHookId === undefined ? {} : { reservedHookId: edit.reservedHookId },
+      };
     case 'save-hook':
       return { kind: edit.kind, hookId: edit.hookId, hook: hookFieldsOut(edit.hook) };
     case 'move-hook':
       return { kind: edit.kind, hookId: edit.hookId, toHookPoint: HOOK_POINT_NAME[edit.toHookPoint] };
     case 'remove-hook':
       return { kind: edit.kind, hookId: edit.hookId };
+    case 'write-board-document':
+      return { kind: edit.kind, document: artifactOut(edit.document), markdown: edit.markdown };
+    case 'copy-instructions':
+    case 'return-instructions-to-default':
+      return { kind: edit.kind, agentStep: STEP_KEY[edit.agentStep] };
   }
 }
 
@@ -859,4 +970,8 @@ export const PipelineRecordMapUtil = {
   refusalPlaceOf,
   commandResultOf,
   draftEditOut,
+  leftDialogLeaveOut,
+  leftDialogOriginOut,
+  rowReferenceOf,
+  artifactOf,
 } as const;

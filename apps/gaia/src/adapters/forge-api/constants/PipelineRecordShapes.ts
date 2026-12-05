@@ -9,6 +9,8 @@ import type {
   AirlockMergeStepDocument,
   ApprovalEntryDocument,
   ApprovalStepDocument,
+  BoardDocumentChangeDocument,
+  BoardDocumentDocument,
   BoardPipelineRecordDocument,
   BuilderStepDocument,
   CodeApprovalStepDocument,
@@ -25,6 +27,8 @@ import type {
   HookPointListsDocument,
   HookPointOffersDocument,
   HookRulesDocument,
+  LeftDialogDocument,
+  LeftDialogOriginDocument,
   NetworkReachDocument,
   PipelineDraftDocument,
   PipelineDraftReadingDocument,
@@ -32,6 +36,7 @@ import type {
   PipelineDraftSummaryDocument,
   PipelineRecordCommandResultDocument,
   PipelineRecordDefinitionDocument,
+  PipelineUpdateRequestDocument,
   PipelineVersionDocument,
   PipelineVersionReadingDocument,
   PipelineVersionsDocument,
@@ -278,19 +283,21 @@ const DEFINITION_SHAPE = {
 } as const satisfies ShapeOf<PipelineRecordDefinitionDocument>;
 
 const VERSION_SUMMARY_SHAPE = {
-  versionNumber:  'whole-number',
-  appliedAt:      'text',
-  appliedBy:      'passed-over',
-  application:    vocabularyRule('applicationKind'),
-  appliedThrough: vocabularyRule('appliedThrough'),
-  rolledBackTo:   WHOLE_NUMBER_OR_NULL,
+  versionNumber:        'whole-number',
+  appliedAt:            'text',
+  appliedBy:            'passed-over',
+  application:          vocabularyRule('applicationKind'),
+  appliedThrough:       vocabularyRule('appliedThrough'),
+  rolledBackTo:         WHOLE_NUMBER_OR_NULL,
+  boardDocumentsCommit: TEXT_OR_NULL,
 } as const satisfies ShapeOf<PipelineVersionSummaryDocument>;
 
 const VERSION_SHAPE = { ...VERSION_SUMMARY_SHAPE, definition: { object: DEFINITION_SHAPE } } as const satisfies ShapeOf<PipelineVersionDocument>;
 
 type RowReferenceOf<Kind extends RowReferenceDocument['kind']> = Extract<RowReferenceDocument, { kind: Kind }>;
 
-const ROW_REFERENCE_RULE: FieldRule = {
+/** A row by its step key, hook id, gate id, prepare step id or phase. */
+export const ROW_REFERENCE_RULE: FieldRule = {
   anyShapeOf: [
     { kind: { oneOf: ['step'] }, stepKey: vocabularyRule('stepKey') } as const satisfies ShapeOf<RowReferenceOf<'step'>>,
     { kind: { oneOf: ['hook'] }, hookId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'hook'>>,
@@ -317,10 +324,43 @@ const DRAFT_SUMMARY_SHAPE = {
   differs:           'boolean',
 } as const satisfies ShapeOf<PipelineDraftSummaryDocument>;
 
+type BoardDocumentOf<Kind extends BoardDocumentDocument['kind']> = Extract<BoardDocumentDocument, { kind: Kind }>;
+
+/** A board document the draft changes, by its kind. */
+const BOARD_DOCUMENT_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<BoardDocumentOf<'constitution'>>,
+    { kind: { oneOf: ['instructions-copy'] }, agentStep: vocabularyRule('stepKey') } as const satisfies ShapeOf<BoardDocumentOf<'instructions-copy'>>,
+    { kind: { oneOf: ['hook-instructions'] }, hookId: 'text' } as const satisfies ShapeOf<BoardDocumentOf<'hook-instructions'>>,
+  ],
+};
+
+type LeftDialogOriginOf<Kind extends LeftDialogOriginDocument['kind']> = Extract<LeftDialogOriginDocument, { kind: Kind }>;
+
+const LEFT_DIALOG_ORIGIN_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['row'] }, row: ROW_REFERENCE_RULE } as const satisfies ShapeOf<LeftDialogOriginOf<'row'>>,
+    { kind: { oneOf: ['add-a-hook'] }, hookPoint: vocabularyRule('hookPointName'), reservedHookId: 'text' } as const satisfies ShapeOf<LeftDialogOriginOf<'add-a-hook'>>,
+    { kind: { oneOf: ['new-gate'] }, placeInGateStep: { nullable: vocabularyRule('stepKey') } } as const satisfies ShapeOf<LeftDialogOriginOf<'new-gate'>>,
+    { kind: { oneOf: ['add-a-prepare-step'] } } as const satisfies ShapeOf<LeftDialogOriginOf<'add-a-prepare-step'>>,
+  ],
+};
+
+const UPDATE_REQUEST_SHAPE = {
+  through:       vocabularyRule('appliedThrough'),
+  state:         vocabularyRule('updateRequestState'),
+  reason:        { nullable: vocabularyRule('artifactsCommitReason') },
+  blockingFiles: 'text-list',
+  gitFailure:    TEXT_OR_NULL,
+} as const satisfies ShapeOf<PipelineUpdateRequestDocument>;
+
 const DRAFT_SHAPE = {
   ...DRAFT_SUMMARY_SHAPE,
-  definition: { object: DEFINITION_SHAPE },
-  changes:    { listOf: DRAFT_CHANGE_SHAPE },
+  definition:           { object: DEFINITION_SHAPE },
+  changes:              { listOf: DRAFT_CHANGE_SHAPE },
+  boardDocumentChanges: { listOf: { document: BOARD_DOCUMENT_RULE, change: vocabularyRule('artifactChangeKind') } as const satisfies ShapeOf<BoardDocumentChangeDocument>, },
+  leftDialogs:          { listOf: { dialog: LEFT_DIALOG_ORIGIN_RULE, unsavedEdit: { recordOf: 'json' } } as const satisfies ShapeOf<LeftDialogDocument> },
+  updateRequest:        { nullable: { object: UPDATE_REQUEST_SHAPE } },
 } as const satisfies ShapeOf<PipelineDraftDocument>;
 
 type UnreadableOf<Verdict extends UnreadablePipelineRecordDocument['readingVerdict']> = Extract<UnreadablePipelineRecordDocument, { readingVerdict: Verdict }>;
@@ -443,11 +483,16 @@ export const DRAFT_REFUSAL_PLACE_SHAPE = {
 type DraftResult = Extract<PipelineRecordCommandResultDocument, { draft: unknown }>;
 type VersionResult = Extract<PipelineRecordCommandResultDocument, { version: unknown }>;
 
-/** An applied command's `result`, a shape per command kind. */
+/**
+ * An applied command's `result`, a shape per command kind; an update answers the version it applied, or the draft whose board documents wait
+ * for their commit, so it holds one of the two.
+ */
 export const PIPELINE_RECORD_COMMAND_RESULT_SHAPES = {
-  'pipeline-edit':       { kind: { oneOf: ['pipeline-edit'] }, draft: { nullable: { object: DRAFT_SHAPE } } } as const satisfies ShapeOf<DraftResult>,
-  'pipeline-edit-check': { kind: { oneOf: ['pipeline-edit-check'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
-  'pipeline-discard':    { kind: { oneOf: ['pipeline-discard'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
-  'pipeline-update':     { kind: { oneOf: ['pipeline-update'] }, version: { object: VERSION_SHAPE } } as const satisfies ShapeOf<VersionResult>,
-  'pipeline-rollback':   { kind: { oneOf: ['pipeline-rollback'] }, version: { object: VERSION_SHAPE } },
+  'pipeline-edit':         { kind: { oneOf: ['pipeline-edit'] }, draft: { nullable: { object: DRAFT_SHAPE } } } as const satisfies ShapeOf<DraftResult>,
+  'pipeline-edit-check':   { kind: { oneOf: ['pipeline-edit-check'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
+  'pipeline-discard':      { kind: { oneOf: ['pipeline-discard'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
+  'pipeline-dialog-leave': { kind: { oneOf: ['pipeline-dialog-leave'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
+  'pipeline-dialog-drop':  { kind: { oneOf: ['pipeline-dialog-drop'] }, draft: { nullable: { object: DRAFT_SHAPE } } },
+  'pipeline-update':       { kind: { oneOf: ['pipeline-update'] }, version: { optional: { object: VERSION_SHAPE } }, draft: { optional: { object: DRAFT_SHAPE } } },
+  'pipeline-rollback':     { kind: { oneOf: ['pipeline-rollback'] }, version: { object: VERSION_SHAPE } } as const satisfies ShapeOf<VersionResult>,
 } as const satisfies Record<PipelineRecordCommandResultDocument['kind'], DocumentShape>;
