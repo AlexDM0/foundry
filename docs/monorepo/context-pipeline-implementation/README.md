@@ -803,7 +803,14 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
 
 The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-stage-9.md).
 
-- 9.B Forge's documents and the run's: open.
+- 9.B Forge's documents and the run's: built on its branch. The glossary (the ticket and its state, the constitution
+  at `forge/constitution.md`, instructions under `<data>/agents/` and `forge/agents/`, gate steps and the retired checks
+  line, the job kinds, states and outcomes, the turn bound, hooks, the script hook's risks, the bring-up, the setup's
+  five steps), `getting-started.md`, `running-a-board.md`, `runbook.md`, `ticket-lifecycle.md` with `happy-path` and
+  `ways-back` redrawn (`ways-back.svg` new), the compounding research, `.claude/rules/skills.md`; `context-pipeline.md`
+  sections 1 and 3 to 11 rewritten against section 2, `hephaestus-talos.md` corrected, and `design.md`, `migration.md`,
+  `entities-move.md`, the entities strategy and `concept.html` marked as background. Lines to 9.C
+  (`lines/9-B-to-9-C.md`) and unowned (`lines/9-B-unowned.md`); readings in `run-readings.md`, "9.B".
 - 9.F Gaia's documents: open.
 - 9.G Gaia: the old pipeline view and its documents removed: open.
 - 9.H Forge: the agents of any file, and the moves by hand: open.

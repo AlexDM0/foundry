@@ -3690,3 +3690,20 @@ here: the package, the question, the options, the reading built, and why.
 - **A log record of a held or discarded proposal (the cut, 9.A).** Options: log `pipeline-draft-proposal-held` and
   `-discarded`; log nothing. Built: nothing. Why: the log records what changed the draft, and a held or discarded
   proposal changed nothing.
+
+## 9.B
+
+- **Forge's operations documents on Gaia's pipeline screens.** Options: describe every control of the new pipeline
+  page and the setup in `operations/running-a-board.md`, as it described the old flow; describe what a person does and
+  sees in outline and send the reader to Gaia's specification. Built: the outline, with
+  `apps/gaia/docs/design/pipeline.md` named for the screens, their controls and refusals. Why: one reference per fact
+  (conventions section 14); the specification is the one place the screens are written down, and 9.D and 9.P still
+  move it, so a second copy here would drift at once.
+- **Sections 1 and 3 to 11 of `context-pipeline.md`.** Options: correct the listed sentences one by one; rewrite the
+  sections as a summary of section 2 as built. Built: the rewrite, keeping each section's place and the risks' numbers.
+  Why: the handoff's list is "not exhaustive" and section 2 wins over any line of them; a summary that cites the
+  decisions it rests on is true by construction, where a patched text keeps the shape of the design before decision 48.
+- **`hephaestus-talos.md`.** Options: rewrite its "today"s; say once in its opening that they speak of `ddeb7707`, and
+  correct in place each decision and paragraph the context pipeline changed. Built: the second. Why: the document is
+  the record of the rework's design, and the cut names its opening, decisions 29, 36 and 37 and the storage paragraph,
+  with the handoff's further points (22, 44, 48, 3.1, 3.5, section 4).

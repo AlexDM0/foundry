@@ -1,5 +1,10 @@
 # Entities: one forge for a monorepo
 
+> **Background.** This strategy is kept as background. The entities it designs, which forge built as its second
+> iteration, are taken out of forge until a later round (decision 139 of
+> [`context-pipeline.md`](../../context-pipeline.md)): a board has one pipeline, and a tracker in a folder is no entity
+> and keeps working, with its `forge/` at the tracker's own folder.
+
 > **Question:** How does one forge at the root of a monorepo give every app and package its own constitution,
 > pipeline and agents, with one intake and one board?  
 > **Time:** 35 minutes.  
