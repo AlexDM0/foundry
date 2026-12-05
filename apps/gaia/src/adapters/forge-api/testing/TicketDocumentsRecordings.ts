@@ -11,11 +11,10 @@ import { recordedHephaestusFetch, recordedTicketDocumentsAnswersOf, type TicketD
 /** The tracker id the recording's scratch forge was drawn with, as the registry names it. */
 export const RECORDED_BOOKSHOP_TRACKER_ID = 'example-bookshop-3e9a';
 
-/** The draft whose spec was saved, and so has documents; the draft that has none; and a reference that names no ticket. */
+/** The draft whose spec was saved, and so has documents; and the draft that has none. */
 export const RECORDED_TICKET_IDS = {
   withDocuments:    '001',
   withoutDocuments: '002',
-  unknown:          '999',
 } as const;
 
 const EXAMPLE_ACCESS: HephaestusAccess = { hephaestusUrl: 'http://127.0.0.1:47100', bearerToken: 'example-token-0123456789abcdef' };
