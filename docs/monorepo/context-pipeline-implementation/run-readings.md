@@ -3496,3 +3496,7 @@ here: the package, the question, the options, the reading built, and why.
   without the vendor's name ("Install the agent's program to continue"). Why: forge serves the current step's hold; going back to a
   finished step shows the hold of the step the walk stands at, which may be a billing hold, and no Gaia file outside the allowlist names
   a vendor.
+- **Edit mode's hook editing, `views/pipeline/hooks/` (8.F review).** Options: hand "Write" from an unsaved "Add a hook" to the folder's
+  owner as a line; take the folder. Built: 8.F takes `hooks/HookEditing.tsx` and `hooks/HookInstructions.dom.tsx`. Why: no package of
+  stage 8 names `hooks/` (6.F's in stage 6), the cut gives 8.F that "Write" and edit mode's dialogs, and the dialog's leaving and
+  reopening live there; no other branch of the stage changes the folder.

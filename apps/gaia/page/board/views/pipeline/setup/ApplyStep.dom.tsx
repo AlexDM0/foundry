@@ -92,6 +92,16 @@ describe('the Apply step', () => {
     }]);
   });
 
+  test('"Back" opens the Pipeline step, and a refused "Back" says forge\'s sentence', async () => {
+    const controls = await renderApplyStep(setupAtApply());
+    controls.answerNextWith({ verdict: 'refused', refusal: 'The setup has ended.' });
+    await clickSettled(within(footer()).getByRole('button', { name: 'Back' }));
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'pipeline', move: 'open',
+    }]);
+    expect(within(footer()).getByText('The setup has ended.')).toBeDefined();
+  });
+
   test('"Apply pipeline" sends the setup\'s Apply at its draft revision', async () => {
     const controls = await renderApplyStep(setupAtApply());
     await clickSettled(within(footer()).getByRole('button', { name: 'Apply pipeline' }));

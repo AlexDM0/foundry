@@ -106,7 +106,12 @@ export function ApplyStep({ setup, ticketCount }: ApplyStepProps) {
           )}
         <ActionBar
           label="The setup's step"
-          start={<Button label="Back" disabled={isApplying || !back.enabled} busy={back.isSending} onPress={() => void back.send()} />}
+          start={(
+            <>
+              <Button label="Back" disabled={isApplying || !back.enabled} busy={back.isSending} onPress={() => void back.send()} />
+              {back.refusal === null ? null : <span className="board-pipeline-edit-failure" role="status">{back.refusal}</span>}
+            </>
+          )}
           end={isApplying
             ? <Button label="Applying" leading={<BusyIndicator shape="spinner" accessibleName="Applying" />} emphasis="primary" busy />
             : (

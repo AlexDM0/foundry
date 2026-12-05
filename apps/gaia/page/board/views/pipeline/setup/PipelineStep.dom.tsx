@@ -174,6 +174,20 @@ describe('the Pipeline step', () => {
     ]);
   });
 
+  test('a change refused where no dialog draws it says forge\'s sentence in the footer', async () => {
+    const controls = await renderPipelineStep(boardAtThePipelineStep());
+    controls.answerNextWith({ verdict: 'refused', refusal: 'The draft moved on to revision 8.' });
+    await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
+    expect(within(footer()).getByText('Not changed: The draft moved on to revision 8.')).toBeDefined();
+  });
+
+  test('offers no side panel while the agent has not proposed a pipeline yet', async () => {
+    const board = boardAtThePipelineStep({ continueHold: { kind: 'agent-proposing' } }, []);
+    await renderPipelineStep(withPipelineFacts(board, { record: { ...board.pipeline.record, draft: { readingVerdict: 'absent' } } }));
+    expect(screen.getByText('The agent is still proposing', { selector: 'p' })).toBeDefined();
+    for (const name of ['Artifacts', 'Board artifacts', 'Gates']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   test('says the agent is still proposing while it is', async () => {
     await renderPipelineStep(boardAtThePipelineStep({ continueHold: { kind: 'agent-proposing' } }, []));
     expect(within(footer()).getByText('The agent is still proposing')).toBeDefined();

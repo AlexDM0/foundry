@@ -25,6 +25,7 @@ import type { PipelineViewFacts }                                 from '../Pipel
 import { AgentSessionModel }                                      from '../agent-panel/AgentSessionModel.ts';
 import { PipelineAgentPanel }                                     from '../agent-panel/PipelineAgentPanel.tsx';
 import { type ShownDraftReading, useDraftEditing, useShownDraft } from '../edit/DraftEditing.tsx';
+import { EditModeModel }                                          from '../edit/EditModeModel.ts';
 import { PipelineSidePanelButtons, usePipelineSidePanels }        from '../panels/PipelineSidePanels.tsx';
 import {
   ABOUT_THE_PIPELINE,
@@ -60,14 +61,16 @@ interface StepLayoutProps {
   readonly aside:        ReactNode;
   readonly statusLine:   ReactNode;
   readonly draftIsSaved: boolean;
+  /** "Not changed: " with forge's sentence of an edit refused where no dialog or row draws it; `null` for none. */
+  readonly editFailure:  string | null;
 }
 
-function StepFooter({ setup, draftIsSaved }: Pick<StepLayoutProps, 'setup' | 'draftIsSaved'>) {
+function StepFooter({ setup, draftIsSaved, editFailure }: Pick<StepLayoutProps, 'setup' | 'draftIsSaved' | 'editFailure'>) {
   const { setupId } = setup.record;
   const back = useControlCommand(PipelineStepModel.openStepCommandOf(setupId, 'constitution'));
   const holdText = PipelineStepModel.holdTextOf(setup.continueHold);
   const proceed = useControlCommand(holdText === null ? PipelineStepModel.continueCommandOf(setupId) : null);
-  const refusal = proceed.refusal ?? back.refusal;
+  const refusal = proceed.refusal ?? back.refusal ?? editFailure;
   return (
     <ActionBar
       label="The setup's step"
@@ -95,7 +98,7 @@ function StepFooter({ setup, draftIsSaved }: Pick<StepLayoutProps, 'setup' | 'dr
 }
 
 function StepLayout({
-  setup, panelButtons, main, aside, statusLine, draftIsSaved
+  setup, panelButtons, main, aside, statusLine, draftIsSaved, editFailure
 }: StepLayoutProps) {
   return (
     <div className="board-pipeline-view" data-setup-step="pipeline">
@@ -109,7 +112,7 @@ function StepLayout({
         {main}
       </div>
       <div className="board-pipeline-view-footer">
-        <StepFooter setup={setup} draftIsSaved={draftIsSaved} />
+        <StepFooter setup={setup} draftIsSaved={draftIsSaved} editFailure={editFailure} />
         {statusLine}
       </div>
       {aside}
@@ -188,6 +191,7 @@ function ProposedPipeline(props: ProposedPipelineProps) {
       aside={<>{agentColumn}{editing.overlays}</>}
       statusLine={editing.statusLine}
       draftIsSaved
+      editFailure={EditModeModel.footerFailureOf('edit', editing.refusalIsInPlace ? null : editing.edits.refusal, null)}
     />
   );
 }
@@ -203,11 +207,12 @@ function WaitingForTheDraft(props: PipelineStepProps & { readonly shownDraft: Sh
   return (
     <StepLayout
       setup={setup}
-      panelButtons={<PipelineSidePanelButtons panels={panels} />}
+      panelButtons={<PipelineSidePanelButtons panels={panels} disabled />}
       main={<p className="board-pipeline-edit-notice" role="status">{line}</p>}
       aside={agentPanel?.({ showSubject: () => undefined, focusedQuestionId: null }) ?? <DefaultAgentPanel {...props} />}
       statusLine={null}
       draftIsSaved={false}
+      editFailure={null}
     />
   );
 }
