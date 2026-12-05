@@ -245,10 +245,12 @@ function stateOf(reading: ArtifactBarReading): ArtifactStateModel {
   return { kind: 'text', text: savedAt === null ? 'Saved' : `Saved ${TimeUtil.clockOf(new Date(savedAt))}` };
 }
 
-/** The command that signs the file off at its head: the spec's and the plan's approval; any other file is signed off on its approval's page. */
-function signOffCommandOf(artifact: EditedArtifact, head: EditedVersion): BoardCommandDocument | null {
+/** The command that signs the file off at its head: the spec's and the plan's approval, and any other file's sign-off at its approval. */
+function signOffCommandOf(artifact: EditedArtifact, head: EditedVersion): BoardCommandDocument {
   const { place } = artifact;
-  return place.document === null ? null : TicketDocumentCommands.approveOf({ ticketId: place.ticketId, document: place.document }, head.number);
+  return place.document === null
+    ? TicketDocumentCommands.signOffOf(place, head.version)
+    : TicketDocumentCommands.approveOf({ ticketId: place.ticketId, document: place.document }, head.number);
 }
 
 function lockReasonOf(reading: ArtifactBarReading): string | null {
@@ -263,7 +265,6 @@ function signOffOf(reading: ArtifactBarReading): SignOffActionModel | null {
   const { head } = artifact;
   if (artifact.readOnly || head === null || artifact.signingApproval === null || signedOffAtHead(artifact)) return null;
   const command = signOffCommandOf(artifact, head);
-  if (command === null) return null;
   const lockReason = lockReasonOf(reading);
   return {
     label:             `Sign off ${artifact.place.fileName}`,
@@ -281,7 +282,7 @@ function barOf(reading: ArtifactBarReading): ArtifactBarModel {
     versionDigits:      head === null ? null : versionDigitsOf(head.version),
     state:              stateOf(reading),
     changesSinceDigits: signedOff === null || signedOffAtHead(artifact) ? null : versionDigitsOf(signedOff.version),
-    commentCount:       artifact.session.messages.filter((message) => message.commentNumber !== null).length,
+    commentCount:       artifact.readOnly ? 0 : artifact.session.messages.filter((message) => message.commentNumber !== null).length,
     signOff:            signOffOf(reading),
   };
 }

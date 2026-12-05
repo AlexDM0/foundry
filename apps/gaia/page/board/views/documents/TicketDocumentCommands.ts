@@ -1,6 +1,6 @@
 /**
  * The commands User's moves on a ticket's markdown artifact send, each under the forge's kind name with the board command version: the
- * edit session's by the file's name, the approval of the spec or the plan by the document.
+ * edit session's and the sign-off of any other file by the file's name, the approval of the spec or the plan by the document.
  */
 import { PAGE_CONTRACT_VERSIONS }                          from '../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument }                       from '../../../@types/board/BoardCommandDocument.ts';
@@ -62,6 +62,13 @@ function approveOf({ ticketId, document }: { readonly ticketId: string; readonly
   };
 }
 
+/** Signs the file off at the approval the ticket waits at, at the version User saw. */
+function signOffOf({ ticketId, fileName }: DocumentPlace, version: string): BoardCommandDocument {
+  return {
+    ...VERSION, kind: 'ticket-sign-off', ticketId, signOffs: [{ file: fileName, version }],
+  };
+}
+
 function turnStopOf({ ticketId, fileName }: DocumentPlace): BoardCommandDocument {
   return {
     ...VERSION, kind: 'artifact-session-turn-stop', ticketId, fileName
@@ -90,6 +97,7 @@ export const TicketDocumentCommands = Object.freeze({
   discardOf,
   modeOf,
   approveOf,
+  signOffOf,
   turnStopOf,
   compactOf,
   clearOf,

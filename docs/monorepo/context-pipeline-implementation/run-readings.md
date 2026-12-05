@@ -2279,9 +2279,10 @@ here: the package, the question, the options, the reading built, and why.
   to (`artifactEditorRouteOf`, the route's `file`). Why: every link to a ticket's spec or plan keeps working.
 - **The sign-off in the editor.** Built: "Sign off <file>" only where an approval that is on lists the file in "You must
   sign off" and the file is at its step and not signed off at its head; for the spec and the plan it sends
-  `ticket-document-approve` at the head's number; any other file has none here yet. Locked while an edit is unsaved, while an
-  agent's edit waits ("Apply or discard the agent's edit first") and while its questions are open. Why: the sign-off kinds of
-  any file are 5.L's, and 5.M wires them (`lines/5-K-to-5-M.md`).
+  `ticket-document-approve` at the head's number, for any other file 5.L's `ticket-sign-off` at the head's version. Locked while an
+  edit is unsaved, while an agent's edit waits ("Apply or discard the agent's edit first") and while its questions are open. Why:
+  ED3 draws the primary, and 5.L's sign-off came in with the merge of the run's branch; the spec and the plan keep the approve
+  forge 7.1 still takes until 5.M moves the ticket's page to `ticket-sign-off` (`lines/5-K-to-5-M.md`).
 - **Where the changes show.** Built: in Preview, each change after the lines it touched; the toggle starts pressed where the
   file's approval shows "What changed since signed off"; the notice names the step or hook that made the head ("Test criteria
   ran again · +2, ~1"), else "Changed since you signed off". Code and Split show the file as it is. Why: Code is the source to

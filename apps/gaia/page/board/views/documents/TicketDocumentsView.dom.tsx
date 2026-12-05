@@ -207,6 +207,7 @@ describe('the editor of the spec', () => {
     await settled();
     expect(screen.getByText('Read only')).toBeTruthy();
     expect([screen.queryByRole('button', { name: /^Sign off/u }), screen.queryByRole('complementary', { name: 'Spec agent' })]).toEqual([null, null]);
+    expect(screen.queryByRole('button', { name: /^Comments/u })).toBeNull();
     expect(document.querySelectorAll('.board-document-chip')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Code' }));
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' }).readOnly).toBe(true);
@@ -345,12 +346,21 @@ describe('a hook\'s file changed since it was signed off', () => {
     expect(screen.getByText('Test criteria ran again · +2, ~1')).toBeTruthy();
   });
 
-  test('its agent is the editing agent, with neither Compact nor Clear, and the sign-off is not offered here', async () => {
+  test('Sign off signs the file off at its approval, at the version it shows', async () => {
+    const { controls } = renderDocuments(TEST_CRITERIA_STATES.changed, { route });
+    await settled();
+    await clickSettled(screen.getByRole('button', { name: 'Sign off test-criteria.md' }));
+    expect<unknown[]>(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'test-criteria.md', version: '7d02'.padEnd(64, '0') }]
+    }]);
+  });
+
+  test('its agent is the editing agent, with neither Compact nor Clear, and the sign-off waits while the agent\'s edit does', async () => {
     renderDocuments(TEST_CRITERIA_STATES.proposalReady, { route });
     await settled();
     expect(screen.getByRole('complementary', { name: 'Editing agent' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Compact the conversation' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Sign off/u })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign off test-criteria.md. Apply or discard the agent\'s edit first' }).disabled).toBe(true);
     expect(screen.getByText('1 edit proposed')).toBeTruthy();
   });
 });

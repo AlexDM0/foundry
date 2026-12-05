@@ -58,7 +58,9 @@ describe('the edited file', () => {
   test('a file past its step opens read only', () => {
     const { artifact } = editedFileOf(DOCUMENT_STATES.specPastItsStep);
     expect(artifact.readOnly).toBe(true);
-    expect(ArtifactEditorModel.barOf({ artifact, editing: false })).toMatchObject({ state: { kind: 'read-only' }, signOff: null, changesSinceDigits: null });
+    expect(ArtifactEditorModel.barOf({ artifact, editing: false })).toMatchObject({
+      state: { kind: 'read-only' }, signOff: null, changesSinceDigits: null, commentCount: 0
+    });
   });
 });
 
@@ -90,9 +92,10 @@ describe('the bar', () => {
     expect(ArtifactEditorModel.barOf({ artifact, editing: false }).signOff).toBeNull();
   });
 
-  test('a hook\'s file changed since its sign-off offers the changes since the version signed off', () => {
+  test('a hook\'s file changed since its sign-off offers the changes since the version signed off, and its sign-off', () => {
     const { artifact } = editedFileOf(TEST_CRITERIA_STATES.changed);
-    expect(ArtifactEditorModel.barOf({ artifact, editing: false })).toMatchObject({ versionDigits: '7d02', changesSinceDigits: '51ab' });
+    const bar = ArtifactEditorModel.barOf({ artifact, editing: false });
+    expect([bar.versionDigits, bar.changesSinceDigits, bar.signOff?.label]).toEqual(['7d02', '51ab', 'Sign off test-criteria.md']);
     expect(ArtifactEditorModel.changesShownAtFirstOf(artifact)).toBe(true);
   });
 });

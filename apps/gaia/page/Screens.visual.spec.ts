@@ -561,8 +561,14 @@ const TICKET_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>>
     '✓ E8',
     'Waiting on your 1 answer · reads v4',
   ],
-  ED3: ['test-criteria.md', '7d02', 'Changes since 51ab', 'Test criteria ran again · +2, ~1', 'Editing agent', 'C1'],
-  ED7: ['Changes since 51ab', 'Editing agent proposes · line 3 only', '1 edit proposed', 'Waiting on you · 1 edit to review'],
+  ED3: ['test-criteria.md', '7d02', 'Changes since 51ab', 'Test criteria ran again · +2, ~1', 'Editing agent', 'C1', 'Sign off test-criteria.md'],
+  ED7: [
+    'Changes since 51ab',
+    'Editing agent proposes · line 3 only',
+    '1 edit proposed',
+    'Waiting on you · 1 edit to review',
+    'Apply or discard the agent\'s edit first',
+  ],
 };
 
 describe('the ticket document screens', () => {

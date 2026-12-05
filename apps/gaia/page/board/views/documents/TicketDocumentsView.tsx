@@ -253,6 +253,7 @@ export function TicketDocumentsPage({
   const changes = useMemo(() => (
     signedOffText === null || bar.changesSinceDigits === null ? [] : LineChangesUtil.changesOf(signedOffText, markdown)
   ), [signedOffText, bar.changesSinceDigits, markdown]);
+  // A text of the version signed off that could not be read offers no toggle, which would show nothing.
   const showsChanges = changesShown && bar.changesSinceDigits !== null && signedOffText !== null;
   const chat = useMemo(() => DocumentChatModel.documentChatOf(artifact, transcript, questions), [artifact, transcript, questions]);
   const expandedQuestionId = questions.open.some((question) => question.decisionId === chosenQuestionId)
@@ -359,7 +360,7 @@ export function TicketDocumentsPage({
       <ArtifactBar
         project={project}
         ticket={ticket}
-        bar={bar}
+        bar={signedOffText === null ? { ...bar, changesSinceDigits: null } : bar}
         view={view}
         onView={changeView}
         changesShown={showsChanges}
