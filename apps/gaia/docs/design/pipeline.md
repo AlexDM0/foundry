@@ -1509,8 +1509,9 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   draws them.
 - **The approval of the code shows no "Open the diff":** the board serves the change's commits and files with their counts, which the
   code's row lists, but no diff to read; the person reads the change with their own tools on the ticket's branch (decision 128).
-- **Being brought up to date names the agent at work and "Then the review gates run again.",** not each review gate with "Waiting":
-  the board serves the bring-up's job, not the gates it is running.
+- **Being brought up to date names the agent at work and the gates that run again after it,** not each gate with "Waiting": the board
+  serves the bring-up's job, not the gates it is running. Where the Review phase is off the Builder brings the branch up to date and the
+  build's gates run again; where that phase places no gate, none run, and the screen names none (decisions 129 and 163).
 - **Approving with a fact to confirm opens one question under the field,** naming each fact (the uncommitted paths in forge's worktree of
   the ticket, a commit that does not descend from where the review started), with "Approve anyway" and "Cancel"; "Approve the code"
   itself is never disabled. A fact forge names that the board did not show yet opens the same question.

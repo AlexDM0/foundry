@@ -5,11 +5,12 @@
  */
 import { useContext, useState } from 'react';
 
-import { PAGE_CONTRACT_VERSIONS }    from '../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument } from '../../../@types/board/BoardCommandDocument.ts';
-import { Button, Tag, Text }         from '../../../lib/design-system/DesignSystemInterface.ts';
-import { CommandButton }             from '../../shared/commands/CommandButton.tsx';
-import { useControlCommandSequence } from '../../shared/commands/ControlCommandSender.ts';
+import { PAGE_CONTRACT_VERSIONS }        from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }     from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardCodeApprovalConfirm } from '../../../@types/board/BoardVocabulary.ts';
+import { Button, Tag, Text }             from '../../../lib/design-system/DesignSystemInterface.ts';
+import { CommandButton }                 from '../../shared/commands/CommandButton.tsx';
+import { useControlCommandSequence }     from '../../shared/commands/ControlCommandSender.ts';
 import {
   CodeApprovalModel,
   type AbandonedBringUpModel,
@@ -154,7 +155,7 @@ function BeforeTheReview({ ticketId, block }: { readonly ticketId: string; reado
             {block.offersBringUp ? <CommandButton label="Bring up to date first" command={bringUpCommandOf(ticketId)} /> : null}
             {block.offersAsItIs ? <CommandButton label="Review it as it is" command={{ boardCommandVersion: COMMAND_VERSION, kind: 'code-review-as-it-is', ticketId }} /> : null}
           </div>
-          {block.offersBringUp ? <Text muted>The Reviewer merges main into this branch and the review gates run again. Your review starts after that.</Text> : null}
+          {block.offersBringUp ? <Text muted>{block.bringUpLine}</Text> : null}
         </div>
       );
     case 'bringing-up':
@@ -162,7 +163,7 @@ function BeforeTheReview({ ticketId, block }: { readonly ticketId: string; reado
         <div className="board-code-block" role="group" aria-label="Being brought up to date">
           <Text bold>Your review starts when the branch is up to date.</Text>
           <span className="board-code-working"><Words parts={block.workLine} /></span>
-          <Text muted>Then the review gates run again.</Text>
+          {block.gatesLine === null ? null : <Text muted>{block.gatesLine}</Text>}
         </div>
       );
     default:
@@ -201,11 +202,20 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
   const painted = useContext(PaintedTicketArtifactsContext);
   const [notes, setNotes] = useState(painted.codeApprovalNotes ?? '');
   const [confirmFacts, setConfirmFacts] = useState<readonly CodeApprovalConfirmFact[] | null>(null);
-  const sequence = useControlCommandSequence({ onApplied: () => setNotes('') });
+  // Forge's refusal names only the facts still unconfirmed, so a later answer keeps the facts User confirmed before it.
+  const [confirmedSoFar, setConfirmedSoFar] = useState<readonly BoardCodeApprovalConfirm[]>([]);
+  const sequence = useControlCommandSequence({
+    onApplied: () => {
+      setNotes('');
+      setConfirmedSoFar([]);
+    },
+  });
   const approve = async (confirmed: readonly CodeApprovalConfirmFact[]): Promise<void> => {
+    const allConfirmed = [...new Set([...confirmedSoFar, ...confirmed.map((fact) => fact.confirm)])];
     setConfirmFacts(null);
+    setConfirmedSoFar(allConfirmed);
     await sequence.sendCommands([{
-      boardCommandVersion: COMMAND_VERSION, kind: 'code-approve', ticketId, notes, confirmed: confirmed.map((fact) => fact.confirm),
+      boardCommandVersion: COMMAND_VERSION, kind: 'code-approve', ticketId, notes, confirmed: allConfirmed,
     }]);
   };
   const press = (): void => {
@@ -231,6 +241,7 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
             emphasis="ghost"
             onPress={() => {
               setConfirmFacts(null);
+              setConfirmedSoFar([]);
               setRefusalIsAnswered(sequence.forgeRefusal);
             }}
           />

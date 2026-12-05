@@ -93,6 +93,15 @@ describe('a ticket at Approve the code, before its review', () => {
     ]);
   });
 
+  test('forge\'s refusal of "Bring up to date first" shows beside it, and nothing else is sent', async () => {
+    const controls = await renderCodeApproval('behind');
+    const refusal = 'The branch of #142 was not brought up to date: forge\'s worktree of it holds uncommitted changes. Nothing was written.';
+    controls.answerWith({ verdict: 'refused', refusal, forgeRefusal: { code: 'code-bring-up-with-uncommitted-changes', fields: { paths: ['README.md'] } }, });
+    await clickSettled(button('Bring up to date first'));
+    expect(within(screen.getByRole('group', { name: 'How the review begins' })).getByRole('status').textContent).toBe(refusal);
+    expect(controls.sent).toEqual([{ boardCommandVersion: COMMAND_VERSION, kind: 'code-bring-up', ticketId: ARTIFACTS_TICKET_ID }]);
+  });
+
   test('a branch being brought up to date names the agent at work, shows only the build\'s gates and no approval bar', async () => {
     await renderCodeApproval('bringing-up');
     expect(screen.getByRole('status').textContent).toBe('Being brought up to date');
@@ -172,6 +181,31 @@ describe('a ticket at Approve the code, in its review', () => {
     expect(screen.getByRole('group', { name: 'Confirm the approval' }).textContent).toContain('README.md');
     await clickSettled(button('Approve anyway'));
     expect(controls.sent).toEqual([approveCommandOf('', []), approveCommandOf('', ['uncommitted-changes'])]);
+  });
+
+  test('a second fact forge names after the first is confirmed sends both confirmed, never only the newer', async () => {
+    const controls = await renderCodeApproval('notes-written');
+    const refusalNaming = (uncommittedPaths: readonly string[], reviewStart: string | null) => ({
+      verdict:      'refused' as const,
+      refusal:      NEEDS_A_CONFIRM_REFUSAL,
+      forgeRefusal: {
+        code:   'code-approval-needs-a-confirm',
+        fields: {
+          ticketId: ARTIFACTS_TICKET_ID, uncommittedPaths, worktree: '/example/worktree', reviewStart, commit: CODE_APPROVAL_COMMITS.built
+        }
+      },
+    });
+    controls.answerWith(refusalNaming(['README.md'], null));
+    await clickSettled(button('Approve the code'));
+    controls.answerWith(refusalNaming([], CODE_APPROVAL_COMMITS.gated));
+    await clickSettled(button('Approve anyway'));
+    expect(screen.getByRole('group', { name: 'Confirm the approval' }).textContent).toContain('where the review started.');
+    await clickSettled(button('Approve anyway'));
+    expect(controls.sent).toEqual([
+      approveCommandOf('', []),
+      approveCommandOf('', ['uncommitted-changes']),
+      approveCommandOf('', ['uncommitted-changes', 'not-descending-from-the-review-start']),
+    ]);
   });
 
   test('an abandoned bring-up says why, where the branch went back to, and the paths it dropped', async () => {

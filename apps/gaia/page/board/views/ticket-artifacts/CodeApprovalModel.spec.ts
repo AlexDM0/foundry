@@ -5,18 +5,19 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import {
   codeApprovalArtifactsOf,
   codeApprovalTicketOf,
   BRING_UP_JOB,
   type CodeApprovalFixtureName
 } from '../../testing/CodeApprovalFixture.ts';
-import { pipelineBoardStateOf, pipelineViewServicesOf }  from '../../testing/PipelineFixture.ts';
-import { TimeUtil }                                      from '../../utils/TimeUtil.ts';
-import { CodeApprovalModel, type CodeApprovalPageModel } from './CodeApprovalModel.ts';
-import type { ApprovalWordPart }                         from './TicketApprovalModel.ts';
+import { exampleRecordDefinition, pipelineBoardStateOf, pipelineViewServicesOf } from '../../testing/PipelineFixture.ts';
+import { TimeUtil }                                                              from '../../utils/TimeUtil.ts';
+import { CodeApprovalModel, type CodeApprovalPageModel }                         from './CodeApprovalModel.ts';
+import type { ApprovalWordPart }                                                 from './TicketApprovalModel.ts';
 
-function pageOf(name: CodeApprovalFixtureName): CodeApprovalPageModel {
+function pageOf(name: CodeApprovalFixtureName, definition: BoardPipelineRecordDefinitionDocument | null = null): CodeApprovalPageModel {
   const ticket = codeApprovalTicketOf(name);
   if (ticket.codeApproval === undefined) throw new Error('The fixture ticket waits at Approve the code.');
   const { listing } = codeApprovalArtifactsOf(name);
@@ -25,7 +26,7 @@ function pageOf(name: CodeApprovalFixtureName): CodeApprovalPageModel {
     slices:        TimeUtil.timestampSlicesOf(pipelineBoardStateOf('view-mode-with-draft')),
     ticketId:      ticket.id,
     artifacts:     listing.verdict === 'listed' ? listing.artifacts : [],
-    definition:    null,
+    definition,
     hookPoint:     null,
     shownVersions: {},
     approval:      ticket.approval ?? null,
@@ -48,6 +49,28 @@ describe('the approval of the code', () => {
     const { block } = pageOf('behind');
     expect(block?.kind === 'choosing' ? [wordsOf(block.behindLine), block.offersBringUp, block.offersAsItIs] : null).toEqual([
       'This branch is 3 commits behind main.', true, true,
+    ]);
+  });
+
+  test('names the gates a bring-up runs again: the review\'s, the build\'s where the Review phase is off, and none where none are placed', () => {
+    const reviewOff = exampleRecordDefinition({ reviewPhase: { ...exampleRecordDefinition().reviewPhase, enabled: false } });
+    const noReviewGates = exampleRecordDefinition({ reviewPhase: { ...exampleRecordDefinition().reviewPhase, reviewGates: { name: 'Review gates', placedGateIds: [] } } });
+    const bringUpLineOf = (definition: BoardPipelineRecordDefinitionDocument) => {
+      const { block } = pageOf('behind', definition);
+      return block?.kind === 'choosing' ? block.bringUpLine : null;
+    };
+    expect([bringUpLineOf(exampleRecordDefinition()), bringUpLineOf(reviewOff), bringUpLineOf(noReviewGates)]).toEqual([
+      'The Reviewer merges main into this branch and the review gates run again. Your review starts after that.',
+      'The Builder merges main into this branch and the build gates run again. Your review starts after that.',
+      'The Reviewer merges main into this branch. Your review starts after that.',
+    ]);
+    const bringingUpOf = (definition: BoardPipelineRecordDefinitionDocument) => {
+      const page = pageOf('bringing-up', definition);
+      return [page.block?.kind === 'bringing-up' ? page.block.gatesLine : null, page.codeRow.gateLines.map(wordsOf)];
+    };
+    expect([bringingUpOf(exampleRecordDefinition()), bringingUpOf(reviewOff)]).toEqual([
+      ['Then the review gates run again.', ['Build gates passed']],
+      ['Then the build gates run again.', []],
     ]);
   });
 

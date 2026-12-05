@@ -100,7 +100,7 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
     readonly incidentId: string | null;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: BoardJobStopMode }
-  /** Sent only by views that predate the approval of the code: the server relays them as `code-approve` with no notes and `code-bring-up`. */
+  /** No view sends these two any more; the server still relays them as `code-approve` with no notes and `code-bring-up`. */
   | { readonly kind: 'merge-accept'; readonly ticketId: string }
   | { readonly kind: 'merge-update'; readonly ticketId: string }
   | { readonly kind: 'pipeline-agent-advise' }

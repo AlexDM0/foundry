@@ -141,7 +141,7 @@ export type BoardOfferedCommandKind =
   | 'job-fresh'
   | 'job-message'
   | 'job-stop'
-  /** No forge offers these two any more; the views that still name them read them as never offered. */
+  /** No forge offers these two any more, and no view names them; they leave with the contract's mirrored kinds. */
   | 'merge-accept'
   | 'merge-update'
   | 'pipeline-agent-advise'

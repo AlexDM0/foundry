@@ -19,3 +19,7 @@ Paths are from `apps/` unless they start at `packages/`.
 6. **`HookWaitFixture.ts`'s Staging smoke offers `ticket-hook-move-past` at its no**, where forge 7.2 offers `ticket-hook-red-accept`
    (`gaia/page/board/testing/HookWaitFixture.ts`, TK8-said-no). Specs plant the accept beside it; the fixture and TK8-said-no's words keep
    the move past. Proposed owner: 9.A.
+7. **The page's `merge-accept` and `merge-update` command kinds** (`gaia/page/@types/board/BoardCommandDocument.ts`, `BoardVocabulary.ts`'s
+   offered kinds): no view sends or names them, but the server's ingestion and its example documents (`gaia/src/adapters/page-api/`) still
+   take them and relay them as `code-approve` and `code-bring-up`. Retire them in the page's types and the server's ingestion together,
+   with the contract's mirrored kinds. Proposed owner: 9.A.

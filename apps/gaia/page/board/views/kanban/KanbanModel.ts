@@ -9,6 +9,7 @@ import type {
   BoardTicketDocument
 } from '../../../@types/board/BoardTicketDocuments.ts';
 import type {
+  BoardCodeApprovalStage,
   BoardDisplayState,
   BoardTicketPriority,
   BoardTicketSize,
@@ -57,10 +58,12 @@ const CODE_APPROVAL_GROUP: LeadingDesign = { title: 'Waiting for User\'s approva
 
 const LEADING_GROUP_DESIGN: Readonly<Record<KanbanLeadingGroup, LeadingDesign>> = { 'approve-the-code': CODE_APPROVAL_GROUP };
 
-/** A ticket at Approve the code before its approval: signed off or moved past by hand, it goes on by itself. */
+/** The stages of Approve the code that wait on User; an agent works on a branch brought up to date, and a signed off ticket goes on by itself. */
+const STAGES_WAITING_ON_USER: ReadonlySet<BoardCodeApprovalStage> = new Set<BoardCodeApprovalStage>(['choosing', 'bring-up-stalled', 'in-review']);
+
 function waitsForTheCodeApproval(ticket: Pick<BoardTicketDocument, 'codeApproval'>): boolean {
   const stage = ticket.codeApproval?.stage;
-  return stage !== undefined && stage !== 'signed-off' && stage !== 'moved-by-hand';
+  return stage !== undefined && STAGES_WAITING_ON_USER.has(stage);
 }
 
 /** A ticket still being written or waiting for User's ticket review: Tickets holds it, never the Kanban. */

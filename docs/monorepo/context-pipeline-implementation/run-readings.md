@@ -2376,3 +2376,13 @@ here: the package, the question, the options, the reading built, and why.
   ("Accept"), a line to the unowned. The setting's label reads "Reviews and approvals of the code".
 - **The page's types.** `movePastOffered`, `movesByHand` and `redsAccepted` are required, as the server maps them; `codeApproval` stays
   optional, present only at Approve the code.
+- **Who brings the branch up to date, and which gates run again** (review). Options: the drawn "The Reviewer" and "the review gates"
+  always; read from the applied definition. Built: the definition; with the Review phase on, the Reviewer and the review gates; with it
+  off, the Builder and the build gates; where that phase places no gate, no gates are named, and while the branch is brought up to date
+  only the gates before the phase that runs again stand on the code's row. Why: [129] and [163] name the build's gates where the Review
+  phase is off and none with no review gates; the board serves the placed gates, not a switch of its own.
+- **Confirms answered in steps** (review). Built: each confirm User gives is kept until the approval is applied or cancelled, so an answer
+  to forge's refusal sends every fact confirmed so far. Why: forge's refusal names only the facts still unconfirmed; sending only those
+  would be refused again for the earlier fact, without end.
+- **The Kanban's leading group while a branch is brought up to date** (review). Built: it leads only at the stages that wait on User:
+  before the review, a stall and the review. Why: during the bring-up an agent works and the ticket waits on no one.

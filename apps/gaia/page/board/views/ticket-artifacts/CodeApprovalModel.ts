@@ -3,8 +3,9 @@
  * stalled one, the code's row with its branch, gates, commits and files, an ask again with the agent's change, the approval bar with the
  * confirms approving asks, and the files and notes beside the code. Which move is open is the forge's, served in the approval's offers.
  */
-import type { BoardJobDocument }            from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardTicketApprovalDocument } from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardJobDocument }                      from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketApprovalDocument }           from '../../../@types/board/BoardTicketDocuments.ts';
 import type {
   BoardAbandonedBringUpDocument,
   BoardBringUpStallDocument,
@@ -96,8 +97,15 @@ export type CodeApprovalBlockModel =
     readonly behindLine:    readonly ApprovalWordPart[] | null;
     readonly offersBringUp: boolean;
     readonly offersAsItIs:  boolean;
+    /** "The Reviewer merges main into this branch and the review gates run again. Your review starts after that." */
+    readonly bringUpLine:   string;
   }
-  | { readonly kind: 'bringing-up'; readonly workLine: readonly ApprovalWordPart[] }
+  | {
+    readonly kind:      'bringing-up';
+    readonly workLine:  readonly ApprovalWordPart[];
+    /** "Then the review gates run again."; `null` where the bring-up runs no gates. */
+    readonly gatesLine: string | null;
+  }
   | {
     readonly kind:           'stalled';
     readonly title:          string;
@@ -166,6 +174,36 @@ const AGENT_NAMES_OF_ROLES: Readonly<Record<string, string>> = { 'builder': 'The
 
 const UNNAMED_AGENT = 'The agent';
 
+/** Who brings the branch up to date and which gates run again after: the Review phase's, or the build's where it is off. */
+interface BringUpPlan {
+  readonly agentName:  string;
+  readonly rerunPhase: BoardGatePhase | null;
+}
+
+function bringUpPlanOf(definition: BoardPipelineRecordDefinitionDocument | null): BringUpPlan {
+  if (definition === null) return { agentName: 'The Reviewer', rerunPhase: 'review' };
+  const { reviewPhase, buildPhase } = definition;
+  if (reviewPhase.enabled) return { agentName: 'The Reviewer', rerunPhase: reviewPhase.reviewGates.placedGateIds.length === 0 ? null : 'review' };
+  return { agentName: 'The Builder', rerunPhase: buildPhase.buildGates.placedGateIds.length === 0 ? null : 'build' };
+}
+
+function bringUpLineOf(plan: BringUpPlan, target: string): string {
+  const gates = plan.rerunPhase === null ? '' : ` and the ${GATE_PHASE_WORDS[plan.rerunPhase].toLowerCase()} gates run again`;
+  return `${plan.agentName} merges ${target} into this branch${gates}. Your review starts after that.`;
+}
+
+/** The gates that still stand while the branch is brought up to date: those before the phase that runs again. */
+function gatesStandingDuringBringUpOf(plan: BringUpPlan, gates: BoardCodeGatesDocument): BoardCodeGatesDocument {
+  switch (plan.rerunPhase) {
+    case 'review':
+      return { greenPhase: 'build', greenIsCurrent: null };
+    case null:
+      return gates;
+    default:
+      return { greenPhase: null, greenIsCurrent: null };
+  }
+}
+
 function text(value: string): ApprovalWordPart {
   return { kind: 'text', text: value };
 }
@@ -221,15 +259,24 @@ function stallBodyOf(stall: BoardBringUpStallDocument | null, agentName: string)
   return `${agentName} of ${stall.jobId} ended ${stall.outcome.replaceAll('-', ' ')}${cause}, so the review has not started.`;
 }
 
-function blockOf(codeApproval: BoardTicketCodeApprovalDocument, jobs: readonly BoardJobDocument[]): CodeApprovalBlockModel | null {
+function blockOf(codeApproval: BoardTicketCodeApprovalDocument, jobs: readonly BoardJobDocument[], plan: BringUpPlan): CodeApprovalBlockModel | null {
   const { stage, offers, summary } = codeApproval;
+  const target = summary?.target ?? 'main';
   switch (stage) {
     case 'choosing':
       return {
-        kind: 'choosing', behindLine: behindLineOf(summary), offersBringUp: offers.includes('code-bring-up'), offersAsItIs: offers.includes('code-review-as-it-is'),
+        kind:          'choosing',
+        behindLine:    behindLineOf(summary),
+        offersBringUp: offers.includes('code-bring-up'),
+        offersAsItIs:  offers.includes('code-review-as-it-is'),
+        bringUpLine:   bringUpLineOf(plan, target),
       };
     case 'bringing-up':
-      return { kind: 'bringing-up', workLine: [text(`${agentNameOf(codeApproval.bringUpJobId, jobs)} is merging `), mono(summary?.target ?? 'main')] };
+      return {
+        kind:      'bringing-up',
+        workLine:  [text(`${agentNameOf(codeApproval.bringUpJobId, jobs)} is merging `), mono(target)],
+        gatesLine: plan.rerunPhase === null ? null : `Then the ${GATE_PHASE_WORDS[plan.rerunPhase].toLowerCase()} gates run again.`,
+      };
     case 'bring-up-stalled':
       return {
         kind:           'stalled',
@@ -274,7 +321,7 @@ function askedAgainNoticeOf(askedAgain: BoardCodeAskedAgainDocument): string {
   return `Main changed after you approved. An agent's conflict fix at the merge is ${size}, so the code needs your approval again.`;
 }
 
-function codeRowOf(codeApproval: BoardTicketCodeApprovalDocument, previousReview: number): CodeRowModel {
+function codeRowOf(codeApproval: BoardTicketCodeApprovalDocument, previousReview: number, plan: BringUpPlan): CodeRowModel {
   const {
     summary, askedAgain, reviewStart, stage
   } = codeApproval;
@@ -287,8 +334,7 @@ function codeRowOf(codeApproval: BoardTicketCodeApprovalDocument, previousReview
   const change = summary?.change ?? null;
   const resolution = askedAgain?.resolution ?? null;
   const isBringingUp = stage === 'bringing-up';
-  // While the branch is brought up to date only the build's gates stand: the review's run again after the merge.
-  const gates: BoardCodeGatesDocument = isBringingUp ? { greenPhase: 'build', greenIsCurrent: null } : codeApproval.gates;
+  const gates = isBringingUp ? gatesStandingDuringBringUpOf(plan, codeApproval.gates) : codeApproval.gates;
   return {
     askedAgainNotice: askedAgain === null ? null : askedAgainNoticeOf(askedAgain),
     lines:            branchLine,
@@ -407,14 +453,15 @@ function pageModelOf(codeApproval: BoardTicketCodeApprovalDocument, surroundings
   const files = TicketApprovalModel.codeApprovalFilesOf(approval, notesLinesOf(codeApproval, surroundings), surroundings);
   const history = [...TicketApprovalModel.fileHistoryEntriesOf(APPROVE_THE_CODE, surroundings), ...codeHistoryEntriesOf(codeApproval)];
   const nextStop = definition?.mergePhase.airlockMerge.name ?? 'Airlock merge';
+  const plan = bringUpPlanOf(definition);
   return {
     approvalName:    definition?.mergePhase.codeApproval.name ?? 'Approve the code',
     phaseName:       'Merge phase',
     reviewTag:       review >= FIRST_NUMBERED_REVIEW ? `Review ${String(review)}` : null,
     ...tagOf(stage, approval?.waitingSince ?? null, surroundings, nextStop),
-    block:           blockOf(codeApproval, surroundings.jobs),
+    block:           blockOf(codeApproval, surroundings.jobs, plan),
     abandoned:       stage === 'in-review' ? abandonedOf(codeApproval.abandonedBringUp) : null,
-    codeRow:         codeRowOf(codeApproval, review - 1),
+    codeRow:         codeRowOf(codeApproval, review - 1, plan),
     mustSignOff:     files.mustSignOff,
     signedCountText: files.signedCountText,
     alsoAvailable:   files.alsoAvailable,

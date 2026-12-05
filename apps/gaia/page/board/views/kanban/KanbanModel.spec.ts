@@ -116,6 +116,12 @@ describe('the lanes', () => {
     expect(mergeQueue?.subtitle).toBe('1 for User\'s approval of the code · by priority');
   });
 
+  test('a ticket whose branch an agent brings up to date does not lead its lane: it waits on no one', () => {
+    const bringingUp = { ...codeApprovalTicketOf('bringing-up'), id: '111', status: 'reviewed' as const };
+    const board = exampleBoard({ tickets: [exampleTicket('110', { status: 'reviewed' }), exampleTicket('111', bringingUp)] });
+    expect(laneNamed(modelOf(board), 'merge-queue')?.groups.some((group) => group.kind === 'leading')).toBe(false);
+  });
+
   test('ready tickets keep the Board\'s order to take them, then the waiting ones by priority; closed lanes read newest first', () => {
     const board = exampleBoard({
       filingDrafts: [],
