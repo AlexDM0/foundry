@@ -1,7 +1,8 @@
 /**
  * Gaia's board commands mapped to the forge's contract: each kind to the contract's command of that kind, only kinds the forge takes from a client;
  * Gaia's names reach the contract's (`ticketId` as `ticketReference`, `runsIn` as `in`); a key Gaia holds as `null` is absent, in a pipeline
- * edit too; every typed edit, line choice and track command keeps its values; a rollback names `discardsDraft` only once the view warned.
+ * edit too; every typed edit, line choice and track command keeps its values; a rollback names `discardsDraft` only once the view warned;
+ * a setup starts with no agent, and the pipeline agent beside a board artifact names the contract's board document.
  */
 import { describe, expect, test }      from 'bun:test';
 import { FORGE_CONTROL_COMMAND_KINDS } from 'forge-contracts/ForgeControlCommandKinds';
@@ -159,6 +160,26 @@ describe('contractCommandOf', () => {
   test('starts a setup with its agent alone, so the record opens at its billing step', () => {
     const agent = { vendor: 'example-agent', program: { follows: 'machine' } } as const;
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-setup-start'))).toEqual({ kind: 'pipeline-setup-start', agent, replacesUnreadablePipeline: false });
+  });
+
+  test('starts a setup with no agent for the forge to find one, and shows a step already reached by its contract name', () => {
+    expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true }))
+      .toEqual({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true });
+    const stepShown = {
+      kind: 'pipeline-setup-step', setupId: 'S2', step: 'pipeline', move: 'open'
+    } as const;
+    expect(BoardCommandMapUtil.contractCommandOf(stepShown)).toEqual(stepShown);
+  });
+
+  test('starts the pipeline agent beside a board artifact as the contract\'s board document, and passes its other moves as they are', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-start')))
+      .toEqual({ kind: 'pipeline-document-agent-start', document: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first' });
+    expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-document-agent-start', artifact: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' }))
+      .toEqual({ kind: 'pipeline-document-agent-start', document: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-message')))
+      .toEqual({ kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-writes'))).toEqual({ kind: 'pipeline-document-agent-writes', writes: 'auto-apply' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-proposal'))).toEqual({ kind: 'pipeline-document-agent-proposal', move: 'apply' });
   });
 
   test('sends a tool named without a path by its name alone, for the forge to find, and no list as null', () => {

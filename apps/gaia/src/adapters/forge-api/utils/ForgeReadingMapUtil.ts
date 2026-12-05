@@ -182,7 +182,6 @@ function contractsWith(identity: ForgeIdentity | null, readContracts: Partial<Fo
   return { ...(identity?.contracts ?? NO_CONTRACTS), ...readContracts };
 }
 
-/** A forge read in full: everything comes from the snapshot but the contracts, the registry's last command and the stamp of the read. */
 function pipelineStandingOf(pipeline: MonitorPipelineDocument): ForgePipelineStanding {
   const { setup } = pipeline;
   return {
@@ -195,6 +194,7 @@ function pipelineStandingOf(pipeline: MonitorPipelineDocument): ForgePipelineSta
   };
 }
 
+/** A forge read in full: everything comes from the snapshot but the contracts, the registry's last command and the stamp of the read. */
 function fullReadingOf(snapshot: MonitorSnapshotDocument, registryFacts: ForgeRegistryFacts, identity: ForgeIdentity, readAt: string): ForgeReading {
   const { hephaestus, concurrency, usage } = snapshot;
   return {

@@ -360,10 +360,10 @@ export interface BoardPipelineDraftRefusalPlace {
 
 export type BoardDraftChangeAuthor = 'user' | 'pipeline-agent';
 
-/** One saved dialog or one direct action. */
 /** A row a change names: a row of the definition, or the board artifact a write, a copy or a return changed. */
 export type BoardDraftChangeRow = BoardRowReference | { readonly kind: 'artifact'; readonly artifact: BoardArtifactReference };
 
+/** One saved dialog or one direct action. */
 export interface BoardPipelineDraftChange {
   readonly changeNumber: number;
   readonly by:           BoardDraftChangeAuthor;
