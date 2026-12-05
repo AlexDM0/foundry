@@ -126,4 +126,13 @@ describe('a hook point the ticket passed', () => {
   test('passed without waiting lists none, though the applied version lists a hook there', () => {
     expect(hookPointOf(placeOf([versionOf(1, 'Example scan')], ticketIn('in-review')), 'after-the-build')).toEqual(['passed', null, []]);
   });
+
+  test('passed after the review without waiting lists none at Approve the code, though the applied version lists a hook there', () => {
+    const applied = versionOf(2, 'Example scan', 'you-approve-the-code');
+    applied.definition.hookPoints['after-the-review'] = [{ hookId: 'hook-3', ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Example audit') }];
+    applied.identifiersIssued = { ...applied.identifiersIssued, hooks: 3 };
+    const place = placeOf([versionOf(1, 'Example scan'), applied], ticketIn('in-review'), true);
+    expect(place.currentStep).toBe('approve-the-code');
+    expect(hookPointOf(place, 'after-the-review')).toEqual(['passed', null, []]);
+  });
 });

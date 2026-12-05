@@ -3,8 +3,9 @@
 Paths are from `apps/gaia/`. Forge 7.6 and Gaia 4.19 serve a ticket's artifacts by its own version, a bring-up's gates and a ticket's
 code change; the page's types are in `page/@types/board/`.
 
-1. **The ticket's current step.** `GaiaTicketArtifactsDocument.currentStep`: a row's key, or the hook point it waits at. Head the
-   artifacts page with it (`stage-2-leftovers.md` item 9): its step's name and phase from `pipeline`.
+1. **The ticket's current step.** `GaiaTicketArtifactsDocument.currentStep`: the hook point it waits at, the approval it waits at
+   (Approve the spec, the plan, the ticket or the code), `airlock-merge` while it is queued after its review, else its row's key. Head
+   the artifacts page with it (`stage-2-leftovers.md` item 9): its step's name and phase from `pipeline`.
 2. **The ticket's own version.** `GaiaTicketArtifactsDocument.pipeline` (`BoardTicketPipelineDocument`): the phases the ticket's runs
    read and `filedUnderVersion`, with each hook point of its route in run order, `passed`, `waiting-here` or `ahead`, its list's version
    and that version's hooks. Read "You must sign off", "Also available", "Used by", step names and a step's settings from here, not

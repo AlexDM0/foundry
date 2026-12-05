@@ -62,7 +62,7 @@ export interface TicketArtifactListingRequest {
   /** The hook point the ticket waits at; `null` between hook points. */
   hookPoint:    HookPointName | null;
   view:         TicketPipelineView;
-  /** The hooks of the view's hook point lists, in run order. */
+  /** The hooks of the ticket's hook point lists, in run order; a hook point passed without waiting lists none. */
   hooks:        readonly ListedHook[];
 }
 
