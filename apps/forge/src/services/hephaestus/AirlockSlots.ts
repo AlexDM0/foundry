@@ -47,10 +47,13 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
   async function freeSlot(job: Readonly<Job>, ending: JobEnding, inHold: (hold: AirlockHold) => void = () => undefined): Promise<void> {
     const worktree = slotWorktreeOf(job);
     await context.stopMergedTreeGatesIn(worktree);
+    // Read before the reset: an agent's end names the commit it left, so its work is recorded and kept before the branch goes back.
+    const headBeforeTheReset = await context.hold((hold) => (AirlockReadings.mergeAgentOf(hold.board, job) === undefined ? null : MergeRun.headOf(worktree)));
     MergeRun.restoreBranchTip(worktree, MergeRun.sidesOf(AirlockReadings.slotOf(job)).startTip);
     await context.hold((hold) => {
       const agent = AirlockReadings.mergeAgentOf(hold.board, job);
-      if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'stopped', cause: ending.cause ?? 'merge-ended' }, hold.at);
+      const agentEnding: JobEnding = { outcome: 'stopped', cause: ending.cause ?? 'merge-ended', ...(headBeforeTheReset === null ? {} : { commit: headBeforeTheReset }) };
+      if (agent !== undefined) hold.board.endJob(agent.id, agentEnding, hold.at);
       hold.board.endJob(job.id, ending, hold.at);
       inHold(hold);
     });

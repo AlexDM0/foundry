@@ -245,16 +245,16 @@ function queueStartsOfRunningRounds(change: BoardTransaction, workspace: Workspa
 }
 
 /**
- * After the hold's own moves, for what it logged: the start of an Airlock agent or a code-changing hook it launched, the end of each round a
- * red hand-off ended with the next round's start, and the end of each code-changing job it ended. A replaced job writes no end: the job
- * that replaces it carries its round on.
+ * After the hold's own moves, for what it logged from `firstLogIndex` on: the start of an Airlock agent or a code-changing hook it launched,
+ * the end of each round a red hand-off ended with the next round's start, and the end of each code-changing job it ended. A replaced job
+ * writes no end: the job that replaces it carries its round on. A caller passes an earlier index to cover what a command's hold logged.
  */
-function queueEntriesOfTheChange(change: BoardTransaction, workspace: Workspace): void {
+function queueEntriesOfTheChange(change: BoardTransaction, workspace: Workspace, firstLogIndex: number = change.storedLogEntryCount): void {
   const logRecords = change.board.logRecordsSoFar();
   const history = runHistoryOf(logRecords);
   const { board, at } = change;
   logRecords.forEach((record, index) => {
-    if (index < change.storedLogEntryCount) return;
+    if (index < firstLogIndex) return;
     const job = history.launched.get('jobId' in record ? record.jobId : '');
     if (job === undefined || !changesTheCode(board, job)) return;
     if (record.kind === 'job-launched' && !JOB_KINDS_WITH_A_START_FILE.includes(job.kind)) queueRoundOneStart(change, workspace, history, job);

@@ -30,6 +30,7 @@ import { Landing }                                                       from '.
 import { MergeRun }                                                      from '../lifecycle/MergeRun.ts';
 import { mergeTargetRuleOf }                                             from '../lifecycle/MergeTargets.ts';
 import { ReviewOutcome }                                                 from '../lifecycle/ReviewOutcome.ts';
+import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
 import { lockTakerOf }                                                   from '../tracker/LockHolders.ts';
 import { projectLocationOf }                                             from '../tracker/ProjectLocation.ts';
 import type { AgentProgramRefused, LaunchRefusal }                       from './@types/AgentLaunchRefusal.ts';
@@ -308,18 +309,26 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     return await gateSlots.acquire(holder, stopSignal);
   }
 
-  const holdTracker: AirlockHoldRunner = async (mutate) => (await request.boardStore.transactions.transact({
-    at:     request.formatStamp(request.now()),
-    mutate: (change) => {
-      HephaestusLock.requireNewestGeneration(request.hephaestusDirectory, request.generation);
-      // A copy: ending a job splices it out of the Board's live list.
-      const jobsAtTheHoldStart = [...change.board.jobs()];
-      const result = mutate({ board: change.board, at: change.at });
-      RunCommitEntries.queueEntriesOfTheChange(change, request.workspace);
-      EndedJobTokens.creditJobsEndedInTheHold(change.board, endedJobTokensContext, jobsAtTheHoldStart, change.at);
-      return result;
-    },
-  })).result;
+  // A count of log records, never a time: what the last hold of this Hephaestus wrote, so the next one also reads a command's records.
+  let logLengthAfterTheLastHold: number | null = null;
+  const firstUnreadLogIndexOf = (change: BoardTransaction): number => Math.min(change.storedLogEntryCount, logLengthAfterTheLastHold ?? change.storedLogEntryCount);
+
+  const holdTracker: AirlockHoldRunner = async (mutate) => {
+    const written = await request.boardStore.transactions.transact({
+      at:     request.formatStamp(request.now()),
+      mutate: (change) => {
+        HephaestusLock.requireNewestGeneration(request.hephaestusDirectory, request.generation);
+        // A copy: ending a job splices it out of the Board's live list.
+        const jobsAtTheHoldStart = [...change.board.jobs()];
+        const result = mutate({ board: change.board, at: change.at });
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, firstUnreadLogIndexOf(change));
+        EndedJobTokens.creditJobsEndedInTheHold(change.board, endedJobTokensContext, jobsAtTheHoldStart, change.at);
+        return result;
+      },
+    });
+    logLengthAfterTheLastHold = written.board.logRecordsSoFar().length;
+    return written.result;
+  };
 
   const gateProfiling = GateProfiling.createGateProfiling({
     workspace:       request.workspace,
@@ -648,7 +657,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         DocumentAgentSessions.deliverWhenIdle(change.board, observation.documentAgentReadings, request.workspace.trackerDirectory, resumedFromWaitingJobIds, change.at);
         PipelineAgentSessions.closeInputWhenIdle(change.board, observation.pipelineAgentReadings, request.workspace.trackerDirectory, change.at);
         if (usageResetsAt === null) AssistantSession.deliverIncidentsWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory);
-        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace);
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, firstUnreadLogIndexOf(change));
         change.board.startPersonRunsAtSignOffHooks(change.at);
         request.afterHoldPhase?.('lifecycle', change.board);
         // Also credits every job this hold ended, since its `job-ended` record is already in the log the scan reads.
@@ -677,6 +686,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       request.onHephaestusLockTakenOver(refusal);
       return;
     }
+    logLengthAfterTheLastHold = written.board.logRecordsSoFar().length;
     for (const jobId of written.result.endedJobIdsExaminedThisPass) endedJobIdsExamined.add(jobId);
     await keptCommitSweep.sweepWhenDue(written.board);
     HatchInbox.writeReplies(written.result.replies);

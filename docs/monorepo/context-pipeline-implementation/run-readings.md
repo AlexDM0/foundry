@@ -2209,4 +2209,11 @@ here: the package, the question, the options, the reading built, and why.
 - **The asking job of a question** (`lines/5-L-to-5-I.md` item 2). Not built: logging the asking job with
   `decision-opened` and `incident-opened` changes the log's format and its frozen tables for a reader 5.L kept working
   while the job is on the board; left to 9.A with the log's next change (`lines/5-I-unowned.md` item 5).
-
+- **A run's end that a command's hold logged** (review 5.I-D1). User's `job stop` of a job with no session (an
+  interrupted or a waiting build or review), an answer that parks a waiting job and the other control moves end a job in
+  a hold Hephaestus does not run, so its `job-ended` is stored before Hephaestus reads it. Options: queue the end in the
+  command's hold; have Hephaestus's next hold read the log from where its own last hold ended. Built: the second; the
+  drive pass keeps the count of log records its last hold wrote, and its next hold reads from there (never past the
+  stored count). Why: the control path holds no worktree reading and no run history, and an end queued twice is a
+  no-op. A job a command ended while no Hephaestus ran is read by none: the first hold after a start reads only its own
+  records, so a board's older runs are never filled in.

@@ -111,10 +111,12 @@ test('an Airlock agent the start found interrupted leaves its slot: the merge ab
   current.board.interruptJob(agentId, 'forge-crashed', HARNESS_AT);
   current.settings.startHoldsOrphans = true;
 
-  await recordedGit.playStage(mergeInAborted(MAIN_TIP, TICKET_TIP), () => current.slots.sweep());
+  // The agent's head is read before the reset, so its end names the commit its work stood at.
+  await recordedGit.playStage([commitResolved('HEAD', TICKET_TIP), ...mergeInAborted(MAIN_TIP, TICKET_TIP)], () => current.slots.sweep());
 
   expect(endedCauseOf(current, mergeJobId)).toBe('orphaned');
   expect(endedCauseOf(current, agentId)).toBe('orphaned');
+  expect(current.board.logRecordsSoFar().findLast((record) => record.kind === 'job-ended' && record.jobId === agentId)?.fields).toMatchObject({ commit: TICKET_TIP });
   expect(holdOf(current)).toBe(INTERRUPTED_MERGE_HOLD);
 });
 

@@ -20,4 +20,24 @@ proposes the owner of its next change.
    (`src/domain/tracker-model/constants/LogRecordSchema.ts`) could name the job that asked, optional as a decision
    Hephaestus opens has none, so a ticket's answered questions name the asking job's kind after the job left the board.
    The frozen log table is retaken with it. Proposed owner: 9.A.
-
+6. **Files 5.I changed that no row of the cut gives it** (review 5.I-D5): `src/services/hephaestus/AirlockAgentHistory.ts`
+   (a conflict re-reviewer kept as the last worker stands in for the reviewer), `BuildJobSessions.ts` (a bring-up's
+   call budget is its role's), `JobGateRuns.ts` (a bring-up gates in its role's phase), `MonitorSnapshotAssembly.ts`
+   (the category of `recorded-commit-not-kept`, a row 5.N owned next and has merged since) and
+   `src/services/hephaestus/CrashMatrix.merges.spec.ts` (an Airlock agent's head read before the slot's reset).
+   Proposed owner: whoever merges 5.I into the run's branch keeps 5.N's side of `MonitorSnapshotAssembly.ts` and adds
+   this one row; the rest go with the Airlock's files to their next owner (6.C for `MergedTreeGating.ts`' neighbours).
+7. **Left open of `lines/5-C-to-5-I.md`** (review 5.I-D4), each with its proposed owner:
+   - items 3 and 4, the end to end's cases of the accept of a branch with a person's commit and of the review count
+     over three reviews with one asked again: they need a recorded flow stage with a commit after the review's start
+     and the git recording retaken. Proposed owner: 9.C, which retakes the recordings at the run's end.
+   - item 5 and 5.H's case in the end to end's twin (`HephaestusDrivePass.approvals.integration.spec.ts`): the three
+     cases make no git call of their own. Proposed owner: 9.C, with `verify:integration` at the stage's end.
+   - item 7, the view's standings required once `BoardDocumentAssembly.ts` passes them: 5.N has merged. Proposed owner:
+     the next package that owns `TicketHookPointViewUtil.ts` (6.C).
+   - item 8, a move by hand past Approve the spec or the plan, which needs a new entry of the ticket's record read as the
+     document's approval. Proposed owner: 6.A, with the next change of the record's format.
+   - the Airlock's specs of an agent's change measured over and under Approve the code's threshold, and of the landing
+     after a new sign-off (no gate run where `main` did not move, merged and gated again where it moved): today only a
+     change git cannot measure is claimed (`Airlocks.mergeApproval.spec.ts`). They need recorded answers of the diffs
+     `CodeApprovalGitReadings.integration.spec.ts` records. Proposed owner: 6.C, the next owner of `MergedTreeGating.ts`.
