@@ -32,6 +32,7 @@ import { usePaintedPipelineScreen }                                             
 import { ApprovalDialogModel }                                                   from '../dialogs/ApprovalDialogModel.ts';
 import { HookDialog, type HookDialogTarget, type HookEditAnswer }                from '../dialogs/HookDialog.tsx';
 import { HookDialogModel }                                                       from '../dialogs/HookDialogModel.ts';
+import { LeftDialogEditUtil }                                                    from '../dialogs/LeftDialogEditUtil.ts';
 import { EditModeModel }                                                         from '../edit/EditModeModel.ts';
 import { BoardArtifactsPanelModel }                                              from '../panels/board-artifacts/BoardArtifactsPanelModel.ts';
 import type { BoardArtifactsReading }                                            from '../panels/board-artifacts/BoardArtifactsReading.ts';
@@ -417,11 +418,8 @@ export function useHookEditing({
       },
     };
   };
-  const leftEdit = leftDialog?.unsavedEdit;
-  const formAtMount = leftEdit?.['kind'] === 'save-hook' && typeof leftEdit['hook'] === 'object' && leftEdit['hook'] !== null
-    // The forge kept the edit this dialog sent as it left, so its hook has the fields of a Save.
-    ? HookDialogModel.formOf(leftEdit['hook'] as Parameters<typeof HookDialogModel.formOf>[0], rules)
-    : undefined;
+  const leftHook = leftDialog === null || placedHookId === null ? null : LeftDialogEditUtil.hookFieldsOf(leftDialog.unsavedEdit, placedHookId, rules);
+  const formAtMount = leftHook === null ? undefined : HookDialogModel.formOf(leftHook, rules);
   const dialogElement = dialog === null
     ? null
     : (

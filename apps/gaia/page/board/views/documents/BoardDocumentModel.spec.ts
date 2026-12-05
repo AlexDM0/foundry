@@ -80,11 +80,25 @@ describe('the document a route opens', () => {
 describe('the page around it', () => {
   test('the breadcrumb leads to the pipeline and to where the editor was opened from', () => {
     const builderCopy = targetOf({ document: { kind: 'instructions-copy', agentStep: 'builder' }, origin: { kind: 'step', stepKey: 'builder' } });
-    expect(BoardDocumentModel.crumbsOf(builderCopy, (hookId) => hookId)).toEqual([
+    expect(BoardDocumentModel.crumbsOf(builderCopy, null, DEFINITION)).toEqual([
       { label: 'Pipeline', route: { tab: 'pipeline', item: 'edit' } },
       { label: 'Builder', route: { tab: 'pipeline', item: 'edit/step/builder' } },
       { label: 'Instructions', route: null },
     ]);
+  });
+
+  test('the breadcrumb names a step by its name in the mode, as a step renamed in the draft', () => {
+    const { applied } = EXAMPLE_BOARD_ARTIFACTS;
+    const renamed = (entry: NonNullable<BoardArtifactsDocument['applied']>['instructions'][number]) => (
+      entry.agent.kind === 'step' && entry.agent.stepKey === 'builder' ? { ...entry, name: 'Example builder' } : entry
+    );
+    const withRenamedBuilder: BoardArtifactsDocument = {
+      ...EXAMPLE_BOARD_ARTIFACTS,
+      draft: applied === null ? null : { ...applied, instructions: applied.instructions.map(renamed) },
+    };
+    const builderCopy = targetOf({ document: { kind: 'instructions-copy', agentStep: 'builder' }, origin: { kind: 'step', stepKey: 'builder' } });
+    expect(BoardDocumentModel.crumbsOf(builderCopy, withRenamedBuilder, DEFINITION)[1]?.label).toBe('Example builder');
+    expect(BoardDocumentModel.crumbsOf({ ...builderCopy, mode: 'view' }, withRenamedBuilder, DEFINITION)[1]?.label).toBe('Builder');
   });
 
   test('a save sends the whole text as one edit of the draft at its revision', () => {

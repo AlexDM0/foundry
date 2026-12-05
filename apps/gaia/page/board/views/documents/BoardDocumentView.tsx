@@ -35,7 +35,7 @@ import { BoardDocumentRoute, type BoardDocumentRouteTarget, type BoardDocumentTa
 import { BoardTrackerContext, useBoardHrefOf, useBoardNavigation }                     from '../../shared/routing/BoardRouteLinks.ts';
 import type { LineChange }                                                             from '../../utils/LineChangesUtil.ts';
 import { TimeUtil }                                                                    from '../../utils/TimeUtil.ts';
-import { BoardDocumentModel, type OpenedBoardDocument }                                from './BoardDocumentModel.ts';
+import { BoardDocumentModel, type BoardDocumentCrumb, type OpenedBoardDocument }       from './BoardDocumentModel.ts';
 import { ChangedLineSignsModel }                                                       from './ChangedLineSignsModel.ts';
 import type { DocumentViewMode }                                                       from './DocumentAgentStripModel.ts';
 import { DocumentBlocks }                                                              from './DocumentBlocks.tsx';
@@ -103,9 +103,8 @@ function draftRevisionOf(board: BoardDocument): number {
   return draft.readingVerdict === 'readable' ? draft.draft.revision : 0;
 }
 
-function Breadcrumb({ target, hookNameOf }: { readonly target: BoardDocumentRouteTarget; readonly hookNameOf: (hookId: string) => string }) {
+function Breadcrumb({ crumbs }: { readonly crumbs: readonly BoardDocumentCrumb[] }) {
   const hrefOf = useBoardHrefOf();
-  const crumbs = BoardDocumentModel.crumbsOf(target, hookNameOf);
   return (
     <nav className="board-document-breadcrumb" aria-label="Breadcrumb">
       {crumbs.map((crumb, i) => (
@@ -249,17 +248,17 @@ function DocumentBody({
 }
 
 interface OpenedPageProps {
-  readonly board:      BoardDocument;
-  readonly target:     BoardDocumentRouteTarget;
-  readonly document:   OpenedBoardDocument;
-  /** A hook's name as the page's mode reads it, for the breadcrumb. */
-  readonly hookNameOf: (hookId: string) => string;
+  readonly board:    BoardDocument;
+  readonly target:   BoardDocumentRouteTarget;
+  readonly document: OpenedBoardDocument;
+  /** "Pipeline / Builder / Instructions", the origin named as the page's mode reads it. */
+  readonly crumbs:   readonly BoardDocumentCrumb[];
   /** An earlier version's text and its version, which the page shows in place of the current one; `null` for the current one. */
-  readonly earlier:    { readonly markdown: string; readonly contentHash: string } | null;
+  readonly earlier:  { readonly markdown: string; readonly contentHash: string } | null;
 }
 
 function OpenedPage({
-  board, target, document, hookNameOf, earlier
+  board, target, document, crumbs, earlier
 }: OpenedPageProps) {
   const navigateTo = useBoardNavigation();
   const painted = useContext(PaintedBoardDocumentContext);
@@ -286,7 +285,7 @@ function OpenedPage({
   return (
     <div className="board-document-page" data-view={view} data-read-only={readOnly ? '' : undefined}>
       <header className="board-document-head">
-        <Breadcrumb target={target} hookNameOf={hookNameOf} />
+        <Breadcrumb crumbs={crumbs} />
         <span className={document.fileIsPath ? 'board-document-mono board-document-file-name' : 'board-document-file-name'}>{document.fileText}</span>
         {document.tag === null ? null : <Tag tone="neutral" text={document.tag} />}
         {document.versionDigits === null
@@ -394,7 +393,7 @@ function BoardDocumentOfRoute({ board, target }: { readonly board: BoardDocument
   const definition = appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
   const readArtifacts = artifacts.state === 'read' && artifacts.value.readingVerdict === 'readable' ? artifacts.value.artifacts : null;
   const opened = readArtifacts === null ? null : BoardDocumentModel.openedDocumentOf(readArtifacts, target, definition);
-  const hookNameOf = (hookId: string): string => BoardDocumentModel.hookNameOf(hookId, readArtifacts, target.mode, definition);
+  const crumbs = BoardDocumentModel.crumbsOf(target, readArtifacts, definition);
   const reference = opened?.verdict === 'opened' ? opened.document.reference : null;
   const earlierKey = target.earlierCommit === null || reference === null || client === null ? null : `${JSON.stringify(reference)}@${target.earlierCommit}`;
   const { earlierCommit } = target;
@@ -409,9 +408,9 @@ function BoardDocumentOfRoute({ board, target }: { readonly board: BoardDocument
     if (earlier.state === 'reading') return <EmptyState text="Reading the earlier version." />;
     if (earlier.state === 'failed') return <EmptyState text={earlier.sentence} />;
     if (earlier.value.readingVerdict !== 'readable') return <EmptyState text={`Git could not read ${earlier.value.path} on the main line.`} />;
-    return <OpenedPage board={board} target={target} document={opened.document} hookNameOf={hookNameOf} earlier={earlier.value.text} />;
+    return <OpenedPage board={board} target={target} document={opened.document} crumbs={crumbs} earlier={earlier.value.text} />;
   }
-  return <OpenedPage board={board} target={target} document={opened.document} hookNameOf={hookNameOf} earlier={null} />;
+  return <OpenedPage board={board} target={target} document={opened.document} crumbs={crumbs} earlier={null} />;
 }
 
 /** The editor of the board document the route names, or `null` for a route of a ticket's file. */

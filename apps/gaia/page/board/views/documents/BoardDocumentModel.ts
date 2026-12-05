@@ -12,11 +12,11 @@ import type {
   BoardPipelineDraftEditDocument,
   BoardPipelineRecordDefinitionDocument
 } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardRoute }                                                             from '../../../shared/BoardRouter.ts';
-import { BoardDocumentRoute, type BoardDocumentOrigin, type BoardDocumentRouteTarget } from '../../shared/routing/BoardDocumentRoute.ts';
-import { HookPointNameUtil }                                                           from '../../utils/HookPointNameUtil.ts';
-import { LineChangesUtil, type LineChange }                                            from '../../utils/LineChangesUtil.ts';
-import { TimeUtil, type TimestampSlices }                                              from '../../utils/TimeUtil.ts';
+import type { BoardRoute }                                   from '../../../shared/BoardRouter.ts';
+import { BoardDocumentRoute, type BoardDocumentRouteTarget } from '../../shared/routing/BoardDocumentRoute.ts';
+import { HookPointNameUtil }                                 from '../../utils/HookPointNameUtil.ts';
+import { LineChangesUtil, type LineChange }                  from '../../utils/LineChangesUtil.ts';
+import { TimeUtil, type TimestampSlices }                    from '../../utils/TimeUtil.ts';
 
 /** The document as the editor opens it. */
 export interface OpenedBoardDocument {
@@ -77,16 +77,27 @@ function textOfState(state: BoardArtifactStateDocument, mode: 'edit' | 'view'): 
   return state.onMainLine?.text ?? null;
 }
 
-/** A hook's name as the mode reads it: the draft's agents in edit mode, so a hook added in the draft is named, else the applied version's. */
+/** The agents the mode reads: the draft's in edit mode, so a step renamed or a hook added in the draft is named so, else the applied version's. */
+function agentsOfMode(artifacts: BoardArtifactsDocument | null, mode: 'edit' | 'view'): BoardArtifactsDocument['applied'] {
+  if (artifacts === null) return null;
+  return mode === 'edit' ? artifacts.draft ?? artifacts.applied : artifacts.applied;
+}
+
+/** A hook's name as the mode reads it, else as the definition names it, else its id. */
 function hookNameOf(
   hookId: string,
   artifacts: BoardArtifactsDocument | null,
   mode: 'edit' | 'view',
   definition: BoardPipelineRecordDefinitionDocument | null,
 ): string {
-  const agents = artifacts === null ? null : (mode === 'edit' ? artifacts.draft ?? artifacts.applied : artifacts.applied);
-  const agent = agents?.instructions.find((entry) => entry.agent.kind === 'hook' && entry.agent.hookId === hookId);
+  const agent = agentsOfMode(artifacts, mode)?.instructions.find((entry) => entry.agent.kind === 'hook' && entry.agent.hookId === hookId);
   return agent?.name ?? (definition === null ? null : HookPointNameUtil.hookOf(hookId, definition)?.name) ?? hookId;
+}
+
+/** A step's name as the mode reads it, as its dialog and the Board artifacts panel name it; forge's word for the step where none is read. */
+function stepNameOf(stepKey: BoardAgentStepKeyDocument, artifacts: BoardArtifactsDocument | null, mode: 'edit' | 'view'): string {
+  const agent = agentsOfMode(artifacts, mode)?.instructions.find((entry) => entry.agent.kind === 'step' && entry.agent.stepKey === stepKey);
+  return agent?.name ?? STEP_NAMES[stepKey];
 }
 
 function openedDocumentOf(
@@ -118,7 +129,9 @@ function openedDocumentOf(
     case 'instructions-copy': {
       const step = artifacts.stepInstructions.find((candidate) => candidate.agentStep === document.agentStep);
       const text = step === undefined ? null : textOfState(step.copy, mode);
-      if (step === undefined || text === null) return { verdict: 'missing', sentence: `This board has no copy of the ${STEP_NAMES[document.agentStep]} instructions.` };
+      if (step === undefined || text === null) {
+        return { verdict: 'missing', sentence: `This board has no copy of the ${stepNameOf(document.agentStep, artifacts, mode)} instructions.` };
+      }
       return {
         verdict:  'opened',
         document: {
@@ -159,7 +172,7 @@ function openedDocumentOf(
       const step = artifacts.stepInstructions.find((candidate) => candidate.agentStep === document.agentStep);
       const forgeDefault = step?.forgeDefault ?? null;
       if (step === undefined || forgeDefault === null) {
-        return { verdict: 'missing', sentence: `Forge's default of the ${STEP_NAMES[document.agentStep]} instructions is not installed.` };
+        return { verdict: 'missing', sentence: `Forge's default of the ${stepNameOf(document.agentStep, artifacts, mode)} instructions is not installed.` };
       }
       const comparison = target.comparesTheDefaults && step.origin.from !== 'none'
         ? { sinceDigits: digitsOf(step.origin.text.contentHash), changes: LineChangesUtil.changesOf(step.origin.text.markdown, forgeDefault.text.markdown) }
@@ -183,16 +196,21 @@ function openedDocumentOf(
   }
 }
 
-/** The middle crumb: the step the editor was opened from, or the Board artifacts panel. */
-function originLabelOf(origin: BoardDocumentOrigin, hookNameOfOrigin: (hookId: string) => string): string {
+/** The middle crumb: the step or the hook the editor was opened from, by its name as the mode reads it, or the Board artifacts panel. */
+function originLabelOf(target: BoardDocumentRouteTarget, artifacts: BoardArtifactsDocument | null, definition: BoardPipelineRecordDefinitionDocument | null): string {
+  const { origin, mode } = target;
   if (origin.kind === 'board-artifacts') return 'Board artifacts';
-  return origin.kind === 'step' ? STEP_NAMES[origin.stepKey] : hookNameOfOrigin(origin.hookId);
+  return origin.kind === 'step' ? stepNameOf(origin.stepKey, artifacts, mode) : hookNameOf(origin.hookId, artifacts, mode, definition);
 }
 
-function crumbsOf(target: BoardDocumentRouteTarget, hookNameOfOrigin: (hookId: string) => string): BoardDocumentCrumb[] {
+function crumbsOf(
+  target: BoardDocumentRouteTarget,
+  artifacts: BoardArtifactsDocument | null,
+  definition: BoardPipelineRecordDefinitionDocument | null,
+): BoardDocumentCrumb[] {
   return [
     { label: 'Pipeline', route: BoardDocumentRoute.pipelineReturnRouteOf(target.mode, null) },
-    { label: originLabelOf(target.origin, hookNameOfOrigin), route: originRouteOf(target) },
+    { label: originLabelOf(target, artifacts, definition), route: originRouteOf(target) },
     { label: target.document.kind === 'constitution' ? 'Constitution' : 'Instructions', route: null },
   ];
 }
@@ -252,6 +270,7 @@ function comparisonNoticeOf(changes: readonly LineChange[]): string {
 export const BoardDocumentModel = Object.freeze({
   digitsOf,
   hookNameOf,
+  stepNameOf,
   openedDocumentOf,
   crumbsOf,
   originRouteOf,

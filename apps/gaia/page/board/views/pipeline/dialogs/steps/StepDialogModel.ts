@@ -13,6 +13,7 @@ import type { BoardAgentEffort, BoardAgentModel } from '../../../../../@types/bo
 import { CONSTITUTION_FILE_NAME }                 from '../../constants/ArtifactFileNames.ts';
 import type { DeliveredFile }                     from '../../parts/DeliversField.tsx';
 import { HookDialogModel, type ListedFile }       from '../HookDialogModel.ts';
+import { LeftDialogEditUtil }                     from '../LeftDialogEditUtil.ts';
 
 export interface StepForm {
   readonly name:             string;
@@ -161,25 +162,17 @@ function formOf(stepKey: BoardAgentStepKeyDocument, definition: BoardPipelineRec
   }
 }
 
-type AgentStepSave = Extract<BoardPipelineDraftEditDocument, { readonly kind: 'save-agent-step' }>;
-
-/** The form a dialog left for the editor of its instructions held: the edit its Save would have sent, else the step as defined. */
+/** The form a dialog left for the editor of its instructions held: each field its Save would have sent, else the step as defined. */
 function formOfLeftEdit(stepKey: BoardAgentStepKeyDocument, definition: BoardPipelineRecordDefinitionDocument, unsavedEdit: Readonly<Record<string, unknown>>): StepForm {
   const form = formOf(stepKey, definition);
-  if (unsavedEdit['kind'] !== 'save-agent-step' || unsavedEdit['stepKey'] !== stepKey) return form;
-  // The forge kept the edit this dialog sent as it left, so it has the shape of a Save of this step.
-  const left = unsavedEdit as unknown as AgentStepSave;
+  const {
+    turnsUntilFirstDelivery, boundTurns, delivers, ...sameFields
+  } = LeftDialogEditUtil.agentStepFieldsOf(unsavedEdit, stepKey);
   return {
     ...form,
-    name:       left.name,
-    ...(left.context === null ? {} : { context: left.context }),
-    ...(left.delivers === null ? {} : { delivers: left.delivers.map(HookDialogModel.deliveredFileOf) }),
-    ...(left.model === null ? {} : { model: left.model }),
-    ...(left.effort === null ? {} : { effort: left.effort }),
-    ...(left.thresholdLines === null ? {} : { thresholdLines: left.thresholdLines }),
-    ...(left.howThePlanIsMade === null ? {} : { howThePlanIsMade: left.howThePlanIsMade }),
-    ...(left.readsTheCode === null ? {} : { readsTheCode: left.readsTheCode }),
-    boundTurns: left.turnsUntilFirstDelivery ?? left.boundTurns ?? form.boundTurns,
+    ...sameFields,
+    ...(delivers === undefined ? {} : { delivers: delivers.map(HookDialogModel.deliveredFileOf) }),
+    boundTurns: turnsUntilFirstDelivery ?? boundTurns ?? form.boundTurns,
   };
 }
 

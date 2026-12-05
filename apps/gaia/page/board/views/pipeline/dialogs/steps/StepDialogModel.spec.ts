@@ -36,6 +36,14 @@ describe('an agent step\'s form and its edit', () => {
     expect(StepDialogModel.editOf('ticket', StepDialogModel.formOf('ticket', DEFINITION))).toMatchObject({ model: null, effort: null, turnsUntilFirstDelivery: 75 });
   });
 
+  test('a dialog left with its Save opens with that Save\'s fields, and with the step as defined where the kept edit lacks one', () => {
+    const form = StepDialogModel.formOf('plan', DEFINITION);
+    const leftSave = StepDialogModel.editOf('plan', { ...form, name: 'Plan, as left', boundTurns: 30 });
+    expect(StepDialogModel.formOfLeftEdit('plan', DEFINITION, leftSave)).toEqual({ ...form, name: 'Plan, as left', boundTurns: 30 });
+    expect(StepDialogModel.formOfLeftEdit('plan', DEFINITION, { kind: 'save-agent-step', stepKey: 'plan', name: 'Plan, as left' }))
+      .toEqual({ ...form, name: 'Plan, as left' });
+  });
+
   test('a bound over 200 turns is a warning, never a refusal', () => {
     const form = { ...StepDialogModel.formOf('builder', DEFINITION), boundTurns: MANY_TURNS + 1 };
     const local = StepDialogModel.localRefusalsOf('builder', form, DEFINITION);

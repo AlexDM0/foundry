@@ -294,7 +294,7 @@ function ReadableEditMode({
     sendEdits:    (sentEdits) => sendDraftEdits(sentEdits, true),
     onOpen:       () => hookEditing.onOtherAction(),
     boardArtifacts,
-    leftDialogs:  shown.state === 'shown' ? shown.draft.leftDialogs : [],
+    leftDialogs,
     reopenedStep: pipelineReturn?.dialog?.kind === 'step' ? pipelineReturn.dialog.stepKey : null,
     sendCommand:  (command) => edits.sendCommands([command]),
     openDocument: (document, stepKey) => openDocument(document, { kind: 'step', stepKey }),

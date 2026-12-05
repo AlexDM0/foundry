@@ -18,8 +18,6 @@ import { storageNameOf, useArtifactStorages }           from '../storage/Storage
 import { ArtifactsPanelModel, type ArtifactsPanelName } from './ArtifactsPanelModel.ts';
 import type { SidePanelToggle }                         from './PipelineSidePanels.tsx';
 
-export type ArtifactsPanelToggle = SidePanelToggle;
-
 function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPanelName[]; readonly onShowRow: (rowKey: string) => void }) {
   return (
     <span className="board-pipeline-artifacts-names">
@@ -32,7 +30,7 @@ function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPan
 
 export interface ArtifactsPanelProps {
   readonly definition:       BoardPipelineRecordDefinitionDocument;
-  readonly panel:            ArtifactsPanelToggle;
+  readonly panel:            SidePanelToggle;
   /** Shows the named row: opens its dialog in edit mode, folds its Details open in view mode. */
   readonly onShowRow:        (rowKey: string) => void;
   /** Opens the storage dialog; absent in view mode, which changes nothing. */
