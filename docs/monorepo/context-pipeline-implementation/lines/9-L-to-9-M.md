@@ -10,3 +10,7 @@ Paths are from `apps/gaia/`. What 9.L changed that the by-eye pass of the ticket
 4. **The fleet's links.** A `hook-wait`, a `ticket-held` and a `sign-off` row of the Attention view open the ticket's artifacts, read from
    the entry's served place when it names no ticket (`page/views/attention/AttentionModel.ts`).
 5. **The notification setting "Reviews and approvals of the code"** keeps its label and explanation; only its key changed.
+6. **The label of a waiver's Acceptance item stands twice.** `page/board/views/detail-panel/TicketAnswersModel.ts` and
+   `page/board/views/questions/panel/QuestionPanelModel.ts` (`acceptanceItemsOf`) each build `A<n>` from a waiver's `acceptanceItem`.
+   With two consumers it is hoisted to one place both read, for example a function beside `BoardTicketWaiverDocument`'s readers in
+   `page/board/utils/`. 9.L could not take it: `detail-panel/` is not in its row.
