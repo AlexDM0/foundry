@@ -231,7 +231,12 @@ function ReadableEditMode({
     },
   });
   const update = useControlCommandSequence({
-    onApplied:     () => navigateTo(PipelineViewModel.liveRoute),
+    onApplied: (result) => {
+      // An update whose board artifacts wait for the main line's commit answers the draft, and edit mode stays to show it waiting.
+      const leftDraft = draftLeftBy(result);
+      if (leftDraft === undefined || leftDraft === null) navigateTo(PipelineViewModel.liveRoute);
+      else setDraftAnEditLeft(EditModeModel.draftLeftOf(leftDraft, standing, applied.versionNumber));
+    },
     onRefusedHere: (refusal, place) => setUpdateRefusal(updateRefusalAtRowOf(refusal, place)),
   });
   const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending || edits.isSending);
@@ -329,6 +334,9 @@ function ReadableEditMode({
   };
   const [shownRow, setShownRow] = useState<ShownPipelineRow | null>(null);
   const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(painted.storageDialog !== undefined);
+  const updateRequest = shown.state === 'shown' ? shown.draft.updateRequest : null;
+  const updateRequestLine = EditModeModel.updateRequestLineOf(updateRequest);
+  const updateIsRefused = updateRequest?.state === 'refused';
   const footerLine = EditModeModel.footerFailureOf(
     lastSent,
     lastSent === 'update' ? update.refusal ?? updateRefusal?.refusal ?? null : (refusalIsInPlace ? null : edits.refusal),
@@ -367,6 +375,9 @@ function ReadableEditMode({
             <>
               {footerLine === null ? null : <span className="board-pipeline-edit-failure" role="status">{footerLine}</span>}
               {footerLine === null && buttons.nothingChanged ? <Text muted>Nothing changed yet</Text> : null}
+              {footerLine === null && updateRequestLine !== null
+                ? <span className={updateIsRefused ? 'board-pipeline-edit-failure' : 'board-pipeline-edit-waiting'} role="status">{updateRequestLine}</span>
+                : null}
               <MoreForThisPipelineMenu versions={versions} surroundings={surroundings} />
               {discardIsAsked && buttons.discardIsEnabled
                 ? (

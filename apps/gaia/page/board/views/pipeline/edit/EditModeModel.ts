@@ -6,6 +6,7 @@
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
 import type {
+  BoardArtifactsCommitReasonDocument,
   BoardCodeApproverDocument,
   BoardLeftDialogOriginDocument,
   BoardPipelineDraftDocument,
@@ -13,6 +14,7 @@ import type {
   BoardPipelineDraftRefusalPlaceDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineDraftStandingDocument,
+  BoardPipelineUpdateRequestDocument,
   BoardSwitchableApprovalStepKeyDocument,
   BoardTicketRouteDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
@@ -124,9 +126,33 @@ function primaryButtonsOf(shown: ShownDraft, commandIsOnItsWay: boolean): Primar
   }
   const differs = shown.state === 'shown' && shown.draft.differs;
   const changeCount = shown.state === 'shown' && differs ? shown.draft.changeCount : 0;
+  const updateIsOnItsWay = shown.state === 'shown' && shown.draft.updateRequest !== null && shown.draft.updateRequest.state !== 'refused';
   return {
-    updateIsEnabled: differs && !commandIsOnItsWay, discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
+    updateIsEnabled: differs && !commandIsOnItsWay && !updateIsOnItsWay, discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
   };
+}
+
+const COMMIT_REASON_WORDS: Readonly<Record<BoardArtifactsCommitReasonDocument, string>> = {
+  'not-on-target-branch':                 'the main checkout is on another branch',
+  'dirty-checkout':                       'the main checkout has changes not committed',
+  'target-file-held':                     'a board artifact is changed by hand in the main checkout',
+  'git-failed':                           'git could not commit the board artifacts',
+  'constitution-commit-unsigned':         'the commit of the board artifacts could not be signed',
+  'constitution-commit-unexpected-paths': 'the commit would hold files besides the board artifacts',
+  'constitution-moved':                   'the constitution moved on the main line',
+};
+
+/**
+ * The footer's line while "Update pipeline" waits for the main line to commit its board artifacts, is held there, or was refused it;
+ * `null` while no update waits.
+ */
+function updateRequestLineOf(request: BoardPipelineUpdateRequestDocument | null): string | null {
+  if (request === null) return null;
+  const reason = request.reason === null ? null : COMMIT_REASON_WORDS[request.reason];
+  const files = request.blockingFiles.length === 0 ? '' : ` (${request.blockingFiles.join(', ')})`;
+  if (request.state === 'waiting') return 'The update is on its way: the main line commits the board artifacts first.';
+  if (request.state === 'held') return `The update waits: ${reason ?? 'the main checkout holds the commit'}${files}.`;
+  return `Not updated: ${request.gitFailure ?? reason ?? 'the board artifacts could not be committed'}${files}.`;
 }
 
 /** "Discard 4 changes?", one change being one saved dialog or one direct action; a draft that cannot be read is discarded whole. */
@@ -191,6 +217,7 @@ export const EditModeModel = Object.freeze({
   revisionOf,
   draftTagOf,
   primaryButtonsOf,
+  updateRequestLineOf,
   discardQuestionOf,
   approvalSwitchOf,
   editCommandOf,

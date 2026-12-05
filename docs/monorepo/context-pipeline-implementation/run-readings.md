@@ -3061,3 +3061,8 @@ here: the package, the question, the options, the reading built, and why.
 - **6.I's classes (6.J).** Built: `board-pipeline-gates-heads`, `-cell` (its time and note), `-totals`, `board-pipeline-gate-placed*`
   and `board-pipeline-gate-runs-in`, added to 6.I's elements beside their `data-` attributes, the lone dash in `--ink-4`. "Also takes it
   out of Merge" stays a muted line in the body (a deviation): `PipelineDialogFrame`'s remove action takes no note.
+- **An update on its way (6.J).** Built: a `pipeline-update` answered with the draft keeps edit mode; while the draft's `updateRequest`
+  waits or is held, "Update pipeline" is disabled and the footer says so in muted words ("The update is on its way: the main line
+  commits the board artifacts first.", "The update waits: <reason> (<files>)."); a refused one reads as a failure with git's own text,
+  and "Update pipeline" acts again. Why: the specification disables Update "while the update is on its way" and draws no words for it;
+  the reasons are forge's codes, worded in Gaia as the board's other codes are (6.K's line 5).

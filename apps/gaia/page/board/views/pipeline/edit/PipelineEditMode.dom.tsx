@@ -240,6 +240,26 @@ describe('edit mode', () => {
     expect(screen.getByRole('dialog', { name: 'Edit approval' })).toBeDefined();
   });
 
+  test('"Update pipeline" whose board artifacts wait for the main line keeps edit mode, says so and holds the button', async () => {
+    const board = pipelineBoardStateOf('view-mode-with-draft');
+    const { controls } = await renderEditMode(board);
+    window.location.hash = '#forge/example-tracker/pipeline/edit';
+    const waitingDraft: BoardPipelineDraftDocument = {
+      ...draftAfterOneChange(exampleRecordDefinition()),
+      revision:      5,
+      changeCount:   4,
+      updateRequest: {
+        through: 'api', state: 'waiting', reason: null, blockingFiles: [], gitFailure: null,
+      },
+    };
+    const waitingUpdate = { kind: 'pipeline-update', draft: waitingDraft } as const;
+    controls.answerNextWith({ verdict: 'applied', outcome: 'done', result: { startedJobId: null, writtenVersionNumber: null, pipelineRecordResult: waitingUpdate } });
+    await clickSettled(footerButton('Update pipeline'));
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/edit');
+    expect(within(footer()).getByText('The update is on its way: the main line commits the board artifacts first.')).toBeDefined();
+    expect(footerButton('Update pipeline').disabled).toBe(true);
+  });
+
   test('an approval\'s switch sends one edit at revision 0, and the row shows Off once the forge left the draft so', async () => {
     const { controls } = await renderEditMode(pipelineBoardStateOf('view-mode'));
     const base = exampleRecordDefinition();

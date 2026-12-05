@@ -1244,3 +1244,6 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 
 /* A closed Board artifacts row: its source tag or its "Used by" line, then "Open" at the right. */
 .board-pipeline-board-artifacts-end { display: inline-flex; align-items: center; gap: var(--sp-2); }
+
+/* "Update pipeline" waiting for the main line's commit of its board artifacts, in the footer where a refusal's line stands. */
+.board-pipeline-edit-waiting { font-size: var(--fs-small); color: var(--ink-muted); }

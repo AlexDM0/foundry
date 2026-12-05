@@ -115,6 +115,32 @@ describe('the footer\'s buttons', () => {
   });
 });
 
+describe('an update waiting for its board artifacts\' commit', () => {
+  const waiting = {
+    through: 'api', state: 'waiting', reason: null, blockingFiles: [], gitFailure: null,
+  } as const;
+
+  test('holds "Update pipeline" while it waits or is held, and not once it is refused', () => {
+    const shownWith = (updateRequest: BoardPipelineDraftDocument['updateRequest']) => ({ state: 'shown', draft: { ...draftAt(4, 4), updateRequest } } as const);
+    expect(EditModeModel.primaryButtonsOf(shownWith(waiting), false).updateIsEnabled).toBe(false);
+    expect(EditModeModel.primaryButtonsOf(shownWith({ ...waiting, state: 'held', reason: 'dirty-checkout' }), false).updateIsEnabled).toBe(false);
+    expect(EditModeModel.primaryButtonsOf(shownWith({ ...waiting, state: 'refused', reason: 'git-failed' }), false).updateIsEnabled).toBe(true);
+  });
+
+  test('says in the footer why it waits, with the files that hold it, and git\'s own text of a refusal', () => {
+    expect(EditModeModel.updateRequestLineOf(null)).toBeNull();
+    expect(EditModeModel.updateRequestLineOf(waiting)).toBe('The update is on its way: the main line commits the board artifacts first.');
+    expect(EditModeModel.updateRequestLineOf({
+      ...waiting, state: 'held', reason: 'dirty-checkout', blockingFiles: ['src/app.ts']
+    }))
+      .toBe('The update waits: the main checkout has changes not committed (src/app.ts).');
+    expect(EditModeModel.updateRequestLineOf({
+      ...waiting, state: 'refused', reason: 'git-failed', gitFailure: 'fatal: Unable to create index.lock'
+    }))
+      .toBe('Not updated: fatal: Unable to create index.lock.');
+  });
+});
+
 describe('the edits', () => {
   test('the three approvals that can be switched off have their switch\'s name; Approve the code and every other row none', () => {
     expect(EditModeModel.approvalSwitchOf('approve-the-spec')).toEqual({ stepKey: 'approve-the-spec', switchName: 'Ask for approval of the spec' });
