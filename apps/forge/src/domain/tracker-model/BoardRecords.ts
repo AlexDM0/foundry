@@ -52,7 +52,7 @@ export function noStoredPipelineRecords(): StoredPipelineRecords {
 
 export function noPipelineRecordWrites(): PipelineRecordWrites {
   return {
-    appliedVersion: null, draft: { write: 'unchanged' }, boardSettings: null, removesUnreadablePipeline: false
+    appliedVersion: null, draft: { write: 'unchanged' }, boardSettings: null, removesUnreadablePipeline: false, removesConstitutionSources: false
   };
 }
 

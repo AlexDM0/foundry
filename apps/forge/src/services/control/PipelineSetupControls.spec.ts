@@ -9,6 +9,7 @@ import type { GateFields }                                        from '../../do
 import type { UnreadablePipelineRecordReading }                   from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { MainConstitution }                                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { BoardRefusal }                                           from '../../domain/tracker-model/BoardRefusal.ts';
+import { PipelineDefinitionUtil }                                 from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { ControlCommand }                                    from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                    from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                                       from '../../shared/OperationRefusal.ts';
@@ -281,6 +282,29 @@ describe('the message to the pipeline agent', () => {
     ]);
   });
 
+  test('a `gate` verb during a setup edits the setup\'s draft and messages the live agent as an edit does', () => {
+    const fixture = boardAtPipeline();
+
+    apply(fixture, { kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test' } });
+
+    expect(messagesOf(fixture)).toEqual([{
+      jobId:   'J1',
+      message: {
+        kind:          'setup-draft-changed',
+        setupId:       'S1',
+        draftRevision: 1,
+        editKinds:     ['define-gate', 'save-gate-step'],
+        rows:          [
+          { kind: 'gate', gateId: 'gate-1' },
+          { kind: 'step', stepKey: 'build-gates' },
+          { kind: 'step', stepKey: 'review-gates' },
+          { kind: 'step', stepKey: 'airlock-merge' },
+        ],
+        constitution: null,
+      },
+    }]);
+  });
+
   test('an answer and the Continue each message the live agent', () => {
     const fixture = boardAtPipeline();
     fixture.board.askSetupQuestion('S1', {
@@ -483,6 +507,35 @@ describe('Apply', () => {
       kind: 'pipeline-apply', setupId: 'S1', draftRevision: 1, resumesBoard: false
     }, MAIN_HOLDS_THE_TEXT)).toMatchObject({ outcome: 'applied' });
     expect([fixture.board.pipelineSetup(), fixture.board.pipelineDraft(), fixture.board.pipelineVersions().length]).toEqual([null, null, 1]);
+  });
+
+  test('an agent hook with no instructions refuses the Apply at its row, as "Update pipeline" does, and nothing is written', () => {
+    const fixture = boardAtPipeline();
+    apply(fixture, {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: PipelineDefinitionUtil.newHookFieldsOf('agent', 'Architecture check') }]
+    });
+
+    expect(refusalDetailOf(() => applyIn(fixture, {
+      kind: 'pipeline-apply', setupId: 'S1', draftRevision: 1, resumesBoard: false
+    }, READS_NO_BOARD_DOCUMENT))).toEqual({
+      reason:  'pipeline-draft-refused',
+      problem: {
+        code: 'has-no-instructions', field: 'definition.hookPoints.after-the-build[0]', hookName: 'Architecture check', documentPath: 'forge/agents/hook-1.md'
+      },
+    });
+    expect([fixture.board.pipelineSetup()?.applyRequest, fixture.board.pipelineVersions()]).toEqual([null, []]);
+  });
+
+  test('an Apply posted to the API records the API as its version\'s channel', () => {
+    const fixture = boardAtPipeline();
+
+    applyIn(fixture, {
+      kind: 'pipeline-apply', setupId: 'S1', draftRevision: 0, resumesBoard: false
+    }, { ...ECHOED_CONTROL_CONTEXT, commandChannel: 'api' });
+
+    expect(fixture.board.pipelineVersions()).toMatchObject([{ versionNumber: 1, application: 'apply-pipeline', appliedThrough: 'api' }]);
   });
 
   test('an unreadable pipeline is replaced only by a setup opened to replace it', () => {

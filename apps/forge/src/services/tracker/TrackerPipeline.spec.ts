@@ -462,6 +462,18 @@ describe('the pipeline record a hold writes', () => {
     expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1 });
   });
 
+  test('an Apply removes a constitution-sources.json an older setup stored in the one hold, and one never stored asks nothing', async () => {
+    writeReadableTracker(workspace);
+    const layout = localStoreLayoutOf(workspace);
+    writeFileSync(layout.retiredConstitutionSourcesPath, '{ "sources": [] }\n');
+    const applied: PipelineRecordWrites = { ...noPipelineRecordWrites(), removesConstitutionSources: true };
+
+    await withLock(workspace, (hold) => { commitHold(workspace, pipelineRecordFilesOf(workspace, applied), hold, () => undefined); }, now, LIVE_HOLDERS_LOCK_TAKER);
+    await withLock(workspace, (hold) => { commitHold(workspace, pipelineRecordFilesOf(workspace, applied), hold, () => undefined); }, now, LIVE_HOLDERS_LOCK_TAKER);
+
+    expect(existsSync(layout.retiredConstitutionSourcesPath)).toBe(false);
+  });
+
   test('a gate verb over unreadable versions is refused and writes nothing', async () => {
     writeReadableTracker(workspace);
     writePipelineVersionText(workspace, 1, 'damaged');
@@ -650,11 +662,13 @@ describe('the setup record a hold reads and writes', () => {
     const writtenPaths: string[] = [];
 
     await writeTracker({
-      lockTaker:        LIVE_HOLDERS_LOCK_TAKER,
+      lockTaker: LIVE_HOLDERS_LOCK_TAKER,
       workspace,
-      at:               CHANGED_AT,
+      at:        CHANGED_AT,
       now,
-      mutate:           (change) => change.board.requestApply('S1', { draftRevision: 1, resumesBoard: true, mainConstitution: constitution }, change.at),
+      mutate:    (change) => change.board.requestApply('S1', {
+        draftRevision: 1, resumesBoard: true, mainConstitution: constitution, through: 'command-line'
+      }, () => null, change.at),
       afterFileWritten: (filePath) => writtenPaths.push(filePath),
     });
 

@@ -106,8 +106,7 @@ export interface TicketPlace {
  * from, which names neither.
  */
 function currentStepOf(board: Board, ticketId: string): FlowPosition {
-  // The meta file's standing names the ticket's place without a reading of its own.
-  const position = board.standingOfTicketFile(ticketId, TICKET_RECORD_FILE_NAME).positionRowId;
+  const position = board.flowPositionOfTicket(ticketId);
   if (board.hookPointOfTicket(ticketId) !== null) return position;
   const approvalRowId = board.approvalWaitOf(ticketId)?.approvalRowId ?? null;
   if (approvalRowId !== null && !ArtifactStepUtil.rowIsAHook(approvalRowId)) return approvalRowId;

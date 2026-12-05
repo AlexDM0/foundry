@@ -5,20 +5,21 @@
  */
 import { DraftEditPayloadSchemas }                                       from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
 import type { Logged, PipelineDraftChanged, PipelineVersionApplied }     from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { AppliedThrough, BoardDocumentChange, PipelineDraftRecord } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { BoardDocumentChange, PipelineDraftRecord }                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DefaultInstructions, DraftEdit, PipelineDraftEditRequest } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import type { DefinitionProblemOf }                                      from '../../domain/tracker-model/PipelineDraftMoves.ts';
-import { ApprovalRulesUtil }                                             from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
 import { BoardDocumentChangesUtil }                                      from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
-import { HookRulesUtil }                                                 from '../../domain/tracker-model/utils/HookRulesUtil.ts';
-import { ReaderRulesUtil }                                               from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
 import type { ControlCommandKind, ControlCommandOf as CommandOf }        from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
 import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
 import { boardDocumentsOnTheMainLineOf }                                 from './BoardDocumentsOnTheMainLine.ts';
-import { hookInstructionsProblemOf }                                     from './HookInstructionsCheck.ts';
-import { messagedToTheSetupAgent, refuseMalformedSetupCommand }          from './PipelineSetupControls.ts';
-import { definitionProblemOf, requireReadablePipeline, updateProblemOf } from './SettingControls.ts';
+import { refuseMalformedSetupCommand }                                   from './PipelineSetupControls.ts';
+import {
+  commandChannelOf,
+  definitionProblemOf,
+  draftUpdateProblemOf,
+  requireReadablePipeline
+} from './SettingControls.ts';
+import { messagedToTheSetupAgentOf } from './SetupAgentMessages.ts';
 
 interface SentCommand {
   kind: ControlCommandKind;
@@ -42,11 +43,6 @@ function editsFieldOf(command: SentCommand): DraftEdit[] {
     if (reading.verdict === 'malformed') refuseMalformedSetupCommand(command.kind, reading.field);
     return reading.value;
   });
-}
-
-/** The channel a version records; a relayed verb and the command line are both `command-line`. */
-export function commandChannelOf(context: ControlContext): AppliedThrough {
-  return context.commandChannel ?? 'command-line';
 }
 
 /** Forge's installed default of each step the edits copy; one not installed is left out, and the Board refuses its copy. */
@@ -79,24 +75,6 @@ function editRequestOf(
 /** A setup over unreadable versions replaces them, so its draft takes edits; an edit draft is built on readable versions only. */
 function requireReadablePipelineOutsideASetup(change: BoardTransaction): void {
   if (change.board.pipelineSetup() === null) requireReadablePipeline(change);
-}
-
-/** The setup's pipeline agent hears User's change of the setup's draft, in the same hold, as it hears every other move of User's. */
-function messagedToTheSetupAgentOf(changed: PipelineDraftChanged, change: BoardTransaction, context: ControlContext, edits: readonly DraftEdit[]): PipelineDraftChanged {
-  const setup = change.board.pipelineSetup();
-  const lastChange = changed.draft?.changes.at(-1);
-  if (setup === null || changed.draft?.purpose !== 'setup') return changed;
-  const constitution = edits.findLast((edit) => edit.kind === 'write-board-document' && edit.document.kind === 'constitution');
-  const text = context.setupMessageWordingOf({
-    kind:          'setup-draft-changed',
-    setupId:       setup.setupId,
-    draftRevision: changed.draft.revision,
-    editKinds:     lastChange?.editKinds ?? [],
-    rows:          lastChange?.rows ?? [],
-    constitution:  constitution?.kind === 'write-board-document' ? constitution.markdown : null,
-  });
-  const messaged = messagedToTheSetupAgent({ setup, logged: changed.logged }, change.board, text, change.at);
-  return { ...changed, logged: messaged.logged };
 }
 
 function editDraft(command: CommandOf<'pipeline-edit'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
@@ -138,26 +116,15 @@ function heldDocumentAgentWriteOf(command: CommandOf<'pipeline-board-document-wr
 }
 
 /** A dialog kept or dropped in the draft, a client's move that counts no change; it opens the draft where none is open. */
-function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-dialog-drop'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
+function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-dialog-drop'>, change: BoardTransaction): PipelineDraftChanged {
   requireReadablePipelineOutsideASetup(change);
-  return change.board.editPipelineDraft({
-    by: 'user', through: commandChannelOf(context), revision: null, edits: [], leftDialogMove: command.move
-  }, definitionProblemOf, change.at);
+  return change.board.moveLeftDraftDialog(command.move);
 }
 
 /** Stores nothing and logs nothing: the draft as the edits would leave it, or the refusal they would meet. */
 function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: BoardTransaction, context: ControlContext): Logged & { draft: PipelineDraftRecord } {
   requireReadablePipelineOutsideASetup(change);
   return { logged: [], draft: change.board.pipelineDraftAfterEdits(editRequestOf(command, change, context), definitionProblemOf, change.at) };
-}
-
-/** The update's checks, the hooks', the approvals', the steps' Context, then each agent hook's instructions, in the draft or on the main line. */
-function updateChecksOf(boardDocumentChanges: readonly BoardDocumentChange[], change: BoardTransaction, context: ControlContext): DefinitionProblemOf {
-  return (definition) => updateProblemOf(definition)
-    ?? HookRulesUtil.updateProblemOf(definition)
-    ?? ApprovalRulesUtil.updateProblemOf(definition)
-    ?? ReaderRulesUtil.updateProblemOf(definition)
-    ?? hookInstructionsProblemOf(definition, boardDocumentChanges, change, context);
 }
 
 /** Every board document the draft changes holds the main line's text already, so no commit is due. */
@@ -176,16 +143,14 @@ function updatePipeline(_command: CommandOf<'pipeline-update'>, change: BoardTra
   requireReadablePipeline(change);
   const boardDocumentChanges = change.board.pipelineDraft()?.boardDocumentChanges ?? [];
   const through = commandChannelOf(context);
-  const problemOf = updateChecksOf(boardDocumentChanges, change, context);
+  const problemOf = draftUpdateProblemOf(boardDocumentChanges, change, context);
   if (boardDocumentChanges.length === 0) return change.board.updatePipeline({ through, appliesUnchangedFirstDraft: false, problemOf }, change.at);
   if (draftDocumentsAreOnTheMainLine(boardDocumentChanges, change, context)) {
     return change.board.updatePipeline({
       through, appliesUnchangedFirstDraft: false, problemOf, boardDocuments: { kind: 'held-by-the-main-line' }
     }, change.at);
   }
-  return change.board.editPipelineDraft({
-    by: 'user', through, revision: null, edits: [], updateWait: { kind: 'ask' }
-  }, problemOf, change.at);
+  return change.board.askPipelineUpdate(through, problemOf);
 }
 
 /** A draft that cannot be read is dropped too: it is its one way out. */

@@ -1,6 +1,7 @@
 /** A setup opened on a board with its draft's constitution written, the start most Apply specs need: the record's id and the draft's revision. */
-import type { MainConstitution } from '../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Board }            from '../domain/tracker-model/Board.ts';
+import type { CopyableAgentStep } from '../domain/tracker-model/@types/Pipeline.ts';
+import type { MainConstitution }  from '../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }             from '../domain/tracker-model/Board.ts';
 
 export interface DraftedSetup {
   setupId:       string;
@@ -31,4 +32,17 @@ export function constitutionWrittenInto(board: Board, markdown: string, at: stri
 export function setupWithAConstitutionOf(board: Board, markdown: string, at: string, mainConstitution: MainConstitution | null = null): DraftedSetup {
   const setupId = openedSetupOf(board, at);
   return { setupId, draftRevision: constitutionWrittenInto(board, markdown, at, mainConstitution) };
+}
+
+/** Copies of forge's default instructions of `agentSteps` made in the setup's draft, as the main line holds none of them: the draft's revision. */
+export function copiesMadeInto(board: Board, agentSteps: readonly CopyableAgentStep[], defaultMarkdown: string, at: string): number {
+  const { draft } = board.editPipelineDraft({
+    by:                          'user',
+    through:                     'command-line',
+    revision:                    null,
+    edits:                       agentSteps.map((agentStep) => ({ kind: 'copy-instructions', agentStep })),
+    boardDocumentsOnTheMainLine: agentSteps.map((agentStep) => ({ document: { kind: 'instructions-copy', agentStep }, onMainLine: null })),
+    defaultInstructions:         agentSteps.map((agentStep) => ({ agentStep, markdown: defaultMarkdown, contentHash: 'c4d9'.repeat(16) })),
+  }, () => null, at);
+  return draft?.revision ?? 0;
 }

@@ -14,9 +14,8 @@ import type { ControlContext }                             from '../../shared/@t
 import { TreePortability }                                 from '../lifecycle/TreePortability.ts';
 import type { BoardTransaction }                           from '../tracker/BoardTransaction.ts';
 import { boardDocumentsOnTheMainLineOf }                   from './BoardDocumentsOnTheMainLine.ts';
-import { commandChannelOf }                                from './PipelineDraftControls.ts';
 import { refuseMalformedSetupCommand, textFieldOf }        from './PipelineSetupControls.ts';
-import { definitionProblemOf }                             from './SettingControls.ts';
+import { commandChannelOf, definitionProblemOf }           from './SettingControls.ts';
 
 /** Who sent the command and which record it serves are Hephaestus's stamps, not part of the payload. */
 const STAMPED_KEYS: readonly string[] = ['kind', 'jobId', 'setupId'];

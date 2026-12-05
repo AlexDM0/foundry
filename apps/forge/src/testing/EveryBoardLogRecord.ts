@@ -171,13 +171,17 @@ function logEverySetupRecordKind(board: Board, at: string): void {
     boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: null }],
   }, ACCEPTS_EVERY_DEFINITION, at);
   board.requestPipelineCheck(setupId, at);
-  board.requestApply(setupId, { draftRevision: draft?.revision ?? 0, resumesBoard: false, mainConstitution: null }, at);
+  board.requestApply(setupId, {
+    draftRevision: draft?.revision ?? 0, resumesBoard: false, through: 'command-line', mainConstitution: null
+  }, ACCEPTS_EVERY_DEFINITION, at);
   board.holdApply(setupId, { reason: 'dirty-checkout', blockingFiles: [BOARD_CONSTITUTION_PATH] }, at);
   board.refuseApply(setupId, { reason: 'git-failed', gitFailure: 'fatal: example failure' }, at);
   board.cancelApply(setupId, at);
   board.startOverSetup(setupId, at);
   const applied = board.openSetup(opening, at);
-  board.requestApply(applied.setup.setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, at);
+  board.requestApply(applied.setup.setupId, {
+    draftRevision: 0, resumesBoard: false, through: 'command-line', mainConstitution: null
+  }, ACCEPTS_EVERY_DEFINITION, at);
 }
 
 /** One gate profile that ends by itself, and one User stops while it waits, each logging its own kind once. */

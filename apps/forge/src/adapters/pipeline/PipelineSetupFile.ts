@@ -4,6 +4,7 @@
  * level, after its own, in their stored order, so a read and a write leave the file byte-identical.
  */
 import type { DraftAnswer, DraftQuestionOption } from '../../domain/tracker-model/@types/Draft.ts';
+import { APPLIED_THROUGH_CHANNELS }              from '../../domain/tracker-model/@types/Pipeline.ts';
 import {
   type ApplyRequest,
   type CheckedGate,
@@ -70,7 +71,7 @@ const QUESTION_KEYS    = ['questionId', 'step', 'subject', 'question', 'context'
 const SUBJECT_KEYS     = ['kind', 'reference'] as const;
 const OPTION_KEYS      = ['letter', 'text'] as const;
 const AGENT_NOT_FOUND_KEYS = ['cause', 'programPath'] as const;
-const APPLY_KEYS       = ['draftRevision', 'resumesBoard', 'commitJobId', 'state', 'reason'] as const;
+const APPLY_KEYS       = ['draftRevision', 'resumesBoard', 'through', 'commitJobId', 'state', 'reason'] as const;
 const NEXT_NUMBER_KEYS = ['finding', 'question'] as const;
 const CHECK_KEYS       = ['draftRevision', 'gateNames', 'state', 'result', 'reason'] as const;
 const CHECK_RESULT_KEYS = ['snapshotCommit', 'prepare', 'gates'] as const;
@@ -253,6 +254,7 @@ function applyRequestOf(value: unknown): Mapped<ApplyRequest | null> {
   return fieldsOf<ApplyRequest>({
     draftRevision: countOf(fields['draftRevision'], 'applyRequest.draftRevision', 0),
     resumesBoard:  flagOf(fields['resumesBoard'], 'applyRequest.resumesBoard'),
+    through:       wordOf(fields['through'], 'applyRequest.through', APPLIED_THROUGH_CHANNELS),
     commitJobId:   nullableTextOf(fields['commitJobId'], 'applyRequest.commitJobId'),
     state:         wordOf(fields['state'], 'applyRequest.state', APPLY_REQUEST_STATES),
     reason,
