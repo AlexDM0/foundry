@@ -1,6 +1,6 @@
 /**
- * A ticket's wait at a hook point as a view shows it, read from what the Board answers: the hooks still to pass from its forecast or,
- * with none, the log; the hook that stops it from its wait on User; each hook's runs and User's moves from the log since the wait began.
+ * A ticket's wait at a hook point as a view shows it, read from what the Board answers: each hook's standing from the Board, or else the
+ * forecast or the log; the hook that stops it from its wait on User; each hook's runs and User's moves from the log since the wait began.
  * Pure, so every reader of one state answers the same.
  */
 import type { TicketAtHookPoint }  from '../@types/HookPoint.ts';
@@ -16,7 +16,7 @@ import type {
   TicketHookView
 } from '../@types/TicketHookPointView.ts';
 import type { HookMoveByHand, HookMoveOfUser } from '../BoardRefusal.ts';
-import { HookRunUtil }                         from './HookRunUtil.ts';
+import { HookRunUtil, type HookRunStanding }   from './HookRunUtil.ts';
 
 /** What the view reads of the ticket's wait on User at a hook, as `HookRuns.hookWaitsOf` answers it. */
 export interface TicketHookWaitFacts {
@@ -36,6 +36,14 @@ export interface TicketHookPointFacts {
   /** The ticket's wait on User at a hook; `null` while none stops it. */
   wait:          Readonly<TicketHookWaitFacts> | null;
   logRecords:    readonly LogRecord[];
+  /** Each hook's standing as `Board.hookRunStandingsOf` reads it; where given, it is read in place of the forecast and the log. */
+  standings?:    readonly TicketHookRunStandingFacts[];
+}
+
+/** A hook of the wait with where the Board's moves read it to stand. */
+export interface TicketHookRunStandingFacts {
+  hookId:   HookId;
+  standing: HookRunStanding;
 }
 
 /**
@@ -57,6 +65,9 @@ function standingOf(hook: Readonly<Hook>, facts: TicketHookPointFacts): Pick<Tic
       ? { standing: 'could-not-run', cause: facts.wait.cause, findings: [] }
       : { standing: 'said-no', cause: null, findings: [...facts.wait.findings] };
   }
+  const boardStanding = facts.standings?.find((candidate) => candidate.hookId === hook.hookId)?.standing;
+  if (boardStanding !== undefined) return viewStandingOf(boardStanding);
+  if (facts.standings !== undefined) return { standing: 'due', cause: null, findings: [] };
   if (!facts.forecastSteps.some((step) => step.kind === 'at-hook-point')) return loggedStandingOf(hook, facts);
   const pending = facts.forecastSteps.flatMap((step) => (step.kind === 'hook-run' ? [step] : []));
   const pendingStep = pending.find((step) => step.hookId === hook.hookId);
@@ -64,22 +75,25 @@ function standingOf(hook: Readonly<Hook>, facts: TicketHookPointFacts): Pick<Tic
   return { standing: pendingStep.jobId === null ? 'due' : 'running', cause: null, findings: [] };
 }
 
+function viewStandingOf(standing: HookRunStanding): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
+  switch (standing.standing) {
+    case 'said-no':
+      return { standing: 'said-no', cause: null, findings: [...standing.findings] };
+    case 'could-not-run':
+      return { standing: 'could-not-run', cause: standing.cause, findings: [] };
+    default:
+      return { standing: standing.standing, cause: null, findings: [] };
+  }
+}
+
 /**
  * A ticket forecast for none (one being written, approved or merged) stands as the log of its present wait says, by the Board's own rule;
  * a hook that passed at an earlier wait on the same version reads due here.
  */
 function loggedStandingOf(hook: Readonly<Hook>, facts: TicketHookPointFacts): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
-  const logged = HookRunUtil.standingOf({
+  return viewStandingOf(HookRunUtil.standingOf({
     ticketId: facts.ticketId, hook, hookPoint: facts.state.hookPoint, readsVersion: null, logRecords: facts.logRecords
-  });
-  switch (logged.standing) {
-    case 'said-no':
-      return { standing: 'said-no', cause: null, findings: [...logged.findings] };
-    case 'could-not-run':
-      return { standing: 'could-not-run', cause: logged.cause, findings: [] };
-    default:
-      return { standing: logged.standing, cause: null, findings: [] };
-  }
+  }));
 }
 
 function outcomeOf(ended: Extract<LogRecord, { kind: 'job-ended' }> | undefined): TicketHookRun['outcome'] {

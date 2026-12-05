@@ -1,6 +1,7 @@
 /**
  * A ticket's hook runs on the Board: the next hook of its wait and where it stands, the launch of its run, the work a blocking no returns
- * to the step before the hook point, and User's run again, move past and accept of a red, each logged with who and why. What passed is read from the log.
+ * to the step before the hook point, and User's run again, move past and accept of a red, each logged with who and why. What passed is
+ * read from the log.
  */
 import type { Logged }                           from './@types/BoardChanges.ts';
 import type { HookPointName, TicketAtHookPoint } from './@types/HookPoint.ts';
@@ -13,6 +14,7 @@ import { enteredHookOf, hookRunStandingOf }      from './HookPointMoves.ts';
 import type { HookPointMoves }                   from './HookPointMoves.ts';
 import type { Jobs }                             from './Jobs.ts';
 import type { PlaybookNextHook }                 from './Playbook.ts';
+import { HookPointStateUtil }                    from './utils/HookPointStateUtil.ts';
 import { HookRunUtil, type HookRunStanding }     from './utils/HookRunUtil.ts';
 import { PipelineDefinitionUtil }                from './utils/PipelineDefinitionUtil.ts';
 import { TicketHookPointViewUtil }               from './utils/TicketHookPointViewUtil.ts';
@@ -28,6 +30,12 @@ export interface ReturnedHookWork {
   hookPoint: HookPointName;
   findings:  readonly string[];
   fileName:  string | null;
+}
+
+/** A hook of a ticket's wait with where it stands, as the Board's moves read it. */
+export interface HookStandingAtTheWait {
+  hookId:   HookId;
+  standing: HookRunStanding;
 }
 
 /** The words of a returned work's message, which the caller gives, since the Board words nothing. */
@@ -81,6 +89,17 @@ export class HookRuns {
       whenItSaysNo: hook.whenItSaysNo,
       returnsSoFar: HookRunUtil.returnsSoFarOf(this.logRecordsSoFar(), ticketId, hookId),
     };
+  }
+
+  /** Each hook of the ticket's wait whose work runs, in run order, standing as the Board reads it; none for a ticket at no hook point. */
+  hookRunStandingsOf(ticketId: string): HookStandingAtTheWait[] {
+    const state = this.hookPointMoves.hookPointOfTicket(ticketId);
+    if (state === null) return [];
+    const version = this.records.pipelineVersionsSoFar().find((candidate) => candidate.versionNumber === state.pipelineVersion) ?? null;
+    return HookPointStateUtil.hooksAtHookPointOf(version, state.hookPoint).flatMap((hookId) => {
+      const hook = enteredHookOf(this.records, state, hookId);
+      return hook === null ? [] : [{ hookId, standing: hookRunStandingOf(this.records, ticketId, state, hook) }];
+    });
   }
 
   /** The hook a hook's job runs, as the version its ticket's wait entered with holds it; `null` once the ticket left that wait. */

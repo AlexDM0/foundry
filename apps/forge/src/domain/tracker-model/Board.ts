@@ -224,16 +224,21 @@ import {
   HookPointMoves,
   recordedHookPointHooksOf
 } from './HookPointMoves.ts';
-import { HookRuns, type HookWait, type ReturnedWorkMessageOf } from './HookRuns.ts';
-import { IncidentMoves }                                       from './IncidentMoves.ts';
-import type { IncidentEscalation }                             from './Incidents.ts';
-import { Incidents }                                           from './Incidents.ts';
-import { IntakeCloses }                                        from './IntakeCloses.ts';
-import { JobControls }                                         from './JobControls.ts';
-import type { JobMoveOptions, SteppedJobState }                from './Jobs.ts';
-import { Jobs }                                                from './Jobs.ts';
-import type { Logger }                                         from './Logger.ts';
-import { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
+import {
+  HookRuns,
+  type HookStandingAtTheWait,
+  type HookWait,
+  type ReturnedWorkMessageOf
+} from './HookRuns.ts';
+import { IncidentMoves }                        from './IncidentMoves.ts';
+import type { IncidentEscalation }              from './Incidents.ts';
+import { Incidents }                            from './Incidents.ts';
+import { IntakeCloses }                         from './IntakeCloses.ts';
+import { JobControls }                          from './JobControls.ts';
+import type { JobMoveOptions, SteppedJobState } from './Jobs.ts';
+import { Jobs }                                 from './Jobs.ts';
+import type { Logger }                          from './Logger.ts';
+import { MergeQueueMarks }                      from './MergeQueueMarks.ts';
 import {
   MoveOffers,
   type CodeApprovalOfferKind,
@@ -1549,6 +1554,11 @@ export class Board {
   /** Every move User made by hand on the ticket, oldest first: past a hook, a hook's red accepted, past an approval. */
   movesByHandOf(ticketId: string): TicketMoveByHand[] {
     return this.approvalMovesByHand.movesByHandOf(ticketId);
+  }
+
+  /** Each hook of the ticket's wait whose work runs, standing as the Board's moves read it, so a view reads one rule for every ticket. */
+  hookRunStandingsOf(ticketId: string): HookStandingAtTheWait[] {
+    return this.hookRuns.hookRunStandingsOf(ticketId);
   }
 
   /** User's accept of the red of a hook the ticket waits on, with why. Refuses `hook-not-waiting` or `hook-move-without-reason`. */
