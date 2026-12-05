@@ -143,6 +143,12 @@ function redsAcceptedOf(hookId: HookId, facts: TicketHookPointFacts, records: re
     : []));
 }
 
+/** A no that returns the work by itself offers no accept until its count parks the ticket, which then waits on User at the hook. */
+function acceptIsOffered(hook: Readonly<Hook>, standing: TicketHookStanding, facts: TicketHookPointFacts): boolean {
+  if (!STANDINGS_OF_MOVE['accept-red'].includes(standing)) return false;
+  return !HookRunUtil.noReturnsTheWorkAt(facts.state.hookPoint, hook.whenItSaysNo) || facts.wait?.hookId === hook.hookId;
+}
+
 function hookPointViewOf(facts: TicketHookPointFacts): TicketHookPointView {
   const records = recordsOfTheWaitOf(facts);
   return {
@@ -158,7 +164,7 @@ function hookPointViewOf(facts: TicketHookPointFacts): TicketHookPointView {
         movesByHand:   movesByHandOf(hook.hookId, facts, records),
         offers:        MOVES_BY_HAND.filter((move) => STANDINGS_OF_MOVE[move].includes(standing.standing)),
         redsAccepted:  redsAcceptedOf(hook.hookId, facts, records),
-        acceptOffered: STANDINGS_OF_MOVE['accept-red'].includes(standing.standing),
+        acceptOffered: acceptIsOffered(hook, standing.standing, facts),
       };
     }),
   };

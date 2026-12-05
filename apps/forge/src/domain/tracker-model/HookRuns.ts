@@ -171,6 +171,12 @@ export class HookRuns {
    */
   acceptRed(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
     const { state, hook, standing } = this.requireWaitingHook(ticketId, hookId, 'accept-red', reason);
+    // A no that returns the work by itself has no red to accept until its count parks the ticket for User.
+    if (HookRunUtil.noReturnsTheWorkAt(state.hookPoint, hook.whenItSaysNo) && this.records.requireTicket(ticketId).frontmatter.hold === undefined) {
+      throw new BoardRefusal({
+        reason: 'hook-not-waiting', ticketId, hookId, move: 'accept-red', hookPoint: state.hookPoint
+      });
+    }
     const readsVersion = HookRunUtil.readsVersionOf(hook, state.handedOver, this.records.ticketRecordOf(ticketId));
     return {
       logged: [this.records.logger.log({

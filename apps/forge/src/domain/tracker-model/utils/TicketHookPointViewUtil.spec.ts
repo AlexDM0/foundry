@@ -88,6 +88,13 @@ describe('TicketHookPointViewUtil.hookPointViewOf', () => {
     ]);
   });
 
+  test('a no that returns the work by itself offers no accept of its red, as the Board takes none', () => {
+    const world = builtWorld([scriptHookOf('hook-1', { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 } })]);
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The example check failed'] });
+    expect(viewOf(world, 'board-standings').hooks.map((hook) => [hook.standing, hook.acceptOffered])).toEqual([['said-no', false]]);
+  });
+
   test('a hook whose red User accepted stands passed, with the accept naming the run whose no it let through', () => {
     const world = builtWorld([scriptHookOf('hook-1', { whenItSaysNo: { kind: 'halts-for-you' } })]);
     world.follow();

@@ -505,10 +505,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   among what waits on User, and passes on those sign-offs, which are the progress's, or on User's move past it. A held
   ticket's sign-off is refused. No board artifact asks for a sign-off.
 - Every move User makes by hand at a hook or an approval says why and is logged with `USER` (`hook-moved-past`,
-  `hook-red-accepted`, `approval-moved-past`), and the ticket shows each (`Board.movesByHandOf`). A no that halts for
-  User waits with its findings, a script's the tail of its output; it is passed only by User's accept of that red
-  (`ticket accept-red`), which names the run whose no it let through, never by a move past, and holds for the version of
-  what the hook read. Where User may run a hook again, move past it or accept its red is one list,
+  `hook-red-accepted`, `approval-moved-past`), and `Board.movesByHandOf` reads each back for the ticket to show. A no
+  that halts for User waits with its findings, a script's the tail of its output; it is passed only by User's accept of
+  that red (`ticket accept-red`), which names the run whose no it let through, never by a move past, and holds for the
+  version of what the hook read. A no that returns the work by itself has no red to accept until its count parks the
+  ticket. Where User may run a hook again, move past it or accept its red is one list,
   `TicketHookPointViewUtil.STANDINGS_OF_MOVE`, which the Board's refusals and the view read. `ticket
   move-past-approval` passes ticket review, a hook done by User or Approve the code without a sign-off; the approval of
   a spec or a plan is passed only by its sign-off (`approval-move-not-offered`).

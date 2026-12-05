@@ -369,6 +369,14 @@ describe('User\'s accept of a hook\'s red', () => {
     expect(() => world.board.acceptHookRed('001', 'hook-1', 'It is due', AT)).toThrow('hook-not-waiting');
   });
 
+  test('a no that returns the work by itself has no red to accept: the work goes back as the hook says', () => {
+    const world = builtWorld([agentHookOf('hook-1', { whenItSaysNo: RETURNS_TWICE })]);
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The example is wrong'] });
+    expect(() => world.board.acceptHookRed('001', 'hook-1', 'Past the returned work', AT)).toThrow('hook-not-waiting');
+    expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
+  });
+
   test('the accept holds for the version it accepted: on a new commit the hook runs again, on the same one it stays passed', () => {
     const returnedAt = (commit: string): HookRunWorld => {
       const world = haltedWorld();

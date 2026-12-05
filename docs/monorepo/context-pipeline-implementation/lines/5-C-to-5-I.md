@@ -34,3 +34,10 @@ Paths are from `apps/forge/`. 5.I owns the chain's files after 5.C (cut, section
    `BoardDocumentAssembly.ts` passes `board.hookRunStandingsOf(ticketId)` (`lines/5-C-to-5-N.md` item 5). Once it does,
    make it required and remove the forecast and log readings (`loggedStandingOf`, `forecastSteps`), so the view reads
    the Board's one rule (`lines/4-I-to-4-H.md` items 2 and 3).
+8. **A move by hand past Approve the spec or Approve the plan** (review 5.C-D1). [12] keeps a person's move by hand past
+   every approval, but `ticket move-past-approval` refuses these two (`approval-move-not-offered`), since the
+   document's next step reads its approval from the record's sign-offs (`EditedDocumentUtil.approvalsOf`) and a move
+   with no record entry would leave the ticket stuck. Add an entry of the record for the move (with `by`, `reason` and
+   the version passed), read it as the document's approval in `EditedDocumentUtil.approvalsOf`, then take the move in
+   `ApprovalMovesByHand.movePastApproval` through `TicketDocuments.approveOnceTheApprovalPassed`, and drop the refusal
+   from `docs/cli.md`, `docs/reference/refusals.md` and `.claude/rules/forge.md`. The record's format is yours.
