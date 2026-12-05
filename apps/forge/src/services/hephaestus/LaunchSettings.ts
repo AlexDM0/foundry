@@ -1,12 +1,14 @@
 /**
- * The model and effort a session launches on: its pipeline step's settings where the pipeline names them, else its role's default. An Airlock agent
- * carries on the last worker's session, so it takes that worker's recorded pair.
+ * The model and effort a session launches on: its step's in the pipeline its ticket runs on, else its role's default. An Airlock agent carries
+ * on the last worker's session, so it takes that worker's recorded pair.
  */
 
 import type { Job, JobRole }                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { AppliedPipeline, PipelineAgentRole }                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineAgentRole }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { AgentPair }                                          from '../../domain/tracker-model/@types/Ticket.ts';
-import { AppliedPipelineUtil }                                     from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { DEFAULT_AGENT_PAIR_OF_STEP }                              from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import type { TicketPipelinePhases }                               from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { JobAgentStepUtil }                                        from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
 import type { AgentEffort }                                        from '../../lib/agent-launch/AgentLaunchRequest.ts';
 import { DEFAULT_AGENT_PAIR_OF_ROLE, WORKER_EFFORT, WORKER_MODEL } from '../../shared/constants/HephaestusLimits.ts';
 
@@ -16,8 +18,8 @@ export interface SessionLaunchSettings {
 }
 
 /**
- * A hook's agent runs on its hook's settings, which no pipeline role speaks for. The Ticket step's agent and the editing agent of a hook's
- * file launch on the Spec agent's settings, the record holding no Ticket step's of its own yet.
+ * A hook's agent runs on its hook's settings, which no pipeline role speaks for. The editing agent of a hook's file is no step's: it runs on
+ * the Spec agent's default pair, which no board changes.
  */
 const PIPELINE_ROLE_OF_JOB_ROLE: Readonly<Record<Exclude<JobRole, 'hook-agent'>, PipelineAgentRole>> = Object.freeze({
   'builder':              'builder',
@@ -51,19 +53,19 @@ function pipelineRoleOf(job: Readonly<Pick<Job, 'role'>>): PipelineAgentRole | n
 }
 
 /**
- * Resolved once, at a session's first launch: the caller records the pair and gives every resume of that session the recorded one. An
- * Airlock agent in a builder's or reviewer's place takes `lastWorkerSettings`, the pair that worker recorded, and its own role's pair only when
- * no worker recorded one.
+ * Resolved once, at a session's first launch, and recorded for every resume. A step's agent launches on its step in its ticket's pipeline, an
+ * agent of no step on forge's own pair. An Airlock agent in a worker's place takes `lastWorkerSettings`, its own step's only without them.
  */
 function launchSettingsOf(
-  pipeline: Readonly<AppliedPipeline> | null, job: Readonly<Pick<Job, 'kind' | 'role'>>, lastWorkerSettings: SessionLaunchSettings | null
+  phases: Readonly<TicketPipelinePhases> | null, job: Readonly<Pick<Job, 'kind' | 'role'>>, lastWorkerSettings: SessionLaunchSettings | null
 ): SessionLaunchSettings {
   if (job.kind === 'merge-agent' && job.role !== 'conflict-re-reviewer' && lastWorkerSettings !== null) return lastWorkerSettings;
   const role = pipelineRoleOf(job);
   if (role === null) return WORKER_SETTINGS;
-  const stored   = AppliedPipelineUtil.agentStepOfRole(pipeline, role);
-  const fallback = defaultLaunchSettingsOf(role);
-  return { model: stored?.model ?? fallback.model, effort: stored?.effort ?? fallback.effort };
+  const stepKey = JobAgentStepUtil.agentStepKeyOfRole(job.role);
+  if (stepKey === null) return defaultLaunchSettingsOf(role);
+  const { model, effort } = phases === null ? DEFAULT_AGENT_PAIR_OF_STEP[stepKey] : JobAgentStepUtil.agentStepOf(phases, stepKey);
+  return { model, effort };
 }
 
 export const LaunchSettings = Object.freeze({

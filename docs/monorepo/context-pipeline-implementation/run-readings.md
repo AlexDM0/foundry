@@ -2903,3 +2903,71 @@ here: the package, the question, the options, the reading built, and why.
   with its time reads "Stopped" ("Stopped at 120 s, the benchmark's limit"); a `stopped` one, which forge leaves with no time, reads as
   no runs, and in setup the newest run of each kind counts, as served oldest first. Why: forge's `stopped` is a run a person or a restart
   ended, not the limit, and has no time to tell; forge's own benchmark is its newest ended run.
+
+## 6.G
+
+- **What "the ticket's own version" gives a launch.** Options: every field from the version the ticket was filed under;
+  the Ticket phase from it and every later phase from the applied version where both share the route ([176], 1.A section
+  3.7); everything from the applied version. Built: the second, through `Board.ticketPipelineViewOfJob`, the view the
+  ticket's artifacts already read: a step's model, effort, Context, bound and "A snapshot of the code". Why: [176] binds
+  the lists of the rows after the Ticket phase to the filed version only where its route differs, and 1.A reads models
+  and bounds from the applied version; one view keeps the launch and the artifacts' standing in step.
+- **When a bound is fixed.** Options: read at every pass; recorded at the job's first launch. Built: recorded
+  (`session-bound.json`, `SessionBounds.ts`), as the model and effort are, so a pipeline edit never changes a running
+  session; a record that cannot be read gives the step's default bound, not an incident, so the session still winds
+  down. A resume after a red handoff keeps its short budget (`RED_HANDOFF_RESUME_CALL_BUDGET`), which no prompt states.
+  Why: [148] makes the numbers bounds in turns, and the stop of a session that runs is the one place that reads them.
+- **An entry of a step's Context that no row before it delivers.** Options: read it, and the run is told it matched
+  nothing; read nothing from an entry delivered only by the route not taken ([174]). Built: an entry that only the
+  Ticket phase rows of the route not taken deliver is dormant and read by nothing; any other is read, and one that
+  matched nothing is named to the run, as before. A Ticket phase row reads on its own route. Why: the pipeline forge
+  proposes names `ticket.md`, `spec.md` and `plan.md` for the builder and the reviewers, one route's names always
+  dormant.
+- **The ticket's text and a step's Context.** Options: the text only where the Context names the ticket's own document;
+  always. Built: always: the ticket's text is the job's task in the launch message, and the Context governs the files
+  beside it (the spec and the plan sections, the run's files). Why: a builder with no task cannot build, and the own
+  document is the ticket's text once delivered, shown once.
+- **The constitution at a resume ([19]).** Options: give it at every resume; give it again only once it changed. Built:
+  the text of the labelled data a session was given is kept in the folder of the job that owns the session, and a resume
+  whose data differs carries it after its line; recorded only once the launch went out, so a launch tried again gives it
+  again. The pipeline agent's board documents in the edit draft are labelled data the same way (6.D's line 3).
+- **The editing agent's settings and Context** (6.P's line 1). Options: the Spec step's; the Ticket step's; the hook's;
+  forge's fixed pair. Built: forge's own pair, the Spec agent's default (sonnet, medium), read from no record, and no
+  Context: it reads no document and no constitution. Why: it is no step's and no hook's agent ([40], [95]), so no board
+  setting names it, as for the three fixed agents ([179]).
+- **The Ticket step's bound before its first delivery** (6.P's line 3). Built: as 6.P left it: a file counts as
+  delivered once it has a version, so the Ticket step's agent on a draft whose `ticket.md` has none stops at its own
+  `turnsUntilFirstDelivery` and waits for User's next message, which starts the count again. Why: only a version is a
+  delivery the board can see; the agent cannot write the file yet (`lines/6-P-unowned.md`).
+- **How the plan is made ([39]).** Options: only the launch text; the launch text and the proposals' wait; a refusal of
+  `document ask` alone. Built: alone, the planner is told it works alone, asks User nothing, writes the whole plan and
+  calls it ready, and its proposals apply as they come, as nobody waits to Apply them; in a conversation, today's
+  session: it drafts, User leads with messages, comments and Apply, and closes it with the approval. Why: the
+  specification's help text ("you read the plan when it is done"; "you lead; the planner drafts"); a refusal of the ask
+  needs a refusal code, the command files' (6.C's).
+- **A reviewer without the code ([175]).** Options for its place: the ticket's worktree; a folder of its own. Built: a
+  folder of its own with no checkout, told the commit it reviews (its report's `headCommit`), no gates, and that it
+  makes no fix (`ReviewWithoutTheCodePrompt.md`); its sandbox is a hook agent's with no code, which denies it the
+  ticket's worktree, and it may still ask User (`LaunchProfile.ts`). Options for its review that does not hold: resume
+  the builder as the fixer of the review round (its fix then passes the Review gates and the threshold); send the ticket
+  back in progress, the builder resumed as after a failed target catch-up. Built: the second: the review ends
+  `does-not-hold` with `REVIEWED_WITHOUT_THE_CODE_CAUSE`, the builder is resumed in its session with the items that do
+  not hold and the filed findings, and its fix passes the Build gates, the hooks after the build and a review of the
+  next round. Why: the flow has one fixer per review round, a review job, and a builder resumed in a review job would
+  report as a reviewer; the second needs no new step of the Playbook, keeps [53]'s count through the handoff cycle, and
+  a reviewer that never saw the code reviews the fix again anyway. A review of such a reviewer that settles ends with
+  the cause, and `JobResumption.lastWorkerOf` then counts none of the reviews of its role (Reviewer or
+  Re-review) since the last other worker, one that ended at its bound or failed included, so it never names such a
+  reviewer and it never gets a bring-up, while a reviewer of the other step that had the code stays the last worker. The review
+  record keeps no note of a claim, so the builder is told the items and the filed findings only.
+- **6.A's line 9, the plan's proposed Delivers.** Not applied: `illustration-*.html` and `notes-*.md` on the plan make
+  stage 2's end to end spec refuse its draft, whose builder delivers `notes-*.md` too; 6.G owns neither the spec nor its
+  harness. Handed to 6.C (`lines/6-G-to-6-C.md` item 3).
+- **6.D's line 4, the relayed command's main line reading.** Not applied: `HatchInbox.ts` has no owner in the cut, and
+  `lines/6-D-unowned.md` holds it.
+- **When a launch asks git for a copy** (6.M's line 2). Options: at each launch; where the main checkout shows the copy
+  or a version committed the board's documents. Built: the second (`LaunchReadingOptions.boardDocumentsWereCommitted`,
+  any version's `boardDocumentsCommit`), so a copy "Update pipeline" committed while the main checkout is on another
+  branch is read, and a board that never committed one asks git nothing new. Why: a git call at each launch would change
+  every recorded flow's calls, which are 6.C's this stage. 6.M's lines 1 and 3 are applied: the copies' file names are
+  `INSTRUCTIONS_FILE_NAMES_OF_STEPS` alone, and `CopyableAgentStep` is `Pipeline.ts`'s alone.

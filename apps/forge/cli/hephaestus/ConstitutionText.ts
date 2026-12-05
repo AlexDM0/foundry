@@ -1,9 +1,13 @@
-/** The board's constitution as labelled data in a first message; nothing for an agent that gets none. */
+/**
+ * The labelled data a session is given beside its task: the board's constitution, and for a pipeline agent the board documents the draft
+ * changes. A first message carries it, and the message that resumes a session carries it again once it changed.
+ */
 import { readFileSync } from 'node:fs';
 
 import type { JobLaunchFacts } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import { filledTemplateOf }    from '../../src/shared/FilledTemplate.ts';
 import { resourceFilePathOf }  from '../../src/shared/ResourceFilePath.ts';
+import { PRODUCT_NAMES }       from '../../src/shared/constants/ProductNames.ts';
 
 /** Filled in one pass, so a placeholder the constitution holds reaches the agent as written. */
 export function constitutionSectionOf(facts: Readonly<Pick<JobLaunchFacts, 'constitution'>>): string {
@@ -11,4 +15,19 @@ export function constitutionSectionOf(facts: Readonly<Pick<JobLaunchFacts, 'cons
   if (constitution === null) return '';
   const section = filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'ConstitutionSection.md'), 'utf8'), { constitution: constitution.trim() });
   return `\n\n${section.trim()}\n`;
+}
+
+/** Each board document the edit draft changes, by its path; nothing for any other session, or a draft that changes none. */
+export function boardDocumentsInTheDraftSectionOf(facts: Readonly<Pick<JobLaunchFacts, 'pipelineAgent'>>): string {
+  const documents = facts.pipelineAgent?.boardDocumentsInTheDraft ?? [];
+  if (documents.length === 0) return '';
+  const documentParts = documents.map((document) => `### ${document.path}\n\n${document.markdown.trim()}`);
+  const template = readFileSync(resourceFilePathOf('prompts', 'BoardDocumentsInTheDraftSection.md'), 'utf8');
+  const section = filledTemplateOf(template, { program: PRODUCT_NAMES.PROGRAM, documents: documentParts.join('\n\n') });
+  return `\n\n${section.trim()}\n`;
+}
+
+/** Everything the session reads as labelled data beside its task, as one text a resume compares with what the session was given. */
+export function labelledDataSectionOf(facts: Readonly<Pick<JobLaunchFacts, 'constitution' | 'pipelineAgent'>>): string {
+  return constitutionSectionOf(facts) + boardDocumentsInTheDraftSectionOf(facts);
 }

@@ -11,6 +11,7 @@ import {
 import type { JsonSchema }                           from '../../adapters/reports/ReportValidation.ts';
 import type { Job, JobKind }                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                from '../../domain/tracker-model/Board.ts';
+import { JobAgentStepUtil }                          from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
 import type { AgentLaunchRequest }                   from '../../lib/agent-launch/AgentLaunchRequest.ts';
 import { AgentBillingUtil }                          from '../../lib/agent-launch/utils/AgentBillingUtil.ts';
 import { GitProcess }                                from '../../lib/git/GitProcess.ts';
@@ -49,7 +50,9 @@ import { LaunchSettings, type SessionLaunchSettings }                     from '
 import { PipelineAgentSessions }                                          from './PipelineAgentSessions.ts';
 import { RedHandoff }                                                     from './RedHandoff.ts';
 import { RunContextFiles }                                                from './RunContextFiles.ts';
+import { SessionBounds }                                                  from './SessionBounds.ts';
 import { SessionConfinement }                                             from './SessionConfinement.ts';
+import { SessionLabelledData }                                            from './SessionLabelledData.ts';
 import { SessionPlaces, type SessionPlace }                               from './SessionPlace.ts';
 import { StoredFileUnreadable }                                           from './StoredFileUnreadable.ts';
 import { UnreadableJobFileIncident, type UnreadableJobFile }              from './UnreadableJobFileIncident.ts';
@@ -94,11 +97,15 @@ function sessionConfinementRefusalOf(
   return { sessionConfinementRefusedFor: job.id };
 }
 
-/** A pipeline or document agent works in its snapshot of the main line, any other session in its ticket's worktree or a folder of its own. */
+/**
+ * A pipeline or document agent works in its snapshot of the main line, a reviewer without the code in a folder of its own, any other session
+ * in its ticket's worktree or a folder of its own.
+ */
 function sessionPlaceOf(snapshotContext: Parameters<typeof PipelineAgentSessions.prepareSnapshot>[0], board: Board, job: Readonly<Job>): SessionPlace {
   const location = projectLocationOf(snapshotContext.workspace.rootDirectory);
   if (PipelineAgentSessions.isPipelineAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, PipelineAgentSessions.prepareSnapshot(snapshotContext, board, job));
   if (DocumentAgentSessions.isDocumentAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, DocumentAgentSessions.prepareSnapshot(snapshotContext, board, job));
+  if (JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job)) return SessionPlaces.sessionFolderPlaceOf(snapshotContext.workspace, job.id);
   return SessionPlaces.ticketSessionPlaceOf(snapshotContext.workspace, location, job);
 }
 
@@ -111,6 +118,13 @@ function agentSearchFoldersOf(request: DrivePassRequest, board: Board, job: Read
     kind: 'tool-left-off-search-path', toolName: refused.name, jobId: job.id, toolPath: refused.path, forbiddenRoot: refused.forbiddenRoot,
   });
   return [...AgentTools.toolFoldersOf(launch.tools), dirname(programPath)];
+}
+
+/** Whether the job's step names the constitution in its Context, in the pipeline its ticket runs on; a job of no step is not asked. */
+function stepContextNamesTheConstitution(board: Board, job: Readonly<Job>): boolean {
+  const stepKey = JobAgentStepUtil.agentStepKeyOfRole(job.role);
+  const phases = board.ticketPipelineViewOfJob(job);
+  return stepKey === null || phases === null || JobAgentStepUtil.readsTheConstitution(phases, stepKey);
 }
 
 /** Logs the refused launch; a file read for the launch is the reading job's, unless its reading names the job it belongs to. */
@@ -153,7 +167,13 @@ async function launchAgentChild(
   const hookDocuments = agentHookRun === null ? null : AgentHookSessions.documentsOf(workspace.rootDirectory, request.mainLine, agentHookRun);
   if (hookDocuments?.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: hookDocuments.path };
   const instructions = hookDocuments === null
-    ? InstructionFiles.launchReadingFor(workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup())
+    ? InstructionFiles.launchReadingFor(
+      workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, {
+        setup:                           board.pipelineSetup(),
+        stepContextNamesTheConstitution: stepContextNamesTheConstitution(board, job),
+        boardDocumentsWereCommitted:     board.pipelineVersions().some((version) => version.boardDocumentsCommit !== null),
+      },
+    )
     : {
       verdict: 'read' as const, instructions: hookDocuments.instructions, constitution: null, files: []
     };
@@ -231,9 +251,15 @@ async function launchAgentChild(
   if (StoredFileUnreadable.isUnreadableFile(launchSettings)) return unreadableJobFileRefusalOf(request, job, launchSettings);
   JobResumption.recordStaleGreenSessionOwner(workspace.trackerDirectory, job, staleGreenSessionOwner);
   // A resumed stale-green session is told its red handoff as a resume of its own ladder, never its task again.
-  const firstMessage     = staleGreenSessionOwner === null || redHandoffTakenOver === null
+  const taskMessage      = staleGreenSessionOwner === null || redHandoffTakenOver === null
     ? text.firstMessage
     : request.redHandoffMessageOf(redHandoffTakenOver, launchFacts.handOver) + request.nextGatesLinesOf(job, launchFacts.nextGateStep);
+  // A resumed session is given its labelled data again only once it changed since the session was last given it.
+  const labelledData     = text.labelledData ?? '';
+  const sessionOwnerFolder = children.jobFolderOf(sessionOwnerJobId);
+  const givesDataAgain   = resumesASession && SessionLabelledData.changedSinceGiven(sessionOwnerFolder, labelledData);
+  if (givesDataAgain && JobResumption.isResumedInstance(job)) SessionLabelledData.storeResumeNotice(jobFolder, job.childInstance, labelledData);
+  const firstMessage     = givesDataAgain && !JobResumption.isResumedInstance(job) ? taskMessage + labelledData : taskMessage;
   const launchParts      = JobResumption.launchPartsOf(job, firstMessage, resumeLine);
   if (!launchParts.resume && redHandoffTakenOver !== null) RedHandoff.adoptRedHandoff(jobFolder, redHandoffTakenOver);
   if (WorktreeJobs.isWorktreeJob(job)) JobLaunch.recordJobStart(jobLaunchContext, board, job);
@@ -270,6 +296,8 @@ async function launchAgentChild(
   if (launchRequest.profile.networkDomainGuard?.programPath === null) JobSandbox.logUnstartableGuard(jobLaunchContext, job);
   JobLaunch.recordInstructionsRead(jobFolder, job.childInstance, instructions.files);
   JobLaunch.recordLaunchSettings(jobFolder, launchSettings);
+  const boundTurns = SessionBounds.stepBoundTurnsOf(board, job);
+  if (boundTurns !== null) SessionBounds.recordSessionBound(jobFolder, boundTurns);
   const sessionLaunch = SessionConfinement.sessionLaunchOf(agentAdapter, request.platformPorts.gateConfinement, launchRequest);
   if (sessionLaunch.verdict === 'refused') return sessionConfinementRefusalOf(request, jobLaunchContext, job, sessionLaunch.refusal);
   const launched = await children.launchAgent({
@@ -288,6 +316,8 @@ async function launchAgentChild(
     return { talosDidNotLaunch: job.id };
   }
   request.log({ kind: 'child-instance-launched', ...launchedChild });
+  // A resumed instance's data counts as given once its resume line goes out, which an answer may take the place of.
+  if (!resumesASession || (givesDataAgain && !JobResumption.isResumedInstance(job))) SessionLabelledData.recordGiven(sessionOwnerFolder, labelledData);
   return null;
 }
 
@@ -305,7 +335,7 @@ function sessionLaunchSettingsOf(
   const lastWorkerJobId = JobResumption.lastWorkerJobIdOf(board.logRecordsSoFar(), job);
   const lastWorkers = lastWorkerJobId === null ? null : recordedOf(lastWorkerJobId);
   if (StoredFileUnreadable.isUnreadableFile(lastWorkers)) return lastWorkers;
-  return LaunchSettings.launchSettingsOf(board.appliedPipeline(), job, lastWorkers);
+  return LaunchSettings.launchSettingsOf(board.ticketPipelineViewOfJob(job), job, lastWorkers);
 }
 
 /**

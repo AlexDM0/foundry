@@ -1,7 +1,7 @@
 /**
  * A build job's wind-down, quit and stop frames to the board's Talos, a recording one answering for it: a frame Talos did not take is sent on
- * a later pass, a frame whose marker was written never again, a child no longer live gets nothing, and a session resumed after a red handoff
- * gets its own wind-down counted from the resume.
+ * a later pass, one marked never again, a child no longer live gets nothing, a session resumed after a red handoff winds down counted from
+ * the resume, and a session winds down at its job's recorded bound in turns, else at its step's default.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { join }                      from 'node:path';
@@ -15,6 +15,7 @@ import {
 
 import type { RedHandoffFacts }                                            from '../../adapters/red-handoff/RedHandoffIngestion.ts';
 import type { Job }                                                        from '../../domain/tracker-model/@types/Job.ts';
+import { DEFAULT_BOUND_TURNS_OF_STEP }                                     from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { DISPATCH_PROTOCOL }                                               from '../../shared/constants/DispatchProtocol.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET, SESSION_STOP_GRACE_MILLISECONDS } from '../../shared/constants/HephaestusLimits.ts';
 import { type FrameRecordingTalos, frameRecordingTalos }                   from '../../testing/FrameRecordingTalos.ts';
@@ -25,6 +26,7 @@ import { sentActLinesOf }                                                  from 
 import { type BuildJobFrameRequest, BuildJobSessions }                     from './BuildJobSessions.ts';
 import { jobFolderIn }                                                     from './HephaestusFiles.ts';
 import { RedHandoff }                                                      from './RedHandoff.ts';
+import { SessionBounds }                                                   from './SessionBounds.ts';
 
 function buildJob(overrides: Partial<Job> = {}): Job {
   return {
@@ -130,6 +132,28 @@ describe('a build job\'s frames to its session', () => {
       await BuildJobSessions.deliverBuildJobFrames(request, job, calls);
     });
     expect(frames).toEqual([JSON.stringify({ act: 'write-line', line: 'chat:Example wind-down' })]);
+  });
+
+  test('a session winds down at the bound in turns its job\'s first launch recorded, not the default', async () => {
+    const job = buildJob();
+    SessionBounds.recordSessionBound(jobFolderIn(trackerDirectory, job.id), 40);
+    plantLiveSession(job);
+    const frames = await framesSentWhile(async () => {
+      await BuildJobSessions.deliverBuildJobFrames(request, job, 39);
+      await BuildJobSessions.deliverBuildJobFrames(request, job, 40);
+    });
+    expect(frames).toEqual([JSON.stringify({ act: 'write-line', line: 'chat:Example wind-down' })]);
+  });
+
+  test.each([
+    ['build', 'builder', DEFAULT_BOUND_TURNS_OF_STEP.builder],
+    ['review', 'reviewer', DEFAULT_BOUND_TURNS_OF_STEP.reviewer],
+    ['bring-up', 'reviewer', DEFAULT_BOUND_TURNS_OF_STEP.reviewer],
+    ['merge-agent', 'builder', DEFAULT_BOUND_TURNS_OF_STEP.builder],
+    ['merge-agent', 'reviewer', DEFAULT_BOUND_TURNS_OF_STEP.reviewer],
+    ['merge-agent', 'conflict-re-reviewer', DEFAULT_BOUND_TURNS_OF_STEP.reviewer],
+  ] as const)('a %s job as %s with no recorded bound has the default bound of the step it stands for, %d turns', (kind, role, boundTurns) => {
+    expect(BuildJobSessions.attemptCallBudgetOf(trackerDirectory, buildJob({ kind, role }))).toBe(boundTurns);
   });
 
   test('a session resumed after a red handoff is sent its own wind-down at the resume budget, counted from the resume', async () => {

@@ -1,5 +1,5 @@
 /**
- * A build, review or conflict re-review session: its calls and report read across child instances, its call budget for the attempt, and
+ * A build, review or conflict re-review session: its calls and report read across child instances, its bound in turns for the attempt, and
  * each frame its job's state sends it once.
  */
 import { existsSync, mkdirSync, writeFileSync }                            from 'node:fs';
@@ -7,25 +7,24 @@ import { dirname, join }                                                   from 
 import type { ChildInput }                                                 from '../../domain/talos/@types/TalosFrame.ts';
 import type { Job }                                                        from '../../domain/tracker-model/@types/Job.ts';
 import { FIRST_CHILD_INSTANCE }                                            from '../../domain/tracker-model/constants/JobStates.ts';
+import { DEFAULT_BOUND_TURNS_OF_STEP }                                     from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import type { AgentAdapter }                                               from '../../lib/agent-launch/AgentAdapter.ts';
-import { DISPATCH_PROTOCOL }                                               from '../../shared/constants/DispatchProtocol.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET, SESSION_STOP_GRACE_MILLISECONDS } from '../../shared/constants/HephaestusLimits.ts';
 import type { JobLaunchContext }                                           from './@types/JobLaunchContext.ts';
 import type { BoardChildren }                                              from './BoardChildren.ts';
 import { jobFolderIn }                                                     from './HephaestusFiles.ts';
 import { RedHandoff }                                                      from './RedHandoff.ts';
+import { SessionBounds }                                                   from './SessionBounds.ts';
 import { StoredFileUnreadable }                                            from './StoredFileUnreadable.ts';
-import {
-  CONFLICT_RE_REVIEWER_ROLE,
-  JOB_FILES,
-  REVIEW_JOB_KIND,
-  WorktreeJobs
-} from './WorktreeJobs.ts';
+import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }                        from './WorktreeJobs.ts';
 
-/** A bring-up resumes its last worker's session, so it has that worker's budget. */
+/**
+ * The default bound of the job's step, for a job whose launch recorded none; a bring-up and an Airlock agent stand in for the worker of
+ * their role, a conflict re-reviewer for a reviewer.
+ */
 function callBudgetOf(job: Readonly<Job>): number {
-  const reviews = job.kind === REVIEW_JOB_KIND || (job.kind === 'bring-up' && job.role !== 'builder');
-  return reviews || job.role === CONFLICT_RE_REVIEWER_ROLE ? DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET : DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET;
+  const standsInForAReviewer = (job.kind === 'bring-up' || job.kind === 'merge-agent') && job.role !== 'builder';
+  return job.kind === REVIEW_JOB_KIND || standsInForAReviewer ? DEFAULT_BOUND_TURNS_OF_STEP.reviewer : DEFAULT_BOUND_TURNS_OF_STEP.builder;
 }
 
 /** `calls` counts the current attempt's turns: since the last red handoff's resume, or every instance's when none went red. */
@@ -61,11 +60,12 @@ function attemptStartInstanceOf(trackerDirectory: string, jobFolder: string): nu
   return facts === null || StoredFileUnreadable.isUnreadableFile(facts) ? FIRST_CHILD_INSTANCE : facts.interruptedInstance + 1;
 }
 
-/** A session working off a red handoff has the short resume budget; the first attempt its role's. */
+/** A session working off a red handoff has the short resume budget; the first attempt its step's bound in turns. */
 function attemptCallBudgetOf(trackerDirectory: string, job: Readonly<Job>): number | StoredFileUnreadable {
-  const facts = RedHandoff.redHandoffFactsOf(trackerDirectory, jobFolderIn(trackerDirectory, job.id));
+  const jobFolder = jobFolderIn(trackerDirectory, job.id);
+  const facts = RedHandoff.redHandoffFactsOf(trackerDirectory, jobFolder);
   if (StoredFileUnreadable.isUnreadableFile(facts)) return facts;
-  return facts === null ? callBudgetOf(job) : RED_HANDOFF_RESUME_CALL_BUDGET;
+  return facts === null ? SessionBounds.recordedBoundTurnsOf(jobFolder) ?? callBudgetOf(job) : RED_HANDOFF_RESUME_CALL_BUDGET;
 }
 
 /** What a build job's frames are worded and filed with. */
@@ -92,7 +92,7 @@ async function stopOnce(request: BuildJobFrameRequest, job: Readonly<Job>, marke
   writeFileSync(markerPath, '');
 }
 
-/** What a build job's state asks of its live child, each frame once: the wind-down turn over its call budget, its quit at its turn end, a stop. */
+/** What a build job's state asks of its live child, each frame once: the wind-down turn at its bound, its quit at its turn end, a stop. */
 async function deliverBuildJobFrames(request: BuildJobFrameRequest, job: Readonly<Job>, calls: number): Promise<void> {
   const markerOf = (marker: string): string => instanceMarkerOf(marker, job.childInstance);
   // Red handoff facts that cannot be read give no budget, so no wind-down goes out while the job waits on their incident.

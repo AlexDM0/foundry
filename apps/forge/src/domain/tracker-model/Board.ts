@@ -1883,6 +1883,13 @@ export class Board {
     return this.ticketArtifactMoves.ticketPipelineViewOf(ticketId);
   }
 
+  /** The pipeline the job's ticket runs on, which its step's agent launches on; `null` for a job of no ticket the board holds. */
+  ticketPipelineViewOfJob(job: Readonly<Pick<Job, 'ticketIds'>>): TicketPipelineView | null {
+    const [ticketId] = job.ticketIds;
+    if (ticketId === undefined || !this.tickets().some((ticket) => ticket.frontmatter.id === ticketId)) return null;
+    return this.ticketArtifactMoves.ticketPipelineViewOf(ticketId);
+  }
+
   /** The name of the ticket's own document in the version it was filed under; `null` when its first step delivers nothing. */
   ownDocumentNameOf(ticketId: string): string | null {
     return this.ticketArtifactMoves.ownDocumentNameOf(ticketId);

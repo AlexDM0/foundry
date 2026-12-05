@@ -18,11 +18,13 @@ paths:
 - No agent preloads a skill, and nothing installs a worker definition. Each of Hephaestus's six step agents (Spec,
   Ticket, Plan, Builder, Reviewer, Re-review) reads one instructions document as its role brief: the board's copy
   `forge/agents/<file>.md` at the main line's tip, else forge's default `<data>/agents/<file>.md`, which `init` and
-  `update` install from `resources/templates/`. A hook's agent reads `forge/agents/<hookId>.md`. The product owner, the
-  pipeline agent and the Assistant read the program's own text (`resources/prompts/ProductOwnerPrompt.md`,
-  `resources/templates/PipelineAgentBrief.md`, `resources/templates/AssistantBrief.md`), never installed. An
-  instructions document holds the craft only and no placeholder: the job's facts are in Hephaestus's launch message
-  under `resources/prompts/`, and the constitution reaches an agent as data in that message.
+  `update` install from `resources/templates/`. A hook's agent reads `forge/agents/<hookId>.md`. The editing agent of a
+  hook's file reads no document: forge's `resources/prompts/FileAgentPrompt.md` is its launch message. The product
+  owner, the pipeline agent and the Assistant read the program's own text (`resources/prompts/ProductOwnerPrompt.md`,
+  `resources/templates/PipelineAgentBrief.md`, `resources/templates/AssistantBrief.md`), never installed, and run on
+  forge's own model and effort, which no board sets. An instructions document holds the craft only and no placeholder:
+  the job's facts are in Hephaestus's launch message under `resources/prompts/`, and the constitution reaches a step's
+  agent whose Context names it, and the pipeline agent, as data in that message.
 - The pipeline agent loads its skill as its first line, as the product owner does. Only `pipeline setup`,
   `pipeline update` and `advise` start one. Hephaestus starts no new one by itself: it only resumes a pipeline agent
   that a stop interrupted. Its first message is `resources/prompts/PipelineAgentPrompt.md` with the setup record's
@@ -37,8 +39,10 @@ paths:
   print them. Skill files
   cite only commands, paths in a tracked repository, or files beside them; naming a skill the host may offer, such as
   `grill-me`, is no citation.
-- Call budgets are `DISPATCH_PROTOCOL` (`src/shared/constants/DispatchProtocol.ts`), stated by Hephaestus's job prompts
-  and never by an installed file.
+- No prompt, template or installed file states a budget of calls: a step's agent is bound in turns by its step in the
+  record (the builder 150, the reviewers 75, Spec, Ticket and Plan only until their first delivery), and only the
+  wind-down message tells it that it reached the bound. The Assistant is no step, so its brief keeps its own limit of
+  calls in one turn (`ASSISTANT_TURN_CALL_BUDGET`).
   The rework threshold is the pipeline's `review.reReview.thresholdLines`; with no re-review, no round is granted. Only
   with no pipeline, `DISPATCH_PROTOCOL` gives the default through `LIFECYCLE_LIMITS`. No installed file states it.
   No skill nor the installed guidance names a by-hand lifecycle verb but `ticket deliver --by-hand`, held by

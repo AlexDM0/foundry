@@ -254,7 +254,7 @@ describe('pipeline agent', () => {
     { kind: 'pipeline-draft-propose', edits: [{ field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' }] },
     { kind: 'pipeline-step-ready', step: 'research' },
   ];
-  const ADMITTED_KINDS = new Set<string>([...PIPELINE_AGENT_COMMANDS.map((command) => command.kind), 'question-options']);
+  const ADMITTED_KINDS = new Set<string>([...PIPELINE_AGENT_COMMANDS.map((command) => command.kind), 'question-options', 'pipeline-board-document-write']);
   const agent = jobOf('pipeline-agent', { ticketIds: [], setupId: 'S2' });
 
   test.each(PIPELINE_AGENT_COMMANDS.map((command) => [command.kind, command] as const))('%s is admitted, stamped with its job and its setup', (_kind, command) => {
@@ -269,6 +269,14 @@ describe('pipeline agent', () => {
       const command = { kind } as unknown as ControlCommand;
       expect(Bouncer.verdictOf(agent, command), kind).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
     }
+  });
+
+  test('its write beside a board document is admitted stamped with its job alone, as it edits the one draft and no setup, with or without one', () => {
+    const write: ControlCommand = { kind: 'pipeline-board-document-write', document: { kind: 'constitution' }, markdown: '# Example rules\n' };
+
+    expect(Bouncer.verdictOf(agent, write)).toEqual({ verdict: 'admitted', command: { ...write, jobId: 'J12' } });
+    expect(Bouncer.verdictOf(jobOf('pipeline-agent'), write)).toEqual({ verdict: 'admitted', command: { ...write, jobId: 'J12' } });
+    expect(Bouncer.verdictOf(agent, { ...write, jobId: 'J3' })).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
   });
 
   test('a request naming a setup of its own choosing is refused hatch-identity-mismatch', () => {

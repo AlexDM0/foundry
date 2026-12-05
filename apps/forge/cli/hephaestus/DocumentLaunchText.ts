@@ -26,7 +26,12 @@ function promptOf(fileName: string): string {
   return readFileSync(resourceFilePathOf('prompts', fileName), 'utf8');
 }
 
+/** A plan made alone is written whole with no question to User, who reads it when it is done; in a conversation User leads and the planner drafts. */
+const PLAN_MADE_ALONE_REQUEST = 'You work alone on the plan: User reads it when it is done. Do not ask User a question. Write the complete plan, send '
+  + 'it with baseVersion null, then send document ready.';
+
 function requestTextOf(facts: DocumentAgentFacts): string {
+  if (facts.request === 'write' && facts.howThePlanIsMade === 'the-planner-works-alone') return PLAN_MADE_ALONE_REQUEST;
   if (facts.request === 'write') return `Write the first version of the ${facts.document}. Send it with baseVersion null, then send document ready.`;
   return `Read the ${facts.document}. Then wait: the messages of User come as the next turns.`;
 }

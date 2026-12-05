@@ -1,20 +1,21 @@
 import { join } from 'node:path';
 
-import type { Job }              from '../../domain/tracker-model/@types/Job.ts';
-import type { Board }            from '../../domain/tracker-model/Board.ts';
-import type { WorkerProfile }    from '../../lib/agent-launch/WorkerProfile.ts';
-import { WorktreesFolder }       from '../../shared/WorktreesFolder.ts';
-import { projectLocationOf }     from '../tracker/ProjectLocation.ts';
-import { type JobLaunchContext } from './@types/JobLaunchContext.ts';
-import { AgentHookSessions }     from './AgentHookSessions.ts';
-import { DocumentAgentSessions } from './DocumentAgentSessions.ts';
-import { GpgDirectories }        from './GpgDirectories.ts';
-import { IntakeSessions }        from './IntakeSessions.ts';
-import { JobSandbox }            from './JobSandbox.ts';
-import { PipelineAgentSessions } from './PipelineAgentSessions.ts';
-import type { SessionPlace }     from './SessionPlace.ts';
-import { WorkerProfiles }        from './WorkerProfiles.ts';
-import { WorktreeJobs }          from './WorktreeJobs.ts';
+import type { Job }                                      from '../../domain/tracker-model/@types/Job.ts';
+import type { Board }                                    from '../../domain/tracker-model/Board.ts';
+import { JobAgentStepUtil }                              from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
+import type { WorkerProfile }                            from '../../lib/agent-launch/WorkerProfile.ts';
+import { WorktreesFolder }                               from '../../shared/WorktreesFolder.ts';
+import { projectLocationOf }                             from '../tracker/ProjectLocation.ts';
+import { type JobLaunchContext }                         from './@types/JobLaunchContext.ts';
+import { AgentHookSessions, type HookAgentProfileFacts } from './AgentHookSessions.ts';
+import { DocumentAgentSessions }                         from './DocumentAgentSessions.ts';
+import { GpgDirectories }                                from './GpgDirectories.ts';
+import { IntakeSessions }                                from './IntakeSessions.ts';
+import { JobSandbox }                                    from './JobSandbox.ts';
+import { PipelineAgentSessions }                         from './PipelineAgentSessions.ts';
+import type { SessionPlace }                             from './SessionPlace.ts';
+import { WorkerProfiles }                                from './WorkerProfiles.ts';
+import { WorktreeJobs }                                  from './WorktreeJobs.ts';
 
 const ROLES_THAT_MAY_ASK: ReadonlySet<string> = new Set(['builder', 'reviewer', 're-reviewer', 'conflict-re-reviewer', 'product-owner']);
 
@@ -64,9 +65,17 @@ function hookAgentInWorktreeProfileOf(jobLaunchContext: JobLaunchContext, board:
 }
 
 /**
+ * A reviewer whose step gives it no snapshot of the code is confined as a hook's agent that gets none: it writes only its Hatch folder and
+ * neither reads nor writes the ticket's worktree, so it can make no fix; unlike a hook's agent it may still ask User.
+ */
+function reviewerWithoutTheCodeProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfileFacts): WorkerProfile {
+  return { ...AgentHookSessions.hookAgentProfileOf(sessionProfile, facts), askUser: true };
+}
+
+/**
  * A builder or reviewer runs confined by the per-job confinement profile, in the Airlock's worktree too when it is resumed there;
  * a product owner, a pipeline agent, a document agent, a hook's agent and an effect reader get their own profile, and every other role the
- * session profile. A hook's agent in the ticket's worktree gets a worker's.
+ * session profile. A hook's agent in the ticket's worktree gets a worker's; a reviewer without the code none of the worktree.
  */
 function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: Readonly<Job>, place: SessionPlace, hatchDirectory: string): WorkerProfile {
   if (IntakeSessions.isIntakeJob(job)) return IntakeSessions.productOwnerProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory));
@@ -80,6 +89,15 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   if (AgentHookSessions.isAgentHookJob(job)) {
     const { workspace } = jobLaunchContext;
     return AgentHookSessions.hookAgentProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory), {
+      hatchDirectory,
+      repositoryRoot: projectLocationOf(workspace.rootDirectory).repositoryRoot,
+      sessionFolder:  place.workingDirectory,
+      ticketWorktree: WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, job.ticketIds[0] ?? ''),
+    });
+  }
+  if (JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job)) {
+    const { workspace } = jobLaunchContext;
+    return reviewerWithoutTheCodeProfileOf(profileOf(jobLaunchContext, job, place, hatchDirectory), {
       hatchDirectory,
       repositoryRoot: projectLocationOf(workspace.rootDirectory).repositoryRoot,
       sessionFolder:  place.workingDirectory,
