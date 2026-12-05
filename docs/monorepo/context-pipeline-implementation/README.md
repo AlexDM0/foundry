@@ -431,7 +431,19 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   Details. Painted in both themes. `bun run verify:gaia` green. Took `lines/5-E-to-5-F.md` and `stage-4-leftovers.md` items
   18 and 24; readings in [`run-readings.md`](run-readings.md), "5.F"; lines in [`lines/5-F-to-5-K.md`](lines/5-F-to-5-K.md)
   and [`lines/5-F-unowned.md`](lines/5-F-unowned.md).
-- 5.J Contract and Gaia's server, the edit session: open; after 5.D and 5.E.
+- 5.J Contract and Gaia's server, the edit session: built on `claude/forge-context-pipeline-eb2941-5-J`, cut after 5.D and
+  5.E. Each markdown file of a ticket's artifacts carries its edit session (`ArtifactSessionDocuments`: messages, proposals
+  with a hook's offer, mode, ready version, fresh start, live agent), each version its `number`, and each file the step
+  standing the session's moves judge, so one past its step reads as read only [127], [149]; the contract's
+  `ForgeArtifactSessionCommand` (the session's moves by ticket and file name, Compact, Clear and findings [140], [151], [170])
+  in place of the `ticket-document-*` kinds but `ticket-document-approve`, and none asks for an effect reading [169]; the
+  endpoint `tickets/{ticketId}/documents` gone with `constitutionCommit`, the effect types and their parity lines. Forge 7.0
+  with minimum 7.0, contracts 7.0.0; Gaia 4.13 relays the session's commands and reads its documents view from the artifacts
+  (`gaiaBoardCommand` 5, `gaiaTicketDocuments` 2); every forge recording of Gaia retaken at 7.0. `bun run verify` green.
+  Took `lines/5-D-to-5-J.md`, `lines/2-I-unowned.md` items 8 and 13 and `stage-3-leftovers.md` item 1; readings in
+  [`run-readings.md`](run-readings.md), "5.J"; lines in [`lines/5-J-to-5-K.md`](lines/5-J-to-5-K.md),
+  [`lines/5-J-to-5-L.md`](lines/5-J-to-5-L.md) and [`lines/5-J-unowned.md`](lines/5-J-unowned.md). Open: an edit session's
+  first save of the spec opens no documents of a draft no intake filed (`lines/5-J-unowned.md` item 1).
 - 5.C Halts for you, the accept on a red, the move by hand: open; after 5.B.
 - 5.K Gaia, a ticket's artifact in the editor: open; after 5.F and 5.J.
 - 5.L Contract and Gaia's server, a ticket at an approval: open; after 5.B and 5.J.
