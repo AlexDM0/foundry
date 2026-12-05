@@ -2807,3 +2807,9 @@ here: the package, the question, the options, the reading built, and why.
   `AgentHookSessions.instructionsPathOf` are gone. Why: `stage-4-leftovers.md` item 6; one name for one path.
 - **The test helper of the commit's answers (6.M).** `src/services/hephaestus/testing/ConstitutionCommitAnswers.ts`, which
   no row of the cut names, follows `ConstitutionCommits.ts`: 6.M added `removedPaths` to its walk.
+- **`pipeline write` of a step's copy (6.M, review).** Options: leave the verb to the constitution and a hook's
+  instructions, a copy written only through `pipeline edit`'s `write-board-document`; name a copy by its step. Built:
+  `pipeline write constitution|<step>|<hook id>`, the step one of the six `CopyableAgentStep`s, so a copy is written by
+  the verb as the editor's agent and User write the other board documents [112]. Why: `refusals.md` already named
+  `pipeline write` of a step's instructions, and the agent beside a copy's editor has no other verb that saves it.
+  `cli/pipeline/PipelineWrite.ts` and its usage pass with the command files (cut section 3: 6.D, 6.M, 6.C).

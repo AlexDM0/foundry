@@ -975,7 +975,7 @@ never carries it.
   pipeline update [--json]
   pipeline discard [--json]
   pipeline rollback <version> [--json]
-  pipeline write constitution|<hook id> (-- <text> | --file <path>|-) [--json]
+  pipeline write constitution|<step>|<hook id> (-- <text> | --file <path>|-) [--json]
                               The pipeline's versions, <data>/pipeline-versions/<n>.json, each
                               written once, the highest applied, and its one draft,
                               <data>/pipeline-draft.json. versions lists them, read-only; edit
@@ -990,8 +990,10 @@ never carries it.
                               copy-instructions puts a copy of the default instructions of one of
                               the six step agents and its origin in the draft, and
                               return-instructions-to-default takes the copy out again;
-                              write puts the whole text of the constitution or of an agent hook's
-                              instructions in the draft, a document's first save its one change;
+                              write puts the whole text of the constitution, of a step's copy
+                              (spec, ticket, plan, builder, reviewer, re-review) or of an agent
+                              hook's instructions in the draft, a document's first save its one
+                              change;
                               update applies the draft as the next version, recorded as applied
                               from the command line, and removes it, and where the draft's board
                               documents differ from main it waits for the Airlock to commit them
