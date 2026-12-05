@@ -29,102 +29,58 @@ The board view has up to ten tabs: Kanban, Waves, Progress, Epics and Tickets, t
 and Pipeline. Waves shows only when a ticket depends on another, and Epics only on a board
 with epics. Pipeline shows once Hephaestus reports a readable pipeline. A board with no readable
 pipeline shows Pipeline alone, whatever tab you last chose, and the header is in setup: the board name, an amber
-`setup` chip, the theme switch and the five setup steps (Billing, Research, Constitution, Pipeline design, Apply). A
+`setup` chip, the theme switch and the five setup steps (Billing, Research, Constitution, Pipeline, Apply). A
 finished step, or one that needs a recheck, links back to its page. Each tab has its own URL, so you can link to it, and
 the link survives a Hephaestus restart. A fragment that names no tab opens the tab you last chose, or else the first tab
 shown. Until the first board update arrives the panel says it is waiting for Hephaestus.
 
-With no setup open, Pipeline opens on the setup landing, the agent step: it counts the committed tickets that wait for a
-pipeline and asks which agent builds the forge and which of its programs runs. Its Continue sends `pipeline-setup-start`
-with that agent and opens the billing step, which asks who pays for the agents in the ways that agent bills (for
-example its subscription, or an API key with an optional cap per launch); the billing step's Continue launches the
-pipeline agent and opens the research step. An unreadable pipeline is named in a banner, and the start then says
-that Apply replaces it. With a setup open, the
-bare `#pipeline` shows the resume summary instead: each step with its status and summary (Open on a finished step),
-the open questions and the pipeline agent's job on the current step, a note when main moved since the research,
-**Resume <step>** (`pipeline-setup-resume`) and **Start over**, which asks first (`pipeline-setup-start-over`). The
-billing step reopened from the stepper saves a change with `pipeline-setup-billing` and offers **Back to <step>** in
-place of a second start, or **Continue to research** while the record still stands at billing. The decision
+With no setup open, Pipeline opens on the setup's first step, Billing: it names the agent program found on this machine,
+with **Change** to choose another, and asks who pays for the agents in the ways that agent bills (for example its
+subscription, or an API key with an optional cap per launch). Its Continue sends `pipeline-setup-start`, launches the
+pipeline agent and opens the research step. An unreadable pipeline is named in a banner, and Billing then says that
+Apply replaces it. Coming back to a setup that is not finished opens the step you left, as you left it, with the agent's
+open questions; **Stop the setup** and **Start over** (which asks first) are under the forge bar's menu. The setup's
+draft is kept in the board's store as you go, and nothing reaches the repository before **Apply pipeline**. The decision
 `checks-not-set` never opens the question panel over the setup by itself while no pipeline can be read; it waits in
 Questions, and Apply withdraws it.
 
-The research step (`#pipeline/setup/research`) shows what the pipeline agent finds as it finds it: the stack, the
-conventions and the scripts, each with the files it came from. A script that needs a network or a service is marked
-with an amber dot; nothing on the page runs a script. The agent's research questions sit under the findings
-(**Answer** sends `pipeline-setup-answer`), with its chat and a line saying what it does while a turn runs; the box
-under them sends `job-message`, which is how you correct a finding. **Continue to constitution** (`pipeline-setup-step`)
-is offered the whole time, and lights up once the agent says the research is done; **Stop the pipeline agent** stops
-its job and returns to the resume summary.
+Each step asks one question and has one primary button, which waits until the pipeline agent has finished its work for
+the step and none of its questions about it is open; the reason stands beside it while it waits. **Back**, or a finished
+step's link, opens an earlier step as it was decided, and nothing is undone.
 
-The constitution step (`#pipeline/setup/constitution`) shows the pipeline agent's draft of `CONSTITUTION.md` as one
-markdown document. In Edit you type into it directly; a line carries a small source tag (`CONTRIBUTING.md`, `research`
-or `default`) only where the agent named a source for it, and editing that line drops its tag. Leaving the editor, or
-Cmd/Ctrl+S, saves the whole text (`pipeline-constitution-edit`); if the agent redrafted it meanwhile, the refusal shows
-and your text stays until you save again or discard it. Preview shows the rendered document. The aside lists who reads
-it, the sources the agent drafts from (ticking one sends `pipeline-constitution-edit` too), and the agent's questions
-and chat; the footer counts the sections and rules, with **Back to research** and **Continue to pipeline design**. While
-you edit an applied pipeline, the same page at `#pipeline/edit/constitution` edits main's `CONSTITUTION.md`, with only
-**Back to the flow** in its footer.
+- **Research** shows what the pipeline agent finds as it finds it: the stack, the scripts, the conventions, continuous
+  integration, notes and layout, each finding with the file it came from and whether it can be a gate. Nothing on the
+  page runs a script. **Not right** on a finding puts it in the message box, which is how you correct it.
+- **Constitution** opens the markdown editor on the agent's draft of `forge/constitution.md`. You type into it directly,
+  or comment on a line for the agent; the agent's answers and questions are in the panel beside it.
+- **Pipeline** is edit mode, described below, on the agent's proposal: its changes to forge's default pipeline, the
+  copies of instructions it made and why, and its questions, each pinned to the row it is about.
+- **Apply** lists what the commit holds (`forge/constitution.md` and each copied instruction under `forge/agents/`), that
+  the pipeline becomes version 1, and where the tickets' artifacts are stored. **Apply pipeline** commits the board's
+  documents to main in one commit, through the Airlock, then stores version 1 and resumes the board. While it applies,
+  Back is disabled; when main moved since the research, forge applies on the new main by itself. A refusal, such as a
+  `forge/constitution.md` main already holds or a commit git could not sign, stands above the footer with what to do,
+  and nothing is committed.
 
-The pipeline design step (`#pipeline/setup/design`) draws the agent's proposal in the phase layout described below, with
-no step or gate marked as changed. The aside has two tabs: **Conversation**, with the agent's questions, its chat, its
-newest change (**Show <step> on the flow** opens that step's phase and selects it, and **Undo this change** sends
-`pipeline-draft-undo`) and the message box; and **Changes**, one card per change against the smallest pipeline, each
-with **Undo** where an edit made it. A step the agent asks about carries a question pill on its card and on its phase's
-tab, and opening it shows the question instead of its settings until you answer. The strip above the message box says
-the agent is designing, waits for your answer while a question is open, and says "Proposal ready" once the agent says
-so. The footer counts the proposed prepare steps and gates. **Discard proposal** (`pipeline-draft-discard`) drops the
-proposal and keeps the agent; **Apply pipeline** stays disabled while any question is open. Nothing profiles a gate
-until you press its time chip.
+Once a pipeline is applied, the Pipeline tab shows it in view mode: the applied version, never a ticket's progress, in
+four phases, Ticket, Build, Review and Merge, each a list of rows. A row is a step, an approval, a hook or a hook point;
+**Details of <name>** folds open what it reads, what it delivers and who signs it off. A phase that is off is one line.
+The footer names the version and when and how it was applied; **More for this pipeline** lists the earlier versions,
+each read only, with **Roll back to this version**, which applies it as the next version. **Artifacts**, **Board
+artifacts** and **Gates** beside the title open a panel at the right: which step or hook delivers each file and where it
+is read or signed off; the constitution and the board's copies of instructions, each opening the markdown editor; and
+the gates with their commands and the steps that run them. **Help**, or the key `?`, opens the help panel, which says
+what a step, a hook, a hook point, an approval and a gate are.
 
-**Apply pipeline** asks first: "Resume the board" (on by default) says how many committed tickets start building and
-how many at a time. Apply commits `CONSTITUTION.md` to main first, so the dialog stays open while the commit waits for
-the merge train, and shows why when main holds it (for example uncommitted changes to `CONSTITUTION.md`) or git refused
-it. **Cancel apply** drops the pending request; after a signing failure, **View CONSTITUTION.md** shows the exact text
-to commit by hand, signed, before you press Apply again. On a running board, **Apply changes** lists each change with
-where it is and its kind, the version it makes, and the tickets in flight, which take the new version at their next
-gate run; it never resumes a paused board.
-
-Once a pipeline is applied, or while you edit one, the Pipeline tab draws it in four phases: Ticket, Build, Review and
-Merge. Under the page title, the phase stepper shows one tab per phase with its step and gate count and a pill for what
-waits there (an open question, the tickets on a live board, the changes of an edit); a press opens that phase, and Build
-opens first. The open phase says what it is for and when a ticket leaves it, with a **Next** button to the next phase
-(Merge ends on main instead), then its steps as cards from left to right, then its gates table; the Ticket phase lists
-what makes a draft ready instead. Double-click a step card, or focus it and press Enter, to open its settings; the merge
-of main before review has none, since the builder's settings drive it. An agent step's dialog sets its model, effort and
-instruction files, read top to bottom; the review step's also sets the re-review after its fixes, and a merge step's the
-re-review after a conflict merge. A gate's dialog sets its command, fix command, folder, phases and network, and its
-Profile box runs the gate once when you press it. Nothing changes until you press Save, and on a live board the first
-Save opens an edit. The two switches, Human ticket review and Human code review, change the pipeline at once; on a live
-board the first change opens an edit. An add card sits where a step is missing and offers what fits there.
-
-On a live board, each step card says its state and carries a chip for every ticket on it, and for a filing draft being
-written on Ticket creation; a chip opens that ticket's or draft's panel. The Merge phase's head names the ticket the
-Airlock is letting onto main and the tickets queued for the merge train. The aside's **On the flow** tab lists the same
-items under "Now", each with its step, its model and effort when an agent runs it, and how long it has been there, then
-the newest pipeline records under "Earlier". **Ask the pipeline agent** starts an advise session, which opens as an edit
-with the agent's tab first. The footer names the applied version, when you applied it, the pipeline's content hash and
-the commit the newest Apply made of `CONSTITUTION.md`; **View stored pipeline** shows the stored pipeline, and **Update
-pipeline** opens an edit. After an Apply from this page, a toast says the pipeline is applied, and "Board resumed" only
-when the Apply resumed the board.
-
-While you edit an applied pipeline, each phase's tab counts the changes not yet applied in that phase, and changed, new
-and removed steps and gates carry their mark on their card and in the gates table; a removed step or gate stays drawn,
-struck through, until Apply. The aside beside the flow opens on **Changes**: one card per change, with Undo, a gate's
-command before and after, and for a new gate **Benchmark in the <phase> phase**, which profiles it once in that phase
-when you press it. Under the cards, the tickets in flight take the new version at their next gate run. The **Pipeline
-agent** tab holds its chat, and **Ask the pipeline agent to check** (`pipeline-check`) asks it to run the touched gates.
-The footer counts the changes and the version they make; the board keeps running on its version until you press **Apply
-N changes**, and **Discard** drops the edit and returns to the live flow. The smallest pipeline keeps its "About this
-pipeline" note beside the phases instead, and its footer names the steps you removed.
-
-Under the steps of the Build, Review and Merge phases, the phase's gates table lists its prepare steps and gates with
-their command, the other phases they run in, their network and their time. Drag a row by its grip, or focus the grip and
-use Space and the arrow keys, to change the order the gates run in; prepare steps stay before the gates. Focus a row and
-press Delete to take a gate out of that phase, or to remove a prepare step. Double-click a row to open its settings. The
-time chip of a gate profiles it once in that phase and shows its time; nothing profiles a gate until you press it. **Add
-gate**, and **Add prepare step** in the Build phase, are there while you set up or edit a pipeline; on a live board the
-table's head names the tickets in that phase's gates instead.
+**Edit pipeline** opens edit mode on a draft copy of the applied version, kept in the board's store until you apply or
+discard it. The Ticket phase chooses how a ticket starts, "Single ticket" or "Spec, then plan"; Review has its switch;
+Merge chooses "You approve the code" or "Airlock only"; an optional step has a switch of its own and stays in its place
+when off. A row's pencil opens its dialog: an agent step's model, effort, instructions, context, what it delivers and its
+bound in turns; a gate step's gates, prepare steps and count; an approval's two lists of files. **Add a hook** at a hook
+point adds a hook done by an agent, a script or you; a hook moves by its handle, or by keyboard. One change is one saved
+dialog or one direct action. **Update pipeline** applies the draft as the next version and commits the changed board
+documents in one commit; **Discard changes** asks once and drops the draft. A ticket keeps the version it was filed
+under. The screens, their controls and every refusal are in Gaia's specification, `apps/gaia/docs/design/pipeline.md`.
 
 The detail panel opens in place over Kanban, Waves, Progress, Epics and Tickets, so opening a ticket never changes tab.
 A ticket opens on its Overview; the tabs under its head switch to Timeline, Activity and Description, each with a link of
@@ -138,7 +94,7 @@ its ticket form, where Ready, Hold, Unhold and Priority are. A card never grows 
 
 Kanban shows every ticket in one of six lanes: Ready, Building, In review, [Merge queue](../glossary.md#merge-queue),
 Done and Abandoned. What waits on User leads its lane: the tickets ready for review, then the drafts, each under its own
-head at the top of Ready, and the tickets waiting for User's merge accept at the top of the Merge queue.
+head at the top of Ready, and the tickets waiting at Approve the code at the top of the Merge queue.
 [Reading lanes and pills](#reading-lanes-and-pills) says how a ticket gets its lane. Each lane head is its name and
 count in the lane's colour, and a card's left edge is its row's bar, absent while the ticket has no row.
 
@@ -180,11 +136,10 @@ press it to go back.
 
 *A ticket holding the Airlock has a job and no line; its card stays in the lane.*
 
-![A schematic of the merge queue view. The order rule sits at the top: five keys, or User's Merge presses when merge approval is on. Under the target main come who holds the Airlock and in which phase, why landings wait, the candidates in landing order with priority and forecast, and git's predicted conflicts between candidates.](../figures/running-a-board/merge-queue-view.png)
+![A schematic of the merge queue view. The order rule sits at the top: five keys, or the order of User's approvals of the code when Merge is "You approve the code". Under the target main come who holds the Airlock and in which phase, why landings wait, the candidates in landing order with priority and forecast, and git's predicted conflicts between candidates.](../figures/running-a-board/merge-queue-view.png)
 
-*Read the candidates from the top: that is the order they land in, which the Kanban lane does not show. With merge
-approval on, the order line reads "Ordered by User's Merge presses, earliest first, then ticket id." instead of the five
-keys.*
+*Read the candidates from the top: that is the order they land in, which the Kanban lane does not show. Where you approve
+the code, the order of approving is the order of merging, in place of the five keys.*
 
 The queue holds the tickets cleared to land, and an [Airlock](../glossary.md#airlock) lets one of them land on a target
 at a time. The view lists only candidates that can land. A queued ticket that is held, waits on a `waiver` or
@@ -252,7 +207,7 @@ A table line opens the **detail panel** at the right edge, `#tickets/ticket-row/
 the row's Task facts, the Phases its row went through, the Ticket with its facts and description, and the Log lines
 claimed for either. A Kanban card opens the tabbed ticket form instead. Its Overview leads with a state card (the job at
 work, its calls and last tool call, or why nothing works on the ticket) and the one likely action: Watch the job's
-transcript on Agents, or Ready, Accept or Unhold. Next lists the steps Hephaestus forecasts up to the landing, and
+transcript on Agents, or Ready, Unhold or the approval it waits at. Next lists the steps Hephaestus forecasts up to the landing, and
 which tickets the landing lets start; Other moves lists the rest of the controls, each with its effect; Facts closes it.
 The Timeline tab holds the mini Gantt of its build and reviews, Activity the log lines about the ticket or its row, and
 Description the ticket's text. A stamp from today shows only its clock, an older one gains its date, and hover gives it
@@ -436,9 +391,9 @@ one of the [four causes](#what-a-disabled-control-means). A live control sends a
 | 10 | done today, tokens today | tickets delivered today, and tokens of rows running or ended today, by your browser's date |
 | 10 | waiting in queue | every `committed` ticket, held and blocked ones included |
 | 10 | open incidents | incidents the Assistant has not settled |
-| 11 | Waiting on User | a pill counting everything that waits on you: open decisions (escalated ones apart), draft tickets, filing drafts waiting on an answer, tickets ready for review and tickets waiting for your merge accept. Rose while anything waits, neutral `· 0` when nothing does, with a red dot while a decision is escalated. A click opens its inbox: the escalated items first, then the rest oldest first, each with its age and one action (Answer, Ready, Review or Accept) that opens its place; the foot links to Questions and to the drafts on the Kanban. The browser tab's title still counts the open decisions alone |
+| 11 | Waiting on User | a pill counting everything that waits on you: open decisions (escalated ones apart), draft tickets, filing drafts waiting on an answer, tickets ready for review, and tickets waiting at an approval, at a hook done by you or at a hook that could not run. Rose while anything waits, neutral `· 0` when nothing does, with a red dot while a decision is escalated. A click opens its inbox: the escalated items first, then the rest oldest first, each with its age and one action (Answer, Ready, Review or Accept) that opens its place; the foot links to Questions and to the drafts on the Kanban. The browser tab's title still counts the open decisions alone |
 | 12 | Activity strip | one line under the title row: building and reviewing counts, one chip per job holding a launch slot (job id, role, ticket title, time since it launched) that opens the job on the Agents tab, and at its end a warning flag counting the tickets in progress with no Hephaestus job, which opens the Agents tab |
-| 13 | Tabs, theme | the tabs, then the theme switch (auto, light or dark, kept in the browser) at the tab bar's right, before the filter line. A tab counts what waits there: Questions its open decisions, red with a dot while one is escalated, else rose; Kanban its draft tickets, waiting filing drafts and tickets for review or merge accept, rose; Assistant its open incidents, grey. A tab with nothing to count shows no badge, and Intake never does |
+| 13 | Tabs, theme | the tabs, then the theme switch (auto, light or dark, kept in the browser) at the tab bar's right, before the filter line. A tab counts what waits there: Questions its open decisions, red with a dot while one is escalated, else rose; Kanban its draft tickets, waiting filing drafts and tickets for review or at Approve the code, rose; Assistant its open incidents, grey. A tab with nothing to count shows no badge, and Intake never does |
 
 The title row holds the state and the board name, the five figures and the Waiting on User pill on one line, and Pause
 or Resume, Restart and Stop Hephaestus at its right end. "agents working" counts the live build and review jobs, the count Hephaestus launches by;
@@ -634,7 +589,7 @@ review, and the track is made when its first ticket is readied.
 
 A ticket landed on its track is stored `reviewed`, reads Awaiting merge with main, and sits in the Done lane: it is
 delivered when its track merges to main. It lets the tickets of its own track that depend on it start; a ticket on the
-main line or on another track waits for its delivery. Merge approval never holds a landing on a track.
+main line or on another track waits for its delivery. No approval of the code holds a landing on a track: a ticket that lands on its track has none, and no bring-up.
 
 Merge to main is offered once every ticket of the track has landed, been delivered or been abandoned. It files one
 ticket that takes the main line in, runs the board's gates, is reviewed on the whole track's change, and lands on the

@@ -14,8 +14,8 @@ through an API on `127.0.0.1`, and a client of that API shows it to you.
 
 The path from clone to first merged ticket: you run `setup.sh`, `init` and `start`, and Hephaestus serves the board
 paused with `checks-not-set` open. You start the pipeline setup; the pipeline agent researches the repository, drafts
-the constitution and proposes the pipeline, and you continue each step. Apply commits `CONSTITUTION.md` to the main
-line, stores the pipeline and resumes the board. You describe the work in Intake, a product owner files draft tickets,
+the constitution and proposes the pipeline, and you continue each step. Apply commits the constitution,
+`forge/constitution.md`, to the main line, stores the pipeline as version 1 and resumes the board. You describe the work in Intake, a product owner files draft tickets,
 you ready them, and Hephaestus builds, gates and merges each ticket onto the main line. Nothing builds before an
 Apply, and the Apply is what resumes a new, paused board. The gate commands, which store a pipeline by hand, are under
 Set up the pipeline.
@@ -29,8 +29,8 @@ forge start                                 # starts Hephaestus in the backgroun
 forge pipeline setup                        # the pipeline agent designs the pipeline with you
 ```
 
-The pipeline agent then works through billing, research, constitution and design with you, and an Apply commits
-`CONSTITUTION.md`, stores the pipeline and, with `--resume`, resumes the board. Then describe the work in Intake and
+The pipeline agent then works through the five steps, billing, research, constitution, pipeline and apply, with you,
+and an Apply commits `forge/constitution.md`, stores the pipeline and, with `--resume`, resumes the board. Then describe the work in Intake and
 ready the [draft tickets](../glossary.md#draft-ticket).
 
 ## Before you start
@@ -167,11 +167,11 @@ Continue; the agent's moves never move a step.
 | --- | --- | --- |
 | Billing | You choose who pays: your subscription, or an API key with an optional cap per launch | `forge pipeline setup` itself: the setup opens at the research, billing done; `forge pipeline billing S1 …` changes it later |
 | Research | The agent records findings (stack, scripts, conventions, continuous integration) and asks questions with two to four options, one recommended | `forge pipeline answer S1 Q1 a`, then `forge pipeline continue S1 research` |
-| Constitution | The agent drafts the repository's rules as one markdown text, `CONSTITUTION.md` to be; you may change it | `forge pipeline constitution S1 --revision <n> --file <your text>`, then `forge pipeline continue S1 constitution` |
-| Design | The agent proposes the whole pipeline: prepare steps, gates and their [phases](../glossary.md#gate-phase), the review and its conditional re-review, each role's model and effort | `forge pipeline edit`, `undo`, `check`, `profile`, then `forge pipeline continue S1 design` |
+| Constitution | The agent drafts the repository's rules as one markdown text, `forge/constitution.md` to be; you may change it | `forge pipeline write constitution --file <your text>`, then `forge pipeline continue S1 constitution` |
+| Pipeline | The agent proposes its changes to forge's default pipeline: prepare steps, gates and their [phases](../glossary.md#gate-phase), the review and its re-review, hooks, each agent's model and effort | `forge pipeline edit`, `check`, `profile`, then `forge pipeline continue S1 pipeline` |
 | Apply | You apply the draft | `forge pipeline apply S1 --revision <n> --resume` |
 
-The questions, findings, draft and revisions are in `<data>/pipeline-setup.json`, and `--json` on any `pipeline` verb
+The questions and findings are in `<data>/pipeline-setup.json` and the draft in `<data>/pipeline-draft.json`, and `--json` on any `pipeline` verb
 prints the record as the move left it. Every verb and its refusals are in [Pipeline setup](../cli.md#pipeline-setup).
 
 Nothing runs a proposed gate until you press for it: `forge pipeline check S1` runs the gates the draft changes or adds
@@ -179,16 +179,16 @@ two times in a fresh worktree and sends the result to the agent, and `forge pipe
 gate in one phase. Neither is needed to apply.
 
 **Apply.** Apply refuses while a question is open or a step needs a recheck. It commits the constitution to your main
-line first: the [Airlock](../glossary.md#airlock) commits `CONSTITUTION.md` with the subject `Add the repository
+line first: the [Airlock](../glossary.md#airlock) commits `forge/constitution.md` with the subject `Add the repository
 constitution`, ungated, while Hephaestus runs. Then it stores the pipeline as version 1, withdraws `checks-not-set` and, with
 `--resume`, resumes the board. The command prints the log lines it wrote. Until the commit lands, the record's
 `applyRequest` reads `committing`; once it landed, `<data>/pipeline-setup.json` is gone, `forge gate list` prints the
 pipeline and `git log --oneline -1` on your main line shows the commit.
 
 > **Careful.** The commit fast-forwards your repository's main checkout, as a landing does. If that checkout is off the
-> main line, or holds its own change to `CONSTITUTION.md`, Apply waits and says so; clean it and the next Pass commits.
+> main line, or holds its own change to `forge/constitution.md`, Apply waits and says so; clean it and the next Pass commits.
 > In a repository that signs its commits, Hephaestus signs through your gpg-agent; if it cannot, commit the text as
-> `CONSTITUTION.md` yourself, signed, and apply again.
+> `forge/constitution.md` yourself, signed, and apply again.
 
 **Set gates yourself.** The `gate` commands store a pipeline at once, with no agent and no constitution. A gate is any
 shell line: its exit code is the verdict, so the program needs no knowledge of your stack. A gate runs confined: no
@@ -313,7 +313,7 @@ Once a ticket is ready, nothing waits on you unless Questions or a header notice
 | Agents | Which sessions are running |
 | Questions | Every decision waiting on you; its count is on its tab and in the header's Waiting on User, and the question panel shows one of them beside every tab |
 | Intake | Your product-owner sessions |
-| Pipeline | The pipeline as a flow, with each ticket on its step |
+| Pipeline | The pipeline's steps, hooks and gates, in view mode and edit mode |
 | Assistant | The session that settles [incidents](../glossary.md#incident) |
 | Progress | Each ticket's phases on a timeline |
 | Tickets | One ticket's timeline, description and log |
@@ -325,7 +325,8 @@ runs the build phase's gates on that commit. A reviewer follows if the pipeline 
 main line into the branch and runs the build gates again, a conflict going back to the builder; then the reviewer works
 and the review phase's gates run, with a fresh re-reviewer when its fixes were large and the pipeline asks for one.
 The [Airlock](../glossary.md#airlock) merges one ticket at a time and runs the merge phase's gates; a conflict or a red
-gate there goes to the ticket's last worker. Every agent reads your `CONSTITUTION.md` from the main line.
+gate there goes to the ticket's last worker. Every agent whose Context names the constitution reads your
+`forge/constitution.md` from the main line.
 
 **Done means merged.** The ticket reaches the Done lane, status [`delivered`](../glossary.md#delivered),
 when its commit is on the main line. Confirm it in the repository itself:

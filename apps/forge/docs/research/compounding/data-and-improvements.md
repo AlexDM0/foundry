@@ -303,7 +303,8 @@ fails `V15` in every job points at a brief; one that fails the same gate points 
 - Each stored pipeline, kept by that hash. `pipeline.json` is ignored by git and overwritten; `pipeline-applied`
   keeps the names of the fields an Apply changed and not their values.
 - Each instruction file's content, kept by the hash `instructions-<n>.json` already records. A tracked file can be
-  read back from git; a brief under `<data>/briefs/` cannot.
+  read back from git, a board's copy under `forge/agents/` among them; forge's installed default under `<data>/agents/`
+  cannot.
 
 A range of time then splits by configuration, and the ledger can ask whether the figures moved after a change.
 Identity is a content hash, as the rules ask. [Section 9](#9-proposals-versions-and-the-audit-trail) builds the
@@ -638,17 +639,18 @@ Limits on this list:
 - **Instruction files grow, and growth costs.** A study of repository context files found that they do not
   generally raise task success and add over a fifth to the cost; another saw a context rewritten whole collapse and
   score below no context at all. Compounding proposes one small edit at a time, and proposes cuts first.
-- **A shipped brief is never edited where it is installed.** `update` rewrites `<data>/briefs/defaults/` whole on
-  every refresh. So a board's change is a file of its own in the role's list: an addition after the shipped brief,
-  or a changed copy that takes its place. The shipped briefs stay lean, which leaves the board room to add, and a
-  board that replaced one no longer follows forge's later changes to it.
+- **A shipped brief is never edited where it is installed.** `update` rewrites `<data>/agents/` whole on every
+  refresh. So a board's change is its copy of the default, `forge/agents/<file>.md`, committed with the pipeline
+  version that made it, with the default's text it was copied from beside it under `forge/agents/copied-from/`. The
+  shipped briefs stay lean, and a board that copied one no longer follows forge's later changes to it, though forge
+  shows where its default changed since the copy.
 - **The ticket's own model is not applied.** A ticket stores `model` and `effort`, and no launch reads them. A model
   per ticket size is therefore not a change forge can store today; a model per role is.
 - **The figures also show what nobody listed:** the product owner's tickets (findings of the class
   `acceptance-gap`), the review settings, and the Assistant, whose switch the rework left to "accumulated data".
 
-The pipeline agent's `advise` mode is the nearest thing forge has. It is still given the last 200 `gate-ran` lines,
-each an outcome and a tree, which is too little to advise from. The figures of section 5 are the input it lacks.
+The pipeline agent beside a board document is the nearest thing forge has; its `advise` mode is retired. It is given
+the document and no gate figures, which is too little to advise from. The figures of section 5 are the input it lacks.
 
 ## 12. The reminder
 
@@ -793,7 +795,7 @@ package from the repository root.
 | Model and effort at launch | `src/services/hephaestus/LaunchSettings.ts`, `docs/cli.md` ("Tickets") |
 | Committed content by hash, and the pictures | `src/adapters/tickets/CommittedContentFile.ts`, `src/domain/tracker-model/utils/TicketBodyHashUtil.ts`, `docs/cli.md` ("`<data>/committed-content/<hash>.json`", "`<data>/pictures/`") |
 | Shipped briefs rewritten on every refresh | `cli/adoption/TrackerRefresh.ts`, `cli/adoption/constants/AgentInstall.ts` |
-| What `advise` is given | `src/services/hephaestus/PipelineAgentSessions.ts` |
+| What the pipeline agent is given | `src/services/hephaestus/PipelineAgentSessions.ts` |
 | Customs checks | `src/services/lifecycle/Customs.ts` (the table) and its `Customs*Check.ts` and `Customs*Checks.ts` files beside it |
 | Job kinds and roles | `src/domain/tracker-model/@types/Job.ts` |
 | Decisions, incidents, notices | `src/domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts`, `src/services/hephaestus/@types/HephaestusStateDocument.ts`, `docs/concepts/overview.md` |
