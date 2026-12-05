@@ -1,8 +1,7 @@
 /**
  * A placed agent hook's own instructions in its dialog, in edit mode: "Open" or "Write" leaves the dialog with its unsaved values and
  * opens them in the editor; the dialog opens again as it was left and is dropped once closed; Delivers says what the instructions name.
- * "Write" from an unsaved "Add a hook" leaves it under the id the forge reserves; the way back, or "Add a hook" pressed there again, opens it
- * as it was left.
+ * "Write" from an unsaved "Add a hook" leaves it under a reserved id; the way back, or "Add a hook" there again, opens it as left.
  */
 import {
   act,
