@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { GateFields }                                        from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { UnreadablePipelineRecordReading }                   from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { MainConstitution }                                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { BoardRefusal }                                           from '../../domain/tracker-model/BoardRefusal.ts';
@@ -525,6 +526,23 @@ describe('a check', () => {
     expect(fixture.records.filter((record) => record.kind === 'pipeline-check-requested')).toEqual([{
       at: CHANGED_AT, kind: 'pipeline-check-requested', setupId: 'S1', fields: { revision: 2, gateNames: ['test', 'lint'] }
     }]);
+  });
+
+  test('runs each gate and prepare step under its run name, so two gates of one name and a prepare step of that name stay apart', () => {
+    const fixture = boardAtPipeline();
+    apply(fixture, { kind: 'pipeline-prepare-step-set', step: { name: 'test', run: 'bun install' } });
+    apply(fixture, { kind: 'pipeline-gate-add', gate: { name: 'test', run: 'bun test' } });
+    const gateFields: GateFields = {
+      name: 'test', folder: null, command: 'bun test --only-failures', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+    };
+    apply(fixture, { kind: 'pipeline-edit', revision: fixture.board.pipelineDraft()?.revision ?? 0, edits: [{ kind: 'define-gate', gate: gateFields, placeInGateStep: null }] });
+    apply(fixture, { kind: 'pipeline-check', setupId: 'S1' });
+
+    const started = fixture.board.startPipelineCheck('S1');
+
+    expect(started?.prepare.map((step) => step.name)).toEqual(['test']);
+    expect(started?.gates.map((gate) => [gate.name, gate.run])).toEqual([['test (gate-1)', 'bun test'], ['test (gate-2)', 'bun test --only-failures']]);
+    expect(fixture.board.pipelineSetup()?.check?.gateNames).toEqual(['test (gate-1)', 'test (gate-2)']);
   });
 
   test('a second press while the check waits refuses pipeline-check-running, a draft with no gate no-gate-to-check, another record no-setup-open', () => {

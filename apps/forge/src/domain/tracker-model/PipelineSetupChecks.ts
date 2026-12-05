@@ -1,6 +1,11 @@
 /** User's check of the gates a setup's draft changes or adds, which Hephaestus starts, ends or stops. */
-import type { PipelineSetupChanged }                                   from './@types/BoardChanges.ts';
-import type { GateDefinition, PipelineDraftRecord }                    from './@types/Pipeline.ts';
+import type { PipelineSetupChanged } from './@types/BoardChanges.ts';
+import type {
+  GateDefinition,
+  PipelineDraftRecord,
+  PipelineGate,
+  PipelineStep
+} from './@types/Pipeline.ts';
 import type { PipelineCheckEnding, PipelineCheckStart, PipelineSetup } from './@types/PipelineSetup.ts';
 import type { BoardRecords }                                           from './BoardRecords.ts';
 import { BoardRefusal }                                                from './BoardRefusal.ts';
@@ -10,12 +15,24 @@ import { UNFINISHED_PIPELINE_CHECK_STATES }                            from './c
 import { PipelineDefinitionUtil }                                      from './utils/PipelineDefinitionUtil.ts';
 import { PipelineFromDefinitionUtil }                                  from './utils/PipelineFromDefinitionUtil.ts';
 
-/** The gates the draft changes or adds against forge's default, which a setup starts from, in draft order; a removed gate runs nothing. */
-function touchedGatesOf(draft: Readonly<PipelineDraftRecord> | null): GateDefinition[] {
+/**
+ * The gates the draft changes or adds against forge's default, which a setup starts from, in draft order, each under its run name, so two
+ * gates of one name stay apart; a removed gate runs nothing.
+ */
+function touchedGatesOf(draft: Readonly<PipelineDraftRecord> | null): PipelineGate[] {
   if (draft === null) return [];
   const baseGates = PipelineDefinitionUtil.defaultDefinitionOf().gates;
   const sameGate = (first: Readonly<GateDefinition>, second: Readonly<GateDefinition>): boolean => JSON.stringify(first) === JSON.stringify(second);
-  return draft.definition.gates.filter((gate) => !baseGates.some((base) => base.gateId === gate.gateId && sameGate(base, gate)));
+  const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(draft.definition);
+  return draft.definition.gates.filter((gate) => !baseGates.some((base) => base.gateId === gate.gateId && sameGate(base, gate)))
+    .map((gate) => PipelineFromDefinitionUtil.gateOf(gate, gateNameOfId.get(gate.gateId) ?? gate.name));
+}
+
+/** The draft's prepare steps as a run executes them, each under its run name. */
+function prepareStepsOf(draft: Readonly<PipelineDraftRecord> | null): PipelineStep[] {
+  if (draft === null) return [];
+  const { prepareStepNames } = PipelineFromDefinitionUtil.runNamesOf(draft.definition);
+  return draft.definition.prepareSteps.map((step, index) => PipelineFromDefinitionUtil.prepareStepOf(step, prepareStepNames[index] ?? step.name));
 }
 
 export class PipelineSetupChecks {
@@ -66,8 +83,8 @@ export class PipelineSetupChecks {
     this.setupRecord.store(setup);
     return {
       draftRevision: check.draftRevision,
-      prepare:       (draft?.definition.prepareSteps ?? []).map((step) => PipelineFromDefinitionUtil.prepareStepOf(step, step.name)),
-      gates:         gates.map((gate) => PipelineFromDefinitionUtil.gateOf(gate, gate.name)),
+      prepare:       prepareStepsOf(draft),
+      gates,
     };
   }
 
