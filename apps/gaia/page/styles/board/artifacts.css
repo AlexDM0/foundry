@@ -110,3 +110,92 @@
 }
 
 .board-artifacts-input:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+
+/* A ticket at an approval: its files to sign off and also available, the sign-offs on the ticket beside them, and the footer. */
+.board-approval { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 32px; align-items: start; }
+
+@media (max-width: 960px) {
+  .board-approval { grid-template-columns: minmax(0, 1fr); }
+}
+
+.board-approval-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.board-approval-head-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.board-approval-files { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3); }
+
+.board-approval-files .board-approval-files { border: 0; border-radius: 0; }
+
+.board-approval-file { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; padding: 12px 16px; }
+
+.board-approval-file + .board-approval-file,
+.board-approval-file + .board-approval-pattern,
+.board-approval-pattern + .board-approval-file,
+.board-approval-pattern + .board-approval-pattern { border-top: 1px solid var(--line); }
+
+.board-approval-pattern > .board-approval-files { padding-left: 16px; border-top: 1px solid var(--line); }
+
+.board-approval-pattern { display: flex; flex-direction: column; padding-top: 4px; background: var(--wash); }
+
+/* Fill holds and a ring waits: a signed-off file's check is filled, a file to sign off a plain ring. */
+.board-approval-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-top: 2px; font-size: 12px; font-weight: 700; }
+
+.board-approval-mark[data-mark="signed-off"] { color: var(--pass-ink); }
+
+.board-approval-mark[data-mark="open"] { border: 1.5px solid var(--line-strong); border-radius: 50%; }
+
+.board-approval-file-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.board-approval-file-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.board-approval-file-name { font-weight: 600; }
+
+.board-approval-file-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 8px; }
+
+.board-approval-changes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+
+.board-approval-change { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+
+.board-approval-change-line {
+  display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 2px 8px; font: 12.5px/19px var(--font-mono); color: var(--ink);
+  border-left: 2px solid var(--line-strong);
+}
+
+.board-approval-change-line[data-sign="added"] { background: var(--pass-tint); border-left-color: var(--tone-success); }
+
+.board-approval-change-line[data-sign="removed"] { background: var(--err-tint); border-left-color: var(--err-edge); }
+
+.board-approval-change-line del { color: var(--ink-muted); }
+
+.board-approval-change-line ins { text-decoration: underline; }
+
+.board-approval-change-sign { font-weight: 700; color: var(--ink-muted); }
+
+/* The failure style under a row whose file changed while the screen stood open. */
+.board-approval-changed {
+  display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding: 8px 12px; color: var(--ink);
+  background: var(--err-tint); border: 1px solid var(--err-edge); border-radius: var(--r-2);
+}
+
+.board-approval-preview { margin-top: 8px; }
+
+.board-approval-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+.board-approval-findings { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+
+.board-approval-findings-text {
+  flex: 1 1 20rem; min-width: 0; min-height: 72px; padding: 8px 10px; font: var(--fs-body)/1.4 var(--font-ui); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-2);
+}
+
+.board-approval-findings-text:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+
+.board-approval-history { display: flex; flex-direction: column; gap: 12px; }
+
+.board-approval-history-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.board-approval-history-entry { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
+
+.board-approval-history-entry + .board-approval-history-entry { border-top: 1px solid var(--line); }
+
+.board-approval-all { display: flex; flex-direction: column; gap: 12px; }

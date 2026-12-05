@@ -185,12 +185,13 @@ describe('the editor of the spec', () => {
     expect(relay.reads).toEqual(['004', '004', '004']);
   });
 
-  test('Sign off sends the head version it shows', async () => {
+  test('Sign off signs the file off at the head version it shows', async () => {
     const { controls } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
     await clickSettled(screen.getByRole('button', { name: 'Sign off spec.md' }));
+    const headVersion = editedFileOf(DOCUMENT_STATES.specWorking).artifact.head?.version ?? null;
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 4
+      ...SENT_COMMAND_VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'spec.md', version: headVersion }],
     }]);
   });
 

@@ -943,6 +943,30 @@ describe('the Tracks screens', () => {
 
 /** What each screen of a ticket's artifacts shows, in the words the page draws, by its mark. */
 const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  'TK1': ['Waiting on you · 5h 49m',
+    'Approve the plan and test criteria',
+    'Ticket phase',
+    'You must sign off',
+    '1 of 4 signed off',
+    'Signed off by you at 4f1c · today 08:25',
+    'Version 7d02 · delivered by Test criteria, today 08:27',
+    'Signed off at 51ab · changed since',
+    'Changes since 51ab: +2, ~1',
+    'illustration-*.html 2 files',
+    'Also available',
+    'notes-*.md 1 file',
+    'Sign-offs on this ticket',
+    'You signed off spec.md',
+    'Test criteria ran again',
+    'Send findings to the planner',
+    'Sign off all'],
+  'TK3': ['This file changed.', 'Look at the new version.', 'Version e4a7 · delivered by Test criteria, today 09:28', 'Changes since 51ab: +2, ~2'],
+  'TK4': ['Going on to Build', '4 of 4 signed off', 'Every file is signed off'],
+  'TK7': ['1 of 3 signed off',
+    'illustration-*.html 1 file · 1 withdrawn',
+    'Withdrawn',
+    'Plan\'s delivery of today 09:20 no longer holds it · version 0b5d stays readable',
+    'illustration-2.html withdrawn; version 0b5d kept'],
   'TK2': ['Tickets',
     '#142 · Retry failed webhook deliveries',
     'File',
@@ -974,24 +998,28 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
 };
 
 describe('the ticket\'s artifacts screens', () => {
-  test('TK2, TK5, TK6 and TK8 are each painted once from their own artboard source, with the variants no artboard draws', () => {
+  test('TK1 to TK8 are each painted once from their own artboard source, with the variants no artboard draws', () => {
     expect(TICKET_ARTIFACTS_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
+      ['TK1', 'colour-PG-TicketSignoff.dc.html'],
       ['TK2', 'colour-PA-TicketArtifacts.dc.html'],
       ['TK5', 'colour-PB-TicketNothingDelivered.dc.html'],
       ['TK6', 'colour-PC-TicketRecordDamaged.dc.html'],
       ['TK6-meta', null],
       ['TK6-storage', null],
+      ['TK3', 'colour-PB-TicketSignoffChanged.dc.html'],
+      ['TK4', 'colour-PB-TicketSignoffAllSigned.dc.html'],
+      ['TK7', 'colour-PC-FileWithdrawn.dc.html'],
       ['TK8', 'colour-PC-HookCouldNotRun.dc.html'],
       ['TK8-said-no', null],
     ]);
   });
 
-  test('each screen shows the state its artboard draws, a damaged, held or waiting one under its alert', () => {
+  test('each screen shows the state its artboard draws, a damaged, held or waiting one and a file changed while open under its alert', () => {
     for (const screen of TICKET_ARTIFACTS_SCREENS) {
       const tree = MarkupTree.parse(ticketArtifactsScreenMarkupOf(screen, 'light'));
       const text = MarkupTree.textOf(tree);
       for (const shown of TICKET_ARTIFACTS_SCREEN_STATES[screen.mark] ?? []) expect([screen.mark, shown, text.includes(shown)]).toEqual([screen.mark, shown, true]);
-      const isAlerted = screen.mark.startsWith('TK6') || screen.mark.startsWith('TK8');
+      const isAlerted = screen.mark.startsWith('TK6') || screen.mark.startsWith('TK8') || screen.mark === 'TK3';
       expect([screen.mark, MarkupTree.elementsIn(tree, MarkupTree.withRole('alert')).length]).toEqual([screen.mark, isAlerted ? 1 : 0]);
     }
   });

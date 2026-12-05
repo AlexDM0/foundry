@@ -1490,3 +1490,20 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **A ticket's form lists its hook points under "Hooks",** each placed passed, waiting here or ahead, and at the one it waits at each
   hook's standing, runs and moves by hand; no artboard draws it. A hook point it passed reads from the applied version, the one list the
   board carries outside a wait.
+- **A ticket at an approval is shown on its artifacts page,** the page a ticket waiting on you opens on, with the whole list one press away
+  under "All artifacts of the ticket", folded: the approval asks only for its own files, and the list keeps every other file in reach.
+  The ticket's form leads there with "Sign off the files" in place of "Open the artifacts" while the ticket waits for your sign-off.
+- **"Made from: ticket version … · main at …" is not shown:** the board serves neither the ticket's version nor the main line's commit
+  an approval was made from.
+- **"Sign off all" names each open file at the version on screen,** not every open file at whatever version is current, so a file
+  that changed before the board brought it is refused as "Sign off" refuses it, and one the page already shows as changed is left out:
+  it waits for its own "Sign off" once you looked at the new version.
+- **The tag's age is the inbox's, "Waiting on you · 2h 0m",** in its two largest units, not "2h".
+- **The findings go to the agent that made the first file the approval signs off:** "Send findings to the planner" for the plan, "the spec
+  writer" for the spec and "the ticket writer" for a ticket; an approval of files no agent step made has no findings control.
+- **"Sign-offs on this ticket" lists every sign-off, edit, new version and withdrawal of the ticket's files,** oldest first; a new version
+  "asked again" where an earlier version of that file was signed off.
+- **The painted TK1 shows its previews folded:** a server render draws no frame, so the illustration and the notes stay folded there.
+- **A ticket's form shows the answered questions and the waived Acceptance items** under "Answered questions" and "Waived", each answer
+  with where it was asked and when, each waiver with its reason, or "Waived in the ticket" where the ticket's text marks it; no artboard
+  draws them.

@@ -13,8 +13,8 @@ import {
   editedFileOf,
   TEST_CRITERIA_STATES
 } from '../../testing/TicketDocumentsFixture.ts';
+import { LineChangesUtil }                                                            from '../../utils/LineChangesUtil.ts';
 import { ArtifactEditorModel, OPEN_PROPOSAL_LOCK_REASON, OPEN_QUESTIONS_LOCK_REASON } from './ArtifactEditorModel.ts';
-import { LineChangesUtil }                                                            from './utils/LineChangesUtil.ts';
 
 const SPEC_ARTIFACTS = DOCUMENT_STATES.specWorking.artifacts.listing.verdict === 'listed' ? DOCUMENT_STATES.specWorking.artifacts.listing.artifacts : [];
 
@@ -71,7 +71,7 @@ describe('the bar', () => {
     expect(bar.signOff).toEqual({
       label:   'Sign off spec.md',
       command: {
-        ...SENT_COMMAND_VERSION, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 4
+        ...SENT_COMMAND_VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'spec.md', version: EDITED_SPECS.specWorking.head?.version ?? null }],
       },
       lockReason:        null,
       openQuestionsText: null,

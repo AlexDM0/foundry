@@ -19,10 +19,10 @@ import type {
 import type { EditedFileRoute }                       from '../../../shared/BoardRouter.ts';
 import { CountTextUtil }                              from '../../../shared/utils/CountTextUtil.ts';
 import { HookPointNameUtil }                          from '../../utils/HookPointNameUtil.ts';
+import { LineChangesUtil, type LineChange }           from '../../utils/LineChangesUtil.ts';
 import { TimeUtil }                                   from '../../utils/TimeUtil.ts';
 import { DocumentQuestionsModel }                     from './DocumentQuestionsModel.ts';
 import { TicketDocumentCommands, type DocumentPlace } from './TicketDocumentCommands.ts';
-import { LineChangesUtil, type LineChange }           from './utils/LineChangesUtil.ts';
 
 /** How many hex digits of a version's SHA-256 the editor shows. */
 const SHOWN_VERSION_DIGITS = 4;
@@ -247,10 +247,7 @@ function stateOf(reading: ArtifactBarReading): ArtifactStateModel {
 
 /** The command that signs the file off at its head: the spec's and the plan's approval, and any other file's sign-off at its approval. */
 function signOffCommandOf(artifact: EditedArtifact, head: EditedVersion): BoardCommandDocument {
-  const { place } = artifact;
-  return place.document === null
-    ? TicketDocumentCommands.signOffOf(place, head.version)
-    : TicketDocumentCommands.approveOf({ ticketId: place.ticketId, document: place.document }, head.number);
+  return TicketDocumentCommands.signOffOf(artifact.place, head.version);
 }
 
 function lockReasonOf(reading: ArtifactBarReading): string | null {

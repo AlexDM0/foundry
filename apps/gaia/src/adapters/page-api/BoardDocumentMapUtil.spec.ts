@@ -494,7 +494,7 @@ describe('boardDocumentOf, on a ticket at an approval', () => {
     const waiting: ForgeBoard = { ...board, page: { ...board.page, tickets: [atTheApproval, ...otherTickets] } };
     const document = BoardDocumentMapUtil.boardDocumentOf(waiting, markdownLeftAsWritten);
     expect(Object.fromEntries(pageLeavesOf(document))).toEqual(Object.fromEntries(modelLeavesOf(waiting)));
-    expect(document.page.tickets.map((ticket) => ticket.commit)).toEqual(document.page.tickets.map(() => null));
+    expect(document.page.tickets.filter((ticket) => 'commit' in ticket)).toEqual([]);
   });
 });
 

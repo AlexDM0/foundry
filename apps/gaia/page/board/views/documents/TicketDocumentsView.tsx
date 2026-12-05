@@ -37,6 +37,7 @@ import { useBoardHomeHref, useBoardHrefOf }                   from '../../shared
 import { DetailRoute }                                        from '../../shared/routing/DetailRoute.ts';
 import { DraftRowsModel }                                     from '../../shared/tickets/DraftRowsModel.ts';
 import { TICKET_SEGMENT_LABELS, TicketSegmentUtil }           from '../../shared/tickets/TicketSegmentUtil.ts';
+import { LineChangesUtil }                                    from '../../utils/LineChangesUtil.ts';
 import {
   ArtifactEditorModel,
   OPEN_QUESTIONS_LOCK_REASON,
@@ -54,7 +55,6 @@ import { questionCardIdOf }                                   from './DocumentQu
 import { DocumentQuestionsModel }                             from './DocumentQuestionsModel.ts';
 import { DocumentSplitView }                                  from './DocumentSplitView.tsx';
 import { ProposalModel }                                      from './ProposalModel.ts';
-import { LineChangesUtil }                                    from './utils/LineChangesUtil.ts';
 
 /** What the editor reads of a tracker's ticket artifacts; a DOM spec hands its own relay. */
 export type ArtifactEditorReader = (trackerId: string) => Pick<TicketArtifactsClient, 'readArtifacts' | 'readFile'>;

@@ -2299,3 +2299,44 @@ here: the package, the question, the options, the reading built, and why.
 - **A hook's Flint habitat.** The plan's habitat for the plan agent, the spec agent's for every other file's agent. Why: Flint's
   habitats are Flint's library, and a new one is not this package's.
 
+
+## 5.M
+
+- **Where a ticket at an approval is shown.** Options: a page of its own; the ticket's form; the ticket's artifacts page. Built: the
+  artifacts page (`artifacts/ticket/<id>`), the approval in place of the list, with the whole list under "All artifacts of the ticket",
+  folded; the ticket's form leads there with "Sign off the files". Approve the code keeps the list here; its page is 5.O's. Why: the
+  artboards draw the approval under the breadcrumb and head of the artifacts page (TK1, TK8), a ticket waiting on User at a hook already
+  opens there, and the list stays in reach.
+- **What "Sign off all" sends.** Options: `signOffs: null`, every open file at its current version; each open file at the version on
+  screen. Built: the second. Why: [80] signs what User looked at; a file that changed while the screen stood open is then refused
+  `sign-off-of-an-older-version` and shown as changed (TK3), where `null` would sign a version User never saw. A file the page already
+  shows as changed while open is left out of "Sign off all" (review 5.M-D1): it is not signed off until its own "Sign off".
+- **How a file changed while the screen stood open is known.** Built: the page keeps the version of each file it first showed; a file
+  whose current version differs and is not signed off shows "This file changed." under its row, which describes its "Sign off", and that
+  "Sign off" names the version now shown. The list is read again whenever a file of the approval moves. Why: the board brings the new
+  version with its next pass, and the forge's refusal covers the click that came first.
+- **When every file is signed off.** Built: the tag reads "Going on to <next>" (Plan after Approve the spec, Build after the plan's or the
+  ticket's approval, the next stop of a hook done by User's hook point) while the board still serves the approval; once forge moves the
+  ticket on, the page shows its artifacts. Why: forge serves the approval only while the ticket waits, and the page keeps no state of its
+  own past the board.
+- **"Also available" and the patterns.** Built: from the applied version's lists ("You also see", and "You must sign off" for a withdrawn
+  file's pattern), matched by the file's name or its Delivers entry. Why: the board serves the applied version only; a ticket reads its
+  lists from its own version [176], which the page cannot reach yet (a line to the unowned).
+- **"Made from".** Not shown: the board serves neither the ticket's version nor the main line's commit an approval was made from (a line
+  to the unowned). Argued in `docs/design/pipeline.md`'s Deviations.
+- **Who gets the findings.** Built: `artifact-findings-send` to the maker of the first file the approval signs off that a Spec, Plan or
+  Ticket step made ("the planner", "the spec writer", "the ticket writer"); none where no agent step made a file. Why: [95].
+- **The sign-off history.** Built: from the ticket's artifacts, every sign-off, a version after the first (an edit by User, or a new
+  version "asked again" where an earlier one was signed off) and a withdrawal, timed by the deliverer's next delivery, ordered by their
+  shown stamps. Why: [33] records everything a person does; the artifacts list holds each of these with its time.
+- **The editor's sign-off of the spec and the plan.** Built: `ticket-sign-off` at the head's version for every file, so the page sends
+  no `ticket-document-approve` any more; the page kind and its server mapping stay for 9.A with the contract's (`lines/5-M-unowned.md`).
+- **The Artifacts page's "Open" of a markdown file.** Built: the editor (`lines/5-K-to-5-M.md` item 1); a withdrawn file's last version
+  and every earlier version still open on the read-only file page, since the editor opens a file at its current version.
+- **`LineChangesUtil`.** Hoisted from the documents view to `page/board/utils/`, unchanged, now that the approval reads it too.
+- **Answered questions and waivers.** Built: on the ticket's form, under "Answered questions" (each with where it was asked, by which job
+  kind, and when) and "Waived" (a grant with its reason, an item the ticket's text marks waived with "Waived in the ticket", each once).
+  The questions panel's Acceptance list still reads the ticket's text alone (a line to the unowned). Why: [150], [152].
+- **The deliver-by-hand dialog.** Built: no change; forge's refusal of a commit that does not resolve shows beside "Record delivered" as
+  any refusal does, now held by a spec.
+- **The painted previews.** TK1 is painted with its previews folded: a server render draws no frame.
