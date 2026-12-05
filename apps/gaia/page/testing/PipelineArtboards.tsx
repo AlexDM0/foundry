@@ -32,9 +32,9 @@ import { DocumentCommentUtil }                                                  
 import { BoardDocumentView, PaintedBoardDocumentContext, type PaintedBoardDocument } from '../board/views/documents/BoardDocumentView.tsx';
 import { PaintedDocumentDraftContext }                                               from '../board/views/documents/DocumentAgentPanel.tsx';
 import type { DocumentViewMode }                                                     from '../board/views/documents/DocumentAgentStripModel.ts';
-import { type PaintedPipelineScreen }                                                from '../board/views/pipeline/PipelineRecordReading.ts';
+import type { PaintedPipelineScreen }                                                from '../board/views/pipeline/PipelineRecordReading.ts';
 import type { SetupProgress }                                                        from '../shared/@types/SetupProgress.ts';
-import { type BoardRoute }                                                           from '../shared/BoardRouter.ts';
+import type { BoardRoute }                                                           from '../shared/BoardRouter.ts';
 import { HashRouter }                                                                from '../shared/HashRouter.ts';
 import { SETUP_STEPS }                                                               from '../shared/constants/SetupSteps.ts';
 import type { OpenForgeSetup }                                                       from '../shell/RailModel.ts';
@@ -51,7 +51,6 @@ import {
 import type { SetupScreen }                                 from './SetupArtboards.ts';
 import { FLEET_FIVE_FORGES, FLEET_FIVE_FORGES_TRACKER_IDS } from './fixtures/fleet-five-forges.ts';
 import { fleetStorefrontInSetupAt }                         from './fixtures/fleet-storefront-in-setup.ts';
-
 
 const TRACKER_IDS = FLEET_FIVE_FORGES_TRACKER_IDS;
 

@@ -18,7 +18,8 @@ Paths are from `apps/gaia/page/board/views/pipeline/` unless they start at `apps
    Pipeline step, the board document's editor and the change rows read it, so its premise ("read by no code") no longer holds.
 6. **Fixtures**: `page/board/testing/PipelineFixture.ts` holds no flow, no old applied pipeline and no setup `draft`; `A5` is
    `view-mode`, `A5-no-agent` is `view-mode-no-agent`, and the update mode's, the flow's and the profile's boards (`A2-spec-then-plan*`,
-   `A3-constitution-removed`, `A3-fable-xhigh`, `A4*`, `A6*`, `A7*`, `flow-*`, `profile-*`) are gone. A view-mode board stores the
+   `A3-constitution-removed`, `A3-fable-xhigh`, `A4*`, `A6*`, `A7*`, `flow-*`, `profile-*`) are gone, as is `A2-question-open`, whose
+   one reader was the removed flow-node questions' spec. A view-mode board stores the
    billing `{ mode: 'subscription' }` (`storedBilling`).
 7. **Words the old view's removal left untrue in 9.D's files**: `PipelinePage.tsx`'s docblock names "a stage's that draws the flow", and
    `SetupFrame.tsx` is now its one reader; `setup/SetupWelcome.dom.tsx`'s case "names an unreadable pipeline.json with its reason" reads

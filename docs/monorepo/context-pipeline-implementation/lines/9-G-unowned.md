@@ -11,6 +11,6 @@ Paths are from `apps/gaia/`.
    where the flow still stands). Its section "The pipeline flow: what a node opens" describes the removed flow and names its removed files
    (`flow/PipelineFlowModel.ts`, `flow/StepCard.tsx`, `gates/GateRow.tsx`, `dialogs/PipelineDialogs.tsx`, `dialogs/GateDialog.dom.tsx`);
    "The pipeline artboards and their fixtures" lists the removed fixtures `A3`, `A4`, `A5` ("The flow goes live", now `view-mode`), `A6`,
-   `A6b`, `A7` and the `flow-…` and `profile-…` ones; and "Flint in a strip's slot" names the removed `agent-panel/AgentStrip.tsx`. Remove
-   the flow's section, list the fixtures `page/board/testing/PipelineFixture.ts` holds since 9.G (`lines/9-G-to-9-D.md` item 6), and name
-   the strips that draw the slot now.
+   `A6b`, `A7` and the `flow-…` and `profile-…` ones, and names `A2-question-open` as its example, removed with its last reader; and
+   "Flint in a strip's slot" names the removed `agent-panel/AgentStrip.tsx`. Remove the flow's section, list the fixtures
+   `page/board/testing/PipelineFixture.ts` holds since 9.G (`lines/9-G-to-9-D.md` item 6), and name the strips that draw the slot now.

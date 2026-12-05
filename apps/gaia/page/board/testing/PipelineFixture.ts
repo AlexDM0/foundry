@@ -1,6 +1,6 @@
 /**
  * Synthetic pipeline facts in the page's board contract, one whole board per artboard state by name (`docs/design/board.md`, "The pipeline
- * artboards and their fixtures"), so a spec reads `pipelineBoardStateOf('A2-question-open')` and no view keeps fixtures of its own.
+ * artboards and their fixtures"), so a spec reads `pipelineBoardStateOf('A1-not-launched')` and no view keeps fixtures of its own.
  * Test-only.
  */
 import { act }                                from '@testing-library/react';
@@ -82,7 +82,6 @@ export type PipelineFixtureName =
   | 'A3b'
   | 'A3b-anchored-line-edited'
   | 'A2'
-  | 'A2-question-open'
   | 'A2-designing'
   | 'header-both-usage-windows'
   | 'header-no-usage-windows'
@@ -236,8 +235,6 @@ const ANSWERED_RESEARCH_QUESTION = setupQuestion({
   question:   'Is the example dev server a gate?',
   answer:     { form: 'letters', letters: ['b'], answeredAt: '2026-11-12T09:20:00' },
 });
-
-const OPEN_DESIGN_QUESTION = setupQuestion({ questionId: 'Q3', step: 'pipeline', subject: { kind: 'gate', reference: 'browser-tests' } });
 
 function exampleEdit(changes: Partial<BoardSetupEditDocument> & Pick<BoardSetupEditDocument, 'editId' | 'field'>): BoardSetupEditDocument {
   return {
@@ -844,7 +841,6 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     }));
   },
   'A2':                        () => setupState(setupRecord()),
-  'A2-question-open':          () => setupState(setupRecord({ questions: [ANSWERED_RESEARCH_QUESTION, OPEN_DESIGN_QUESTION] })),
   'A2-designing':              () => setupState(setupRecord({ edits: [] })),
   'header-both-usage-windows': () => usageState([
     {
