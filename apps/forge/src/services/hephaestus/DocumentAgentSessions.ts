@@ -21,6 +21,7 @@ import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                               
 import { DocumentAgentJobUtil }                                                           from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { EditedDocumentUtil }                                                             from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
 import { ExpectedArtifactsUtil }                                                          from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { HookPointStateUtil }                                                             from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { TicketDocumentVersionUtil }                                                      from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
@@ -232,9 +233,17 @@ function readingOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'eventsO
   };
 }
 
-/** The document's agent has delivered it once: it called a version ready, or a version stands approved. */
-function documentWasDelivered(document: Readonly<EditedDocument> | null): boolean {
-  return document !== null && (document.session.readyAtNumber !== undefined || document.approvals.length > 0);
+/**
+ * The document's agent has delivered it once: it called a version ready, a version stands approved, or a ready entered the document's hook
+ * point, since a hook's return takes the ready away again.
+ */
+function documentWasDelivered(board: Board, job: Readonly<Job>): boolean {
+  const document = documentOf(board, job);
+  if (document !== null && (document.session.readyAtNumber !== undefined || document.approvals.length > 0)) return true;
+  const hookPoint = HookPointStateUtil.hookPointOfDocument(documentOfJob(job));
+  return board.logRecordsSoFar().some((record) => (
+    record.kind === 'hook-point-entered' && record.ticketId === job.ticketIds[0] && record.fields.hookPoint === hookPoint && record.fields.entry === 'document-ready'
+  ));
 }
 
 /** Outside the lock: each running agent's turns so far in its current instance. */
@@ -362,7 +371,7 @@ function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[]
       continue;
     }
     const reading = readings.find((candidate) => candidate.jobId === job.id);
-    if ((reading?.turns ?? 0) > DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY && !documentWasDelivered(documentOf(board, job))) {
+    if ((reading?.turns ?? 0) > DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY && !documentWasDelivered(board, job)) {
       board.moveJob(job.id, 'stopping', at);
       continue;
     }

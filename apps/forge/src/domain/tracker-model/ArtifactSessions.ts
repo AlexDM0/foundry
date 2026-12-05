@@ -152,7 +152,7 @@ export class ArtifactSessions {
     this.requireCurrentVersion(ticketId, fileName, proposal.baseNumber);
     this.artifactMoves.recordOfferedVersion(ticketId, fileName, offer, at);
     proposal.state         = 'applied';
-    proposal.appliedNumber = (this.currentNumberOf(ticketId, fileName) ?? 0) + 1;
+    proposal.appliedNumber = this.currentNumberOf(ticketId, fileName) ?? 0;
     this.records.markArtifactSessionChanged(ticketId);
     return { logged: [this.logSettled(inHand, proposal, at)] };
   }

@@ -16,3 +16,8 @@ Paths are from `apps/forge/`. Each change passes with 5.D's merge; no file of `a
    Proposed owner: 5.B, with `DrivePass.ts` (`lines/5-D-to-5-B.md` item 3).
 5. `src/domain/tracker-model/TicketCommits.spec.ts` (5.H's) builds `TicketArtifactMoves` with two arguments; the third,
    the hook wait reader, defaults to none so it needs no change. Proposed owner: none.
+6. `src/domain/tracker-model/BoardRecords.ts`: `ticketDocumentsAreUnreadable` returns `false` for a session record with
+   `documentsOpened: false`, as `EditedDocumentUtil.editedDocumentsOf` reads it: such a record holds only the sessions
+   of files that are no spec or plan, so the ticket has no documents to be unreadable, and its readiness is judged by
+   its text (review finding 5.D-C4). Spec: a single-ticket ticket with a `ticket.md` session and an unreadable record
+   gets no `spec-unapproved` gap. Proposed owner: 5.B, with 5.D's other lines on the domain.

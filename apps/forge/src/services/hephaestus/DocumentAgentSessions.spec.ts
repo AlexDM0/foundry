@@ -24,6 +24,7 @@ import { createSnapshotStartWriter }                                        from
 import type { ChildInput }                                                  from '../../domain/talos/@types/TalosFrame.ts';
 import type { EventLogEntry }                                               from '../../domain/talos/EventLog.ts';
 import type { Job }                                                         from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { TicketStatus }                                                from '../../domain/tracker-model/@types/Ticket.ts';
 import type { BoardRefusalDetail }                                          from '../../domain/tracker-model/BoardRefusal.ts';
 import type { WorkerProfile }                                               from '../../lib/agent-launch/WorkerProfile.ts';
@@ -599,6 +600,25 @@ describe('the bound in turns', () => {
     const delivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }]), [documentAgentJobFixture('004', 'spec')]);
     DocumentAgentSessions.deliverWhenIdle(delivered.board, [pastTheBound], delivered.trackerDirectory, [], AT);
     expect(delivered.board.jobById('J9')?.state).toBe('running');
+  });
+
+  test('bounds none once a ready entered the document\'s hook point, also after a hook\'s return took that ready away', () => {
+    const enteredAtReady: LogRecord = {
+      at: AT, kind: 'hook-point-entered', ticketId: '004', fields: { hookPoint: 'after-the-spec-or-ticket-step', entry: 'document-ready', pipelineVersion: 1 },
+    };
+    const returned = boardFixture({
+      tickets:          [ticketFixture({ id: '004', status: 'draft', title: 'Show the basket total' })],
+      ticketDocuments:  [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])],
+      storedLogRecords: [enteredAtReady],
+    });
+    returned.progress.jobs = [documentAgentJobFixture('004', 'spec')];
+    const rootDirectory = createScratchDirectory('document-agent-sessions');
+    scratchFolders.push(rootDirectory);
+    const pastTheBound = {
+      jobId: 'J9', instance: 1, results: 0, turns: DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY + 1
+    };
+    DocumentAgentSessions.deliverWhenIdle(returned.board, [pastTheBound], workspacePathsFor(rootDirectory).trackerDirectory, [], AT);
+    expect(returned.board.jobById('J9')?.state).toBe('running');
   });
 
   test('counts the top-level turns of the current instance only, so an agent stopped at its bound takes User\'s next message afresh', () => {

@@ -1923,7 +1923,8 @@ here: the package, the question, the options, the reading built, and why.
   person already applies or discards an agent's change.
 - **What ends the turn bound of a document agent.** Options: its first version; its first ready or an approval. Built:
   the second (`documentWasDelivered`), counted in top-level turns of the agent's current instance (reviewed: counted
-  over every instance, as a hook's bound, an agent once past it was stopped in the turn of each later message). Why:
+  over every instance, as a hook's bound, an agent once past it was stopped in the turn of each later message; and since a
+  hook's return takes the ready away, a ready that entered the document's hook point counts too). Why:
   [170] binds the agent until it first delivers its document, and a document is delivered at its ready; a version alone
   is still a draft.
 - **What an agent past its bound does.** Options: fail as a hook could not run; stop and wait for User. Built: stop and

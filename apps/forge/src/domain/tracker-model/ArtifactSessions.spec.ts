@@ -160,6 +160,8 @@ describe('a pin', () => {
     expect(sessions.makerOf('001', HOOK_FILE)).toEqual({
       kind: 'agent', rowId: 'hook-1', runIdentity: 'J8/1', jobId: 'J8'
     });
+    expect(sessions.versionsOf('001', HOOK_FILE).map((version) => version.number)).toEqual([1, 2, 3]);
+    expect(sessions.sessionOf('001', HOOK_FILE)?.proposals[0]).toMatchObject({ state: 'applied', appliedNumber: 3 });
   });
 });
 
@@ -193,5 +195,13 @@ describe('the ticket\'s own ticket.md', () => {
       ['hook-point-entered', { hookPoint: 'after-the-spec-or-ticket-step', entry: 'submitted', pipelineVersion: 1 }],
     ]);
     expect(world.board.hookPointOfTicket('001')?.hookPoint).toBe('after-the-spec-or-ticket-step');
+  });
+
+  test('named in another case is still the ticket\'s text, so its edit enters the hook point again', () => {
+    const world = ticketFileWorld();
+    world.board.artifactSessions().save('001', 'Ticket.md', 1, '# Basket\n\nShow the total.\n', JUDGES, HOOK_RUN_AT);
+    expect(world.records.filter((record) => record.kind === 'hook-point-left' || record.kind === 'hook-point-entered').slice(-2).map((record) => record.kind)).toEqual([
+      'hook-point-left', 'hook-point-entered'
+    ]);
   });
 });

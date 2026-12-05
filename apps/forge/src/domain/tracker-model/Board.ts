@@ -1715,7 +1715,8 @@ export class Board {
   /** User's edit of one file; one of the ticket's text while the ticket waits at a hook point returns it there and enters again. */
   editTicketArtifact(edit: ArtifactEdit, at: string): { stored: boolean; logged: readonly LogRecord[] } {
     const { stored } = this.ticketArtifactMoves.editArtifact(edit, at);
-    const isTheTicketsText = this.ticketArtifactMoves.ownDocumentNameOf(edit.ticketId) === edit.fileName;
+    const ownDocumentName = this.ticketArtifactMoves.ownDocumentNameOf(edit.ticketId);
+    const isTheTicketsText = ownDocumentName !== null && DeliversMatchingUtil.namesAreOne(ownDocumentName, edit.fileName);
     if (!stored || !isTheTicketsText) return { stored, logged: [] };
     return { stored, logged: this.hookPointMoves.enterAgainAfterAnEdit(edit.ticketId, at).logged };
   }
