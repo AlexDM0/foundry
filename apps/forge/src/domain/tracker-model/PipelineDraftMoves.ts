@@ -38,10 +38,10 @@ export interface DraftApplication {
   /** What refuses the draft at the update, beside what each edit was refused for; absent judges nothing more. */
   problemOf?:                 DefinitionProblemOf;
   /**
-   * How the board documents the draft changes reach the main line: it holds their text already, or the main line's Airlock committed them
-   * for the waiting update. Absent, the draft may change none.
+   * How the board documents the draft changes reach the main line: it holds their text already, or the main line's Airlock landed them for
+   * the waiting update, by its commit, or with none where the main line held them by then. Absent, the draft may change none.
    */
-  boardDocuments?:            { kind: 'held-by-the-main-line' } | { kind: 'committed'; commit: string };
+  boardDocuments?:            { kind: 'held-by-the-main-line' } | { kind: 'landed-for-the-waiting-update'; commit: string | null };
 }
 
 /** A rollback drops a draft with changes only once User was warned and went on: the screen's warning, or a discard first. */
@@ -153,9 +153,9 @@ export class PipelineDraftMoves {
     const draft = this.draft();
     if (draft === null) throw new BoardRefusal({ reason: 'no-pipeline-draft' });
     if (draft.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
-    const committed = application.boardDocuments?.kind === 'committed' ? application.boardDocuments.commit : null;
-    if (committed !== null && !updateWaits(draft)) throw new BoardRefusal({ reason: 'no-pipeline-update-waiting' });
-    if (committed === null) this.refuseWhileTheUpdateWaits(draft);
+    const landed = application.boardDocuments?.kind === 'landed-for-the-waiting-update' ? application.boardDocuments : null;
+    if (landed !== null && !updateWaits(draft)) throw new BoardRefusal({ reason: 'no-pipeline-update-waiting' });
+    if (landed === null) this.refuseWhileTheUpdateWaits(draft);
     if (application.boardDocuments === undefined && draft.boardDocumentChanges.length > 0) {
       throw new BoardRefusal({ reason: 'pipeline-draft-holds-board-documents', documentCount: draft.boardDocumentChanges.length });
     }
@@ -165,7 +165,7 @@ export class PipelineDraftMoves {
       throw new BoardRefusal({ reason: 'pipeline-draft-base-stale', baseVersionNumber: draft.baseVersionNumber, appliedVersionNumber });
     }
     const appliesUnchanged = application.appliesUnchangedFirstDraft && applied === null;
-    if (!appliesUnchanged && committed === null && !this.definitionDiffers(draft)) throw new BoardRefusal({ reason: 'pipeline-draft-unchanged' });
+    if (!appliesUnchanged && landed === null && !this.definitionDiffers(draft)) throw new BoardRefusal({ reason: 'pipeline-draft-unchanged' });
     const problem = application.problemOf?.(draft.definition) ?? null;
     if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
     const version: PipelineVersionRecord = {
@@ -177,7 +177,7 @@ export class PipelineDraftMoves {
       appliedThrough:       application.through,
       identifiersIssued:    { ...draft.identifiersIssued },
       definition:           structuredClone(draft.definition) as PipelineDefinition,
-      boardDocumentsCommit: committed,
+      boardDocumentsCommit: landed?.commit ?? null,
     };
     return this.appliedOf(version, draft.changes.length, at);
   }

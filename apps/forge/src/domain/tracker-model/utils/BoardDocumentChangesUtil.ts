@@ -70,12 +70,14 @@ function changesAfterWrites(
     const reading = readings.find((candidate) => documentsAreEqual(candidate.document, write.document));
     if (reading === undefined) throw new BoardRefusal({ reason: 'board-document-unread-on-the-main-line', document: write.document });
     const held = boardDocumentChanges.find((candidate) => documentsAreEqual(candidate.document, write.document)) ?? null;
-    if (held === null) firstWriteCount += 1;
     const mainBlobWhenStarted = held?.mainBlobWhenStarted ?? reading.onMainLine?.blob ?? null;
     const change: BoardDocumentChange = { document: write.document, change: changeOfText(held?.change ?? null, write.markdown), mainBlobWhenStarted };
     const backAsTheMainLineHoldsIt = change.change.kind === 'write' && textIsTheMainLines(write.markdown, reading.onMainLine);
     if (backAsTheMainLineHoldsIt) boardDocumentChanges = boardDocumentChanges.filter((candidate) => candidate !== held);
-    else if (held === null) boardDocumentChanges.push(change);
+    else if (held === null) {
+      boardDocumentChanges.push(change);
+      firstWriteCount += 1;
+    }
     else boardDocumentChanges = boardDocumentChanges.map((candidate) => (candidate === held ? change : candidate));
   }
   return { boardDocumentChanges, firstWriteCount };
