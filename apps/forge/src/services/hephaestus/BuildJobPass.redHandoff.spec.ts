@@ -67,7 +67,6 @@ function resumedScene(): ResumedScene {
     fullLogPath:         null,
     resume:              1,
     resumesAllowed:      2,
-    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
     interruptedInstance: 1,
   }, 'expected 2, received 3');
   const context = { workspace: { rootDirectory, trackerDirectory }, log: () => undefined } as unknown as JobLaunchContext;

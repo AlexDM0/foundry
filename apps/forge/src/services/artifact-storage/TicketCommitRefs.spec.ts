@@ -1,7 +1,7 @@
 /**
  * The kept refs of a ticket's commits, on recorded git. What matters is the name of each ref, by program, tracker and ticket, so two
  * trackers of one repository with the same ticket number never share one; that entries naming no commit run no git; that a failed keep is
- * returned per commit and tried ref by ref, never thrown; and that the sweep keeps only what has no ref at its own commit.
+ * returned per commit and tried ref by ref, never thrown; and that a drop deletes only the refs under its ticket.
  */
 import {
   afterAll,
@@ -31,8 +31,7 @@ const SECOND_COMMIT = '2'.repeat(40);
 const TRACKER_ID = 'example-tracker';
 const SIBLING_TRACKER_ID = 'example-sibling-tracker';
 const TICKET = '003';
-const TRACKER_PREFIX = `${KEPT_COMMIT_REFS_ROOT}${TRACKER_ID}`;
-const TICKET_PREFIX = `${TRACKER_PREFIX}/${TICKET}`;
+const TICKET_PREFIX = `${KEPT_COMMIT_REFS_ROOT}${TRACKER_ID}/${TICKET}`;
 
 const recordedGit = useRecordedGit();
 
@@ -137,24 +136,4 @@ testWhenGitIsRecorded('a drop lists the refs under the ticket\'s prefix and dele
   const listedOutside = listedUnder(TICKET_PREFIX, GIT_CALL_SHAPES.KEPT_REFS_LISTED_OUTSIDE);
   expect(await recordedGit.playStage([listed, updateAnswered(GIT_CALL_SHAPES.KEPT_REFS_DROPPED)], async () => refs.dropKeptCommitsOf(TICKET))).toBeNull();
   expect((await recordedGit.playStage([listedOutside], async () => refs.dropKeptCommitsOf(TICKET)))?.action).toBe('drop');
-});
-
-testWhenGitIsRecorded('the sweep keeps only the commits that have no ref, across every ticket, after one listing', async () => {
-  const refs = createTicketCommitRefs({ repositoryDirectory, trackerId: TRACKER_ID });
-  const listed = listedUnder(TRACKER_PREFIX, GIT_CALL_SHAPES.KEPT_REFS_LISTED);
-  const unkeptCommit = '3'.repeat(40);
-  const records = [
-    { ticketNumber: TICKET, entries: [builderEntry('start', FIRST_COMMIT), builderEntry('end', SECOND_COMMIT)] },
-    { ticketNumber: '004', entries: [builderEntry('end', unkeptCommit)] },
-    { ticketNumber: '005', entries: [] },
-  ];
-  const before = callCount();
-  const problems = await recordedGit.playStage([listed, updateAnswered(GIT_CALL_SHAPES.KEPT_REFS_MADE)], async () => refs.keepUnkeptCommits(records));
-  expect(problems).toEqual([]);
-  expect(keptRefNamesSince(before)).toEqual([[`${TRACKER_PREFIX}/004/${unkeptCommit} ${unkeptCommit}`]]);
-});
-
-testWhenGitIsRecorded('the sweep over records that name no commit runs no git', async () => {
-  const refs = createTicketCommitRefs({ repositoryDirectory, trackerId: TRACKER_ID });
-  expect(await recordedGit.playStage([], async () => refs.keepUnkeptCommits([{ ticketNumber: TICKET, entries: [] }]))).toEqual([]);
 });

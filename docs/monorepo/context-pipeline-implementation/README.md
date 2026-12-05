@@ -817,7 +817,12 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   definition held by specs; the copy's main line reading, one name per fact and the copies' writes found built by 6.G and
   6.M. Readings in [`run-readings.md`](run-readings.md), "9.I"; lines in `lines/9-I-to-9-E.md` and `9-I-to-9-N.md`.
 - 9.J Forge: gate steps by the ticket's version: open.
-- 9.K Forge: attention, red handoffs and retired internals: open.
+- 9.K Forge: attention, red handoffs and retired internals: built. A ticket at Approve the code is the `sign-off` of its approval,
+  `code-asked-again` where its pass started with an ask again, or `bring-up-stalled`, never `merge-accept`; the red handoff's message
+  ends by the job's kind (a build, a review or a merge parks, a hook's run could not run, a bring-up is abandoned); the `merge-conflict`
+  kind, the stored `callBudget`, `reReviewFailed`, `keepUnkeptCommits` and `QUESTIONS_SECTION_HEADING` are gone. Readings in
+  [`run-readings.md`](run-readings.md), "9.K"; lines in `lines/9-K-to-9-B.md`,
+  `lines/9-K-to-9-E.md`, `lines/9-K-to-9-N.md` and `lines/9-K-unowned.md`.
 - 9.L Gaia: the inbox, the fleet and the settings: built on `claude/forge-context-pipeline-eb2941-9-L`. A waiting `sign-off` in the
   inbox and in the fleet opens the ticket's artifacts, the approval; the questions panel's Acceptance marks a waiver User granted; the
   fleet's `hook-wait` and `ticket-held` open the artifacts of the ticket their served place names; the inbox says "Approve" for

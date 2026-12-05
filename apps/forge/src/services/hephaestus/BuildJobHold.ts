@@ -9,7 +9,6 @@ import { FRESH_AGENT_CAUSE, STOPPED_BY_USER_CAUSE }                from '../../d
 import { HANDOFF_RED_INTERRUPTION }                                from '../../domain/tracker-model/constants/JobStates.ts';
 import { GitProcess }                                              from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                            from '../../lib/git/GitWorktrees.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }                          from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                        from '../../shared/constants/LifecycleLimits.ts';
 import type { BuildJobIncidentKind, HoldContext, RedHandoffCause } from './@types/HoldContext.ts';
 import type { JobLaunchContext }                                   from './@types/JobLaunchContext.ts';
@@ -63,7 +62,6 @@ function interruptOnRedHandoff(
     gateFailureNotePath: RedHandoff.gateFailureNotePathOf(jobFolder),
     resume:              (earlier?.resume ?? 0) + 1,
     resumesAllowed,
-    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
     interruptedInstance: job.childInstance,
   }, output);
   hold.logged.push(...hold.change.board.interruptJob(job.id, HANDOFF_RED_INTERRUPTION, hold.change.at).logged);
