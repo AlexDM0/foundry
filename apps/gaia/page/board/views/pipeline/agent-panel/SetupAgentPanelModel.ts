@@ -37,8 +37,8 @@ export interface SetupAgentFailureWords {
   readonly kept:     string;
 }
 
-/** The outcome forge gives a job a person stopped; any other end before the step's work was done is a failure. */
-const STOPPED_OUTCOME = 'stopped';
+/** Forge ends a pipeline agent `closed` when it waits with nothing to do and when User stops it, and a message opens it again. */
+const ENDINGS_THAT_ARE_NO_FAILURE: readonly string[] = ['closed', 'stopped'];
 
 const COMPOSER_PLACEHOLDER = 'Message, or select text to comment';
 
@@ -58,25 +58,26 @@ function openQuestionCountOf(questions: readonly BoardSetupQuestionDocument[], s
   return questions.filter((question) => question.step === step && question.answer === null).length;
 }
 
-/** A job that left the board ended stopped by a person, or failed; one the board no longer lists reads as stopped. */
-function endedStateOf(agentJobId: string, endedJobs: SetupAgentJobs['endedJobs']): SetupAgentHeadState {
+/** A job that left the board failed only when forge says so; one the board no longer lists closed or was stopped. */
+function endedJobFailed(agentJobId: string, endedJobs: SetupAgentJobs['endedJobs']): boolean {
   const ended = endedJobs.find((job) => job.id === agentJobId);
-  return ended === undefined || ended.outcome === STOPPED_OUTCOME ? { kind: 'stopped' } : { kind: 'failed' };
+  return ended !== undefined && !ENDINGS_THAT_ARE_NO_FAILURE.includes(ended.outcome);
 }
 
 /**
- * No agent job is not started; a launch forge refused failed; a job that left the board stopped or failed; then the step's open questions,
- * the agent's word that the step is done, and else it works.
+ * No agent job is not started; a launch forge refused, or a job forge ended as failed, failed; then the step's open questions and the
+ * agent's word that the step is done, also from an agent that closed; else it works, or stopped once it left the board.
  */
 function headStateOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState'>, step: BoardSetupStep, boardJobs: SetupAgentJobs): SetupAgentHeadState {
   const { record } = setup;
   if (record.agentJobId === null) return { kind: 'not-started' };
   const sessionState = AgentSessionModel.setupSessionStateOf(setup, boardJobs.jobs);
-  if (sessionState === 'not-launched') return { kind: 'failed' };
-  if (sessionState === 'stopped') return endedStateOf(record.agentJobId, boardJobs.endedJobs);
+  const hasLeftTheBoard = sessionState === 'stopped';
+  if (sessionState === 'not-launched' || (hasLeftTheBoard && endedJobFailed(record.agentJobId, boardJobs.endedJobs))) return { kind: 'failed' };
   const count = openQuestionCountOf(record.questions, step);
   if (count > 0) return { kind: 'questions', count };
-  return record.readyToContinue.includes(step) ? { kind: 'proposal-ready' } : { kind: 'working' };
+  if (record.readyToContinue.includes(step)) return { kind: 'proposal-ready' };
+  return hasLeftTheBoard ? { kind: 'stopped' } : { kind: 'working' };
 }
 
 function headWordsOf(state: SetupAgentHeadState): string {

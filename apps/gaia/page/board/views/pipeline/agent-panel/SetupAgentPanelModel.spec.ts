@@ -1,7 +1,7 @@
 /**
- * The setup agent panel's model. What matters: each head state comes from forge's facts in order (no job, a refused launch, an ended job
- * stopped or failed, open questions, the agent's word, else working) with its words; the composer is open only while the agent works; an
- * answer reads as its letters with their options; a message carries its chip's words first.
+ * The setup agent panel's model. What matters: each head state comes from forge's facts in order (no job, a refused launch or a failed
+ * end, open questions, the agent's word, also of an agent forge closed, else working or stopped) with its words; the composer is open
+ * while the agent works or waits; an answer reads as its letters with their options; a message carries its chip's words first.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -40,13 +40,24 @@ describe('the head', () => {
     const notLaunchedSetup = notLaunched.pipeline.setup;
     if (notLaunchedSetup === null) throw new Error('The fixture A1-not-launched has no setup.');
     expect(wordsOf(notLaunchedSetup, { jobs: notLaunched.jobs, endedJobs: [] })).toBe('Failed');
-    expect(wordsOf(researchSetup({}, { agentJobState: null }))).toBe('Stopped');
-    expect(wordsOf(researchSetup({}, { agentJobState: null }), { jobs: [], endedJobs: [{ id: 'J4', outcome: 'stopped' }] })).toBe('Stopped');
+    const leftWithItsWorkUndone = researchSetup({ questions: [], readyToContinue: [] }, { agentJobState: null });
+    expect(wordsOf(leftWithItsWorkUndone)).toBe('Stopped');
+    expect(wordsOf(leftWithItsWorkUndone, { jobs: [], endedJobs: [{ id: 'J4', outcome: 'closed' }] })).toBe('Stopped');
+    expect(wordsOf(leftWithItsWorkUndone, { jobs: [], endedJobs: [{ id: 'J4', outcome: 'stopped' }] })).toBe('Stopped');
     expect(wordsOf(researchSetup({}, { agentJobState: null }), { jobs: [], endedJobs: [{ id: 'J4', outcome: 'failed' }] })).toBe('Failed');
     expect(wordsOf(researchSetup())).toBe('1 question for you');
     expect(wordsOf(researchSetup({ questions: [{ ...QUESTION, step: 'research' }, { ...QUESTION, questionId: 'Q10', step: 'research' }] }))).toBe('2 questions for you');
     expect(wordsOf(researchSetup({ questions: [] }))).toBe('Proposal ready');
     expect(wordsOf(researchSetup({ questions: [], readyToContinue: [] }))).toBe('Working');
+  });
+
+  test('an agent forge closed while it waited reads its questions or its proposal, not a failure, and takes a message', () => {
+    const closedJobs: SetupAgentJobs = { jobs: [], endedJobs: [{ id: 'J4', outcome: 'closed' }] };
+    const headOf = (setup: BoardPipelineSetupDocument) => SetupAgentPanelModel.headStateOf(setup, 'research', closedJobs);
+    expect(headOf(researchSetup({}, { agentJobState: null }))).toEqual({ kind: 'questions', count: 1 });
+    const proposalReady = headOf(researchSetup({ questions: [] }, { agentJobState: null }));
+    expect(proposalReady).toEqual({ kind: 'proposal-ready' });
+    expect(SetupAgentPanelModel.composerIsOpen(proposalReady)).toBe(true);
   });
 
   test('the composer is open only while the agent works', () => {

@@ -1,7 +1,7 @@
 /**
- * The setup agent panel against fake controls. What matters: each head state a setup reaches; a question above the conversation with
- * "About" and its subject link, "Answer" disabled until a letter is picked; the answered group; the failure with "Start again"; the composer
- * closed before the agent starts and after it ends, and its chip named, removable and sent before the message.
+ * The setup agent panel against fake controls. What matters: each head state, an agent forge closed while it waited no failure, the
+ * activity line; a question above the conversation with "About", its subject link and "Answer"; the answered group; the failure with "Start
+ * again"; the composer closed before the agent starts and after it stopped or failed, its chip named, removable and sent first.
  */
 import {
   cleanup,
@@ -26,6 +26,7 @@ import {
 } from '../../../testing/FakeControls.ts';
 import { onBoard }                                          from '../../../testing/OnBoard.ts';
 import { pipelineBoardStateOf }                             from '../../../testing/PipelineFixture.ts';
+import { exampleTranscriptEntry }                           from '../../../testing/TranscriptEntryFixture.ts';
 import { SetupAgentPanel }                                  from './SetupAgentPanel.tsx';
 import { SetupAgentPanelModel, type SetupAgentJobs }        from './SetupAgentPanelModel.ts';
 import { type SetupComposerChip, SetupComposerChipContext } from './SetupComposerChip.ts';
@@ -43,25 +44,31 @@ function researchSetup(changes: Partial<BoardPipelineSetupDocument['record']> = 
 interface PanelRendering {
   readonly step?:          BoardSetupStep;
   readonly chip?:          SetupComposerChip | null;
+  readonly boardJobs?:     SetupAgentJobs;
   readonly onOpenSubject?: (subject: BoardSetupQuestionSubjectDocument) => void;
 }
 
-function renderPanel(setup: BoardPipelineSetupDocument, { step = 'research', chip = null, onOpenSubject }: PanelRendering = {}) {
+function renderPanel(setup: BoardPipelineSetupDocument, {
+  step = 'research', chip = null, boardJobs = RUNNING_JOBS, onOpenSubject
+}: PanelRendering = {}) {
   const controls = fakeControls();
+  const transcripts = fakeTranscripts();
   const chipChanges: (SetupComposerChip | null)[] = [];
   controls.render(onBoard(
     <SetupComposerChipContext value={{ chip, setChip: (changed) => chipChanges.push(changed) }}>
       <SetupAgentPanel
         setup={setup}
         step={step}
-        boardJobs={RUNNING_JOBS}
-        followTranscript={fakeTranscripts().follow}
+        boardJobs={boardJobs}
+        followTranscript={transcripts.follow}
         todayCalendarDate="2026-11-12"
         {...(onOpenSubject === undefined ? {} : { onOpenSubject })}
       />
     </SetupComposerChipContext>,
   ));
-  return { controls, chipChanges, panel: screen.getByRole('complementary', { name: 'Pipeline agent' }) };
+  return {
+    controls, transcripts, chipChanges, panel: screen.getByRole('complementary', { name: 'Pipeline agent' })
+  };
 }
 
 function messageBox(): HTMLTextAreaElement {
@@ -87,6 +94,15 @@ describe('the head', () => {
     renderPanel(researchSetup({ questions: [], readyToContinue: [] }));
     expect(screen.getByText('Working')).toBeDefined();
     expect(messageBox().disabled).toBe(false);
+  });
+
+  test('while a turn runs the activity line says what the agent does, and it is gone between turns', () => {
+    const { transcripts } = renderPanel(researchSetup({ questions: [], readyToContinue: [] }));
+    transcripts.feed('J4', [exampleTranscriptEntry({ cursor: '1.1', role: 'assistant', text: 'Sorting the scripts into build and merge…' })]);
+    expect(screen.getByRole('img', { name: 'Pipeline agent is working' })).toBeDefined();
+    expect(screen.getAllByText('Sorting the scripts into build and merge…').length).toBeGreaterThan(0);
+    transcripts.feed('J4', [exampleTranscriptEntry({ cursor: '1.2', role: 'turn-end', text: '' })]);
+    expect(screen.queryByRole('img', { name: 'Pipeline agent is working' })).toBeNull();
   });
 });
 
@@ -133,6 +149,27 @@ describe('an agent that ended', () => {
     expect(messageBox().disabled).toBe(true);
     await clickSettled(within(panel).getByRole('button', { name: 'Start again' }));
     expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-resume', setupId: 'S1' }]);
+  });
+
+  test('failed: a launch forge refused reads Failed with the same failure and Start again, and closes the composer', () => {
+    const notLaunched = pipelineBoardStateOf('A1-not-launched');
+    const { setup } = notLaunched.pipeline;
+    if (setup === null) throw new Error('The fixture A1-not-launched has no setup.');
+    const { panel } = renderPanel(setup, { boardJobs: { jobs: notLaunched.jobs, endedJobs: [] } });
+    expect(within(panel).getByText('Failed')).toBeDefined();
+    expect(within(panel).getByText('It ended before it finished the research.')).toBeDefined();
+    expect(within(panel).getByRole('button', { name: 'Start again' })).toBeDefined();
+    expect(messageBox().disabled).toBe(true);
+  });
+});
+
+describe('an agent forge closed while it waited', () => {
+  test('reads its proposal ready, shows no failure, and keeps the composer open, since a message opens it again', () => {
+    const closedJobs: SetupAgentJobs = { jobs: [], endedJobs: [{ id: 'J4', outcome: 'closed' }] };
+    const { panel } = renderPanel(researchSetup({ questions: [] }, { agentJobState: null }), { boardJobs: closedJobs });
+    expect(within(panel).getByText('Proposal ready')).toBeDefined();
+    expect(within(panel).queryByRole('button', { name: 'Start again' })).toBeNull();
+    expect(messageBox().disabled).toBe(false);
   });
 });
 

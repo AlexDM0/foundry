@@ -3480,9 +3480,12 @@ here: the package, the question, the options, the reading built, and why.
 - **"Stop the setup" (8.E).** Options: a command of its own; stop the pipeline agent's job. Built: `job-stop` of the record's agent job
   with `stop`, disabled once the job left the board. Why: forge has no stop of a setup record, the panel then shows "Stopped" with "Start
   again" (SU5c), and the setup's draft stays.
-- **Stopped or Failed (8.E).** Built: a launch forge refused, or an ended job whose outcome is not `stopped`, reads "Failed"; an ended job
-  forge recorded `stopped`, or one the board no longer lists, reads "Stopped". Both show the failure with "Start again"
-  (`pipeline-setup-resume`) and close the composer. Why: SU5c says "Stopped" is the same with its own word, after "Stop the setup".
+- **Stopped or Failed (8.E).** Built: a launch forge refused, or an ended job whose outcome is neither `closed` nor `stopped`, reads
+  "Failed". An agent that left the board otherwise reads as its work stands: the step's open questions, "Proposal ready", and only with
+  neither "Stopped". "Failed" and "Stopped" show the failure with "Start again" (`pipeline-setup-resume`) and close the composer. Why:
+  forge ends a pipeline agent `closed` both when it waits with nothing to do and when User stops it (`PipelineAgentSessions.ts`,
+  `JobControls.ts`), and a message opens a closed agent again (`SetupAgentMessages.ts`); SU5c says "Stopped" is the same as "Failed" with
+  its own word, which matches forge's `agent-stopped` hold, given only while the step's work is not done.
 - **The failure's words per step (8.E).** Built: "It ended before it finished the research." with "What it found so far is kept.", the
   constitution's with "What it wrote so far is kept in the draft.", and SU5c's for the proposal. Why: only the Pipeline step's are drawn.
 - **The answered question's follow-up (8.E).** Built: the group holds the question and User's answer; the agent's follow-up is its next
