@@ -20,6 +20,7 @@ const TICKET_ARTIFACTS_SPEC = 'cli/hephaestus/HephaestusDrivePass.ticketArtifact
 const HOOKS_SPEC = 'cli/hephaestus/HephaestusDrivePass.hooks.integration.spec.ts';
 const APPROVALS_SPEC = 'cli/hephaestus/HephaestusDrivePass.approvals.integration.spec.ts';
 const INSTRUCTIONS_AND_GATES_SPEC = 'cli/hephaestus/HephaestusDrivePass.instructionsAndGates.integration.spec.ts';
+const CLOSING_SPEC = 'cli/hephaestus/HephaestusDrivePass.closing.integration.spec.ts';
 const BOARD_SETUP_SPECS = [
   'cli/hephaestus/HephaestusDrivePass.boardSetup.integration.spec.ts',
   'cli/hephaestus/HephaestusDrivePass.boardSetupResumed.integration.spec.ts',
@@ -111,6 +112,7 @@ export const BOUNDARY_SPECS: readonly BoundarySpecs[] = [
       APPROVALS_SPEC,
       INSTRUCTIONS_AND_GATES_SPEC,
       ...BOARD_SETUP_SPECS,
+      CLOSING_SPEC,
       'talos/SynchronousCallsThread.integration.spec.ts',
       'talos/Talos.agents.integration.spec.ts',
       'talos/Talos.cleanQuit.integration.spec.ts',

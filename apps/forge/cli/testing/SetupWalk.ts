@@ -9,6 +9,7 @@ import { expect } from 'bun:test';
 
 import { PipelineSetupFile }                                         from '../../src/adapters/pipeline/PipelineSetupFile.ts';
 import type { PipelineDraftRecord }                                  from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { DraftEdit }                                            from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { PipelineSetup }                                        from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { AgentLaunchRequest }                                   from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
 import type { PlatformPorts }                                        from '../../src/lib/platform-ports/PlatformPortsFor.ts';
@@ -164,8 +165,9 @@ export function createSetupWalk(drive: SetupWalkDrive, recordedGit: RecordedGit)
     await continueStep('constitution');
   }
 
-  async function walkPipeline(): Promise<void> {
-    const edits = PROPOSED_BUILD_GATES.map((gate) => ({ kind: 'define-gate', gate, placeInGateStep: 'build-gates' }));
+  /** The agent proposes the two Build gates, with the further edits a walk names, and User continues to Apply. */
+  async function walkPipeline(furtherEdits: readonly DraftEdit[] = []): Promise<void> {
+    const edits = [...PROPOSED_BUILD_GATES.map((gate) => ({ kind: 'define-gate', gate, placeInGateStep: 'build-gates' })), ...furtherEdits];
     await relayAsTheAgent(['pipeline', 'propose', '--', JSON.stringify({ edits })]);
     await continueStep('pipeline');
     expect(setupRecord().currentStep).toBe('apply');

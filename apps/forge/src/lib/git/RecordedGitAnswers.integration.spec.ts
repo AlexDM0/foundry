@@ -724,8 +724,28 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('constitution landed', flow);
     recordFlowCall('constitution landed', flow, requireTransitionTo('constitution landed', 'setup applied'));
     recordFlowStage('setup applied', flow);
+    recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution spec agent worktree made'));
+    recordFlowStage('constitution spec agent worktree made', flow);
+    recordFlowCall('constitution spec agent worktree made', flow, requireTransitionTo('constitution spec agent worktree made', 'constitution plan agent worktree made'));
+    recordFlowStage('constitution plan agent worktree made', flow);
+    recordFlowCall('constitution plan agent worktree made', flow, requireTransitionTo('constitution plan agent worktree made', 'constitution spec agent worktree made'));
+    recordFlowCall('constitution spec agent worktree made', flow, requireTransitionTo('constitution spec agent worktree made', 'constitution plan agent worktree made'));
+    recordFlowCall('constitution plan agent worktree made', flow, requireTransitionTo('constitution plan agent worktree made', 'constitution plan agent alone'));
+    recordFlowStage('constitution plan agent alone', flow);
+    recordFlowCall('constitution plan agent alone', flow, requireTransitionTo('constitution plan agent alone', 'setup applied'));
+    recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution spec agent worktree made'));
+    recordFlowCall('constitution spec agent worktree made', flow, requireTransitionTo('constitution spec agent worktree made', 'setup applied'));
+    recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution plan agent alone'));
+    recordFlowCall('constitution plan agent alone', flow, requireTransitionTo('constitution plan agent alone', 'setup applied'));
     recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution worktree made'));
     recordFlowStage('constitution worktree made', flow);
+    commitInTheTicketWorktree(flow, 'constitution tree changed');
+    recordFlowStage('constitution tree changed', flow);
+    recordFlowCall('constitution tree changed', flow, requireTransitionTo('constitution tree changed', 'constitution review round committed'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE), ['rev-parse', 'HEAD']));
+    recordFlowStage('constitution review round committed', flow);
+    recordFlowCall('constitution review round committed', flow, requireTransitionTo('constitution review round committed', 'constitution reviewed branch landed'));
+    recordFlowStage('constitution reviewed branch landed', flow);
   });
 
   test('a main line holding a CRLF file under a text attribute: its reads, the worktree added on it, and that worktree changed straight after checkout', () => {
