@@ -542,7 +542,16 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   lines in [`lines/5-N-to-5-I.md`](lines/5-N-to-5-I.md), [`lines/5-N-to-5-O.md`](lines/5-N-to-5-O.md) and
   [`lines/5-N-unowned.md`](lines/5-N-unowned.md). Open: forge words neither new attention kind until 5.I takes
   `lines/5-N-to-5-I.md` item 1, and the summary's two git call shapes wait for their recording (item 4).
-- 5.O Gaia, the approval of the code: open; after 5.M and 5.N.
+- 5.O Gaia, the approval of the code: built on `claude/forge-context-pipeline-eb2941-5-O`, cut after 5.M and 5.N. A ticket at Approve the
+  code shows on its artifacts page (TK9, TK10, TK11, TK13, painted in both themes): no approval bar before its review; how far the branch
+  is behind with "Bring up to date first" and "Review it as it is" as forge offers them; the bring-up with its agent; a stall with "Run
+  again" and "Review it as it was before", asking once to drop uncommitted paths; an abandoned bring-up's reason; the code's row with
+  its branch, gates, commits and files; an ask again with the agent's resolution and the whole change one press away; the optional
+  notes and one "Approve the code", never disabled, asking one confirm for uncommitted changes and a commit off the review's start. No
+  screen offers Accept or "Update branch"; the form leads to the approval, offers the move past an approval with why and lists every move
+  by hand; a hook's alert offers "Accept the red"; the Kanban leads with the tickets at Approve the code. Took `lines/5-M-to-5-O.md`,
+  `lines/5-N-to-5-O.md` and `lines/5-N-unowned.md` item 1; readings in [`run-readings.md`](run-readings.md), "5.O"; lines in
+  [`lines/5-O-unowned.md`](lines/5-O-unowned.md). `bun run verify:gaia` green.
 
 ### Stage 6. Forge's own steps, instructions and gates
 
