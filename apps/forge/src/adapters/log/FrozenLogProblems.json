@@ -302,7 +302,7 @@
   {
     "case": "the pipeline-step-ending field ending of pipeline-step-ran holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"pipeline-step-ran\",\"fields\":{\"stepKind\":\"gate\",\"stepName\":\"tests\",\"phase\":\"build\",\"entity\":\"web\",\"runMilliseconds\":4200,\"ending\":{}}}\n",
-    "sentence": "{file}, line 1: fields.ending is {}, which is not one of passed, failed, time-bound"
+    "sentence": "{file}, line 1: fields.ending is {}, which is not one of passed, failed, cannot-run, time-bound"
   },
   {
     "case": "the pipeline-step-kind field stepKind of pipeline-step-ran holds an empty object",

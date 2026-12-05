@@ -2,24 +2,24 @@
  * A job's line children under Talos: each step's line launched as a numbered instance in its own folder, and the newest instance's end and
  * output read back.
  */
-import { rmSync }                        from 'node:fs';
-import { join }                          from 'node:path';
-import type { ChildEnd }                 from '../../domain/talos/ChildRecord.ts';
-import type { Job, PipelineStepRun }     from '../../domain/tracker-model/@types/Job.ts';
-import type { AppliedPipeline }          from '../../domain/tracker-model/@types/Pipeline.ts';
-import { confinedLineOf }                from '../../lib/gate-confinement/ConfinedLine.ts';
-import type { ProcessIdentity }          from '../../lib/process-identity/ProcessIdentity.ts';
-import type { ShellExitReport }          from '../../lib/shell-line/ShellLine.ts';
-import type { ConfinementRefusal }       from '../../shared/@types/ConfinementRefusal.ts';
-import { LINE_TIME_BOUND_MILLISECONDS }  from '../../shared/constants/HephaestusLimits.ts';
-import { AgentTools }                    from '../control/AgentTools.ts';
-import { type GateConfinement, GateRun } from '../lifecycle/GateRun.ts';
-import type { GateStep }                 from './@types/JobGateRun.ts';
-import type { JobLaunchContext }         from './@types/JobLaunchContext.ts';
-import type { BoardChildren }            from './BoardChildren.ts';
-import { JobSandbox }                    from './JobSandbox.ts';
-import { LineSandbox }                   from './LineSandbox.ts';
-import { JOB_FILES, WorktreeJobs }       from './WorktreeJobs.ts';
+import { rmSync }                                 from 'node:fs';
+import { join }                                   from 'node:path';
+import type { ChildEnd }                          from '../../domain/talos/ChildRecord.ts';
+import type { GateOutcome, Job, PipelineStepRun } from '../../domain/tracker-model/@types/Job.ts';
+import type { AppliedPipeline }                   from '../../domain/tracker-model/@types/Pipeline.ts';
+import { confinedLineOf }                         from '../../lib/gate-confinement/ConfinedLine.ts';
+import type { ProcessIdentity }                   from '../../lib/process-identity/ProcessIdentity.ts';
+import type { ShellExitMeaning, ShellExitReport } from '../../lib/shell-line/ShellLine.ts';
+import type { ConfinementRefusal }                from '../../shared/@types/ConfinementRefusal.ts';
+import { LINE_TIME_BOUND_MILLISECONDS }           from '../../shared/constants/HephaestusLimits.ts';
+import { AgentTools }                             from '../control/AgentTools.ts';
+import { type GateConfinement, GateRun }          from '../lifecycle/GateRun.ts';
+import type { GateStep }                          from './@types/JobGateRun.ts';
+import type { JobLaunchContext }                  from './@types/JobLaunchContext.ts';
+import type { BoardChildren }                     from './BoardChildren.ts';
+import { JobSandbox }                             from './JobSandbox.ts';
+import { LineSandbox }                            from './LineSandbox.ts';
+import { JOB_FILES, WorktreeJobs }                from './WorktreeJobs.ts';
 
 const FIRST_STEP_INDEX = 0;
 
@@ -73,13 +73,23 @@ function stepExitReportOf(end: ChildEnd, jobFolder: string, folderName: string):
   };
 }
 
-function stepPassed(context: JobLaunchContext, end: ChildEnd, jobFolder: string, folderName: string): boolean {
-  return context.platformPorts.shellLine.exitMeaningOf(stepExitReportOf(end, jobFolder, folderName)) === 'passed';
+/** How a step's ended line exited: passed, failed, or could not run (no shell, no command, a signal). */
+function stepExitMeaningOf(context: JobLaunchContext, end: ChildEnd, jobFolder: string, folderName: string): ShellExitMeaning {
+  return context.platformPorts.shellLine.exitMeaningOf(stepExitReportOf(end, jobFolder, folderName));
 }
 
-/** A step's ended line with its run time; none for a line that never ran. */
+function stepPassed(context: JobLaunchContext, end: ChildEnd, jobFolder: string, folderName: string): boolean {
+  return stepExitMeaningOf(context, end, jobFolder, folderName) === 'passed';
+}
+
+/** A step's ended line with its run time, ending as `outcome` judged it; none for a line that never ran. */
+function stepRunsOfLineWithOutcome(step: Pick<GateStep, 'kind' | 'stepName'>, end: ChildEnd, outcome: GateOutcome): PipelineStepRun[] {
+  return GateRun.stepRunsWithOutcome(step.kind, step.stepName, { endReason: end.reason, runMilliseconds: end.runMilliseconds }, outcome);
+}
+
+/** As `stepRunsOfLineWithOutcome`, judged by a pass alone, so a line that could not run reads `failed`. */
 function stepRunsOfLine(step: Pick<GateStep, 'kind' | 'stepName'>, end: ChildEnd, passed: boolean): PipelineStepRun[] {
-  return GateRun.stepRunsOf(step.kind, step.stepName, { endReason: end.reason, runMilliseconds: end.runMilliseconds }, passed);
+  return stepRunsOfLineWithOutcome(step, end, passed ? 'passed' : 'failed');
 }
 
 /** What the newest instance of the line printed; a line stopped at its time bound gets one more line naming the bound. */
@@ -210,6 +220,8 @@ export const JobLines = Object.freeze({
   stepExitReportOf,
   stepPassed,
   stepRunsOfLine,
+  stepRunsOfLineWithOutcome,
+  stepExitMeaningOf,
   lineOutputOf,
   lineReadsLost,
   spawnLineChild,

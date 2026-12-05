@@ -477,7 +477,8 @@ function stepRunTimeOf(runTime: PipelineStepRunTimeFacts): BoardPipelineStepRunT
     stepName:        runTime.stepName,
     ...(runTime.phase === undefined ? {} : { phase: runTime.phase }),
     runMilliseconds: runTime.runMilliseconds,
-    ending:          runTime.ending,
+    // The contract serves no `cannot-run` yet: a step stopped at its bound could not run either, and neither is ever red.
+    ending:          runTime.ending === 'cannot-run' ? 'time-bound' : runTime.ending,
     at:              runTime.at,
   };
 }

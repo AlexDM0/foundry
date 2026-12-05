@@ -779,7 +779,7 @@ describe('the step run times', () => {
     applyTo(scene, board, { ...observation, jobId, report: { headCommit: 'example-head-commit' } });
 
     expect(stepRunFieldsOf(records)).toEqual([{
-      stepKind: 'gate', stepName: 'lint', phase: 'build', runMilliseconds: 7000, ending: 'passed'
+      stepKind: 'gate', stepName: 'lint', gateId: 'gate-3', phase: 'build', runMilliseconds: 7000, ending: 'passed'
     }]);
   });
 
@@ -794,7 +794,7 @@ describe('the step run times', () => {
     applyTo(scene, board, { ...observation, jobId });
 
     expect(stepRunFieldsOf(records).at(-1)).toEqual({
-      stepKind: 'gate', stepName: 'lint', phase: 'build', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS, ending: 'time-bound'
+      stepKind: 'gate', stepName: 'lint', gateId: 'gate-3', phase: 'build', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS, ending: 'time-bound'
     });
   });
 
