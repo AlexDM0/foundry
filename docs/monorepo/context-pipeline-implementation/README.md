@@ -789,7 +789,16 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   switched between "Ask first" and "Auto-apply", with comments, a proposed edit to apply or discard and an applied one, none beside
   forge's default. Readings in [`run-readings.md`](run-readings.md), "8.G"; lines in `lines/8-G-to-8-I.md` and `8-G-unowned.md`. Painted
   at S8-I.
-- 8.I Gaia, the setup wired and painted: open; after 8.E, 8.F and 8.G.
+- 8.I Gaia, the setup wired and painted: built. The router shows an open setup's step by the record's `shownStep` on every route and after
+  a reload, in 8.E's frame: Billing, Research and Constitution in `SetupFrame` beside the agent's panel, the Pipeline step in edit mode's
+  layout with the frame's head and footer, Apply in the frame with no panel; `setup/agent`, the resume summary, `AgentStep*`,
+  `DesignStep*`, `ResumeSummary*`, `SetupIntro.tsx`, `apply/ApplyDialog*` and artboards 9 and 10 removed, so no setup draws the old flow
+  dialogs. Wired: the composer's chip from Research's "Not right" (marking "Rechecking" once sent) and from a selection in the
+  constitution (a comment on its line), a question's subject link to its row, gate or finding with the ring, the Gates panel's "see the
+  question", Billing's own Continue, "Not launched" on every step, the setup's items of "More for this forge" and the constitution's
+  editor handed in by the shell. Painted in both themes: SU0 to SU6d with the Pipeline step still proposing (SU7 with view mode), the
+  indicator, the panel head's marks and ED1, ED4, ED5 and ED8 with the pipeline agent beside the document; the editor's deviation gone and
+  the setup's listed. Readings in [`run-readings.md`](run-readings.md), "8.I"; lines in `lines/8-I-unowned.md`.
 
 ### Stage 9. Closing
 
