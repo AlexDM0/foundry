@@ -1378,7 +1378,7 @@ export class Board {
     return this.setupApplies.storedPipelineMovedSince(setupId);
   }
 
-  /** Clears the record's Apply request, which leaves it editable at the design step; refused `no-apply-pending` with none. */
+  /** Clears the record's Apply request, which leaves it editable at the Pipeline step; refused `no-apply-pending` with none. */
   cancelApply(setupId: string, at: string): PipelineSetupChanged {
     return this.setupApplies.cancelApply(setupId, at);
   }
@@ -2002,7 +2002,6 @@ export class Board {
     return this.setupRecord.openSetupRecord();
   }
 
-  /** The setup's draft, the one draft of purpose `setup`; `null` while none is open or the draft cannot be read. */
   /**
    * User's start of the pipeline agent beside one board document of the edit draft, launched in this hold like a setup's; it serves no setup
    * record, and the draft keeps which job works beside which document and how its writes land.
@@ -2044,6 +2043,7 @@ export class Board {
     return this.pipelineDraftMoves.takeProposedDocumentEdit();
   }
 
+  /** The setup's draft, the one draft of purpose `setup`; `null` while none is open or the draft cannot be read. */
   pipelineSetupDraft(): Readonly<PipelineDraftRecord> | null {
     try {
       return this.pipelineDraftMoves.setupDraft();

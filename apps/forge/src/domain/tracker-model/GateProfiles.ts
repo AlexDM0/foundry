@@ -11,11 +11,12 @@ import type {
   GateProfileRunEnd,
   GateProfiles as StoredGateProfiles
 } from './@types/GateProfile.ts';
-import type {
-  GateId,
-  PipelineDefinition,
-  PipelineGate,
-  PipelineStep
+import {
+  BOARD_SETTINGS_FORMAT_VERSION,
+  type GateId,
+  type PipelineDefinition,
+  type PipelineGate,
+  type PipelineStep
 } from './@types/Pipeline.ts';
 import type { BoardRecords }           from './BoardRecords.ts';
 import { BoardRefusal }                from './BoardRefusal.ts';
@@ -161,7 +162,7 @@ export class GateProfiles {
   private draftGatesToProfile(): GatesToProfile | null {
     const draft = this.pipelineDraftMoves.draft();
     if (draft === null) return null;
-    const asApplied = { definition: draft.definition, boardSettings: this.pipelineDraftMoves.boardSettings() ?? { formatVersion: 1 as const } };
+    const asApplied = { definition: draft.definition, boardSettings: this.pipelineDraftMoves.boardSettings() ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION } };
     return {
       prepare:      AppliedPipelineUtil.prepareStepsOf(asApplied),
       gates:        AppliedPipelineUtil.runGatesOf(asApplied),

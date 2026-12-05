@@ -214,6 +214,18 @@ describe('starting a record', () => {
     });
     expect(fixture.board.jobs()).toEqual([]);
   });
+
+  test('a start with an API billing whose key is not set opens at Billing and launches no agent, as Billing\'s Continue would hold', () => {
+    const fixture = boardFixture();
+    const keyNotSet: ControlContext = { ...ECHOED_CONTROL_CONTEXT, billingKeyReadingOf: () => ({ keyVariableName: 'EXAMPLE_AGENT_KEY', isSet: false }) };
+
+    apply(fixture, {
+      kind: 'pipeline-setup-start', agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'api' }, replacesUnreadablePipeline: false
+    }, keyNotSet);
+
+    expect(fixture.board.pipelineSetup()).toMatchObject({ currentStep: 'billing', billing: { mode: 'api' }, agentJobId: null });
+    expect(fixture.board.jobs()).toEqual([]);
+  });
 });
 
 describe('the steps', () => {

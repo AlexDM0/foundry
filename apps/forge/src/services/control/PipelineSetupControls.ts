@@ -152,9 +152,9 @@ function agentNotFoundFieldOf(command: SentCommand): SetupAgentNotFound | null {
 }
 
 /**
- * A setup starts with the agent sent or the one the check before the hold found, or with none and why; with an agent and a billing its
- * pipeline agent launches at once, else the record opens at Billing, whose Continue launches it. A stored record that cannot be read, such as
- * one of an older format, is started over first, as User's start over would.
+ * A setup starts with the agent sent or the one the check before the hold found, or with none and why; with an agent and a billing that hold
+ * nothing its pipeline agent launches at once, else the record opens at Billing, whose Continue launches it. A stored record that cannot be
+ * read, such as one of an older format, is started over first, as User's start over would.
  */
 function startSetup(command: CommandOf<'pipeline-setup-start'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
   const agent = fieldOf(command, 'agent') === undefined ? null : agentFieldOf(command);
@@ -164,7 +164,12 @@ function startSetup(command: CommandOf<'pipeline-setup-start'>, change: BoardTra
   const discarded = change.board.discardUnreadableSetup(change.at);
   const discardLogged = discarded === null ? [] : withItsAgentsStopped(discarded, change).logged;
   const opened = change.board.openSetup({
-    agent, agentNotFound: agent === null ? agentNotFoundFieldOf(command) : null, billing, offeredBillingModesOf: context.offeredBillingModesOf, replacesUnreadablePipeline
+    agent,
+    agentNotFound:         agent === null ? agentNotFoundFieldOf(command) : null,
+    billing,
+    offeredBillingModesOf: context.offeredBillingModesOf,
+    billingKeyReadingOf:   context.billingKeyReadingOf ?? NO_BILLING_KEY_READ,
+    replacesUnreadablePipeline,
   }, change.at);
   const started = opened.setup.currentStep === 'billing' ? opened : startedAgentOf(opened, change);
   return { setup: started.setup, logged: [...discardLogged, ...started.logged] };

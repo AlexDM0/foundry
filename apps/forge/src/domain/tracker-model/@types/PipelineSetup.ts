@@ -291,14 +291,16 @@ export interface ApplyFinishing extends ApplyMainReading {
 export type OfferedBillingModesOf = (vendor: string) => readonly PipelineBilling['mode'][];
 
 /**
- * What opens a record: the agent the check before the hold found, or none with why, and the billing sent with it. A setup with no billing
- * opens at Billing; one with an agent and a billing opens at the research, its pipeline agent launched.
+ * What opens a record: the agent the check before the hold found, or none with why, and the billing sent with it. A setup opens at Billing
+ * while Billing holds its Continue; one whose agent and billing hold nothing opens at the research, its pipeline agent launched.
  */
 export interface PipelineSetupOpening {
   agent:                      PipelineAgent | null;
   agentNotFound:              SetupAgentNotFound | null;
   billing:                    PipelineBilling | null;
   offeredBillingModesOf:      OfferedBillingModesOf;
+  /** Absent reads every billing's key as set. */
+  billingKeyReadingOf?:       BillingKeyReadingOf;
   replacesUnreadablePipeline: boolean;
 }
 

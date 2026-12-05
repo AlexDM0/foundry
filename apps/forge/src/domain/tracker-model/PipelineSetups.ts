@@ -68,6 +68,17 @@ function offeredBillingCopyOf(setupId: string | null, billing: PipelineBilling, 
   return PipelineSetupUtil.billingCopyOf(billing);
 }
 
+const EVERY_BILLING_KEY_SET: BillingKeyReadingOf = () => null;
+
+/** What holds Billing's Continue, and a start past Billing: no agent, no billing, an invalid cap or an API key not set; `null` for none. */
+function billingHoldOf(agent: Readonly<PipelineAgent> | null, billing: Readonly<PipelineBilling> | null, billingKeyReadingOf: BillingKeyReadingOf): SetupContinueHold | null {
+  if (agent === null) return { kind: 'no-agent-program' };
+  if (billing === null) return { kind: 'billing-not-chosen' };
+  if (!PipelineSetupUtil.billingCapIsValid(billing)) return { kind: 'cap-invalid' };
+  const key = billingKeyReadingOf(agent, billing);
+  return key === null || key.isSet ? null : { kind: 'api-key-not-set', keyVariableName: key.keyVariableName };
+}
+
 function setupQuestionStepOf(step: PipelineSetupStep): SetupQuestionStep | null {
   return SETUP_QUESTION_STEPS.find((questionStep) => questionStep === step) ?? null;
 }
@@ -86,7 +97,7 @@ export class PipelineSetups {
 
   /**
    * Refuses `setup-in-progress` beside an open record, and `pipeline-draft-open` beside the one draft with changes. The setup's draft opens on
-   * forge's default. A setup opens at Billing, or with an agent and one of its ways to bill at the research.
+   * forge's default. A setup opens at Billing while Billing would hold its Continue, else with its agent and billing at the research.
    */
   openSetup(opening: PipelineSetupOpening, at: string): PipelineSetupChanged {
     const reading = this.records.pipelineSetupReading;
@@ -95,7 +106,7 @@ export class PipelineSetups {
     // The billing is judged before the number is taken, so a refused start takes no setup id.
     const billing = this.openingBillingOf(`${SETUP_ID_PREFIX}${this.records.progress.nextSetupId ?? FIRST_SETUP_NUMBER}`, opening);
     this.pipelineDraftMoves.openSetupDraft();
-    const opensAtBilling = billing === null || opening.agent === null;
+    const opensAtBilling = billingHoldOf(opening.agent, billing, opening.billingKeyReadingOf ?? EVERY_BILLING_KEY_SET) !== null;
     const currentStep: PipelineSetupStep = opensAtBilling ? 'billing' : 'research';
     const setup: PipelineSetup = {
       formatVersion:              PIPELINE_SETUP_FORMAT_VERSION,
@@ -192,13 +203,7 @@ export class PipelineSetups {
    * has not given it. Apply has no Continue.
    */
   continueHoldOf(setup: Readonly<PipelineSetup>, step: PipelineSetupStep, billingKeyReadingOf: BillingKeyReadingOf): SetupContinueHold | null {
-    if (step === 'billing') {
-      if (setup.agent === null) return { kind: 'no-agent-program' };
-      if (setup.billing === null) return { kind: 'billing-not-chosen' };
-      if (!PipelineSetupUtil.billingCapIsValid(setup.billing)) return { kind: 'cap-invalid' };
-      const key = billingKeyReadingOf(setup.agent, setup.billing);
-      return key === null || key.isSet ? null : { kind: 'api-key-not-set', keyVariableName: key.keyVariableName };
-    }
+    if (step === 'billing') return billingHoldOf(setup.agent, setup.billing, billingKeyReadingOf);
     const questionStep = setupQuestionStepOf(step);
     if (questionStep === null) return null;
     const openCount = setup.questions.filter((question) => question.step === questionStep && question.answer === null).length;
