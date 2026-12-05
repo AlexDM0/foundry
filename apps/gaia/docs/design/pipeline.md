@@ -333,7 +333,7 @@ The menu (PD5, PD11) is titled by its button and has two groups:
 | "Delivered after this step" | A file name and its deliverer; drawn in PD5 and PD11: `test-criteria.md` (PD5 only), `architecture-report.md` (Architecture check) | Disabled (`aria-disabled`, described by the group's heading), name and deliverer in muted ink |
 
 With nothing left to add, the first group holds the one muted line "Nothing earlier left to add". The menu never offers a file from the
-repository (whether "Add context" should is open, see the end). Where a name it shows repeats in another phase, the phase is added:
+repository: "Add context" offers artifacts only (decision 163). Where a name it shows repeats in another phase, the phase is added:
 "Lint check, Build" (decision 103). `constitution.md` is in the menu like any other entry and can be removed from a step's Context; a
 new agent step's Context holds it, marked "Added by default".
 
@@ -460,7 +460,7 @@ that version. Drawn, version 2 differs from version 3: it has no Changelog note 
 | "Back to the current version" | Opens the applied version in view mode (PV1). A draft that has changes is kept |
 | "Roll back to this version" | Asks in place: the strip becomes `role="alertdialog"`, "Roll back to version 2? It is applied as version 4." When a draft has changes it adds the line "The 4 changes of your draft are discarded." and turns into the danger strip (the crimson tint and edge), with the plain "Cancel" and the crimson confirming "Roll back", as "Discard" in PE7 (PV6). Without a draft the strip stays neutral and "Roll back" is the primary |
 | "Cancel" | Returns to the strip of PV5 |
-| "Roll back" | Applies version 2 as the next version, 4, discards the draft's changes, and opens view mode at version 4. The earlier versions stay readable. That a rollback is recorded as a new version is the run's own, not yet confirmed by the owner |
+| "Roll back" | Applies version 2 as the next version, 4, discards the draft's changes, and opens view mode at version 4. The earlier versions stay readable. A rollback is recorded as the next version, history never rewritten (decision 163) |
 
 The same menu in edit mode opens an earlier version the same way; the draft is kept until a rollback discards it.
 
@@ -599,8 +599,8 @@ in the Board artifacts panel. It edits nothing; it links to the dialog that does
 A row opens as "The side panels" say. "Used by" names every step and hook that gets the file, exactly as their dialogs' Context and Reads
 hold it; "Signed off at" and "Also available at" name every approval whose "You must sign off" or "You also see" holds it (decision 120).
 Each name in an open row is a link, in view mode too (PV3): in edit mode and in setup it opens that step's or hook's dialog over the
-panel, and after Save or Cancel the panel is there again. What it opens in view mode, which has no dialogs, is open (see the end). The
-open row does not repeat its deliverer: the heading says it.
+panel, and after Save or Cancel the panel is there again. In view mode, which has no dialogs, a name folds that row's Details open
+(decision 163). The open row does not repeat its deliverer: the heading says it.
 
 | Open row | Shows |
 | --- | --- |
@@ -614,8 +614,8 @@ the pipeline forge proposes (decision 124). A board whose instructions have one 
 
 ### The Board artifacts panel (PE14, PE15, PV7)
 
-The question: which documents does this pipeline work by, outside a ticket's flow? (decision 118) The panel's name is the run's own, not
-yet confirmed by the owner; the owner said "global artifacts".
+The question: which documents does this pipeline work by, outside a ticket's flow? (decision 118) The panel is named "Board artifacts"
+(decision 171).
 
 - The head: "Board artifacts" and "Close the board artifacts" (×), which closes the panel and unpresses "Board artifacts".
 - The group "Constitution": one row, `constitution.md` with "Used by Spec, Plan, Builder, Reviewer, Re-review" (every step and hook whose
@@ -687,7 +687,7 @@ under "Shared parts" is named, not described again. "New" is the value a new hoo
 | "Command" | Text field in mono | Script | Empty: "A command is needed." The program comes from the main line or the machine, never the branch (decision 21) |
 | "Reads" | The list control, "Choose an artifact", with "?" ("About how the script reads them") | Script | A script never fetches an artifact: before it starts, forge writes the files it reads to a folder under `.forge/tickets/` and passes their paths in its launch arguments, whatever the storage (decision 115) |
 | "A snapshot of the code" | Checkbox | Hooks, Reviewer, Re-review | New: unchecked. While "May change the code" is on it reads "The ticket's worktree", checked and disabled (PD29) |
-| "May change the code" | Switch, after "A snapshot of the code" | Hooks done by an agent, but not after the merge | New: off. While "A snapshot of the code" is unchecked the switch is disabled with "Give it the code first" under it (PD2, PD26). Off, the hook reads a snapshot and reports. On, it works in the ticket's worktree, its commits pass the gates again, and the hint under the switch reads "Its commits pass the gates again." (decision 116, PD29) |
+| "May change the code" | Switch, after "A snapshot of the code" | Hooks done by an agent after the build or after the review only (decision 163) | New: off. While "A snapshot of the code" is unchecked the switch is disabled with "Give it the code first" under it (PD2, PD26). Off, the hook reads a snapshot and reports. On, it works in the ticket's worktree, its commits pass the gates again, and the hint under the switch reads "Its commits pass the gates again." (decision 116, PD29) |
 | "Delivers" | Delivers | Agent, script | See Rules |
 | "Reaches the network" | The network control | Hooks done by an agent or a script | New: off |
 | "Bound" | Number field and "turns" (agent) or "minutes" ("minute" at 1, script) | Agent, script | New agent hook: 20 turns; new script hook: 1 minute, until the person changes it (decision 105). Under 1: "Enter 1 or more." No upper limit; over 200 turns a quiet line under the field: "Over 200 turns the context may be full, and every turn spends many tokens." It refuses nothing (decision 106, PD30) |
@@ -813,7 +813,7 @@ the end of its hook point; Cancel adds nothing. The subtitle names the hook poin
 
 | Work done by | Fields after "Name" and "Work done by" |
 | --- | --- |
-| Agent | Model, Effort, Instructions, Context, A snapshot of the code, May change the code (not after the merge), Delivers, Reaches the network, Bound in turns, When it says no |
+| Agent | Model, Effort, Instructions, Context, A snapshot of the code, May change the code (after the build or after the review only), Delivers, Reaches the network, Bound in turns, When it says no |
 | Script | Command, Reads with "?", A snapshot of the code, Delivers, Reaches the network, Bound in minutes, Secrets, When it says no |
 | You | You must sign off, You also see, Show me, as an approval (PD25). No network, no bound and no "When it says no": a person never says no, the ticket waits. Its row's icon is the person and it has no tag |
 
@@ -837,7 +837,8 @@ file to sign off" before "Cancel".
 "May change the code" is off on every drawn agent hook but in PD29, Architecture check with the switch on: its checkbox reads "The
 ticket's worktree", checked and disabled, and the hint "Its commits pass the gates again." stands under the switch. Where the code
 checkbox is unchecked (PD2, PD26) the switch is disabled with "Give it the code first". Changelog note, after the merge, has no
-switch (PD27); that it is not offered after the merge is the run's own, not yet confirmed by the owner. A hook's agent that may change the
+switch (PD27): it is offered after the build and after the review only, so no hook changes code a person signed off
+(decision 163, narrowing decision 116). A hook's agent that may change the
 code is a change of decision 17 and settles the open part of decision 53. An existing hook done by you opens as "Edit hook" with the same
 fields and "Remove hook".
 
@@ -1125,7 +1126,7 @@ place: the row reads "Not delivered" in muted ink. `plan.md` there is Plan's own
 ## Setting up a board (SU0 to SU7)
 
 Five steps, one question each (decisions 82 and 139): Billing, Research, Constitution, Pipeline, Apply; then the pipeline in view
-mode at version 1. The choice of agent stands behind Billing's "Change" (decision 86).
+mode at version 1. No step sets up the agents (decision 86); the agent program is chosen behind Billing's "Change".
 
 ### The setup's frame
 
@@ -1307,7 +1308,7 @@ The page's help panel behind "Help" holds the terms and the keys for moving a ho
 | A step's, hook's, approval's name | Not empty after trimming. Names may repeat (decision 103); where a list shows a name outside its phase and it repeats, the phase is added: "Lint check, Build" |
 | A gate's name | Not empty; may repeat (decision 103) |
 | A Delivers file name | Letters, digits, `.`, `-`, `_` and `*`, where `*` stands for any characters; no `/` (forge names the folder, decision 64); not empty. It is no regular expression (decision 63) |
-| Two Delivers entries | May not match the same name, in one dialog or across the pipeline (decision 66) |
+| Two Delivers entries | Within one list two entries may match the same name, and a file belongs to the first it matches; an entry an earlier one fully covers can never match and is refused (decision 155). A name another row delivers is refused in the dialog; two rows whose entries could deliver a common name are refused by "Update pipeline" at the later row, with an example name (decisions 66, 156) |
 | "at most" | Shown for "At least one" and "Any number"; a whole number of at least 1; empty means no limit |
 | A bound | A whole number of at least 1, with no upper limit (decision 106): turns for an agent (new hook 20; drawn Spec, Ticket, Plan, Reviewer and Re-review 40, Builder 60, Changelog note 10; over 200 the quiet warning, PD30), minutes for a script (new hook 1, decision 105; drawn 10 and 1) |
 | A return count | A whole number of at least 1, no upper limit (decision 31); 2 for a new hook (decision 54); drawn 3 for each gate step |
@@ -1315,7 +1316,7 @@ The page's help panel behind "Help" holds the terms and the keys for moving a ho
 | The threshold for asking again after the merge | A whole number of at least 1, in lines, no upper limit; starts at the value of Airlock merge's re-review threshold, drawn 750 (decision 130) |
 | The network | On names at least one domain (decision 107) |
 | An approval | At least one file to sign off; a file is in "You must sign off" or "You also see", never both (decision 102) |
-| A hook's "May change the code" | Only a hook done by an agent, and not after the merge (decision 116) |
+| A hook's "May change the code" | Only a hook done by an agent, after the build or after the review (decisions 116 and 163) |
 | A gate's folder | A folder of the project, or of the repository when it starts with `/`; no `..`, drive or backslash |
 | A folder a gate writes | Absolute or under `~/`; never a folder of programs or on Hephaestus's search path |
 | A command | Not empty |
@@ -1334,7 +1335,7 @@ domain (PD31), an approval without a file to sign off (PD25); the other messages
 | A bound, a return count, a threshold or "at most" under 1 | "Enter 1 or more." |
 | A file name another step or hook delivers | "`spec.md` is already delivered by Spec." |
 | A file name with `/` or another character not allowed | "A file name holds letters, digits, `.`, `-`, `_` and `*`, and no `/`." |
-| Two entries of the dialog that match the same name | "`notes-final.md` also matches `notes-*.md`." |
+| The same name twice in the dialog's Delivers | "`notes.md` is listed twice." |
 | Removing a Delivers entry a later step uses or an approval names | Under the row, the row kept: "Used by Builder and Approve the plan and test criteria. Take it out there first." |
 | The network on without a domain | Under the chips, `role="alert"`: "Name at least one domain"; before "Cancel" "Name a domain to save" |
 | An approval with "You must sign off" empty | Before "Cancel": "Choose at least one file to sign off" |
@@ -1344,7 +1345,8 @@ name to save", and so on.
 
 "Update pipeline" refuses what only shows across the whole pipeline (decisions 23, 57, 67): a reader of something no earlier step or hook
 delivers, a hook with a secret that reads code, a blocking hook after the merge, a hook set to return the work that reads nothing its phase
-delivered. Nothing is applied. Each refusal shows at the row it concerns, that row outlined in crimson, as a failure box under it (PE6):
+delivered, an entry of Delivers an earlier entry of its list fully covers (decision 155), and two rows whose Delivers could deliver a
+common name, at the later row with a name both match (decision 156). Nothing is applied. Each refusal shows at the row it concerns, that row outlined in crimson, as a failure box under it (PE6):
 "Nothing delivers `changelog-note.md` before the merge" over "**Approve the code** still shows it. Take it out there, or move Changelog
 note before it." with "Edit approval", which opens that row's dialog; and beside the footer's buttons "Not updated: 1 problem, at
 Approve the code". The example is a board that shows `changelog-note.md` at Approve the code and has its hook Changelog note run after
@@ -1356,7 +1358,7 @@ the merge, so nothing delivers the file before the approval.
 | --- | --- |
 | A Delivers entry removed in its dialog | Refused in the dialog while a later step uses it or an approval names it |
 | A hook that delivers removed ("Remove hook") | Asks nothing; its readers then read what nobody delivers, and "Update pipeline" refuses at each reader's row |
-| A step or phase switched off, or a route that drops it | Its deliveries count as absent; "Update pipeline" refuses at each reader's row |
+| A step or phase switched off, or a route that drops it | What only it delivers is kept and dormant: a reader reads nothing from it while that is so, and an approval does not ask for it. "Update pipeline" refuses only a name no row delivers at all, or delivers only later (decision 174) |
 | A hook moved after an approval that signs off what it delivers | Refused in place on the drop (PE5) |
 | A hook moved after a step or hook that reads what it delivers | "Update pipeline" refuses at the reader's row (PE6) |
 | What a list control offers | Only what is delivered before its step; what is delivered after is shown and disabled |
