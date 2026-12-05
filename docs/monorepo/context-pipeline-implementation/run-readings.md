@@ -1784,3 +1784,67 @@ here: the package, the question, the options, the reading built, and why.
   cut names. Built: `RecordedGit.ts`, as part of the git recording 5.H owns first. Why: a step's `answeredAs` is typed by
   `GIT_CALL_SHAPES`, and a second list would be a second reference for one recording; the file goes to the git
   recording's next owners (`lines/5-H-unowned.md`).
+
+## 5.G
+
+- **Where the queue whatever the green is built.** Options: in `ReviewOutcome.ts` and `GateSettlement.ts`, as the cut
+  says; in the hook point's exit, `MergeQueueMarks.queueWhileGreen`. Built: the job ends and enters its hook point in
+  5.G's files, and the queue whatever the green is a line to 5.B (`lines/5-G-to-5-B.md` item 7). Why: the queue is the
+  exit of the hook point after the review or the build, in `MergeQueueMarks.ts`, which no package beside 5.G owns and
+  5.B owns first; a stamp of the current pipeline on a green the run did not earn would make the record untrue.
+- **A stored job in `merging-main`.** Options: read it, and leave it stuck; refuse it as an older format. Built:
+  refused (`ENTERED_JOB_STATES` in the progress file's check; `RETIRED_JOB_STATES` names `merging-main`). Why: before
+  1.0 an older format is refused and set up again, and no step moves a job out of that state any more.
+- **The nodes before User's code review.** Options: remove only `merge-before-human-code-review`; remove it with the
+  re-review and the gates drawn with it. Built: all three (`re-review-before-human-code-review`, `gates-review-again`).
+  Why: they drew the one merge that no longer happens; a bring-up is User's choice at the approval, not a step.
+- **The phase a bring-up gates in.** Options: whether the ticket runs a review, read in the hold; the job's role. Built:
+  the role, a builder's in the build's phase and a reviewer's in the review's (`BringUps.gatePhaseOf`); its launch
+  takes the last worker's role, or with none ended the reviewer where the ticket runs a review. Why: the observation
+  outside the lock reads job files, not tickets, and a gate run's manifest is read for one phase; a ticket at Approve
+  the code was last a reviewer's exactly while it runs a review, so the two agree, and the next gate step names the
+  same gates.
+- **The bring-up's checks.** Options: Customs as for a build; checks of its own. Built: its own, each a red handoff to
+  the same session (`BRING_UP_CHECKS`): the head holds the asked tip, the worktree is clean, and where the report
+  names resolved files the resolution is sound (`MergeRun.resolutionIsSound`). A report that is not the Airlock
+  agent's form ends `failed` (`no-report`), an agent that could not run. Why: Customs judges a builder's or reviewer's
+  report and work; the bring-up reports as an Airlock agent, and the note's checks are these three.
+- **What a bring-up merges with no ask logged.** Options: refuse the launch; the target's branch. Built: the target's
+  branch (`BringUps.mainLineTipToMergeOf`). Why: 5.B logs `code-bring-up-asked` before it launches one; a planted job
+  or an ask lost to a crash still merges the main line, and the check reads the same value.
+- **Where an abandoned bring-up's reset runs.** Options: in `DrivePass.ts`, as the note's line to 5.I says; after every
+  hold of the build job pass. Built: the second (`BringUps.resetAbandonedBringUps` from `runBuildJobEffects`), driven
+  by the log: the ticket's newest abandoned bring-up with no job launched since. The same code is the recovery after a
+  crash between the end and the reset; the hold opens one `setup-failed` incident (`worktree-repair`) where
+  uncommitted changes outside a merge stand in the way. Why: the files are 5.G's and the reset needs no wiring of the
+  flow; 5.I adds 5.H's end entry and ref before it.
+- **User's stop and a session past its budget.** Options: end as a build does; as the note says. Built: User's stop
+  abandons (`stopped-by-user`); a resumed session past its budget on a red handoff counts red again and abandons once
+  the resumes are spent; past its budget otherwise it ends `stopped` (`out-of-calls`), a stall. Why: reading 7 of the
+  note; a bring-up is never parked, since the approval that follows is User's own look at the code.
+- **The last worker after an ask again.** Options: count every Airlock agent; count one only where its slot was given up
+  keeping the branch. Built: the second, by the agent's ending cause `code-asked-again` (`CODE_ASKED_AGAIN_CAUSE`),
+  which 5.I's release writes. Why: a freed slot resets the branch, so that agent's work is gone with the merge.
+- **The standing's inputs.** Options: the Board reads the record and the log itself; pure values handed in. Built: pure
+  (`CodeApprovals.standingOf`): the records of this pass from the record that brought the ticket to Approve the code,
+  the approvals before and in this pass, a move by hand, the live bring-up and the branch reading. Why: the read face
+  holds no record (2.A section 6.2); `choosing` and `bringing-up` carry `null` where git could not tell or no job
+  launched yet, rather than an invented value.
+- **A stored `merge-conflict` red handoff.** Options: refuse it; word it as a red merge. Built: worded as "the merge of
+  …" in the plain red handoff message. Why: its prompt went with `merging-main`; the stored format is not 5.G's, and no
+  step writes one any more (`lines/5-G-unowned.md` item 3).
+- **A resumed session's gates.** Options: from the project's folder, as 4.E left the resuming line; from where the
+  session starts. Built: from where it starts, at its launch and at its later delivery
+  (`JobResumption.resumeLineOf` takes the place; `deliverResumeMessages` reads it as the launch does). Why:
+  `lines/4-E-unowned.md` item 5; on a folder tracker every gate's folder was wrong.
+- **A folder tracker's bring-up and its project's scope** (review 5.G-D3). Options: the three checks of the note alone;
+  the Airlock's scope checks too, on a tracker in a project folder. Built: the second (`BRING_UP_CHECKS.inProjectScope`,
+  `MergeRun.resolutionScopeVerdictOf` over the commits since the job's start), a refusal a red handoff to the same
+  session as the other checks. Why: a bring-up's commits pass no Customs, and the Airlock judges only the commits after
+  the branch tip it takes, so without it a folder tracker's bring-up could land a change under `forge/`, in a data
+  folder or outside the project's reach; `merging-main` sent a conflict to the job's own session, whose report went
+  through Customs, and the Airlock agent's resolution, which the bring-up reports as, is judged so.
+- **Whether a bring-up's agent may ask User** (review 5.G-D4). Options: the worker's profile, which may ask; no
+  question tool, as an Airlock agent. Built: no question tool (`LaunchProfile.ts`). Why: the bring-up reports as an
+  Airlock agent, its message says it cannot ask, and a question would add a wait on User inside the step User chose to
+  skip waiting for.

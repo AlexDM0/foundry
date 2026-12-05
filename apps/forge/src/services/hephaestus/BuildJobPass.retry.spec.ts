@@ -86,18 +86,16 @@ function retryScene(): RetryScene {
       cannotBuildReason: null,
     };
     BuildJobPass.applyBuildJobObservations(change, context, [{
-      jobId:            job.id,
-      setup:            'installed',
-      installStepRuns:  [],
-      calls:            1,
+      jobId:           job.id,
+      setup:           'installed',
+      installStepRuns: [],
+      calls:           1,
       report,
-      agentEnd:         null,
-      gate:             { verdict: 'pending' },
-      sandboxRefusal:   null,
-      targetCatchUp:    { verdict: 'not-checked' },
-      lineMerge:        { verdict: 'not-started' },
-      mainMerge:        null,
-      conflictReReview: null
+      agentEnd:        null,
+      gate:            { verdict: 'pending' },
+      sandboxRefusal:  null,
+      targetCatchUp:   { verdict: 'not-checked' },
+      lineMerge:       { verdict: 'not-started' },
     }]);
   };
   return {

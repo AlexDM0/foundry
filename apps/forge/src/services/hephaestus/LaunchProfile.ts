@@ -99,8 +99,8 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   const toolchain = WorkerProfiles.workerToolchainOf(pipeline, ticket?.frontmatter.network ?? [], jobLaunchContext.platformPorts.shellLine);
   const sandboxFacts = JobSandbox.sandboxFactsFor(jobLaunchContext, job, isAirlockAgent ? place.checkout : undefined);
   const profile = WorkerProfiles.profileOf(WorkerProfiles.workerRoleOf(job.role), sandboxFacts, toolchain);
-  // In the Airlock the agent cannot ask User: the slot stays held while it works.
-  return isAirlockAgent ? { ...profile, askUser: false } : profile;
+  // In the Airlock the agent cannot ask User: the slot stays held while it works. A bring-up reports as an Airlock agent and asks no one.
+  return isAirlockAgent || job.kind === 'bring-up' ? { ...profile, askUser: false } : profile;
 }
 
 export const LaunchProfile = Object.freeze({ launchProfileOf });

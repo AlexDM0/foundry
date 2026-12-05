@@ -9,9 +9,9 @@ import type { QuestionOptionNotes } from './OptionConsequences.ts';
 import type { HookId }              from './Pipeline.ts';
 
 /**
- * `pipeline-agent` proposes or advises on the pipeline and never touches a ticket; `constitution-commit` lands an Apply's `forge/constitution.md`
- * through the Airlock with no gate; `document-agent` writes one ticket document in a read-only snapshot of the main line; `effect-reading`
- * reads what a document version names in the main line's tree; `agent-hook` and `script-hook` are one run of a hook, by an agent or a script.
+ * `pipeline-agent` proposes or advises on the pipeline; `constitution-commit` lands an Apply's `forge/constitution.md` through the Airlock
+ * with no gate; `document-agent` writes a ticket document in a snapshot of the main line; `effect-reading` reads what a document version
+ * names; `agent-hook` and `script-hook` run a hook; `bring-up` resumes the last worker to merge the main line in before User's code review.
  */
 export type JobKind =
   | 'build'
@@ -25,7 +25,8 @@ export type JobKind =
   | 'document-agent'
   | 'effect-reading'
   | 'agent-hook'
-  | 'script-hook';
+  | 'script-hook'
+  | 'bring-up';
 
 /**
  * A `merge-agent` job runs as its ticket's last worker (`builder`, `reviewer` or `re-reviewer`), resumed into the Airlock, or as a
@@ -85,7 +86,10 @@ export type JobOutcome =
   /** A hook's run: it said yes, it said no, or it could not run (no verdict, its bound reached, or a run that could not start). */
   | 'said-yes'
   | 'said-no'
-  | 'could-not-run';
+  | 'could-not-run'
+  /** A bring-up's merge passed its gates, or no gate ran; or it was abandoned and the branch goes back to where it started. */
+  | 'brought-up-to-date'
+  | 'bring-up-abandoned';
 
 export type RetiredJobKind    = 'refresh';
 export type RetiredJobOutcome = 'refreshed';

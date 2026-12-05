@@ -74,18 +74,16 @@ function resumedScene(): ResumedScene {
   const change = { board, at: AT } as unknown as BoardTransaction;
   const observe = (overrides: Partial<BuildJobObservation>): void => {
     BuildJobPass.applyBuildJobObservations(change, context, [{
-      jobId:            job.id,
-      setup:            'installed',
-      installStepRuns:  [],
-      calls:            0,
-      report:           undefined,
-      agentEnd:         null,
-      gate:             { verdict: 'pending' },
-      sandboxRefusal:   null,
-      targetCatchUp:    { verdict: 'not-checked' },
-      lineMerge:        { verdict: 'not-started' },
-      mainMerge:        null,
-      conflictReReview: null,
+      jobId:           job.id,
+      setup:           'installed',
+      installStepRuns: [],
+      calls:           0,
+      report:          undefined,
+      agentEnd:        null,
+      gate:            { verdict: 'pending' },
+      sandboxRefusal:  null,
+      targetCatchUp:   { verdict: 'not-checked' },
+      lineMerge:       { verdict: 'not-started' },
       ...overrides,
     }]);
   };

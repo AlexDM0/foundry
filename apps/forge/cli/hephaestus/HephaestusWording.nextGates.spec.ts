@@ -18,6 +18,7 @@ import { jobFolderIn }                                    from '../../src/servic
 import { JobNextGateSteps, type NextGateStepBoard }       from '../../src/services/hephaestus/JobNextGateSteps.ts';
 import { JobResumption }                                  from '../../src/services/hephaestus/JobResumption.ts';
 import { RedHandoff }                                     from '../../src/services/hephaestus/RedHandoff.ts';
+import type { SessionPlace }                              from '../../src/services/hephaestus/SessionPlace.ts';
 import { resourceFilePathOf }                             from '../../src/shared/ResourceFilePath.ts';
 import { fakeAgentAdapter }                               from '../../src/testing/FakeAgentAdapter.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../src/testing/ScratchWorkspace.ts';
@@ -108,6 +109,11 @@ function firstMessageOf(job: Readonly<Job>, facts: JobLaunchFacts): string {
   return HephaestusWording.launchTextOf(job, facts, PROMPT_FILLS).firstMessage;
 }
 
+/** A session that starts in the project's folder, which reads every gate's folder as stored. */
+const ROOT_PLACE: SessionPlace = {
+  checkout: '/example-agency/storefront', workingDirectory: '/example-agency/storefront', holdsRepository: true, projectFolderFromStart: ''
+};
+
 const RESUME_MESSAGES = {
   resumeMessage:       'Example resume message',
   redHandoffMessageOf: () => 'Example red handoff message',
@@ -115,7 +121,7 @@ const RESUME_MESSAGES = {
 };
 
 function resumeLineOf(board: StubBoard, job: Readonly<Job>): string {
-  const line = JobResumption.resumeLineOf('/example-agency/tracker', board, { ...job, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES);
+  const line = JobResumption.resumeLineOf('/example-agency/tracker', board, { ...job, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, () => ROOT_PLACE);
   if (typeof line !== 'string') throw new Error('the resume line could not be read');
   return line;
 }
@@ -141,7 +147,7 @@ function redHandoffResumeLineOf(board: StubBoard, job: Readonly<Job>, kind: RedH
       interruptedInstance: 1,
       ...kind === 'merge-conflict' ? { mergedTip: 'example-main-tip' } : {},
     }, 'expected 2, received 3');
-    const line = JobResumption.resumeLineOf(trackerDirectory, board, { ...job, childInstance: 2, interruption: 'handoff-red' }, RESUME_MESSAGES);
+    const line = JobResumption.resumeLineOf(trackerDirectory, board, { ...job, childInstance: 2, interruption: 'handoff-red' }, RESUME_MESSAGES, () => ROOT_PLACE);
     if (typeof line !== 'string') throw new Error('the red handoff could not be read');
     return line;
   } finally {
@@ -217,7 +223,6 @@ describe('an agent at the merge', () => {
     id: 'J8', kind: 'merge', role: null, state: 'merging'
   });
   const airlock: AirlockFacts = {
-    mergePlacement:  'airlock',
     worktree:        '/example-agency/storefront/.example-worktrees/airlock',
     branchTip:       '1111111111111111111111111111111111111111',
     targetTip:       '2222222222222222222222222222222222222222',
@@ -245,18 +250,42 @@ describe('an agent at the merge', () => {
     expect(namedGatesOf(firstMessageOf(reReviewer, factsOf(board, reReviewer, { airlock: { ...airlock, phase: 're-reviewing' } })))).toEqual(MERGE_GATES);
     expect(namedGatesOf(resumeLineOf(board, reReviewer))).toEqual(MERGE_GATES);
   });
+});
 
-  test('that re-reviews a merge of the main line before User\'s code review is told the gates of its job\'s phase', () => {
-    const reviewJob = jobOf({
-      id: 'J8', kind: 'review', role: 'reviewer', state: 'merging-main'
-    });
-    const reReviewer = jobOf({
-      id: 'J9', kind: 'merge-agent', role: 'conflict-re-reviewer', parentJobId: 'J8'
-    });
-    const board = boardOf([reviewJob, reReviewer]);
-    const beforeTheCodeReview = { ...airlock, mergePlacement: 'before-human-code-review', phase: 're-reviewing' } as const;
-    expect(JobNextGateSteps.codeChangingRunOf(board, reReviewer)).toBe('merge-main-into-the-tree-in-review');
-    expect(namedGatesOf(firstMessageOf(reReviewer, factsOf(board, reReviewer, { airlock: beforeTheCodeReview })))).toEqual(REVIEW_GATES);
+describe('the bring-up', () => {
+  const bringUp = jobOf({ id: 'J7', kind: 'bring-up', role: 'reviewer' });
+  const bringUpFacts = { mainLineCommit: '4f2a9c1', branch: 'ticket-012', worktree: '/example-agency/storefront/.example-worktrees/ticket-012' };
+
+  test('is told Review gates where the ticket runs a review, in its first message and when resumed, with what it merges', () => {
+    const board = boardOf([bringUp]);
+    const message = firstMessageOf(bringUp, factsOf(board, bringUp, { bringUp: bringUpFacts }));
+    expect(namedGatesOf(message)).toEqual(REVIEW_GATES);
+    for (const fact of ['4f2a9c1', 'ticket-012', bringUpFacts.worktree]) expect(message).toContain(fact);
+    expect(message).not.toMatch(/\{\{\w+\}\}/);
+    expect(namedGatesOf(resumeLineOf(board, bringUp))).toEqual(REVIEW_GATES);
+  });
+
+  test('is told Build gates where the ticket runs no review', () => {
+    const builderBringUp = jobOf({ id: 'J7', kind: 'bring-up', role: 'builder' });
+    const board = boardOf([builderBringUp], false);
+    expect(namedGatesOf(firstMessageOf(builderBringUp, factsOf(board, builderBringUp, { bringUp: bringUpFacts })))).toEqual(BUILD_GATES);
+    expect(namedGatesOf(resumeLineOf(board, builderBringUp))).toEqual(BUILD_GATES);
+  });
+});
+
+describe('a session resumed on a tracker in a folder of its repository', () => {
+  test('is told each gate\'s folder from the worktree\'s root it starts at, a gate with no folder in the project\'s', () => {
+    const builder = jobOf({});
+    const board = boardOf([builder]);
+    const worktree = '/example-agency/storefront/.example-worktrees/ticket-012';
+    const place: SessionPlace = {
+      checkout: worktree, workingDirectory: worktree, holdsRepository: true, projectFolderFromStart: 'apps/shop'
+    };
+    const line = JobResumption.resumeLineOf('/example-agency/tracker', board, { ...builder, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, () => place);
+    if (typeof line !== 'string') throw new Error('the resume line could not be read');
+    expect(namedGatesOf(line)).toEqual(BUILD_GATES);
+    expect(line).toContain('`bun run unit-tests` (in `apps/shop`)');
+    expect(line).toContain('`bun run lint` (in `apps/shop`)');
   });
 });
 
@@ -322,6 +351,17 @@ describe('a job that changes no code', () => {
   test('is told no gate when it is resumed', () => {
     const productOwner = jobOf({ id: 'J2', kind: 'product-owner', role: 'product-owner' });
     expect(resumeLineOf(boardOf([productOwner]), productOwner)).toBe('Example resume message');
+  });
+
+  test('never reads where its session starts, so its resume makes no folder for it', () => {
+    const productOwner = jobOf({ id: 'J2', kind: 'product-owner', role: 'product-owner' });
+    let placeWasRead = false;
+    const placeOf = (): SessionPlace => {
+      placeWasRead = true;
+      return ROOT_PLACE;
+    };
+    JobResumption.resumeLineOf('/example-agency/tracker', boardOf([productOwner]), { ...productOwner, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, placeOf);
+    expect(placeWasRead).toBe(false);
   });
 });
 

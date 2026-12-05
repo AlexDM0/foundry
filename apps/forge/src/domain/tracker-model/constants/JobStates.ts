@@ -32,6 +32,7 @@ export const JOB_KINDS = [
   'effect-reading',
   'agent-hook',
   'script-hook',
+  'bring-up',
 ] as const satisfies readonly JobKind[];
 
 /** Kinds a `log.jsonl` from before tracks holds: read, never launched, never reopened. */
@@ -66,6 +67,12 @@ export const JOB_STATES = [
   'stopping',
 ] as const satisfies readonly JobState[];
 
+/** States the contract's list still holds that no job enters: a stored job in one is refused, and no step reads it. */
+export const RETIRED_JOB_STATES: readonly JobState[] = ['merging-main'];
+
+/** The states a job enters, the only ones a stored job may be in. */
+export const ENTERED_JOB_STATES: readonly JobState[] = JOB_STATES.filter((state) => !RETIRED_JOB_STATES.includes(state));
+
 export const JOB_OUTCOMES = [
   'built',
   'reviewed',
@@ -85,6 +92,8 @@ export const JOB_OUTCOMES = [
   'said-yes',
   'said-no',
   'could-not-run',
+  'brought-up-to-date',
+  'bring-up-abandoned',
 ] as const satisfies readonly JobOutcome[];
 
 /** Outcomes a `log.jsonl` from before tracks holds: read, never written. */

@@ -50,6 +50,8 @@ export interface JobLaunchFacts {
   targetCatchUp?:         TargetCatchUpFacts | null;
   /** The hook whose no returned the work to a builder or reviewer, resumed in its session; absent or `null` for every other launch. */
   returnedWork?:          ReturnedWorkFacts | null;
+  /** What a bring-up's agent merges, and where; absent for every other job. */
+  bringUp?:               BringUpFacts;
   /** User's answers to the questions of the job's step that outlived the job that asked them, read from the log; absent with none. */
   outlivedAnswers?:       readonly DecisionAnswer[];
   /** A product owner's request, and what a fresh one takes over from the session it replaces; `null` for every other job. */
@@ -114,10 +116,15 @@ export interface TargetCatchUpFacts {
   resumesAllowed: number;
 }
 
+/** The main line's tip a bring-up's agent merges into the ticket's branch, in the ticket's worktree. */
+export interface BringUpFacts {
+  mainLineCommit: string;
+  branch:         string;
+  worktree:       string;
+}
+
 /** What an Airlock agent is sent in for: the conflict of the merge-in, the re-review of its resolution, or the red gate on the merged tree. */
 export interface AirlockFacts {
-  /** `before-human-code-review` for a conflict re-reviewer under a build or review job in `merging-main`, outside any Airlock. */
-  mergePlacement:  'airlock' | 'before-human-code-review';
   worktree:        string;
   branchTip:       string;
   targetTip:       string;

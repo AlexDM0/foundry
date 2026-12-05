@@ -20,6 +20,7 @@ import { AgentBillingUtil }                                   from '../../src/li
 import { ALLOWED_MOVES_BY_INCIDENT_KIND }                     from '../../src/services/control/constants/AllowedMovesByIncidentKind.ts';
 import type {
   AirlockFacts,
+  BringUpFacts,
   HandOverFacts,
   JobLaunchFacts,
   JobLaunchText,
@@ -318,35 +319,37 @@ function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
   return [...(instructions === '' ? [] : [instructions, '']), takeoverLine, '', ticket.body.trim(), '', task, '', report].join('\n');
 }
 
+/** The agent that last had the code, resumed in its session to merge the main line into the branch and clear up what that breaks. */
+function bringUpMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, bringUp: BringUpFacts, promptFills: PromptFills): string {
+  const task = filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'BringUpToDateMessage.md'), 'utf8'), {
+    ...promptFills,
+    role:           job.role ?? job.kind,
+    ticketId:       ticket.id,
+    jobId:          job.id,
+    mainLineCommit: bringUp.mainLineCommit,
+    branch:         bringUp.branch,
+    worktree:       bringUp.worktree,
+    callBudget:     String(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET),
+  }).trim();
+  return task + nextGatesLinesOf(job, facts.nextGateStep);
+}
+
 /**
  * A conflict re-reviewer reads its role's instruction files, the reviewer's brief among them, filled as a first review round's, and then
- * what the Airlock, or the merge before User's code review, asks of it: the merge it re-reviews, with no question to User.
+ * what the Airlock asks of it: the merge it re-reviews, with no question to User.
  */
 function conflictReReviewMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, airlock: AirlockFacts, promptFills: PromptFills): string {
   const instructions = reviewerInstructionsOf(job, ticket, facts, '').trim();
-  const conflictedFiles = airlock.conflictedFiles.map((path) => `- ${path}`).join('\n');
-  const callBudget = String(DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET);
-  const task = airlock.mergePlacement === 'airlock'
-    ? filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'AirlockReReviewMessage.md'), 'utf8'), {
-      ...promptFills,
-      ticketId:        ticket.id,
-      jobId:           job.id,
-      targetTip:       airlock.targetTip,
-      branchTip:       airlock.branchTip,
-      airlockWorktree: airlock.worktree,
-      conflictedFiles,
-      callBudget,
-    }).trim()
-    : filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'HumanCodeReviewReReviewMessage.md'), 'utf8'), {
-      ...promptFills,
-      ticketId:  ticket.id,
-      jobId:     job.id,
-      targetTip: airlock.targetTip,
-      branchTip: airlock.branchTip,
-      worktree:  airlock.worktree,
-      conflictedFiles,
-      callBudget,
-    }).trim();
+  const task = filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'AirlockReReviewMessage.md'), 'utf8'), {
+    ...promptFills,
+    ticketId:        ticket.id,
+    jobId:           job.id,
+    targetTip:       airlock.targetTip,
+    branchTip:       airlock.branchTip,
+    airlockWorktree: airlock.worktree,
+    conflictedFiles: airlock.conflictedFiles.map((path) => `- ${path}`).join('\n'),
+    callBudget:      String(DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET),
+  }).trim();
   return [instructions, '', task].join('\n');
 }
 
@@ -574,6 +577,9 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
   if (job.kind === 'merge-agent' && ticket !== undefined && facts.airlock !== null) {
     return { firstMessage: airlockAgentMessageOf(job, ticket, facts, facts.airlock, promptFills), roleBrief };
   }
+  if (job.kind === 'bring-up' && ticket !== undefined && facts.bringUp !== undefined) {
+    return { firstMessage: bringUpMessageOf(job, ticket, facts, facts.bringUp, promptFills), roleBrief };
+  }
   const answers = outlivedAnswersLinesOf(facts.outlivedAnswers);
   const returnedWork = facts.returnedWork ?? null;
   if ((job.kind === 'review' || job.kind === 'build') && ticket !== undefined && returnedWork !== null) {
@@ -613,27 +619,23 @@ function answerMessageOf(answer: Readonly<Record<string, string>>): string {
 }
 
 /**
- * The first line of a session resumed to fix its red gate or Customs check, which points it to the restart; a merge of the target that
- * conflicted before User's code review asks the session to merge that tip again itself. A new job that resumes an ended session names its folder.
+ * The first line of a session resumed to fix its red gate or Customs check, which points it to the restart. A new job that resumes an ended
+ * session names its folder.
  */
 function redHandoffMessageOf(facts: Readonly<RedHandoffFacts>, handOver?: Readonly<HandOverFacts>): string {
   return redHandoffLinesOf(facts) + resumedFolderLinesOf(handOver);
 }
 
+/** What went red, by the kind of the handoff; no step of forge writes a `merge-conflict` handoff any more, and one stored is worded as a red merge. */
+const RED_HANDOFF_SUBJECT_OF_KIND: Readonly<Record<RedHandoffFacts['kind'], (name: string) => string>> = {
+  'gate':           (name) => `the \`${name}\` gate`,
+  'customs':        (name) => `Customs check ${name}`,
+  'merge-conflict': (name) => `the merge of \`${name}\``,
+};
+
 function redHandoffLinesOf(facts: Readonly<RedHandoffFacts>): string {
-  if (facts.kind === 'merge-conflict') {
-    return filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'MainMergeConflictMessage.md'), 'utf8'), {
-      mergedTip:           facts.mergedTip ?? '',
-      target:              facts.name,
-      commit:              facts.commit,
-      gateFailureNotePath: facts.gateFailureNotePath,
-      resume:              String(facts.resume),
-      resumesAllowed:      String(facts.resumesAllowed),
-      callBudget:          String(facts.callBudget),
-    }).trim().replaceAll('\n', ' ');
-  }
   return filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'RedHandoffMessage.md'), 'utf8'), {
-    what:                facts.kind === 'gate' ? `the \`${facts.name}\` gate` : `Customs check ${facts.name}`,
+    what:                RED_HANDOFF_SUBJECT_OF_KIND[facts.kind](facts.name),
     commit:              facts.commit,
     exitCode:            facts.exitCode === null ? '' : ` with exit code ${facts.exitCode}`,
     gateFailureNotePath: facts.gateFailureNotePath,

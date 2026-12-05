@@ -370,33 +370,19 @@ function firstDrawnOf(context: OccupantContext, nodeIds: readonly string[]): str
   return nodeIds.find((nodeId) => context.drawnNodeIds.has(nodeId)) ?? null;
 }
 
-function hasConflictReReviewer(context: OccupantContext, job: Readonly<Job>): boolean {
-  return context.input.board.jobs().some((child) => child.parentJobId === job.id && child.role === 'conflict-re-reviewer');
-}
-
-/** The merge of main before User's code review, or its re-review while a conflict re-reviewer judges the resolution. */
-function mergingMainNodesOf(context: OccupantContext, job: Readonly<Job>, worker: string): string[] {
-  return [
-    ...(hasConflictReReviewer(context, job) ? [NODE_IDS.reReviewBeforeHumanCodeReview] : []),
-    NODE_IDS.mergeBeforeHumanCodeReview,
-    worker,
-  ];
-}
-
 /**
  * The nodes a job's tickets may stand on, most specific first. A review job still preparing catches up with main before its reviewer
- * starts, so it sits on the merge before review (`docs/glossary.md`, "merge before review"). An Airlock job stands where its phase is.
+ * starts, so it sits on the merge before review (`docs/glossary.md`, "merge before review"). An Airlock job stands where its phase is, and
+ * a bring-up at User's code review, which it brings up to date.
  */
-function candidateNodesOf(context: OccupantContext, job: Readonly<Job>): string[] {
+function candidateNodesOf(job: Readonly<Job>): string[] {
   switch (job.kind) {
     case 'build':
       if (job.state === 'gating') return [NODE_IDS.buildGates, NODE_IDS.builder];
-      if (job.state === 'merging-main') return mergingMainNodesOf(context, job, NODE_IDS.builder);
       return [NODE_IDS.builder];
     case 'review':
       if (job.state === 'preparing') return [NODE_IDS.mergeBeforeReview, NODE_IDS.review];
       if (job.state === 'gating') return [NODE_IDS.reviewGates, NODE_IDS.review];
-      if (job.state === 'merging-main') return mergingMainNodesOf(context, job, NODE_IDS.review);
       return job.role === 're-reviewer' ? [NODE_IDS.reReview, NODE_IDS.review] : [NODE_IDS.review];
     case 'merge':
       switch (job.airlock?.phase) {
@@ -411,6 +397,8 @@ function candidateNodesOf(context: OccupantContext, job: Readonly<Job>): string[
       }
     case 'document-agent':
       return job.role === 'plan-agent' ? [NODE_IDS.planWriting] : [NODE_IDS.specWriting];
+    case 'bring-up':
+      return [NODE_IDS.humanCodeReview];
     default:
       return [];
   }
@@ -419,7 +407,7 @@ function candidateNodesOf(context: OccupantContext, job: Readonly<Job>): string[
 function jobOccupantsOf(context: OccupantContext): PipelineOccupant[] {
   const since = (jobId: string): string => context.launchedAtByJob.get(jobId) ?? context.input.generatedAt.toISOString();
   return context.input.board.jobs().flatMap((job) => {
-    const nodeId = firstDrawnOf(context, candidateNodesOf(context, job));
+    const nodeId = firstDrawnOf(context, candidateNodesOf(job));
     if (nodeId === null) return [];
     return job.ticketIds.map((ticketId): PipelineOccupant => ({
       occupantKind: 'ticket', occupantId: ticketId, nodeId, jobId: job.id, since: since(job.id),

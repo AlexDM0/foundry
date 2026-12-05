@@ -1,7 +1,7 @@
 /**
  * What a verified and gated review pass leads to, computed by code: its rework, its record, the round verdict, and the move it makes: a
- * review that does not hold back to its own reviewer, a fresh reviewer, a waiver for User, or the merge queue, which with merge approval on
- * waits for the merge of the target into the ticket's worktree first. Nothing is written into the ticket but a granted waiver.
+ * review that does not hold back to its own reviewer, a fresh reviewer, a waiver for User, or the merge queue through the hook point after
+ * the review. Nothing merges into the ticket's branch unasked, and nothing is written into the ticket but a granted waiver.
  */
 import { join } from 'node:path';
 
@@ -37,8 +37,6 @@ export interface ReviewPassRequest {
   /** The fallback thresholds: the board's pipeline sets the rework threshold (`RoundVerdictUtil.roundLimitsOf`). */
   limits:            RoundLimits;
   decisionWordingOf: (draft: DecisionDraft) => DecisionWording;
-  /** Merge approval holds only a landing on it: a review of a ticket bound for a track queues at once. */
-  mainLine:          string;
 }
 
 export type ReviewPassMove = 'fixer' | 'fresh-reviewer' | 'waiver' | 'merge-queued';
@@ -183,11 +181,6 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
       break;
     }
     case 'merge-queued': {
-      // With merge approval on for a main-line landing, the passing review waits in `merging-main`: the target merges in before User's Merge.
-      if (board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine)) {
-        logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
-        break;
-      }
       logged.push(...board.endJob(job.id, { outcome: 'reviewed', commit: headCommit }, at).logged);
       // The queue is the exit of the hook point after the review. A gate run that read a pipeline changed since leaves a green that is not
       // current: the ticket waits unqueued for its next review.

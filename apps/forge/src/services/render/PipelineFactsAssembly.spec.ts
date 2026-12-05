@@ -71,7 +71,6 @@ const FULL_PIPELINE: Pipeline = {
   airlock: { reReview: { thresholdLines: 200 } },
 };
 
-const HUMAN_CODE_REVIEW_PIPELINE: Pipeline = { ...FULL_PIPELINE, approvals: { merge: true } };
 
 const MINIMAL_PIPELINE: Pipeline = {
   version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
@@ -491,18 +490,13 @@ describe('the live occupants', () => {
     expect(nodeOfTicket(FULL_PIPELINE, [reviewJob({ role: 're-reviewer' })], '002')).toBe('re-review');
   });
 
-  test('a job merging main stands on the merge before User\'s code review, on its re-review while a conflict re-reviewer judges it', () => {
-    const mergingMain = jobFixture({
-      id: 'J2', kind: 'review', role: 'reviewer', ticketIds: ['002'], state: 'merging-main'
-    });
-    const reReviewer = jobFixture({
-      id: 'J3', kind: 'merge-agent', role: 'conflict-re-reviewer', ticketIds: ['002'], parentJobId: 'J2'
-    });
-    expect(nodeOfTicket(HUMAN_CODE_REVIEW_PIPELINE, [mergingMain], '002')).toBe('merge-before-human-code-review');
-    const facts = pipelineFactsOf(inputOf({ pipelineRecords: recordsOfPipeline(HUMAN_CODE_REVIEW_PIPELINE) }, { jobs: [mergingMain, reReviewer] }));
-    expect(facts.pipelineFlow?.occupants.map(({ occupantId, nodeId, jobId }) => ({ occupantId, nodeId, jobId }))).toEqual([
-      { occupantId: '002', nodeId: 're-review-before-human-code-review', jobId: 'J2' },
-    ]);
+  test('a bring-up stands on User\'s code review, which it brings the branch up to date for, gating or not', () => {
+    const withMergeApproval: Pipeline = { ...FULL_PIPELINE, approvals: { merge: true } };
+    const bringUp = (state: Job['state']): Job[] => [jobFixture({
+      id: 'J9', kind: 'bring-up', role: 'reviewer', ticketIds: ['009'], state
+    })];
+    expect(nodeOfTicket(withMergeApproval, bringUp('running'), '009')).toBe('human-code-review');
+    expect(nodeOfTicket(withMergeApproval, bringUp('gating'), '009')).toBe('human-code-review');
   });
 
   test('a spec agent stands on Spec and a plan agent on Plan, where the spec-then-plan route draws them, and nowhere on one ticket', () => {
