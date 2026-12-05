@@ -2,12 +2,17 @@
 import { PipelineFile }                       from '../../adapters/pipeline/PipelineFile.ts';
 import type { DefinitionProblemOf }           from '../../domain/tracker-model/PipelineDraftMoves.ts';
 import { CONCURRENCY_LIMIT_CEILING_AGENTS }   from '../../domain/tracker-model/constants/ConcurrencyLimits.ts';
+import { ApprovalRulesUtil }                  from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
 import { BoardSettingsUtil }                  from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
 import { DeliveringRowsUtil }                 from '../../domain/tracker-model/utils/DeliveringRowsUtil.ts';
+import { HookRulesUtil }                      from '../../domain/tracker-model/utils/HookRulesUtil.ts';
+import { ReaderRulesUtil }                    from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
 import { INSTALLED_ARTIFACT_STORAGES }        from '../artifact-storage/InstalledArtifactStorages.ts';
 import type { BoardTransaction }              from '../tracker/BoardTransaction.ts';
+import { hookInstructionsProblemOf }          from './HookInstructionsCheck.ts';
 
 /** An older or damaged pipeline is never written over: it is set up again, which replaces every version file. */
 export function requireReadablePipeline(change: BoardTransaction): void {
@@ -40,6 +45,18 @@ export const updateProblemOf: DefinitionProblemOf = (definition) => (
   definitionProblemOf(definition) ?? DeliveringRowsUtil.crossRowProblemOf(definition, { wildcardClashes: true })
 );
 
+/**
+ * A `gate` verb applies the whole draft as the next version, so it meets "Update pipeline"'s checks in their order, an agent hook with no
+ * instructions on the main line last; a draft that changes board documents is refused before, since only "Update pipeline" commits them.
+ */
+export function gateVerbProblemOf(change: BoardTransaction, context: ControlContext): DefinitionProblemOf {
+  return (definition) => definitionProblemOf(definition)
+    ?? HookRulesUtil.updateProblemOf(definition)
+    ?? ApprovalRulesUtil.updateProblemOf(definition)
+    ?? ReaderRulesUtil.updateProblemOf(definition)
+    ?? hookInstructionsProblemOf(definition, [], change, context);
+}
+
 /** The `concurrency` verb checks its argument itself; a command posted to the API reaches the board only through this check. */
 function setConcurrencyLimit(command: CommandOf<'concurrency-set'>, change: BoardTransaction): ReturnType<BoardTransaction['board']['setConcurrencyLimit']> {
   const { limit } = command;
@@ -63,29 +80,29 @@ function setAssistant(command: CommandOf<'pipeline-assistant-set'>, change: Boar
 
 export const SETTING_CONTROLS = {
   'concurrency-set':           setConcurrencyLimit,
-  'pipeline-prepare-step-set': (command: CommandOf<'pipeline-prepare-step-set'>, change: BoardTransaction) => inReadablePipeline(
+  'pipeline-prepare-step-set': (command: CommandOf<'pipeline-prepare-step-set'>, change: BoardTransaction, context: ControlContext) => inReadablePipeline(
     change,
-    () => change.board.setPrepareStep(command.step, change.at, definitionProblemOf),
+    () => change.board.setPrepareStep(command.step, change.at, gateVerbProblemOf(change, context)),
   ),
-  'pipeline-gate-add': (command: CommandOf<'pipeline-gate-add'>, change: BoardTransaction) => inReadablePipeline(
+  'pipeline-gate-add': (command: CommandOf<'pipeline-gate-add'>, change: BoardTransaction, context: ControlContext) => inReadablePipeline(
     change,
-    () => change.board.addGate(command.gate, change.at, command.phases ?? null, definitionProblemOf),
+    () => change.board.addGate(command.gate, change.at, command.phases ?? null, gateVerbProblemOf(change, context)),
   ),
-  'pipeline-gate-order': (command: CommandOf<'pipeline-gate-order'>, change: BoardTransaction) => inReadablePipeline(
+  'pipeline-gate-order': (command: CommandOf<'pipeline-gate-order'>, change: BoardTransaction, context: ControlContext) => inReadablePipeline(
     change,
-    () => change.board.orderPhaseGates(command.phase, command.names, change.at, definitionProblemOf),
+    () => change.board.orderPhaseGates(command.phase, command.names, change.at, gateVerbProblemOf(change, context)),
   ),
-  'pipeline-gates-none': (_command: CommandOf<'pipeline-gates-none'>, change: BoardTransaction) => inReadablePipeline(
+  'pipeline-gates-none': (_command: CommandOf<'pipeline-gates-none'>, change: BoardTransaction, context: ControlContext) => inReadablePipeline(
     change,
-    () => change.board.setNoGates(change.at, definitionProblemOf),
+    () => change.board.setNoGates(change.at, gateVerbProblemOf(change, context)),
   ),
-  'pipeline-gate-remove': (command: CommandOf<'pipeline-gate-remove'>, change: BoardTransaction) => inReadablePipeline(
+  'pipeline-gate-remove': (command: CommandOf<'pipeline-gate-remove'>, change: BoardTransaction, context: ControlContext) => inReadablePipeline(
     change,
-    () => change.board.removeGate(command.name, change.at, definitionProblemOf),
+    () => change.board.removeGate(command.name, change.at, gateVerbProblemOf(change, context)),
   ),
-  'pipeline-approval-set': (command: CommandOf<'pipeline-approval-set'>, change: BoardTransaction) => inReadablePipeline(
+  'pipeline-approval-set': (command: CommandOf<'pipeline-approval-set'>, change: BoardTransaction, context: ControlContext) => inReadablePipeline(
     change,
-    () => change.board.setApproval(command.approval, command.on, change.at, definitionProblemOf),
+    () => change.board.setApproval(command.approval, command.on, change.at, gateVerbProblemOf(change, context)),
   ),
   'pipeline-assistant-set': (command: CommandOf<'pipeline-assistant-set'>, change: BoardTransaction) => inReadablePipeline(
     change,

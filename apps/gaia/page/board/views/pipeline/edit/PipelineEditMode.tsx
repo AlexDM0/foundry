@@ -1,6 +1,6 @@
 /**
  * Edit mode: the draft, or a copy of the applied version until the first change opens one. The head's title, the draft's tag and
- * "Artifacts"; the four phases with their settings, switches and hooks, each change one command of the draft; the footer with "More for
+ * "Artifacts"; the four phases with their settings, switches, steps and hooks, each change one command of the draft; the footer with "More for
  * this pipeline", "Discard changes", which asks in place, and "Update pipeline", refused at a row; the Artifacts panel.
  */
 import { useEffect, useRef, useState }       from 'react';
@@ -39,6 +39,7 @@ import {
   useVersionsReading
 } from '../PipelineRecordReading.ts';
 import { PipelineViewModel, type PipelineViewFacts }                     from '../PipelineViewModel.ts';
+import { useStepEditing }                                                from '../dialogs/steps/StepEditing.tsx';
 import { type DraftEditAnswer, type UpdateRefusalAtRow, useHookEditing } from '../hooks/HookEditing.tsx';
 import { ArtifactsPanel, ArtifactsPanelButton, useArtifactsPanel }       from '../panels/ArtifactsPanel.tsx';
 import type { PipelineRowSwitch }                                        from '../parts/PipelineRow.tsx';
@@ -250,7 +251,14 @@ function ReadableEditMode({
     updateRefusal,
     openApproval: approvalEditing.openApproval,
   });
-  const dialogIsOpen = hookEditing.dialogIsOpen || approvalEditing.dialogIsOpen;
+  const stepEditing = useStepEditing({
+    definition,
+    choices,
+    draftCanChange,
+    sendEdits: (sentEdits) => sendDraftEdits(sentEdits, true),
+    onOpen:    () => hookEditing.onOtherAction(),
+  });
+  const dialogIsOpen = hookEditing.dialogIsOpen || approvalEditing.dialogIsOpen || stepEditing.dialogIsOpen;
   const sendEdit = (edit: BoardPipelineDraftEditDocument): void => {
     hookEditing.onOtherAction();
     void sendDraftEdits([edit], false);
@@ -288,7 +296,7 @@ function ReadableEditMode({
               phases={ViewModeModel.phasesOf(definition)}
               headEndOf={draftCanChange ? (phase) => <PhaseSetting phase={phase} definition={definition} sendEdit={sendEdit} /> : settingTextOf}
               {...(draftCanChange ? { switchOf: (row: ViewRow) => approvalSwitchOf(row, sendEdit) } : {})}
-              rowPartsOf={(row) => approvalEditing.rowPartsOf(row, hookEditing.rowPartsOf(row))}
+              rowPartsOf={(row) => stepEditing.rowPartsOf(row, approvalEditing.rowPartsOf(row, hookEditing.rowPartsOf(row)))}
               hookPointPartsOf={hookEditing.hookPointPartsOf}
               shownRow={shownRow}
             />
@@ -334,6 +342,7 @@ function ReadableEditMode({
       </div>
       {hookEditing.dialog}
       {approvalEditing.dialog}
+      {stepEditing.dialog}
       {artifactsPanel.state === 'closed'
         ? null
         : (
@@ -341,7 +350,8 @@ function ReadableEditMode({
             definition={definition}
             panel={artifactsPanel}
             onShowRow={(rowKey) => {
-              if (!hookEditing.openHook(rowKey) && !approvalEditing.openApproval(rowKey)) setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 });
+              const dialogOpened = hookEditing.openHook(rowKey) || approvalEditing.openApproval(rowKey) || stepEditing.openStep(rowKey);
+              if (!dialogOpened) setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 });
             }}
             {...(draftCanChange ? {
               onChangeStorage: () => {

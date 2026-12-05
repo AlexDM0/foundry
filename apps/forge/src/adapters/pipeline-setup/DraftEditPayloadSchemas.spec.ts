@@ -55,6 +55,9 @@ const SIGN_OFF_HOOK_FIELDS = {
   showMe:      'the-whole-artifact',
 } as const;
 
+/** The product owner is an agent of forge's own, whose instructions no board copies. */
+const COPY_OF_THE_PRODUCT_OWNER = { kind: 'instructions-copy', agentStep: 'product-owner' };
+
 const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'set-ticket-route', route: 'spec-then-plan' },
   { kind: 'set-review-phase', enabled: true },
@@ -95,6 +98,7 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'save-hook', hookId: 'hook-1', hook: structuredClone(SCRIPT_HOOK_FIELDS) as never },
   { kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-review' },
   { kind: 'remove-hook', hookId: 'hook-1' },
+  { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'hook-1' }, markdown: '# Architecture check\n' },
 ];
 
 describe('a draft edit read from JSON', () => {
@@ -171,7 +175,24 @@ describe('a draft edit read from JSON', () => {
   });
 
   test.each(ONE_EDIT_OF_EVERY_KIND.map((edit) => [edit.kind, edit] as const))('a well-formed %s reads as itself', (_kind, edit) => {
-    expect(DraftEditPayloadSchemas.draftEditReadingOf(JSON.parse(JSON.stringify(edit)), 0)).toEqual({ verdict: 'read', value: edit });
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(JSON.parse(JSON.stringify(edit)), 0)).toEqual({ verdict: 'read', value: edit });
+  });
+
+  test('reads a write of a board document only as any edit: the definition\'s edits alone refuse it at its kind', () => {
+    const write: DraftEdit = { kind: 'write-board-document', document: { kind: 'constitution' }, markdown: '# Example Agency\n' };
+
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(write, 0)).toEqual({ verdict: 'read', value: write });
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(write, 0)).toEqual({ verdict: 'malformed', field: 'edits[0].kind' });
+  });
+
+  test.each<[string, unknown, string]>([
+    ['a document of no kind', { kind: 'write-board-document', document: { kind: 'brief' }, markdown: '' }, 'edits[0].document.kind'],
+    ['a copy of an agent no board may copy', { kind: 'write-board-document', document: COPY_OF_THE_PRODUCT_OWNER, markdown: '' }, 'edits[0].document.agentStep'],
+    ['a hook id not of its form', { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'gate-1' }, markdown: '' }, 'edits[0].document.hookId'],
+    ['a key beside the constitution', { kind: 'write-board-document', document: { kind: 'constitution', hookId: 'hook-1' }, markdown: '' }, 'edits[0].document.hookId'],
+    ['no text', { kind: 'write-board-document', document: { kind: 'constitution' } }, 'edits[0].markdown'],
+  ])('a write of %s is malformed at its field', (_case, edit, field) => {
+    expect(DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field });
   });
 
   test.each<[string, unknown, string]>([

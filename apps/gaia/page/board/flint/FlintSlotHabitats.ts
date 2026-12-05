@@ -121,6 +121,11 @@ export const FLINT_SLOT_HABITATS = Object.freeze({
     description: 'The plan agent\'s strip on a ticket\'s plan: it reads the repository, writes the plan, waits on User\'s review, is done, or idles.',
     cues:        DOCUMENT_AGENT_CUES,
   }),
+  editingAgent: slotHabitatOf({
+    kind:        'editing-agent-slot',
+    description: 'The editing agent\'s strip on a hook\'s file: it reads the repository, writes the file, waits on User\'s review, is done, or idles.',
+    cues:        DOCUMENT_AGENT_CUES,
+  }),
   commandWait: slotHabitatOf({
     kind:        'command-wait-slot',
     description: 'The panel over the page while a command waits more than a moment on the forge, which checks before it answers.',

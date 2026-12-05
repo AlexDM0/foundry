@@ -579,7 +579,20 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`run-readings.md`](run-readings.md), "6.B"; lines in `lines/6-B-to-6-D.md`, `6-B-to-6-E.md`, `6-B-to-6-G.md` and
   `6-B-to-6-C.md`. Open: nothing runs the new fields until 6.G and 6.C; the contract carries none until 6.E.
 - 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
-- 6.D Board documents in the draft: open; depends on 6.B.
+- 6.D Board documents in the draft: built on `claude/forge-context-pipeline-eb2941-6-D`, cut from S6-B; took
+  `lines/6-B-to-6-D.md`, `stage-4-leftovers.md` item 5 with `lines/4-A-unowned.md` items 3 and 6 and
+  `lines/4-H-unowned.md` item 2. The constitution and an agent hook's own instructions are written in the draft
+  (`write-board-document`, `pipeline write`), by User or by the pipeline agent, a document's first save its one change
+  and a save of the main line's text dropping it; forge's default is read only. "Update pipeline" over documents the
+  main line lacks waits (`updateRequest`) for one `constitution-commit` job of the main line's Airlock, which lands the
+  commit and writes the version with it as `boardDocumentsCommit` in the same hold; a dirty main checkout holds it, a
+  moved document refuses it. [178] reads the draft's file and the main line, in "Update pipeline" and every `gate`
+  verb (`HookInstructionsCheck.ts`); a `gate` verb refuses a draft that changes a document. Who applied a document
+  (`BoardDocumentVersions.applierOf`); left dialogs with a reserved hook id. The rule file, `docs/cli.md` and
+  `refusals.md` with it; no frozen table moved. Readings in [`run-readings.md`](run-readings.md), "6.D"; lines in
+  `lines/6-D-to-6-M.md`, `6-D-to-6-G.md`, `6-D-to-6-K.md`, `6-D-to-6-C.md` and `6-D-unowned.md`. Open: the role
+  policy's admission of the pipeline agent's write and its wording (6.G); the contract (6.K); a copy's path and removal
+  (6.M); the author of a commit no version made needs the git recording (6.C).
 - 6.E Contract and Gaia's server, steps and gate steps in the record: built on `claude/forge-context-pipeline-eb2941-6-E`,
   cut after 6.B. Forge 7.3 serves each agent step's Context and bounds, Plan's way, the reviewers' `readsTheCode`, each gate
   step's `whenAGateFails`, its switch and Airlock merge's "Run merge gates"; `save-agent-step`, `save-gate-step` and
@@ -599,7 +612,13 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`lines/6-P-unowned.md`](lines/6-P-unowned.md). `bun run verify:forge` and `verify:gaia` green; the frozen route spec
   held in twenty separate runs. Open: a file agent that is no spec's or plan's changes nothing of its file yet (unowned
   items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1).
-- 6.F Gaia, the steps: open; depends on 6.E.
+- 6.F Gaia, the steps: built on `claude/forge-context-pipeline-eb2941-6-F`, cut after 6.E. "Edit step" for Spec, Ticket, Plan, Builder,
+  Reviewer and Re-review (`dialogs/steps/`): Context with "Add context" offering files delivered before the step, the bound with its
+  warning over 200 turns, "A snapshot of the code" on the reviewers, Re-review's threshold, "How the plan is made" on Plan alone;
+  each step's Details; "Used by" read from the steps' Context; PD4 to PD7, PD17 to PD20, PD30 and PE12 painted in both themes. Stage
+  5's items 23 to 25: changes drawn in Code and Split, the editing agent's own Flint habitat, Staging smoke's no offering the red's
+  accept. Readings in [`run-readings.md`](run-readings.md), "6.F"; lines in `lines/6-F-to-6-J.md`, `6-F-to-6-O.md` and
+  `6-F-unowned.md`. Open: a step's "Instructions" waits for 6.J.
 - 6.L Contract and Gaia's server, the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-L`, cut after 6.E
   and 6.H. Forge 7.4 serves, in the board's `pipelineRecord`, each applied gate's typical time and red count over its newest 30
   runs, or its benchmark before any run (`gateStatistics`), and `prepareStepsRun`, that each prepare step runs once per worktree and

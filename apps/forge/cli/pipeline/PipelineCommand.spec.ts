@@ -171,6 +171,16 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
     expect([toTheApplied.exitCode, toTheApplied.context.errorText()]).toEqual([1, expect.stringContaining('Version 3 is the applied pipeline already')]);
   });
 
+  test('pipeline update of a constitution main lacks says it waits for the Airlock\'s commit, and applies no version yet', async () => {
+    await run(['gate', 'none']);
+    await recordedGit.playStage(MAIN_WITHOUT_A_CONSTITUTION, async () => run(['pipeline', 'write', 'constitution', '--', '# Example Agency']));
+
+    const update = await recordedGit.playStage(MAIN_WITHOUT_A_CONSTITUTION, async () => run(['pipeline', 'update']));
+
+    expect(update.outputText()).toContain('waits for the main line\'s Airlock to commit its board documents');
+    expect(JSON.parse((await run(['pipeline', 'versions', '--json'])).outputText())).toMatchObject({ versions: [{ versionNumber: 1 }] });
+  });
+
   test('pipeline edit is refused beside an open setup record, whose draft its own Apply applies', async () => {
     await setupAtDesign();
     const before = storedFiles();

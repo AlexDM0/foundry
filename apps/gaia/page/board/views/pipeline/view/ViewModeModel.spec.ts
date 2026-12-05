@@ -36,7 +36,24 @@ describe('the phases a definition draws', () => {
   test('each row names who does its work, and a gate step its gates in run order as chips', () => {
     const rows = ViewModeModel.phasesOf(exampleRecordDefinition()).flatMap((phase) => phase.rows);
     const rowNamed = (name: string) => rows.find((row) => row.name === name);
-    expect(rowNamed('Plan')?.details).toEqual([{ label: 'Work done by', value: { kind: 'text', text: 'Agent · Opus · high' } }]);
+    expect(rowNamed('Plan')?.details).toEqual([
+      { label: 'Work done by', value: { kind: 'text', text: 'Agent · Opus · high' } },
+      { label: 'Context', value: { kind: 'chips', chips: ['spec.md', 'constitution.md'], emptyText: 'Nothing' } },
+      { label: 'Delivers', value: { kind: 'chips', chips: ['plan.md', 'illustration-*.html', 'notes-*.md'], emptyText: '' } },
+      { label: 'Bound', value: { kind: 'text', text: '75 turns until it first delivers' } },
+      { label: 'How the plan is made', value: { kind: 'text', text: 'In a conversation with you' } },
+    ]);
+    expect(rowNamed('Builder')?.details.map((detail) => detail.label)).toEqual(['Work done by', 'Context', 'Bound']);
+    expect(rowNamed('Re-review')?.details.slice(1)).toEqual([
+      {
+        label: 'Context',
+        value: {
+          kind: 'chips', chips: ['ticket.md', 'spec.md', 'plan.md', 'constitution.md'], emptyText: 'Nothing', afterWords: 'A snapshot of the code'
+        }
+      },
+      { label: 'Bound', value: { kind: 'text', text: '75 turns' } },
+      { label: 'Runs when', value: { kind: 'text', text: 'A fix is over 750 lines' } },
+    ]);
     expect(rowNamed('Approve the code')?.details).toEqual([
       { label: 'Work done by', value: { kind: 'text', text: 'You' } },
       {

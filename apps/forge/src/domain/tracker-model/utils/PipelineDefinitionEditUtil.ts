@@ -268,6 +268,14 @@ function gateStepsPlacing(definition: PipelineDefinition, gateId: GateId): GateS
   return GATE_STEP_KEYS.filter((stepKey) => gateStepOf(definition, stepKey).placedGateIds.includes(gateId));
 }
 
+/** An id forge issued and no hook holds yet: one a left "Add a hook" reserved. */
+function reservedHookIdOf(definition: Readonly<PipelineDefinition>, identifiersIssued: Readonly<IssuedIdentifiers>, hookId: HookId): HookId {
+  const issuedNumber = PipelineDefinitionUtil.numberOfIdentifier(hookId, 'hooks');
+  const isFree = issuedNumber !== null && issuedNumber <= identifiersIssued.hooks && PipelineDefinitionUtil.placedHookAtAHookPointOf(definition, hookId) === null;
+  if (!isFree) throw new BoardRefusal({ reason: 'hook-identifier-not-reserved', hookId });
+  return hookId;
+}
+
 /**
  * The definition after the edit, on a copy; the counters rise only where the edit issued an id. A move past a sign-off, or the loss of the
  * one deliverer of a file a later row reads, is returned beside the definition it made, so the refusal names its row in that definition.
@@ -367,7 +375,8 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
       break;
     }
     case 'add-hook': {
-      const issued = PipelineDefinitionUtil.nextIdentifierOf(counters, 'hooks');
+      const hookId = edit.reservedHookId === undefined ? null : reservedHookIdOf(definition, counters, edit.reservedHookId);
+      const issued = hookId === null ? PipelineDefinitionUtil.nextIdentifierOf(counters, 'hooks') : { identifier: hookId, identifiersIssued: counters };
       counters = issued.identifiersIssued;
       definition.hookPoints[edit.hookPoint].push(hookOf(issued.identifier, edit.hook));
       rows.push({ kind: 'hook', hookId: issued.identifier });
@@ -389,6 +398,9 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
       rows.push({ kind: 'hook', hookId: edit.hookId });
       break;
     }
+    // A board document is no part of the definition: the draft's moves keep it beside the definition.
+    case 'write-board-document':
+      break;
   }
   const problem = moveProblem ?? ReaderRulesUtil.deliveryStillReadProblemOf(base, definition);
   return {

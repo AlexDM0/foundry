@@ -28,6 +28,7 @@ import { startPipelineSetup }                        from './PipelineSetupStart.
 import { startPipelineSetupOver }                    from './PipelineStartOver.ts';
 import { updatePipeline }                            from './PipelineUpdate.ts';
 import { listPipelineVersions }                      from './PipelineVersions.ts';
+import { writePipelineBoardDocument }                from './PipelineWrite.ts';
 import { type PIPELINE_AGENT_USAGE, PIPELINE_USAGE } from './constants/PipelineUsage.ts';
 
 type PipelineSubcommand = keyof typeof PIPELINE_USAGE | keyof typeof PIPELINE_AGENT_USAGE;
@@ -46,6 +47,7 @@ const SUBCOMMANDS: Readonly<Record<PipelineSubcommand, CommandHandler>> = {
   'update':             updatePipeline,
   'discard':            discardPipelineDraft,
   'rollback':           rollBackPipeline,
+  'write':              writePipelineBoardDocument,
   'check':              checkPipelineDraft,
   'profile':            profilePipelineGate,
   'profile-stop':       stopPipelineGateProfile,

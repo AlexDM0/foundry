@@ -5,6 +5,7 @@
 import {
   APPLIED_THROUGH_CHANNELS,
   BOARD_DOCUMENT_CHANGE_OF_TEXT_KINDS,
+  BOARD_DOCUMENTS_COMMIT_REASONS,
   BOARD_DOCUMENT_KINDS,
   type BoardDocument,
   type BoardDocumentChange,
@@ -18,9 +19,11 @@ import {
   type LeftDialogOrigin,
   PIPELINE_DEFINITION_FORMAT_VERSION,
   PIPELINE_DRAFT_FORMAT_VERSION,
+  PIPELINE_UPDATE_REQUEST_STATES,
   type PhaseWithASwitch,
   type PipelineDraftPurpose,
   type PipelineDraftRecord,
+  type PipelineUpdateRequest,
   type RowReference,
   STEP_KEYS
 } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -45,6 +48,11 @@ const DRAFT_KEYS = [
   'boardDocumentChanges',
   'leftDialogs',
 ] as const satisfies readonly (keyof PipelineDraftRecord)[];
+
+/** Written only while an update waits for the board documents' commit, or was refused it. */
+const OPTIONAL_DRAFT_KEYS = ['updateRequest'] as const satisfies readonly (keyof PipelineDraftRecord)[];
+
+const UPDATE_REQUEST_KEYS = ['through', 'state', 'reason', 'blockingFiles', 'gitFailure'] as const satisfies readonly (keyof PipelineUpdateRequest)[];
 
 const CHANGE_KEYS = ['changeNumber', 'by', 'through', 'editKinds', 'rows', 'at'] as const satisfies readonly (keyof DraftChange)[];
 
@@ -251,12 +259,36 @@ function changeOf(value: unknown, field: string): MappedField<DraftChange> {
   };
 }
 
+/** A waiting request has no reason; a held or refused one has one, and only a held one blocking files, only a refused one git's text. */
+function updateRequestOf(value: unknown, field: string): MappedField<PipelineUpdateRequest> {
+  const record = closedRecordOf(value, field, UPDATE_REQUEST_KEYS);
+  if ('problem' in record) return record;
+  const fields = record.value;
+  const through = PipelineRecordFileUtil.wordOf(fields['through'], `${field}.through`, APPLIED_THROUGH_CHANNELS);
+  if ('problem' in through) return through;
+  const state = PipelineRecordFileUtil.wordOf(fields['state'], `${field}.state`, PIPELINE_UPDATE_REQUEST_STATES);
+  if ('problem' in state) return state;
+  const reason = state.value === 'waiting' && fields['reason'] === null
+    ? { value: null }
+    : PipelineRecordFileUtil.wordOf(fields['reason'], `${field}.reason`, BOARD_DOCUMENTS_COMMIT_REASONS);
+  if ('problem' in reason) return reason;
+  const blockingFiles = PipelineRecordFileUtil.listOf(fields['blockingFiles'], `${field}.blockingFiles`, PipelineRecordFileUtil.nonBlankTextOf);
+  if ('problem' in blockingFiles) return blockingFiles;
+  const gitFailure = fields['gitFailure'] === null ? { value: null } : PipelineRecordFileUtil.nonBlankTextOf(fields['gitFailure'], `${field}.gitFailure`);
+  if ('problem' in gitFailure) return gitFailure;
+  return {
+    value: {
+      through: through.value, state: state.value, reason: reason.value, blockingFiles: blockingFiles.value, gitFailure: gitFailure.value
+    }
+  };
+}
+
 function baseVersionNumberOf(value: unknown): MappedField<number | null> {
   return value === null ? { value: null } : PipelineRecordFileUtil.wholeNumberOf(value, 'baseVersionNumber', LOWEST_VERSION_NUMBER);
 }
 
 function draftOf(document: Record<string, unknown>): { value: PipelineDraftRecord } | { problem: PipelineProblem } {
-  const unknownKey = PipelineRecordFileUtil.unknownKeyProblemOf(document, DRAFT_KEYS);
+  const unknownKey = PipelineRecordFileUtil.unknownKeyProblemOf(document, [...DRAFT_KEYS, ...OPTIONAL_DRAFT_KEYS]);
   if (unknownKey !== null) return { problem: unknownKey };
   const missingKey = DRAFT_KEYS.find((key) => document[key] === undefined);
   if (missingKey !== undefined) return { problem: { code: 'missing', field: missingKey } };
@@ -276,6 +308,8 @@ function draftOf(document: Record<string, unknown>): { value: PipelineDraftRecor
   if ('problem' in boardDocumentChanges) return boardDocumentChanges;
   const leftDialogs = PipelineRecordFileUtil.listOf(document['leftDialogs'], 'leftDialogs', leftDialogOf);
   if ('problem' in leftDialogs) return leftDialogs;
+  const updateRequest = document['updateRequest'] === undefined ? null : updateRequestOf(document['updateRequest'], 'updateRequest');
+  if (updateRequest !== null && 'problem' in updateRequest) return updateRequest;
   return {
     value: {
       formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
@@ -288,6 +322,7 @@ function draftOf(document: Record<string, unknown>): { value: PipelineDraftRecor
       changes:                 changes.value,
       boardDocumentChanges:    boardDocumentChanges.value,
       leftDialogs:             leftDialogs.value,
+      ...(updateRequest === null ? {} : { updateRequest: updateRequest.value }),
     },
   };
 }

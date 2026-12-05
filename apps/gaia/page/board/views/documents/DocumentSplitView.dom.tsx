@@ -1,7 +1,7 @@
 /**
- * Split in a happy-dom document. What matters: the Preview beside Code draws the text User types before it is saved, the head line
- * names the line the caret stands on and the Preview marks that line's block alone; and the Preview brings the caret's block to its
- * middle once it is out of view, and stays still while it shows it whole.
+ * Split in a happy-dom document: the Preview beside Code draws the text User types before it is saved, the head names the caret's line and
+ * the Preview marks its block alone and brings it to its middle once it is out of view. The changes since the version signed off stand as
+ * signs in Code's gutter and as Preview's marks beside it, and leave both while User's text differs from the saved one.
  */
 import {
   cleanup,
@@ -19,12 +19,49 @@ import {
 import { fakeControls }                     from '../../testing/FakeControls.ts';
 import { onBoard }                          from '../../testing/OnBoard.ts';
 import { EDITED_SPECS, SPEC_MARKDOWN }      from '../../testing/TicketDocumentsFixture.ts';
+import { LineChangesUtil }                  from '../../utils/LineChangesUtil.ts';
 import { DiagramFrameAddressContext }       from './DiagramFrame.tsx';
 import { DocumentSplitView, followCaretIn } from './DocumentSplitView.tsx';
 
 afterEach(cleanup);
 
+function renderSplitWithChanges() {
+  const signedOff = SPEC_MARKDOWN.replace('(a later ticket)', '(no ticket yet)');
+  fakeControls().render(onBoard(
+    <DiagramFrameAddressContext value={null}>
+      <DocumentSplitView
+        place={{
+          ticketId: '004', fileName: 'spec.md', document: 'spec', agentName: 'Spec agent'
+        }}
+        markdown={SPEC_MARKDOWN}
+        versionNumber={4}
+        messages={[]}
+        readOnly={false}
+        draft={null}
+        onDraft={() => undefined}
+        onTextChange={() => undefined}
+        changes={LineChangesUtil.changesOf(signedOff, SPEC_MARKDOWN)}
+      />
+    </DiagramFrameAddressContext>,
+  ));
+}
+
 describe('Split', () => {
+  test('a change since the version signed off is a sign in Code\'s gutter and Preview\'s mark in the preview', () => {
+    renderSplitWithChanges();
+    const preview = screen.getByRole('region', { name: 'Live preview' });
+    expect(within(preview).getByRole('list', { name: /^Changes at line / }).textContent).toContain('A theme toggle in the account menu (no ticket yet).');
+    const source = screen.getByRole('region', { name: 'Markdown source' });
+    expect(within(source).getByText('Changed, was: - A theme toggle in the account menu (no ticket yet).')).toBeTruthy();
+  });
+
+  test('the preview and Code\'s gutter drop the changes while User\'s text differs from the saved one', () => {
+    renderSplitWithChanges();
+    fireEvent.change(screen.getByRole('textbox', { name: 'spec.md markdown' }), { target: { value: `More.\n${SPEC_MARKDOWN}` } });
+    expect(within(screen.getByRole('region', { name: 'Live preview' })).queryByRole('list', { name: /^Changes at line / })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Markdown source' })).queryByText(/^Changed, was: /)).toBeNull();
+  });
+
   test('its Preview draws the unsaved text and its head names the caret\'s line', () => {
     const typed: string[] = [];
     const spec = EDITED_SPECS.specWorking.session;

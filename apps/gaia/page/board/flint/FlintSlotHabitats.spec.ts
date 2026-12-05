@@ -50,6 +50,7 @@ describe('the habitats of the Flint slots', () => {
       ['intake', ['agent-writes']],
       ['specAgent', ['agent-reads', 'agent-writes', 'agent-waits-on-user', 'agent-is-done', 'agent-is-idle']],
       ['planAgent', ['agent-reads', 'agent-writes', 'agent-waits-on-user', 'agent-is-done', 'agent-is-idle']],
+      ['editingAgent', ['agent-reads', 'agent-writes', 'agent-waits-on-user', 'agent-is-done', 'agent-is-idle']],
       ['commandWait', ['forge-checks']],
     ]);
   });

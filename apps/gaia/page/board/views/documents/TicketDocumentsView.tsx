@@ -334,6 +334,7 @@ export function TicketDocumentsPage({
             onDraft={setDraft}
             onTextChange={setEditedText}
             onCaretLine={setCaretLine}
+            changes={showsChanges ? changes : []}
             {...(atMount.draftText === undefined ? {} : { draftText: atMount.draftText })}
           />
         );
@@ -350,6 +351,7 @@ export function TicketDocumentsPage({
             onTextChange={setEditedText}
             caretLineAtMount={atMount.caretLine ?? null}
             onCaretLine={setCaretLine}
+            changes={showsChanges ? changes : []}
           />
         );
     }

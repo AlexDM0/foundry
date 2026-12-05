@@ -1,7 +1,7 @@
 /**
  * The Artifacts panel: which files a ticket travels with and who gets them, read beside the pipeline in view and edit mode. It edits
- * nothing. Each name in an open row folds that step's Details open in the pipeline; the foot says where the files are stored, and in edit
- * mode "Change" opens the storage dialog.
+ * nothing. Each name in an open row shows that row: its dialog in edit mode, its Details folded open in view mode. The foot says where
+ * the files are stored, and in edit mode "Change" opens the storage dialog.
  */
 import { useState } from 'react';
 
@@ -55,7 +55,7 @@ function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPan
 export interface ArtifactsPanelProps {
   readonly definition:       BoardPipelineRecordDefinitionDocument;
   readonly panel:            ArtifactsPanelToggle;
-  /** Folds the named step's Details open in the pipeline. */
+  /** Shows the named row: opens its dialog in edit mode, folds its Details open in view mode. */
   readonly onShowRow:        (rowKey: string) => void;
   /** Opens the storage dialog; absent in view mode, which changes nothing. */
   readonly onChangeStorage?: () => void;
