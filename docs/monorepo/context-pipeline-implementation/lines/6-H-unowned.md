@@ -10,4 +10,5 @@ Paths are from `apps/forge/`. Each was taken to keep every commit green; the pro
 3. **Specs of behaviour 6.H changed**: `cli/hephaestus/HephaestusBuildJob.spec.ts` and its integration twin (no
    `gate-prepare` in the build's own run), `src/services/hephaestus/MergedTreeGateRun.spec.ts` (one added case),
    `CrashMatrix.spec.ts`, `src/services/render/PipelineFactsAssembly.spec.ts`, `src/services/tracker/TrackerPipeline.spec.ts`,
-   `cli/hephaestus/HephaestusApi.integration.spec.ts` (profile fixtures in format 2). Proposed owner: 6.C.
+   `cli/hephaestus/HephaestusApi.integration.spec.ts` (profile fixtures in format 2), `src/services/hephaestus/StaleGreenRegates.spec.ts`
+   (a stale green's regate that could not run). Proposed owner: 6.C.

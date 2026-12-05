@@ -21,3 +21,10 @@ Paths are from `apps/forge/`.
 6. **The settlement of a gate step** (`GateSettlement.ts`, `TargetCatchUps.ts`, `MergedTreeGating.ts`) is unchanged: a
    `cannot-run` opens `gate-cannot-run` with `gate-retry` and returns no work, which is what [143] asks; the count of a
    gate step (6.C) must not count it either.
+7. **The log's `pipeline-step-ran` ending** has no `cannot-run`: a gate whose exit means it could not run (no shell, a
+   command not found, a signal) is logged `failed` (`GateRun.stepRunsOf`, `JobLines.stepRunsOfLine`), so the gates'
+   statistics count it red, against [29] and [143]. Add `cannot-run` to `PipelineStepEnding` and its schema word, log it
+   from the gate's outcome, and the reader in `GateStatistics.ts` already counts only `failed` as red.
+8. **A profile run's `pipeline-step-ran`** carries nothing that tells it from a gate run of the pipeline. The gates'
+   statistics drop the one the hold that logs `gate-profiled` logs next for that gate and phase. A field naming the
+   profile run (`profileRunId`) on the record would make that exact; a choice for the log's owner.

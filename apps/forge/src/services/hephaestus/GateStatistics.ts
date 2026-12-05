@@ -47,13 +47,38 @@ function medianOf(values: readonly number[]): number {
   return sorted.length % 2 === 1 ? upper : Math.round(((sorted[middle - 1] ?? upper) + upper) / 2);
 }
 
-/** Each gate's judged runs in log order, the gate found by the name the run executed it under; a stop at the run's own stop is no verdict. */
+/** A profile run's end, whose step run the same hold logs next: a benchmark, never a run of the pipeline. */
+interface ProfiledInTheHold {
+  gateName: string;
+  phase:    string;
+  at:       string;
+}
+
+function stepRunOfTheProfile(record: Extract<LogRecord, { kind: 'pipeline-step-ran' }>, profiled: ProfiledInTheHold | null): boolean {
+  return profiled !== null && record.at === profiled.at && record.fields.stepName === profiled.gateName && record.fields.phase === profiled.phase;
+}
+
+/**
+ * Each gate's judged runs in log order, the gate found by the name the run executed it under; a stop at the run's own stop is no verdict,
+ * and a profile run's step run is its benchmark.
+ */
 function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords: readonly LogRecord[]): Map<GateId, JudgedGateRun[]> {
   const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(definition);
   const gateIdOfRunName = new Map([...gateNameOfId].map(([gateId, runName]) => [runName, gateId] as const));
   const runsByGate = new Map<GateId, JudgedGateRun[]>();
+  let profiled: ProfiledInTheHold | null = null;
   for (const record of logRecords) {
-    if (record.kind !== 'pipeline-step-ran' || record.fields.stepKind !== 'gate' || record.fields.ending === 'time-bound') continue;
+    if (profiled !== null && record.at !== profiled.at) profiled = null;
+    if (record.kind === 'gate-profiled') {
+      profiled = { gateName: record.fields.gateName, phase: record.fields.phase, at: record.at };
+      continue;
+    }
+    if (record.kind !== 'pipeline-step-ran' || record.fields.stepKind !== 'gate') continue;
+    if (stepRunOfTheProfile(record, profiled)) {
+      profiled = null;
+      continue;
+    }
+    if (record.fields.ending === 'time-bound') continue;
     const gateId = gateIdOfRunName.get(record.fields.stepName);
     if (gateId === undefined) continue;
     const runs = runsByGate.get(gateId) ?? [];

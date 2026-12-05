@@ -28,6 +28,8 @@ import type { BuildJobObservation, SetupProgress } from './@types/BuildJobObserv
 import type { JobLaunchContext }                   from './@types/JobLaunchContext.ts';
 import { JobLines }                                from './JobLines.ts';
 import { LineMerge }                               from './LineMerge.ts';
+import { MergeIntoTree }                           from './MergeIntoTree.ts';
+import { StoredFileUnreadable }                    from './StoredFileUnreadable.ts';
 import { TrackWorktrees }                          from './TrackWorktrees.ts';
 import { JOB_FILES, WorktreeJobs }                 from './WorktreeJobs.ts';
 
@@ -65,12 +67,20 @@ function worktreeIsPreparedFor(worktree: string, prepare: readonly PipelineStep[
   }
 }
 
+/** The job's line merge brought the main line in, or may yet; a branch that already held the main tip settles merged on its own start. */
+function lineMergeBroughtTheMainLineIn(context: JobLaunchContext, job: Readonly<Job>): boolean {
+  const record = LineMerge.lineMergeRecordOf(context, job);
+  if (record === null) return false;
+  if (StoredFileUnreadable.isUnreadableFile(record)) return true;
+  const settlement = MergeIntoTree.mergeSettlementOf(context.workspace.trackerDirectory, join(WorktreeJobs.jobFolderOf(context.workspace, job), JOB_FILES.lineMergeSettlement));
+  return settlement === null || StoredFileUnreadable.isUnreadableFile(settlement) || settlement.verdict !== 'merged' || settlement.mergeCommit !== record.startTip;
+}
+
 /** The job ran an install of its own: a first step launched, or the job merged the main line in first, after which the worktree prepares again. */
 function jobInstallsItsOwn(context: JobLaunchContext, job: Readonly<Job>, prepare: readonly PipelineStep[]): boolean {
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
   const firstStepLaunched = prepare.length > 0 && context.boardChildren.newestInstanceIn(join(jobFolder, JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, 0))) !== null;
-  return firstStepLaunched || LineMerge.lineMergeOf(context, job).verdict !== 'not-started'
-    || !worktreeIsPreparedFor(WorktreeJobs.worktreeOf(context.workspace, job), prepare);
+  return firstStepLaunched || lineMergeBroughtTheMainLineIn(context, job) || !worktreeIsPreparedFor(WorktreeJobs.worktreeOf(context.workspace, job), prepare);
 }
 
 /**

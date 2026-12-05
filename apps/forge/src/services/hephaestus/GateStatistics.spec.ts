@@ -109,6 +109,25 @@ describe('after runs', () => {
   });
 });
 
+describe('a profile run', () => {
+  test('logs a step run that is its benchmark, never a run of the pipeline', () => {
+    const profiled: LogRecord = {
+      kind:         'gate-profiled',
+      at:           AT,
+      profileRunId: 'P1',
+      fields:       {
+        gateName: 'tests', phase: 'build', state: 'passed', elapsedMilliseconds: 4000
+      }
+    };
+
+    expect(statisticsOfTests([profiled, gateRan('tests', 4000)], [profileRun('P1', 'gate-1', 'passed', 4000)])).toEqual({
+      gateId: 'gate-1', source: 'benchmark', typicalMilliseconds: 4000, redCount: 0, runsCounted: 0
+    });
+    const laterRun = { ...gateRan('tests', 2000), at: '2026-12-05T10:05:00+01:00' };
+    expect(statisticsOfTests([profiled, gateRan('tests', 4000), laterRun])).toMatchObject({ source: 'runs', typicalMilliseconds: 2000, runsCounted: 1 });
+  });
+});
+
 describe('a gate\'s id', () => {
   test('finds the benchmark of a renamed gate', () => {
     const renamed: PipelineDefinition = { ...DEFINITION, gates: DEFINITION.gates.map((gate) => (gate.gateId === 'gate-1' ? { ...gate, name: 'unit-tests' } : gate)) };

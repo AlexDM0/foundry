@@ -2476,7 +2476,8 @@ here: the package, the question, the options, the reading built, and why.
   before, which keeps every recorded flow as it was.
 - **Which gate runs prepare first (6.H).** Options: every gate run, as before; only those after a merge. Built: a job's
   own gate run (the build's, the review's) runs no prepare step; the review's catch-up run and every bring-up run
-  prepare first; a track build's line merge makes its install run again. Why: [108], [163] (D12); a bring-up's agent
+  prepare first; a track build's line merge makes its install run again, unless the branch already held the main tip
+  and the merge merged nothing. Why: [108], [163] (D12); a bring-up's agent
   merges the main line in each round it is resumed for, so each of its runs follows a merge.
 - **The profile's key with the setup's draft (6.H).** Options: read the gate from the board's one draft; keep the setup's
   draft and give its gate the id its Apply would give it. Built: the second
@@ -2488,7 +2489,8 @@ here: the package, the question, the options, the reading built, and why.
   and 1A section 8 drops the setup id from the run.
 - **The statistics' runs (6.H).** Options: every gate step run; only judged runs. Built: the `pipeline-step-ran` records
   of gates that ended `passed` or `failed`, the newest 30 per gate, across phases; the typical time is their median; a
-  run past the stop counts for nothing. The gate is found by the name the run executed it under, mapped to its id through
+  run past the stop counts for nothing, and the step run a profile run logs in the hold that ends it is its benchmark, not
+  a run. The gate is found by the name the run executed it under, mapped to its id through
   the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
   of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
   [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).

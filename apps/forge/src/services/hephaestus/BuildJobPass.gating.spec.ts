@@ -20,6 +20,7 @@ import {
 
 import type { GateRunManifest }                         from '../../adapters/gate-manifest/GateRunManifestIngestion.ts';
 import { createJobStartWriter }                         from '../../adapters/job-start/JobStartWriter.ts';
+import { createMergeSettlementWriter }                  from '../../adapters/merge-settlement/MergeSettlementWriter.ts';
 import { createMergeSidesWriter }                       from '../../adapters/merge-sides/MergeSidesWriter.ts';
 import type { ChildEnd }                                from '../../domain/talos/ChildRecord.ts';
 import type { InterruptionCause, Job }                  from '../../domain/tracker-model/@types/Job.ts';
@@ -244,6 +245,18 @@ describe('a worktree\'s install', () => {
     createMergeSidesWriter(join(laterJobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
 
     expect(laterJobSetupOf(scene)).toBe('installing');
+  });
+
+  test('runs none again in a job whose line merge found the main tip already held, so merged nothing', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    installOfJ2Passed(scene);
+    const laterJobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J3');
+    mkdirSync(laterJobFolder, { recursive: true });
+    createMergeSidesWriter(join(laterJobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(laterJobFolder, 'line-merge-settlement.json')).write({ verdict: 'merged', mergeCommit: START_COMMIT });
+
+    expect(laterJobSetupOf(scene)).toBe('installed');
   });
 
   test('is never kept for a folder that is no linked worktree, or after an install that did not pass', () => {
