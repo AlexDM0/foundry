@@ -17,6 +17,7 @@ import type { PipelineVersionsReading }                                         
 import type { Ticket }                                                           from '../../domain/tracker-model/@types/Ticket.ts';
 import type { ArtifactReading, TicketRecordFileName }                            from '../../domain/tracker-model/@types/TicketArtifact.ts';
 import type { ArtifactVersionEntry }                                             from '../../domain/tracker-model/@types/TicketRecord.ts';
+import { fileTakesAnEditSession }                                                from '../../domain/tracker-model/ArtifactSessions.ts';
 import type { Board }                                                            from '../../domain/tracker-model/Board.ts';
 import { DEFAULT_TICKET_ARTIFACT_STORAGE_ID }                                    from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { ArtifactStepUtil, type FlowPosition, type TicketPipelineView }          from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
@@ -31,9 +32,6 @@ import { readingBoardWithTicketsOf }                                            
 
 /** A version as the record names it: the hex SHA-256 of the bytes. */
 const ARTIFACT_VERSION_PATTERN = /^[0-9a-f]{64}$/u;
-
-/** The files an edit session takes; a Delivers entry with a wildcard names no file yet. */
-const MARKDOWN_FILE_PATTERN = /\.md$/iu;
 
 const WILDCARD = '*';
 
@@ -85,7 +83,7 @@ async function entryFactsOf(
   board: Board, ticketArtifacts: TicketArtifacts, ticketId: string, entry: Readonly<TicketArtifactListingEntry>,
 ): Promise<TicketArtifactListingEntryFacts> {
   const named = !entry.fileName.includes(WILDCARD);
-  const takesASession = named && !entry.keptByForge && MARKDOWN_FILE_PATTERN.test(entry.fileName);
+  const takesASession = named && !entry.keptByForge && fileTakesAnEditSession(entry.fileName);
   const hooksUndeliveredFile = entry.standing === 'not-delivered-yet' && entry.deliveringRowId !== null && ArtifactStepUtil.rowIsAHook(entry.deliveringRowId);
   const boardJudgesIt = named && entry.stepStanding !== null && !hooksUndeliveredFile;
   return {

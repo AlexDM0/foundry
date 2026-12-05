@@ -581,10 +581,13 @@ function verifyTurnEnds(
     const document = DocumentAgentJobUtil.documentOf(job);
     const named    = document ?? fileNameOfJob(board, job) ?? '';
     const checks   = [verdict.check];
-    // Only a spec's or a plan's agent has its requests held to its turn end; any other file's agent has none waiting here.
-    if (document !== null) replies.push(...HatchInbox.refuseRequests(change, repositoryRoot, requests, {
-      reason: 'document-snapshot-touched', ticketId, document, jobId: job.id, checks
-    }));
+    replies.push(...HatchInbox.refuseRequests(change, repositoryRoot, requests, document === null
+      ? {
+        reason: 'file-snapshot-touched', ticketId, fileName: named, jobId: job.id, checks
+      }
+      : {
+        reason: 'document-snapshot-touched', ticketId, document, jobId: job.id, checks
+      }));
     board.recordDocumentSnapshotTouched(ticketId, { document: named, jobId: job.id, checks }, at);
     if (!board.incidents().some((incident) => incident.kind === SNAPSHOT_TOUCHED_INCIDENT && incident.jobId === job.id)) {
       board.openIncident({

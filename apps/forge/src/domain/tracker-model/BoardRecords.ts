@@ -22,23 +22,28 @@ import type { PipelineSetupReading }                                            
 import type { Task, TaskStatus }                                                      from './@types/Task.ts';
 import type { Ticket, TicketStatus }                                                  from './@types/Ticket.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactVersion, QueuedArtifactWrites } from './@types/TicketArtifact.ts';
-import type { TicketRecord, TicketRecordEntry, TicketRecordReading }                  from './@types/TicketRecord.ts';
-import type { TicketLine }                                                            from './@types/Track.ts';
-import type { TrackerProgress }                                                       from './@types/TrackerProgress.ts';
-import { BoardRefusal }                                                               from './BoardRefusal.ts';
-import type { Logger }                                                                from './Logger.ts';
-import { REQUEST_ID_FACT }                                                            from './constants/DecisionAndIncidentVocabulary.ts';
-import { SETTLED_TICKET_STATUSES }                                                    from './constants/Statuses.ts';
-import { AppliedPipelineUtil }                                                        from './utils/AppliedPipelineUtil.ts';
-import { ArtifactStepUtil }                                                           from './utils/ArtifactStepUtil.ts';
-import { EditedDocumentUtil }                                                         from './utils/EditedDocumentUtil.ts';
-import { PipelineDefinitionUtil }                                                     from './utils/PipelineDefinitionUtil.ts';
-import type { TaskFiling }                                                            from './utils/TaskRecordUtil.ts';
-import { TaskRecordUtil }                                                             from './utils/TaskRecordUtil.ts';
-import { TicketChartUtil }                                                            from './utils/TicketChartUtil.ts';
-import type { DependencyStanding }                                                    from './utils/TicketDependencyUtil.ts';
-import { TicketIdUtil }                                                               from './utils/TicketIdUtil.ts';
-import { TicketLineUtil }                                                             from './utils/TicketLineUtil.ts';
+import {
+  TICKET_RECORD_FORMAT_VERSION,
+  type TicketRecord,
+  type TicketRecordEntry,
+  type TicketRecordReading
+} from './@types/TicketRecord.ts';
+import type { TicketLine }         from './@types/Track.ts';
+import type { TrackerProgress }    from './@types/TrackerProgress.ts';
+import { BoardRefusal }            from './BoardRefusal.ts';
+import type { Logger }             from './Logger.ts';
+import { REQUEST_ID_FACT }         from './constants/DecisionAndIncidentVocabulary.ts';
+import { SETTLED_TICKET_STATUSES } from './constants/Statuses.ts';
+import { AppliedPipelineUtil }     from './utils/AppliedPipelineUtil.ts';
+import { ArtifactStepUtil }        from './utils/ArtifactStepUtil.ts';
+import { EditedDocumentUtil }      from './utils/EditedDocumentUtil.ts';
+import { PipelineDefinitionUtil }  from './utils/PipelineDefinitionUtil.ts';
+import type { TaskFiling }         from './utils/TaskRecordUtil.ts';
+import { TaskRecordUtil }          from './utils/TaskRecordUtil.ts';
+import { TicketChartUtil }         from './utils/TicketChartUtil.ts';
+import type { DependencyStanding } from './utils/TicketDependencyUtil.ts';
+import { TicketIdUtil }            from './utils/TicketIdUtil.ts';
+import { TicketLineUtil }          from './utils/TicketLineUtil.ts';
 
 export type QuestionRequestStanding =
   | { standing: 'answered' }
@@ -142,7 +147,7 @@ export class BoardRecords {
     const reading = this.ticketRecordReadings.get(ticketId);
     const queued  = this.queuedTicketWrites.get(ticketId);
     if (reading?.verdict === 'read') return { ...reading.record, entries: [...reading.record.entries, ...(queued?.entries ?? [])] };
-    if (queued?.startsRecord === true) return { ticketNumber: ticketId, formatVersion: 1, entries: [...queued.entries] };
+    if (queued?.startsRecord === true) return { ticketNumber: ticketId, formatVersion: TICKET_RECORD_FORMAT_VERSION, entries: [...queued.entries] };
     return null;
   }
 
@@ -279,7 +284,10 @@ export class BoardRecords {
     });
   }
 
-  /** Every version of each opened ticket's documents, and the current version of each open ticket's own document, for read records. */
+  /**
+   * Every version of each opened ticket's documents and of each other file its session record holds, so a file's agent edits on any of
+   * them, and the current version of each open ticket's own document, for read records.
+   */
   documentTextsToRead(): { ticketId: string; fileName: string; version: string }[] {
     const wanted: { ticketId: string; fileName: string; version: string }[] = [];
     const want = (ticketId: string, fileName: string, version: string): void => {
@@ -292,6 +300,9 @@ export class BoardRecords {
       if (current !== null) want(ticketId, current.fileName, current.version);
       for (const document of this.editedDocumentsOf(ticketId)?.documents ?? []) {
         for (const version of document.versions) want(ticketId, document.fileName, version.contentHash);
+      }
+      for (const fileName of Object.keys(this.artifactSessionRecordOf(ticketId)?.files ?? {})) {
+        for (const version of EditedDocumentUtil.versionsOfFile(reading.record, fileName)) want(ticketId, fileName, version.contentHash);
       }
     }
     return wanted;

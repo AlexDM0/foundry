@@ -90,6 +90,12 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'document-run-short-of-files': {
     reason: 'document-run-short-of-files', ticketId: '004', document: 'spec', jobId: 'J7', fileNames: ['diagram.html']
   },
+  'file-agent-not-live': {
+    reason: 'file-agent-not-live', ticketId: '004', fileName: 'report.md', jobId: 'J7'
+  },
+  'file-snapshot-touched': {
+    reason: 'file-snapshot-touched', ticketId: '004', fileName: 'report.md', jobId: 'J7', checks: ['V16']
+  },
   'abandon-without-reason':                          { reason: 'abandon-without-reason', ticketId: '004' },
   'tokens-without-a-row':                            { reason: 'tokens-without-a-row', ticketId: '004' },
   'rereview-outside-review':                         { reason: 'rereview-outside-review', ticketId: '004', status: 'reviewed' },
@@ -271,6 +277,9 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'job-is-document-agent':   {
     reason: 'job-is-document-agent', jobId: 'J9', ticketId: '004', document: 'spec'
   },
+  'job-is-file-agent': {
+    reason: 'job-is-file-agent', jobId: 'J9', ticketId: '004', fileName: 'report.md'
+  },
   'worktree-in-use':           { reason: 'worktree-in-use', ticketId: '004', jobIds: ['J3'] },
   'ticket-id-already-filed':   { reason: 'ticket-id-already-filed', ticketId: '004' },
   'gate-without-phase':        { reason: 'gate-without-phase', gateName: 'verify' },
@@ -444,6 +453,9 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   },
   'document-agent-not-live': {
     kind: 'document-agent-not-live', ticketId: '004', document: 'spec', jobId: 'J7'
+  },
+  'file-agent-not-live': {
+    kind: 'file-agent-not-live', ticketId: '004', fileName: 'report.md', jobId: 'J7'
   },
   'chart-range-bound-unreadable':   { kind: 'chart-range-bound-unreadable', bound: 'from', written: 'soon' },
   'chart-range-backwards':          { kind: 'chart-range-backwards', from: 'now', to: '-2h' },

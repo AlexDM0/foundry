@@ -7,6 +7,7 @@ import type { CodeApprovalStage, CodeApprovalStanding } from './@types/CodeAppro
 import type { Job }                                     from './@types/Job.ts';
 import type { Ticket, TicketPriority }                  from './@types/Ticket.ts';
 import type { BoardRecords }                            from './BoardRecords.ts';
+import { APPROVE_THE_CODE_STEP_KEY }                    from './CodeApprovals.ts';
 import type { Jobs }                                    from './Jobs.ts';
 import type { TicketMoves }                             from './TicketMoves.ts';
 import type { JobStopHoldMode }                         from './constants/JobStopHolds.ts';
@@ -41,6 +42,23 @@ const STAGES_OF_CODE_APPROVAL_OFFER: Readonly<Record<CodeApprovalOfferKind, read
   'code-bring-up':         ['choosing', 'bring-up-stalled'],
   'code-bring-up-abandon': ['bring-up-stalled'],
 });
+
+/** A move by hand past Approve the code is taken while User chooses, reviews or faces a stalled bring-up, never while a bring-up runs. */
+const STAGES_TAKING_A_MOVE_BY_HAND: readonly CodeApprovalStage[] = ['choosing', 'in-review', 'bring-up-stalled'];
+
+/**
+ * Whether the Board takes User's move by hand past the approval a ticket waits at: a hook done by User, ticket review and the approval of a
+ * spec or a plan always, Approve the code at the stages that take it.
+ */
+export function approvalMovePastIsOffered(approvalRowId: string, codeStage: CodeApprovalStage | null): boolean {
+  if (approvalRowId !== APPROVE_THE_CODE_STEP_KEY) return true;
+  return codeStage !== null && STAGES_TAKING_A_MOVE_BY_HAND.includes(codeStage);
+}
+
+/** A move by hand the Board takes on a ticket now: past the approval it waits at, or one of the moves at a hook of its wait. */
+export type TicketMoveByHandOffer =
+  | { move: 'move-past-approval'; approval: string }
+  | { move: 'run-hook-again' | 'move-past-hook' | 'accept-red'; hookId: string };
 
 export interface TicketOffers {
   kinds:           TicketOfferKind[];
@@ -89,10 +107,10 @@ export class MoveOffers {
     return CODE_APPROVAL_OFFER_KINDS.filter((kind) => STAGES_OF_CODE_APPROVAL_OFFER[kind].includes(standing.stage));
   }
 
-  /** A document agent is offered none: it takes its messages and its stop through its document. */
+  /** The agent of any file of a ticket is offered none: it takes its messages and its stop through its file's session. */
   jobOffersOf(jobId: string): JobOffers {
     const job = this.jobRules.requireJob(jobId);
-    if (DocumentAgentJobUtil.documentOf(job) !== null) return { stopModes: [], takesFresh: false, takesMessage: false };
+    if (DocumentAgentJobUtil.isDocumentAgent(job)) return { stopModes: [], takesFresh: false, takesMessage: false };
     return {
       stopModes:    [...STOP_MODES_OF_A_LIVE_JOB],
       takesFresh:   JobControlRuleUtil.freshAgentIsOpenTo(job),

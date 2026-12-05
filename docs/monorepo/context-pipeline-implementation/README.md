@@ -817,7 +817,16 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   `agent-questions.md` (the route by file name, "Sign off <file>") made true; the design README's row. Lines to 9.C (rules 7 and 10
   checked true), 9.D and `lines/9-F-unowned.md`; readings in `run-readings.md`, "9.F".
 - 9.G Gaia: the old pipeline view and its documents removed: open.
-- 9.H Forge: the agents of any file, and the moves by hand: open.
+- 9.H Forge: the agents of any file, and the moves by hand: built on `claude/forge-context-pipeline-eb2941-9-H`, cut from C9. The
+  Ticket step's agent and the editing agent of a hook's file propose, ready and ask on their file (`Jobs.liveFileAgentOf`,
+  `ArtifactSessions.proposeOfAgent`), held to the turn's end, each applied edit a version stamped `edit-session` that pins a hook's file,
+  the answer the file's next message, no job-level stop or message (`job-is-file-agent`); the texts of every session file's versions
+  held. A move by hand past Approve the spec or the plan is an `approval-moved-past` entry of `meta.json` (format 2, its frozen problems
+  retaken), offered by `MoveOffers.approvalMovePastIsOffered`; the view's standings required; `ticket show` prints the moves by hand
+  offered; a bring-up stopped with no session ends `bring-up-abandoned` (`stopped-by-user`), unheld; the markdown predicate once
+  (`fileTakesAnEditSession`); `ArtifactSession.ts`'s docblock; `refusals.md` with the new refusals, `delivery-still-read`, format 9 and
+  every family counted by its table. Readings in [`run-readings.md`](run-readings.md), "9.H"; lines in `lines/9-H-to-9-E.md`,
+  `9-H-to-9-N.md`, `9-H-to-9-A.md` and `9-H-unowned.md`.
 - 9.I Forge: board documents, instructions and their copies: built. A commit no version made names its author and time
   (`src/lib/git/CommitAuthorship.ts`, `BoardDocumentVersions.applierOf`); `instruction-file-changed` gone; `instructions-missing`
   worded by its three causes; `InstructionsReadWriter.ts`'s docblock names the full SHA-256; a refused hook edit's

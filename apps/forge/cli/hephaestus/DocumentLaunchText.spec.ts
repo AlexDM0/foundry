@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Job }                from '../../src/domain/tracker-model/@types/Job.ts';
 import type { JobLaunchFacts }     from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import type { DocumentAgentFacts } from '../../src/services/hephaestus/DocumentAgentSessions.ts';
+import { PRODUCT_NAMES }           from '../../src/shared/constants/ProductNames.ts';
 import { documentLaunchTextOf }    from './DocumentLaunchText.ts';
 
 const TICKET_TEXT = '# Basket total\n\nAlex Example sees the total.\n';
@@ -46,15 +47,16 @@ function fileAgentFacts(fileName: string, text: string | null): DocumentAgentFac
 }
 
 describe('the launch of the agent of a file that is no spec or plan', () => {
-  test('the Ticket step\'s agent gets its document as written and a first message with ticket.md numbered by line', () => {
+  test('the Ticket step\'s agent gets its document as written, a first message with ticket.md numbered by line, and its moves on its file', () => {
     const text = documentLaunchTextOf(jobOf('ticket-writer'), factsWith('# Example ticket writer\n', fileAgentFacts('ticket.md', TICKET_TEXT)));
 
     expect(text?.roleBrief).toBe('# Example ticket writer\n');
     expect(text?.firstMessage).toContain('You are job J4, the agent of the file `ticket.md` of ticket #012.');
     expect(text?.firstMessage).toContain('Version 2, with line numbers:\n\n1| # Basket total');
     expect(text?.firstMessage).toContain('### constitution.md');
-    expect(text?.firstMessage).not.toContain('document propose');
-    expect(text?.firstMessage).toContain('Your instructions can tell you to write, edit or deliver the file. In this session, do not do this.');
+    expect(text?.firstMessage).toContain(`Send each edit with \`${PRODUCT_NAMES.PROGRAM} document propose\``);
+    expect(text?.firstMessage).toContain(`Ask with \`${PRODUCT_NAMES.PROGRAM} document ask\``);
+    expect(text?.firstMessage).not.toContain('artifact hand-over');
   });
 
   test('the editing agent of a hook\'s file is told its role in one line, and that the board holds no text of its file', () => {

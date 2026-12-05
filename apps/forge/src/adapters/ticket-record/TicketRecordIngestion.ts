@@ -162,6 +162,9 @@ const entry = variantOf('entry', {
     returnedBy: nullOr(returnedWorkSource),
     at:         text,
   },
+  'approval-moved-past': {
+    entry: wordOf(['approval-moved-past']), approvalRowId: text, fileName: text, version, reason: text, userId: wordOf(USER_IDS), at: text,
+  },
 });
 
 /** A move by hand names the commit it ended on, so it records an end only. */

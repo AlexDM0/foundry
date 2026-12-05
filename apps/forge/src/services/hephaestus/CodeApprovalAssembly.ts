@@ -1,7 +1,6 @@
 /**
  * What the board document says of a ticket at Approve the code: its standing from the Board, the records of its review from the log, its
- * green run from its row and what git tells of its branch, gathered as facts for the board document's mapper. Also whether User may move a
- * ticket by hand past the approval it waits at, as the Board's move takes it.
+ * green run from its row and what git tells of its branch, gathered as facts for the board document's mapper.
  */
 import type {
   BringUpGatesOf,
@@ -9,33 +8,18 @@ import type {
   CodeApprovalGitReads,
   CodeApprovalOffer
 } from '../../adapters/@types/CodeApprovalParts.ts';
-import type { CodeApprovalStage, CodeApprovalStanding, CodeBranchReading } from '../../domain/tracker-model/@types/CodeApproval.ts';
-import type { LogRecord }                                                  from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Task }                                                       from '../../domain/tracker-model/@types/Task.ts';
-import type { Board }                                                      from '../../domain/tracker-model/Board.ts';
-import { APPROVE_THE_CODE_STEP_KEY }                                       from '../../domain/tracker-model/CodeApprovals.ts';
-import { FILE_NAME_OF_KEPT_BY_FORGE_FILE }                                 from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { ArtifactStepUtil }                                                from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import type { CodeApprovalStanding, CodeBranchReading } from '../../domain/tracker-model/@types/CodeApproval.ts';
+import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Task }                                    from '../../domain/tracker-model/@types/Task.ts';
+import type { Board }                                   from '../../domain/tracker-model/Board.ts';
+import { APPROVE_THE_CODE_STEP_KEY }                    from '../../domain/tracker-model/CodeApprovals.ts';
+import { approvalMovePastIsOffered }                    from '../../domain/tracker-model/MoveOffers.ts';
+import { FILE_NAME_OF_KEPT_BY_FORGE_FILE }              from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 
 export type CodeApprovalBoard = Pick<Board, 'ticketIsAtApproveTheCode' | 'codeApprovalStandingOf' | 'codeApprovalOffersOf'>;
 
 /** Where git is not read for the board, the branch reads as unknown. */
 const UNREAD_BRANCH: CodeBranchReading = { branchCommit: null, commitsBehind: null };
-
-/** A move by hand past Approve the code is taken while User chooses, reviews or faces a stalled bring-up, never while a bring-up runs. */
-const STAGES_TAKING_A_MOVE_BY_HAND: readonly CodeApprovalStage[] = ['choosing', 'in-review', 'bring-up-stalled'];
-
-/** The one approval passed by hand without its sign-off besides a hook done by User and Approve the code: ticket review. */
-const TICKET_REVIEW_STEP_KEY = 'approve-the-ticket';
-
-/**
- * Whether the Board takes User's move by hand past the approval the ticket waits at: a hook done by User, ticket review, and Approve the code
- * at the stages that take it; never the approval of a spec or a plan, which is passed only by its sign-off.
- */
-function movePastIsOffered(approvalRowId: string, codeStage: CodeApprovalStage | null): boolean {
-  if (ArtifactStepUtil.rowIsAHook(approvalRowId) || approvalRowId === TICKET_REVIEW_STEP_KEY) return true;
-  return approvalRowId === APPROVE_THE_CODE_STEP_KEY && codeStage !== null && STAGES_TAKING_A_MOVE_BY_HAND.includes(codeStage);
-}
 
 function notesFileNameOf(review: number): string {
   return FILE_NAME_OF_KEPT_BY_FORGE_FILE['code-approval-notes'].replace('*', String(review));
@@ -96,7 +80,7 @@ function codeApprovalFactsOf(
   const abandoned = reviewRecordOf(records, 'code-bring-up-abandoned', standing.review);
   const offers: CodeApprovalOffer[] = [
     ...board.codeApprovalOffersOf(standing),
-    ...(movePastIsOffered(APPROVE_THE_CODE_STEP_KEY, standing.stage) ? ['ticket-approval-move-past' as const] : []),
+    ...(approvalMovePastIsOffered(APPROVE_THE_CODE_STEP_KEY, standing.stage) ? ['ticket-approval-move-past' as const] : []),
   ];
   return {
     standing,
@@ -121,5 +105,5 @@ function codeApprovalFactsOf(
 
 export const CodeApprovalAssembly = Object.freeze({
   codeApprovalFactsOf,
-  movePastIsOffered,
+  movePastIsOffered: approvalMovePastIsOffered,
 });
