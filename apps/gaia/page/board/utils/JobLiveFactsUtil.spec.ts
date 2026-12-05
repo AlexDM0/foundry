@@ -8,8 +8,8 @@ import { JobLiveFactsUtil } from './JobLiveFactsUtil.ts';
 
 describe('JobLiveFactsUtil.callsAgainstBudgetOf', () => {
   test('calls read against the budget, or alone when the job has none', () => {
-    expect(JobLiveFactsUtil.callsAgainstBudgetOf({ live: { calls: 12, callBudget: 150 } })).toBe('12 / 150');
-    expect(JobLiveFactsUtil.callsAgainstBudgetOf({ live: { calls: 12, callBudget: null } })).toBe('12');
+    expect(JobLiveFactsUtil.callsAgainstBudgetOf({ live: { calls: 12, boundTurns: 150 } })).toBe('12 / 150');
+    expect(JobLiveFactsUtil.callsAgainstBudgetOf({ live: { calls: 12, boundTurns: null } })).toBe('12');
   });
 });
 

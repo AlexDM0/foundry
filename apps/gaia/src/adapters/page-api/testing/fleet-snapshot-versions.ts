@@ -58,7 +58,7 @@ const WIKI_J21: AgentRow = {
   attempt:             1,
   startedAt:           '2026-11-12T13:01:40.000Z',
   calls:               17,
-  callBudget:          120,
+  boundTurns:          120,
   toolCalls:           36,
   lastToolCall:        'Bash forge ask',
   runningSubagents:    0,

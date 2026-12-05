@@ -18,8 +18,8 @@ const STATE_PATH_OF_DOCUMENT_FIELD: Readonly<Record<string, readonly string[]>> 
   limits:      ['page', 'payload', 'limits'],
 };
 
-/** Filtered by the mapper, so its positions differ from the state's: its own spec holds it. The contract names the setup's pipeline step `design`. */
-const FIELDS_COMPARED_ELSEWHERE: ReadonlySet<string> = new Set(['pipelineHistory', 'notices']);
+/** Filtered by the mapper, so its positions differ from the state's: its own spec holds it. */
+const FIELDS_COMPARED_ELSEWHERE: ReadonlySet<string> = new Set(['notices']);
 
 interface FieldComparison {
   path:          string;
@@ -74,8 +74,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
       .filter(([field]) => !FIELDS_COMPARED_ELSEWHERE.has(field))
       .flatMap(([field, value]) => sharedLeavesOf({ [field]: value }, state, [], []));
     expect(comparisons.length).toBeGreaterThan(200);
-    const differing = comparisons.filter((comparison) => !Bun.deepEquals(comparison.documentValue, comparison.stateValue))
-      .filter((comparison) => !(comparison.documentValue === 'design' && comparison.stateValue === 'pipeline'));
+    const differing = comparisons.filter((comparison) => !Bun.deepEquals(comparison.documentValue, comparison.stateValue));
     expect(differing).toEqual([]);
   });
 
@@ -84,12 +83,12 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(document.jobs.map((job) => [job.id, job.interruption, job.live.tokens])).toEqual([['J1', 'network-outage', 48_000]]);
     expect(document.decisions.map((decision) => decision.questions[0]?.options.map((option) => option.recommended))).toEqual([[true, false]]);
     expect(document.incidents.map((incident) => incident.facts)).toEqual([{ reason: 'The registry is down.' }]);
-    expect(document.pipelineSetup?.record.draft?.gates.map((gate) => gate.name)).toEqual(['Example lint', 'Example tests']);
-    expect(document.pipeline.readingVerdict).toBe('readable');
+    expect(document.pipelineSetup?.record.setupId).toBe('S1');
+    expect(document.pipelineRecord.appliedVersion.readingVerdict).toBe('readable');
   });
 
-  test('fills the stored pipeline from the applied version and carries that version with where the draft stands', () => {
-    expect(document.pipeline).toMatchObject({ readingVerdict: 'readable', application: { appliedRevision: 2, constitutionCommit: null } });
+  test('carries the applied version with where the draft stands, and the board settings beside it', () => {
+    expect(document.boardSettings).toEqual({ billing: null, assistantIsOn: false });
     expect(document.pipelineRecord).toEqual({
       appliedVersion: { readingVerdict: 'readable', version: PipelineRecordMappingUtil.versionOf(BOARD_STATE_FIXTURE_APPLIED_VERSION) },
       draft:          {
@@ -105,6 +104,9 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
           gateId, source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
         })),
       },
+      prepareStepStatistics: BOARD_STATE_FIXTURE_APPLIED_VERSION.definition.prepareSteps.map(({ prepareStepId }) => ({
+        prepareStepId, source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0
+      })),
       prepareStepsRun: 'once-per-worktree-and-after-each-merge-of-the-main-line',
     });
     expect(document.pipelineRecord.appliedVersion).toMatchObject({ version: { application: 'rollback', appliedThrough: 'api', rolledBackTo: 1 } });
@@ -115,9 +117,8 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(document.concurrency).toEqual(state.page.payload.concurrency);
   });
 
-  test('carries the notices that name a kind, with their facts, and the pipeline records the contract declares', () => {
+  test('carries the notices that name a kind, with their facts', () => {
     expect(document.notices).toEqual([{ kind: 'attribution-found', facts: { ticketId: '002' }, sentence: 'ticket #002 carries an AI attribution' }]);
-    expect(document.pipelineHistory.map((entry) => entry.kind)).toEqual(['pipeline-setup-opened', 'pipeline-gate-added']);
   });
 
   test('leaves out the model\'s fields no reader names', () => {

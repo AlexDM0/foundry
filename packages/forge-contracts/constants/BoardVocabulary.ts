@@ -53,7 +53,6 @@ export const JOB_STATES = [
   'awaiting-answer',
   'in-customs',
   'gating',
-  'merging-main',
   'merging',
   'landing',
   'stopping',
@@ -82,8 +81,9 @@ export type PipelineAgentRole = (typeof PIPELINE_AGENT_ROLES)[number];
 export const AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type AgentEffort = (typeof AGENT_EFFORTS)[number];
 
-/** The model tiers an agent runs on; the forge serves the choices in `pipelineChoices`. */
-export type AgentModel = 'haiku' | 'sonnet' | 'opus' | 'fable';
+/** The model tiers an agent runs on, in the order a step offers them. */
+export const AGENT_MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const;
+export type AgentModel = (typeof AGENT_MODELS)[number];
 
 /** How a ticket is written: `one-ticket` is the product owner's ticket body; `spec-then-plan` adds a spec and a plan, each with its agent. */
 export const TICKET_WRITING_ROUTES = ['one-ticket', 'spec-then-plan'] as const;

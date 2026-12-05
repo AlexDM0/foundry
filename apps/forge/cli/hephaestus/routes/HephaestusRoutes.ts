@@ -39,6 +39,7 @@ import { MonitorSnapshotAssembly, type MonitorHephaestusFacts }                f
 import type { MonitorStream }                                                  from '../../../src/services/hephaestus/MonitorStream.ts';
 import { TicketArtifactsAssembly }                                             from '../../../src/services/hephaestus/TicketArtifactsAssembly.ts';
 import { TicketCodeChangeAssembly }                                            from '../../../src/services/hephaestus/TicketCodeChangeAssembly.ts';
+import { TicketGatePipelines }                                                 from '../../../src/services/hephaestus/TicketGatePipelines.ts';
 import type { UnreadableBoardFiles }                                           from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
 import { mainLineOf }                                                          from '../../../src/services/lifecycle/MergeTargets.ts';
 import type { StoreReadFace }                                                  from '../../../src/services/store/BoardStore.ts';
@@ -46,6 +47,7 @@ import { readingBoardOfContents }                                              f
 import { PictureStore, type PictureStoring }                                   from '../../../src/services/tracker/PictureStore.ts';
 import { branchNamesOf }                                                       from '../../../src/shared/BranchNames.ts';
 import { OperationRefusal, type OperationRefusalDetail }                       from '../../../src/shared/OperationRefusal.ts';
+import { boardDocumentPathOf }                                                 from '../../../src/shared/constants/BoardDocuments.ts';
 import { ACCEPTED_PICTURE_MEDIA_TYPES, PICTURE_SIZE_LIMIT_BYTES }              from '../../../src/shared/constants/HephaestusLimits.ts';
 import { JOB_ID_PATTERN }                                                      from '../../constants/RecordIdPatterns.ts';
 import { readBoardState, type BoardStateSource }                               from './BoardStateReader.ts';
@@ -197,7 +199,7 @@ function readableVersionsOf(boardReads: StoreReadFace): readonly PipelineVersion
   return reading.verdict === 'readable' ? reading.versions : [];
 }
 
-/** A board document's versions, or its text at one of them; a segment that names no board document, or a commit of none of them, is 404. */
+/** A board document's versions, or its text at one of them; a segment that names no board document is 404, and a commit of none of them is worded. */
 function boardDocumentVersionsAnswerOf(boardReads: StoreReadFace, projectDirectory: string, request: Extract<PipelineRecordRequest, { boardDocument: string }>): RouteAnswer {
   const document: BoardDocument | null = BoardDocumentsMappingUtil.boardDocumentOfKey(request.boardDocument);
   if (document === null) return HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' });
@@ -207,7 +209,8 @@ function boardDocumentVersionsAnswerOf(boardReads: StoreReadFace, projectDirecto
     return HephaestusServer.routeAnswerOf('answered', BoardDocumentsMappingUtil.versionsReadingOf(served));
   }
   const version = BoardDocumentsMappingUtil.versionReadingOf(BoardDocumentsReading.versionOfDocument(reads, document, request.commit));
-  return version === null ? HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' }) : HephaestusServer.routeAnswerOf('answered', version);
+  if (version !== null) return HephaestusServer.routeAnswerOf('answered', version);
+  return boardRefusalAnswerOf({ reason: 'unknown-board-document-version', path: boardDocumentPathOf(document), commit: request.commit });
 }
 
 /**
@@ -269,7 +272,10 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
       });
       const bringUpGatesOf = (jobId: string): BringUpGateFacts | null => {
         const job = read.board.jobById(jobId);
-        return job === undefined ? null : BringUpGateReadings.bringUpGatesOf({ job, jobFolder: request.boardChildren.jobFolderOf(jobId), pipeline: read.board.appliedPipeline() });
+        if (job === undefined) return null;
+        // A bring-up's gates are its ticket's own version's, as its gate run reads them.
+        const pipeline = TicketGatePipelines.pipelineOfJobOnBoard(read.board, job);
+        return BringUpGateReadings.bringUpGatesOf({ job, jobFolder: request.boardChildren.jobFolderOf(jobId), pipeline });
       };
       return BoardDocumentAssembly.boardDocumentOf({
         ...read, now: context.now(), bringUpGatesOf, ...(codeApprovalGitReads === null ? {} : { codeApprovalGitReads })

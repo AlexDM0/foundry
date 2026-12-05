@@ -97,7 +97,7 @@ describe('the live job', () => {
     const reviewing = exampleDetailBoard({ tickets: [BUILDING], rows: [BUILDING_ROW, reviewRow], jobs: [exampleDetailJob('J9', '004', { kind: 'review', role: 'reviewer' })] });
     expect([overviewOf(reviewing, '004').now.heading, overviewOf(reviewing, '004').now.job?.since?.shortText]).toEqual(['Reviewing', '13:00']);
     const headingIn = (state: BoardJobState) => overviewOf(exampleDetailBoard({ tickets: [BUILDING], jobs: [exampleDetailJob('J4', '004', { state })] }), '004').now.heading;
-    expect((['in-customs', 'gating', 'merging-main', 'landing'] as const).map(headingIn)).toEqual(['In Customs', 'Gating', 'Merging main', 'Landing']);
+    expect((['in-customs', 'gating', 'landing'] as const).map(headingIn)).toEqual(['In Customs', 'Gating', 'Landing']);
   });
 
   test('the state card\'s Flint slot is cued that a build writes, a review reviews, and no job is idle', () => {
@@ -131,7 +131,7 @@ describe('the live job', () => {
     const { live } = exampleDetailJob('J4', '004');
     const job = exampleDetailJob('J4', '004', {
       live: {
-        ...live, calls: 12, callBudget: null, lastToolCall: { toolName: 'Bash', startedAt: null, running: true }
+        ...live, calls: 12, boundTurns: null, lastToolCall: { toolName: 'Bash', startedAt: null, running: true }
       }
     });
     const { now } = overviewOf(exampleDetailBoard({ tickets: [BUILDING], jobs: [job] }), '004');

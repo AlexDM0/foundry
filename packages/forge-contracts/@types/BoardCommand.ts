@@ -1,7 +1,6 @@
 /**
  * The board's commands a view may send to `POST /api/v3/commands` from forge 1.21, under `controlVersion` 3, beside the control contract's
- * kinds: each kind with the payload types the contract declares itself. A draft edit is typed, addressed by its target as the forge's
- * draft names it, never as a field string.
+ * kinds: each kind with the payload types the contract declares itself.
  */
 import type {
   BoardTrackKindDocument,
@@ -9,17 +8,11 @@ import type {
   CodeApprovalConfirm,
   GatePhase,
   ProposalMode,
-  TicketDocumentKind,
   TicketPriority
 } from '../constants/BoardVocabulary.ts';
 import type { CommentAnchorDocument }                              from './ArtifactSessionDocuments.ts';
 import type { PipelineAgentDocument, PipelineToolRequestDocument } from './BoardAgentDocuments.ts';
-import type {
-  ConstitutionSourcesDocument,
-  PipelineBillingDocument,
-  PipelineDraftEditDocument,
-  PipelineSetupStep
-} from './BoardPipelineDocuments.ts';
+import type { PipelineBillingDocument, PipelineSetupStep }         from './BoardPipelineDocuments.ts';
 import type { ForgeJobStopMode }                                   from './ForgeControlCommand.ts';
 import type { BoardDocumentDocument, DocumentAgentWritesDocument } from './PipelineRecordDocuments.ts';
 
@@ -48,10 +41,6 @@ export interface TicketSignOffDocument {
   readonly file:     string | null;
   readonly version?: string;
 }
-
-/** The user's approval of a ticket's spec or plan at a version, from forge 4.2; from forge 7.1 it signs off that document's file. */
-export type ForgeTicketDocumentCommand =
-  { readonly kind: 'ticket-document-approve'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly version: number };
 
 /**
  * From forge 7.0 the user's moves in the edit session of a ticket's markdown file, by the ticket and the file's name, each refused for a file
@@ -126,8 +115,6 @@ export type ForgeBoardCommand =
     readonly incidentId?: string;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: ForgeJobStopMode }
-  /** Refused `setup-mode-retired` from forge 7.7, as are `pipeline-update-start`, `pipeline-constitution-edit` and the setup draft's own kinds. */
-  | { readonly kind: 'pipeline-agent-advise' }
   /**
    * The forge's agent, kept only once its program runs; the open setup record follows it. From forge 4.1. `billing`, from forge 4.3, is
    * stored with it; without one, a stored billing the new vendor does not bill by is refused `billing-not-offered`.
@@ -138,21 +125,6 @@ export type ForgeBoardCommand =
   /** The board's switch for the Assistant; off also winds a live Assistant down at the end of its turn. */
   | { readonly kind: 'pipeline-assistant-set'; readonly on: boolean }
   | { readonly kind: 'pipeline-check'; readonly setupId: string }
-  | {
-    readonly kind:         'pipeline-constitution-edit';
-    readonly setupId:      string;
-    readonly revision:     number;
-    readonly markdown?:    string;
-    readonly draftedFrom?: ConstitutionSourcesDocument;
-  }
-  | { readonly kind: 'pipeline-draft-discard'; readonly setupId: string }
-  | {
-    readonly kind:          'pipeline-draft-edit';
-    readonly setupId:       string;
-    readonly draftRevision: number;
-    readonly edits:         readonly PipelineDraftEditDocument[];
-  }
-  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string }
   | { readonly kind: 'pipeline-setup-answer'; readonly setupId: string; readonly questionId: string; readonly answer: DecisionAnswerFormDocument }
   /** The record's agent, kept only once its program runs. From forge 4.1. */
   | { readonly kind: 'pipeline-setup-agent'; readonly setupId: string; readonly agent: PipelineAgentDocument }
@@ -183,7 +155,6 @@ export type ForgeBoardCommand =
   | { readonly kind: 'pipeline-document-agent-proposal'; readonly move: 'apply' | 'discard' }
   /** The stored pipeline's tools, a tool named alone found by forge; `null` follows the pipeline's programs again. From forge 4.1. */
   | { readonly kind: 'pipeline-tools-set'; readonly tools: readonly PipelineToolRequestDocument[] | null }
-  | { readonly kind: 'pipeline-update-start' }
   /** From forge 7.2, the user's move by hand past the approval the ticket waits at, Approve the code included, with why. */
   | { readonly kind: 'ticket-approval-move-past'; readonly ticketReference: string; readonly reason: string }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketReference: string; readonly branch?: string; readonly commit?: string }

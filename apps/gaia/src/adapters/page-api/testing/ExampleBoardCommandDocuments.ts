@@ -1,9 +1,8 @@
 /**
  * One valid body of every board command kind the page sends, keyed by kind so a kind the contract gains is a compile error here until it
- * has an example; the draft edit's body and the pipeline edit's body each carry every kind of typed edit. Test-only.
+ * has an example; the pipeline edit's body carries every kind of typed edit. Test-only.
  */
 import type { BoardCommandDocument, BoardCommandDocumentKind } from '../../../../page/@types/board/BoardCommandDocument.ts';
-import type { BoardDraftEditDocument }                         from '../../../../page/@types/board/BoardPipelineDocuments.ts';
 import type { BoardPipelineDraftEditDocument }                 from '../../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardCommentAnchorDocument }                     from '../../../../page/@types/board/TicketArtifactsDocuments.ts';
 import type { BoardCommand }                                   from '../../../shared/@types/board/BoardCommand.ts';
@@ -12,43 +11,6 @@ import { PAGE_CONTRACT_VERSIONS }                              from '../../../sh
 type ExampleBodies = { readonly [Kind in BoardCommandDocumentKind]: Extract<BoardCommandDocument, { readonly kind: Kind }> };
 
 const VERSION = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } as const;
-
-export const EXAMPLE_DRAFT_EDITS: readonly BoardDraftEditDocument[] = [
-  {
-    target: 'gate',
-    name:   'unit',
-    value:  {
-      name: 'unit', run: 'bun test', fix: 'bun run lint:fix', runsIn: '/apps/web', network: ['registry.example.com'], writes: []
-    },
-  },
-  { target: 'gate', name: 'retired', value: null },
-  { target: 'phase-order', phase: 'review', names: ['unit', 'lint'] },
-  { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install', runsIn: null } },
-  { target: 'prepare-order', names: ['install'] },
-  { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-  { target: 'constitution', constitutionPath: 'docs/constitution.md' },
-  {
-    target: 'role',
-    role:   'builder',
-    value:  { model: 'opus', effort: 'high', instructions: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'builder' }, { kind: 'file', path: 'docs/brief.md' }] },
-  },
-  { target: 'role', role: 'assistant', value: { model: null, effort: null, instructions: null } },
-  {
-    target: 'role',
-    role:   'reviewer',
-    value:  {
-      model: null, effort: null, instructions: null, documents: { spec: 'always', plan: 'if-person-approved' }
-    }
-  },
-  { target: 'role', role: 'specAgent', value: { model: 'sonnet', effort: 'medium', instructions: null } },
-  { target: 'airlock', value: { reReview: null } },
-  { target: 'tools', value: [{ name: 'bun', path: '/Users/example/.bun/bin/bun' }, { name: 'docker', path: null }] },
-  { target: 'tools', value: null },
-  { target: 'approval', approval: 'merge', value: true },
-  { target: 'approval', approval: 'plan', value: false },
-  { target: 'ticket-writing', value: 'spec-then-plan' },
-  { target: 'ticket-writing', value: null },
-];
 
 /** One edit of every kind of the pipeline's one draft, each with every key its kind carries. */
 export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocument[] = [
@@ -295,11 +257,7 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'decision-answer':      {
     ...VERSION, kind: 'decision-answer', decisionId: 'E2', answer: { form: 'letters', choices: ['b'], note: 'Keep the old basket too.' }
   },
-  'gate-profile-start': {
-    ...VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build'
-  },
-  'gate-profile-stop': { ...VERSION, kind: 'gate-profile-stop', profileRunId: 'P1' },
-  'intake-close':      {
+  'intake-close': {
     ...VERSION, kind: 'intake-close', jobId: null, proposedDraftSets: [['D1', 'D2'], []]
   },
   'intake-start': {
@@ -314,31 +272,12 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'job-stop': {
     ...VERSION, kind: 'job-stop', jobId: 'J1', mode: 'wind-down'
   },
-  'merge-accept':          { ...VERSION, kind: 'merge-accept', ticketId: '002' },
-  'merge-update':          { ...VERSION, kind: 'merge-update', ticketId: '002' },
-  'pipeline-agent-advise': { ...VERSION, kind: 'pipeline-agent-advise' },
-  'pipeline-apply':        {
+  'pipeline-apply': {
     ...VERSION, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 4, resumesBoard: true
   },
-  'pipeline-apply-cancel':      { ...VERSION, kind: 'pipeline-apply-cancel', setupId: 'S2' },
-  'pipeline-assistant-set':     { ...VERSION, kind: 'pipeline-assistant-set', on: true },
-  'pipeline-check':             { ...VERSION, kind: 'pipeline-check', setupId: 'S2' },
-  'pipeline-constitution-edit': {
-    ...VERSION,
-    kind:        'pipeline-constitution-edit',
-    setupId:     'S2',
-    revision:    1,
-    markdown:    '# Example constitution',
-    draftedFrom: { contributing: true, research: false, installedDefault: true },
-  },
-  'pipeline-draft-discard': { ...VERSION, kind: 'pipeline-draft-discard', setupId: 'S2' },
-  'pipeline-draft-edit':    {
-    ...VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 4, edits: EXAMPLE_DRAFT_EDITS
-  },
-  'pipeline-draft-undo': {
-    ...VERSION, kind: 'pipeline-draft-undo', setupId: 'S2', editId: 'X3'
-  },
-  'pipeline-setup-answer': {
+  'pipeline-apply-cancel':  { ...VERSION, kind: 'pipeline-apply-cancel', setupId: 'S2' },
+  'pipeline-assistant-set': { ...VERSION, kind: 'pipeline-assistant-set', on: true },
+  'pipeline-setup-answer':  {
     ...VERSION, kind: 'pipeline-setup-answer', setupId: 'S2', questionId: 'Q1', answer: { form: 'text', text: 'Bun, not Node.' }
   },
   'pipeline-setup-billing': {
@@ -372,7 +311,6 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'pipeline-document-agent-message':  { ...VERSION, kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' },
   'pipeline-document-agent-writes':   { ...VERSION, kind: 'pipeline-document-agent-writes', writes: 'auto-apply' },
   'pipeline-document-agent-proposal': { ...VERSION, kind: 'pipeline-document-agent-proposal', move: 'apply' },
-  'pipeline-update-start':            { ...VERSION, kind: 'pipeline-update-start' },
   'ticket-approval-move-past':        {
     ...VERSION, kind: 'ticket-approval-move-past', ticketId: '002', reason: 'Reviewed outside forge.'
   },
@@ -420,10 +358,7 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'track-kind-switch-cancel': { ...VERSION, kind: 'track-kind-switch-cancel', epicKey: 'example-track' },
   'track-merge-to-main':      { ...VERSION, kind: 'track-merge-to-main', epicKey: 'example-track' },
   'tracker-clear':            { ...VERSION, kind: 'tracker-clear', scope: 'tasks-and-log' },
-  'ticket-document-approve':  {
-    ...VERSION, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 5
-  },
-  'artifact-session-save': {
+  'artifact-session-save':    {
     ...VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
   },
   'artifact-session-comment': {
@@ -455,17 +390,8 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   },
 };
 
-/**
- * The model command each example body reads into: the same keys and values, without the page's version; the two kinds of views that
- * predate the approval of the code read as the commands that replaced them.
- */
+/** The model command each example body reads into: the same keys and values, without the page's version. */
 export function exampleBoardCommandOf(document: BoardCommandDocument): BoardCommand {
   const { boardCommandVersion: _version, ...command } = document;
-  if (command.kind === 'merge-accept') {
-    return {
-      kind: 'code-approve', ticketId: command.ticketId, notes: '', confirmed: []
-    };
-  }
-  if (command.kind === 'merge-update') return { kind: 'code-bring-up', ticketId: command.ticketId };
   return command;
 }

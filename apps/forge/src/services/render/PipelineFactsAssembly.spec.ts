@@ -1,19 +1,14 @@
 /**
- * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the stored pipeline, the setup facts, the flow
- * with its live occupants, models and efforts, gate cache marks and step run times; no case runs git.
+ * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the board settings, the setup facts with the
+ * Apply's refusal and the version it makes, the pipeline agent's defaults, gate cache marks and step run times; no case runs git.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Draft }               from '../../domain/tracker-model/@types/Draft.ts';
-import type { GatePhase }           from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { GateProfilesReading } from '../../domain/tracker-model/@types/GateProfile.ts';
-import type {
-  Airlock,
-  GateCacheReport,
-  GateRunCacheReports,
-  Job
-} from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord, LogRecordFieldsOf } from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Draft }                                     from '../../domain/tracker-model/@types/Draft.ts';
+import type { GatePhase }                                 from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { GateProfilesReading }                       from '../../domain/tracker-model/@types/GateProfile.ts';
+import type { GateCacheReport, GateRunCacheReports, Job } from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord, LogRecordFieldsOf }              from '../../domain/tracker-model/@types/LogRecord.ts';
 import {
   type BoardDocumentChange,
   PIPELINE_DEFINITION_FORMAT_VERSION,
@@ -21,24 +16,19 @@ import {
   type Pipeline,
   type PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { StoredPipelineRecords }                              from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import type { PipelineSetup, PipelineSetupReading, SetupQuestion } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Task }                                               from '../../domain/tracker-model/@types/Task.ts';
-import type { Ticket }                                             from '../../domain/tracker-model/@types/Ticket.ts';
-import { Board }                                                   from '../../domain/tracker-model/Board.ts';
-import { noStoredPipelineRecords }                                 from '../../domain/tracker-model/BoardRecords.ts';
-import { createLogger }                                            from '../../domain/tracker-model/Logger.ts';
-import { NO_IDENTIFIERS_ISSUED }                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { PipelineDefinitionOfPipelineUtil, type DefinitionBase }   from '../../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
-import { PipelineDefinitionUtil }                                  from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { boardDocumentPathOf }                                     from '../../shared/constants/BoardDocuments.ts';
-import { pipelineVersionFixture, taskFixture, ticketFixture }      from '../../testing/BoardFixtures.ts';
-import {
-  PIPELINE_HISTORY_RECORDS_SHOWN,
-  pipelineFactsOf,
-  type MainLineTexts,
-  type PipelineFactsInput
-} from './PipelineFactsAssembly.ts';
+import type { StoredPipelineRecords }                                   from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { PipelineSetup, SetupQuestion }                            from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Task }                                                    from '../../domain/tracker-model/@types/Task.ts';
+import type { Ticket }                                                  from '../../domain/tracker-model/@types/Ticket.ts';
+import { Board }                                                        from '../../domain/tracker-model/Board.ts';
+import { noStoredPipelineRecords }                                      from '../../domain/tracker-model/BoardRecords.ts';
+import { createLogger }                                                 from '../../domain/tracker-model/Logger.ts';
+import { NO_IDENTIFIERS_ISSUED }                                        from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { PipelineDefinitionOfPipelineUtil, type DefinitionBase }        from '../../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
+import { PipelineDefinitionUtil }                                       from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { boardDocumentPathOf }                                          from '../../shared/constants/BoardDocuments.ts';
+import { pipelineVersionFixture }                                       from '../../testing/BoardFixtures.ts';
+import { pipelineFactsOf, type MainLineTexts, type PipelineFactsInput } from './PipelineFactsAssembly.ts';
 
 const AT = '2026-11-12T10:00:00+01:00';
 
@@ -130,7 +120,7 @@ const NO_TEXTS: MainLineTexts = { textOf: () => null, mainConstitution: () => ({
 
 function setupRecordOf(changes: Partial<PipelineSetup> = {}): PipelineSetup {
   return {
-    formatVersion: 6,
+    formatVersion: 7,
     setupId:       'S1',
     stepStates:    {
       billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started'
@@ -174,8 +164,10 @@ interface ExampleBoard {
   tasks?:      Task[];
   drafts?:     Draft[];
   logRecords?: LogRecord[];
-  /** The one draft the board holds: a setup's, which the setup facts and the flow read. */
+  /** The one draft the board holds: a setup's, which the setup facts read. */
   setupDraft?: PipelineDraftRecord;
+  /** The open setup record the Board itself holds, which the Apply's refusal is judged against. */
+  setup?:      PipelineSetup;
 }
 
 function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoard = {}): PipelineFactsInput {
@@ -190,90 +182,44 @@ function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoar
     logger:           createLogger(() => undefined),
     storedLogRecords: logRecords,
     ...(example.setupDraft === undefined ? {} : { pipelineRecords: { ...noStoredPipelineRecords(), draftReading: { verdict: 'readable', draft: example.setupDraft } } }),
+    ...(example.setup === undefined ? {} : { pipelineSetup: { verdict: 'readable', setup: example.setup } }),
   });
   return {
     board,
     pipelineRecords:      recordsOfPipeline(FULL_PIPELINE),
-    pipelineFileText:     '{"version": 2}\n',
     pipelineSetupReading: { verdict: 'absent' },
     gateProfilesReading:  { verdict: 'absent' },
     logRecords,
     mainLine:             'main',
     mainLineTexts:        NO_TEXTS,
-    instructionPathOf:    (pipeline, entry) => {
-      if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? '.forge/briefs/defaults/constitution.md';
-      return entry.kind === 'default-brief' ? `.forge/briefs/defaults/${entry.role}.md` : entry.path;
-    },
-    defaultSettingsOf: () => ({ model: 'opus', effort: 'medium' }),
-    generatedAt:       new Date(AT),
+    defaultSettingsOf:    () => ({ model: 'opus', effort: 'medium' }),
     ...changes,
   };
 }
 
-function launchedRecordOf(job: Job, at: string): LogRecord {
-  return {
-    kind:   'job-launched',
-    at,
-    jobId:  job.id,
-    fields: {
-      kind: job.kind, role: job.role, ticketIds: job.ticketIds, attempt: job.attempt, target: job.target, parentJobId: job.parentJobId
-    },
-  };
-}
-
-describe('the stored pipeline', () => {
-  const applied = (constitutionCommit: string | null, at: string): LogRecord => ({
-    kind:    'pipeline-applied',
-    at,
-    setupId: 'S1',
-    fields:  {
-      revision: 3, resumesBoard: false, changedFields: [], newFields: [], removedFields: [], constitutionCommit
-    },
-  });
-  const APPLY_LOG = [applied(null, '2026-11-11T09:00:00+01:00'), applied('a'.repeat(40), '2026-11-11T10:00:00+01:00')];
-
-  test('a readable pipeline carries its content hash, its text, the applied version\'s number and the commit of the Apply that wrote it', () => {
+describe('the applied version and the board settings', () => {
+  test('a readable record carries its newest version, and readable board settings carry themselves', () => {
     const pipelineRecords = {
       ...noStoredPipelineRecords(),
-      versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 4, appliedAt: AT })] },
+      versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 4, appliedAt: AT })] },
+      boardSettingsReading: { verdict: 'readable', boardSettings: { formatVersion: 1, assistant: true } },
     } as const;
-    const facts = pipelineFactsOf(inputOf({ pipelineRecords }, { logRecords: APPLY_LOG }));
-    expect(facts.pipeline).toMatchObject({
-      readingVerdict: 'readable',
-      fileText:       '{"version": 2}\n',
-      application:    {
-        appliedRevision: 4, appliedAt: AT, appliedBy: 'user', constitutionCommit: 'a'.repeat(40)
-      },
-    });
+    const facts = pipelineFactsOf(inputOf({ pipelineRecords }));
     expect(facts.pipelineRecord).toEqual({ appliedVersion: { verdict: 'readable', version: pipelineRecords.versionsReading.versions[1] }, draft: { verdict: 'absent' } });
-    expect(facts.pipeline.readingVerdict === 'readable' && facts.pipeline.contentHash.length > 0).toBe(true);
+    expect(facts.boardSettings).toEqual({ formatVersion: 1, assistant: true });
   });
 
-  test('a version an Update or a rollback wrote names no constitution commit', () => {
-    for (const application of ['update-pipeline', 'rollback'] as const) {
-      const pipelineRecords = {
-        ...noStoredPipelineRecords(),
-        versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 2, application })] },
-      } as const;
-      const facts = pipelineFactsOf(inputOf({ pipelineRecords }, { logRecords: APPLY_LOG }));
-      expect(facts.pipeline).toMatchObject({ readingVerdict: 'readable', application: { appliedRevision: 2, constitutionCommit: null } });
-    }
-  });
-
-  test('no stored version is no pipeline; older or malformed versions or board settings carry the text and draw nothing', () => {
+  test('no stored version is absent; older versions are their verdict, and settings that cannot be read are none', () => {
     const recordsWith = (changes: Partial<StoredPipelineRecords>) => pipelineFactsOf(inputOf({ pipelineRecords: { ...noStoredPipelineRecords(), ...changes } }));
-    expect(recordsWith({}).pipeline).toEqual({ readingVerdict: 'absent' });
-    expect(recordsWith({}).pipelineFlow).toBeNull();
+    expect(recordsWith({}).pipelineRecord.appliedVersion).toEqual({ verdict: 'absent' });
     const older = recordsWith({ versionsReading: { verdict: 'older', location: '/example/versions/1.json' } });
-    expect(older.pipeline).toEqual({ readingVerdict: 'older', fileText: '{"version": 2}\n' });
     expect(older.pipelineRecord.appliedVersion).toEqual({ verdict: 'older' });
     const problem = { code: 'not-a-list', field: 'gates' } as const;
     const malformedSettings = recordsWith({
       versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture()] },
       boardSettingsReading: { verdict: 'malformed', location: '/example/board-settings.json', problem },
     });
-    expect(malformedSettings.pipeline).toEqual({ readingVerdict: 'malformed', problem, fileText: '{"version": 2}\n' });
-    expect(malformedSettings.pipelineFlow).toBeNull();
+    expect(malformedSettings.boardSettings).toBeNull();
   });
 });
 
@@ -331,12 +277,11 @@ describe('the setup facts', () => {
     expect(pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: record } })).pipelineSetup?.agentJobState).toBeNull();
   });
 
-  test('the constitution is the setup draft\'s, byte for byte, outlined by its ## lines and top-level - items, with no sources', () => {
+  test('the constitution is the setup draft\'s, byte for byte, outlined by its ## lines and top-level - items', () => {
     const setupDraft = setupDraftOf(MINIMAL_PIPELINE, { boardDocumentChanges: [constitutionChangeOf(CONSTITUTION_MARKDOWN)] });
     const setup = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf() } }, { setupDraft })).pipelineSetup;
     expect(setup?.constitutionMarkdown).toBe(CONSTITUTION_MARKDOWN);
     expect(setup?.constitutionOutline).toEqual({ sectionCount: 2, ruleCount: 3 });
-    expect(setup?.annotations).toEqual([]);
   });
 
   test('with no change of the constitution in the draft, the constitution is main\'s', () => {
@@ -419,186 +364,53 @@ describe('the setup facts', () => {
   });
 });
 
-describe('the flow', () => {
-  test('is a proposal in a setup, live with no record, and absent while a setup\'s draft cannot be read', () => {
-    const stageOf = (setup: PipelineSetup | null, setupDraft?: PipelineDraftRecord) => {
-      const pipelineSetupReading: PipelineSetupReading = setup === null ? { verdict: 'absent' } : { verdict: 'readable', setup };
-      return pipelineFactsOf(inputOf({ pipelineSetupReading }, setupDraft === undefined ? {} : { setupDraft })).pipelineFlow?.toolbarStage ?? null;
-    };
-    expect(stageOf(setupRecordOf(), setupDraftOf(MINIMAL_PIPELINE))).toBe('proposal');
-    expect(stageOf(null)).toBe('live');
-    expect(stageOf(setupRecordOf())).toBeNull();
-  });
+describe('the Apply\'s refusal and the version it makes', () => {
+  const BUILDER_COPY = { kind: 'instructions-copy', agentStep: 'builder' } as const;
+  const COPY_WRITTEN: BoardDocumentChange = { document: BUILDER_COPY, change: { kind: 'write', markdown: '# Builder\n' }, mainBlobWhenStarted: null };
+  const COPY_ON_MAIN_BLOB = 'd'.repeat(40);
 
-  test('lists each changed field against the stored pipeline with no edit to undo, and the constitution the setup\'s draft changes', () => {
-    const carefulReview = { ...FULL_PIPELINE, review: { name: 'careful review', reReview: { thresholdLines: 200 } } };
-    const setupDraft = setupDraftOf(carefulReview, { boardDocumentChanges: [constitutionChangeOf(CONSTITUTION_MARKDOWN)] });
-    const changeList = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf() } }, { setupDraft })).pipelineFlow?.changeList ?? [];
-    expect(changeList).toContainEqual({ field: 'review', changeKind: 'changed', editId: null });
-    expect(changeList).toContainEqual({ field: 'constitution', changeKind: 'changed', editId: null });
-    expect(changeList.every((change) => change.editId === null)).toBe(true);
-  });
-
-  test('marks a node with the questions on it, by node id or kind, and each gates node with the questions on its gates', () => {
-    const record = setupRecordOf({
-      questions: [
-        questionOf('Q1', { kind: 'node', reference: 'builder' }),
-        questionOf('Q2', { kind: 'gate', reference: 'test' }),
-        questionOf('Q3', { kind: 'node', reference: 'review' }),
-      ],
-    });
-    const nodes = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: record } }, { setupDraft: setupDraftOf(FULL_PIPELINE) })).pipelineFlow?.nodes ?? [];
-    const questionIdsOf = (nodeId: string) => nodes.find((node) => node.nodeId === nodeId)?.questionIds;
-    expect([questionIdsOf('builder'), questionIdsOf('review'), questionIdsOf('gates-build'), questionIdsOf('gates-merge'), questionIdsOf('merge-before-review')])
-      .toEqual([['Q1'], ['Q3'], ['Q2'], ['Q2'], []]);
-  });
-
-  test('names the tickets in flight, which take the new pipeline at their next gate run', () => {
-    const tickets = [
-      ticketFixture({ id: '001', status: 'committed' }),
-      ticketFixture({ id: '002', status: 'in-progress' }),
-      ticketFixture({ id: '003', status: 'in-review' }),
-      ticketFixture({ id: '004', status: 'delivered' }),
-    ];
-    expect(pipelineFactsOf(inputOf({}, { tickets })).pipelineFlow?.ticketIdsInFlight).toEqual(['002', '003']);
-  });
-});
-
-describe('the live occupants', () => {
-  const airlockOf = (phase: Airlock['phase']): Airlock => ({
-    target: 'main', targetTip: '2'.repeat(40), branchTip: '3'.repeat(40), phase
-  });
-
-  function nodeOfTicket(pipeline: Pipeline, jobs: Job[], ticketId: string): string | undefined {
-    const facts = pipelineFactsOf(inputOf({ pipelineRecords: recordsOfPipeline(pipeline) }, { jobs }));
-    return facts.pipelineFlow?.occupants.find((occupant) => occupant.occupantId === ticketId)?.nodeId;
+  function applyRefusalWith(mainConstitution: MainLineTexts['mainConstitution']): unknown {
+    const setup = setupRecordOf();
+    const setupDraft = setupDraftOf(MINIMAL_PIPELINE, { boardDocumentChanges: [COPY_WRITTEN] });
+    const input = inputOf({ pipelineSetupReading: { verdict: 'readable', setup }, mainLineTexts: { ...NO_TEXTS, mainConstitution } }, { setupDraft, setup });
+    return pipelineFactsOf(input).pipelineSetup?.applyRefusal;
   }
 
-  test('a build job stands on the builder, on the build gates while gating', () => {
-    expect(nodeOfTicket(FULL_PIPELINE, [jobFixture({ id: 'J1', ticketIds: ['001'] })], '001')).toBe('builder');
-    expect(nodeOfTicket(FULL_PIPELINE, [jobFixture({ id: 'J1', ticketIds: ['001'], state: 'gating' })], '001')).toBe('gates-build');
-    expect(nodeOfTicket(MINIMAL_PIPELINE, [jobFixture({ id: 'J1', ticketIds: ['001'], state: 'gating' })], '001')).toBe('builder');
-  });
-
-  test('a review job catching up with main sits on the merge before review, then on review, its gates and its re-review', () => {
-    const reviewJob = (changes: Partial<Job>): Job => jobFixture({
-      id: 'J2', kind: 'review', role: 'reviewer', ticketIds: ['002'], ...changes
+  test('judge every board document the draft changes, a copy main holds that the setup did not start from refusing board-document-on-main', () => {
+    const copyPath = boardDocumentPathOf(BUILDER_COPY);
+    const refusal = applyRefusalWith((constitutionPath) => (constitutionPath === copyPath
+      ? { verdict: 'read', constitution: { path: copyPath, markdown: '# Builder of our own\n', blob: COPY_ON_MAIN_BLOB } }
+      : { verdict: 'absent' }));
+    expect(refusal).toEqual({
+      kind:         'board-refusal',
+      boardRefusal: {
+        reason: 'board-document-on-main', setupId: 'S1', document: BUILDER_COPY, baseBlob: null, mainBlob: COPY_ON_MAIN_BLOB
+      },
     });
-    expect(nodeOfTicket(FULL_PIPELINE, [reviewJob({ state: 'preparing' })], '002')).toBe('merge-before-review');
-    expect(nodeOfTicket(FULL_PIPELINE, [reviewJob({})], '002')).toBe('review');
-    expect(nodeOfTicket(FULL_PIPELINE, [reviewJob({ state: 'gating' })], '002')).toBe('gates-review');
-    expect(nodeOfTicket(FULL_PIPELINE, [reviewJob({ role: 're-reviewer' })], '002')).toBe('re-review');
+    expect(applyRefusalWith(() => ({ verdict: 'absent' }))).toBeNull();
   });
 
-  test('a bring-up stands on User\'s code review, which it brings the branch up to date for, gating or not', () => {
-    const withMergeApproval: Pipeline = { ...FULL_PIPELINE, approvals: { merge: true } };
-    const bringUp = (state: Job['state']): Job[] => [jobFixture({
-      id: 'J9', kind: 'bring-up', role: 'reviewer', ticketIds: ['009'], state
-    })];
-    expect(nodeOfTicket(withMergeApproval, bringUp('running'), '009')).toBe('human-code-review');
-    expect(nodeOfTicket(withMergeApproval, bringUp('gating'), '009')).toBe('human-code-review');
+  test('a board document git cannot read on main refuses board-document-unread-on-the-main-line, as the command does', () => {
+    const copyPath = boardDocumentPathOf(BUILDER_COPY);
+    const problem = { code: 'git-not-started', gitArguments: ['cat-file'] } as const;
+    const refusal = applyRefusalWith((constitutionPath) => (constitutionPath === copyPath ? { verdict: 'unreadable', problem } : { verdict: 'absent' }));
+    expect(refusal).toEqual({ kind: 'board-refusal', boardRefusal: { reason: 'board-document-unread-on-the-main-line', document: BUILDER_COPY } });
   });
 
-  test('a spec agent stands on Spec and a plan agent on Plan, where the spec-then-plan route draws them, and nowhere on one ticket', () => {
-    const documentAgent = (role: Job['role']): Job[] => [jobFixture({
-      id: 'J8', kind: 'document-agent', role, ticketIds: ['008']
-    })];
-    const specThenPlan: Pipeline = { ...FULL_PIPELINE, ticketWriting: 'spec-then-plan' };
-    expect(nodeOfTicket(specThenPlan, documentAgent('spec-agent'), '008')).toBe('spec-writing');
-    expect(nodeOfTicket(specThenPlan, documentAgent('plan-agent'), '008')).toBe('plan-writing');
-    expect(nodeOfTicket(FULL_PIPELINE, documentAgent('spec-agent'), '008')).toBeUndefined();
-  });
-
-  test('the Ticket step\'s agent stands on the ticket\'s creation, and the editing agent of a hook\'s file on no node of its own', () => {
-    const documentAgent = (role: Job['role']): Job[] => [jobFixture({
-      id: 'J8', kind: 'document-agent', role, ticketIds: ['008'], fileName: role === 'editing-agent' ? 'scan.md' : 'ticket.md'
-    })];
-    const specThenPlan: Pipeline = { ...FULL_PIPELINE, ticketWriting: 'spec-then-plan' };
-    expect(nodeOfTicket(FULL_PIPELINE, documentAgent('ticket-writer'), '008')).toBe('ticket-creation');
-    expect(nodeOfTicket(specThenPlan, documentAgent('editing-agent'), '008')).not.toBe('spec-writing');
-  });
-
-  test('an Airlock job stands where its phase is, and the constitution commit job is no occupant', () => {
-    const mergeJob = (phase: NonNullable<Job['airlock']>['phase']): Job[] => [jobFixture({
-      id: 'J5', kind: 'merge', role: null, ticketIds: ['005'], state: 'merging', airlock: airlockOf(phase)
-    })];
-    expect(['merge-in', 'resolving', 're-reviewing', 'gating', 'fixing', 'landing'].map((phase) => nodeOfTicket(FULL_PIPELINE, mergeJob(phase as 'merge-in'), '005')))
-      .toEqual(['merge-in-airlock', 'merge-in-airlock', 're-review-in-airlock', 'gates-merge', 'merge-in-airlock', 'fast-forward-main']);
-    const commitJob = jobFixture({
-      id: 'J6', kind: 'constitution-commit', role: null, ticketIds: [], state: 'merging', airlock: airlockOf('committing')
-    });
-    expect(pipelineFactsOf(inputOf({}, { jobs: [commitJob] })).pipelineFlow?.occupants).toEqual([]);
-  });
-
-  test('a filing draft being written and a draft ticket its product owner filed sit on ticket creation, since their start', () => {
-    const productOwner = jobFixture({
-      id: 'J7', kind: 'product-owner', role: 'product-owner', target: null
-    });
-    const draft: Draft = {
-      id:                 'D3',
-      title:              'Example basket',
-      request:            'Example request',
-      openedAt:           '2026-11-12T09:00:00+01:00',
-      claim:              { owner: 'J7', claimedAt: '2026-11-12T09:10:00+01:00' },
-      notes:              [],
-      questions:          [],
-      nextNoteNumber:     1,
-      nextQuestionNumber: 1,
-      extra:              [],
+  test('the version Apply makes: the next after the applied one, the applied one\'s own for a draft that changes nothing, 1 with none', () => {
+    const versionOf = (pipelineRecords: StoredPipelineRecords, setupDraft: PipelineDraftRecord | undefined): unknown => {
+      const example = setupDraft === undefined ? {} : { setupDraft };
+      return pipelineFactsOf(inputOf({ pipelineRecords, pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf() } }, example)).pipelineSetup?.applyVersionNumber;
     };
-    const unclaimed: Draft = { ...draft, id: 'D4', claim: null };
-    const facts = pipelineFactsOf(inputOf({}, {
-      jobs:       [productOwner],
-      drafts:     [draft, unclaimed],
-      tickets:    [ticketFixture({ id: '009', status: 'draft', filedByJob: 'J7' })],
-      logRecords: [launchedRecordOf(productOwner, '2026-11-12T09:05:00+01:00')],
-    }));
-    expect(facts.pipelineFlow?.occupants).toEqual([
-      {
-        occupantKind: 'draft', occupantId: 'D3', nodeId: 'ticket-creation', jobId: 'J7', since: '2026-11-12T09:10:00+01:00'
-      },
-      {
-        occupantKind: 'ticket', occupantId: '009', nodeId: 'ticket-creation', jobId: 'J7', since: '2026-11-12T09:05:00+01:00'
-      },
-    ]);
-  });
-
-  test('a job\'s tickets stand there since its newest launch, and a ticket queued with no job waits for the merge train', () => {
-    const buildJob = jobFixture({ id: 'J1', ticketIds: ['001'] });
-    const facts = pipelineFactsOf(inputOf({}, {
-      jobs:  [buildJob],
-      tasks: [taskFixture({
-        id: 5, ticket: '005', status: 'reviewed', mergeQueued: true
-      })],
-      tickets:    [ticketFixture({ id: '001', status: 'in-progress' }), ticketFixture({ id: '005', status: 'in-review', task: 5 })],
-      logRecords: [
-        launchedRecordOf(buildJob, '2026-11-12T09:00:00+01:00'),
-        launchedRecordOf(buildJob, '2026-11-12T09:30:00+01:00'),
-        {
-          kind: 'merge-queued', at: '2026-11-12T09:45:00+01:00', ticketId: '005', fields: { target: 'main' }
-        },
-      ],
-    }));
-    expect(facts.pipelineFlow?.occupants.map(({ occupantId, nodeId, since }) => ({ occupantId, nodeId, since }))).toEqual([
-      { occupantId: '001', nodeId: 'builder', since: '2026-11-12T09:30:00+01:00' },
-      { occupantId: '005', nodeId: 'ready-for-airlock', since: '2026-11-12T09:45:00+01:00' },
-    ]);
-  });
-
-  test('a proposal has no occupants', () => {
-    const facts = pipelineFactsOf(inputOf(
-      { pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf() } },
-      { jobs: [jobFixture({ id: 'J1', ticketIds: ['001'] })], setupDraft: setupDraftOf(FULL_PIPELINE) },
-    ));
-    expect(facts.pipelineFlow?.occupants).toEqual([]);
+    const appliedFull = recordsOfPipeline(FULL_PIPELINE);
+    expect(versionOf(appliedFull, setupDraftOf(MINIMAL_PIPELINE))).toBe(2);
+    expect(versionOf(appliedFull, setupDraftOf(FULL_PIPELINE))).toBe(1);
+    expect(versionOf(noStoredPipelineRecords(), setupDraftOf(MINIMAL_PIPELINE))).toBe(1);
+    expect(versionOf(appliedFull, undefined)).toBeNull();
   });
 });
 
-describe('the choices, profile runs and history', () => {
-  test('every model and effort in their order (Q9)', () => {
-    expect(pipelineFactsOf(inputOf()).pipelineChoices).toEqual({ models: ['haiku', 'sonnet', 'opus', 'fable'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] });
-  });
-
+describe('the defaults and the gates\' runs', () => {
   test('the pipeline agent\'s default pair, as the launch resolves it, with no draft to name one', () => {
     const facts = pipelineFactsOf(inputOf({ defaultSettingsOf: (role) => (role === 'pipelineAgent' ? { model: 'fable', effort: 'max' } : { model: 'haiku', effort: 'low' }) }));
     expect(facts.pipelineAgentDefaults).toEqual({ model: 'fable', effort: 'max' });
@@ -769,18 +581,5 @@ describe('the choices, profile runs and history', () => {
     test('serve none on a board whose log holds no step run', () => {
       expect(pipelineFactsOf(inputOf({ logRecords: [] })).stepRunTimes).toEqual([]);
     });
-  });
-
-  test('the newest pipeline records first, without a setup\'s own steps, and no more than the list shows', () => {
-    const resumed: LogRecord = { kind: 'hephaestus-set', at: AT, fields: { state: 'running' } };
-    const finding: LogRecord = {
-      kind: 'pipeline-finding-recorded', at: AT, setupId: 'S1', fields: { findingId: 'F1', topic: 'stack' }
-    };
-    const removed = (name: string): LogRecord => ({ kind: 'pipeline-gate-removed', at: AT, fields: { name } });
-    const records = [...Array.from({ length: PIPELINE_HISTORY_RECORDS_SHOWN }, (_unused, i) => removed(`gate-${String(i)}`)), finding, resumed];
-    const history = pipelineFactsOf(inputOf({}, { logRecords: records })).pipelineHistory;
-    expect(history).toHaveLength(PIPELINE_HISTORY_RECORDS_SHOWN);
-    expect(history[0]).toEqual(resumed);
-    expect(history.some((record) => record.kind === 'pipeline-finding-recorded')).toBe(false);
   });
 });

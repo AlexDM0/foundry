@@ -290,15 +290,15 @@ describe('the row form\'s controls', () => {
     typedInto('Network domains', 'registry.example.com, api.example.com');
     await clicked(screen.getByRole('button', { name: 'Set network' }));
     expect(panel.sent).toEqual([
-      { boardCommandVersion: 5, kind: 'ticket-ready', ticketIds: ['013'] },
+      { boardCommandVersion: 6, kind: 'ticket-ready', ticketIds: ['013'] },
       {
-        boardCommandVersion: 5, kind: 'ticket-hold', ticketId: '013', reason: 'waiting on the example vendor'
+        boardCommandVersion: 6, kind: 'ticket-hold', ticketId: '013', reason: 'waiting on the example vendor'
       },
       {
-        boardCommandVersion: 5, kind: 'ticket-park', ticketId: '013', reason: 'waiting on the example vendor', incidentId: null
+        boardCommandVersion: 6, kind: 'ticket-park', ticketId: '013', reason: 'waiting on the example vendor', incidentId: null
       },
       {
-        boardCommandVersion: 5, kind: 'ticket-network', ticketId: '013', domains: ['registry.example.com', 'api.example.com']
+        boardCommandVersion: 6, kind: 'ticket-network', ticketId: '013', domains: ['registry.example.com', 'api.example.com']
       },
     ]);
   });
@@ -306,7 +306,7 @@ describe('the row form\'s controls', () => {
   test('a held committed ticket offers Unhold and network; a ticket being built offers Hold and Park, as the forge serves them', async () => {
     const held = renderPanel({ form: 'ticket-row', ticketId: '015' });
     await clicked(screen.getByRole('button', { name: 'Unhold' }));
-    expect(held.sent).toEqual([{ boardCommandVersion: 5, kind: 'ticket-unhold', ticketId: '015' }]);
+    expect(held.sent).toEqual([{ boardCommandVersion: 6, kind: 'ticket-unhold', ticketId: '015' }]);
     expect(screen.getByRole('button', { name: 'Set network' })).toBeTruthy();
     cleanup();
     renderPanel({ form: 'ticket-row', ticketId: '014' });

@@ -235,7 +235,7 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     const versionTwoReading = versionTwo.body as PipelineVersionReadingDocument;
     expect(versionTwoReading.readingVerdict === 'readable' && versionTwoReading.version.definition.reviewPhase.enabled).toBe(true);
     const board = routes.board() as ForgeBoardDocument;
-    expect(board.pipeline).toMatchObject({ readingVerdict: 'readable', application: { appliedRevision: 3 } });
+    expect(board.pipelineRecord.appliedVersion).toMatchObject({ readingVerdict: 'readable', version: { versionNumber: 3 } });
     expect(board.pipelineRecord.draft).toEqual({ readingVerdict: 'absent' });
   });
 

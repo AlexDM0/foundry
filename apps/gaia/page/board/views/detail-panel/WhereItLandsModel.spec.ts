@@ -85,7 +85,7 @@ describe('the choices', () => {
     } as const;
     expect(WhereItLandsModelUtil.commandsOf('33', choice, true).map((command) => command.kind)).toEqual(['ticket-track-set', 'ticket-ready']);
     expect(WhereItLandsModelUtil.commandsOf('33', choice, false)).toEqual([{
-      boardCommandVersion: 5,
+      boardCommandVersion: 6,
       kind:                'ticket-track-set',
       ticketIds:           ['33'],
       line:                {

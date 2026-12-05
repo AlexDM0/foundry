@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import type { CommentView, DocumentMessageSender, FreshStartDocument } from 'forge-contracts/ArtifactSessionDocuments';
 import {
   AGENT_EFFORTS,
+  AGENT_MODELS,
   GATE_PHASES,
   JOB_STATES,
   PIPELINE_AGENT_ROLES,
@@ -71,7 +72,7 @@ import type {
   TicketStatus as ModelTicketStatus,
   TicketType as ModelTicketType
 } from '../../domain/tracker-model/@types/Ticket.ts';
-import { AGENT_EFFORTS as MODEL_AGENT_EFFORTS }                                           from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { AGENT_EFFORTS as MODEL_AGENT_EFFORTS, AGENT_MODELS as MODEL_AGENT_MODELS }       from '../../domain/tracker-model/constants/AgentSettings.ts';
 import { JOB_STATES as MODEL_JOB_STATES }                                                 from '../../domain/tracker-model/constants/JobStates.ts';
 import { TASK_STATUSES as MODEL_TASK_STATUSES, TICKET_STATUSES as MODEL_TICKET_STATUSES } from '../../domain/tracker-model/constants/Statuses.ts';
 import {
@@ -164,6 +165,7 @@ describe('the contract\'s vocabulary is the tracker model\'s', () => {
     expect([...GATE_PHASES]).toEqual([...MODEL_GATE_PHASES]);
     expect([...PIPELINE_AGENT_ROLES]).toEqual([...MODEL_PIPELINE_AGENT_ROLES]);
     expect([...AGENT_EFFORTS]).toEqual([...MODEL_AGENT_EFFORTS]);
+    expect([...AGENT_MODELS]).toEqual([...MODEL_AGENT_MODELS]);
     expect([...TICKET_WRITING_ROUTES]).toEqual([...MODEL_TICKET_WRITING_ROUTES]);
     expect([...TICKET_DOCUMENT_KINDS]).toEqual([...MODEL_TICKET_DOCUMENT_KINDS]);
   });

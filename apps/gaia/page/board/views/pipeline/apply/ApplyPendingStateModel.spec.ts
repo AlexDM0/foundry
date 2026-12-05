@@ -80,6 +80,6 @@ describe('the resume summary line and Cancel apply', () => {
   });
 
   test('Cancel apply names the record', () => {
-    expect(ApplyPendingStateModel.cancelCommandOf('S1')).toEqual({ boardCommandVersion: 5, kind: 'pipeline-apply-cancel', setupId: 'S1' });
+    expect(ApplyPendingStateModel.cancelCommandOf('S1')).toEqual({ boardCommandVersion: 6, kind: 'pipeline-apply-cancel', setupId: 'S1' });
   });
 });

@@ -67,45 +67,6 @@ describe('contractCommandOf', () => {
     });
   });
 
-  test('maps every typed draft edit to the contract\'s typed edit', () => {
-    const contractCommand = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-draft-edit'));
-    expect(contractCommand).toEqual({
-      kind:          'pipeline-draft-edit',
-      setupId:       'S2',
-      draftRevision: 4,
-      edits:         [
-        {
-          target: 'gate',
-          name:   'unit',
-          value:  {
-            name: 'unit', run: 'bun test', fix: 'bun run lint:fix', in: '/apps/web', network: ['registry.example.com'], writes: []
-          },
-        },
-        { target: 'gate', name: 'retired', value: null },
-        { target: 'phase-order', phase: 'review', names: ['unit', 'lint'] },
-        { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install' } },
-        { target: 'prepare-order', names: ['install'] },
-        { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-        { target: 'constitution', value: { path: 'docs/constitution.md' } },
-        {
-          target: 'role',
-          role:   'builder',
-          value:  { model: 'opus', effort: 'high', instructions: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'builder' }, { kind: 'file', path: 'docs/brief.md' }] },
-        },
-        { target: 'role', role: 'assistant', value: {} },
-        { target: 'role', role: 'reviewer', value: { documents: { spec: 'always', plan: 'if-person-approved' } } },
-        { target: 'role', role: 'specAgent', value: { model: 'sonnet', effort: 'medium' } },
-        { target: 'airlock', value: {} },
-        { target: 'tools', value: [{ name: 'bun', path: '/Users/example/.bun/bin/bun' }, { name: 'docker' }] },
-        { target: 'tools', value: null },
-        { target: 'approval', approval: 'merge', value: true },
-        { target: 'approval', approval: 'plan', value: false },
-        { target: 'ticket-writing', value: 'spec-then-plan' },
-        { target: 'ticket-writing', value: null },
-      ],
-    });
-  });
-
   test('puts tickets on a line by their references, a new track\'s reason only when given, and every line choice', () => {
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('ticket-track-set'))).toEqual({
       kind:             'ticket-track-set',
@@ -237,16 +198,13 @@ describe('contractCommandOf, on the edit session\'s commands', () => {
     });
   });
 
-  test('sends Compact, Clear and findings by the ticket and the file, and an approval by its document', () => {
+  test('sends Compact, Clear and findings by the ticket and the file', () => {
     const compact = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-compact'));
     const clear = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-clear'));
     expect(compact).toEqual({ kind: 'artifact-session-compact', ticketReference: '004', fileName: 'plan.md' });
     expect(clear).toEqual({ kind: 'artifact-session-clear', ticketReference: '004', fileName: 'ticket.md' });
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-findings-send'))).toEqual({
       kind: 'artifact-findings-send', ticketReference: '004', fileName: 'plan.md', text: 'Name the page the plan adds.'
-    });
-    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('ticket-document-approve'))).toEqual({
-      kind: 'ticket-document-approve', ticketReference: '004', document: 'spec', version: 5
     });
   });
 

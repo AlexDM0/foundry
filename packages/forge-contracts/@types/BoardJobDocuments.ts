@@ -53,10 +53,10 @@ export interface BoardLostLineDocument {
 
 /** What the forge reads of a job's session as it runs. */
 export interface BoardJobLiveFactsDocument {
-  /** The session's API turns, the count its call budget is held against. */
+  /** The session's API turns, the count its bound in turns is held against. */
   readonly calls:                  number;
-  /** `null` for a job no budget holds. */
-  readonly callBudget:             number | null;
+  /** The job's bound in turns, recorded at its first launch; `null` for a job no bound holds. */
+  readonly boundTurns:             number | null;
   readonly tokens:                 number;
   readonly toolCalls:              number;
   readonly lastToolCall:           BoardLastToolCallDocument | null;

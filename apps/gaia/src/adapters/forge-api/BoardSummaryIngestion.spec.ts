@@ -118,7 +118,7 @@ describe('a summary at the known version', () => {
           attempt:             null,
           startedAt:           null,
           calls:               null,
-          callBudget:          null,
+          boundTurns:          null,
           toolCalls:           null,
           lastToolCall:        null,
           runningSubagents:    null,

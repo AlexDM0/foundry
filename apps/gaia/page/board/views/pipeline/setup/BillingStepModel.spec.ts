@@ -99,17 +99,17 @@ describe('the commands', () => {
     const record = setupRecordOf('A0b-running');
     expect(billingChangeCommandOf(record, { mode: 'subscription', capText: '' }, CARDS)).toBeNull();
     expect(billingChangeCommandOf(record, { mode: 'api', capText: '8' }, CARDS)).toEqual({
-      boardCommandVersion: 5, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'api', maximumBudgetDollars: 8 }
+      boardCommandVersion: 6, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'api', maximumBudgetDollars: 8 }
     });
     expect(billingChangeCommandOf(setupRecordOf('A0b-at-billing'), { mode: 'subscription', capText: '' }, CARDS)).toEqual({
-      boardCommandVersion: 5, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
+      boardCommandVersion: 6, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
     });
   });
 
   test('Continue saves a choice the record does not hold first, and saves nothing while it holds it', () => {
     expect(stepContinueOf(setupOf('A0b-at-billing'), { mode: 'subscription', capText: '' }, CARDS, 'Example Agent')).toEqual({
       commandsBefore: [{
-        boardCommandVersion: 5, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
+        boardCommandVersion: 6, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
       }],
       holdText: null,
     });

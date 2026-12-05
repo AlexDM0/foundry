@@ -28,16 +28,13 @@ import type {
   PipelineApproval,
   PipelineBillingDocument,
   PipelineCheckState,
-  PipelineSetupMode,
   PipelineSetupStep,
   PipelineSetupStepState,
   PipelineStepEnding,
   ResearchFindingTopic,
-  SetupEditDocument,
   SetupContinueHoldDocument,
   SetupQuestionStep,
   SetupQuestionSubjectDocument,
-  SourceAnnotationKind,
 } from 'forge-contracts/BoardPipelineDocuments';
 import type {
   BoardAttentionActionLabel,
@@ -151,7 +148,6 @@ const JOB_STATE = {
   'awaiting-answer':    'awaiting-answer',
   'in-customs':         'in-customs',
   'gating':             'gating',
-  'merging-main':       'merging-main',
   'merging':            'merging',
   'landing':            'landing',
   'stopping':           'stopping',
@@ -201,7 +197,6 @@ const ATTENTION_KIND = {
   'draft-ticket':       'draft-ticket',
   'filing-draft':       'filing-draft',
   'review':             'review',
-  'merge-accept':       'merge-accept',
   'ticket-held':        'ticket-held',
   'hook-wait':          'hook-wait',
   'sign-off':           'sign-off',
@@ -213,7 +208,6 @@ const ATTENTION_STAMP_WORD = {
   'opened':        'opened',
   'filed':         'filed',
   'ready since':   'ready since',
-  'reviewed':      'reviewed',
   'held since':    'held since',
   'waiting since': 'waiting since',
 } as const satisfies Record<BoardAttentionStampWord, Gaia.BoardAttentionStampWord>;
@@ -222,7 +216,6 @@ const ATTENTION_ACTION_LABEL = {
   Answer: 'Answer',
   Ready:  'Ready',
   Review: 'Review',
-  Accept: 'Accept',
   Open:   'Open',
 } as const satisfies Record<BoardAttentionActionLabel, Gaia.BoardAttentionActionLabel>;
 
@@ -368,16 +361,11 @@ const OFFERED_COMMAND_KIND = {
   'job-fresh':                        'job-fresh',
   'job-message':                      'job-message',
   'job-stop':                         'job-stop',
-  'pipeline-agent-advise':            'pipeline-agent-advise',
   'pipeline-agent-set':               'pipeline-agent-set',
   'pipeline-apply':                   'pipeline-apply',
   'pipeline-apply-cancel':            'pipeline-apply-cancel',
   'pipeline-assistant-set':           'pipeline-assistant-set',
   'pipeline-check':                   'pipeline-check',
-  'pipeline-constitution-edit':       'pipeline-constitution-edit',
-  'pipeline-draft-discard':           'pipeline-draft-discard',
-  'pipeline-draft-edit':              'pipeline-draft-edit',
-  'pipeline-draft-undo':              'pipeline-draft-undo',
   'pipeline-setup-agent':             'pipeline-setup-agent',
   'pipeline-setup-answer':            'pipeline-setup-answer',
   'pipeline-setup-billing':           'pipeline-setup-billing',
@@ -390,7 +378,6 @@ const OFFERED_COMMAND_KIND = {
   'pipeline-document-agent-writes':   'pipeline-document-agent-writes',
   'pipeline-document-agent-proposal': 'pipeline-document-agent-proposal',
   'pipeline-tools-set':               'pipeline-tools-set',
-  'pipeline-update-start':            'pipeline-update-start',
   'ticket-approval-move-past':        'ticket-approval-move-past',
   'ticket-deliver-by-hand':           'ticket-deliver-by-hand',
   'ticket-hold':                      'ticket-hold',
@@ -478,13 +465,10 @@ const DOCUMENT_PROPOSAL_STATE = {
 
 const BILLING_MODE = { subscription: 'subscription', api: 'api' } as const satisfies Record<PipelineBillingDocument['mode'], Gaia.BoardBillingMode>;
 
-/** Forge 7.7 names no step `agent` or `design`; an earlier forge's `agent` stands behind Billing and its `design` is the Pipeline step. */
 const SETUP_STEP = {
-  agent:        'billing',
   billing:      'billing',
   research:     'research',
   constitution: 'constitution',
-  design:       'pipeline',
   pipeline:     'pipeline',
   apply:        'apply',
 } as const satisfies Record<PipelineSetupStep, Gaia.BoardSetupStep>;
@@ -519,8 +503,6 @@ const SETUP_STEP_STATE = {
   'needs-recheck': 'needs-recheck',
 } as const satisfies Record<PipelineSetupStepState, Gaia.BoardSetupStepState>;
 
-const SETUP_MODE = { setup: 'setup', update: 'update', advise: 'advise' } as const satisfies Record<PipelineSetupMode, Gaia.BoardSetupMode>;
-
 const FINDING_TOPIC = {
   'stack':                  'stack',
   'scripts':                'scripts',
@@ -534,7 +516,6 @@ const GATE_CANDIDACY = { 'gate': 'gate', 'not-a-gate': 'not-a-gate', 'unsure': '
 const SETUP_QUESTION_STEP = {
   research:     'research',
   constitution: 'constitution',
-  design:       'pipeline',
   pipeline:     'pipeline',
 } as const satisfies Record<SetupQuestionStep, Gaia.BoardSetupQuestionStep>;
 
@@ -558,14 +539,6 @@ const SETUP_QUESTION_SUBJECT_KIND = {
   finding: 'finding',
 } as const satisfies Record<SetupQuestionSubjectDocument['kind'], Gaia.BoardSetupQuestionSubjectKind>;
 
-const SOURCE_ANNOTATION_KIND = {
-  'contributing':      'contributing',
-  'research':          'research',
-  'installed-default': 'installed-default',
-} as const satisfies Record<SourceAnnotationKind, Gaia.BoardSourceAnnotationKind>;
-
-const EDIT_AUTHOR = { agent: 'agent', user: 'user' } as const satisfies Record<SetupEditDocument['by'], Gaia.BoardEditAuthor>;
-
 const APPLY_REQUEST_STATE = { committing: 'committing', held: 'held', refused: 'refused' } as const satisfies Record<ApplyRequestState, Gaia.BoardApplyRequestState>;
 
 const APPLY_REQUEST_REASON = {
@@ -577,6 +550,7 @@ const APPLY_REQUEST_REASON = {
   'constitution-commit-unsigned':         'constitution-commit-unsigned',
   'constitution-commit-unexpected-paths': 'constitution-commit-unexpected-paths',
   'constitution-moved':                   'constitution-moved',
+  'board-document-on-main':               'board-document-on-main',
   'pipeline-moved':                       'pipeline-moved',
 } as const satisfies Record<ApplyRequestReason, Gaia.BoardApplyRequestReason>;
 
@@ -609,7 +583,9 @@ const CACHE_REPORT = { hit: 'hit', partial: 'partial', miss: 'miss' } as const s
 
 const STEP_KIND = { prepare: 'prepare', gate: 'gate' } as const satisfies Record<BoardPipelineStepRunTimeDocument['stepKind'], Gaia.BoardStepKind>;
 
-const STEP_ENDING = { 'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound' } as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
+const STEP_ENDING = {
+  'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound', 'cannot-run': 'cannot-run'
+} as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
 
 /** Every value list of the board Gaia reads, each by the name of its union. */
 const BOARD_VOCABULARIES = {
@@ -671,14 +647,11 @@ const BOARD_VOCABULARIES = {
   setupStepState:           SETUP_STEP_STATE,
   agentProgramRefusalCause: AGENT_PROGRAM_REFUSAL_CAUSE,
   agentToolUseKind:         AGENT_TOOL_USE_KIND,
-  setupMode:                SETUP_MODE,
   findingTopic:             FINDING_TOPIC,
   gateCandidacy:            GATE_CANDIDACY,
   setupQuestionStep:        SETUP_QUESTION_STEP,
   setupContinueHoldKind:    SETUP_CONTINUE_HOLD_KIND,
   setupQuestionSubjectKind: SETUP_QUESTION_SUBJECT_KIND,
-  sourceAnnotationKind:     SOURCE_ANNOTATION_KIND,
-  editAuthor:               EDIT_AUTHOR,
   applyRequestState:        APPLY_REQUEST_STATE,
   applyRequestReason:       APPLY_REQUEST_REASON,
   checkState:               CHECK_STATE,

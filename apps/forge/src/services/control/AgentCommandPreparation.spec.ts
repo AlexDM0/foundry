@@ -105,11 +105,7 @@ describe('a tool named alone', () => {
     expect(await AgentCommandPreparation.preparedCommandOf(removed, contextOf(monitorFolder, []))).toBe(removed);
   }));
 
-  test('one found nowhere refuses the command naming where forge looked, and a retired draft edit passes untouched', withMonitorFolder(async (monitorFolder) => {
-    const retiredEdit: ControlCommand = {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'tools', value: [{ name: 'git', path: '' }] }]
-    };
-    expect(await AgentCommandPreparation.preparedCommandOf(retiredEdit, contextOf(monitorFolder, []))).toBe(retiredEdit);
+  test('one found nowhere refuses the command naming where forge looked', withMonitorFolder(async (monitorFolder) => {
     const missing: ControlCommand = { kind: 'pipeline-tools-set', tools: [{ name: 'pnpm', path: '' }] };
     const refusal = await refusalOf(() => AgentCommandPreparation.preparedCommandOf(missing, contextOf(monitorFolder, [])));
     expect(refusal).toEqual({ kind: 'tool-not-found', name: 'pnpm', searchedFolders: ['/home/example/.bun/bin', '/usr/bin'] });

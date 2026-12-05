@@ -24,7 +24,6 @@ function notLaunchedTextOf(jobIds: readonly string[], reason: string): string {
 
 function agentNoticeOf(facts: AgentNoticeFacts): AgentNoticeView | null {
   const { agent, pipeline } = facts;
-  const setupMode = pipeline.setup?.record.mode ?? null;
   const isInSetup = PipelineViewModel.isInSetup(facts);
   const notLaunchedJobs = facts.jobs.filter((job) => job.notLaunched !== null
     && !(isInSetup && PipelineViewModel.isNotLaunchedForWantOfAnAgent(job.notLaunched.cause)));
@@ -37,7 +36,7 @@ function agentNoticeOf(facts: AgentNoticeFacts): AgentNoticeView | null {
       offersLookAgain: true,
     };
   }
-  const agentIsMissing = agent.choice === null && !isInSetup && setupMode !== 'setup';
+  const agentIsMissing = agent.choice === null && !isInSetup && pipeline.setup === null;
   if (!agentIsMissing) return null;
   return {
     tone:            'warn',

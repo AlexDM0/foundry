@@ -11,6 +11,7 @@ import type {
   BoardDocumentStateDocument,
   BoardDocumentTextDocument,
   BoardDocumentVersionDocument,
+  CommitAuthorDocument,
   BoardDocumentVersionReadingDocument,
   BoardDocumentVersionsReadingDocument,
   CopyOriginDocument,
@@ -34,7 +35,12 @@ type ApplierOf<By extends BoardDocumentApplierDocument['by']> = Extract<BoardDoc
 const VERSION_APPLIER_SHAPE = {
   by: { oneOf: ['version'] }, versionNumber: 'whole-number', appliedBy: 'passed-over', appliedAt: 'text', commit: 'text'
 } as const satisfies ShapeOf<ApplierOf<'version'>>;
-const COMMIT_APPLIER_SHAPE = { by: { oneOf: ['commit'] }, commit: 'text' } as const satisfies ShapeOf<ApplierOf<'commit'>>;
+const COMMIT_APPLIER_SHAPE = {
+  by:     { oneOf: ['commit'] },
+  commit: 'text',
+  author: { object: { name: 'text', email: 'text' } as const satisfies ShapeOf<CommitAuthorDocument> },
+  at:     'text',
+} as const satisfies ShapeOf<ApplierOf<'commit'>>;
 const NO_APPLIER_SHAPE = { by: { oneOf: ['none'] } } as const satisfies ShapeOf<ApplierOf<'none'>>;
 
 const STATE_SHAPE = {

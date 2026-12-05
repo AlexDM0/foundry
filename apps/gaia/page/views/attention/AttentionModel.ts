@@ -234,7 +234,6 @@ const KIND_TEXTS: Readonly<Record<FleetDocumentAttentionKind, string>> = {
   'draft-ticket':           'Draft',
   'filing-draft':           'Draft',
   'review':                 'Review',
-  'merge-accept':           'Approve',
   'ticket-held':            'Held',
   'hook-wait':              'Hook',
   'sign-off':               'Sign off',
@@ -278,8 +277,8 @@ function forgeInPlaceHrefOf(trackerId: string, boardRoute: FleetDocumentBoardRou
 /** A held ticket, one whose hook could not run and one whose bring-up stalled, the failures of a ticket, which open where the alert says why. */
 const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['ticket-held', 'hook-wait', 'bring-up-stalled']);
 
-/** A ticket at Approve the code, asked again or not, waits for User's approval on its artifacts page. */
-const CODE_APPROVAL_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['merge-accept', 'code-asked-again']);
+/** A ticket whose code is asked again waits for User's approval on its artifacts page. */
+const CODE_APPROVAL_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['code-asked-again']);
 
 /** A ticket at an approval waits for User's sign-off of its files on its artifacts page. */
 const SIGN_OFF_KIND: FleetDocumentAttentionKind = 'sign-off';

@@ -1,7 +1,7 @@
 /**
  * User's moves at Approve the code: approve the code at the branch's commit with the review's notes, review it as it is, bring the branch
  * up to date first, go back from a stalled bring-up, and the commit a move by hand past it hands over. Each reads git in the hold, at the
- * repository root for the branch and in the ticket's worktree for its state. `merge accept` and `merge update` are refused as replaced.
+ * repository root for the branch and in the ticket's worktree for its state.
  */
 import type { Logged }                     from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { CodeBranchReading }          from '../../domain/tracker-model/@types/CodeApproval.ts';
@@ -25,12 +25,6 @@ interface CodeApprovalSubject {
   worktree:       string;
   branchNames:    BranchNames;
 }
-
-/** The verb that does the work of each retired kind now. */
-const REPLACEMENT_OF_RETIRED_KIND = {
-  'merge-accept': 'code approve',
-  'merge-update': 'code bring-up',
-} as const;
 
 function subjectOf(change: BoardTransaction, ticketReference: string): CodeApprovalSubject {
   const ticket = change.board.ticketByReference(ticketIdOfReference(change, ticketReference));
@@ -143,15 +137,9 @@ function abandonBringUp(command: ControlCommandOf<'code-bring-up-abandon'>, chan
   }, change.at);
 }
 
-function refuseARetiredKind(command: ControlCommandOf<'merge-accept' | 'merge-update'>): never {
-  throw new OperationRefusal('refused', { kind: 'command-replaced', commandKind: command.kind, replacedBy: REPLACEMENT_OF_RETIRED_KIND[command.kind] });
-}
-
 export const AIRLOCK_CONTROLS = {
   'code-approve':          approveTheCode,
   'code-review-as-it-is':  reviewAsItIs,
   'code-bring-up':         bringUp,
   'code-bring-up-abandon': abandonBringUp,
-  'merge-accept':          refuseARetiredKind,
-  'merge-update':          refuseARetiredKind,
 } as const;

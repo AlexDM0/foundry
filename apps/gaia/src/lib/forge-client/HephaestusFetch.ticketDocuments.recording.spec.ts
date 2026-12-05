@@ -296,12 +296,13 @@ describe('Example Bookshop\'s ticket documents, read as the relay reads them', (
     const specBytes = await keptRequest('ticket-documents-saved', { ...requestOf('GET', specPath), answerAs: 'bytes' });
     expect(specBytes).toMatchObject({ status: SUCCESS_STATUS, bodyBytes: new TextEncoder().encode(EXAMPLE_SPEC_MARKDOWN) });
     const board = bodyOf(await keptRequest('ticket-documents-saved', requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION))));
-    expect(recordOf(recordOf(board['pipeline'])['pipeline'])['ticketWriting']).toBe('spec-then-plan');
+    const appliedVersion = recordOf(recordOf(board['pipelineRecord'])['appliedVersion'])['version'];
+    expect(recordOf(recordOf(recordOf(appliedVersion)['definition'])['ticketPhase'])['route']).toBe('spec-then-plan');
     const ticketsWithDocuments = listOf(recordOf(board['page'])['tickets']).filter((ticket) => ticket['documents'] !== undefined);
     expect(ticketsWithDocuments.map((ticket) => ticket['id'])).toEqual([specTicketId]);
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('serves the spec agent\'s open question anchored on its line, refuses the spec\'s approval while it is open, and takes its answer', async () => {
+  test('serves the spec agent\'s open question anchored on its line, refuses a sign-off of the spec while it is open, and takes its answer', async () => {
     await scratchForge.runForDocument(repository, ['stop', '--now', '--json']);
     leaveTheSpecAgentsOpenQuestion();
     await scratchForge.runForDocument(repository, ['start', '--json']);
@@ -312,12 +313,10 @@ describe('Example Bookshop\'s ticket documents, read as the relay reads them', (
     expect(question?.['jobId']).toMatch(/^J\d+$/u);
     const draft = listOf(recordOf(openBoard['page'])['tickets']).find((ticket) => ticket['id'] === specTicketId)?.['draft'];
     expect(draft).toMatchObject({ stage: 'spec', waitsOnUser: 'answer', agent: { jobId: question?.['jobId'], role: 'spec-agent' } });
-    const approval = {
-      kind: 'ticket-document-approve', ticketReference: specTicketId, document: 'spec', version: 1
-    };
+    const approval = { kind: 'ticket-sign-off', ticketReference: specTicketId, signOffs: [{ file: SPEC_FILE_NAME }] };
     const refused = await keptRequest('ticket-documents-question-open', requestOf('POST', forgeEndpointPathOf('commands', SUPPORTED_FORGE_VERSION), JSON.stringify(approval)));
     expect(refused).toMatchObject({ status: CONFLICT_STATUS });
-    expect(bodyOf(refused)).toMatchObject({ refusal: 'document-has-open-questions' });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'no-approval-waits' });
     const answer = { kind: 'decision-answer', decisionId: 'E1', answer: { form: 'letters', choices: ['b'], note: QUESTION_NOTE } };
     const answered = await keptRequest('ticket-documents-question-answered', requestOf('POST', forgeEndpointPathOf('commands', SUPPORTED_FORGE_VERSION), JSON.stringify(answer)));
     expect(answered).toMatchObject({ status: SUCCESS_STATUS });

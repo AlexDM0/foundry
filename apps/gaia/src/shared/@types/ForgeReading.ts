@@ -5,7 +5,7 @@ import type { ActivityEntry }                              from './ActivityEntry
 import type { AgentRow }                                   from './AgentRow.ts';
 import type { AttentionItem }                              from './AttentionItem.ts';
 import type { ForgePresenceReport, ForgeRegistryPresence } from './ForgePresence.ts';
-import type { BoardSetupMode, BoardSetupStep }             from './board/BoardVocabulary.ts';
+import type { BoardSetupStep }                             from './board/BoardVocabulary.ts';
 
 /** `older-contract`: the forge's system version is older than the one Gaia supports, so Gaia reads nothing of it until it is updated. */
 export type ForgeFidelity = 'full' | 'counts-only' | 'newer-contract' | 'older-contract' | 'unreachable' | 'dormant' | 'repository-missing';
@@ -69,7 +69,7 @@ export interface ForgeToday {
 /** Where a forge's pipeline stands, from its monitor: the applied pipeline's reading and, while a setup is open, its step of its steps. */
 export interface ForgePipelineStanding {
   readingVerdict: 'absent' | 'readable' | 'older' | 'malformed';
-  setup:          { mode: BoardSetupMode; currentStep: BoardSetupStep; stepCount: number } | null;
+  setup:          { currentStep: BoardSetupStep; stepCount: number } | null;
 }
 
 export interface ForgeReading {

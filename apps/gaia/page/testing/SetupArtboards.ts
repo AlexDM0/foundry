@@ -209,7 +209,7 @@ const CONSTITUTION_SCREENS: readonly SetupScreen[] = [
     mark:            'SU4b',
     title:           'CPO · 4b · Constitution, first draft not written yet',
     designFile:      'colour-PO-4b-ConstitutionDrafting.dc.html',
-    board:           withSetup(CONSTITUTION_BOARD, { continueHold: { kind: 'agent-writing' } }, { questions: [], constitution: null }),
+    board:           withSetup(CONSTITUTION_BOARD, { continueHold: { kind: 'agent-writing' }, constitutionHtml: null, constitutionOutline: null }, { questions: [] }),
     painted:         {},
     agentTranscript: [agentSays('1.1', 'Writing the first draft from CONTRIBUTING.md.')],
     composerChip:    null,
@@ -381,7 +381,7 @@ const PIPELINE_SCREENS: readonly SetupScreen[] = [
 /** Every step before Apply finished, and the files Apply commits. */
 function atApply(setupChanges: Partial<BoardPipelineSetupDocument> = {}): BoardDocument {
   return atThePipelineStep(
-    { continueHold: null, apply: { committedPaths: THREE_COMMITTED_FILES, storageAdapterId: 'files' }, ...setupChanges },
+    { continueHold: null, apply: { committedPaths: THREE_COMMITTED_FILES, storageAdapterId: 'files', versionNumber: 1 }, ...setupChanges },
     {
       currentStep: 'apply',
       shownStep:   'apply',

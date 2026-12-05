@@ -11,13 +11,11 @@ import type {
   DecisionAnswerFormDocument,
   PictureReferenceDocument
 } from 'forge-contracts/BoardCommand';
-import type { PipelineSetupStep as PipelineSetupStepDocument } from 'forge-contracts/BoardPipelineDocuments';
 
 import type { CommentAnchor, DiagramAnchor, LineRange }                     from '../../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DecisionAnswerForm }                                          from '../../../domain/tracker-model/@types/Decision.ts';
 import type { PictureReference }                                            from '../../../domain/tracker-model/@types/Job.ts';
 import type { PipelineAgent, PipelineTool }                                 from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetupStep }                                           from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { TicketLineChoice }                                            from '../../../domain/tracker-model/@types/Track.ts';
 import type { ChartRangeRequest as ForgeChartRangeRequest, ControlCommand } from '../../../shared/@types/ControlCommand.ts';
 import type { BoardContractCommand }                                        from './BoardCommandReadingUtil.ts';
@@ -56,18 +54,6 @@ function lineChoiceOf(line: BoardTicketLineChoiceDocument): TicketLineChoice {
           epicKey: line.epicKey, title: line.title, kind: line.trackKind, ...optionalOf('reason', line.reason)
         },
       };
-  }
-}
-
-/** The contract's setup step as forge's: `design` is forge's `pipeline`, and `agent`, chosen behind Billing now, is Billing. */
-function setupStepOf(step: PipelineSetupStepDocument): PipelineSetupStep {
-  switch (step) {
-    case 'agent':
-      return 'billing';
-    case 'design':
-      return 'pipeline';
-    default:
-      return step;
   }
 }
 
@@ -135,9 +121,8 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'job-message':  (command) => ({
     kind: 'job-message', jobId: command.jobId, text: command.text, ...picturesOf(command.pictures), ...optionalOf('incidentId', command.incidentId)
   }),
-  'job-stop':              (command) => ({ kind: 'job-stop', jobId: command.jobId, mode: command.mode }),
-  'pipeline-agent-advise': () => ({ kind: 'pipeline-agent-advise' }),
-  'pipeline-agent-set':    (command) => ({
+  'job-stop':           (command) => ({ kind: 'job-stop', jobId: command.jobId, mode: command.mode }),
+  'pipeline-agent-set': (command) => ({
     kind:  'pipeline-agent-set',
     agent: agentOf(command.agent),
     ...optionalOf('billing', command.billing === undefined ? undefined : { ...command.billing }),
@@ -145,25 +130,10 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'pipeline-apply': (command) => ({
     kind: 'pipeline-apply', setupId: command.setupId, draftRevision: command.draftRevision, resumesBoard: command.resumesBoard
   }),
-  'pipeline-apply-cancel':      (command) => ({ kind: 'pipeline-apply-cancel', setupId: command.setupId }),
-  'pipeline-assistant-set':     (command) => ({ kind: 'pipeline-assistant-set', on: command.on }),
-  'pipeline-check':             (command) => ({ kind: 'pipeline-check', setupId: command.setupId }),
-  'pipeline-constitution-edit': (command) => ({
-    kind:     'pipeline-constitution-edit',
-    setupId:  command.setupId,
-    revision: command.revision,
-    ...optionalOf('markdown', command.markdown),
-    ...optionalOf('draftedFrom', command.draftedFrom === undefined ? undefined : { ...command.draftedFrom }),
-  }),
-  'pipeline-draft-discard': (command) => ({ kind: 'pipeline-draft-discard', setupId: command.setupId }),
-  'pipeline-draft-edit':    (command) => ({
-    kind:          'pipeline-draft-edit',
-    setupId:       command.setupId,
-    draftRevision: command.draftRevision,
-    edits:         [...command.edits],
-  }),
-  'pipeline-draft-undo':   (command) => ({ kind: 'pipeline-draft-undo', setupId: command.setupId, editId: command.editId }),
-  'pipeline-setup-answer': (command) => ({
+  'pipeline-apply-cancel':  (command) => ({ kind: 'pipeline-apply-cancel', setupId: command.setupId }),
+  'pipeline-assistant-set': (command) => ({ kind: 'pipeline-assistant-set', on: command.on }),
+  'pipeline-check':         (command) => ({ kind: 'pipeline-check', setupId: command.setupId }),
+  'pipeline-setup-answer':  (command) => ({
     kind: 'pipeline-setup-answer', setupId: command.setupId, questionId: command.questionId, answer: answerOf(command.answer)
   }),
   'pipeline-setup-agent':   (command) => ({ kind: 'pipeline-setup-agent', setupId: command.setupId, agent: agentOf(command.agent) }),
@@ -177,14 +147,13 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   }),
   'pipeline-setup-start-over': (command) => ({ kind: 'pipeline-setup-start-over', setupId: command.setupId }),
   'pipeline-setup-step':       (command) => ({
-    kind: 'pipeline-setup-step', setupId: command.setupId, step: setupStepOf(command.step), move: command.move
+    kind: 'pipeline-setup-step', setupId: command.setupId, step: command.step, move: command.move
   }),
   'pipeline-document-agent-start':    (command) => ({ kind: command.kind, document: DraftEditMappingUtil.boardDocumentOf(command.document), writes: command.writes }),
   'pipeline-document-agent-message':  (command) => ({ kind: 'pipeline-document-agent-message', text: command.text }),
   'pipeline-document-agent-writes':   (command) => ({ kind: 'pipeline-document-agent-writes', writes: command.writes }),
   'pipeline-document-agent-proposal': (command) => ({ kind: 'pipeline-document-agent-proposal', move: command.move }),
   'pipeline-tools-set':               (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
-  'pipeline-update-start':            () => ({ kind: 'pipeline-update-start' }),
   'pipeline-edit':                    (command) => ({ kind: 'pipeline-edit', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
   'pipeline-edit-check':              (command) => ({ kind: 'pipeline-edit-check', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
   'pipeline-update':                  () => ({ kind: 'pipeline-update' }),
@@ -228,10 +197,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'track-kind-switch-cancel': (command) => ({ kind: 'track-kind-switch-cancel', epicKey: command.epicKey }),
   'track-merge-to-main':      (command) => ({ kind: 'track-merge-to-main', epicKey: command.epicKey }),
   'tracker-clear':            (command) => ({ kind: 'tracker-clear', scope: command.scope }),
-  'ticket-document-approve':  (command) => ({
-    kind: 'ticket-document-approve', ticketReference: command.ticketReference, document: command.document, version: command.version
-  }),
-  'artifact-session-save': (command) => ({
+  'artifact-session-save':    (command) => ({
     kind: 'artifact-session-save', ticketReference: command.ticketReference, fileName: command.fileName, baseVersion: command.baseVersion, markdown: command.markdown
   }),
   'artifact-session-comment': (command) => ({

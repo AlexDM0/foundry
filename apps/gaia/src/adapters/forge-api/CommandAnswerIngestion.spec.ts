@@ -62,12 +62,12 @@ describe('answerOf, on the recorded answers', () => {
     });
   });
 
-  test('keeps a spec\'s approval refused while its agent\'s question is open, and applies the answer to that question', async () => {
-    const refused = await recordedQuestionCommandAnswerOf('ticket-documents-question-open', 'ticket-document-approve');
+  test('keeps a sign-off of the spec refused while its agent\'s question is open, and applies the answer to that question', async () => {
+    const refused = await recordedQuestionCommandAnswerOf('ticket-documents-question-open', 'ticket-sign-off');
     expect(INGESTION.answerOf(refused.status, refused.body)).toMatchObject({
       outcome: 'refused',
       status:  409,
-      refusal: { code: 'document-has-open-questions', fields: { ticketId: '001', document: 'spec', decisionIds: ['E1'] } },
+      refusal: { code: 'no-approval-waits', fields: { ticketId: '001' } },
     });
     const answered = await recordedQuestionCommandAnswerOf('ticket-documents-question-answered', 'decision-answer');
     expect(INGESTION.answerOf(answered.status, answered.body)).toMatchObject({ outcome: 'applied', applied: 'done' });

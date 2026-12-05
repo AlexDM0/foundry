@@ -116,7 +116,7 @@ function agentRowOfMonitorJob(job: MonitorJobDocument): AgentRow {
     // The forge sends an empty stamp for a job whose launch stamp it lost; the job's running time is then unknown.
     startedAt:           job.startedAt === '' ? null : job.startedAt,
     calls:               job.calls,
-    callBudget:          job.callBudget,
+    boundTurns:          job.boundTurns,
     toolCalls:           job.toolCalls,
     lastToolCall:        job.lastToolCall,
     runningSubagents:    job.runningSubagents,
@@ -144,7 +144,7 @@ function agentRowOfSummaryJob(job: SummaryJobDocument): AgentRow {
     attempt:             null,
     startedAt:           null,
     calls:               null,
-    callBudget:          null,
+    boundTurns:          null,
     toolCalls:           null,
     lastToolCall:        null,
     runningSubagents:    null,
@@ -187,7 +187,6 @@ function pipelineStandingOf(pipeline: MonitorPipelineDocument): ForgePipelineSta
   return {
     readingVerdict: pipeline.readingVerdict,
     setup:          setup === null ? null : {
-      mode:        VocabularyMapUtil.gaiaValueOf(VocabularyMapUtil.vocabularies.setupMode, setup.mode),
       currentStep: VocabularyMapUtil.gaiaValueOf(VocabularyMapUtil.vocabularies.setupStep, setup.currentStep),
       stepCount:   setup.stepCount,
     },

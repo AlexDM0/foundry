@@ -2,19 +2,17 @@
  * A command a view of a forge's board sends, as Gaia holds it between the page's body and the forge's contract: each kind under the forge's
  * own kind name, with Gaia's payload. Only kinds the forge takes from a client: never a kind its command line alone may run.
  */
-import type { BoardPipelineAgent, BoardToolRequest }                   from './BoardAgent.ts';
-import type { BoardBilling, BoardConstitutionSources, BoardDraftEdit } from './BoardPipeline.ts';
-import type { BoardArtifactReference, BoardPipelineRecordCommand }     from './BoardPipelineRecord.ts';
-import type { BoardTrackKind }                                         from './BoardTicket.ts';
+import type { BoardPipelineAgent, BoardToolRequest }               from './BoardAgent.ts';
+import type { BoardBilling }                                       from './BoardPipeline.ts';
+import type { BoardArtifactReference, BoardPipelineRecordCommand } from './BoardPipelineRecord.ts';
+import type { BoardTrackKind }                                     from './BoardTicket.ts';
 import type {
   BoardBringUpAbandonConfirm,
   BoardCodeApprovalConfirm,
   BoardDocumentAgentWrites,
-  BoardGatePhase,
   BoardJobStopMode,
   BoardProposalMode,
   BoardSetupStep,
-  BoardTicketDocumentKind,
   BoardTicketPriority,
 } from './BoardVocabulary.ts';
 import type { BoardCommentAnchor } from './TicketArtifacts.ts';
@@ -80,8 +78,6 @@ export type BoardCommand =
   | { readonly kind: 'code-bring-up-abandon'; readonly ticketId: string; readonly confirmed: readonly BoardBringUpAbandonConfirm[] }
   | { readonly kind: 'code-review-as-it-is'; readonly ticketId: string }
   | { readonly kind: 'decision-answer'; readonly decisionId: string; readonly answer: BoardAnswerForm }
-  | { readonly kind: 'gate-profile-start'; readonly setupId: string | null; readonly gateName: string; readonly phase: BoardGatePhase }
-  | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
   | { readonly kind: 'intake-close'; readonly jobId: string | null; readonly proposedDraftSets: readonly (readonly string[])[] }
   | { readonly kind: 'intake-start'; readonly text: string; readonly pictures: readonly BoardPictureReference[] }
   | { readonly kind: 'job-fresh'; readonly jobId: string; readonly incidentId: string | null }
@@ -93,26 +89,9 @@ export type BoardCommand =
     readonly incidentId: string | null;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: BoardJobStopMode }
-  | { readonly kind: 'pipeline-agent-advise' }
   | { readonly kind: 'pipeline-apply'; readonly setupId: string; readonly draftRevision: number; readonly resumesBoard: boolean }
   | { readonly kind: 'pipeline-apply-cancel'; readonly setupId: string }
   | { readonly kind: 'pipeline-assistant-set'; readonly on: boolean }
-  | { readonly kind: 'pipeline-check'; readonly setupId: string }
-  | {
-    readonly kind:        'pipeline-constitution-edit';
-    readonly setupId:     string;
-    readonly revision:    number;
-    readonly markdown:    string | null;
-    readonly draftedFrom: BoardConstitutionSources | null;
-  }
-  | { readonly kind: 'pipeline-draft-discard'; readonly setupId: string }
-  | {
-    readonly kind:          'pipeline-draft-edit';
-    readonly setupId:       string;
-    readonly draftRevision: number;
-    readonly edits:         readonly BoardDraftEdit[];
-  }
-  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string }
   | { readonly kind: 'pipeline-setup-answer'; readonly setupId: string; readonly questionId: string; readonly answer: BoardAnswerForm }
   | { readonly kind: 'pipeline-setup-billing'; readonly setupId: string; readonly billing: BoardBilling }
   | { readonly kind: 'pipeline-setup-resume'; readonly setupId: string }
@@ -126,7 +105,6 @@ export type BoardCommand =
   | { readonly kind: 'pipeline-document-agent-message'; readonly text: string }
   | { readonly kind: 'pipeline-document-agent-writes'; readonly writes: BoardDocumentAgentWrites }
   | { readonly kind: 'pipeline-document-agent-proposal'; readonly move: 'apply' | 'discard' }
-  | { readonly kind: 'pipeline-update-start' }
   /** The user's move by hand past the approval the ticket waits at, Approve the code included, with why. */
   | { readonly kind: 'ticket-approval-move-past'; readonly ticketId: string; readonly reason: string }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketId: string; readonly branch: string | null; readonly commit: string | null }
@@ -152,12 +130,8 @@ export type BoardCommand =
 
 export type BoardCommandKind = BoardCommand['kind'];
 
-/**
- * User's approval of a ticket's spec or plan, and User's moves in the edit session of a ticket's markdown file, known by its file name,
- * each under the forge's own kind name.
- */
+/** User's moves in the edit session of a ticket's markdown file, known by its file name, each under the forge's own kind name. */
 export type BoardTicketDocumentCommand =
-  | { readonly kind: 'ticket-document-approve'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly version: number }
   | {
     readonly kind:        'artifact-session-save';
     readonly ticketId:    string;

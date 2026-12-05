@@ -4,9 +4,10 @@
  */
 import type { SystemVersion } from 'system-versions/VersionsDocument';
 
-import type { MONITOR_INTERRUPTION_CAUSES }                                        from '../constants/MonitorInterruptionCauses.ts';
-import type { BoardAppliedPipelineDocument, PipelineSetupMode, PipelineSetupStep } from './BoardPipelineDocuments.ts';
-import type { BoardTarget }                                                        from './BoardReadingDocuments.ts';
+import type { MONITOR_INTERRUPTION_CAUSES } from '../constants/MonitorInterruptionCauses.ts';
+import type { PipelineSetupStep }           from './BoardPipelineDocuments.ts';
+import type { BoardTarget }                 from './BoardReadingDocuments.ts';
+import type { BoardPipelineRecordDocument } from './PipelineRecordDocuments.ts';
 
 
 /**
@@ -20,7 +21,6 @@ export type MonitorAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
@@ -28,9 +28,9 @@ export type MonitorAttentionKind =
   | 'bring-up-stalled';
 
 /** `waiting since` from forge 7.1. */
-export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since';
+export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 export type MonitorJobTurn = 'between-turns' | 'mid-turn';
 
@@ -86,7 +86,7 @@ export interface MonitorJobDocument {
   /** `''` when the forge lost the job's launch stamp. */
   readonly startedAt:           string;
   readonly calls:               number;
-  readonly callBudget:          number | null;
+  readonly boundTurns:          number | null;
   readonly tokens:              number;
   readonly toolCalls:           number;
   readonly lastToolCall:        string | null;
@@ -134,17 +134,16 @@ export interface MonitorUsageDocument extends UsageLimitDocument {
   readonly currentWindowResetsAt: string | null;
 }
 
-/** An open setup as the monitor names it: its mode, the step it stands at and how many steps it walks, 5 from forge 7.7. */
+/** An open setup as the monitor names it: the step it stands at and how many steps it walks, 5 from forge 7.7. */
 export interface MonitorPipelineSetupDocument {
-  readonly mode:        PipelineSetupMode;
   readonly currentStep: PipelineSetupStep;
   readonly stepCount:   number;
 }
 
 /** Where the board's pipeline stands, so a reader of every forge words one with no pipeline without its board. From forge 7.7. */
 export interface MonitorPipelineDocument {
-  /** The applied pipeline's reading, as the board's `pipeline.readingVerdict`. */
-  readonly readingVerdict: BoardAppliedPipelineDocument['readingVerdict'];
+  /** The applied version's reading, as the board's `pipelineRecord.appliedVersion.readingVerdict`. */
+  readonly readingVerdict: BoardPipelineRecordDocument['appliedVersion']['readingVerdict'];
   /** `null` while no setup record is open. */
   readonly setup:          MonitorPipelineSetupDocument | null;
 }

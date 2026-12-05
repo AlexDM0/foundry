@@ -1,14 +1,12 @@
 /**
- * One body of each board command kind of the contract, the ticket document and edit session kinds included, with every optional field it takes, and one
- * typed draft edit of each target: what the board commands' reading and mapping specs read and map.
+ * One body of each board command kind of the contract, the pipeline record and edit session kinds included, with every optional field it
+ * takes, and one edit of the one draft of each kind: what the board commands' reading and mapping specs read and map.
  */
-import type { CommentAnchorDocument }                                                      from 'forge-contracts/ArtifactSessionDocuments';
-import type { ForgeArtifactSessionCommand, ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
-import type { PipelineDraftEditDocument }                                                  from 'forge-contracts/BoardPipelineDocuments';
-import type { DraftEditDocument, ForgePipelineRecordCommand }                              from 'forge-contracts/PipelineRecordDocuments';
-import { BOARD_CONSTITUTION_PATH }                                                         from '../shared/constants/BoardDocuments.ts';
+import type { CommentAnchorDocument }                          from 'forge-contracts/ArtifactSessionDocuments';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand } from 'forge-contracts/BoardCommand';
+import type { DraftEditDocument, ForgePipelineRecordCommand }  from 'forge-contracts/PipelineRecordDocuments';
 
-type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand;
+type BoardContractCommand = ForgeBoardCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand;
 
 type BoardCommandSamples = { readonly [Kind in BoardContractCommand['kind']]: Extract<BoardContractCommand, { kind: Kind }> };
 
@@ -25,35 +23,6 @@ export const COMMENT_ANCHOR_SAMPLE: CommentAnchorDocument = {
     lines: { from: 20, to: 20 }, diagramKind: 'flowchart', nodeId: 'toggle', nodeLabel: 'Theme toggled'
   },
 };
-
-export const DRAFT_EDIT_SAMPLES: readonly PipelineDraftEditDocument[] = [
-  {
-    target: 'gate',
-    name:   'test',
-    value:  {
-      name: 'test', run: 'bun test', fix: 'bun run lint:fix', in: '/apps/web', definedBy: ['bunfig.toml'], network: ['registry.npmjs.org'], writes: ['~/.cache'], forgeOnly: true
-    },
-  },
-  { target: 'gate', name: 'lint', value: null },
-  { target: 'phase-order', phase: 'merge', names: ['test', 'lint'] },
-  { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install', in: '/apps/web' } },
-  { target: 'prepare-order', names: ['install'] },
-  { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-  { target: 'constitution', value: { path: BOARD_CONSTITUTION_PATH } },
-  {
-    target: 'role',
-    role:   'assistant',
-    value:  { model: 'opus', effort: 'high', instructions: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'assistant' }, { kind: 'file', path: 'docs/brief.md' }] },
-  },
-  {
-    target: 'role',
-    role:   'builder',
-    value:  { model: 'opus', documents: { spec: 'always', plan: 'never' } },
-  },
-  { target: 'airlock', value: { reReview: { thresholdLines: 750 } } },
-  { target: 'tools', value: [{ name: 'bun', path: '/opt/example/bin/bun' }] },
-  { target: 'approval', approval: 'merge', value: true },
-];
 
 /** One edit of the one draft of every kind, each optional field sent where its kind takes it. */
 const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
@@ -233,9 +202,8 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'job-message':       {
     kind: 'job-message', jobId: 'J1', text: 'Use the example data.', pictures: [{ pictureId: 'a1b2', name: 'basket.png' }], incidentId: 'I1'
   },
-  'job-stop':              { kind: 'job-stop', jobId: 'J1', mode: 'wind-down' },
-  'pipeline-agent-advise': { kind: 'pipeline-agent-advise' },
-  'pipeline-apply':        {
+  'job-stop':       { kind: 'job-stop', jobId: 'J1', mode: 'wind-down' },
+  'pipeline-apply': {
     kind: 'pipeline-apply', setupId: 'S1', draftRevision: 3, resumesBoard: true
   },
   'pipeline-apply-cancel':  { kind: 'pipeline-apply-cancel', setupId: 'S1' },
@@ -245,21 +213,9 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
     agent:   { vendor: 'example-agent', program: { pinned: '/opt/example/bin/agent' } },
     billing: { mode: 'api', maxBudgetUsd: 4 },
   },
-  'pipeline-tools-set':         { kind: 'pipeline-tools-set', tools: [{ name: 'bun', path: '/opt/example/bin/bun' }, { name: 'git', path: '/usr/bin/git' }] },
-  'agent-look-again':           { kind: 'agent-look-again' },
-  'pipeline-check':             { kind: 'pipeline-check', setupId: 'S1' },
-  'pipeline-constitution-edit': {
-    kind:        'pipeline-constitution-edit',
-    setupId:     'S1',
-    revision:    2,
-    markdown:    '# Example Agency\n',
-    draftedFrom: { contributing: true, research: false, installedDefault: true },
-  },
-  'pipeline-draft-discard': { kind: 'pipeline-draft-discard', setupId: 'S1' },
-  'pipeline-draft-edit':    {
-    kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: DRAFT_EDIT_SAMPLES
-  },
-  'pipeline-draft-undo':   { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E2' },
+  'pipeline-tools-set':    { kind: 'pipeline-tools-set', tools: [{ name: 'bun', path: '/opt/example/bin/bun' }, { name: 'git', path: '/usr/bin/git' }] },
+  'agent-look-again':      { kind: 'agent-look-again' },
+  'pipeline-check':        { kind: 'pipeline-check', setupId: 'S1' },
   'pipeline-setup-answer': {
     kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'text', text: 'Only on merge.' }
   },
@@ -277,7 +233,6 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'pipeline-document-agent-message':  { kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' },
   'pipeline-document-agent-writes':   { kind: 'pipeline-document-agent-writes', writes: 'auto-apply' },
   'pipeline-document-agent-proposal': { kind: 'pipeline-document-agent-proposal', move: 'discard' },
-  'pipeline-update-start':            { kind: 'pipeline-update-start' },
   'pipeline-edit':                    { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
   'pipeline-edit-check':              { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
   'pipeline-update':                  { kind: 'pipeline-update' },
@@ -324,10 +279,7 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'track-kind-switch-cancel': { kind: 'track-kind-switch-cancel', epicKey: 'checkout-redesign' },
   'track-merge-to-main':      { kind: 'track-merge-to-main', epicKey: 'checkout-redesign' },
   'tracker-clear':            { kind: 'tracker-clear', scope: 'tasks-and-log' },
-  'ticket-document-approve':  {
-    kind: 'ticket-document-approve', ticketReference: '7', document: 'spec', version: 5
-  },
-  'artifact-session-save': {
+  'artifact-session-save':    {
     kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
   },
   'artifact-session-comment': {

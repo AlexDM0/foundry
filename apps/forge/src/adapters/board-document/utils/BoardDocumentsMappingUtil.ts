@@ -37,7 +37,11 @@ function textOf(text: Readonly<DocumentText>): BoardDocumentTextDocument {
 type VersionApplierDocument = Exclude<BoardDocumentApplierDocument, { by: 'none' }>;
 
 function versionApplierOf(applier: Readonly<Exclude<BoardDocumentApplier, { by: 'none' }>>): VersionApplierDocument {
-  if (applier.by === 'commit') return { by: 'commit', commit: applier.commit };
+  if (applier.by === 'commit') {
+    return {
+      by: 'commit', commit: applier.commit, author: { name: applier.author.name, email: applier.author.email }, at: applier.at
+    };
+  }
   return {
     by: 'version', versionNumber: applier.versionNumber, appliedBy: applier.appliedBy, appliedAt: applier.appliedAt, commit: applier.commit
   };

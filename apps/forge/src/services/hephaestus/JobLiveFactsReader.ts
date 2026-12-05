@@ -47,7 +47,7 @@ export interface JobSession {
   sessionId:     string;
 }
 
-type JobLiveCounts = Omit<JobLiveFacts, 'jobId' | 'callBudget' | 'turn' | 'messagesWaiting' | 'lastLine' | 'usageWindow'>;
+type JobLiveCounts = Omit<JobLiveFacts, 'jobId' | 'boundTurns' | 'turn' | 'messagesWaiting' | 'lastLine' | 'usageWindow'>;
 
 const BUDGETED_JOB_KINDS: readonly string[] = ['build', 'review'];
 
@@ -230,7 +230,7 @@ function lostSubagentsOf(source: JobLiveFactsSource, session: JobSession, tally:
     .map((subagent) => ({ ...subagent, state: stateOf(subagent.parentToolUseId) }));
 }
 
-/** The bound in turns the job's first launch recorded, its step's default where none is recorded; the snapshot keeps the name `callBudget`. */
+/** The bound in turns the job's first launch recorded, its step's default where none is recorded. */
 function boundTurnsOf(source: JobLiveFactsSource, job: Readonly<Job>): number {
   return SessionBounds.recordedBoundTurnsOf(source.boardChildren.jobFolderOf(job.id)) ?? BuildJobSessions.callBudgetOf(job);
 }
@@ -243,7 +243,7 @@ function liveFactsOf(source: JobLiveFactsSource, job: Readonly<Job>, session: Jo
   const tally = eventLogTallyOf(stampedEvents);
   return {
     jobId:           job.id,
-    callBudget:      BUDGETED_JOB_KINDS.includes(job.kind) ? boundTurnsOf(source, job) : null,
+    boundTurns:      BUDGETED_JOB_KINDS.includes(job.kind) ? boundTurnsOf(source, job) : null,
     ...withTranscriptSubagents(tally.counts, lostSubagentsOf(source, session, tally)),
     turn:            turnOf(source, job, entriesByInstance.at(-1) ?? []),
     messagesWaiting: JobControlDelivery.unsentMessageCountOf(source.board, source.trackerDirectory, job),

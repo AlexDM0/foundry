@@ -44,9 +44,7 @@ describe('a body of a board kind', () => {
       kind: 'pipeline-apply', setupId: 'S1', draftRevision: 1.5, resumesBoard: false
     }],
     ['a billing with a key it does not hold', { kind: 'pipeline-setup-start', billing: { mode: 'subscription', key: 'secret' }, replacesUnreadablePipeline: false }],
-    ['no draft edit', {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: []
-    }],
+    ['no draft edit', { kind: 'pipeline-edit', revision: 0, edits: [] }],
     ['a line choice of no known kind', { kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'group', epicKey: 'checkout' } }],
     ['a new track of no known kind', {
       kind:             'ticket-track-set',
@@ -60,9 +58,6 @@ describe('a body of a board kind', () => {
     }],
     ['an answer of no form', { kind: 'decision-answer', decisionId: 'D1', answer: { choices: ['a'] } }],
     ['a picture with no name', { kind: 'intake-start', text: 'Add a page.', pictures: [{ pictureId: 'a1b2' }] }],
-    ['two of the three ticks', {
-      kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 0, draftedFrom: { contributing: true, research: true }
-    }],
     ['a step move other than continue or open', {
       kind: 'pipeline-setup-step', setupId: 'S1', step: 'pipeline', move: 'reopen'
     }],
@@ -70,12 +65,9 @@ describe('a body of a board kind', () => {
     ['the agent beside a copy of a step no copy exists of', { kind: 'pipeline-document-agent-start', document: AIRLOCK_COPY, writes: 'auto-apply' }],
     ['a held write\'s word other than apply or discard', { kind: 'pipeline-document-agent-proposal', move: 'keep' }],
     ['a window with no tick', { kind: 'chart-range-set', range: { kind: 'window', from: '-4h', to: 'now' } }],
-    ['an approval of a document that is neither spec nor plan', {
-      kind: 'ticket-document-approve', ticketReference: '7', document: 'brief', version: 2
-    }],
     ['a session move with no file name', { kind: 'artifact-session-turn-stop', ticketReference: '7' }],
-    ['the effect reading, which forge 7.0 no longer takes', {
-      kind: 'ticket-document-effect-read', ticketReference: '7', document: 'plan', version: 2
+    ['an approval of a ticket document, which forge 7.8 no longer takes', {
+      kind: 'ticket-document-approve', ticketReference: '7', document: 'spec', version: 2
     }],
     ['a save on a version that is no whole number', {
       kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: '4', markdown: '# Spec\n'

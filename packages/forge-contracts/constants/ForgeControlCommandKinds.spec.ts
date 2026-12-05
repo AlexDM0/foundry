@@ -1,12 +1,12 @@
 /**
- * The list of every kind a client may send against the contract's five command unions: it names each kind once and nothing else, which a
+ * The list of every kind a client may send against the contract's four command unions: it names each kind once and nothing else, which a
  * record keyed by every kind holds at compile time, and it cannot be changed at run time.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { FORGE_CONTROL_COMMAND_KINDS, type ForgeClientCommandKind } from './ForgeControlCommandKinds.ts';
 
-/** One key per kind of the five unions: a kind added to any of them, or a key that is no kind, fails the typecheck. */
+/** One key per kind of the four unions: a kind added to any of them, or a key that is no kind, fails the typecheck. */
 const EVERY_CLIENT_COMMAND_KIND = {
   'hephaestus-pause':                  true,
   'hephaestus-unpause':                true,
@@ -33,15 +33,10 @@ const EVERY_CLIENT_COMMAND_KIND = {
   'job-message':                       true,
   'job-stop':                          true,
   'pipeline-agent-set':                true,
-  'pipeline-agent-advise':             true,
   'pipeline-apply':                    true,
   'pipeline-apply-cancel':             true,
   'pipeline-assistant-set':            true,
   'pipeline-check':                    true,
-  'pipeline-constitution-edit':        true,
-  'pipeline-draft-discard':            true,
-  'pipeline-draft-edit':               true,
-  'pipeline-draft-undo':               true,
   'pipeline-setup-agent':              true,
   'pipeline-setup-answer':             true,
   'pipeline-setup-billing':            true,
@@ -54,7 +49,6 @@ const EVERY_CLIENT_COMMAND_KIND = {
   'pipeline-document-agent-writes':    true,
   'pipeline-document-agent-proposal':  true,
   'pipeline-tools-set':                true,
-  'pipeline-update-start':             true,
   'pipeline-edit':                     true,
   'pipeline-edit-check':               true,
   'pipeline-update':                   true,
@@ -80,7 +74,6 @@ const EVERY_CLIENT_COMMAND_KIND = {
   'track-kind-switch-cancel':          true,
   'track-merge-to-main':               true,
   'tracker-clear':                     true,
-  'ticket-document-approve':           true,
   'artifact-session-save':             true,
   'artifact-session-comment':          true,
   'artifact-session-comment-withdraw': true,
@@ -94,7 +87,7 @@ const EVERY_CLIENT_COMMAND_KIND = {
 } as const satisfies Record<ForgeClientCommandKind, true>;
 
 describe('every kind a client may send', () => {
-  test('names each kind of the control, the board, the ticket document and the edit session commands exactly once, and nothing else', () => {
+  test('names each kind of the control, the board, the pipeline record and the edit session commands exactly once, and nothing else', () => {
     expect(new Set(FORGE_CONTROL_COMMAND_KINDS).size).toBe(FORGE_CONTROL_COMMAND_KINDS.length);
     expect<string[]>([...FORGE_CONTROL_COMMAND_KINDS].sort()).toEqual(Object.keys(EVERY_CLIENT_COMMAND_KIND).sort());
   });

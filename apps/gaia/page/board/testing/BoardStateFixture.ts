@@ -211,7 +211,7 @@ export function exampleAgentJob(changes: Partial<BoardJobDocument> & Pick<BoardJ
     notLaunched:   null,
     live:          {
       calls:                  12,
-      callBudget:             150,
+      boundTurns:             150,
       tokens:                 3000,
       toolCalls:              7,
       lastToolCall:           null,
@@ -308,7 +308,7 @@ export function examplePageTicketFacts(ticket: Pick<BoardTicketDocument, 'id' | 
 
 export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDocument {
   return {
-    boardVersion: 5,
+    boardVersion: 6,
     trackerId:    FIXTURE_TRACKER_ID,
     project:      'Example Agency',
     hephaestus:   { state: 'serving', paused: false, codeVersion: 'code-1' },
@@ -340,11 +340,12 @@ export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDo
     ticketForecasts: [],
     pipeline:        {
       record: {
-        appliedVersion:  { readingVerdict: 'absent' },
-        draft:           { readingVerdict: 'absent' },
-        hookRules:       EXAMPLE_HOOK_RULES,
-        gateStatistics:  NO_GATE_STATISTICS,
-        prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN,
+        appliedVersion:        { readingVerdict: 'absent' },
+        draft:                 { readingVerdict: 'absent' },
+        hookRules:             EXAMPLE_HOOK_RULES,
+        gateStatistics:        NO_GATE_STATISTICS,
+        prepareStepStatistics: [],
+        prepareStepsRun:       EXAMPLE_PREPARE_STEPS_RUN,
       },
       storedBilling:  null,
       setup:          null,

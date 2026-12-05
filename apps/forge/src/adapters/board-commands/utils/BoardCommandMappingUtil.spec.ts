@@ -133,15 +133,4 @@ describe('a setup command forge names otherwise', () => {
     const besideAHook = { kind: 'pipeline-document-agent-start', document: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' } as const;
     expect(BoardCommandMappingUtil.controlCommandOf(besideAHook)).toEqual(besideAHook);
   });
-
-  test('the design step is forge\'s pipeline step, and the agent step is Billing, behind which the agent is chosen', () => {
-    expect(BoardCommandMappingUtil.controlCommandOf({
-      kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'
-    })).toEqual({
-      kind: 'pipeline-setup-step', setupId: 'S1', step: 'pipeline', move: 'continue'
-    });
-    expect(BoardCommandMappingUtil.controlCommandOf({
-      kind: 'pipeline-setup-step', setupId: 'S1', step: 'agent', move: 'continue'
-    })).toMatchObject({ step: 'billing' });
-  });
 });

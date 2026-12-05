@@ -44,7 +44,7 @@ function startedJobIdOf(result: unknown): string | null {
   return typeof jobId === 'string' ? jobId : null;
 }
 
-/** The version an applied `ticket-document-save` left at the head, read as `result.versionNumber`; `null` from any other result. */
+/** The version an applied save left at the head, read as `result.versionNumber`; `null` from any other result. */
 function writtenVersionNumberOf(result: unknown): number | null {
   const resultRecord = JsonValueUtil.jsonObjectOf(result);
   const versionNumber = resultRecord === null ? null : JsonValueUtil.ownValueOf(resultRecord, 'versionNumber');

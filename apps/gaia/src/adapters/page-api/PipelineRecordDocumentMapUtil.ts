@@ -484,10 +484,17 @@ function gatesStatisticsOut(statistics: BoardGatesStatistics): BoardGatesStatist
 
 function boardRecordOut(record: BoardPipelineRecord): BoardPipelineRecordDocument {
   return {
-    appliedVersion:  appliedVersionOut(record.appliedVersion),
-    draft:           draftStandingOut(record.draft),
-    hookRules:       hookRulesOut(record.hookRules),
-    gateStatistics:  gatesStatisticsOut(record.gateStatistics),
+    appliedVersion:        appliedVersionOut(record.appliedVersion),
+    draft:                 draftStandingOut(record.draft),
+    hookRules:             hookRulesOut(record.hookRules),
+    gateStatistics:        gatesStatisticsOut(record.gateStatistics),
+    prepareStepStatistics: record.prepareStepStatistics.map((statistics) => ({
+      prepareStepId:       statistics.prepareStepId,
+      source:              statistics.source,
+      typicalMilliseconds: statistics.typicalMilliseconds,
+      failedCount:         statistics.failedCount,
+      runsCounted:         statistics.runsCounted,
+    })),
     prepareStepsRun: record.prepareStepsRun,
   };
 }

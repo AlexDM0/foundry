@@ -65,7 +65,7 @@ const SETUP_DRAFT: PipelineDraftRecord = {
 
 function setupAt(currentStep: PipelineSetup['currentStep']): PipelineSetup {
   return {
-    formatVersion: 6,
+    formatVersion: 7,
     setupId:       'S1',
     stepStates:    {
       billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started'

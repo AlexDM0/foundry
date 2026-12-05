@@ -266,6 +266,7 @@ const ARTIFACTS_COMMIT_REASON = {
   'constitution-commit-unsigned':         'constitution-commit-unsigned',
   'constitution-commit-unexpected-paths': 'constitution-commit-unexpected-paths',
   'constitution-moved':                   'constitution-moved',
+  'board-document-on-main':               'board-document-on-main',
 } as const satisfies BothWays<BoardDocumentsCommitReasonDocument, Gaia.BoardArtifactsCommitReason>;
 
 type UpdateRequestState = Gaia.BoardPipelineUpdateRequest['state'];
@@ -763,10 +764,17 @@ function gatesStatisticsOf(statistics: GatesStatisticsDocument): Gaia.BoardGates
 
 function boardRecordOf(document: BoardPipelineRecordDocument): BoardPipelineRecord {
   return {
-    appliedVersion:  appliedVersionOf(document.appliedVersion),
-    draft:           draftStandingOf(document.draft),
-    hookRules:       hookRulesOf(document.hookRules),
-    gateStatistics:  gatesStatisticsOf(document.gateStatistics),
+    appliedVersion:        appliedVersionOf(document.appliedVersion),
+    draft:                 draftStandingOf(document.draft),
+    hookRules:             hookRulesOf(document.hookRules),
+    gateStatistics:        gatesStatisticsOf(document.gateStatistics),
+    prepareStepStatistics: document.prepareStepStatistics.map((statistics) => ({
+      prepareStepId:       statistics.prepareStepId,
+      source:              statistics.source,
+      typicalMilliseconds: statistics.typicalMilliseconds,
+      failedCount:         statistics.failedCount,
+      runsCounted:         statistics.runsCounted,
+    })),
     prepareStepsRun: PREPARE_STEPS_RUN[document.prepareStepsRun],
   };
 }

@@ -114,28 +114,13 @@ export type ByHandControlCommandKind = keyof typeof BY_HAND_VERB_OF_CONTROL_KIND
 export const BY_HAND_COMMAND_KINDS = Object.freeze(Object.keys(BY_HAND_VERB_OF_CONTROL_KIND)) as readonly ByHandControlCommandKind[];
 
 /**
- * Kinds only a client sends, which no verb builds: User's moves on a ticket's documents and on any markdown file's edit session, a dialog's
- * check of a draft edit, and the retired kinds of the update record and of the setup record's own draft, whose verbs the one draft took
- * over. Never relayed from a job.
+ * Kinds only a client sends, which no verb builds: User's moves on any markdown file's edit session and on a dialog of the draft. Never
+ * relayed from a job.
  */
 export const CLIENT_ONLY_CONTROL_KINDS = [
   'pipeline-edit-check',
   'pipeline-dialog-leave',
   'pipeline-dialog-drop',
-  'pipeline-update-start',
-  'pipeline-constitution-edit',
-  'pipeline-draft-edit',
-  'pipeline-draft-undo',
-  'pipeline-draft-discard',
-  'ticket-document-save',
-  'ticket-document-comment',
-  'ticket-document-comment-withdraw',
-  'ticket-document-proposal-apply',
-  'ticket-document-proposal-discard',
-  'ticket-document-mode-set',
-  'ticket-document-approve',
-  'ticket-document-effect-read',
-  'ticket-document-turn-stop',
   'artifact-session-save',
   'artifact-session-comment',
   'artifact-session-comment-withdraw',
@@ -150,14 +135,9 @@ export const CLIENT_ONLY_CONTROL_KINDS = [
 
 export type ClientOnlyControlCommandKind = (typeof CLIENT_ONLY_CONTROL_KINDS)[number];
 
-/** Kinds whose verb is gone, kept while the contract's mappers name them: the service refuses each, and no verb builds it. */
-export const RETIRED_CONTROL_KINDS = ['merge-accept', 'merge-update'] as const satisfies readonly ControlCommandKind[];
-
-export type RetiredControlCommandKind = (typeof RETIRED_CONTROL_KINDS)[number];
-
 export type RelayedControlCommandKind = Exclude<
   ControlCommandKind,
-  keyof typeof UNRELAYED_VERB_OF_CONTROL_KIND | ByHandControlCommandKind | ClientOnlyControlCommandKind | RetiredControlCommandKind
+  keyof typeof UNRELAYED_VERB_OF_CONTROL_KIND | ByHandControlCommandKind | ClientOnlyControlCommandKind
 >;
 
 /** The verb each relayed control command is typed as; under a job the verb parses its arguments as usual and relays the command it built. */
@@ -201,7 +181,6 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'worktree-repair':               'worktree repair',
   'gate-retry':                    'gate retry',
   'intake-start':                  'intake',
-  'pipeline-agent-advise':         'advise',
   'intake-close':                  'intake close',
   'intake-title':                  'intake title',
   'question-options':              'question options',

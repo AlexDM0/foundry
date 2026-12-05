@@ -100,10 +100,10 @@ describe('the question cards', () => {
     const [card] = PipelineAgentPanelModel.questionCardsOf(record.questions, 'research', record.findings);
     if (card === undefined) throw new Error('no card');
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, ['a'], '')).toEqual({
-      boardCommandVersion: 5, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a'] }
+      boardCommandVersion: 6, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a'] }
     });
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, ['c'], ' Run them nightly ')).toEqual({
-      boardCommandVersion: 5, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'text', text: 'Run them nightly' }
+      boardCommandVersion: 6, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'text', text: 'Run them nightly' }
     });
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, ['c'], '  ')).toBeNull();
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, [], '')).toBeNull();
@@ -128,7 +128,7 @@ describe('the question cards', () => {
     const withAAgain = PipelineAgentPanelModel.choiceAfterChoosing(card, withoutA, 'a');
     expect([card.isMultiple, withB, withAAndB, withoutA, withAAgain]).toEqual([true, ['b'], ['a', 'b'], ['b'], ['a', 'b']]);
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, withAAgain, '')).toEqual({
-      boardCommandVersion: 5, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a', 'b'] }
+      boardCommandVersion: 6, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a', 'b'] }
     });
   });
 

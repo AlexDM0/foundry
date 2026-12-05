@@ -63,7 +63,7 @@ describe('the pipeline record, out to the page', () => {
     const versionsDocument = PipelineRecordDocumentMapUtil.versionsAnswerOf(versions);
     const versionDocument = PipelineRecordDocumentMapUtil.versionAnswerOf(version);
     const draftDocument = PipelineRecordDocumentMapUtil.draftAnswerOf(draft);
-    expect([versionsDocument, versionDocument, draftDocument].map((answer) => answer.pipelineRecordVersion)).toEqual([1, 1, 1]);
+    expect([versionsDocument, versionDocument, draftDocument].map((answer) => answer.pipelineRecordVersion)).toEqual([2, 2, 2]);
     expect(Object.fromEntries(pageLeavesOf(versionsDocument.versions))).toEqual(Object.fromEntries(modelLeavesOf(versions)));
     expect(Object.fromEntries(pageLeavesOf(versionDocument.version))).toEqual(Object.fromEntries(modelLeavesOf(version)));
     expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));

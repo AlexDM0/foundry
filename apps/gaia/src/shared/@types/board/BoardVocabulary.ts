@@ -37,7 +37,6 @@ export type BoardJobState =
   | 'awaiting-answer'
   | 'in-customs'
   | 'gating'
-  | 'merging-main'
   | 'merging'
   | 'landing'
   | 'stopping';
@@ -70,16 +69,15 @@ export type BoardAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
   | 'code-asked-again'
   | 'bring-up-stalled';
 
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 /** A tab of a forge's board, where a board route opens. */
 export type BoardTabName = 'kanban' | 'waves' | 'progress' | 'epics' | 'tickets' | 'agents' | 'questions' | 'assistant' | 'intake' | 'pipeline';
@@ -134,16 +132,11 @@ export type BoardOfferedCommandKind =
   | 'job-fresh'
   | 'job-message'
   | 'job-stop'
-  | 'pipeline-agent-advise'
   | 'pipeline-agent-set'
   | 'pipeline-apply'
   | 'pipeline-apply-cancel'
   | 'pipeline-assistant-set'
   | 'pipeline-check'
-  | 'pipeline-constitution-edit'
-  | 'pipeline-draft-discard'
-  | 'pipeline-draft-edit'
-  | 'pipeline-draft-undo'
   | 'pipeline-setup-agent'
   | 'pipeline-setup-answer'
   | 'pipeline-setup-billing'
@@ -156,7 +149,6 @@ export type BoardOfferedCommandKind =
   | 'pipeline-document-agent-writes'
   | 'pipeline-document-agent-proposal'
   | 'pipeline-tools-set'
-  | 'pipeline-update-start'
   | 'ticket-approval-move-past'
   | 'ticket-deliver-by-hand'
   | 'ticket-hold'
@@ -208,8 +200,6 @@ export type BoardAgentToolUseKind = 'prepare' | 'gate' | 'every-job';
 
 export type BoardSetupStepState = 'not-started' | 'in-progress' | 'done' | 'needs-recheck';
 
-export type BoardSetupMode = 'setup' | 'update' | 'advise';
-
 export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
 export type BoardGateCandidacy = 'gate' | 'not-a-gate' | 'unsure';
@@ -234,10 +224,6 @@ export type BoardSetupContinueHoldKind =
 /** How the pipeline agent beside a board document writes it: each write held for User's word, or saved at once. */
 export type BoardDocumentAgentWrites = 'ask-first' | 'auto-apply';
 
-export type BoardSourceAnnotationKind = 'contributing' | 'research' | 'installed-default';
-
-export type BoardEditAuthor = 'agent' | 'user';
-
 export type BoardApplyRequestState = 'committing' | 'held' | 'refused';
 
 export type BoardApplyRequestReason =
@@ -249,6 +235,7 @@ export type BoardApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'pipeline-moved';
 
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
@@ -261,7 +248,7 @@ export type BoardCacheReport = 'hit' | 'partial' | 'miss';
 
 export type BoardStepKind = 'prepare' | 'gate';
 
-export type BoardStepEnding = 'passed' | 'failed' | 'time-bound';
+export type BoardStepEnding = 'passed' | 'failed' | 'time-bound' | 'cannot-run';
 
 export type BoardTicketWritingRoute = 'one-ticket' | 'spec-then-plan';
 

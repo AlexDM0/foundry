@@ -4061,3 +4061,43 @@ here: the package, the question, the options, the reading built, and why.
   `page/testing/PipelineArtboards.tsx` with the pipeline's and the board documents', and the visual cases of all three into
   `page/PipelineScreens.visual.spec.ts`; the two specs' common reads (a colour in an inline style, the elements a label names) are
   hoisted into `page/testing/ScreenMarkupChecks.ts`. Why: so 9.D's pass of the setup touches no file of 9.M's.
+
+## 9.E
+
+- **Where the board's settings go (9.E).** Options: serve the stored billing and the Assistant's switch beside the agent; in a document
+  of their own. Built: a top-level `boardSettings` (`{ billing, assistantIsOn }`, `BoardSettingsDocument`) on the board document, from
+  which Gaia maps `pipeline.storedBilling` and `assistantIsOn` unchanged. Why: they are the board's settings forge stores beside the
+  record, not facts of the agent, and the page keeps its names (`lines/9-G-to-9-E.md` item 2).
+- **The step dialog's choices (9.E).** Options: keep `pipelineChoices` in the contract; derive the choices in Gaia from the contract's
+  vocabulary. Built: `AGENT_MODELS` added to the contract's `BoardVocabulary.ts` beside `AGENT_EFFORTS`, held by the parity spec, and
+  Gaia's `pipeline.choices` built from both. Why: the choices were never a fact of the board, only the values forge reads.
+- **The setup record's annotations and roles (9.E).** Options: keep `annotations` and `readByRoles`; remove them with the draft.
+  Built: removed. Why: no page reader was left after 9.G, and they described the removed setup draft.
+- **The setup summary's counts (9.E).** Built: counted from the setup's draft definition (its placed gates per phase). Why: the old draft
+  pipeline they were counted from is gone, and the setup's draft is the pipeline the setup will apply.
+- **The setup file's format (9.E).** Options: raise the setup record's format for `board-document-on-main`; raise the draft's too.
+  Built: the setup record's format 7, a record of format 6 set up again; the draft's format unchanged. Why: the cut raises the setup
+  file once; the draft only gains a value of a reason a commit was refused, which an older draft never holds.
+- **The minimum supported (9.E).** Options: keep forge's 7.0 and Gaia's 4.16; raise both. Built: forge 7.8 with minimum 7.8, Gaia 4.21
+  with minimum 4.21. Why: the cut keeps no retired document or kind for an older client, and a page of 4.20 would send kinds forge no
+  longer takes; forge 7's removals raise only its minor, as its major was never released with them.
+- **The kinds forge keeps but Gaia does not send (9.E).** `pipeline-check`, `gate-profile-start` and `gate-profile-stop` stay in the
+  contract, served by forge and relayed by its CLI; Gaia's page contract drops them since no page code sends them
+  (`lines/9-G-to-9-E.md` item 3). Gaia's offered vocabulary still names them, as forge offers them.
+- **The internals the removed kinds leave (9.E).** Options: remove them here; hand them to 9.A. Built: handed to 9.A
+  (`lines/9-E-to-9-A.md`): the unraised refusal codes, `TicketDocuments.ts`'s unread moves, the old file's reads, the log kinds and
+  the internal `callBudget`. Why: the cut gives them to 9.A, and each sits in a domain file 9.E changes nowhere else.
+- **9.J's three readings of the applied version (9.E).** Options: move `reviewIsSetFor`, `gateRunStampOf` and `gateWritablePaths` to
+  the ticket's version here; hand them on. Built: items 1 and 5 taken (`redResumesAllowedOf` and the bring-up's gates); items 2 to 4
+  handed to 9.A. Why: each moves several readers in the domain together, outside the contract and mappers this package owns.
+- **The documents event (9.E).** Built: kept, with its fingerprints and Gaia's stream part (`lines/9-O-to-9-E.md` item 1). Why: the
+  open editor reads a ticket's artifacts again on it.
+- **A refused hook edit's place (9.E).** Built: no new case; `HephaestusRoutes.pipelineRecord.spec.ts` already holds a save and a move
+  of a hook refused `delivery-still-read` at the hook's row and field (`lines/9-I-to-9-E.md` item 3).
+- **The recording's refused approval (9.E).** Options: keep asking for a document's approval while its agent's question is open;
+  record what a sign-off answers there. Built: the ticket documents recording sends `ticket-sign-off` of the spec, which forge refuses
+  `no-approval-waits` while the agent still writes it. Why: the approval kind is gone, and no other command reaches
+  `document-has-open-questions`.
+- **A record changed by hand in the ticket artifacts recording (9.E).** Built: the recording writes a record of format 2 with nothing
+  in it, read as damaged. Why: 9.H raised `meta.json` to format 2, so the old text of format 1 now reads as an older format, not as a
+  record changed by hand.

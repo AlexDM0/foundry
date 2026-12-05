@@ -357,6 +357,7 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'no-pipeline-update-waiting':             { reason: 'no-pipeline-update-waiting' },
   'hook-identifier-not-reserved':           { reason: 'hook-identifier-not-reserved', hookId: 'hook-4' },
   'unknown-pipeline-version':               { reason: 'unknown-pipeline-version', versionNumber: 7, versionNumbers: [1, 2] },
+  'unknown-board-document-version':         { reason: 'unknown-board-document-version', path: 'forge/constitution.md', commit: 'a'.repeat(40) },
   'rollback-to-the-applied-version':        { reason: 'rollback-to-the-applied-version', versionNumber: 2 },
   'names-more-than-one-gate':               { reason: 'names-more-than-one-gate', name: 'Lint', gateIds: ['gate-1', 'gate-3'] },
   'names-more-than-one-prepare-step':       { reason: 'names-more-than-one-prepare-step', name: 'Install', prepareStepIds: ['prepare-1', 'prepare-2'] },

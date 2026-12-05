@@ -3,8 +3,8 @@
  * mapped out to this shape at its edge, so a change inside the server reaches the page only through a change here, and one a page of the
  * older shape cannot read through a new `fleetVersion` and a new version of the fleet and events routes.
  */
-import type { PAGE_CONTRACT_VERSIONS }         from '../../src/shared/constants/PageContractVersions.ts';
-import type { BoardSetupMode, BoardSetupStep } from './board/BoardVocabulary.ts';
+import type { PAGE_CONTRACT_VERSIONS } from '../../src/shared/constants/PageContractVersions.ts';
+import type { BoardSetupStep }         from './board/BoardVocabulary.ts';
 
 /** `newer-contract` and `older-contract`: Gaia reads nothing of the forge; `versions` says why when the forge's system version decided it. */
 export type FleetDocumentFidelity = 'full' | 'counts-only' | 'newer-contract' | 'older-contract' | 'unreachable' | 'dormant' | 'repository-missing';
@@ -83,7 +83,6 @@ export type FleetDocumentAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
@@ -94,10 +93,10 @@ export type FleetDocumentAttentionKind =
   | 'forge-hung'
   | 'agents-ended-on-outage';
 
-export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since' | 'crashed' | 'last reported';
+export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since' | 'crashed' | 'last reported';
 
 /** `Start` sends the forge's start; every other label opens the entry's place on the forge's board. */
-export type FleetDocumentActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Start' | 'Open';
+export type FleetDocumentActionLabel = 'Answer' | 'Ready' | 'Review' | 'Start' | 'Open';
 
 export interface FleetDocumentAttentionItem {
   key:                     string;
@@ -129,7 +128,7 @@ export interface FleetDocumentAgentRow {
   attempt:             number | null;
   startedAt:           string | null;
   calls:               number | null;
-  callBudget:          number | null;
+  boundTurns:          number | null;
   toolCalls:           number | null;
   lastToolCall:        string | null;
   runningSubagents:    number | null;
@@ -226,7 +225,7 @@ export interface FleetDocumentRunningVersions {
 /** Where a forge's pipeline stands: the applied pipeline's reading and, while a setup is open, its mode, its step and how many steps it walks. */
 export interface FleetDocumentPipeline {
   readingVerdict: 'absent' | 'readable' | 'older' | 'malformed';
-  setup:          { mode: BoardSetupMode; currentStep: BoardSetupStep; stepCount: number } | null;
+  setup:          { currentStep: BoardSetupStep; stepCount: number } | null;
 }
 
 export interface FleetDocumentForge {

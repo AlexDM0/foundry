@@ -1,13 +1,13 @@
 /**
- * Every command kind a client may send to `POST /api/v3/commands`: the kinds of the control, board, ticket document (4.2), pipeline record
- * (6.0) and edit session (7.0) unions, each in its contract's order. A kind only forge's own command line takes is in none of them.
+ * Every command kind a client may send to `POST /api/v3/commands`: the kinds of the control, board, pipeline record (6.0) and edit session
+ * (7.0) unions, each in its contract's order. A kind only forge's own command line takes is in none of them.
  */
-import type { ForgeArtifactSessionCommand, ForgeBoardCommand, ForgeTicketDocumentCommand } from '../@types/BoardCommand.ts';
-import type { ForgeControlCommand }                                                        from '../@types/ForgeControlCommand.ts';
-import type { ForgePipelineRecordCommand }                                                 from '../@types/PipelineRecordDocuments.ts';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand } from '../@types/BoardCommand.ts';
+import type { ForgeControlCommand }                            from '../@types/ForgeControlCommand.ts';
+import type { ForgePipelineRecordCommand }                     from '../@types/PipelineRecordDocuments.ts';
 
 export type ForgeClientCommandKind = (
-  ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand
+  ForgeControlCommand | ForgeBoardCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand
 )['kind'];
 
 export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Object.freeze([
@@ -35,16 +35,11 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'job-fresh',
   'job-message',
   'job-stop',
-  'pipeline-agent-advise',
   'pipeline-agent-set',
   'pipeline-apply',
   'pipeline-apply-cancel',
   'pipeline-assistant-set',
   'pipeline-check',
-  'pipeline-constitution-edit',
-  'pipeline-draft-discard',
-  'pipeline-draft-edit',
-  'pipeline-draft-undo',
   'pipeline-setup-agent',
   'pipeline-setup-answer',
   'pipeline-setup-billing',
@@ -57,7 +52,6 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'pipeline-document-agent-writes',
   'pipeline-document-agent-proposal',
   'pipeline-tools-set',
-  'pipeline-update-start',
   'ticket-approval-move-past',
   'ticket-deliver-by-hand',
   'ticket-hold',
@@ -76,7 +70,6 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'track-kind-switch-cancel',
   'track-merge-to-main',
   'tracker-clear',
-  'ticket-document-approve',
   'artifact-session-save',
   'artifact-session-comment',
   'artifact-session-comment-withdraw',

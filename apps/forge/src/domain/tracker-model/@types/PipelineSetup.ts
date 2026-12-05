@@ -15,7 +15,7 @@ import type { BoardDocumentOnTheMainLine } from './PipelineDraftEdit.ts';
 import type { PipelineSetupProblem }       from './PipelineSetupProblem.ts';
 
 /** The setup record's stored format, the only one read: an older record is set up anew. */
-export const PIPELINE_SETUP_FORMAT_VERSION = 6;
+export const PIPELINE_SETUP_FORMAT_VERSION = 7;
 
 /** The steps a setup walks; the agent is chosen behind Billing, so no step is the agent's own. */
 export type PipelineSetupStep = 'billing' | 'research' | 'constitution' | 'pipeline' | 'apply';
@@ -97,6 +97,7 @@ export type ApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'pipeline-moved';
 
 /** Why the main line holds the constitution commit: the reason and the files of the main checkout that stop the fast-forward. */

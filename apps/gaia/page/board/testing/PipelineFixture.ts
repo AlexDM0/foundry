@@ -11,11 +11,9 @@ import type {
   BoardAgentPairDocument,
   BoardApplyStateDocument,
   BoardBillingDocument,
-  BoardConstitutionDraftDocument,
   BoardPipelineChoicesDocument,
   BoardPipelineFactsDocument,
   BoardPipelineSetupDocument,
-  BoardSetupEditDocument,
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument
 } from '../../@types/board/BoardPipelineDocuments.ts';
@@ -80,7 +78,6 @@ export type PipelineFixtureName =
   | 'forge-settings'
   | 'forge-settings-billing-not-offered'
   | 'A3b'
-  | 'A3b-anchored-line-edited'
   | 'A2'
   | 'A2-designing'
   | 'header-both-usage-windows'
@@ -170,47 +167,6 @@ const COMMITTED_TICKETS: readonly BoardTicketDocument[] = ['11', '12', '13'].map
   id: ticketId, title: `Example committed ticket ${ticketId}`, status: 'committed', updated: '2026-11-12T09:00:00',
 }));
 
-const CONSTITUTION_MARKDOWN = [
-  '# Example Agency constitution',
-  '',
-  '## Code',
-  '- Use TypeScript in strict mode.',
-  '- Name every identifier in full words.',
-  '',
-  '## Tests',
-  '- Put each spec beside its module.',
-  '- Never call a real network service in a spec.',
-  '',
-  '## Commits',
-  '- Write one plain subject line per commit.',
-  '',
-  '## Reviews',
-  '- Explain every finding with the file and the line.',
-  '',
-].join('\n');
-
-const ANCHORED_LINE = '- Use TypeScript in strict mode.';
-
-function constitutionDraft(changes: Partial<BoardConstitutionDraftDocument> = {}): BoardConstitutionDraftDocument {
-  return {
-    markdown:    CONSTITUTION_MARKDOWN,
-    annotations: [
-      {
-        lineText: ANCHORED_LINE, occurrence: 1, kind: 'research', path: 'tsconfig.json',
-      },
-      {
-        lineText: '- Put each spec beside its module.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md',
-      },
-      {
-        lineText: '- Write one plain subject line per commit.', occurrence: 1, kind: 'installed-default', path: null,
-      },
-    ],
-    draftedFrom: { contributing: true, research: true, installedDefault: false },
-    revision:    3,
-    ...changes,
-  };
-}
-
 function setupQuestion(changes: Partial<BoardSetupQuestionDocument> & Pick<BoardSetupQuestionDocument, 'questionId' | 'step'>): BoardSetupQuestionDocument {
   return {
     subject:     null,
@@ -236,24 +192,9 @@ const ANSWERED_RESEARCH_QUESTION = setupQuestion({
   answer:     { form: 'letters', letters: ['b'], answeredAt: '2026-11-12T09:20:00' },
 });
 
-function exampleEdit(changes: Partial<BoardSetupEditDocument> & Pick<BoardSetupEditDocument, 'editId' | 'field'>): BoardSetupEditDocument {
-  return {
-    by: 'user', summary: '', undone: false, ...changes,
-  };
-}
-
-const USER_EDITS: readonly BoardSetupEditDocument[] = [
-  exampleEdit({
-    editId: 'E1', by: 'agent', field: 'gate:typecheck', summary: 'Example: typecheck runs in every phase.'
-  }),
-  exampleEdit({ editId: 'E2', field: 'role:reviewer', summary: 'Example: the reviewer runs on opus.' }),
-  exampleEdit({ editId: 'E3', field: 'approval:tickets', summary: 'Example: User readies each draft.' }),
-];
-
 function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetupRecordDocument {
   return {
     setupId:    PIPELINE_FIXTURE_SETUP_ID,
-    mode:       'setup',
     stepStates: {
       billing: 'done', research: 'done', constitution: 'done', pipeline: 'in-progress', apply: 'not-started',
     },
@@ -295,9 +236,7 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
       },
     ],
     questions:                  [ANSWERED_RESEARCH_QUESTION],
-    constitution:               constitutionDraft(),
     draftRevision:              7,
-    edits:                      [...USER_EDITS],
     replacesUnreadablePipeline: false,
     check:                      null,
     shownStep:                  changes.currentStep ?? 'pipeline',
@@ -307,8 +246,10 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
   };
 }
 
+/** The user's changes the setup's draft holds while the pipeline agent designs it. */
+const USER_EDITS_KEPT_COUNT = 2;
+
 function setupFacts(record: BoardSetupRecordDocument, changes: Partial<BoardPipelineSetupDocument> = {}): BoardPipelineSetupDocument {
-  const { constitution } = record;
   return {
     record,
     summary: {
@@ -317,26 +258,26 @@ function setupFacts(record: BoardSetupRecordDocument, changes: Partial<BoardPipe
       answeredResearchQuestionCount: record.questions.filter((question) => question.step === 'research' && question.answer !== null).length,
       prepareStepCount:              1,
       gateCountByPhase:              { build: 3, review: 3, merge: 3 },
-      userEditsKeptCount:            record.edits.filter((edit) => edit.by === 'user' && !edit.undone).length,
+      userEditsKeptCount:            USER_EDITS_KEPT_COUNT,
     },
     openQuestionCount:   record.questions.filter((question) => question.answer === null).length,
     agentJobState:       'running',
     mainMovedByCommits:  0,
-    constitutionHtml:    constitution === null ? null : '<h1>Example Agency constitution</h1>',
-    constitutionOutline: constitution === null ? null : { sectionCount: 4, ruleCount: 6 },
-    annotations:         constitution === null ? [] : constitution.annotations,
-    readByRoles:         ['builder', 'reviewer', 'reReviewer', 'conflictReReviewer'],
+    constitutionHtml:    '<h1>Example Agency constitution</h1>',
+    constitutionOutline: { sectionCount: 4, ruleCount: 6 },
     applyState:          null,
     applyRefusal:        null,
     continueHold:        null,
     billingKey:          null,
-    apply:               { committedPaths: ['forge/constitution.md'], storageAdapterId: 'files' },
+    apply:               { committedPaths: ['forge/constitution.md'], storageAdapterId: 'files', versionNumber: 1 },
     ...changes,
   };
 }
 
 /** The record's rules of a new hook beside no gate's statistics, as a board with no version applied has them. */
-const RULES_BEFORE_ANY_RUN = { hookRules: EXAMPLE_HOOK_RULES, gateStatistics: NO_GATE_STATISTICS, prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN } as const;
+const RULES_BEFORE_ANY_RUN = {
+  hookRules: EXAMPLE_HOOK_RULES, gateStatistics: NO_GATE_STATISTICS, prepareStepStatistics: [], prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN
+} as const;
 
 /** The pipeline facts of a board with no pipeline, no stored billing and no setup, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
@@ -698,8 +639,11 @@ function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCoun
           purpose: 'edit', baseVersionNumber: version.versionNumber, revision: draftChangeCount, changeCount: draftChangeCount, differs: true,
         },
       },
-    hookRules:       EXAMPLE_HOOK_RULES,
-    gateStatistics:  gateStatisticsBeforeAnyRunOf(version.definition),
+    hookRules:             EXAMPLE_HOOK_RULES,
+    gateStatistics:        gateStatisticsBeforeAnyRunOf(version.definition),
+    prepareStepStatistics: version.definition.prepareSteps.map(({ prepareStepId }) => ({
+      prepareStepId, source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0
+    })),
     prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN,
   };
 }
@@ -750,9 +694,7 @@ function billingStepState(billing: BoardBillingDocument | null): BoardDocument {
     billing,
     agentJobId:      null,
     findings:        [],
-    constitution:    null,
     draftRevision:   0,
-    edits:           [],
     readyToContinue: [],
     questions:       [],
     tools:           [],
@@ -782,9 +724,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     },
     currentStep:     'research',
     findings:        [],
-    constitution:    null,
     draftRevision:   0,
-    edits:           [],
     readyToContinue: [],
     questions:       [],
   }), {}, {}, {
@@ -817,9 +757,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
       billing: 'done', research: 'in-progress', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started',
     },
     currentStep:     'research',
-    constitution:    null,
     draftRevision:   0,
-    edits:           [],
     readyToContinue: ['research'],
     questions:       [setupQuestion({ questionId: 'Q1', step: 'research', subject: { kind: 'finding', reference: 'F4' } })],
   }), {}, {}, { jobs: [...boardStateFixture().jobs, PIPELINE_AGENT_JOB] }),
@@ -829,19 +767,8 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     },
     currentStep: 'constitution',
   })),
-  'A3b-anchored-line-edited': () => {
-    const editedMarkdown = CONSTITUTION_MARKDOWN.replace(ANCHORED_LINE, '- Use TypeScript in its strictest mode.');
-    const keptAnnotations = constitutionDraft().annotations.filter((annotation) => annotation.lineText !== ANCHORED_LINE);
-    return setupState(setupRecord({
-      stepStates: {
-        billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started',
-      },
-      currentStep:  'constitution',
-      constitution: constitutionDraft({ markdown: editedMarkdown, annotations: keptAnnotations, revision: 4 }),
-    }));
-  },
   'A2':                        () => setupState(setupRecord()),
-  'A2-designing':              () => setupState(setupRecord({ edits: [] })),
+  'A2-designing':              () => setupState(setupRecord(), { summary: { ...setupFacts(setupRecord()).summary, userEditsKeptCount: 0 } }),
   'header-both-usage-windows': () => usageState([
     {
       window: 'five_hour', lengthHours: 5, utilization: 14, resetsAt: '2026-11-12T15:00:00'

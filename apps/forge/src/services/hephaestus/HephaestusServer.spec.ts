@@ -525,7 +525,7 @@ describe('the command body bound', () => {
     const answer = await versionedHandlerOf().answer(requestTo('/api/v3/commands', {
       method: 'POST',
       body:   {
-        kind: 'ticket-document-save', ticketReference: '004', document: 'spec', baseVersion: null, markdown
+        kind: 'artifact-session-save', ticketReference: '004', fileName: 'spec.md', baseVersion: null, markdown
       },
     }), PORT);
     const body = await answer.json() as Record<string, unknown>;
@@ -537,7 +537,7 @@ describe('the command body bound', () => {
   test('a body within the bound reaches the command route whole, and one that is no JSON answers 400 malformed-body', async () => {
     const markdown = 'a'.repeat(HephaestusServer.COMMAND_BODY_BOUND_BYTES / 2);
     const command = {
-      kind: 'ticket-document-save', ticketReference: '004', document: 'spec', baseVersion: null, markdown
+      kind: 'artifact-session-save', ticketReference: '004', fileName: 'spec.md', baseVersion: null, markdown
     };
     const answer = await versionedHandlerOf().answer(requestTo('/api/v3/commands', { method: 'POST', body: command }), PORT);
     expect([answer.status, await answer.json()]).toEqual([200, { controlVersion: 3, received: command }]);

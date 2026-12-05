@@ -138,27 +138,6 @@ describe('a misshapen body', () => {
   });
 });
 
-describe('the retired kinds', () => {
-  test.each<ControlCommand>([
-    { kind: 'pipeline-update-start' },
-    { kind: 'pipeline-agent-advise' },
-    {
-      kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 0, markdown: '# Rules\n'
-    },
-    {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'review', value: null }]
-    },
-    { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1' },
-    { kind: 'pipeline-draft-discard', setupId: 'S1' },
-  ])('$kind is refused setup-mode-retired, with the Board untouched', (command) => {
-    const fixture = boardAtPipeline();
-    const before = structuredClone(fixture.board.pipelineSetup());
-
-    expect(refusalDetailOf(() => apply(fixture, command))).toEqual({ kind: 'setup-mode-retired', commandKind: command.kind });
-    expect([fixture.records, fixture.board.pipelineSetup()]).toEqual([[], before]);
-  });
-});
-
 describe('starting a record', () => {
   test('a start with its agent and billing opens S1 with its draft, launches the agent, and a second start refuses setup-in-progress', () => {
     const fixture = boardFixture();
@@ -407,7 +386,7 @@ describe('a start over', () => {
     });
 
     expect(fixture.records.map((record) => record.kind).slice(0, 2)).toEqual(['pipeline-setup-discarded', 'pipeline-setup-opened']);
-    expect(fixture.board.pipelineSetup()?.formatVersion).toBe(6);
+    expect(fixture.board.pipelineSetup()?.formatVersion).toBe(7);
   });
 });
 

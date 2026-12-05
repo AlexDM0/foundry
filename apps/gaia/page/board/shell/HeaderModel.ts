@@ -162,13 +162,13 @@ function setupStepsOf(setup: BoardPipelineSetupDocument | null): SetupStepView[]
 function setupStepsOfBoard(board: BoardDocument | null): SetupStepView[] | null {
   if (board === null || !PipelineViewModel.isInSetup(board)) return null;
   const { setup } = board.pipeline;
-  return setupStepsOf(setup?.record.mode === 'setup' ? setup : null);
+  return setupStepsOf(setup);
 }
 
-/** A setup record in setup mode stands at the step its walk finishes next; before one opens the setup has not started. */
+/** A setup record stands at the step its walk finishes next; before one opens the setup has not started. */
 function setupProgressOf(board: BoardDocument): SetupProgress {
   const record = board.pipeline.setup?.record ?? null;
-  if (record?.mode !== 'setup') return { stage: 'not-started' };
+  if (record === null) return { stage: 'not-started' };
   return { stage: 'setting-up', stepNumber: SETUP_STEPS.indexOf(record.currentStep) + 1, stepCount: SETUP_STEPS.length };
 }
 

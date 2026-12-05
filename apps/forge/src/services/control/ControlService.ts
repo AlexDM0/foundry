@@ -31,7 +31,6 @@ import { SETTING_CONTROLS }                                          from './Set
 import { TASK_CONTROLS }                                             from './TaskControls.ts';
 import { TICKET_BY_HAND_CONTROLS }                                   from './TicketByHandControls.ts';
 import { TICKET_CONTROLS }                                           from './TicketControls.ts';
-import { TICKET_DOCUMENT_CONTROLS }                                  from './TicketDocumentControls.ts';
 import { TRACK_CONTROLS }                                            from './TrackControls.ts';
 
 const CONTROL_APPLIERS = {
@@ -57,7 +56,6 @@ const CONTROL_APPLIERS = {
   ...PIPELINE_DOCUMENT_AGENT_CONTROLS,
   ...BOARD_LIFETIME_CONTROLS,
   ...TASK_CONTROLS,
-  ...TICKET_DOCUMENT_CONTROLS,
   ...ARTIFACT_SESSION_CONTROLS,
   ...DOCUMENT_AGENT_CONTROLS,
   ...BY_HAND_BOARD_CONTROLS,

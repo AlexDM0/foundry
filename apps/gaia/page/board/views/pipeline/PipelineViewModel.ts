@@ -73,7 +73,7 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   const record = facts.pipeline.setup?.record ?? null;
   const { item } = route;
   // The record's shown step moves only by forge, so every client, and a reload, comes back to the step left.
-  if (record !== null && record.mode === 'setup') return { screen: 'setup-step', step: record.shownStep };
+  if (record !== null) return { screen: 'setup-step', step: record.shownStep };
   if (item === FORGE_SETTINGS_ITEM) return { screen: 'forge-settings' };
   const { appliedVersion, draft } = facts.pipeline.record;
   // A setup's draft is applied only by its Apply, so edit mode does not open over it.
@@ -108,8 +108,8 @@ function setupStepMoveCommandOf(setupId: string, step: BoardSetupStep, move: 'co
  */
 function agentChoiceRouteOf(facts: Pick<BoardDocument, 'pipeline'>): BoardRoute {
   const record = facts.pipeline.setup?.record ?? null;
-  if (record?.mode === 'setup') return setupStepRouteOf('billing');
-  if (record === null && isInSetup(facts)) return SETUP_LANDING_ROUTE;
+  if (record !== null) return setupStepRouteOf('billing');
+  if (isInSetup(facts)) return SETUP_LANDING_ROUTE;
   return FORGE_SETTINGS_ROUTE;
 }
 
@@ -134,7 +134,7 @@ function isNotLaunchedForWantOfAnAgent(cause: unknown): boolean {
 function notLaunchedFixOf(facts: Pick<BoardDocument, 'pipeline' | 'agent'>, cause: BoardAgentProgramRefusalCause): NotLaunchedFix {
   const route = agentChoiceRouteOf(facts);
   const record = facts.pipeline.setup?.record ?? null;
-  const opening = record?.mode === 'setup' && record.shownStep !== 'billing' ? setupStepMoveCommandOf(record.setupId, 'billing', 'open') : null;
+  const opening = record !== null && record.shownStep !== 'billing' ? setupStepMoveCommandOf(record.setupId, 'billing', 'open') : null;
   if (cause === 'billing-not-offered') return { label: 'Choose how the agent bills', route, opening };
   if (route === SETUP_LANDING_ROUTE) return { label: 'Set up the pipeline', route, opening };
   const displayName = AgentChoiceModel.displayNameOf(facts.agent, AgentChoiceModel.chosenVendorOf(facts.agent, facts.agent.choice));

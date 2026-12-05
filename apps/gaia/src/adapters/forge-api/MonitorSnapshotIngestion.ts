@@ -57,7 +57,6 @@ const ATTENTION_KINDS = [
   'draft-ticket',
   'filing-draft',
   'review',
-  'merge-accept',
   'ticket-held',
   'hook-wait',
   'sign-off',
@@ -77,8 +76,8 @@ const ATTENTION_ENTRY_SHAPE = {
   escalatedFromIncidentId: NULLABLE_TEXT,
   metaText:                NULLABLE_TEXT,
   stamp:                   'text',
-  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'reviewed', 'held since', 'waiting since'] },
-  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Accept', 'Open'] },
+  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'held since', 'waiting since'] },
+  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Open'] },
   target:                  TARGET_OBJECT,
 } as const satisfies ShapeOf<MonitorAttentionEntryDocument>;
 
@@ -92,7 +91,7 @@ const JOB_SHAPE = {
   attempt:             'whole-number',
   startedAt:           'text',
   calls:               'whole-number',
-  callBudget:          NULLABLE_WHOLE_NUMBER,
+  boundTurns:          NULLABLE_WHOLE_NUMBER,
   tokens:              'whole-number',
   toolCalls:           'whole-number',
   lastToolCall:        NULLABLE_TEXT,
@@ -131,7 +130,6 @@ const USAGE_SHAPE = {
 const WARNING_SHAPE = NOTICE_SHAPE;
 
 const PIPELINE_SETUP_SHAPE = {
-  mode:        { oneOf: VocabularyMapUtil.forgeValuesOf(VocabularyMapUtil.vocabularies.setupMode) },
   currentStep: { oneOf: VocabularyMapUtil.forgeValuesOf(VocabularyMapUtil.vocabularies.setupStep) },
   stepCount:   'whole-number',
 } as const satisfies ShapeOf<MonitorPipelineSetupDocument>;

@@ -63,8 +63,9 @@ function airlockMergeFailing(current: AirlocksHarness, whenAGateFails: NonNullab
   return { ...gateStepFailing('airlock-merge', 'Airlock merge', whenAGateFails), reReviewAfterConflictThresholdLines: thresholdLines } as DraftEdit;
 }
 
+/** Ticket `001` filed under version 2, the version the edit applies, since a ticket's gates and their counts are its own version's. */
 function redMergedTreeHarness(whenAGateFails: NonNullable<SaveGateStepEdit['whenAGateFails']>): AirlocksHarness {
-  const current = createRecordedAirlocksHarness([{ id: '001' }]);
+  const current = createRecordedAirlocksHarness([{ id: '001', pipelineVersion: 2 }]);
   applyEdits(current, [airlockMergeFailing(current, whenAGateFails)]);
   current.settings.gateOutcome = 'failed';
   recordedGit.answerFrom(AirlockAnswerSets.branchHoldingTheMainLine('001'));
@@ -122,9 +123,12 @@ describe('a red merged tree of an Airlock merge with its own count', () => {
 });
 
 describe('a stale green\'s re-gate that goes red', () => {
-  /** Ticket `001` queued with a branch that moved since its green, its last review ended unless absent, and Review gates as `edits` leave them. */
+  /**
+   * Ticket `001`, filed under version 2, queued with a branch that moved since its green, its last review ended unless absent, and Review
+   * gates as `edits` leave them.
+   */
   function staleGreenHarness(edits: readonly DraftEdit[], review: 'ended' | 'absent' = 'ended'): { current: AirlocksHarness; reviewJobId: string } {
-    const current = createRecordedAirlocksHarness([{ id: '001' }]);
+    const current = createRecordedAirlocksHarness([{ id: '001', pipelineVersion: 2 }]);
     applyEdits(current, edits);
     recordedGit.answerFrom(AirlockAnswerSets.mainLineAnswersOf({
       ticketId: '001', repository: current.repository, worktree: current.worktreeOf('001'), branchTip: MOVED_BRANCH_TIP, branchTree: MOVED_BRANCH_TREE

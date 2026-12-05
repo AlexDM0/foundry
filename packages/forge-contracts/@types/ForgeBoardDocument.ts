@@ -15,14 +15,11 @@ import type { BoardMergeQueueDocument }                                         
 import type { BoardPageDocument }                                                    from './BoardPageDocuments.ts';
 import type {
   AgentPairDocument,
-  BoardAppliedPipelineDocument,
   BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
-  BoardPipelineChoicesDocument,
-  BoardPipelineFlowDocument,
-  BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
-  BoardPipelineStepRunTimeDocument
+  BoardPipelineStepRunTimeDocument,
+  BoardSettingsDocument
 } from './BoardPipelineDocuments.ts';
 import type { BoardAttentionEntryDocument, BoardNoticeDocument, BoardTodayDocument } from './BoardReadingDocuments.ts';
 import type { BoardPipelineRecordDocument }                                          from './PipelineRecordDocuments.ts';
@@ -100,22 +97,18 @@ export interface ForgeBoardDocument {
   readonly questionHistory:       readonly BoardQuestionHistoryEntryDocument[];
   /** Each open ticket's steps to its landing and the tickets waiting on it. */
   readonly ticketForecasts:       readonly BoardTicketForecastDocument[];
-  readonly pipeline:              BoardAppliedPipelineDocument;
   /** From forge 6.0: the applied version with its definition, and where the one draft stands with its count of changes. */
   readonly pipelineRecord:        BoardPipelineRecordDocument;
-  /** `null` with no open setup, update or advise record. */
+  /** From forge 7.8: the billing and the Assistant's switch the board keeps beside its pipeline. */
+  readonly boardSettings:         BoardSettingsDocument;
+  /** `null` with no open setup record. */
   readonly pipelineSetup:         BoardPipelineSetupDocument | null;
-  /** `null` with neither a draft nor a readable pipeline to draw. */
-  readonly pipelineFlow:          BoardPipelineFlowDocument | null;
   /** The newest profile run of each gate in each phase. */
   readonly profileRuns:           readonly BoardGateProfileRunDocument[];
   /** The cache mark of each gate in each phase whose newest run reported one. */
   readonly gateCacheMarks:        readonly BoardGateCacheMarkDocument[];
   /** The newest run time of each step line, for the pipeline overview. */
   readonly stepRunTimes:          readonly BoardPipelineStepRunTimeDocument[];
-  /** The newest pipeline records, newest first. */
-  readonly pipelineHistory:       readonly BoardPipelineHistoryEntryDocument[];
-  readonly pipelineChoices:       BoardPipelineChoicesDocument;
   /** The pipeline agent's model and effort while no draft names them. */
   readonly pipelineAgentDefaults: AgentPairDocument;
   /** `null` while no picture can be sent. */

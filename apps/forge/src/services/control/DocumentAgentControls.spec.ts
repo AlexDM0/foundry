@@ -1,7 +1,7 @@
 /**
  * The moves on a ticket document's agent: a move is refused `document-agent-not-live` unless its job is the document's one live agent; a proposal's
- * untrusted payload is checked before the Board sees it; ready approves as the pipeline with the review off; an effect reading is refused from either
- * side, since nothing asks for one; and a turn stop closes a running agent's input only. The agent of another file moves on its file's session.
+ * untrusted payload is checked before the Board sees it; ready approves as the pipeline with the review off. The agent of another file moves on its
+ * file's session.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -202,41 +202,6 @@ describe('ready', () => {
     const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')], [specOnlyRecord('# Basket\n\n## Acceptance\n\n1. Alex Example sees the total.\n')]);
     expect(refusalDetailOf(() => apply(fixture, READY))).toEqual({ reason: 'spec-acceptance-unnumbered', ticketId: '004' });
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.readyAtNumber).toBeUndefined();
-  });
-});
-
-describe('an effect reading', () => {
-  test('User\'s ask is refused', () => {
-    const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')]);
-    const asks: ControlCommand[] = [
-      {
-        kind: 'ticket-document-effect-read', ticketReference: '#4', document: 'plan', version: 1
-      },
-    ];
-    for (const ask of asks) {
-      let thrown: unknown = null;
-      try {
-        apply(fixture, ask);
-      } catch (error) {
-        thrown = error;
-      }
-      expect(thrown instanceof OperationRefusal && thrown.detail).toEqual({ kind: 'effect-readings-gone', commandKind: ask.kind });
-    }
-  });
-});
-
-describe('a turn stop', () => {
-  test('closes the input of the running agent and keeps its job', () => {
-    const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')]);
-    expect(apply(fixture, { kind: 'ticket-document-turn-stop', ticketReference: '4', document: 'spec' })).toEqual({ changed: true, jobId: 'J9' });
-    expect(fixture.board.jobById('J9')?.state).toBe('stopping');
-  });
-
-  test('an agent that waits, or no agent, has no turn to stop', () => {
-    const fixture = documentsBoard([documentAgentJobFixture('004', 'spec', { state: 'awaiting-answer' })]);
-    expect(apply(fixture, { kind: 'ticket-document-turn-stop', ticketReference: '4', document: 'spec' })).toEqual({ changed: false, jobId: 'J9' });
-    expect(apply(fixture, { kind: 'ticket-document-turn-stop', ticketReference: '4', document: 'plan' })).toEqual({ changed: false, jobId: null });
-    expect(fixture.board.jobById('J9')?.state).toBe('awaiting-answer');
   });
 });
 

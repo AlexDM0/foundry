@@ -203,20 +203,6 @@ describe('a board command the forge answers', () => {
     });
   }
 
-  test('relays an accept and an update from a view that predates the approval of the code as the commands that replaced them', async () => {
-    for (const [document, sent] of [
-      [EXAMPLE_BOARD_COMMAND_DOCUMENTS['merge-accept'], {
-        kind: 'code-approve', ticketReference: '002', notes: '', confirmed: []
-      }],
-      [EXAMPLE_BOARD_COMMAND_DOCUMENTS['merge-update'], { kind: 'code-bring-up', ticketReference: '002' }],
-    ] as const) {
-      const hephaestusFetch = boardAnswering('board-code-approve-refused');
-      await exchangeOf(JSON.stringify(document), hephaestusFetch);
-      const [call] = hephaestusFetch.callsAnswered();
-      expect(JSON.parse(call?.jsonBody ?? 'null')).toEqual(sent);
-    }
-  });
-
   test('refuses an approval of the code confirming a fact the forge does not name, before it reaches the forge', async () => {
     const hephaestusFetch = boardAnswering('board-code-approve-refused');
     const exchange = await exchangeOf(JSON.stringify({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-approve'], confirmed: ['stale-green'] }), hephaestusFetch);
@@ -253,7 +239,7 @@ describe('a board command the forge answers', () => {
 describe('a board command Gaia does not send', () => {
   test('is refused as unknown-kind for a kind the page contract does not name, and the forge is asked nothing', async () => {
     const hephaestusFetch = recordedHephaestusFetch([]);
-    const exchange = await exchangeOf(JSON.stringify({ boardCommandVersion: 5, kind: 'ticket-unready', ticketId: '001' }), hephaestusFetch);
+    const exchange = await exchangeOf(JSON.stringify({ boardCommandVersion: 6, kind: 'ticket-unready', ticketId: '001' }), hephaestusFetch);
     expect([exchange.status, exchange.document, hephaestusFetch.callsAnswered()]).toEqual([400, {
       boardCommandAnswerVersion: 1,
       draftRefusalPlace:         null,
@@ -265,7 +251,7 @@ describe('a board command Gaia does not send', () => {
 
   test('is refused as malformed-body for a body that is no command, and the forge is asked nothing', async () => {
     const hephaestusFetch = recordedHephaestusFetch([]);
-    const bodies = ['not json', JSON.stringify({ ...TICKET_HOLD, ticketId: 7 }), JSON.stringify({ ...TICKET_HOLD, boardCommandVersion: 6 })];
+    const bodies = ['not json', JSON.stringify({ ...TICKET_HOLD, ticketId: 7 }), JSON.stringify({ ...TICKET_HOLD, boardCommandVersion: 7 })];
     const exchanges = await Promise.all(bodies.map((body) => exchangeOf(body, hephaestusFetch)));
     expect(exchanges.map((exchange) => [exchange.status, (exchange.document as { readonly refusal: { readonly code: string } }).refusal.code]))
       .toEqual([[400, 'malformed-body'], [400, 'malformed-body'], [400, 'malformed-body']]);

@@ -1,24 +1,15 @@
 /**
- * The board document's pipeline facts: the stored pipeline, the open setup, update or advise record, the flow a view draws, the gates' runs
- * and the typed draft edits a command sends. Values only, never words: a view words every kind, role and label, but a refusal's sentence
- * and its fix's label, which are forge's.
+ * The board document's pipeline facts: the board's settings, the open setup record and the gates' runs. Values only, never words: a view
+ * words every kind, role and label, but a refusal's sentence and its fix's label, which are forge's.
  */
 import type {
   AgentEffort,
   AgentModel,
-  DocumentReadingRule,
   GatePhase,
   JobState,
   PipelineAgentRole,
-  TicketDocumentKind,
-  TicketWritingRoute
 } from '../constants/BoardVocabulary.ts';
-import type {
-  AgentToolDocument,
-  PipelineAgentDocument,
-  PipelineToolDocument,
-  PipelineToolRequestDocument
-} from './BoardAgentDocuments.ts';
+import type { AgentToolDocument, PipelineAgentDocument }            from './BoardAgentDocuments.ts';
 import type { ForgeRefusalDocument }                                from './ForgeRefusalDocument.ts';
 import type { GateIdDocument, TicketArtifactStorageChoiceDocument } from './PipelineRecordDocuments.ts';
 
@@ -28,64 +19,10 @@ export interface AgentPairDocument {
   readonly effort: AgentEffort;
 }
 
-export interface PipelineStepDocument {
-  readonly name: string;
-  readonly run:  string;
-  /** The folder the step runs in; absent runs it in the project's folder. */
-  readonly in?:  string;
-}
-
-export interface PipelineGateDocument {
-  readonly name:       string;
-  readonly run:        string;
-  /** The shell line that repairs what the gate reports, such as a formatter. */
-  readonly fix?:       string;
-  /** The folder the gate runs in, relative to the project's folder, or to the repository's root when it leads with `/`. */
-  readonly in?:        string;
-  /** The pathspec patterns of the files that define the gate. */
-  readonly definedBy?: readonly string[];
-  /** The domains the gate may reach. */
-  readonly network?:   readonly string[];
-  /** The folders the gate may write besides the worktree and temp. */
-  readonly writes?:    readonly string[];
-  /** Run by the forge alone, never by an agent in its worktree. */
-  readonly forgeOnly?: true;
-}
-
-/** The gate names of each phase, in run order. */
-export type PipelinePhaseOrdersDocument = Readonly<Record<GatePhase, readonly string[]>>;
-
 export type InstructionEntryDocument =
   | { readonly kind: 'constitution' }
   | { readonly kind: 'default-brief'; readonly role: PipelineAgentRole }
   | { readonly kind: 'file'; readonly path: string };
-
-export interface AgentStepSettingsDocument {
-  readonly model?:        AgentModel;
-  readonly effort?:       AgentEffort;
-  /** Read top to bottom; absent is the role's default list. */
-  readonly instructions?: readonly InstructionEntryDocument[];
-  /** On the builder and the reviewer only: which version of each ticket document the role reads; absent is the role's default. */
-  readonly documents?:    Readonly<Partial<Record<TicketDocumentKind, DocumentReadingRule>>>;
-}
-
-/** Present means on: a re-review runs when the fixes change more than `thresholdLines` lines. */
-export interface ConditionalReReviewDocument {
-  readonly thresholdLines: number;
-}
-
-export interface PipelineReviewDocument {
-  readonly name:      string;
-  readonly reReview?: ConditionalReReviewDocument;
-}
-
-export interface PipelineAirlockDocument {
-  readonly reReview?: ConditionalReReviewDocument;
-}
-
-export interface PipelineConstitutionDocument {
-  readonly path: string;
-}
 
 /**
  * A human gate: `tickets` is the ticket review before an agent can pick a ticket up; `merge` the user's accept before the Airlock; `spec`
@@ -98,71 +35,13 @@ export type PipelineBillingDocument =
   | { readonly mode: 'subscription' }
   | { readonly mode: 'api'; readonly maxBudgetUsd?: number };
 
-/** A pipeline as the forge holds it. */
-export interface PipelineDefinitionDocument {
-  readonly version:        number;
-  readonly prepare:        readonly PipelineStepDocument[];
-  /** Every gate, defined once; an empty list is no gates on purpose. */
-  readonly gates:          readonly PipelineGateDocument[];
-  readonly phases:         PipelinePhaseOrdersDocument;
-  readonly review?:        PipelineReviewDocument;
-  readonly airlock?:       PipelineAirlockDocument;
-  readonly constitution?:  PipelineConstitutionDocument;
-  readonly agents?:        Readonly<Partial<Record<PipelineAgentRole, AgentStepSettingsDocument>>>;
-  /** An absent `tickets`, `spec` or `plan` approval is on; an absent `merge` approval is off. */
-  readonly approvals?:     Readonly<Partial<Record<PipelineApproval, boolean>>>;
-  /** Absent bills by subscription. */
-  readonly billing?:       PipelineBillingDocument;
-  readonly reach?:         readonly string[];
-  /** Present: the board turned the Assistant on; absent is off. */
-  readonly assistant?:     true;
-  /** Absent is `one-ticket`. */
-  readonly ticketWriting?: TicketWritingRoute;
-  /** Absent: no agent is chosen, and no job launches. */
-  readonly agent?:         PipelineAgentDocument;
-  /** Absent: the tools follow the pipeline's programs, found at each launch. */
-  readonly tools?:         readonly PipelineToolDocument[];
-}
-
-/** The applied version, from forge 6.0; the newest Apply before it. */
-export interface BoardPipelineApplicationDocument {
-  /** The applied version's number. */
-  readonly appliedRevision:    number;
-  readonly appliedAt:          string;
-  readonly appliedBy:          'user';
-  /** The constitution commit the Apply that wrote the applied version landed on main; `null` when it made none, or an Update or rollback wrote it. */
-  readonly constitutionCommit: string | null;
-}
-
-/** The stored pipeline as read: none, one an older forge wrote, one the forge cannot read, or the pipeline. */
-export type BoardAppliedPipelineDocument =
-  | { readonly readingVerdict: 'absent' }
-  | { readonly readingVerdict: 'older'; readonly fileText: string }
-  | { readonly readingVerdict: 'malformed'; readonly reason: string; readonly fileText: string }
-  | {
-    readonly readingVerdict: 'readable';
-    readonly pipeline:       PipelineDefinitionDocument;
-    readonly contentHash:    string;
-    /** The stored text, to show as it is. */
-    readonly fileText:       string;
-    /** `null` only while no version is stored. */
-    readonly application:    BoardPipelineApplicationDocument | null;
-  };
-
-/**
- * From forge 7.7 a setup walks `billing`, `research`, `constitution`, `pipeline` and `apply`, its agent chosen behind Billing. `agent` and
- * `design` are the steps of an earlier forge, which forge 7.7 no longer names as a step a setup stands at, is shown or is ready on.
- */
-export type PipelineSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'pipeline' | 'apply';
+/** From forge 7.7 a setup walks `billing`, `research`, `constitution`, `pipeline` and `apply`, its agent chosen behind Billing. */
+export type PipelineSetupStep = 'billing' | 'research' | 'constitution' | 'pipeline' | 'apply';
 
 /** A later `done` step becomes `needs-recheck` when an earlier one reopens. */
 export type PipelineSetupStepState = 'not-started' | 'in-progress' | 'done' | 'needs-recheck';
 
-/** From forge 7.7 `pipeline`; `agent`, done once the record holds an agent, and `design`, the Pipeline step's, stay for older clients. */
 export type PipelineSetupStepStatesDocument = Readonly<Record<PipelineSetupStep, PipelineSetupStepState>>;
-
-/** `setup` designs the first pipeline; `update` changes an applied one; `advise` is an update the pipeline agent starts on. */
-export type PipelineSetupMode = 'setup' | 'update' | 'advise';
 
 export type ResearchFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
@@ -189,8 +68,8 @@ export interface ResearchFindingDocument {
   readonly needsRecheck: boolean;
 }
 
-/** The steps the pipeline agent works on, where it asks and suggests a Continue; `pipeline` from forge 7.7, `design` before. */
-export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'constitution' | 'design' | 'pipeline'>;
+/** The steps the pipeline agent works on, where it asks and suggests a Continue. */
+export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'constitution' | 'pipeline'>;
 
 /** What a question blocks: only that node, gate, rule or finding waits for its answer. */
 export interface SetupQuestionSubjectDocument {
@@ -223,62 +102,6 @@ export interface SetupQuestionDocument {
   readonly answer:      SetupQuestionAnswerDocument | null;
 }
 
-export type SourceAnnotationKind = 'contributing' | 'research' | 'installed-default';
-
-/** A source the agent named for one line: anchored to that line's exact text and its occurrence among equal lines. */
-export interface SourceAnnotationDocument {
-  readonly lineText:   string;
-  /** 1 for the first line with that text, 2 for the second, and so on. */
-  readonly occurrence: number;
-  readonly kind:       SourceAnnotationKind;
-  /** The repository-relative source path; `null` when the source has no file. */
-  readonly path:       string | null;
-}
-
-/** What the user asked the agent to draft the constitution from. */
-export interface ConstitutionSourcesDocument {
-  readonly contributing:     boolean;
-  readonly research:         boolean;
-  readonly installedDefault: boolean;
-}
-
-/** A constitution being drafted, as free markdown; its sources live beside it and never in the text. */
-export interface ConstitutionDraftDocument {
-  readonly markdown:    string;
-  readonly annotations: readonly SourceAnnotationDocument[];
-  readonly draftedFrom: ConstitutionSourcesDocument;
-  /** The main line's blob of the constitution when the record opened; `null` when the main line had no such file. */
-  readonly baseBlob:    string | null;
-  readonly revision:    number;
-}
-
-/** A field of the pipeline's steps. */
-export type PipelineStepsDraftField =
-  | `gate:${string}`
-  | `phase-order:${GatePhase}`
-  | `prepare:${string}`
-  | 'prepare-order'
-  | 'review'
-  | 'constitution';
-
-/** An addressable part of the draft pipeline. */
-export type PipelineDraftField =
-  | PipelineStepsDraftField
-  | `role:${PipelineAgentRole}`
-  | 'airlock'
-  | 'tools'
-  | `approval:${PipelineApproval}`
-  | 'ticket-writing';
-
-/** `E1`, `E2`, …: who changed which field, for attribution and Undo; the summary is the author's own sentence. */
-export interface SetupEditDocument {
-  readonly editId:  string;
-  readonly by:      'agent' | 'user';
-  readonly field:   PipelineDraftField;
-  readonly summary: string;
-  readonly undone:  boolean;
-}
-
 export type ApplyRequestState = 'committing' | 'held' | 'refused';
 
 /** Why the constitution commit holds or was refused, as a code a view words. */
@@ -291,6 +114,7 @@ export type ApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'pipeline-moved';
 
 /** An Apply waiting for the Airlock's commit of the constitution before the pipeline is stored. */
@@ -347,15 +171,12 @@ export interface SetupAgentNotFoundDocument {
 }
 
 /**
- * The open setup record of the pipeline agent. From forge 7.7 its mode is always `setup`, `baseContentHash` and `constitution` are `null`
- * and `edits` empty: the setup's pipeline and constitution are the one draft of purpose `setup`, served at `GET /api/v1/pipeline/draft`.
+ * The open setup record of the pipeline agent. The setup's pipeline and constitution are the one draft of purpose `setup`, served at
+ * `GET /api/v1/pipeline/draft`.
  */
 export interface PipelineSetupRecordDocument {
   /** `S1`, `S2`, …: never reused. */
   readonly setupId:                    string;
-  readonly mode:                       PipelineSetupMode;
-  /** The stored pipeline's content hash when an update or advise record opened; `null` for a first setup. */
-  readonly baseContentHash:            string | null;
   readonly stepStates:                 PipelineSetupStepStatesDocument;
   /** The step the walk stands at, the one its Continue finishes. */
   readonly currentStep:                PipelineSetupStep;
@@ -381,11 +202,7 @@ export interface PipelineSetupRecordDocument {
   readonly readyToContinue:            readonly PipelineSetupStep[];
   readonly findings:                   readonly ResearchFindingDocument[];
   readonly questions:                  readonly SetupQuestionDocument[];
-  readonly constitution:               ConstitutionDraftDocument | null;
-  /** The full pipeline being designed. */
-  readonly draft:                      PipelineDefinitionDocument | null;
   readonly draftRevision:              number;
-  readonly edits:                      readonly SetupEditDocument[];
   readonly replacesUnreadablePipeline: boolean;
   readonly applyRequest:               ApplyRequestDocument | null;
   /** `null` until the user first asks for a check. */
@@ -400,7 +217,7 @@ export interface PipelineSetupSummaryDocument {
   readonly answeredResearchQuestionCount: number;
   readonly prepareStepCount:              number;
   readonly gateCountByPhase:              Readonly<Record<GatePhase, number>>;
-  /** The draft edits by the user that are not undone. */
+  /** The changes of the setup's draft the user made. */
   readonly userEditsKeptCount:            number;
 }
 
@@ -408,11 +225,6 @@ export interface PipelineSetupSummaryDocument {
 export interface ConstitutionOutlineDocument {
   readonly sectionCount: number;
   readonly ruleCount:    number;
-}
-
-/** An annotation with the zero-based index of the markdown line it anchors to. */
-export interface ResolvedSourceAnnotationDocument extends SourceAnnotationDocument {
-  readonly lineIndex: number;
 }
 
 /**
@@ -443,6 +255,15 @@ export interface SetupApplyFactsDocument {
   readonly committedPaths:        readonly string[];
   /** The storage the setup's draft names, which `GET /api/v1/artifact-storages` describes; `null` while no setup's draft can be read. */
   readonly ticketArtifactStorage: TicketArtifactStorageChoiceDocument | null;
+  /** From forge 7.8: the number of the version Apply stores the setup's draft under; `null` while no setup's draft can be read. */
+  readonly versionNumber:         number | null;
+}
+
+/** The settings the board keeps beside its pipeline's versions, which every job launches under. From forge 7.8. */
+export interface BoardSettingsDocument {
+  /** `null` while the board stores none. */
+  readonly billing:       PipelineBillingDocument | null;
+  readonly assistantIsOn: boolean;
 }
 
 /** The pending Apply, with what holds it: the files that block the main checkout and the ticket whose Airlock holds the main line. */
@@ -463,9 +284,6 @@ export interface BoardPipelineSetupDocument {
   /** The constitution's Markdown as stored; `null` with no constitution. */
   readonly constitutionMarkdown: string | null;
   readonly constitutionOutline:  ConstitutionOutlineDocument | null;
-  readonly annotations:          readonly ResolvedSourceAnnotationDocument[];
-  /** The roles whose instruction lists hold the constitution. */
-  readonly readByRoles:          readonly PipelineAgentRole[];
   readonly applyState:           ApplyStateDocument | null;
   /** The refusal an Apply of the current draft meets now, as the command would answer it; `null` when it would proceed. */
   readonly applyRefusal:         ForgeRefusalDocument | null;
@@ -475,183 +293,6 @@ export interface BoardPipelineSetupDocument {
   readonly billingKey:           SetupBillingKeyDocument | null;
   /** From forge 7.7. */
   readonly apply:                SetupApplyFactsDocument;
-}
-
-/** An edit of the pipeline's steps; a `null` value removes what it names. */
-export type PipelineStepsDraftEditDocument =
-  | { readonly target: 'gate'; readonly name: string; readonly value: PipelineGateDocument | null }
-  | { readonly target: 'phase-order'; readonly phase: GatePhase; readonly names: readonly string[] }
-  | { readonly target: 'prepare'; readonly name: string; readonly value: PipelineStepDocument | null }
-  | { readonly target: 'prepare-order'; readonly names: readonly string[] }
-  | { readonly target: 'review'; readonly value: PipelineReviewDocument | null }
-  | { readonly target: 'constitution'; readonly value: PipelineConstitutionDocument | null };
-
-/** One edit of the draft pipeline; a `null` value removes what it names, or writes its default back. */
-export type PipelineDraftEditDocument =
-  | PipelineStepsDraftEditDocument
-  | { readonly target: 'role'; readonly role: PipelineAgentRole; readonly value: AgentStepSettingsDocument | null }
-  | { readonly target: 'airlock'; readonly value: PipelineAirlockDocument | null }
-  /** The draft's own tool list; a tool named alone is found by forge, and `null` follows the draft's programs again. */
-  | { readonly target: 'tools'; readonly value: readonly PipelineToolRequestDocument[] | null }
-  | { readonly target: 'approval'; readonly approval: PipelineApproval; readonly value: boolean | null }
-  | { readonly target: 'ticket-writing'; readonly value: TicketWritingRoute | null };
-
-export type PipelineNodeKind =
-  | 'ticket-creation'
-  | 'human-ticket-review'
-  | 'spec-writing'
-  | 'human-spec-review'
-  | 'plan-writing'
-  | 'human-plan-review'
-  | 'builder'
-  | 'gates'
-  | 'review'
-  | 're-review'
-  | 'merge-main-into-tree'
-  | 'human-code-review'
-  | 'ready-for-airlock'
-  | 'airlock'
-  | 'fast-forward-main';
-
-/** `proposed` while the agent's proposal is not applied; `changed`, `new` and `removed` against the applied pipeline while editing. */
-export type PipelineNodeMark = 'unchanged' | 'proposed' | 'changed' | 'new' | 'removed';
-
-/** Where a merge of the main line into the ticket's tree sits: before review, before the user's code review, or in the merge train. */
-export type MergePlacement = 'before-review' | 'before-human-code-review' | 'airlock';
-
-/** Whose model and effort a merge step's derived meter shows: the ticket's last worker, or the builder. */
-export type DerivedSettingsSource = 'last-worker' | 'builder';
-
-export type PipelineSwitchState = 'on' | 'off';
-
-/** One row of an agent step's instruction list, resolved to the file it reads. */
-export interface ResolvedInstructionEntryDocument {
-  readonly entry:       InstructionEntryDocument;
-  readonly fileName:    string;
-  /** The roles whose lists hold this entry. */
-  readonly readByRoles: readonly PipelineAgentRole[];
-  /** The file's text on the main line, cut at the preview limit; `null` when the file is not there. */
-  readonly text:        string | null;
-  readonly textIsCut:   boolean;
-}
-
-/** What opening a node shows; a node with no target opens nothing. */
-export type PipelineNodeDialogTarget =
-  | 'agent-step'
-  | 'review-step'
-  | 'review-step-re-review'
-  | 'merge-step'
-  | 'merge-step-re-review'
-  | 'gates-tab';
-
-export interface PipelineGateChipDocument {
-  readonly gateName: string;
-  readonly mark:     PipelineNodeMark;
-}
-
-export interface PipelineFlowNodeDocument {
-  readonly nodeId:             string;
-  readonly nodeKind:           PipelineNodeKind;
-  readonly role:               PipelineAgentRole | null;
-  /** The resolved model and effort of an agent step, or the derived pair of a merge step; `null` on other nodes. */
-  readonly settings:           AgentPairDocument | null;
-  readonly instructionEntries: readonly ResolvedInstructionEntryDocument[];
-  readonly derivedFrom:        DerivedSettingsSource | null;
-  /** Only on a `merge-main-into-tree` node. */
-  readonly mergePlacement:     MergePlacement | null;
-  /** Only on a `gates` node. */
-  readonly phase:              GatePhase | null;
-  readonly conditional:        boolean;
-  /** Only on a conditional re-review node. */
-  readonly thresholdLines:     number | null;
-  /** Only on a switch node: the human ticket review and the human code review. */
-  readonly switchState:        PipelineSwitchState | null;
-  readonly gateChips:          readonly PipelineGateChipDocument[];
-  readonly mark:               PipelineNodeMark;
-  readonly dialogTarget:       PipelineNodeDialogTarget | null;
-  readonly questionIds:        readonly string[];
-}
-
-export type PipelineEdgeTone = 'forward' | 'rollback' | 'loop';
-
-/** The label of an edge, which a view words; `null` draws no label. */
-export type PipelineEdgeLabelKind =
-  | 'all-green'
-  | 'red-builder-fixes'
-  | 'conflict-or-red-builder-fixes'
-  | 'red-reviewer-fixes'
-  | 'red-last-worker-fixes'
-  | 'gates-again-after-re-review';
-
-export interface PipelineFlowEdgeDocument {
-  readonly edgeId:    string;
-  readonly from:      string;
-  readonly to:        string;
-  readonly tone:      PipelineEdgeTone;
-  readonly labelKind: PipelineEdgeLabelKind | null;
-  /** On the path a ticket takes now. */
-  readonly active:    boolean;
-}
-
-export type PipelineInsertableStep =
-  | 'build-gates'
-  | 'review'
-  | 'human-code-review'
-  | 'review-gates'
-  | 're-review'
-  | 'merge-gates'
-  | 'airlock-re-review';
-
-/** A place where a step is missing; the steps that fit on one line share one slot. */
-export interface PipelineInsertSlotDocument {
-  readonly slotId:       string;
-  readonly after:        string;
-  readonly offeredSteps: readonly PipelineInsertableStep[];
-}
-
-/** A ticket, or a filing draft being written, on the node of its current step. */
-export interface PipelineOccupantDocument {
-  readonly occupantKind: 'ticket' | 'draft';
-  readonly occupantId:   string;
-  readonly nodeId:       string;
-  readonly jobId:        string | null;
-  readonly since:        string;
-}
-
-/** One row of a phase's tab in the gates area; prepare rows come first. */
-export interface PipelineGateRowDocument {
-  readonly rowKind:      'prepare' | 'gate';
-  readonly name:         string;
-  readonly run:          string;
-  readonly fix:          string | null;
-  readonly in:           string | null;
-  readonly network:      readonly string[];
-  /** The other phases the gate runs in; empty for a prepare row. */
-  readonly alsoInPhases: readonly GatePhase[];
-  readonly mark:         PipelineNodeMark;
-}
-
-/** One row of the change list between the applied pipeline, or the minimal one, and the draft. */
-export interface PipelineChangeDocument {
-  readonly field:      PipelineDraftField;
-  readonly changeKind: 'changed' | 'new' | 'removed';
-  /** The newest edit on this field that is not undone, which an Undo names; `null` when no edit made the change. */
-  readonly editId:     string | null;
-}
-
-export type PipelineFlowStage = 'proposal' | 'live' | 'editing';
-
-export type PipelineGateRowsDocument = Readonly<Record<GatePhase, readonly PipelineGateRowDocument[]>>;
-
-export interface BoardPipelineFlowDocument {
-  readonly nodes:             readonly PipelineFlowNodeDocument[];
-  readonly edges:             readonly PipelineFlowEdgeDocument[];
-  readonly insertSlots:       readonly PipelineInsertSlotDocument[];
-  readonly occupants:         readonly PipelineOccupantDocument[];
-  readonly gateRows:          PipelineGateRowsDocument;
-  readonly changeList:        readonly PipelineChangeDocument[];
-  readonly ticketIdsInFlight: readonly string[];
-  readonly toolbarStage:      PipelineFlowStage;
 }
 
 export type GateProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'cannot-run' | 'timed-out' | 'stopped';
@@ -681,8 +322,11 @@ export interface BoardGateCacheMarkDocument {
   readonly cacheReport: GateCacheReport;
 }
 
-/** How a step line ended: `time-bound` when it was stopped at its bound, else as its run was judged. */
-export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound';
+/**
+ * How a step line ended: `time-bound` when it was stopped at its bound, from forge 7.8 `cannot-run` when its exit says it could not run, else
+ * as its run was judged.
+ */
+export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound' | 'cannot-run';
 
 /** The newest run of one step line, by step kind, step name and phase, so a slow step can be found and made faster. */
 export interface BoardPipelineStepRunTimeDocument {
@@ -695,31 +339,4 @@ export interface BoardPipelineStepRunTimeDocument {
   readonly runMilliseconds: number;
   readonly ending:          PipelineStepEnding;
   readonly at:              string;
-}
-
-/** A pipeline record the live view's history shows, newest first. */
-export type BoardPipelineHistoryEntryDocument =
-  | { readonly kind: 'pipeline-gate-added'; readonly at: string; readonly fields: { readonly name: string; readonly run: string } }
-  | { readonly kind: 'pipeline-gate-removed'; readonly at: string; readonly fields: { readonly name: string } }
-  | { readonly kind: 'pipeline-gates-none'; readonly at: string }
-  | { readonly kind: 'pipeline-gates-ordered'; readonly at: string; readonly fields: { readonly phase: GatePhase; readonly names: readonly string[] } }
-  | { readonly kind: 'pipeline-prepare-step-set'; readonly at: string; readonly fields: { readonly name: string; readonly run: string } }
-  /** `state` is `on` or `off`. */
-  | { readonly kind: 'pipeline-approval-set'; readonly at: string; readonly fields: { readonly approval: string; readonly state: string } }
-  /** The Assistant's switch; `state` is `on` or `off`. */
-  | { readonly kind: 'pipeline-assistant-set'; readonly at: string; readonly fields: { readonly state: string } }
-  | {
-    readonly kind:    'pipeline-setup-opened';
-    readonly at:      string;
-    readonly setupId: string;
-    readonly fields:  { readonly mode: PipelineSetupMode; readonly replacesUnreadablePipeline: boolean };
-  }
-  | { readonly kind: 'pipeline-draft-discarded'; readonly at: string; readonly setupId: string; readonly fields: { readonly revision: number } }
-  | { readonly kind: 'pipeline-setup-discarded'; readonly at: string; readonly setupId: string }
-  | { readonly kind: 'hephaestus-set'; readonly at: string; readonly fields: { readonly state: 'running' | 'paused' } };
-
-/** Every model and effort a step may take, in order. */
-export interface BoardPipelineChoicesDocument {
-  readonly models:  readonly AgentModel[];
-  readonly efforts: readonly AgentEffort[];
 }

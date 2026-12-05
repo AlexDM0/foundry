@@ -54,6 +54,7 @@ export interface ConstitutionCommitRequest {
 
 export type ConstitutionCommitRefusalReason =
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'git-failed';
@@ -123,7 +124,9 @@ function commitBoardDocuments(request: ConstitutionCommitRequest): ConstitutionC
   for (const document of boardDocuments) {
     const mainBlob = constitutionBlobOf(request.repositoryRoot, targetTip, document.path);
     if (mainBlob.verdict === 'unreadable') return refused('git-failed', mainBlob.problem);
-    if (document.baseIsCompared !== false && mainBlob.blob !== document.baseBlob) return refused('constitution-moved');
+    if (document.baseIsCompared !== false && mainBlob.blob !== document.baseBlob) {
+      return refused(document.path === BOARD_CONSTITUTION_PATH ? 'constitution-moved' : 'board-document-on-main');
+    }
     mainBlobs.push(mainBlob.blob);
   }
   // A removal of a file main does not hold has nothing to stage, and git refuses to stage a path it never knew.

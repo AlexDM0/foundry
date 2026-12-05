@@ -12,7 +12,6 @@ import type {
 import type { AgentAssignment, TaskAnnotation, TaskCorrection } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { DecisionAnswerForm }                              from '../../domain/tracker-model/@types/Decision.ts';
 import type { DraftNoteKind, DraftQuestionAsking }              from '../../domain/tracker-model/@types/Draft.ts';
-import type { TicketDocumentKind }                              from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { GatePhase }                                       from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { JobStopMode, PictureReference }                   from '../../domain/tracker-model/@types/Job.ts';
 import type { OptionNote }                                      from '../../domain/tracker-model/@types/OptionConsequences.ts';
@@ -197,8 +196,6 @@ export type ControlCommand =
   | { kind: 'job-message'; jobId: string; text: string; pictures?: PictureReference[]; incidentId?: string }
   /** With pictures the text may be blank. */
   | { kind: 'intake-start'; text: string; pictures?: PictureReference[] }
-  /** Retired with the advise record: refused `setup-mode-retired`, kept while the contract names it. */
-  | { kind: 'pipeline-agent-advise' }
   /** Relayed by a product owner without `jobId`: the role policy stamps its own job, from the Hatch folder. */
   | { kind: 'intake-close'; jobId?: string; proposedDraftSets: string[][] }
   /** The product owner's short title for its intake; relayed without `jobId` like `intake-close`. */
@@ -244,14 +241,6 @@ export type ControlCommand =
   /** Opens the record's pipeline agent again; when main moved, its snapshot moves to main's tip first. */
   | { kind: 'pipeline-setup-resume'; setupId: string }
   | { kind: 'pipeline-setup-answer'; setupId: string; questionId: string; answer: DecisionAnswerForm }
-  /** `markdown` is the whole document; `draftedFrom` the SOURCES ticks; `revision` the constitution revision User saw. */
-  | {
-    kind:         'pipeline-constitution-edit';
-    setupId:      string;
-    revision:     number;
-    markdown?:    string;
-    draftedFrom?: Readonly<Record<string, boolean>>;
-  }
   /** One command's edits of the pipeline's one draft, at the revision the sender saw: one change. It opens the draft where none is open. */
   | { kind: 'pipeline-edit'; revision: number; edits: readonly DraftEdit[] }
   /** The draft those edits would leave, stored nowhere: a dialog's check of a field as it changes. */
@@ -282,12 +271,6 @@ export type ControlCommand =
    * sends once it warned of the drop; else the rollback is refused.
    */
   | { kind: 'pipeline-rollback'; versionNumber: number; discardsDraft?: boolean }
-  /** Retired with the update record: refused `setup-mode-retired`, kept while the contract names it. */
-  | { kind: 'pipeline-update-start' }
-  /** Retired with the setup record's own draft: each is refused `setup-mode-retired`, kept while the contract names it. */
-  | { kind: 'pipeline-draft-edit'; setupId: string; draftRevision: number; edits: readonly unknown[] }
-  | { kind: 'pipeline-draft-undo'; setupId: string; editId: string }
-  | { kind: 'pipeline-draft-discard'; setupId: string }
   /** User's press: one gate in one phase, from the pipeline's one draft with `fromDraft`, else from the applied pipeline. */
   | { kind: 'gate-profile-start'; fromDraft: boolean; gateName: string; phase: GatePhase }
   | { kind: 'gate-profile-stop'; profileRunId: string }
@@ -320,10 +303,6 @@ export type ControlCommand =
   | { kind: 'pipeline-draft-propose'; jobId?: string; setupId?: string; edits: DraftEdit[] }
   /** The agent's suggestion that User may continue the step; it never moves a step. */
   | { kind: 'pipeline-step-ready'; jobId?: string; setupId?: string; step: SetupQuestionStep }
-  /** Retired: refused with the verb that replaced it, kept while the contract's mapper names it. */
-  | { kind: 'merge-accept'; ticketReference: string }
-  /** Retired: refused with the verb that replaced it, kept while the contract's mapper names it. */
-  | { kind: 'merge-update'; ticketReference: string }
   /** User's approval of the code at the branch's commit, with the review's notes as written; `confirmed` names each fact User confirmed. */
   | { kind: 'code-approve'; ticketReference: string; notes: string; confirmed: readonly CodeApprovalConfirm[] }
   /** "Bring up to date first" while User chooses, and "Run again" at a stalled bring-up. */
@@ -342,18 +321,6 @@ export type ControlCommand =
    */
   | { kind: 'ticket-deliver-by-hand'; ticketReference: string; branch?: string; commit?: string }
   /**
-   * User's moves on a ticket's documents, sent only from a client: no verb builds them. A save names the version it was made on, `null` for
-   * the first; an approval the version approved; an applied proposal may carry User's own replacement lines, one list per edit.
-   */
-  | { kind: 'ticket-document-save'; ticketReference: string; document: TicketDocumentKind; baseVersion: number | null; markdown: string }
-  | { kind: 'ticket-document-comment'; ticketReference: string; document: TicketDocumentKind; anchor: CommentAnchor | null; text: string }
-  | { kind: 'ticket-document-comment-withdraw'; ticketReference: string; document: TicketDocumentKind; messageId: string }
-  | { kind: 'ticket-document-proposal-apply'; ticketReference: string; document: TicketDocumentKind; proposalId: string; replacementLines?: string[][] }
-  | { kind: 'ticket-document-proposal-discard'; ticketReference: string; document: TicketDocumentKind; proposalId: string }
-  | { kind: 'ticket-document-mode-set'; ticketReference: string; document: TicketDocumentKind; mode: ProposalMode }
-  | { kind: 'ticket-document-approve'; ticketReference: string; document: TicketDocumentKind; version: number }
-  | { kind: 'ticket-document-effect-read'; ticketReference: string; document: TicketDocumentKind; version: number }
-  /**
    * User's moves on the edit session of any markdown file of a ticket, known by the ticket and the file name, sent only from a client: the
    * spec's and the plan's files go to their documents' moves. A turn stop ends the running turn; Compact and Clear end the file's agent so its
    * next turn starts a fresh one with the file at its current version, after Compact with the conversation so far. Findings go to the agent
@@ -369,8 +336,6 @@ export type ControlCommand =
   | { kind: 'artifact-session-compact'; ticketReference: string; fileName: string }
   | { kind: 'artifact-session-clear'; ticketReference: string; fileName: string }
   | { kind: 'artifact-findings-send'; ticketReference: string; fileName: string; text: string }
-  /** Ends the document agent's running turn and keeps its session; its queued messages then go on in order. */
-  | { kind: 'ticket-document-turn-stop'; ticketReference: string; document: TicketDocumentKind }
   /**
    * A document agent's moves, relayed without `jobId`: Bouncer stamps its own job, whose role and ticket name the document, and Hephaestus
    * the commit of the agent's snapshot as `constitutionCommit`. A proposal names the version its edits were made on, `null` for the first

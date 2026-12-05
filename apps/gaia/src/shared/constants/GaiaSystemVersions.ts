@@ -9,14 +9,14 @@ import type { SystemVersion } from 'system-versions/VersionsDocument';
  * Raised in its minor when a route or the fleet stream only adds, so every page and launcher of this major keeps
  * working; in its major when one changes in a way a client built for the older major cannot read.
  */
-export const GAIA_SYSTEM_VERSION: SystemVersion = { major: 4, minor: 20 };
+export const GAIA_SYSTEM_VERSION: SystemVersion = { major: 4, minor: 21 };
 
 /**
- * The oldest Gaia a page or a launcher may have been built for and still be served: none before 4.16, since the page of 4.15 was the last
- * to read a ticket's spec and plan from their own route.
+ * The oldest Gaia a page or a launcher may have been built for and still be served: none before 4.21, since the page of 4.20 was the last
+ * to send the retired command kinds and to read the old pipeline facts.
  * Raised only to retire what `GAIA_COMPATIBILITY_REGISTRY` keeps, by its report: `bun run versions:raise-minimum <major.minor>`.
  */
-export const MINIMUM_SUPPORTED_GAIA_VERSION: SystemVersion = { major: 4, minor: 16 };
+export const MINIMUM_SUPPORTED_GAIA_VERSION: SystemVersion = { major: 4, minor: 21 };
 
 /**
  * Each route's version: v1, except where the route had a breaking change since. The fleet and its stream reached 12 in Gaia 4.0 with a restarting

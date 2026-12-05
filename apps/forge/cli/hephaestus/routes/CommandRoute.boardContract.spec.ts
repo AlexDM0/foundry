@@ -10,10 +10,9 @@ import {
   expect,
   test
 } from 'bun:test';
-import type { ForgeArtifactSessionCommand, ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
-import type { ForgePipelineRecordCommand }                                                 from 'forge-contracts/PipelineRecordDocuments';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand } from 'forge-contracts/BoardCommand';
+import type { ForgePipelineRecordCommand }                     from 'forge-contracts/PipelineRecordDocuments';
 
-import type { PipelineSetup }                                                  from '../../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import { PipelineUtil }                                                        from '../../../src/domain/tracker-model/utils/PipelineUtil.ts';
 import { installedArtifactStoragesFor }                                        from '../../../src/services/artifact-storage/InstalledArtifactStorages.ts';
 import { localStoreLayoutOf }                                                  from '../../../src/services/tracker/LocalStoreLayout.ts';
@@ -21,7 +20,6 @@ import { ticketArtifactsOfContents }                                           f
 import { requireTracker }                                                      from '../../../src/services/tracker/TrackerReader.ts';
 import { requireWorkspace }                                                    from '../../../src/services/tracker/Workspace.ts';
 import { BOARD_COMMAND_CONTRACT_KINDS, CONTROL_CONTRACT_KINDS }                from '../../../src/shared/constants/HephaestusApiContracts.ts';
-import { fakeAgentAdapter }                                                    from '../../../src/testing/FakeAgentAdapter.ts';
 import { useRecordedGit }                                                      from '../../../src/testing/RecordedGit.ts';
 import { removeScratchDirectory }                                              from '../../../src/testing/ScratchWorkspace.ts';
 import { pipelineVersionOf, writePipelineVersion }                             from '../../../src/testing/StoredPipelineRecords.ts';
@@ -35,7 +33,7 @@ import { COMMAND_ROUTE_KINDS, answerControlCommand, type CommandRouteRequest } f
 const FROZEN_NOW = new Date('2026-11-19T10:00:00+01:00');
 
 
-type BoardCommandKind = (ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand)['kind'];
+type BoardCommandKind = (ForgeBoardCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand)['kind'];
 
 type ListedBoardKind = (typeof BOARD_COMMAND_CONTRACT_KINDS)[number];
 
@@ -61,16 +59,11 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'ticket-hook-move-past':             true,
   'ticket-hook-red-accept':            true,
   'ticket-hook-run-again':             true,
-  'pipeline-agent-advise':             true,
   'pipeline-agent-set':                true,
   'pipeline-apply':                    true,
   'pipeline-apply-cancel':             true,
   'pipeline-assistant-set':            true,
   'pipeline-check':                    true,
-  'pipeline-constitution-edit':        true,
-  'pipeline-draft-discard':            true,
-  'pipeline-draft-edit':               true,
-  'pipeline-draft-undo':               true,
   'pipeline-setup-agent':              true,
   'pipeline-setup-answer':             true,
   'pipeline-setup-billing':            true,
@@ -83,7 +76,6 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'pipeline-document-agent-writes':    true,
   'pipeline-document-agent-proposal':  true,
   'pipeline-tools-set':                true,
-  'pipeline-update-start':             true,
   'pipeline-edit':                     true,
   'pipeline-edit-check':               true,
   'pipeline-update':                   true,
@@ -106,7 +98,6 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'track-bring-main-in':               true,
   'track-kind-set':                    true,
   'track-kind-switch-cancel':          true,
-  'ticket-document-approve':           true,
   'artifact-session-save':             true,
   'artifact-session-comment':          true,
   'artifact-session-comment-withdraw': true,
@@ -155,10 +146,6 @@ function routeRequest(): CommandRouteRequest {
 
 function progressText(): string {
   return readFileSync(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).progressRecordPath, 'utf8');
-}
-
-function storedSetup(): PipelineSetup {
-  return JSON.parse(readFileSync(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).pipelineSetupRecordPath, 'utf8')) as PipelineSetup;
 }
 
 async function answerOf(body: unknown): Promise<{ status: number; body: unknown }> {
@@ -245,26 +232,6 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
 
     expect(await answerOf({ kind: 'ticket-priority', priority: 'high' })).toEqual(MALFORMED_ANSWER);
     expect(progressText()).toBe(progressBefore);
-  });
-
-  test('a draft edit of the retired setup record is refused setup-mode-retired, naming edit mode, and writes nothing', async () => {
-    const agent = { vendor: fakeAgentAdapter().vendor, program: { pinned: process.execPath } };
-    const startBody: ForgeBoardCommand = {
-      kind: 'pipeline-setup-start', agent, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
-    };
-    expect((await answerOf(startBody)).status).toBe(200);
-    const setupBefore = storedSetup();
-    const typedEdit: ForgeBoardCommand = {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ target: 'review', value: { name: 'Example review' } }]
-    };
-
-    expect(await answerOf(typedEdit)).toEqual({
-      status: 409,
-      body:   {
-        controlVersion: 3, refusal: 'setup-mode-retired', fields: { commandKind: 'pipeline-draft-edit' }, text: expect.stringContaining('`forge pipeline edit`')
-      },
-    });
-    expect(storedSetup()).toEqual(setupBefore);
   });
 
   test('an edit session comment whose anchor holds a key it does not name answers 400 malformed-body and writes nothing', async () => {

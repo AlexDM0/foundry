@@ -157,25 +157,25 @@ describe('boardOf, on the board of a forge at work', () => {
     expect(limits.defaultTicketWritingRoute).toBe('one-ticket');
   });
 
-  test('keeps of the stored pipeline its billing alone, beside the applied version of the record', async () => {
+  test('keeps the billing of the board\'s settings beside the applied version of the record', async () => {
     const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
     const { appliedVersion } = pipeline.record;
     expect([pipeline.storedBilling, appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.versionNumber : null]).toEqual([{ mode: 'subscription' }, 1]);
     expect(Object.hasOwn(pipeline, 'applied')).toBe(false);
   });
 
-  test('reads the Assistant\'s switch from the stored pipeline as the forge served it: off once switched off, the key gone, and on once switched on again', async () => {
+  test('reads the Assistant\'s switch from the board\'s settings as the forge served it: off once switched off, and on once switched on again', async () => {
     expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument())).assistantIsOn).toBe(true);
     const switchedOff = await recordedBoardDocumentOf('assistant-switched-off') as MutableDocument;
-    expect(Object.hasOwn(recordAt(switchedOff, ['pipeline', 'pipeline']), 'assistant')).toBe(false);
+    expect(recordAt(switchedOff, ['boardSettings'])['assistantIsOn']).toBe(false);
     expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, switchedOff)).assistantIsOn).toBe(false);
     expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await recordedBoardDocumentOf('assistant-switched-on'))).assistantIsOn).toBe(true);
   });
 
-  test('reads the Assistant\'s switch as off while no readable pipeline is stored', async () => {
-    const withoutPipeline = await boardAtWorkDocument();
-    withoutPipeline['pipeline'] = { readingVerdict: 'absent' };
-    expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, withoutPipeline)).assistantIsOn).toBe(false);
+  test('reads no stored billing while the board\'s settings hold none', async () => {
+    const withoutBilling = await boardAtWorkDocument();
+    recordAt(withoutBilling, ['boardSettings'])['billing'] = null;
+    expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, withoutBilling)).pipeline.storedBilling).toBeNull();
   });
 
   test('keeps the Apply refusal the forge serves, its code, fields and sentence unchanged', async () => {
@@ -195,7 +195,8 @@ describe('boardOf, on the board of a forge at work', () => {
     expect(setup?.record).toMatchObject({
       currentStep: 'constitution', shownStep: 'constitution', leftAt: expect.any(String), agentNotFound: null
     });
-    expect([setup?.continueHold, setup?.billingKey, setup?.apply]).toEqual([{ kind: 'questions-open', count: 1 }, null, { committedPaths: [], storageAdapterId: 'files' }]);
+    const apply = { committedPaths: [], storageAdapterId: 'files', versionNumber: 2 };
+    expect([setup?.continueHold, setup?.billingKey, setup?.apply]).toEqual([{ kind: 'questions-open', count: 1 }, null, apply]);
   });
 
   test('keeps a step left for an earlier one: the research shown while the setup stands at its constitution', async () => {
@@ -308,7 +309,7 @@ describe('boardOf, on a document Gaia cannot read', () => {
 
   test('reads no board whose Assistant switch is no boolean', async () => {
     const document = await boardAtWorkDocument();
-    recordAt(document, ['pipeline', 'pipeline'])['assistant'] = 'on';
+    recordAt(document, ['boardSettings'])['assistantIsOn'] = 'on';
     expect(INGESTION.boardOf(RECORDED_TRACKER_ID, document).board).toBeNull();
   });
 
