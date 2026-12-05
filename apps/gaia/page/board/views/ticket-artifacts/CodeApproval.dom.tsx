@@ -1,0 +1,198 @@
+/**
+ * A ticket at Approve the code on its page in a happy-dom document. What matters: how to begin only where the branch is behind, no bar
+ * before the review, one control that approves, never disabled, asking once for each fact to confirm, a stall run again or gone back from,
+ * and a code asked again with the agent's change and the whole change one press away.
+ */
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within
+} from '@testing-library/react';
+import {
+  afterEach,
+  describe,
+  expect,
+  test
+} from 'bun:test';
+
+import { PAGE_CONTRACT_VERSIONS }     from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }  from '../../../@types/board/BoardCommandDocument.ts';
+import { BoardRouter }                from '../../../shared/BoardRouter.ts';
+import { BoardClockContext }          from '../../shared/BoardClock.ts';
+import { ControlSurroundingsContext } from '../../shared/commands/ControlAvailability.ts';
+import { boardRouteSurroundings }     from '../../testing/BoardRouteSurroundings.tsx';
+import {
+  BRING_UP_JOB,
+  CODE_APPROVAL_COMMITS,
+  codeApprovalArtifactsOf,
+  codeApprovalTicketOf,
+  type CodeApprovalFixtureName
+} from '../../testing/CodeApprovalFixture.ts';
+import { fakeControlSurroundingsOf, type FakeControlSurroundings }             from '../../testing/FakeControlSurroundings.ts';
+import { clickSettled }                                                        from '../../testing/FakeControls.ts';
+import { pipelineBoardStateOf, pipelineViewServicesOf, recordReadsSettled }    from '../../testing/PipelineFixture.ts';
+import { ARTIFACTS_TICKET_ID, fakeTicketArtifactsClient, withArtifactsTicket } from '../../testing/TicketArtifactsFixture.ts';
+import { ArtifactFrameAddressContext }                                         from './ArtifactFrame.tsx';
+import { TicketArtifactsReaderContext }                                        from './TicketArtifactsReads.ts';
+import { TicketArtifactsView }                                                 from './TicketArtifactsView.tsx';
+
+const COMMAND_VERSION = PAGE_CONTRACT_VERSIONS.gaiaBoardCommand;
+
+const NEEDS_A_CONFIRM_REFUSAL = 'The code of #142 was not approved: confirm each fact and send it again. Nothing was written.';
+
+afterEach(() => {
+  cleanup();
+});
+
+async function renderCodeApproval(name: CodeApprovalFixtureName): Promise<FakeControlSurroundings> {
+  const controls = fakeControlSurroundingsOf();
+  const client = { ...fakeTicketArtifactsClient(), readArtifacts: () => Promise.resolve({ verdict: 'read' as const, reading: codeApprovalArtifactsOf(name) }) };
+  const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
+  const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB] }, codeApprovalTicketOf(name));
+  render(boardRouteSurroundings().wrap(
+    <ControlSurroundingsContext.Provider value={controls.surroundings}>
+      <BoardClockContext value={pipelineViewServicesOf().clock}>
+        <TicketArtifactsReaderContext value={() => client}>
+          <ArtifactFrameAddressContext value={null}>
+            <TicketArtifactsView board={board} route={BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID)} connection="live" boardStore={null as never} services={null as never} />
+          </ArtifactFrameAddressContext>
+        </TicketArtifactsReaderContext>
+      </BoardClockContext>
+    </ControlSurroundingsContext.Provider>,
+  ));
+  await recordReadsSettled();
+  await recordReadsSettled();
+  return controls;
+}
+
+function approveCommandOf(notes: string, confirmed: Extract<BoardCommandDocument, { kind: 'code-approve' }>['confirmed']): BoardCommandDocument {
+  return {
+    boardCommandVersion: COMMAND_VERSION, kind: 'code-approve', ticketId: ARTIFACTS_TICKET_ID, notes, confirmed,
+  };
+}
+
+function button(name: string): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>('button', { name });
+}
+
+describe('a ticket at Approve the code, before its review', () => {
+  test('a branch behind the main line says how far, offers how to begin, and shows no approval bar', async () => {
+    const controls = await renderCodeApproval('behind');
+    expect(screen.getByRole('status').textContent).toBe('Waiting on you · 20m');
+    expect(screen.getByText('Merge phase')).toBeDefined();
+    expect(screen.getByRole('group', { name: 'How the review begins' }).textContent).toContain('This branch is 3 commits behind main.');
+    expect(screen.queryByRole('button', { name: 'Approve the code' })).toBeNull();
+    expect(screen.queryByPlaceholderText(/What you changed yourself/)).toBeNull();
+    await clickSettled(button('Bring up to date first'));
+    await clickSettled(button('Review it as it is'));
+    expect(controls.sent).toEqual([
+      { boardCommandVersion: COMMAND_VERSION, kind: 'code-bring-up', ticketId: ARTIFACTS_TICKET_ID },
+      { boardCommandVersion: COMMAND_VERSION, kind: 'code-review-as-it-is', ticketId: ARTIFACTS_TICKET_ID },
+    ]);
+  });
+
+  test('a branch being brought up to date names the agent at work, shows only the build\'s gates and no approval bar', async () => {
+    await renderCodeApproval('bringing-up');
+    expect(screen.getByRole('status').textContent).toBe('Being brought up to date');
+    expect(screen.getByRole('group', { name: 'Being brought up to date' }).textContent).toContain('The Reviewer is merging main');
+    expect(screen.getByText('Build gates passed')).toBeDefined();
+    expect(screen.queryByText('Review gates passed')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve the code' })).toBeNull();
+  });
+
+  test('a stalled bring-up runs again, or goes back once User confirms dropping the uncommitted changes forge names', async () => {
+    const controls = await renderCodeApproval('stalled');
+    expect(screen.getByRole('alert').textContent).toContain('Could not bring up to date');
+    await clickSettled(button('Run again'));
+    const forgeRefusal = { code: 'code-bring-up-abandon-needs-a-confirm', fields: { paths: ['src/webhooks/RetrySchedule.ts'] } };
+    controls.answerWith({ verdict: 'refused', refusal: NEEDS_A_CONFIRM_REFUSAL, forgeRefusal });
+    await clickSettled(button('Review it as it was before'));
+    expect(screen.getByRole('group', { name: 'Confirm going back' }).textContent).toContain('src/webhooks/RetrySchedule.ts');
+    await clickSettled(button('Drop them and go back'));
+    expect(controls.sent).toEqual([
+      { boardCommandVersion: COMMAND_VERSION, kind: 'code-bring-up', ticketId: ARTIFACTS_TICKET_ID },
+      {
+        boardCommandVersion: COMMAND_VERSION, kind: 'code-bring-up-abandon', ticketId: ARTIFACTS_TICKET_ID, confirmed: []
+      },
+      {
+        boardCommandVersion: COMMAND_VERSION, kind: 'code-bring-up-abandon', ticketId: ARTIFACTS_TICKET_ID, confirmed: ['drops-uncommitted-changes']
+      },
+    ]);
+  });
+});
+
+describe('a ticket at Approve the code, in its review', () => {
+  test('an up to date branch shows no block and its gates in one line, the commit gated before User\'s own', async () => {
+    await renderCodeApproval('notes-written');
+    expect(screen.queryByRole('group', { name: 'How the review begins' })).toBeNull();
+    expect(screen.getByText(/Up to date with/).textContent).toBe('Up to date with main · review gates passed at 3f8e20');
+    expect(screen.getByText('5 commits')).toBeDefined();
+    expect(screen.getByText('4 files changed +165 −15')).toBeDefined();
+  });
+
+  test('"Approve the code" sends the notes as written, and the field is optional', async () => {
+    const controls = await renderCodeApproval('notes-written');
+    expect(screen.getByText('Optional')).toBeDefined();
+    expect(screen.getByText('code-approval-notes-1.md')).toBeDefined();
+    fireEvent.change(screen.getByPlaceholderText(/What you changed yourself/), { target: { value: 'Shortened the first delay.' } });
+    await clickSettled(button('Approve the code'));
+    expect(controls.sent).toEqual([approveCommandOf('Shortened the first delay.', [])]);
+  });
+
+  test('approving with uncommitted changes and a commit off the review\'s start asks once, naming both, and never disables the control', async () => {
+    const controls = await renderCodeApproval('to-confirm');
+    expect(button('Approve the code').disabled).toBe(false);
+    await clickSettled(button('Approve the code'));
+    const confirm = screen.getByRole('group', { name: 'Confirm the approval' });
+    expect(confirm.textContent).toContain('not part of what is signed off: src/webhooks/RetrySchedule.ts');
+    expect(confirm.textContent).toContain('does not descend from 3f8e20, where the review started.');
+    expect(controls.sent).toEqual([]);
+    await clickSettled(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(controls.sent).toEqual([]);
+    await clickSettled(button('Approve the code'));
+    await clickSettled(button('Approve anyway'));
+    expect(controls.sent).toEqual([approveCommandOf('', ['uncommitted-changes', 'not-descending-from-the-review-start'])]);
+  });
+
+  test('a confirm forge asks for that the board did not show opens the same question, and the answer sends it again', async () => {
+    const controls = await renderCodeApproval('notes-written');
+    controls.answerWith({
+      verdict:      'refused',
+      refusal:      NEEDS_A_CONFIRM_REFUSAL,
+      forgeRefusal: {
+        code:   'code-approval-needs-a-confirm',
+        fields: {
+          ticketId: ARTIFACTS_TICKET_ID, uncommittedPaths: ['README.md'], worktree: '/example/worktree', reviewStart: null, commit: CODE_APPROVAL_COMMITS.built
+        }
+      },
+    });
+    await clickSettled(button('Approve the code'));
+    expect(screen.getByRole('group', { name: 'Confirm the approval' }).textContent).toContain('README.md');
+    await clickSettled(button('Approve anyway'));
+    expect(controls.sent).toEqual([approveCommandOf('', []), approveCommandOf('', ['uncommitted-changes'])]);
+  });
+
+  test('an abandoned bring-up says why, where the branch went back to, and the paths it dropped', async () => {
+    await renderCodeApproval('abandoned');
+    const notice = screen.getByRole('note', { name: 'Could not bring up to date' });
+    expect(notice.textContent).toContain('Could not bring up to date: its gates stayed red past their count.');
+    expect(notice.textContent).toContain('The branch went back to 5c2a91');
+    expect(within(notice).getByRole('list', { name: 'Dropped paths' }).textContent).toBe('src/webhooks/DeliveryQueue.ts');
+  });
+
+  test('a code asked again shows why and the agent\'s change since the sign-off, with the whole change one press away', async () => {
+    await renderCodeApproval('asked-again');
+    expect(screen.getByText('Review 2')).toBeDefined();
+    expect(screen.getByText(/Main changed after you approved/).textContent).toContain('800 lines, over this board\'s limit of 300');
+    expect(screen.getByText(/Signed off at/).textContent).toBe('Signed off at e07b44 in review 1 · changed since');
+    expect(button('2 commits, 2 files').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('2 files changed by the agent +612 −188')).toBeDefined();
+    expect(screen.queryByRole('group', { name: 'The whole change' })).toBeNull();
+    await clickSettled(button('Show the whole change: 5 commits, 4 files'));
+    expect(screen.getByRole('group', { name: 'The whole change' })).toBeDefined();
+    expect(within(screen.getByRole('list', { name: 'Also available' })).getByText('code-approval-notes-1.md')).toBeDefined();
+    expect(screen.getByText('You approved the code')).toBeDefined();
+  });
+});

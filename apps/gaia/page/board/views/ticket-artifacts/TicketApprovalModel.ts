@@ -30,6 +30,9 @@ const SHOWN_COMMIT_DIGITS = 6;
 /** The key of the code's row among the files. */
 export const THE_CODE_KEY = 'the-code';
 
+/** The approval whose page is the code's own. */
+export const APPROVE_THE_CODE = 'approve-the-code';
+
 export interface ApprovalWordPart {
   readonly kind: 'text' | 'mono';
   readonly text: string;
@@ -148,6 +151,7 @@ function listsOfStep(rowId: TicketPhaseApproval, definition: BoardPipelineRecord
 function listsOf(approvalRowId: string, definition: BoardPipelineRecordDefinitionDocument | null): BoardApprovalListsDocument<BoardSignOffHookEntryDocument> | null {
   if (definition === null) return null;
   if (isTicketPhaseApproval(approvalRowId)) return listsOfStep(approvalRowId, definition);
+  if (approvalRowId === APPROVE_THE_CODE) return definition.mergePhase.codeApproval;
   const hook = HookPointNameUtil.hookOf(approvalRowId, definition);
   return hook?.workDoneBy === 'you' ? hook : null;
 }
@@ -398,10 +402,13 @@ function alsoAvailableRowsOf(lists: ApprovalLists | null, mustKeys: ReadonlySet<
     .flatMap((artifact) => alsoAvailableRowOf(artifact, surroundings) ?? []);
 }
 
-interface StampedEntry {
+/** A history entry with the stamp it is ordered by. */
+export interface StampedHistoryEntry {
   readonly at:    string;
   readonly entry: Omit<ApprovalHistoryEntryModel, 'whenText'>;
 }
+
+type StampedEntry = StampedHistoryEntry;
 
 function versionEntriesOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): StampedEntry[] {
   const versions = versionsOf(artifact);
@@ -451,17 +458,26 @@ function withdrawalEntriesOf(artifact: BoardTicketArtifactDocument, surroundings
   }];
 }
 
-/** Each sign-off, edit, new version and withdrawal of the ticket's files, oldest first by its shown stamp. */
-function historyOf(approvalRowId: string, surroundings: ApprovalSurroundings): ApprovalHistoryEntryModel[] {
+/** Entries oldest first by their shown stamp, each with its stamp in words. */
+function historyInOrderOf(entries: readonly StampedHistoryEntry[], surroundings: ApprovalSurroundings): ApprovalHistoryEntryModel[] {
+  return [...entries]
+    .sort((a, b) => (TimeUtil.epochMillisecondsOf(a.at) ?? 0) - (TimeUtil.epochMillisecondsOf(b.at) ?? 0))
+    .map(({ at, entry }) => ({ ...entry, whenText: capitalized(TicketArtifactsModel.whenTextOf(at, surroundings)) }));
+}
+
+/** Each sign-off, edit, new version and withdrawal of the ticket's files, unordered. */
+function fileHistoryEntriesOf(approvalRowId: string, surroundings: ApprovalSurroundings): StampedHistoryEntry[] {
   return surroundings.artifacts
     .filter((artifact) => !artifact.keptByForge)
     .flatMap((artifact) => [
       ...versionEntriesOf(artifact, surroundings),
       ...signOffEntriesOf(artifact, approvalRowId, surroundings),
       ...withdrawalEntriesOf(artifact, surroundings),
-    ])
-    .sort((a, b) => (TimeUtil.epochMillisecondsOf(a.at) ?? 0) - (TimeUtil.epochMillisecondsOf(b.at) ?? 0))
-    .map(({ at, entry }) => ({ ...entry, whenText: capitalized(TicketArtifactsModel.whenTextOf(at, surroundings)) }));
+    ]);
+}
+
+function historyOf(approvalRowId: string, surroundings: ApprovalSurroundings): ApprovalHistoryEntryModel[] {
+  return historyInOrderOf(fileHistoryEntriesOf(approvalRowId, surroundings), surroundings);
 }
 
 function findingsOf(approval: BoardTicketApprovalDocument, surroundings: ApprovalSurroundings): ApprovalFindingsModel | null {
@@ -473,10 +489,45 @@ function findingsOf(approval: BoardTicketApprovalDocument, surroundings: Approva
   return null;
 }
 
+/** The files the approval of the code asks for beside the code, what it also shows, and the sign-off of every file still open. */
+export interface CodeApprovalFilesModel {
+  readonly mustSignOff:     readonly ApprovalEntryModel[];
+  readonly alsoAvailable:   readonly ApprovalFileRowModel[];
+  readonly signedCountText: string | null;
+  readonly signOffAll:      readonly BoardTicketSignOffDocument[] | null;
+  readonly showMe:          BoardShowMeDocument;
+}
+
+/** The files of the approval of the code but the code, whose row is the page's own; `notesLines` holds each earlier review's notes with its line. */
+function codeApprovalFilesOf(
+  approval: BoardTicketApprovalDocument | null,
+  notesLines: Readonly<Record<string, readonly ApprovalWordPart[]>>,
+  surroundings: ApprovalSurroundings,
+): CodeApprovalFilesModel {
+  const lists = listsOf(APPROVE_THE_CODE, surroundings.definition);
+  const artifactFiles = approval?.files.filter((file) => file.subject.kind === 'artifact') ?? [];
+  const mustRows = mustSignOffRowsOf({ approvalRowId: APPROVE_THE_CODE, waitingSince: '', files: artifactFiles }, lists, surroundings);
+  const mustKeys = new Set(mustRows.map((row) => row.key));
+  const notesRows = Object.entries(notesLines).flatMap(([fileName, line]) => {
+    const artifact = artifactOf(fileName, surroundings);
+    const row = artifact === null ? null : alsoAvailableRowOf(artifact, surroundings);
+    return row === null ? [] : [{ ...row, versionLine: line }];
+  });
+  const signedCount = artifactFiles.filter((file) => file.standing === 'signed-off').length;
+  const openSignOffs = mustRows.flatMap((row) => (row.changedWhileOpen ? [] : row.signOff ?? []));
+  return {
+    mustSignOff:     entriesOf(mustRows, surroundings),
+    alsoAvailable:   [...alsoAvailableRowsOf(lists, mustKeys, surroundings), ...notesRows],
+    signedCountText: artifactFiles.length === 0 ? null : `${String(signedCount)} of ${String(artifactFiles.length)} files signed off`,
+    signOffAll:      openSignOffs.length === 0 ? null : openSignOffs,
+    showMe:          lists?.showMe ?? 'what-changed-since-signed-off',
+  };
+}
+
 /** `null` at Approve the code, whose page is the code's own. */
 function approvalModelOf(approval: BoardTicketApprovalDocument, surroundings: ApprovalSurroundings): ApprovalPageModel | null {
   const { approvalRowId } = approval;
-  if (approvalRowId === 'approve-the-code') return null;
+  if (approvalRowId === APPROVE_THE_CODE) return null;
   const { definition } = surroundings;
   const lists = listsOf(approvalRowId, definition);
   const hookPoint = isTicketPhaseApproval(approvalRowId) ? null : surroundings.hookPoint ?? hookPointOfHook(approvalRowId, definition);
@@ -502,4 +553,9 @@ function approvalModelOf(approval: BoardTicketApprovalDocument, surroundings: Ap
   };
 }
 
-export const TicketApprovalModel = Object.freeze({ approvalModelOf });
+export const TicketApprovalModel = Object.freeze({
+  approvalModelOf,
+  codeApprovalFilesOf,
+  fileHistoryEntriesOf,
+  historyInOrderOf,
+});
