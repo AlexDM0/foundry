@@ -19,3 +19,8 @@ Paths are from `apps/forge/` but where they start at `apps/gaia/`.
    `src/shared/@types/board/TicketDocuments.ts` and the page's `TicketDocumentsDocument.ts` with `page/board/api/TicketDocumentsClient.ts`
    go once 5.K's editor reads a ticket's artifacts. Proposed owner: the first owner of Gaia's server after 5.K is merged
    (5.L or 5.N on the contract's chain), else 9.A.
+5. **Two git call shapes no code makes any more.** `src/testing/RecordedGit.ts`, `COMMITS_OF_A_PATH_TWO` and
+   `COMMITS_OF_A_PATH_AT_NO_COMMIT` (`rev-list --count --end-of-options <commit> -- <path>`), with their answers in the git
+   recording and `src/lib/git/RecordedGitAnswers.integration.spec.ts`: the constitution's count of the old documents endpoint
+   was their one caller, and it went with the endpoint. Remove them when the git recording is next retaken. Proposed owner:
+   5.I, the git recording's last owner in stage 5.
