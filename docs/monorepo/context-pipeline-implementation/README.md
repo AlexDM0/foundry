@@ -559,7 +559,7 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
 - 6.A Instructions: open; cut from C6, depends on nothing; builds its reviewed note
   [`6A-instructions.md`](6A-instructions.md).
 - 6.B Steps and gate steps in the record and the draft: open; cut from C6, depends on nothing.
-- 6.H A gate line that hangs, prepare steps, and the gates' statistics: open; cut from C6, depends on nothing.
+- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
 - 6.D Board documents in the draft: open; depends on 6.B.
 - 6.E Contract and Gaia's server, steps and gate steps in the record: open; depends on 6.B.
 - 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.

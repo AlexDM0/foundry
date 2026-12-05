@@ -2461,3 +2461,34 @@ here: the package, the question, the options, the reading built, and why.
 - **6.O not split (6.O).** Options: a package for the approval of the code's diff, gates and commits beside 6.O; one
   package. Built: one. Why: both paint `views/ticket-artifacts/` through `artifacts.css`, the fixtures and the one
   artboard file; beside each other, one would hand its paint to the other, which then depends on it.
+
+## 6.H
+
+- **A prepare step past the stop inside a job's install (6.H).** Options: keep it a failed install (`setup-failed`,
+  `worktree-repair`); end it as could not run. Built: a new setup verdict `install-cannot-run`, which opens
+  `gate-cannot-run` on the step (`step: install`, `gate: <step>`) with `gate-retry` and ends the job `stopped`. Why:
+  [143] says a prepare step past the stop could not run, never a failure; `stopped` is no failed pass.
+- **Where "prepared" is kept (6.H).** Options: a file in the board's data per ticket; a file in the worktree; a file in
+  the worktree's own git folder. Built: `forge-prepared-steps` in the git folder the worktree's `.git` file names,
+  holding the hash of the prepare steps the last install ran. Why: git removes that folder with the worktree, so a
+  worktree made again (also by a repair's `recreate`) is not prepared, nothing appears in the worktree's status, and
+  changed prepare steps prepare again. A folder that is no linked worktree is never prepared and installs per job as
+  before, which keeps every recorded flow as it was.
+- **Which gate runs prepare first (6.H).** Options: every gate run, as before; only those after a merge. Built: a job's
+  own gate run (the build's, the review's) runs no prepare step; the review's catch-up run and every bring-up run
+  prepare first; a track build's line merge makes its install run again. Why: [108], [163] (D12); a bring-up's agent
+  merges the main line in each round it is resumed for, so each of its runs follows a merge.
+- **The profile's key with the setup's draft (6.H).** Options: read the gate from the board's one draft; keep the setup's
+  draft and give its gate the id its Apply would give it. Built: the second
+  (`PipelineDefinitionOfPipelineUtil.definitionOf` over the applied version), `fromDraft` true whenever a setup is
+  named, and the log keeps `setupId`. Why: the setup's draft stays in the setup record until 8.A, and Gaia's setup
+  steps profile from it; a new gate gets the next id, which its Apply issues.
+- **The caching findings with `fromDraft` (6.H).** Options: keep each run's setup id; read every run from the draft.
+  Built: every run from the draft feeds the open setup's findings. Why: only the newest run of a gate and phase is kept,
+  and 1A section 8 drops the setup id from the run.
+- **The statistics' runs (6.H).** Options: every gate step run; only judged runs. Built: the `pipeline-step-ran` records
+  of gates that ended `passed` or `failed`, the newest 30 per gate, across phases; the typical time is their median; a
+  run past the stop counts for nothing. The gate is found by the name the run executed it under, mapped to its id through
+  the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
+  of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
+  [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).
