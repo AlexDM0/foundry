@@ -16,10 +16,11 @@ import type {
   BoardSignOffHookEntryDocument,
   BoardWhenItSaysNoDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardAgentEffort, BoardAgentModel }      from '../../../../@types/board/BoardVocabulary.ts';
-import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil } from '../../../utils/HookPointNameUtil.ts';
-import type { DeliveredFile }                          from '../parts/DeliversField.tsx';
-import type { SaysNoChoice }                           from '../parts/WhenItSaysNo.tsx';
+import type { BoardAgentEffort, BoardAgentModel }           from '../../../../@types/board/BoardVocabulary.ts';
+import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }      from '../../../utils/HookPointNameUtil.ts';
+import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES } from '../parts/ArtifactFileNames.ts';
+import type { DeliveredFile }                               from '../parts/DeliversField.tsx';
+import type { SaysNoChoice }                                from '../parts/WhenItSaysNo.tsx';
 
 /** Who does a hook's work. */
 export type HookWork = 'agent' | 'script' | 'you';
@@ -78,17 +79,9 @@ export interface ListedFile {
   readonly expects?: BoardDeliversExpectationDocument['kind'];
 }
 
-export const CONSTITUTION_FILE_NAME = 'constitution.md';
-
 export const ADDED_BY_DEFAULT = 'Added by default';
 
 const KEPT_BY_FORGE = 'Kept by forge';
-
-/** The names a menu shows the files the forge keeps by: the notes are one file per review of the code. */
-const KEPT_BY_FORGE_FILE_NAMES: Readonly<Record<BoardKeptByForgeFileDocument, string>> = {
-  'meta.json':           'meta.json',
-  'code-approval-notes': 'code-approval-notes-*.md',
-};
 
 const FILE_NAME_PATTERN = /^[A-Za-z0-9._*-]+$/;
 

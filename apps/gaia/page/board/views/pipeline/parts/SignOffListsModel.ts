@@ -3,6 +3,7 @@
  * file of the other list marked to move here, and the lists after a pick or a removal. A file is in one list or the other, never both.
  */
 import type { BoardDeliversExpectationDocument, BoardShowMeDocument, BoardSignOffHookEntryDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { CONSTITUTION_FILE_NAME }                                                                    from './ArtifactFileNames.ts';
 import type { EarlierArtifact, ListedArtifact }                                                      from './ArtifactListControl.tsx';
 
 export type SignOffListName = 'mustSignOff' | 'alsoSee';
@@ -43,8 +44,6 @@ export const THE_CODE_OF_THE_TICKET = 'The code of the ticket';
 export const NOTES_OF_EARLIER_REVIEWS = 'Notes of earlier reviews';
 
 const THE_CODE_SOURCE = 'The ticket\'s branch';
-
-const CONSTITUTION_FILE_NAME = 'constitution.md';
 
 const DELIVERED_BY_NOTHING = 'Delivered by nothing on this route';
 

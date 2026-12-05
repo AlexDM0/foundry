@@ -12,7 +12,8 @@ import type {
   BoardPipelineRecordDefinitionDocument,
   BoardStepKeyDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { HookPointNameUtil } from '../../../utils/HookPointNameUtil.ts';
+import { HookPointNameUtil }        from '../../../utils/HookPointNameUtil.ts';
+import { KEPT_BY_FORGE_FILE_NAMES } from '../parts/ArtifactFileNames.ts';
 
 /** A step or hook the panel names, by its row in the pipeline, which a name's link shows. */
 export interface ArtifactsPanelName {
@@ -64,11 +65,6 @@ type OrderedRow =
   };
 
 const USED_BY_NOBODY_YET = 'Used by nobody yet';
-
-const KEPT_BY_FORGE_FILE_NAMES: Readonly<Record<BoardKeptByForgeFileDocument, string>> = {
-  'meta.json':           'meta.json',
-  'code-approval-notes': 'code-approval-notes-*.md',
-};
 
 function agent(rowKey: BoardStepKeyDocument, step: { readonly name: string; readonly delivers: readonly BoardDeliversEntryDocument[] }): OrderedRow {
   return {

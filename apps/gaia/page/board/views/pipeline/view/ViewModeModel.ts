@@ -28,6 +28,7 @@ import { MILLISECONDS_PER_MINUTE }                                         from 
 import { HookPointNameUtil }                                               from '../../../utils/HookPointNameUtil.ts';
 import { TimeUtil, type TimestampSlices }                                  from '../../../utils/TimeUtil.ts';
 import { HookPointModel }                                                  from '../hooks/HookPointModel.ts';
+import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES }                from '../parts/ArtifactFileNames.ts';
 import type { PipelinePhase }                                              from '../parts/PhaseArea.tsx';
 import type { PipelineRowKind }                                            from '../parts/PipelineRow.tsx';
 import { NOTES_OF_EARLIER_REVIEWS, SHOW_ME_WORDS, THE_CODE_OF_THE_TICKET } from '../parts/SignOffListsModel.ts';
@@ -186,7 +187,7 @@ function agentRow(rowKey: string, phase: PipelinePhase, step: AgentStepSettings)
 function signOffChipsOf(entries: readonly BoardSignOffHookEntryDocument[]): string[] {
   return entries.flatMap((entry) => {
     if (entry.kind === 'the-code') return [];
-    return [entry.kind === 'constitution' ? 'constitution.md' : entry.fileName];
+    return [entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName];
   });
 }
 
@@ -323,8 +324,8 @@ const SAYS_NO_TAGS: Readonly<Record<BoardWhenItSaysNoDocument['kind'], string>> 
 
 function contextChipsOf(entries: readonly BoardContextEntryDocument[]): string[] {
   return entries.map((entry) => {
-    if (entry.kind === 'kept-by-forge') return entry.file === 'meta.json' ? 'meta.json' : 'code-approval-notes-*.md';
-    return entry.kind === 'constitution' ? 'constitution.md' : entry.fileName;
+    if (entry.kind === 'kept-by-forge') return KEPT_BY_FORGE_FILE_NAMES[entry.file];
+    return entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName;
   });
 }
 
