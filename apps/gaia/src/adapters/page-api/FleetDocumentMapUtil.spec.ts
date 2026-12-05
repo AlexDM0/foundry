@@ -86,6 +86,16 @@ describe('the fleet document mapper', () => {
     expect(document.forges[0]?.versions).toEqual(versions);
   });
 
+  test('carries a forge\'s pipeline as its monitor read it, a setup at its step of five and one with no setup, and none for a forge not read in full', () => {
+    const [storefront] = FLEET_SNAPSHOT_FIVE_FORGES.forges;
+    if (storefront === undefined) throw new Error('The five-forges model holds no forge.');
+    const atResearch = { readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'research', stepCount: 5 } } as const;
+    const unreadable = { readingVerdict: 'malformed', setup: null } as const;
+    const forges = [{ ...storefront, pipeline: atResearch }, { ...storefront, pipeline: unreadable }, { ...storefront, pipeline: null }];
+    const document = FleetDocumentMapUtil.fleetDocumentOf({ ...FLEET_SNAPSHOT_FIVE_FORGES, forges });
+    expect(document.forges.map((forge) => forge.pipeline)).toEqual([atResearch, unreadable, null]);
+  });
+
   test('carries a forge that serves no versions as older with neither version, and one read without its versions as none', () => {
     const [storefront] = FLEET_SNAPSHOT_FIVE_FORGES.forges;
     if (storefront === undefined) throw new Error('The five-forges model holds no forge.');

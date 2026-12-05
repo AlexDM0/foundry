@@ -538,7 +538,7 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
   test('refuses a command of a retired setup mode with forge\'s sentence, which names edit mode', async () => {
     const refused = await keepCommand('board-setup-mode-retired', { kind: 'pipeline-update-start' });
     expect(refused).toMatchObject({ status: CONFLICT_STATUS });
-    expect(bodyOf(refused)).toMatchObject({ refusal: SETUP_MODE_RETIRED, text: expect.any(String) });
+    expect(bodyOf(refused)).toMatchObject({ refusal: SETUP_MODE_RETIRED, text: expect.stringContaining('edit mode') });
   });
 
   test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline, a setup at its constitution '

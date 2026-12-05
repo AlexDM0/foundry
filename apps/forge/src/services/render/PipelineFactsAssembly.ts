@@ -322,7 +322,7 @@ function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>)
   const setupDraft = input.board.pipelineSetupDraft();
   const billingKeyReadingOf = input.billingKeyReadingOf ?? NO_BILLING_KEY_READ;
   const readPipeline = draft ?? storedPipelineOf(input);
-  const draftChanges = input.board.pipelineSetupDraft()?.changes ?? [];
+  const draftChanges = setupDraft?.changes ?? [];
   return {
     record:        setup,
     draftRevision: input.board.pipelineSetupDraft()?.revision ?? 0,

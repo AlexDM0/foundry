@@ -151,7 +151,7 @@ export interface BoardStateRead {
   trackBranchFacts: TrackBranchFactsByEpicKey;
 }
 
-/** The billing's key read as the commands read it inside Hephaestus, by the agent adapter's variable; a context with no adapter reads none. */
+/** The billing's key read as the commands read it inside Hephaestus, by the agent adapter's variable, so the hold served is the one a press meets. */
 function billingKeyReadingInsideHephaestusOf(context: CommandContext): { billingKeyReadingOf?: BillingKeyReadingOf } {
   const { billingKeyReadingOf } = insideHephaestusControlContextOf(context.agentAdapter);
   return billingKeyReadingOf === undefined ? {} : { billingKeyReadingOf };
