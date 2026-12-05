@@ -53,9 +53,14 @@ function gatePhaseOf(job: Readonly<Job>): GatePhase {
   return JobGateRuns.gatePhaseOfJob(job);
 }
 
-/** One gate run per child instance, so a session resumed on a red gate gates its fix in folders of its own. */
+/**
+ * One gate run per child instance, so a session resumed on a red gate gates its fix in folders of its own. Each follows the agent's merge
+ * of the main line, so each prepares the worktree first.
+ */
 function gateRunOf(job: Readonly<Job>): GateRunPlace {
-  return { phase: gatePhaseOf(job), childInstance: job.childInstance, folderPrefix: '' };
+  return {
+    phase: gatePhaseOf(job), childInstance: job.childInstance, folderPrefix: '', preparesFirst: true
+  };
 }
 
 function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {

@@ -1,38 +1,89 @@
 /**
- * Preparing a worktree job before its session: the ticket's worktree made from its fork point, and its install steps run in order.
+ * Preparing a worktree job before its session: the ticket's worktree made from its fork point, and its install steps run in order once per
+ * worktree. A worktree is prepared for the prepare steps it last installed, kept in its own git folder, so a worktree made again is not.
  */
-import { existsSync, mkdirSync }                   from 'node:fs';
-import { join }                                    from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync
+} from 'node:fs';
+import { isAbsolute, join, resolve }               from 'node:path';
 import type { WorktreeCreationFailure }            from '../../adapters/worktree-failure/@types/WorktreeCreationFailure.ts';
 import { createWorktreeFailureWriter }             from '../../adapters/worktree-failure/WorktreeFailureWriter.ts';
 import type { Job, PipelineStepRun }               from '../../domain/tracker-model/@types/Job.ts';
 import type { AppliedPipeline, PipelineStep }      from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                              from '../../domain/tracker-model/Board.ts';
 import { AppliedPipelineUtil }                     from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { TicketBodyHashUtil }                      from '../../domain/tracker-model/utils/TicketBodyHashUtil.ts';
 import { TicketLineUtil }                          from '../../domain/tracker-model/utils/TicketLineUtil.ts';
 import { writeFileAtomically }                     from '../../lib/atomic-file/AtomicFile.ts';
 import { GitProcess }                              from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                            from '../../lib/git/GitWorktrees.ts';
 import { changedTrackedPathsOf }                   from '../../lib/git/Worktrees.ts';
+import { GIT_ENTRY_NAME }                          from '../../lib/git/constants/GitConventions.ts';
 import { WorktreesFolder }                         from '../../shared/WorktreesFolder.ts';
 import { GateRun }                                 from '../lifecycle/GateRun.ts';
 import type { BuildJobObservation, SetupProgress } from './@types/BuildJobObservation.ts';
 import type { JobLaunchContext }                   from './@types/JobLaunchContext.ts';
 import { JobLines }                                from './JobLines.ts';
+import { LineMerge }                               from './LineMerge.ts';
 import { TrackWorktrees }                          from './TrackWorktrees.ts';
 import { JOB_FILES, WorktreeJobs }                 from './WorktreeJobs.ts';
 
 export const INSTALL_CHILD_FOLDER = 'install';
 
+/** In the worktree's own git folder, which git removes with the worktree: the hash of the prepare steps its last install ran. */
+const PREPARED_STEPS_FILE = 'forge-prepared-steps';
+
+/** The worktree's own git folder its `.git` file points at; `null` for a folder that is no linked worktree, which is never prepared. */
+function worktreeGitFolderOf(worktree: string): string | null {
+  const gitEntry = join(worktree, GIT_ENTRY_NAME);
+  try {
+    if (!statSync(gitEntry).isFile()) return null;
+    const pointer = readFileSync(gitEntry, 'utf8').trim();
+    if (!pointer.startsWith('gitdir:')) return null;
+    const gitFolder = pointer.slice('gitdir:'.length).trim();
+    return isAbsolute(gitFolder) ? gitFolder : resolve(worktree, gitFolder);
+  } catch {
+    return null;
+  }
+}
+
+function preparedStepsHashOf(prepare: readonly PipelineStep[]): string {
+  return TicketBodyHashUtil.bodyHashOf(JSON.stringify(prepare.map((step) => ({ name: step.name, run: step.run, in: step.in ?? null }))));
+}
+
+/** A worktree whose last install ran these prepare steps; one never prepared, or prepared for other steps, is not. */
+function worktreeIsPreparedFor(worktree: string, prepare: readonly PipelineStep[]): boolean {
+  const gitFolder = worktreeGitFolderOf(worktree);
+  if (gitFolder === null) return false;
+  try {
+    return readFileSync(join(gitFolder, PREPARED_STEPS_FILE), 'utf8').trim() === preparedStepsHashOf(prepare);
+  } catch {
+    return false;
+  }
+}
+
+/** The job ran an install of its own: a first step launched, or the job merged the main line in first, after which the worktree prepares again. */
+function jobInstallsItsOwn(context: JobLaunchContext, job: Readonly<Job>, prepare: readonly PipelineStep[]): boolean {
+  const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
+  const firstStepLaunched = prepare.length > 0 && context.boardChildren.newestInstanceIn(join(jobFolder, JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, 0))) !== null;
+  return firstStepLaunched || LineMerge.lineMergeOf(context, job).verdict !== 'not-started'
+    || !worktreeIsPreparedFor(WorktreeJobs.worktreeOf(context.workspace, job), prepare);
+}
+
 /**
  * Each prepare step runs as a line of its own, in list order, the first that does not pass stopping the rest; each step line that ended is
- * kept with its run time, which the hold that acts on the install verdict records.
+ * kept with its run time, which the hold that acts on the install verdict records. A worktree an earlier job prepared for these steps, with
+ * no merge of the main line since, installs nothing again.
  */
 function setupReadingOf(context: JobLaunchContext, job: Readonly<Job>, prepare: readonly PipelineStep[]): Pick<BuildJobObservation, 'setup' | 'installStepRuns'> {
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
   if (existsSync(join(jobFolder, JOB_FILES.worktreeFailure))) return { setup: 'worktree-failed', installStepRuns: [] };
   if (existsSync(join(jobFolder, JOB_FILES.worktreeUnnormalised))) return { setup: 'worktree-unnormalised', installStepRuns: [] };
   if (!existsSync(WorktreeJobs.worktreeOf(context.workspace, job))) return { setup: 'creating-worktree', installStepRuns: [] };
+  if (!jobInstallsItsOwn(context, job, prepare)) return { setup: 'installed', installStepRuns: [] };
   const installStepRuns: PipelineStepRun[] = [];
   for (const [stepIndex, step] of prepare.entries()) {
     const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
@@ -104,11 +155,27 @@ function prepareWorktree(context: JobLaunchContext, board: Board, job: Readonly<
   return GitWorktrees.worktreeIsCheckoutOf(repositoryRoot, worktree);
 }
 
+/** After the hold: a job whose own install passed every step marks its worktree prepared for those steps, once. */
+function markWorktreePrepared(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): void {
+  const prepare = AppliedPipelineUtil.prepareStepsOf(pipeline);
+  const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
+  if (prepare.length === 0 || worktreeIsPreparedFor(worktree, prepare)) return;
+  const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
+  const everyStepPassed = prepare.every((_step, stepIndex) => {
+    const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
+    const end = JobLines.lineEndOf(context.boardChildren, join(jobFolder, folderName));
+    return !JobLines.lineIsUnjudged(end) && JobLines.stepPassed(context, end, jobFolder, folderName);
+  });
+  const gitFolder = worktreeGitFolderOf(worktree);
+  if (everyStepPassed && gitFolder !== null) writeFileAtomically(join(gitFolder, PREPARED_STEPS_FILE), `${preparedStepsHashOf(prepare)}\n`);
+}
+
 /**
  * Launches the first prepare step with an instance due, once every step before it exited 0; a running or failed step launches none, and
- * a paused one runs again.
+ * a paused one runs again. A worktree prepared for these steps launches none.
  */
 async function spawnNextInstallStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
+  if (!jobInstallsItsOwn(context, job, AppliedPipelineUtil.prepareStepsOf(pipeline))) return;
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
   const confinement = GateRun.prepareConfinementOf(AppliedPipelineUtil.runGatesOf(pipeline));
   for (const [stepIndex, step] of AppliedPipelineUtil.prepareStepsOf(pipeline).entries()) {
@@ -127,4 +194,6 @@ export const JobPreparation = Object.freeze({
   setupProgressOf,
   prepareWorktree,
   spawnNextInstallStep,
+  markWorktreePrepared,
+  worktreeIsPreparedFor,
 });

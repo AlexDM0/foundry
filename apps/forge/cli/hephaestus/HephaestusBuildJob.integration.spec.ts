@@ -332,7 +332,7 @@ describe('a build job end to end, on the real Talos', () => {
     expect(recordedGit.flowCalls()).toContainEqual(['worktree', 'add', '-b', RECORDED_FLOW_TICKET_BRANCH, recordedWorktree, RECORDED_FLOW_MAIN_LINE]);
     const jobFolder = jobFolderOf(firstBuildJobId());
     const sandboxApplies = ports.gateConfinement.availability().verdict === 'confined';
-    for (const [folder, networkDenied] of [['install', false], ['gate-prepare', false], ['gate-1', true]] as const) {
+    for (const [folder, networkDenied] of [['install', false], ['gate-1', true]] as const) {
       const launch = lineLaunchIn(join(jobFolder, folder));
       expect(launch.kind).toBe('line');
       expect(launch.timeBoundMilliseconds).toBe(LINE_TIME_BOUND_MILLISECONDS);

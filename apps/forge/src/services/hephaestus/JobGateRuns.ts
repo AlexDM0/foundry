@@ -34,9 +34,11 @@ export const GATE_LOG_FILE = 'gate.log';
 /** A review job's record that its row's green was not current on the tree it left, so its gates run though it changed nothing. */
 export const REGATE_MARKER_FILE = 'regate-required';
 
-/** A job's own gate run: its phase's gates, in folders of the session's current child instance. */
+/** A job's own gate run: its phase's gates, in folders of the session's current child instance, on a worktree its install prepared. */
 function ownGateRunOf(job: Readonly<Job>): GateRunPlace {
-  return { phase: gatePhaseOfJob(job), childInstance: job.childInstance, folderPrefix: '' };
+  return {
+    phase: gatePhaseOfJob(job), childInstance: job.childInstance, folderPrefix: '', preparesFirst: false
+  };
 }
 
 function instanceSuffixOf(childInstance: number): string {
@@ -72,14 +74,15 @@ function gateRunManifestOf(
 }
 
 /**
- * Each prepare step, then each gate of the manifest in its run order, each in a child folder named by its position; a manifest with no gates
- * passes at once. A session resumed after a red handoff gates again in folders suffixed with its child instance, since a child folder runs
- * once.
+ * Each gate of the manifest in its run order, after each prepare step where the run follows a merge of the main line, each in a child folder
+ * named by its position; a manifest with no gates passes at once. A session resumed after a red handoff gates again in folders suffixed
+ * with its child instance, since a child folder runs once.
  */
 function gateStepsOf(manifest: Readonly<GateRunManifest>, place: GateRunPlace): GateStep[] {
   if (manifest.gates.length === 0) return [];
   const suffix = instanceSuffixOf(place.childInstance);
-  const prepare = manifest.prepare.map((step, stepIndex): GateStep => ({
+  const prepareSteps = place.preparesFirst ? manifest.prepare : [];
+  const prepare = prepareSteps.map((step, stepIndex): GateStep => ({
     kind:        'prepare',
     name:        PREPARE_STEP_NAME,
     stepName:    step.name,
@@ -277,6 +280,7 @@ export const JobGateRuns = Object.freeze({
   ownGateRunOf,
   instanceSuffixOf,
   manifestOf,
+  gateStepsOf,
   gateProgressOf,
   gateRunProgressOf,
   gateRunStepReadsLost,

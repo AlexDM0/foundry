@@ -297,6 +297,7 @@ async function runBuildJobEffects(context: JobLaunchContext, board: Board, obser
   for (const job of board.jobs().filter(WorktreeJobs.isWorktreeJob)) {
     const pipeline = board.appliedPipeline();
     const linesMaySpawn = pipeline !== null && !(STATES_A_LINE_IS_LOST_IN.includes(job.state) && board.lostLineAwaitsResume(job));
+    if (pipeline !== null) JobPreparation.markWorktreePrepared(context, job, pipeline);
     if (job.state === 'preparing') {
       const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
       const worktreeIsReady = JobPreparation.prepareWorktree(context, board, job, jobFolder);
