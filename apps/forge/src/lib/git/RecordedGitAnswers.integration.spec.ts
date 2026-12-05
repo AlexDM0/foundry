@@ -40,6 +40,7 @@ import {
   RECORDED_FLOW_PLACES,
   RECORDED_FLOW_SESSION_COMMIT,
   RECORDED_FLOW_SESSION_FILE,
+  RECORDED_FLOW_SETUP_CONSTITUTION,
   RECORDED_FLOW_STAGES,
   RECORDED_FOLDER_FLOW_COMMIT,
   RECORDED_FOLDER_FLOW_CONFLICT_PATH,
@@ -702,6 +703,29 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('builder copy committed', flow);
     recordFlowCall('builder copy committed', flow, requireTransitionTo('builder copy committed', 'builder copy worktree made'));
     recordFlowStage('builder copy worktree made', flow);
+  });
+
+  test('a setup\'s Apply: the constitution committed in its own worktree on the main line\'s tip, landed, both worktrees removed, and a ticket worktree', () => {
+    const flow = flowRepository();
+    gitOutputIn(flow.directory, ['config', 'user.name', 'Alex Example']);
+    gitOutputIn(flow.directory, ['config', 'user.email', 'alex@example.com']);
+    gitOutputIn(flow.directory, fillIn(flow, requireTransitionTo('tracker ready', 'pipeline agent worktree made').gitArguments));
+    recordFlowCall('pipeline agent worktree made', flow, requireTransitionTo('pipeline agent worktree made', 'constitution commit worktree made'));
+    const commitWorktree = placeFolderOf(flow, RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT);
+    mkdirSync(dirname(join(commitWorktree, RECORDED_FLOW_SETUP_CONSTITUTION.path)), { recursive: true });
+    writeFileSync(join(commitWorktree, RECORDED_FLOW_SETUP_CONSTITUTION.path), RECORDED_FLOW_SETUP_CONSTITUTION.text);
+    recordFlowStage('constitution commit worktree made', flow);
+    recordFlowCall('constitution commit worktree made', flow, requireTransitionTo('constitution commit worktree made', 'constitution committed'));
+    const constitutionTip = gitOutputIn(commitWorktree, ['rev-parse', 'HEAD']);
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TIP, constitutionTip);
+    recordFlowStage('constitution committed', flow);
+    recordFlowCall('constitution committed', flow, requireTransitionTo('constitution committed', 'constitution landed'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.CONSTITUTION_TREE, gitOutputIn(flow.directory, ['rev-parse', 'HEAD^{tree}']));
+    recordFlowStage('constitution landed', flow);
+    recordFlowCall('constitution landed', flow, requireTransitionTo('constitution landed', 'setup applied'));
+    recordFlowStage('setup applied', flow);
+    recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution worktree made'));
+    recordFlowStage('constitution worktree made', flow);
   });
 
   test('a main line holding a CRLF file under a text attribute: its reads, the worktree added on it, and that worktree changed straight after checkout', () => {

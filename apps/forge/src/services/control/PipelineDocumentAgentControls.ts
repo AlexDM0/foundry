@@ -2,18 +2,17 @@
  * User's moves on the pipeline agent beside a board document of the edit draft: its start with that document's text as labelled data, a
  * chat turn, how its writes land, and User's word on a write it proposed under "Ask first".
  */
-import { DraftEditPayloadSchemas }                       from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
-import type { JobChanged, Logged, PipelineDraftChanged } from '../../domain/tracker-model/@types/BoardChanges.ts';
-import { DOCUMENT_AGENT_WRITES }                         from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { BoardDocument, DocumentAgentWrites }       from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDocumentAgent }                    from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { ControlCommandKind, ControlCommandOf }     from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }                           from '../../shared/@types/ControlContext.ts';
-import type { BoardTransaction }                         from '../tracker/BoardTransaction.ts';
-import { boardDocumentsOnTheMainLineOf }                 from './BoardDocumentsOnTheMainLine.ts';
-import { commandChannelOf }                              from './PipelineDraftControls.ts';
-import { refuseMalformedSetupCommand, textFieldOf }      from './PipelineSetupControls.ts';
-import { definitionProblemOf, requireReadablePipeline }  from './SettingControls.ts';
+import { DraftEditPayloadSchemas }                                        from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
+import type { JobChanged, Logged, PipelineDraftChanged }                  from '../../domain/tracker-model/@types/BoardChanges.ts';
+import { DOCUMENT_AGENT_WRITES }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { BoardDocument, DocumentAgentWrites }                        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDocumentAgent }                                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { ControlCommandKind, ControlCommandOf }                      from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                                            from '../../shared/@types/ControlContext.ts';
+import type { BoardTransaction }                                          from '../tracker/BoardTransaction.ts';
+import { boardDocumentsOnTheMainLineOf }                                  from './BoardDocumentsOnTheMainLine.ts';
+import { refuseMalformedSetupCommand, textFieldOf }                       from './PipelineSetupControls.ts';
+import { commandChannelOf, definitionProblemOf, requireReadablePipeline } from './SettingControls.ts';
 
 type CommandOf<Kind extends ControlCommandKind> = ControlCommandOf<Kind>;
 

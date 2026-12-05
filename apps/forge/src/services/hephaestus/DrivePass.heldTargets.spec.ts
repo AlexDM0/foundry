@@ -106,7 +106,9 @@ function requestApply(board: Board, at: string): void {
   board.setAssistant(true, at);
   board.setHephaestusState('running', at);
   const { setupId, draftRevision } = setupWithAConstitutionOf(board, DRAFT_CONSTITUTION_TEXT, at);
-  board.requestApply(setupId, { draftRevision, resumesBoard: false, mainConstitution: null }, at);
+  board.requestApply(setupId, {
+    draftRevision, resumesBoard: false, mainConstitution: null, through: 'command-line'
+  }, () => null, at);
 }
 
 function loggedKinds(): string[] {

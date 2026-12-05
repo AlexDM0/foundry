@@ -3367,6 +3367,47 @@ here: the package, the question, the options, the reading built, and why.
   document; the skill names the kinds only by what it proposes. Why: `.claude/rules/skills.md` keeps payloads out of the
   skill but for the five relayed verbs, and help prints no payload of `pipeline edit`.
 
+## 8.C
+
+- **Where Apply's channel is kept (8.C).** Options: in the log's `pipeline-apply-requested`, read back at stage 2; in
+  the setup record's Apply request; in the setup's draft. Built: the request's `through`, in format 6 with no raise.
+  Why: the request is what stage 2 reads in the Airlock's hold, and data is not derived from the log; format 6 is this
+  stage's own and no release holds it, so a record with a request and no channel exists only on a board of the run.
+- **What Apply judges of main (8.C).** Options: the constitution alone, as before; every document the draft changes.
+  Built: every document, each against the main line's blob its change started from: another file, or none where there
+  was one, refuses `board-document-on-main` with the path and both blobs; main's text equal to the draft's is no
+  refusal; a move of anything else on main is applied over, the commit made on main's tip. A document the caller did
+  not read is judged by the commit alone. Why: SU6c names a file already on main, SU6d applies on a moved main by
+  itself, and a removed base has no other honest sentence.
+- **A copy is never held by main (8.C).** Options: apply at once when main holds the copy's text; always commit a copy.
+  Built: always commit, as "Update pipeline" does. Why: a copy writes its origin under `copied-from/` beside it.
+- **The draft's checks at Apply (8.C).** Options: in the view's verdict and the request; in the request only. Built:
+  the request only, after the record's own refusals and before main is judged; the view's verdict reads no main line
+  hook document and no installed storage. Why: SU6c shows both refusals after the attempt, and the checks need what
+  only the command reads.
+- **A setup over a readable version (8.C, review 8.A-D3).** Options: refuse its start or its Apply beside a readable
+  version, as 1A section 2 says; keep 8.A's draft made on the applied version, refused only for a version applied
+  meanwhile. Built: 8.A's, said in `docs/cli.md`, "Apply". Why: the Airlock specs and a setup again need it, and the
+  refusal then names the version that moved.
+- **The stored reason of an Apply the Airlock refuses (8.C).** Options: store `board-document-on-main`; keep
+  `constitution-moved`. Built: keep, the next Apply naming the file. Why: the stored reason is the contract's closed
+  union, 8.D's in this stage (`lines/8-C-unowned.md` item 9).
+- **The Board's moves of a left dialog (8.C).** Options: `leaveDraftDialog` and `dropDraftDialog`; one move. Built:
+  `moveLeftDraftDialog` over the command's own `LeftDialogMove`, beside `askPipelineUpdate`, `holdPipelineUpdate` and
+  `refusePipelineUpdate`. Why: the command carries the move whole, and the draft's one move already judges its kind.
+- **The landed constitution in the recorded flow (8.C).** Options: once the Apply's commit lands, name the main line's
+  tip `<main tip>` again; keep naming it by the commit's own placeholder. Built: the second (`onTheLandedConstitution`
+  in `RecordedGitFlow.ts`), from "constitution landed" to "constitution worktree made". Why: the fast-forward reads the
+  main checkout's `HEAD` back and lands only when it is the commit it moved to.
+- **The Apply's commit job in the recorded flow (8.C).** Options: a place for any job's commit worktree; the job the
+  walk makes. Built: `J2`, the second job of a board whose first is the setup's pipeline agent; a setup come back to
+  keeps its agent's job, so both end to end specs meet `J2`. Why: git is asked with the worktree's whole path.
+- **A hook removed in the setup's draft (8.C, review).** Options: keep its instructions in the draft, so Apply commits
+  `forge/agents/<hookId>.md` for a hook no version holds; take them out with the hook. Built: the second, for a draft
+  of purpose `setup` only, in `PipelineDraftMoves.ts`; a file main holds already stays, and an edit draft keeps
+  "Update pipeline"'s behaviour. Why: [177] keeps a removed hook's file so a rollback brings it back, and no rollback
+  reaches a hook only a setup's draft held; the cut gives 8.C "a hook removed in the setup's draft leaves no file".
+
 ## 8.D
 
 - **The step states of the contract (8.D).** Options: the record's step states keyed by the five steps only, `agent` and `design`

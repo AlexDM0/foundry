@@ -75,7 +75,7 @@ const EXAMPLE_SETUP: PipelineSetup = {
   ],
   replacesUnreadablePipeline: true,
   applyRequest:               {
-    draftRevision: 4, resumesBoard: true, commitJobId: null, state: 'held', reason: 'dirty-checkout'
+    draftRevision: 4, resumesBoard: true, through: 'api', commitJobId: null, state: 'held', reason: 'dirty-checkout'
   },
   nextNumbers: { finding: 3, question: 3 },
   extra:       [['exampleLaterKey', { kept: true }], ['anotherKey', [1, 2]]],

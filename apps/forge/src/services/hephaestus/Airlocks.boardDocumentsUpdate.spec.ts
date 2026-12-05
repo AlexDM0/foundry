@@ -65,9 +65,7 @@ function harnessWithAWaitingUpdate(): AirlocksHarness {
     ],
     boardDocumentsOnTheMainLine: [{ document: CONSTITUTION, onMainLine: null }, { document: HOOK_INSTRUCTIONS, onMainLine: null }],
   }, () => null, HARNESS_AT);
-  board.editPipelineDraft({
-    by: 'user', through: 'api', revision: null, edits: [], updateWait: { kind: 'ask' }
-  }, () => null, HARNESS_AT);
+  board.askPipelineUpdate('api', () => null);
   return current;
 }
 
@@ -149,9 +147,7 @@ describe('an update of a step\'s copy', () => {
       boardDocumentsOnTheMainLine: [{ document: BUILDER_COPY, onMainLine }],
       defaultInstructions:         [{ agentStep: 'builder', markdown: DEFAULT_TEXT, contentHash: 'c4d9'.repeat(16) }],
     }, () => null, HARNESS_AT);
-    current.board.editPipelineDraft({
-      by: 'user', through: 'api', revision: null, edits: [], updateWait: { kind: 'ask' }
-    }, () => null, HARNESS_AT);
+    current.board.askPipelineUpdate('api', () => null);
     return current;
   }
 

@@ -31,12 +31,13 @@ const HELD_APPLY_REASONS = ['not-on-target-branch', 'dirty-checkout', 'target-fi
 /** A constitution commit job whose request no longer names it: User cancelled the Apply, or dropped the update's draft. */
 const APPLY_CANCELLED_CAUSE = 'apply-cancelled';
 
-/** What a constitution commit job commits and lands: the open record's Apply request that names it, with the record's constitution. */
+/** What a constitution commit job commits and lands: the open record's Apply request that names it, with every file the setup's draft lists. */
 interface ApplyCommitRequest {
   kind:           'apply';
   setupId:        string;
   draftRevision:  number;
   resumesBoard:   boolean;
+  through:        AppliedThrough;
   boardDocuments: readonly BoardDocumentCommit[];
 }
 
@@ -64,15 +65,9 @@ function pendingApplyOf(board: Board, commitJobId?: string): ApplyCommitRequest 
     setupId:        setup.setupId,
     draftRevision:  request.draftRevision,
     resumesBoard:   request.resumesBoard,
-    boardDocuments: [setupConstitutionToCommitOf(board)],
+    through:        request.through,
+    boardDocuments: (draftOf(board)?.boardDocumentChanges ?? []).flatMap(boardDocumentCommitsOf),
   };
-}
-
-/** The setup draft's constitution as Apply commits it: its text and the main line's blob it started on; none written leaves it as main has it. */
-function setupConstitutionToCommitOf(board: Board): { path: string; markdown: string; baseBlob: string | null } {
-  const held = draftOf(board)?.boardDocumentChanges.find((change) => change.document.kind === 'constitution') ?? null;
-  const markdown = held === null || held.change.kind === 'remove' ? '' : held.change.markdown;
-  return { path: BOARD_CONSTITUTION_PATH, markdown, baseBlob: held?.mainBlobWhenStarted ?? null };
 }
 
 /** A draft that cannot be read waits for no commit: its one way out is a discard. */
@@ -112,9 +107,13 @@ function pendingRequestOf(board: Board, commitJobId?: string): ConstitutionCommi
   return pendingApplyOf(board, commitJobId) ?? (applyRequestExists ? null : waitingUpdateOf(board));
 }
 
-/** What main holds for the request as the Board reads it: the board's constitution, by its path in `readingOfPath`. */
-function applyMainReadingOf(readingOfPath: (path: string) => MainConstitution | null): ApplyMainReading {
-  return { mainConstitution: readingOfPath(BOARD_CONSTITUTION_PATH) };
+/** What main holds of every board document the draft changes as the Board reads it, each by its path in `readingOfPath`. */
+function applyMainReadingOf(board: Board, readingOfPath: (path: string) => MainConstitution | null): ApplyMainReading {
+  const otherBoardDocuments = (draftOf(board)?.boardDocumentChanges ?? []).filter(({ document }) => document.kind !== 'constitution').map(({ document }) => {
+    const reading = readingOfPath(boardDocumentPathOf(document));
+    return { document, onMainLine: reading === null ? null : { markdown: reading.markdown, blob: reading.blob } };
+  });
+  return { mainConstitution: readingOfPath(BOARD_CONSTITUTION_PATH), otherBoardDocuments };
 }
 
 /** The paths whose text on main the request reads: the listed board documents. */
@@ -182,18 +181,6 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     }
   }
 
-  /** The update's wait held by the main checkout, or refused, as a move of the draft that counts no change. */
-  function moveTheUpdate(hold: AirlockHold, request: Readonly<UpdateCommitRequest>, move: 'hold' | 'refuse', reason: BoardDocumentsCommitReason, facts: {
-    blockingFiles?: readonly string[]; gitFailure?: string | null;
-  }): void {
-    const updateWait = move === 'hold'
-      ? { kind: 'hold' as const, reason, blockingFiles: facts.blockingFiles ?? [] }
-      : { kind: 'refuse' as const, reason, gitFailure: facts.gitFailure ?? null };
-    hold.board.editPipelineDraft({
-      by: 'user', through: request.through, revision: null, edits: [], updateWait
-    }, () => null, hold.at);
-  }
-
   /**
    * Ends a constitution commit job with its worktree removed. `requestMove` runs in the same hold, after the end, and only when the request
    * still named the job: a request that User cancelled and asked again is not this job's to hold or refuse.
@@ -233,7 +220,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     if (verdict.verdict === 'refused') {
       return endConstitutionCommit(job, { outcome: 'failed', cause: verdict.reason }, (hold, namingRequest) => {
         const gitFailure = verdict.problem === null ? null : context.applyRefusalSentenceOf(verdict.problem);
-        if (namingRequest.kind === 'update') moveTheUpdate(hold, namingRequest, 'refuse', verdict.reason, { gitFailure });
+        if (namingRequest.kind === 'update') hold.board.refusePipelineUpdate(verdict.reason, gitFailure);
         else hold.board.refuseApply(namingRequest.setupId, { reason: verdict.reason, gitFailure }, hold.at);
       });
     }
@@ -270,7 +257,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       if (request === null) return { verdict: 'cancelled' } as const;
       const committedBlobs = committedBlobsOf(commit, request, context.repositoryRoot);
       if (committedBlobs === null) return { verdict: 'orphaned' } as const;
-      const mainReading = committedReadingOf(commit, request, committedBlobs);
+      const mainReading = committedReadingOf(hold.board, commit, request, committedBlobs);
       if (mainReading === null) return { verdict: 'orphaned' } as const;
       if (request.kind === 'update' && landedUpdateRefusal(hold, request, worktree) !== null) return { verdict: 'orphaned' } as const;
       const stageTwoRefusal = request.kind === 'apply' ? stageTwoRefusalOf(hold, request.setupId) : null;
@@ -295,7 +282,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
         hold.board.updatePipeline({ through: request.through, appliesUnchangedFirstDraft: false, boardDocuments }, hold.at);
       } else {
         hold.board.finishApply(request.setupId, {
-          ...mainReading, draftRevision: request.draftRevision, resumesBoard: request.resumesBoard, constitutionCommit: verdict.commit
+          ...mainReading, draftRevision: request.draftRevision, resumesBoard: request.resumesBoard, through: request.through, constitutionCommit: verdict.commit
         }, hold.at);
       }
       return { verdict: 'landed' } as const;
@@ -318,7 +305,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       target: mainLine, branch: AirlockReadings.currentBranchIn(context.repositoryRoot), blockingFiles, heldFiles
     }, commit);
     return endConstitutionCommit(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.targetHeld }, (hold, namingRequest) => {
-      if (namingRequest.kind === 'update') moveTheUpdate(hold, namingRequest, 'hold', heldReason, { blockingFiles: [...blockingFiles, ...heldFiles] });
+      if (namingRequest.kind === 'update') hold.board.holdPipelineUpdate(heldReason, [...blockingFiles, ...heldFiles]);
       else hold.board.holdApply(namingRequest.setupId, { reason: heldReason, blockingFiles: [...blockingFiles, ...heldFiles] }, hold.at);
     });
   }
@@ -327,7 +314,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
    * What the constitution commit holds once it lands: each listed document with its recorded text and the blob the commit holds; `null`
    * when git cannot tell.
    */
-  function committedReadingOf(commit: string, request: Readonly<ConstitutionCommitRequest>, committedBlobs: readonly (string | null)[]): ApplyMainReading | null {
+  function committedReadingOf(board: Board, commit: string, request: Readonly<ConstitutionCommitRequest>, committedBlobs: readonly (string | null)[]): ApplyMainReading | null {
     const committedOf = ({ path, markdown }: Readonly<BoardDocumentCommit>, index: number): MainConstitution | null => (
       markdown === null ? null : { path, markdown, blob: committedBlobs[index] ?? '' }
     );
@@ -343,7 +330,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       if (reading.verdict === 'unreadable') return null;
       readings.set(path, reading.verdict === 'read' ? reading.constitution : null);
     }
-    return applyMainReadingOf((path) => readings.get(path) ?? null);
+    return applyMainReadingOf(board, (path) => readings.get(path) ?? null);
   }
 
   /**
@@ -358,7 +345,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
    * At once, with no commit, when main already holds every draft's text: the commit landed, or User committed it by hand. Apply runs its
    * stage 2; the update applies its version, which records no commit.
    */
-  function finishWithoutACommit(hold: AirlockHold, request: ConstitutionCommitRequest, mainReading: ApplyMainReading): void {
+  function finishWithoutACommit(hold: AirlockHold, request: ConstitutionCommitRequest, readingOfPath: (path: string) => MainConstitution | null): void {
     if (request.kind === 'update') {
       hold.board.updatePipeline({ through: request.through, appliesUnchangedFirstDraft: false, boardDocuments: { kind: 'landed-for-the-waiting-update', commit: null } }, hold.at);
       return;
@@ -369,7 +356,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       return;
     }
     hold.board.finishApply(request.setupId, {
-      ...mainReading, draftRevision: request.draftRevision, resumesBoard: request.resumesBoard, constitutionCommit: null
+      ...applyMainReadingOf(hold.board, readingOfPath), draftRevision: request.draftRevision, resumesBoard: request.resumesBoard, through: request.through, constitutionCommit: null
     }, hold.at);
   }
 
@@ -414,9 +401,8 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     }
     const mainHoldsEveryText = request.boardDocuments.every((document) => mainHoldsTheText(readings.get(document.path) ?? null, document.markdown));
     if (mainHoldsEveryText) {
-      const mainReading = applyMainReadingOf((path) => readings.get(path) ?? null);
       await context.hold((hold) => {
-        if (stillWaits(hold.board, request)) finishWithoutACommit(hold, request, mainReading);
+        if (stillWaits(hold.board, request)) finishWithoutACommit(hold, request, (path) => readings.get(path) ?? null);
       });
       return 'allocated';
     }

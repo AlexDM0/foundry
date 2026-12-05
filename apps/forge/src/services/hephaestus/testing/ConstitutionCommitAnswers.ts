@@ -73,7 +73,9 @@ export function requestConstitutionApply(board: Board, resumesBoard = false): st
     edits:                       [{ kind: 'write-board-document', document: { kind: 'constitution' }, markdown: DRAFT_CONSTITUTION_TEXT }],
     boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: { markdown: MAIN_CONSTITUTION.markdown, blob: MAIN_CONSTITUTION.blob } }],
   }, () => null, HARNESS_AT);
-  board.requestApply(setupId, { draftRevision: draft?.revision ?? 0, resumesBoard, mainConstitution: MAIN_CONSTITUTION }, HARNESS_AT);
+  board.requestApply(setupId, {
+    draftRevision: draft?.revision ?? 0, resumesBoard, through: 'command-line', mainConstitution: MAIN_CONSTITUTION
+  }, () => null, HARNESS_AT);
   return setupId;
 }
 

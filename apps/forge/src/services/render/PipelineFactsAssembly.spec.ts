@@ -389,7 +389,7 @@ describe('the setup facts', () => {
     });
     const record = setupRecordOf({
       applyRequest: {
-        draftRevision: 2, resumesBoard: false, commitJobId: null, state: 'held', reason: 'dirty-checkout'
+        draftRevision: 2, resumesBoard: false, through: 'command-line', commitJobId: null, state: 'held', reason: 'dirty-checkout'
       },
     });
     const airlockJob = jobFixture({
@@ -407,7 +407,14 @@ describe('the setup facts', () => {
       { jobs: [airlockJob], logRecords: [held(['old.md']), held(['CONSTITUTION.md'])] },
     ));
     expect(facts.pipelineSetup?.applyState).toEqual({
-      draftRevision: 2, resumesBoard: false, commitJobId: null, state: 'held', reason: 'dirty-checkout', blockingFiles: ['CONSTITUTION.md'], ticketIdHoldingMain: '014',
+      draftRevision:       2,
+      resumesBoard:        false,
+      through:             'command-line',
+      commitJobId:         null,
+      state:               'held',
+      reason:              'dirty-checkout',
+      blockingFiles:       ['CONSTITUTION.md'],
+      ticketIdHoldingMain: '014',
     });
   });
 });
