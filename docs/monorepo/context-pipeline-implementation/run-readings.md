@@ -2391,3 +2391,73 @@ here: the package, the question, the options, the reading built, and why.
   carries the earlier ones. Why: a confirm kept across a refusal of another kind would approve facts User never saw [168].
 - **The Kanban's leading group while a branch is brought up to date** (review). Built: it leads only at the stages that wait on User:
   before the review, a stall and the review. Why: during the bring-up an agent works and the ticket waits on no one.
+
+## The cut of stage 6
+
+- **The record in one package (6.B).** Options: the handoff's three owners of the record's parts (6.B, 6.C, 6.D); one
+  package for every field and edit of the stage. Built: one. Why: one raise of each format, and every later package
+  starts from a record that holds its fields.
+- **The launch's instructions slot in 6.A (6.A, 6.G).** Options: 6.G, as 6A section 11 proposes; 6.A. Built: 6.A. Why:
+  the installed builder and reviewer defaults are the job prompts today, so moving the install without the launch
+  breaks every build launch between two merges.
+- **The constitution in two steps (6.A, 6.G).** Options: 6.A keeps the constitution in the instructions until 6.G; 6.A
+  moves it to labelled data for a fixed list of agents and 6.G replaces the list by the Context entry. Built: the
+  second. Why: [87] holds from S6-A, and no agent gains or loses the constitution between merges.
+- **The rule file's [183] sentence after 6.A (6.A, 6.G).** Options: 6.A owns the rule file at C6, and 6.B waits for it;
+  6.A keeps the behaviour the sentence states and 6.G rewords "an instruction file" to "a launch message". Built: the
+  second. Why: the gates still come in forge's launch message, through the placeholder or after the text, so the rule
+  holds; making 6.B wait would put 6.A's whole length before the record. Checked at stage 5's close: the sentence still
+  says "an instruction file".
+- **The old instruction lists until 9.A (6.A, 6.G).** Options: remove them in stage 6, as 6A section 11 asks; keep them,
+  read by no launch. Built: keep. Why: the contract and Gaia's old Pipeline tab read them through mappers whose owners
+  run beside the record's, and "Add beside, remove last".
+- **The draft's board documents and the version's commit in 6.B's raise (6.B, 6.D).** Options: 6.D raises the draft's
+  and the version's formats again for its keys; 6.B adds them, empty, in its raise. Built: 6.B. Why: one raise per
+  format in the stage, and 6.D only fills them.
+- **Who applied a copy, mechanically (6.D).** Options: read the version from the commit's message; record the board
+  documents' commit in the version (`boardDocumentsCommit`). Built: the record. Why: a commit message is text a person
+  can change in a rebase; the version is forge's own record [163].
+- **The proposed Context names both routes' own documents (6.B).** Options: the route's own document only, changed when
+  the route switches; `ticket.md` and `spec.md` both, the route not taken's dormant. Built: both. Why: [174] keeps a
+  dormant entry, and a switch of the route then needs no edit of three lists; `test-criteria.md` is left out, since no
+  row of the definition forge starts from delivers it, and 8.B proposes it with its hook.
+- **"Halts for you" at a gate step (6.C).** Options: a new wait with its attention kind; the wait a red past its count
+  makes today, at the first red. Built: the second. Why: [145] and [54] make "halts for you" the hook's and the gate
+  step's same choice, and the wait User answers already exists; a new kind would need the contract after 6.C.
+- **The stop's line in a gate's output (6.H).** Options: drop it, as "no screen shows" the stop; keep the line that names
+  it in the gate's output. Built: keep. Why: "no screen shows" is about a setting; the output says why the line ended,
+  which User needs to run it again.
+- **Which merges prepare again (6.H).** Options: every merge of the main line in any worktree; the merges into a
+  ticket's worktree. Built: the merges into a ticket's worktree (the review's catch-up, the build's merge, the
+  bring-up's); the Airlock's tree is a worktree of its own and prepares once. Why: [163] (D12) speaks of the worktree a
+  prepare step ran in.
+- **A script's own risks (6.H).** Options: change the `GateConfinement` port to enforce domains for gates and hooks;
+  record the risk. Built: record it. Why: no decision asks for domain enforcement in this run, and the port is shared by
+  every gate line; 9.B words it in the documents.
+- **6.I paints through 6.J (6.I, 6.J).** Options: 6.I after 6.F, owning the shared page files next; 6.I beside 6.F,
+  handing its paint as lines. Built: beside. Why: User asked for the most parallel work, and 6.J depends on 6.I anyway.
+- **A ticket's artifacts by its own version as its own pair (6.N, 6.O).** Options: fold into 6.K and 6.J; a pair of its
+  own. Built: a pair. Why: it needs `ArtifactStepUtil.ts` after 6.G, and folding would make the board documents'
+  contract wait for 6.G.
+- **The monitor's `callBudget` (6.G, 6.N).** Options: rename it now; fill it from the bound in turns and rename in 9.A.
+  Built: the second. Why: a renamed contract field is a major bump, which is 9.C's.
+- **The Ticket step's agent in a package of its own before 6.G (6.P).** Options: fold it into 6.A; fold it into 6.G; a
+  package after 6.G; a package after 6.A and 6.H, before 6.G. Built: the last. Why: `stage-5-leftovers.md` items 1 and
+  2 change the sessions, the Playbook step and `Board.ts`'s caller, which 6.A does not own and which 6.G needs after
+  them; 6.G waits for 6.D anyway, so 6.P before it costs the forge chain little, and after 6.G it would sit before 6.C
+  on the stage's tail.
+- **The Ticket agent's model until 6.G (6.P).** Options: a key `ticketAgent` in the old pipeline's `agents` map; the
+  Spec agent's model and effort until 6.G reads the Ticket step's own from the record. Built: the second. Why: the old
+  map is read by no launch after 6.G and goes in 9.A; a key there would raise a format to be removed again.
+- **A session's file beside `TicketDocumentKind` (6.P).** Options: replace `TicketDocumentKind` by a file name in every
+  reader (33 files); name the job's file beside it. Built: beside. Why: its readers sit in files that 6.B, 6.D, 6.M and
+  the contract's chain own while 6.P runs; "Add beside, remove last", and 9.A removes the kind.
+- **Stage 5's data for a ticket's page in 6.N and 6.O.** Options: 6.E and 6.F, as `stage-5-leftovers.md` items 20 to 22
+  name them in the handoff's letters; 6.N and 6.O. Built: 6.N and 6.O. Why: they are a ticket's data and page, which
+  this cut serves in that pair; 6.E and 6.F map and paint the record.
+- **The Assistant's limit per turn (6.G).** Options: drop it with the step agents' budgets of calls; keep it. Built:
+  keep. Why: [148] makes the step agents' budgets bounds in turns; the Assistant is no step and runs on forge's own
+  settings [179].
+- **6.O not split (6.O).** Options: a package for the approval of the code's diff, gates and commits beside 6.O; one
+  package. Built: one. Why: both paint `views/ticket-artifacts/` through `artifacts.css`, the fixtures and the one
+  artboard file; beside each other, one would hand its paint to the other, which then depends on it.

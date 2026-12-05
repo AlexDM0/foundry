@@ -14,8 +14,9 @@ before a package changes it.
 Stage 5 is closed on 5 December: its fifteen packages are merged on the run's branch in the order of the cut's graph,
 the last 5.O (`6c6bac961`); `bun run verify` is green, 19 of 19, and `verify:integration` green (884 pass, 1 skip) with no
 fix needed. What the stage left, each with its owner, is in [`stage-5-leftovers.md`](stage-5-leftovers.md). Stage 6,
-forge's own steps, instructions and gates, is next: it is cut into packages as a dependency graph in `cut-stage-6.md`,
-written first, and each package starts as soon as the packages it depends on are merged. The state, User's standing
+forge's own steps, instructions and gates, is next: it is cut into sixteen packages as a dependency graph in
+[`cut-stage-6.md`](cut-stage-6.md), made final at stage 5's close, and each package starts as soon as the packages it
+depends on are merged. 6.A, 6.B and 6.H start at once; 6.C owns the stage's end to end spec. The state, User's standing
 instructions and the review loop are in [`continuation.md`](continuation.md).
 
 ## Status
@@ -552,12 +553,26 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
 
 ### Stage 6. Forge's own steps, instructions and gates
 
-- 6.A Instructions: open.
-- 6.B Agent steps: waits for B5, A3, D20.
-- 6.C Gate steps and prepare steps: waits for D12.
-- 6.D Board artifacts in the draft: open.
-- 6.E Contract and Gaia's server: open.
-- 6.F Gaia, steps, gates, panels, editors: open.
+The cut of stage 6 into packages, with their worktrees, files, lines and dependencies, is
+[`cut-stage-6.md`](cut-stage-6.md). B5, A3, D20 and D12 are settled by decision 163.
+
+- 6.A Instructions: open; cut from C6, depends on nothing; builds its reviewed note
+  [`6A-instructions.md`](6A-instructions.md).
+- 6.B Steps and gate steps in the record and the draft: open; cut from C6, depends on nothing.
+- 6.H A gate line that hangs, prepare steps, and the gates' statistics: open; cut from C6, depends on nothing.
+- 6.D Board documents in the draft: open; depends on 6.B.
+- 6.E Contract and Gaia's server, steps and gate steps in the record: open; depends on 6.B.
+- 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.
+- 6.F Gaia, the steps: open; depends on 6.E.
+- 6.L Contract and Gaia's server, the gates' statistics: open; depends on 6.E and 6.H.
+- 6.M Copies of instructions in the draft: open; depends on 6.A and 6.D.
+- 6.G Agent steps at launch: open; depends on 6.D and 6.P.
+- 6.I Gaia, the gates: open; depends on 6.L.
+- 6.K Contract and Gaia's server, instructions and board documents: open; depends on 6.L and 6.M.
+- 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
+- 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
+- 6.J Gaia, board documents, the editors and the Board artifacts panel: open; depends on 6.F, 6.I and 6.K.
+- 6.O Gaia, a ticket's artifacts by its own version: open; depends on 6.J and 6.N.
 
 ### Stage 7. Reopening
 
