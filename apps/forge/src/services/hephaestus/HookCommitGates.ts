@@ -101,8 +101,9 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
     hold.board.handOverHookCommits(job.id, code, AgentHookSessions.verdictEndingOf(report), hold.at);
   }
 
-  function endUngatable(hold: AirlockHold, jobId: string): void {
-    if (hold.board.jobById(jobId)?.state === 'gating') hold.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.worktreeUnreadable }, hold.at);
+  /** A run whose ticket left its hook point has no gates to pass; one whose worktree git cannot read has nothing to gate. */
+  function endUngatable(hold: AirlockHold, jobId: string, cause: string): void {
+    if (hold.board.jobById(jobId)?.state === 'gating') hold.board.endJob(jobId, { outcome: 'could-not-run', cause }, hold.at);
   }
 
   async function settleHookCommits(target: string): Promise<boolean> {
@@ -120,7 +121,8 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
       const tree = MergeRun.treeOf(worktree);
       const { phase } = waiting;
       if (commit === null || tree === null || phase === null) {
-        await context.hold((hold) => endUngatable(hold, waiting.job.id));
+        const cause = phase === null ? HOOK_RUN_CAUSES.ticketLeftTheWait : HOOK_RUN_CAUSES.worktreeUnreadable;
+        await context.hold((hold) => endUngatable(hold, waiting.job.id, cause));
         moved = true;
         continue;
       }

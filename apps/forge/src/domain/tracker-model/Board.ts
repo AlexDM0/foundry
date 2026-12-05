@@ -595,6 +595,12 @@ export class Board {
     return this.jobRules.launchJob(launch, at);
   }
 
+  /** A line launched as a later instance than its job holds, as a paused script hook's line is, is that job's instance from now on. */
+  recordLaunchedInstance(jobId: string, instance: number): void {
+    const job = this.records.progress.jobs?.find((candidate) => candidate.id === jobId);
+    if (job !== undefined && instance > job.childInstance) job.childInstance = instance;
+  }
+
   moveJob(jobId: string, targetState: SteppedJobState, at: string, options: JobMoveOptions = {}): JobChanged {
     return this.jobRules.moveJob(jobId, targetState, at, options);
   }

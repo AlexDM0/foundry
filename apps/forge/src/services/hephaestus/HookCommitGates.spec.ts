@@ -135,6 +135,18 @@ describe.each(HOOK_POINTS)('the commits of a hook that may change the code $hook
     expect(gated.world.board.hookPointOfTicket('001')?.hookPoint).toBe(hookPoint.hookPoint);
   });
 
+  test('a run still gating after its ticket left the hook point could not run, and says that the ticket left', async () => {
+    const gated = gatedHookAt(hookPoint);
+    gated.world.board.clearHookPoint('001', { how: 'set-by-hand', status: hookPoint.status, reason: 'Example reason' }, HOOK_RUN_AT);
+
+    await gated.hookCommitGates.settleHookCommits('main');
+
+    expect(gated.gates).toEqual([]);
+    expect(gated.world.records.filter((record) => record.kind === 'job-ended')).toEqual([
+      expect.objectContaining({ jobId: gated.jobId, fields: expect.objectContaining({ outcome: 'could-not-run', cause: 'ticket-left-the-hook-point' }) }),
+    ]);
+  });
+
   test('a green hands the commits over and ends the run with its verdict, so the hook passes on its own commits', async () => {
     const gated = gatedHookAt(hookPoint);
 

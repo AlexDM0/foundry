@@ -176,3 +176,19 @@ describe('the files of a run that ended', () => {
     expect(stoppedFolders).toEqual([ScriptHookLines.foldersOf(lineContext, runId).childFolder]);
   });
 });
+
+describe('a paused line launched again', () => {
+  test('records its new instance on its job, so that instance\'s read copies are its own; an older instance changes nothing', () => {
+    const world = worldWith({ verdict: 'read', record: RECORD_WITH_THE_PLANS_REPORT });
+    const launchedAs = (instance: number) => ({
+      jobId:   RUN_ID,
+      outcome: {
+        verdict: 'launched', instance, damaged: [], unmatched: []
+      }
+    } as const);
+    ScriptHookRuns.recordLaunches({ board: world.board, at: AT }, [launchedAs(2)]);
+    expect(world.board.jobById(RUN_ID)?.childInstance).toBe(2);
+    ScriptHookRuns.recordLaunches({ board: world.board, at: AT }, [launchedAs(1)]);
+    expect(world.board.jobById(RUN_ID)?.childInstance).toBe(2);
+  });
+});
