@@ -3952,3 +3952,37 @@ here: the package, the question, the options, the reading built, and why.
   User's and has no result.
 - **`cannot-run` in the old pipeline document until 9.E.** Options: serve it as `failed`; as `time-bound`. Built: `time-bound` in
   `BoardPipelineMappingUtil.stepRunTimeOf`. Why: both end as "could not run" under [143] and neither is red; 9.E adds the value.
+
+## 9.N
+
+- **The Ticket step's agent in the closing walk.** The cut walks one ticket on the route "Spec, then plan" "through the Ticket
+  step's agent's turn and a proposal on `ticket.md`", but that route has no Ticket step: the agent of `ticket.md` is the Ticket
+  step's only on the route "Single ticket" (`ArtifactSessions.agentFileOf`). Options: a second ticket on "Single ticket" in the
+  closing spec, with its own snapshot place `document-agent/001-ticket` recorded; the spec's agent's turn and a proposal on
+  `spec.md` in its place. Built: the second. The spec's agent proposes on User's spec with the proposals applied as they arrive,
+  calls it ready, and User approves the spec where `ticket show` offers the move by hand past it; the plan's agent writes the plan
+  alone and hands over its illustration. Why: the route the cut names is the one with document agents, and their snapshots on the
+  main line that holds the constitution are new flow stages either way; the Ticket step's agent's moves stay held by
+  `ArtifactSessions.agents.spec.ts` and `DocumentAgentControls.spec.ts`, and its snapshot place is left in
+  `lines/9-N-unowned.md`.
+- **What the closing walk stops short of.** The cut's walk adds an agent hook after the builder that says no and passes on the
+  next version, a reviewer that fixes its own findings, and Approve the code with a bring-up. Options: record every flow stage they
+  need on the landed constitution in this package; walk the part the recorded flow holds and leave the rest named. Built: the
+  second. The walk reaches the landing through the build, the Build gates, a review round that changed nothing and User's Approve
+  the code. Why: an agent hook's instructions are a board document, so a setup that proposes one commits a second file at Apply
+  and every stage after it differs, and its snapshot (`sessions/<job>/code`), the reviewer's own commit and the bring-up's merge
+  of a moved main line are each stages of their own on the landed constitution; the bring-up is held on the main line's first tip
+  by the frozen route's two `code bring-up` variants. Each is a line in `lines/9-N-unowned.md`.
+- **The closing twin.** Options: the whole walk on the real Talos; the part a real child can play. Built: the setup to version 1 on
+  the closing pipeline and the spec's agent live in its snapshot of the landed constitution. Why: the fake session on the real
+  Talos runs no forge verb under its job, so it cannot propose, call ready or hand over; as the board setup's twin stops at the
+  builder's launch.
+- **Renaming a frozen variant.** The two `merge update` variants are named for a retired verb. Options: edit the base; an
+  amendment entry of its own. Built: the entry `variant name` in `FrozenRouteTable.ts`, applied in order with the others, so the
+  base stays as taken and every amendment before it still names the old name. Why: the plan forbids editing the base; a rename
+  changes no point, call, status or record.
+- **A signed commit's author.** 9.I asked for the author of a signed commit read under `log.showSignature`. Options: sign a commit
+  in the recording, which needs a gpg key on the recording machine; record the call where the repository sets
+  `log.showSignature true` on an unsigned commit. Built: the second, in `RecordedGitAnswers.integration.spec.ts` and
+  `CommitAuthorship.integration.spec.ts`. Why: a recording no machine without a key can take is not one any machine retakes;
+  `--no-show-signature` is the argument under test either way.
