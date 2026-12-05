@@ -11,6 +11,7 @@ import type {
   PipelineStepKind
 } from './Job.ts';
 import type {
+  GateId,
   InstructionEntry,
   Pipeline,
   PipelineAgentRole,
@@ -273,9 +274,11 @@ export interface PipelineFlowFacts {
 
 export type GateProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'cannot-run' | 'timed-out' | 'stopped';
 
-/** The newest profile run of one gate in one phase; a run starts only on User's press. */
+/** The newest profile run of one gate in one phase, kept by the gate's id; a run starts only on User's press. */
 export interface GateProfileRunFacts {
   profileRunId:        string;
+  gateId:              GateId;
+  /** The name the run executed the gate under. */
   gateName:            string;
   phase:               GatePhase;
   state:               GateProfileRunState;
@@ -315,6 +318,22 @@ export interface PipelineStepRunTimeFacts {
 export interface PipelineChoices {
   models:  AgentModel[];
   efforts: AgentEffort[];
+}
+
+/** One gate of the applied version over its newest judged runs, or before any run its benchmark; `none` with neither. */
+export interface GateStatisticsFacts {
+  gateId:              GateId;
+  source:              'runs' | 'benchmark' | 'none';
+  /** The median time of the runs counted, or the benchmark's time; `null` with neither. */
+  typicalMilliseconds: number | null;
+  redCount:            number;
+  runsCounted:         number;
+}
+
+/** Each gate of the applied version in its order, and how many of a gate's newest runs its figures read at most. */
+export interface GatesStatisticsFacts {
+  runsCountedAtMost: number;
+  gates:             GateStatisticsFacts[];
 }
 
 /** A record forge cannot read, without the file it was judged by: the state is sent to every client. */

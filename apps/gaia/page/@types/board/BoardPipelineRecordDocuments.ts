@@ -400,11 +400,38 @@ export type BoardPipelineDraftStandingDocument =
   | { readonly readingVerdict: 'readable'; readonly draft: BoardPipelineDraftSummaryDocument }
   | BoardUnreadablePipelineRecordDocument;
 
-/** The board's part of the record: the applied version with its definition, where the draft stands, and the rules of a new hook. */
+/** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. */
+export type BoardGateStatisticsSourceDocument = 'runs' | 'benchmark' | 'none';
+
+/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. */
+export interface BoardGateStatisticsDocument {
+  readonly gateId:              BoardGateIdDocument;
+  readonly source:              BoardGateStatisticsSourceDocument;
+  /** The median time of the runs counted, or the benchmark's time; `null` with neither. */
+  readonly typicalMilliseconds: number | null;
+  readonly redCount:            number;
+  readonly runsCounted:         number;
+}
+
+/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read at most. */
+export interface BoardGatesStatisticsDocument {
+  readonly runsCountedAtMost: number;
+  readonly gates:             readonly BoardGateStatisticsDocument[];
+}
+
+/** When each prepare step runs: once per worktree, and again after each merge of the main line into it. */
+export type BoardPrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+/**
+ * The board's part of the record: the applied version with its definition, where the draft stands, the rules of a new hook, the gates'
+ * statistics and when the prepare steps run.
+ */
 export interface BoardPipelineRecordDocument {
-  readonly appliedVersion: BoardAppliedPipelineVersionDocument;
-  readonly draft:          BoardPipelineDraftStandingDocument;
-  readonly hookRules:      BoardHookRulesDocument;
+  readonly appliedVersion:  BoardAppliedPipelineVersionDocument;
+  readonly draft:           BoardPipelineDraftStandingDocument;
+  readonly hookRules:       BoardHookRulesDocument;
+  readonly gateStatistics:  BoardGatesStatisticsDocument;
+  readonly prepareStepsRun: BoardPrepareStepsRunDocument;
 }
 
 export type BoardGateFieldsDocument = Omit<BoardGateDefinitionDocument, 'gateId' | 'forgeOnly'>;

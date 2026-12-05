@@ -19,6 +19,8 @@ import type {
   DraftChangeDocument,
   GateDefinitionDocument,
   GateFailureActionDocument,
+  GateStatisticsDocument,
+  GatesStatisticsDocument,
   GateStepDocument,
   HookPointListsDocument,
   HookPointOffersDocument,
@@ -396,6 +398,19 @@ const HOOK_RULES_SHAPE = {
   },
 } as const satisfies ShapeOf<HookRulesDocument>;
 
+const GATE_STATISTICS_SHAPE = {
+  gateId:              'text',
+  source:              vocabularyRule('gateStatisticsSource'),
+  typicalMilliseconds: WHOLE_NUMBER_OR_NULL,
+  redCount:            'whole-number',
+  runsCounted:         'whole-number',
+} as const satisfies ShapeOf<GateStatisticsDocument>;
+
+const GATES_STATISTICS_SHAPE = {
+  runsCountedAtMost: 'whole-number',
+  gates:             { listOf: GATE_STATISTICS_SHAPE },
+} as const satisfies ShapeOf<GatesStatisticsDocument>;
+
 /** The board document's `pipelineRecord`. */
 export const BOARD_PIPELINE_RECORD_SHAPE = {
   appliedVersion: {
@@ -414,7 +429,9 @@ export const BOARD_PIPELINE_RECORD_SHAPE = {
       MALFORMED_SHAPE,
     ],
   },
-  hookRules: { object: HOOK_RULES_SHAPE },
+  hookRules:       { object: HOOK_RULES_SHAPE },
+  gateStatistics:  { object: GATES_STATISTICS_SHAPE },
+  prepareStepsRun: vocabularyRule('prepareStepsRun'),
 } as const satisfies ShapeOf<BoardPipelineRecordDocument>;
 
 /** A refusal's `fields.place` of an edit of the draft. */

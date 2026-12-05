@@ -168,7 +168,10 @@ on Plan `howThePlanIsMade`, on Builder, Reviewer and Re-review `boundTurns`, on 
 `whenAGateFails` (`returns-the-work` with its count, or `halts-for-you`), on Build gates and Review gates `enabled` and on Airlock merge
 `runMergeGates`; a `save-agent-step`'s and a `save-gate-step`'s new fields, each `null` to keep the stored value; and a gate step's key in
 `set-step-switch`. A refusal raised inside an edit and a refused `pipeline-update` come with their place, which the page reads as any
-place. No route and no page contract version changes.
+place. No route and no page contract version changes. Gaia 4.17 reads forge 7.4 and only adds, in the board's `pipelineRecord`, the gates'
+statistics (`gateStatistics`: `runsCountedAtMost` and, for each gate of the applied version, `gateId`, `source` (`runs`, `benchmark` or
+`none`), `typicalMilliseconds`, `redCount` and `runsCounted`) and `prepareStepsRun`, and on each profile run its gate's `gateId`. No route
+and no page contract version changes.
 
 ## Versioned contracts
 
@@ -205,10 +208,11 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 7.3: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 7.4: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
-the board document (with a draft ticket and a committed one; a pipeline applied with one gate
+the board document (with a draft ticket and a committed one; a pipeline applied with one gate, whose profile run, named by
+the gate's id, stands as its benchmark in the gates' statistics,
 with the Assistant switched on, its agent pinned to the program the board offers; an agent's question with its
 recommendation, escalated to User; an open incident and a defaulted one's notice, left in the stopped forge's store as an ended Assistant turn
 leaves them, since the fake agent asks nothing; and an update setup whose agent's open question

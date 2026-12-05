@@ -468,6 +468,7 @@ function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
     flow:        pipelineFlowOf(document.pipelineFlow),
     profileRuns: document.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,
+      gateId:              run.gateId,
       gateName:            run.gateName,
       phase:               VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gatePhase, run.phase),
       state:               VocabularyMapUtil.gaiaValueOf(VOCABULARIES.profileRunState, run.state),
