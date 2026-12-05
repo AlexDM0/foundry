@@ -8,12 +8,15 @@ import type { HookPointName }           from '../@types/HookPoint.ts';
 import type {
   AgentHook,
   AgentStep,
+  AirlockMergeStep,
   ApprovalEntry,
   ApprovalLists,
   ApprovalStep,
   ContextEntry,
   DeliversEntry,
+  DocumentAgentStep,
   GateDefinition,
+  GateFailureAction,
   GateStep,
   Hook,
   HookAtAHookPoint,
@@ -25,18 +28,25 @@ import type {
   NetworkReach,
   PipelineDefinition,
   PrepareStep,
+  ReviewerStep,
   ScriptHook,
   SignOffHook,
+  StepContextEntry,
   SwitchableApprovalStep,
+  SwitchableGateStep,
   WhenItSaysNo
 } from '../@types/Pipeline.ts';
 import type { HookFields }        from '../@types/PipelineDraftEdit.ts';
 import { HOOK_POINT_NAMES }       from '../constants/HookPointVocabulary.ts';
 import {
   type AgentStepKey,
+  type BoundAgentStepKey,
   DEFAULT_AGENT_PAIR_OF_STEP,
+  DEFAULT_BOUND_TURNS_OF_STEP,
   DEFAULT_CODE_APPROVER,
+  DEFAULT_CONTEXT_OF_STEP,
   DEFAULT_DELIVERS_OF_STEP,
+  DEFAULT_HOW_THE_PLAN_IS_MADE,
   DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE,
   DEFAULT_PLAN_FILE_NAME,
   DEFAULT_RE_REVIEW_THRESHOLD_LINES,
@@ -44,6 +54,9 @@ import {
   DEFAULT_STEP_NAME_OF_STEP,
   DEFAULT_TICKET_ARTIFACT_STORAGE_ID,
   DEFAULT_TICKET_ROUTE,
+  DEFAULT_TURNS_UNTIL_FIRST_DELIVERY,
+  DEFAULT_WHEN_A_GATE_FAILS,
+  type DocumentAgentStepKey,
   NEW_AGENT_HOOK_BOUND_TURNS,
   NEW_AGENT_HOOK_PAIR,
   NEW_SCRIPT_HOOK_BOUND_MINUTES
@@ -56,7 +69,20 @@ const IDENTIFIER_PREFIX_OF_COUNTER = Object.freeze({ hooks: 'hook-', gates: 'gat
 type SwitchableApprovalKey = 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket';
 
 function agentStepOf(stepKey: AgentStepKey): AgentStep {
-  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], ...DEFAULT_AGENT_PAIR_OF_STEP[stepKey], delivers: structuredClone([...DEFAULT_DELIVERS_OF_STEP[stepKey]]) };
+  return {
+    name:     DEFAULT_STEP_NAME_OF_STEP[stepKey],
+    ...DEFAULT_AGENT_PAIR_OF_STEP[stepKey],
+    context:  structuredClone([...DEFAULT_CONTEXT_OF_STEP[stepKey]]),
+    delivers: structuredClone([...DEFAULT_DELIVERS_OF_STEP[stepKey]]),
+  };
+}
+
+function documentAgentStepOf(stepKey: DocumentAgentStepKey): DocumentAgentStep {
+  return { ...agentStepOf(stepKey), turnsUntilFirstDelivery: DEFAULT_TURNS_UNTIL_FIRST_DELIVERY };
+}
+
+function reviewerStepOf(stepKey: Exclude<BoundAgentStepKey, 'builder'>): ReviewerStep {
+  return { ...agentStepOf(stepKey), boundTurns: DEFAULT_BOUND_TURNS_OF_STEP[stepKey], readsTheCode: true };
 }
 
 /** The file each approval of the Ticket phase signs off in the pipeline forge proposes: the document its step delivers. */
@@ -88,8 +114,20 @@ function codeApprovalOf(): PipelineDefinition['mergePhase']['codeApproval'] {
   };
 }
 
-function emptyGateStepOf(stepKey: 'build-gates' | 'review-gates'): GateStep {
-  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], placedGateIds: [] };
+function emptyGateStepOf(stepKey: 'build-gates' | 'review-gates'): SwitchableGateStep {
+  return {
+    name: DEFAULT_STEP_NAME_OF_STEP[stepKey], enabled: true, placedGateIds: [], whenAGateFails: { ...DEFAULT_WHEN_A_GATE_FAILS },
+  };
+}
+
+function emptyAirlockMergeStepOf(): AirlockMergeStep {
+  return {
+    name:                                DEFAULT_STEP_NAME_OF_STEP['airlock-merge'],
+    runMergeGates:                       true,
+    placedGateIds:                       [],
+    whenAGateFails:                      { ...DEFAULT_WHEN_A_GATE_FAILS },
+    reReviewAfterConflictThresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES,
+  };
 }
 
 /** A hook of a definition with the hook point it stands at, its place in that list, and the path of its record in a stored definition. */
@@ -117,28 +155,27 @@ function defaultDefinitionOf(): PipelineDefinition {
   return {
     ticketPhase: {
       route:          DEFAULT_TICKET_ROUTE,
-      spec:           agentStepOf('spec'),
+      spec:           documentAgentStepOf('spec'),
       specApproval:   switchedOnApprovalOf('approve-the-spec'),
-      plan:           agentStepOf('plan'),
+      plan:           { ...documentAgentStepOf('plan'), howThePlanIsMade: DEFAULT_HOW_THE_PLAN_IS_MADE },
       planApproval:   switchedOnApprovalOf('approve-the-plan-and-test-criteria'),
-      ticket:         agentStepOf('ticket'),
+      ticket:         documentAgentStepOf('ticket'),
       ticketApproval: switchedOnApprovalOf('approve-the-ticket'),
     },
-    buildPhase:  { builder: agentStepOf('builder'), buildGates: emptyGateStepOf('build-gates') },
+    buildPhase: {
+      builder:    { ...agentStepOf('builder'), boundTurns: DEFAULT_BOUND_TURNS_OF_STEP.builder },
+      buildGates: emptyGateStepOf('build-gates'),
+    },
     reviewPhase: {
       enabled:     false,
       reviewGates: emptyGateStepOf('review-gates'),
-      reviewer:    agentStepOf('reviewer'),
-      reReview:    { ...agentStepOf('re-review'), thresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES },
+      reviewer:    reviewerStepOf('reviewer'),
+      reReview:    { ...reviewerStepOf('re-review'), thresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES },
     },
     mergePhase: {
       codeApprover: DEFAULT_CODE_APPROVER,
       codeApproval: codeApprovalOf(),
-      airlockMerge: {
-        name:                                DEFAULT_STEP_NAME_OF_STEP['airlock-merge'],
-        placedGateIds:                       [],
-        reReviewAfterConflictThresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES,
-      },
+      airlockMerge: emptyAirlockMergeStepOf(),
     },
     hookPoints:            emptyHookPointsOf(),
     gates:                 [],
@@ -268,11 +305,20 @@ function canonicalAgentStepOf(step: Readonly<AgentStep>): object {
     name:     step.name,
     model:    step.model,
     effort:   step.effort,
+    context:  canonicalEntriesOf(step.context),
     delivers: canonicalDeliversOf(step.delivers),
   };
 }
 
-function canonicalEntriesOf(entries: readonly (ContextEntry | ApprovalEntry)[]): object[] {
+function canonicalDocumentAgentStepOf(step: Readonly<DocumentAgentStep>): object {
+  return { ...canonicalAgentStepOf(step), turnsUntilFirstDelivery: step.turnsUntilFirstDelivery };
+}
+
+function canonicalReviewerStepOf(step: Readonly<ReviewerStep>): object {
+  return { ...canonicalAgentStepOf(step), boundTurns: step.boundTurns, readsTheCode: step.readsTheCode };
+}
+
+function canonicalEntriesOf(entries: readonly (ContextEntry | ApprovalEntry | StepContextEntry)[]): object[] {
   return entries.map((entry) => {
     if (entry.kind === 'delivered-file') return { kind: entry.kind, fileName: entry.fileName };
     return entry.kind === 'kept-by-forge' ? { kind: entry.kind, file: entry.file } : { kind: entry.kind };
@@ -319,8 +365,16 @@ function canonicalHookOf(hook: Readonly<HookAtAHookPoint>): object {
   };
 }
 
+function canonicalGateFailureActionOf(action: Readonly<GateFailureAction>): object {
+  return { kind: action.kind, atMostTimes: action.kind === 'returns-the-work' ? action.atMostTimes : null };
+}
+
 function canonicalGateStepOf(step: Readonly<GateStep>): object {
-  return { name: step.name, placedGateIds: step.placedGateIds };
+  return { name: step.name, placedGateIds: step.placedGateIds, whenAGateFails: canonicalGateFailureActionOf(step.whenAGateFails) };
+}
+
+function canonicalSwitchableGateStepOf(step: Readonly<SwitchableGateStep>): object {
+  return { ...canonicalGateStepOf(step), enabled: step.enabled };
 }
 
 /** Every key in its type's order, so two definitions built in another key order still compare equal. */
@@ -331,19 +385,22 @@ function canonicalDefinitionOf(definition: Readonly<PipelineDefinition>): string
   return JSON.stringify({
     ticketPhase: {
       route:          ticketPhase.route,
-      spec:           canonicalAgentStepOf(ticketPhase.spec),
+      spec:           canonicalDocumentAgentStepOf(ticketPhase.spec),
       specApproval:   { ...canonicalApprovalStepOf(ticketPhase.specApproval), enabled: ticketPhase.specApproval.enabled },
-      plan:           canonicalAgentStepOf(ticketPhase.plan),
+      plan:           { ...canonicalDocumentAgentStepOf(ticketPhase.plan), howThePlanIsMade: ticketPhase.plan.howThePlanIsMade },
       planApproval:   { ...canonicalApprovalStepOf(ticketPhase.planApproval), enabled: ticketPhase.planApproval.enabled },
-      ticket:         canonicalAgentStepOf(ticketPhase.ticket),
+      ticket:         canonicalDocumentAgentStepOf(ticketPhase.ticket),
       ticketApproval: { ...canonicalApprovalStepOf(ticketPhase.ticketApproval), enabled: ticketPhase.ticketApproval.enabled },
     },
-    buildPhase:  { builder: canonicalAgentStepOf(buildPhase.builder), buildGates: canonicalGateStepOf(buildPhase.buildGates) },
+    buildPhase: {
+      builder:    { ...canonicalAgentStepOf(buildPhase.builder), boundTurns: buildPhase.builder.boundTurns },
+      buildGates: canonicalSwitchableGateStepOf(buildPhase.buildGates),
+    },
     reviewPhase: {
       enabled:     reviewPhase.enabled,
-      reviewGates: canonicalGateStepOf(reviewPhase.reviewGates),
-      reviewer:    canonicalAgentStepOf(reviewPhase.reviewer),
-      reReview:    { ...canonicalAgentStepOf(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
+      reviewGates: canonicalSwitchableGateStepOf(reviewPhase.reviewGates),
+      reviewer:    canonicalReviewerStepOf(reviewPhase.reviewer),
+      reReview:    { ...canonicalReviewerStepOf(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
     },
     mergePhase: {
       codeApprover: mergePhase.codeApprover,
@@ -351,7 +408,11 @@ function canonicalDefinitionOf(definition: Readonly<PipelineDefinition>): string
         ...canonicalApprovalStepOf(mergePhase.codeApproval),
         askedAgainAfterMergeThresholdLines: mergePhase.codeApproval.askedAgainAfterMergeThresholdLines,
       },
-      airlockMerge: { ...canonicalGateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
+      airlockMerge: {
+        ...canonicalGateStepOf(mergePhase.airlockMerge),
+        runMergeGates:                       mergePhase.airlockMerge.runMergeGates,
+        reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
+      },
     },
     hookPoints:   HOOK_POINT_NAMES.map((hookPoint) => definition.hookPoints[hookPoint].map(canonicalHookOf)),
     gates:        definition.gates.map((gate) => ({ gateId: gate.gateId, ...canonicalGateOf(gate) })),

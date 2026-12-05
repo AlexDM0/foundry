@@ -46,7 +46,7 @@ describe('a saved dialog', () => {
     expect(editedBy({
       kind: 'save-agent-step', stepKey: 'builder', name: 'Build it', model: 'opus', effort: 'high'
     }).definition.buildPhase.builder).toEqual({
-      name: 'Build it', model: 'opus', effort: 'high', delivers: []
+      ...pipelineDefinitionFixture().buildPhase.builder, name: 'Build it', model: 'opus', effort: 'high'
     });
     expect(editedBy({
       kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'sonnet', effort: 'low', thresholdLines: 300
@@ -70,10 +70,12 @@ describe('a saved dialog', () => {
   test('a gate step places gates by id in its order, Airlock merge with its threshold, and an unknown gate is refused', () => {
     expect(editedBy({
       kind: 'save-gate-step', stepKey: 'build-gates', name: 'Checks', placedGateIds: ['gate-2', 'gate-1']
-    }).definition.buildPhase.buildGates).toEqual({ name: 'Checks', placedGateIds: ['gate-2', 'gate-1'] });
+    }).definition.buildPhase.buildGates).toEqual({ ...pipelineDefinitionFixture().buildPhase.buildGates, name: 'Checks', placedGateIds: ['gate-2', 'gate-1'] });
     expect(editedBy({
       kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: [], reReviewAfterConflictThresholdLines: 400
-    }).definition.mergePhase.airlockMerge).toEqual({ name: 'Airlock merge', placedGateIds: [], reReviewAfterConflictThresholdLines: 400 });
+    }).definition.mergePhase.airlockMerge).toEqual({
+      ...pipelineDefinitionFixture().mergePhase.airlockMerge, name: 'Airlock merge', placedGateIds: [], reReviewAfterConflictThresholdLines: 400
+    });
     expect(refusalOf({
       kind: 'save-gate-step', stepKey: 'build-gates', name: 'Checks', placedGateIds: ['gate-9']
     }))
@@ -136,5 +138,91 @@ describe('gates and prepare steps', () => {
       ...NEW_GATE_FIELDS, gateId: 'gate-3', name: 'Example lint', forgeOnly: false
     });
     expect(PipelineDefinitionEditUtil.gatesNamed(definition, 'Example lint').map((gate) => gate.gateId)).toEqual(['gate-1', 'gate-3']);
+  });
+});
+
+describe('the agent steps\' and the gate steps\' fields', () => {
+  test('each agent step takes its Context, and only the steps that hold a field take it', () => {
+    const context = [{ kind: 'constitution' as const }];
+    expect(editedBy({
+      kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket', context, turnsUntilFirstDelivery: 30
+    }).definition.ticketPhase.ticket).toMatchObject({ context, turnsUntilFirstDelivery: 30 });
+    expect(editedBy({
+      kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 300, boundTurns: 40, readsTheCode: false
+    }).definition.reviewPhase.reReview).toMatchObject({ boundTurns: 40, readsTheCode: false, thresholdLines: 300 });
+    const refusedFields: [DraftEdit, string][] = [
+      [{
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'high', readsTheCode: true
+      }, 'readsTheCode'],
+      [{
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'high', turnsUntilFirstDelivery: 9
+      }, 'turnsUntilFirstDelivery'],
+      [{
+        kind: 'save-agent-step', stepKey: 'spec', name: 'Spec', model: 'opus', effort: 'high', howThePlanIsMade: 'the-planner-works-alone'
+      }, 'howThePlanIsMade'],
+      [{
+        kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket', boundTurns: 9
+      }, 'boundTurns'],
+    ];
+    for (const [edit, field] of refusedFields) expect(refusalOf(edit)).toMatchObject({ reason: 'draft-edit-field-not-of-its-step', field });
+  });
+
+  test('an absent field keeps its stored value', () => {
+    const stored = pipelineDefinitionFixture();
+    const saved = editedBy({
+      kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'high'
+    }).definition.ticketPhase.plan;
+    expect(saved).toMatchObject({ context: stored.ticketPhase.plan.context, turnsUntilFirstDelivery: 75, howThePlanIsMade: 'in-a-conversation-with-you' });
+    expect(editedBy({
+      kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: []
+    }).definition.reviewPhase.reviewGates.whenAGateFails).toEqual({ kind: 'returns-the-work', atMostTimes: 2 });
+  });
+
+  test('a gate step takes its count or halts for User', () => {
+    expect(editedBy({
+      kind:                                'save-gate-step',
+      stepKey:                             'airlock-merge',
+      name:                                'Airlock merge',
+      placedGateIds:                       [],
+      reReviewAfterConflictThresholdLines: 750,
+      whenAGateFails:                      { kind: 'halts-for-you' },
+    }).definition.mergePhase.airlockMerge.whenAGateFails).toEqual({ kind: 'halts-for-you' });
+  });
+
+  test('a gate step\'s switch turns its gates off, on Airlock merge "Run merge gates", and names its row', () => {
+    const buildOff = editedBy({ kind: 'set-step-switch', stepKey: 'build-gates', enabled: false });
+    expect(buildOff.definition.buildPhase.buildGates.enabled).toBe(false);
+    expect(buildOff.rows).toEqual([{ kind: 'step', stepKey: 'build-gates' }]);
+    expect(editedBy({ kind: 'set-step-switch', stepKey: 'review-gates', enabled: false }).definition.reviewPhase.reviewGates.enabled).toBe(false);
+    const mergeOff = editedBy({ kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false }).definition.mergePhase.airlockMerge;
+    expect(mergeOff.runMergeGates).toBe(false);
+    expect(mergeOff).not.toHaveProperty('enabled');
+  });
+});
+
+describe('an edit refused for what it made', () => {
+  test('the refusal comes beside the definition it made, never thrown', () => {
+    const base = pipelineDefinitionFixture();
+    base.buildPhase.builder.delivers = [{ fileName: 'build-notes.md', expects: { kind: 'exactly-one' } }];
+    base.reviewPhase.reviewer.context.push({ kind: 'delivered-file', fileName: 'build-notes.md' });
+    const edited = PipelineDefinitionEditUtil.definitionAfterEdit(base, ISSUED, {
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'medium', delivers: []
+    });
+    expect(edited.problem).toMatchObject({ code: 'delivery-still-read', field: 'definition.reviewPhase.reviewer.context[4]' });
+    expect(edited.definition.buildPhase.builder.delivers).toEqual([]);
+  });
+
+  test('the unchecked definition stops at the first refused edit, so a refusal\'s path indexes into it', () => {
+    const base = pipelineDefinitionFixture();
+    base.buildPhase.builder.delivers = [{ fileName: 'build-notes.md', expects: { kind: 'exactly-one' } }];
+    base.reviewPhase.reviewer.context.push({ kind: 'delivered-file', fileName: 'build-notes.md' });
+    const definition = PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits(base, ISSUED, [
+      {
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'medium', delivers: []
+      },
+      { kind: 'set-review-phase', enabled: true },
+    ]);
+    expect(definition.buildPhase.builder.delivers).toEqual([]);
+    expect(definition.reviewPhase.enabled).toBe(pipelineDefinitionFixture().reviewPhase.enabled);
   });
 });

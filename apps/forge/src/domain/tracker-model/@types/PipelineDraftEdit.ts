@@ -11,14 +11,17 @@ import type {
   DraftAuthor,
   AgentHook,
   GateDefinition,
+  GateFailureAction,
   GateId,
   HookId,
+  HowThePlanIsMade,
   PrepareStep,
   PrepareStepId,
   ScriptHook,
   ShowMe,
   SignOffHook,
   StepApprovalEntry,
+  StepContextEntry,
   StepKey,
   TicketRoute
 } from './Pipeline.ts';
@@ -41,26 +44,35 @@ export type PrepareStepFields = Omit<PrepareStep, 'prepareStepId'>;
 export type HookFields = Omit<AgentHook, 'hookId'> | Omit<ScriptHook, 'hookId'> | Omit<SignOffHook, 'hookId'>;
 
 /**
- * A saved agent step's dialog. The Ticket step carries no model or effort, which run nothing yet and keep their stored pair; Re-review alone
- * carries its threshold. An absent `delivers` keeps the stored list, so a dialog that does not show it never clears it.
+ * A saved agent step's dialog. The Ticket step carries no model or effort, which run nothing yet and keep their stored pair; each other
+ * field belongs to the steps that hold it. An absent field keeps its stored value, so a dialog that does not show it never clears it.
  */
 export interface SaveAgentStepEdit {
-  kind:            'save-agent-step';
-  stepKey:         AgentStepKey;
-  name:            string;
-  model?:          AgentModel;
-  effort?:         AgentEffort;
-  thresholdLines?: number;
-  delivers?:       DeliversEntry[];
+  kind:                     'save-agent-step';
+  stepKey:                  AgentStepKey;
+  name:                     string;
+  model?:                   AgentModel;
+  effort?:                  AgentEffort;
+  thresholdLines?:          number;
+  context?:                 StepContextEntry[];
+  delivers?:                DeliversEntry[];
+  turnsUntilFirstDelivery?: number;
+  howThePlanIsMade?:        HowThePlanIsMade;
+  boundTurns?:              number;
+  readsTheCode?:            boolean;
 }
 
-/** A saved gate step's dialog; Airlock merge alone carries the threshold of the re-review after a conflict. */
+/**
+ * A saved gate step's dialog; Airlock merge alone carries the threshold of the re-review after a conflict. An absent `whenAGateFails` keeps
+ * the stored choice.
+ */
 export interface SaveGateStepEdit {
   kind:                                 'save-gate-step';
   stepKey:                              GateStepKey;
   name:                                 string;
   placedGateIds:                        GateId[];
   reReviewAfterConflictThresholdLines?: number;
+  whenAGateFails?:                      GateFailureAction;
 }
 
 /**
@@ -81,7 +93,8 @@ export type DraftEdit =
   | { kind: 'set-ticket-route'; route: TicketRoute }
   | { kind: 'set-review-phase'; enabled: boolean }
   | { kind: 'set-code-approver'; codeApprover: CodeApprover }
-  | { kind: 'set-step-switch'; stepKey: SwitchableApprovalStepKey; enabled: boolean }
+  /** A gate step's switch: "Run build gates", "Run review gates", and on Airlock merge "Run merge gates". */
+  | { kind: 'set-step-switch'; stepKey: SwitchableApprovalStepKey | GateStepKey; enabled: boolean }
   | SaveAgentStepEdit
   | SaveGateStepEdit
   | SaveApprovalStepEdit

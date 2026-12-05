@@ -25,6 +25,7 @@ import { ApprovalRulesUtil }             from './utils/ApprovalRulesUtil.ts';
 import { HookRulesUtil }                 from './utils/HookRulesUtil.ts';
 import { PipelineDefinitionEditUtil }    from './utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionUtil }        from './utils/PipelineDefinitionUtil.ts';
+import { ReaderRulesUtil }               from './utils/ReaderRulesUtil.ts';
 
 /** Why a definition is not one forge can run, `null` when it is: the store's own validation, handed in so the Board does no I/O. */
 export type DefinitionProblemOf = (definition: Readonly<PipelineDefinition>) => PipelineProblem | null;
@@ -141,14 +142,15 @@ export class PipelineDraftMoves {
     const problem = application.problemOf?.(draft.definition) ?? null;
     if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
     const version: PipelineVersionRecord = {
-      formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-      versionNumber:     (appliedVersionNumber ?? 0) + 1,
-      appliedAt:         at,
-      appliedBy:         'USER',
-      application:       'update-pipeline',
-      appliedThrough:    application.through,
-      identifiersIssued: { ...draft.identifiersIssued },
-      definition:        structuredClone(draft.definition) as PipelineDefinition,
+      formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
+      versionNumber:        (appliedVersionNumber ?? 0) + 1,
+      appliedAt:            at,
+      appliedBy:            'USER',
+      application:          'update-pipeline',
+      appliedThrough:       application.through,
+      identifiersIssued:    { ...draft.identifiersIssued },
+      definition:           structuredClone(draft.definition) as PipelineDefinition,
+      boardDocumentsCommit: null,
     };
     return this.appliedOf(version, draft.changes.length, at);
   }
@@ -171,15 +173,16 @@ export class PipelineDraftMoves {
     if (this.draftIsStored()) this.refuseASetupsDraft();
     if (changeCount > 0 && !rollback.discardsDraft) throw new BoardRefusal({ reason: 'pipeline-draft-open', changeCount });
     const version: PipelineVersionRecord = {
-      formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-      versionNumber:     applied.versionNumber + 1,
-      appliedAt:         at,
-      appliedBy:         'USER',
-      application:       'rollback',
-      appliedThrough:    rollback.through,
-      rolledBackTo:      versionNumber,
-      identifiersIssued: { ...applied.identifiersIssued },
-      definition:        structuredClone(target.definition) as PipelineDefinition,
+      formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
+      versionNumber:        applied.versionNumber + 1,
+      appliedAt:            at,
+      appliedBy:            'USER',
+      application:          'rollback',
+      appliedThrough:       rollback.through,
+      rolledBackTo:         versionNumber,
+      identifiersIssued:    { ...applied.identifiersIssued },
+      definition:           structuredClone(target.definition) as PipelineDefinition,
+      boardDocumentsCommit: null,
     };
     return this.appliedOf(version, changeCount, at);
   }
@@ -196,7 +199,8 @@ export class PipelineDraftMoves {
     // A verb applies the whole draft, so its hooks and approvals meet what "Update pipeline" refuses of them.
     const updateProblemOf: DefinitionProblemOf = (definition) => problemOf(definition)
       ?? HookRulesUtil.updateProblemOf(definition)
-      ?? ApprovalRulesUtil.updateProblemOf(definition);
+      ?? ApprovalRulesUtil.updateProblemOf(definition)
+      ?? ReaderRulesUtil.updateProblemOf(definition);
     const edited = this.editedDraftOf(request, updateProblemOf, at, { besideAnOpenSetup: true });
     const applied = this.appliedVersion();
     // A stale base is refused before the no-change shortcut, which compares with the base and would drop the draft for nothing.
@@ -208,14 +212,15 @@ export class PipelineDraftMoves {
       return { logged: [] };
     }
     const version: PipelineVersionRecord = {
-      formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-      versionNumber:     (applied?.versionNumber ?? 0) + 1,
-      appliedAt:         at,
-      appliedBy:         'USER',
-      application:       'update-pipeline',
-      appliedThrough:    'command-line',
-      identifiersIssued: { ...edited.draft.identifiersIssued },
-      definition:        structuredClone(edited.draft.definition) as PipelineDefinition,
+      formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
+      versionNumber:        (applied?.versionNumber ?? 0) + 1,
+      appliedAt:            at,
+      appliedBy:            'USER',
+      application:          'update-pipeline',
+      appliedThrough:       'command-line',
+      identifiersIssued:    { ...edited.draft.identifiersIssued },
+      definition:           structuredClone(edited.draft.definition) as PipelineDefinition,
+      boardDocumentsCommit: null,
     };
     return this.appliedOf(version, edited.draft.changes.length, at);
   }
@@ -267,6 +272,8 @@ export class PipelineDraftMoves {
       identifiersIssued:       { ...(applied?.identifiersIssued ?? NO_IDENTIFIERS_ISSUED) },
       definition:              structuredClone(applied?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf()) as PipelineDefinition,
       changes:                 [],
+      boardDocumentChanges:    [],
+      leftDialogs:             [],
     };
   }
 
@@ -283,6 +290,7 @@ export class PipelineDraftMoves {
     const editKinds: DraftEditKind[] = [];
     for (const edit of request.edits) {
       const edited = PipelineDefinitionEditUtil.definitionAfterEdit(definition, identifiersIssued, edit);
+      if (edited.problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem: edited.problem });
       ({ definition, identifiersIssued } = edited);
       for (const row of edited.rows) rows.set(rowKeyOf(row), row);
       if (!editKinds.includes(edit.kind)) editKinds.push(edit.kind);

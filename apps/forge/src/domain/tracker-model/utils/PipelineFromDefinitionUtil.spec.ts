@@ -110,22 +110,22 @@ describe('the bridge to today\'s pipeline', () => {
   test('maps the agent steps\' models and efforts to their roles, the re-review step\'s to both re-reviewers', () => {
     const definition = definitionWith((edited) => {
       edited.ticketPhase.spec   = {
-        name: 'Spec', model: 'haiku', effort: 'low', delivers: []
+        ...edited.ticketPhase.spec, name: 'Spec', model: 'haiku', effort: 'low', delivers: []
       };
       edited.ticketPhase.plan   = {
-        name: 'Plan', model: 'fable', effort: 'max', delivers: []
+        ...edited.ticketPhase.plan, name: 'Plan', model: 'fable', effort: 'max', delivers: []
       };
       edited.ticketPhase.ticket = {
-        name: 'Ticket', model: 'haiku', effort: 'high', delivers: []
+        ...edited.ticketPhase.ticket, name: 'Ticket', model: 'haiku', effort: 'high', delivers: []
       };
       edited.buildPhase.builder = {
-        name: 'Builder', model: 'sonnet', effort: 'xhigh', delivers: []
+        ...edited.buildPhase.builder, name: 'Builder', model: 'sonnet', effort: 'xhigh', delivers: []
       };
       edited.reviewPhase.reviewer = {
-        name: 'Reviewer', model: 'opus', effort: 'low', delivers: []
+        ...edited.reviewPhase.reviewer, name: 'Reviewer', model: 'opus', effort: 'low', delivers: []
       };
       edited.reviewPhase.reReview = {
-        name: 'Re-review', model: 'sonnet', effort: 'high', thresholdLines: 750, delivers: []
+        ...edited.reviewPhase.reReview, name: 'Re-review', model: 'sonnet', effort: 'high', thresholdLines: 750, delivers: []
       };
     });
     expect(PipelineFromDefinitionUtil.pipelineOf(definition, null).agents).toEqual({

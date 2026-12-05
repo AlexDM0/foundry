@@ -70,9 +70,11 @@ describe('a malformed version', () => {
   test.each<[string, string, unknown]>([
     ['text that is no JSON', 'not json', { code: 'not-json' }],
     ['a JSON list', '[]\n', { code: 'not-a-json-object' }],
-    ['a higher format', JSON.stringify({ ...STORED_VERSION, formatVersion: 10 }), {
-      code: 'newer-format', field: 'formatVersion', storedVersion: 10, readVersion: 9
+    ['a higher format', JSON.stringify({ ...STORED_VERSION, formatVersion: 11 }), {
+      code: 'newer-format', field: 'formatVersion', storedVersion: 11, readVersion: 10
     }],
+    ['no commit of the board documents', JSON.stringify({ ...STORED_VERSION, boardDocumentsCommit: undefined }), { code: 'missing', field: 'boardDocumentsCommit' }],
+    ['a commit that is no git name', JSON.stringify({ ...STORED_VERSION, boardDocumentsCommit: 'main' }), { code: 'not-a-git-object-name', field: 'boardDocumentsCommit' }],
     ['an unknown key', JSON.stringify({ ...STORED_VERSION, note: 'Example' }), { code: 'unknown-pipeline-key', key: 'note' }],
     ['a number under one', JSON.stringify({ ...STORED_VERSION, versionNumber: 0 }), { code: 'not-a-whole-number-of-at-least', field: 'versionNumber', lowest: 1 }],
     ['a number other than its name\'s', JSON.stringify({ ...STORED_VERSION, versionNumber: 2 }), { code: 'not-one-of', field: 'versionNumber', choices: ['1'] }],
