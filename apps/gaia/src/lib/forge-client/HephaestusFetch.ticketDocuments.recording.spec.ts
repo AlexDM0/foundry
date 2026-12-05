@@ -3,13 +3,8 @@
  * `GAIA_RECORDING_FORGE_PROGRAM=<program> bun run record hephaestus-fetch-ticket-documents`: it brings Example Bookshop through each of
  * `TICKET_DOCUMENTS_SITUATIONS`, planting the spec agent's question itself since the fake agent asks none.
  */
-import {
-  appendFileSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync
-} from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join }                                        from 'node:path';
 import {
   afterAll,
   beforeAll,
@@ -55,7 +50,6 @@ const BOOKSHOP = {
 } as const;
 const PROGRESS_STORE_PATH = ['.forge', 'progress.json'] as const;
 const LOG_STORE_PATH = ['.forge', 'log.jsonl'] as const;
-const ARTIFACT_SESSIONS_STORE_PATH = ['.forge', 'artifact-sessions'] as const;
 const CONFLICT_STATUS = 409;
 /** The spec's line the agent's question changes, in the example spec's first version. */
 const QUESTION_LINE = 3;
@@ -227,16 +221,6 @@ function leaveTheSpecAgentsOpenQuestion(): void {
   }, null, 2)}\n`);
 }
 
-/**
- * The spec draft's documents opened with an empty session record, as an intake's close opens a draft it files: an edit session's save
- * opens no documents of a draft filed by `ticket add`.
- */
-function openTheSpecDraftsDocuments(): void {
-  const sessionsFolder = join(repository, ...ARTIFACT_SESSIONS_STORE_PATH);
-  mkdirSync(sessionsFolder, { recursive: true });
-  writeFileSync(join(sessionsFolder, `${specTicketId}.json`), `${JSON.stringify({ formatVersion: 1, ticketNumber: specTicketId, files: {} }, null, 2)}\n`);
-}
-
 function followTheLiveHephaestus(): void {
   const hephaestus = scratchForge.registryEntryOf(trackerIdDrawn)?.['hephaestus'] as { url: string; processId: number; tokenPath: string } | undefined;
   if (hephaestus === undefined) throw new Error('the registry names no live Hephaestus');
@@ -261,7 +245,6 @@ beforeAll(async () => {
   await applyTheSpecThenPlanRoute();
   specTicketId = ticketIdOf(await addTicket('Example search by author'));
   ticketWithoutDocumentsId = ticketIdOf(await addTicket('Example wish list'));
-  openTheSpecDraftsDocuments();
   // A new board starts paused and launches nothing; the save sends no message, so no document agent is asked for either.
   await scratchForge.runForDocument(repository, ['start', '--json']);
   followTheLiveHephaestus();

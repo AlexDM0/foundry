@@ -34,6 +34,7 @@ import { describeWhenGitIsRecorded }                                  from '../.
 import {
   AGENT_INSTRUCTION_FILES,
   CONSTITUTION_DEFAULT_PATH,
+  INSTALLED_AGENTS_FOLDER,
   InstructionFiles,
   defaultInstructionsPathOf,
   fixedInstructionsPathOf
@@ -78,6 +79,8 @@ const EVERY_JOB_ROLE: Readonly<Record<JobRole, true>> = {
   'pipeline-agent':       true,
   'spec-agent':           true,
   'plan-agent':           true,
+  'ticket-writer':        true,
+  'editing-agent':        true,
   'hook-agent':           true,
 };
 
@@ -144,10 +147,15 @@ afterEach(() => {
 });
 
 describe('whose instructions a job reads', () => {
-  test('every job role reads one document: a step\'s, a hook\'s own or a fixed agent\'s', () => {
+  test('every job role but the editing agent reads one document: a step\'s, a hook\'s own or a fixed agent\'s', () => {
     const agentKinds = (Object.keys(EVERY_JOB_ROLE) as JobRole[]).map((role) => [role, InstructionFiles.instructionsAgentOf(jobOf('review', role))?.kind ?? null]);
 
-    expect(agentKinds.filter(([, kind]) => kind === null)).toEqual([]);
+    expect(agentKinds.filter(([, kind]) => kind === null)).toEqual([['editing-agent', null]]);
+  });
+
+  test('the Ticket step\'s agent reads the ticket step\'s document, and the editing agent of a hook\'s file reads none', () => {
+    expect(InstructionFiles.instructionsAgentOf(jobOf('document-agent', 'ticket-writer'))).toEqual({ kind: 'step', agentStep: 'ticket' });
+    expect(InstructionFiles.instructionsAgentOf(jobOf('document-agent', 'editing-agent'))).toBeNull();
   });
 
   test('each job reads its step\'s document, a build and a review by their kind where no role is stored', () => {
@@ -215,6 +223,25 @@ describe('the default a step reads while the main checkout shows no copy', () =>
     });
   });
 
+  test('the Ticket step\'s agent launches on forge\'s default ticket-writer.md, the constitution beside it as data', () => {
+    expect(InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('document-agent', 'ticket-writer'))).toEqual({
+      verdict:      'read',
+      instructions: 'ticket default\n',
+      constitution: 'constitution default\n',
+      files:        [
+        { path: defaultInstructionsPathOf('ticket'), contentHash: InstructionFiles.contentHashOf('ticket default\n') },
+        { path: CONSTITUTION_DEFAULT_PATH, contentHash: InstructionFiles.contentHashOf('constitution default\n') },
+      ],
+    });
+    expect(defaultInstructionsPathOf('ticket')).toBe(`${INSTALLED_AGENTS_FOLDER}/ticket-writer.md`);
+  });
+
+  test('the editing agent of a hook\'s file launches on no document and no constitution: forge\'s launch message is its brief', () => {
+    expect(InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('document-agent', 'editing-agent'))).toEqual({
+      verdict: 'read', instructions: '', constitution: null, files: []
+    });
+  });
+
   test('a missing default refuses the launch, naming the installed file', () => {
     rmSync(join(repositoryDirectory, defaultInstructionsPathOf('builder')));
 
@@ -257,6 +284,17 @@ describeWhenGitIsRecorded('a board\'s copy, read from the main line', () => {
     );
 
     expect(reading).toEqual({ verdict: 'main-line-unreadable', path: copyPath });
+  });
+
+  test('the Ticket step\'s agent launches on the main line\'s copy of ticket-writer.md', async () => {
+    const copyPath = boardCopyPathOf('ticket-writer');
+    writeRepositoryFile(copyPath, 'A copy.\n');
+    const reading = await recordedGit.playStage(
+      mainLineHolding(copyPath, 'Write the ticket with care.'),
+      async () => InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('document-agent', 'ticket-writer')),
+    );
+
+    expect(reading).toMatchObject({ verdict: 'read', instructions: 'Write the ticket with care.\n', constitution: 'constitution default\n' });
   });
 
   test('a launch records the copy\'s path and the full SHA-256 of the text it was given', async () => {

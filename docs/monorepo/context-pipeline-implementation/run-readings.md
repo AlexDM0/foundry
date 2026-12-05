@@ -2727,6 +2727,51 @@ here: the package, the question, the options, the reading built, and why.
   page in setup could join an entry keyed by id to its gate only through the profile runs; once the setup's draft is the record's
   draft [92], its gates carry ids and the statistics can list them.
 
+## 6.P
+
+- **How a job names its file.** Options: by its role alone; a stored `fileName` on the job. Built: `Job.fileName`, written
+  on every document agent job from now on and stored in `progress.json` beside `hookId` (an optional field, so the
+  progress file's version stays); a spec's or plan's agent with none is still known by its role. Why: a ticket's hooks
+  can make several markdown files, each with its own session, and the role cannot tell them apart; the cut retakes the
+  progress file's frozen table when a stored field changes, and the new roles changed its sentences.
+- **The agent of a hook's markdown file.** Options: the hook's own document (`forge/agents/<hookId>.md`); the Spec
+  agent's; a new fixed agent with a program text; no document. Built: a role of its own, `editing-agent`, which reads no
+  document: forge's launch message (`FileAgentPrompt.md`) is its whole brief, its role brief the one line a job no
+  document speaks for gets, no constitution, on the Spec agent's model and effort. Why: [40] and [95] make the edit
+  session neither a hook nor a step, so the hook's document and the Spec agent's craft are another agent's; a fourth
+  fixed agent changes `AgentInstructions.ts` and the instructions' contract, which no package of the stage gives 6.P.
+- **What the agent of a file that is no spec or plan can change.** Options: line edits proposed in the file's session;
+  a hand-over of the whole file from its job folder; nothing yet. Built: nothing yet: it reads the file (its text where
+  the board holds it, the ticket's own file's current version) and the messages, and answers in its turn; `document
+  propose`, `ready` and `ask` stay the spec's and the plan's, refused `document-agent-not-live` for it, and it has no
+  row to hand over for. Why: an edit of another file is judged on its current version only, with no text of its
+  versions held to merge (`ArtifactSessions.save`); the agent's moves are `DocumentAgentControls.ts` and its requests'
+  hold to the turn end is `HatchInbox.ts`, neither 6.P's (`lines/6-P-unowned.md`).
+- **When a file's agent may run.** Options: the spec's and the plan's gates (a ticket no agent picked up, at no hook
+  point); the file's own step. Built: the file's step: a message starts a turn while the file stands at its step and the
+  ticket's record can be used, a hook's file also while its ticket, picked up or not, waits at the hook's point; the
+  waiting agent ends `closed` once the file is past its step, and waits on while the record is held. Why: a file and its
+  session change only at the file's step, and a person edits a hook's file while the ticket waits at its hook point
+  ([95]); a launch of such an agent at a hook point is allowed in `Jobs.launchJob`, as a hook's run is.
+- **A hook's offer.** Options: queue the notice and mark it later; show it from the open offer and queue nothing; write
+  it as told on queueing. Built: the notice is written `sent` with no delivery number, so it stands in the chat and no
+  agent takes it. Why: `lines/5-D-to-5-B.md` item 6's first option; the stored session format already reads a sent
+  message with no delivery.
+- **Where the spec and the plan are found.** Options: among the opened documents; by the ticket's own steps. Built: by
+  the first Delivers entry of the Spec and Plan steps of the ticket's own version, in the route "Spec, then plan" only,
+  whether or not its documents are opened; a document agent's file is read the same way. Why: `lines/5-J-unowned.md`
+  item 1; the first save of `spec.md` on a draft filed by `ticket add` then opens the documents. The documents recording
+  no longer plants the opened record (`HephaestusFetch.ticketDocuments.recording.spec.ts`); its answers are kept until
+  its next retake (`lines/6-P-to-6-N.md`).
+- **The Playbook's step and its moves.** Options: a step kind of its own; `launch-document-agent` with a second shape.
+  Built: `launch-document-agent` with `document: null` and the file's agent beside the spec's and plan's shape, which
+  stays as it was. `PlaybookMoves.ts`, which section 3 gives 6.C alone, builds the facts and applies the step, so 6.P
+  changed its three lines for them (the input's `artifactSessions`, the facts' `fileAgentMessages`, the step's move).
+  Why: the cut gives 6.P the step and its Done-when needs the turn; 6.C is cut after 6.G and takes the file as it is.
+- **The new roles in frozen sentences.** `FrozenProgressFileProblems.json` and `FrozenLogProblems.json` name every job
+  role in one refusal sentence each; both name `ticket-writer` and `editing-agent` now. Why: the vocabulary is the
+  roles', and the log's table is otherwise unchanged (`lines/6-P-to-6-C.md`).
+
 ## 6.F
 
 - **The step dialogs' files (6.F).** Options: move the old `dialogs/AgentStepDialog*` into `dialogs/steps/` and rewrite them; build the
@@ -2813,3 +2858,48 @@ here: the package, the question, the options, the reading built, and why.
   the verb as the editor's agent and User write the other board documents [112]. Why: `refusals.md` already named
   `pipeline write` of a step's instructions, and the agent beside a copy's editor has no other verb that saves it.
   `cli/pipeline/PipelineWrite.ts` and its usage pass with the command files (cut section 3: 6.D, 6.M, 6.C).
+
+## 6.I
+
+- **The gate dialogs' files (6.I).** Options: move the old `dialogs/GateDialog*` into `dialogs/gates/` and rewrite them; build the new
+  dialogs beside them. Built: `dialogs/gates/` new (`GateStepDialog`, `GateDefinitionDialog`, their models and `GateEditing.tsx`), and
+  the old `GateDialog*`, `ProfileBox.tsx` and `views/pipeline/gates/GatesTable*`, `GatesAreaModel*` stay where they are. Why: they are
+  the old flow view's, which setup's design step still draws ("Add beside, remove last"); moving them changes `PipelineDialogs.tsx`, a
+  shared file 6.F owns while 6.I runs. The cut's "GateDialog* moved in" becomes their removal with the old flow view (9.A,
+  `lines/6-I-unowned.md` item 1).
+- **The paint (6.I).** Options: emit the new classes now and leave `StyleContract.spec.ts` red until 6.J; emit only classes the board's
+  stylesheets already style and name the new parts by `data-` attributes, handing their classes to 6.J. Built: the second. Why: "Every
+  commit is green"; the style contract fails on a class no stylesheet styles, and `pipeline.css` is 6.F's while 6.I runs.
+- **The Gates panel's matrix (6.I).** Options: a table; the side panel's disclosure rows with three cells each. Built: the disclosure
+  rows inside a region "Where each gate runs", each cell with its words for assistive technology ("Build: 9 s, 6 red", "Does not run in
+  Review", "Runs in Build; no runs yet") and the drawn text hidden from it, and "All gates" under the rows. Why: the side panels are one
+  component whose rows open one at a time (spec: "The side panels"); a table row cannot open into a region.
+- **A gate's figure in each column (6.I).** Built: the same figure in every column the gate runs in, as forge counts a gate's runs across
+  every phase (`lines/6-L-to-6-I.md` item 1); a gate step's "Typical time here:" reads the same. Why: forge serves no figure per phase.
+- **A total's "at least" (6.I).** Built: the sum of the placed gates' known times, "at least" before it where a placed gate is stopped or
+  has no time, and "–" where no gate is placed or none has a time. Why: the specification draws the "at least" and no column without a
+  time.
+- **A prepare step's time (6.I).** Options: "Typical time:" on the newest run; "Last run:". Built: "Last run: 12 s" from
+  `pipeline.stepRunTimes`, nothing before any run. Why: forge serves no typical time of a prepare step (`lines/6-L-unowned.md` item 2),
+  and a newest run named typical would mislead; the specification's "Typical time:" returns once forge counts them.
+- **When the prepare steps run (6.I).** Built: the Prepare section's line "Run once per worktree and again after each merge of main,
+  before the build gates, in this order". Why: forge 7.4 serves `once-per-worktree-and-after-each-merge-of-the-main-line` [163].
+- **A gate's network in setup (6.I).** Options: "Yes"; its domains. Built: its domains, as outside setup. Why: the draft holds them, and one
+  reading of a fact is simpler than two.
+- **A gate placed by "New gate" from a step's dialog (6.I).** Options: close the step's dialog; keep it open and add the new gate to its
+  list. Built: the second: the step's dialog stays open under "New gate", and a gate the draft newly places in the step joins its list;
+  one the draft no longer defines leaves it. Why: the spec's "coming back shows it as it was left"; a Save of the list without the new
+  gate would take it out again.
+- **A folder a gate writes (6.I).** Options: judge "a folder of programs" in the dialog; refuse only what is neither absolute nor under
+  `~/` in place, and leave the programs' folders to the forge's refusal at Save. Built: the second. Why: the forge knows Hephaestus's
+  search path; one judge, as the hook dialog does for Delivers.
+- **A switched-off gate step in the panel (6.I).** Built: its gates keep their column's figures. Why: the switch is the step's, and the
+  placement is kept while it is off.
+- **"Change in <step>" from "Edit gate" (6.I).** Built: it closes "Edit gate" and opens that step's dialog fresh. Why: one gate step's
+  dialog is open at a time.
+- **Accepting 6.L's compile changes (6.I).** Built: `dialogs/GateDialogModel.spec.ts` and `gates/GatesAreaModel.spec.ts` keep 6.L's
+  `gateId` as it is (`lines/6-L-to-6-I.md` item 5); the fixtures' changes are 6.J's to accept with the shared page files.
+- **A benchmark a person stopped (6.I, review).** Options: "Stopped" as the limit's; no figure. Built: only a `timed-out` profile run
+  with its time reads "Stopped" ("Stopped at 120 s, the benchmark's limit"); a `stopped` one, which forge leaves with no time, reads as
+  no runs, and in setup the newest run of each kind counts, as served oldest first. Why: forge's `stopped` is a run a person or a restart
+  ended, not the limit, and has no time to tell; forge's own benchmark is its newest ended run.

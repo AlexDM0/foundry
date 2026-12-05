@@ -600,7 +600,18 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   place. Gaia 4.16 reads and relays them; contracts 7.3.0; every forge recording of Gaia retaken at 7.3. Readings in
   [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
   documents' keys reach the contract with 6.K.
-- 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.
+- 6.P The Ticket step's agent and a session of any markdown file: built on `claude/forge-context-pipeline-eb2941-6-P`, cut
+  after 6.A and 6.H. A document agent's job is named by its file (`Job.fileName`, stored in `progress.json`) beside
+  `TicketDocumentKind`; the Playbook's `launch-document-agent` starts the agent of `ticket.md` in the route "Single
+  ticket" (`ticket-writer`, on the `ticket` step's instructions and the constitution, on the Spec agent's model and
+  effort) and the editing agent of a hook's markdown file (`editing-agent`, no document) for a message queued while the
+  file stands at its step; turn stop, Compact and Clear act on them; a hook's offer is written as told and starts no
+  turn; `agentJobId` is filled for any file; `documentKindOf` finds the spec and the plan by the ticket's own steps, so
+  the first save of `spec.md` on a draft filed by `ticket add` opens the documents. Readings in
+  [`run-readings.md`](run-readings.md), "6.P"; lines to 6.G, 6.N, 6.C and
+  [`lines/6-P-unowned.md`](lines/6-P-unowned.md). `bun run verify:forge` and `verify:gaia` green; the frozen route spec
+  held in twenty separate runs. Open: a file agent that is no spec's or plan's changes nothing of its file yet (unowned
+  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1).
 - 6.F Gaia, the steps: built on `claude/forge-context-pipeline-eb2941-6-F`, cut after 6.E. "Edit step" for Spec, Ticket, Plan, Builder,
   Reviewer and Re-review (`dialogs/steps/`): Context with "Add context" offering files delivered before the step, the bound with its
   warning over 200 turns, "A snapshot of the code" on the reviewers, Re-review's threshold, "How the plan is made" on Plan alone;
@@ -631,7 +642,14 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   of the copies' file names (6.G); the contract and Gaia (6.K); the rule file's sentences and the recording of a
   removal (6.C); `docs/glossary.md` (unowned).
 - 6.G Agent steps at launch: open; depends on 6.D and 6.P.
-- 6.I Gaia, the gates: open; depends on 6.L.
+- 6.I Gaia, the gates: built on `claude/forge-context-pipeline-eb2941-6-I`, cut after 6.L. "Edit step" of Build gates, Review gates and
+  Airlock merge (`dialogs/gates/`): "Run <phase> gates", a gate defined once and placed in each step in its own order with its typical
+  time here, "Add a gate" and "Define a new gate", returns the work at most a count or halts for you, Airlock merge's re-review off with
+  its reason while Review is off; "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step" with their refusals in place; the
+  Gates panel (`views/pipeline/gates/`) with each gate's figure over its last 30 runs, the benchmark before any run, "Stopped", the
+  totals and the prepare steps' line. Readings in [`run-readings.md`](run-readings.md), "6.I"; the wiring and the paint in
+  `lines/6-I-to-6-J.md`. Open: nothing draws them until 6.J wires and paints them (PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33, PV4,
+  PE9, PE13 in both themes at S6-J); a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
 - 6.K Contract and Gaia's server, instructions and board documents: open; depends on 6.L and 6.M.
 - 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
 - 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
