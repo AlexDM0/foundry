@@ -78,13 +78,24 @@ describe('TicketHookPointViewUtil.hookPointViewOf', () => {
     }]]);
   });
 
-  test('a no that halts for User stands said-no with its findings', () => {
+  test('a no that halts for User stands said-no with its findings, offering a run again and the accept of its red, never a move past', () => {
     const world = builtWorld([scriptHookOf('hook-1', { whenItSaysNo: { kind: 'halts-for-you' } })]);
     world.follow();
     world.endRun({ outcome: 'said-no', findings: ['The example check failed'] });
-    expect(viewOf(world).hooks.map((hook) => [hook.standing, hook.findings, hook.offers])).toEqual([
-      ['said-no', ['The example check failed'], ['run-again', 'move-past']],
+    expect(viewOf(world).hooks.map((hook) => [hook.standing, hook.findings, hook.offers, hook.acceptOffered])).toEqual([
+      ['said-no', ['The example check failed'], ['run-again'], true],
     ]);
+  });
+
+  test('a hook whose red User accepted stands passed, with the accept naming the run whose no it let through', () => {
+    const world = builtWorld([scriptHookOf('hook-1', { whenItSaysNo: { kind: 'halts-for-you' } })]);
+    world.follow();
+    const redJobId = world.endRun({ outcome: 'said-no', findings: ['The example check failed'] });
+    world.board.acceptHookRed('001', 'hook-1', 'The example check is known to fail here.', HOOK_RUN_AT);
+    const [accepted] = viewOf(world).hooks;
+    expect([accepted?.standing, accepted?.acceptOffered, accepted?.redsAccepted]).toEqual(['passed', false, [{
+      jobId: redJobId, by: 'USER', reason: 'The example check is known to fail here.', at: HOOK_RUN_AT
+    }]]);
   });
 
   test('a hook User moved past stands passed, with the move kept', () => {

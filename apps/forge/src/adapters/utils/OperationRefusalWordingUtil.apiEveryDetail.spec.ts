@@ -39,6 +39,9 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'incomplete-tickets':                { reason: 'incomplete-tickets', incompleteTickets: [{ ticketId: '004', gaps: ['acceptance-unnumbered', 'brief-missing'] }] },
   'ticket-has-no-documents':           { reason: 'ticket-has-no-documents', ticketId: '004' },
   'no-approval-waits':                 { reason: 'no-approval-waits', ticketId: '004' },
+  'approval-move-without-reason':      { reason: 'approval-move-without-reason', ticketId: '004', approval: 'approve-the-code' },
+  'code-bring-up-running':             { reason: 'code-bring-up-running', ticketId: '004' },
+  'approval-move-not-offered':         { reason: 'approval-move-not-offered', ticketId: '004', approval: 'approve-the-spec' },
   'not-a-file-to-sign-off':            {
     reason: 'not-a-file-to-sign-off', ticketId: '004', approval: 'approve-the-spec', file: 'notes.md'
   },

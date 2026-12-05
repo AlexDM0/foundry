@@ -10,13 +10,21 @@ import type { TicketForecastStep } from '../@types/TicketForecast.ts';
 import type {
   TicketHookMoveByHand,
   TicketHookPointView,
+  TicketHookRedAccept,
   TicketHookRun,
   TicketHookStanding,
   TicketHookView
 } from '../@types/TicketHookPointView.ts';
-import type { HookMoveByHand } from '../BoardRefusal.ts';
-import type { HookWait }       from '../HookRuns.ts';
-import { HookRunUtil }         from './HookRunUtil.ts';
+import type { HookMoveByHand, HookMoveOfUser } from '../BoardRefusal.ts';
+import { HookRunUtil }                         from './HookRunUtil.ts';
+
+/** What the view reads of the ticket's wait on User at a hook, as `HookRuns.hookWaitsOf` answers it. */
+export interface TicketHookWaitFacts {
+  hookId:   HookId;
+  waitsFor: 'could-not-run' | 'said-no';
+  cause:    string | null;
+  findings: readonly string[];
+}
 
 export interface TicketHookPointFacts {
   ticketId:      string;
@@ -26,14 +34,18 @@ export interface TicketHookPointFacts {
   /** The ticket's forecast, whose `hook-run` steps are the hooks still to pass with their live runs; empty for a ticket forecast for none. */
   forecastSteps: readonly TicketForecastStep[];
   /** The ticket's wait on User at a hook; `null` while none stops it. */
-  wait:          Readonly<HookWait> | null;
+  wait:          Readonly<TicketHookWaitFacts> | null;
   logRecords:    readonly LogRecord[];
 }
 
-/** Where User may run a hook again, and move the ticket past one: the standings the Board's two moves take. */
-const STANDINGS_OF_MOVE: Readonly<Record<HookMoveByHand, readonly TicketHookStanding[]>> = Object.freeze({
-  'run-again': ['said-no', 'could-not-run'],
-  'move-past': ['due', 'said-no', 'could-not-run'],
+/**
+ * Where User may run a hook again, move the ticket past one, and accept a hook's red: the standings the Board takes each move at and the
+ * view offers it at. A no is passed only by its accept, so the log names which red User let through.
+ */
+const STANDINGS_OF_MOVE: Readonly<Record<HookMoveOfUser, readonly TicketHookStanding[]>> = Object.freeze({
+  'run-again':  ['said-no', 'could-not-run'],
+  'move-past':  ['due', 'could-not-run'],
+  'accept-red': ['said-no'],
 });
 
 const MOVES_BY_HAND: readonly HookMoveByHand[] = ['run-again', 'move-past'];
@@ -109,6 +121,14 @@ function movesByHandOf(hookId: HookId, facts: TicketHookPointFacts, records: rea
   });
 }
 
+function redsAcceptedOf(hookId: HookId, facts: TicketHookPointFacts, records: readonly LogRecord[]): TicketHookRedAccept[] {
+  return records.flatMap((record): TicketHookRedAccept[] => (record.kind === 'hook-red-accepted' && record.ticketId === facts.ticketId && record.fields.hookId === hookId
+    ? [{
+      jobId: record.fields.jobId, by: record.fields.by, reason: record.fields.reason, at: record.at
+    }]
+    : []));
+}
+
 function hookPointViewOf(facts: TicketHookPointFacts): TicketHookPointView {
   const records = recordsOfTheWaitOf(facts);
   return {
@@ -120,9 +140,11 @@ function hookPointViewOf(facts: TicketHookPointFacts): TicketHookPointView {
       return {
         hook,
         ...standing,
-        runs:        runsOf(hook.hookId, facts, records),
-        movesByHand: movesByHandOf(hook.hookId, facts, records),
-        offers:      MOVES_BY_HAND.filter((move) => STANDINGS_OF_MOVE[move].includes(standing.standing)),
+        runs:          runsOf(hook.hookId, facts, records),
+        movesByHand:   movesByHandOf(hook.hookId, facts, records),
+        offers:        MOVES_BY_HAND.filter((move) => STANDINGS_OF_MOVE[move].includes(standing.standing)),
+        redsAccepted:  redsAcceptedOf(hook.hookId, facts, records),
+        acceptOffered: STANDINGS_OF_MOVE['accept-red'].includes(standing.standing),
       };
     }),
   };

@@ -191,6 +191,7 @@ import {
   type MergeTargetOf,
   type TicketAwaitingGreen
 }                                              from './AirlockClaims.ts';
+import { ApprovalMovesByHand, type TicketMoveByHand } from './ApprovalMovesByHand.ts';
 import {
   ApprovalSignOffs,
   type ApprovalWait,
@@ -204,6 +205,7 @@ import {
   CodeApprovalMoves,
   type AbandonedBringUp,
   type CodeApproval,
+  type CodeApprovalHandOver,
   type CodeApprovalOfThisPass
 } from './CodeApprovalMoves.ts';
 import { Decisions }         from './Decisions.ts';
@@ -408,6 +410,8 @@ export class Board {
 
   private readonly codeApprovalMoves: CodeApprovalMoves;
 
+  private readonly approvalMovesByHand: ApprovalMovesByHand;
+
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
@@ -504,6 +508,7 @@ export class Board {
       },
       reviewIsSetFor: (ticketId) => this.reviewIsSetFor(ticketId),
     });
+    this.approvalMovesByHand = new ApprovalMovesByHand(this.records, this.approvalSignOffs, this.hookRuns, this.codeApprovalMoves, this.ticketMoves);
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
       records:           this.records,
@@ -1529,6 +1534,26 @@ export class Board {
   /** User's move of the ticket past a hook it waits on, with why. Refuses `hook-not-waiting` or `hook-move-without-reason`. */
   moveTicketPastHook(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
     return this.hookRuns.moveTicketPast(ticketId, hookId, reason, at);
+  }
+
+  /**
+   * User's move by hand past the approval the ticket waits at, with why, Approve the code taking the branch's commit the caller read. Refuses
+   * `no-approval-waits`, `approval-move-without-reason`, `approval-move-not-offered`, `code-branch-unreadable` or `code-bring-up-running`.
+   */
+  moveTicketPastApproval(
+    ticketId: string, reason: string, codeHandOver: CodeApprovalHandOver | null, bodyGapsOf: (body: string) => readonly ReadinessGap[], at: string,
+  ): Logged {
+    return this.approvalMovesByHand.movePastApproval(ticketId, reason, codeHandOver, bodyGapsOf, at);
+  }
+
+  /** Every move User made by hand on the ticket, oldest first: past a hook, a hook's red accepted, past an approval. */
+  movesByHandOf(ticketId: string): TicketMoveByHand[] {
+    return this.approvalMovesByHand.movesByHandOf(ticketId);
+  }
+
+  /** User's accept of the red of a hook the ticket waits on, with why. Refuses `hook-not-waiting` or `hook-move-without-reason`. */
+  acceptHookRed(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
+    return this.hookRuns.acceptRed(ticketId, hookId, reason, at);
   }
 
   hookPointOfTicket(ticketId: string): Readonly<TicketAtHookPoint> | null {

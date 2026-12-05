@@ -269,6 +269,20 @@ export const LOG_RECORD_SCHEMA = {
       hookPoint: 'hook-point', hookId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
     },
   },
+  // User accepted the red of a hook whose no halts for User, saying why: `jobId` is the run whose no was accepted, at its `readsVersion`.
+  'hook-red-accepted': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', hookId: 'text', jobId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
+    },
+  },
+  // User moved the ticket past the approval it waited at, saying why; `commit` is the branch's commit then, named only at Approve the code.
+  'approval-moved-past': {
+    subject: 'ticket',
+    fields:  {
+      approval: 'text', by: 'text', reason: 'text', commit: 'optional-text'
+    },
+  },
   'epic-added':                 { subject: 'epic', fields: { title: 'text' } },
   'epic-edited':                { subject: 'epic', fields: { title: 'text' } },
   'epic-removed':               { subject: 'epic', fields: NO_FIELDS },

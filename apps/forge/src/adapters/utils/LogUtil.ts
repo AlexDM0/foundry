@@ -242,6 +242,13 @@ function sentenceOf(record: LogRecordContent): string {
         + `${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
     case 'hook-moved-past':
       return `User moved #${record.ticketId} past hook ${record.fields.hookId} ${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'hook-red-accepted':
+      return `User accepted the red of hook ${record.fields.hookId} of #${record.ticketId}, run ${record.fields.jobId}, `
+        + `${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'approval-moved-past': {
+      const commitText = record.fields.commit === undefined ? '' : ` at ${record.fields.commit}`;
+      return `User moved #${record.ticketId} past ${record.fields.approval} by hand${commitText} (${record.fields.reason})`;
+    }
     case 'artifact-handed-over': {
       const storedText = record.fields.stored.length === 0 ? 'no new version' : record.fields.stored.join(', ');
       return `Job ${record.fields.jobId} handed over the files of the ${record.fields.rowId} step of #${record.ticketId}: ${storedText}`;

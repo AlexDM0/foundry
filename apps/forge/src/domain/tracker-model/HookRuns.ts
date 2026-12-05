@@ -1,6 +1,6 @@
 /**
  * A ticket's hook runs on the Board: the next hook of its wait and where it stands, the launch of its run, the work a blocking no returns
- * to the step before the hook point, and User's run again and move past, each logged with who and why. What passed is read from the log.
+ * to the step before the hook point, and User's run again, move past and accept of a red, each logged with who and why. What passed is read from the log.
  */
 import type { Logged }                           from './@types/BoardChanges.ts';
 import type { HookPointName, TicketAtHookPoint } from './@types/HookPoint.ts';
@@ -8,12 +8,14 @@ import type { Job }                              from './@types/Job.ts';
 import type { LogRecord }                        from './@types/LogRecord.ts';
 import type { Hook, HookId }                     from './@types/Pipeline.ts';
 import type { BoardRecords }                     from './BoardRecords.ts';
-import { BoardRefusal, type HookMoveByHand }     from './BoardRefusal.ts';
+import { BoardRefusal, type HookMoveOfUser }     from './BoardRefusal.ts';
 import { enteredHookOf, hookRunStandingOf }      from './HookPointMoves.ts';
 import type { HookPointMoves }                   from './HookPointMoves.ts';
 import type { Jobs }                             from './Jobs.ts';
 import type { PlaybookNextHook }                 from './Playbook.ts';
-import { HookRunUtil }                           from './utils/HookRunUtil.ts';
+import { HookRunUtil, type HookRunStanding }     from './utils/HookRunUtil.ts';
+import { PipelineDefinitionUtil }                from './utils/PipelineDefinitionUtil.ts';
+import { TicketHookPointViewUtil }               from './utils/TicketHookPointViewUtil.ts';
 
 /** Who moves a ticket by hand at a hook: User, the one person of a board, as the ticket's record names User. */
 const MOVED_BY = 'USER';
@@ -129,14 +131,42 @@ export class HookRuns {
 
   /** User's ask that a hook the ticket waits on runs again: refused unless its newest run ended with no yes, or without a reason. */
   askToRunAgain(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
-    const { state, hook } = this.requireWaitingHook(ticketId, hookId, 'run-again', reason, ['said-no', 'could-not-run']);
+    const { state, hook } = this.requireWaitingHook(ticketId, hookId, 'run-again', reason);
     return { logged: [this.logByHand('hook-run-again-asked', ticketId, state, hook, reason, at)] };
   }
 
-  /** User's move of the ticket past a hook it waits on: refused while the hook runs, once it passed, or without a reason. */
+  /**
+   * User's move of the ticket past a hook it waits on: refused while the hook runs, once it passed, at a no, or without a reason. A hook done
+   * by User that the wait still holds is moved past in place of its sign-offs.
+   */
   moveTicketPast(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
-    const { state, hook } = this.requireWaitingHook(ticketId, hookId, 'move-past', reason, ['due', 'said-no', 'could-not-run']);
+    const signOffHook = this.pendingSignOffHookOf(ticketId, hookId);
+    if (signOffHook !== null && reason.trim() !== '') return { logged: [this.logSignOffHookMovedPast(ticketId, signOffHook, reason, at)] };
+    const { state, hook } = this.requireWaitingHook(ticketId, hookId, 'move-past', reason);
     return { logged: [this.logByHand('hook-moved-past', ticketId, state, hook, reason, at)] };
+  }
+
+  /**
+   * User's accept of the red of a hook the ticket waits on: the flow goes on past its no, logged with who accepted which run's no and why.
+   * Refused unless the hook's newest run said no, or without a reason; a change of the work first makes the hook due on the new version.
+   */
+  acceptRed(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
+    const { state, hook, standing } = this.requireWaitingHook(ticketId, hookId, 'accept-red', reason);
+    const readsVersion = HookRunUtil.readsVersionOf(hook, state.handedOver, this.records.ticketRecordOf(ticketId));
+    return {
+      logged: [this.records.logger.log({
+        kind:   'hook-red-accepted',
+        ticketId,
+        fields: {
+          hookPoint: state.hookPoint,
+          hookId:    hook.hookId,
+          jobId:     standing.standing === 'said-no' ? standing.jobId : '',
+          by:        MOVED_BY,
+          reason,
+          ...(readsVersion === null ? {} : { readsVersion }),
+        },
+      }, at)],
+    };
   }
 
   /** Each ticket that waits on User at a hook: one that could not run but passes on is no wait, nor a no that returns the work by itself. */
@@ -191,22 +221,42 @@ export class HookRuns {
     return this.hands.moveBackToTheBuilder(ticketId, at);
   }
 
+  /** The hook of the ticket's wait that User's move is taken at: still to pass, at a standing the move is offered at. */
   private requireWaitingHook(
-    ticketId: string, hookId: HookId, move: HookMoveByHand, reason: string, standings: readonly string[],
-  ): { state: Readonly<TicketAtHookPoint>; hook: Readonly<Hook> } {
+    ticketId: string, hookId: HookId, move: HookMoveOfUser, reason: string,
+  ): { state: Readonly<TicketAtHookPoint>; hook: Readonly<Hook>; standing: HookRunStanding } {
     if (reason.trim() === '') throw new BoardRefusal({
       reason: 'hook-move-without-reason', ticketId, hookId, move
     });
     const state = this.hookPointMoves.hookPointOfTicket(ticketId);
     const hook = state === null ? null : enteredHookOf(this.records, state, hookId);
     const pending = this.hookPointMoves.pendingHooksOf(ticketId).includes(hookId);
-    const standing = state === null || hook === null ? null : hookRunStandingOf(this.records, ticketId, state, hook).standing;
-    if (state === null || hook === null || !pending || standing === null || !standings.includes(standing)) {
+    const standing = state === null || hook === null ? null : hookRunStandingOf(this.records, ticketId, state, hook);
+    if (state === null || hook === null || !pending || standing === null || !TicketHookPointViewUtil.STANDINGS_OF_MOVE[move].includes(standing.standing)) {
       throw new BoardRefusal({
         reason: 'hook-not-waiting', ticketId, hookId, move, hookPoint: state?.hookPoint ?? null
       });
     }
-    return { state, hook };
+    return { state, hook, standing };
+  }
+
+  /** The hook done by User of the ticket's wait that has not passed; `null` for any other hook. */
+  private pendingSignOffHookOf(ticketId: string, hookId: HookId): { state: Readonly<TicketAtHookPoint>; hookId: HookId } | null {
+    const state = this.hookPointMoves.hookPointOfTicket(ticketId);
+    if (state === null || !this.hookPointMoves.pendingHooksOf(ticketId).includes(hookId)) return null;
+    const version = this.records.pipelineVersionsSoFar().find((candidate) => candidate.versionNumber === state.pipelineVersion) ?? null;
+    const placed = version === null ? null : PipelineDefinitionUtil.placedHookAtAHookPointOf(version.definition, hookId);
+    return placed?.hook.workDoneBy === 'you' ? { state, hookId } : null;
+  }
+
+  private logSignOffHookMovedPast(ticketId: string, signOffHook: { state: Readonly<TicketAtHookPoint>; hookId: HookId }, reason: string, at: string): LogRecord {
+    return this.records.logger.log({
+      kind:   'hook-moved-past',
+      ticketId,
+      fields: {
+        hookPoint: signOffHook.state.hookPoint, hookId: signOffHook.hookId, by: MOVED_BY, reason
+      },
+    }, at);
   }
 
   private logByHand(

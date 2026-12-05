@@ -67,10 +67,20 @@ export function signOffsOfTheWaitOf(logRecords: readonly LogRecord[], ticketId: 
     : []));
 }
 
-/** A hook done by User halts the ticket until every file and the code it names are signed off at their current version in this wait. */
+/** User moved the ticket past the hook done by User in its present wait: a `hook-moved-past` logged since it last entered a hook point. */
+export function signOffHookWasMovedPastIn(logRecords: readonly LogRecord[], ticketId: string, hookId: HookId): boolean {
+  const entered = logRecords.findLastIndex((record) => record.kind === 'hook-point-entered' && record.ticketId === ticketId);
+  return logRecords.slice(entered + 1).some((record) => record.kind === 'hook-moved-past' && record.ticketId === ticketId && record.fields.hookId === hookId);
+}
+
+/**
+ * A hook done by User halts the ticket until every file and the code it names are signed off at their current version in this wait, or
+ * until User moves the ticket past it by hand.
+ */
 export function signOffHookHasPassedIn(records: BoardRecords, ticketId: string, state: Readonly<TicketAtHookPoint>, hook: Readonly<SignOffHook>): boolean {
+  if (signOffHookWasMovedPastIn([...records.storedLogRecords, ...records.loggedRecords], ticketId, hook.hookId)) return true;
   const record = records.ticketRecordOf(ticketId);
-  // A record that cannot be read holds the ticket: its files are unknown, so the hook does not pass.
+  // A record that cannot be read holds the ticket: its files are unknown, so the hook does not pass without a move by hand.
   if (record === null) return false;
   return ApprovalWaitUtil.hasPassed(ApprovalWaitUtil.filesOf({
     mustSignOff: hook.mustSignOff,

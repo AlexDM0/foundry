@@ -82,7 +82,11 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'ticket-hook-move-past': {
     kind: 'ticket-hook-move-past', ticketReference: '3', hookId: 'hook-1', reason: 'Checked by hand'
   },
-  'epic-add': {
+  'ticket-hook-red-accept': {
+    kind: 'ticket-hook-red-accept', ticketReference: '3', hookId: 'hook-1', reason: 'The finding does not apply'
+  },
+  'ticket-approval-move-past': { kind: 'ticket-approval-move-past', ticketReference: '3', reason: 'Reviewed outside forge' },
+  'epic-add':                  {
     kind: 'epic-add', key: 'checkout-redesign', title: 'Checkout redesign', bodyText: ''
   },
   'draft-open': {

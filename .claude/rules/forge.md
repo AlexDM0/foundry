@@ -502,8 +502,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   per file and version, a `sign-off` entry of `meta.json` with `USER` beside a `sign-off` log record; the approval
   passes once every file has a sign-off at its current version, and a file whose version changed after its sign-off is
   asked again. A hook done by User halts the ticket at its hook point, launches nothing and holds no slot, is listed
-  among what waits on User, and passes on those sign-offs, which are the progress's. A held ticket's sign-off is
-  refused. No board artifact asks for a sign-off.
+  among what waits on User, and passes on those sign-offs, which are the progress's, or on User's move past it. A held
+  ticket's sign-off is refused. No board artifact asks for a sign-off.
+- Every move User makes by hand at a hook or an approval says why and is logged with `USER` (`hook-moved-past`,
+  `hook-red-accepted`, `approval-moved-past`), and the ticket shows each (`Board.movesByHandOf`). A no that halts for
+  User waits with its findings, a script's the tail of its output; it is passed only by User's accept of that red
+  (`ticket accept-red`), which names the run whose no it let through, never by a move past, and holds for the version of
+  what the hook read. Where User may run a hook again, move past it or accept its red is one list,
+  `TicketHookPointViewUtil.STANDINGS_OF_MOVE`, which the Board's refusals and the view read. `ticket
+  move-past-approval` passes ticket review, a hook done by User or Approve the code without a sign-off; the approval of
+  a spec or a plan is passed only by its sign-off (`approval-move-not-offered`).
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. Work a blocking hook's no
   returns goes to the builder before the review and to the reviewer after it, and, before the code, to the agent of the
@@ -527,8 +535,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - Under merge approval a ticket that lands on the main line is queued whatever its green and waits at Approve the code;
   where it stands there is computed from the log since it was queued (`CodeApprovals.standingOf`), never stored. User's
   `code approve` signs the branch's commit off with the review's notes as `code-approval-notes-N.md` in one change, and
-  the order of approving is the order of merging; a branch that moved since its approval is no candidate. The accept is
-  refused neither for a stale green nor for a predicted conflict. `merge accept` and `merge update` are gone.
+  the order of approving is the order of merging; a branch that moved since its approval is no candidate. A move by
+  hand past Approve the code stands in for the approval in this pass: it counts no review, enters the hook point after
+  Approve the code, and is a candidate in the order of its move whatever its branch did since, taken at the branch's
+  commit when the Airlock claims it. The accept is refused neither for a stale green nor for a predicted conflict.
+  `merge accept` and `merge update` are gone.
 - A review row belongs to its ticket by `reviewOf` alone. A client reads which rows are bars from the Board facts,
   and a bar's name only to order a ticket's bars.
 - The board's documents live in `forge/` at the tracker's own folder (`BOARD_DOCUMENTS_FOLDER` in

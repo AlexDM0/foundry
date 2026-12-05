@@ -170,6 +170,10 @@ export type ControlCommand =
   /** User's sign-off of files at the approval the ticket waits at; `every-open-file` signs each file not signed off at its current version. */
   | { kind: 'ticket-sign-off'; ticketReference: string; signOffs: readonly TicketSignOffRequest[] | 'every-open-file' }
   | { kind: 'ticket-hook-move-past'; ticketReference: string; hookId: string; reason: string }
+  /** User's accept of the red of a hook the ticket waits on, whose no halts for User; the log keeps who accepted which run's no and why. */
+  | { kind: 'ticket-hook-red-accept'; ticketReference: string; hookId: string; reason: string }
+  /** User's move by hand of the ticket past the approval it waits at, Approve the code included; the log keeps who moved it and why. */
+  | { kind: 'ticket-approval-move-past'; ticketReference: string; reason: string }
   | { kind: 'epic-add'; key: string; title: string; bodyText: string }
   | { kind: 'draft-open'; title: string; request: string; owner: string }
   | { kind: 'draft-claim'; draftId: string; owner: string; forces: boolean }

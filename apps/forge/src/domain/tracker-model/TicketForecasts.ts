@@ -92,7 +92,7 @@ export class TicketForecasts {
     const reviewIsSet   = AppliedPipelineUtil.ticketReviewOf(reading.pipeline, ticket.trackMerge) !== null;
     const target        = reading.targetOf === null ? null : reading.targetOf(line);
     const landsOnMain   = line.kind === 'main-line' || line.merge === 'merge-to-main';
-    const codeIsApproved = this.codeApprovalMoves.approvalsOfThisPassOf(ticket.id).length > 0;
+    const codeIsApproved = this.codeApprovalMoves.approvalsOfThisPassOf(ticket.id).length > 0 || this.codeApprovalMoves.moveByHandOfThisPassOf(ticket.id) !== null;
     const approvalSteps: TicketForecastStep[] = landsOnMain && AppliedPipelineUtil.approvalIsOn(reading.pipeline, 'merge') && !codeIsApproved
       ? [{ kind: 'merge-approval', target }]
       : [];
