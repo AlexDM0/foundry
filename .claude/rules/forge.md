@@ -55,7 +55,8 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   which only its Apply applies, and beside which a `gate` verb edits the draft and applies nothing (the setup's pipeline
   agent hears that edit as it hears `pipeline edit`); each version records who applied it and how, an Apply the channel
   its request was asked through. An Apply runs the checks of "Update pipeline" on the setup's draft and commits exactly
-  the board documents that draft changes, in the one commit, or none where main holds every text already. A session applies no version: the `gate` verbs that
+  the board documents that draft changes, in the one commit, or none where main holds every text already. A session
+  applies no version: the `gate` verbs that
   apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
   `DraftEditPayloadSchemas.ts`). A `gate` verb is refused over a draft that changes a board document, which only
   "Update pipeline" commits, and checks an agent hook's instructions as "Update pipeline" does
