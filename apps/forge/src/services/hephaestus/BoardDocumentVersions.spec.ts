@@ -1,7 +1,8 @@
 /**
  * A board document's versions are the commits of its file on the main line, as `git rev-list` lists them, newest first, whoever made each;
- * who applied it is the version whose commit is the newest, else that commit. A copy's origin is the draft's while the draft makes the copy,
- * so a copy that lives only in the draft still learns that forge's default changed. Git answers from `src/testing/RecordedGit.ts`.
+ * who applied it is the version whose commit is the newest, else that commit with its author and time, the one case git is asked for them.
+ * A copy's origin is the draft's while the draft makes the copy, so a copy that lives only in the draft still learns that forge's default
+ * changed. Git answers from `src/testing/RecordedGit.ts`; the author's reading is given, as its call shape is not recorded yet.
  */
 import {
   afterEach,
@@ -11,6 +12,7 @@ import {
   test
 } from 'bun:test';
 
+import type { CommitAuthorshipReading }                           from '../../lib/git/CommitAuthorship.ts';
 import { BOARD_CONSTITUTION_PATH }                                from '../../shared/constants/BoardDocuments.ts';
 import { pipelineDraftFixture, pipelineVersionFixture }           from '../../testing/BoardFixtures.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
@@ -56,19 +58,44 @@ testWhenGitIsRecorded('of a main line git cannot read are unreadable, never an e
 
 describe('who applied a board document', () => {
   const version = pipelineVersionFixture({ versionNumber: 4, application: 'update-pipeline', boardDocumentsCommit: NEWER_COMMIT });
+  const authorship = { authorName: 'Alex Example', authorEmail: 'alex@example.com', committedAt: '2026-11-30T09:15:00+01:00' };
+  const askedOf: string[] = [];
+  const authorshipOfCommit = (commit: string): CommitAuthorshipReading => {
+    askedOf.push(commit);
+    return { verdict: 'read', authorship };
+  };
 
-  test('is the version whose "Update pipeline" commit last changed its file', () => {
-    expect(BoardDocumentVersions.applierOf([NEWER_COMMIT, OLDER_COMMIT], [pipelineVersionFixture(), version])).toEqual({
-      by: 'version', versionNumber: 4, appliedBy: 'USER', appliedAt: version.appliedAt, commit: NEWER_COMMIT,
-    });
+  beforeEach(() => {
+    askedOf.length = 0;
   });
 
-  test('is the newest commit of the file where no version made it, as a pull or a merge brings one', () => {
-    expect(BoardDocumentVersions.applierOf([OLDER_COMMIT], [version])).toEqual({ by: 'commit', commit: OLDER_COMMIT });
+  test('is the version whose "Update pipeline" commit last changed its file, and git is asked no author', () => {
+    expect(BoardDocumentVersions.applierOf([NEWER_COMMIT, OLDER_COMMIT], [pipelineVersionFixture(), version], authorshipOfCommit)).toEqual({
+      verdict: 'read',
+      applier: {
+        by: 'version', versionNumber: 4, appliedBy: 'USER', appliedAt: version.appliedAt, commit: NEWER_COMMIT,
+      }
+    });
+    expect(askedOf).toEqual([]);
+  });
+
+  test('is the newest commit of the file where no version made it, with its author and the time it was committed', () => {
+    expect(BoardDocumentVersions.applierOf([OLDER_COMMIT], [version], authorshipOfCommit)).toEqual({
+      verdict: 'read',
+      applier: {
+        by: 'commit', commit: OLDER_COMMIT, author: { name: 'Alex Example', email: 'alex@example.com' }, at: '2026-11-30T09:15:00+01:00'
+      }
+    });
+    expect(askedOf).toEqual([OLDER_COMMIT]);
+  });
+
+  test('of a commit whose author git cannot tell is unreadable, never a commit with no author', () => {
+    const problem = { code: 'git-not-started', gitArguments: ['log'] } as const;
+    expect(BoardDocumentVersions.applierOf([OLDER_COMMIT], [version], () => ({ verdict: 'unreadable', problem }))).toEqual({ verdict: 'unreadable', problem });
   });
 
   test('is no one for a file the main line never held', () => {
-    expect(BoardDocumentVersions.applierOf([], [version])).toEqual({ by: 'none' });
+    expect(BoardDocumentVersions.applierOf([], [version], authorshipOfCommit)).toEqual({ verdict: 'read', applier: { by: 'none' } });
   });
 });
 

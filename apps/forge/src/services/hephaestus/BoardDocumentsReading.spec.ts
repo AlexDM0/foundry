@@ -1,7 +1,8 @@
 /**
  * The board's documents as a client is shown them: each agent reads its copy, else forge's default, in run order, the other route last;
  * the draft side reads the draft's text; a copy only in the draft learns the default changed; a hook with no instructions has no version;
- * an unreadable main line names the path; versions name a removal and who applied each. Git and the install answer fixed readings.
+ * an unreadable main line names the path; versions name a removal and who applied each, a commit no version made by its author and time,
+ * and a commit git cannot tell the author of reads as an unreadable main line. Git and the install answer fixed readings.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -22,6 +23,14 @@ const HOOK_INSTRUCTIONS = '# Example check\n';
 const UPDATE_COMMIT = '2'.repeat(40);
 const PULLED_COMMIT = '1'.repeat(40);
 const REMOVAL_COMMIT = '3'.repeat(40);
+const COMMITTED_AT = '2026-11-30T09:15:00+01:00';
+const EXAMPLE_AUTHOR = { name: 'Alex Example', email: 'alex@example.com' };
+
+function appliedByCommit(commit: string): { by: 'commit'; commit: string; author: typeof EXAMPLE_AUTHOR; at: string } {
+  return {
+    by: 'commit', commit, author: EXAMPLE_AUTHOR, at: COMMITTED_AT
+  };
+}
 
 const EXAMPLE_CHECK: AgentHook = { ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Example check'), hookId: 'hook-1', context: [{ kind: 'constitution' }] };
 
@@ -42,6 +51,7 @@ interface ExampleMainLine {
   commits?:        Readonly<Record<string, readonly string[]>>;
   atCommit?:       Readonly<Record<string, Readonly<Record<string, string>>>>;
   unreadable?:     string;
+  authorUnknown?:  string;
   defaults?:       Partial<Readonly<Record<CopyableAgentStep, string>>>;
   missingDefault?: CopyableAgentStep;
 }
@@ -53,8 +63,11 @@ function readsOf(mainLine: ExampleMainLine): BoardDocumentReads {
     commitsOf:          (path): BoardDocumentVersionsReading => (unreadable(path)
       ? { verdict: 'unreadable', problem: { code: 'git-not-started', gitArguments: ['rev-list'] } }
       : { verdict: 'read', commits: mainLine.commits?.[path] ?? [] }),
-    documentAt: (commit, path) => readingOf(mainLine.atCommit?.[commit]?.[path]),
-    defaultOf:  (agentStep) => {
+    documentAt:   (commit, path) => readingOf(mainLine.atCommit?.[commit]?.[path]),
+    authorshipOf: (commit) => (commit === mainLine.authorUnknown
+      ? { verdict: 'unreadable', problem: { code: 'git-not-started', gitArguments: ['log'] } }
+      : { verdict: 'read', authorship: { authorName: EXAMPLE_AUTHOR.name, authorEmail: EXAMPLE_AUTHOR.email, committedAt: COMMITTED_AT } }),
+    defaultOf: (agentStep) => {
       const path = `.forge/agents/${agentStep}.md`;
       if (agentStep === mainLine.missingDefault) return { verdict: 'instructions-missing', path };
       const markdown = mainLine.defaults?.[agentStep] ?? (agentStep === 'plan' ? PLANNER_DEFAULT : BUILDER_DEFAULT);
@@ -129,9 +142,9 @@ describe('the board\'s documents', () => {
     expect(documents.stepInstructions.find(({ agentStep }) => agentStep === 'builder')?.forgeDefault).toEqual({ path: '.forge/agents/builder.md', text: null });
   });
 
-  test('name the commit as the applier of a copy no version made, as a pull brings one', () => {
+  test('name the commit, its author and its time as the applier of a copy no version made, as a pull brings one', () => {
     const reviewer = documentsOf({}).stepInstructions.find(({ agentStep }) => agentStep === 'reviewer');
-    expect(reviewer?.copy.onMainLine?.applier).toEqual({ by: 'commit', commit: PULLED_COMMIT });
+    expect(reviewer?.copy.onMainLine?.applier).toEqual(appliedByCommit(PULLED_COMMIT));
     expect(reviewer?.origin).toEqual({ from: 'main-line', text: { markdown: BUILDER_DEFAULT, contentHash: InstructionFiles.contentHashOf(BUILDER_DEFAULT) } });
   });
 
@@ -171,6 +184,13 @@ describe('the board\'s documents', () => {
     expect(reading).toEqual({ verdict: 'main-line-unreadable', path: 'forge/agents/builder.md' });
   });
 
+  test('name the path of a document whose newest commit git cannot tell the author of, never leaving the author out', () => {
+    const reading = BoardDocumentsReading.boardDocumentsOf({
+      appliedVersion: APPLIED, versions: [APPLIED], draft: null, reads: readsOf({ ...MAIN_LINE, authorUnknown: PULLED_COMMIT }),
+    });
+    expect(reading).toEqual({ verdict: 'main-line-unreadable', path: 'forge/agents/reviewer.md' });
+  });
+
   test('hold no Board artifacts of a definition the board does not hold', () => {
     const documents = documentsOf({ appliedVersion: null, versions: [] });
     expect([documents.applied, documents.draft]).toEqual([null, null]);
@@ -190,7 +210,7 @@ describe('a board document\'s versions', () => {
       verdict:  'read',
       path:     'forge/agents/builder.md',
       versions: [
-        { commit: REMOVAL_COMMIT, contentHash: null, applier: { by: 'commit', commit: REMOVAL_COMMIT } },
+        { commit: REMOVAL_COMMIT, contentHash: null, applier: appliedByCommit(REMOVAL_COMMIT) },
         {
           commit:      UPDATE_COMMIT,
           contentHash: InstructionFiles.contentHashOf(BUILDER_DEFAULT),
@@ -198,7 +218,7 @@ describe('a board document\'s versions', () => {
             by: 'version', versionNumber: 2, appliedBy: 'USER', appliedAt: APPLIED.appliedAt, commit: UPDATE_COMMIT
           }
         },
-        { commit: PULLED_COMMIT, contentHash: InstructionFiles.contentHashOf(BUILDER_DEFAULT_AFTER_AN_UPDATE), applier: { by: 'commit', commit: PULLED_COMMIT } },
+        { commit: PULLED_COMMIT, contentHash: InstructionFiles.contentHashOf(BUILDER_DEFAULT_AFTER_AN_UPDATE), applier: appliedByCommit(PULLED_COMMIT) },
       ],
     });
   });
