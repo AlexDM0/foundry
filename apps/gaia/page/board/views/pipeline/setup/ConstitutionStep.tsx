@@ -1,120 +1,52 @@
 /**
- * The constitution step: the free markdown document in Edit or a sandboxed Preview beside the pipeline agent's panel. Editing an applied pipeline's
- * constitution it leads only back to the flow.
+ * The constitution step: its question over the editor of the draft's `forge/constitution.md`, with no sources and no readers, beside the
+ * pipeline agent's panel. The board's shell hands the editor in, since the editor is the documents view's; the setup's frame takes the
+ * step's place once it routes the five steps.
  */
-import { useId, useState }                 from 'react';
+import type { ReactNode }                  from 'react';
 import type { BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import {
   ActionBar,
   Button,
-  PageHead,
-  Row,
-  SegmentedControl,
-  Tag,
   Text,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { TranscriptFollower }                   from '../../../@types/BoardServices.ts';
-import { SandboxedHtmlFrame }                        from '../../../sandboxed-html/SandboxedHtmlFrame.tsx';
-import { type BoardClock, useTickingNow }            from '../../../shared/BoardClock.ts';
-import { CommandButton }                             from '../../../shared/commands/CommandButton.tsx';
-import { useBoardHrefOf, useBoardNavigation }        from '../../../shared/routing/BoardRouteLinks.ts';
-import { TimeUtil }                                  from '../../../utils/TimeUtil.ts';
-import { PipelinePage }                              from '../PipelinePage.tsx';
-import { PipelinePanel }                             from '../PipelinePanel.tsx';
-import { PipelineViewModel, type PipelineViewFacts } from '../PipelineViewModel.ts';
-import { AgentMeter }                                from '../agent-panel/AgentMeter.tsx';
-import { AgentSessionModel }                         from '../agent-panel/AgentSessionModel.ts';
-import { PipelineAgentPanel }                        from '../agent-panel/PipelineAgentPanel.tsx';
-import { BillingStepModel }                          from './BillingStepModel.ts';
-import { ConstitutionEditor }                        from './ConstitutionEditor.tsx';
-import { ConstitutionStepModel }                     from './ConstitutionStepModel.ts';
-import { SourceChoices }                             from './SourceChoices.tsx';
-
-type ConstitutionView = 'edit' | 'preview';
-
-const VIEW_OPTIONS = [{ value: 'edit', label: 'Edit' }, { value: 'preview', label: 'Preview' }] as const;
+import type { TranscriptFollower }                      from '../../../@types/BoardServices.ts';
+import { type BoardClock, useTickingNow }               from '../../../shared/BoardClock.ts';
+import { CommandButton }                                from '../../../shared/commands/CommandButton.tsx';
+import { useBoardHrefOf, useBoardNavigation }           from '../../../shared/routing/BoardRouteLinks.ts';
+import { TimeUtil }                                     from '../../../utils/TimeUtil.ts';
+import { PipelinePage }                                 from '../PipelinePage.tsx';
+import { PipelinePanel }                                from '../PipelinePanel.tsx';
+import { PipelineViewModel, type PipelineViewFacts }    from '../PipelineViewModel.ts';
+import { AgentMeter }                                   from '../agent-panel/AgentMeter.tsx';
+import { AgentSessionModel }                            from '../agent-panel/AgentSessionModel.ts';
+import { PipelineAgentPanel }                           from '../agent-panel/PipelineAgentPanel.tsx';
+import { BillingStepModel }                             from './BillingStepModel.ts';
+import { CONSTITUTION_QUESTION, ConstitutionStepModel } from './ConstitutionStepModel.ts';
 
 export interface ConstitutionStepProps {
   readonly facts:            PipelineViewFacts;
   readonly setup:            BoardPipelineSetupDocument;
   readonly followTranscript: TranscriptFollower;
   readonly clock:            BoardClock;
-}
-
-/** Who reads the constitution, as pills, and who gets the conflicts and red gates. */
-function ReadBy({ setup }: { readonly setup: BoardPipelineSetupDocument }) {
-  return (
-    <section className="board-pipeline-constitution-readers" aria-label="Read by">
-      <Text typeRole="small" subtle element="h4">Read by</Text>
-      <ul className="board-pipeline-constitution-reader-list">
-        {ConstitutionStepModel.readerLabelsOf(setup.readByRoles).map((label) => (
-          <li key={label} className="board-pipeline-constitution-reader">{label}</li>
-        ))}
-      </ul>
-      <Text typeRole="tab" muted element="p">Conflicts and red gates go to the last of them that worked on the code, so no other agent reads it.</Text>
-    </section>
-  );
+  /** The editor of the setup's constitution, which the board's shell hands in; none draws only the question. */
+  readonly editor?:          ReactNode;
 }
 
 export function ConstitutionStep({
-  facts, setup, followTranscript, clock
+  facts, setup, followTranscript, clock, editor = null
 }: ConstitutionStepProps) {
   const hrefOf = useBoardHrefOf();
   const navigateTo = useBoardNavigation();
-  const viewLabelId = useId();
-  const [view, setView] = useState<ConstitutionView>('edit');
   const { record } = setup;
-  const mode = ConstitutionStepModel.stepModeOf(record.mode);
   const agentState = ConstitutionStepModel.agentStateOf(setup, AgentSessionModel.setupSessionStateOf(setup, facts.jobs));
   const now = useTickingNow(clock, false);
-  const outlineText = ConstitutionStepModel.outlineTextOf(setup.constitutionOutline);
   const main = (
-    <>
-      <Row between gap="sixteen">
-        <View gap="two">
-          <span className="board-pipeline-constitution-status" data-state={agentState}>
-            <span className="board-pipeline-constitution-status-dot" data-state={agentState} aria-hidden="true" />
-            {ConstitutionStepModel.statusLineOf(agentState)}
-          </span>
-          <PageHead
-            titleElement="h2"
-            title="The constitution"
-            lead={(
-              <>
-                What every builder and reviewer reads first, before its own brief. Edit it here or ask the agent; Apply commits it to main as
-                {' '}
-                <code>forge/constitution.md</code>
-                .
-              </>
-            )}
-          />
-        </View>
-        <span id={viewLabelId} className="board-visually-hidden">Show the constitution as</span>
-        <span className="board-pipeline-constitution-view-switch">
-          <SegmentedControl labelledBy={viewLabelId} options={VIEW_OPTIONS} selected={view} onSelect={setView} size="standard" />
-        </span>
-      </Row>
-      <article className="board-pipeline-constitution-article" data-view={view} aria-label="Constitution">
-        <div className="board-pipeline-constitution-article-head">
-          <Text typeRole="small" mono muted>forge/constitution.md</Text>
-          <Text typeRole="small" subtle>The pill beside a rule names its source</Text>
-        </div>
-        {view === 'edit'
-          ? (
-            <ConstitutionEditor
-              key={record.setupId}
-              setupId={record.setupId}
-              version={ConstitutionStepModel.versionOf(record.constitution)}
-              annotations={setup.annotations}
-              drafting={agentState === 'drafting'}
-            />
-          )
-          : setup.constitutionHtml === null
-            ? <Text element="p" muted>The agent has not drafted the constitution yet.</Text>
-            : <SandboxedHtmlFrame title="Constitution preview" html={setup.constitutionHtml} placement="constitution" />}
-      </article>
-    </>
+    <View gap="sixteen">
+      <Text typeRole="page" element="h2">{CONSTITUTION_QUESTION}</Text>
+      {editor}
+    </View>
   );
   const panel = (
     <PipelinePanel
@@ -128,14 +60,8 @@ export function ConstitutionStep({
         step="constitution"
         followTranscript={followTranscript}
         todayCalendarDate={TimeUtil.calendarDateOf(now.getTime())}
-        composerPlaceholder="For example: small commits, one subject line each"
+        composerPlaceholder="Message, or select text to comment"
         jobs={facts.jobs}
-        beforeChat={(
-          <>
-            <ReadBy setup={setup} />
-            <SourceChoices setup={setup} />
-          </>
-        )}
         showsAgentStrip
       />
     </PipelinePanel>
@@ -143,32 +69,20 @@ export function ConstitutionStep({
   const footer = (
     <ActionBar
       label="Constitution actions"
-      start={(
+      start={<Text muted>Draft saved</Text>}
+      end={(
         <>
-          <Tag text="Draft" tone="neutral" />
-          {outlineText === null ? null : <Text bold>{outlineText}</Text>}
-          <Text muted>{ConstitutionStepModel.footerNoteOf(mode)}</Text>
+          <Button label="Back" href={hrefOf(PipelineViewModel.setupStepRouteOf('research'))} />
+          <CommandButton
+            label="Continue to pipeline"
+            command={ConstitutionStepModel.continueCommandOf(setup)}
+            primary
+            attention={ConstitutionStepModel.continueHasAttention(setup)}
+            onApplied={() => navigateTo(PipelineViewModel.setupStepRouteOf('pipeline'))}
+          />
         </>
       )}
-      end={mode === 'setup'
-        ? (
-          <>
-            <Button label="Back to research" href={hrefOf(PipelineViewModel.setupStepRouteOf('research'))} />
-            <CommandButton
-              label="Continue to pipeline design"
-              command={ConstitutionStepModel.continueCommandOf(setup)}
-              primary
-              attention={ConstitutionStepModel.continueHasAttention(setup)}
-              onApplied={() => navigateTo(PipelineViewModel.setupStepRouteOf('pipeline'))}
-            />
-          </>
-        )
-        : <Button label="Back to the flow" href={hrefOf({ tab: 'pipeline', item: null })} />}
     />
   );
-  return (
-    <div className="board-pipeline-constitution" data-mode={mode} data-state={agentState}>
-      <PipelinePage main={main} panel={panel} footer={footer} />
-    </div>
-  );
+  return <PipelinePage main={main} panel={panel} footer={footer} />;
 }

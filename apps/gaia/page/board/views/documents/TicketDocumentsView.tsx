@@ -554,7 +554,7 @@ function ArtifactOfTicket({
 }
 
 export function TicketDocumentsView({ board, route, services }: BoardTabViewProps) {
-  if (BoardDocumentRoute.editorTargetOf(route) !== null) return <BoardDocumentView board={board} route={route} />;
+  if (BoardDocumentRoute.editorTargetOf(route) !== null) return <BoardDocumentView board={board} route={route} followTranscript={services.followTranscript} />;
   const target = BoardRouter.documentOfRoute(route);
   if (target === null) return <EmptyState text="No ticket file is at this address." />;
   return (

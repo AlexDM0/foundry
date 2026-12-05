@@ -23,8 +23,9 @@ import { BoardDocumentRoute, type BoardDocumentRouteTarget } from '../../shared/
 import { fakeBoardArtifactsClient }                          from '../../testing/BoardArtifactsFixture.ts';
 import { clickSettled, fakeControls, SENT_COMMAND_VERSION }  from '../../testing/FakeControls.ts';
 import { onAddressedBoard }                                  from '../../testing/OnBoard.ts';
-import { pipelineBoardStateOf }                              from '../../testing/PipelineFixture.ts';
+import { pipelineBoardStateOf, pipelineDraftReadingOf }      from '../../testing/PipelineFixture.ts';
 import { BoardDocumentReaderContext, BoardDocumentView }     from './BoardDocumentView.tsx';
+import { DocumentDraftReaderContext }                        from './DocumentAgentPanel.tsx';
 
 afterEach(() => {
   cleanup();
@@ -54,8 +55,9 @@ async function readsSettled(): Promise<void> {
 async function renderAt(route: BoardRoute) {
   const controls = fakeControls();
   const client = fakeBoardArtifactsClient();
-  const view = onAddressedBoard(route, (shown) => createElement(BoardDocumentView, { board: BOARD, route: shown }));
-  controls.render(createElement(BoardDocumentReaderContext, { value: () => client }, view));
+  const view = onAddressedBoard(route, (shown) => createElement(BoardDocumentView, { board: BOARD, route: shown, followTranscript: () => ({ close: () => undefined }) }));
+  const draftReader = () => ({ readDraft: () => Promise.resolve({ verdict: 'read' as const, reading: pipelineDraftReadingOf(BOARD) }) });
+  controls.render(createElement(BoardDocumentReaderContext, { value: () => client }, createElement(DocumentDraftReaderContext, { value: draftReader }, view)));
   await readsSettled();
   return controls;
 }

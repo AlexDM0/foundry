@@ -536,64 +536,6 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
 
 .board-pipeline-agent-question { display: flex; flex-direction: column; gap: 6px; }
 
-/* The constitution step (A3bConstitution), as FlowConstitution draws it: the status line over the title row with Edit or Preview, the
-   document in a card on the surface with the board's strong line and its 40 px head; in the panel, who reads it as quiet pills and the
-   sources as outlined checkbox rows. The editor is the board's Markdown editor (markdown-editor.css). */
-.board-pipeline-constitution { display: flex; flex-direction: column; min-width: 0; }
-
-/* Edit or Preview sits at the foot of the title row, level with the lead, at its own height. */
-.board-pipeline-constitution-view-switch { display: flex; flex: none; align-self: flex-end; padding-bottom: 2px; }
-
-.board-pipeline-constitution-status {
-  display: inline-flex; align-items: center; gap: var(--sp-2); padding-bottom: 4px; font-size: var(--fs-tab); color: var(--ink-muted);
-}
-
-.board-pipeline-constitution-status-dot { flex: none; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--line-strong); }
-
-.board-pipeline-constitution-status-dot[data-state="drafting"] { background: var(--signal); }
-
-.board-pipeline-constitution-status-dot[data-state="ready"] { background: var(--tone-success); }
-
-.board-pipeline-constitution-status-dot[data-state="not-launched"] { background: var(--err-ink); }
-
-.board-pipeline-constitution-article {
-  display: flex; flex: 1 1 auto; flex-direction: column; min-height: 420px; overflow: hidden;
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-3);
-}
-
-.board-pipeline-constitution-article-head {
-  display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 22px;
-  border-bottom: 1px solid var(--line);
-}
-
-.board-pipeline-constitution-article[data-view="preview"] { overflow: auto; }
-
-.board-pipeline-constitution-article[data-view="preview"] > :not(.board-pipeline-constitution-article-head) { margin: 18px 22px; }
-
-.board-pipeline-constitution-readers,
-.board-pipeline-constitution-sources { display: flex; flex-direction: column; gap: 6px; }
-
-.board-pipeline-constitution-reader-list,
-.board-pipeline-constitution-source-list { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-constitution-reader-list { flex-wrap: wrap; }
-
-.board-pipeline-constitution-source-list { flex-direction: column; gap: 6px; }
-
-.board-pipeline-constitution-reader {
-  display: inline-flex; align-items: center; height: 20px; box-sizing: border-box; padding: 0 8px;
-  font-size: var(--fs-pill); font-weight: 500; color: var(--ink); background: var(--wash); border-radius: var(--r-pill);
-}
-
-.board-pipeline-constitution-source-note { flex: none; margin-left: auto; font-size: var(--fs-small); color: var(--ink-4); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .board-pipeline-constitution-status-dot[data-state="drafting"] { animation: board-pulse var(--pulse-status) ease-in-out infinite; }
-
-  .board-pipeline-constitution-article { animation: board-rise var(--motion-rise) var(--ease-out) both; }
-
-}
-
 /* The step and gate dialogs, as the Flow*Editor boards draw them: the model select beside the effort choices (each a bordered 36px
  * button, the chosen one in the orange tint; 32px in the re-review), the brief as one ruled box of 40px rows, the gate form's fields and
  * phases, and the gate's profile box on the page ground; the foot puts the dialog's own actions on the start side, Cancel and Save on

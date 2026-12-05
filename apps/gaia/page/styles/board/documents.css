@@ -513,6 +513,38 @@ button.board-document-anchor:hover { background: var(--wash); }
 
 .board-document-agent-aside-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 
+/* The pipeline agent beside a board document: its state after its name, the conversation with each comment as an anchor in its state's
+   look (answering solid, waiting dashed, applied muted), and an edit as struck lines on the failure tint over new ones on the success tint. */
+.board-document-agent-state { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-muted); }
+
+.board-document-agent-state[data-look="failed"] { color: var(--err-ink); }
+
+.board-document-agent-conversation { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
+
+.board-document-agent-messages { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.board-document-agent-message { padding: 8px 10px; border-radius: var(--r-2); background: var(--wash); }
+
+.board-document-agent-message[data-user] { background: var(--surface); border: 1px solid var(--line); }
+
+.board-document-agent-comment {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--ink-muted); border-radius: var(--r-2);
+}
+
+.board-document-agent-comment[data-state="waiting"] { border-style: dashed; }
+
+.board-document-agent-comment[data-state="applied"] { color: var(--ink-muted); border-color: var(--line); }
+
+.board-document-agent-edit { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-2); }
+
+.board-document-agent-edit-lines { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+
+.board-document-agent-edit-line { padding: 2px 8px; font: 12.5px/19px var(--font-mono); color: var(--ink); }
+
+.board-document-agent-edit-line[data-sign="added"] { background: var(--pass-tint); }
+
+.board-document-agent-edit-line[data-sign="removed"] { background: var(--err-tint); }
+
 .board-document-foot {
   display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--surface); border-top: 1px solid var(--line);
 }
