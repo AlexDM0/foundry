@@ -89,3 +89,7 @@ as written there ("Lines 5.G hands. To 5.B"); this file adds what the build of 5
     5.I lands. Where 5.B wires the launch, keep the head first: the hold that abandons queues the head for
     `TicketCommitRefs.keepRecordedCommits` (5.H's, on the run's branch), or the effects keep it before the reset; or
     leave the step unlaunched until 5.I.
+14. **The V20 sentence of `.claude/rules/forge.md`** (review 5.G-C6). The bullet on the board's documents says Customs V20
+    refuses "a folder tracker's Airlock work that does: a resolution, a red gate's fix and a conflict re-reviewer's
+    fix". A folder tracker's bring-up is now judged too (`BRING_UP_CHECKS.inProjectScope`, the Airlock agent's scope
+    checks over its commits since the job's start). Add "and a bring-up's merge and fixes" to that list.

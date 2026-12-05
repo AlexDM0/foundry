@@ -25,3 +25,15 @@ entry and why, and proposes the owner of the file's next change.
    with the file's next change. Proposed owner: 5.I.
 7. `src/services/hephaestus/BuildJobSessions.ts`: `callBudgetOf` gives a bring-up the builder's budget whatever its
    role, which `BringUpToDateMessage.md`'s `{{callBudget}}` names. Proposed owner: 5.I.
+8. `src/services/hephaestus/AirlockAgentHistory.ts` (review 5.G-C4): `homeWorkerScopeOf` takes the role of
+   `JobResumption.lastWorkerOf`, which now counts a `merge-agent` whose slot was given up keeping the branch, a conflict
+   re-reviewer included. Once 5.I writes `CODE_ASKED_AGAIN_CAUSE`, the next Airlock of such a ticket would launch its
+   resolving agent in the role `conflict-re-reviewer`. Give the home scope the role of the worker that agent stood in
+   for, or `reviewer` (`builder` with no review step) where the agent was a conflict re-reviewer. Proposed owner: 5.I.
+9. `src/domain/tracker-model/JobControls.ts` (review 5.G-C5): `requestJobStop` ends a job in a state with no session
+   (`interrupted`, `launching`, `preparing`, `awaiting-answer`) at once, `stopped` with `STOPPED_BY_USER_CAUSE`. For a
+   `bring-up` that waits on a red handoff, User's stop then ends it `stopped`, not `bring-up-abandoned`
+   (`stopped-by-user`): its branch is never reset (`BringUps.abandonedBringUpsAwaitingResetOf`) and the standing reads
+   it as stalled, against reading "User's stop and a session past its budget" (`run-readings.md`, 5.G). End a
+   sessionless bring-up `bring-up-abandoned` with cause `stopped-by-user`, and decide whether its ticket is held, where
+   the stop of a bring-up is wired. Proposed owner: 5.B.
