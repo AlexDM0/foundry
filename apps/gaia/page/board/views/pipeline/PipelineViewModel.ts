@@ -2,21 +2,15 @@
  * The Pipeline view's model, pure: which screen the facts and the route pick, the setup steps in order with their words, and each step's
  * route (`pipeline/setup/<step>`). The facts decide first: an open setup shows the step its record shows, whatever the route names.
  */
-import { PAGE_CONTRACT_VERSIONS }                                                                   from '../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument }                                                                from '../../../@types/board/BoardCommandDocument.ts';
-import type { BoardDocument }                                                                       from '../../../@types/board/BoardDocument.ts';
-import type { BoardAppliedPipelineDocument, BoardPipelineFlowDocument, BoardPipelineSetupDocument } from '../../../@types/board/BoardPipelineDocuments.ts';
-import type {
-  BoardAgentProgramRefusalCause,
-  BoardFlowStage,
-  BoardSetupMode,
-  BoardSetupStep
-} from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardRoute }          from '../../../shared/BoardRouter.ts';
-import { SETUP_STEPS }              from '../../../shared/constants/SetupSteps.ts';
-import { AgentChoiceModel }         from './agent/AgentChoiceModel.ts';
-import { MinimalPipelineNoteModel } from './live/MinimalPipelineNoteModel.ts';
-import { ViewModeModel }            from './view/ViewModeModel.ts';
+import { PAGE_CONTRACT_VERSIONS }                             from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }                          from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardDocument }                                 from '../../../@types/board/BoardDocument.ts';
+import type { BoardPipelineSetupDocument }                    from '../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardAgentProgramRefusalCause, BoardSetupStep } from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardRoute }                                    from '../../../shared/BoardRouter.ts';
+import { SETUP_STEPS }                                        from '../../../shared/constants/SetupSteps.ts';
+import { AgentChoiceModel }                                   from './agent/AgentChoiceModel.ts';
+import { ViewModeModel }                                      from './view/ViewModeModel.ts';
 
 /** The setup steps in their order. */
 export const PIPELINE_SETUP_STEPS = SETUP_STEPS;
@@ -41,8 +35,6 @@ export const SETUP_STEP_SUMMARIES: Readonly<Record<BoardSetupStep, string>> = {
 
 const SETUP_ITEM_PREFIX = 'setup/';
 
-const CONSTITUTION_EDIT_ITEM = 'edit/constitution';
-
 /** Edit mode: the draft, or a copy of the applied version until the first change opens one. */
 const EDIT_ITEM = 'edit';
 
@@ -58,12 +50,6 @@ const SETUP_LANDING_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: n
 
 /** The facts the Pipeline view reads; its screens read the pipeline's, the jobs, the tickets in flight, the board's limit and its stamp slices. */
 export type PipelineViewFacts = Pick<BoardDocument, 'project' | 'jobs' | 'endedJobs' | 'pipeline' | 'page' | 'concurrency' | 'limits' | 'agent'>;
-
-/** The Focus layout's title row: the page title and the sentence under it. */
-export interface FlowPageWords {
-  readonly title: string;
-  readonly lead:  string;
-}
 
 export type UnreadablePipeline =
   | { readonly readingVerdict: 'older' }
@@ -81,19 +67,11 @@ export type PipelineScreen =
   | { readonly screen: 'setup-landing'; readonly unreadable: UnreadablePipeline | null }
   /** The step an open setup's record shows, in the setup's frame. */
   | { readonly screen: 'setup-step'; readonly step: BoardSetupStep }
-  | { readonly screen: 'constitution-edit' }
   | { readonly screen: 'forge-settings' }
   /** View mode: the applied version of the pipeline record, or the earlier version the route names. */
   | { readonly screen: 'view'; readonly earlierVersionNumber: number | null }
   /** Edit mode over the applied version of the pipeline record. */
-  | { readonly screen: 'edit' }
-  | { readonly screen: 'flow'; readonly stage: 'live' | 'editing' };
-
-function unreadablePipelineOf(applied: BoardAppliedPipelineDocument): UnreadablePipeline | null {
-  if (applied.readingVerdict === 'older') return { readingVerdict: 'older' };
-  if (applied.readingVerdict === 'malformed') return { readingVerdict: 'malformed', reason: applied.reason };
-  return null;
-}
+  | { readonly screen: 'edit' };
 
 function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): PipelineScreen {
   const record = facts.pipeline.setup?.record ?? null;
@@ -101,7 +79,6 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   // The record's shown step moves only by forge, so every client, and a reload, comes back to the step left.
   if (record !== null && record.mode === 'setup') return { screen: 'setup-step', step: record.shownStep };
   if (item === FORGE_SETTINGS_ITEM) return { screen: 'forge-settings' };
-  if (record !== null) return item === CONSTITUTION_EDIT_ITEM ? { screen: 'constitution-edit' } : { screen: 'flow', stage: 'editing' };
   const { appliedVersion, draft } = facts.pipeline.record;
   // A setup's draft is applied only by its Apply, so edit mode does not open over it.
   const draftIsASetups = draft.readingVerdict === 'readable' && draft.draft.purpose === 'setup';
@@ -109,10 +86,8 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   const editIsRouted = item === EDIT_ITEM || item?.startsWith(`${EDIT_ITEM}/`) === true;
   if (appliedVersion.readingVerdict === 'readable' && editIsRouted && !draftIsASetups) return { screen: 'edit' };
   if (appliedVersion.readingVerdict === 'readable') return { screen: 'view', earlierVersionNumber: ViewModeModel.earlierVersionNumberOf(item) };
-  if (appliedVersion.readingVerdict === 'absent' && facts.pipeline.applied.readingVerdict === 'readable') return { screen: 'flow', stage: 'live' };
-  // An applied version that cannot be read is set up again, as an unreadable pipeline file is.
-  const unreadable = appliedVersion.readingVerdict === 'absent' ? unreadablePipelineOf(facts.pipeline.applied) : appliedVersion;
-  return { screen: 'setup-landing', unreadable };
+  // With no applied version the setup starts over; one that cannot be read is set up again.
+  return { screen: 'setup-landing', unreadable: appliedVersion.readingVerdict === 'absent' ? null : appliedVersion };
 }
 
 function setupStepRouteOf(step: BoardSetupStep): BoardRoute {
@@ -142,9 +117,9 @@ function agentChoiceRouteOf(facts: Pick<BoardDocument, 'pipeline'>): BoardRoute 
   return FORGE_SETTINGS_ROUTE;
 }
 
-/** The board is in setup while its pipeline is anything but readable; its view is then the onboarding alone. */
+/** The board is in setup while its applied version is anything but readable; its view is then the onboarding alone. */
 function isInSetup(facts: Pick<BoardDocument, 'pipeline'>): boolean {
-  return facts.pipeline.applied.readingVerdict !== 'readable';
+  return facts.pipeline.record.appliedVersion.readingVerdict !== 'readable';
 }
 
 /** The refusal cause of a job not launched only because no agent is chosen yet, which the setup chooses behind Billing. */
@@ -170,58 +145,19 @@ function notLaunchedFixOf(facts: Pick<BoardDocument, 'pipeline' | 'agent'>, caus
   return { label: `Choose the ${displayName} program…`, route, opening };
 }
 
-/** Where the constitution is edited: its setup step in a first setup, else `pipeline/edit/constitution` (an update, advise or a live board). */
-function constitutionRouteOf(mode: BoardSetupMode | null): BoardRoute {
-  if (mode === 'setup') return setupStepRouteOf('constitution');
-  return { tab: 'pipeline', item: CONSTITUTION_EDIT_ITEM };
-}
-
 function screenTitleOf(screen: PipelineScreen): string {
   switch (screen.screen) {
     case 'setup-landing':
       return 'Set up the pipeline';
     case 'setup-step':
       return SETUP_STEP_NAMES[screen.step];
-    case 'constitution-edit':
-      return 'Constitution';
     case 'forge-settings':
       return 'Forge settings';
     case 'view':
       return 'Pipeline';
     case 'edit':
       return 'Editing the pipeline';
-    case 'flow':
-      return screen.stage === 'live' ? 'Pipeline' : 'Editing the pipeline';
   }
-}
-
-/** "Version 2 is live." while an Apply stored a version; nothing before one did. */
-function liveVersionTextOf(appliedRevision: number | null): string {
-  return appliedRevision === null ? '' : `Version ${appliedRevision} is live. `;
-}
-
-/**
- * The title row of a stage that draws the flow, worded as its board: the proposal designs, the live flow shows the tickets on its steps,
- * and an edit updates, the smallest pipeline saying what it lacks.
- */
-function flowPageWordsOf(
-  stage: BoardFlowStage,
-  flow: Pick<BoardPipelineFlowDocument, 'nodes' | 'gateRows'> | null,
-  appliedRevision: number | null
-): FlowPageWords {
-  if (stage === 'proposal') {
-    return { title: 'Design your pipeline', lead: 'Every ticket goes through four phases. Open a phase to see who does what, and change it.' };
-  }
-  if (stage === 'live') {
-    return { title: 'Your pipeline', lead: `${liveVersionTextOf(appliedRevision)}Each step shows the tickets at it now. Click a ticket to open it.` };
-  }
-  if (flow !== null && MinimalPipelineNoteModel.noteIsShownFor(flow)) {
-    const gateCount = flow.gateRows.build.length + flow.gateRows.review.length + flow.gateRows.merge.length;
-    const lacks = gateCount === 0 ? 'no gates and no review' : 'no review';
-    return { title: 'Update your pipeline', lead: `A minimal pipeline: ${lacks}. Each phase shows where a step can go.` };
-  }
-  const runsOn = appliedRevision === null ? 'the applied pipeline' : `version ${appliedRevision}`;
-  return { title: 'Update your pipeline', lead: `Changes show on the steps and gates. The board runs on ${runsOn} until you apply.` };
 }
 
 /** The landing's banner for a pipeline that cannot be read: its reason, and that setting up replaces it. */
@@ -230,10 +166,9 @@ function unreadableTextOf(unreadable: UnreadablePipeline): string {
   return `The pipeline cannot be read: ${reason}. A new setup replaces it when it is applied.`;
 }
 
-/** View mode or the live flow under a `#pipeline/setup/<step>` route: the setup was applied, so the route goes back to `#pipeline`. */
+/** View mode under a `#pipeline/setup/<step>` route: the setup was applied, so the route goes back to `#pipeline`. */
 function setupRouteIsLeftOf(screen: PipelineScreen, route: BoardRoute): boolean {
-  const showsTheAppliedPipeline = screen.screen === 'view' || (screen.screen === 'flow' && screen.stage === 'live');
-  return showsTheAppliedPipeline && route.item?.startsWith(SETUP_ITEM_PREFIX) === true;
+  return screen.screen === 'view' && route.item?.startsWith(SETUP_ITEM_PREFIX) === true;
 }
 
 const LIVE_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: null });
@@ -246,14 +181,12 @@ export const PipelineViewModel = Object.freeze({
   setupStepRouteOf,
   setupStepMoveCommandOf,
   setupApplyIsUnderWay,
-  constitutionRouteOf,
   agentChoiceRouteOf,
   notLaunchedFixOf,
   isInSetup,
   isNotLaunchedForWantOfAnAgent,
   forgeSettingsRoute: FORGE_SETTINGS_ROUTE,
   setupLandingRoute:  SETUP_LANDING_ROUTE,
-  flowPageWordsOf,
   screenTitleOf,
   unreadableTextOf,
 });

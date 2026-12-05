@@ -1,6 +1,7 @@
 /**
  * "More for this pipeline" in a happy-dom document: it reads the versions and lists every earlier one, newest first, each with when it was
- * applied, under "Earlier versions"; an item opens that version; with no earlier version it says so, and a read that fails says why.
+ * applied, under "Earlier versions"; an item opens that version; with no earlier version it says so, and a read that fails says why. Its
+ * last item opens the forge's settings.
  */
 import {
   act,
@@ -49,6 +50,14 @@ describe('More for this pipeline', () => {
     expect(screen.getByRole('button', { name: 'More for this pipeline' }).getAttribute('aria-expanded')).toBe('true');
   });
 
+  test('its last item opens the forge\'s settings', async () => {
+    await renderViewMode(pipelineBoardStateOf('view-mode'));
+    const menu = await openMenu();
+    await clickSettled(within(menu).getByRole('button', { name: /^Forge settings/ }));
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/settings');
+    expect(screen.queryByRole('dialog', { name: 'More for this pipeline' })).toBeNull();
+  });
+
   test('an item opens that version', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'));
     const menu = await openMenu();
@@ -68,7 +77,7 @@ describe('More for this pipeline', () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'), null, onlyOne);
     const menu = await openMenu();
     expect(within(menu).getByText('No earlier version')).toBeDefined();
-    expect(within(menu).queryAllByRole('button')).toEqual([]);
+    expect(within(menu).queryAllByRole('button').map((item) => item.textContent)).toEqual(['Forge settingsThe agent, its program and its tools']);
   });
 
   test('Escape closes the menu and gives the focus back to its button', async () => {

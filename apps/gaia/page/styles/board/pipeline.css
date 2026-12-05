@@ -110,13 +110,11 @@
 
 @keyframes board-signal-ring { from { box-shadow: 0 0 0 0 var(--signal); } to { box-shadow: 0 0 0 6px var(--see-through); } }
 
-/* The pipeline view's screens: setup, the flow and its phases, the gates, the dialogs, Apply, editing and the live pipeline. */
+/* The pipeline view's screens: setup, view and edit mode, the gates, the dialogs and the forge's settings. */
 
 /* --------------------------------------------------------------- pipeline -- */
 /* The Pipeline view: the screen's title over the screen. */
 .board-pipeline { display: flex; flex-direction: column; gap: var(--sp-4); }
-
-.board-pipeline-title { margin: 0; font: 600 var(--fs-page)/1.2 var(--font-ui); color: var(--ink); }
 
 /* The setup pages. Billing's ways to bill are one column of cards, muted while no agent program is found. */
 .board-pipeline-billing { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 720px; }
@@ -174,9 +172,9 @@
 
 .board-pipeline-welcome-agent { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
 
-/* The Focus layout of every stage that draws the flow: the main column (the title row, the phase stepper, the open phase) beside the
-   stage's panel column, at least 388 px and widened from its left edge, over the stage's full-width footer. The column holds the panel slot, a wrapper of the board's own sized
-   to its contents; an empty slot takes no room. */
+/* The Focus layout of a setup step: the main column beside the step's panel column, at least 388 px and widened from its left edge,
+   over the step's full-width footer. The column holds the panel slot, a wrapper of the board's own sized to its contents; an empty slot
+   takes no room. */
 .board-pipeline-focus { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
 
 .board-pipeline-focus-body { display: flex; flex: 1 1 auto; align-items: stretch; gap: var(--sp-5); min-height: 0; }
@@ -240,143 +238,7 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
   flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
 }
 
-.board-pipeline-glyph:is([data-glyph="gates"], [data-glyph="check"]) { color: var(--tone-success); }
-
-.board-pipeline-glyph:is([data-glyph="agent"], [data-glyph="you"]) { color: var(--ink-muted); }
-
-.board-pipeline-glyph:is([data-glyph="plus"], [data-glyph="check"]) { width: 12px; height: 12px; stroke-width: 1.5; }
-
-/* The check is the design system's icon on its 16 grid, where 2 is the stroke 1.5 was on a 12 grid. */
-.board-pipeline-glyph[data-glyph="check"] { display: inline-block; --icon-stroke-width: 2; }
-
-.board-pipeline-glyph:is([data-glyph="chevron"], [data-glyph="arrow"]) { align-self: center; height: 12px; color: var(--ink-muted); }
-
-.board-pipeline-glyph[data-glyph="chevron"] { width: 18px; stroke-width: 1.5; }
-
-.board-pipeline-glyph[data-glyph="arrow"] { width: 22px; stroke-width: 1.4; }
-
-/* The phase stepper: four equal tabs with chevrons between them; the open phase takes the orange tint and edge. A phase dot is its
-   phase's colour, a ring when no step of the phase runs. */
-.board-pipeline-phase-stepper { display: flex; align-items: stretch; }
-
-.board-pipeline-phase-tab {
-  display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 58px;
-  box-sizing: border-box; margin: 0; padding: 6px 14px;
-  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3);
-  transition: var(--feedback-transition);
-}
-
-.board-pipeline-phase-tab:hover { box-shadow: 0 0 0 2px var(--shadow-card-lift); }
-
-.board-pipeline-phase-tab:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-
-.board-pipeline-phase-tab[aria-pressed="true"] { background: var(--link-tint); border-color: var(--accent-edge); }
-
-.board-pipeline-phase-tab-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-
-.board-pipeline-phase-tab-sub { padding-left: var(--sp-4); }
-
-.board-pipeline-phase-dot {
-  flex: none; width: 8px; height: 8px; box-sizing: border-box; border-radius: var(--r-pill); background: var(--signal);
-  transition: background-color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
-}
-
-.board-pipeline-phase-dot[data-phase="ticket"] { background: var(--phase-ticket-bar); }
-
-.board-pipeline-phase-dot[data-phase="review"] { background: var(--tone-info); }
-
-.board-pipeline-phase-dot[data-phase="merge"] { background: var(--tone-success); }
-
-.board-pipeline-phase-dot[data-ring] { background: var(--see-through); border: 1.5px solid var(--signal); }
-
-.board-pipeline-phase-dot[data-ring][data-phase="ticket"] { border-color: var(--phase-ticket-bar); }
-
-.board-pipeline-phase-dot[data-ring][data-phase="review"] { border-color: var(--tone-info); }
-
-.board-pipeline-phase-dot[data-ring][data-phase="merge"] { border-color: var(--tone-success); }
-
-/* The open phase: an 8 px section whose head says what the phase is for, with when it leaves beside its Next button, then its steps from
-   left to right, then its gates table or the Ticket phase's readiness lines, each ruled above. Merge's head ends in the passed "Done on
-   main" pill. */
-.board-pipeline-phase {
-  display: flex; flex-direction: column; min-width: 0;
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-3);
-}
-
-.board-pipeline-phase > .board-refusal { padding: 0 22px 10px; }
-
-/* The head's number and name stand left of when the phase leaves and its Next button; the purpose (and Merge's train lines) take the
-   whole width under them, so beside the agent's panel the purpose keeps one line. */
-.board-pipeline-phase-head {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: var(--sp-4); row-gap: 2px;
-  padding: var(--sp-4) 22px 14px;
-}
-
-.board-pipeline-phase-head-text { display: contents; }
-
-.board-pipeline-phase-head-text > * { grid-column: 1; min-width: 0; animation: board-rise var(--motion-rise) var(--ease-out) both; }
-
-/* The lead line shares its row with when the phase is left and the next phase, at its end; what follows the lead spans the head. */
-.board-pipeline-phase-head-text > :nth-child(n+4) { grid-column: 1 / -1; }
-
-.board-pipeline-phase-head-end { display: flex; grid-row: 3; grid-column: 2; align-items: center; gap: 12px; }
-
-.board-pipeline-phase-done {
-  display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2);
-  color: var(--pass-ink); font: 500 var(--fs-pill)/1 var(--font-ui); white-space: nowrap;
-  background: var(--pass-tint); border-radius: var(--r-pill);
-  animation: board-pop var(--motion-pop) var(--ease-out) both;
-}
-
-.board-pipeline-phase-steps {
-  display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 0; padding: var(--sp-4) 22px; border-top: 1px solid var(--line);
-}
-
-/* How a ticket is written: its title and lead over the two routes, ruled above, and the Ticket phase's steps right under it. */
-.board-pipeline-ticket-writing {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-4) 22px 4px;
-  border-top: 1px solid var(--line);
-}
-
-.board-pipeline-ticket-writing + .board-pipeline-phase-steps { border-top: 0; }
-
-/* A step card is the step ground, up to 212 px and down to 150 px, so four steps and their arrows share one row of a phase beside the
-   agent's panel; it takes the focus itself, and Human code review while on carries the orange tint of what waits on User. An add card is
-   300 px and dashed on the surface, its choices quiet buttons on the page ground. */
-.board-pipeline-step {
-  display: flex; flex: 1 1 150px; min-width: 0; max-width: 212px; border-radius: var(--r-2); outline: none;
-  animation: board-rise var(--motion-rise) var(--ease-out) both;
-}
-
-.board-pipeline-step:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-
-/* A step card's foot sits at its bottom: the model, effort and written document on one line, then the brief files. */
-.board-pipeline-step-foot { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 2px; }
-
-.board-pipeline-add-step { display: flex; flex: 0 0 300px; min-width: 0; animation: board-rise var(--motion-rise) var(--ease-out) both; }
-
-.board-pipeline-add-step-choice {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; box-sizing: border-box; padding: 7px 9px;
-  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
-  background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-2);
-  transition: filter var(--motion-fast) var(--ease-out);
-}
-
-.board-pipeline-add-step-choice:hover:not(:disabled) { filter: brightness(0.94); }
-
-.board-pipeline-add-step-choice:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-
-.board-pipeline-add-step-choice:disabled { color: var(--ink-disabled); cursor: default; }
-
-.board-pipeline-add-step-choice-name { display: flex; align-items: center; gap: 6px; }
-
-/* The Ticket phase's readiness: its title over its lines, 8 px apart and unruled, so the whole block shows under the steps. */
-.board-pipeline-readiness { display: flex; flex-direction: column; gap: var(--sp-2); padding: 14px 22px 18px; border-top: 1px solid var(--line); }
-
-.board-pipeline-readiness-lines { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-readiness-line { display: flex; align-items: center; gap: 10px; }
+.board-pipeline-glyph[data-glyph="chevron"] { align-self: center; width: 18px; height: 12px; color: var(--ink-muted); stroke-width: 1.5; }
 
 @media (max-width: 1100px) {
   body:has(:is(.board-pipeline-focus, .board-pipeline-view)) { height: auto; }
@@ -392,110 +254,10 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
   .board-pipeline-focus-resize-handle { display: none; }
 }
 
-/* An opened phase's step and add cards rise one --rise-step after another, as the Flow boards stagger them (an arrow sits between two
-   cards), and the Merge head's "Done on main" pill pops in. */
-.board-pipeline-phase-steps > :nth-child(n+3) { animation-delay: var(--rise-step); }
-
-.board-pipeline-phase-steps > :nth-child(n+5) { animation-delay: calc(var(--rise-step) * 2); }
-
-.board-pipeline-phase-steps > :nth-child(n+7) { animation-delay: calc(var(--rise-step) * 3); }
-
-.board-pipeline-phase-steps > :nth-child(n+9) { animation-delay: calc(var(--rise-step) * 4); }
-
-@media (prefers-reduced-motion: reduce) {
-  .board-pipeline-phase-head-text > *,
-.board-pipeline-phase-done,
-.board-pipeline-step,
-.board-pipeline-add-step { animation: none; }
-}
-
-/* A phase's gates table: its head (title, count, line, add buttons), then the rows on the board's grid of columns, which the column
-   heads share past the grip's 14 px; a live table's head names its tickets in place of the add buttons. A removed row stays drawn,
-   struck and faded; a selected row is the wash with the signal edge. The time chip is passed, failed or waiting. */
-.board-pipeline-gates { display: flex; flex-direction: column; min-width: 0; border-top: 1px solid var(--line); }
-
-.board-pipeline-gates-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 22px var(--sp-1);
-}
-
-.board-pipeline-gates[data-empty] .board-pipeline-gates-head { padding: 14px 22px; }
-
-.board-pipeline-gates-rows { display: flex; flex-direction: column; padding: 0 22px var(--sp-2); }
-
-.board-pipeline-gates-columns {
-  display: grid; grid-template-columns: 14px 176px minmax(0, 1fr) 110px 176px 110px 110px; gap: var(--sp-4); align-items: center;
-  height: 28px; color: var(--ink-4); font-size: var(--fs-small);
-}
-
-.board-pipeline-gate-row {
-  display: grid; grid-template-columns: 176px minmax(0, 1fr) 110px 176px 110px 110px; gap: var(--sp-4); align-items: center;
-  min-height: 36px; border-radius: var(--r-1); outline: none;
-}
-
-.board-pipeline-gate-row:focus-visible { box-shadow: 0 0 0 2px var(--link); }
-
-.board-pipeline-gate-row[data-selected] { background: var(--surface-selected); box-shadow: inset 3px 0 0 var(--signal); }
-
-.board-pipeline-gate-name { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-
-.board-pipeline-gate-name-text { overflow: hidden; color: var(--ink); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-
+/* A gate's command in mono on one line, cut with an ellipsis. */
 .board-pipeline-gate-command {
   overflow: hidden; color: var(--ink-muted); font: var(--fs-small)/1.3 var(--font-mono); white-space: nowrap; text-overflow: ellipsis;
 }
-
-.board-pipeline-gate-row[data-change="removed"] :is(.board-pipeline-gate-name-text, .board-pipeline-gate-command) { color: var(--ink-4); text-decoration: line-through; }
-
-.board-pipeline-gate-profile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-
-.board-pipeline-gate-time {
-  display: inline-flex; align-items: center; height: 22px; box-sizing: border-box; padding: 0 7px;
-  color: var(--ink-muted); font: 500 var(--fs-small)/1 var(--font-ui); white-space: nowrap;
-  background: var(--wash); border: 0; border-radius: var(--r-1);
-}
-
-button.board-pipeline-gate-time { cursor: pointer; transition: filter var(--motion-fast) var(--ease-out); }
-
-button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
-
-.board-pipeline-gate-time:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-
-.board-pipeline-gate-time[data-tone="pass"] { color: var(--pass-ink); background: var(--pass-tint); }
-
-.board-pipeline-gate-time[data-tone="fail"] { color: var(--err-ink); background: var(--err-tint); }
-
-/* A line's last recorded run: the forge's measure in mono, crimson when the line failed or its bound stopped it, the bound marked. */
-.board-pipeline-gate-last-run { display: flex; align-items: center; min-width: 0; }
-
-.board-pipeline-gate-run-time {
-  display: inline-flex; align-items: baseline; gap: 6px; color: var(--ink-muted); font: var(--fs-small)/1.3 var(--font-mono); white-space: nowrap;
-}
-
-.board-pipeline-gate-run-time:is([data-ending="failed"], [data-ending="time-bound"]) { color: var(--err-ink); }
-
-.board-pipeline-gate-run-bound {
-  padding: 0 5px; font: 500 var(--fs-micro)/1.5 var(--font-ui); border: 1px solid currentColor; border-radius: var(--r-1);
-}
-
-/* The smallest pipeline's About tab: the warning as a bordered note on the page ground while no phase has a gate, and where an add
-   card adds a step, each line after its plus. */
-.board-pipeline-minimal-note-warning {
-  display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px;
-  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-2);
-}
-
-.board-pipeline-minimal-note-warning-mark {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 18px; height: 18px;
-  font-size: var(--fs-micro); font-weight: 700; color: var(--ink); border: 1.5px solid var(--ink); border-radius: var(--r-pill);
-}
-
-.board-pipeline-minimal-note-steps { display: flex; flex-direction: column; gap: var(--sp-2); }
-
-.board-pipeline-minimal-note-step-list { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-minimal-note-step { display: flex; align-items: flex-start; gap: 10px; }
-
-.board-pipeline-minimal-note-step > .board-pipeline-glyph { margin-top: 4px; color: var(--ink); }
 
 /* Research: "What the agent found" as one card of folds, a fold per layer with its count and summary, its findings as rows over a
    hairline, a finding's end its "Not right" or "Rechecking". */
@@ -524,21 +286,12 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
 
 .board-pipeline-research-finding-end { margin-left: auto; }
 
-.board-pipeline-agent-strip { display: flex; flex: none; align-items: center; gap: 10px; box-sizing: border-box; padding: 6px 16px 0 10px; }
-
-.board-pipeline-agent-question { display: flex; flex-direction: column; gap: 6px; }
-
-/* The step and gate dialogs, as the Flow*Editor boards draw them: the model select beside the effort choices (each a bordered 36px
- * button, the chosen one in the orange tint; 32px in the re-review), the brief as one ruled box of 40px rows, the gate form's fields and
- * phases, and the gate's profile box on the page ground; the foot puts the dialog's own actions on the start side, Cancel and Save on
- * the end. */
+/* The step and gate dialogs: the model select beside the effort choices, 32px in the re-review, and a field's label over its control. */
 .board-pipeline-dialog-settings { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--sp-4); }
 
 .board-pipeline-dialog-field { display: flex; flex: 1 1 0; flex-direction: column; gap: 6px; min-width: 0; }
 
 .board-pipeline-dialog-label { padding: 0; font-size: var(--fs-small); font-weight: 500; color: var(--ink-muted); }
-
-.board-pipeline-dialog-label-aside { font-weight: 400; color: var(--ink-4); }
 
 .board-pipeline-dialog-select { position: relative; display: flex; }
 
@@ -555,167 +308,7 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
   fill: none; stroke: var(--ink-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
 }
 
-.board-pipeline-dialog-instructions { display: flex; flex-direction: column; gap: var(--sp-2); }
-
-.board-pipeline-dialog-brief { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-3); }
-
-.board-pipeline-dialog-brief-row {
-  display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 40px; padding: 0 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.board-pipeline-dialog-brief-row[data-quiet] { background: var(--bg); }
-
-.board-pipeline-dialog-brief-row[data-foot] { flex-wrap: wrap; padding: 4px; border-bottom: 0; }
-
-.board-pipeline-dialog-brief-add { display: flex; align-items: center; gap: 6px; padding: 0 var(--sp-2); color: var(--link); }
-
-.board-pipeline-dialog-brief-row-text { flex: 1 1 auto; min-width: 0; }
-
-/* A pipeline document's row: its name over the reviewer's hint, then its three choices. */
-.board-pipeline-dialog-brief-row[data-document] { padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
-
-.board-pipeline-dialog-brief-row[data-document]:last-child { border-bottom: 0; }
-
-.board-pipeline-dialog-document-name { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-
-.board-pipeline-dialog-add-file { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 4px var(--sp-2); }
-
-.board-pipeline-dialog-add-file > .board-pipeline-dialog-input { flex: 1 1 240px; height: 30px; }
-
-.board-pipeline-dialog-input {
-  box-sizing: border-box; height: 36px; padding: 0 11px; font: inherit; font-size: var(--fs-lead); color: var(--ink);
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-2);
-}
-
-.board-pipeline-dialog-input[data-mono] { font-family: var(--font-mono); font-size: var(--fs-tab); }
-
-.board-pipeline-dialog-input::placeholder { color: var(--ink-4); }
-
-.board-pipeline-dialog-input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-
-.board-pipeline-dialog-file-text {
-  max-height: 420px; margin: 0; padding: var(--sp-3); overflow: auto; font: var(--fs-small)/1.5 var(--font-mono); white-space: pre-wrap;
-  color: var(--ink-muted); background: var(--lane-bg); border-radius: var(--r-2);
-}
-
-/* A step dialog's facts box: its lines on the page ground, each term in a 56px column and every line after the first ruled above. */
-.board-pipeline-dialog-facts {
-  display: flex; flex-direction: column; padding: 4px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3);
-}
-
-.board-pipeline-dialog-fact {
-  display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: baseline; gap: 10px; box-sizing: border-box; min-height: 34px;
-  padding: 7px 0;
-}
-
-.board-pipeline-dialog-fact + .board-pipeline-dialog-fact { border-top: 1px solid var(--line); }
-
-.board-pipeline-dialog-switch { display: inline-flex; flex: none; }
-
-.board-pipeline-dialog-switch-line { display: flex; align-items: center; gap: 10px; height: 36px; }
-
 .board-pipeline-dialog-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
-
-.board-pipeline-dialog-phases { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
-
-.board-pipeline-dialog-phases > .board-pipeline-dialog-label { padding-bottom: 6px; }
-
-.board-pipeline-dialog-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; height: 36px; font-size: var(--fs-lead); }
-
-.board-pipeline-dialog-check { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); cursor: pointer; }
-
-.board-pipeline-dialog-check > input { margin: 0; accent-color: var(--link); }
-
-.board-pipeline-dialog-foot { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-
-.board-pipeline-dialog-foot-row { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
-
-.board-pipeline-dialog-foot-gap { flex: 1 1 auto; }
-
-.board-pipeline-profile {
-  display: flex; flex-direction: column; gap: 12px; padding: 14px;
-  background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3);
-}
-
-.board-pipeline-profile-status { display: flex; align-items: center; gap: var(--sp-2); font-weight: 500; }
-
-.board-pipeline-profile-result {
-  display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; box-sizing: border-box; height: 20px; padding: 0 var(--sp-2);
-  font-size: var(--fs-pill); font-weight: 500; white-space: nowrap; color: var(--ink-muted); background: var(--wash); border-radius: var(--r-pill);
-}
-
-.board-pipeline-profile-result[data-tone="passed"] { color: var(--pass-ink); background: var(--pass-tint); }
-
-.board-pipeline-profile-result[data-tone="timed-out"],
-.board-pipeline-profile-result[data-tone="red"] { color: var(--err-ink); background: var(--err-tint); }
-
-.board-pipeline-profile-result-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
-
-.board-pipeline-change-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-change-list-item { display: block; animation: board-rise var(--motion-rise) var(--ease-out) both; }
-
-.board-pipeline-change-list-empty { margin: 0; color: var(--ink-muted); }
-
-/* The live flow's panel (A5Live): the "Now" rows and the "Earlier" records with their clocks; the toast after an Apply, laid over the
- * flow without moving it. The Now rows, like the Changes tab's cards, rise one --rise-step after another, as FlowLive and FlowEditing
- * stagger them. */
-.board-pipeline-activity-rows,
-.board-pipeline-activity-history { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-activity-rows > li { animation: board-rise var(--motion-rise) var(--ease-out) both; }
-
-.board-pipeline-activity-history-line { display: flex; gap: 10px; color: var(--ink-muted); }
-
-.board-pipeline-activity-history-clock { flex: none; width: 40px; font: var(--fs-small)/19px var(--font-mono); color: var(--ink-4); }
-
-:is(.board-pipeline-activity-rows, .board-pipeline-change-list) > :nth-child(n+2) { animation-delay: var(--rise-step); }
-
-:is(.board-pipeline-activity-rows, .board-pipeline-change-list) > :nth-child(n+3) { animation-delay: calc(var(--rise-step) * 2); }
-
-:is(.board-pipeline-activity-rows, .board-pipeline-change-list) > :nth-child(n+4) { animation-delay: calc(var(--rise-step) * 3); }
-
-:is(.board-pipeline-activity-rows, .board-pipeline-change-list) > :nth-child(n+5) { animation-delay: calc(var(--rise-step) * 4); }
-
-@media (prefers-reduced-motion: reduce) {
-  .board-pipeline-change-list-item,
-.board-pipeline-activity-rows > li { animation: none; }
-}
-
-.board-pipeline-toast {
-  position: fixed; top: 152px; left: 0; right: 0; z-index: 30;
-  display: flex; justify-content: center; padding: 0 var(--sp-4); pointer-events: none;
-}
-
-/* The apply changes dialog (A6bApplyChanges), as FlowApplyChanges draws it: the change rows (a removed one struck through), the in-flight
- * note's live dot and ticket chips, and the pending Apply's state, in the orange tint while held and the error tint once refused. */
-.board-pipeline-apply-changes-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-apply-changes-row { display: block; }
-
-.board-pipeline-in-flight-dot { flex: none; width: 7px; height: 7px; margin-top: 6px; background: var(--signal); border-radius: var(--r-pill); }
-
-.board-pipeline-in-flight-tickets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-in-flight-ticket { display: inline-flex; align-items: center; gap: 6px; }
-
-.board-pipeline-apply-pending {
-  display: flex; flex-direction: column; gap: var(--sp-2); padding: 9px 14px; font-size: var(--fs-tab); line-height: 19px;
-  color: var(--ink); background: var(--wash); border: 1px solid var(--line-strong); border-left-width: 4px; border-radius: var(--r-2);
-}
-
-.board-pipeline-apply-pending[data-state="held"] { color: var(--link); background: var(--link-tint); border-color: var(--accent-edge); }
-
-.board-pipeline-apply-pending[data-state="refused"] { color: var(--err-ink); background: var(--err-tint); border-color: var(--err-edge); }
-
-.board-pipeline-apply-pending-line { display: flex; align-items: center; gap: 10px; margin: 0; }
-
-.board-pipeline-apply-pending-text { font-weight: 600; }
-
-.board-pipeline-apply-pending-next { margin: 0; }
-
-.board-pipeline-apply-pending-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 
 @keyframes board-caret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
@@ -775,7 +368,6 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
   .board-forge-settings-columns { grid-template-columns: minmax(0, 1fr); }
 }
 .board-agent-program-choose { padding-left: var(--sp-4); }
-
 
 /* The shared parts of the pipeline's screens (`views/pipeline/parts/`): the phase area, the row with its Details, the dialog frame's foot,
    the list control, Delivers, the network control, "When it says no" and the side panel's list. */
@@ -1089,7 +681,6 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
 
 /* A finding a question's subject opened carries the selection ring. */
 .board-pipeline-research-finding[data-ring="selected"] { border-radius: var(--r-2); box-shadow: 0 0 0 2px var(--selection-ring); }
-
 
 /* The Pipeline step is edit mode in the frame: the phases beside the agent's 380 px panel, full height, over the footer bar; a side panel
    opened takes the panel's place. */

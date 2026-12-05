@@ -104,7 +104,7 @@ export function storefrontBoardOf(trackerId: string): BoardDocument {
     }],
     questionHistory: [],
     mergeQueue:      { queuedTicketIds: [], targets: [] },
-    pipeline:        pipelineBoardStateOf('A5').pipeline,
+    pipeline:        pipelineBoardStateOf('view-mode').pipeline,
     page:            {
       ...fixture.page,
       progress: { ...fixture.page.progress, tasks },

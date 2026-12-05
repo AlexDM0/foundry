@@ -157,11 +157,11 @@ describe('boardOf, on the board of a forge at work', () => {
     expect(limits.defaultTicketWritingRoute).toBe('one-ticket');
   });
 
-  test('keeps the applied pipeline with its application', async () => {
+  test('keeps of the stored pipeline its billing alone, beside the applied version of the record', async () => {
     const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
-    if (pipeline.applied.readingVerdict !== 'readable') throw new Error('The recorded pipeline is readable.');
-    expect(pipeline.applied.application).toMatchObject({ appliedRevision: 1 });
-    expect(pipeline.applied.pipeline.gates.map(({ name }) => name)).toEqual(['unit']);
+    const { appliedVersion } = pipeline.record;
+    expect([pipeline.storedBilling, appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.versionNumber : null]).toEqual([{ mode: 'subscription' }, 1]);
+    expect(Object.hasOwn(pipeline, 'applied')).toBe(false);
   });
 
   test('reads the Assistant\'s switch from the stored pipeline as the forge served it: off once switched off, the key gone, and on once switched on again', async () => {
@@ -257,13 +257,12 @@ describe('boardOf, on a forge\'s agent', () => {
     expect(board.jobs).toEqual([]);
   });
 
-  test('reads the agent chosen, pinned to its program, which runs with its version, beside the applied pipeline and the second setup that follow it', async () => {
+  test('reads the agent chosen, pinned to its program, which runs with its version, beside the second setup that follows it', async () => {
     const document = await boardAtWorkDocument();
     const [vendor] = recordAt(document, ['agent'])['vendors'] as { vendor: string }[];
     const board = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, document));
     const choice = { vendor: vendor?.vendor, program: { pinned: '/Users/example/.bun/bin/bun' } };
     expect(board.agent).toMatchObject({ choice, programPath: '/Users/example/.bun/bin/bun', check: { verdict: 'runs', version: expect.any(String) } });
-    expect(board.pipeline.applied).toMatchObject({ pipeline: { agent: choice, tools: null } });
     expect(board.pipeline.setup?.record).toMatchObject({ currentStep: 'constitution', agent: choice, tools: board.agent.tools });
     expect(board.jobs.map((job) => job.notLaunched)).toEqual(board.jobs.map(() => null));
   });

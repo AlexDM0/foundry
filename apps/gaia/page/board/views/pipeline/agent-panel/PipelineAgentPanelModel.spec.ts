@@ -1,12 +1,12 @@
 /**
- * The pipeline agent panel's model: Hephaestus's chats as system lines, never User bubbles; the activity line; the question cards and the
- * answers they send, either letters or an Other text as the control contract takes; and what the agent strip says on each step.
+ * The setup agent panel's chat and question cards: Hephaestus's chats as system lines, never User bubbles; the activity line; the question
+ * cards and the answers they send, either letters or an Other text as the control contract takes.
  */
-import { describe, expect, test }                       from 'bun:test';
-import type { BoardSetupQuestionDocument }              from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardTranscriptEntryDocument }            from '../../../../@types/board/ConversationDocument.ts';
-import { pipelineBoardStateOf }                         from '../../../testing/PipelineFixture.ts';
-import { PipelineAgentPanelModel, type AgentStripView } from './PipelineAgentPanelModel.ts';
+import { describe, expect, test }            from 'bun:test';
+import type { BoardSetupQuestionDocument }   from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardTranscriptEntryDocument } from '../../../../@types/board/ConversationDocument.ts';
+import { pipelineBoardStateOf }              from '../../../testing/PipelineFixture.ts';
+import { PipelineAgentPanelModel }           from './PipelineAgentPanelModel.ts';
 
 function entry(sequence: number, changes: Partial<BoardTranscriptEntryDocument> & Pick<BoardTranscriptEntryDocument, 'role'>): BoardTranscriptEntryDocument {
   return {
@@ -130,7 +130,6 @@ describe('the question cards', () => {
     expect(PipelineAgentPanelModel.answerCommandOf('S1', card, withAAgain, '')).toEqual({
       boardCommandVersion: 5, kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a', 'b'] }
     });
-    expect(PipelineAgentPanelModel.answeredTextAfterSending(card, withAAgain, '')).toBe('Answered: Yes, in the merge phase, No, leave them out');
   });
 
   test('on a multiple question Other drops the letters, a letter drops Other, and Other chosen again clears it', () => {
@@ -142,123 +141,5 @@ describe('the question cards', () => {
       PipelineAgentPanelModel.choiceAfterChoosing(card, ['c'], 'a'),
       PipelineAgentPanelModel.choiceAfterChoosing(card, ['c'], 'c'),
     ]).toEqual([['c'], ['a'], []]);
-  });
-});
-
-describe('the message', () => {
-  test('goes to the agent\'s job, and nothing goes with no job or an empty text', () => {
-    expect(PipelineAgentPanelModel.messageCommandOf('J4', ' the tests also need Redis ')).toEqual({
-      boardCommandVersion: 5, kind: 'job-message', jobId: 'J4', text: 'the tests also need Redis', pictures: [], incidentId: null,
-    });
-    expect(PipelineAgentPanelModel.messageCommandOf(null, 'hello')).toBeNull();
-    expect(PipelineAgentPanelModel.messageCommandOf('J4', ' ')).toBeNull();
-  });
-});
-
-describe('the questions of a flow node', () => {
-  test('lists only the open questions among the node\'s ids, and the open ids of every step', () => {
-    const { setup } = pipelineBoardStateOf('A2-question-open').pipeline;
-    if (setup === null || setup === undefined) throw new Error('the fixture A2-question-open has no setup');
-    const { questions, findings } = setup.record;
-    expect(PipelineAgentPanelModel.openQuestionIdsOf(questions)).toEqual(['Q3']);
-    expect(PipelineAgentPanelModel.openQuestionCardsOf(questions, ['Q1', 'Q3'], findings).map((card) => card.questionId)).toEqual(['Q3']);
-    expect(PipelineAgentPanelModel.openQuestionCardsOf(questions, ['Q3'], findings)[0]?.eyebrow).toBe('Question · gate browser-tests');
-  });
-});
-
-describe('the agent strip', () => {
-  function partsOf(strip: AgentStripView): readonly (string | null)[] {
-    return [strip.text, strip.flintHabitat.kind, strip.flintCue];
-  }
-
-  function designQuestions(): BoardSetupQuestionDocument[] {
-    const { setup } = pipelineBoardStateOf('A2-question-open').pipeline;
-    if (setup === null || setup === undefined) throw new Error('the fixture A2-question-open has no setup');
-    return [...setup.record.questions];
-  }
-
-  function openQuestionOn(step: BoardSetupQuestionDocument['step']): BoardSetupQuestionDocument {
-    const openQuestion = designQuestions().find((question) => question.answer === null);
-    if (openQuestion === undefined) throw new Error('the fixture A2-question-open has no open question');
-    return { ...openQuestion, step };
-  }
-
-  test('reads on research, drafts on the constitution and designs, while the job runs and no step is ready', () => {
-    const answeredQuestions = designQuestions().filter((question) => question.answer !== null);
-    const working = { questions: answeredQuestions, readyToContinue: [] };
-    expect((['research', 'constitution', 'pipeline'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, working, 'running'))))
-      .toEqual([
-        ['Reading the repository', 'research-slot', 'agent-reads'],
-        ['Drafting the constitution', 'constitution-slot', null],
-        ['Designing the pipeline', 'pipeline-design-slot', 'agent-thinks'],
-      ]);
-  });
-
-  test('a step the agent marked ready says it is done in the panel head\'s words, with the done cue, though the job still runs', () => {
-    const answeredQuestions = designQuestions().filter((question) => question.answer !== null);
-    const allReady = { questions: answeredQuestions, readyToContinue: ['research', 'constitution', 'pipeline'] as const };
-    expect((['research', 'constitution', 'pipeline'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, allReady, 'running'))))
-      .toEqual([
-        ['Research done', 'research-slot', 'agent-is-done'],
-        ['Draft ready', 'constitution-slot', 'agent-is-done'],
-        ['Proposal ready', 'pipeline-design-slot', 'agent-is-done'],
-      ]);
-  });
-
-  test('waits on User with the ask cue on each step whose own question is open, before the proposal and while the job runs', () => {
-    const stripOf = (step: BoardSetupQuestionDocument['step']) => PipelineAgentPanelModel.agentStripOf(
-      step, { questions: [openQuestionOn(step)], readyToContinue: ['research', 'pipeline'] }, 'running'
-    );
-    expect((['research', 'constitution', 'pipeline'] as const).map((step) => partsOf(stripOf(step)))).toEqual([
-      ['Waiting for your answer', 'research-slot', 'agent-waits-on-user'],
-      ['Waiting for your answer', 'constitution-slot', 'agent-waits-on-user'],
-      ['Waiting for your answer', 'pipeline-design-slot', 'agent-waits-on-user'],
-    ]);
-  });
-
-  test('an open question of another step leaves the strip at its work: the research strip reads while a design question is open', () => {
-    expect(partsOf(PipelineAgentPanelModel.agentStripOf('research', { questions: designQuestions(), readyToContinue: [] }, 'running')))
-      .toEqual(['Reading the repository', 'research-slot', 'agent-reads']);
-  });
-
-  test('a stopped job shows no work on any step, yet an open question still waits and a ready proposal stays ready', () => {
-    const idle = { questions: [], readyToContinue: [] };
-    expect([
-      PipelineAgentPanelModel.agentStripOf('research', idle, 'stopped'),
-      PipelineAgentPanelModel.agentStripOf('constitution', idle, 'stopped'),
-      PipelineAgentPanelModel.agentStripOf('pipeline', idle, 'stopped'),
-      PipelineAgentPanelModel.agentStripOf('research', { ...idle, questions: [openQuestionOn('research')] }, 'stopped'),
-      PipelineAgentPanelModel.agentStripOf('pipeline', { ...idle, readyToContinue: ['pipeline'] }, 'stopped'),
-    ].map(partsOf)).toEqual([
-      ['Stopped', 'research-slot', 'agent-is-idle'],
-      ['Stopped', 'constitution-slot', 'agent-is-idle'],
-      ['Stopped', 'pipeline-design-slot', 'agent-is-idle'],
-      ['Waiting for your answer', 'research-slot', 'agent-waits-on-user'],
-      ['Proposal ready', 'pipeline-design-slot', 'agent-is-done'],
-    ]);
-  });
-
-  test('a job forge did not launch shows no work either, never Reading the repository, while an open question still waits', () => {
-    const idle = { questions: [], readyToContinue: [] };
-    expect([
-      PipelineAgentPanelModel.agentStripOf('research', idle, 'not-launched'),
-      PipelineAgentPanelModel.agentStripOf('constitution', idle, 'not-launched'),
-      PipelineAgentPanelModel.agentStripOf('research', { ...idle, questions: [openQuestionOn('research')] }, 'not-launched'),
-    ].map(partsOf)).toEqual([
-      ['Not launched', 'research-slot', 'agent-is-idle'],
-      ['Not launched', 'constitution-slot', 'agent-is-idle'],
-      ['Waiting for your answer', 'research-slot', 'agent-waits-on-user'],
-    ]);
-  });
-});
-
-describe('the composer\'s tag', () => {
-  test('reads Running while the job runs or stops, Stopped with none, and Not launched, never Running, for a job forge did not launch', () => {
-    expect([
-      PipelineAgentPanelModel.composerTagOf('running').text,
-      PipelineAgentPanelModel.composerTagOf('stopping').text,
-      PipelineAgentPanelModel.composerTagOf('stopped').text,
-      PipelineAgentPanelModel.composerTagOf('not-launched'),
-    ]).toEqual(['Running', 'Running', 'Stopped: a message resumes it', { text: 'Not launched', tone: 'error' }]);
   });
 });

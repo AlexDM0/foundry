@@ -88,8 +88,8 @@ describe('the help panel', () => {
   });
 
   test('it opens in edit mode and in setup', async () => {
-    for (const fixtureName of ['A6', 'A0', 'A0b-at-billing'] as const) {
-      await renderViewMode(pipelineBoardStateOf(fixtureName));
+    for (const [fixtureName, item] of [['view-mode', 'edit'], ['A0', null], ['A0b-at-billing', null]] as const) {
+      await renderViewMode(pipelineBoardStateOf(fixtureName), item);
       expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).not.toBe('view');
       pressKey('?');
       expect(screen.getByRole('complementary', { name: 'Help' })).toBeDefined();

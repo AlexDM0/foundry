@@ -12,7 +12,6 @@ import {
   Tag,
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { FlowGlyph }   from '../flow/FlowGlyph.tsx';
 import {
   ResearchStepModel,
   type FindingRow,
@@ -73,7 +72,7 @@ function LayerFold({ layer, shownFindingId, onNotRight }: LayerFoldProps) {
   return (
     <details className="board-pipeline-research-layer" open={layer.topic === OPEN_FIRST_TOPIC || holdsTheShownFinding} data-topic={layer.topic}>
       <summary className="board-pipeline-research-layer-head">
-        <span className="board-pipeline-research-layer-chevron" aria-hidden="true"><FlowGlyph glyph="chevron" /></span>
+        <span className="board-pipeline-research-layer-chevron" aria-hidden="true"><LayerChevron /></span>
         <Text bold element="h4">{layer.title}</Text>
         <Text typeRole="small" mono subtle>{String(layer.count)}</Text>
         <Text muted>{layer.summary}</Text>
@@ -86,6 +85,15 @@ function LayerFold({ layer, shownFindingId, onNotRight }: LayerFoldProps) {
           </ul>
         )}
     </details>
+  );
+}
+
+/** The fold's chevron, stroked in the current colour and turned a quarter while its layer is open. */
+function LayerChevron() {
+  return (
+    <svg className="board-pipeline-glyph" data-glyph="chevron" viewBox="0 0 18 12" aria-hidden="true">
+      <path d="M6.5 2.5 L10.5 6 L6.5 9.5" />
+    </svg>
   );
 }
 

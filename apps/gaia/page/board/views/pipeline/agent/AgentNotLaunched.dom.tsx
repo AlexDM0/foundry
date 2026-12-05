@@ -125,13 +125,13 @@ describe('the board\'s agent notice', () => {
   });
 
   test('says a forge with a pipeline and no agent launches nothing, and leads to its settings', () => {
-    const notice = noticeOf(AgentNoticeModel.agentNoticeOf(pipelineBoardStateOf('A5-no-agent')));
+    const notice = noticeOf(AgentNoticeModel.agentNoticeOf(pipelineBoardStateOf('view-mode-no-agent')));
     expect(notice.textContent).toContain('No agent is chosen for this forge, so no job launches.');
     expect(within(notice).getByRole('link', { name: 'Choose this forge\'s agent' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/settings');
   });
 
   test('shows nothing while every job launched and the forge has an agent', () => {
-    expect(AgentNoticeModel.agentNoticeOf(pipelineBoardStateOf('A5'))).toBeNull();
+    expect(AgentNoticeModel.agentNoticeOf(pipelineBoardStateOf('view-mode'))).toBeNull();
     expect(AgentNoticeModel.agentNoticeOf(pipelineBoardStateOf('landing-found'))).toBeNull();
   });
 
@@ -146,7 +146,7 @@ describe('the board\'s agent notice', () => {
     const notLaunchedJobs = pipelineBoardStateOf('A1-not-launched').jobs
       .filter((job) => job.notLaunched !== null)
       .map((job) => (job.notLaunched === null ? job : { ...job, notLaunched: { ...job.notLaunched, cause: 'billing-not-offered' as const } }));
-    const notice = noticeOf(AgentNoticeModel.agentNoticeOf({ ...pipelineBoardStateOf('A5'), jobs: notLaunchedJobs }));
+    const notice = noticeOf(AgentNoticeModel.agentNoticeOf({ ...pipelineBoardStateOf('view-mode'), jobs: notLaunchedJobs }));
     expect(within(notice).getByRole('link', { name: 'Choose how the agent bills' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/settings');
   });
 });

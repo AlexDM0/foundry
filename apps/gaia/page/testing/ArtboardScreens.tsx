@@ -94,8 +94,6 @@ import { followCaretIn }                                                        
 import { scrollToLines, TicketDocumentsPage, type PageStateAtMount }                              from '../board/views/documents/TicketDocumentsView.tsx';
 import { PaintedPipelineScreenContext, type PaintedPipelineScreen }                               from '../board/views/pipeline/PipelineRecordReading.ts';
 import { PaintedSetupComposerChipContext, type SetupComposerChip }                                from '../board/views/pipeline/agent-panel/SetupComposerChip.ts';
-import { FirstOpenPhaseContext }                                                                  from '../board/views/pipeline/flow/FlowSelection.ts';
-import type { PipelinePhase }                                                                     from '../board/views/pipeline/flow/PipelinePhaseModel.ts';
 import { PaintedTicketArtifactsContext, type PaintedTicketArtifacts }                             from '../board/views/ticket-artifacts/TicketArtifactsReads.ts';
 import type { SetupProgress }                                                                     from '../shared/@types/SetupProgress.ts';
 import { BoardRouter, type BoardRoute }                                                           from '../shared/BoardRouter.ts';
@@ -653,7 +651,6 @@ export function screenMarkupOf(
   screen: ArtboardScreen,
   theme: ScreenTheme,
   storefrontBoard: BoardDocument | null = null,
-  firstOpenPhase: PipelinePhase = 'build',
   paintedTranscripts: ReadonlyMap<string, readonly BoardTranscriptEntryDocument[]> = new Map(),
   openForgeSetup: OpenForgeSetup | null = null,
   paintedPipelineScreen: PaintedPipelineScreen = {},
@@ -676,27 +673,25 @@ export function screenMarkupOf(
   const view = viewContent === null ? routedParts : { ...routedParts, content: viewContent };
   return renderToStaticMarkup(
     <CommandSenderContext value={senderHolding(commandStatesOf(screen.viewState))}>
-      <FirstOpenPhaseContext value={firstOpenPhase}>
-        <PaintedTranscriptsContext value={paintedTranscripts}>
-          <PaintedPipelineScreenContext value={paintedPipelineScreen}>
-            <PaintedTicketArtifactsContext value={paintedTicketArtifacts}>
-              <PaintedBoardDocumentContext value={paintedSetup.boardDocument ?? {}}>
-                <PaintedSetupComposerChipContext value={paintedSetup.composerChip ?? null}>
-                  <GaiaShell
-                    fleetDocument={fleetDocument}
-                    streamState="live"
-                    route={route}
-                    view={view}
-                    themeChoice={theme}
-                    onThemeChoice={doNothing}
-                    openForgeSetup={openForgeSetup}
-                  />
-                </PaintedSetupComposerChipContext>
-              </PaintedBoardDocumentContext>
-            </PaintedTicketArtifactsContext>
-          </PaintedPipelineScreenContext>
-        </PaintedTranscriptsContext>
-      </FirstOpenPhaseContext>
+      <PaintedTranscriptsContext value={paintedTranscripts}>
+        <PaintedPipelineScreenContext value={paintedPipelineScreen}>
+          <PaintedTicketArtifactsContext value={paintedTicketArtifacts}>
+            <PaintedBoardDocumentContext value={paintedSetup.boardDocument ?? {}}>
+              <PaintedSetupComposerChipContext value={paintedSetup.composerChip ?? null}>
+                <GaiaShell
+                  fleetDocument={fleetDocument}
+                  streamState="live"
+                  route={route}
+                  view={view}
+                  themeChoice={theme}
+                  onThemeChoice={doNothing}
+                  openForgeSetup={openForgeSetup}
+                />
+              </PaintedSetupComposerChipContext>
+            </PaintedBoardDocumentContext>
+          </PaintedTicketArtifactsContext>
+        </PaintedPipelineScreenContext>
+      </PaintedTranscriptsContext>
     </CommandSenderContext>,
   );
 }
@@ -1247,7 +1242,7 @@ export function setupScreenMarkupOf(screen: SetupScreen, theme: ScreenTheme): st
   const agentJobId = record?.agentJobId ?? null;
   const transcripts = new Map(agentJobId === null ? [] : [[agentJobId, screen.agentTranscript]]);
   const surroundings: PaintedSetupSurroundings = { composerChip: screen.composerChip, boardDocument: screen.boardDocument };
-  return screenMarkupOf(storefrontInSetup, theme, screen.board, 'build', transcripts, openForgeSetup, screen.painted, {}, surroundings);
+  return screenMarkupOf(storefrontInSetup, theme, screen.board, transcripts, openForgeSetup, screen.painted, {}, surroundings);
 }
 
 /** A whole page for a browser at the page's artboard size, in the screen's theme, with the agent's chat at its end and a dialog shown. */
@@ -1267,7 +1262,7 @@ export function trackScreenMarkupOf(screen: TrackScreen, theme: ScreenTheme): st
     fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: screen.boardRoute }),
     viewState:     'as-routed',
   };
-  return screenMarkupOf(storefrontInPlace, theme, screen.board, 'build', screen.transcripts);
+  return screenMarkupOf(storefrontInPlace, theme, screen.board, screen.transcripts);
 }
 
 /** A whole page for a browser at the page's artboard size, in the screen's theme, its chats at their end. */
@@ -1642,7 +1637,7 @@ export function pipelineViewScreenMarkupOf(screen: PipelineViewScreen, theme: Sc
     fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: screen.boardRoute }),
     viewState:     'as-routed',
   };
-  return screenMarkupOf(storefrontInPlace, theme, screen.board, 'build', new Map(), null, screen.painted);
+  return screenMarkupOf(storefrontInPlace, theme, screen.board, new Map(), null, screen.painted);
 }
 
 /** A side panel slides in once the page has laid it out, which a server render never does, so the document shows the help and artifacts panels. */
@@ -1860,7 +1855,7 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
   const board = withArtifactsTicket(screen.codeApproval === undefined
     ? pipelineBoard
     : { ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB], endedJobs: [AIRLOCK_FIX_ENDED_JOB] }, ticket);
-  return screenMarkupOf(storefrontInPlace, theme, board, 'build', new Map(), null, {}, painted);
+  return screenMarkupOf(storefrontInPlace, theme, board, new Map(), null, {}, painted);
 }
 
 export function ticketArtifactsScreenDocumentOf(screen: TicketArtifactsScreen, theme: ScreenTheme): string {

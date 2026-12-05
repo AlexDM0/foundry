@@ -171,7 +171,7 @@ function storefrontBoardOf(tickets: readonly BoardTicketDocument[], decisions: B
   return {
     ...board,
     project:   'Example Storefront',
-    pipeline:  pipelineBoardStateOf('A5').pipeline,
+    pipeline:  pipelineBoardStateOf('view-mode').pipeline,
     attention: tickets.filter((ticket) => ticket.draft !== undefined && ticket.draft.waitsOnUser !== null).map(draftAttention),
   };
 }

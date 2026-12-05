@@ -8,10 +8,10 @@ import type { ConnectionState }                       from '../api/BoardEventStr
 import { QUESTIONS_SPRITE_HABITAT }                   from './QuestionsSpriteHabitat.ts';
 import { QuestionsSpriteModel, type QuestionHistory } from './QuestionsSpriteModel.ts';
 
-/** The applied pipeline as the board serves it; only a readable one names its newest Apply. */
-export interface OccasionAppliedPipeline {
+/** The applied version of the pipeline's record as the board serves it; only a readable one names its number. */
+export interface OccasionAppliedVersion {
   readonly readingVerdict: string;
-  readonly application?:   { readonly appliedRevision: number } | null;
+  readonly version?:       { readonly versionNumber: number };
 }
 
 /**
@@ -25,7 +25,7 @@ export interface OccasionBoard {
   readonly incidents:        readonly { readonly id: string }[];
   readonly concurrency?:     { readonly agentsInFlight: number };
   readonly questionHistory?: QuestionHistory;
-  readonly pipeline?:        { readonly applied: OccasionAppliedPipeline };
+  readonly pipeline?:        { readonly record: { readonly appliedVersion: OccasionAppliedVersion } };
 }
 
 export interface BoardReading {
@@ -76,21 +76,21 @@ function resetsAtOf(usage: unknown): string | null {
 }
 
 /**
- * The revision of the newest Apply, 0 before the first; null when the board cannot say: it serves no pipeline, or one it cannot read, so a
- * file that is readable again after a hand edit is no Apply.
+ * The number of the applied version, 0 before the first; null when the board cannot say: it serves no pipeline, or one it cannot read, so a
+ * record that is readable again after a hand edit is no Apply.
  */
-function appliedRevisionOf(board: OccasionBoard): number | null {
-  const applied = board.pipeline?.applied;
+function appliedVersionNumberOf(board: OccasionBoard): number | null {
+  const applied = board.pipeline?.record.appliedVersion;
   if (applied === undefined) return null;
   if (applied.readingVerdict === ABSENT_PIPELINE_VERDICT) return 0;
   if (applied.readingVerdict !== READABLE_PIPELINE_VERDICT) return null;
-  return applied.application?.appliedRevision ?? 0;
+  return applied.version?.versionNumber ?? 0;
 }
 
 function pipelineWasApplied(previous: OccasionBoard, next: OccasionBoard): boolean {
-  const previousRevision = appliedRevisionOf(previous);
-  const nextRevision = appliedRevisionOf(next);
-  return previousRevision !== null && nextRevision !== null && nextRevision > previousRevision;
+  const previousVersionNumber = appliedVersionNumberOf(previous);
+  const nextVersionNumber = appliedVersionNumberOf(next);
+  return previousVersionNumber !== null && nextVersionNumber !== null && nextVersionNumber > previousVersionNumber;
 }
 
 function generationRose(previous: OccasionBoard, next: OccasionBoard): boolean {

@@ -156,8 +156,3 @@ describe('the tools', () => {
     }]);
   });
 });
-
-test('the live footer leads to the forge\'s settings', () => {
-  fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('A5')} route={{ tab: 'pipeline', item: null }} {...pipelineViewServicesOf()} />));
-  expect(screen.getByRole('link', { name: 'Forge settings' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/settings');
-});

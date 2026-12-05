@@ -111,8 +111,6 @@ import type {
   BoardGateProfileRunDocument,
   BoardPipelineApplicationDocument,
   BoardPipelineChoicesDocument,
-  BoardPipelineFlowDocument,
-  BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
   CheckedGateDocument,
@@ -123,18 +121,11 @@ import type {
   InstructionEntryDocument,
   PipelineAirlockDocument,
   PipelineBillingDocument,
-  PipelineChangeDocument,
   PipelineCheckDocument,
   PipelineCheckResultDocument,
   PipelineConstitutionDocument,
   PipelineDefinitionDocument,
-  PipelineFlowEdgeDocument,
-  PipelineFlowNodeDocument,
-  PipelineGateChipDocument,
   PipelineGateDocument,
-  PipelineGateRowDocument,
-  PipelineInsertSlotDocument,
-  PipelineOccupantDocument,
   PipelineReviewDocument,
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
@@ -145,7 +136,6 @@ import type {
   PipelineStepDocument,
   ResearchFindingDocument,
   ResearchScriptDocument,
-  ResolvedInstructionEntryDocument,
   ResolvedSourceAnnotationDocument,
   SetupEditDocument,
   SetupQuestionDocument,
@@ -1147,7 +1137,7 @@ const SETUP_RECORD_SHAPE = {
   findings:                   { listOf: RESEARCH_FINDING_SHAPE },
   questions:                  { listOf: SETUP_QUESTION_SHAPE },
   constitution:               { nullable: { object: CONSTITUTION_DRAFT_SHAPE } },
-  draft:                      { nullable: { object: PIPELINE_DEFINITION_SHAPE } },
+  draft:                      'passed-over',
   draftRevision:              'whole-number',
   edits:                      { listOf: SETUP_EDIT_SHAPE },
   replacesUnreadablePipeline: 'boolean',
@@ -1213,87 +1203,6 @@ const PIPELINE_SETUP_SHAPE = {
   apply:                { object: SETUP_APPLY_FACTS_SHAPE },
 } as const satisfies ShapeOf<BoardPipelineSetupDocument>;
 
-const RESOLVED_INSTRUCTION_SHAPE = {
-  entry:       INSTRUCTION_RULE,
-  fileName:    'text',
-  readByRoles: vocabularyListRule('pipelineAgentRole'),
-  text:        TEXT_OR_NULL,
-  textIsCut:   'boolean',
-} as const satisfies ShapeOf<ResolvedInstructionEntryDocument>;
-
-const GATE_CHIP_SHAPE = { gateName: 'text', mark: vocabularyRule('pipelineNodeMark') } as const satisfies ShapeOf<PipelineGateChipDocument>;
-
-const FLOW_NODE_SHAPE = {
-  nodeId:             'text',
-  nodeKind:           vocabularyRule('pipelineNodeKind'),
-  role:               { nullable: vocabularyRule('pipelineAgentRole') },
-  settings:           { nullable: { object: AGENT_PAIR_SHAPE } },
-  instructionEntries: { listOf: RESOLVED_INSTRUCTION_SHAPE },
-  derivedFrom:        { nullable: vocabularyRule('derivedSettingsSource') },
-  mergePlacement:     { nullable: vocabularyRule('mergePlacement') },
-  phase:              { nullable: vocabularyRule('gatePhase') },
-  conditional:        'boolean',
-  thresholdLines:     WHOLE_NUMBER_OR_NULL,
-  switchState:        { nullable: vocabularyRule('switchState') },
-  gateChips:          { listOf: GATE_CHIP_SHAPE },
-  mark:               vocabularyRule('pipelineNodeMark'),
-  dialogTarget:       { nullable: vocabularyRule('nodeDialogTarget') },
-  questionIds:        'text-list',
-} as const satisfies ShapeOf<PipelineFlowNodeDocument>;
-
-const FLOW_EDGE_SHAPE = {
-  edgeId:    'passed-over',
-  from:      'text',
-  to:        'text',
-  tone:      vocabularyRule('edgeTone'),
-  labelKind: { nullable: vocabularyRule('edgeLabelKind') },
-  active:    'boolean',
-} as const satisfies ShapeOf<PipelineFlowEdgeDocument>;
-
-const INSERT_SLOT_SHAPE = {
-  slotId:       'text',
-  after:        'text',
-  offeredSteps: vocabularyListRule('insertableStep'),
-} as const satisfies ShapeOf<PipelineInsertSlotDocument>;
-
-const OCCUPANT_SHAPE = {
-  occupantKind: vocabularyRule('occupantKind'),
-  occupantId:   'text',
-  nodeId:       'text',
-  jobId:        TEXT_OR_NULL,
-  since:        'text',
-} as const satisfies ShapeOf<PipelineOccupantDocument>;
-
-const GATE_ROW_SHAPE = {
-  rowKind:      vocabularyRule('gateRowKind'),
-  name:         'text',
-  run:          'text',
-  fix:          TEXT_OR_NULL,
-  in:           TEXT_OR_NULL,
-  network:      'text-list',
-  alsoInPhases: vocabularyListRule('gatePhase'),
-  mark:         vocabularyRule('pipelineNodeMark'),
-} as const satisfies ShapeOf<PipelineGateRowDocument>;
-
-const GATE_ROWS_SHAPE = keyedByVocabularyShape('gatePhase', { listOf: GATE_ROW_SHAPE });
-
-const PIPELINE_CHANGE_SHAPE = {
-  field:      'text',
-  changeKind: vocabularyRule('changeKind'),
-  editId:     TEXT_OR_NULL,
-} as const satisfies ShapeOf<PipelineChangeDocument>;
-
-const PIPELINE_FLOW_SHAPE = {
-  nodes:             { listOf: FLOW_NODE_SHAPE },
-  edges:             { listOf: FLOW_EDGE_SHAPE },
-  insertSlots:       { listOf: INSERT_SLOT_SHAPE },
-  gateRows:          { object: GATE_ROWS_SHAPE },
-  occupants:         { listOf: OCCUPANT_SHAPE },
-  changeList:        { listOf: PIPELINE_CHANGE_SHAPE },
-  ticketIdsInFlight: 'text-list',
-  toolbarStage:      vocabularyRule('flowStage'),
-} as const satisfies ShapeOf<BoardPipelineFlowDocument>;
-
 const PROFILE_RUN_SHAPE = {
   profileRunId:        'text',
   gateId:              'text',
@@ -1319,53 +1228,6 @@ const STEP_RUN_TIME_SHAPE = {
   at:              'text',
 } as const satisfies ShapeOf<BoardPipelineStepRunTimeDocument>;
 
-type HistoryEntryOf<Kind extends BoardPipelineHistoryEntryDocument['kind']> = Extract<BoardPipelineHistoryEntryDocument, { kind: Kind }>;
-
-const PIPELINE_HISTORY_ENTRY_RULE = {
-  anyShapeOf: [
-    {
-      kind:   { oneOf: ['pipeline-gate-added', 'pipeline-prepare-step-set'] },
-      at:     'text',
-      fields: { object: { name: 'text', run: 'text' } },
-    } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-gate-added' | 'pipeline-prepare-step-set'>>,
-    { kind: { oneOf: ['pipeline-gate-removed'] }, at: 'text', fields: { object: { name: 'text' } } } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-gate-removed'>>,
-    { kind: { oneOf: ['pipeline-gates-none'] }, at: 'text' } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-gates-none'>>,
-    {
-      kind:   { oneOf: ['pipeline-gates-ordered'] },
-      at:     'text',
-      fields: { object: { phase: vocabularyRule('gatePhase'), names: 'text-list' } },
-    } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-gates-ordered'>>,
-    {
-      kind:   { oneOf: ['pipeline-approval-set'] },
-      at:     'text',
-      fields: { object: { approval: 'text', state: 'text' } },
-    } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-approval-set'>>,
-    {
-      kind:   { oneOf: ['pipeline-assistant-set'] },
-      at:     'text',
-      fields: { object: { state: 'text' } },
-    } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-assistant-set'>>,
-    {
-      kind:    { oneOf: ['pipeline-setup-opened'] },
-      at:      'text',
-      setupId: 'text',
-      fields:  { object: { mode: vocabularyRule('setupMode'), replacesUnreadablePipeline: 'boolean' } },
-    } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-setup-opened'>>,
-    {
-      kind:    { oneOf: ['pipeline-draft-discarded'] },
-      at:      'text',
-      setupId: 'text',
-      fields:  { object: { revision: 'whole-number' } },
-    } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-draft-discarded'>>,
-    { kind: { oneOf: ['pipeline-setup-discarded'] }, at: 'text', setupId: 'text' } as const satisfies ShapeOf<HistoryEntryOf<'pipeline-setup-discarded'>>,
-    {
-      kind:   { oneOf: ['hephaestus-set'] },
-      at:     'text',
-      fields: { object: { state: vocabularyRule('hephaestusSetting') } },
-    } as const satisfies ShapeOf<HistoryEntryOf<'hephaestus-set'>>,
-  ],
-} as const;
-
 const PIPELINE_CHOICES_SHAPE = {
   models:  vocabularyListRule('agentModel'),
   efforts: vocabularyListRule('agentEffort'),
@@ -1389,11 +1251,11 @@ export const BOARD_DOCUMENT_SHAPE = {
   pipeline:              APPLIED_PIPELINE_RULE,
   pipelineRecord:        { object: BOARD_PIPELINE_RECORD_SHAPE },
   pipelineSetup:         { nullable: { object: PIPELINE_SETUP_SHAPE } },
-  pipelineFlow:          { nullable: { object: PIPELINE_FLOW_SHAPE } },
+  pipelineFlow:          'passed-over',
   profileRuns:           { listOf: PROFILE_RUN_SHAPE },
   gateCacheMarks:        { listOf: GATE_CACHE_MARK_SHAPE },
   stepRunTimes:          { listOf: STEP_RUN_TIME_SHAPE },
-  pipelineHistory:       { eachOf: PIPELINE_HISTORY_ENTRY_RULE },
+  pipelineHistory:       'passed-over',
   pipelineChoices:       { object: PIPELINE_CHOICES_SHAPE },
   pipelineAgentDefaults: { object: AGENT_PAIR_SHAPE },
   pictureLimits:         { nullable: { object: PICTURE_LIMITS_SHAPE } },
