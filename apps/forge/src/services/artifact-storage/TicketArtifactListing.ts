@@ -16,8 +16,8 @@ import type {
 import { KEPT_BY_FORGE_FILE_NAMES } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import {
   ArtifactStepUtil,
-  type FlowPosition,
   type FlowRowKey,
+  type HookPointStanding,
   type TicketPipelineView
 } from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { DeliversMatchingUtil } from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
@@ -48,11 +48,12 @@ export type TicketArtifactListing =
   | { verdict: 'listed'; entries: readonly TicketArtifactListingEntry[] }
   | { verdict: 'held'; reading: UnusableTicketRecordReading };
 
-/** A hook of one of the ticket's hook point lists, with the Delivers of the version that list is read from. */
+/** A hook of one of the ticket's hook point lists, with the Delivers of the version that list is read from and where the ticket stands to it. */
 export interface ListedHook {
-  hookId:    HookId;
-  hookPoint: HookPointName;
-  delivers:  readonly DeliversEntry[];
+  hookId:            HookId;
+  hookPoint:         HookPointName;
+  hookPointStanding: HookPointStanding;
+  delivers:          readonly DeliversEntry[];
 }
 
 export interface TicketArtifactListingRequest {
@@ -110,8 +111,8 @@ function groupOfHookPoint(hookPoint: HookPointName): ArtifactListingGroup {
 }
 
 /** A hook's file is at its step while the ticket waits at the hook's hook point, past it once passed, and before it ahead of it. */
-function hookFileStandingOf(view: Readonly<TicketPipelineView>, position: FlowPosition, hookPoint: HookPointName): ArtifactStepStandingKind {
-  switch (ArtifactStepUtil.hookPointStandingOf(view, position, hookPoint)) {
+function hookFileStandingOf(hookPointStanding: HookPointStanding): ArtifactStepStandingKind {
+  switch (hookPointStanding) {
     case 'waiting-here': return 'at-its-step';
     case 'passed':       return 'past-its-step';
     case 'ahead':        return 'before-its-step';
@@ -179,7 +180,7 @@ export async function listTicketArtifacts(ticketArtifacts: TicketArtifacts, requ
     if (deliveringRowId === null) return null;
     if (!ArtifactStepUtil.rowIsAHook(deliveringRowId)) return ArtifactStepUtil.standingOf(view, position, record, fileName).standing;
     const hook = hookOf(deliveringRowId);
-    return hook === null ? 'past-its-step' : hookFileStandingOf(view, position, hook.hookPoint);
+    return hook === null ? 'past-its-step' : hookFileStandingOf(hook.hookPointStanding);
   };
 
   const listedFiles: TicketArtifactListingEntry[] = [];

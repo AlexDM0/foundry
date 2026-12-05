@@ -12,9 +12,7 @@ import {
   type TicketArtifactListingEntryFacts,
   type TicketPipelineFacts
 } from '../../adapters/board-document/utils/TicketArtifactsMappingUtil.ts';
-import type { HookPointName }                                                    from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { LogRecord }                                                        from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { HookAtAHookPoint }                                                 from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineVersionsReading }                                          from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { Ticket }                                                           from '../../domain/tracker-model/@types/Ticket.ts';
 import type { ArtifactReading, TicketRecordFileName }                            from '../../domain/tracker-model/@types/TicketArtifact.ts';
@@ -23,6 +21,7 @@ import type { Board }                                                           
 import { DEFAULT_TICKET_ARTIFACT_STORAGE_ID }                                    from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { ArtifactStepUtil, type FlowPosition, type TicketPipelineView }          from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { DocumentAgentJobUtil }                                                  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
+import { HookPointStateUtil }                                                    from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { PipelineDefinitionUtil }                                                from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { listTicketArtifacts, type ListedHook, type TicketArtifactListingEntry } from '../artifact-storage/TicketArtifactListing.ts';
 import type { TicketArtifacts }                                                  from '../artifact-storage/TicketArtifacts.ts';
@@ -96,34 +95,67 @@ async function entryFactsOf(
   };
 }
 
-/** The hooks of each hook point's list, each from the version its list is read from; a hook that version no longer holds is left out. */
-function hooksOfListsOf(board: Board, view: Readonly<TicketPipelineView>): Map<HookPointName, HookAtAHookPoint[]> {
-  const versions = board.pipelineVersions();
-  return new Map(ArtifactStepUtil.hookPointsOfRouteOf(view).map((hookPoint) => {
-    const list = view.hookPoints[hookPoint];
-    const definition = versions.find((version) => version.versionNumber === list.pipelineVersion)?.definition ?? null;
-    const hooks = definition === null ? [] : list.hooks.flatMap((hookId) => PipelineDefinitionUtil.placedHookAtAHookPointOf(definition, hookId)?.hook ?? []);
-    return [hookPoint, hooks];
-  }));
+/** Where the ticket stands in its flow, and the pipeline it runs on with each hook point of its route where it stands to it. */
+export interface TicketPlace {
+  currentStep: FlowPosition;
+  pipeline:    TicketPipelineFacts;
 }
 
-function ticketPipelineOf(board: Board, ticket: Readonly<Ticket>, view: Readonly<TicketPipelineView>, currentStep: FlowPosition): TicketPipelineFacts {
-  const hooksOfLists = hooksOfListsOf(board, view);
+/**
+ * The approval the ticket waits at, or Airlock merge while it is queued after its review; else the place its files' standings are judged
+ * from, which names neither.
+ */
+function currentStepOf(board: Board, ticketId: string): FlowPosition {
+  // The meta file's standing names the ticket's place without a reading of its own.
+  const position = board.standingOfTicketFile(ticketId, TICKET_RECORD_FILE_NAME).positionRowId;
+  if (board.hookPointOfTicket(ticketId) !== null) return position;
+  const approvalRowId = board.approvalWaitOf(ticketId)?.approvalRowId ?? null;
+  if (approvalRowId !== null && !ArtifactStepUtil.rowIsAHook(approvalRowId)) return approvalRowId;
+  const queuedAfterItsReview = (position === 'reviewer' || position === 're-review') && board.ticketIsMergeQueued(ticketId);
+  return queuedAfterItsReview ? 'airlock-merge' : position;
+}
+
+/**
+ * Each hook point of the ticket's route where the ticket stands to it, with the hooks of the version its list is read from; a hook that
+ * version no longer holds is left out, and a hook point passed without waiting lists none.
+ */
+function hookPointListsOf(board: Board, ticketId: string, view: Readonly<TicketPipelineView>, currentStep: FlowPosition): TicketPipelineFacts['hookPoints'] {
+  const versions = board.pipelineVersions();
+  const logRecords = board.logRecordsSoFar();
+  return ArtifactStepUtil.hookPointsOfRouteOf(view).map((hookPoint) => {
+    const standing = ArtifactStepUtil.hookPointStandingOf(view, currentStep, hookPoint);
+    const passedWithoutWaiting = standing === 'passed' && HookPointStateUtil.newestEnteredVersionOf(logRecords, ticketId, hookPoint) === 'never';
+    const list = passedWithoutWaiting ? { pipelineVersion: null, hooks: [] } : view.hookPoints[hookPoint];
+    const definition = versions.find((version) => version.versionNumber === list.pipelineVersion)?.definition ?? null;
+    const hooks = definition === null ? [] : list.hooks.flatMap((hookId) => PipelineDefinitionUtil.placedHookAtAHookPointOf(definition, hookId)?.hook ?? []);
+    return {
+      hookPoint, standing, pipelineVersion: list.pipelineVersion, hooks
+    };
+  });
+}
+
+function ticketPlaceOf(board: Board, ticket: Readonly<Ticket>): TicketPlace {
+  const ticketId = ticket.frontmatter.id;
+  const view = board.ticketPipelineViewOf(ticketId);
+  const currentStep = currentStepOf(board, ticketId);
   return {
-    filedUnderVersion: ticket.frontmatter.pipelineVersion ?? null,
-    phases:            {
-      ticketPhase: view.ticketPhase, buildPhase: view.buildPhase, reviewPhase: view.reviewPhase, mergePhase: view.mergePhase
+    currentStep,
+    pipeline: {
+      filedUnderVersion: ticket.frontmatter.pipelineVersion ?? null,
+      phases:            {
+        ticketPhase: view.ticketPhase, buildPhase: view.buildPhase, reviewPhase: view.reviewPhase, mergePhase: view.mergePhase
+      },
+      hookPoints: hookPointListsOf(board, ticketId, view, currentStep),
     },
-    hookPoints: [...hooksOfLists].map(([hookPoint, hooks]) => ({
-      hookPoint, standing: ArtifactStepUtil.hookPointStandingOf(view, currentStep, hookPoint), pipelineVersion: view.hookPoints[hookPoint].pipelineVersion, hooks,
-    })),
   };
 }
 
 /** The hooks whose work delivers files: a hook done by User delivers none. */
 function listedHooksOf(pipeline: Readonly<TicketPipelineFacts>): ListedHook[] {
-  return pipeline.hookPoints.flatMap(({ hookPoint, hooks }) => hooks.flatMap((hook) => (
-    hook.workDoneBy === 'you' ? [] : [{ hookId: hook.hookId, hookPoint, delivers: hook.delivers }]
+  return pipeline.hookPoints.flatMap(({ hookPoint, standing, hooks }) => hooks.flatMap((hook) => (
+    hook.workDoneBy === 'you' ? [] : [{
+      hookId: hook.hookId, hookPoint, hookPointStanding: standing, delivers: hook.delivers
+    }]
   )));
 }
 
@@ -154,9 +186,7 @@ async function ticketArtifactsOf(boardReads: StoreReadFace, ticketReference: str
   const board = await readingBoardWithTicketsOf(contents, ticketArtifacts, [ticketId]);
   const { status, hookPoint } = ticket.frontmatter;
   const view = board.ticketPipelineViewOf(ticketId);
-  // Where a file stands is judged from the ticket's place, so the meta file's standing names that place without a reading of its own.
-  const currentStep = board.standingOfTicketFile(ticketId, TICKET_RECORD_FILE_NAME).positionRowId;
-  const pipeline = ticketPipelineOf(board, ticket, view, currentStep);
+  const { currentStep, pipeline } = ticketPlaceOf(board, ticket);
   const listing = await listTicketArtifacts(ticketArtifacts, {
     ticketNumber: ticketId, status, hookPoint: hookPoint?.hookPoint ?? null, view, hooks: listedHooksOf(pipeline),
   });
@@ -198,4 +228,6 @@ async function artifactStoragesOf(boardReads: StoreReadFace): Promise<ForgeArtif
   return TicketArtifactsMappingUtil.artifactStoragesOf(storages, appliedVersion?.definition.ticketArtifactStorage.adapterId ?? null);
 }
 
-export const TicketArtifactsAssembly = Object.freeze({ artifactStoragesOf, ticketArtifactFileOf, ticketArtifactsOf });
+export const TicketArtifactsAssembly = Object.freeze({
+  artifactStoragesOf, ticketArtifactFileOf, ticketArtifactsOf, ticketPlaceOf
+});

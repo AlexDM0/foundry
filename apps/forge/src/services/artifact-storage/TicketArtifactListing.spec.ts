@@ -120,8 +120,12 @@ describe('a ticket\'s list of artifacts', () => {
       hookPoint:    null,
       view,
       hooks:        [
-        { hookId: 'hook-1', hookPoint: 'after-the-build', delivers: [{ fileName: 'scan.md', expects: { kind: 'exactly-one' } }] },
-        { hookId: 'hook-2', hookPoint: 'after-the-merge', delivers: [{ fileName: 'changelog-note.md', expects: { kind: 'exactly-one' } }] },
+        {
+          hookId: 'hook-1', hookPoint: 'after-the-build', hookPointStanding: 'passed', delivers: [{ fileName: 'scan.md', expects: { kind: 'exactly-one' } }]
+        },
+        {
+          hookId: 'hook-2', hookPoint: 'after-the-merge', hookPointStanding: 'ahead', delivers: [{ fileName: 'changelog-note.md', expects: { kind: 'exactly-one' } }]
+        },
       ],
     });
     if (listing.verdict !== 'listed') throw new Error('expected a listing');
@@ -149,7 +153,9 @@ describe('a ticket\'s list of artifacts', () => {
       status:       'in-progress',
       hookPoint:    'after-the-build',
       view:         ticketPipelineViewFixture(),
-      hooks:        [{ hookId: 'hook-1', hookPoint: 'after-the-build', delivers: [{ fileName: 'scan.md', expects: { kind: 'exactly-one' } }] }],
+      hooks:        [{
+        hookId: 'hook-1', hookPoint: 'after-the-build', hookPointStanding: 'waiting-here', delivers: [{ fileName: 'scan.md', expects: { kind: 'exactly-one' } }]
+      }],
     });
     if (listing.verdict !== 'listed') throw new Error('expected a listing');
     expect(listing.entries.find((entry) => entry.fileName === 'scan.md')?.stepStanding).toBe('at-its-step');
