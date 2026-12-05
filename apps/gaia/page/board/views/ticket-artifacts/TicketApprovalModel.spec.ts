@@ -1,14 +1,15 @@
 /**
- * A ticket at an approval as its page words it. What matters: each file's version, sign-off or changes since signed off; a pattern's fold;
- * a withdrawn file kept but neither counted nor signed; a file that moved while the screen stood open; "Sign off all" at the versions shown;
- * the history in order; and Approve the code left to its own page.
+ * A ticket at an approval as its page words it. What matters: each file's version, sign-off or changes; a pattern's fold; a withdrawn file;
+ * a file that moved while the screen stood open; "Sign off all" at the versions shown; the history in order; what the files were made from;
+ * lists and names from the pipeline the ticket runs on, though a later version differs; and Approve the code left to its own page.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardTicketApprovalDocument }              from '../../../@types/board/BoardTicketDocuments.ts';
-import { BoardRouter }                                   from '../../../shared/BoardRouter.ts';
-import { EXAMPLE_BOARD_LIMITS }                          from '../../testing/PageLimitsFixture.ts';
-import { PIPELINE_FIXTURE_NOW, exampleRecordDefinition } from '../../testing/PipelineFixture.ts';
+import type { BoardTicketApprovalDocument } from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTicketPipelineDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
+import { BoardRouter }                      from '../../../shared/BoardRouter.ts';
+import { EXAMPLE_BOARD_LIMITS }             from '../../testing/PageLimitsFixture.ts';
+import { PIPELINE_FIXTURE_NOW }             from '../../testing/PipelineFixture.ts';
 import {
   TICKET_APPROVAL_VERSIONS,
   ticketApprovalArtifactsOf,
@@ -31,15 +32,16 @@ function modelOf(
   name: TicketApprovalFixtureName,
   shownVersions: Readonly<Record<string, string>> = {},
   approval: BoardTicketApprovalDocument = ticketApprovalOf(name),
+  pipeline: BoardTicketPipelineDocument = ticketApprovalArtifactsOf(name).pipeline,
 ): ApprovalPageModel | null {
   const { listing } = ticketApprovalArtifactsOf(name);
   return TicketApprovalModel.approvalModelOf(approval, {
-    now:        PIPELINE_FIXTURE_NOW,
-    slices:     SLICES,
-    ticketId:   ARTIFACTS_TICKET_ID,
-    artifacts:  listing.verdict === 'listed' ? listing.artifacts : [],
-    definition: exampleRecordDefinition(),
-    hookPoint:  null,
+    now:       PIPELINE_FIXTURE_NOW,
+    slices:    SLICES,
+    ticketId:  ARTIFACTS_TICKET_ID,
+    artifacts: listing.verdict === 'listed' ? listing.artifacts : [],
+    pipeline,
+    hookPoint: null,
     shownVersions,
   });
 }
@@ -109,6 +111,29 @@ describe('a ticket at Approve the plan and test criteria', () => {
       ['You signed off plan.md', 'At version 4f1c', 'Today 08:25'],
       ['Test criteria ran again', 'New version 7d02 of test-criteria.md; asked again', 'Today 08:27'],
     ]);
+  });
+});
+
+describe('what the files were made from, and the ticket\'s own version', () => {
+  test('names the ticket\'s own document and every other file the run read at their versions, and the main line\'s commit', () => {
+    expect(wordsOf(shownModelOf('waiting').madeFrom)).toBe('Made from: ticket version 2b7e · plan.md version 4f1c · main at 3e1b77');
+  });
+
+  test('says nothing where no file to sign off was made by a run', () => {
+    const approval = ticketApprovalOf('waiting');
+    const planOnly = { ...approval, files: approval.files.filter((file) => file.subject.kind === 'artifact' && file.subject.fileName === 'plan.md') };
+    expect(modelOf('waiting', {}, planOnly)?.madeFrom).toBeNull();
+  });
+
+  test('reads "Also available" and the approval\'s name from the pipeline the ticket runs on, not from the version applied since', () => {
+    const own = ticketApprovalArtifactsOf('waiting').pipeline;
+    const filedUnder: BoardTicketPipelineDocument = {
+      ...own,
+      filedUnderVersion: 2,
+      ticketPhase:       { ...own.ticketPhase, planApproval: { ...own.ticketPhase.planApproval, name: 'Sign off the plan', alsoSee: [] } },
+    };
+    const model = modelOf('waiting', {}, ticketApprovalOf('waiting'), filedUnder);
+    expect([model?.approvalName, model?.alsoAvailable]).toEqual(['Sign off the plan', []]);
   });
 });
 

@@ -19,20 +19,20 @@ export interface HookWaitMoveModel {
 }
 
 export interface HookWaitAlert {
-  readonly hookId:                string;
-  readonly hookName:              string;
+  readonly hookId:            string;
+  readonly hookName:          string;
   /** "Test criteria could not run", "Staging smoke said no". */
-  readonly title:                 string;
+  readonly title:             string;
   /** Why it could not run; empty for a no, whose findings say it. */
-  readonly causeParts:            readonly HookWordPart[];
-  readonly findings:              readonly string[];
-  readonly trail:                 string;
+  readonly causeParts:        readonly HookWordPart[];
+  readonly findings:          readonly string[];
+  readonly trail:             string;
   /** Only the moves forge takes now, run again first. */
-  readonly moves:                 readonly HookWaitMoveModel[];
+  readonly moves:             readonly HookWaitMoveModel[];
   /** "Test criteria · Ticket phase", under the head's "Waiting on you". */
-  readonly headLine:              string;
-  /** The names of the files the hook delivers, which read "Not delivered" while it could not run; empty for a no. */
-  readonly notDeliveredFileNames: readonly string[];
+  readonly headLine:          string;
+  /** The hook whose files read "Not delivered" while it could not run; `null` for a no, and for a hook done by User. */
+  readonly couldNotRunHookId: string | null;
 }
 
 const COULD_NOT_RUN_TRAIL = 'Nothing runs it again by itself: the ticket waits here until you run it again or move the ticket past it.';
@@ -66,15 +66,15 @@ function alertOf(hookPoint: BoardTicketHookPointDocument): HookWaitAlert | null 
   const { hook } = waiting;
   const couldNotRun = waiting.standing === 'could-not-run';
   return {
-    hookId:                hook.hookId,
-    hookName:              hook.name,
-    title:                 `${hook.name} ${couldNotRun ? 'could not run' : 'said no'}`,
-    causeParts:            couldNotRun ? HookRunWordsUtil.couldNotRunPartsOf(waiting.cause, hook) : [],
-    findings:              couldNotRun ? [] : waiting.findings,
-    trail:                 trailOf(couldNotRun, waiting.offers),
-    moves:                 MOVE_ORDER.filter((kind) => waiting.offers.includes(kind)).map((kind) => moveOf(kind, hook)),
-    headLine:              `${hook.name} · ${HookPointNameUtil.phaseNameOf(hookPoint.hookPoint)}`,
-    notDeliveredFileNames: couldNotRun && hook.workDoneBy !== 'you' ? hook.delivers.map((entry) => entry.fileName) : [],
+    hookId:            hook.hookId,
+    hookName:          hook.name,
+    title:             `${hook.name} ${couldNotRun ? 'could not run' : 'said no'}`,
+    causeParts:        couldNotRun ? HookRunWordsUtil.couldNotRunPartsOf(waiting.cause, hook) : [],
+    findings:          couldNotRun ? [] : waiting.findings,
+    trail:             trailOf(couldNotRun, waiting.offers),
+    moves:             MOVE_ORDER.filter((kind) => waiting.offers.includes(kind)).map((kind) => moveOf(kind, hook)),
+    headLine:          `${hook.name} · ${HookPointNameUtil.phaseNameOf(hookPoint.hookPoint)}`,
+    couldNotRunHookId: couldNotRun && hook.workDoneBy !== 'you' ? hook.hookId : null,
   };
 }
 

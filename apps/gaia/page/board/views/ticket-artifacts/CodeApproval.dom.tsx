@@ -17,17 +17,20 @@ import {
   test
 } from 'bun:test';
 
-import { PAGE_CONTRACT_VERSIONS }     from '../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument }  from '../../../@types/board/BoardCommandDocument.ts';
-import { BoardRouter }                from '../../../shared/BoardRouter.ts';
-import { BoardClockContext }          from '../../shared/BoardClock.ts';
-import { ControlSurroundingsContext } from '../../shared/commands/ControlAvailability.ts';
-import { boardRouteSurroundings }     from '../../testing/BoardRouteSurroundings.tsx';
+import { PAGE_CONTRACT_VERSIONS }            from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }         from '../../../@types/board/BoardCommandDocument.ts';
+import type { GaiaTicketCodeChangeDocument } from '../../../@types/board/TicketCodeChangeDocuments.ts';
+import { BoardRouter }                       from '../../../shared/BoardRouter.ts';
+import { BoardClockContext }                 from '../../shared/BoardClock.ts';
+import { ControlSurroundingsContext }        from '../../shared/commands/ControlAvailability.ts';
+import { boardRouteSurroundings }            from '../../testing/BoardRouteSurroundings.tsx';
 import {
+  AIRLOCK_FIX_JOB,
   BRING_UP_JOB,
   CODE_APPROVAL_COMMITS,
   codeApprovalArtifactsOf,
   codeApprovalTicketOf,
+  codeChangeOf,
   type CodeApprovalFixtureName
 } from '../../testing/CodeApprovalFixture.ts';
 import { fakeControlSurroundingsOf, type FakeControlSurroundings }             from '../../testing/FakeControlSurroundings.ts';
@@ -46,11 +49,15 @@ afterEach(() => {
   cleanup();
 });
 
-async function renderCodeApproval(name: CodeApprovalFixtureName): Promise<FakeControlSurroundings> {
+async function renderCodeApproval(name: CodeApprovalFixtureName, codeChange: GaiaTicketCodeChangeDocument = codeChangeOf(name)): Promise<FakeControlSurroundings> {
   const controls = fakeControlSurroundingsOf();
-  const client = { ...fakeTicketArtifactsClient(), readArtifacts: () => Promise.resolve({ verdict: 'read' as const, reading: codeApprovalArtifactsOf(name) }) };
+  const client = {
+    ...fakeTicketArtifactsClient(),
+    readArtifacts:  () => Promise.resolve({ verdict: 'read' as const, reading: codeApprovalArtifactsOf(name) }),
+    readCodeChange: () => Promise.resolve({ verdict: 'read' as const, reading: codeChange }),
+  };
   const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
-  const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB] }, codeApprovalTicketOf(name));
+  const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB, AIRLOCK_FIX_JOB] }, codeApprovalTicketOf(name));
   render(boardRouteSurroundings().wrap(
     <ControlSurroundingsContext.Provider value={controls.surroundings}>
       <BoardClockContext value={pipelineViewServicesOf().clock}>
@@ -109,6 +116,36 @@ describe('a ticket at Approve the code, before its review', () => {
     expect(screen.getByText('Build gates passed')).toBeDefined();
     expect(screen.queryByText('Review gates passed')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Approve the code' })).toBeNull();
+    const gates = screen.getByRole('list', { name: 'Review gates' });
+    expect(within(gates).getAllByRole('listitem').map((gate) => [gate.textContent, gate.getAttribute('data-standing')])).toEqual([
+      ['typecheckWaiting', 'waiting'], ['testWaiting', 'waiting'],
+    ]);
+  });
+
+  test('a bring-up\'s gates stand as forge reads them, one passed and the next running', async () => {
+    await renderCodeApproval('bringing-up-gating');
+    const gates = screen.getByRole('list', { name: 'Review gates' });
+    expect(within(gates).getAllByRole('listitem').map((gate) => gate.getAttribute('data-standing'))).toEqual(['passed', 'running']);
+    expect(screen.queryByText('Then the review gates run again.')).toBeNull();
+  });
+
+  test('"Open the diff" shows the change as text, file by file, and folds it away again', async () => {
+    await renderCodeApproval('behind');
+    expect(screen.queryByRole('region', { name: 'The diff' })).toBeNull();
+    await clickSettled(button('Open the diff'));
+    const diff = screen.getByRole('region', { name: 'The diff' });
+    expect(within(diff).getAllByRole('region').map((file) => file.getAttribute('aria-label'))).toEqual(['src/webhooks/RetrySchedule.ts', 'src/webhooks/DeliveryWorker.ts']);
+    expect(diff.querySelectorAll('[data-sign="removed"]').length).toBe(1);
+    expect(diff.textContent).toContain('+    await this.sendWithRetries(delivery);');
+    expect(button('Close the diff').getAttribute('aria-expanded')).toBe('true');
+    await clickSettled(button('Close the diff'));
+    expect(screen.queryByRole('region', { name: 'The diff' })).toBeNull();
+  });
+
+  test('"Open the diff" on a branch that is gone says so', async () => {
+    await renderCodeApproval('behind', { ...codeChangeOf('behind'), reading: { verdict: 'no-branch' } });
+    await clickSettled(button('Open the diff'));
+    expect(screen.getByText('The ticket\'s branch is gone, so its change cannot be read.')).toBeDefined();
   });
 
   test('a stalled bring-up runs again, or goes back once User confirms dropping the uncommitted changes forge names', async () => {
@@ -247,5 +284,15 @@ describe('a ticket at Approve the code, in its review', () => {
     expect(screen.getByRole('group', { name: 'The whole change' })).toBeDefined();
     expect(within(screen.getByRole('list', { name: 'Also available' })).getByText('code-approval-notes-1.md')).toBeDefined();
     expect(screen.getByText('You approved the code')).toBeDefined();
+    const sinceSignOff = within(screen.getByRole('list', { name: 'Commits of The change since your sign-off' }));
+    expect(sinceSignOff.getAllByRole('listitem').map((commit) => commit.textContent)).toEqual([
+      'c4e5f6Merge main into frg-142-retry-webhooksAirlock merge', 'b6d102Resolve the conflict in the delivery workerReviewer',
+    ]);
+  });
+
+  test('names who in the ticket\'s runs made each commit: the Builder, the Reviewer and you at your review', async () => {
+    await renderCodeApproval('notes-written');
+    const commits = within(screen.getByRole('list', { name: 'Commits of The change' })).getAllByRole('listitem');
+    expect(commits.map((commit) => commit.lastElementChild?.textContent)).toEqual(['Builder', 'Builder', 'Reviewer', 'You', 'You']);
   });
 });

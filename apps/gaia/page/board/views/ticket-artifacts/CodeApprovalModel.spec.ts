@@ -1,36 +1,62 @@
 /**
- * The approval of the code's page model against its own contract. What matters: no approval bar before the review starts; how far the branch
- * is behind and the gates it passed read in the drawn words; each stage heads with its tag; the confirms come from the board's summary or
- * from forge's refusal, never guessed; and an ask again folds the agent's change with the whole change beside it.
+ * The approval of the code's page model. What matters: no bar before the review; the branch's lag and gates in the drawn words; each stage's
+ * tag; confirms from the summary or forge's refusal, never guessed; an ask again's folds; a bring-up's gates as forge lists them; who made
+ * each commit, git's author only where no run did; and the diff, or why it cannot be read.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketCodeApprovalDocument }       from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTicketPipelineDocument }           from '../../../@types/board/TicketArtifactsDocuments.ts';
+import type { GaiaTicketCodeChangeDocument }          from '../../../@types/board/TicketCodeChangeDocuments.ts';
 import {
+  AIRLOCK_FIX_JOB,
   codeApprovalArtifactsOf,
   codeApprovalTicketOf,
+  codeChangeOf,
   BRING_UP_JOB,
   type CodeApprovalFixtureName
 } from '../../testing/CodeApprovalFixture.ts';
 import { exampleRecordDefinition, pipelineBoardStateOf, pipelineViewServicesOf } from '../../testing/PipelineFixture.ts';
+import { exampleTicketPipeline }                                                 from '../../testing/TicketPipelineFixture.ts';
 import { TimeUtil }                                                              from '../../utils/TimeUtil.ts';
 import { CodeApprovalModel, type CodeApprovalPageModel }                         from './CodeApprovalModel.ts';
 import type { ApprovalWordPart }                                                 from './TicketApprovalModel.ts';
 
-function pageOf(name: CodeApprovalFixtureName, definition: BoardPipelineRecordDefinitionDocument | null = null, bringUpJob = BRING_UP_JOB): CodeApprovalPageModel {
+/** The ticket's own pipeline with a definition's phases. */
+function ticketPipelineOf(definition: BoardPipelineRecordDefinitionDocument): BoardTicketPipelineDocument {
+  const {
+    ticketPhase, buildPhase, reviewPhase, mergePhase
+  } = definition;
+  return exampleTicketPipeline({
+    ticketPhase, buildPhase, reviewPhase, mergePhase
+  });
+}
+
+interface PageReading {
+  readonly definition?:        BoardPipelineRecordDefinitionDocument;
+  readonly bringUpJob?:        typeof BRING_UP_JOB;
+  readonly changes?:           Partial<BoardTicketCodeApprovalDocument>;
+  readonly codeChange?:        GaiaTicketCodeChangeDocument | null;
+  readonly codeChangeFailure?: string | null;
+}
+
+function pageOf(name: CodeApprovalFixtureName, reading: PageReading = {}): CodeApprovalPageModel {
   const ticket = codeApprovalTicketOf(name);
   if (ticket.codeApproval === undefined) throw new Error('The fixture ticket waits at Approve the code.');
   const { listing } = codeApprovalArtifactsOf(name);
-  return CodeApprovalModel.pageModelOf(ticket.codeApproval, {
-    now:           pipelineViewServicesOf().clock.now(),
-    slices:        TimeUtil.timestampSlicesOf(pipelineBoardStateOf('view-mode-with-draft')),
-    ticketId:      ticket.id,
-    artifacts:     listing.verdict === 'listed' ? listing.artifacts : [],
-    definition,
-    hookPoint:     null,
-    shownVersions: {},
-    approval:      ticket.approval ?? null,
-    jobs:          [bringUpJob],
+  return CodeApprovalModel.pageModelOf({ ...ticket.codeApproval, ...reading.changes }, {
+    now:               pipelineViewServicesOf().clock.now(),
+    slices:            TimeUtil.timestampSlicesOf(pipelineBoardStateOf('view-mode-with-draft')),
+    ticketId:          ticket.id,
+    artifacts:         listing.verdict === 'listed' ? listing.artifacts : [],
+    pipeline:          reading.definition === undefined ? null : ticketPipelineOf(reading.definition),
+    hookPoint:         null,
+    shownVersions:     {},
+    approval:          ticket.approval ?? null,
+    jobs:              [reading.bringUpJob ?? BRING_UP_JOB, AIRLOCK_FIX_JOB],
+    codeChange:        reading.codeChange === undefined ? codeChangeOf(name) : reading.codeChange,
+    codeChangeFailure: reading.codeChangeFailure ?? null,
   });
 }
 
@@ -43,15 +69,17 @@ describe('the approval of the code', () => {
     const ticket = codeApprovalTicketOf('notes-written');
     if (ticket.codeApproval === undefined) throw new Error('The fixture ticket waits at Approve the code.');
     const surroundings = {
-      now:           pipelineViewServicesOf().clock.now(),
-      slices:        TimeUtil.timestampSlicesOf(pipelineBoardStateOf('view-mode-with-draft')),
-      ticketId:      ticket.id,
-      artifacts:     [],
-      definition:    null,
-      hookPoint:     null,
-      shownVersions: {},
-      approval:      ticket.approval ?? null,
-      jobs:          [],
+      now:               pipelineViewServicesOf().clock.now(),
+      slices:            TimeUtil.timestampSlicesOf(pipelineBoardStateOf('view-mode-with-draft')),
+      ticketId:          ticket.id,
+      artifacts:         [],
+      pipeline:          null,
+      hookPoint:         null,
+      shownVersions:     {},
+      approval:          ticket.approval ?? null,
+      jobs:              [],
+      codeChange:        null,
+      codeChangeFailure: null,
     };
     const pageAt = (stage: 'signed-off' | 'moved-by-hand' | 'in-review') => (ticket.codeApproval === undefined
       ? null
@@ -79,7 +107,7 @@ describe('the approval of the code', () => {
     const { reviewPhase } = exampleRecordDefinition();
     const noReviewGates = exampleRecordDefinition({ reviewPhase: { ...reviewPhase, reviewGates: { ...reviewPhase.reviewGates, placedGateIds: [] } } });
     const bringUpLineOf = (definition: BoardPipelineRecordDefinitionDocument) => {
-      const { block } = pageOf('behind', definition);
+      const { block } = pageOf('behind', { definition });
       return block?.kind === 'choosing' ? block.bringUpLine : null;
     };
     expect([bringUpLineOf(exampleRecordDefinition()), bringUpLineOf(reviewOff), bringUpLineOf(noReviewGates)]).toEqual([
@@ -88,7 +116,7 @@ describe('the approval of the code', () => {
       'The Reviewer merges main into this branch. Your review starts after that.',
     ]);
     const bringingUpOf = (definition: BoardPipelineRecordDefinitionDocument, bringUpJob = BRING_UP_JOB) => {
-      const page = pageOf('bringing-up', definition, bringUpJob);
+      const page = pageOf('bringing-up', { definition, bringUpJob, changes: { bringUpGates: null } });
       return [page.block?.kind === 'bringing-up' ? page.block.gatesLine : null, page.codeRow.gateLines.map(wordsOf)];
     };
     const builderBringUp = { ...BRING_UP_JOB, role: 'builder' };
@@ -96,6 +124,52 @@ describe('the approval of the code', () => {
       ['Then the review gates run again.', ['Build gates passed']],
       ['Then the build gates run again.', []],
       ['Then the review gates run again.', ['Build gates passed']],
+    ]);
+  });
+
+  test('lists the gates forge names for a bring-up, each with how it stands, in place of the line that names their phase', () => {
+    const gatesOf = (name: CodeApprovalFixtureName) => {
+      const { block } = pageOf(name);
+      const gates = block?.kind === 'bringing-up' || block?.kind === 'stalled' ? block.gates : null;
+      return [gates?.title, gates?.gates.map((gate) => `${gate.name} ${gate.standingText}`), block?.kind === 'bringing-up' ? block.gatesLine : null];
+    };
+    expect([gatesOf('bringing-up'), gatesOf('bringing-up-gating'), gatesOf('stalled')]).toEqual([
+      ['Review gates', ['typecheck Waiting', 'test Waiting'], null],
+      ['Review gates', ['typecheck Passed', 'test Running'], null],
+      ['Review gates', ['typecheck Waiting', 'test Waiting'], null],
+    ]);
+    const failed = pageOf('bringing-up', { changes: { bringUpGates: { phase: 'build', gates: [{ name: 'lint', standing: 'failed' }, { name: 'e2e', standing: 'cannot-run' }] } } });
+    expect(failed.block?.kind === 'bringing-up' ? failed.block.gates : null).toEqual({
+      title: 'Build gates',
+      gates: [{ name: 'lint', standing: 'failed', standingText: 'Failed' }, { name: 'e2e', standing: 'cannot-run', standingText: 'Could not run' }],
+    });
+  });
+
+  test('names who in the ticket\'s runs made each commit, and keeps git\'s author where no run did or the change is not read yet', () => {
+    expect(pageOf('notes-written').codeRow.change?.commits.map((commit) => commit.madeByName)).toEqual(['Builder', 'Builder', 'Reviewer', 'You', 'You']);
+    expect(pageOf('asked-again').codeRow.resolution?.change.commits.map((commit) => commit.madeByName)).toEqual(['Airlock merge', 'Reviewer']);
+    const read = codeChangeOf('behind');
+    if (read.reading.verdict !== 'read') throw new Error('The fixture reads the change.');
+    const byHand = { ...read, reading: { ...read.reading, commits: read.reading.commits.map((commit) => ({ ...commit, authorName: 'Alex Example', madeBy: null })) } };
+    expect(pageOf('behind', { codeChange: byHand }).codeRow.change?.commits.map((commit) => commit.madeByName)).toEqual(['Alex Example', 'Alex Example', 'Alex Example']);
+    expect(pageOf('behind', { codeChange: null }).codeRow.change?.commits.map((commit) => commit.madeByName)).toEqual(['Builder', 'Builder', 'Reviewer']);
+  });
+
+  test('cuts the diff into its files, each line signed, and says why a change cannot be read', () => {
+    const { diff } = pageOf('behind').codeRow;
+    expect(diff?.kind === 'read' ? diff.files.map((file) => [file.path, file.lines.map((line) => line.sign)]) : null).toEqual([
+      ['src/webhooks/RetrySchedule.ts', ['hunk', 'added', 'added', 'added']],
+      ['src/webhooks/DeliveryWorker.ts', ['hunk', 'context', 'removed', 'added', 'context']],
+    ]);
+    const noBranch = { ...codeChangeOf('behind'), reading: { verdict: 'no-branch' as const } };
+    expect([
+      pageOf('behind', { codeChange: noBranch }).codeRow.diff,
+      pageOf('behind', { codeChange: null }).codeRow.diff,
+      pageOf('behind', { codeChange: null, codeChangeFailure: 'Gaia could not be reached.' }).codeRow.diff,
+    ]).toEqual([
+      { kind: 'not-read', sentence: 'The ticket\'s branch is gone, so its change cannot be read.' },
+      null,
+      { kind: 'not-read', sentence: 'Gaia could not be reached.' },
     ]);
   });
 

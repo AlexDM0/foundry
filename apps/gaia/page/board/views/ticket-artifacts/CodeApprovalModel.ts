@@ -1,13 +1,14 @@
 /**
- * A ticket at Approve the code as its page shows it, pure: the head, how the review begins where the branch is behind, the bring-up and a
- * stalled one, the code's row with its branch, gates, commits and files, an ask again with the agent's change, the approval bar with the
- * confirms approving asks, and the files and notes beside the code. Which move is open is the forge's, served in the approval's offers.
+ * A ticket at Approve the code as its page shows it, pure: the head, how the review begins, the bring-up with its gates and a stalled one,
+ * the code's row with who made each commit and the diff, an ask again, the approval bar with its confirms, and the files and notes beside the
+ * code. Which move is open is the forge's, served in the approval's offers; every name is the ticket's own pipeline's.
  */
-import type { BoardJobDocument }                      from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketApprovalDocument }           from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardJobDocument }            from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardPipelinePhasesDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketApprovalDocument } from '../../../@types/board/BoardTicketDocuments.ts';
 import type {
   BoardAbandonedBringUpDocument,
+  BoardBringUpGatesDocument,
   BoardBringUpStallDocument,
   BoardCodeAskedAgainDocument,
   BoardCodeChangeDocument,
@@ -17,11 +18,14 @@ import type {
 } from '../../../@types/board/BoardTicketDocuments.ts';
 import type {
   BoardBringUpAbandonCause,
+  BoardBringUpGateStanding,
   BoardCodeApprovalConfirm,
   BoardCodeApprovalStage,
   BoardGatePhase
 } from '../../../@types/board/BoardVocabulary.ts';
-import { ElapsedTimeUtil }   from '../../utils/ElapsedTimeUtil.ts';
+import type { GaiaTicketCodeChangeDocument }    from '../../../@types/board/TicketCodeChangeDocuments.ts';
+import { ElapsedTimeUtil }                      from '../../utils/ElapsedTimeUtil.ts';
+import { CodeDiffModel, type CommitMakerNames } from './CodeDiffModel.ts';
 import {
   APPROVE_THE_CODE,
   TicketApprovalModel,
@@ -44,7 +48,8 @@ const FIRST_NUMBERED_REVIEW = 2;
 export interface CodeCommitModel {
   readonly commitDigits: string;
   readonly subject:      string;
-  readonly authorName:   string;
+  /** The step, hook or agent of the ticket's runs, "You", or git's author where no run made it. */
+  readonly madeByName:   string;
 }
 
 /** A count of lines a file gained or lost; `isZero` reads in muted ink. */
@@ -88,6 +93,21 @@ export interface CodeRowModel {
   readonly resolution:       CodeResolutionModel | null;
   /** The whole change, open; folded under the resolution where the code is asked again. */
   readonly change:           CodeChangeModel | null;
+  /** What "Open the diff" shows; `null` while the change is being read. */
+  readonly diff:             CodeDiffModel | null;
+}
+
+/** One gate a bring-up runs again, with its standing in words. */
+export interface BringUpGateModel {
+  readonly name:         string;
+  readonly standing:     BoardBringUpGateStanding;
+  readonly standingText: string;
+}
+
+/** "Review gates" with each gate the bring-up runs again, in run order. */
+export interface BringUpGatesModel {
+  readonly title: string;
+  readonly gates: readonly BringUpGateModel[];
 }
 
 /** The block above "You must sign off" before the review starts, while the branch is brought up to date, or when that stalled. */
@@ -103,8 +123,9 @@ export type CodeApprovalBlockModel =
   | {
     readonly kind:      'bringing-up';
     readonly workLine:  readonly ApprovalWordPart[];
-    /** "Then the review gates run again."; `null` where the bring-up runs no gates. */
+    /** "Then the review gates run again."; `null` where the bring-up runs no gates, or where forge lists them. */
     readonly gatesLine: string | null;
+    readonly gates:     BringUpGatesModel | null;
   }
   | {
     readonly kind:           'stalled';
@@ -112,6 +133,7 @@ export type CodeApprovalBlockModel =
     readonly body:           string;
     readonly offersRunAgain: boolean;
     readonly offersGoBack:   boolean;
+    readonly gates:          BringUpGatesModel | null;
   };
 
 /** Why a bring-up was abandoned, where the branch went back to, the commits taken off and the paths dropped. */
@@ -157,11 +179,23 @@ export interface CodeApprovalPageModel {
   readonly approvalBar:     CodeApprovalBarModel | null;
 }
 
-/** What the page reads beside the approval of the code: the approval's files and the jobs, for the bring-up's agent. */
+/** What the page reads beside the approval of the code: the approval's files, the jobs, for the bring-up's agent, and the change as read. */
 export interface CodeApprovalSurroundings extends ApprovalSurroundings {
-  readonly approval: BoardTicketApprovalDocument | null;
-  readonly jobs:     readonly BoardJobDocument[];
+  readonly approval:          BoardTicketApprovalDocument | null;
+  readonly jobs:              readonly BoardJobDocument[];
+  /** `null` while it is being read, or where its read failed. */
+  readonly codeChange:        GaiaTicketCodeChangeDocument | null;
+  /** Why the change could not be read through Gaia; `null` while it is read or being read. */
+  readonly codeChangeFailure: string | null;
 }
+
+const BRING_UP_GATE_STANDING_WORDS: Readonly<Record<BoardBringUpGateStanding, string>> = {
+  'waiting':    'Waiting',
+  'running':    'Running',
+  'passed':     'Passed',
+  'failed':     'Failed',
+  'cannot-run': 'Could not run',
+};
 
 const GATE_PHASE_WORDS: Readonly<Record<BoardGatePhase, string>> = { build: 'Build', review: 'Review', merge: 'Merge' };
 
@@ -183,10 +217,19 @@ interface BringUpPlan {
 }
 
 /** A running bring-up's own role decides, as forge gates it; before one runs, the reviewer where the Review phase is on, else the builder. */
-function bringUpPlanOf(definition: BoardPipelineRecordDefinitionDocument | null, bringUpRole: string | null): BringUpPlan {
-  const builderBringsUp = bringUpRole === null ? definition?.reviewPhase.enabled === false : bringUpRole === 'builder';
-  if (builderBringsUp) return { agentName: 'The Builder', rerunPhase: definition?.buildPhase.buildGates.placedGateIds.length === 0 ? null : 'build' };
-  return { agentName: 'The Reviewer', rerunPhase: definition?.reviewPhase.reviewGates.placedGateIds.length === 0 ? null : 'review' };
+function bringUpPlanOf(phases: BoardPipelinePhasesDocument | null, bringUpRole: string | null): BringUpPlan {
+  const builderBringsUp = bringUpRole === null ? phases?.reviewPhase.enabled === false : bringUpRole === 'builder';
+  if (builderBringsUp) return { agentName: 'The Builder', rerunPhase: phases?.buildPhase.buildGates.placedGateIds.length === 0 ? null : 'build' };
+  return { agentName: 'The Reviewer', rerunPhase: phases?.reviewPhase.reviewGates.placedGateIds.length === 0 ? null : 'review' };
+}
+
+/** The gates forge lists for the bring-up, under their phase's name; `null` where it lists none. */
+function bringUpGatesOf(bringUpGates: BoardBringUpGatesDocument | null): BringUpGatesModel | null {
+  if (bringUpGates === null || bringUpGates.gates.length === 0) return null;
+  return {
+    title: `${GATE_PHASE_WORDS[bringUpGates.phase]} gates`,
+    gates: bringUpGates.gates.map((gate) => ({ name: gate.name, standing: gate.standing, standingText: BRING_UP_GATE_STANDING_WORDS[gate.standing] })),
+  };
 }
 
 function bringUpLineOf(plan: BringUpPlan, target: string): string {
@@ -232,12 +275,16 @@ function lineTotalsTextOf(change: BoardCodeChangeDocument): string {
   return `+${String(added)} −${String(removed)}`;
 }
 
-function changeOf(change: BoardCodeChangeDocument, filesWords: string): CodeChangeModel {
+function changeOf(change: BoardCodeChangeDocument, filesWords: string, makerNames: CommitMakerNames): CodeChangeModel {
   return {
     commitsTitle: countOf(change.commits.length, 'commit', 'commits'),
-    commits:      change.commits.map((commit) => ({ commitDigits: commitDigitsOf(commit.commit), subject: commit.subject, authorName: commit.authorName })),
-    filesTitle:   `${countOf(change.files.length, 'file', 'files')} ${filesWords} ${lineTotalsTextOf(change)}`,
-    files:        change.files.map((file) => ({ path: file.path, added: lineCountOf('+', file.linesAdded), removed: lineCountOf('−', file.linesRemoved) })),
+    commits:      change.commits.map((commit) => ({
+      commitDigits: commitDigitsOf(commit.commit),
+      subject:      commit.subject,
+      madeByName:   Object.hasOwn(makerNames, commit.commit) ? makerNames[commit.commit] ?? commit.authorName : commit.authorName,
+    })),
+    filesTitle: `${countOf(change.files.length, 'file', 'files')} ${filesWords} ${lineTotalsTextOf(change)}`,
+    files:      change.files.map((file) => ({ path: file.path, added: lineCountOf('+', file.linesAdded), removed: lineCountOf('−', file.linesRemoved) })),
   };
 }
 
@@ -273,12 +320,15 @@ function blockOf(codeApproval: BoardTicketCodeApprovalDocument, jobs: readonly B
         offersAsItIs:  offers.includes('code-review-as-it-is'),
         bringUpLine:   bringUpLineOf(plan, target),
       };
-    case 'bringing-up':
+    case 'bringing-up': {
+      const gates = bringUpGatesOf(codeApproval.bringUpGates);
       return {
         kind:      'bringing-up',
         workLine:  [text(`${agentNameOf(codeApproval.bringUpJobId, jobs)} is merging `), mono(target)],
-        gatesLine: plan.rerunPhase === null ? null : `Then the ${GATE_PHASE_WORDS[plan.rerunPhase].toLowerCase()} gates run again.`,
+        gatesLine: plan.rerunPhase === null || gates !== null ? null : `Then the ${GATE_PHASE_WORDS[plan.rerunPhase].toLowerCase()} gates run again.`,
+        gates,
       };
+    }
     case 'bring-up-stalled':
       return {
         kind:           'stalled',
@@ -286,6 +336,7 @@ function blockOf(codeApproval: BoardTicketCodeApprovalDocument, jobs: readonly B
         body:           stallBodyOf(codeApproval.stall, agentNameOf(codeApproval.stall?.jobId ?? codeApproval.bringUpJobId, jobs)),
         offersRunAgain: offers.includes('code-bring-up'),
         offersGoBack:   offers.includes('code-bring-up-abandon'),
+        gates:          bringUpGatesOf(codeApproval.bringUpGates),
       };
     default:
       return null;
@@ -323,7 +374,19 @@ function askedAgainNoticeOf(askedAgain: BoardCodeAskedAgainDocument): string {
   return `Main changed after you approved. An agent's conflict fix at the merge is ${size}, so the code needs your approval again.`;
 }
 
-function codeRowOf(codeApproval: BoardTicketCodeApprovalDocument, previousReview: number, plan: BringUpPlan): CodeRowModel {
+function diffOf(codeChange: GaiaTicketCodeChangeDocument | null, codeChangeFailure: string | null): CodeDiffModel | null {
+  if (codeChangeFailure !== null) return { kind: 'not-read', sentence: codeChangeFailure };
+  return codeChange === null ? null : CodeDiffModel.diffOf(codeChange);
+}
+
+function codeRowOf(
+  codeApproval: BoardTicketCodeApprovalDocument,
+  previousReview: number,
+  plan: BringUpPlan,
+  codeChange: GaiaTicketCodeChangeDocument | null,
+  codeChangeFailure: string | null,
+  makerNames: CommitMakerNames,
+): CodeRowModel {
   const {
     summary, askedAgain, reviewStart, stage
   } = codeApproval;
@@ -346,10 +409,11 @@ function codeRowOf(codeApproval: BoardTicketCodeApprovalDocument, previousReview
       : [text('Signed off at '), mono(commitDigitsOf(askedAgain.signedCommit)), text(` in review ${String(previousReview)} · changed since`)],
     resolution: resolution === null ? null : {
       foldLabel:        changeCountsTextOf(resolution),
-      change:           changeOf(resolution, 'changed by the agent'),
+      change:           changeOf(resolution, 'changed by the agent', makerNames),
       wholeChangeLabel: change === null ? null : `Show the whole change: ${changeCountsTextOf(change)}`,
     },
-    change: change === null ? null : changeOf(change, 'changed'),
+    change: change === null ? null : changeOf(change, 'changed', makerNames),
+    diff:   diffOf(codeChange, codeChangeFailure),
   };
 }
 
@@ -450,22 +514,23 @@ function codeHistoryEntriesOf(codeApproval: BoardTicketCodeApprovalDocument): St
 }
 
 function pageModelOf(codeApproval: BoardTicketCodeApprovalDocument, surroundings: CodeApprovalSurroundings): CodeApprovalPageModel {
-  const { definition, approval } = surroundings;
+  const { pipeline, approval, jobs } = surroundings;
   const { stage, review, reviewStart } = codeApproval;
   const files = TicketApprovalModel.codeApprovalFilesOf(approval, notesLinesOf(codeApproval, surroundings), surroundings);
   const history = [...TicketApprovalModel.fileHistoryEntriesOf(APPROVE_THE_CODE, surroundings), ...codeHistoryEntriesOf(codeApproval)];
-  const nextStop = definition?.mergePhase.airlockMerge.name ?? 'Airlock merge';
-  const bringUpRole = surroundings.jobs.find((job) => job.id === codeApproval.bringUpJobId)?.role ?? null;
-  const plan = bringUpPlanOf(definition, bringUpRole);
+  const nextStop = pipeline?.mergePhase.airlockMerge.name ?? 'Airlock merge';
+  const roleOfJob = (jobId: string | null): string | null => jobs.find((job) => job.id === jobId)?.role ?? null;
+  const plan = bringUpPlanOf(pipeline, roleOfJob(codeApproval.bringUpJobId));
+  const makerNames = CodeDiffModel.makerNamesOf(surroundings.codeChange, pipeline, roleOfJob);
   return {
-    approvalName:    definition?.mergePhase.codeApproval.name ?? 'Approve the code',
+    approvalName:    pipeline?.mergePhase.codeApproval.name ?? 'Approve the code',
     phaseName:       'Merge phase',
     reviewTag:       review >= FIRST_NUMBERED_REVIEW ? `Review ${String(review)}` : null,
     ...tagOf(stage, approval?.waitingSince ?? null, surroundings, nextStop),
     codeIsSignedOff: stage === 'signed-off',
     block:           blockOf(codeApproval, surroundings.jobs, plan),
     abandoned:       stage === 'in-review' ? abandonedOf(codeApproval.abandonedBringUp) : null,
-    codeRow:         codeRowOf(codeApproval, review - 1, plan),
+    codeRow:         codeRowOf(codeApproval, review - 1, plan, surroundings.codeChange, surroundings.codeChangeFailure, makerNames),
     mustSignOff:     files.mustSignOff,
     signedCountText: files.signedCountText,
     alsoAvailable:   files.alsoAvailable,

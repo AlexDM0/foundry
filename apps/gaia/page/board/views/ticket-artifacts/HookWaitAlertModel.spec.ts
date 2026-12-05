@@ -8,7 +8,6 @@ import { describe, expect, test } from 'bun:test';
 import {
   hookWaitTicket,
   STAGING_SMOKE_FINDING,
-  STAGING_SMOKE_SAID_NO,
   STAGING_SMOKE_WAIT,
   TEST_CRITERIA_COULD_NOT_RUN,
   TEST_CRITERIA_WAIT
@@ -24,19 +23,18 @@ describe('the alert of a hook the ticket waits on', () => {
     expect(HookRunWordsUtil.textOfParts(alert?.causeParts ?? [])).toBe('It ended without delivering test-criteria.md.');
     expect(alert?.trail).toBe('Nothing runs it again by itself: the ticket waits here until you run it again or move the ticket past it.');
     expect(alert?.headLine).toBe('Test criteria · Ticket phase');
-    expect(alert?.notDeliveredFileNames).toEqual(['test-criteria.md']);
+    expect(alert?.couldNotRunHookId).toBe('hook-1');
     expect(alert?.moves.map((move) => [move.label, move.confirmLabel])).toEqual([['Run Test criteria again', 'Run again'], ['Move past Test criteria', 'Move past']]);
   });
 
   test('shows the findings of a no that halts, in the merge phase, with nothing marked not delivered', () => {
     const alert = HookWaitAlertModel.hookWaitAlertOf(hookWaitTicket(STAGING_SMOKE_WAIT));
-    expect([alert?.title, alert?.findings, alert?.causeParts, alert?.notDeliveredFileNames, alert?.headLine])
-      .toEqual(['Staging smoke said no', [STAGING_SMOKE_FINDING], [], [], 'Staging smoke · Merge phase']);
+    expect([alert?.title, alert?.findings, alert?.causeParts, alert?.couldNotRunHookId, alert?.headLine])
+      .toEqual(['Staging smoke said no', [STAGING_SMOKE_FINDING], [], null, 'Staging smoke · Merge phase']);
   });
 
   test('offers the accept of a red where forge offers it at a no, and says how the ticket goes on', () => {
-    const redOffered = { ...STAGING_SMOKE_WAIT, hooks: [{ ...STAGING_SMOKE_SAID_NO, offers: ['ticket-hook-run-again' as const, 'ticket-hook-red-accept' as const] }] };
-    const alert = HookWaitAlertModel.hookWaitAlertOf(hookWaitTicket(redOffered));
+    const alert = HookWaitAlertModel.hookWaitAlertOf(hookWaitTicket(STAGING_SMOKE_WAIT));
     expect(alert?.moves.map((move) => [move.label, move.confirmLabel])).toEqual([['Run Staging smoke again', 'Run again'], ['Accept the red', 'Accept the red']]);
     expect(alert?.trail).toBe('The ticket waits here until you run it again or accept its red.');
   });

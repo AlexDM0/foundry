@@ -1,6 +1,7 @@
 /**
- * The example ticket on Example Storefront at "Approve the code" in each state its page draws, from behind the main line to asked again,
- * stalled, abandoned and with facts to confirm. Stamps are of the pipeline fixture's day, before its clock. Test-only.
+ * The example ticket on Example Storefront at "Approve the code" in each state its page draws, from behind the main line through its
+ * bring-up and its gates to asked again, stalled, abandoned and with facts to confirm; with its change as the code change route reads it,
+ * who made each commit and the diff. Stamps are of the pipeline fixture's day, before its clock. Test-only.
  */
 import { PAGE_CONTRACT_VERSIONS } from '../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardJobDocument }  from '../../@types/board/BoardJobDocuments.ts';
@@ -11,7 +12,9 @@ import type {
   BoardTicketCodeApprovalDocument,
   BoardTicketDocument
 } from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardBringUpGateStanding }                                 from '../../@types/board/BoardVocabulary.ts';
 import type { BoardTicketArtifactDocument, GaiaTicketArtifactsDocument } from '../../@types/board/TicketArtifactsDocuments.ts';
+import type { BoardCommitMakerDocument, GaiaTicketCodeChangeDocument }   from '../../@types/board/TicketCodeChangeDocuments.ts';
 import type { PaintedTicketArtifacts }                                   from '../views/ticket-artifacts/TicketArtifactsReads.ts';
 import { exampleAgentJob }                                               from './BoardStateFixture.ts';
 import {
@@ -20,9 +23,9 @@ import {
   artifactsTicket,
   exampleArtifactVersion
 } from './TicketArtifactsFixture.ts';
-import { exampleTicketPipeline } from './TicketPipelineFixture.ts';
+import { exampleTicketPipelineAt } from './TicketPipelineFixture.ts';
 
-export type CodeApprovalFixtureName = 'behind' | 'bringing-up' | 'notes-written' | 'asked-again' | 'stalled' | 'abandoned' | 'to-confirm';
+export type CodeApprovalFixtureName = 'behind' | 'bringing-up' | 'bringing-up-gating' | 'notes-written' | 'asked-again' | 'stalled' | 'abandoned' | 'to-confirm';
 
 const BRANCH = 'frg-142-retry-webhooks';
 
@@ -122,10 +125,21 @@ const UP_TO_DATE_SUMMARY = summaryOf({
   descendsFromReviewStart: 'descends',
 });
 
+/** The review gates a bring-up runs again, typecheck then test. */
+function bringUpGatesOf(typecheck: BoardBringUpGateStanding, test: BoardBringUpGateStanding): BoardTicketCodeApprovalDocument['bringUpGates'] {
+  return { phase: 'review', gates: [{ name: 'typecheck', standing: typecheck }, { name: 'test', standing: test }] };
+}
+
 function codeApprovalNamed(name: CodeApprovalFixtureName): BoardTicketCodeApprovalDocument {
   switch (name) {
     case 'bringing-up':
-      return codeApprovalOf({ stage: 'bringing-up', bringUpJobId: BRING_UP_JOB_ID, offers: [] });
+      return codeApprovalOf({
+        stage: 'bringing-up', bringUpJobId: BRING_UP_JOB_ID, bringUpGates: bringUpGatesOf('waiting', 'waiting'), offers: [],
+      });
+    case 'bringing-up-gating':
+      return codeApprovalOf({
+        stage: 'bringing-up', bringUpJobId: BRING_UP_JOB_ID, bringUpGates: bringUpGatesOf('passed', 'running'), offers: [],
+      });
     case 'notes-written':
       return codeApprovalOf({
         stage:       'in-review',
@@ -165,6 +179,7 @@ function codeApprovalNamed(name: CodeApprovalFixtureName): BoardTicketCodeApprov
         stage:        'bring-up-stalled',
         bringUpJobId: BRING_UP_JOB_ID,
         stall:        { jobId: BRING_UP_JOB_ID, outcome: 'no-result', cause: 'model-unreachable' },
+        bringUpGates: bringUpGatesOf('waiting', 'waiting'),
         offers:       ['code-bring-up', 'code-bring-up-abandon', 'ticket-approval-move-past'],
       });
     case 'abandoned':
@@ -207,6 +222,13 @@ export function codeApprovalTicketOf(name: CodeApprovalFixtureName, changes: Par
   });
 }
 
+const AIRLOCK_FIX_JOB_ID = 'J33';
+
+/** The Reviewer resolving the conflict at the Airlock's merge, after User signed the code off at the first review. */
+export const AIRLOCK_FIX_JOB: BoardJobDocument = exampleAgentJob({
+  id: AIRLOCK_FIX_JOB_ID, kind: 'merge-fix', role: 'reviewer', ticketIds: [ARTIFACTS_TICKET_ID],
+});
+
 /** The Reviewer merging the main line into the branch, while it is brought up to date. */
 export const BRING_UP_JOB: BoardJobDocument = exampleAgentJob({
   id: BRING_UP_JOB_ID, kind: 'bring-up', role: 'reviewer', ticketIds: [ARTIFACTS_TICKET_ID],
@@ -242,7 +264,7 @@ export function codeApprovalArtifactsOf(name: CodeApprovalFixtureName): GaiaTick
     storageAdapterId:       'files',
     folder:                 ARTIFACTS_TICKET_FOLDER,
     currentStep:            'approve-the-code',
-    pipeline:               exampleTicketPipeline(),
+    pipeline:               exampleTicketPipelineAt('approve-the-code'),
     listing:                { verdict: 'listed', artifacts: [delivered('spec.md', SPEC, 'spec', false), ...notes] },
   };
 }
@@ -250,11 +272,66 @@ export function codeApprovalArtifactsOf(name: CodeApprovalFixtureName): GaiaTick
 export const CODE_APPROVAL_NOTES_TEXT = 'I shortened the first retry delay from 1 minute to 30 seconds; most endpoints recover within that. '
   + 'I added a test that a delivery is parked after its fifth failed attempt, which the tests did not cover yet.';
 
-/** What each painted screen shows read: the notes field written at the first review with notes. */
-export function paintedCodeApprovalOf(name: CodeApprovalFixtureName): PaintedTicketArtifacts {
+/** Who in the ticket's runs made each commit of the example change, by its subject; a commit not named here no run made. */
+const MAKERS_BY_SUBJECT: Readonly<Record<string, BoardCommitMakerDocument>> = {
+  'Retry a failed delivery with a doubling delay':  { kind: 'step', step: 'builder', jobId: 'J12' },
+  'Park a delivery after its fifth failed attempt': { kind: 'step', step: 'builder', jobId: 'J12' },
+  'Log each failed attempt with its endpoint':      { kind: 'step', step: 'reviewer', jobId: 'J20' },
+  'Start the retry delay at 30 seconds':            { kind: 'person', review: 1 },
+  'Test that a fifth failure parks the delivery':   { kind: 'person', review: 1 },
+  'Merge main into frg-142-retry-webhooks':         { kind: 'airlock', part: 'merge-main-in', jobId: AIRLOCK_FIX_JOB_ID },
+  'Resolve the conflict in the delivery worker':    { kind: 'airlock', part: 'agent-change', jobId: AIRLOCK_FIX_JOB_ID },
+};
+
+/** Git's diff of the example change, cut short to two of its files. */
+export const CODE_CHANGE_DIFF_TEXT = [
+  'diff --git a/src/webhooks/RetrySchedule.ts b/src/webhooks/RetrySchedule.ts',
+  'new file mode 100644',
+  'index 0000000..3f2a1b4',
+  '--- /dev/null',
+  '+++ b/src/webhooks/RetrySchedule.ts',
+  '@@ -0,0 +1,3 @@',
+  '+export function retryDelayOf(attempt: number): number {',
+  '+  return Math.min(30_000 * 2 ** attempt, 600_000);',
+  '+}',
+  'diff --git a/src/webhooks/DeliveryWorker.ts b/src/webhooks/DeliveryWorker.ts',
+  'index 7c1d2e3..9a8b7c6 100644',
+  '--- a/src/webhooks/DeliveryWorker.ts',
+  '+++ b/src/webhooks/DeliveryWorker.ts',
+  '@@ -12,3 +12,3 @@ export class DeliveryWorker {',
+  '   async deliver(delivery: Delivery): Promise<void> {',
+  '-    await this.send(delivery);',
+  '+    await this.sendWithRetries(delivery);',
+  '   }',
+  '',
+].join('\n');
+
+/** The ticket's change as the code change route reads it for each state: the summary's commits with their makers, and the diff. */
+export function codeChangeOf(name: CodeApprovalFixtureName): GaiaTicketCodeChangeDocument {
+  const change = codeApprovalNamed(name).summary?.change ?? BUILDER_CHANGE;
   return {
-    artifacts: codeApprovalArtifactsOf(name),
-    fileTexts: {},
+    ticketCodeChangeVersion: PAGE_CONTRACT_VERSIONS.gaiaTicketCodeChange,
+    ticketId:                ARTIFACTS_TICKET_ID,
+    branch:                  BRANCH,
+    target:                  'main',
+    reading:                 {
+      verdict:    'read',
+      fromCommit: change.fromCommit,
+      toCommit:   change.toCommit,
+      commits:    change.commits.map((commit) => ({ ...commit, madeBy: Object.hasOwn(MAKERS_BY_SUBJECT, commit.subject) ? MAKERS_BY_SUBJECT[commit.subject] ?? null : null })),
+      files:      change.files,
+      diffText:   CODE_CHANGE_DIFF_TEXT,
+    },
+  };
+}
+
+/** What each painted screen shows read: the change, the notes field written at the first review with notes, and the diff when shown open. */
+export function paintedCodeApprovalOf(name: CodeApprovalFixtureName, diffIsOpen = false): PaintedTicketArtifacts {
+  return {
+    artifacts:  codeApprovalArtifactsOf(name),
+    fileTexts:  {},
+    codeChange: codeChangeOf(name),
+    diffIsOpen,
     ...(name === 'notes-written' ? { codeApprovalNotes: CODE_APPROVAL_NOTES_TEXT } : {}),
   };
 }

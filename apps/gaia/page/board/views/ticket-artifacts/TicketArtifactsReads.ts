@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
+import type { GaiaTicketCodeChangeDocument }                              from '../../../@types/board/TicketCodeChangeDocuments.ts';
 import { TicketArtifactsClient, type TicketArtifactsRead }                from '../../api/TicketArtifactsClient.ts';
 import { BoardTrackerContext }                                            from '../../shared/routing/BoardRouteLinks.ts';
 
@@ -33,6 +34,10 @@ export interface PaintedTicketArtifacts {
   readonly shownVersions?:     Readonly<Record<string, string>>;
   /** The notes written in the approval of the code's field. */
   readonly codeApprovalNotes?: string;
+  /** The ticket's change, with who made each commit and its diff, as the approval of the code reads it. */
+  readonly codeChange?:        GaiaTicketCodeChangeDocument;
+  /** The diff shown open, as after "Open the diff". */
+  readonly diffIsOpen?:        boolean;
 }
 
 export const PaintedTicketArtifactsContext = createContext<PaintedTicketArtifacts>({});

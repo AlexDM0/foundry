@@ -1,7 +1,7 @@
 /**
- * A ticket's artifacts at `artifacts/ticket/<id>`: the alerts over the list (a hook the ticket waits on, with its moves, among them), then
- * each file by phase with what it delivered, its sign-off and its open action; and one file at `.../file/<name>[/version/<version>]`, read
- * only: markdown drawn in a sandboxed frame, HTML in the artifact frame, any other file as text. A painted screen runs no read.
+ * A ticket's artifacts at `artifacts/ticket/<id>`, headed by where the ticket stands: the alerts over the list, a waiting hook's moves among
+ * them, then each file by phase; and one file at `.../file/<name>[/version/<version>]`, read only: markdown in a sandboxed frame, HTML in the
+ * artifact frame, any other file as text. Names are the ticket's own pipeline's; a painted screen runs no read.
  */
 import {
   useContext,
@@ -14,7 +14,6 @@ import { createMarkdownRenderer }                                               
 import { PAGE_CONTRACT_VERSIONS }                                                                 from '../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument }                                                              from '../../../@types/board/BoardCommandDocument.ts';
 import type { BoardDocument }                                                                     from '../../../@types/board/BoardDocument.ts';
-import type { BoardPipelineRecordDefinitionDocument }                                             from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketApprovalDocument, BoardTicketCodeApprovalDocument, BoardTicketDocument } from '../../../@types/board/BoardTicketDocuments.ts';
 import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument }                         from '../../../@types/board/TicketArtifactsDocuments.ts';
 import {
@@ -51,11 +50,7 @@ import {
   type OpenedArtifactModel
 } from './TicketArtifactsModel.ts';
 import { PaintedTicketArtifactsContext, useArtifactsRead, type Reading } from './TicketArtifactsReads.ts';
-
-function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
-  const { appliedVersion } = board.pipeline.record;
-  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
-}
+import type { TicketPlaceWords }                                         from './utils/TicketPipelineUtil.ts';
 
 function Breadcrumb({
   project, ticketId, ticket, fileName
@@ -88,9 +83,19 @@ function Breadcrumb({
 
 const WAITING_ON_YOU = 'Waiting on you';
 
+/** The step the ticket stands at over its phase, under the ticket's title and state. */
+function PlaceLine({ place }: { readonly place: TicketPlaceWords }) {
+  return (
+    <div className="board-approval-head-line">
+      <Text bold>{place.stepName}</Text>
+      {place.phaseName === null ? null : <Tag tone="neutral" text={place.phaseName} />}
+    </div>
+  );
+}
+
 /** A ticket that waits on User at a hook reads the ask, over the hook and its phase, in place of its state. */
 function TicketHead({
-  board, ticket, ticketId, hookWait, approval, codeApproval
+  board, ticket, ticketId, hookWait, approval, codeApproval, place
 }: {
   readonly board:        BoardDocument;
   readonly ticket:       BoardTicketDocument | null;
@@ -98,6 +103,8 @@ function TicketHead({
   readonly hookWait:     HookWaitAlert | null;
   readonly approval:     ApprovalPageModel | null;
   readonly codeApproval: CodeApprovalPageModel | null;
+  /** `null` while the ticket's artifacts are being read. */
+  readonly place:        TicketPlaceWords | null;
 }) {
   if (ticket === null) return <Text typeRole="display" element="h2">{`#${ticketId}`}</Text>;
   if (codeApproval !== null) {
@@ -136,9 +143,12 @@ function TicketHead({
   const displayState = board.page.facts.tickets.find((facts) => facts.ticketId === ticket.id)?.displayState ?? ticket.status;
   const stateLabel = DisplayStateWordingUtil.ticketStateLabelOf(displayState, ticket.facts.reviewRound ?? board.limits.firstRepeatReviewRound, ticket);
   return (
-    <div className="board-artifacts-head">
-      <Text typeRole="display" element="h2">{`#${ticket.id} · ${ticket.title}`}</Text>
-      <StatePill label={stateLabel} {...StateToneUtil.pillLookOf(displayState)} />
+    <div className="board-artifacts-head-stack">
+      <div className="board-artifacts-head">
+        <Text typeRole="display" element="h2">{`#${ticket.id} · ${ticket.title}`}</Text>
+        <StatePill label={stateLabel} {...StateToneUtil.pillLookOf(displayState)} />
+      </div>
+      {place === null ? null : <PlaceLine place={place} />}
     </div>
   );
 }
@@ -314,17 +324,14 @@ function storageNameOf(document: GaiaTicketArtifactsDocument, storages: Reading<
   return storages.reading.storages.find((storage) => storage.adapterId === document.storageAdapterId)?.adapterName ?? document.storageAdapterId;
 }
 
-function ArtifactsList({
-  document, definition, surroundings, hookWait
-}: {
+function ArtifactsList({ document, surroundings, hookWait }: {
   readonly document:     GaiaTicketArtifactsDocument;
-  readonly definition:   BoardPipelineRecordDefinitionDocument | null;
   readonly surroundings: ArtifactStampSurroundings;
   readonly hookWait:     HookWaitAlert | null;
 }) {
   const painted = useContext(PaintedTicketArtifactsContext);
   const storages = useArtifactsRead('storages', painted.storages, readStorages);
-  const model = TicketArtifactsModel.listModelOf(document, definition, surroundings, hookWait?.notDeliveredFileNames ?? []);
+  const model = TicketArtifactsModel.listModelOf(document, surroundings, hookWait?.couldNotRunHookId ?? null);
   return (
     <section className="board-artifacts-list" aria-label="Artifacts">
       {hookWait === null ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={document.ticketId} alert={hookWait} />}
@@ -389,6 +396,12 @@ function codeApprovalKeyOf(codeApproval: BoardTicketCodeApprovalDocument | undef
   return codeApproval === undefined ? '' : `${String(codeApproval.review)}:${codeApproval.stage}`;
 }
 
+/** The change is read again whenever the branch moves or the review moves on; `null` reads nothing for a ticket not at Approve the code. */
+function codeChangeKeyOf(ticketId: string, codeApproval: BoardTicketCodeApprovalDocument | undefined): string | null {
+  if (codeApproval === undefined) return null;
+  return `${ticketId}#${codeApprovalKeyOf(codeApproval)}#${codeApproval.summary?.branchCommit ?? ''}`;
+}
+
 /** The whole list stays one press away under an approval, folded, since the approval asks only for its own files. */
 function AllArtifactsFold({ children }: { readonly children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -407,32 +420,48 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
   const read = useMemo(() => (client: TicketArtifactsClient) => client.readArtifacts(ticketId), [ticketId]);
   const artifacts = useArtifactsRead(`${ticketId}#${approvalKeyOf(ticket?.approval)}#${codeApprovalKeyOf(ticket?.codeApproval)}`, painted.artifacts, read, true);
   const shownVersions = useShownVersions(ticket?.approval?.files ?? []);
-  const definition = appliedDefinitionOf(board);
+  const readCodeChange = useMemo(() => (client: TicketArtifactsClient) => client.readCodeChange(ticketId), [ticketId]);
+  const codeChange = useArtifactsRead(codeChangeKeyOf(ticketId, ticket?.codeApproval), painted.codeChange, readCodeChange, true);
   const hookWait = HookWaitAlertModel.hookWaitAlertOf(ticket);
   const surroundings: ArtifactStampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(board) };
+  const pipeline = artifacts.state === 'read' ? artifacts.reading.pipeline : null;
   const opened = file === null || artifacts.state !== 'read'
     ? null
-    : TicketArtifactsModel.openedArtifactOf(artifacts.reading, file.fileName, file.version, definition, surroundings);
+    : TicketArtifactsModel.openedArtifactOf(artifacts.reading, file.fileName, file.version, surroundings);
   const listedArtifacts = artifacts.state === 'read' && artifacts.reading.listing.verdict === 'listed' && file === null ? artifacts.reading.listing.artifacts : null;
   const approvalSurroundings = listedArtifacts === null ? null : {
-    ...surroundings, ticketId, artifacts: listedArtifacts, definition, hookPoint: ticket?.hookPoint?.hookPoint ?? null, shownVersions,
+    ...surroundings, ticketId, artifacts: listedArtifacts, pipeline, hookPoint: ticket?.hookPoint?.hookPoint ?? null, shownVersions,
   };
   const codeApproval = ticket?.codeApproval === undefined || approvalSurroundings === null
     ? null
-    : CodeApprovalModel.pageModelOf(ticket.codeApproval, { ...approvalSurroundings, approval: ticket.approval ?? null, jobs: board.jobs });
+    : CodeApprovalModel.pageModelOf(ticket.codeApproval, {
+      ...approvalSurroundings,
+      approval:          ticket.approval ?? null,
+      jobs:              board.jobs,
+      codeChange:        codeChange.state === 'read' ? codeChange.reading : null,
+      codeChangeFailure: codeChange.state === 'failed' ? codeChange.sentence : null,
+    });
   const approval = ticket?.approval === undefined || approvalSurroundings === null || codeApproval !== null
     ? null
     : TicketApprovalModel.approvalModelOf(ticket.approval, approvalSurroundings);
   const approvalPage = approval === null ? null : <TicketApproval ticketId={ticketId} model={approval} />;
   const shownApproval = codeApproval === null ? approvalPage : <CodeApproval ticketId={ticketId} model={codeApproval} />;
   const list = artifacts.state === 'read' && file === null
-    ? <ArtifactsList document={artifacts.reading} definition={definition} surroundings={surroundings} hookWait={hookWait} />
+    ? <ArtifactsList document={artifacts.reading} surroundings={surroundings} hookWait={hookWait} />
     : null;
   return (
     <div className="board-artifacts-page">
       <header className="board-artifacts-page-head">
         <Breadcrumb project={board.project} ticketId={ticketId} ticket={ticket} fileName={file?.fileName ?? null} />
-        <TicketHead board={board} ticket={ticket} ticketId={ticketId} hookWait={hookWait} approval={approval} codeApproval={codeApproval} />
+        <TicketHead
+          board={board}
+          ticket={ticket}
+          ticketId={ticketId}
+          hookWait={hookWait}
+          approval={approval}
+          codeApproval={codeApproval}
+          place={artifacts.state === 'read' ? TicketArtifactsModel.placeOf(artifacts.reading) : null}
+        />
       </header>
       {artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
       {artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
