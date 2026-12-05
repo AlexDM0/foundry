@@ -284,11 +284,13 @@ describe('the fixed agents', () => {
     expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : reading).toEqual(agent === 'pipeline-agent' ? [CONSTITUTION_DEFAULT_PATH] : []);
   });
 
-  test('read the program\'s text whatever a setup\'s draft holds', () => {
-    const setup = { agentJobId: 'J7', constitution: { markdown: '# Draft' }, draft: { agents: { assistant: { instructions: [{ kind: 'file', path: 'docs/a.md' }] } } } };
-    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('assistant', 'assistant'), setup as unknown as Readonly<PipelineSetup>);
+  test.each([...FIXED_AGENTS])('%s reads the program\'s text whatever a setup\'s draft holds', (agent) => {
+    const draftInstructions = { instructions: [{ kind: 'file', path: 'docs/example.md' }] };
+    const draftAgents = { productOwner: draftInstructions, pipelineAgent: draftInstructions, assistant: draftInstructions };
+    const setup = { agentJobId: 'J7', constitution: { markdown: '# Draft' }, draft: { agents: draftAgents } };
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf(agent, agent), setup as unknown as Readonly<PipelineSetup>);
 
-    expect(reading).toMatchObject({ verdict: 'read', instructions: readFileSync(fixedInstructionsPathOf('assistant'), 'utf8'), constitution: null });
+    expect(reading).toMatchObject({ verdict: 'read', instructions: readFileSync(fixedInstructionsPathOf(agent), 'utf8') });
   });
 });
 
@@ -413,6 +415,17 @@ describe('the path an old record\'s entry names', () => {
   test('a role\'s default brief is the document the role reads now', () => {
     expect(InstructionFiles.instructionPathOf(null, { kind: 'default-brief', role: 'conflictReReviewer' }, null)).toBe(defaultInstructionsPathOf('re-review'));
     expect(InstructionFiles.instructionPathOf(null, { kind: 'default-brief', role: 'assistant' }, null)).toBe(fixedInstructionsPathOf('assistant'));
+  });
+
+  test.each([
+    ['productOwner', 'product-owner'],
+    ['pipelineAgent', 'pipeline-agent'],
+    ['assistant', 'assistant'],
+  ] as const)('the default brief of %s shows the program\'s text, asking git nothing', async (role, agent) => {
+    const path = InstructionFiles.instructionPathOf(null, { kind: 'default-brief', role }, null);
+    const text = await recordedGit.playStage([], async () => InstructionFiles.fileTextOf(repositoryDirectory, MAIN_TIP, path));
+
+    expect(text).toBe(readFileSync(fixedInstructionsPathOf(agent), 'utf8'));
   });
 });
 

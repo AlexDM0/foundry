@@ -17,6 +17,7 @@ import {
 import type { Job }                                               from '../../src/domain/tracker-model/@types/Job.ts';
 import type { AirlockFacts, JobLaunchFacts }                      from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import type { AssistantFacts }                                    from '../../src/services/hephaestus/AssistantBoot.ts';
+import type { DocumentAgentFacts }                                from '../../src/services/hephaestus/DocumentAgentSessions.ts';
 import { CONSTITUTION_DEFAULT_PATH, InstructionFiles }            from '../../src/services/hephaestus/InstructionFiles.ts';
 import { boardCopyPathOf }                                        from '../../src/shared/constants/BoardDocuments.ts';
 import { fakeAgentAdapter }                                       from '../../src/testing/FakeAgentAdapter.ts';
@@ -138,6 +139,22 @@ describe('every agent\'s role brief', () => {
     expect(text.roleBrief).toBe(INSTRUCTIONS);
     expect(text.firstMessage).not.toContain('Example instructions');
     expect(text.firstMessage).toContain('## The constitution of the board');
+  });
+
+  test.each(['spec', 'plan'] as const)('a %s agent gets its document as written, and its first message holds the constitution but not the document', (document) => {
+    const documentAgent: DocumentAgentFacts = {
+      document,
+      ticket:       { id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n' },
+      request:      'write',
+      head:         null,
+      approvedSpec: null,
+      conversation: null,
+    };
+    const text = HephaestusWording.launchTextOf(jobOf('document-agent', `${document}-agent`), factsWith(INSTRUCTIONS, CONSTITUTION, { documentAgent }), PROMPT_FILLS);
+
+    expect(text.roleBrief).toBe(INSTRUCTIONS);
+    expect(text.firstMessage).not.toContain('Example instructions');
+    expect(text.firstMessage).toContain(`### constitution.md\n\n${CONSTITUTION.trim()}`);
   });
 
   test('a fixed agent\'s program text is filled with the job and the adapter\'s names, and the Assistant gets no constitution', () => {
