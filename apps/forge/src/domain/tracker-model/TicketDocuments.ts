@@ -525,9 +525,14 @@ export class TicketDocuments {
     const approvedSpecHeadHash = spec === null ? null : TicketDocumentVersionUtil.approvedHeadHashOf(spec);
     if (document.kind === 'plan' && approvedSpecHeadHash === null) throw new BoardRefusal({ reason: 'plan-before-approved-spec', ticketId: ticket.frontmatter.id });
     this.refuseADocumentWithOpenQuestions(inHand);
+    const signedOff: LogRecord[] = [];
     if (by === 'person') {
+      const approvalRowId = EditedDocumentUtil.APPROVAL_ROW_OF_DOCUMENT[document.kind];
       if (this.standingOfInHand(inHand) === 'approved') return { changed: false, logged: [] };
-      this.artifactMoves.queueDocumentSignOff(ticket.frontmatter.id, document.fileName, head.contentHash, EditedDocumentUtil.APPROVAL_ROW_OF_DOCUMENT[document.kind], at);
+      if (this.artifactMoves.fileIsSignedOffAt(ticket.frontmatter.id, document.fileName, head.contentHash, approvalRowId)) return { changed: false, logged: [] };
+      signedOff.push(this.artifactMoves.queueDocumentSignOff(ticket.frontmatter.id, document.fileName, head.contentHash, approvalRowId, at));
+      // The approval passes only once every other file of its list is signed off; its last sign-off approves the document then.
+      if (this.standingOfInHand(inHand) !== 'approved') return { changed: true, logged: signedOff };
     }
     const specHead     = spec === null ? null : TicketDocumentVersionUtil.headOf(spec);
     const onSpecNumber = document.kind === 'plan' ? TicketDocumentStandingUtil.specVersionOfPlanHeadOf(document, spec)?.number ?? specHead?.number : undefined;
@@ -538,7 +543,19 @@ export class TicketDocuments {
         document: document.kind, number: head.number, by, ...(onSpecNumber === undefined ? {} : { onSpecNumber })
       }
     }, at);
-    return { changed: true, logged: [approved, ...this.readyWhenBothApproved(inHand, bodyGapsOf, at)] };
+    return { changed: true, logged: [...signedOff, approved, ...this.readyWhenBothApproved(inHand, bodyGapsOf, at)] };
+  }
+
+  /**
+   * The approval of a document whose own sign-off came before the last of its approval's other files: once that last sign-off passes the
+   * approval, the document is approved by the person, as if its own sign-off came last.
+   */
+  approveOnceTheApprovalPassed(ticketId: string, document: TicketDocumentKind, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {
+    const inHand = this.requireDocument(ticketId, document);
+    const head = TicketDocumentVersionUtil.headOf(inHand.document);
+    if (head === null || this.standingOfInHand(inHand) !== 'approved') return [];
+    const approved = this.records.logger.log({ kind: 'ticket-document-approved', ticketId, fields: { document, number: head.number, by: 'person' } }, at);
+    return [approved, ...this.readyWhenBothApproved(inHand, bodyGapsOf, at)];
   }
 
   private readyWhenBothApproved(inHand: DocumentInHand, bodyGapsOf: BodyGapsOf, at: string): readonly LogRecord[] {

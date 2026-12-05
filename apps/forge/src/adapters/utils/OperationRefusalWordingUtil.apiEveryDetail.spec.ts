@@ -38,7 +38,14 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'ready-of-a-ticket-not-in-draft':    { reason: 'ready-of-a-ticket-not-in-draft', ticketId: '004', status: 'committed' },
   'incomplete-tickets':                { reason: 'incomplete-tickets', incompleteTickets: [{ ticketId: '004', gaps: ['acceptance-unnumbered', 'brief-missing'] }] },
   'ticket-has-no-documents':           { reason: 'ticket-has-no-documents', ticketId: '004' },
-  'document-not-editable':             {
+  'no-approval-waits':                 { reason: 'no-approval-waits', ticketId: '004' },
+  'not-a-file-to-sign-off':            {
+    reason: 'not-a-file-to-sign-off', ticketId: '004', approval: 'approve-the-spec', file: 'notes.md'
+  },
+  'sign-off-of-an-older-version': {
+    reason: 'sign-off-of-an-older-version', ticketId: '004', approval: 'hook-2', file: 'report.md', version: 'a1b2', currentVersion: 'c3d4'
+  },
+  'document-not-editable': {
     reason: 'document-not-editable', ticketId: '004', document: 'spec', status: 'in-progress'
   },
   'document-version-moved': {
@@ -220,10 +227,14 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   },
   'merge-queue-of-a-ticket-not-in-review': { reason: 'merge-queue-of-a-ticket-not-in-review', ticketId: '004', status: 'committed' },
   'merge-queue-without-a-current-green':   { reason: 'merge-queue-without-a-current-green', ticketId: '004', headTree: 'abc123' },
-  'merge-approval-off':                    { reason: 'merge-approval-off', ticketId: '004' },
-  'merge-accept-of-a-ticket-not-waiting':  { reason: 'merge-accept-of-a-ticket-not-waiting', ticketId: '004', status: 'committed' },
-  'merge-update-of-a-ticket-not-waiting':  { reason: 'merge-update-of-a-ticket-not-waiting', ticketId: '004', status: 'committed' },
-  'ticket-at-a-hook-point':                {
+  'code-approval-off':                     { reason: 'code-approval-off', ticketId: '004' },
+  'code-review-not-started':               { reason: 'code-review-not-started', ticketId: '004', stage: 'choosing' },
+  'code-approval-files-not-signed-off':    { reason: 'code-approval-files-not-signed-off', ticketId: '004', fileNames: ['review.md'] },
+  'code-bring-up-not-offered':             {
+    reason: 'code-bring-up-not-offered', ticketId: '004', move: 'bring-up', stage: 'in-review'
+  },
+  'code-branch-unreadable': { reason: 'code-branch-unreadable', ticketId: '004' },
+  'ticket-at-a-hook-point': {
     reason: 'ticket-at-a-hook-point', ticketId: '004', hookPoint: 'after-the-build', move: 'queue-for-merge'
   },
   'hook-not-waiting': {
@@ -407,22 +418,14 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'ticket-has-live-job': {
     kind: 'ticket-has-live-job', ticketId: '004', jobId: 'J3', state: 'running'
   },
-  'merge-accept-would-conflict': {
-    kind: 'merge-accept-would-conflict', ticketId: '004', target: 'main', conflictedFiles: ['README.md']
+  'command-replaced':              { kind: 'command-replaced', commandKind: 'merge-accept', replacedBy: 'code approve' },
+  'code-approval-needs-a-confirm': {
+    kind: 'code-approval-needs-a-confirm', ticketId: '004', uncommittedPaths: ['README.md'], worktree: '/example/worktree', reviewStart: null, commit: 'abc123'
   },
-  'merge-accept-prediction-failed': {
-    kind:     'merge-accept-prediction-failed',
-    ticketId: '004',
-    target:   'main',
-    problem:  {
-      code: 'git-exited', gitArguments: ['status'], exitCode: 128, gitMessage: 'Example reason'
-    }
-  },
-  'merge-update-failed': {
-    kind: 'merge-update-failed', ticketId: '004', target: 'main', problem: { code: 'target-unresolved' }
-  },
-  'no-open-incident':       { kind: 'no-open-incident', subject: 'Job J3', move: 'job-fresh' },
-  'several-open-incidents': {
+  'code-bring-up-with-uncommitted-changes': { kind: 'code-bring-up-with-uncommitted-changes', ticketId: '004', paths: ['README.md'] },
+  'code-bring-up-abandon-needs-a-confirm':  { kind: 'code-bring-up-abandon-needs-a-confirm', ticketId: '004', paths: ['README.md'] },
+  'no-open-incident':                       { kind: 'no-open-incident', subject: 'Job J3', move: 'job-fresh' },
+  'several-open-incidents':                 {
     kind: 'several-open-incidents', subject: 'Job J3', move: 'job-fresh', incidentIds: ['I1', 'I2']
   },
   'worktree-has-uncommitted-work': { kind: 'worktree-has-uncommitted-work', ticketId: '004', worktreePath: '/example/worktree' },

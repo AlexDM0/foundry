@@ -473,7 +473,7 @@ describe('approvals', () => {
 
     const approved = board.ticketDocuments().approve('004', 'plan', 1, judgesWith(), AT);
 
-    expect(approved.logged.map((record) => record.kind)).toEqual(['ticket-document-approved', 'ticket-committed']);
+    expect(approved.logged.map((record) => record.kind)).toEqual(['sign-off', 'ticket-document-approved', 'ticket-committed']);
     expect(board.ticketByReference('004')?.frontmatter.status).toBe('committed');
     expect(board.ticketDocuments().documentOf('004', 'plan')?.approvals[0]).toMatchObject({ by: 'person', number: 1 });
   });

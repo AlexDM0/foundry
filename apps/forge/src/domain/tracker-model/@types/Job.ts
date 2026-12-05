@@ -10,8 +10,8 @@ import type { HookId }              from './Pipeline.ts';
 
 /**
  * `pipeline-agent` proposes or advises on the pipeline; `constitution-commit` lands an Apply's `forge/constitution.md` through the Airlock
- * with no gate; `document-agent` writes a ticket document in a snapshot of the main line; `effect-reading` reads what a document version
- * names; `agent-hook` and `script-hook` run a hook; `bring-up` resumes the last worker to merge the main line in before User's code review.
+ * with no gate; `document-agent` writes a ticket document in a snapshot of the main line; `agent-hook` and `script-hook` run a hook;
+ * `bring-up` resumes the last worker to merge the main line in before User's code review.
  */
 export type JobKind =
   | 'build'
@@ -23,7 +23,6 @@ export type JobKind =
   | 'product-owner'
   | 'pipeline-agent'
   | 'document-agent'
-  | 'effect-reading'
   | 'agent-hook'
   | 'script-hook'
   | 'bring-up';
@@ -42,7 +41,6 @@ export type JobRole =
   | 'pipeline-agent'
   | 'spec-agent'
   | 'plan-agent'
-  | 'effect-reader'
   | 'hook-agent';
 
 export type JobState =

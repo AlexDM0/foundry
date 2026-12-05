@@ -13,7 +13,7 @@ import type { BoardState }     from './BoardState.ts';
 
 export type DraftReadingBoard = Pick<Board, 'editedDocumentsOf' | 'pipelineOfTicket'>;
 
-export type AttentionReadingBoard = DraftReadingBoard & Pick<Board, 'hookWaitsOf'>;
+export type AttentionReadingBoard = DraftReadingBoard & Pick<Board, 'hookWaitsOf' | 'signOffWaitsOf'>;
 
 /** A ticket at its hook point waits on its hooks, so the approval of what it delivered waits until it leaves: forge refuses it there. */
 function draftProgressOf(state: Pick<BoardState, 'decisions' | 'jobs'>, board: DraftReadingBoard, ticket: PageTicket): DraftProgress | null {
@@ -38,9 +38,14 @@ function attentionBoardOf(state: BoardState, board: AttentionReadingBoard): Atte
       ...state.page,
       tickets: state.page.tickets.map((ticket) => ({ ...ticket, draft: draftProgressOf(state, board, ticket), waitsAtAHookPoint: ticket.hookPoint !== undefined })),
     },
-    hookWaits: board.hookWaitsOf().map((wait) => ({
-      ticketId: wait.ticketId, hookId: wait.hookId, hookName: wait.hookName, waitsFor: wait.waitsFor, cause: wait.cause, since: wait.since,
-    })),
+    hookWaits: [
+      ...board.hookWaitsOf().map((wait) => ({
+        ticketId: wait.ticketId, hookId: wait.hookId, hookName: wait.hookName, waitsFor: wait.waitsFor, cause: wait.cause, since: wait.since,
+      })),
+      ...board.signOffWaitsOf().map((wait) => ({
+        ticketId: wait.ticketId, hookId: wait.hookId, hookName: wait.hookName, waitsFor: 'sign-off' as const, cause: null, since: wait.since,
+      })),
+    ],
   };
 }
 

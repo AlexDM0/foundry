@@ -55,10 +55,6 @@ interface AppliedChildEvents {
   documentAgentTurnEnds:    string[];
   /** The stopping document agents whose session ended: each waits or closes only once its turn end's requests were settled. */
   documentAgentSessionEnds: string[];
-  /** Each effect reader's `result`, with the report it carried. */
-  effectReadingResults:     { jobId: string; report: unknown }[];
-  /** The effect readers whose session ended with no `result`. */
-  effectReadingEnds:        string[];
 }
 
 /** What the child events are read under: the pipeline's API billing, `null` for a subscription, and the decision wording. */
@@ -95,8 +91,6 @@ function applyChildEvents(
   const pipelineAgentTurnEnds: string[] = [];
   const documentAgentTurnEnds: string[] = [];
   const documentAgentSessionEnds: string[] = [];
-  const effectReadingResults: { jobId: string; report: unknown }[] = [];
-  const effectReadingEnds: string[] = [];
   for (const childObservation of childObservations) {
     if (board.jobById(childObservation.jobId)?.childInstance !== childObservation.instance) continue;
     const stateBefore = board.jobById(childObservation.jobId)?.state;
@@ -135,11 +129,6 @@ function applyChildEvents(
         const kind = board.jobById(childObservation.jobId)?.kind ?? 'build';
         if (event.kind === 'result' && state === 'running' && kind === 'pipeline-agent') pipelineAgentTurnEnds.push(childObservation.jobId);
         if (event.kind === 'result' && state !== undefined && kind === 'document-agent') documentAgentTurnEnds.push(childObservation.jobId);
-        if (event.kind === 'result' && state === 'running' && kind === 'effect-reading') {
-          effectReadingResults.push({ jobId: childObservation.jobId, report: event.structuredReport });
-          closedWithResult = true;
-          continue;
-        }
         if (event.kind === 'result' && state === 'running' && !SESSION_JOB_KINDS.includes(kind)) {
           board.moveJob(childObservation.jobId, 'in-customs', at);
           closedWithResult = true;
@@ -167,8 +156,6 @@ function applyChildEvents(
       childObservation.sessionStarted,
     )) {
       JobResumption.applyResumeFailure(board, job, at);
-    } else if (childIsGone && !closedWithResult && job?.kind === 'effect-reading') {
-      effectReadingEnds.push(job.id);
     } else if (childIsGone && state === 'stopping' && job !== undefined && AgentHookSessions.isAgentHookJob(job)) {
       // Stopped at its bound in turns or by User, a hook's agent reached no verdict.
       board.endJob(job.id, AgentHookSessions.stoppedRunEndingOf(job), at);
@@ -196,7 +183,7 @@ function applyChildEvents(
     }
   }
   return {
-    usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds, effectReadingResults, effectReadingEnds
+    usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds
   };
 }
 

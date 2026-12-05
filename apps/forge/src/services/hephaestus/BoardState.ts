@@ -33,7 +33,7 @@ import type { PipelineSetupReading }                                            
 import type { Ticket }                                                                        from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketForecast }                                                                from '../../domain/tracker-model/@types/TicketForecast.ts';
 import type { TrackerProgress }                                                               from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import type { BranchTreeOf, MergeTargetOf }                                                   from '../../domain/tracker-model/AirlockClaims.ts';
+import type { BranchCommitOf, BranchTreeOf, MergeTargetOf }                                   from '../../domain/tracker-model/AirlockClaims.ts';
 import type { Board }                                                                         from '../../domain/tracker-model/Board.ts';
 import { MergeQueueUtil, type MergeForecast, type PairwiseConflict }                          from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
 import { GitProcess }                                                                         from '../../lib/git/GitProcess.ts';
@@ -54,10 +54,15 @@ export interface MergeForecasts {
 }
 
 export interface MergeForecasting {
-  targetOf:     MergeTargetOf;
+  targetOf:        MergeTargetOf;
   /** A queued ticket is shown as a candidate only while its green is current on this tree, as the Airlocks admit it. */
-  branchTreeOf: BranchTreeOf;
-  forecastsOf:  (target: string, ticketIds: readonly string[]) => MergeForecasts;
+  branchTreeOf:    BranchTreeOf;
+  /**
+   * The commit of a ticket's branch, which a candidate under Approve the code must still be at; where a reader hands none in, the commit of
+   * the ticket's newest approval of this pass stands in for it.
+   */
+  branchCommitOf?: BranchCommitOf;
+  forecastsOf:     (target: string, ticketIds: readonly string[]) => MergeForecasts;
 }
 
 export interface BoardStateReading {
@@ -140,8 +145,9 @@ export interface BoardSummary extends BoardSummaryDocument {
 }
 
 function mergeTargetOf(board: Board, target: string, forecasting: MergeForecasting): MergeTargetFacts {
-  const candidates = board.mergeCandidatesOf(target, forecasting.targetOf, forecasting.branchTreeOf);
-  const waiting    = board.ticketsWaitingForMergeOf(target, forecasting.targetOf, forecasting.branchTreeOf).sort((a, b) => a.readiness - b.readiness);
+  const branchCommitOf = forecasting.branchCommitOf ?? ((ticketId: string) => board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit ?? null);
+  const candidates = board.mergeCandidatesOf(target, forecasting.targetOf, forecasting.branchTreeOf, branchCommitOf);
+  const waiting    = board.ticketsAtApproveTheCodeOf(target, forecasting.targetOf, forecasting.branchTreeOf, branchCommitOf).sort((a, b) => a.readiness - b.readiness);
   // One prediction run for both lists, so the forecast cache keeps one tip set per target; the pairs stay the candidates' own.
   const forecastsOfBoth  = forecasting.forecastsOf(target, [...candidates, ...waiting].map((candidate) => candidate.ticketId));
   const candidateIds     = new Set(candidates.map((candidate) => candidate.ticketId));
@@ -201,7 +207,7 @@ function mergeQueueOf(board: Board, forecasting: MergeForecasting | null): Merge
 const SESSION_JOB_KINDS: ReadonlySet<string> = new Set(['assistant', 'product-owner', 'pipeline-agent', 'document-agent']);
 
 /** A ticket document's agent, an effect reading and a hook's run are no work the summary counts: `summaryVersion` 3 names none of these kinds. */
-const KINDS_THE_SUMMARY_LEAVES_OUT: ReadonlySet<string> = new Set(['document-agent', 'effect-reading', 'agent-hook', 'script-hook']);
+const KINDS_THE_SUMMARY_LEAVES_OUT: ReadonlySet<string> = new Set(['document-agent', 'agent-hook', 'script-hook']);
 
 /**
  * The log records a client's question, Assistant and intake views read: every decision and incident record, and every record of an

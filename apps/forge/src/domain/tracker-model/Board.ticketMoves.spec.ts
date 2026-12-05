@@ -559,8 +559,8 @@ describe('the moves a ticket offers', () => {
 
   for (const status of TICKET_STATUSES) {
     test(`a ${status} ticket offers its moves, held or not`, () => {
-      const unheld = ticketInStatusFixture(status, null).board.ticketOffersOf('001', null).kinds;
-      const held   = ticketInStatusFixture(status, HOLD).board.ticketOffersOf('001', null).kinds;
+      const unheld = ticketInStatusFixture(status, null).board.ticketOffersOf('001').kinds;
+      const held   = ticketInStatusFixture(status, HOLD).board.ticketOffersOf('001').kinds;
       expect(unheld).toEqual([...KINDS_OFFERED_UNHELD[status]]);
       const settled = status === 'delivered' || status === 'abandoned';
       expect(held).toEqual(KINDS_OFFERED_UNHELD[status].map((kind) => (kind === 'ticket-hold' && !settled ? 'ticket-unhold' : kind)));
@@ -568,8 +568,8 @@ describe('the moves a ticket offers', () => {
   }
 
   test('offers every other priority, the highest first, and low only while no agent has claimed the ticket', () => {
-    expect(ticketInStatusFixture('committed', null).board.ticketOffersOf('001', null).priorityChoices).toEqual(['high', 'low']);
-    expect(ticketInStatusFixture('in-progress', null).board.ticketOffersOf('001', null).priorityChoices).toEqual(['high']);
+    expect(ticketInStatusFixture('committed', null).board.ticketOffersOf('001').priorityChoices).toEqual(['high', 'low']);
+    expect(ticketInStatusFixture('in-progress', null).board.ticketOffersOf('001').priorityChoices).toEqual(['high']);
   });
 
   test('a ticket a live job works on is not delivered by hand', () => {
@@ -588,16 +588,15 @@ describe('the moves a ticket offers', () => {
       answeredRequestIds: [],
       crashResumes:       0,
     }];
-    expect(board.ticketOffersOf('001', null).kinds).not.toContain('ticket-deliver-by-hand');
+    expect(board.ticketOffersOf('001').kinds).not.toContain('ticket-deliver-by-hand');
   });
 
-  test('with merge approval on, a ticket waiting for merge offers the accept only on a clean prediction', () => {
+  test('with merge approval on, a reviewed ticket is offered no merge accept or merge update: those moves are gone', () => {
     const pipeline = { ...PipelineUtil.minimalPipelineOf(), approvals: { merge: true } };
     const { board } = ticketInStatusFixture('reviewed', null, { pipeline });
-    expect(board.ticketOffersOf('001', 'clean').kinds).toContain('merge-accept');
-    expect(board.ticketOffersOf('001', 'conflicting').kinds).not.toContain('merge-accept');
-    expect(ticketInStatusFixture('reviewed', null).board.ticketOffersOf('001', 'clean').kinds).not.toContain('merge-accept');
+    expect(board.ticketOffersOf('001').kinds).toEqual([...KINDS_OFFERED_UNHELD.reviewed]);
   });
+
 });
 
 describe('the spec-then-plan route', () => {

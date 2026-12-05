@@ -102,7 +102,7 @@ describe('the live agent check', () => {
   test.each([
     ['an unknown job', [], 'J9'],
     ['a builder of the ticket', [documentAgentJobFixture('004', 'plan', { kind: 'build', role: 'builder' })], 'J9'],
-    ['an effect reader of the ticket', [documentAgentJobFixture('004', 'plan', { kind: 'effect-reading', role: 'effect-reader' })], 'J9'],
+    ['a hook\'s agent of the ticket', [documentAgentJobFixture('004', 'plan', { kind: 'agent-hook', role: 'hook-agent' })], 'J9'],
   ] as const)('a proposal from %s is refused and reaches nothing', (_caseName, jobs, jobId) => {
     const fixture = documentsBoard([...jobs]);
     const detail  = refusalDetailOf(() => apply(fixture, { ...PROPOSAL, jobId }));
@@ -218,11 +218,10 @@ describe('ready', () => {
 });
 
 describe('an effect reading', () => {
-  test('the agent\'s ask and User\'s are both refused, and nothing is asked', () => {
+  test('User\'s ask is refused, and nothing is asked', () => {
     const { requests, context } = readingsAsked();
     const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')]);
     const asks: ControlCommand[] = [
-      { kind: 'ticket-document-agent-effect-read', jobId: 'J9', version: 2 },
       {
         kind: 'ticket-document-effect-read', ticketReference: '#4', document: 'plan', version: 1
       },

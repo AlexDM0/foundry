@@ -296,7 +296,7 @@ describe('a frozen track', () => {
     const targetOf = (line: Parameters<typeof TicketLineUtil.targetBranchOf>[0]): string => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' });
     expect(refusalDetailOf(() => fixture.board.claimAirlock({
       ticketId: '002', target: `track-${TRACK}`, targetTip: 'a'.repeat(40), branchTip: 'b'.repeat(40), predictedConflictFiles: [],
-    }, targetOf, () => null, CHANGED_AT))).toEqual({ reason: 'track-is-merging-to-main', epicKey: TRACK, mergeTicketId: '009' });
+    }, targetOf, () => null, () => null, CHANGED_AT))).toEqual({ reason: 'track-is-merging-to-main', epicKey: TRACK, mergeTicketId: '009' });
   });
 });
 

@@ -1,7 +1,7 @@
 /**
  * The Airlock's claim on the board: the queue is re-derived inside the hold, so a higher priority is never jumped and a slot never claimed
  * twice; a green is current only under its recorded phase hash, else it fails closed. With merge
- * approval on, User's press order alone sets the train, while the tickets still waiting keep their queued order.
+ * approval on, the order of User's approvals of the code alone sets the train, while the tickets still waiting keep their queued order.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -11,11 +11,12 @@ import {
   refusalDetailOf,
   ticketFixture
 }                                                     from '../../testing/BoardFixtures.ts';
-import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen } from '../../testing/GreenQueue.ts';
-import { GATE_PHASES }                             from './@types/GatePhase.ts';
-import type { BranchTreeOf, MergeTargetOf }        from './AirlockClaims.ts';
-import { AppliedPipelineUtil }                     from './utils/AppliedPipelineUtil.ts';
-import { TicketLineUtil }                          from './utils/TicketLineUtil.ts';
+import { approveTheCodeOf, EXAMPLE_APPROVED_COMMIT }        from '../../testing/CodeApprovalQueue.ts';
+import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }          from '../../testing/GreenQueue.ts';
+import { GATE_PHASES }                                      from './@types/GatePhase.ts';
+import type { BranchCommitOf, BranchTreeOf, MergeTargetOf } from './AirlockClaims.ts';
+import { AppliedPipelineUtil }                              from './utils/AppliedPipelineUtil.ts';
+import { TicketLineUtil }                                   from './utils/TicketLineUtil.ts';
 
 const AT = '2026-10-28T10:00:00+01:00';
 
@@ -23,21 +24,24 @@ const targetOf: MergeTargetOf = (line) => TicketLineUtil.targetBranchOf(line, { 
 
 const branchTreeOf: BranchTreeOf = () => EXAMPLE_GREEN_TREE;
 
+const branchCommitOf: BranchCommitOf = () => EXAMPLE_APPROVED_COMMIT;
+
 const OTHER_TREE = '1111111111111111111111111111111111111111';
 
 describe('admitting only a current green to the Airlock', () => {
   test('a queued ticket whose branch HEAD tree is not its green tree is no candidate, and waits for a gate run instead', () => {
     const board = queuedBoard();
     const movedTree: BranchTreeOf = (ticketId) => (ticketId === '002' ? OTHER_TREE : EXAMPLE_GREEN_TREE);
-    expect(board.mergeCandidatesOf('main', targetOf, movedTree).map((candidate) => candidate.ticketId)).toEqual(['001', '003']);
+    expect(board.mergeCandidatesOf('main', targetOf, movedTree, branchCommitOf).map((candidate) => candidate.ticketId)).toEqual(['001', '003']);
     expect(board.ticketsAwaitingGreenOf('main', targetOf, movedTree)).toEqual([{ ticketId: '002', queued: true }]);
-    expect(refusalDetailOf(() => board.claimAirlock(claimOf('002'), targetOf, movedTree, AT))).toEqual({ reason: 'merge-candidate-not-queued', ticketId: '002', target: 'main' });
+    expect(refusalDetailOf(() => board.claimAirlock(claimOf('002'), targetOf, movedTree, branchCommitOf, AT)))
+      .toEqual({ reason: 'merge-candidate-not-queued', ticketId: '002', target: 'main' });
   });
 
   test('a changed pipeline makes every recorded green stale: no candidate is admitted, and every queued ticket waits for a gate run', () => {
     const board = queuedBoard();
     board.addGate({ name: 'tests', run: 'bun test' }, AT);
-    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf)).toEqual([]);
+    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf, branchCommitOf)).toEqual([]);
     expect(board.ticketsAwaitingGreenOf('main', targetOf, branchTreeOf).map((awaiting) => awaiting.ticketId)).toEqual(['001', '002', '003']);
   });
 
@@ -95,7 +99,7 @@ describe('the phase of a green', () => {
 
     expect(board.greenPhaseOf('001')).toBeNull();
     for (const phase of GATE_PHASES) expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, phase)).toBe(false);
-    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['002', '003']);
+    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf, branchCommitOf).map((candidate) => candidate.ticketId)).toEqual(['002', '003']);
     expect(board.ticketsAwaitingGreenOf('main', targetOf, branchTreeOf)).toEqual([{ ticketId: '001', queued: true }]);
     board.setTicketMergeQueued('001', false, AT);
     expect(refusalDetailOf(() => board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT))).toMatchObject({ reason: 'merge-queue-without-a-current-green' });
@@ -136,13 +140,13 @@ function claimOf(ticketId: string): Parameters<ReturnType<typeof boardFixture>['
 describe('claiming the main line\'s Airlock', () => {
   test('refuses higher-priority-queued while a strictly higher priority candidate waits, naming it', () => {
     const board = queuedBoard();
-    const refusal = refusalDetailOf(() => board.claimAirlock(claimOf('001'), targetOf, branchTreeOf, AT));
+    const refusal = refusalDetailOf(() => board.claimAirlock(claimOf('001'), targetOf, branchTreeOf, branchCommitOf, AT));
     expect(refusal).toEqual({ reason: 'higher-priority-queued', ticketId: '001', queuedTicketIds: ['002'] });
   });
 
   test('takes the highest priority, writing the slot in its merge-in phase on the merge job it launches', () => {
     const board = queuedBoard();
-    const { job } = board.claimAirlock(claimOf('002'), targetOf, branchTreeOf, AT);
+    const { job } = board.claimAirlock(claimOf('002'), targetOf, branchTreeOf, branchCommitOf, AT);
     expect(job).toMatchObject({
       kind:      'merge',
       state:     'merging',
@@ -155,11 +159,12 @@ describe('claiming the main line\'s Airlock', () => {
 
   test('refuses airlock-held while a merge job holds the target, and a ticket not queued', () => {
     const board = queuedBoard();
-    const { job } = board.claimAirlock(claimOf('002'), targetOf, branchTreeOf, AT);
-    expect(refusalDetailOf(() => board.claimAirlock(claimOf('001'), targetOf, branchTreeOf, AT))).toEqual({ reason: 'airlock-held', target: 'main', jobId: job.id });
+    const { job } = board.claimAirlock(claimOf('002'), targetOf, branchTreeOf, branchCommitOf, AT);
+    expect(refusalDetailOf(() => board.claimAirlock(claimOf('001'), targetOf, branchTreeOf, branchCommitOf, AT)))
+      .toEqual({ reason: 'airlock-held', target: 'main', jobId: job.id });
     board.endJob(job.id, { outcome: 'landed' }, AT);
     board.setTicketMergeQueued('002', false, AT);
-    const refusal = refusalDetailOf(() => board.claimAirlock(claimOf('002'), targetOf, branchTreeOf, AT));
+    const refusal = refusalDetailOf(() => board.claimAirlock(claimOf('002'), targetOf, branchTreeOf, branchCommitOf, AT));
     expect(refusal).toEqual({ reason: 'merge-candidate-not-queued', ticketId: '002', target: 'main' });
   });
 
@@ -176,42 +181,42 @@ describe('claiming the main line\'s Airlock', () => {
       }],
       context: 'acceptance-unaccounted'
     }, AT);
-    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['001', '003']);
+    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf, branchCommitOf).map((candidate) => candidate.ticketId)).toEqual(['001', '003']);
   });
 });
 
-describe('the press order with merge approval on', () => {
+describe('the order of approving with merge approval on', () => {
   function acceptedInOrder(ticketIds: readonly string[]): ReturnType<typeof boardFixture>['board'] {
     const board = queuedBoard();
     board.setApproval('merge', true, AT);
-    for (const ticketId of ticketIds) board.setTicketMergeAccepted(ticketId, true, AT);
+    for (const ticketId of ticketIds) approveTheCodeOf(board, ticketId, AT);
     return board;
   }
 
-  test('a candidate\'s readiness is the place of its newest accept in the log, whatever its priority', () => {
+  test('a candidate\'s readiness is the place of its first approval of the code in this pass, whatever its priority or its green', () => {
     const board = acceptedInOrder(['003', '001', '002']);
-    const readinessOf = (ticketId: string): number => board.mergeCandidatesOf('main', targetOf, branchTreeOf).find((candidate) => candidate.ticketId === ticketId)?.readiness ?? -1;
+    const candidates = board.mergeCandidatesOf('main', targetOf, branchTreeOf, branchCommitOf);
+    const readinessOf = (ticketId: string): number => candidates.find((candidate) => candidate.ticketId === ticketId)?.readiness ?? -1;
     expect(readinessOf('003')).toBeLessThan(readinessOf('001'));
     expect(readinessOf('001')).toBeLessThan(readinessOf('002'));
   });
 
-  test('an accept cleared and pressed again moves the ticket behind every accept pressed meanwhile', () => {
+  test('a ticket whose branch moved since its approval is no candidate, and is not claimed', () => {
     const board = acceptedInOrder(['001', '003']);
-    board.setTicketMergeAccepted('001', false, AT);
-    board.setTicketMergeAccepted('001', true, AT);
-    const candidates = board.mergeCandidatesOf('main', targetOf, branchTreeOf);
-    const readinessOf = (ticketId: string): number => candidates.find((candidate) => candidate.ticketId === ticketId)?.readiness ?? -1;
-    expect(readinessOf('003')).toBeLessThan(readinessOf('001'));
+    const movedBranchOf: BranchCommitOf = (ticketId) => (ticketId === '001' ? OTHER_TREE : EXAMPLE_APPROVED_COMMIT);
+    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf, movedBranchOf).map((candidate) => candidate.ticketId)).toEqual(['003']);
+    expect(refusalDetailOf(() => board.claimAirlock(claimOf('001'), targetOf, branchTreeOf, movedBranchOf, AT))).toMatchObject({ reason: 'merge-candidate-not-queued' });
   });
 
-  test('claims the first accepted ticket though a higher priority is accepted after it', () => {
+
+  test('claims the first approved ticket though a higher priority is approved after it', () => {
     const board = acceptedInOrder(['003', '002']);
-    expect(board.claimAirlock(claimOf('003'), targetOf, branchTreeOf, AT).job).toMatchObject({ kind: 'merge', ticketIds: ['003'] });
+    expect(board.claimAirlock(claimOf('003'), targetOf, branchTreeOf, branchCommitOf, AT).job).toMatchObject({ kind: 'merge', ticketIds: ['003'] });
   });
 
-  test('the tickets waiting for an accept keep the order they were queued in', () => {
+  test('the tickets waiting at Approve the code keep the order they were queued in', () => {
     const board = acceptedInOrder(['002']);
-    const waiting = board.ticketsWaitingForMergeOf('main', targetOf, branchTreeOf);
+    const waiting = board.ticketsAtApproveTheCodeOf('main', targetOf, branchTreeOf, branchCommitOf);
     expect(waiting.map((candidate) => candidate.ticketId)).toEqual(['001', '003']);
     expect((waiting[0]?.readiness ?? -1)).toBeLessThan(waiting[1]?.readiness ?? -1);
     expect((waiting[0]?.readiness ?? -1)).toBeGreaterThanOrEqual(0);
@@ -219,7 +224,7 @@ describe('the press order with merge approval on', () => {
 
   test('with merge approval off, priority still refuses a claim past a higher candidate', () => {
     const board = queuedBoard();
-    expect(refusalDetailOf(() => board.claimAirlock(claimOf('003'), targetOf, branchTreeOf, AT))).toMatchObject({ reason: 'higher-priority-queued' });
+    expect(refusalDetailOf(() => board.claimAirlock(claimOf('003'), targetOf, branchTreeOf, branchCommitOf, AT))).toMatchObject({ reason: 'higher-priority-queued' });
   });
 });
 
@@ -240,12 +245,12 @@ function trackBoard(): ReturnType<typeof boardFixture>['board'] {
 }
 
 describe('a track\'s Airlock on the board', () => {
-  test('a track ticket is a candidate of its track\'s target alone, and waits for no accept with merge approval on', () => {
+  test('a track ticket is a candidate of its track\'s target alone, and waits for no approval of the code with merge approval on', () => {
     const board = trackBoard();
-    expect(board.mergeCandidatesOf('track-example', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['010']);
-    expect(board.ticketsWaitingForMergeOf('track-example', targetOf, branchTreeOf)).toEqual([]);
-    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf)).toEqual([]);
-    expect(board.ticketsWaitingForMergeOf('main', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['011']);
+    expect(board.mergeCandidatesOf('track-example', targetOf, branchTreeOf, branchCommitOf).map((candidate) => candidate.ticketId)).toEqual(['010']);
+    expect(board.ticketsAtApproveTheCodeOf('track-example', targetOf, branchTreeOf, branchCommitOf)).toEqual([]);
+    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf, branchCommitOf)).toEqual([]);
+    expect(board.ticketsAtApproveTheCodeOf('main', targetOf, branchTreeOf, branchCommitOf).map((candidate) => candidate.ticketId)).toEqual(['011']);
   });
 
   test('merge approval applies to the main line only', () => {

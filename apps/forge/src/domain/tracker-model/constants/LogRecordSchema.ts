@@ -128,13 +128,11 @@ export const LOG_RECORD_SCHEMA = {
     },
   },
   // A passing review queued the ticket to land on `target`.
-  'merge-queued':         { subject: 'ticket', fields: { target: 'text' } },
-  // With merge approval on: User accepted the ticket for its Airlock (`accepted`), or the Airlock or a lost review took it back (`cleared`).
-  'merge-acceptance-set': { subject: 'ticket', fields: { state: 'text' } },
-  // `merge update`: the target merged into the ticket's worktree (`merged`), or conflicted and was aborted (`conflicted`).
-  'merge-updated':        { subject: 'ticket', fields: { target: 'text', outcome: 'text' } },
+  'merge-queued':        { subject: 'ticket', fields: { target: 'text' } },
+  // User signed off `file`, or the code where it is `null`, at its `version`, at the approval or the hook done by User `approval`.
+  'sign-off':            { subject: 'ticket', fields: { approval: 'text', file: 'nullable-text', version: 'text' } },
   // A review of the code `review` started on the branch's `commit`: at once, as it is, brought up to date, or after an abandoned bring-up.
-  'code-review-started':  {
+  'code-review-started': {
     subject: 'ticket',
     fields:  {
       review: 'count', commit: 'text', how: 'code-review-start', commitsBehind: 'optional-count'

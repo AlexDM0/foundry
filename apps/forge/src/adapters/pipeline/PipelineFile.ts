@@ -133,6 +133,8 @@ const CONSTITUTION_KEYS    = ['path'] as const;
 const AGENT_SETTING_KEYS   = ['model', 'effort', 'instructions'] as const;
 const DOCUMENT_READING_AGENT_SETTING_KEYS = [...AGENT_SETTING_KEYS, 'documents'] as const;
 const DOCUMENT_READING_RULES = ['always', 'if-person-approved', 'never'] as const satisfies readonly DocumentReadingRule[];
+/** A stored `if-person-approved` still reads, as `always`; no problem offers it. */
+const OFFERED_DOCUMENT_READING_RULES = ['always', 'never'] as const satisfies readonly DocumentReadingRule[];
 const INSTRUCTION_KINDS    = ['constitution', 'default-brief', 'file'] as const satisfies readonly InstructionEntry['kind'][];
 const INSTRUCTION_KEYS_OF_KIND = {
   'constitution':  ['kind'],
@@ -383,7 +385,7 @@ function documentsOf(value: unknown, path: string, role: DocumentReadingRole): M
   for (const document of TICKET_DOCUMENT_KINDS) {
     const rule = record.value[document];
     if (rule === undefined) continue;
-    if (!documentReadingRuleIsKnown(rule)) return problemOf({ code: 'not-one-of', field: `${path}.${document}`, choices: DOCUMENT_READING_RULES });
+    if (!documentReadingRuleIsKnown(rule)) return problemOf({ code: 'not-one-of', field: `${path}.${document}`, choices: OFFERED_DOCUMENT_READING_RULES });
     if (FIXED_DOCUMENTS_OF_ROLE[role].includes(document) && rule !== DEFAULT_DOCUMENTS_OF_ROLE[role][document]) {
       return problemOf({
         code: 'always-read-document', field: `${path}.${document}`, rule, role, document

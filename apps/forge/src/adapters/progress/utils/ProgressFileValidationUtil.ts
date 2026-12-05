@@ -98,7 +98,6 @@ function taskProblem(value: unknown, index: number): ProgressFileProblem | null 
   if (task['greenPhase'] !== undefined && !gatePhaseIsKnown(task['greenPhase'])) return presentAndNot('greenPhase', 'a-gate-phase');
   if (task['greenTree'] !== undefined && !textFieldIsPresent(task, 'greenTree')) return presentAndNot('greenTree', 'a-tree');
   if (task['mergeQueued'] !== undefined && task['mergeQueued'] !== true) return presentAndNot('mergeQueued', 'true');
-  if (task['mergeAccepted'] !== undefined && task['mergeAccepted'] !== true) return presentAndNot('mergeAccepted', 'true');
   return null;
 }
 

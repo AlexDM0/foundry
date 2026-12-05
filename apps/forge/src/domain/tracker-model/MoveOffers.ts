@@ -3,20 +3,18 @@
  * ticket's or job's state and one not offered is one it refuses. A command's content (a body's readiness, a domain list, a reason) is judged
  * only when the command comes.
  */
-import type { Job }                               from './@types/Job.ts';
-import type { Ticket, TicketPriority }            from './@types/Ticket.ts';
-import type { BoardRecords }                      from './BoardRecords.ts';
-import { BoardRefusal }                           from './BoardRefusal.ts';
-import type { Jobs }                              from './Jobs.ts';
-import type { MergeQueueMarks }                   from './MergeQueueMarks.ts';
-import type { TicketMoves }                       from './TicketMoves.ts';
-import type { JobStopHoldMode }                   from './constants/JobStopHolds.ts';
-import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP } from './constants/Statuses.ts';
-import { DocumentAgentJobUtil }                   from './utils/DocumentAgentJobUtil.ts';
-import { JobControlRuleUtil }                     from './utils/JobControlRuleUtil.ts';
-import type { MergeForecast }                     from './utils/MergeQueueUtil.ts';
-import { TicketMoveUtil }                         from './utils/TicketMoveUtil.ts';
-import { TicketSettingRuleUtil }                  from './utils/TicketSettingRuleUtil.ts';
+import type { CodeApprovalStage, CodeApprovalStanding } from './@types/CodeApproval.ts';
+import type { Job }                                     from './@types/Job.ts';
+import type { Ticket, TicketPriority }                  from './@types/Ticket.ts';
+import type { BoardRecords }                            from './BoardRecords.ts';
+import type { Jobs }                                    from './Jobs.ts';
+import type { TicketMoves }                             from './TicketMoves.ts';
+import type { JobStopHoldMode }                         from './constants/JobStopHolds.ts';
+import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }       from './constants/Statuses.ts';
+import { DocumentAgentJobUtil }                         from './utils/DocumentAgentJobUtil.ts';
+import { JobControlRuleUtil }                           from './utils/JobControlRuleUtil.ts';
+import { TicketMoveUtil }                               from './utils/TicketMoveUtil.ts';
+import { TicketSettingRuleUtil }                        from './utils/TicketSettingRuleUtil.ts';
 
 /** User's moves of one ticket, in the order a view lists them. */
 export const TICKET_OFFER_KINDS = [
@@ -28,11 +26,21 @@ export const TICKET_OFFER_KINDS = [
   'ticket-priority',
   'ticket-track-set',
   'ticket-deliver-by-hand',
-  'merge-accept',
-  'merge-update',
 ] as const;
 
 export type TicketOfferKind = (typeof TICKET_OFFER_KINDS)[number];
+
+/** User's moves of a ticket at Approve the code, each offered at the stages that take it, in the order a view lists them. */
+export const CODE_APPROVAL_OFFER_KINDS = ['code-approve', 'code-review-as-it-is', 'code-bring-up', 'code-bring-up-abandon'] as const;
+
+export type CodeApprovalOfferKind = (typeof CODE_APPROVAL_OFFER_KINDS)[number];
+
+const STAGES_OF_CODE_APPROVAL_OFFER: Readonly<Record<CodeApprovalOfferKind, readonly CodeApprovalStage[]>> = Object.freeze({
+  'code-approve':          ['in-review'],
+  'code-review-as-it-is':  ['choosing'],
+  'code-bring-up':         ['choosing', 'bring-up-stalled'],
+  'code-bring-up-abandon': ['bring-up-stalled'],
+});
 
 export interface TicketOffers {
   kinds:           TicketOfferKind[];
@@ -54,7 +62,6 @@ export class MoveOffers {
     private readonly records: BoardRecords,
     private readonly ticketMoves: TicketMoves,
     private readonly jobRules: Jobs,
-    private readonly mergeQueueMarks: MergeQueueMarks,
   ) {}
 
   /** The live job working on the ticket; delivering it by hand is refused while one is. */
@@ -62,10 +69,11 @@ export class MoveOffers {
     return this.jobRules.jobs().find((job) => job.ticketIds.includes(ticketId));
   }
 
-  /** `merge update` takes a ticket waiting for merge, merge approval on, while no job works on it and its hooks are not running on its code. */
-  mergeUpdateIsOpenTo(ticketId: string): boolean {
-    return this.records.mergeApprovalIsOn() && this.mergeQueueMarks.ticketIsMergeQueued(ticketId) && this.liveJobOfTicket(ticketId) === undefined
-      && !this.ticketWaitsAtAHookPoint(ticketId);
+  ticketOffersOf(ticketId: string): TicketOffers {
+    const ticket          = this.records.requireTicket(ticketId);
+    const priorityChoices = TicketSettingRuleUtil.priorityChoicesOf(ticket.frontmatter);
+    const openKinds       = this.openTicketKindsOf(ticket, priorityChoices);
+    return { kinds: TICKET_OFFER_KINDS.filter((kind) => openKinds[kind]), priorityChoices };
   }
 
   private ticketWaitsAtAHookPoint(ticketId: string): boolean {
@@ -73,14 +81,12 @@ export class MoveOffers {
   }
 
   /**
-   * `mergeWait` is git's prediction for the ticket while it waits for merge, as the merge queue read it, `null` while it does not wait: the
-   * accept takes only a clean one.
+   * The moves of a ticket at Approve the code by where it stands: the approval in review whatever git predicts or how stale its green is,
+   * the two choices while User chooses, and the bring-up's run again and going back at a stall. None for a ticket not at Approve the code.
    */
-  ticketOffersOf(ticketId: string, mergeWait: MergeForecast | null): TicketOffers {
-    const ticket          = this.records.requireTicket(ticketId);
-    const priorityChoices = TicketSettingRuleUtil.priorityChoicesOf(ticket.frontmatter);
-    const openKinds       = this.openTicketKindsOf(ticket, priorityChoices, mergeWait);
-    return { kinds: TICKET_OFFER_KINDS.filter((kind) => openKinds[kind]), priorityChoices };
+  codeApprovalOffersOf(standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
+    if (standing === null) return [];
+    return CODE_APPROVAL_OFFER_KINDS.filter((kind) => STAGES_OF_CODE_APPROVAL_OFFER[kind].includes(standing.stage));
   }
 
   /** A document agent is offered none: it takes its messages and its stop through its document. */
@@ -94,16 +100,7 @@ export class MoveOffers {
     };
   }
 
-  refuseAMergeUpdateOfATicketNotWaiting(ticketId: string): void {
-    const state = this.records.ticketRecordById(ticketId)?.frontmatter.hookPoint;
-    if (state !== undefined) throw new BoardRefusal({
-      reason: 'ticket-at-a-hook-point', ticketId, hookPoint: state.hookPoint, move: 'merge-update'
-    });
-    if (this.mergeUpdateIsOpenTo(ticketId)) return;
-    throw new BoardRefusal({ reason: 'merge-update-of-a-ticket-not-waiting', ticketId, status: this.records.requireTicket(ticketId).frontmatter.status });
-  }
-
-  private openTicketKindsOf(ticket: Readonly<Ticket>, priorityChoices: readonly TicketPriority[], mergeWait: MergeForecast | null): Record<TicketOfferKind, boolean> {
+  private openTicketKindsOf(ticket: Readonly<Ticket>, priorityChoices: readonly TicketPriority[]): Record<TicketOfferKind, boolean> {
     const { id: ticketId, status } = ticket.frontmatter;
     const deliveryByHandIsOpen = this.liveJobOfTicket(ticketId) === undefined && TicketMoveUtil.moveVerdictOf(ticketId, status, 'delivered', false).verdict === 'open';
     return {
@@ -117,8 +114,6 @@ export class MoveOffers {
       // Where a frozen or unknown track would refuse, the command itself says so: the offer judges only the ticket.
       'ticket-track-set':       TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status) && ticket.frontmatter.trackMerge === undefined,
       'ticket-deliver-by-hand': deliveryByHandIsOpen,
-      'merge-accept':           this.records.mergeApprovalIsOn() && mergeWait === 'clean' && !this.ticketWaitsAtAHookPoint(ticketId),
-      'merge-update':           this.mergeUpdateIsOpenTo(ticketId),
     };
   }
 }

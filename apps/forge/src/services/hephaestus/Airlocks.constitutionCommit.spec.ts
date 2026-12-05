@@ -125,7 +125,7 @@ describe('an Apply whose text main lacks', () => {
     const { board } = current;
     const holder = board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: MAIN_TIP, branchTip: TICKET_TIP, predictedConflictFiles: []
-    }, () => 'main', current.branchTreeOf, HARNESS_AT).job;
+    }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT).job;
     board.setJobSlot(holder.id, {
       target: 'main', targetTip: MAIN_TIP, branchTip: TICKET_TIP, phase: 'gating'
     });

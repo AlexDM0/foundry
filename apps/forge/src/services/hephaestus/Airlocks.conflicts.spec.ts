@@ -244,7 +244,7 @@ describeWhenGitIsRecorded('slot recovery', () => {
     const current = createRecordedAirlocksHarness([{ id: '001' }]);
     current.board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: current.tipOf('main'), branchTip: current.tipOf('ticket-001'), predictedConflictFiles: ['shared.txt'],
-    }, () => 'main', current.branchTreeOf, HARNESS_AT);
+    }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT);
     return current;
   }
 

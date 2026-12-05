@@ -3090,6 +3090,745 @@
       },
       "entry": "git call",
       "before": "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 1111111111111111111111111111111111111111 cccccccccccccccccccccccccccccccccccccccc [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git merge-base --is-ancestor 3333333333333333333333333333333333333333 3333333333333333333333333333333333333333 [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-list --count 3333333333333333333333333333333333333333..refs/heads/master [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\n\""
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "record",
+      "before": {
+        "kind": "merge-acceptance-set",
+        "fieldNames": [
+          "state"
+        ],
+        "closedValues": {
+          "state": "accepted"
+        }
+      }
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, merge approval"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-list --count 3333333333333333333333333333333333333333..refs/heads/master [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git merge-base --is-ancestor cccccccccccccccccccccccccccccccccccccccc cccccccccccccccccccccccccccccccccccccccc [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-list --count cccccccccccccccccccccccccccccccccccccccc..refs/heads/master [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-parse --verify --quiet cccccccccccccccccccccccccccccccccccccccc^{tree} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/cccccccccccccccccccccccccccccccccccccccc cccccccccccccccccccccccccccccccccccccccc\\n\""
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [159]",
+      "reason": "User approves the code at Approve the code: the review of the code starts on the branch's commit and how far it is behind, the approval signs off the branch's commit with its worktree and tree read and keeps it under the ticket's ref, and neither git merge-tree nor the green of the branch tree is read before it; the accept and its record go.",
+      "variants": [
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-list --count cccccccccccccccccccccccccccccccccccccccc..refs/heads/master [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/master^{commit} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git merge --no-ff --no-edit --quiet 5555555555555555555555555555555555555555 [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 5555555555555555555555555555555555555555 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options 5555555555555555555555555555555555555555^{commit} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git merge-base --is-ancestor 3333333333333333333333333333333333333333 3333333333333333333333333333333333333333 [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-list --count 3333333333333333333333333333333333333333..refs/heads/master [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-parse --verify --quiet --end-of-options refs/heads/ticket-001^{commit} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\n\""
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository>/.forge-worktrees/ticket-001 git status --porcelain=v1 -z --untracked-files=all [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "record",
+      "before": {
+        "kind": "merge-updated",
+        "fieldNames": [
+          "target",
+          "outcome"
+        ],
+        "closedValues": {
+          "target": "master",
+          "outcome": "merged"
+        }
+      }
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "record",
+      "before": {
+        "kind": "gate-ran",
+        "fieldNames": [
+          "tree",
+          "outcome",
+          "cached"
+        ],
+        "closedValues": {
+          "outcome": "passed",
+          "cached": false
+        }
+      }
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "record",
+      "before": {
+        "kind": "merge-queued",
+        "fieldNames": [
+          "target"
+        ],
+        "closedValues": {
+          "target": "master"
+        }
+      }
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "record",
+      "before": {
+        "kind": "merge-acceptance-set",
+        "fieldNames": [
+          "state"
+        ],
+        "closedValues": {
+          "state": "accepted"
+        }
+      }
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "before": "<repository> git rev-parse --verify --quiet refs/heads/ticket-001^{tree} [hooks-off] (ceiling <scratch root>)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 5555555555555555555555555555555555555555 7777777777777777777777777777777777777777 [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 7777777777777777777777777777777777777777^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git rev-list --count 3333333333333333333333333333333333333333..refs/heads/master [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository>/.forge-worktrees/ticket-001 git merge --no-ff --no-edit --quiet 5555555555555555555555555555555555555555 [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository>/.forge-worktrees/ticket-001 git merge-base --is-ancestor 5555555555555555555555555555555555555555 3333333333333333333333333333333333333333 [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet 3333333333333333333333333333333333333333^{tree} [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "before": "<repository>/.forge-worktrees/ticket-001 git merge --abort [hooks-off] (ceiling <repository>/.forge-worktrees)"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git config --bool commit.gpgsign [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git merge-tree --write-tree --name-only --no-messages -z --end-of-options master ticket-001 [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository>/.forge-worktrees/ticket-001 git rev-parse --verify --quiet --end-of-options HEAD^{commit} [hooks-off]"
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "record",
+      "before": {
+        "kind": "merge-updated",
+        "fieldNames": [
+          "target",
+          "outcome"
+        ],
+        "closedValues": {
+          "target": "master",
+          "outcome": "conflicted"
+        }
+      }
+    },
+    {
+      "package": "5.B",
+      "decision": "[128], [129], [159]",
+      "reason": "merge update is gone: User approves the code of a branch behind the moved main line as it is, and the Airlock merges the main line in, cleanly or into a conflict its agent takes; no merge in the control process, no gate run outside the Airlock, and no accept.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "record",
+      "before": {
+        "kind": "gate-ran",
+        "fieldNames": [
+          "tree",
+          "outcome",
+          "cached"
+        ],
+        "closedValues": {
+          "outcome": "passed",
+          "cached": false
+        }
+      }
     }
   ]
 }

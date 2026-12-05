@@ -48,7 +48,6 @@ export interface StoredTask {
   greenPhase?:     GatePhase;
   greenTree?:      string;
   mergeQueued?:    true;
-  mergeAccepted?:  true;
 }
 
 export interface StoredJobEventCursor {

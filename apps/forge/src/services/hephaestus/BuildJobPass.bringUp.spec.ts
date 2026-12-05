@@ -170,7 +170,10 @@ function modifiedStatusOf(path: string): RecordedGitStep {
   return { gitArguments: NUL_STATUS, answeredAs: GIT_CALL_SHAPES.NUL_STATUS_OF_A_MODIFIED_PATH, filledIn: { [RECORDED_PLACEHOLDERS.PATH]: path } };
 }
 
-const ABANDONED_AT_THE_MERGE: readonly RecordedGitStep[] = [HEAD_AT_THE_MERGE, HEAD_AT_THE_MERGE, revisionMissing('MERGE_HEAD'), CLEAN_STATUS];
+/** The hold that abandons counts the commits its reset takes off, from where the job started to the head it left. */
+const COMMITS_TAKEN_OFF: RecordedGitStep = { gitArguments: ['rev-list', '--count', `${START_TIP}..${MERGED_TIP}`], answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE };
+
+const ABANDONED_AT_THE_MERGE: readonly RecordedGitStep[] = [HEAD_AT_THE_MERGE, COMMITS_TAKEN_OFF, HEAD_AT_THE_MERGE, revisionMissing('MERGE_HEAD'), CLEAN_STATUS];
 
 /** A red handoff the session already resumed from `resume` times, as `interruptOnRedHandoff` keeps it. */
 function plantRedResumes(scene: BringUpScene, resume: number): void {
@@ -313,7 +316,9 @@ describeWhenGitIsRecorded('an abandoned bring-up\'s branch', () => {
 
   test('awaits its reset until another job of its ticket launches', async () => {
     const scene = await abandonedScene();
-    expect(BringUps.abandonedBringUpsAwaitingResetOf(scene.board.logRecordsSoFar())).toEqual([{ jobId: scene.jobId, ticketId: '001' }]);
+    expect(BringUps.abandonedBringUpsAwaitingResetOf(scene.board.logRecordsSoFar())).toEqual([{
+      jobId: scene.jobId, ticketId: '001', resetTo: expect.any(String), droppedPaths: []
+    }]);
     scene.board.launchJob(BringUps.bringUpLaunchOf(scene.board, '001', TARGET), AT);
     expect(BringUps.abandonedBringUpsAwaitingResetOf(scene.board.logRecordsSoFar())).toEqual([]);
   });

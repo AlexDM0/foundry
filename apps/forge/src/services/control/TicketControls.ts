@@ -1,6 +1,7 @@
 /** The ticket kinds of the control contract, each applied to the Board a `writeTracker` hold carries. */
 import { readFileSync }         from 'node:fs';
 import { TicketAcceptanceUtil } from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
+import { ApprovalWaitUtil }     from '../../domain/tracker-model/utils/ApprovalWaitUtil.ts';
 
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                from '../../shared/@types/ControlContext.ts';
@@ -71,6 +72,15 @@ function addTicket(command: CommandOf<'ticket-add'>, change: BoardTransaction) {
 function readyTickets(command: CommandOf<'ticket-ready'>, change: BoardTransaction) {
   const ticketIds = command.ticketReferences.map((reference) => ticketIdOfReference(change, reference));
   return change.board.readyTicketsOfUser(ticketIds, TicketAcceptanceUtil.readinessGapsOf, change.at);
+}
+
+/** Only User signs off: the verb is never relayed from a job. */
+function signOff(command: CommandOf<'ticket-sign-off'>, change: BoardTransaction) {
+  const ticketId = ticketIdOfReference(change, command.ticketReference);
+  const requested = command.signOffs === 'every-open-file'
+    ? command.signOffs
+    : command.signOffs.map((signOff) => ({ subject: ApprovalWaitUtil.subjectOfLoggedFile(signOff.file), version: signOff.version ?? null }));
+  return change.board.signOffAtApproval(ticketId, requested, TicketAcceptanceUtil.readinessGapsOf, change.at);
 }
 
 function editTicket(command: CommandOf<'ticket-edit'>, change: BoardTransaction) {
@@ -156,10 +166,11 @@ export const TICKET_CONTROLS = {
     command.priority,
     change.at,
   ),
-  'ticket-epic':    setEpics,
-  'ticket-abandon': abandonTicket,
-  'ticket-ready':   readyTickets,
-  'ticket-submit':  (command: CommandOf<'ticket-submit'>, change: BoardTransaction) => change.board.submitDraftTickets(
+  'ticket-epic':     setEpics,
+  'ticket-abandon':  abandonTicket,
+  'ticket-ready':    readyTickets,
+  'ticket-sign-off': signOff,
+  'ticket-submit':   (command: CommandOf<'ticket-submit'>, change: BoardTransaction) => change.board.submitDraftTickets(
     command.ticketReferences.map((reference) => ticketIdOfReference(change, reference)),
     TicketAcceptanceUtil.readinessGapsOf,
     change.at,

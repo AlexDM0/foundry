@@ -3,28 +3,22 @@
  * `refused` to exit 1, a refusal the caller can act on, and `unrepaired` to exit 2, a state the tool will not repair on its own. A refusal
  * thrown from `src/` carries a detail, a reason code with its facts and no words, that the command line words; only `cli/` builds one from words.
  */
-import type { TicketDocumentKind }        from '../domain/tracker-model/@types/EditedDocument.ts';
-import type { PipelineProblem }           from '../domain/tracker-model/@types/PipelineProblem.ts';
-import type { MainConstitutionProblem }   from '../domain/tracker-model/@types/PipelineSetup.ts';
-import type { BoardRefusalDetail }        from '../domain/tracker-model/BoardRefusal.ts';
-import type { ExecutableRefusal }         from '../lib/executable-resolver/ExecutableResolver.ts';
-import type { ConfinementUnavailability } from '../lib/gate-confinement/GateConfinement.ts';
-import type {
-  GitRunFailure,
-  MergePredictionProblem,
-  WorktreeRemovalProblem,
-  WorktreeStepProblem
-} from '../lib/git/@types/GitProblem.ts';
-import type { OwnerOnlyRefusal }               from '../lib/owner-only-files/OwnerOnlyFiles.ts';
-import type { AgentProgramRefusalCause }       from './@types/AgentProgramCheck.ts';
-import type { HoldJournalProblem }             from './@types/HoldJournalProblem.ts';
-import type { InstallVersionMismatch }         from './@types/InstallVersionMismatch.ts';
-import type { MachineConfigUnwritableProblem } from './@types/MachineConfigProblem.ts';
-import type { MergeUpdateProblem }             from './@types/MergeUpdateProblem.ts';
-import type { RoleCommandRefusalReason }       from './@types/RoleCommandRefusalReason.ts';
-import type { UnreadableTicketProblem }        from './@types/UnreadableTicketProblem.ts';
-import type { UnreadableTracker }              from './@types/UnreadableTracker.ts';
-import type { BranchNamespaceRefusal }         from './BranchNames.ts';
+import type { TicketDocumentKind }                                         from '../domain/tracker-model/@types/EditedDocument.ts';
+import type { PipelineProblem }                                            from '../domain/tracker-model/@types/PipelineProblem.ts';
+import type { MainConstitutionProblem }                                    from '../domain/tracker-model/@types/PipelineSetup.ts';
+import type { BoardRefusalDetail }                                         from '../domain/tracker-model/BoardRefusal.ts';
+import type { ExecutableRefusal }                                          from '../lib/executable-resolver/ExecutableResolver.ts';
+import type { ConfinementUnavailability }                                  from '../lib/gate-confinement/GateConfinement.ts';
+import type { GitRunFailure, WorktreeRemovalProblem, WorktreeStepProblem } from '../lib/git/@types/GitProblem.ts';
+import type { OwnerOnlyRefusal }                                           from '../lib/owner-only-files/OwnerOnlyFiles.ts';
+import type { AgentProgramRefusalCause }                                   from './@types/AgentProgramCheck.ts';
+import type { HoldJournalProblem }                                         from './@types/HoldJournalProblem.ts';
+import type { InstallVersionMismatch }                                     from './@types/InstallVersionMismatch.ts';
+import type { MachineConfigUnwritableProblem }                             from './@types/MachineConfigProblem.ts';
+import type { RoleCommandRefusalReason }                                   from './@types/RoleCommandRefusalReason.ts';
+import type { UnreadableTicketProblem }                                    from './@types/UnreadableTicketProblem.ts';
+import type { UnreadableTracker }                                          from './@types/UnreadableTracker.ts';
+import type { BranchNamespaceRefusal }                                     from './BranchNames.ts';
 
 export type OperationRefusalStatus = 'refused' | 'unrepaired';
 
@@ -102,10 +96,15 @@ export type OperationRefusalDetail =
   /** No crash log of that number, or none at all when `number` is `null`. */
   | { kind: 'no-crash-log'; number: number | null }
   | { kind: 'ticket-has-live-job'; ticketId: string; jobId: string; state: string }
-  /** Git's prediction of `merge accept`'s merge into the target's tip; `gitReason` is git's own. */
-  | { kind: 'merge-accept-would-conflict'; ticketId: string; target: string; conflictedFiles: readonly string[] }
-  | { kind: 'merge-accept-prediction-failed'; ticketId: string; target: string; problem: MergePredictionProblem }
-  | { kind: 'merge-update-failed'; ticketId: string; target: string; problem: MergeUpdateProblem }
+  /** A control kind whose command is gone, kept while the contract maps it; `replacedBy` names the verb that does its work now. */
+  | { kind: 'command-replaced'; commandKind: string; replacedBy: string }
+  /**
+   * The approval of the code asks one confirm per fact: uncommitted paths in forge's worktree of the ticket, which are not signed off, and a
+   * commit that does not descend from the commit the review started at. Sent again with the facts confirmed, the commit is taken.
+   */
+  | { kind: 'code-approval-needs-a-confirm'; ticketId: string; uncommittedPaths: readonly string[]; worktree: string; reviewStart: string | null; commit: string }
+  | { kind: 'code-bring-up-with-uncommitted-changes'; ticketId: string; paths: readonly string[] }
+  | { kind: 'code-bring-up-abandon-needs-a-confirm'; ticketId: string; paths: readonly string[] }
   /** A repair or Airlock move named no incident, and its subject has none, or several, of the open ones the Bouncer lets it handle. */
   | { kind: 'no-open-incident'; subject: string; move: string }
   | { kind: 'several-open-incidents'; subject: string; move: string; incidentIds: readonly string[] }

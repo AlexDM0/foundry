@@ -69,11 +69,6 @@ describe('one row per role', () => {
     expect(LaunchSettings.launchSettingsOf(EVERY_STEP_APPLIED, { kind, role }, null)).toEqual({ model: stepModel, effort: stepEffort });
   });
 
-  test('the effect reader launches on haiku and low whatever the pipeline names, being no pipeline role', () => {
-    expect(LaunchSettings.launchSettingsOf(EVERY_STEP_APPLIED, { kind: 'effect-reading', role: 'effect-reader' }, null)).toEqual({ model: 'haiku', effort: 'low' });
-    expect(LaunchSettings.pipelineRoleOf({ role: 'effect-reader' })).toBeNull();
-  });
-
   test('every role the pipeline names has a default, and the pipeline agent\'s is opus and high', () => {
     const roles: readonly PipelineAgentRole[] = ['productOwner', 'builder', 'reviewer', 'reReviewer', 'conflictReReviewer', 'pipelineAgent', 'assistant'];
 

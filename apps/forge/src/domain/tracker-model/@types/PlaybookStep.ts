@@ -2,6 +2,7 @@
  * What the Playbook derives from the board and Hephaestus's observations: each step a change `PlaybookMoves.followPlaybook` applies in
  * the hold, so a step lost to a crash is derived again on the next pass.
  */
+import type { CodeBranchReading, CodeReviewStart }                          from './CodeApproval.ts';
 import type { DecisionKind, DecisionQuestion }                              from './Decision.ts';
 import type { TicketDocumentKind }                                          from './EditedDocument.ts';
 import type { IncidentDefaultCause, IncidentDeliveryTurn, IncidentOpening } from './Incident.ts';
@@ -54,7 +55,11 @@ export type PlaybookStep =
   // The next hook of a waiting ticket is due: its run launches, a job whose id is the run's identity.
   | { kind: 'launch-hook-run'; ticketId: string; hookId: HookId }
   // The next hook said no and returns the work within its count: the ticket leaves its hook point back to the step before it.
-  | { kind: 'return-hook-work'; ticketId: string; hookId: HookId };
+  | { kind: 'return-hook-work'; ticketId: string; hookId: HookId }
+  // A ticket at Approve the code whose review starts now: its branch not behind, or a bring-up ended; `commit` is the branch's commit.
+  | { kind: 'start-code-review'; ticketId: string; how: CodeReviewStart; commit: string; commitsBehind: number | null }
+  // User asked for the branch to be brought up to date: Hephaestus launches the bring-up in the same hold, as it needs the last worker.
+  | { kind: 'launch-bring-up'; ticketId: string };
 
 /** What Hephaestus saw outside the board, passed in as values so the policy reaches no git, process or file. */
 export interface PlaybookObservations {
@@ -74,4 +79,6 @@ export interface PlaybookObservations {
   assistantBootRetryDue:        boolean;
   /** The machine-wide agent slots this Hephaestus reserved for the pass; absent where no machine limit applies. */
   machineAgentSlotsFree?:       number;
+  /** The branch of each ticket at Approve the code as git reads it; a ticket with none starts no review and launches no bring-up. */
+  codeBranchReadings?:          ReadonlyMap<string, CodeBranchReading>;
 }

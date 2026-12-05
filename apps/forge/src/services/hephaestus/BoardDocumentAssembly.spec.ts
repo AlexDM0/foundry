@@ -145,7 +145,8 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
   test('serves a ticket that waits on User at a hook as a hook-wait entry opening the ticket, and no hook point on a ticket at none', () => {
     const ticketId = source.state.page.tickets[0]?.id ?? '';
     const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
-      hookWaitsOf: () => [{
+      signOffWaitsOf: () => [],
+      hookWaitsOf:    () => [{
         ticketId, hookPoint: 'after-the-build', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: 'time-bound', findings: [], since: ''
       }],
     });
@@ -167,6 +168,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
       },
     } as const;
     const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      signOffWaitsOf:   () => [],
       hookWaitsOf:      () => [],
       pipelineVersions: () => [entered, appliedSince],
       hookOfRun:        ({ hookId }: { hookId?: string }) => entered.definition.hookPoints['after-the-build'].find((hook) => hook.hookId === hookId) ?? null,

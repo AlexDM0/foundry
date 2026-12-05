@@ -43,7 +43,7 @@ const COMMANDS_WITH_A_SUBCOMMAND = new Set([
   'incident',
   'worktree',
   'gate',
-  'merge',
+  'code',
   'machine',
   'pipeline',
 ]);
