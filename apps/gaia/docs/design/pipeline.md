@@ -606,7 +606,7 @@ instructions shows the same fields for its document: the step or hook that uses 
 | "Open" on the constitution | In edit mode: opens the constitution in the editor (ED8), with the pipeline agent and comments; its edits join the draft. In view mode: opens it read only, with no agent and no comments |
 | "Open" on a copy or a hook's own instructions | In edit mode: opens them in the editor (ED1). In view mode: read only |
 | "Open" on forge's default | Opens it read only (ED2), in either mode |
-| The names in an open row | In edit mode, links to that step's or hook's dialog, as in the Artifacts panel; in view mode plain text |
+| The names in an open row | Links, as in the Artifacts panel: in edit mode to that step's or hook's dialog; in view mode they fold that row's Details open (decision 163, A4) |
 
 In setup the head holds the same three buttons (SU5f); the Board artifacts panel there takes the agent's place as the other panels do.
 
@@ -1461,7 +1461,7 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`,** with "Open", or "Write" where it has no
   instructions yet; a hook not added yet reads "No instructions yet" with no "Write": its instructions are written once "Add hook" placed
   it, since Gaia reserves no hook id for a dialog on its way to the editor. "Update pipeline" refuses an agent hook whose document is
-  missing, at its row, in forge's words, with "Edit hook" in the box.
+  missing, at its row, in forge's words, with "Write" in the box (decision 178), which opens the hook's instructions in the editor.
 - **A board document has no comments and no conversation with the pipeline agent yet:** forge starts that agent only for a setup and
   serves no command that starts it or sends it a message beside a board document, so the agent's column beside a document that can change
   says "Not started" and that what it writes joins the draft, with no composer, no "Ask first" | "Auto-apply" and no comment chips. Its
@@ -1472,6 +1472,9 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **The editor saves a board document on a pause in typing and on leaving the field,** as a ticket's file does, each save one edit of the
   draft; the bar reads "Draft saved" once the draft holds a text of it. A document opened read only from view mode has a quiet "Back" in
   the foot, which no artboard draws.
+- **An open Board artifacts row says who applied its version beside it,** "`9b3e` · applied by you with version 3", "committed
+  outside a version" for a commit no version made, and "changed in the draft, not applied yet" in edit mode (decision 153); PE14 draws
+  the version alone.
 - **An earlier version of a board document is listed by its version and the stamp it was applied at,** "`a71f` · applied 2026-11-03
   09:00", and a commit no version made reads "committed outside a version": the board serves no author or time for such a commit.
 - **A gate step's Details list its gates with their typical time as chips,** "lint · 9 s", and a gate step that is off reads "Off" with

@@ -61,17 +61,28 @@ describe('the Board artifacts panel in view mode', () => {
     expect(screen.getByRole('button', { name: 'Board artifacts' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  test('an open row shows who uses it as plain text, where it is stored and its version, and "Open" opens it read only', async () => {
+  test('an open row shows who uses it, where it is stored, its version and who applied it, and "Open" opens it read only', async () => {
     await renderViewMode(BOARD);
     await openPanel();
     await clickSettled(within(panel()).getByRole('button', { name: 'constitution.md' }));
     const details = within(panel()).getByRole('region', { name: 'constitution.md' });
-    expect(within(details).getByText('Spec, Plan, Builder, Reviewer, Re-review')).toBeDefined();
+    expect(within(details).getAllByRole('button').map((button) => button.textContent)).toContain('Builder');
     expect(within(details).getByText('forge/constitution.md')).toBeDefined();
     expect(within(details).getByText('9b3e')).toBeDefined();
-    expect(within(details).queryAllByRole('button', { name: 'Builder' })).toEqual([]);
+    expect(within(details).getByText(/applied by you with version 3/u)).toBeDefined();
     await clickSettled(within(details).getByRole('button', { name: 'Open constitution.md' }));
     expect(window.location.hash).toBe(editorHashOf({}));
+  });
+
+  test('a name in an open row folds that step\'s Details open in the pipeline', async () => {
+    await renderViewMode(BOARD);
+    await openPanel();
+    await clickSettled(within(panel()).getByRole('button', { name: 'constitution.md' }));
+    const details = within(panel()).getByRole('region', { name: 'constitution.md' });
+    expect(screen.queryByRole('region', { name: 'Details of Builder' })).toBeNull();
+    await clickSettled(within(details).getByRole('button', { name: 'Builder' }));
+    expect(screen.getByRole('region', { name: 'Details of Builder' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Details of Builder' }).getAttribute('aria-expanded')).toBe('true');
   });
 
   test('forge\'s default opens read only, and a hook with no instructions yet offers nothing to open', async () => {
@@ -89,6 +100,13 @@ describe('the Board artifacts panel in view mode', () => {
     expect(screen.getByRole('button', { name: 'Board artifacts' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'Gates' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('complementary', { name: 'Board artifacts' })).toBeNull();
+  });
+
+  test('an earlier version opened at once lists the main line\'s documents, as no earlier version keeps its own', async () => {
+    await renderViewMode(BOARD, 'version/2');
+    await openPanel();
+    expect(within(panel()).getByRole('button', { name: 'constitution.md' })).toBeDefined();
+    expect(within(panel()).queryByText('Reading the board artifacts…')).toBeNull();
   });
 
   test('the route back from the editor opens view mode with the panel open', async () => {

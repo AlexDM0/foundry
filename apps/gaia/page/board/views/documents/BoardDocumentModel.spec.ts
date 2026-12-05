@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { PAGE_CONTRACT_VERSIONS }                         from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardArtifactsDocument }                    from '../../../@types/board/BoardArtifactsDocuments.ts';
 import type { BoardDocumentRouteTarget }                  from '../../shared/routing/BoardDocumentRoute.ts';
 import { CONSTITUTION_VERSIONS, EXAMPLE_BOARD_ARTIFACTS } from '../../testing/BoardArtifactsFixture.ts';
 import { exampleRecordDefinition }                        from '../../testing/PipelineFixture.ts';
@@ -51,12 +52,35 @@ describe('the document a route opens', () => {
     expect(BoardDocumentModel.openedDocumentOf(EXAMPLE_BOARD_ARTIFACTS, targetOf({ document: { kind: 'hook-instructions', hookId: 'hook-2' } }), DEFINITION))
       .toMatchObject({ document: { fileText: 'Architecture check instructions', fileIsPath: false, tag: 'This board\'s' } });
   });
+
+  test('a hook added in the draft is named by the draft\'s agents in edit mode, as the applied version does not hold it yet', () => {
+    const { applied } = EXAMPLE_BOARD_ARTIFACTS;
+    const withNewHook: BoardArtifactsDocument = {
+      ...EXAMPLE_BOARD_ARTIFACTS,
+      draft: applied === null ? null : {
+        ...applied,
+        instructions: [...applied.instructions, {
+          agent:          { kind: 'hook', hookId: 'hook-9' },
+          name:           'Security check',
+          inUse:          true,
+          source:         'hook-own',
+          path:           'forge/agents/hook-9.md',
+          contentHash:    null,
+          deliveredNames: null,
+        }],
+      },
+    };
+    const newHook = targetOf({ document: { kind: 'hook-instructions', hookId: 'hook-9' }, origin: { kind: 'hook', hookId: 'hook-9' } });
+    expect(BoardDocumentModel.openedDocumentOf(withNewHook, newHook, DEFINITION)).toMatchObject({ document: { fileText: 'Security check instructions' } });
+    expect(BoardDocumentModel.hookNameOf('hook-9', withNewHook, 'edit', DEFINITION)).toBe('Security check');
+    expect(BoardDocumentModel.hookNameOf('hook-9', withNewHook, 'view', DEFINITION)).toBe('hook-9');
+  });
 });
 
 describe('the page around it', () => {
   test('the breadcrumb leads to the pipeline and to where the editor was opened from', () => {
     const builderCopy = targetOf({ document: { kind: 'instructions-copy', agentStep: 'builder' }, origin: { kind: 'step', stepKey: 'builder' } });
-    expect(BoardDocumentModel.crumbsOf(builderCopy, DEFINITION)).toEqual([
+    expect(BoardDocumentModel.crumbsOf(builderCopy, (hookId) => hookId)).toEqual([
       { label: 'Pipeline', route: { tab: 'pipeline', item: 'edit' } },
       { label: 'Builder', route: { tab: 'pipeline', item: 'edit/step/builder' } },
       { label: 'Instructions', route: null },

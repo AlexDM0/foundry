@@ -1,7 +1,7 @@
 /**
  * The Board artifacts panel: the documents the pipeline works by outside a ticket's flow, the constitution and each agent's instructions
- * in use, each with who uses it, where it is stored and its version. "Open" opens the document in the editor, read only in view mode and
- * for forge's default; the names in an open row open that row's dialog in edit mode and are plain text in view mode. It has no foot.
+ * in use, each with who uses it, where it is stored, its version and who applied it. "Open" opens the document in the editor, read only in
+ * view mode and for forge's default; the names in an open row show that row, by its dialog in edit mode or its Details in view mode.
  */
 import { useState } from 'react';
 
@@ -33,16 +33,25 @@ export interface BoardArtifactsPanelProps {
   readonly mode:       BoardArtifactsMode;
   readonly panel:      SidePanelToggle;
   readonly onOpen:     (target: BoardDocumentTarget) => void;
-  /** Opens the named row's dialog; absent in view mode, where the names are plain text. */
-  readonly onShowRow?: (rowKey: string) => void;
+  /** Shows the named row: its dialog in edit mode, its Details folded open in view mode or where no dialog opens. */
+  readonly onShowRow:  (rowKey: string) => void;
 }
 
-function Names({ names, onShowRow }: { readonly names: readonly BoardArtifactsPanelName[]; readonly onShowRow: ((rowKey: string) => void) | undefined }) {
+function Names({ names, onShowRow }: { readonly names: readonly BoardArtifactsPanelName[]; readonly onShowRow: (rowKey: string) => void }) {
   if (names.length === 0) return 'Nobody yet';
-  if (onShowRow === undefined) return names.map((name) => name.name).join(', ');
   return (
     <span className="board-pipeline-artifacts-names">
       {names.map((name) => <TextButton key={name.rowKey} label={name.name} onPress={() => onShowRow(name.rowKey)} />)}
+    </span>
+  );
+}
+
+function VersionValue({ row }: { readonly row: BoardArtifactsPanelRow }) {
+  if (row.versionText === null) return 'No instructions yet';
+  return (
+    <span>
+      <code className="board-pipeline-view-chip">{row.versionText}</code>
+      {row.appliedText === null ? null : <Text muted>{` · ${row.appliedText}`}</Text>}
     </span>
   );
 }
@@ -66,7 +75,7 @@ export function BoardArtifactsPanel({
         const facts: Fact[] = [
           { label: 'Used by', value: <Names names={row.usedBy} onShowRow={onShowRow} /> },
           { label: 'Stored at', value: <code className="board-pipeline-view-chip">{row.storedAt}</code> },
-          { label: 'Version', value: row.versionText === null ? 'No instructions yet' : <code className="board-pipeline-view-chip">{row.versionText}</code> },
+          { label: 'Version', value: <VersionValue row={row} /> },
         ];
         return {
           id:    row.id,

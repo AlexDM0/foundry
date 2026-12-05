@@ -680,8 +680,9 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
 - 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
 - 6.J Gaia, board documents, the editors and the Board artifacts panel: built on `claude/forge-context-pipeline-eb2941-6-J`, cut after
   6.F, 6.I and 6.K. The Board artifacts panel (`views/pipeline/panels/board-artifacts/`, PV7, PE14, PE15) with the constitution and each
-  agent's instructions in use, their source, path and version, "Open" or "Write", and its names opening the dialogs in edit mode; the
-  three side panels one at a time; the editor of a board document (`views/documents/BoardDocumentView.tsx`, ED1, ED2, ED4 to ED6, ED8)
+  agent's instructions in use, their source, path, version and who applied it, "Open" or "Write", and its names opening the dialogs in
+  edit mode and folding a row's Details open in view mode; "Write" in the box of an update refused at an agent hook; the three side
+  panels one at a time; the editor of a board document (`views/documents/BoardDocumentView.tsx`, ED1, ED2, ED4 to ED6, ED8)
   with its earlier versions read only, the copy's notice, "See what changed", "Copy and change" and "Back to forge's default", each save
   one edit of the draft; "Instructions" in each step's dialog and Details, and in a placed agent hook's dialog, with the names they do or
   do not deliver beside Delivers; a dialog left for the editor and opened again as left. 6.I's dialogs and Gates panel wired into view

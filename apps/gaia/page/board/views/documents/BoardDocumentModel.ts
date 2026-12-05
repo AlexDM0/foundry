@@ -77,8 +77,16 @@ function textOfState(state: BoardArtifactStateDocument, mode: 'edit' | 'view'): 
   return state.onMainLine?.text ?? null;
 }
 
-function hookNameOf(hookId: string, definition: BoardPipelineRecordDefinitionDocument | null): string {
-  return (definition === null ? null : HookPointNameUtil.hookOf(hookId, definition)?.name) ?? hookId;
+/** A hook's name as the mode reads it: the draft's agents in edit mode, so a hook added in the draft is named, else the applied version's. */
+function hookNameOf(
+  hookId: string,
+  artifacts: BoardArtifactsDocument | null,
+  mode: 'edit' | 'view',
+  definition: BoardPipelineRecordDefinitionDocument | null,
+): string {
+  const agents = artifacts === null ? null : (mode === 'edit' ? artifacts.draft ?? artifacts.applied : artifacts.applied);
+  const agent = agents?.instructions.find((entry) => entry.agent.kind === 'hook' && entry.agent.hookId === hookId);
+  return agent?.name ?? (definition === null ? null : HookPointNameUtil.hookOf(hookId, definition)?.name) ?? hookId;
 }
 
 function openedDocumentOf(
@@ -130,11 +138,11 @@ function openedDocumentOf(
     case 'hook-instructions': {
       const hook = artifacts.hookInstructions.find((candidate) => candidate.hookId === document.hookId);
       const text = hook === undefined ? null : textOfState(hook.artifact, mode);
-      if (text === null && !canChangeInMode) return { verdict: 'missing', sentence: `${hookNameOf(document.hookId, definition)} has no instructions yet.` };
+      if (text === null && !canChangeInMode) return { verdict: 'missing', sentence: `${hookNameOf(document.hookId, artifacts, mode, definition)} has no instructions yet.` };
       return {
         verdict:  'opened',
         document: {
-          fileText:       `${hookNameOf(document.hookId, definition)} instructions`,
+          fileText:       `${hookNameOf(document.hookId, artifacts, mode, definition)} instructions`,
           fileIsPath:     false,
           tag:            'This board\'s',
           markdown:       text?.markdown ?? '',
@@ -176,15 +184,15 @@ function openedDocumentOf(
 }
 
 /** The middle crumb: the step the editor was opened from, or the Board artifacts panel. */
-function originLabelOf(origin: BoardDocumentOrigin, definition: BoardPipelineRecordDefinitionDocument | null): string {
+function originLabelOf(origin: BoardDocumentOrigin, hookNameOfOrigin: (hookId: string) => string): string {
   if (origin.kind === 'board-artifacts') return 'Board artifacts';
-  return origin.kind === 'step' ? STEP_NAMES[origin.stepKey] : hookNameOf(origin.hookId, definition);
+  return origin.kind === 'step' ? STEP_NAMES[origin.stepKey] : hookNameOfOrigin(origin.hookId);
 }
 
-function crumbsOf(target: BoardDocumentRouteTarget, definition: BoardPipelineRecordDefinitionDocument | null): BoardDocumentCrumb[] {
+function crumbsOf(target: BoardDocumentRouteTarget, hookNameOfOrigin: (hookId: string) => string): BoardDocumentCrumb[] {
   return [
     { label: 'Pipeline', route: BoardDocumentRoute.pipelineReturnRouteOf(target.mode, null) },
-    { label: originLabelOf(target.origin, definition), route: originRouteOf(target) },
+    { label: originLabelOf(target.origin, hookNameOfOrigin), route: originRouteOf(target) },
     { label: target.document.kind === 'constitution' ? 'Constitution' : 'Instructions', route: null },
   ];
 }
@@ -243,6 +251,7 @@ function comparisonNoticeOf(changes: readonly LineChange[]): string {
 
 export const BoardDocumentModel = Object.freeze({
   digitsOf,
+  hookNameOf,
   openedDocumentOf,
   crumbsOf,
   originRouteOf,

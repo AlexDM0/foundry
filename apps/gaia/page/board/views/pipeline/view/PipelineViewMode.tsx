@@ -1,7 +1,7 @@
 /**
  * View mode: the applied version of the pipeline, read only, or an earlier version under its strip. The head's title with "Artifacts", the
  * four phases, the footer with the note of the applied version and its draft, "More for this pipeline" and the button that opens edit
- * mode, and the Artifacts panel, whose names fold a step's Details open.
+ * mode, and the side panels, whose names fold a row's Details open.
  */
 import { useEffect, useState }                                          from 'react';
 import type { BoardAgentStepKeyDocument, BoardPipelineVersionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
@@ -99,8 +99,8 @@ function ReadableViewMode({
   const panels = usePipelineSidePanels(boardArtifactsPanelIsOpen ? 'board-artifacts' : null);
   const artifactsPanel = panels.artifacts;
   const [shownRow, setShownRow] = useState<ShownPipelineRow | null>(null);
-  // An earlier version's documents are read from its commits, not the panel's main line, so only the applied version reads them.
-  const boardArtifacts = useBoardArtifacts(earlierNumber === null ? String(applied.versionNumber) : null);
+  // A version does not pin the board documents, so an earlier version's panel lists the main line's; only its Details leave them out.
+  const boardArtifacts = useBoardArtifacts(String(applied.versionNumber));
   const figureSources = { statistics: facts.pipeline.record.gateStatistics, profileRuns: facts.pipeline.profileRuns, inSetup: false };
   const readings = {
     figureSources,
@@ -172,6 +172,7 @@ function ReadableViewMode({
             definition={shownDefinition}
             mode="view"
             panel={panels['board-artifacts']}
+            onShowRow={(rowKey) => setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 })}
             onOpen={(document) => navigateTo(BoardDocumentRoute.editorRouteOf({
               document, mode: 'view', origin: { kind: 'board-artifacts' }, comparesTheDefaults: false, earlierCommit: null,
             }))}

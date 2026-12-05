@@ -36,6 +36,27 @@ describe('the panel\'s groups', () => {
     expect(rowOf('view')?.opens).toBeNull();
   });
 
+  test('each version says who applied it: the version whose update committed it, a commit outside a version, or the draft', () => {
+    const appliedOf = (artifacts: BoardArtifactsDocument, mode: 'view' | 'edit', label: string) => BoardArtifactsPanelModel.groupsOf(artifacts, DEFINITION, mode)
+      .flatMap((group) => group.rows)
+      .find((row) => row.label === label)?.appliedText;
+    expect(appliedOf(EXAMPLE_BOARD_ARTIFACTS, 'view', 'constitution.md')).toBe('applied by you with version 3');
+    expect(appliedOf(EXAMPLE_BOARD_ARTIFACTS, 'view', 'Builder')).toBe('applied by you with version 3');
+    expect(appliedOf(EXAMPLE_BOARD_ARTIFACTS, 'view', 'Plan')).toBeNull();
+    expect(appliedOf(EXAMPLE_BOARD_ARTIFACTS, 'edit', 'Changelog note')).toBeNull();
+    const { constitution } = EXAMPLE_BOARD_ARTIFACTS;
+    const pulled: BoardArtifactsDocument = {
+      ...EXAMPLE_BOARD_ARTIFACTS,
+      constitution: {
+        ...constitution,
+        onMainLine: constitution.onMainLine === null ? null : { ...constitution.onMainLine, applier: { by: 'commit', commit: '5e6f7a8b' } },
+        inDraft:    { change: 'write', text: { markdown: '# New\n', contentHash: 'c0de'.padEnd(64, '0') } },
+      },
+    };
+    expect(appliedOf(pulled, 'view', 'constitution.md')).toBe('committed outside a version');
+    expect(appliedOf(pulled, 'edit', 'constitution.md')).toBe('changed in the draft, not applied yet');
+  });
+
   test('edit mode shows the version of the draft\'s text, view mode the main line\'s', () => {
     const changed: BoardArtifactsDocument = {
       ...EXAMPLE_BOARD_ARTIFACTS,

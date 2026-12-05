@@ -3049,9 +3049,9 @@ here: the package, the question, the options, the reading built, and why.
   `lines/6-F-unowned.md` item 1 proposes for 6.J).
 - **The three side panels (6.J).** Built: `usePipelineSidePanels` holds which of Artifacts, Board artifacts and Gates is open; opening one
   closes the other at once, pressing the open one's button lets it slide out. Why: "one at a time" in one column.
-- **Board artifacts of an earlier pipeline version (6.J).** Built: view mode reads them only for the applied version; an earlier version's
-  panel lists the main line's documents with who uses them in the applied version. Why: forge serves the board documents of the applied
-  version and the draft only.
+- **Board artifacts of an earlier pipeline version (6.J).** Built: view mode reads them as for the applied version; an earlier version's
+  panel lists the main line's documents with who uses them in the applied version, and its Details name no source of instructions. Why:
+  forge serves the board documents of the applied version and the draft only, and a version does not pin them ([132]).
 - **The names the instructions deliver (6.J).** Built: compared as written, so `notes-*.md` matches only `notes-*.md`; an empty Delivers
   row is never "not named"; a hook done by a script or by User gets neither line. Why: forge reads the names under "What you deliver" as
   written (6A section 8).
@@ -3066,3 +3066,14 @@ here: the package, the question, the options, the reading built, and why.
   commits the board artifacts first.", "The update waits: <reason> (<files>)."); a refused one reads as a failure with git's own text,
   and "Update pipeline" acts again. Why: the specification disables Update "while the update is on its way" and draws no words for it;
   the reasons are forge's codes, worded in Gaia as the board's other codes are (6.K's line 5).
+- **Who applied a board document's version (6.J, review).** Options: in the editor bar beside the version; in the Board artifacts panel's
+  open row. Built: the open row's "Version" reads "`9b3e` · applied by you with version 3", "committed outside a version" for a commit
+  no version made, "changed in the draft, not applied yet" for the draft's text in edit mode, and nothing for forge's default. Why:
+  [153] asks for the version and who applied it; the bar's version is already the menu of earlier versions, and "by you" is the words
+  view mode's footer gives a version.
+- **"Write" in the box of a refused update (6.J, review).** Built: an agent hook with no instructions yet offers "Write" in its box
+  ([178]), which opens its instructions in the editor with the hook as where it was opened from, so "Done" opens "Edit hook"; a hook
+  whose instructions exist keeps "Edit hook". Why: no dialog was left, and the hook's dialog is where its instructions are named.
+- **A hook added in the draft, in the editor (6.J, review).** Built: the editor bar and the breadcrumb name a hook by the draft's agents
+  in edit mode and the applied version's in view mode, the hook's id only where neither names it. Why: a hook added in the draft is in
+  no applied version yet, and its id means nothing to the person.

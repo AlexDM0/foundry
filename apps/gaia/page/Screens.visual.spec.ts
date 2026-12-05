@@ -706,7 +706,7 @@ const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
   PE7:  ['Discard 4 changes?', 'Keep editing', 'Discard'],
   PE3:  ['Single ticket', 'Dormant · after the plan · 1 hook kept', 'Show the kept hook', 'Test criteria', 'Add a hook'],
   PE5:  ['Test criteria can\'t go after the ticket', 'which signs off', 'Nothing was written.'],
-  PE6:  ['Changelog note has no instructions yet', 'Not updated: 1 problem, at Changelog note', 'Edit hook'],
+  PE6:  ['Changelog note has no instructions yet', 'Not updated: 1 problem, at Changelog note', 'Write'],
   PE10: ['Move here', 'Architecture check', 'Post to #storefront'],
   PE11: ['Moving Architecture check. Up and Down to move, Enter to place, Escape to cancel.', 'Architecture check: after the review, 2 of 3', 'Move here'],
   PD1:  ['Edit hook', 'Runs after the build, before review', 'forge/agents/hook-2.md', 'Delivered by Plan', 'Delivers', 'Returns the work', 'Remove hook', 'Save'],

@@ -421,7 +421,7 @@ function ReadableEditMode({
             mode="edit"
             panel={panels['board-artifacts']}
             onOpen={(document) => openDocument(document, null)}
-            {...(draftCanChange ? { onShowRow: showRow } : {})}
+            onShowRow={showRow}
           />
         )}
       {panels.gates.state === 'closed'

@@ -2,9 +2,10 @@
 
 Paths are from `apps/gaia/`. Each was changed only for the work the cut gives 6.J; the readings are in `run-readings.md`, "6.J".
 
-1. **The Pipeline tab's routes** (taken): `page/board/views/pipeline/PipelineViewModel.ts` (edit mode at `edit/<place>`) and
-   `PipelineView.tsx` (the route back from the editor handed to view and edit mode). Proposed owner: 6.O, with Gaia's shared page
-   files, then 9.D.
+1. **The Pipeline tab's routes and painted screen** (taken): `page/board/views/pipeline/PipelineViewModel.ts` (edit mode at
+   `edit/<place>`), `PipelineView.tsx` (the route back from the editor handed to view and edit mode) and `PipelineRecordReading.ts` (the
+   painted screen's `boardArtifacts`, `boardArtifactsPanel`, `gatesPanel` and `gateDialogs`, as `lines/6-I-to-6-J.md` item 4 asks).
+   Proposed owner: 6.O, with Gaia's shared page files, then 9.D.
 2. **The board's markdown editor** (taken, as `lines/6-F-unowned.md` item 1 proposes): `page/board/markdown-editor/MarkdownEditor.tsx`,
    whose gutter's `onCommentLines` is optional, so Code shows line numbers and signs where nothing takes a comment. Proposed owner: the
    next package that changes the editor, 9.D by default.

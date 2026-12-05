@@ -37,6 +37,8 @@ export interface BoardArtifactsPanelRow {
   readonly storedAt:    string;
   /** The version's first digits, `null` where there is no text yet. */
   readonly versionText: string | null;
+  /** Who applied that version: "applied by you with version 3", "committed outside a version"; `null` for forge's default. */
+  readonly appliedText: string | null;
   /** What "Open" or "Write" opens; `null` where nothing does, as a hook with no instructions in view mode. */
   readonly opens:       BoardDocumentTarget | null;
   /** "Open" or "Write", with the name it carries for assistive technology. */
@@ -83,6 +85,23 @@ function shownHashOf(state: BoardArtifactStateDocument, mode: BoardArtifactsMode
   return state.onMainLine?.text.contentHash ?? null;
 }
 
+/** Who applied the text the mode shows: the version whose update committed it, a commit no version made, or the draft not applied yet. */
+function appliedTextOf(state: BoardArtifactStateDocument | null, mode: BoardArtifactsMode): string | null {
+  if (state === null) return null;
+  if (mode === 'edit' && state.inDraft !== null) return state.inDraft.text === null ? null : 'changed in the draft, not applied yet';
+  const applier = state.onMainLine?.applier;
+  if (applier === undefined || applier.by === 'none') return null;
+  return applier.by === 'version' ? `applied by you with version ${String(applier.versionNumber)}` : 'committed outside a version';
+}
+
+/** The board artifact an agent's instructions are stored in: a step's copy or a hook's own; `null` for forge's default. */
+function instructionsStateOf(artifacts: BoardArtifactsDocument, entry: BoardAgentInstructionsDocument): BoardArtifactStateDocument | null {
+  const { agent } = entry;
+  if (agent.kind === 'hook') return artifacts.hookInstructions.find((candidate) => candidate.hookId === agent.hookId)?.artifact ?? null;
+  if (entry.source !== 'board-copy') return null;
+  return artifacts.stepInstructions.find((candidate) => candidate.agentStep === agent.stepKey)?.copy ?? null;
+}
+
 function rowNameOf(row: BoardRowReferenceDocument, definition: BoardPipelineRecordDefinitionDocument): BoardArtifactsPanelName | null {
   if (row.kind === 'hook') {
     const hook = HookPointNameUtil.hookOf(row.hookId, definition);
@@ -113,7 +132,7 @@ function instructionsTargetOf(entry: BoardAgentInstructionsDocument): BoardDocum
     : { kind: 'forge-default', agentStep: entry.agent.stepKey };
 }
 
-function instructionsRowOf(entry: BoardAgentInstructionsDocument, mode: BoardArtifactsMode): BoardArtifactsPanelRow {
+function instructionsRowOf(artifacts: BoardArtifactsDocument, entry: BoardAgentInstructionsDocument, mode: BoardArtifactsMode): BoardArtifactsPanelRow {
   const rowKey = entry.agent.kind === 'step' ? entry.agent.stepKey : entry.agent.hookId;
   const writes = entry.agent.kind === 'hook' && entry.contentHash === null;
   return {
@@ -123,6 +142,7 @@ function instructionsRowOf(entry: BoardAgentInstructionsDocument, mode: BoardArt
     usedBy:      [{ name: entry.name, rowKey }],
     storedAt:    entry.path,
     versionText: versionTextOf(entry.contentHash),
+    appliedText: entry.contentHash === null ? null : appliedTextOf(instructionsStateOf(artifacts, entry), mode),
     opens:       writes && mode === 'view' ? null : instructionsTargetOf(entry),
     openLabel:   writes ? 'Write' : 'Open',
     openName:    writes ? `Write the instructions of ${entry.name}` : `Open the instructions of ${entry.name}`,
@@ -142,11 +162,12 @@ function groupsOf(artifacts: BoardArtifactsDocument, definition: BoardPipelineRe
     usedBy,
     storedAt:    artifacts.constitution.path,
     versionText: versionTextOf(shownHashOf(artifacts.constitution, mode)),
+    appliedText: appliedTextOf(artifacts.constitution, mode),
     opens:       { kind: 'constitution' },
     openLabel:   'Open',
     openName:    `Open ${CONSTITUTION_FILE_NAME}`,
   };
-  const instructions = (ofMode?.instructions ?? []).filter((entry) => entry.inUse).map((entry) => instructionsRowOf(entry, mode));
+  const instructions = (ofMode?.instructions ?? []).filter((entry) => entry.inUse).map((entry) => instructionsRowOf(artifacts, entry, mode));
   return [
     { heading: 'Constitution', rows: [constitution] },
     ...(instructions.length === 0 ? [] : [{ heading: 'Instructions', rows: instructions }]),

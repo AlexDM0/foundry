@@ -279,13 +279,30 @@ export function useHookEditing({
     return true;
   };
 
+  /** "Write" for an agent hook with no instructions yet, which "Update pipeline" refuses; else "Edit hook". */
+  const hookBoxActionOf = (row: ViewHookRow) => {
+    const artifacts = instructions?.boardArtifacts;
+    const entry = artifacts?.state === 'read' && artifacts.reading.readingVerdict === 'readable'
+      ? BoardArtifactsPanelModel.hookInstructionsOf(artifacts.reading.artifacts, 'edit', row.hookId)
+      : null;
+    if (instructions === undefined || entry === null || entry.contentHash !== null) return <Button label="Edit hook" compact onPress={() => openHook(row.hookId)} />;
+    return (
+      <Button
+        label="Write"
+        accessibleName={`Write ${entry.name.toLowerCase()} instructions`}
+        compact
+        onPress={() => instructions.openDocument({ kind: 'hook-instructions', hookId: row.hookId }, row.hookId)}
+      />
+    );
+  };
+
   const updateBoxUnder = (row: ViewRow) => {
     if (updateRefusal === null || !rowIsAt(row, updateRefusal.place)) return undefined;
     const opensApproval = openApproval !== undefined && ApprovalDialogModel.isApprovalStepKey(row.rowKey);
     const action = !draftCanChange
       ? undefined
       : isHookRow(row)
-        ? <Button label="Edit hook" compact onPress={() => openHook(row.hookId)} />
+        ? hookBoxActionOf(row)
         : (opensApproval ? <Button label="Edit approval" compact onPress={() => openApproval(row.rowKey)} /> : undefined);
     return <FailureBox sentence={updateRefusal.refusal} {...(action === undefined ? {} : { action })} />;
   };
