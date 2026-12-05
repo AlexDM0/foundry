@@ -3695,8 +3695,9 @@ here: the package, the question, the options, the reading built, and why.
 
 - **Forge's operations documents on Gaia's pipeline screens.** Options: describe every control of the new pipeline
   page and the setup in `operations/running-a-board.md`, as it described the old flow; describe what a person does and
-  sees in outline and send the reader to Gaia's specification. Built: the outline, with
-  `apps/gaia/docs/design/pipeline.md` named for the screens, their controls and refusals. Why: one reference per fact
+  sees in outline and send the reader to Gaia's specification. Built: the outline, sending the reader to "the client's
+  own specification", since `architecture/ClientNames.spec.ts` holds that no forge document names a client; the
+  specification is `apps/gaia/docs/design/pipeline.md`. Why: one reference per fact
   (conventions section 14); the specification is the one place the screens are written down, and 9.D and 9.P still
   move it, so a second copy here would drift at once.
 - **Sections 1 and 3 to 11 of `context-pipeline.md`.** Options: correct the listed sentences one by one; rewrite the

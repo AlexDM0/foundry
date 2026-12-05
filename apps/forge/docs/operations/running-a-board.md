@@ -80,7 +80,7 @@ bound in turns; a gate step's gates, prepare steps and count; an approval's two 
 point adds a hook done by an agent, a script or you; a hook moves by its handle, or by keyboard. One change is one saved
 dialog or one direct action. **Update pipeline** applies the draft as the next version and commits the changed board
 documents in one commit; **Discard changes** asks once and drops the draft. A ticket keeps the version it was filed
-under. The screens, their controls and every refusal are in Gaia's specification, `apps/gaia/docs/design/pipeline.md`.
+under. The screens, their controls and every refusal are in the client's own specification.
 
 The detail panel opens in place over Kanban, Waves, Progress, Epics and Tickets, so opening a ticket never changes tab.
 A ticket opens on its Overview; the tabs under its head switch to Timeline, Activity and Description, each with a link of
