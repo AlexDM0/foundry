@@ -9,7 +9,8 @@ Paths are from `apps/gaia/` unless they start at the root. 8.I took the lines of
    subject or a comment, the focused question, a subject's name), `views/documents/DocumentAgentPanel*` (8.G's: the comment's message
    hoisted to `page/board/utils/DocumentCommentUtil.ts`), `views/pipeline/agent/AgentNotLaunched.dom.tsx` (8.G's, renamed from
    `AgentLaunchAndTools.dom.tsx` once the design step's tools went), `views/pipeline/view/PipelineViewMode.dom.tsx` (8.F's, the retired
-   `setup/agent` route), `apps/gaia/docs/design/screens.md` (B1 "In setup" and the rail's row, `8-E-unowned.md` item 4).
+   `setup/agent` route), `apps/gaia/docs/design/screens.md` (B1 "In setup" and the rail's row, `8-E-unowned.md` item 4),
+   `shell/AgentNotice.tsx`, `AgentNoticeModel.ts` and `views/pipeline/agent/NotLaunchedJob.tsx` (the fix of a job not launched opens Billing by its move, `reviews/8-I.md` 8.I-D1).
 2. **The retired update mode's flow** (proposed owner: 9.A, with the old flow view and `live/`): `views/pipeline/editing/`,
    `apply/ApplyChangesDialog*`, `apply/ChangeList.tsx`, `apply/InFlightNote.tsx`, `agent-panel/PipelineAgentPanel.tsx`, `AgentStrip.tsx`,
    `AgentMeter.tsx`, `SetupQuestionForm.tsx` and `FlowWorkspace.tsx` are drawn only by a record of mode `update`, which forge no longer

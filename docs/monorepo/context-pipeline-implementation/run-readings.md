@@ -3608,7 +3608,7 @@ here: the package, the question, the options, the reading built, and why.
   client and a reload come back to the step left [117]; a route that won would show one step while the indicator marks another.
 - **The agent's choice behind Billing (8.I).** Options: keep `setup/agent` for a record; route the agent's choice to Billing. Built:
   `setup/agent` is gone, a record opens on its shown step, and a fix of the agent's program leads to Billing, whose "Change the agent"
-  holds the choice; a forge with no record leads to the welcome, which starts the setup with no agent. Why: the agent is chosen behind
+  holds the choice, by the move that opens Billing while the setup shows another step (a route alone shows nothing); a forge with no record leads to the welcome, which starts the setup with no agent. Why: the agent is chosen behind
   Billing [139], and no second screen chooses it.
 - **The Pipeline and Apply steps in the frame (8.I).** Options: move both into `SetupFrame`'s layout; keep edit mode's layout for Pipeline
   and draw the frame's head and footer in it. Built: Apply is drawn by `SetupFrame`; Pipeline keeps edit mode's layout with the frame's
