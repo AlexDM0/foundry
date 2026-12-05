@@ -1,8 +1,7 @@
 /**
  * Gaia's board commands mapped to the forge's contract: each kind to the contract's command of that kind, only kinds the forge takes from a client;
  * Gaia's names reach the contract's (`ticketId` as `ticketReference`, `runsIn` as `in`); a key Gaia holds as `null` is absent, in a pipeline
- * edit too; every typed edit, line choice and track command keeps its values; a rollback names `discardsDraft` only once the view warned;
- * a setup starts with no agent, and the pipeline agent beside a board artifact names the contract's board document.
+ * edit too; every typed edit, line choice and track command keeps its values; a rollback names `discardsDraft` only once the view warned.
  */
 import { describe, expect, test }      from 'bun:test';
 import { FORGE_CONTROL_COMMAND_KINDS } from 'forge-contracts/ForgeControlCommandKinds';
