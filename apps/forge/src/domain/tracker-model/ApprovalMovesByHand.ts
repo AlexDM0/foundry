@@ -43,6 +43,13 @@ function moveByHandOf(record: LogRecord): TicketMoveByHand | null {
   }
 }
 
+/** The ticket's moves by hand that `logRecords` name, oldest first; a reader that holds no Board reads them from the stored log. */
+export function movesByHandIn(logRecords: readonly LogRecord[], ticketId: string): TicketMoveByHand[] {
+  return logRecords
+    .flatMap((record) => ('ticketId' in record && record.ticketId === ticketId ? [moveByHandOf(record)] : []))
+    .flatMap((move) => (move === null ? [] : [move]));
+}
+
 export class ApprovalMovesByHand {
   constructor(
     private readonly records: BoardRecords,
@@ -76,8 +83,6 @@ export class ApprovalMovesByHand {
 
   /** Every move User made by hand on the ticket, oldest first: past a hook, a hook's red accepted, past an approval. */
   movesByHandOf(ticketId: string): TicketMoveByHand[] {
-    return [...this.records.storedLogRecords, ...this.records.loggedRecords]
-      .flatMap((record) => ('ticketId' in record && record.ticketId === ticketId ? [moveByHandOf(record)] : []))
-      .flatMap((move) => (move === null ? [] : [move]));
+    return movesByHandIn([...this.records.storedLogRecords, ...this.records.loggedRecords], ticketId);
   }
 }

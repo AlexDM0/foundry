@@ -4,6 +4,7 @@
  */
 import type { FrameRefusalReason }        from '../../../domain/talos/@types/TalosFrame.ts';
 import type { ChildEnd, ChildEndReason }  from '../../../domain/talos/ChildRecord.ts';
+import type { TicketRecordFileName }      from '../../../domain/tracker-model/@types/TicketArtifact.ts';
 import type { ExecutableRefusal }         from '../../../lib/executable-resolver/ExecutableResolver.ts';
 import type { ConfinementUnavailability } from '../../../lib/gate-confinement/GateConfinement.ts';
 
@@ -21,6 +22,8 @@ export interface ScriptHookLaunchRequest {
   secretNames:           readonly string[];
   /** The delivered and kept files it reads, by name; `*` stands for any run of characters. */
   readNames:             readonly string[];
+  /** The ticket's record, when its Reads name it: served as it stands when the run starts. */
+  readsKeptByForge?:     readonly TicketRecordFileName[];
   readsConstitution:     boolean;
   /** The snapshot of the commit handed over, for a hook that reads code; null for one that reads none. */
   codeSnapshot:          string | null;

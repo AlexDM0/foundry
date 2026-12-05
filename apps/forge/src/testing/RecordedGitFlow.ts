@@ -200,6 +200,8 @@ const MAIN_CHECKOUT_READS = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
   ['for-each-ref', '--format=%(refname:short)', 'refs/heads/'],
   ['worktree', 'list', '--porcelain'],
   ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+  // The keep of the commits a hold recorded, after the hold.
+  ['update-ref', '--stdin'],
 ]);
 
 const SESSION_FOLDER_READS = callsIn(RECORDED_FLOW_PLACES.SESSION_FOLDER, [
@@ -439,7 +441,6 @@ function codeApprovalReadsOf(tip: string): RecordedFlowCall[] {
       ['rev-list', '--count', `${tip}..refs/heads/${RECORDED_FLOW_MAIN_LINE}`],
       ['merge-base', '--is-ancestor', tip, tip],
       ['rev-parse', '--verify', '--quiet', `${tip}^{tree}`],
-      ['update-ref', '--stdin'],
     ]),
     ...callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [['status', '--porcelain=v1', '-z', '--untracked-files=all']]),
   ];
@@ -559,6 +560,7 @@ const FOLDER_MAIN_CHECKOUT_READS = [
     ['worktree', 'list', '--porcelain'],
     resolved('HEAD'),
     resolved(RECORDED_FLOW_MAIN_LINE),
+    ['update-ref', '--stdin'],
   ]),
   ...callsIn(RECORDED_FLOW_PLACES.PROJECT_SESSION_FOLDER, [resolved('HEAD')]),
 ];

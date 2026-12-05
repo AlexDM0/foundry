@@ -197,18 +197,22 @@ const HOOK_WAIT_TEXT_OF: Readonly<Record<AttentionHookWait['waitsFor'], (hookNam
   'sign-off':      (hookName) => `its hook ${hookName} is done by User and waits for User's sign-off`,
 });
 
-/** A hook's wait opens the ticket, where User runs the hook again or moves the ticket past it. */
+/**
+ * A hook's wait opens the ticket, where User runs the hook again or moves the ticket past it; a hook done by User is a wait for User's
+ * sign-off of its files, waiting since the ticket halted there.
+ */
 function hookWaitEntryOf(wait: AttentionHookWait, ticket: AttentionTicket | undefined): AttentionEntry {
   const cause = wait.cause === null ? '' : ` (${wait.cause})`;
+  const waitsForASignOff = wait.waitsFor === 'sign-off';
   return {
     ...emptyEntryFields(),
-    key:         `hook-wait:${wait.ticketId}`,
-    kind:        'hook-wait',
+    key:         `${waitsForASignOff ? 'sign-off' : 'hook-wait'}:${wait.ticketId}`,
+    kind:        waitsForASignOff ? 'sign-off' : 'hook-wait',
     idText:      `#${wait.ticketId}`,
     subject:     ticket?.title ?? `#${wait.ticketId}`,
     metaText:    HOOK_WAIT_TEXT_OF[wait.waitsFor](wait.hookName, cause),
     stamp:       wait.since,
-    stampWord:   'held since',
+    stampWord:   waitsForASignOff ? 'waiting since' : 'held since',
     actionLabel: 'Open',
     target:      { subject: 'ticket', id: wait.ticketId },
   };

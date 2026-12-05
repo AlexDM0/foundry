@@ -96,6 +96,8 @@ export type OperationRefusalDetail =
   /** No crash log of that number, or none at all when `number` is `null`. */
   | { kind: 'no-crash-log'; number: number | null }
   | { kind: 'ticket-has-live-job'; ticketId: string; jobId: string; state: string }
+  /** A commit named by hand for a ticket's record that the repository does not hold. */
+  | { kind: 'commit-does-not-resolve'; ticketId: string; commit: string }
   /** A control kind whose command is gone, kept while the contract maps it; `replacedBy` names the verb that does its work now. */
   | { kind: 'command-replaced'; commandKind: string; replacedBy: string }
   /**

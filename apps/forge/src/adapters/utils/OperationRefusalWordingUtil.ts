@@ -1180,6 +1180,8 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       }, channel);
     case 'ticket-has-live-job':
       return `Ticket #${detail.ticketId} has job ${detail.jobId} live (${detail.state}), so it cannot be recorded delivered by hand. ${NOTHING_WAS_WRITTEN}`;
+    case 'commit-does-not-resolve':
+      return `The repository holds no commit ${detail.commit}, so it cannot go in the record of #${detail.ticketId}. Name a commit the repository holds. ${NOTHING_WAS_WRITTEN}`;
     case 'chart-range-bound-unreadable':
       return `${adviceFor(channel, `--${detail.bound}`, CHART_RANGE_BOUND_TEXT[detail.bound])} "${detail.written}" could not be read as a time, so it is not a range bound. `
         + 'Write an ISO 8601 timestamp, `start`, `now`, or a signed offset from now such as `-2h` or `+30m`.';

@@ -128,11 +128,13 @@ export const LOG_RECORD_SCHEMA = {
     },
   },
   // A passing review queued the ticket to land on `target`.
-  'merge-queued':        { subject: 'ticket', fields: { target: 'text' } },
+  'merge-queued':             { subject: 'ticket', fields: { target: 'text' } },
   // User signed off `file`, or the code where it is `null`, at its `version`, at the approval or the hook done by User `approval`.
-  'sign-off':            { subject: 'ticket', fields: { approval: 'text', file: 'nullable-text', version: 'text' } },
+  'sign-off':                 { subject: 'ticket', fields: { approval: 'text', file: 'nullable-text', version: 'text' } },
+  // A recorded commit, or `null` for a dropped ticket's refs, whose kept ref git did not make or drop; the next sweep keeps what is left.
+  'recorded-commit-not-kept': { subject: 'ticket', fields: { commit: 'nullable-text', gitMessage: 'text' } },
   // A review of the code `review` started on the branch's `commit`: at once, as it is, brought up to date, or after an abandoned bring-up.
-  'code-review-started': {
+  'code-review-started':      {
     subject: 'ticket',
     fields:  {
       review: 'count', commit: 'text', how: 'code-review-start', commitsBehind: 'optional-count'

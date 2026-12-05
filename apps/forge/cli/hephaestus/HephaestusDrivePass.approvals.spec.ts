@@ -1,8 +1,11 @@
 /**
- * The stage's end to end, behind the Talos boundary: a hook done by User halts the ticket for two files a script hook made, and it goes on
- * only once both are signed off at their current version, one changed after its sign-off asked again. A no that halts shows its output and
- * goes on by User's accept with a reason; a move by hand passes a hook done by User. Only the line's end and the session are fakes.
+ * The stage's end to end, behind the Talos boundary: a hook done by User waits for two files a script hook made until both are signed off
+ * at their current version, one changed after its sign-off asked again; a no that halts goes on by User's accept with a reason; a move by
+ * hand passes a hook done by User; a hook that reads `meta.json` sees what was recorded before it. Only the line's end and the session are fakes.
  */
+
+import { readFileSync } from 'node:fs';
+import { basename }     from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -54,6 +57,17 @@ function signOffHookFields(): HookFields {
     ...PipelineDefinitionUtil.newHookFieldsOf('you', 'Look at the report'),
     mustSignOff: Object.keys(DELIVERED_FILES).map((fileName) => ({ kind: 'delivered-file' as const, fileName })),
   };
+}
+
+/** The last word of a script hook's command that reads the ticket's record. */
+const RECORD_WORD = 'read-the-record';
+
+function recordReadingHookFields(): HookFields {
+  return {
+    ...PipelineDefinitionUtil.newHookFieldsOf('script', 'Read the record'),
+    command: `true ${RECORD_WORD}`,
+    reads:   [{ kind: 'kept-by-forge', file: 'meta.json' }],
+  } as HookFields;
 }
 
 const HOOK_EDITS: DraftEdit[] = [
@@ -173,5 +187,24 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket at an approval end t
     expect(signOffsLogged()).toEqual([]);
     const movesPast = drive.loggedEntries('hook-moved-past').map((entry) => entry.fields);
     expect(movesPast).toEqual([expect.objectContaining({ hookId: SIGN_OFF_HOOK_ID, by: 'USER', reason: 'Read the report with the example team' })]);
+  });
+
+  test('a hook that names meta.json is launched with the entries written before its start: the builder\'s commits, and not its own run', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await drive.updatePipelineWith([{ kind: 'add-hook', hookPoint: 'after-the-build', hook: recordReadingHookFields() }]);
+    const recordsSeen: string[] = [];
+    world.scriptLine(RECORD_WORD, {
+      readsSeen: (readPaths) => {
+        recordsSeen.push(...readPaths.filter((path) => basename(path) === 'meta.json').map((path) => readFileSync(path, 'utf8')));
+      },
+    });
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession());
+    await drive.passUntil(drivePass, () => ticketState()['status'] === 'delivered', 'the ticket delivered past the hook that read its record');
+    expect(recordsSeen).toHaveLength(1);
+    const { entries } = (JSON.parse(recordsSeen[0] ?? '{}') as { entries: { entry: string; moment?: string; madeBy?: { kind: string; rowId: string } }[] });
+    const commitEntries = entries.filter((entry) => entry.entry === 'commit-recorded').map((entry) => [entry.moment, entry.madeBy?.kind, entry.madeBy?.rowId]);
+    expect(commitEntries).toEqual([['start', 'step', 'builder'], ['end', 'step', 'builder']]);
   });
 });

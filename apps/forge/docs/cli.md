@@ -438,7 +438,7 @@ live Hephaestus it does nothing more.
 |---|---|
 | `status [--json] [--full] [--tickets-only]` | The project, the counts, the rows that are not delivered or abandoned, and the last five log entries newest first, then the Next line. Above the board it prints Hephaestus's process facts: the newest Hephaestus lock, the URL, the runtime state, whether the board is paused, the code version on disk against the live Hephaestus's, Hephaestus's notices, the warning of a failed restart, and the forge's presence: down, whether it is [off after a crash](#after-a-crash) and its crash log's path; live, its last start, heartbeat, supervision and abandoned passes. `--json` carries them under `hephaestus`. Read-only, no lock, no install-version check. [The states and JSON](#the-hephaestusProcesses-facts-in-status) are below. [The flags](#status-flags) and [the `--json` documents](#what-status---json-holds) are below. |
 | `ticket list [--status <s>] [--priority <p>] [--json]` | The tickets with their status, priority, type and row id, the model and effort after the title where the ticket names them, and "waiting on #003" where a dependency is unsettled. `--status` and `--priority` narrow the listing. `--json` carries no bodies. |
-| `ticket show <id> [--json]` | One ticket: its state, its priority, its model and effort where it names them, and its request, what the filer wrote (`--json`: the key `request`); never where it is kept, since a ticket changes only through its verbs (`ticket edit` for its title and request, `artifact edit` for one of its files). |
+| `ticket show <id> [--json]` | One ticket: its state, its priority, its model and effort where it names them, its last recorded commit (the last commit entry of its `meta.json` that names one, or the last sign-off of the code where that is later), each move User made by hand with by whom, why and when, its text (its own document once one is delivered) and its request, what the filer wrote (`--json`: the key `request`); never where it is kept, since a ticket changes only through its verbs (`ticket edit` for its title and request, `artifact edit` for one of its files). |
 
 #### `status` flags
 
@@ -720,7 +720,10 @@ The product owner runs it on its own drafts only, every ticket it names checked.
 - Every move out of in-review finishes and delivers the ticket's in-progress review bar, with one log line each.
 - A move to in-progress (`ticket status <id> in-progress`) warns on standard error, and still moves it, when the ticket
   is held or waiting on a dependency.
-- `--branch` and `--commit` record where the work landed.
+- `--branch` and `--commit` record where the work landed. `--commit` is resolved in the repository and recorded in the
+  ticket's `meta.json` as a `by-hand` end, its commit kept under the ticket's kept refs; a commit the repository does
+  not hold is refused at exit 1, writing nothing (`commit-does-not-resolve`). `ticket deliver --by-hand --commit` does
+  the same.
 - `--tokens` replaces the row's figure, and on a ticket with no row (a low one never started) is refused at exit 1.
 
 ### Ticket documents
@@ -2196,7 +2199,12 @@ merge train as with merge approval off.
 | what happens to an approved ticket in its Airlock | what shows | moves for User |
 | --- | --- | --- |
 | its merge-in conflicts, or the merged tree fails its gate | the ticket's last worker is resumed in the Airlock; the slot stays held, and the ticket keeps `mergeQueued` | none |
-| the merged tree passes | it lands, with no second approval | none |
+| the merged tree passes, and no agent worked in the slot, or the agents' change is at or under Approve the code's `askedAgainAfterMergeThresholdLines` | it lands, with no second approval | none |
+| the merged tree passes after an agent's change over the threshold, or one git cannot measure | the code is asked again (`code-asked-again`, `agent-change-at-the-merge`): the merged tree's green is kept on the row, the slot is given up with the branch as the slot left it, the agent's session is the ticket's last worker, and the ticket waits at Approve the code with its place kept | the next review |
+| the head of the slot is not the tree its gates judged, a commit made in forge's worktree while the slot held it | the code is asked again (`changed-after-the-sign-off`), the branch kept | the next review |
+| the branch moved after the sign-off, before the Airlock took it | the sweep asks the code again (`changed-after-the-sign-off`), its place kept; nothing is gated | the next review |
+
+A ticket moved by hand past Approve the code is never asked again: no code of it was signed off.
 
 ### A review job
 
@@ -3039,6 +3047,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `hook-red-accepted` | `ticketId` | `hookPoint`, `hookId`, `jobId` (the run whose no was accepted), `by` (`USER`), `reason`, and `readsVersion` when the hook reads something: User's `ticket accept-red` |
 | `approval-moved-past` | `ticketId` | `approval` (the approval's step key), `by` (`USER`), `reason`, and `commit` at Approve the code: User's `ticket move-past-approval` |
 | `sign-off` | `ticketId` | `approval` (the approval's step key or the hook's id), `file` (`null` for the code), `version`: one file User signed off, beside its entry in `meta.json` |
+| `recorded-commit-not-kept` | `ticketId` | `commit` (`null` when the ticket's kept refs were not dropped), `gitMessage`: a commit the write recorded whose kept ref git did not make; the sweep at the next pass and at each start keeps it |
 | `ticket-documents-opened` | `ticketId` | none |
 | `ticket-document-versioned` | `ticketId` | `document`: `spec` or `plan`; `number`; `author`: `person` or `agent` |
 | `ticket-document-approved` | `ticketId` | `document`; `number`; `by`: `person` or `pipeline`; `onSpecNumber` on a plan's approval |

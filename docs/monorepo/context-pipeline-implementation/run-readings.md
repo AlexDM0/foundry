@@ -2141,6 +2141,87 @@ here: the package, the question, the options, the reading built, and why.
   view reads it where given, else the forecast or the log as before. Why: `BoardDocumentAssembly.ts`, which builds the
   view's facts, is 5.N's next; the switch is a line (`lines/5-C-to-5-N.md` item 5, `lines/5-C-to-5-I.md` item 7).
 
+## 5.I
+
+- **Where the runs' commit entries are queued.** Options: at each site of the note's section 2, one by one; in one place
+  that reads what each hold logged. Built: the second, `RunCommitEntries.ts`: before the drive pass's own moves it
+  queues the first round's start of every running build, review and bring-up from its `start` file, and after them, and
+  after every hold of the Airlock, the start of an Airlock agent or a hook with "May change the code" it launched, the
+  end and the next start of each red hand-off, and the end of each such job it ended, from `job-ended`'s commit or the
+  head read then. The Airlock's merge-in and landing queue theirs where they run. Why: every site the note names ends
+  in `job-ended` or a red hand-off's `job-interrupted`, so one reader covers them all and a new site needs no code.
+- **A run's identity and round.** Built: the identity is the job that started the run, carried by a job that replaced
+  it; the round is one more for each red hand-off of the run; an Airlock part's run is its merge job, and an agent of a
+  part after an earlier one of the same slot is the next round. Why: the hand-over's identity names a child instance,
+  which changes at every resume, so it cannot tell rounds apart; the job and its red hand-offs can.
+- **Which row a builder's new run is, and who returned the work.** Built: a build after a review ended on its catch-up
+  conflict is `builder-fixes-the-merge`, returned by `merge-main-into-the-tree-in-review`; after its catch-up gate's
+  red, `builder` returned by `build-gates`; after any other no of the review, by `reviewer`; any other new run is
+  returned by the hook whose `hook-point-left` `returned` came since the last run, else by nobody. A red hand-off of
+  the running job is returned by its phase's gate row or by Customs, an Airlock agent's by `airlock-merge`. Why: the
+  merge before review is forge's command, not an agent's round (note section 4.2), and the log names each no.
+- **The person's start at Approve the code.** Options: a second read of the branch before the hold; the commit
+  `code-review-started` already names. Built: the second, queued by `CodeApprovalMoves.startReview` with that record.
+  Why: that commit is the branch's ref read for the review's start; a second read could only differ by a race.
+- **A hook done by User.** Built: User's run there starts at the first drive pass that finds the ticket halted at it
+  (`Board.startPersonRunsAtSignOffHooks`), at the commit its hook point holds as handed over, and ends at a sign-off
+  of the code there, or with a `person` end at that commit where its files' sign-offs pass it or User moves it past by
+  hand. Why: the wait at a hook done by User has no single move that enters it, and its branch is the code handed over.
+- **A held ticket.** Built: an entry the flow queues for a ticket whose record cannot be used is left out and the hold
+  goes on (`recordCommitWhereUsable`); `ticket abandon --commit` and `ticket deliver --by-hand --commit` of such a
+  ticket go on without their entry too. Why: refusing would stop the drive pass or keep User from abandoning a broken
+  ticket; the commit stays in the log and on its branch.
+- **A failed keep and a failed drop.** Built: one record, `recorded-commit-not-kept` with `commit` and git's message,
+  `commit` null for a drop, logged by the store in a hold of its own after the write; the sweep runs at Hephaestus's
+  first pass and at the pass after a new such record, and logs nothing itself. Why: a sweep that logged its own misses
+  would sweep and log at every pass while git keeps refusing.
+- **How the sweep finds what is not kept.** Options: list the tracker's kept refs and keep what has none, as 5.H built
+  `keepUnkeptCommits`; keep every recorded commit in one transaction. Built: the second (`keepRecordedCommits`). Why: a
+  ref already at its commit is left as it is, so the result is the same, and the listing's argument names the tracker's
+  id, which no recorded flow of the default specs can answer; the sweep asks git nothing where no record names a
+  commit.
+- **The tables of where a tracker's git runs.** Built: `FrozenRootTrackerGitCalls.json` and
+  `FrozenFolderTrackerGitCalls.json` are compared without the keeps of the recorded commits
+  (`GitCallLog.callsBesideTheKeptRefs`), which follow the ticket's record wherever its tracker sits; the frozen route,
+  which names its package and decision per change, holds them as `5.H` amendments. Why: the tables are retaken only
+  from the commit before a change meant to move a tracker's git, and this change moves none.
+- **Forge's merge before the reviewer.** Built: recorded as `merge-main-into-the-tree-in-review`, a run of the review
+  job, start the branch's head before it, end the merge's commit or null on a conflict, in the hold that settles it.
+- **Only code User approved is held to the judged tree at the landing.** Built: the landing reads the head's tree only
+  for a ticket with an approval of the code in this pass; any other ticket lands its head, as it always did. Why: 5.G
+  section 7 sets the check under the approval, and a ticket moved by hand "lands as today".
+- **A resolution git cannot measure.** Built: the agents' change is not measured further once the merge commit's
+  resolution cannot be read; it asks again. Why: fail closed, and the rest would ask git for nothing.
+- **`meta.json` given to a run.** Built: as a read-only copy, by its path, since it has no version to label it with;
+  the notes of the reviews of the code a hook names go through `namedFiles` as `code-approval-notes-*.md`.
+- **The landing of the judged tree.** Built: for code User approved in this pass, the landing lands a head whose tree a
+  passing gate run of this slot judged, or that is the row's current green in the merge phase; any other head asks the
+  code again (`changed-after-the-sign-off`) with the branch kept, and a head git cannot read refuses the merge
+  (`git-failed`). With no approval of the code in this pass the head lands as before (the reading above).
+- **Who returned the work to a run's first round** (review 5.I-C1). Built: the hook whose `hook-point-left`
+  `returned` came after the ticket's last ended build, review or bring-up and after the run's own last job. Why: a
+  hook's no returns the work to the step before its hook point, so a no before that step ended was answered by the step
+  and returned nothing to a later run.
+- **What an agent's change in a slot is measured from where the slot made no merge commit.** Built: every commit after
+  the branch's tip. Why: an agent that fixed a red tree with no merge commit still changed the code at the merge.
+- **The frozen route's sweep.** The note's line names a `for-each-ref` at the drive's first point. Built: the sweep
+  asks git nothing where no record names a commit, as at the frozen route's start, so no such call is added.
+- **Which waits are the attention kind `sign-off`** (`lines/5-L-to-5-I.md` item 1). Built: a ticket halted at a hook
+  done by User, keyed `sign-off:<ticket>`, `waiting since` its halt; ticket review stays `review` and a document's
+  approval `draft-ticket`. Why: Gaia's Tickets view already opens the ticket from both, and their kinds say which
+  approval waits; a hook done by User had only the hook's wait, worded as a sign-off.
+- **The asking job of a question** (`lines/5-L-to-5-I.md` item 2). Not built: logging the asking job with
+  `decision-opened` and `incident-opened` changes the log's format and its frozen tables for a reader 5.L kept working
+  while the job is on the board; left to 9.A with the log's next change (`lines/5-I-unowned.md` item 5).
+- **A run's end that a command's hold logged** (review 5.I-D1). User's `job stop` of a job with no session (an
+  interrupted or a waiting build or review), an answer that parks a waiting job and the other control moves end a job in
+  a hold Hephaestus does not run, so its `job-ended` is stored before Hephaestus reads it. Options: queue the end in the
+  command's hold; have Hephaestus's next hold read the log from where its own last hold ended. Built: the second; the
+  drive pass keeps the count of log records its last hold wrote, and its next hold reads from there (never past the
+  stored count). Why: the control path holds no worktree reading and no run history, and an end queued twice is a
+  no-op. A job a command ended while no Hephaestus ran is read by none: the first hold after a start reads only its own
+  records, so a board's older runs are never filled in.
+
 ## 5.N
 
 - **Where the approval of the code is served.** Options: on the ticket's `approval` beside its files; a ticket's `codeApproval` of its

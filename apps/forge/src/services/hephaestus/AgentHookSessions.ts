@@ -12,8 +12,10 @@ import type { HookPointName }                                                   
 import type { Job, JobEnding, JobState }                                                  from '../../domain/tracker-model/@types/Job.ts';
 import type { DeliversEntry, HookId }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { AgentEffort, AgentModel }                                                   from '../../domain/tracker-model/@types/Ticket.ts';
+import type { TicketRecordFileName }                                                      from '../../domain/tracker-model/@types/TicketArtifact.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { AppliedPipelineUtil }                                                            from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { HookReadsUtil }                                                                  from '../../domain/tracker-model/utils/HookReadsUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
 import type { WorktreeRemovalProblem }                                                    from '../../lib/git/@types/GitProblem.ts';
@@ -65,8 +67,10 @@ export interface AgentHookRun {
   effort:            AgentEffort;
   /** Its bound in turns: the top-level turns its session may take; once it starts one more, it is stopped as could not run. */
   turnBound:         number;
-  /** The names of its Context's delivered files, `*` any run of characters, read when the run starts. */
+  /** The names of its Context's delivered files and the notes of the reviews of the code, `*` any run of characters, read when the run starts. */
   context:           readonly string[];
+  /** Its Context names the ticket's record, served as it stands when the run starts. */
+  keptByForge?:      readonly TicketRecordFileName[];
   /** Its Context names the board's constitution, read at the main line beside the ticket's files. */
   readsConstitution: boolean;
   /** It gets a read-only snapshot of the commit its hook point handed over, or the ticket's worktree when it may change the code. */
@@ -93,7 +97,8 @@ export const RECORDED_AGENT_HOOK_RUNS: AgentHookRunOf = (board, job) => {
     model:             hook.model,
     effort:            hook.effort,
     turnBound:         hook.boundTurns,
-    context:           hook.context.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])),
+    context:           HookReadsUtil.storedFileNamesOf(hook.context),
+    keptByForge:       HookReadsUtil.keptRecordNamesOf(hook.context),
     readsConstitution: hook.context.some((entry) => entry.kind === 'constitution'),
     readsCode:         hook.codeAccess !== 'none',
     changesCode:       hook.codeAccess === 'worktree',

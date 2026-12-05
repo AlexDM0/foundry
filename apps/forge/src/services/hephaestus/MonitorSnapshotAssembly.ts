@@ -69,6 +69,7 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'ticket-filed':                     'needs-user',
   'merge-queued':                     'forge',
   'sign-off':                         'forge',
+  'recorded-commit-not-kept':         null,
   'code-review-started':              'needs-user',
   'code-bring-up-asked':              'forge',
   'code-bring-up-abandoned':          'needs-user',

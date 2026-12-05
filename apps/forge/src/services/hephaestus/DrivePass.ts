@@ -70,6 +70,7 @@ import { IntakeSessions }                                                from '.
 import { type EndedJobSession, JobControlDelivery }                      from './JobControlDelivery.ts';
 import { JobResumption }                                                 from './JobResumption.ts';
 import { JobSandbox }                                                    from './JobSandbox.ts';
+import { createKeptCommitSweep }                                         from './KeptCommitSweep.ts';
 import { LaunchAgentPrograms }                                           from './LaunchAgentPrograms.ts';
 import { LineSandbox }                                                   from './LineSandbox.ts';
 import { MachineAgentLimit }                                             from './MachineAgentLimit.ts';
@@ -86,6 +87,7 @@ import { REAL_PROCESS_STARTS }                                           from '.
 import { ReconcileCauses }                                               from './ReconcileCauses.ts';
 import { RefusedForcedStops }                                            from './RefusedForcedStops.ts';
 import { Regrouping, type RegroupingReport }                             from './Regrouping.ts';
+import { RunCommitEntries }                                              from './RunCommitEntries.ts';
 import { ScriptHookRuns, type ScriptHookRunsContext }                    from './ScriptHookRuns.ts';
 import { stopLiveLinesUnder as stopLiveLinesUnderAt }                    from './TalosLines.ts';
 import { thrownNamedOf }                                                 from './ThrownNaming.ts';
@@ -150,6 +152,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   // A number, never a time: the lease renewal withholds itself while the same pass stays in flight.
   let passInFlight: number | null = null;
   const quietJobWatch = IncidentRouter.createQuietJobWatch(QUIET_JOB_SWEEPS);
+  const keptCommitSweep = createKeptCommitSweep(request.boardStore, request.workspace);
   const quietJobIdsDue: string[] = [];
   const forcedStopRetryJobIdsDue: string[] = [];
   let jobsAtTheLastPass: readonly Readonly<Job>[] = [];
@@ -305,17 +308,24 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     return await gateSlots.acquire(holder, stopSignal);
   }
 
-  const holdTracker: AirlockHoldRunner = async (mutate) => (await request.boardStore.transactions.transact({
-    at:     request.formatStamp(request.now()),
-    mutate: (change) => {
-      HephaestusLock.requireNewestGeneration(request.hephaestusDirectory, request.generation);
-      // A copy: ending a job splices it out of the Board's live list.
-      const jobsAtTheHoldStart = [...change.board.jobs()];
-      const result = mutate({ board: change.board, at: change.at });
-      EndedJobTokens.creditJobsEndedInTheHold(change.board, endedJobTokensContext, jobsAtTheHoldStart, change.at);
-      return result;
-    },
-  })).result;
+  const unreadLogStart = RunCommitEntries.createUnreadLogStart();
+
+  const holdTracker: AirlockHoldRunner = async (mutate) => {
+    const written = await request.boardStore.transactions.transact({
+      at:     request.formatStamp(request.now()),
+      mutate: (change) => {
+        HephaestusLock.requireNewestGeneration(request.hephaestusDirectory, request.generation);
+        // A copy: ending a job splices it out of the Board's live list.
+        const jobsAtTheHoldStart = [...change.board.jobs()];
+        const result = mutate({ board: change.board, at: change.at });
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, unreadLogStart.firstUnreadIndexOf(change));
+        EndedJobTokens.creditJobsEndedInTheHold(change.board, endedJobTokensContext, jobsAtTheHoldStart, change.at);
+        return result;
+      },
+    });
+    unreadLogStart.readThrough(written.board.logRecordsSoFar().length);
+    return written.result;
+  };
 
   const gateProfiling = GateProfiling.createGateProfiling({
     workspace:       request.workspace,
@@ -555,6 +565,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     const written = await request.boardStore.transactions.transact({
       at,
       mutate: (change) => {
+        RunCommitEntries.queueStartsOfRunningRounds(change, request.workspace);
         PassDecisions.openLeftoverWorktreeDecisions(change, request.decisionWordingOf, leftoverWorktrees.splice(0));
         const replies = HatchInbox.applyPendingRequests(change, request.workspace.rootDirectory, observation.pendingRequests);
         request.afterHoldPhase?.('relayed-commands', change.board);
@@ -643,6 +654,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         DocumentAgentSessions.deliverWhenIdle(change.board, observation.documentAgentReadings, request.workspace.trackerDirectory, resumedFromWaitingJobIds, change.at);
         PipelineAgentSessions.closeInputWhenIdle(change.board, observation.pipelineAgentReadings, request.workspace.trackerDirectory, change.at);
         if (usageResetsAt === null) AssistantSession.deliverIncidentsWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory);
+        RunCommitEntries.queueEntriesOfTheChange(change, request.workspace, unreadLogStart.firstUnreadIndexOf(change));
+        change.board.startPersonRunsAtSignOffHooks(change.at);
         request.afterHoldPhase?.('lifecycle', change.board);
         // Also credits every job this hold ended, since its `job-ended` record is already in the log the scan reads.
         const endedJobIdsExaminedThisPass = EndedJobTokens.creditJobsTheLogEndedUncredited(change.board, endedJobTokensContext, endedJobIdsExamined, change.at);
@@ -670,7 +683,9 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       request.onHephaestusLockTakenOver(refusal);
       return;
     }
+    unreadLogStart.readThrough(written.board.logRecordsSoFar().length);
     for (const jobId of written.result.endedJobIdsExaminedThisPass) endedJobIdsExamined.add(jobId);
+    await keptCommitSweep.sweepWhenDue(written.board);
     HatchInbox.writeReplies(written.result.replies);
     await stopLimitedJobs(written.board, observation.trackerId, written.result.usageLimitHits);
     UsageLimits.recordWindowObservations(request.monitorFolder, written.result.usageWindowObservations);

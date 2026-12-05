@@ -229,6 +229,8 @@ export interface ScriptedLineEnd {
   readonly runsUntilStopped?:   boolean;
   readonly endsAtItsTimeBound?: boolean;
   readonly deliveredFiles?:     Readonly<Record<string, string>>;
+  /** Called as the line runs with the paths of the read copies its program was given, while they still stand. */
+  readonly readsSeen?:          (readPaths: readonly string[]) => void;
 }
 
 export interface RecordedTalosStages {
@@ -434,10 +436,14 @@ export function createRecordedTalosStages(nativePorts: PlatformPorts, answers?: 
   }
 
   function runLine(host: MockedChild): void {
-    const line = host.launch.argv.at(-1) ?? '';
+    // A script hook's read copies follow its command's words, so its key is the last word a spec scripted.
+    const { argv } = host.launch;
+    const keyIndex = argv.findLastIndex((word) => lineEnds.has(word));
+    const line = keyIndex === -1 ? argv.at(-1) ?? '' : argv[keyIndex] ?? '';
     linesRun.push(line);
     const lineEnd = lineEnds.get(line);
     if (lineEnd === undefined) throw new Error(`no end is scripted for the line ${line}`);
+    lineEnd.readsSeen?.(keyIndex === -1 ? [] : argv.slice(keyIndex + 1));
     const exitCode = lineEnd.exitCode ?? 0;
     const deliveriesFolder = host.launch.environment[SCRIPT_HOOK_VARIABLES.deliveriesFolder];
     for (const [fileName, text] of Object.entries(lineEnd.deliveredFiles ?? {})) {

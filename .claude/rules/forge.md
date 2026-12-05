@@ -199,6 +199,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   of the ticket's runs that are no longer live go when its next run reads its files, and all of them with the ticket.
   Each hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
   files the run read, with their versions, and the commit it started from.
+- A ticket's `meta.json` records the commit at the start and the end of each round of a run that can change the code
+  (`commit-recorded`, queued in the hold that settles the moment by `RunCommitEntries.ts` and the Airlock, and for a
+  job a command's hold ended while Hephaestus runs, by its next hold): the builder, the reviewers, a bring-up, a hook
+  with "May change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User;
+  an Airlock agent's end is recorded in a hold before its slot's reset. Each
+  recorded commit is kept under `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`, made after the hold, never
+  pushed and dropped with the record; a keep that fails is logged `recorded-commit-not-kept` and the sweep at
+  Hephaestus's start and at the pass after keeps it. Customs never counts a kept ref, and a tracker still watches only
+  its own refs. `meta.json` reaches a run only through a `kept-by-forge` entry of a hook's Context or Reads, as stored
+  at the call.
 - The pipeline record's agent steps hold their `delivers` and the definition its `ticketArtifactStorage`. A file
   belongs to the first entry of a row's Delivers it matches, letter case ignored and `*` any run of characters
   (`DeliversMatchingUtil`); an artifact changes only at its step (`ArtifactStepUtil`), and every other change is
@@ -373,8 +383,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - A change to forge keeps forge's behaviour in every other project, or it is an opt-in feature or a versioned change.
   A need of this repository alone goes in the root's files, not in forge.
 - A tracker at its repository's root with no branch namespace asks git exactly what it asked before a tracker could
-  sit in a folder. `cli/hephaestus/HephaestusBuildJob.spec.ts` holds this against
-  `cli/hephaestus/FrozenRootTrackerGitCalls.json`.
+  sit in a folder, but the keeps of a ticket's recorded commits, which follow the ticket wherever its tracker sits.
+  `cli/hephaestus/HephaestusBuildJob.spec.ts` holds this against `cli/hephaestus/FrozenRootTrackerGitCalls.json`.
 - A board with the plan off and no hook asks git, moves its ticket and logs as
   `cli/hephaestus/FrozenOneTicketRoute.json` holds. `cli/hephaestus/HephaestusBuildJob.frozenRoute.spec.ts` holds
   this. A change is an amendment in the table, with its package and its decision. An added record or field passes.

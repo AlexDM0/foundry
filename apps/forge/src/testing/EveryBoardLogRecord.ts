@@ -231,6 +231,12 @@ function everyCodeApprovalRecordOf(at: string): LogRecord[] {
   return [
     {
       at,
+      kind:     'recorded-commit-not-kept',
+      ticketId: '001',
+      fields:   { commit: 'a'.repeat(40), gitMessage: 'fatal: example refusal' },
+    },
+    {
+      at,
       kind:     'code-review-started',
       ticketId: '001',
       fields:   {

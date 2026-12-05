@@ -423,7 +423,9 @@ never carries it.
                               \`abandon\` requires --reason; \`reopen\` clears the stamps and returns
                               the row to committed. --branch and --commit record where the work
                               landed, and --tokens what it cost; --tokens on a ticket with no
-                              row (a low one never started) is refused at exit 1.
+                              row (a low one never started) is refused at exit 1. --commit goes in
+                              the ticket's record; one the repository does not hold is refused at
+                              exit 1 (commit-does-not-resolve).
 
   ticket deliver <id> --by-hand [--branch <b>] [--commit <sha>] [--at <when>]
                               Record as delivered a ticket finished and landed outside

@@ -198,7 +198,7 @@ async function launchAgentChild(
     job,
     ticketArtifacts:   request.boardStore.reads.ticketArtifacts(),
     trackerDataFolder: workspace.trackerDirectory,
-    ...(agentHookRun === null ? {} : { hookContext: agentHookRun.context }),
+    ...(agentHookRun === null ? {} : { hookContext: agentHookRun.context, hookKeptByForge: agentHookRun.keptByForge ?? [] }),
   });
   // A held ticket's record cannot be read, so its run does not start; dispatch holds the ticket until the record can be used again.
   if (runContext === 'ticket-held') return { ticketHeldFor: job.id };

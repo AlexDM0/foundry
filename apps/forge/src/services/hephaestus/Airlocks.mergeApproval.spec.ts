@@ -20,7 +20,7 @@ import {
 import type { RecordedGitStage, RecordedGitStep }           from '../../testing/RecordedGit.ts';
 import { useRecordedGit }                                   from '../../testing/RecordedGit.ts';
 import { describeWhenGitIsRecorded, testWhenGitIsRecorded } from '../../testing/ToolGuard.ts';
-import { AirlockAnswerSets }                                from './testing/AirlockAnswerSets.ts';
+import { AirlockAnswerSets, MOVED_AIRLOCK_IDS }             from './testing/AirlockAnswerSets.ts';
 import type { AirlocksHarness, HarnessTicket }              from './testing/AirlocksHarness.ts';
 import {
   createRecordedAirlocksHarness,
@@ -34,6 +34,7 @@ const recordedGit = useRecordedGit();
 
 const BRANCH = 'ticket-001';
 const { MAIN_TIP, TICKET_TIP: BRANCH_TIP, TICKET_TREE: BRANCH_TREE } = RECORDED_AIRLOCK_IDS;
+const { MOVED_BRANCH_TIP } = MOVED_AIRLOCK_IDS;
 const CHECKOUT_FILE = 'checkout.ts';
 
 let harness: AirlocksHarness | null = null;
@@ -85,14 +86,19 @@ function mergeInAlreadyHeld(targetTip: string): RecordedGitStage {
   return [...mergeInStart(targetTip, true), treeRead('HEAD', BRANCH_TREE), treeRead(BRANCH_TIP, BRANCH_TREE), commitResolved('HEAD', BRANCH_TIP)];
 }
 
-/** Under Approve the code no green is read: a candidate's branch must still be at the commit User approved. */
-const APPROVED_QUEUE_READ: RecordedGitStage = [BRANCH_TIP_READ];
+/**
+ * Under Approve the code no green is read: the sweep first asks whether the branch still holds the commit User approved, and a candidate's
+ * branch must still be at it.
+ */
+const APPROVED_QUEUE_READ: RecordedGitStage = [BRANCH_TIP_READ, BRANCH_TIP_READ];
 
-function landingOnMain(queueRead: RecordedGitStage, candidacyRead: RecordedGitStep): RecordedGitStage {
+/** Code User approved lands only the tree the slot's gates judged, so its landing reads the head's tree first. */
+function landingOnMain(queueRead: RecordedGitStage, candidacyRead: RecordedGitStep, approved = false): RecordedGitStage {
+  const mergedIn = mergeInAlreadyHeld(MAIN_TIP);
   return [
     ...queueRead,
     ...predictionInto('main', MAIN_TIP, mergePredicted('main', BRANCH, BRANCH_TREE), candidacyRead),
-    ...mergeInAlreadyHeld(MAIN_TIP),
+    ...(approved ? [...mergedIn.slice(0, -1), treeRead('HEAD', BRANCH_TREE), ...mergedIn.slice(-1)] : mergedIn),
     ...fastForwardLanding('main', MAIN_TIP, BRANCH_TIP, CHECKOUT_FILE),
   ];
 }
@@ -104,7 +110,7 @@ testWhenGitIsRecorded('a reviewed ticket whose code User did not approve waits a
   expect(harness.board.ticketsAtApproveTheCodeOf('main', () => 'main', harness.branchTreeOf, () => BRANCH_TIP).map((waiting) => waiting.ticketId)).toEqual(['001']);
 
   approveTheCodeOf(harness.board, '001', HARNESS_AT, BRANCH_TIP);
-  await sweepOn(harness, landingOnMain(APPROVED_QUEUE_READ, BRANCH_TIP_READ));
+  await sweepOn(harness, landingOnMain(APPROVED_QUEUE_READ, BRANCH_TIP_READ, true));
   expect(harness.board.tickets()[0]?.frontmatter.status).toBe('delivered');
   expect(harness.board.decisions()).toEqual([]);
 });
@@ -119,7 +125,7 @@ function reviewedByItsReviewer(current: AirlocksHarness): string {
 }
 
 describeWhenGitIsRecorded('an approved ticket in the merge train', () => {
-  test('whose merge-in conflicts goes to its last worker in the Airlock, its approval kept, and lands once resolved', async () => {
+  test('whose merge-in conflicts goes to its last worker in the Airlock, its approval kept, and a resolution git cannot measure asks the code again', async () => {
     harness = plantedHarness([{ id: '001' }]);
     reviewedByItsReviewer(harness);
     approveTheCodeOf(harness.board, '001', HARNESS_AT, BRANCH_TIP);
@@ -133,12 +139,36 @@ describeWhenGitIsRecorded('an approved ticket in the merge train', () => {
     expect(harness.board.ticketIsMergeQueued('001')).toBe(true);
     expect(harness.board.decisions()).toEqual([]);
 
+    recordedGit.answerFrom([...AirlockAnswerSets.resolvedAndMerged(), revisionMissing(RECORDED_AIRLOCK_IDS.MERGED_TIP)]);
+    finishMergeAgent(harness, {
+      outcome: 'resolved', resolvedFiles: ['shared.txt'], notes: '', reportKind: null
+    });
+    await harness.slots.sweep();
+    expect(harness.board.tickets()[0]?.frontmatter.status).toBe('in-review');
+    expect(harness.board.logRecordsSoFar().filter((record) => record.kind === 'code-asked-again').map((record) => record.fields))
+      .toEqual([expect.objectContaining({
+        review: 2, because: 'agent-change-at-the-merge', signedCommit: BRANCH_TIP, mergeCommit: RECORDED_AIRLOCK_IDS.MERGED_TIP
+      })]);
+    expect(harness.board.ticketIsMergeQueued('001')).toBe(true);
+    expect(harness.mergeJob()).toBeUndefined();
+  });
+
+  test('moved by hand past Approve the code, whose merge-in conflicts and an agent resolves, lands with nothing asked again', async () => {
+    harness = plantedHarness([{ id: '001' }]);
+    reviewedByItsReviewer(harness);
+    harness.board.startCodeReview('001', 'up-to-date', { branchCommit: BRANCH_TIP, commitsBehind: 0 }, HARNESS_AT);
+    harness.board.moveTicketPastApproval('001', 'Read with the example team', { commit: BRANCH_TIP, tree: null, target: 'main' }, () => [], HARNESS_AT);
+    recordedGit.answerFrom(AirlockAnswerSets.conflictingMergeIn('001'));
+    await harness.slots.sweep();
+    expect(harness.mergeJob()?.airlock?.phase).toBe('resolving');
+
     recordedGit.answerFrom(AirlockAnswerSets.resolvedAndMerged());
     finishMergeAgent(harness, {
       outcome: 'resolved', resolvedFiles: ['shared.txt'], notes: '', reportKind: null
     });
     await harness.slots.sweep();
     expect(harness.board.tickets()[0]?.frontmatter.status).toBe('delivered');
+    expect(harness.board.logRecordsSoFar().filter((record) => record.kind === 'code-asked-again')).toEqual([]);
   });
 
   test('whose merged tree is red resumes its last worker in the Airlock with the red handoff, its approval and queue mark kept', async () => {
@@ -203,4 +233,18 @@ testWhenGitIsRecorded('the train takes the approved tickets in the order User ap
 
   expect(mergesStarted(harness)).toBe(1);
   expect(harness.mergeJob()?.ticketIds).toEqual(['002']);
+});
+
+testWhenGitIsRecorded('an approved ticket whose branch moved after the sign-off is asked again, its place kept, and no slot is taken', async () => {
+  harness = plantedHarness([{ id: '001' }]);
+  approveTheCodeOf(harness.board, '001', HARNESS_AT, BRANCH_TIP);
+  recordedGit.answerFrom([commitResolved(`refs/heads/${BRANCH}`, MOVED_BRANCH_TIP), BRANCH_TREE_READ]);
+  await harness.slots.sweep();
+  expect(mergesStarted(harness)).toBe(0);
+  expect(harness.board.logRecordsSoFar().filter((record) => record.kind === 'code-asked-again').map((record) => record.fields)).toEqual([
+    expect.objectContaining({
+      review: 2, because: 'changed-after-the-sign-off', signedCommit: BRANCH_TIP, putBeforeUser: MOVED_BRANCH_TIP
+    }),
+  ]);
+  expect(harness.board.ticketIsMergeQueued('001')).toBe(true);
 });
