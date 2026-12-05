@@ -627,7 +627,19 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Open: no prepare step's
   typical time is served (a line to 6.C).
 - 6.M Copies of instructions in the draft: open; depends on 6.A and 6.D.
-- 6.G Agent steps at launch: open; depends on 6.D and 6.P.
+- 6.G Agent steps at launch: built on `claude/forge-context-pipeline-eb2941-6-G`, cut after 6.D and 6.P. Each step's agent,
+  the Ticket step's included, launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`): its model
+  and effort, its Context (the files and the constitution it names, an entry only the route not taken delivers dormant)
+  and its bound in turns, recorded at the job's first launch (`SessionBounds.ts`): the builder's and the reviewers' over
+  the session, Spec's, Ticket's and Plan's until their first delivery. No prompt states a budget of calls; the
+  constitution, and the pipeline agent's board documents in the draft, come again in the message that resumes a session
+  once they changed; the plan is made alone or in a conversation; a reviewer without the code works in a folder of its
+  own and its review that does not hold returns the work to the builder [175]; the product owner, the pipeline agent,
+  the Assistant and the editing agent of a hook's file run on forge's pair [179]; the pipeline agent's
+  `pipeline write` is admitted. Both rule files updated, the [183] sentence reworded. Readings in
+  [`run-readings.md`](run-readings.md), "6.G"; lines in `lines/6-G-to-6-C.md` and `6-G-to-6-N.md`. Open: 6.A's line 9
+  (the plan's illustrations and notes, item 3 to 6.C); the next gate step of a reviewer without the code (item 1 to
+  6.C); 6.D's line 4 (`HatchInbox.ts`, unowned).
 - 6.I Gaia, the gates: open; depends on 6.L.
 - 6.K Contract and Gaia's server, instructions and board documents: open; depends on 6.L and 6.M.
 - 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.

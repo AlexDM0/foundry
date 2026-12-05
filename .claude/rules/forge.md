@@ -170,9 +170,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   row before it delivers on some route (a dormant deliverer counts), checked by "Update pipeline"
   (`ReaderRulesUtil.ts`). An edit that takes away the one deliverer of a file a step, an approval or a hook reads is
   refused in the draft (`delivery-still-read`); an edit's refusal of what it made comes beside the definition it made,
-  so the refusal names its row there (`PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`). Nothing runs the new
-  fields yet: the launch reads its fixed readings and call budgets, and every gate step runs and returns the work at
-  most twice. Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
+  so the refusal names its row there (`PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`). A step's agent
+  launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`, `Board.ticketPipelineViewOfJob`):
+  its model and effort, its Context and its bound in turns, which its job's first launch records (`SessionBounds.ts`),
+  so a pipeline edit never changes a running session. Nothing runs the gate steps' fields yet: every gate step runs
+  and returns the work at most twice.
+  Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
   holds `askedAgainAfterMergeThresholdLines`, a count that starts at Airlock merge's re-review threshold; nothing holds
@@ -203,14 +206,22 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
   `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is
-  `<data>/artifact-sessions/<number>.json` in the board store (`src/adapters/artifact-sessions/`); its being there opens
-  the ticket's documents to their agents. Any markdown file of a ticket has its session there, known by the ticket and
-  the file name; a record that holds only other files' sessions says `documentsOpened: false` and opens no document. A
-  file and its session change only at the file's step. A write reads the texts of their versions through the port before
-  the Board opens (`DocumentTextReads.ts`); the Board reads no file, and a Board that only reads without the lock takes
-  the texts and records the store's newest write held (`documentTextsAsLastWritten`, `ticketRecordsAsLastWritten`).
-- A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files the rows
-  before its own deliver, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
+  `<data>/artifact-sessions/<number>.json` in the board store (`src/adapters/artifact-sessions/`); its being there
+  opens the ticket's documents to their agents. Any markdown file of a ticket has its session there, known by the
+  ticket and the file name; a record that holds only other files' sessions says `documentsOpened: false` and opens no
+  document. A file and its session change only at the file's step. A message queued in the session of the spec, the
+  plan, the ticket's own file in the route "Single ticket" or a markdown file a hook made starts a turn of that file's
+  agent (`spec-agent`, `plan-agent`, `ticket-writer`, `editing-agent`), a job named by its file (`Job.fileName`) while
+  the file stands at its step; a hook's offer is written as told to User and starts none. The turn stop, Compact and
+  Clear of `artifact-session-*` act on that agent. The agent of a file that is no spec or plan reads it and answers;
+  it changes nothing of the file yet. A plan the planner makes alone (`howThePlanIsMade`) takes each of the planner's
+  edits as it comes; in a conversation they wait for User's Apply in ask-first. A write reads the texts of their
+  versions through the port before the Board opens (`DocumentTextReads.ts`); the Board reads no file, and a Board that
+  only reads without the lock takes the texts and records the store's newest write held (`documentTextsAsLastWritten`,
+  `ticketRecordsAsLastWritten`).
+- A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files its step's
+  Context names (`ArtifactStepUtil.namesReadByRowOf`), an entry only the route not taken delivers dormant and read by
+  nothing, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
   and a name that matches nothing are named to it, and a ticket whose record cannot be used does not start. The copies
   of the ticket's runs that are no longer live go when its next run reads its files, and all of them with the ticket.
   Each hand-over of a run, a document agent's version among them, is logged `artifact-handed-over` with `madeFrom`: the
@@ -540,11 +551,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   move-past-approval` passes ticket review, a hook done by User or Approve the code without a sign-off; the approval of
   a spec or a plan is passed only by its sign-off (`approval-move-not-offered`).
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
-  carries on that reviewer's session with the items and findings of its review record. Work a blocking hook's no
-  returns goes to the builder before the review and to the reviewer after it, and, before the code, to the agent of the
-  spec, the ticket or the plan, whose step opens again, each in its own session, a review that held included, told the
-  hook and its findings (`LaunchFacts.returnedWorkOf`). Only a review whose branch could
-  not be brought up to the target goes back to the builder. The two by-hand review bars take their round from the log:
+  carries on that reviewer's session with the items and findings of its review record. The exception is a reviewer
+  whose step has "A snapshot of the code" off (`readsTheCode`): it works in a folder of its own with no code, makes no
+  fix and is told no gates, and its review that does not hold sends the ticket back in progress, the builder resumed
+  in its session with the review's items and findings; every review of such a reviewer ends with
+  `REVIEWED_WITHOUT_THE_CODE_CAUSE`, so it never counts as the agent that last had the code
+  (`JobResumption.lastWorkerOf`) and never gets a bring-up. Work a blocking hook's no returns goes to the builder
+  before the review and to the reviewer after it, and, before the code, to the agent of the spec, the ticket or the
+  plan, whose step opens again, each in its own session, a review that held included, told the hook and its findings
+  (`LaunchFacts.returnedWorkOf`). Only a review whose branch could not be brought up to the target, and one of a
+  reviewer without the code, goes back to the builder. The two by-hand review bars take their round from the log:
   Hephaestus's count, or one past the highest round recorded, if that is more.
 - Every agent that changes the code is told, in its first and its resuming message, the gates of the next gate step
   after its run, from the record (`NextGateStepUtil`), as its definition of done: Build gates after the builder,
@@ -552,7 +568,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   Review gates after a reviewer's fix, a merge of the main line in the review and such a hook after the review; Airlock
   merge after a conflict at the merge; the gates of the phase the ticket ends in before Approve the code after a
   bring-up: Review gates where it runs a review, Build gates where it does not; none where the step is off. No prompt or
-  template lists gates of its own: the one placeholder `{{nextGates}}` names them, and an instruction file without it
+  template lists gates of its own: the one placeholder `{{nextGates}}` names them, and a launch message without it
   gets them after its text. A gate the agent could not run is named in its report's `gatesNotRun`; Hephaestus still runs
   every gate.
 - Nothing merges the main line into a reviewed or gated branch unasked: a passing review and a gated build end their
@@ -569,6 +585,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `merge accept` and `merge update` are gone.
 - A review row belongs to its ticket by `reviewOf` alone. A client reads which rows are bars from the Board facts,
   and a bar's name only to order a ticket's bars.
+- Every agent's instructions are one document, its role brief, read whole at each launch and resume: a board's copy
+  `forge/agents/<file>.md` at the main line's tip, else forge's default `<data>/agents/<file>.md`; a hook's own
+  `forge/agents/<hookId>.md`; the product owner's, the pipeline agent's and the Assistant's the program's own text. Git
+  is asked for a copy only where the main checkout shows one; a main line git cannot read refuses the launch
+  `instructions-missing`, naming the copy. Forge fills nothing in an instructions document; the job's facts are in the
+  launch message. The constitution is no part of any instructions: it reaches a step's agent whose Context names it,
+  and the pipeline agent, as data in its first message (`ConstitutionSection.md`), and again in the message that resumes
+  it once it changed since the session was given it (`SessionLabelledData.ts`); the pipeline agent gets the board
+  documents the edit draft changes the same way. Customs reads no list of instruction files: V20's guard of `forge/`
+  refuses a change to a board document.
 - The board's documents live in `forge/` at the tracker's own folder (`BOARD_DOCUMENTS_FOLDER` in
   `src/shared/constants/BoardDocuments.ts`, the program's name), the constitution as `forge/constitution.md`. Only forge
   writes them: any set of changed board documents is one commit, made by an Airlock job of kind `constitution-commit`
