@@ -65,11 +65,17 @@ export type BoundedBody =
 /** A `POST /api/pictures` body, bounded by the picture size limit. */
 export type PictureUpload = BoundedBody;
 
-/** What a pipeline record route asks for: every applied version, one by the number its path names, or the one draft. */
+/**
+ * What a pipeline record route asks for: every applied version, one by the number its path names, the one draft, the board's documents,
+ * or one board document's versions or its text at a commit, by the segments its path names.
+ */
 export type PipelineRecordRequest =
   | { kind: 'versions' }
   | { kind: 'version'; versionNumber: string }
-  | { kind: 'draft' };
+  | { kind: 'draft' }
+  | { kind: 'board-documents' }
+  | { kind: 'board-document-versions'; boardDocument: string }
+  | { kind: 'board-document-version'; boardDocument: string; commit: string };
 
 /** A ticket's file as its route serves it: the bytes, or the answer that refuses them. */
 export type TicketArtifactFileAnswer =
@@ -86,7 +92,10 @@ export interface HephaestusRoutes {
   started:            () => boolean;
   /** A parsed `ControlCommand` body behind a valid token: 200, 409 worded, 400 or 423. */
   command:            (body: unknown) => Promise<RouteAnswer>;
-  /** `GET /api/pipeline/versions`, `/api/pipeline/versions/<n>` and `/api/pipeline/draft`: 200 and the document, or 404 worded for an unknown version. */
+  /**
+   * `GET /api/pipeline/versions`, `/api/pipeline/versions/<n>`, `/api/pipeline/draft`, `/api/pipeline/board-documents` and a board document's
+   * `/versions` and `/versions/<commit>`: 200 and the document, or 404 worded for an unknown version.
+   */
   pipelineRecord:     (request: PipelineRecordRequest) => RouteAnswer;
   /** `GET /api/tickets/<id>/artifacts`: 200 and the ticket's `ForgeTicketArtifactsDocument`, or 404 worded for a reference that names no ticket. */
   ticketArtifacts:    (ticketId: string) => Promise<RouteAnswer>;
@@ -174,6 +183,9 @@ const TICKET_ARTIFACT_FILE_PATH = /^\/api\/tickets\/([\w.-]+)\/artifacts\/([\w.-
 const ARTIFACT_STORAGES_PATH = '/api/artifact-storages';
 const ARTIFACT_VERSION_PARAMETER = 'version';
 const PIPELINE_DRAFT_PATH = '/api/pipeline/draft';
+const BOARD_DOCUMENTS_PATH = '/api/pipeline/board-documents';
+const BOARD_DOCUMENT_VERSIONS_PATH = /^\/api\/pipeline\/board-documents\/([\w.-]+)\/versions$/;
+const BOARD_DOCUMENT_VERSION_PATH = /^\/api\/pipeline\/board-documents\/([\w.-]+)\/versions\/([0-9a-f]+)$/;
 
 /** The largest command body read: a ticket document's save carries the document's whole text. */
 const COMMAND_BODY_BOUND_BYTES = 1_048_576;
@@ -483,6 +495,13 @@ function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: E
   if (pathname === PIPELINE_DRAFT_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'draft' }));
   const versionNumber = PIPELINE_VERSION_PATH.exec(pathname)?.[1];
   if (versionNumber !== undefined) return () => jsonResponse(routes.pipelineRecord({ kind: 'version', versionNumber }));
+  if (pathname === BOARD_DOCUMENTS_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'board-documents' }));
+  const versionsOfDocument = BOARD_DOCUMENT_VERSIONS_PATH.exec(pathname)?.[1];
+  if (versionsOfDocument !== undefined) return () => jsonResponse(routes.pipelineRecord({ kind: 'board-document-versions', boardDocument: versionsOfDocument }));
+  const [, versionOfDocument, commit] = BOARD_DOCUMENT_VERSION_PATH.exec(pathname) ?? [];
+  if (versionOfDocument !== undefined && commit !== undefined) {
+    return () => jsonResponse(routes.pipelineRecord({ kind: 'board-document-version', boardDocument: versionOfDocument, commit }));
+  }
   const artifactsTicketId = TICKET_ARTIFACTS_PATH.exec(pathname)?.[1];
   if (artifactsTicketId !== undefined) return async () => jsonResponse(await routes.ticketArtifacts(artifactsTicketId));
   const [, fileTicketId, artifactFileName] = TICKET_ARTIFACT_FILE_PATH.exec(pathname) ?? [];

@@ -4,6 +4,9 @@
  * approvals' lists and hooks, a command's result and a refused edit's place.
  */
 import type {
+  BoardArtifactReferenceDocument,
+  BoardLeftDialogOriginDocument,
+  BoardPipelineUpdateRequestDocument,
   BoardAgentHookFieldsDocument,
   BoardAgentStepDocument,
   BoardApprovalEntryDocument,
@@ -51,6 +54,9 @@ import type {
   PipelineVersionsAnswerDocument,
 } from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type {
+  BoardArtifactReference,
+  BoardLeftDialogOrigin,
+  BoardPipelineUpdateRequest,
   BoardAgentHookFields,
   BoardAgentStep,
   BoardApprovalEntry,
@@ -340,11 +346,12 @@ function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipeline
 
 function versionSummaryOut(summary: BoardPipelineVersionSummary): BoardPipelineVersionSummaryDocument {
   return {
-    versionNumber:  summary.versionNumber,
-    appliedAt:      summary.appliedAt,
-    application:    summary.application,
-    appliedThrough: summary.appliedThrough,
-    rolledBackTo:   summary.rolledBackTo,
+    versionNumber:        summary.versionNumber,
+    appliedAt:            summary.appliedAt,
+    application:          summary.application,
+    appliedThrough:       summary.appliedThrough,
+    rolledBackTo:         summary.rolledBackTo,
+    boardDocumentsCommit: summary.boardDocumentsCommit,
   };
 }
 
@@ -371,6 +378,29 @@ function rowReferenceOut(row: BoardRowReference): BoardRowReferenceDocument {
   }
 }
 
+function artifactOut(artifact: BoardArtifactReference): BoardArtifactReferenceDocument {
+  switch (artifact.kind) {
+    case 'constitution':      return { kind: 'constitution' };
+    case 'instructions-copy': return { kind: 'instructions-copy', agentStep: artifact.agentStep };
+    case 'hook-instructions': return { kind: 'hook-instructions', hookId: artifact.hookId };
+  }
+}
+
+function leftDialogOriginOut(origin: BoardLeftDialogOrigin): BoardLeftDialogOriginDocument {
+  switch (origin.kind) {
+    case 'row':                return { kind: 'row', row: rowReferenceOut(origin.row) };
+    case 'add-a-hook':         return { kind: 'add-a-hook', hookPoint: origin.hookPoint, reservedHookId: origin.reservedHookId };
+    case 'new-gate':           return { kind: 'new-gate', placeInGateStep: origin.placeInGateStep };
+    case 'add-a-prepare-step': return { kind: 'add-a-prepare-step' };
+  }
+}
+
+function updateRequestOut(request: BoardPipelineUpdateRequest): BoardPipelineUpdateRequestDocument {
+  return {
+    through: request.through, state: request.state, reason: request.reason, blockingFiles: request.blockingFiles, gitFailure: request.gitFailure
+  };
+}
+
 function draftOut(draft: BoardPipelineDraft): BoardPipelineDraftDocument {
   return {
     purpose:           draft.purpose,
@@ -387,6 +417,9 @@ function draftOut(draft: BoardPipelineDraft): BoardPipelineDraftDocument {
       rows:         change.rows.map(rowReferenceOut),
       at:           change.at,
     })),
+    artifactChanges: draft.artifactChanges.map((change) => ({ artifact: artifactOut(change.artifact), change: change.change })),
+    leftDialogs:     draft.leftDialogs.map((leftDialog) => ({ dialog: leftDialogOriginOut(leftDialog.dialog), unsavedEdit: leftDialog.unsavedEdit })),
+    updateRequest:   draft.updateRequest === null ? null : updateRequestOut(draft.updateRequest),
   };
 }
 
@@ -483,15 +516,9 @@ function draftAnswerOf(reading: BoardPipelineDraftReading): PipelineDraftAnswerD
 }
 
 function commandResultOut(result: BoardPipelineRecordCommandResult): BoardPipelineRecordCommandResultDocument {
-  switch (result.kind) {
-    case 'pipeline-edit':
-    case 'pipeline-edit-check':
-    case 'pipeline-discard':
-      return { kind: result.kind, draft: result.draft === null ? null : draftOut(result.draft) };
-    case 'pipeline-update':
-    case 'pipeline-rollback':
-      return { kind: result.kind, version: versionOut(result.version) };
-  }
+  if ('version' in result) return { kind: result.kind, version: versionOut(result.version) };
+  if (result.kind === 'pipeline-update') return { kind: result.kind, draft: draftOut(result.draft) };
+  return { kind: result.kind, draft: result.draft === null ? null : draftOut(result.draft) };
 }
 
 function refusalPlaceOut(place: BoardPipelineDraftRefusalPlace): BoardPipelineDraftRefusalPlaceDocument {
@@ -506,4 +533,5 @@ export const PipelineRecordDocumentMapUtil = {
   draftAnswerOf,
   commandResultOut,
   refusalPlaceOut,
+  rowReferenceOut,
 } as const;

@@ -156,9 +156,9 @@ describe('the footer and the menu', () => {
       readingVerdict:       'readable',
       appliedVersionNumber: 4,
       versions:             [{
-        versionNumber: 3, appliedAt: '2025-12-30T10:00:00+00:00', application: 'rollback', appliedThrough: 'api', rolledBackTo: 1,
+        versionNumber: 3, appliedAt: '2025-12-30T10:00:00+00:00', application: 'rollback', appliedThrough: 'api', rolledBackTo: 1, boardDocumentsCommit: null,
       }, {
-        versionNumber: 4, appliedAt: '2026-11-12T08:30:00+00:00', application: 'update-pipeline', appliedThrough: 'api', rolledBackTo: null,
+        versionNumber: 4, appliedAt: '2026-11-12T08:30:00+00:00', application: 'update-pipeline', appliedThrough: 'api', rolledBackTo: null, boardDocumentsCommit: null,
       }],
     } as const;
     expect(ViewModeModel.earlierVersionItemsOf(withRollback, SURROUNDINGS)).toEqual([

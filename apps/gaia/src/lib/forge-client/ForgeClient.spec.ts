@@ -1125,6 +1125,11 @@ function pipelineCommandCase(situation: PipelineRecordSituation, command: JsonOb
   };
 }
 
+const BOARD_DOCUMENTS_PATH = 'GET /api/v1/pipeline/board-documents with bearer';
+/** The copy committed by hand, as the board documents' recording holds its commit, and a commit of no version. */
+const RECORDED_HAND_COMMIT = 'c0de'.repeat(10);
+const COMMIT_OF_NO_VERSION = 'a71f'.repeat(10);
+
 const PIPELINE_RECORD_OUTCOME_CASES: readonly PipelineRecordOutcomeCase[] = [
   {
     call:      'pipelineVersionsOf',
@@ -1205,6 +1210,55 @@ const PIPELINE_RECORD_OUTCOME_CASES: readonly PipelineRecordOutcomeCase[] = [
   pipelineCommandCase('pipeline-draft-discarded', { kind: 'pipeline-discard' }, 200, { outcome: 'done' }),
   pipelineCommandCase('pipeline-rollback-refused', { kind: 'pipeline-rollback' }, 409, { refusal: 'pipeline-draft-open' }),
   pipelineCommandCase('pipeline-rolled-back', { kind: 'pipeline-rollback' }, 200, { outcome: 'done' }),
+  {
+    call:      'boardDocumentsOf',
+    situation: 'board-documents-read',
+    callShape: BOARD_DOCUMENTS_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardDocumentsOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ readingVerdict: 'readable' }) },
+  },
+  {
+    call:      'boardDocumentVersionsOf',
+    situation: 'board-document-versions-read',
+    callShape: 'GET /api/v1/pipeline/board-documents/reviewer/versions with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardDocumentVersionsOf(ACCESS, 'reviewer'),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ readingVerdict: 'readable', path: 'forge/agents/reviewer.md' }) },
+  },
+  {
+    call:      'boardDocumentVersionOf',
+    situation: 'board-document-version-read',
+    callShape: `GET /api/v1/pipeline/board-documents/reviewer/versions/${RECORDED_HAND_COMMIT} with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardDocumentVersionOf(ACCESS, 'reviewer', RECORDED_HAND_COMMIT),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ readingVerdict: 'readable', commit: RECORDED_HAND_COMMIT }) },
+  },
+  {
+    call:      'boardDocumentVersionOf',
+    situation: 'board-document-version-unknown',
+    callShape: `GET /api/v1/pipeline/board-documents/reviewer/versions/${COMMIT_OF_NO_VERSION} with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardDocumentVersionOf(ACCESS, 'reviewer', COMMIT_OF_NO_VERSION),
+    expected:  { verdict: 'answered', status: 404, body: { refusal: 'not-found' } },
+  },
+  {
+    call:      'boardDocumentVersionsOf',
+    situation: 'board-document-unknown',
+    callShape: 'GET /api/v1/pipeline/board-documents/planner/versions with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardDocumentVersionsOf(ACCESS, 'planner'),
+    expected:  { verdict: 'answered', status: 404, body: { refusal: 'not-found' } },
+  },
+  pipelineCommandCase('board-documents-copied', { kind: 'pipeline-edit' }, 200, { outcome: 'done' }),
+  {
+    call:      'boardDocumentsOf',
+    situation: 'board-documents-copied',
+    callShape: BOARD_DOCUMENTS_PATH,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardDocumentsOf(ACCESS),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ readingVerdict: 'readable' }) },
+  },
+  pipelineCommandCase('board-documents-copy-refused', { kind: 'pipeline-edit' }, 409, { refusal: 'instructions-already-copied' }),
+  pipelineCommandCase('board-documents-return-refused', { kind: 'pipeline-edit' }, 409, { refusal: 'instructions-of-forge-default' }),
+  pipelineCommandCase('board-documents-written', { kind: 'pipeline-edit' }, 200, { outcome: 'done' }),
+  pipelineCommandCase('pipeline-dialog-left', { kind: 'pipeline-dialog-leave' }, 200, { outcome: 'done' }),
+  pipelineCommandCase('pipeline-dialog-dropped', { kind: 'pipeline-dialog-drop' }, 200, { outcome: 'done' }),
+  pipelineCommandCase('board-documents-update-waiting', { kind: 'pipeline-update' }, 200, { outcome: 'done' }),
 ];
 
 function pipelineRecordFetchOf(situation: PipelineRecordSituation): RecordedHephaestusFetch {

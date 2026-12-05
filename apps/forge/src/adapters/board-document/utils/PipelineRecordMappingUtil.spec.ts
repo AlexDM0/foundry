@@ -20,7 +20,7 @@ import { PipelineRecordMappingUtil }                                            
 const PROBLEM: PipelineProblem = { code: 'unknown-board-settings-key', key: 'example', knownKeys: ['billing'] };
 
 const ROLLED_BACK = pipelineVersionFixture({
-  versionNumber: 3, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1
+  versionNumber: 3, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1, boardDocumentsCommit: null
 });
 
 const SECURITY_AGENT_HOOK: AgentHook = {
@@ -139,10 +139,22 @@ describe('the versions', () => {
       appliedVersionNumber: 3,
       versions:             [
         {
-          versionNumber: 1, appliedAt: ROLLED_BACK.appliedAt, appliedBy: 'USER', application: 'apply-pipeline', appliedThrough: 'command-line', rolledBackTo: null
+          versionNumber:        1,
+          appliedAt:            ROLLED_BACK.appliedAt,
+          appliedBy:            'USER',
+          application:          'apply-pipeline',
+          appliedThrough:       'command-line',
+          rolledBackTo:         null,
+          boardDocumentsCommit: null,
         },
         {
-          versionNumber: 3, appliedAt: ROLLED_BACK.appliedAt, appliedBy: 'USER', application: 'rollback', appliedThrough: 'api', rolledBackTo: 1
+          versionNumber:        3,
+          appliedAt:            ROLLED_BACK.appliedAt,
+          appliedBy:            'USER',
+          application:          'rollback',
+          appliedThrough:       'api',
+          rolledBackTo:         1,
+          boardDocumentsCommit: null,
         },
       ],
     });
@@ -329,6 +341,45 @@ describe('the rules of a new hook', () => {
     expect(rules.offersAtHookPoint['after-the-ticket']).toMatchObject({ returnsTheWork: false, haltsForYou: true });
     expect(rules.offersAtHookPoint['after-the-merge']).toMatchObject({ returnsTheWork: false, haltsForYou: false });
     expect(rules.offersAtHookPoint['after-the-plan']).toMatchObject({ returnsTheWork: true, haltsForYou: true });
+  });
+});
+
+describe('the draft\'s board documents, left dialogs and waiting update', () => {
+  const draft = pipelineDraftFixture({
+    boardDocumentChanges: [
+      { document: { kind: 'instructions-copy', agentStep: 'builder' }, change: { kind: 'write', markdown: '# Builder\n' }, mainBlobWhenStarted: null },
+      { document: { kind: 'hook-instructions', hookId: 'hook-2' }, change: { kind: 'remove' }, mainBlobWhenStarted: 'b'.repeat(40) },
+    ],
+    leftDialogs:   [{ dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-3' }, unsavedEdit: { name: 'Example check' } }],
+    updateRequest: {
+      through: 'api', state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'], gitFailure: null
+    },
+  });
+
+  test('carries each changed document by its kind with the change, never its text', () => {
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft }, () => true)).toMatchObject({
+      draft: {
+        boardDocumentChanges: [
+          { document: { kind: 'instructions-copy', agentStep: 'builder' }, change: 'write' },
+          { document: { kind: 'hook-instructions', hookId: 'hook-2' }, change: 'remove' },
+        ],
+        leftDialogs:   [{ dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-3' }, unsavedEdit: { name: 'Example check' } }],
+        updateRequest: {
+          through: 'api', state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'], gitFailure: null
+        },
+      },
+    });
+  });
+
+  test('carries no update request while none waits', () => {
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: DRAFT }, () => true)).toMatchObject({ draft: { updateRequest: null } });
+  });
+
+  test('an update that waits for its board documents\' commit answers the draft, and a dialog left answers the draft too', () => {
+    expect(PipelineRecordMappingUtil.commandResultOf({ kind: 'pipeline-update', draft }, () => true))
+      .toMatchObject({ kind: 'pipeline-update', draft: { updateRequest: { state: 'held' } } });
+    expect(PipelineRecordMappingUtil.commandResultOf({ kind: 'pipeline-dialog-leave', draft }, () => true))
+      .toMatchObject({ kind: 'pipeline-dialog-leave', draft: { leftDialogs: [{}] } });
   });
 });
 

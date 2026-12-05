@@ -88,4 +88,6 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'pipeline-update',
   'pipeline-discard',
   'pipeline-rollback',
+  'pipeline-dialog-leave',
+  'pipeline-dialog-drop',
 ]);

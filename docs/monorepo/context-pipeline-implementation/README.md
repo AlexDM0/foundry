@@ -663,7 +663,20 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   totals and the prepare steps' line. Readings in [`run-readings.md`](run-readings.md), "6.I"; the wiring and the paint in
   `lines/6-I-to-6-J.md`. Open: nothing draws them until 6.J wires and paints them (PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33, PV4,
   PE9, PE13 in both themes at S6-J); a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
-- 6.K Contract and Gaia's server, instructions and board documents: open; depends on 6.L and 6.M.
+- 6.K Contract and Gaia's server, instructions and board documents: built on `claude/forge-context-pipeline-eb2941-6-K`, cut
+  after 6.L and 6.M. Forge 7.5 serves `GET /api/v1/pipeline/board-documents` (the constitution, each of the six steps' default,
+  copy, origin and whether the default changed since, each agent hook's own instructions, who applied each, and the Board artifacts
+  of the applied version and of the draft with who uses the constitution and each agent's source, path, version and delivered
+  names), a board document's versions on the main line and one version's text (`BoardDocumentsReading.ts`,
+  `BoardDocumentsMappingUtil.ts`, three registry entries); the draft's `boardDocumentChanges`, `leftDialogs` and `updateRequest`
+  and a version's `boardDocumentsCommit`; the edits `write-board-document`, `copy-instructions`, `return-instructions-to-default`
+  and `add-hook`'s `reservedHookId` through `pipeline-edit`, and `pipeline-dialog-leave` and `pipeline-dialog-drop` as board
+  commands; an Update waiting for its board documents' commit answers the draft. Gaia 4.18 relays them (three routes under
+  `gaiaBoardArtifacts`, `BoardArtifactsClient.ts`); contracts 7.5.0; Gaia's forge recordings retaken at 7.5, with the new
+  `hephaestus-fetch-board-documents`. Readings in [`run-readings.md`](run-readings.md), "6.K"; lines in `lines/6-K-to-6-J.md`
+  and `lines/6-K-unowned.md`. Open: the author and time of a board document's commit no version made (the git recording, 6.C);
+  a board document's change names no edit kind and no row (`lines/6-D-to-6-K.md` item 6, unowned); nothing starts the pipeline
+  agent beside a board document (`lines/6-K-unowned.md` item 6).
 - 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
 - 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
 - 6.J Gaia, board documents, the editors and the Board artifacts panel: open; depends on 6.F, 6.I and 6.K.

@@ -1,7 +1,7 @@
 /**
  * Over every string a real forge was recorded answering, none but a refusal's, kept unchanged, reaches the page naming a command, a monitor
- * snapshot's through the fleet document. The board's answers and a ticket's documents are left out: the board shows a forge's sentence as
- * the forge serves it, and a document's Markdown is its author's text, no forge sentence.
+ * snapshot's through the fleet document. The board's answers, a ticket's documents and a board document's text are left out: the board
+ * shows a forge's sentence as the forge serves it, and a document's Markdown is its author's text, no forge sentence.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -27,6 +27,9 @@ import { servingFleetForgeOf }                    from './testing/fleet-snapshot
 const FORGE_PROGRAM_RECORDINGS = ['forge-program', 'forge-program-done', 'forge-program-refused'] as const;
 
 const EVENT_DATA_PREFIX = 'data: ';
+
+/** Where a board document's text sits in an answer, which its author wrote, not the forge. */
+const MARKDOWN_PLACE = '.markdown';
 
 const EXAMPLE_READ_STAMP = '2026-11-13T07:00:00.000Z';
 
@@ -152,7 +155,7 @@ function recordedForgeDocuments(): FleetDocumentForge[] {
 describe('the sentences recorded from a real forge', () => {
   test('name a command only in a refusal\'s text, and do for the codes taken from the recordings', () => {
     const commandNaming = recordedDocuments().flatMap((document) => stringsIn(document, '', {}))
-      .filter((found) => ForgeSentenceUtil.sentenceNamesACommand(found.text));
+      .filter((found) => !found.place.endsWith(MARKDOWN_PLACE) && ForgeSentenceUtil.sentenceNamesACommand(found.text));
     expect(commandNaming.filter((found) => !found.place.endsWith('.text') || !isRefusalHolder(found.holder)).map((found) => found.place)).toEqual([]);
     const codes = new Set(commandNaming.map((found) => String(found.holder['refusal'])));
     expect([...codes].sort()).toEqual(REFUSALS_RECORDED_NAMING_A_COMMAND);

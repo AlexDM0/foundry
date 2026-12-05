@@ -5,6 +5,11 @@
  */
 import type {
   AgentHookFieldsDocument,
+  BoardDocumentChangeDocument,
+  BoardDocumentDocument,
+  LeftDialogDocument,
+  LeftDialogOriginDocument,
+  PipelineUpdateRequestDocument,
   AgentStepDocument,
   ApprovalEntryDocument,
   ApprovalListsDocument,
@@ -57,6 +62,8 @@ import {
   type ApprovalEntry,
   type ApprovalLists,
   type ApprovalStep,
+  type BoardDocument,
+  type BoardDocumentChange,
   type BuilderStep,
   type ContextEntry,
   type DeliversEntry,
@@ -69,9 +76,12 @@ import {
   type HookPointLists,
   KEPT_BY_FORGE_FILES,
   type KeptByForgeFile,
+  type LeftDialog,
+  type LeftDialogOrigin,
   type NetworkReach,
   type PipelineDefinition,
   type PipelineDraftRecord,
+  type PipelineUpdateRequest,
   type PipelineVersionRecord,
   type PlanAgentStep,
   type PrepareStep,
@@ -311,12 +321,13 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
 
 function versionSummaryOf(version: Readonly<PipelineVersionRecord>): PipelineVersionSummaryDocument {
   return {
-    versionNumber:  version.versionNumber,
-    appliedAt:      version.appliedAt,
-    appliedBy:      version.appliedBy,
-    application:    version.application,
-    appliedThrough: version.appliedThrough,
-    rolledBackTo:   version.rolledBackTo ?? null,
+    versionNumber:        version.versionNumber,
+    appliedAt:            version.appliedAt,
+    appliedBy:            version.appliedBy,
+    application:          version.application,
+    appliedThrough:       version.appliedThrough,
+    rolledBackTo:         version.rolledBackTo ?? null,
+    boardDocumentsCommit: version.boardDocumentsCommit,
   };
 }
 
@@ -384,8 +395,50 @@ function draftSummaryOf(draft: Readonly<PipelineDraftRecord>, differs: boolean):
   };
 }
 
+function boardDocumentOf(document: Readonly<BoardDocument>): BoardDocumentDocument {
+  switch (document.kind) {
+    case 'constitution':      return { kind: 'constitution' };
+    case 'instructions-copy': return { kind: 'instructions-copy', agentStep: document.agentStep };
+    case 'hook-instructions': return { kind: 'hook-instructions', hookId: document.hookId };
+  }
+}
+
+function boardDocumentChangeOf(change: Readonly<BoardDocumentChange>): BoardDocumentChangeDocument {
+  return { document: boardDocumentOf(change.document), change: change.change.kind };
+}
+
+function leftDialogOriginOf(origin: Readonly<LeftDialogOrigin>): LeftDialogOriginDocument {
+  switch (origin.kind) {
+    case 'row':                return { kind: 'row', row: rowOf(origin.row) };
+    case 'add-a-hook':         return { kind: 'add-a-hook', hookPoint: origin.hookPoint, reservedHookId: origin.reservedHookId };
+    case 'new-gate':           return { kind: 'new-gate', placeInGateStep: origin.placeInGateStep };
+    case 'add-a-prepare-step': return { kind: 'add-a-prepare-step' };
+  }
+}
+
+function leftDialogOf(leftDialog: Readonly<LeftDialog>): LeftDialogDocument {
+  return { dialog: leftDialogOriginOf(leftDialog.dialog), unsavedEdit: { ...leftDialog.unsavedEdit } };
+}
+
+function updateRequestOf(request: Readonly<PipelineUpdateRequest>): PipelineUpdateRequestDocument {
+  return {
+    through:       request.through,
+    state:         request.state,
+    reason:        request.reason,
+    blockingFiles: [...request.blockingFiles],
+    gitFailure:    request.gitFailure,
+  };
+}
+
 function draftOf(draft: Readonly<PipelineDraftRecord>, differs: boolean): PipelineDraftDocument {
-  return { ...draftSummaryOf(draft, differs), definition: definitionOf(draft.definition), changes: draft.changes.map(changeOf) };
+  return {
+    ...draftSummaryOf(draft, differs),
+    definition:           definitionOf(draft.definition),
+    changes:              draft.changes.map(changeOf),
+    boardDocumentChanges: draft.boardDocumentChanges.map(boardDocumentChangeOf),
+    leftDialogs:          draft.leftDialogs.map(leftDialogOf),
+    updateRequest:        draft.updateRequest === undefined ? null : updateRequestOf(draft.updateRequest),
+  };
 }
 
 function draftReadingOf(reading: PipelineDraftReading, draftDiffersOf: DraftDiffersOf): PipelineDraftReadingDocument {
@@ -499,22 +552,26 @@ function boardPipelineRecordOf(record: PipelineRecordFacts, gateStatistics: Read
   };
 }
 
-/** What a draft command left: the draft as the Board judges it now, or the version it applied. */
+/**
+ * What a draft command left: the draft as the Board judges it now, or the version it applied; an update whose board documents wait for their
+ * commit leaves the draft.
+ */
 export type PipelineRecordCommandOutcome =
-  | { kind: 'pipeline-edit' | 'pipeline-edit-check' | 'pipeline-discard'; draft: Readonly<PipelineDraftRecord> | null }
+  | {
+    kind:  'pipeline-edit' | 'pipeline-edit-check' | 'pipeline-discard' | 'pipeline-dialog-leave' | 'pipeline-dialog-drop';
+    draft: Readonly<PipelineDraftRecord> | null;
+  }
+  | { kind: 'pipeline-update'; draft: Readonly<PipelineDraftRecord> }
   | { kind: 'pipeline-update' | 'pipeline-rollback'; version: Readonly<PipelineVersionRecord> };
 
 function commandResultOf(outcome: PipelineRecordCommandOutcome, draftDiffersOf: DraftDiffersOf): PipelineRecordCommandResultDocument {
-  switch (outcome.kind) {
-    case 'pipeline-update':
-    case 'pipeline-rollback':
-      return { kind: outcome.kind, version: versionOf(outcome.version) };
-    default:
-      return { kind: outcome.kind, draft: outcome.draft === null ? null : draftOf(outcome.draft, draftDiffersOf(outcome.draft)) };
-  }
+  if ('version' in outcome) return { kind: outcome.kind, version: versionOf(outcome.version) };
+  if (outcome.kind === 'pipeline-update') return { kind: outcome.kind, draft: draftOf(outcome.draft, draftDiffersOf(outcome.draft)) };
+  return { kind: outcome.kind, draft: outcome.draft === null ? null : draftOf(outcome.draft, draftDiffersOf(outcome.draft)) };
 }
 
 export const PipelineRecordMappingUtil = Object.freeze({
+  boardDocumentOf,
   boardPipelineRecordOf,
   commandResultOf,
   definitionOf,
@@ -522,6 +579,7 @@ export const PipelineRecordMappingUtil = Object.freeze({
   draftReadingOf,
   hookOf,
   hookRulesOf,
+  rowOf,
   versionOf,
   versionReadingOf,
   versionsOf,

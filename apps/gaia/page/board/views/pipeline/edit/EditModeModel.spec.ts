@@ -10,12 +10,23 @@ import { EditModeModel }                                                       f
 
 function draftAt(revision: number, changeCount: number): BoardPipelineDraftDocument {
   return {
-    purpose: 'edit', baseVersionNumber: 3, revision, changeCount, differs: changeCount > 0, definition: exampleRecordDefinition(), changes: [],
+    purpose:           'edit',
+    baseVersionNumber: 3,
+    revision,
+    changeCount,
+    differs:           changeCount > 0,
+    definition:        exampleRecordDefinition(),
+    changes:           [],
+    artifactChanges:   [],
+    leftDialogs:       [],
+    updateRequest:     null,
   };
 }
 
 function standingAt(revision: number, changeCount: number): BoardPipelineDraftStandingDocument {
-  const { definition, changes, ...summary } = draftAt(revision, changeCount);
+  const {
+    definition, changes, artifactChanges, leftDialogs, updateRequest, ...summary
+  } = draftAt(revision, changeCount);
   return { readingVerdict: 'readable', draft: summary };
 }
 

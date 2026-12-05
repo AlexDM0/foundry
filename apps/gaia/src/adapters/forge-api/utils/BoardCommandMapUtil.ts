@@ -294,6 +294,8 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
   'pipeline-update':           (command) => ({ kind: command.kind }),
   'pipeline-discard':          (command) => ({ kind: command.kind }),
   'pipeline-rollback':         (command) => ({ kind: command.kind, versionNumber: command.versionNumber, ...command.discardsDraft ? { discardsDraft: true } : {} }),
+  'pipeline-dialog-leave':     (command) => ({ kind: command.kind, move: PipelineRecordMapUtil.leftDialogLeaveOut(command) }),
+  'pipeline-dialog-drop':      (command) => ({ kind: command.kind, move: { kind: 'drop', dialog: PipelineRecordMapUtil.leftDialogOriginOut(command.dialog) } }),
   'hephaestus-pause':          (command) => ({ kind: command.kind }),
   'hephaestus-unpause':        (command) => ({ kind: command.kind }),
   'hephaestus-stop':           (command) => ({ kind: command.kind, now: command.now }),

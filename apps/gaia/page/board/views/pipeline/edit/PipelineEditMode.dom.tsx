@@ -62,6 +62,9 @@ function draftAfterOneChange(definition: BoardPipelineRecordDefinitionDocument):
     changes:           [{
       changeNumber: 1, by: 'user', through: 'api', editKinds: ['set-step-switch'], rows: [], at: '2026-11-12T09:31:00+00:00',
     }],
+    artifactChanges: [],
+    leftDialogs:     [],
+    updateRequest:   null,
   };
 }
 

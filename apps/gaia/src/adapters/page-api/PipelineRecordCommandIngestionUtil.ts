@@ -5,6 +5,7 @@
  */
 import type {
   BoardAgentHookFieldsDocument,
+  BoardArtifactReferenceDocument,
   BoardApprovalEntryDocument,
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
@@ -12,10 +13,12 @@ import type {
   BoardGateFailureActionDocument,
   BoardGateFieldsDocument,
   BoardHookFieldsDocument,
+  BoardLeftDialogOriginDocument,
   BoardNetworkReachDocument,
   BoardPipelineDraftEditDocument,
   BoardPipelineRecordCommandDocument,
   BoardPrepareStepFieldsDocument,
+  BoardRowReferenceDocument,
   BoardScriptHookFieldsDocument,
   BoardSignOffHookEntryDocument,
   BoardSignOffHookFieldsDocument,
@@ -27,15 +30,18 @@ import { BOARD_AGENT_EFFORTS, type BoardAgentModel } from '../../../page/@types/
 import type { DocumentShape, FieldRule, ShapeOf }    from '../../lib/json-value/DocumentShapeUtil.ts';
 import type {
   BoardApprovalEntry,
+  BoardArtifactReference,
   BoardContextEntry,
   BoardDeliversEntry,
   BoardGateFailureAction,
   BoardGateFields,
   BoardHookFields,
+  BoardLeftDialogOrigin,
   BoardNetworkReach,
   BoardPipelineDraftEdit,
   BoardPipelineRecordCommand,
   BoardPrepareStepFields,
+  BoardRowReference,
   BoardSignOffHookEntry,
   BoardSignOffHookFields,
   BoardStepContextEntry,
@@ -76,6 +82,17 @@ const SCRIPT_HOOK_CODE_ACCESSES = { none: true, snapshot: true } as const satisf
 const SHOW_ME_CHOICES = { 'what-changed-since-signed-off': true, 'the-whole-artifact': true } as const satisfies Record<Page.BoardShowMeDocument, true>;
 const KEPT_BY_FORGE_FILES = { 'meta.json': true, 'code-approval-notes': true } as const satisfies Record<Page.BoardKeptByForgeFileDocument, true>;
 const PLAN_WAYS = { 'the-planner-works-alone': true, 'in-a-conversation-with-you': true } as const satisfies Record<Page.BoardHowThePlanIsMadeDocument, true>;
+
+const OTHER_STEP_KEYS = {
+  'approve-the-spec':                   true,
+  'approve-the-plan-and-test-criteria': true,
+  'approve-the-ticket':                 true,
+  'build-gates':                        true,
+  'review-gates':                       true,
+  'approve-the-code':                   true,
+  'airlock-merge':                      true,
+} as const satisfies Record<Exclude<Page.BoardStepKeyDocument, Page.BoardAgentStepKeyDocument>, true>;
+const PHASES_WITH_A_SWITCH = { ticket: true, review: true, merge: true } as const satisfies Record<Page.BoardPhaseWithASwitchDocument, true>;
 
 const GATE_ID = /^gate-[0-9]+$/;
 const PREPARE_STEP_ID = /^prepare-[0-9]+$/;
@@ -269,21 +286,76 @@ const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
   { kind: { oneOf: ['remove-prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'remove-prepare-step'>>,
   { kind: { oneOf: ['order-prepare-steps'] }, prepareStepIds: 'text-list' } as const satisfies ShapeOf<EditDocumentOf<'order-prepare-steps'>>,
   { kind: { oneOf: ['set-ticket-artifact-storage'] }, adapterId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'set-ticket-artifact-storage'>>,
-  { kind: { oneOf: ['add-hook'] }, hookPoint: oneOfRecord(HOOK_POINT_NAMES), hook: HOOK_FIELDS_RULE } as const satisfies ShapeOf<EditDocumentOf<'add-hook'>>,
+  {
+    kind: { oneOf: ['add-hook'] }, hookPoint: oneOfRecord(HOOK_POINT_NAMES), hook: HOOK_FIELDS_RULE, reservedHookId: { optional: 'text' }
+  } as const satisfies ShapeOf<EditDocumentOf<'add-hook'>>,
   { kind: { oneOf: ['save-hook'] }, hookId: 'text', hook: HOOK_FIELDS_RULE } as const satisfies ShapeOf<EditDocumentOf<'save-hook'>>,
   { kind: { oneOf: ['move-hook'] }, hookId: 'text', toHookPoint: oneOfRecord(HOOK_POINT_NAMES) } as const satisfies ShapeOf<EditDocumentOf<'move-hook'>>,
   { kind: { oneOf: ['remove-hook'] }, hookId: 'text' } as const satisfies ShapeOf<EditDocumentOf<'remove-hook'>>,
 ];
 
-const EDITS_RULE: FieldRule = { eachOf: { anyShapeOf: DRAFT_EDIT_SHAPES } };
+type ArtifactOf<Kind extends BoardArtifactReferenceDocument['kind']> = Extract<BoardArtifactReferenceDocument, { kind: Kind }>;
+
+const ARTIFACT_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ArtifactOf<'constitution'>>,
+    { kind: { oneOf: ['instructions-copy'] }, agentStep: oneOfRecord(AGENT_STEP_KEYS) } as const satisfies ShapeOf<ArtifactOf<'instructions-copy'>>,
+    { kind: { oneOf: ['hook-instructions'] }, hookId: 'text' } as const satisfies ShapeOf<ArtifactOf<'hook-instructions'>>,
+  ],
+};
+
+const BOARD_ARTIFACT_EDIT_SHAPES: readonly DocumentShape[] = [
+  { kind: { oneOf: ['write-board-document'] }, document: ARTIFACT_RULE, markdown: 'text' } as const satisfies ShapeOf<EditDocumentOf<'write-board-document'>>,
+  { kind: { oneOf: ['copy-instructions'] }, agentStep: oneOfRecord(AGENT_STEP_KEYS) } as const satisfies ShapeOf<EditDocumentOf<'copy-instructions'>>,
+  { kind: { oneOf: ['return-instructions-to-default'] }, agentStep: oneOfRecord(AGENT_STEP_KEYS) } as const satisfies ShapeOf<EditDocumentOf<'return-instructions-to-default'>>,
+];
+
+const EDITS_RULE: FieldRule = { eachOf: { anyShapeOf: [...DRAFT_EDIT_SHAPES, ...BOARD_ARTIFACT_EDIT_SHAPES] } };
+
+type RowOf<Kind extends BoardRowReferenceDocument['kind']> = Extract<BoardRowReferenceDocument, { kind: Kind }>;
+
+const ROW_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['step'] }, stepKey: oneOfRecord({ ...AGENT_STEP_KEYS, ...OTHER_STEP_KEYS }) } as const satisfies ShapeOf<RowOf<'step'>>,
+    { kind: { oneOf: ['hook'] }, hookId: 'text' } as const satisfies ShapeOf<RowOf<'hook'>>,
+    { kind: { oneOf: ['gate'] }, gateId: 'text' } as const satisfies ShapeOf<RowOf<'gate'>>,
+    { kind: { oneOf: ['prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<RowOf<'prepare-step'>>,
+    { kind: { oneOf: ['phase'] }, phase: oneOfRecord(PHASES_WITH_A_SWITCH) } as const satisfies ShapeOf<RowOf<'phase'>>,
+  ],
+};
+
+type LeftDialogOf<Kind extends BoardLeftDialogOriginDocument['kind']> = Extract<BoardLeftDialogOriginDocument, { kind: Kind }>;
+
+const ROW_DIALOG_SHAPES: readonly DocumentShape[] = [
+  { kind: { oneOf: ['row'] }, row: ROW_RULE } as const satisfies ShapeOf<LeftDialogOf<'row'>>,
+  { kind: { oneOf: ['new-gate'] }, placeInGateStep: { nullable: oneOfRecord(GATE_STEP_KEYS) } } as const satisfies ShapeOf<LeftDialogOf<'new-gate'>>,
+  { kind: { oneOf: ['add-a-prepare-step'] } } as const satisfies ShapeOf<LeftDialogOf<'add-a-prepare-step'>>,
+];
+
+const LEFT_DIALOG_RULE: FieldRule = {
+  anyShapeOf: [
+    ...ROW_DIALOG_SHAPES,
+    { kind: { oneOf: ['add-a-hook'] }, hookPoint: oneOfRecord(HOOK_POINT_NAMES), reservedHookId: 'text' } as const satisfies ShapeOf<LeftDialogOf<'add-a-hook'>>,
+  ],
+};
+
+/** "Add a hook" left the first time, before the forge reserved its id. */
+const LEAVING_DIALOG_RULE: FieldRule = {
+  anyShapeOf: [
+    ...ROW_DIALOG_SHAPES,
+    { kind: { oneOf: ['add-a-hook'] }, hookPoint: oneOfRecord(HOOK_POINT_NAMES), reservedHookId: { nullable: 'text' } },
+  ],
+};
 
 /** Each kind's shape, without its version and kind, which the board command's own check reads. */
 const COMMAND_SHAPES = {
-  'pipeline-edit':       { ...PASSED_OVER_HEAD, revision: 'whole-number', edits: EDITS_RULE },
-  'pipeline-edit-check': { ...PASSED_OVER_HEAD, revision: 'whole-number', edits: EDITS_RULE },
-  'pipeline-update':     { ...PASSED_OVER_HEAD },
-  'pipeline-discard':    { ...PASSED_OVER_HEAD },
-  'pipeline-rollback':   { ...PASSED_OVER_HEAD, versionNumber: 'whole-number', discardsDraft: 'boolean' },
+  'pipeline-edit':         { ...PASSED_OVER_HEAD, revision: 'whole-number', edits: EDITS_RULE },
+  'pipeline-edit-check':   { ...PASSED_OVER_HEAD, revision: 'whole-number', edits: EDITS_RULE },
+  'pipeline-update':       { ...PASSED_OVER_HEAD },
+  'pipeline-discard':      { ...PASSED_OVER_HEAD },
+  'pipeline-rollback':     { ...PASSED_OVER_HEAD, versionNumber: 'whole-number', discardsDraft: 'boolean' },
+  'pipeline-dialog-leave': { ...PASSED_OVER_HEAD, dialog: LEAVING_DIALOG_RULE, unsavedEdit: { recordOf: 'json' } },
+  'pipeline-dialog-drop':  { ...PASSED_OVER_HEAD, dialog: LEFT_DIALOG_RULE },
 } as const satisfies { readonly [Kind in BoardPipelineRecordCommandDocument['kind']]: ShapeOf<CommandDocumentOf<Kind> & { readonly boardCommandVersion: unknown }> };
 
 /** Every gate and prepare step id an edit names, each checked against the form the forge issues it in. */
@@ -303,8 +375,55 @@ function identifiersAreIssued(edit: BoardPipelineDraftEditDocument): boolean {
     case 'move-hook':
     case 'remove-hook':
       return HOOK_ID.test(edit.hookId);
+    case 'add-hook':
+      return edit.reservedHookId === undefined || HOOK_ID.test(edit.reservedHookId);
+    case 'write-board-document':
+      return edit.document.kind !== 'hook-instructions' || HOOK_ID.test(edit.document.hookId);
     default:
       return true;
+  }
+}
+
+function rowIsIssued(row: BoardRowReferenceDocument): boolean {
+  switch (row.kind) {
+    case 'hook':         return HOOK_ID.test(row.hookId);
+    case 'gate':         return GATE_ID.test(row.gateId);
+    case 'prepare-step': return PREPARE_STEP_ID.test(row.prepareStepId);
+    default:             return true;
+  }
+}
+
+/** A left dialog names a row, a reserved hook, of the form the forge issues. */
+function dialogIsIssued(dialog: BoardLeftDialogOriginDocument | { readonly kind: 'add-a-hook'; readonly reservedHookId: string | null }): boolean {
+  if (dialog.kind === 'row') return rowIsIssued(dialog.row);
+  if (dialog.kind === 'add-a-hook') return dialog.reservedHookId === null || HOOK_ID.test(dialog.reservedHookId);
+  return true;
+}
+
+function artifactIn(artifact: BoardArtifactReferenceDocument): BoardArtifactReference {
+  switch (artifact.kind) {
+    case 'constitution':      return { kind: 'constitution' };
+    case 'instructions-copy': return { kind: 'instructions-copy', agentStep: artifact.agentStep };
+    case 'hook-instructions': return { kind: 'hook-instructions', hookId: artifact.hookId };
+  }
+}
+
+function rowIn(row: BoardRowReferenceDocument): BoardRowReference {
+  switch (row.kind) {
+    case 'step':         return { kind: 'step', stepKey: row.stepKey };
+    case 'hook':         return { kind: 'hook', hookId: row.hookId };
+    case 'gate':         return { kind: 'gate', gateId: row.gateId };
+    case 'prepare-step': return { kind: 'prepare-step', prepareStepId: row.prepareStepId };
+    case 'phase':        return { kind: 'phase', phase: row.phase };
+  }
+}
+
+function leftDialogIn(dialog: BoardLeftDialogOriginDocument): BoardLeftDialogOrigin {
+  switch (dialog.kind) {
+    case 'row':                return { kind: 'row', row: rowIn(dialog.row) };
+    case 'add-a-hook':         return { kind: 'add-a-hook', hookPoint: dialog.hookPoint, reservedHookId: dialog.reservedHookId };
+    case 'new-gate':           return { kind: 'new-gate', placeInGateStep: dialog.placeInGateStep };
+    case 'add-a-prepare-step': return { kind: 'add-a-prepare-step' };
   }
 }
 
@@ -468,13 +587,20 @@ function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEd
     case 'set-ticket-artifact-storage':
       return { kind: edit.kind, adapterId: edit.adapterId };
     case 'add-hook':
-      return { kind: edit.kind, hookPoint: edit.hookPoint, hook: hookFieldsIn(edit.hook) };
+      return {
+        kind: edit.kind, hookPoint: edit.hookPoint, hook: hookFieldsIn(edit.hook), ...edit.reservedHookId === undefined ? {} : { reservedHookId: edit.reservedHookId }
+      };
     case 'save-hook':
       return { kind: edit.kind, hookId: edit.hookId, hook: hookFieldsIn(edit.hook) };
     case 'move-hook':
       return { kind: edit.kind, hookId: edit.hookId, toHookPoint: edit.toHookPoint };
     case 'remove-hook':
       return { kind: edit.kind, hookId: edit.hookId };
+    case 'write-board-document':
+      return { kind: edit.kind, document: artifactIn(edit.document), markdown: edit.markdown };
+    case 'copy-instructions':
+    case 'return-instructions-to-default':
+      return { kind: edit.kind, agentStep: edit.agentStep };
   }
 }
 
@@ -489,6 +615,16 @@ function commandIn(document: BoardPipelineRecordCommandDocument): BoardPipelineR
       return { kind: document.kind };
     case 'pipeline-rollback':
       return { kind: document.kind, versionNumber: document.versionNumber, discardsDraft: document.discardsDraft };
+    case 'pipeline-dialog-leave': {
+      const { dialog } = document;
+      if (!dialogIsIssued(dialog)) return null;
+      const dialogIn = dialog.kind === 'add-a-hook' && dialog.reservedHookId === null
+        ? { kind: 'add-a-hook' as const, hookPoint: dialog.hookPoint, reservedHookId: null }
+        : leftDialogIn(dialog as BoardLeftDialogOriginDocument);
+      return { kind: document.kind, dialog: dialogIn, unsavedEdit: document.unsavedEdit };
+    }
+    case 'pipeline-dialog-drop':
+      return dialogIsIssued(document.dialog) ? { kind: document.kind, dialog: leftDialogIn(document.dialog) } : null;
   }
 }
 

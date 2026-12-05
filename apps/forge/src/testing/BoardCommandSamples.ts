@@ -204,6 +204,9 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
   },
   { kind: 'move-hook', hookId: 'hook-2', toHookPoint: 'after-the-merge' },
   { kind: 'remove-hook', hookId: 'hook-1' },
+  { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'hook-1' }, markdown: '# Example check\n\n## What you deliver\n' },
+  { kind: 'copy-instructions', agentStep: 'builder' },
+  { kind: 'return-instructions-to-default', agentStep: 'plan' },
 ];
 
 export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
@@ -270,12 +273,17 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'pipeline-setup-step':       {
     kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'
   },
-  'pipeline-update-start':     { kind: 'pipeline-update-start' },
-  'pipeline-edit':             { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
-  'pipeline-edit-check':       { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
-  'pipeline-update':           { kind: 'pipeline-update' },
-  'pipeline-discard':          { kind: 'pipeline-discard' },
-  'pipeline-rollback':         { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true },
+  'pipeline-update-start': { kind: 'pipeline-update-start' },
+  'pipeline-edit':         { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
+  'pipeline-edit-check':   { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
+  'pipeline-update':       { kind: 'pipeline-update' },
+  'pipeline-discard':      { kind: 'pipeline-discard' },
+  'pipeline-rollback':     { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true },
+  'pipeline-dialog-leave': {
+    kind: 'pipeline-dialog-leave',
+    move: { kind: 'leave', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build' }, unsavedEdit: { kind: 'add-hook', hookPoint: 'after-the-build' } },
+  },
+  'pipeline-dialog-drop':      { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'row', row: { kind: 'step', stepKey: 'builder' } } } },
   'ticket-approval-move-past': { kind: 'ticket-approval-move-past', ticketReference: '7', reason: 'The example change was reviewed outside forge.' },
   'ticket-deliver-by-hand':    {
     kind: 'ticket-deliver-by-hand', ticketReference: '7', branch: 'ticket-007', commit: 'abc1234'

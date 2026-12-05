@@ -62,7 +62,7 @@ describe('More for this pipeline', () => {
       readingVerdict:       'readable',
       appliedVersionNumber: 1,
       versions:             [{
-        versionNumber: 1, appliedAt: '2026-11-03T14:05:00+00:00', application: 'apply-pipeline', appliedThrough: 'api', rolledBackTo: null,
+        versionNumber: 1, appliedAt: '2026-11-03T14:05:00+00:00', application: 'apply-pipeline', appliedThrough: 'api', rolledBackTo: null, boardDocumentsCommit: null,
       }],
     });
     await renderViewMode(pipelineBoardStateOf('view-mode'), null, onlyOne);
