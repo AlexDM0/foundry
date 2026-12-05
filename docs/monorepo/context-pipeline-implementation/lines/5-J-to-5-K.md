@@ -26,3 +26,13 @@ Gaia's paths are from `apps/gaia/`. Gaia 4.13 relays forge 7.0.
    page's effect types and `outOfDate` go with 5.K's editor.
 4. **The page's session types sit beside the old ones.** `BoardArtifactSessionDocument` imports the message and proposal
    types from `TicketDocumentsDocument.ts`; when the old view goes, move them to the artifacts' file.
+5. **No event for a session of another file.** The `documents` event's fingerprint
+   (`TicketDocumentsAssembly.fingerprintsOf`) covers only a ticket's opened spec and plan, so a comment, a proposal or a
+   Compact on any other markdown file of a ticket, and any session move on a ticket whose documents are not opened, sends no
+   `documents` event. An editor that shows any artifact reads the ticket's artifacts again on the `board` event too, or waits
+   for the fingerprint to cover every session record (`lines/5-J-unowned.md` item 6).
+6. **Read a file's text at the listed version.** Gaia's interim documents route reads each document's current text with
+   no `version`, so a version stored between the listing and the read shows a text newer than the `head` the save names as
+   its base. The editor reads a file at its listed `currentVersion.version`. The interim route also takes the first named
+   file its step lists, in delivery order, where forge takes the step's first Delivers entry and none for a pattern
+   (`EditedDocumentUtil.documentFileNameOf`); the editor finds the spec and plan as forge does.

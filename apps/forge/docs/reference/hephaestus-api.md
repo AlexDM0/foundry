@@ -850,7 +850,7 @@ id check are the same. An answer carries no endpoint version. A version or an en
 
 Forge 4.0 serves the summary, the monitor, its stream, the board and the board's event stream, whose `board` event
 carries the board's state, at their next version and the older one no more: `/api/v2/summary`, `/api/v4/monitor`,
-`/api/v3/board` and `/api/v3/events` are 404. Forge 5.0 serves the board at v5, and `/api/v4/board` is 404; forge 6.0 at v6, and `/api/v5/board` is 404. Forge 7.0 serves a ticket's documents at no version. The unversioned paths are no compatibility path: they are the routes
+`/api/v3/board` and `/api/v3/events` are 404. Forge 5.0 serves the board at v5, and `/api/v4/board` is 404; forge 6.0 at v6, and `/api/v5/board` is 404. From forge 7.0 a ticket's documents have no route at any version: `/api/v1/tickets/<ticket>/documents` is 404. The unversioned paths are no compatibility path: they are the routes
 themselves, which a versioned path is turned into, and forge's own command line reaches its Hephaestus through them
 (`cli/HephaestusRemote.ts`, and the nudge after a write). `GET /api/state` is the command line's own reading and
 has no versioned path.

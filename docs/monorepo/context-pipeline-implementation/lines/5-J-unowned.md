@@ -24,3 +24,14 @@ Paths are from `apps/forge/` but where they start at `apps/gaia/`.
    recording and `src/lib/git/RecordedGitAnswers.integration.spec.ts`: the constitution's count of the old documents endpoint
    was their one caller, and it went with the endpoint. Remove them when the git recording is next retaken. Proposed owner:
    5.I, the git recording's last owner in stage 5.
+6. **The `documents` event misses the sessions of other files.** `cli/hephaestus/HephaestusForeground.ts` passes only
+   `everyEditedDocuments()` to `TicketDocumentsAssembly.fingerprintsOf`, so a session move on a markdown file that is no
+   spec or plan, or on a ticket whose documents are not opened, changes no fingerprint, though the artifacts endpoint now
+   serves those sessions. Proposed: pass `board.artifactSessionRecords()` and fingerprint each ticket's record with its
+   files, and the ticket's hook point beside its status, since a file's step standing follows it. Proposed owner: 5.C (or
+   5.I after it) for `HephaestusForeground.ts`, with 5.L for `TicketDocumentsAssembly.ts` on the contract's chain.
+7. **Which files take an edit session is said twice.** `MARKDOWN_FILE_PATTERN` is both in
+   `src/domain/tracker-model/ArtifactSessions.ts` (which refuses `artifact-not-markdown`) and in
+   `src/services/hephaestus/TicketArtifactsAssembly.ts` (which serves a `session`). Proposed: export one predicate from the
+   domain and read it in both (conventions section 14, one reference per fact). Proposed owner: the next owner of
+   `ArtifactSessions.ts` (5.B), then 5.L takes the assembly's side.
