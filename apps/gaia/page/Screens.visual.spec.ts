@@ -684,6 +684,20 @@ const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
     'when an agent\'s change at the merge is over',
     'For the artifacts only',
   ],
+  PD4:  ['Edit step', 'Ticket phase, on the Spec, then plan route', 'How the plan is made', 'In a conversation with you', 'Delivered by Spec', 'Added by default', 'Delivers'],
+  PD5:  ['Add context', 'Delivered before this step', 'constitution.md', 'Delivered after this step', 'test-criteria.md'],
+  PD6:  ['spec.md is already delivered by Spec.', 'Change the refused file name to save'],
+  PD7:  ['Edit step', 'Build phase', 'Delivered by Plan', 'Add an artifact', 'Bound'],
+  PD17: ['Edit step', 'Ticket phase, on the Spec, then plan route', 'constitution.md', 'Added by default'],
+  PD18: ['Edit step', 'Ticket phase, on the Single ticket route', 'constitution.md', 'Opus · high'],
+  PD19: ['Edit step', 'Review phase', 'A snapshot of the code', 'Delivered by Plan'],
+  PD20: ['Edit step', 'Review phase', 'Runs when', 'a fix is over', 'A snapshot of the code'],
+  PD30: ['Over 200 turns the context may be full, and every turn spends many tokens.'],
+  PE12: [
+    'Merges main into the ticket\'s tree before the gates. A conflict goes to the builder.',
+    'The builder\'s own session, resumed. Set on Builder.',
+    'Returns the work, at most 2 times',
+  ],
 };
 
 describe('the pipeline view screens', () => {
@@ -731,7 +745,7 @@ describe('the pipeline view screens', () => {
 });
 
 describe('the pipeline edit screens', () => {
-  test('PE1 to PE8, PE10, PE11, PD1 to PD3, PD10, PD11, PD15, PD16, PD21, PD22 and PD25 to PD29 are each painted once, from their own artboard source', () => {
+  test('PE1 to PE8, PE10 to PE12, PD1 to PD7, PD10, PD11, PD15 to PD22 and PD25 to PD30 are each painted once, from their own artboard source', () => {
     expect(PIPELINE_EDIT_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['PE1', 'colour-PG-LeftBarEdit.dc.html'],
       ['PE2', 'colour-PA-PipelineEmpty.dc.html'],
@@ -757,6 +771,16 @@ describe('the pipeline edit screens', () => {
       ['PD11', 'colour-PA-ApprovalChoose.dc.html'],
       ['PD21', 'colour-PB-ApprovalSpec.dc.html'],
       ['PD22', 'colour-PB-ApprovalCode.dc.html'],
+      ['PD4', 'colour-PG-PlanStep.dc.html'],
+      ['PD5', 'colour-PG-PlanStepAddContext.dc.html'],
+      ['PD6', 'colour-PA-DeliversRefused.dc.html'],
+      ['PD7', 'colour-PG-LeftBarEditStep.dc.html'],
+      ['PD17', 'colour-PB-StepSpec.dc.html'],
+      ['PD18', 'colour-PB-StepTicket.dc.html'],
+      ['PD19', 'colour-PB-StepReviewer.dc.html'],
+      ['PD20', 'colour-PB-StepReReview.dc.html'],
+      ['PD30', 'colour-PC-BoundWarning.dc.html'],
+      ['PE12', 'colour-PB-PipelineDetailsMerge.dc.html'],
     ]);
   });
 

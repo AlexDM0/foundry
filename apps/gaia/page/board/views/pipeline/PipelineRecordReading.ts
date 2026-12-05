@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import type {
+  BoardAgentStepKeyDocument,
   BoardApprovalStepKeyDocument,
   BoardHookIdDocument,
   BoardHookPointNameDocument,
@@ -54,12 +55,22 @@ export interface PaintedPipelineScreen {
     | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument; readonly workDoneBy?: 'agent' | 'script' | 'you' };
   /** An approval's dialog is open, with the menu of one of its lists open where asked. */
   readonly approvalDialog?: { readonly stepKey: BoardApprovalStepKeyDocument; readonly menuIsOpen?: 'mustSignOff' | 'alsoSee' };
+  /** An agent step's dialog is open: with the menu of "Add context" open, a bound typed, or a Delivers entry renamed, where asked. */
+  readonly stepDialog?:     PaintedStepDialog;
   /** A hook is lifted, by the pointer or the keyboard, over the hook point it would land at. */
   readonly hookMove?:       { readonly hookId: BoardHookIdDocument; readonly by: 'pointer' | 'keyboard'; readonly toHookPoint: BoardHookPointNameDocument };
   /** The forge refused a move: the hook it returned to, where it was dropped and the forge's sentence. */
   readonly refusedMove?:    { readonly hookId: BoardHookIdDocument; readonly toHookPoint: BoardHookPointNameDocument; readonly refusal: string };
   /** The forge refused "Update pipeline" at a row. */
   readonly updateRefusal?:  { readonly refusal: string; readonly place: BoardPipelineDraftRefusalPlaceDocument };
+}
+
+/** An agent step's dialog as a painted screen draws it at mount. */
+export interface PaintedStepDialog {
+  readonly stepKey:            BoardAgentStepKeyDocument;
+  readonly contextMenuIsOpen?: boolean;
+  readonly boundTurns?:        number;
+  readonly renamedDelivery?:   { readonly index: number; readonly fileName: string };
 }
 
 export const PaintedPipelineScreenContext = createContext<PaintedPipelineScreen>({});

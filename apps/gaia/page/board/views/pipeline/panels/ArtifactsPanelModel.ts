@@ -1,7 +1,6 @@
 /**
- * The Artifacts panel's model, pure: the two files forge keeps, then a group per step or hook that delivers, in run order. A hook uses what
- * its Context or Reads names, and a file is signed off at, or available at, each approval and hook done by User whose lists name it; until
- * steps have Context lists, a step's file is also used by every later agent step.
+ * The Artifacts panel's model, pure: the two files forge keeps, then a group per step or hook that delivers, in run order. A step or hook
+ * uses what its Context or Reads names, and a file is signed off at, or available at, each approval and hook done by User whose lists name it.
  */
 import type {
   BoardContextEntryDocument,
@@ -46,6 +45,7 @@ type OrderedRow =
     readonly rowKey:   BoardStepKeyDocument;
     readonly name:     string;
     readonly delivers: readonly BoardDeliversEntryDocument[];
+    readonly reads:    readonly BoardContextEntryDocument[];
   }
   /** An approval that is on, or a hook done by User: what it signs off and what it shows, Approve the code with its notes always. */
   | {
@@ -66,9 +66,15 @@ type OrderedRow =
 
 const USED_BY_NOBODY_YET = 'Used by nobody yet';
 
-function agent(rowKey: BoardStepKeyDocument, step: { readonly name: string; readonly delivers: readonly BoardDeliversEntryDocument[] }): OrderedRow {
+interface AgentStepLists {
+  readonly name:     string;
+  readonly delivers: readonly BoardDeliversEntryDocument[];
+  readonly context:  readonly BoardContextEntryDocument[];
+}
+
+function agent(rowKey: BoardStepKeyDocument, step: AgentStepLists): OrderedRow {
   return {
-    kind: 'agent', rowKey, name: step.name, delivers: step.delivers,
+    kind: 'agent', rowKey, name: step.name, delivers: step.delivers, reads: step.context,
   };
 }
 
@@ -152,17 +158,17 @@ function nameOf(row: OrderedRow): ArtifactsPanelName {
   return { name: row.name, rowKey: row.rowKey };
 }
 
-function hookReads(row: OrderedRow, fileName: string): boolean {
-  return row.kind === 'hook' && row.reads.some((entry) => entry.kind === 'delivered-file' && entry.fileName === fileName);
+function rowReads(row: OrderedRow, fileName: string): boolean {
+  return row.kind !== 'approval' && row.reads.some((entry) => entry.kind === 'delivered-file' && entry.fileName === fileName);
 }
 
 function namesFile(entries: readonly BoardSignOffHookEntryDocument[], fileName: string): boolean {
   return entries.some((entry) => entry.kind === 'delivered-file' && entry.fileName === fileName);
 }
 
-/** Who gets a file: a hook whose list names it; for a step's file also every later agent step, until steps have Context lists. */
-function usersOf(later: readonly OrderedRow[], fileName: string, deliveredByAStep: boolean): ArtifactsPanelName[] {
-  return later.filter((row) => hookReads(row, fileName) || (deliveredByAStep && row.kind === 'agent')).map(nameOf);
+/** Who gets a file: each later step or hook whose Context or Reads names it. */
+function usersOf(later: readonly OrderedRow[], fileName: string): ArtifactsPanelName[] {
+  return later.filter((row) => rowReads(row, fileName)).map(nameOf);
 }
 
 function signersOf(later: readonly OrderedRow[], fileName: string, list: 'mustSignOff' | 'alsoSee'): ArtifactsPanelName[] {
@@ -174,7 +180,7 @@ function rowsOfDeliverer(order: readonly OrderedRow[], position: number): Artifa
   if (deliverer === undefined || deliverer.kind === 'approval') return [];
   const later = order.slice(position + 1);
   return deliverer.delivers.map((entry) => {
-    const usedBy = usersOf(later, entry.fileName, deliverer.kind === 'agent');
+    const usedBy = usersOf(later, entry.fileName);
     const signedOffAt = signersOf(later, entry.fileName, 'mustSignOff');
     const alsoAvailableAt = signersOf(later, entry.fileName, 'alsoSee');
     return {
@@ -192,7 +198,7 @@ function rowsOfDeliverer(order: readonly OrderedRow[], position: number): Artifa
 /** A file the forge keeps is used by each hook that names it, and the notes are always shown at Approve the code. */
 function keptByForgeRow(file: BoardKeptByForgeFileDocument, order: readonly OrderedRow[]): ArtifactsPanelRow {
   const fileName = KEPT_BY_FORGE_FILE_NAMES[file];
-  const usedBy = order.filter((row) => row.kind === 'hook' && row.reads.some((entry) => entry.kind === 'kept-by-forge' && entry.file === file)).map(nameOf);
+  const usedBy = order.filter((row) => row.kind !== 'approval' && row.reads.some((entry) => entry.kind === 'kept-by-forge' && entry.file === file)).map(nameOf);
   const alsoAvailableAt = file === 'code-approval-notes' ? order.filter((row) => row.kind === 'approval' && row.showsTheNotes).map(nameOf) : [];
   return {
     id: `kept:${fileName}`, fileName, expectsText: 'Kept by forge', line: lineOf(usedBy, [], alsoAvailableAt), usedBy, signedOffAt: [], alsoAvailableAt,

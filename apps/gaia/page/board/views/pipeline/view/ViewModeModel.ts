@@ -14,12 +14,14 @@ import type {
   BoardHookDocument,
   BoardHookIdDocument,
   BoardHookPointNameDocument,
+  BoardHowThePlanIsMadeDocument,
   BoardNetworkReachDocument,
   BoardPipelineDraftStandingDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineVersionSummaryDocument,
   BoardPipelineVersionsDocument,
   BoardSignOffHookEntryDocument,
+  BoardStepContextEntryDocument,
   BoardWhenItSaysNoDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardAgentEffort, BoardAgentModel }                          from '../../../../@types/board/BoardVocabulary.ts';
@@ -28,6 +30,7 @@ import { MILLISECONDS_PER_MINUTE }                                         from 
 import { HookPointNameUtil }                                               from '../../../utils/HookPointNameUtil.ts';
 import { TimeUtil, type TimestampSlices }                                  from '../../../utils/TimeUtil.ts';
 import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES }                from '../constants/ArtifactFileNames.ts';
+import { MODEL_WORDS }                                                     from '../constants/ModelWords.ts';
 import { HookPointModel }                                                  from '../hooks/HookPointModel.ts';
 import type { PipelinePhase }                                              from '../parts/PhaseArea.tsx';
 import type { PipelineRowKind }                                            from '../parts/PipelineRow.tsx';
@@ -113,9 +116,16 @@ export interface StampSurroundings {
 }
 
 interface AgentStepSettings {
-  readonly name:   string;
-  readonly model:  BoardAgentModel;
-  readonly effort: BoardAgentEffort;
+  readonly name:                     string;
+  readonly model:                    BoardAgentModel;
+  readonly effort:                   BoardAgentEffort;
+  readonly context:                  readonly BoardStepContextEntryDocument[];
+  readonly delivers:                 readonly BoardDeliversEntryDocument[];
+  readonly turnsUntilFirstDelivery?: number;
+  readonly boundTurns?:              number;
+  readonly howThePlanIsMade?:        BoardHowThePlanIsMadeDocument;
+  readonly readsTheCode?:            boolean;
+  readonly thresholdLines?:          number;
 }
 
 interface GateStepSettings {
@@ -127,13 +137,6 @@ interface GateStepSettings {
 interface PlacedRow extends Omit<ViewRow, 'detailName'> {
   readonly phase: PipelinePhase;
 }
-
-const MODEL_WORDS: Readonly<Record<BoardAgentModel, string>> = {
-  haiku:  'Haiku',
-  sonnet: 'Sonnet',
-  opus:   'Opus',
-  fable:  'Fable',
-};
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
 
@@ -178,9 +181,35 @@ const BY_YOU = textDetail(WORK_DONE_BY, 'You');
 
 const BY_HEPHAESTUS = textDetail(WORK_DONE_BY, 'Hephaestus');
 
+const HOW_THE_PLAN_IS_MADE_WORDS: Readonly<Record<BoardHowThePlanIsMadeDocument, string>> = {
+  'the-planner-works-alone':    'The planner works alone',
+  'in-a-conversation-with-you': 'In a conversation with you',
+};
+
+/** "75 turns until it first delivers" for Spec, Ticket and Plan, whose conversation has no bound after that; "150 turns" for the others. */
+function boundTextOf(step: AgentStepSettings): string {
+  if (step.turnsUntilFirstDelivery !== undefined) return `${unitsOf(step.turnsUntilFirstDelivery, 'turn')} until it first delivers`;
+  return unitsOf(step.boundTurns ?? 0, 'turn');
+}
+
+/** Every setting of an agent step's dialog, read only: an empty Delivers is left out, and the code reads as Context's last entry. */
+function agentDetailsOf(step: AgentStepSettings): ViewRowDetail[] {
+  const codeWords = step.readsTheCode === true ? { afterWords: 'A snapshot of the code' } : {};
+  const context: ViewRowDetail = {
+    label: 'Context',
+    value: {
+      kind: 'chips', chips: contextChipsOf(step.context), emptyText: 'Nothing', ...codeWords
+    },
+  };
+  const delivers: ViewRowDetail[] = step.delivers.length === 0 ? [] : [{ label: 'Delivers', value: { kind: 'chips', chips: deliversChipsOf(step.delivers), emptyText: '' } }];
+  const howItIsMade = step.howThePlanIsMade === undefined ? [] : [textDetail('How the plan is made', HOW_THE_PLAN_IS_MADE_WORDS[step.howThePlanIsMade])];
+  const runsWhen = step.thresholdLines === undefined ? [] : [textDetail('Runs when', `A fix is over ${String(step.thresholdLines)} lines`)];
+  return [agentWorkOf(step), context, ...delivers, textDetail('Bound', boundTextOf(step)), ...howItIsMade, ...runsWhen];
+}
+
 function agentRow(rowKey: string, phase: PipelinePhase, step: AgentStepSettings): PlacedRow {
   return {
-    rowKey, phase, name: step.name, kind: 'agent', tag: null, isOff: false, details: [agentWorkOf(step)],
+    rowKey, phase, name: step.name, kind: 'agent', tag: null, isOff: false, details: agentDetailsOf(step),
   };
 }
 
@@ -288,11 +317,7 @@ function reviewRowsOf(definition: BoardPipelineRecordDefinitionDocument): Placed
     fixedRow('merge-main-into-the-tree', 'review', MERGE_MAIN_INTO_THE_TREE, 'hephaestus', MERGE_MAIN_LINE),
     gateStepRow('review-gates', 'review', reviewPhase.reviewGates, definition),
     agentRow('reviewer', 'review', reviewPhase.reviewer),
-    {
-      ...agentRow('re-review', 'review', reReview),
-      tag:     `If a fix is over ${thresholdLines} lines`,
-      details: [agentWorkOf(reReview), textDetail('Runs when', `A fix is over ${thresholdLines} lines`)],
-    },
+    { ...agentRow('re-review', 'review', reReview), tag: `If a fix is over ${thresholdLines} lines` },
   ];
 }
 
