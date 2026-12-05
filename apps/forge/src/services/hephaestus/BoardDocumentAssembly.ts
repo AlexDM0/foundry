@@ -3,9 +3,9 @@
  * by part through the board document's mappers, with the Board's offers and the readings a view would otherwise recompute. Its return
  * type is the proof that the served document is the contract's.
  */
-import type { BoardTicketHookPointDocument } from 'forge-contracts/BoardJobDocuments';
-import type { BoardTicketDraftDocument }     from 'forge-contracts/BoardPageDocuments';
-import type { ForgeBoardDocument }           from 'forge-contracts/ForgeBoardDocument';
+import type { BoardTicketHookPointDocument }                          from 'forge-contracts/BoardJobDocuments';
+import type { BoardTicketApprovalDocument, BoardTicketDraftDocument } from 'forge-contracts/BoardPageDocuments';
+import type { ForgeBoardDocument }                                    from 'forge-contracts/ForgeBoardDocument';
 
 import type { TrackBranchFactsByEpicKey, TrackCommandRefusals }          from '../../adapters/@types/BoardStateParts.ts';
 import { BoardAgentMappingUtil }                                         from '../../adapters/board-document/utils/BoardAgentMappingUtil.ts';
@@ -19,6 +19,7 @@ import { PipelineRecordMappingUtil }                                     from '.
 import type { LineRange }                                                from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { Decision }                                                 from '../../domain/tracker-model/@types/Decision.ts';
 import type { LogRecord }                                                from '../../domain/tracker-model/@types/LogRecord.ts';
+import { answeredQuestionsByTicketOf }                                   from '../../domain/tracker-model/AnsweredQuestions.ts';
 import type { Board }                                                    from '../../domain/tracker-model/Board.ts';
 import type { HookWait }                                                 from '../../domain/tracker-model/HookRuns.ts';
 import { HookPointStateUtil }                                            from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
@@ -38,7 +39,7 @@ export interface BoardDocumentSource {
   board:            Pick<
     Board,
     | 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
-    | 'hookWaitsOf' | 'signOffWaitsOf' | 'hookOfRun' | 'pipelineVersions'
+    | 'hookWaitsOf' | 'signOffWaitsOf' | 'hookOfRun' | 'pipelineVersions' | 'approvalWaitOf' | 'waiversOfTicket' | 'jobs'
   >;
   logRecords:       readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
@@ -91,20 +92,32 @@ function hookPointOf(source: BoardDocumentSource, hookWaits: readonly HookWait[]
   }));
 }
 
+/** The approval the ticket waits at for User's sign-offs: a hook done by User since its hook point was entered, any other since its last change. */
+function approvalOf(board: BoardDocumentSource['board'], signOffSinceByTicket: ReadonlyMap<string, string>, ticket: PageTicket): BoardTicketApprovalDocument | null {
+  const wait = board.approvalWaitOf(ticket.id);
+  if (wait === null) return null;
+  return BoardPageMappingUtil.ticketApprovalOf(wait, signOffSinceByTicket.get(ticket.id) ?? ticket.updated);
+}
+
 function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => TicketReadings {
   const { state, board } = source;
   const hookWaits = board.hookWaitsOf();
+  const signOffSinceByTicket = new Map(board.signOffWaitsOf().map((wait) => [wait.ticketId, wait.since]));
+  const answeredQuestionsByTicket = answeredQuestionsByTicketOf(source.logRecords, board.jobs());
   const { boardFacts, progress } = state.page.payload;
   const boardFactsById = new Map(boardFacts.tickets.map((facts) => [facts.ticketId, facts]));
   return (ticket) => {
     const facts = boardFactsById.get(ticket.id);
     const ownRow = facts?.ownRowPosition === null || facts === undefined ? undefined : progress.tasks[facts.ownRowPosition];
     return {
-      facts:     BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow, board.ticketLineOf(ticket.id)),
-      offers:    BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id)),
-      documents: TicketDocumentsAssembly.documentsSummaryOf(ticket, board.editedDocumentsOf(ticket.id)),
-      draft:     draftOf(source, ticket),
-      hookPoint: hookPointOf(source, hookWaits, ticket),
+      facts:             BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow, board.ticketLineOf(ticket.id)),
+      offers:            BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id)),
+      documents:         TicketDocumentsAssembly.documentsSummaryOf(ticket, board.editedDocumentsOf(ticket.id)),
+      draft:             draftOf(source, ticket),
+      hookPoint:         hookPointOf(source, hookWaits, ticket),
+      approval:          approvalOf(board, signOffSinceByTicket, ticket),
+      waivers:           BoardPageMappingUtil.ticketWaiversOf(board.waiversOfTicket(ticket.id)),
+      answeredQuestions: (answeredQuestionsByTicket.get(ticket.id) ?? []).map(BoardPageMappingUtil.answeredQuestionOf),
     };
   };
 }

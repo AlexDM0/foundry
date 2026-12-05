@@ -387,7 +387,14 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
     ...presentKeyOf('branch', command.branch),
     ...presentKeyOf('commit', command.commit),
   }),
-  'ticket-hold':           (command) => ({ kind: command.kind, ticketReference: command.ticketId, reason: command.reason }),
+  'ticket-hold':     (command) => ({ kind: command.kind, ticketReference: command.ticketId, reason: command.reason }),
+  'ticket-sign-off': (command) => ({
+    kind:            command.kind,
+    ticketReference: command.ticketId,
+    signOffs:        command.signOffs === null
+      ? 'every-open-file'
+      : command.signOffs.map((signOff) => ({ file: signOff.file, ...presentKeyOf('version', signOff.version) })),
+  }),
   'ticket-hook-run-again': (command) => ({
     kind: command.kind, ticketReference: command.ticketId, hookId: command.hookId, reason: command.reason
   }),

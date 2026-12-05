@@ -75,6 +75,52 @@ export interface BoardTicketDraftDocument {
   readonly waitingSince: string | null;
 }
 
+/** `asked-again`: signed off at a version that is no longer the file's current one. */
+export type BoardApprovalFileStandingDocument = 'to-sign-off' | 'signed-off' | 'asked-again';
+
+/** What a sign-off names: a file of the ticket by its name, or the ticket's code. */
+export type BoardSignOffSubjectDocument = { readonly kind: 'artifact'; readonly fileName: string } | { readonly kind: 'code' };
+
+/**
+ * A file the approval asks User to sign off, at its current version: a file's hex SHA-256, or the commit of the code. What changed since
+ * the version signed off is the difference of the two versions' bytes, which `GET /api/v1/tickets/{ticketId}/artifacts/{fileName}` serves.
+ */
+export interface BoardApprovalFileDocument {
+  readonly subject:        BoardSignOffSubjectDocument;
+  readonly currentVersion: string;
+  /** The newest version signed off at this approval in this pass; `null` for none. */
+  readonly signedVersion:  string | null;
+  readonly standing:       BoardApprovalFileStandingDocument;
+}
+
+/**
+ * From forge 7.1: the approval, or the hook done by User, a ticket waits at for User's sign-off of each file of "You must sign off", and
+ * since when it waits, which is only ever shown.
+ */
+export interface BoardTicketApprovalDocument {
+  /** The approval's step key, or the hook's id. */
+  readonly approvalRowId: string;
+  readonly waitingSince:  string;
+  readonly files:         readonly BoardApprovalFileDocument[];
+}
+
+/** From forge 7.1: a waiver of an Acceptance item User granted, kept in the ticket's `meta.json`; `acceptanceItem` is n of `A<n>`. */
+export interface BoardTicketWaiverDocument {
+  readonly acceptanceItem: number;
+  readonly reason:         string;
+}
+
+/** From forge 7.1: one question an agent asked on the ticket, with User's answer as the log keeps it once the question is settled. */
+export interface BoardAnsweredQuestionDocument {
+  /** The decision or the incident the question was asked in. */
+  readonly askedIn:        string;
+  readonly question:       string;
+  readonly answer:         string;
+  /** The kind of the job that asked; `null` for a question no job asked, or one whose job the log no longer names. */
+  readonly askedByJobKind: string | null;
+  readonly answeredAt:     string;
+}
+
 export interface BoardTicketTrackProposalDocument {
   readonly epicKey: string;
   readonly title:   string;
@@ -84,57 +130,62 @@ export interface BoardTicketTrackProposalDocument {
 
 /** A ticket as filed. An optional field is absent where the ticket names nothing; an absent `priority` reads as `normal`. */
 export interface BoardTicketDocument {
-  readonly id:              string;
-  readonly title:           string;
-  readonly type:            TicketType;
-  readonly status:          TicketStatus;
-  readonly priority?:       TicketPriority;
-  readonly size?:           TicketSize;
+  readonly id:                string;
+  readonly title:             string;
+  readonly type:              TicketType;
+  readonly status:            TicketStatus;
+  readonly priority?:         TicketPriority;
+  readonly size?:             TicketSize;
   /** Present while a hold holds the ticket, holding its reason, empty when none was given. */
-  readonly hold?:           string;
+  readonly hold?:             string;
   /** The keys of the epics the ticket belongs to, its primary epic first. */
-  readonly epics?:          readonly string[];
+  readonly epics?:            readonly string[];
   /** The key of the track epic the ticket lands on; absent on the main line. */
-  readonly track?:          string;
+  readonly track?:            string;
   /** Present only on a ticket a track's Merge to main or Bring main in filed. */
-  readonly trackMerge?:     BoardTrackMergeKindDocument;
+  readonly trackMerge?:       BoardTrackMergeKindDocument;
   /** A filer's proposed new track, present until the ticket is made ready. */
-  readonly trackProposal?:  BoardTicketTrackProposalDocument;
+  readonly trackProposal?:    BoardTicketTrackProposalDocument;
   /** The ids of the tickets this one waits on, in the order written. */
-  readonly dependsOn?:      readonly string[];
-  readonly branch?:         string;
-  readonly commit?:         string;
+  readonly dependsOn?:        readonly string[];
+  readonly branch?:           string;
   /** Why an abandoned ticket was abandoned. */
-  readonly reason?:         string;
+  readonly reason?:           string;
   /** The public domains the ticket's agents may reach. */
-  readonly network?:        readonly string[];
+  readonly network?:          readonly string[];
   /** On a bug only: the delivered ticket whose change introduced it. */
-  readonly introducedBy?:   string;
+  readonly introducedBy?:     string;
   /** The ticket whose review found this one. */
-  readonly foundInReview?:  string;
+  readonly foundInReview?:    string;
   /** The job that filed the ticket. */
-  readonly filedByJob?:     string;
+  readonly filedByJob?:       string;
   /** The id of the ticket's own task row; `null` while it has none. */
-  readonly task:            number | null;
-  readonly filed:           string;
-  readonly updated:         string;
-  readonly started:         string | null;
-  readonly finished:        string | null;
-  readonly delivered:       string | null;
-  readonly abandonedAt:     string | null;
+  readonly task:              number | null;
+  readonly filed:             string;
+  readonly updated:           string;
+  readonly started:           string | null;
+  readonly finished:          string | null;
+  readonly delivered:         string | null;
+  readonly abandonedAt:       string | null;
   /** The body's Markdown as stored, its acceptance items separated by blank lines: agent-written, so a reader renders it with raw HTML escaped. */
-  readonly bodyMarkdown:    string;
-  readonly sections:        readonly BoardTicketSectionDocument[];
+  readonly bodyMarkdown:      string;
+  readonly sections:          readonly BoardTicketSectionDocument[];
   /** Empty when the body has no `## Acceptance` or it numbers no item. */
-  readonly acceptanceItems: readonly BoardAcceptanceItemDocument[];
-  readonly facts:           BoardTicketFactsDocument;
-  readonly offers:          BoardTicketOffersDocument;
+  readonly acceptanceItems:   readonly BoardAcceptanceItemDocument[];
+  readonly facts:             BoardTicketFactsDocument;
+  readonly offers:            BoardTicketOffersDocument;
   /** Present only on a ticket with a documents record. */
-  readonly documents?:      BoardTicketDocumentsSummaryDocument;
+  readonly documents?:        BoardTicketDocumentsSummaryDocument;
   /** From forge 4.4: present on a draft of the spec-then-plan route and on a ticket in `ready-for-review`. */
-  readonly draft?:          BoardTicketDraftDocument;
+  readonly draft?:            BoardTicketDraftDocument;
   /** From forge 6.3: present only while the ticket waits at a hook point, with its hooks and their runs. */
-  readonly hookPoint?:      BoardTicketHookPointDocument;
+  readonly hookPoint?:        BoardTicketHookPointDocument;
+  /** From forge 7.1: present only while the ticket waits at an approval, or a hook done by User, for User's sign-off of its files. */
+  readonly approval?:         BoardTicketApprovalDocument;
+  /** From forge 7.1, in the order granted. */
+  readonly waivers:           readonly BoardTicketWaiverDocument[];
+  /** From forge 7.1, oldest answer first. */
+  readonly answeredQuestions: readonly BoardAnsweredQuestionDocument[];
 }
 
 /** One status a row reached, and when. */

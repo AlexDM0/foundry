@@ -211,14 +211,16 @@ const ATTENTION_KIND = {
   'merge-accept':       'merge-accept',
   'ticket-held':        'ticket-held',
   'hook-wait':          'hook-wait',
+  'sign-off':           'sign-off',
 } as const satisfies Record<BoardAttentionKind, Gaia.BoardAttentionKind>;
 
 const ATTENTION_STAMP_WORD = {
-  'opened':      'opened',
-  'filed':       'filed',
-  'ready since': 'ready since',
-  'reviewed':    'reviewed',
-  'held since':  'held since',
+  'opened':        'opened',
+  'filed':         'filed',
+  'ready since':   'ready since',
+  'reviewed':      'reviewed',
+  'held since':    'held since',
+  'waiting since': 'waiting since',
 } as const satisfies Record<BoardAttentionStampWord, Gaia.BoardAttentionStampWord>;
 
 const ATTENTION_ACTION_LABEL = {
@@ -345,6 +347,7 @@ const OFFERED_COMMAND_KIND = {
   'ticket-park':                'ticket-park',
   'ticket-priority':            'ticket-priority',
   'ticket-ready':               'ticket-ready',
+  'ticket-sign-off':            'ticket-sign-off',
   'ticket-track-set':           'ticket-track-set',
   'ticket-unhold':              'ticket-unhold',
   'track-bring-main-in':        'track-bring-main-in',

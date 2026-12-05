@@ -136,6 +136,19 @@ describe('attentionEntriesOf', () => {
     expect(attentionEntriesOf(draftAtAHookPoint)).toEqual([]);
   });
 
+  test('a ticket halted at a hook done by User is a sign-off entry, waiting since it halted there', () => {
+    const waiting: AttentionBoard = {
+      ...BOARD,
+      hookWaits: [{
+        ticketId: '006', hookId: 'hook-2', hookName: 'Look at the report', waitsFor: 'sign-off', cause: null, since: '2026-11-12T05:00:00'
+      }],
+    };
+    const signOffEntries = attentionEntriesOf(waiting).filter((entry) => entry.kind === 'sign-off');
+    expect(signOffEntries.map((entry) => [entry.key, entry.metaText, entry.stamp, entry.stampWord, entry.actionLabel])).toEqual([
+      ['sign-off:006', 'its hook Look at the report is done by User and waits for User\'s sign-off', '2026-11-12T05:00:00', 'waiting since', 'Open'],
+    ]);
+  });
+
   test('a board without its optional slices lists its decisions alone', () => {
     expect(attentionEntriesOf({ decisions: [decisionOf('E2', 'agent-question', '2026-11-12T08:00:00')] }).map((entry) => entry.key)).toEqual(['decision:E2']);
   });

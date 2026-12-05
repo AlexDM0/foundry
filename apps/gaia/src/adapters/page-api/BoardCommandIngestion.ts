@@ -395,6 +395,7 @@ const COMMAND_SHAPES = {
   },
   'ticket-priority':     { ...PASSED_OVER_HEAD, ticketId: 'text', priority: oneOfRecord(TICKET_PRIORITIES) },
   'ticket-ready':        { ...PASSED_OVER_HEAD, ticketIds: 'text-list' },
+  'ticket-sign-off':     { ...PASSED_OVER_HEAD, ticketId: 'text', signOffs: { nullable: { listOf: { file: NULLABLE_TEXT, version: NULLABLE_TEXT } } } },
   'ticket-track-set':    { ...PASSED_OVER_HEAD, ticketIds: 'text-list', line: TICKET_LINE_CHOICE_RULE },
   'ticket-unhold':       { ...PASSED_OVER_HEAD, ticketId: 'text' },
   'track-bring-main-in': { ...PASSED_OVER_HEAD, epicKey: 'text' },
@@ -715,6 +716,8 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
       };
     case 'ticket-hold':
       return { kind: document.kind, ticketId: document.ticketId, reason: document.reason };
+    case 'ticket-sign-off':
+      return { kind: document.kind, ticketId: document.ticketId, signOffs: document.signOffs?.map((signOff) => ({ file: signOff.file, version: signOff.version })) ?? null };
     case 'ticket-hook-run-again':
     case 'ticket-hook-move-past':
       return {

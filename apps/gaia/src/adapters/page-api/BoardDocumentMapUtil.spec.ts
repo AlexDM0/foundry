@@ -462,3 +462,34 @@ describe('boardDocumentOf, on a ticket waiting at a hook point', () => {
     expect(document.ticketForecasts).toEqual(forecasts);
   });
 });
+
+describe('boardDocumentOf, on a ticket at an approval', () => {
+  test('carries each file it asks for with both versions, its waivers and its answered questions to the page, and no commit', async () => {
+    const board = await recordedBoardModel();
+    const [firstTicket, ...otherTickets] = board.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const atTheApproval = {
+      ...firstTicket,
+      approval: {
+        approvalRowId: 'hook-2',
+        waitingSince:  '2026-12-04T10:00:00+01:00',
+        files:         [
+          {
+            subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: 'c'.repeat(64), signedVersion: null, standing: 'to-sign-off'
+          },
+          {
+            subject: { kind: 'code' }, currentVersion: 'e'.repeat(40), signedVersion: 'e'.repeat(40), standing: 'signed-off'
+          },
+        ],
+      },
+      waivers:           [{ acceptanceItem: 2, reason: 'The example service has no sandbox.' }],
+      answeredQuestions: [{
+        askedIn: 'E3', question: 'Which example store?', answer: 'Example Storefront', askedByJobKind: null, answeredAt: '2026-12-04T09:00:00+01:00'
+      }],
+    } as const;
+    const waiting: ForgeBoard = { ...board, page: { ...board.page, tickets: [atTheApproval, ...otherTickets] } };
+    const document = BoardDocumentMapUtil.boardDocumentOf(waiting, markdownLeftAsWritten);
+    expect(Object.fromEntries(pageLeavesOf(document))).toEqual(Object.fromEntries(modelLeavesOf(waiting)));
+    expect(document.page.tickets.map((ticket) => ticket.commit)).toEqual(document.page.tickets.map(() => null));
+  });
+});

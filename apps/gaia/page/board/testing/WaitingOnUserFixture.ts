@@ -135,6 +135,20 @@ export const HOOK_WAIT_ATTENTION: BoardAttentionEntryDocument = attentionEntryOf
   target:      { subject: 'ticket', id: '143' },
 });
 
+/** A ticket at an approval that waits for User's sign-off of its files, as the forge serves it. */
+export const SIGN_OFF_ATTENTION: BoardAttentionEntryDocument = attentionEntryOf({
+  key:         'sign-off:144',
+  kind:        'sign-off',
+  idText:      '#144',
+  ticketIds:   [],
+  subject:     'Retry failed webhook deliveries',
+  metaText:    'waits at Approve the plan and test criteria for User\'s sign-off of 2 files',
+  stampWord:   'waiting since',
+  actionLabel: 'Open',
+  stamp:       '2026-11-09T13:30:00',
+  target:      { subject: 'ticket', id: '144' },
+});
+
 /** What waits on User on this board as the forge serves it: the escalated question first, then the rest oldest first across kinds. */
 export const WAITING_ATTENTION: readonly BoardAttentionEntryDocument[] = [
   attentionEntryOf({

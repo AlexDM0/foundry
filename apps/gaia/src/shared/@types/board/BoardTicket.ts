@@ -94,51 +94,93 @@ export interface BoardTicketDraft {
   readonly waitingSince: string | null;
 }
 
+/** `asked-again`: signed off at a version that is no longer the file's current one. */
+export type BoardApprovalFileStanding = 'to-sign-off' | 'signed-off' | 'asked-again';
+
+/** What a sign-off names: a file of the ticket by its name, or the ticket's code. */
+export type BoardSignOffSubject = { readonly kind: 'artifact'; readonly fileName: string } | { readonly kind: 'code' };
+
+/** A file the approval asks the user to sign off at its current version: a file's hex SHA-256, or the commit of the code. */
+export interface BoardApprovalFile {
+  readonly subject:        BoardSignOffSubject;
+  readonly currentVersion: string;
+  /** The newest version signed off at this approval in this pass; `null` for none. */
+  readonly signedVersion:  string | null;
+  readonly standing:       BoardApprovalFileStanding;
+}
+
+/** The approval, or the hook done by the user, a ticket waits at for the user's sign-offs; `waitingSince` is only ever shown. */
+export interface BoardTicketApproval {
+  /** The approval's step key, or the hook's id. */
+  readonly approvalRowId: string;
+  readonly waitingSince:  string;
+  readonly files:         readonly BoardApprovalFile[];
+}
+
+/** A waiver of an Acceptance item the user granted; `acceptanceItem` is n of `A<n>`. */
+export interface BoardTicketWaiver {
+  readonly acceptanceItem: number;
+  readonly reason:         string;
+}
+
+/** A question an agent asked on the ticket, with the user's answer; the job kind is `null` once the forge no longer names the job. */
+export interface BoardAnsweredQuestion {
+  readonly askedIn:        string;
+  readonly question:       string;
+  readonly answer:         string;
+  readonly askedByJobKind: string | null;
+  readonly answeredAt:     string;
+}
+
 export interface BoardTicket {
-  readonly id:              string;
-  readonly title:           string;
-  readonly type:            BoardTicketType;
-  readonly status:          BoardTicketStatus;
+  readonly id:                string;
+  readonly title:             string;
+  readonly type:              BoardTicketType;
+  readonly status:            BoardTicketStatus;
   /** As filed; `resolvedPriority` in `facts` is the one it runs at. */
-  readonly priority:        BoardTicketPriority | null;
-  readonly size:            BoardTicketSize | null;
+  readonly priority:          BoardTicketPriority | null;
+  readonly size:              BoardTicketSize | null;
   /** The hold's reason, empty when none was given; `null` while no hold holds the ticket. */
-  readonly hold:            string | null;
-  readonly epics:           readonly string[];
+  readonly hold:              string | null;
+  readonly epics:             readonly string[];
   /** The key of the track epic the ticket lands on; `null` on the main line. */
-  readonly track:           string | null;
+  readonly track:             string | null;
   /** Present only on a ticket a track's Merge to main or Bring main in filed. */
-  readonly trackMerge:      BoardTrackMergeKind | null;
-  readonly trackProposal:   BoardTrackProposal | null;
-  readonly dependsOn:       readonly string[];
-  readonly branch:          string | null;
-  readonly commit:          string | null;
-  readonly reason:          string | null;
-  readonly network:         readonly string[];
+  readonly trackMerge:        BoardTrackMergeKind | null;
+  readonly trackProposal:     BoardTrackProposal | null;
+  readonly dependsOn:         readonly string[];
+  readonly branch:            string | null;
+  readonly reason:            string | null;
+  readonly network:           readonly string[];
   /** The delivered ticket whose change let this bug out, `null` when the bug names none. */
-  readonly introducedBy:    string | null;
+  readonly introducedBy:      string | null;
   /** The review whose finding filed this ticket, `null` when no review filed it. */
-  readonly foundInReview:   string | null;
-  readonly filedByJob:      string | null;
-  readonly task:            number | null;
-  readonly filed:           string;
-  readonly updated:         string;
-  readonly started:         string | null;
-  readonly finished:        string | null;
-  readonly delivered:       string | null;
-  readonly abandonedAt:     string | null;
+  readonly foundInReview:     string | null;
+  readonly filedByJob:        string | null;
+  readonly task:              number | null;
+  readonly filed:             string;
+  readonly updated:           string;
+  readonly started:           string | null;
+  readonly finished:          string | null;
+  readonly delivered:         string | null;
+  readonly abandonedAt:       string | null;
   /** The body's Markdown as the forge serves it; agent-written, so the page contract carries it rendered with its raw HTML escaped. */
-  readonly bodyMarkdown:    string;
-  readonly sections:        readonly BoardTicketSection[];
-  readonly acceptanceItems: readonly BoardAcceptanceItem[];
-  readonly facts:           BoardTicketFacts;
-  readonly offers:          BoardTicketOffers;
+  readonly bodyMarkdown:      string;
+  readonly sections:          readonly BoardTicketSection[];
+  readonly acceptanceItems:   readonly BoardAcceptanceItem[];
+  readonly facts:             BoardTicketFacts;
+  readonly offers:            BoardTicketOffers;
   /** Present only on a ticket in the spec-then-plan route. */
-  readonly documents?:      BoardTicketDocumentsSummary;
+  readonly documents?:        BoardTicketDocumentsSummary;
   /** Present only on a draft of the spec-then-plan route and a ticket in `ready-for-review`. */
-  readonly draft?:          BoardTicketDraft;
+  readonly draft?:            BoardTicketDraft;
   /** Present only while the ticket waits at a hook point. */
-  readonly hookPoint?:      BoardTicketHookPoint;
+  readonly hookPoint?:        BoardTicketHookPoint;
+  /** Present only while the ticket waits at an approval, or a hook done by the user, for the user's sign-off of its files. */
+  readonly approval?:         BoardTicketApproval;
+  readonly waivers:           readonly BoardTicketWaiver[];
+  /** Oldest answer first. */
+  readonly answeredQuestions: readonly BoardAnsweredQuestion[];
 }
 
 export interface BoardTaskPhase {

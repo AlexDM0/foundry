@@ -752,6 +752,17 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   })),
   {
     call:      'sendBoardCommand',
+    situation: 'board-sign-off-refused',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, EXAMPLE_COMMAND),
+    expected:  {
+      verdict: 'answered',
+      status:  409,
+      body:    expect.objectContaining({ refusal: 'no-approval-waits', fields: expect.objectContaining({ ticketId: expect.any(String) }) }),
+    },
+  },
+  {
+    call:      'sendBoardCommand',
     situation: 'board-install-held',
     callShape: 'POST /api/v3/commands with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, EXAMPLE_COMMAND),

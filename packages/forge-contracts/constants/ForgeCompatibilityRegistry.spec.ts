@@ -18,7 +18,8 @@ const HOOKS_IN_THE_RECORD_FORGE: SystemVersion = { major: 6, minor: 2 };
 const HOOK_RUNS_FORGE: SystemVersion = { major: 6, minor: 3 };
 const APPROVALS_IN_THE_RECORD_FORGE: SystemVersion = { major: 6, minor: 4 };
 const EDIT_SESSION_FORGE: SystemVersion = { major: 7, minor: 0 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 1 };
+const APPROVAL_WAITS_FORGE: SystemVersion = { major: 7, minor: 1 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 2 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -68,8 +69,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 7.0 serves no ticket\'s documents and no client of forge 6, which called them: the minimum supported is 7.0', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: EDIT_SESSION_FORGE, minimumSupported: EDIT_SESSION_FORGE });
+  test('forge 7.1 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: APPROVAL_WAITS_FORGE, minimumSupported: EDIT_SESSION_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -103,6 +104,11 @@ describe('forge\'s compatibility registry', () => {
   test('the approvals\' lists, a hook done by User and the files forge keeps add no endpoint, so a client built for 6.3 calls every endpoint at the version 6.4 serves', () => {
     const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, HOOK_RUNS_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, APPROVALS_IN_THE_RECORD_FORGE));
+  });
+
+  test('a ticket at an approval and its sign-off add no endpoint, so a client built for 7.0 calls every endpoint at the version 7.1 serves', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
+    expect(endpointVersionsAt(currentEndpoints, EDIT_SESSION_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, APPROVAL_WAITS_FORGE));
   });
 
   test('the pipeline\'s versions and its draft are dated 6.0, so a client built for forge 5 is served none of them', () => {

@@ -479,22 +479,34 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   [`lines/5-C-unowned.md`](lines/5-C-unowned.md). Open: `lines/5-B-to-5-C.md` item 4 (to 5.I) and item 5 (a session of
   any markdown file, `lines/5-C-unowned.md` item 4), and item 6's review count with an ask again (to 5.I).
 - 5.K Gaia, a ticket's artifact in the editor: open; after 5.F and 5.J.
-- 5.L Contract and Gaia's server, a ticket at an approval: open; after 5.B and 5.J.
+- 5.L Contract and Gaia's server, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-L`, cut after 5.B and
+  5.J. A ticket of the board document carries `approval` while it waits at an approval or a hook done by User (each file with its current
+  and signed-off versions and its standing, and since when it waits), its `waivers` from `meta.json` and its `answeredQuestions` from the
+  log, and no `commit`; the attention kind `sign-off` with the stamp word `waiting since`; the board command `ticket-sign-off` (each file,
+  the code, or every open file), `ticket-document-approve` kept and signing off its file; `meta.json`'s bytes at the file route; the
+  branch's commit handed to the merge queue; forge's `EffectReading.ts` and `ControlContext.effectReadings` gone; `hephaestus-api.md`
+  with 5.G's sentences. Forge 7.1 with minimum 7.0, contracts 7.1.0; Gaia 4.14 reads and relays them, names the wait "Sign off" in its
+  inbox (V25); `hephaestus-fetch-board`, `-supported-forge`, `-ticket-documents` and `-versions` retaken at 7.1. `bun run verify` green.
+  Took `lines/5-B-to-5-L.md`, `lines/5-G-to-5-L.md`, `lines/5-H-to-5-L.md`, `lines/5-J-to-5-L.md` (item 2 kept for 9.A) and
+  `lines/2-F-unowned.md` item 5; readings in [`run-readings.md`](run-readings.md), "5.L"; lines in [`lines/5-L-to-5-M.md`](lines/5-L-to-5-M.md),
+  [`lines/5-L-to-5-I.md`](lines/5-L-to-5-I.md) and [`lines/5-L-unowned.md`](lines/5-L-unowned.md). Open: forge words a hook done by User
+  as `hook-wait` until 5.I emits `sign-off` (`lines/5-L-to-5-I.md` item 1).
 - 5.I The commits at every run, and the approval of the code at the Airlock: built on
   `claude/forge-context-pipeline-eb2941-5-I`, cut after 5.C and 5.H. Every run that can change the code records its
   start and end in `meta.json` through `Board.recordCommit` (`RunCommitEntries.ts`: the builder, the reviewers, their
   red rounds, returned work in a new run, a bring-up, a hook with "May change the code", the Airlock's merge-in, its
-  agents and its landing), User's own runs at Approve the code and at a hook done by User, and the `by-hand` entries of
-  `ticket abandon --commit` and `ticket deliver --by-hand --commit`, a commit the repository does not hold refused
+  agents and its landing), User's own runs at Approve the code and at a hook done by User, and the `by-hand` entries
+  of `ticket abandon --commit` and `ticket deliver --by-hand --commit`, a commit the repository does not hold refused
   (`commit-does-not-resolve`); a keep that fails is logged `recorded-commit-not-kept` and swept at Hephaestus's start
   and the pass after. A hook's Context or Reads naming `meta.json` gets the record as it stands; `ticket show` prints
   the last recorded commit, the moves by hand and the ticket's text. At the Airlock an agent's change over Approve the
   code's threshold asks the code again with the slot given up keeping the branch (`releaseSlotKeepingTheBranch`), the
-  landing lands only the judged tree, and the sweep asks again a signed ticket whose branch moved. The integration spec
-  of the readings' git calls (`CodeApprovalGitReadings.integration.spec.ts`) listed and recorded; the frozen route
-  amended (`5.H`, [131], [166]) and green; the end to end gained 5.H's case. Took `lines/5-B-to-5-I.md`,
-  `lines/5-G-to-5-I.md`, `lines/5-H-to-5-I.md`, `lines/5-C-to-5-I.md` items 1, 2 and 6, and `lines/5-G-unowned.md` items
-  6 to 8. Readings in [`run-readings.md`](run-readings.md), "5.I"; lines in
+  landing lands only the judged tree, and the sweep asks again a signed ticket whose branch moved. The integration
+  spec of the readings' git calls (`CodeApprovalGitReadings.integration.spec.ts`) listed and recorded; the frozen
+  route amended (`5.H`, [131], [166]) and green; the end to end gained 5.H's case. Took `lines/5-B-to-5-I.md`,
+  `lines/5-G-to-5-I.md`, `lines/5-H-to-5-I.md`, `lines/5-C-to-5-I.md` items 1, 2 and 6, `lines/5-L-to-5-I.md` items 1
+  and 3 (a hook done by User waits as the attention kind `sign-off`), and `lines/5-G-unowned.md` items 6 to 8.
+  Readings in [`run-readings.md`](run-readings.md), "5.I"; lines in [`lines/5-I-to-5-N.md`](lines/5-I-to-5-N.md) and
   [`lines/5-I-unowned.md`](lines/5-I-unowned.md). Open: `lines/5-C-to-5-I.md` items 3 and 4 (the end to end's cases of
   the accept of a branch with a person's commit and of the review count with an ask again, which need a recorded flow
   stage of their own), item 5 and 5.H's case in the end to end's twin, item 7 (after 5.N) and item 8 (a move by hand

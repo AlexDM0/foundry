@@ -269,6 +269,7 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   },
   'ticket-priority':  { kind: 'ticket-priority', ticketReference: '7', priority: 'high' },
   'ticket-ready':     { kind: 'ticket-ready', ticketReferences: ['7', '8'] },
+  'ticket-sign-off':  { kind: 'ticket-sign-off', ticketReference: '7', signOffs: [{ file: 'plan.md', version: 'a'.repeat(64) }, { file: null }] },
   'ticket-unhold':    { kind: 'ticket-unhold', ticketReference: '7' },
   'ticket-track-set': {
     kind:             'ticket-track-set',

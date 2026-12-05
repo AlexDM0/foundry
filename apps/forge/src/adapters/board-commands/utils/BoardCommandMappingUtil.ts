@@ -272,8 +272,15 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'ticket-park':    (command) => ({
     kind: 'ticket-park', ticketReference: command.ticketReference, reason: command.reason, ...optionalOf('incidentId', command.incidentId)
   }),
-  'ticket-priority':     (command) => ({ kind: 'ticket-priority', ticketReference: command.ticketReference, priority: command.priority }),
-  'ticket-ready':        (command) => ({ kind: 'ticket-ready', ticketReferences: [...command.ticketReferences] }),
+  'ticket-priority': (command) => ({ kind: 'ticket-priority', ticketReference: command.ticketReference, priority: command.priority }),
+  'ticket-ready':    (command) => ({ kind: 'ticket-ready', ticketReferences: [...command.ticketReferences] }),
+  'ticket-sign-off': (command) => ({
+    kind:            'ticket-sign-off',
+    ticketReference: command.ticketReference,
+    signOffs:        command.signOffs === 'every-open-file'
+      ? 'every-open-file'
+      : command.signOffs.map((signOff) => ({ file: signOff.file, ...optionalOf('version', signOff.version) })),
+  }),
   'ticket-unhold':       (command) => ({ kind: 'ticket-unhold', ticketReference: command.ticketReference }),
   'ticket-track-set':    (command) => ({ kind: 'ticket-track-set', ticketReferences: [...command.ticketReferences], line: lineChoiceOf(command.line) }),
   'track-bring-main-in': (command) => ({ kind: 'track-bring-main-in', epicKey: command.epicKey }),

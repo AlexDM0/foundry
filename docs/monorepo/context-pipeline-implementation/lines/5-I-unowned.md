@@ -16,3 +16,8 @@ proposes the owner of its next change.
    (5.L).
 4. **`src/services/hephaestus/@types/ScriptHookRun.ts`**: `readsKeptByForge` beside `readNames`, so a script hook's
    Reads that name `meta.json` get the record. Proposed owner: 6.C, with the next change of a script hook's launch.
+5. **The asking job of a question** (`lines/5-L-to-5-I.md` item 2): `decision-opened` and `incident-opened`
+   (`src/domain/tracker-model/constants/LogRecordSchema.ts`) could name the job that asked, optional as a decision
+   Hephaestus opens has none, so a ticket's answered questions name the asking job's kind after the job left the board.
+   The frozen log table is retaken with it. Proposed owner: 9.A.
+

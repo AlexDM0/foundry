@@ -89,6 +89,7 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'ticket-park':                       true,
   'ticket-priority':                   true,
   'ticket-ready':                      true,
+  'ticket-sign-off':                   true,
   'ticket-unhold':                     true,
   'tracker-clear':                     true,
   'ticket-track-set':                  true,
