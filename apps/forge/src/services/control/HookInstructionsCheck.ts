@@ -6,8 +6,8 @@ import type { BoardDocumentChange, PipelineDefinition } from '../../domain/track
 import type { PipelineProblem }                         from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import { PipelineDefinitionUtil }                       from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { ControlContext }                          from '../../shared/@types/ControlContext.ts';
+import { hookInstructionsPathOf }                       from '../../shared/constants/BoardDocuments.ts';
 import type { BoardTransaction }                        from '../tracker/BoardTransaction.ts';
-import { hookInstructionsDocumentPathOf }               from './BoardDocumentsOnTheMainLine.ts';
 
 function draftWritesInstructionsOf(boardDocumentChanges: readonly BoardDocumentChange[], hookId: string): boolean {
   return boardDocumentChanges.some(({ document, change }) => document.kind === 'hook-instructions' && document.hookId === hookId && change.kind !== 'remove');
@@ -22,7 +22,7 @@ export function hookInstructionsProblemOf(
 ): PipelineProblem | null {
   for (const placed of PipelineDefinitionUtil.placedHooksOf(definition)) {
     if (placed.hook.workDoneBy !== 'agent' || draftWritesInstructionsOf(boardDocumentChanges, placed.hook.hookId)) continue;
-    const documentPath = hookInstructionsDocumentPathOf(placed.hook.hookId);
+    const documentPath = hookInstructionsPathOf(placed.hook.hookId);
     const reading = context.mainBoardDocumentOf?.(change.workspace.rootDirectory, documentPath) ?? null;
     if (reading?.verdict === 'read') continue;
     return {

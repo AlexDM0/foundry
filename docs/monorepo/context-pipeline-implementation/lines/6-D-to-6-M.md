@@ -14,8 +14,8 @@ Paths are from `apps/forge/`.
    listed under no path by `ConstitutionCommitAirlock.waitingUpdateOf`, so it is refused today. Add the removal (and the
    `copied-from/` file beside each copy) to the one commit, and to the Airlock's check that the commit holds the
    update's texts (`worktreeHoldsTheTexts`, which reads the job's worktree).
-4. **`hookInstructionsPathOf`.** `PipelineDraftControls.hookInstructionsPathOf` now delegates to
-   `BoardDocumentsOnTheMainLine.hookInstructionsDocumentPathOf`; move both readers to 6.A's
-   `BoardDocuments.hookInstructionsPathOf` and remove the two (`stage-4-leftovers.md` item 6).
+4. **`hookInstructionsPathOf`.** `PipelineDraftControls.hookInstructionsPathOf` now delegates to 6.A's
+   `BoardDocuments.hookInstructionsPathOf`, which 6.D's new files read; move its remaining readers there and remove the
+   old export (`stage-4-leftovers.md` item 6).
 5. **A copy only in the draft is the board's at "Update pipeline".** `PipelineDraftControls.draftDocumentsAreOnTheMainLine`
    counts only `write` changes as possibly on the main line; a `copy-from-default` change always waits for the commit.

@@ -429,6 +429,37 @@ testWhenGitIsRecorded('a run of the open setup turns a slow gate with no caching
   }]);
 });
 
+testWhenGitIsRecorded('a run of the open setup reads no time an earlier setup recorded of a gate the draft has since changed', async () => {
+  await storeAPipeline();
+  await applied({ kind: 'pipeline-update-start' });
+  await applied({
+    kind: 'gate-profile-start', setupId: 'S1', gateName: 'tests', phase: 'merge'
+  });
+  const slowProfiling = profilingWith(() => Promise.resolve(passedRun(SLOW_GATE_MILLISECONDS)));
+  await recordedGit.playStage(worktreeAddAndRemoveOf('P1'), async () => {
+    slowProfiling.followRuns(await storedBoard());
+    await slowProfiling.idle();
+  });
+  await applied({
+    kind: 'pipeline-apply', setupId: 'S1', draftRevision: 0, resumesBoard: false
+  });
+  await applied({ kind: 'pipeline-update-start' });
+  await applied({
+    kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 0, edits: [{ target: 'gate', name: 'tests', value: { name: 'tests', run: 'bun test --bail' } }]
+  });
+  await applied({
+    kind: 'gate-profile-start', setupId: 'S2', gateName: 'tests', phase: 'build'
+  });
+  const fastProfiling = profilingWith(() => Promise.resolve(passedRun()));
+
+  await recordedGit.playStage(worktreeAddAndRemoveOf('P2'), async () => {
+    fastProfiling.followRuns(await storedBoard());
+    await fastProfiling.idle();
+  });
+
+  expect((await storedBoard()).pipelineSetup()).toMatchObject({ setupId: 'S2', findings: [] });
+});
+
 testWhenGitIsRecorded('a run of the open setup flags a turbo.json it cannot read as a note finding naming that file', async () => {
   await storeAPipeline();
   await applied({ kind: 'pipeline-update-start' });

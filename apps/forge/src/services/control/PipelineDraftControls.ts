@@ -19,8 +19,9 @@ import { HookRulesUtil }                                                 from '.
 import { ReaderRulesUtil }                                               from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
 import type { ControlCommandKind, ControlCommandOf as CommandOf }        from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
+import { hookInstructionsPathOf as hookInstructionsPathOfTheBoard }      from '../../shared/constants/BoardDocuments.ts';
 import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
-import { boardDocumentsOnTheMainLineOf, hookInstructionsDocumentPathOf } from './BoardDocumentsOnTheMainLine.ts';
+import { boardDocumentsOnTheMainLineOf }                                 from './BoardDocumentsOnTheMainLine.ts';
 import { hookInstructionsProblemOf }                                     from './HookInstructionsCheck.ts';
 import { refuseMalformedSetupCommand }                                   from './PipelineSetupControls.ts';
 import { definitionProblemOf, requireReadablePipeline, updateProblemOf } from './SettingControls.ts';
@@ -110,7 +111,7 @@ function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: Boar
 
 /** An agent hook's own instructions: the board's document named by the hook's id, so a rename keeps them. */
 export function hookInstructionsPathOf(hookId: HookId): string {
-  return hookInstructionsDocumentPathOf(hookId);
+  return hookInstructionsPathOfTheBoard(hookId);
 }
 
 /** The update's checks, the hooks', the approvals', the steps' Context, then each agent hook's instructions, in the draft or on the main line. */

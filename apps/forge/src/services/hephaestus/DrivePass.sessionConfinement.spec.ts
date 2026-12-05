@@ -22,23 +22,23 @@ import {
   type FakeGateConfinement,
   fakeGateConfinement
 } from '../../testing/FakeGateConfinement.ts';
-import { LIVE_HOLDERS_LOCK_TAKER }                             from '../../testing/LockTakers.ts';
-import { detailsLoggerOf }                                     from '../../testing/LoggedDetails.ts';
-import { nativePlatformPorts }                                 from '../../testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                      from '../../testing/RecordedGit.ts';
-import { RECORDED_FLOW_MAIN_LINE }                             from '../../testing/RecordedGitFlow.ts';
-import { type RecordedTalosStages, useRecordedTalosStages }    from '../../testing/RecordedTalosStages.ts';
-import { createScratchDirectory, removeScratchDirectory }      from '../../testing/ScratchWorkspace.ts';
-import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }   from '../../testing/ToolGuard.ts';
-import { writeReadableTracker }                                from '../../testing/TrackerFileFixtures.ts';
-import { waitUntil }                                           from '../../testing/WaitUntil.ts';
-import { localStoreLayoutOf }                                  from '../tracker/LocalStoreLayout.ts';
-import { writeTracker }                                        from '../tracker/TrackerPipeline.ts';
-import { requireProgressFile }                                 from '../tracker/TrackerReader.ts';
-import { workspacePathsFor, type Workspace }                   from '../tracker/Workspace.ts';
-import type { BoardChildren }                                  from './BoardChildren.ts';
-import type { DrivePass }                                      from './DrivePass.ts';
-import { CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf } from './InstructionFiles.ts';
+import { LIVE_HOLDERS_LOCK_TAKER }                              from '../../testing/LockTakers.ts';
+import { detailsLoggerOf }                                      from '../../testing/LoggedDetails.ts';
+import { nativePlatformPorts }                                  from '../../testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                       from '../../testing/RecordedGit.ts';
+import { RECORDED_FLOW_MAIN_LINE }                              from '../../testing/RecordedGitFlow.ts';
+import { type RecordedTalosStages, useRecordedTalosStages }     from '../../testing/RecordedTalosStages.ts';
+import { createScratchDirectory, removeScratchDirectory }       from '../../testing/ScratchWorkspace.ts';
+import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }    from '../../testing/ToolGuard.ts';
+import { writeReadableTracker }                                 from '../../testing/TrackerFileFixtures.ts';
+import { waitUntil }                                            from '../../testing/WaitUntil.ts';
+import { localStoreLayoutOf }                                   from '../tracker/LocalStoreLayout.ts';
+import { writeTracker }                                         from '../tracker/TrackerPipeline.ts';
+import { requireProgressFile }                                  from '../tracker/TrackerReader.ts';
+import { workspacePathsFor, type Workspace }                    from '../tracker/Workspace.ts';
+import type { BoardChildren }                                   from './BoardChildren.ts';
+import type { DrivePass }                                       from './DrivePass.ts';
+import { CONSTITUTION_DEFAULT_PATH, defaultInstructionsPathOf } from './InstructionFiles.ts';
 
 const NETWORK_DOMAINS_REFUSAL = 'Hephaestus\'s confinement gives a session the network whole or not at all, and this session\'s profile'
   + ' allows only some domains, which it never widens';
@@ -160,7 +160,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a session launched by the pas
     workerArgvs   = [];
     mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(workspace);
-    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'conflictReReviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
+    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 're-review'] as const).map(defaultInstructionsPathOf)];
     for (const path of instructionDefaults) {
       mkdirSync(join(repository, path, '..'), { recursive: true });
       writeFileSync(join(repository, path), 'Example instructions.\n');

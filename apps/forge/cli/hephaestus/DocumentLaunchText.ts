@@ -1,6 +1,6 @@
 /**
  * What a document agent is told at launch: the document agent's prompt with its ticket, its documents numbered by line, its job folder and
- * its task now. Its role's instruction files are the agent's role brief.
+ * its task now, then the constitution as data. Its instructions document is its role brief, sent as read.
  */
 import { readFileSync } from 'node:fs';
 
@@ -11,6 +11,7 @@ import { DocumentAgentWording }               from '../../src/services/hephaestu
 import { filledTemplateOf }                   from '../../src/shared/FilledTemplate.ts';
 import { resourceFilePathOf }                 from '../../src/shared/ResourceFilePath.ts';
 import { PRODUCT_NAMES }                      from '../../src/shared/constants/ProductNames.ts';
+import { constitutionSectionOf }              from './ConstitutionText.ts';
 import { deliveredFilesSentenceOf }           from './DeliveredFilesText.ts';
 import { runContextSectionOf }                from './RunContextText.ts';
 
@@ -70,8 +71,8 @@ function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, laun
     requestText:         requestTextOf(facts),
     artifactFolder:      launch.handOver?.artifactFolder ?? '',
     deliveredFiles:      otherDeliveredFilesSentenceOf(launch),
-  }) + runContextSectionOf(launch);
-  return { firstMessage, roleBrief: filledTemplateOf(instructions, fills) };
+  }) + constitutionSectionOf(launch) + runContextSectionOf(launch);
+  return { firstMessage, roleBrief: instructions };
 }
 
 /** `null` for a job that is no document agent, which the other launch texts word. */

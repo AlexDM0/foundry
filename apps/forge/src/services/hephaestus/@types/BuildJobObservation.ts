@@ -7,8 +7,18 @@ import type { GateCacheReportOfGate, LostLineKind, PipelineStepRun } from '../..
 import type { MergeStepProblem }                                     from '../../../shared/@types/MergeStepProblem.ts';
 import type { StoredFileUnreadable }                                 from '../StoredFileUnreadable.ts';
 
-/** `worktree-unnormalised`: the fresh checkout already differs from its commit, as line-ending normalisation leaves it, so every gate would fail. */
-export type SetupProgress = 'creating-worktree' | 'worktree-failed' | 'worktree-unnormalised' | 'installing' | 'install-failed' | 'installed';
+/**
+ * `worktree-unnormalised`: the fresh checkout already differs from its commit, as line-ending normalisation leaves it, so every gate would
+ * fail. `install-cannot-run`: a prepare step ran past the run's own stop, which is no failure of the setup.
+ */
+export type SetupProgress =
+  | 'creating-worktree'
+  | 'worktree-failed'
+  | 'worktree-unnormalised'
+  | 'installing'
+  | 'install-failed'
+  | 'install-cannot-run'
+  | 'installed';
 
 export type GateProgress =
   | { verdict: 'pending' }

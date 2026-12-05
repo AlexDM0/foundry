@@ -121,6 +121,26 @@ describe('answerOf, on the recorded commands of the pipeline\'s draft', () => {
     expect(INGESTION.answerOf(rollbackRefused.status, rollbackRefused.body)).toMatchObject({ outcome: 'refused', refusal: draftOpen, draftRefusalPlace: null });
   });
 
+  test('reads the steps\' and gate steps\' fields a save left, and places a refused step, a refusal raised inside an edit and a refused Update', async () => {
+    const saved = await recordedPipelineCommandAnswerOf('pipeline-draft-steps-saved');
+    const savedDefinition = {
+      ticketPhase: { plan: { turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone' } },
+      buildPhase:  { buildGates: { enabled: true, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 } } },
+      reviewPhase: { reviewer: { context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false }, reviewGates: { enabled: false } },
+      mergePhase:  { airlockMerge: { runMergeGates: false } },
+    };
+    expect(INGESTION.answerOf(saved.status, saved.body)).toMatchObject({ outcome: 'applied', pipelineRecordResult: { draft: { definition: savedDefinition } } });
+    const places = [
+      ['pipeline-draft-steps-refused', { row: { kind: 'step', stepKey: 'builder' }, field: 'boundTurns' }],
+      ['pipeline-draft-refused-inside-an-edit', { row: { kind: 'hook', hookId: 'hook-1' }, field: 'reads[0]' }],
+      ['pipeline-update-refused', { row: { kind: 'step', stepKey: 'builder' }, field: 'context[4]' }],
+    ] as const;
+    for (const [situation, place] of places) {
+      const refused = await recordedPipelineCommandAnswerOf(situation);
+      expect(INGESTION.answerOf(refused.status, refused.body)).toMatchObject({ outcome: 'refused', refusal: { code: 'pipeline-draft-refused' }, draftRefusalPlace: place });
+    }
+  });
+
   test('names the keys of a misshapen result, and shows a place Gaia cannot read at the top', () => {
     const misshapen = { controlVersion: 3, outcome: 'done', result: { kind: 'pipeline-update', version: {} } };
     expect(INGESTION.answerOf(200, misshapen)).toMatchObject({ outcome: 'unreadable', invalidKeys: expect.arrayContaining(['result.version.versionNumber']) });

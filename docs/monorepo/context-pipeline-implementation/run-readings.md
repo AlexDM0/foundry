@@ -2462,6 +2462,44 @@ here: the package, the question, the options, the reading built, and why.
   package. Built: one. Why: both paint `views/ticket-artifacts/` through `artifacts.css`, the fixtures and the one
   artboard file; beside each other, one would hand its paint to the other, which then depends on it.
 
+## 6.A
+
+- **When a launch asks git for a board's copy.** Options: at every launch of a step agent; only where the main checkout
+  shows `forge/agents/<file>.md`, as the constitution is asked only where the board may have one
+  (`Board.constitutionIsTracked`). Built: the second; the content is always read from the main line's tip. Why: the
+  same rule as the constitution's, and a launch with no copy then makes no git call, so the recorded flows of stages 1
+  to 5 (6.C's) hold; a copy a version commits while the main checkout is on another branch is 6.M's to add to the
+  condition (`lines/6-A-to-6-M.md` item 3).
+- **A main line git cannot read.** Options: a new launch refusal `main-line-unreadable`; today's `instructions-missing`
+  naming the file. Built: `InstructionsReading` says `main-line-unreadable`, and the launch refuses it as
+  `instructions-missing` naming the copy, as it already did for the constitution. Why: a new refusal kind is a new
+  notice and a contract value; the person's move is the same, and the file is named.
+- **What the six defaults hold.** Options: today's briefs with the job's placeholders; the craft only. Built: the craft
+  only, in ASD-STE100, with no placeholder at all; the job prompts keep the ticket, gates, commits' rules, the questions,
+  the hand-over, filing, the report and the budget. What a builder or a reviewer files is craft ("file it, do not fix
+  it"); how to file is the job. Why: 6A reading 2; a copy cannot drop the gates or the report.
+- **The plan's "What you deliver".** Options: `plan.md` only, as the pipeline forge proposes holds it in the code
+  (`DEFAULT_DELIVERS_OF_STEP.plan`, 1.A section 5.1); `plan.md`, `illustration-*.html`, `notes-*.md`, as the
+  specification's Agent steps table and 6A section 4 have it. Built: the three. Why: the specification is above the
+  note and the code; the dialog then shows "The instructions also name `illustration-*.html`" until the proposed
+  Delivers follow. A spec holds every other step's default equal to the code's proposed Delivers, and the plan's the
+  only difference; whether forge proposes the three is 6.G's, the next owner of `PipelineDefaults.ts`.
+- **The constitution as data.** Options: in the run context's section of the ticket's files; a section of its own.
+  Built: a section of its own, `ConstitutionSection.md`, labelled `constitution.md`, after the job prompt and before the
+  ticket's documents. Why: it is no file of the ticket, and its wording must say the work agrees with it while it
+  changes no instruction [19].
+- **The fixed agents' read files.** Options: record the program's text in the launch's record of files read; record
+  none. Built: none, as the built-in briefs before. Why: the program's version names the text; the record names the
+  board's and the installed files a run read.
+- **The content hash.** Options: the first 16 hex digits, as the launch recorded them; the full SHA-256. Built: the full
+  SHA-256 (6A section 3), the screens' four digits taken from it.
+- **The move of the data folder.** Options: in `update` only; in every refresh, `init` on an existing tracker
+  included. Built: every refresh, with a `retired:` report line only where the earlier folder was found. Why: a fresh
+  `init` finds none and writes only the new layout; an `init` that refreshes an old install moves it as `update` does.
+- **The specs that wrote `briefs/defaults/`.** Options: leave them red for their owners; move them. Built: moved, with
+  `AgentHookSessions.ts`'s one Customs line (`lines/6-A-unowned.md` items 1 and 2). Why: no package of the stage owns
+  them before 6.A's merge, and `verify:forge` must be green at it.
+
 ## 6.B
 
 - **The names of the gate steps' shapes (6.B).** Options: 1.A's `GateStep` with `enabled` and a separate
@@ -2505,6 +2543,81 @@ here: the package, the question, the options, the reading built, and why.
 - **The order of the proposed Context (6.B).** Options: the constitution first; the delivered files first. Built: the
   files, then the constitution, as 1.A section 5.2 lists them: Plan `spec.md`, `constitution`; the builder and the
   reviewers `ticket.md`, `spec.md`, `plan.md`, `constitution`.
+
+## 6.E
+
+- **The contract's shapes of the steps (6.E).** Options: one agent step shape with every new field optional; a shape per kind of
+  step, as the record holds them. Built: the second: `DocumentAgentStepDocument`, `PlanAgentStepDocument`, `BuilderStepDocument`,
+  `ReviewerStepDocument`, `SwitchableGateStepDocument`, with `GateFailureActionDocument` and `StepContextEntryDocument`, each in
+  Gaia's model and the page's contract under the same names. Why: a client then reads only the fields a step holds, and the mapper
+  names each field once, as forge's record does.
+- **A step's Context entry beside an approval's (6.E).** Options: reuse `ApprovalEntryDocument`; a type of its own of the same
+  shape. Built: the second. Why: the two lists are different rules (an approval may gain the code, a hook the files forge keeps), so a
+  shared name would widen one with the other.
+- **A gate step's count left out of an edit (6.E).** Options: optional in the contract; required, with forge reading a countless
+  `returns-the-work` as 2. Built: the second. Why: the contract states what a client sends, and Gaia always sends the count; forge's
+  leniency on input stays forge's, stated in `hephaestus-api.md`.
+- **Where a gate step's count is refused (6.E).** Options: the field `whenAGateFails.atMostTimes`; `whenAGateFails`. Built: the
+  second, as a hook's count falls at `whenItSaysNo`. Why: the place names the dialog's control, and the problem keeps the full path.
+- **The base an edit's refusal is placed in (6.E).** Options: a new `Board` method for the working definition; the route reads the
+  open draft, else the applied version, else forge's default, with their counters, and folds the edits through
+  `PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`. Built: the second (`CommandRoute.editedDefinitionOf`). Why: `Board.ts`
+  is not 6.E's in this stage, and the route already reads each of the three.
+- **A refused Update's place (6.E).** Built: `pipeline-update` is answered as a refused edit is, placed in the stored draft it
+  judged; any other refusal of it carries no place. Why: its problem's path indexes into that draft, and a client shows it at the row.
+- **The versions (6.E).** Built: forge 7.3, minimum 7.0, contracts 7.3.0, Gaia 4.16; no endpoint and no page contract version
+  changes, so the registry gains no entry, and `HephaestusServer.ts` and `PageServer.ts` keep their routes (`lines/1-F-unowned.md`
+  and `lines/1-G-unowned.md` ask nothing of this addition). The definition's required keys grow, which would raise the major; it does
+  not, for the reason 6.1 gives. Why: as every contract package of the run.
+- **The board documents' keys of the draft and the version (6.E, 6.K).** Built: not mapped; `boardDocumentChanges`, `leftDialogs` and
+  `boardDocumentsCommit` reach the contract with 6.K, which serves the board documents (`lines/6-B-to-6-E.md` item 8).
+- **Page files to compile (6.E, 6.F, 6.O).** Built: the smallest changes that compile, given to their owners as lines:
+  `PipelineFixture.ts` and `ViewModeModel.spec.ts` to 6.F (`lines/6-E-to-6-F.md` item 5), `CodeApprovalModel.spec.ts` to 6.O
+  (`lines/6-E-to-6-O.md`). Why: a contract key every gate step carries breaks every literal of one, and each commit is green.
+- **Recordings (6.E).** Retaken from this repository's forge at 7.3: every forge recording of Gaia, `hephaestus-fetch-pipeline-draft`
+  with the steps' fields saved, a step refused at its field, a refusal raised inside an edit placed at its hook and Update refused at
+  a Context entry, and `hephaestus-fetch-versions` with the unversioned forge of a scratch clone of `202fd249b^`. The route recording
+  `cli__hephaestus__routes` is not retaken: its generic answers do not move.
+
+## 6.H
+
+- **A prepare step past the stop inside a job's install (6.H).** Options: keep it a failed install (`setup-failed`,
+  `worktree-repair`); end it as could not run. Built: a new setup verdict `install-cannot-run`, which opens
+  `gate-cannot-run` on the step (`step: install`, `gate: <step>`) with `gate-retry` and ends the job `stopped`. Why:
+  [143] says a prepare step past the stop could not run, never a failure; `stopped` is no failed pass.
+- **Where "prepared" is kept (6.H).** Options: a file in the board's data per ticket; a file in the worktree; a file in
+  the worktree's own git folder. Built: `forge-prepared-steps` in the git folder the worktree's `.git` file names,
+  holding the hash of the prepare steps the last install ran. Why: git removes that folder with the worktree, so a
+  worktree made again (also by a repair's `recreate`) is not prepared, nothing appears in the worktree's status, and
+  changed prepare steps prepare again. A folder that is no linked worktree is never prepared and installs per job as
+  before, which keeps every recorded flow as it was.
+- **Which gate runs prepare first (6.H).** Options: every gate run, as before; only those after a merge. Built: a job's
+  own gate run (the build's, the review's) runs no prepare step; the review's catch-up run and every bring-up run
+  prepare first; a track build's line merge makes its install run again, unless the branch already held the main tip
+  and the merge merged nothing. Why: [108], [163] (D12); a bring-up's agent
+  merges the main line in each round it is resumed for, so each of its runs follows a merge.
+- **The profile's key with the setup's draft (6.H).** Options: read the gate from the board's one draft; keep the setup's
+  draft and give its gate the id its Apply would give it. Built: the second
+  (`PipelineDefinitionOfPipelineUtil.definitionOf` over the applied version), `fromDraft` true whenever a setup is
+  named, and the log keeps `setupId`. Why: the setup's draft stays in the setup record until 8.A, and Gaia's setup
+  steps profile from it; a new gate gets the next id, which its Apply issues.
+- **The caching findings with `fromDraft` (6.H).** Options: keep each run's setup id; read every run from the draft.
+  Built: every run from the draft whose gate the open draft still holds with the same name, command and folder feeds the open
+  setup's findings. Why: only the newest run of a gate and phase is kept, 1A section 8 drops the setup id from the run,
+  and a time an earlier setup recorded of a gate since changed would judge a gate it never ran.
+- **The prepared mark after a merge (6.H).** Options: keep the mark of the last install whatever followed; let the gate
+  run after a merge govern it. Built: a gate run that follows a merge of the main line (the review's catch-up, a
+  bring-up's) removes the mark until its prepare steps all passed and writes it then; a bring-up, and a review whose
+  catch-up merged the target, never keep the mark from their own install. Why: a catch-up whose prepare step could not run or failed
+  leaves the merged tree unprepared, and the next attempt finds the branch up to date, merges nothing and would run no
+  prepare step at all.
+- **The statistics' runs (6.H).** Options: every gate step run; only judged runs. Built: the `pipeline-step-ran` records
+  of gates that ended `passed` or `failed`, the newest 30 per gate, across phases; the typical time is their median; a
+  run past the stop counts for nothing, and the step run a profile run logs in the hold that ends it is its benchmark, not
+  a run; that is the first gate step run after the profile's end in the same second, and a profile that ran no line takes none. The gate is found by the name the run executed it under, mapped to its id through
+  the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
+  of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
+  [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).
 
 ## 6.D
 

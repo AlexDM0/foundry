@@ -373,8 +373,6 @@ describe('the prompts and templates under resources', () => {
     const namingThePlaceholder = files.filter((path) => readFileSync(join(resourcesFolder, path), 'utf8').includes('{{nextGates}}'));
 
     expect(namingTheirOwn).toEqual([]);
-    expect(namingThePlaceholder.sort()).toEqual([
-      'prompts/BuildPrompt.md', 'prompts/BuiltInBriefBuilder.md', 'prompts/BuiltInBriefReReviewer.md', 'prompts/BuiltInBriefReviewer.md', 'prompts/ReviewPrompt.md',
-    ]);
+    expect(namingThePlaceholder.sort()).toEqual(['prompts/BuildPrompt.md', 'prompts/ReviewPrompt.md']);
   });
 });

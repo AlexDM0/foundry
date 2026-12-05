@@ -556,8 +556,16 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
 The cut of stage 6 into packages, with their worktrees, files, lines and dependencies, is
 [`cut-stage-6.md`](cut-stage-6.md). B5, A3, D20 and D12 are settled by decision 163.
 
-- 6.A Instructions: open; cut from C6, depends on nothing; builds its reviewed note
-  [`6A-instructions.md`](6A-instructions.md).
+- 6.A Instructions: built on `claude/forge-context-pipeline-eb2941-6-A`, cut from C6, on its reviewed note
+  [`6A-instructions.md`](6A-instructions.md). Every agent's instructions are one document, its role brief: a board's
+  copy `forge/agents/<file>.md` at the main line's tip, else forge's default `<data>/agents/<file>.md` (`spec-writer`,
+  `ticket-writer`, `planner`, `builder`, `reviewer`, `re-reviewer`), the fixed three on the program's text; the craft
+  out of `BuildPrompt.md` and `ReviewPrompt.md`, the briefs removed; the constitution as data for a fixed list of
+  agents; `InstructionNamesUtil.deliveredNamesOf`; `update` moves `<data>/briefs/defaults/`, `INSTALL_VERSION` 57 with
+  both frozen tables and the install recording; Customs reads no list of instruction files; `BoardDocuments.ts` paths
+  beside the old. Readings in [`run-readings.md`](run-readings.md), "6.A"; lines to 6.G, 6.P, 6.M, 6.K, 6.C and
+  [`lines/6-A-unowned.md`](lines/6-A-unowned.md). `bun run verify:forge` green; the frozen route spec held in twenty
+  separate runs.
 - 6.B Steps and gate steps in the record and the draft: built on `claude/forge-context-pipeline-eb2941-6-B`, cut from
   C6. Every agent step's Context, Spec's, Ticket's and Plan's turns until the first delivery (75), Plan's way of making
   the plan, the builder's and the reviewers' bounds in turns (150, 75, 75) and the reviewers' `readsTheCode`; each gate
@@ -570,7 +578,7 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   definition it made, so a refusal inside a hook's move or save is placed at its row. Readings in
   [`run-readings.md`](run-readings.md), "6.B"; lines in `lines/6-B-to-6-D.md`, `6-B-to-6-E.md`, `6-B-to-6-G.md` and
   `6-B-to-6-C.md`. Open: nothing runs the new fields until 6.G and 6.C; the contract carries none until 6.E.
-- 6.H A gate line that hangs, prepare steps, and the gates' statistics: open; cut from C6, depends on nothing.
+- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
 - 6.D Board documents in the draft: built on `claude/forge-context-pipeline-eb2941-6-D`, cut from S6-B; took
   `lines/6-B-to-6-D.md`, `stage-4-leftovers.md` item 5 with `lines/4-A-unowned.md` items 3 and 6 and
   `lines/4-H-unowned.md` item 2. The constitution and an agent hook's own instructions are written in the draft
@@ -585,7 +593,13 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   `lines/6-D-to-6-M.md`, `6-D-to-6-G.md`, `6-D-to-6-K.md`, `6-D-to-6-C.md` and `6-D-unowned.md`. Open: the role
   policy's admission of the pipeline agent's write and its wording (6.G); the contract (6.K); a copy's path and removal
   (6.M); the author of a commit no version made needs the git recording (6.C).
-- 6.E Contract and Gaia's server, steps and gate steps in the record: open; depends on 6.B.
+- 6.E Contract and Gaia's server, steps and gate steps in the record: built on `claude/forge-context-pipeline-eb2941-6-E`,
+  cut after 6.B. Forge 7.3 serves each agent step's Context and bounds, Plan's way, the reviewers' `readsTheCode`, each gate
+  step's `whenAGateFails`, its switch and Airlock merge's "Run merge gates"; `save-agent-step`, `save-gate-step` and
+  `set-step-switch` on a gate step take them; a refusal raised inside an edit and a refused `pipeline-update` carry their
+  place. Gaia 4.16 reads and relays them; contracts 7.3.0; every forge recording of Gaia retaken at 7.3. Readings in
+  [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
+  documents' keys reach the contract with 6.K.
 - 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.
 - 6.F Gaia, the steps: open; depends on 6.E.
 - 6.L Contract and Gaia's server, the gates' statistics: open; depends on 6.E and 6.H.

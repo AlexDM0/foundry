@@ -184,7 +184,7 @@ function logEverySetupRecordKind(board: Board, at: string): void {
 /** One gate profile that ends by itself, and one User stops while it waits, each logging its own kind once. */
 function logEveryGateProfileRecordKind(board: Board, at: string): void {
   const request = {
-    setupId: null, phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
+    setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
   } as const;
   const { run } = board.queueGateProfile(request, at);
   board.markGateProfileRunning(run.profileRunId);

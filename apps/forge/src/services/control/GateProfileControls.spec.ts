@@ -84,7 +84,7 @@ function start(setupId: string | null, gateName: string, phase: 'build' | 'merge
 }
 
 describe('a start', () => {
-  test('from the open setup queues the draft\'s gate in the phase, with the draft\'s prepare steps and never its writes', () => {
+  test('from the open setup queues the draft\'s gate in the phase by the id its Apply gives it, with the draft\'s prepare steps and never its writes', () => {
     const fixture = boardWithAnUpdate();
 
     apply(fixture, start('S1', 'typecheck', 'build'));
@@ -92,11 +92,17 @@ describe('a start', () => {
 
     expect(fixture.board.gateProfileRuns()).toMatchObject([
       {
-        profileRunId: 'P1', setupId: 'S1', phase: 'build', gate: { name: 'typecheck', run: 'bun run typecheck' }, prepare: STORED_PIPELINE.prepare
+        profileRunId: 'P1',
+        gateId:       'gate-2',
+        fromDraft:    true,
+        phase:        'build',
+        gate:         { name: 'typecheck', run: 'bun run typecheck' },
+        prepare:      STORED_PIPELINE.prepare,
       },
       {
         profileRunId: 'P2',
-        setupId:      'S1',
+        gateId:       'gate-1',
+        fromDraft:    true,
         phase:        'merge',
         gate:         {
           name: 'browser-tests', run: 'bun run test:browser', in: 'web', network: ['registry.npmjs.org']
@@ -111,7 +117,9 @@ describe('a start', () => {
 
     apply(fixture, start(null, 'browser-tests'));
 
-    expect(fixture.board.gateProfileRuns()).toMatchObject([{ profileRunId: 'P1', setupId: null, gate: { name: 'browser-tests' } }]);
+    expect(fixture.board.gateProfileRuns()).toMatchObject([{
+      profileRunId: 'P1', gateId: 'gate-1', fromDraft: false, gate: { name: 'browser-tests' }
+    }]);
   });
 
   test('of a gate and phase with a run not ended refuses gate-profile-running', () => {

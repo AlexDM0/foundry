@@ -65,8 +65,13 @@ export interface JobLaunchFacts {
   documentAgent?:         DocumentAgentFacts | null;
   /** A hook agent's hook, its code and its constitution; absent or `null` for every other job. */
   agentHook?:             AgentHookFacts | null;
-  /** The role's instruction files as the pipeline names them, joined in order and unfilled; empty for a job no array speaks for. */
+  /**
+   * The agent's instructions document, its role brief, as read: a board's copy, forge's default, a hook's own or a fixed agent's text, unfilled;
+   * empty for a job no document speaks for.
+   */
   instructions:           string;
+  /** The board's constitution its first message carries as data; absent or `null` for an agent that gets none. */
+  constitution?:          string | null;
   /** What the session runs under on this platform, the one fact its settings and its prompt's confinement claims both come from. */
   confinement:            AgentConfinement;
   /** A builder's or reviewer's job folder and its step's Delivers, which its first message names; absent for every other job. */

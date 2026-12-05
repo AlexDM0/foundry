@@ -660,7 +660,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `7.1` and `7.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `7.3` and `7.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -835,6 +835,13 @@ every ticket `movesByHand`; an approval's `movePastOffered`; a hook of a ticket'
 replaced them. Forge 7.2 declares the two attention kinds; the entries that name them are its next minor's. No endpoint changes its
 version and no new one is served, so the registry gains no entry; a closed union loses a value, which would raise the major; it does
 not, for the reason 6.1 gives.
+
+Forge 7.3 serves the agent steps' and gate steps' fields of the record and takes their edits: each agent step's `context`, Spec's, Ticket's
+and Plan's `turnsUntilFirstDelivery`, Plan's `howThePlanIsMade`, Builder's, Reviewer's and Re-review's `boundTurns`, the reviewers'
+`readsTheCode`, each gate step's `whenAGateFails`, Build gates' and Review gates' `enabled` and Airlock merge's `runMergeGates`; the
+edits `save-agent-step` and `save-gate-step` carry them and `set-step-switch` takes a gate step; a refusal raised inside an edit and a
+refused `pipeline-update` carry their place. No endpoint changes its version and no new one is served, so the registry gains no entry;
+the definition's required keys grow, which would raise the major; they do not, for the reason 6.1 gives.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -1064,7 +1071,11 @@ field. A definition holds the four phases with each step by its key, from forge 
 (`hookPoints`, every one of the seven hook points, a dormant one's list kept; a hook by its `hookId`, done by an `agent` or
 a `script` with the fields of `HookDocument`, and from forge 6.4 by `you`), from forge 6.4 each approval's two lists, "You must sign
 off" (`mustSignOff`) and "You also see" (`alsoSee`), and `showMe`, with Approve the code's `askedAgainAfterMergeThresholdLines` (its
-fixed rows, the code of the ticket and the notes of earlier reviews, are in neither list), the gates defined once and placed by id, and
+fixed rows, the code of the ticket and the notes of earlier reviews, are in neither list), from forge 7.3 each agent step's Context
+(`context`, files an earlier row delivers by the exact text of their entry, or the constitution) and bounds (`turnsUntilFirstDelivery` on
+Spec, Ticket and Plan, `boundTurns` on Builder, Reviewer and Re-review, a bound over 200 stored as sent), Plan's `howThePlanIsMade`, the
+reviewers' `readsTheCode`, each gate step's `whenAGateFails` (`returns-the-work` with `atMostTimes`, or `halts-for-you`), Build gates' and
+Review gates' `enabled` and Airlock merge's `runMergeGates`, the gates defined once and placed by id, and
 the prepare steps in run order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
 names the version it copies) and through which channel (`command-line` or `api`, never a client's name). The applied
 version is the highest stored number.
@@ -1104,8 +1115,14 @@ from forge 6.4 `workDoneBy`, `mustSignOff[<n>]` and `alsoSee[<n>]`) or none; `na
 forge 6.4 `save-approval-step` `{stepKey, name, mustSignOff?, alsoSee?, showMe?, askedAgainAfterMergeThresholdLines?}` keeps each
 stored value it leaves out, and moves an entry picked into one list out of the other, so a dialog may send both lists as they stand;
 the threshold on another approval is refused `draft-edit-field-not-of-its-step` at that field. An approval's refusal is at its step's
-row, at `mustSignOff`, `mustSignOff[<n>]`, `alsoSee[<n>]` or `askedAgainAfterMergeThresholdLines`. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
-pass and is answered while launches are held.
+row, at `mustSignOff`, `mustSignOff[<n>]`, `alsoSee[<n>]` or `askedAgainAfterMergeThresholdLines`. From forge 7.3 `save-agent-step`
+takes `context`, `turnsUntilFirstDelivery`, `howThePlanIsMade`, `boundTurns` and `readsTheCode`, and `save-gate-step` `whenAGateFails` (a
+`returns-the-work` with no count returns the work twice), each kept where it is left out and refused `draft-edit-field-not-of-its-step` on a
+step that does not hold it; `set-step-switch` also takes `build-gates`, `review-gates` and `airlock-merge`, whose switch is "Run merge
+gates". A step's refusal is at its row, at the field or at `context[<n>]`, a gate step's count at `whenAGateFails`. A refusal raised inside
+an edit, as `delivery-still-read` when a save takes away the one deliverer of a file a hook reads or a move places that hook before it, is
+placed in the definition the edits made up to it, so it falls at the hook's row; a refused `pipeline-update` is placed in the stored draft.
+`pipeline-edit-check` is answered on a read: it takes no hold, wakes no pass and is answered while launches are held.
 
 ## A ticket's artifacts
 

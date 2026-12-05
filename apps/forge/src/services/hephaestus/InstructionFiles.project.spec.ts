@@ -1,7 +1,7 @@
 /**
- * A tracker in a project folder below its repository's root reads its own instruction files, never the root's: tracked files are asked of
- * git at the repository's root by their path through the project's folder, data-folder files are read from the project's data folder, and a
- * tracker at the root asks git exactly as before. Git answers from the recorded answers of `src/testing/RecordedGit.ts`.
+ * A tracker in a project folder below its repository's root reads its own instructions, never the root's: a board's copy and the
+ * constitution are asked of git at the repository's root by their path through the project's folder, data-folder files are read from the
+ * project's data folder, and a tracker at the root asks git exactly as before. Git answers from the recorded answers of `src/testing/RecordedGit.ts`.
  */
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join }                          from 'node:path';
@@ -14,17 +14,17 @@ import {
   test
 } from 'bun:test';
 
-import type { Job }                                                     from '../../domain/tracker-model/@types/Job.ts';
-import { BOARD_CONSTITUTION_PATH }                                      from '../../shared/constants/BoardDocuments.ts';
-import { PRODUCT_NAMES }                                                from '../../shared/constants/ProductNames.ts';
-import { createPlantedRepository }                                      from '../../testing/RecordedAirlockGit.ts';
-import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }       from '../../testing/RecordedGit.ts';
-import { removeScratchDirectory }                                       from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                                    from '../../testing/ToolGuard.ts';
-import { TWO_TRACKER_PROJECTS }                                         from '../../testing/TwoTrackerFixture.ts';
-import { TreePortability }                                              from '../lifecycle/TreePortability.ts';
-import { InstructionFiles, type ProjectFile, defaultInstructionPathOf } from './InstructionFiles.ts';
-import { MainLineReads }                                                from './MainLineReads.ts';
+import type { Job }                                               from '../../domain/tracker-model/@types/Job.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf }               from '../../shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }                                          from '../../shared/constants/ProductNames.ts';
+import { createPlantedRepository }                                from '../../testing/RecordedAirlockGit.ts';
+import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
+import { removeScratchDirectory }                                 from '../../testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                              from '../../testing/ToolGuard.ts';
+import { TWO_TRACKER_PROJECTS }                                   from '../../testing/TwoTrackerFixture.ts';
+import { TreePortability }                                        from '../lifecycle/TreePortability.ts';
+import { InstructionFiles, type ProjectFile }                     from './InstructionFiles.ts';
+import { MainLineReads }                                          from './MainLineReads.ts';
 
 const recordedGit = useRecordedGit();
 
@@ -92,31 +92,23 @@ describe('a project file as git names it', () => {
   });
 });
 
-describe('the tracked instruction files Customs V11 protects for a project tracker', () => {
-  test('are repository paths through the project\'s folder, with no data-folder file', () => {
-    expect(InstructionFiles.trackedInstructionPathsOf(BOARD_CONSTITUTION_PATH, PROJECT_FOLDER)).toEqual([`${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`]);
-  });
-
-  test('are the project paths as written for a tracker at its repository\'s root', () => {
-    expect(InstructionFiles.trackedInstructionPathsOf(BOARD_CONSTITUTION_PATH)).toEqual([BOARD_CONSTITUTION_PATH]);
-  });
-});
-
 describeWhenGitIsRecorded('a project tracker\'s readings', () => {
-  test('read the project\'s tracked constitution from the main line at the repository\'s root, and a data-folder file from the project\'s', async () => {
-    const builderDefaultPath = defaultInstructionPathOf('builder');
-    mkdirSync(dirname(join(projectDirectory, builderDefaultPath)), { recursive: true });
-    writeFileSync(join(projectDirectory, builderDefaultPath), 'example notes\n');
+  test('read the project\'s copy of the builder\'s instructions and its constitution from the main line at the repository\'s root', async () => {
+    const copyPath = boardCopyPathOf('builder');
+    mkdirSync(dirname(join(projectDirectory, copyPath)), { recursive: true });
+    writeFileSync(join(projectDirectory, copyPath), 'Checked-out copy, never read.\n');
     const reading = await recordedGit.playStage(
       [
+        ...blobAtTheMainTip(`${PROJECT_FOLDER}/${copyPath}`),
+        shownAtTheRoot(MAIN_TIP, `${PROJECT_FOLDER}/${copyPath}`, 'Example copy of the builder.'),
         ...blobAtTheMainTip(`${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`),
-        shownAtTheRoot(MAIN_TIP, `${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`, 'Example forge instructions.'),
+        shownAtTheRoot(MAIN_TIP, `${PROJECT_FOLDER}/${BOARD_CONSTITUTION_PATH}`, 'Example forge rules.'),
       ],
-      async () => InstructionFiles.readingFor(projectDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, builderJob()),
+      async () => InstructionFiles.launchReadingFor(projectDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, builderJob()),
     );
 
-    expect(reading.verdict === 'read' ? reading.text : reading.verdict).toBe('Example forge instructions.\n\nexample notes\n');
-    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : []).toEqual([BOARD_CONSTITUTION_PATH, builderDefaultPath]);
+    expect(reading.verdict === 'read' ? [reading.instructions, reading.constitution] : reading.verdict).toEqual(['Example copy of the builder.\n', 'Example forge rules.\n']);
+    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : []).toEqual([copyPath, BOARD_CONSTITUTION_PATH]);
   });
 
   test('read the project\'s constitution with its blob, named by its project path', async () => {

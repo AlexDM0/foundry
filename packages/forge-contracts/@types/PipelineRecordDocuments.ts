@@ -1,7 +1,7 @@
 /**
  * The pipeline record as forge serves it from forge 6.0: its definition, the applied versions, the one draft with its count of changes, and
- * the typed edits a command sends to that draft; from forge 6.2 each hook point's hooks; from forge 6.4 an approval's lists, a hook done
- * by User and the files forge keeps. Values only: a view words every key, kind and channel.
+ * the typed edits a command sends to that draft, each addition dated by the forge version that brought it (`README.md` lists them).
+ * Values only: a view words every key, kind and channel.
  */
 import type { AgentEffort, AgentModel } from '../constants/BoardVocabulary.ts';
 
@@ -57,15 +57,45 @@ export interface DeliversEntryDocument {
   readonly expects:  DeliversExpectationDocument;
 }
 
+/** One entry of an agent step's Context: a file an earlier row delivers, by the exact text of its entry, or the constitution. From forge 7.3. */
+export type StepContextEntryDocument =
+  | { readonly kind: 'delivered-file'; readonly fileName: string }
+  | { readonly kind: 'constitution' };
+
 export interface AgentStepDocument {
   readonly name:     string;
   readonly model:    AgentModel;
   readonly effort:   AgentEffort;
+  /** From forge 7.3: what the step's agent is given; an entry whose only deliverer is off or on the route not taken is kept, dormant. */
+  readonly context:  readonly StepContextEntryDocument[];
   /** From forge 6.1. */
   readonly delivers: readonly DeliversEntryDocument[];
 }
 
-export interface ReReviewStepDocument extends AgentStepDocument {
+/** Spec, Ticket and Plan: bound in turns only until their first delivery. From forge 7.3. */
+export interface DocumentAgentStepDocument extends AgentStepDocument {
+  readonly turnsUntilFirstDelivery: number;
+}
+
+/** Whether the planner writes the plan alone, or in a conversation with User. From forge 7.3. */
+export type HowThePlanIsMadeDocument = 'the-planner-works-alone' | 'in-a-conversation-with-you';
+
+export interface PlanAgentStepDocument extends DocumentAgentStepDocument {
+  readonly howThePlanIsMade: HowThePlanIsMadeDocument;
+}
+
+/** From forge 7.3: a bound over the turns of the builder's session, which "Builder fixes the merge" resumes. A bound over 200 is stored. */
+export interface BuilderStepDocument extends AgentStepDocument {
+  readonly boundTurns: number;
+}
+
+/** From forge 7.3: without "A snapshot of the code" (`readsTheCode`) the reviewer makes no fix, and the builder takes the work it returns. */
+export interface ReviewerStepDocument extends AgentStepDocument {
+  readonly boundTurns:   number;
+  readonly readsTheCode: boolean;
+}
+
+export interface ReReviewStepDocument extends ReviewerStepDocument {
   /** A fix over this many lines is re-reviewed. */
   readonly thresholdLines: number;
 }
@@ -106,36 +136,51 @@ export interface CodeApprovalStepDocument extends ApprovalStepDocument {
   readonly askedAgainAfterMergeThresholdLines: number;
 }
 
-/** A step that only places gates, each by its id, in its run order. */
+/** What a gate step does at a red: returns the work to the last agent that worked on the code at most its count, or waits for User. */
+export type GateFailureActionDocument =
+  | { readonly kind: 'returns-the-work'; readonly atMostTimes: number }
+  | { readonly kind: 'halts-for-you' };
+
+/** A step that places gates, each by its id, in its run order; from forge 7.3 with what a red does. */
 export interface GateStepDocument {
-  readonly name:          string;
-  readonly placedGateIds: readonly GateIdDocument[];
+  readonly name:           string;
+  readonly placedGateIds:  readonly GateIdDocument[];
+  /** From forge 7.3. */
+  readonly whenAGateFails: GateFailureActionDocument;
 }
 
+/** Build gates and Review gates, which "Run build gates" and "Run review gates" switch. From forge 7.3. */
+export interface SwitchableGateStepDocument extends GateStepDocument {
+  readonly enabled: boolean;
+}
+
+/** Never off: its gates are the merge train, which "Run merge gates" switches. */
 export interface AirlockMergeStepDocument extends GateStepDocument {
+  /** From forge 7.3. */
+  readonly runMergeGates:                       boolean;
   readonly reReviewAfterConflictThresholdLines: number;
 }
 
 /** Both routes are kept; `route` says which one runs. */
 export interface TicketPhaseDocument {
   readonly route:          TicketRouteDocument;
-  readonly spec:           AgentStepDocument;
+  readonly spec:           DocumentAgentStepDocument;
   readonly specApproval:   SwitchableApprovalStepDocument;
-  readonly plan:           AgentStepDocument;
+  readonly plan:           PlanAgentStepDocument;
   readonly planApproval:   SwitchableApprovalStepDocument;
-  readonly ticket:         AgentStepDocument;
+  readonly ticket:         DocumentAgentStepDocument;
   readonly ticketApproval: SwitchableApprovalStepDocument;
 }
 
 export interface BuildPhaseDocument {
-  readonly builder:    AgentStepDocument;
-  readonly buildGates: GateStepDocument;
+  readonly builder:    BuilderStepDocument;
+  readonly buildGates: SwitchableGateStepDocument;
 }
 
 export interface ReviewPhaseDocument {
   readonly enabled:     boolean;
-  readonly reviewGates: GateStepDocument;
-  readonly reviewer:    AgentStepDocument;
+  readonly reviewGates: SwitchableGateStepDocument;
+  readonly reviewer:    ReviewerStepDocument;
   readonly reReview:    ReReviewStepDocument;
 }
 
@@ -308,8 +353,8 @@ export type RowReferenceDocument =
 
 /**
  * Where a refused edit of the draft falls, served as `fields.place`: the row a client shows it at and the field under it (an entry of a list
- * as `delivers[<n>]`, from forge 6.4 also `mustSignOff[<n>]`), or `null` for each that none names. From forge 6.1 the tickets' storage is
- * the field `ticketArtifactStorage` with no row; from forge 6.2 a hook's refusal is at its row by its id. A refusal of no edit has no place.
+ * as `<list>[<n>]`, such as `delivers[<n>]` or `context[<n>]`), or `null` for each that none names; the tickets' storage is the field
+ * `ticketArtifactStorage` with no row. From forge 7.3 a refused `pipeline-update` is placed in the stored draft; no other refusal of no edit is.
  */
 export type PipelineDraftRefusalPlaceDocument = {
   readonly row:   RowReferenceDocument | null;
@@ -417,27 +462,36 @@ export type DraftEditDocument =
   | { readonly kind: 'set-ticket-route'; readonly route: TicketRouteDocument }
   | { readonly kind: 'set-review-phase'; readonly enabled: boolean }
   | { readonly kind: 'set-code-approver'; readonly codeApprover: CodeApproverDocument }
-  | { readonly kind: 'set-step-switch'; readonly stepKey: SwitchableApprovalStepKeyDocument; readonly enabled: boolean }
+  /** From forge 7.3 also a gate step's switch: Airlock merge's sets "Run merge gates". */
+  | { readonly kind: 'set-step-switch'; readonly stepKey: SwitchableApprovalStepKeyDocument | GateStepKeyDocument; readonly enabled: boolean }
   /**
-   * `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only; an absent
-   * `delivers` keeps the stored list.
+   * An absent field keeps the stored value. `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines`
+   * on `re-review` only; from forge 7.3 `turnsUntilFirstDelivery` on `spec`, `ticket` and `plan`, `howThePlanIsMade` on `plan`, `boundTurns`
+   * on `builder`, `reviewer` and `re-review`, and `readsTheCode` on the last two. A field sent to a step that does not hold it is refused
+   * `draft-edit-field-not-of-its-step`.
    */
   | {
-    readonly kind:            'save-agent-step';
-    readonly stepKey:         AgentStepKeyDocument;
-    readonly name:            string;
-    readonly model?:          AgentModel;
-    readonly effort?:         AgentEffort;
-    readonly thresholdLines?: number;
-    readonly delivers?:       readonly DeliversEntryDocument[];
+    readonly kind:                     'save-agent-step';
+    readonly stepKey:                  AgentStepKeyDocument;
+    readonly name:                     string;
+    readonly model?:                   AgentModel;
+    readonly effort?:                  AgentEffort;
+    readonly thresholdLines?:          number;
+    readonly context?:                 readonly StepContextEntryDocument[];
+    readonly delivers?:                readonly DeliversEntryDocument[];
+    readonly turnsUntilFirstDelivery?: number;
+    readonly howThePlanIsMade?:        HowThePlanIsMadeDocument;
+    readonly boundTurns?:              number;
+    readonly readsTheCode?:            boolean;
   }
-  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only. */
+  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only; from forge 7.3 an absent `whenAGateFails` keeps the stored choice. */
   | {
     readonly kind:                                 'save-gate-step';
     readonly stepKey:                              GateStepKeyDocument;
     readonly name:                                 string;
     readonly placedGateIds:                        readonly GateIdDocument[];
     readonly reReviewAfterConflictThresholdLines?: number;
+    readonly whenAGateFails?:                      GateFailureActionDocument;
   }
   /**
    * From forge 6.4 with its lists: an absent field keeps the stored value; the threshold on `approve-the-code` only. An entry picked into

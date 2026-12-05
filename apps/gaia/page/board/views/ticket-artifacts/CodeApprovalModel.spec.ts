@@ -76,7 +76,8 @@ describe('the approval of the code', () => {
 
   test('names the gates a bring-up runs again: the review\'s, the build\'s for a builder or where the Review phase is off, and none where none are placed', () => {
     const reviewOff = exampleRecordDefinition({ reviewPhase: { ...exampleRecordDefinition().reviewPhase, enabled: false } });
-    const noReviewGates = exampleRecordDefinition({ reviewPhase: { ...exampleRecordDefinition().reviewPhase, reviewGates: { name: 'Review gates', placedGateIds: [] } } });
+    const { reviewPhase } = exampleRecordDefinition();
+    const noReviewGates = exampleRecordDefinition({ reviewPhase: { ...reviewPhase, reviewGates: { ...reviewPhase.reviewGates, placedGateIds: [] } } });
     const bringUpLineOf = (definition: BoardPipelineRecordDefinitionDocument) => {
       const { block } = pageOf('behind', definition);
       return block?.kind === 'choosing' ? block.bringUpLine : null;

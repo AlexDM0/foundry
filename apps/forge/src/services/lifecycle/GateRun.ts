@@ -314,11 +314,17 @@ function prepareFailureOutputOf(shellLine: ShellLine, run: ShellExitReport & { o
   return trackedChanges === '' ? null : trackedChanges;
 }
 
-/** What a gate's judgement reads of its run. */
-type JudgedRun = ShellExitReport & Pick<GateProcessRun, 'output'>;
+/** What a gate's judgement reads of its run; a run read without its end reason is judged by its exit alone. */
+type JudgedRun = ShellExitReport & Pick<GateProcessRun, 'output'> & { endReason?: GateProcessRun['endReason'] };
+
+/** A line Talos stopped at the run's own stop could not run, whatever its exit reads: it is never red and counts against nothing. */
+function lineRanPastTheStop(run: Pick<JudgedRun, 'endReason'>): boolean {
+  return run.endReason === 'time-bound';
+}
 
 /** A gate passes only when it exits 0 and leaves the tree unchanged. */
 function gateOutcomeOf(shellLine: ShellLine, run: JudgedRun, trackedChanges = ''): GateOutcome {
+  if (lineRanPastTheStop(run)) return 'cannot-run';
   const exitMeaning = shellLine.exitMeaningOf(run);
   if (exitMeaning === 'cannot-run') return 'cannot-run';
   return exitMeaning === 'passed' && trackedChanges === '' ? 'passed' : 'failed';
@@ -349,8 +355,8 @@ function prepareConfinementOf(gates: readonly PipelineGate[]): GateConfinement {
 }
 
 /**
- * A prepare step that does not pass, or changes a tracked file, is a setup failure, never a red gate; Hephaestus never runs a gate's
- * `fix`. A phase with no gates passes at once: its prepare steps would prepare for nothing.
+ * A prepare step that does not pass, or changes a tracked file, is a setup failure, never a red gate, and one past the run's stop could
+ * not run; Hephaestus never runs a gate's `fix`. A phase with no gates passes at once: its prepare steps would prepare for nothing.
  */
 async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict> {
   if (request.gates.length === 0) return {
@@ -379,6 +385,12 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
       childFolder:       stepFolderOf(request.childFolder, 'prepare', stepIndex),
       ...listeners,
     });
+    if (lineRanPastTheStop(run)) {
+      stepRuns.push(...stepRunsOf('prepare', step.name, run, false));
+      return {
+        outcome: 'cannot-run', gate: step.name, output: run.output, gatesRun: [], cacheReports: [], stepRuns
+      };
+    }
     const failureOutput = prepareFailureOutputOf(shellLine, run, request.directory);
     stepRuns.push(...stepRunsOf('prepare', step.name, run, failureOutput === null));
     if (failureOutput !== null) return {
@@ -429,6 +441,7 @@ async function runPipeline(request: PipelineRunRequest): Promise<PipelineVerdict
 export const GateRun = Object.freeze({
   gateEnvironmentOf,
   gateOutcomeOf,
+  lineRanPastTheStop,
   gateErrorOutputOf,
   prepareFailureOutputOf,
   gateDirectoryOf,
