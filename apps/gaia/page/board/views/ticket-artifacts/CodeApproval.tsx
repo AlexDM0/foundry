@@ -202,7 +202,7 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
   const painted = useContext(PaintedTicketArtifactsContext);
   const [notes, setNotes] = useState(painted.codeApprovalNotes ?? '');
   const [confirmFacts, setConfirmFacts] = useState<readonly CodeApprovalConfirmFact[] | null>(null);
-  // Forge's refusal names only the facts still unconfirmed, so a later answer keeps the facts User confirmed before it.
+  // Forge's refusal names only the facts still unconfirmed, so an answer to it keeps the earlier confirms; a fresh press starts over.
   const [confirmedSoFar, setConfirmedSoFar] = useState<readonly BoardCodeApprovalConfirm[]>([]);
   const sequence = useControlCommandSequence({
     onApplied: () => {
@@ -210,8 +210,8 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
       setConfirmedSoFar([]);
     },
   });
-  const approve = async (confirmed: readonly CodeApprovalConfirmFact[]): Promise<void> => {
-    const allConfirmed = [...new Set([...confirmedSoFar, ...confirmed.map((fact) => fact.confirm)])];
+  const approve = async (confirmed: readonly CodeApprovalConfirmFact[], confirmedBefore: readonly BoardCodeApprovalConfirm[]): Promise<void> => {
+    const allConfirmed = [...new Set([...confirmedBefore, ...confirmed.map((fact) => fact.confirm)])];
     setConfirmFacts(null);
     setConfirmedSoFar(allConfirmed);
     await sequence.sendCommands([{
@@ -219,8 +219,9 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
     }]);
   };
   const press = (): void => {
+    setConfirmedSoFar([]);
     if (bar.confirmFacts.length > 0) setConfirmFacts(bar.confirmFacts);
-    else void approve([]);
+    else void approve([], []);
   };
   const refusedFacts = sequence.forgeRefusal?.code === APPROVAL_NEEDS_A_CONFIRM ? CodeApprovalModel.refusedFactsOf(sequence.forgeRefusal.fields) : null;
   const [refusalIsAnswered, setRefusalIsAnswered] = useState<object | null>(null);
@@ -235,7 +236,7 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
       {shownFacts === null ? null : (
         <div className="board-code-confirm" role="group" aria-label="Confirm the approval">
           {shownFacts.map((fact) => <p key={fact.confirm} className="board-code-confirm-fact"><Words parts={fact.words} /></p>)}
-          <Button label="Approve anyway" emphasis="primary" onPress={() => void approve(shownFacts)} />
+          <Button label="Approve anyway" emphasis="primary" onPress={() => void approve(shownFacts, confirmedSoFar)} />
           <Button
             label="Cancel"
             emphasis="ghost"
@@ -268,7 +269,6 @@ function SignOffAllFooter({ ticketId, model }: { readonly ticketId: string; read
 }
 
 export function CodeApproval({ ticketId, model }: { readonly ticketId: string; readonly model: CodeApprovalPageModel }) {
-  const isSigned = model.tagTone === 'success';
   return (
     <div className="board-approval">
       <section className="board-approval-main" aria-label={model.approvalName}>
@@ -279,7 +279,7 @@ export function CodeApproval({ ticketId, model }: { readonly ticketId: string; r
           {model.signedCountText === null ? null : <Text bold>{model.signedCountText}</Text>}
         </div>
         <ul className="board-approval-files" aria-label="You must sign off">
-          <CodeRow row={model.codeRow} isSigned={isSigned} />
+          <CodeRow row={model.codeRow} isSigned={model.codeIsSignedOff} />
         </ul>
         {model.mustSignOff.length === 0 ? null : <ApprovalEntries ticketId={ticketId} entries={model.mustSignOff} label="Files to sign off" showMe={model.showMe} />}
         <SignOffAllFooter ticketId={ticketId} model={model} />

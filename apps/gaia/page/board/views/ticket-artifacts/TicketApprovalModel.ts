@@ -408,9 +408,7 @@ export interface StampedHistoryEntry {
   readonly entry: Omit<ApprovalHistoryEntryModel, 'whenText'>;
 }
 
-type StampedEntry = StampedHistoryEntry;
-
-function versionEntriesOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): StampedEntry[] {
+function versionEntriesOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): StampedHistoryEntry[] {
   const versions = versionsOf(artifact);
   return versions.slice(1).map((version, index) => {
     const earlier = versions.slice(0, index + 1).map((candidate) => candidate.version);
@@ -431,7 +429,7 @@ function versionEntriesOf(artifact: BoardTicketArtifactDocument, surroundings: A
   });
 }
 
-function signOffEntriesOf(artifact: BoardTicketArtifactDocument, approvalRowId: string, surroundings: ApprovalSurroundings): StampedEntry[] {
+function signOffEntriesOf(artifact: BoardTicketArtifactDocument, approvalRowId: string, surroundings: ApprovalSurroundings): StampedHistoryEntry[] {
   return artifact.signOffs.map((signOff) => ({
     at:    signOff.at,
     entry: {
@@ -446,7 +444,7 @@ function signOffEntriesOf(artifact: BoardTicketArtifactDocument, approvalRowId: 
   }));
 }
 
-function withdrawalEntriesOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): StampedEntry[] {
+function withdrawalEntriesOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): StampedHistoryEntry[] {
   if (artifact.standing !== 'withdrawn' || artifact.currentVersion === null) return [];
   return [{
     at:    withdrawingStampOf(artifact, surroundings) ?? artifact.currentVersion.at,

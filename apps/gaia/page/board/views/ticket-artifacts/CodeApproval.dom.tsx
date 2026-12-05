@@ -208,6 +208,25 @@ describe('a ticket at Approve the code, in its review', () => {
     ]);
   });
 
+  test('a fresh press after a refusal that ended the approval confirms nothing User did not see again', async () => {
+    const controls = await renderCodeApproval('notes-written');
+    controls.answerWith({
+      verdict:      'refused',
+      refusal:      NEEDS_A_CONFIRM_REFUSAL,
+      forgeRefusal: {
+        code:   'code-approval-needs-a-confirm',
+        fields: {
+          ticketId: ARTIFACTS_TICKET_ID, uncommittedPaths: ['README.md'], worktree: '/example/worktree', reviewStart: null, commit: CODE_APPROVAL_COMMITS.built
+        }
+      },
+    });
+    await clickSettled(button('Approve the code'));
+    controls.answerWith({ verdict: 'refused', refusal: 'The code of #142 was not approved: the ticket moved on. Nothing was written.' });
+    await clickSettled(button('Approve anyway'));
+    await clickSettled(button('Approve the code'));
+    expect(controls.sent).toEqual([approveCommandOf('', []), approveCommandOf('', ['uncommitted-changes']), approveCommandOf('', [])]);
+  });
+
   test('an abandoned bring-up says why, where the branch went back to, and the paths it dropped', async () => {
     await renderCodeApproval('abandoned');
     const notice = screen.getByRole('note', { name: 'Could not bring up to date' });

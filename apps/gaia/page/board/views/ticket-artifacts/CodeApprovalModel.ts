@@ -142,6 +142,8 @@ export interface CodeApprovalPageModel {
   readonly reviewTag:       string | null;
   readonly tagText:         string;
   readonly tagTone:         'accent' | 'success' | 'error';
+  /** User signed the code off; a move by hand past the approval goes on without it. */
+  readonly codeIsSignedOff: boolean;
   readonly block:           CodeApprovalBlockModel | null;
   readonly abandoned:       AbandonedBringUpModel | null;
   readonly codeRow:         CodeRowModel;
@@ -459,6 +461,7 @@ function pageModelOf(codeApproval: BoardTicketCodeApprovalDocument, surroundings
     phaseName:       'Merge phase',
     reviewTag:       review >= FIRST_NUMBERED_REVIEW ? `Review ${String(review)}` : null,
     ...tagOf(stage, approval?.waitingSince ?? null, surroundings, nextStop),
+    codeIsSignedOff: stage === 'signed-off',
     block:           blockOf(codeApproval, surroundings.jobs, plan),
     abandoned:       stage === 'in-review' ? abandonedOf(codeApproval.abandonedBringUp) : null,
     codeRow:         codeRowOf(codeApproval, review - 1, plan),

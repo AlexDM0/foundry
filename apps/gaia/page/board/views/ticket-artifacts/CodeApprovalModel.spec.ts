@@ -39,6 +39,28 @@ function wordsOf(parts: readonly ApprovalWordPart[] | null | undefined): string 
 }
 
 describe('the approval of the code', () => {
+  test('marks the code signed off only where User signed it off, never after a move by hand past the approval', () => {
+    const ticket = codeApprovalTicketOf('notes-written');
+    if (ticket.codeApproval === undefined) throw new Error('The fixture ticket waits at Approve the code.');
+    const surroundings = {
+      now:           pipelineViewServicesOf().clock.now(),
+      slices:        TimeUtil.timestampSlicesOf(pipelineBoardStateOf('view-mode-with-draft')),
+      ticketId:      ticket.id,
+      artifacts:     [],
+      definition:    null,
+      hookPoint:     null,
+      shownVersions: {},
+      approval:      ticket.approval ?? null,
+      jobs:          [],
+    };
+    const pageAt = (stage: 'signed-off' | 'moved-by-hand' | 'in-review') => (ticket.codeApproval === undefined
+      ? null
+      : CodeApprovalModel.pageModelOf({ ...ticket.codeApproval, stage }, surroundings));
+    expect([pageAt('signed-off'), pageAt('moved-by-hand'), pageAt('in-review')].map((page) => [page?.codeIsSignedOff, page?.tagTone])).toEqual([
+      [true, 'success'], [false, 'success'], [false, 'accent'],
+    ]);
+  });
+
   test('shows no approval bar before the review starts, nor while the branch is brought up to date or stalled', () => {
     expect((['behind', 'bringing-up', 'stalled'] as const).map((name) => pageOf(name).approvalBar)).toEqual([null, null, null]);
     expect(pageOf('notes-written').approvalBar?.notesFileName).toBe('code-approval-notes-1.md');
