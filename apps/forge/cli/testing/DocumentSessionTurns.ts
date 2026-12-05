@@ -35,10 +35,13 @@ export function writeAgentRequest(repositoryDirectory: string, jobId: string, co
   writeHatchRequest(HatchInbox.hatchDirectoryOf(repositoryDirectory, jobId), HatchFormatUtil.requestOf(randomUUID(), command));
 }
 
-/** Its turn on User's message runs `turnCommand`, and it answers each later line with a result, so it stays idle and Hephaestus may close it. */
-export function sessionTakingOneTurn(sessionName: string, turnCommand: string): readonly FakeAgentStep[] {
+/**
+ * Its turn on User's message runs `turnCommand`; it answers the line its message is delivered on again with a second result, so it is idle
+ * and Hephaestus may close it, and reads later lines without an answer.
+ */
+export function sessionTakingOneTurn(sessionId: string, turnCommand: string): readonly FakeAgentStep[] {
   return [
-    { kind: 'print', line: fakeStartedLine(sessionName) },
+    { kind: 'print', line: fakeStartedLine(sessionId) },
     { kind: 'shell', command: turnCommand },
     { kind: 'print', line: fakeResultLine(null) },
     { kind: 'await-line' },

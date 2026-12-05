@@ -3986,7 +3986,8 @@ here: the package, the question, the options, the reading built, and why.
   in the recording, which needs a gpg key on the recording machine; record the call where the repository sets
   `log.showSignature true` on an unsigned commit. Built: the second, in `RecordedGitAnswers.integration.spec.ts` and
   `CommitAuthorship.integration.spec.ts`. Why: a recording no machine without a key can take is not one any machine retakes;
-  `--no-show-signature` is the argument under test either way.
+  `--no-show-signature` is the argument under test either way. Replaced in 9.N's code review: see "The author of a signed commit
+  under `log.showSignature`" below.
 - **The cases of the cut's list no spec holds** (9.N's review). The cut asks each case of 9.N's list to be a spec or a recorded
   reason why it cannot be. Options: record every flow they need in this package; record why each is left. Built: the second, each
   case in `lines/9-N-unowned.md` with the flow it lacks. Why: each needs recorded flow stages on a repository state no recorded flow

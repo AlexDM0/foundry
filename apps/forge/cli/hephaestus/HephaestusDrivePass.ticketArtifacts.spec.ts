@@ -61,7 +61,6 @@ const TICKET_AGENT_PROPOSES = 'ticket agent proposes';
 
 const ACCEPTANCE_LINE_NUMBER = 7;
 
-
 /** The ticket as a Board reads it from its stored record and session through the storage port. */
 async function boardHoldingTheTicket(): Promise<Board> {
   const contents = requireTracker(requireWorkspace(buildCase.repositoryDirectory));

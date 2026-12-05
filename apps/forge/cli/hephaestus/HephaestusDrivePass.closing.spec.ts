@@ -42,7 +42,6 @@ const BUILD_GATE_LINES = ['bun run typecheck', 'bun test'];
 /** The document agent proposes on its document in its turn and calls it ready, each request written to its Hatch folder. */
 const DOCUMENT_AGENT_WORKS = 'document agent works';
 
-
 const recordedGit = useRecordedGit();
 const world = useRecordedTalosStages(nativePlatformPorts());
 const drive = createBuildJobDrive({

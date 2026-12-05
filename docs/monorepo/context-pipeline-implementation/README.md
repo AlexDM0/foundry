@@ -866,7 +866,8 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   `code bring-up` by an amendment of their own (`variant name`) and passed twenty separate runs. The git recording (the author of a
   commit and a branch's code change recorded, two shapes no code makes dropped) and the Talos recording are retaken, and the
   test run's own boundaries recorded on darwin. The review added the Ticket step's agent's turn on its own recorded snapshot
-  (`HephaestusDrivePass.ticketArtifacts.spec.ts`) and dropped three recorded answers no code or spec asks. Open, not done when:
+  (`HephaestusDrivePass.ticketArtifacts.spec.ts`), dropped three recorded answers no code or spec asks, and proved the signed
+  commit's author in the boundary's own spec in place of its recorded shape. Open, not done when:
   the agent hook, the reviewer's own fix and the bring-up in the closing walk, and the other cases of the cut's list, each with the
   flow it lacks (`lines/9-N-unowned.md`, review `reviews/9-N.md`); readings in `run-readings.md`, "9.N"; lines to 9.A. Took
   `lines/9-H-to-9-N.md` (items 2, 3 and 5 built; 1 and 4 a reading), `9-I-to-9-N.md` (all; the authorship's playback in
