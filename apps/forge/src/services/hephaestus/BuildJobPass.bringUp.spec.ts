@@ -13,20 +13,26 @@ import {
   test
 } from 'bun:test';
 
-import { createJobStartWriter }                           from '../../adapters/job-start/JobStartWriter.ts';
-import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { GateFailureAction }                         from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import { Board }                                          from '../../domain/tracker-model/Board.ts';
-import { createLogger }                                   from '../../domain/tracker-model/Logger.ts';
-import { AppliedPipelineUtil }                            from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
-import { LIFECYCLE_LIMITS }                               from '../../shared/constants/LifecycleLimits.ts';
-import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
-import { boardFixture, ticketFixture }                    from '../../testing/BoardFixtures.ts';
-import { nativePlatformPorts }                            from '../../testing/NativePlatformPorts.ts';
-import { appliedPipelineOf, pipelineRecordsOf }           from '../../testing/PipelineRecordsOfPipeline.ts';
+import { createJobStartWriter }        from '../../adapters/job-start/JobStartWriter.ts';
+import type { Job }                    from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }              from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { GateFailureAction }      from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }     from '../../domain/tracker-model/@types/Pipeline.ts';
+import { Board }                       from '../../domain/tracker-model/Board.ts';
+import { createLogger }                from '../../domain/tracker-model/Logger.ts';
+import { AppliedPipelineUtil }         from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { branchNamesOf }               from '../../shared/BranchNames.ts';
+import { LIFECYCLE_LIMITS }            from '../../shared/constants/LifecycleLimits.ts';
+import { PRODUCT_NAMES }               from '../../shared/constants/ProductNames.ts';
+import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { nativePlatformPorts }         from '../../testing/NativePlatformPorts.ts';
+import {
+  appliedPipelineOf,
+  definitionWithGates,
+  exampleGateOf,
+  pipelineRecordsOf,
+  switchedDefinitionOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ancestryAsked, commitResolved, revisionMissing } from '../../testing/RecordedAirlockGit.ts';
 import {
   GIT_CALL_SHAPES,
@@ -56,14 +62,10 @@ const START_TIP = '3'.repeat(40);
 const MERGED_TIP = '7'.repeat(40);
 const MERGED_TREE = 'b'.repeat(40);
 
-const REVIEW_PIPELINE: Pipeline = {
-  version:   5,
-  prepare:   [],
-  gates:     [{ name: 'lint', run: 'bun run lint' }, { name: 'tests', run: 'bun test' }],
-  phases:    { build: ['tests'], review: ['lint'], merge: ['lint'] },
-  review:    { name: 'Review' },
-  approvals: { merge: true },
-};
+const REVIEW_PIPELINE: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true, codeApprover: 'you-approve-the-code' }, definitionWithGates([
+  exampleGateOf('gate-1', 'lint', 'bun run lint'),
+  exampleGateOf('gate-2', 'tests', 'bun test'),
+], { build: ['gate-2'], review: ['gate-1'], merge: ['gate-1'] }));
 
 const recordedGit = useRecordedGit();
 const folders: string[] = [];
@@ -212,9 +214,7 @@ describeWhenGitIsRecorded('a bring-up', () => {
   test('gates in the review\'s phase where the pipeline runs a review, a builder\'s bring-up too, and in the build\'s where it runs none', () => {
     const job = bringUpScene('in-customs').job() as Job;
     const reviewing = appliedPipelineOf(REVIEW_PIPELINE);
-    const notReviewing = appliedPipelineOf({
-      version: REVIEW_PIPELINE.version, prepare: [], gates: REVIEW_PIPELINE.gates, phases: REVIEW_PIPELINE.phases
-    });
+    const notReviewing = appliedPipelineOf(switchedDefinitionOf({ reviewPhaseIsOn: false, codeApprover: 'airlock-only' }, structuredClone(REVIEW_PIPELINE)));
     expect(BringUps.gatePhaseOf(job, reviewing)).toBe('review');
     expect(BringUps.gatePhaseOf({ ...job, role: 'builder' }, reviewing)).toBe('review');
     expect(BringUps.gatePhaseOf({ ...job, role: 'builder' }, notReviewing)).toBe('build');

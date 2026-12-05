@@ -17,7 +17,7 @@ import { boardFixture, type BoardFixture }                        from '../../te
 import { ECHOED_CONTROL_CONTEXT, echoedControlContextWith }       from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                                 from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }   from '../../testing/FixtureRecordAllocation.ts';
-import { pipelineRecordsChanged }                                 from '../../testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsChanged }                                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import type { RecordedGitStep }                                   from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';

@@ -14,15 +14,20 @@ import {
   test
 } from 'bun:test';
 
-import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { ConditionalReReview }                       from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DecisionDraft, DecisionWording }            from '../../domain/tracker-model/@types/PlaybookStep.ts';
-import type { Ticket }                                    from '../../domain/tracker-model/@types/Ticket.ts';
-import type { TrackerProgress }                           from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import { Board }                                          from '../../domain/tracker-model/Board.ts';
-import { createLogger }                                   from '../../domain/tracker-model/Logger.ts';
-import { LIFECYCLE_LIMITS }                               from '../../shared/constants/LifecycleLimits.ts';
-import { pipelineRecordsOf }                              from '../../testing/PipelineRecordsOfPipeline.ts';
+import type { LogRecord }                      from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { ConditionalReReview }            from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DecisionDraft, DecisionWording } from '../../domain/tracker-model/@types/PlaybookStep.ts';
+import type { Ticket }                         from '../../domain/tracker-model/@types/Ticket.ts';
+import type { TrackerProgress }                from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import { Board }                               from '../../domain/tracker-model/Board.ts';
+import { createLogger }                        from '../../domain/tracker-model/Logger.ts';
+import { LIFECYCLE_LIMITS }                    from '../../shared/constants/LifecycleLimits.ts';
+import {
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  pipelineRecordsOf,
+  switchedDefinitionOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
 import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
 import { GIT_SCENARIOS }                                  from '../../testing/RecordedGitScenarios.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
@@ -72,7 +77,7 @@ function branchAt(scenario: string, head: string): void {
 const DEFAULT_RE_REVIEW: ConditionalReReview = { thresholdLines: LIFECYCLE_LIMITS.REWORK_ROUND_THRESHOLD_LINES };
 
 function newBoard(
-  storedLogRecords: readonly LogRecord[] = [], storedBody = TICKET_BODY, reReview: ConditionalReReview | null = DEFAULT_RE_REVIEW
+  storedLogRecords: readonly LogRecord[] = [], storedBody = TICKET_BODY, reReview: ConditionalReReview = DEFAULT_RE_REVIEW
 ): Board {
   const progress: TrackerProgress = {
     trackerId:        'example-review',
@@ -107,13 +112,11 @@ function newBoard(
     epics:                [],
     logger:               createLogger((record) => logRecords.push(record)),
     storedLogRecords,
-    pipelineRecords:      pipelineRecordsOf({
-      version: 5,
-      prepare: [],
-      gates:   [{ name: 'verify', run: 'bun run verify' }],
-      phases:  { build: ['verify'], review: ['verify'], merge: ['verify'] },
-      review:  { name: 'Review', ...(reReview === null ? {} : { reReview }) },
-    }),
+    pipelineRecords:      pipelineRecordsOf(switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGatesInEveryPhase([
+      exampleGateOf('gate-1', 'verify', 'bun run verify'),
+    ], (definition) => {
+      definition.reviewPhase.reReview.thresholdLines = reReview.thresholdLines;
+    }))),
   });
 }
 

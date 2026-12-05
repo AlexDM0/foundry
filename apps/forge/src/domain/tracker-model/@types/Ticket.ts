@@ -85,8 +85,7 @@ export interface Ticket {
 
 /**
  * What keeps a draft from being readied: no numbered Acceptance item, or no `## Brief` with a non-blank line. In the spec-then-plan route
- * the product owner's ticket needs its `## Report` and `## Wanted`, and a ticket with documents needs both approved, the plan on the spec's
- * approved version.
+ * the product owner's ticket needs its `## Report` and `## Wanted`, and a ticket with documents needs both approved at their heads.
  */
 export type ReadinessGap =
   | 'acceptance-unnumbered'
@@ -94,8 +93,7 @@ export type ReadinessGap =
   | 'report-missing'
   | 'wanted-missing'
   | 'spec-unapproved'
-  | 'plan-unapproved'
-  | 'plan-out-of-date';
+  | 'plan-unapproved';
 
 export interface IncompleteTicket {
   ticketId: string;

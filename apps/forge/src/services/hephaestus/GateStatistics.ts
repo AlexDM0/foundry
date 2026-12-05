@@ -7,7 +7,7 @@ import type { LogRecord }                                       from '../../doma
 import type { GateId, PipelineDefinition, PrepareStepId }       from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { GateStatisticsFacts, PrepareStepStatisticsFacts } from '../../domain/tracker-model/@types/PipelineFacts.ts';
 import { GATE_PROFILE_RUN_ID_PREFIX }                           from '../../domain/tracker-model/constants/GateProfileVocabulary.ts';
-import { PipelineFromDefinitionUtil }                           from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
+import { GateRunShapeUtil }                                     from '../../domain/tracker-model/utils/GateRunShapeUtil.ts';
 
 /** How many of a step's newest judged runs its typical time and its red or failed count are read from. */
 export const GATE_STATISTICS_RUNS_COUNTED = 30;
@@ -67,7 +67,7 @@ function gateIdOfRun(record: StepRanRecord, gateIdOfRunName: ReadonlyMap<string,
 
 /** Each gate's judged runs in log order; a profile run's step run is its benchmark. */
 function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords: readonly LogRecord[]): Map<GateId, JudgedStepRun[]> {
-  const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(definition);
+  const { gateNameOfId } = GateRunShapeUtil.runNamesOf(definition);
   const gateIdOfRunName = new Map([...gateNameOfId].map(([gateId, runName]) => [runName, gateId] as const));
   const gateIdOfStoredId = new Map<string, GateId>(definition.gates.map(({ gateId }) => [gateId, gateId]));
   const runsByGate = new Map<GateId, JudgedStepRun[]>();
@@ -90,7 +90,7 @@ function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords
 
 /** Each prepare step's judged runs in log order, a job's install included, found by the name the run executed it under. */
 function judgedRunsByPrepareStepOf(definition: Readonly<PipelineDefinition>, logRecords: readonly LogRecord[]): Map<PrepareStepId, JudgedStepRun[]> {
-  const { prepareStepNames } = PipelineFromDefinitionUtil.runNamesOf(definition);
+  const { prepareStepNames } = GateRunShapeUtil.runNamesOf(definition);
   const prepareStepIdOfRunName = new Map(definition.prepareSteps.map(({ prepareStepId, name }, index) => [prepareStepNames[index] ?? name, prepareStepId] as const));
   const runsByPrepareStep = new Map<PrepareStepId, JudgedStepRun[]>();
   for (const record of logRecords) {

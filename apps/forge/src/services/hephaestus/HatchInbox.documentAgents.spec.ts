@@ -7,10 +7,10 @@ import { describe, expect, test } from 'bun:test';
 
 import { HatchFormatUtil }                                 from '../../adapters/hatch/utils/HatchFormatUtil.ts';
 import type { BoardRefusalDetail }                         from '../../domain/tracker-model/BoardRefusal.ts';
-import { PipelineUtil }                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand }                             from '../../shared/@types/ControlCommand.ts';
 import { boardFixture, ticketFixture, type BoardFixture }  from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                          from '../../testing/EchoedControlContext.ts';
+import { switchedDefinitionOf }                            from '../../testing/PipelineRecordsOfDefinition.ts';
 import { documentAgentJobFixture, ticketDocumentsFixture } from '../../testing/TicketDocumentFixtures.ts';
 import type { BoardTransaction }                           from '../tracker/BoardTransaction.ts';
 import { HatchInbox, type PendingHatchRequest }            from './HatchInbox.ts';
@@ -28,7 +28,7 @@ function documentAgentBoard(): BoardFixture & { change: BoardTransaction } {
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' })],
     ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])],
-    pipeline:        { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } },
+    definition:      switchedDefinitionOf({ specApprovalIsOn: false, planApprovalIsOn: false }),
   });
   fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
   // The cast: applying a request reads only the Board and the stamp of the hold.

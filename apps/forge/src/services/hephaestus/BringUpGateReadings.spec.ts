@@ -20,8 +20,7 @@ import { createStepVerdictWriter }                        from '../../adapters/s
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { AppliedPipeline }                           from '../../domain/tracker-model/@types/Pipeline.ts';
 import { PipelineDefinitionUtil }                         from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                     from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
-import { appliedPipelineOf }                              from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineOf }                              from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { BringUpGateReadings }                            from './BringUpGateReadings.ts';
 import { JobGateRuns }                                    from './JobGateRuns.ts';
@@ -50,7 +49,7 @@ function pipelineWithAReviewGate(): AppliedPipeline {
     forgeOnly:             false,
   }];
   definition.reviewPhase.reviewGates.placedGateIds = ['gate-1'];
-  return appliedPipelineOf(PipelineFromDefinitionUtil.pipelineOf(definition, null));
+  return appliedPipelineOf(definition);
 }
 
 function bringUpJobOf(state: Job['state']): Job {

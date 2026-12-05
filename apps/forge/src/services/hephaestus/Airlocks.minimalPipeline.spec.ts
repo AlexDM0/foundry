@@ -7,7 +7,7 @@ import { afterEach, expect, test } from 'bun:test';
 
 import type { PlaybookObservations } from '../../domain/tracker-model/@types/PlaybookStep.ts';
 import { LIFECYCLE_LIMITS }          from '../../shared/constants/LifecycleLimits.ts';
-import { appliedPipelineShapeOf }    from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedRunShapeOf }         from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ancestryAsked }             from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }            from '../../testing/RecordedGit.ts';
 import { describeWhenGitIsRecorded } from '../../testing/ToolGuard.ts';
@@ -79,7 +79,7 @@ function builtByTheLifecycle(current: AirlocksHarness): void {
   current.board.recordPipelineJudgedBy(TICKET_ID, TICKET_TREE, current.board.gateRunStampOf('build'), HARNESS_AT);
   current.board.endJob(build.id, { outcome: 'built', commit: TICKET_TIP }, HARNESS_AT);
   current.board.moveTicket(TICKET_ID, 'in-review', { checksLegality: true, branch: `ticket-${TICKET_ID}`, commit: TICKET_TIP }, HARNESS_AT);
-  expect(appliedPipelineShapeOf(current.board)?.review).toBeUndefined();
+  expect(current.board.appliedPipeline()?.definition.reviewPhase.enabled).toBe(false);
   expect(current.board.greenIsCurrent(TICKET_ID, TICKET_TREE, current.board.greenPhaseOf(TICKET_ID))).toBe(true);
   current.board.queueTicketForMerge(TICKET_ID, 'main', TICKET_TREE, HARNESS_AT);
   lifecyclePass(current);
@@ -99,7 +99,7 @@ async function conflictResolvedInTheAirlock(current: AirlocksHarness, resolution
 describeWhenGitIsRecorded('a ticket on the minimal pipeline', () => {
   test('goes from committed to landed with no gate in its pipeline and no review job, its branch already holding the main line', async () => {
     world = minimalPipelineWorld();
-    expect(appliedPipelineShapeOf(world.board)?.phases).toEqual({ build: [], review: [], merge: [] });
+    expect(appliedRunShapeOf(world.board)?.phases).toEqual({ build: [], review: [], merge: [] });
 
     builtByTheLifecycle(world);
     const landing = { ticketId: TICKET_ID, repository: world.repository, worktree: world.worktreeOf(TICKET_ID) };

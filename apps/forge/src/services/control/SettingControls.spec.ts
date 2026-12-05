@@ -10,26 +10,30 @@ import type { LogRecord }    from '../../domain/tracker-model/@types/LogRecord.t
 import {
   PIPELINE_DEFINITION_FORMAT_VERSION,
   PIPELINE_DRAFT_FORMAT_VERSION,
-  type Pipeline,
+  type PipelineDefinition,
   type PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { UnreadablePipelineRecordReading }                 from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { Board }                                                from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                         from '../../domain/tracker-model/Logger.ts';
-import { PipelineFromDefinitionUtil }                           from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal, type OperationRefusalDetail }        from '../../shared/OperationRefusal.ts';
 import { boardWithAppliedPipeline, boardWithAppliedVersions }   from '../../testing/AppliedPipelineBoard.ts';
 import { boardFixture, type BoardFixture, refusalDetailOf }     from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
-import { pipelineRecordsChanged }                               from '../../testing/PipelineRecordsOfPipeline.ts';
-import { appliedPipelineShapeOf }                               from '../../testing/PipelineRecordsOfPipeline.ts';
-import { pipelineRecordsOf }                                    from '../../testing/PipelineRecordsOfPipeline.ts';
-import { pipelineVersionOf }                                    from '../../testing/StoredPipelineRecords.ts';
-import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
-import { ControlService }                                       from './ControlService.ts';
+import {
+  appliedRunShapeOf,
+  definitionWithGates,
+  exampleGateOf,
+  pipelineRecordsChanged,
+  pipelineRecordsOf,
+  runShapeOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
+import { pipelineVersionOf }     from '../../testing/StoredPipelineRecords.ts';
+import type { BoardTransaction } from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }     from '../tracker/Workspace.ts';
+import { ControlService }        from './ControlService.ts';
 
 const CHANGED_AT = '2026-11-12T10:00:00+01:00';
 
@@ -37,12 +41,10 @@ const WORKSPACE = workspacePathsFor('/example-agency/storefront');
 /** A pipeline refusal names where the transaction's records keep the pipeline. */
 const PIPELINE_LOCATION = createFixtureRecordAllocation(boardFixture().board).locationOf({ record: 'pipeline' });
 
-const STORED_PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [{ name: 'types', run: 'bun run typecheck' }, { name: 'test', run: 'bun test' }],
-  phases:  { build: ['types', 'test'], review: ['types'], merge: ['types', 'test'] },
-};
+const STORED_PIPELINE: PipelineDefinition = definitionWithGates([
+  exampleGateOf('gate-1', 'types', 'bun run typecheck'),
+  exampleGateOf('gate-2', 'test', 'bun test'),
+], { build: ['gate-1', 'gate-2'], review: ['gate-1'], merge: ['gate-1', 'gate-2'] });
 
 const PIPELINE_WRITES: readonly ControlCommand[] = [
   { kind: 'pipeline-prepare-step-set', step: { name: 'install', run: 'bun install' } },
@@ -88,7 +90,7 @@ function boardWithALiveAssistant(): Pick<BoardFixture, 'board' | 'records'> {
     tickets:         [],
     epics:           [],
     logger:          createLogger((record) => records.push(record)),
-    pipelineRecords: pipelineRecordsOf({ ...structuredClone(STORED_PIPELINE), assistant: true }),
+    pipelineRecords: pipelineRecordsOf(STORED_PIPELINE, { assistant: true }),
   });
   return { board, records };
 }
@@ -155,7 +157,7 @@ describe('the gate kinds on a readable pipeline', () => {
     ControlService.apply({ kind: 'pipeline-gate-add', gate: { name: 'lint', run: 'bun run lint' }, phases: ['review', 'merge'] }, change, ECHOED_CONTROL_CONTEXT);
     ControlService.apply({ kind: 'pipeline-gate-add', gate: { name: 'e2e', run: 'bun run e2e' } }, change, ECHOED_CONTROL_CONTEXT);
 
-    expect(appliedPipelineShapeOf(fixture.board)?.phases).toEqual({ build: ['types', 'test', 'e2e'], review: ['types', 'lint', 'e2e'], merge: ['types', 'test', 'lint', 'e2e'] });
+    expect(appliedRunShapeOf(fixture.board)?.phases).toEqual({ build: ['types', 'test', 'e2e'], review: ['types', 'lint', 'e2e'], merge: ['types', 'test', 'lint', 'e2e'] });
   });
 
   test('an order sets the run order of that phase and hands back the changed pipeline', () => {
@@ -164,7 +166,7 @@ describe('the gate kinds on a readable pipeline', () => {
     const applied = ControlService.apply({ kind: 'pipeline-gate-order', phase: 'merge', names: ['test', 'types'] }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);
 
     expect(applied.outcome).toBe('done');
-    expect(PipelineFromDefinitionUtil.setupShapeOf(applied.result.appliedPipeline)?.phases).toEqual({ build: ['types', 'test'], review: ['types'], merge: ['test', 'types'] });
+    expect(runShapeOf(applied.result.appliedPipeline.definition).phases).toEqual({ build: ['types', 'test'], review: ['types'], merge: ['test', 'types'] });
     expect(fixture.board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 2, application: 'update-pipeline', appliedThrough: 'command-line' });
   });
 
@@ -222,8 +224,8 @@ describe('the gate kinds on a readable pipeline', () => {
 
 describe('the Assistant\'s switch', () => {
   test('on writes assistant: true and logs state on', () => {
-    for (const pipeline of [structuredClone(STORED_PIPELINE)]) {
-      const fixture = boardFixture({ pipeline });
+    for (const definition of [structuredClone(STORED_PIPELINE)]) {
+      const fixture = boardFixture({ definition });
 
       const applied = ControlService.apply({ kind: 'pipeline-assistant-set', on: true }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);
 

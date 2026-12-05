@@ -648,7 +648,7 @@ naming its status), or when any is incomplete (`incomplete-tickets`, naming each
 
 A ticket with [documents](#ticket-documents) is judged by them instead: `acceptance-unnumbered` when the spec's head
 holds no numbered Acceptance item, and `spec-unapproved` and `plan-unapproved` while a document is not approved at its
-head; nothing judges `plan-out-of-date` any more. Its body's Brief is not judged.
+head. Its body's Brief is not judged.
 
 Only `ticket unready` returns a ticket to `draft`, and a draft ticket moves on only through `ticket ready`,
 `ticket submit`, `intake close` or `ticket abandon`. It also readies a ticket in `ready-for-review`: that is User's

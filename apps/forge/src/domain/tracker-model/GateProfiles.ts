@@ -27,9 +27,9 @@ import {
   GATE_PROFILES_FORMAT_VERSION,
   UNFINISHED_GATE_PROFILE_RUN_STATES
 } from './constants/GateProfileVocabulary.ts';
-import { AppliedPipelineUtil }        from './utils/AppliedPipelineUtil.ts';
-import { PipelineFromDefinitionUtil } from './utils/PipelineFromDefinitionUtil.ts';
-import { TicketBodyHashUtil }         from './utils/TicketBodyHashUtil.ts';
+import { AppliedPipelineUtil } from './utils/AppliedPipelineUtil.ts';
+import { GateRunShapeUtil }    from './utils/GateRunShapeUtil.ts';
+import { TicketBodyHashUtil }  from './utils/TicketBodyHashUtil.ts';
 
 /** The gates a profile may run from one pipeline, with each gate's id by the name the run executes it under. */
 interface GatesToProfile {
@@ -39,7 +39,7 @@ interface GatesToProfile {
 }
 
 function gateIdOfRunNameOf(definition: Readonly<PipelineDefinition>): ReadonlyMap<string, GateId> {
-  const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(definition);
+  const { gateNameOfId } = GateRunShapeUtil.runNamesOf(definition);
   return new Map([...gateNameOfId].map(([gateId, runName]) => [runName, gateId] as const));
 }
 

@@ -6,7 +6,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { DecisionOpened } from '../../domain/tracker-model/@types/BoardChanges.ts';
-import { PipelineUtil }        from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
 import {
@@ -17,6 +16,7 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { switchedDefinitionOf }                                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import {
   documentAgentJobFixture,
   SNAPSHOT_COMMIT_FIXTURE,
@@ -37,7 +37,7 @@ function questionBoard(reviewIsOn = true): BoardFixture {
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' })],
     ticketDocuments: [record],
-    ...(reviewIsOn ? {} : { pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } } }),
+    ...(reviewIsOn ? {} : { definition: switchedDefinitionOf({ specApprovalIsOn: false, planApprovalIsOn: false }) }),
   });
   fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
   return fixture;

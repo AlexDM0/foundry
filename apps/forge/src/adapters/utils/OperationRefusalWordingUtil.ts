@@ -121,7 +121,6 @@ const READINESS_GAP_TEXT: Readonly<Record<ReadinessGap, string>> = {
   'wanted-missing':        'it has no `## Wanted` with a non-blank line (wanted-missing)',
   'spec-unapproved':       'its spec is not approved (spec-unapproved)',
   'plan-unapproved':       'its plan is not approved (plan-unapproved)',
-  'plan-out-of-date':      'its plan was approved on an older spec (plan-out-of-date)',
 };
 
 function incompleteTicketText(incompleteTicket: IncompleteTicket): string {

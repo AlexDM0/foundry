@@ -40,9 +40,9 @@ import { BoardRefusal }                                 from './BoardRefusal.ts'
 import type { DispatchQueries }                         from './DispatchQueries.ts';
 import type { DefinitionProblemOf, PipelineDraftMoves } from './PipelineDraftMoves.ts';
 import { PENDING_APPLY_REQUEST_STATES }                 from './constants/PipelineSetupVocabulary.ts';
+import { GateRunShapeUtil }                             from './utils/GateRunShapeUtil.ts';
 import { PipelineDefinitionEditUtil }                   from './utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionUtil }                       from './utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                   from './utils/PipelineFromDefinitionUtil.ts';
 import { TicketChartUtil }                              from './utils/TicketChartUtil.ts';
 
 const ACCEPTS_EVERY_DEFINITION: DefinitionProblemOf = () => null;
@@ -447,7 +447,7 @@ export class TrackerChanges {
   private gateIdOfRunNameOfEveryVersion(): ReadonlyMap<string, GateId> {
     const gateIdOfRunName = new Map<string, GateId>();
     for (const version of [...this.records.pipelineVersionsSoFar()].reverse()) {
-      for (const [gateId, runName] of PipelineFromDefinitionUtil.runNamesOf(version.definition).gateNameOfId) {
+      for (const [gateId, runName] of GateRunShapeUtil.runNamesOf(version.definition).gateNameOfId) {
         if (!gateIdOfRunName.has(runName)) gateIdOfRunName.set(runName, gateId);
       }
     }

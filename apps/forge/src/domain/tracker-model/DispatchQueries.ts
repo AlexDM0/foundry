@@ -10,7 +10,6 @@ import type { HephaestusState }               from './@types/TrackerProgress.ts'
 import type { BoardRecords }                  from './BoardRecords.ts';
 import { DEFAULT_HEPHAESTUS_STATE }           from './constants/HephaestusStates.ts';
 import { SETTLED_TICKET_STATUSES }            from './constants/Statuses.ts';
-import { AppliedPipelineUtil }                from './utils/AppliedPipelineUtil.ts';
 import { ConcurrencyUtil }                    from './utils/ConcurrencyUtil.ts';
 import { LaunchSlotUtil }                     from './utils/LaunchSlotUtil.ts';
 import { TicketDefaultsUtil }                 from './utils/TicketDefaultsUtil.ts';
@@ -62,17 +61,15 @@ export class DispatchQueries {
   }
 
   /**
-   * A committed ticket with documents is held while its spec, or a document its builder reads, is not approved at its head, or its plan
-   * was approved on an older spec. A builder whose rule never reads the plan is held by the spec alone. One whose documents record cannot
-   * be read is held too, since nothing says its documents are in order.
+   * A committed ticket with documents is held while its spec or its plan is not approved at its head. One whose documents record cannot be
+   * read is held too, since nothing says its documents are in order.
    */
   ticketIsHeldByItsDocuments(ticket: Readonly<Ticket>): boolean {
     if (ticket.frontmatter.status !== 'committed') return false;
     if (this.records.ticketDocumentsAreUnreadable(ticket.frontmatter.id)) return true;
     const documents = this.records.editedDocumentsOf(ticket.frontmatter.id);
     if (documents === undefined) return false;
-    const builderReadsPlan = AppliedPipelineUtil.documentReadingRuleOf('builder', 'plan') !== 'never';
-    return TicketDocumentReadinessUtil.documentGapsOf(documents, builderReadsPlan).length > 0;
+    return TicketDocumentReadinessUtil.documentGapsOf(documents).length > 0;
   }
 
   /** The log position of each ticket's latest `ticket-committed` or `ticket-reopened` record; a clearing forgets every earlier one. */

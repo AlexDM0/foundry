@@ -294,7 +294,7 @@ describe('the main-line merge rows', () => {
 describe('the conflict re-review rows', () => {
   /** A resolution past the merge train's threshold, its conflict re-reviewer launched in the Airlock's `re-reviewing` phase. */
   async function reReviewing(): Promise<AirlocksHarness> {
-    const current = createRecordedAirlocksHarness([CHECKOUT_TICKET], {}, true, { reReview: { thresholdLines: 50 } });
+    const current = createRecordedAirlocksHarness([CHECKOUT_TICKET], {}, true, 50);
     recordedGit.answerFrom(AirlockAnswerSets.conflictingMergeIn('001'));
     await current.slots.sweep();
     current.settings.resolutionLines = 51;

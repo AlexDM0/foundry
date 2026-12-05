@@ -10,13 +10,14 @@ import type { JobLiveFactsWithSilence }                         from '../../adap
 import type { FullStatusDocument }                              from '../../adapters/@types/StatusDocument.ts';
 import type { GateProfileRun, GateProfilesReading }             from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { LogRecord }                                       from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { GateId, Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateId, PipelineDefinition }                      from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { GateFields }                                      from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { MergeTargetOf }                                   from '../../domain/tracker-model/AirlockClaims.ts';
 import { noStoredPipelineRecords }                              from '../../domain/tracker-model/BoardRecords.ts';
 import { PICTURE_SIZE_LIMIT_BYTES, PICTURES_PER_MESSAGE_LIMIT } from '../../shared/constants/HephaestusLimits.ts';
 import { boardFixture, pipelineVersionFixture, ticketFixture }  from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_AGENT_FACTS }                                  from '../../testing/ExampleAgentFacts.ts';
+import { definitionWithGatesInEveryPhase, exampleGateOf }       from '../../testing/PipelineRecordsOfDefinition.ts';
 import { openedSetupOf }                                        from '../../testing/SetupDraftFixtures.ts';
 import {
   BoardStateAssembly,
@@ -188,9 +189,7 @@ describe('BoardStateAssembly.summaryOf', () => {
   });
 });
 
-const EXAMPLE_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: ['test'], merge: ['test'] }
-};
+const EXAMPLE_PIPELINE: PipelineDefinition = definitionWithGatesInEveryPhase([exampleGateOf('gate-1', 'test', 'bun test')]);
 
 const NO_PIPELINE_SOURCES: PipelineSources = {
   pipelineRecords:      { ...noStoredPipelineRecords(), versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture()] } },
@@ -211,8 +210,8 @@ describe('BoardStateAssembly.boardStateOf', () => {
     gateProfiles: GateProfilesReading = { verdict: 'absent' },
   ): BoardStateReading {
     const { board, progress, tickets } = boardFixture({
-      tickets:  [ticketFixture({ id: '001', status: 'committed' }), ticketFixture({ id: '002', status: 'committed', dependsOn: ['001'] })],
-      pipeline: EXAMPLE_PIPELINE,
+      tickets:    [ticketFixture({ id: '001', status: 'committed' }), ticketFixture({ id: '002', status: 'committed', dependsOn: ['001'] })],
+      definition: EXAMPLE_PIPELINE,
       gateProfiles,
     });
     return {

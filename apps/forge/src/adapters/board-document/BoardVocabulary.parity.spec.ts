@@ -24,7 +24,6 @@ import {
   type DisplayState,
   type DocumentMessageState,
   type DocumentProposalState,
-  type DocumentReadingRule,
   type DocumentStanding,
   type DraftState,
   type GatePhase,
@@ -59,7 +58,6 @@ import type { JobState as ModelJobState }                                     fr
 import {
   PIPELINE_AGENT_ROLES as MODEL_PIPELINE_AGENT_ROLES,
   TICKET_WRITING_ROUTES as MODEL_TICKET_WRITING_ROUTES,
-  type DocumentReadingRule as ModelDocumentReadingRule,
   type PipelineAgentRole as ModelPipelineAgentRole,
   type TicketWritingRoute as ModelTicketWritingRoute
 } from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -99,7 +97,6 @@ interface UnionAgreements {
   readonly AgentModel:            MutuallyAssignable<AgentModel, ModelAgentModel>;
   readonly TicketWritingRoute:    MutuallyAssignable<TicketWritingRoute, ModelTicketWritingRoute>;
   readonly TicketDocumentKind:    MutuallyAssignable<TicketDocumentKind, ModelTicketDocumentKind>;
-  readonly DocumentReadingRule:   MutuallyAssignable<DocumentReadingRule, ModelDocumentReadingRule>;
   readonly ProposalMode:          MutuallyAssignable<ProposalMode, ModelProposalMode>;
   readonly DocumentStanding:      MutuallyAssignable<DocumentStanding, ModelDocumentStanding>;
   readonly DocumentMessageState:  MutuallyAssignable<DocumentMessageState, ModelDocumentMessageState>;
@@ -124,7 +121,6 @@ const UNION_AGREEMENTS: UnionAgreements = {
   AgentModel:            true,
   TicketWritingRoute:    true,
   TicketDocumentKind:    true,
-  DocumentReadingRule:   true,
   ProposalMode:          true,
   DocumentStanding:      true,
   DocumentMessageState:  true,

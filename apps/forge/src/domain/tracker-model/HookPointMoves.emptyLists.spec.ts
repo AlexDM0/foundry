@@ -193,7 +193,7 @@ describe('with no hooks, a document its agent called ready', () => {
     ticket.request = '## Report\n\nThe basket is empty.\n';
     const world = hookPointWorldOf({
       tickets:              [ticket],
-      ticketWriting:        'spec-then-plan',
+      route:                'spec-then-plan',
       specReviewIsOn,
       ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
     });
@@ -232,7 +232,7 @@ describe('with no hooks, a document its agent called ready', () => {
     ticket.request = '## Report\n\nThe basket is empty.\n';
     const world = hookPointWorldOf({
       tickets:              [ticket],
-      ticketWriting:        'spec-then-plan',
+      route:                'spec-then-plan',
       specReviewIsOn:       false,
       ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
     });

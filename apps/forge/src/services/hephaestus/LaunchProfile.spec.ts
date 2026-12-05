@@ -11,10 +11,10 @@ import {
 } from 'bun:test';
 
 import type { Board }                                     from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { WorktreesFolder }                                from '../../shared/WorktreesFolder.ts';
 import { boardFixture, ticketFixture }                    from '../../testing/BoardFixtures.ts';
 import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
+import { definitionWith }                                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import type { JobLaunchContext }                          from './@types/JobLaunchContext.ts';
@@ -33,7 +33,7 @@ afterEach(() => {
 
 /** A board whose review step has "A snapshot of the code" off. */
 function boardWithACodeLessReviewer(): Board {
-  const { board } = boardFixture({ pipeline: PipelineUtil.minimalPipelineOf(), tickets: [ticketFixture({ id: '001', status: 'in-review' })] });
+  const { board } = boardFixture({ definition: definitionWith(), tickets: [ticketFixture({ id: '001', status: 'in-review' })] });
   const applied = board.appliedPipeline();
   if (applied === null) throw new Error('the example board has no applied pipeline');
   applied.definition.reviewPhase.reviewer.readsTheCode = false;

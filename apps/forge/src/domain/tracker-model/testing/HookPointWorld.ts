@@ -3,22 +3,21 @@
  * block, read from it as the record gives it, and the hooks that passed are the spec's to set, in place of the log's runs. Test-only:
  * nothing that ships may import a `testing/` folder.
  */
-import type { BoardFixture }                         from '../../../testing/BoardFixtures.ts';
-import { boardFixture }                              from '../../../testing/BoardFixtures.ts';
-import { pipelineRecordsOf }                         from '../../../testing/PipelineRecordsOfPipeline.ts';
-import type { Epic }                                 from '../@types/Epic.ts';
-import type { HookPointName }                        from '../@types/HookPoint.ts';
-import type { LogRecord }                            from '../@types/LogRecord.ts';
-import type { HookId, Pipeline, PipelineDefinition } from '../@types/Pipeline.ts';
-import type { DecisionWording, PlaybookStep }        from '../@types/PlaybookStep.ts';
-import type { Task }                                 from '../@types/Task.ts';
-import type { Ticket }                               from '../@types/Ticket.ts';
-import type { TicketRecordReading }                  from '../@types/TicketRecord.ts';
-import type { Board }                                from '../Board.ts';
-import { HookPointStateUtil }                        from '../utils/HookPointStateUtil.ts';
-import { PipelineDefinitionUtil }                    from '../utils/PipelineDefinitionUtil.ts';
-import { PipelineUtil }                              from '../utils/PipelineUtil.ts';
-import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS }      from './LifecycleFixtures.ts';
+import type { BoardFixture }                            from '../../../testing/BoardFixtures.ts';
+import { boardFixture }                                 from '../../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf, switchedDefinitionOf }      from '../../../testing/PipelineRecordsOfDefinition.ts';
+import type { Epic }                                    from '../@types/Epic.ts';
+import type { HookPointName }                           from '../@types/HookPoint.ts';
+import type { LogRecord }                               from '../@types/LogRecord.ts';
+import type { HookId, PipelineDefinition, TicketRoute } from '../@types/Pipeline.ts';
+import type { DecisionWording, PlaybookStep }           from '../@types/PlaybookStep.ts';
+import type { Task }                                    from '../@types/Task.ts';
+import type { Ticket }                                  from '../@types/Ticket.ts';
+import type { TicketRecordReading }                     from '../@types/TicketRecord.ts';
+import type { Board }                                   from '../Board.ts';
+import { HookPointStateUtil }                           from '../utils/HookPointStateUtil.ts';
+import { PipelineDefinitionUtil }                       from '../utils/PipelineDefinitionUtil.ts';
+import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS }         from './LifecycleFixtures.ts';
 
 export const HOOK_POINT_AT = '2026-12-04T10:00:00+01:00';
 
@@ -45,21 +44,24 @@ export interface HookPointWorldOptions {
   ticketReviewIsOn?:     boolean;
   /** Absent is on, as a pipeline that names no spec approval has it. */
   specReviewIsOn?:       boolean;
-  ticketWriting?:        Pipeline['ticketWriting'];
+  route?:                TicketRoute;
   lists?:                Partial<Record<HookPointName, HookId[]>>;
   ticketRecordReadings?: ReadonlyMap<string, TicketRecordReading>;
   /** The log as an earlier hold stored it. */
   storedLogRecords?:     readonly LogRecord[];
 }
 
-/** The pipeline a world runs: no gates, the review phase and merge approval as asked. */
-export function hookPointPipelineOf(options: Pick<HookPointWorldOptions, 'reviewIsOn' | 'mergeApprovalIsOn' | 'ticketReviewIsOn' | 'specReviewIsOn' | 'ticketWriting'>): Pipeline {
-  return {
-    ...PipelineUtil.minimalPipelineOf(),
-    ...(options.reviewIsOn === true ? { review: { name: 'Review' } } : {}),
-    approvals: { merge: options.mergeApprovalIsOn === true, tickets: options.ticketReviewIsOn !== false, spec: options.specReviewIsOn !== false },
-    ...(options.ticketWriting === undefined ? {} : { ticketWriting: options.ticketWriting }),
-  };
+/** The definition a world runs: no gates, the review phase and the code's approval as asked. */
+export function hookPointDefinitionOf(
+  options: Pick<HookPointWorldOptions, 'reviewIsOn' | 'mergeApprovalIsOn' | 'ticketReviewIsOn' | 'specReviewIsOn' | 'route'>,
+): PipelineDefinition {
+  return switchedDefinitionOf({
+    reviewPhaseIsOn:    options.reviewIsOn === true,
+    codeApprover:       options.mergeApprovalIsOn === true ? 'you-approve-the-code' : 'airlock-only',
+    ticketApprovalIsOn: options.ticketReviewIsOn !== false,
+    specApprovalIsOn:   options.specReviewIsOn !== false,
+    ...(options.route === undefined ? {} : { route: options.route }),
+  });
 }
 
 /** A list the spec sets later is written into the applied version's definition, which the Board reads its lists from. */
@@ -83,7 +85,7 @@ const WORLD_HOOK_FIELDS = {
 } as const;
 
 export function hookPointWorldOf(options: HookPointWorldOptions): HookPointWorld {
-  const pipelineRecords = pipelineRecordsOf(hookPointPipelineOf(options));
+  const pipelineRecords = pipelineRecordsOf(hookPointDefinitionOf(options));
   const version = pipelineRecords.versionsReading.verdict === 'readable' ? pipelineRecords.versionsReading.versions[0] ?? null : null;
   const lists = new ListsOfTheVersion(version?.definition ?? null);
   for (const [hookPoint, hookIds] of Object.entries(options.lists ?? {}) as [HookPointName, HookId[]][]) lists.set(hookPoint, hookIds);

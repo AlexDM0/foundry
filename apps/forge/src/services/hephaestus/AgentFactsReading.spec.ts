@@ -7,29 +7,28 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
 import { MachineConfigFile }                              from '../../adapters/machine-config/MachineConfigFile.ts';
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import { PipelineUtil }                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ExecutableResolver }                        from '../../lib/executable-resolver/ExecutableResolver.ts';
 import { ProgramSearchUtil }                              from '../../lib/program-folders/utils/ProgramSearchUtil.ts';
 import { boardFixture }                                   from '../../testing/BoardFixtures.ts';
 import { defaultSpecPlatformPorts }                       from '../../testing/DefaultSpecPlatformPorts.ts';
 import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
+import { definitionWith, type ExampleBoardSettings }      from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { AgentFactsReading, type AgentFactsSource }       from './AgentFactsReading.ts';
 
 const ADAPTER = fakeAgentAdapter();
 const PROGRAM = '/opt/example/bin/agent';
 
-const FOLLOWING_THE_MACHINE: Pipeline = { ...PipelineUtil.minimalPipelineOf(), agent: { vendor: ADAPTER.vendor, program: { follows: 'machine' } } };
+const FOLLOWING_THE_MACHINE: ExampleBoardSettings = { agent: { vendor: ADAPTER.vendor, program: { follows: 'machine' } } };
 
 const RESOLVER: ExecutableResolver = {
   absolutePathOf: () => ({ verdict: 'refused', cause: 'not-on-search-path', name: 'example' }),
   programAt:      (path) => (path === PROGRAM ? { verdict: 'found', path } : { verdict: 'refused', cause: 'not-there', path }),
 };
 
-function sourceOf(pipeline: Pipeline, monitorFolder: string, adapter = ADAPTER): AgentFactsSource {
+function sourceOf(settings: ExampleBoardSettings, monitorFolder: string, adapter = ADAPTER): AgentFactsSource {
   return {
-    board:         boardFixture({ pipeline }).board,
+    board:         boardFixture({ definition: definitionWith(), boardSettings: settings }).board,
     adapter,
     platformPorts: { ...defaultSpecPlatformPorts(), executableResolver: RESOLVER },
     homeDirectory: monitorFolder,
@@ -73,8 +72,8 @@ describe('agentFactsOf', () => {
   test('a machine naming none and another vendor read as not running, and no choice reads as no run', withMonitorFolder((monitorFolder) => {
     const following = AgentFactsReading.agentFactsOf(sourceOf(FOLLOWING_THE_MACHINE, monitorFolder));
     expect(following.check).toEqual({ verdict: 'does-not-run', programPath: null, cause: 'no-machine-program' });
-    const other = AgentFactsReading.agentFactsOf(sourceOf({ ...PipelineUtil.minimalPipelineOf(), agent: { vendor: 'other-agent', program: { pinned: PROGRAM } } }, monitorFolder));
+    const other = AgentFactsReading.agentFactsOf(sourceOf({ agent: { vendor: 'other-agent', program: { pinned: PROGRAM } } }, monitorFolder));
     expect([other.check, other.places]).toEqual([{ verdict: 'does-not-run', programPath: PROGRAM, cause: 'other-vendor' }, []]);
-    expect(AgentFactsReading.agentFactsOf(sourceOf(PipelineUtil.minimalPipelineOf(), monitorFolder)).check).toBeNull();
+    expect(AgentFactsReading.agentFactsOf(sourceOf({}, monitorFolder)).check).toBeNull();
   }));
 });

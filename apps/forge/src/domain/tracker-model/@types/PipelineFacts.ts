@@ -12,7 +12,6 @@ import type {
 } from './Job.ts';
 import type {
   GateId,
-  Pipeline,
   PipelineDraftPurpose,
   PipelineVersionRecord,
   PrepareStepId
@@ -26,30 +25,6 @@ import type {
 } from './PipelineSetup.ts';
 
 export type PipelineReadingVerdict = 'absent' | 'readable' | 'older' | 'malformed';
-
-/** The applied version; its constitution commit only when an Apply wrote that version. */
-export interface PipelineApplication {
-  /** The applied version's number, as the stored versions hold it. */
-  appliedRevision:    number;
-  appliedAt:          string;
-  appliedBy:          'user';
-  /** The constitution commit the Apply that wrote the applied version landed on main; null when it made none or no Apply wrote it. */
-  constitutionCommit: string | null;
-}
-
-export type AppliedPipelineFacts =
-  | { readingVerdict: 'absent' }
-  | { readingVerdict: 'older'; fileText: string }
-  | { readingVerdict: 'malformed'; problem: PipelineProblem; fileText: string }
-  | {
-    readingVerdict: 'readable';
-    pipeline:       Pipeline;
-    contentHash:    string;
-    /** The stored text, for "View pipeline.json". */
-    fileText:       string;
-    /** Null while no version is stored. */
-    application:    PipelineApplication | null;
-  };
 
 /** What A0bResume summarises each step with, as counts. */
 export interface PipelineSetupSummary {

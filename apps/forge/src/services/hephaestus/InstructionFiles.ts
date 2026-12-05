@@ -13,14 +13,8 @@ import {
   type InstructionsAgent,
   type InstructionsSource
 } from '../../domain/tracker-model/@types/AgentInstructions.ts';
-import type { Job, JobRole } from '../../domain/tracker-model/@types/Job.ts';
-import type {
-  CopyableAgentStep,
-  InstructionEntry,
-  Pipeline,
-  PipelineAgentRole,
-  PipelineDraftRecord
-} from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Job, JobRole }                                                          from '../../domain/tracker-model/@types/Job.ts';
+import type { CopyableAgentStep, PipelineDraftRecord }                                from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading, PipelineSetup }                                from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                 from '../../domain/tracker-model/Board.ts';
 import { readCurrentBranch }                                                          from '../../lib/git/BranchIntegration.ts';
@@ -66,19 +60,6 @@ const INSTRUCTIONS_AGENT_OF_JOB_ROLE: Readonly<Record<JobRole, InstructionsAgent
   'pipeline-agent':       { kind: 'fixed', agent: 'pipeline-agent' },
   'assistant':            { kind: 'fixed', agent: 'assistant' },
   'hook-agent':           { kind: 'hook' },
-});
-
-/** The old record's roles, whose instruction entries the old pipeline facts still show, by the document each now reads. */
-const INSTRUCTIONS_AGENT_OF_PIPELINE_ROLE: Readonly<Record<PipelineAgentRole, ReadAgent>> = Object.freeze({
-  productOwner:       { kind: 'fixed', agent: 'product-owner' },
-  specAgent:          { kind: 'step', agentStep: 'spec' },
-  planAgent:          { kind: 'step', agentStep: 'plan' },
-  builder:            { kind: 'step', agentStep: 'builder' },
-  reviewer:           { kind: 'step', agentStep: 'reviewer' },
-  reReviewer:         { kind: 'step', agentStep: 're-review' },
-  conflictReReviewer: { kind: 'step', agentStep: 're-review' },
-  pipelineAgent:      { kind: 'fixed', agent: 'pipeline-agent' },
-  assistant:          { kind: 'fixed', agent: 'assistant' },
 });
 
 export interface InstructionFileRead {
@@ -137,14 +118,6 @@ function getsTheConstitution(agent: InstructionsAgent, stepContextNamesTheConsti
 /** The board's constitution, which agents read from the main line once the board has one; else none, and the installed default is read. */
 function trackedConstitutionPathOf(board: Pick<Board, 'constitutionIsTracked'>): string | null {
   return board.constitutionIsTracked() ? BOARD_CONSTITUTION_PATH : null;
-}
-
-/** The path an old record's entry names, by the document its role reads now; a draft's own constitution where the setup's draft names one. */
-function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
-  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
-  if (entry.kind === 'file') return entry.path;
-  const agent = INSTRUCTIONS_AGENT_OF_PIPELINE_ROLE[entry.role];
-  return agent.kind === 'step' ? defaultInstructionsPathOf(agent.agentStep) : fixedInstructionsPathOf(agent.agent);
 }
 
 function projectFileOf(projectDirectory: string, projectPath: string): ProjectFile {
@@ -369,7 +342,6 @@ export const InstructionFiles = Object.freeze({
   instructionsAgentOf,
   getsTheConstitution,
   contentHashOf,
-  instructionPathOf,
   projectFileOf,
   isDataFolderPath,
   fileTextOf,

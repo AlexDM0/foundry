@@ -12,8 +12,8 @@ import { BoardRefusal }                                                from './B
 import type { PipelineDraftMoves }                                     from './PipelineDraftMoves.ts';
 import type { PipelineSetupRecord }                                    from './PipelineSetupRecord.ts';
 import { UNFINISHED_PIPELINE_CHECK_STATES }                            from './constants/PipelineSetupVocabulary.ts';
+import { GateRunShapeUtil }                                            from './utils/GateRunShapeUtil.ts';
 import { PipelineDefinitionUtil }                                      from './utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                                  from './utils/PipelineFromDefinitionUtil.ts';
 
 /**
  * The gates the draft changes or adds against forge's default, which a setup starts from, in draft order, each under its run name, so two
@@ -23,16 +23,13 @@ function touchedGatesOf(draft: Readonly<PipelineDraftRecord> | null): PipelineGa
   if (draft === null) return [];
   const baseGates = PipelineDefinitionUtil.defaultDefinitionOf().gates;
   const sameGate = (first: Readonly<GateDefinition>, second: Readonly<GateDefinition>): boolean => JSON.stringify(first) === JSON.stringify(second);
-  const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(draft.definition);
-  return draft.definition.gates.filter((gate) => !baseGates.some((base) => base.gateId === gate.gateId && sameGate(base, gate)))
-    .map((gate) => PipelineFromDefinitionUtil.gateOf(gate, gateNameOfId.get(gate.gateId) ?? gate.name));
+  return GateRunShapeUtil.runGatesOf(draft.definition, draft.definition.gates.filter((gate) => !baseGates.some((base) => base.gateId === gate.gateId && sameGate(base, gate))));
 }
 
 /** The draft's prepare steps as a run executes them, each under its run name. */
 function prepareStepsOf(draft: Readonly<PipelineDraftRecord> | null): PipelineStep[] {
   if (draft === null) return [];
-  const { prepareStepNames } = PipelineFromDefinitionUtil.runNamesOf(draft.definition);
-  return draft.definition.prepareSteps.map((step, index) => PipelineFromDefinitionUtil.prepareStepOf(step, prepareStepNames[index] ?? step.name));
+  return GateRunShapeUtil.runPrepareStepsOf(draft.definition);
 }
 
 export class PipelineSetupChecks {

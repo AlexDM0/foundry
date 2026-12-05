@@ -7,6 +7,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf }                      from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT } from '../../testing/ExamplePipelineAgent.ts';
+import { definitionWith }                                     from '../../testing/PipelineRecordsOfDefinition.ts';
 import { constitutionWrittenInto, copiesMadeInto }            from '../../testing/SetupDraftFixtures.ts';
 import type { StoredPipelineRecords }                         from './@types/PipelineRecordReadings.ts';
 import type {
@@ -131,11 +132,7 @@ describe('stage 1 refuses', () => {
 
   test('a version applied since the setup opened, which the setup\'s Apply would write over', () => {
     const world = firstSetupAtApply();
-    const appliedMeanwhile = boardFixture({
-      pipeline: {
-        version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-      }
-    }).board;
+    const appliedMeanwhile = boardFixture({ definition: definitionWith() }).board;
     const { board } = boardFixture({
       pipelineSetup:   { verdict: 'readable', setup: structuredClone(openSetupOf(world.board)) as PipelineSetup },
       pipelineRecords: { ...storedRecordsOf(world.board), versionsReading: { verdict: 'readable', versions: [...appliedMeanwhile.pipelineVersions()] } },
@@ -468,11 +465,7 @@ describe('stage 2 when main already holds the draft\'s text', () => {
   });
 
   test('a setup made on an applied version applies the next number', () => {
-    const { board, setupId } = firstSetupAtApply({
-      pipeline: {
-        version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-      }
-    });
+    const { board, setupId } = firstSetupAtApply({ definition: definitionWith() });
 
     board.requestApply(setupId, {
       draftRevision: DRAFT_REVISION_AT_APPLY, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION, through: 'command-line'

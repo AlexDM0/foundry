@@ -6,7 +6,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { Job }            from '../../domain/tracker-model/@types/Job.ts';
-import { PipelineUtil }        from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
 import {
@@ -17,6 +16,7 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { definitionWith, switchedDefinitionOf }                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import {
   documentAgentJobFixture,
   DOCUMENT_FIXTURE_AT,
@@ -39,7 +39,7 @@ function documentsBoard(jobs: Job[], records: TicketDocumentsFixture[] = [specAn
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' }), ticketFixture({ id: '005', status: 'draft' })],
     ticketDocuments: records,
-    pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', ...(reviewIsOn ? {} : { approvals: { spec: false, plan: false } }) },
+    definition:      switchedDefinitionOf({ route: 'spec-then-plan', ...(reviewIsOn ? {} : { specApprovalIsOn: false, planApprovalIsOn: false }) }),
   });
   fixture.progress.jobs = jobs;
   return fixture;
@@ -225,7 +225,7 @@ describe('the agent of a file that is no spec or plan', () => {
     };
     const fixture = boardFixture({
       tickets:              [ticketFixture({ id: '004', status: 'draft' })],
-      pipeline:             PipelineUtil.minimalPipelineOf(),
+      definition:           definitionWith(),
       ticketRecordReadings: new Map([['004', { verdict: 'read' as const, record }]]),
     });
     fixture.board.holdDocumentTexts([{ ticketId: '004', version: TICKET_VERSION, text: TICKET_TEXT }]);

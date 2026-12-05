@@ -12,23 +12,21 @@ import {
   taskFixture,
   ticketFixture
 }                       from '../../testing/BoardFixtures.ts';
-import { appliedPipelineShapeOf }  from '../../testing/PipelineRecordsOfPipeline.ts';
-import { storedShapeOf }           from '../../testing/PipelineRecordsOfPipeline.ts';
-import type { Pipeline }           from './@types/Pipeline.ts';
+import { verifiedDefinitionOf }    from '../../testing/PipelineRecordsOfDefinition.ts';
+import type { PipelineDefinition } from './@types/Pipeline.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
-import { PipelineUtil }            from './utils/PipelineUtil.ts';
 
 const CHANGED_AT = '2026-10-02T09:00:00+02:00';
 const TRACK      = 'example-shop';
 const GREEN_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
-function pipelineWithAGate(): Pipeline {
-  return { ...PipelineUtil.minimalPipelineOf(), gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] } };
+function pipelineWithAGate(): PipelineDefinition {
+  return verifiedDefinitionOf();
 }
 
-function trackFixture(pipeline: Pipeline | null = pipelineWithAGate()): BoardFixture {
+function trackFixture(pipeline: PipelineDefinition | null = pipelineWithAGate()): BoardFixture {
   return boardFixture({
-    ...(pipeline === null ? {} : { pipeline }),
+    ...(pipeline === null ? {} : { definition: pipeline }),
     epics:   [epicFixture({ key: TRACK, title: 'Example shop', track: { kind: 'normal' } })],
     tasks:   [taskFixture({ id: 1, ticket: '001', status: 'in-review' }), taskFixture({ id: 2, ticket: '002', status: 'in-review' })],
     tickets: [
@@ -48,7 +46,7 @@ describe('an immediate kind switch', () => {
     const { board, records } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
     expect(board.trackFactsOf(TRACK)?.kind).toBe('proto');
-    expect(appliedPipelineShapeOf(board)).toEqual(storedShapeOf(pipelineWithAGate()));
+    expect(board.appliedPipeline()?.definition).toEqual(pipelineWithAGate());
 
     board.setTrackKind(TRACK, 'normal', null, CHANGED_AT);
     expect(board.trackFactsOf(TRACK)?.kind).toBe('normal');

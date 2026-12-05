@@ -82,7 +82,7 @@ describe('a definition problem', () => {
   });
 
   test('that names no field, or no row, has a place with neither', () => {
-    const shared = PipelineDraftRefusalMappingUtil.placeOf({ reason: 'pipeline-draft-refused', problem: { code: 'step-and-gate-share-a-name', name: 'lint' } }, () => EDITED);
+    const shared = PipelineDraftRefusalMappingUtil.placeOf({ reason: 'pipeline-draft-refused', problem: { code: 'not-a-json-object' } }, () => EDITED);
     expect(shared).toEqual({ row: null, field: null });
     expect(placeOfProblemAt('definition')).toEqual({ row: null, field: null });
   });

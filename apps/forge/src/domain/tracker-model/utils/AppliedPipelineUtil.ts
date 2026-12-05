@@ -10,7 +10,6 @@ import type {
   AppliedPipeline,
   BoardSettingsRecord,
   ConditionalReReview,
-  DocumentReadingRule,
   PipelineAgentRole,
   PipelineApproval,
   PipelineGate,
@@ -22,11 +21,10 @@ import type {
 import { BOARD_SETTINGS_FORMAT_VERSION }                      from '../@types/Pipeline.ts';
 import type { AppliedPipelineReading, StoredPipelineRecords } from '../@types/PipelineRecordReadings.ts';
 import type { TrackMergeKind }                                from '../@types/Track.ts';
-import { DEFAULT_APPROVALS }                                  from '../constants/PipelineDefaults.ts';
+import { DEFAULT_APPROVALS, DEFAULT_TICKET_WRITING_ROUTE }    from '../constants/PipelineDefaults.ts';
 import { TRACK_MERGE_REVIEW }                                 from '../constants/TrackFields.ts';
+import { GateRunShapeUtil }                                   from './GateRunShapeUtil.ts';
 import { PipelineDefinitionUtil }                             from './PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                         from './PipelineFromDefinitionUtil.ts';
-import { type TicketWorkAgentRole, TicketWritingUtil }        from './TicketWritingUtil.ts';
 
 /** A gate as a run executes it, with the phases that place it, in the phases' order. */
 export interface CataloguedRunGate {
@@ -60,14 +58,11 @@ function boardSettingsOf(applied: Readonly<AppliedPipeline> | null): Readonly<Bo
 
 /** Every gate as a run executes it; a repeated name is given its id beside it, so a run's name stands for one gate. */
 function runGatesOf(applied: Readonly<AppliedPipeline>): PipelineGate[] {
-  const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(applied.definition);
-  return applied.definition.gates.map((gate) => PipelineFromDefinitionUtil.gateOf(gate, gateNameOfId.get(gate.gateId) ?? gate.name));
+  return GateRunShapeUtil.runGatesOf(applied.definition);
 }
 
 function prepareStepsOf(applied: Readonly<AppliedPipeline> | null): PipelineStep[] {
-  if (applied === null) return [];
-  const { prepareStepNames } = PipelineFromDefinitionUtil.runNamesOf(applied.definition);
-  return applied.definition.prepareSteps.map((step, index) => PipelineFromDefinitionUtil.prepareStepOf(step, prepareStepNames[index] ?? step.name));
+  return applied === null ? [] : GateRunShapeUtil.runPrepareStepsOf(applied.definition);
 }
 
 /** The gates a run of the phase runs, in its order, as it executes them: none while the phase's gate step is switched off. */
@@ -146,16 +141,11 @@ function approvalIsOn(applied: Readonly<AppliedPipeline> | null, approval: Pipel
 }
 
 function ticketWritingRouteOf(applied: Readonly<AppliedPipeline> | null): TicketWritingRoute {
-  return applied === null ? TicketWritingUtil.routeOf(null) : TICKET_WRITING_ROUTE_OF_ROUTE[applied.definition.ticketPhase.route];
+  return applied === null ? DEFAULT_TICKET_WRITING_ROUTE : TICKET_WRITING_ROUTE_OF_ROUTE[applied.definition.ticketPhase.route];
 }
 
 function documentReviewIsOn(applied: Readonly<AppliedPipeline> | null, document: TicketDocumentKind): boolean {
   return approvalIsOn(applied, document);
-}
-
-/** A version holds no reading rules: every role reads by its default. */
-function documentReadingRuleOf(role: TicketWorkAgentRole, document: TicketDocumentKind): DocumentReadingRule {
-  return TicketWritingUtil.documentReadingRuleOf(null, role, document);
 }
 
 /** The agent step a role launches on; the product owner, the pipeline agent and the Assistant run on forge's fixed pair. */
@@ -180,7 +170,6 @@ export const AppliedPipelineUtil = Object.freeze({
   approvalIsOn,
   boardSettingsOf,
   conflictReReviewOf,
-  documentReadingRuleOf,
   documentReviewIsOn,
   gateCatalogueOf,
   gateRunStampOf,

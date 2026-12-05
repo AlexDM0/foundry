@@ -5,11 +5,11 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { CommentAnchor, DocumentProposal }                 from '../../domain/tracker-model/@types/ArtifactSession.ts';
-import { PipelineUtil }                                         from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import { boardFixture, ticketFixture }                          from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { switchedDefinitionOf }                                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import {
   documentAgentJobFixture,
   documentMessageFixture,
@@ -132,7 +132,7 @@ describe('the answer to the agent\'s question', () => {
     const fixture = boardFixture({
       tickets:         [ticketFixture({ id: '004', status: 'draft' })],
       ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: ['# Basket\n\nThe basket keeps its items.\n'] }])],
-      pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+      definition:      switchedDefinitionOf({ route: 'spec-then-plan' }),
     });
     fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
     apply(fixture, {

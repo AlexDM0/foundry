@@ -21,7 +21,7 @@ import { REVIEWED_WITHOUT_THE_CODE_CAUSE }             from '../../domain/tracke
 import { GitProcess, type GitHookPolicy, type GitRun } from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                from '../../lib/git/GitWorktrees.ts';
 import { LIFECYCLE_LIMITS }                            from '../../shared/constants/LifecycleLimits.ts';
-import { pipelineRecordsOf }                           from '../../testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsOf, verifiedDefinitionOf }     from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ReviewOutcome }                               from './ReviewOutcome.ts';
 
 const AT = '2026-10-28T10:00:00+01:00';
@@ -65,9 +65,7 @@ function newBoard(): Board {
     epics:            [],
     logger:           createLogger(() => undefined),
     storedLogRecords: [],
-    pipelineRecords:  pipelineRecordsOf({
-      version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    }),
+    pipelineRecords:  pipelineRecordsOf(verifiedDefinitionOf({ reviewPhaseIsOn: true })),
   });
 }
 

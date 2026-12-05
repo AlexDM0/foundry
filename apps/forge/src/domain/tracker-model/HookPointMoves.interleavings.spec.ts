@@ -400,7 +400,7 @@ describe('a document its agent called ready', () => {
     ticket.request = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
     const world = hookPointWorldOf({
       tickets:              [ticket],
-      ticketWriting:        'spec-then-plan',
+      route:                'spec-then-plan',
       specReviewIsOn,
       ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
       lists:                { 'after-the-spec-or-ticket-step': ['hook-1'], ...furtherLists },

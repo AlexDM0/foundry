@@ -11,13 +11,14 @@ import {
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
+import { verifiedDefinitionOf } from '../../testing/PipelineRecordsOfDefinition.ts';
 import type {
   InterruptionCause,
   JobLaunch,
   JobMoveTarget,
   JobState
 } from './@types/Job.ts';
-import type { Pipeline }                            from './@types/Pipeline.ts';
+import type { PipelineDefinition }                  from './@types/Pipeline.ts';
 import type { PlaybookStep }                        from './@types/PlaybookStep.ts';
 import type { Board }                               from './Board.ts';
 import { FRESH_AGENT_CAUSE, STOPPED_BY_USER_CAUSE } from './JobControls.ts';
@@ -474,13 +475,11 @@ describe('the Hephaestus state', () => {
   });
 });
 
-const VERIFIED_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-};
+const VERIFIED_PIPELINE: PipelineDefinition = verifiedDefinitionOf({ reviewPhaseIsOn: true });
 
 /** A board with a pipeline, so nothing but a job's own policy holds its resume, and one in-progress ticket per id. */
 function boardWithPipelineAndTickets(ticketIds: readonly string[]): ReturnType<typeof boardFixture> {
-  return boardFixture({ tickets: ticketIds.map((id) => ticketFixture({ id, status: 'in-progress' })), pipeline: VERIFIED_PIPELINE });
+  return boardFixture({ tickets: ticketIds.map((id) => ticketFixture({ id, status: 'in-progress' })), definition: VERIFIED_PIPELINE });
 }
 
 function resumeStepsOfAPass(board: Board): PlaybookStep[] {
