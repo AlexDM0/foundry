@@ -421,6 +421,7 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'ticket-has-live-job': {
     kind: 'ticket-has-live-job', ticketId: '004', jobId: 'J3', state: 'running'
   },
+  'commit-does-not-resolve':       { kind: 'commit-does-not-resolve', ticketId: '004', commit: 'abc1234' },
   'command-replaced':              { kind: 'command-replaced', commandKind: 'merge-accept', replacedBy: 'code approve' },
   'code-approval-needs-a-confirm': {
     kind: 'code-approval-needs-a-confirm', ticketId: '004', uncommittedPaths: ['README.md'], worktree: '/example/worktree', reviewStart: null, commit: 'abc123'

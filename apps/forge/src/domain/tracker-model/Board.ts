@@ -270,6 +270,7 @@ import {
   TicketArtifactMoves
 } from './TicketArtifactMoves.ts';
 import { TicketClaims }                                                         from './TicketClaims.ts';
+import { type CommitRecordRequest, TicketCommits }                              from './TicketCommits.ts';
 import { TicketDependencies }                                                   from './TicketDependencies.ts';
 import { FRESH_START_CAUSES, TicketDocuments }                                  from './TicketDocuments.ts';
 import type { TicketEdit, TicketEdited }                                        from './TicketEdits.ts';
@@ -407,6 +408,8 @@ export class Board {
 
   private readonly ticketArtifactMoves: TicketArtifactMoves;
 
+  private readonly ticketCommits: TicketCommits;
+
   private readonly hookPointMoves: HookPointMoves;
 
   private readonly hookRuns: HookRuns;
@@ -427,7 +430,7 @@ export class Board {
       commit:              (ticketId, bodyGapsOf, at) => this.ticketMoves.readyDraftTickets([ticketId], bodyGapsOf, at).logged,
       putBeforeReview:     (ticketId, at) => [this.ticketMoves.putBeforeReview(this.records.requireTicket(ticketId), at)],
       approveDocumentHead: (ticketId, document, bodyGapsOf, at) => this.ticketDocumentRules.approveHeadByThePipeline(ticketId, document, bodyGapsOf, at),
-      moveIntoReview:      (ticketId, commit, at) => this.moveIntoReviewAtItsExit(ticketId, commit, at),
+      moveIntoReview:      (ticketId, _commit, at) => this.moveIntoReviewAtItsExit(ticketId, at),
       queueWhileGreen:     (ticketId, target, tree, at) => this.mergeQueueMarks.queueWhileGreen(ticketId, target, tree, at),
     });
     this.ticketArtifactMoves = new TicketArtifactMoves(
@@ -439,6 +442,7 @@ export class Board {
       },
     );
     this.approvalSignOffs   = new ApprovalSignOffs(this.records, this.hookPointMoves, this.ticketArtifactMoves);
+    this.ticketCommits      = new TicketCommits(this.records, this.ticketArtifactMoves);
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {
@@ -473,7 +477,7 @@ export class Board {
     this.jobRules           = new Jobs(this.records, this.ticketDocumentRules, this.hookPointMoves);
     this.mergeQueueMarks    = new MergeQueueMarks(this.records, this.hookPointMoves);
     this.decisionRules      = new Decisions(this.records);
-    this.codeApprovalMoves  = new CodeApprovalMoves(this.records, this.jobRules, this.hookPointMoves, this.approvalSignOffs);
+    this.codeApprovalMoves  = new CodeApprovalMoves(this.records, this.jobRules, this.hookPointMoves, this.approvalSignOffs, this.ticketCommits);
     this.airlockClaims      = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks, this.codeApprovalMoves);
     this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
     this.setupConstitutions = new PipelineSetupConstitutions(this.records, this.setupRecord);
@@ -1432,12 +1436,12 @@ export class Board {
   }
 
   /** The exit of a build's hook point: the ticket moves into review with the commit handed over, on the branch its build worked. */
-  private moveIntoReviewAtItsExit(ticketId: string, commit: string | null, at: string): readonly LogRecord[] {
+  /** The built head is the builder's end in the ticket's record, so the move into review writes no commit of its own to the state. */
+  private moveIntoReviewAtItsExit(ticketId: string, at: string): readonly LogRecord[] {
     const { branch } = this.records.requireTicket(ticketId).frontmatter;
     return this.ticketMoves.moveTicket(ticketId, 'in-review', {
       checksLegality: true,
       ...(branch === undefined ? {} : { branch }),
-      ...(commit === null ? {} : { commit }),
     }, at).logged;
   }
 
@@ -1483,6 +1487,8 @@ export class Board {
       case 'approve-the-ticket':
         return { logged: [...signed.logged, ...this.ticketMoves.readyTicketsOfUser([ticketId], bodyGapsOf, at).logged], changed };
       default:
+        // A hook done by User passed on files alone: User's run there ends at the code it worked on.
+        if (ArtifactStepUtil.rowIsAHook(signed.approvalRowId)) this.ticketCommits.endOpenPersonRuns(ticketId, this.handedOverCommitOf(ticketId), at);
         return { logged: signed.logged, changed };
     }
   }
@@ -1538,7 +1544,43 @@ export class Board {
 
   /** User's move of the ticket past a hook it waits on, with why. Refuses `hook-not-waiting` or `hook-move-without-reason`. */
   moveTicketPastHook(ticketId: string, hookId: HookId, reason: string, at: string): Logged {
-    return this.hookRuns.moveTicketPast(ticketId, hookId, reason, at);
+    const handedOverCommit = this.handedOverCommitOf(ticketId);
+    const moved = this.hookRuns.moveTicketPast(ticketId, hookId, reason, at);
+    this.ticketCommits.endOpenPersonRuns(ticketId, handedOverCommit, at);
+    return moved;
+  }
+
+  /** The commit the ticket's hook point holds as handed over: the branch's code a hook done by User works on. */
+  private handedOverCommitOf(ticketId: string): string | null {
+    return this.hookPointMoves.hookPointOfTicket(ticketId)?.handedOver?.commit ?? null;
+  }
+
+  /**
+   * Each ticket halted at a hook done by User starts User's run there, at the code its hook point holds; a run already started is a no-op,
+   * and a held ticket keeps no entry.
+   */
+  startPersonRunsAtSignOffHooks(at: string): void {
+    for (const wait of this.approvalSignOffs.signOffWaitsOf()) {
+      this.ticketCommits.recordCommitWhereUsable({
+        ticketId: wait.ticketId,
+        moment:   'start',
+        madeBy:   {
+          kind: 'person', rowId: wait.hookId, review: null, userId: 'USER'
+        },
+        commit:     this.handedOverCommitOf(wait.ticketId),
+        returnedBy: null,
+      }, at);
+    }
+  }
+
+  /** The person runs of the ticket that are open: started, with neither an end nor a sign-off of the code at their row. */
+  openPersonRunsOf(ticketId: string): readonly { rowId: string; review: number | null }[] {
+    return this.ticketCommits.openPersonRunsOf(ticketId);
+  }
+
+  /** User's runs of the ticket left without a sign-off of the code, at an abandon, end at the branch's commit the caller read. */
+  endOpenPersonRuns(ticketId: string, branchCommit: string | null, at: string): void {
+    this.ticketCommits.endOpenPersonRuns(ticketId, branchCommit, at);
   }
 
   /**
@@ -1548,7 +1590,10 @@ export class Board {
   moveTicketPastApproval(
     ticketId: string, reason: string, codeHandOver: CodeApprovalHandOver | null, bodyGapsOf: (body: string) => readonly ReadinessGap[], at: string,
   ): Logged {
-    return this.approvalMovesByHand.movePastApproval(ticketId, reason, codeHandOver, bodyGapsOf, at);
+    const handedOverCommit = codeHandOver?.commit ?? this.handedOverCommitOf(ticketId);
+    const moved = this.approvalMovesByHand.movePastApproval(ticketId, reason, codeHandOver, bodyGapsOf, at);
+    this.ticketCommits.endOpenPersonRuns(ticketId, handedOverCommit, at);
+    return moved;
   }
 
   /** Every move User made by hand on the ticket, oldest first: past a hook, a hook's red accepted, past an approval. */
@@ -1912,6 +1957,29 @@ export class Board {
 
   waiversOfTicket(ticketId: string): ReadonlyMap<number, string> {
     return this.ticketArtifactMoves.waiversOf(ticketId);
+  }
+
+  /**
+   * Queues one start or end of a round of a run that can change the code; a moment the record holds already is a no-op. A held ticket
+   * refuses it `ticket-record-unusable`, as every write to its files.
+   */
+  recordCommit(request: CommitRecordRequest, at: string): void {
+    this.ticketCommits.recordCommit(request, at);
+  }
+
+  /** The code asked again as the next review, its place in the queue kept; nothing is asked of a ticket with no approval of the code in this pass. */
+  askTheCodeAgain(ticketId: string, asked: Omit<LogRecordFieldsOf<'code-asked-again'>, 'review'>, at: string): Logged {
+    return this.codeApprovalMoves.askAgain(ticketId, asked, at);
+  }
+
+  /** As `recordCommit`, for a move made on its own: a held ticket keeps no entry, and the move goes on. */
+  recordCommitWhereUsable(request: CommitRecordRequest, at: string): void {
+    this.ticketCommits.recordCommitWhereUsable(request, at);
+  }
+
+  /** A recorded commit whose kept ref git did not make, or a ticket's refs git did not drop (`commit` null); the next sweep keeps what is left. */
+  logRecordedCommitNotKept(ticketId: string, commit: string | null, gitMessage: string, at: string): Logged {
+    return { logged: [this.records.logger.log({ kind: 'recorded-commit-not-kept', ticketId, fields: { commit, gitMessage } }, at)] };
   }
 
   /** The tickets whose record cannot be used: no run of them starts and no command writes to their files. */

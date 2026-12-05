@@ -96,9 +96,31 @@ function returnRedTargetGate(hold: HoldContext, job: Readonly<Job>, gate: Extrac
   returnToBuilder(hold, job, BUILD_JOB_CAUSES.targetGateRed);
 }
 
+/**
+ * Forge's merge of the target before the reviewer, recorded as a run of its own in the review's job: from the branch's head before it to
+ * the merge's commit, or to no commit where it conflicted. A merge that never ran records nothing.
+ */
+function recordTheMerge(hold: HoldContext, job: Readonly<Job>, conflicted: boolean): void {
+  const { workspace } = hold.context;
+  const sides = MergeIntoTree.mergeSidesOf(workspace.trackerDirectory, join(WorktreeJobs.jobFolderOf(workspace, job), JOB_FILES.targetMerge));
+  if (sides === null || StoredFileUnreadable.isUnreadableFile(sides)) return;
+  const end = conflicted ? null : MergeRun.headOf(WorktreeJobs.worktreeOf(workspace, job));
+  const madeBy = {
+    kind: 'step', rowId: 'merge-main-into-the-tree-in-review', runIdentity: job.id, round: 1, jobId: job.id
+  } as const;
+  const ticketId = WorktreeJobs.ticketIdOf(job);
+  hold.change.board.recordCommitWhereUsable({
+    ticketId, moment: 'start', madeBy, commit: sides.startTip, returnedBy: null
+  }, hold.change.at);
+  hold.change.board.recordCommitWhereUsable({
+    ticketId, moment: 'end', madeBy, commit: end, returnedBy: null
+  }, hold.change.at);
+}
+
 /** In the hold, once a review job is installed: its reviewer starts only on a branch that holds the target tip it was checked against. */
 function settleTargetCatchUp(hold: HoldContext, job: Readonly<Job>, catchUp: TargetCatchUp): void {
   const { board, at } = hold.change;
+  if (catchUp.verdict === 'conflicted' || catchUp.verdict === 'gated') recordTheMerge(hold, job, catchUp.verdict === 'conflicted');
   switch (catchUp.verdict) {
     case 'up-to-date':
       hold.logged.push(...board.moveJob(job.id, 'running', at).logged);

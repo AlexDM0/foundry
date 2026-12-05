@@ -50,7 +50,7 @@ function isBringUp(job: Readonly<Pick<Job, 'kind'>>): boolean {
 
 /** A builder's bring-up runs the build's gates and a reviewer's the review's: a ticket that runs a review was last a reviewer's. */
 function gatePhaseOf(job: Readonly<Job>): GatePhase {
-  return job.role === 'builder' ? 'build' : 'review';
+  return JobGateRuns.gatePhaseOfJob(job);
 }
 
 /** One gate run per child instance, so a session resumed on a red gate gates its fix in folders of its own. */

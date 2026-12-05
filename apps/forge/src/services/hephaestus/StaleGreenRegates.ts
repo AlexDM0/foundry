@@ -140,10 +140,41 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
    * but which is not queued (no review phase) is queued. While the re-gate runs beside the pass the ticket keeps its mark: a stale green
    * is no merge candidate, and the mark keeps the policy from launching a reviewer and the next sweep listing the ticket for its outcome.
    */
+  /** Each queued ticket of the target whose code User approved in this pass, no slot holding it, with the commit approved last. */
+  function signedTicketsOf(board: Board, target: string): { ticketId: string; signedCommit: string }[] {
+    const heldBySlot = board.airlockHolderOf(target)?.ticketIds ?? [];
+    return board.tickets().flatMap(({ frontmatter }) => {
+      const ticketId = frontmatter.id;
+      if (frontmatter.status !== 'in-review' || heldBySlot.includes(ticketId) || !board.ticketIsMergeQueued(ticketId) || !board.codeApprovalAppliesTo(ticketId)) return [];
+      if (targetOf(board.ticketLineOf(ticketId)) !== target) return [];
+      const signedCommit = board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit;
+      return signedCommit === undefined ? [] : [{ ticketId, signedCommit }];
+    });
+  }
+
+  /**
+   * Nobody is called back: a ticket whose code User approved is never gated again here. Where its branch no longer holds the commit
+   * approved, the code is asked again, its place kept; a branch git cannot read is left for the next sweep.
+   */
+  async function askAgainWhereTheBranchMoved(target: string): Promise<boolean> {
+    const signed = await context.hold((hold) => (hold.board.appliedPipeline() === null ? [] : signedTicketsOf(hold.board, target)));
+    let asked = false;
+    for (const { ticketId, signedCommit } of signed) {
+      const branchCommit = GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${context.branchNames.ticketBranchOf(ticketId)}`);
+      if (branchCommit === null || branchCommit === signedCommit) continue;
+      const logged = await context.hold((hold) => hold.board.askTheCodeAgain(ticketId, {
+        because: 'changed-after-the-sign-off', signedCommit, putBeforeUser: branchCommit, mergeCommit: null, jobId: null
+      }, hold.at).logged);
+      asked = asked || logged.length > 0;
+    }
+    return asked;
+  }
+
   async function settleTicketsAwaitingGreen(target: string): Promise<boolean> {
     // A hook's run finishes its own work while dispatch is stopped, as a slot already open does.
     const hookCommitsMoved = await settleHookCommits(target);
     if (context.dispatchIsStopped()) return hookCommitsMoved;
+    const askedAgain = await askAgainWhereTheBranchMoved(target);
     // With no stored pipeline only a constitution commit uses the Airlock: no ticket is gated or queued.
     const awaiting = await context.hold((hold) => (hold.board.appliedPipeline() === null ? [] : hold.board.ticketsAwaitingGreenOf(target, targetOf, branchTreeOf)));
     let moved = false;
@@ -178,7 +209,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       moved = moved || unqueued || gate !== null;
       if (gate !== null && treeId !== null) context.mergedTreeGateSettled(worktree, treeId, settled.phase, gate);
     }
-    return moved || hookCommitsMoved;
+    return moved || hookCommitsMoved || askedAgain;
   }
 
   return { settleTicketsAwaitingGreen };

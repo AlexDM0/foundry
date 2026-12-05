@@ -158,6 +158,7 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'forge-off-after-crash':
     case 'no-crash-log':
     case 'ticket-has-live-job':
+    case 'commit-does-not-resolve':
     case 'command-replaced':
     case 'code-approval-needs-a-confirm':
     case 'code-bring-up-with-uncommitted-changes':

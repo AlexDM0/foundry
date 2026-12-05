@@ -22,8 +22,10 @@ import {
   WorktreeJobs
 } from './WorktreeJobs.ts';
 
+/** A bring-up resumes its last worker's session, so it has that worker's budget. */
 function callBudgetOf(job: Readonly<Job>): number {
-  return job.kind === REVIEW_JOB_KIND || job.role === CONFLICT_RE_REVIEWER_ROLE ? DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET : DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET;
+  const reviews = job.kind === REVIEW_JOB_KIND || (job.kind === 'bring-up' && job.role !== 'builder');
+  return reviews || job.role === CONFLICT_RE_REVIEWER_ROLE ? DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET : DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET;
 }
 
 /** `calls` counts the current attempt's turns: since the last red handoff's resume, or every instance's when none went red. */

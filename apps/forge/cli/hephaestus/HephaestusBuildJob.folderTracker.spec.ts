@@ -25,11 +25,11 @@ import {
   fakeResultLine,
   fakeStartedLine
 } from '../../src/testing/FakeAgentAdapter.ts';
-import { type LoggedGitCall, startGitCallLog } from '../../src/testing/GitCallLog.ts';
-import { inheritedEnvironment }                from '../../src/testing/InheritedEnvironment.ts';
-import { detailsLoggerOf }                     from '../../src/testing/LoggedDetails.ts';
-import { nativePlatformPorts }                 from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                      from '../../src/testing/RecordedGit.ts';
+import { type LoggedGitCall, callsBesideTheKeptRefs, startGitCallLog } from '../../src/testing/GitCallLog.ts';
+import { inheritedEnvironment }                                        from '../../src/testing/InheritedEnvironment.ts';
+import { detailsLoggerOf }                                             from '../../src/testing/LoggedDetails.ts';
+import { nativePlatformPorts }                                         from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                              from '../../src/testing/RecordedGit.ts';
 import {
   RECORDED_FLOW_IGNORE_FILE_TEXT,
   RECORDED_FLOW_MAIN_LINE,
@@ -277,7 +277,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a folder tracker\'s build job
     }
 
     const frozenCalls = JSON.parse(readFileSync(FROZEN_FOLDER_TRACKER_GIT_CALLS_PATH, 'utf8')) as Record<string, LoggedGitCall[]>;
-    expect(gitCalls.distinctCalls()).toEqual(frozenCalls[flowName] ?? []);
+    expect(callsBesideTheKeptRefs(gitCalls.distinctCalls())).toEqual(frozenCalls[flowName] ?? []);
   });
 
   test('the conflict lands the agent\'s resolution, which V5, V17 and V13 judged against git\'s own merge of the two tips', async () => {

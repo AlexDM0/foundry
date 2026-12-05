@@ -6,6 +6,7 @@ import type { Job, JobEnding }   from '../../domain/tracker-model/@types/Job.ts'
 import type { ScriptHook }       from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }            from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }          from '../../domain/tracker-model/BoardRefusal.ts';
+import { HookReadsUtil }         from '../../domain/tracker-model/utils/HookReadsUtil.ts';
 import { OperationRefusal }      from '../../shared/OperationRefusal.ts';
 import { ArtifactHandOvers }     from '../control/ArtifactControls.ts';
 import type { BoardTransaction } from '../tracker/BoardTransaction.ts';
@@ -67,7 +68,8 @@ function requestOf(
     timeBoundMilliseconds: hook.boundMinutes * MILLISECONDS_PER_MINUTE,
     networkDomains:        hook.network.kind === 'reaches' ? [...hook.network.domains] : [],
     secretNames:           [...hook.secrets],
-    readNames:             hook.reads.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])),
+    readNames:             HookReadsUtil.storedFileNamesOf(hook.reads),
+    readsKeptByForge:      HookReadsUtil.keptRecordNamesOf(hook.reads),
     readsConstitution:     hook.reads.some((entry) => entry.kind === 'constitution'),
     codeSnapshot:          launch.codeSnapshot,
     mainLineTip:           launch.mainLineTip,

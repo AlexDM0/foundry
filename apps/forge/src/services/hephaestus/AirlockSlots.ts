@@ -11,6 +11,7 @@ import { mergeTargetRuleOf }                             from '../lifecycle/Merg
 import type { AirlockSlots }                             from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext, HeldTarget } from './@types/Airlocks.ts';
 import { AirlockReadings }                               from './AirlockReadings.ts';
+import { CODE_ASKED_AGAIN_CAUSE }                        from './JobResumption.ts';
 import { TrackWorktrees }                                from './TrackWorktrees.ts';
 
 export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
@@ -52,6 +53,20 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
       if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'stopped', cause: ending.cause ?? 'merge-ended' }, hold.at);
       hold.board.endJob(job.id, ending, hold.at);
       inHold(hold);
+    });
+  }
+
+  /**
+   * Gives the slot up keeping the branch: the merged tree's gates stop, and the merge job and its agent end `stopped` with the cause that
+   * makes that agent the ticket's last worker, so the bring-up after it resumes its session. The merge commit and the agents' commits stay.
+   */
+  async function releaseSlotKeepingTheBranch(job: Readonly<Job>, inHold: (hold: AirlockHold) => void): Promise<void> {
+    await context.stopMergedTreeGatesIn(slotWorktreeOf(job));
+    await context.hold((hold) => {
+      inHold(hold);
+      const agent = AirlockReadings.mergeAgentOf(hold.board, job);
+      if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'stopped', cause: CODE_ASKED_AGAIN_CAUSE }, hold.at);
+      hold.board.endJob(job.id, { outcome: 'stopped', cause: CODE_ASKED_AGAIN_CAUSE }, hold.at);
     });
   }
 
@@ -107,6 +122,7 @@ export function createAirlockSlots(context: AirlocksContext): AirlockSlots {
     openDecision,
     setPhase,
     freeSlot,
+    releaseSlotKeepingTheBranch,
     refuseMerge,
   };
 }

@@ -10,7 +10,7 @@ import type {
   CodeBranchReading,
   CodeReviewStart
 } from './@types/CodeApproval.ts';
-import type { LogRecord }                           from './@types/LogRecord.ts';
+import type { LogRecord, LogRecordFieldsOf }        from './@types/LogRecord.ts';
 import type { ApprovalSignOffs }                    from './ApprovalSignOffs.ts';
 import type { BoardRecords }                        from './BoardRecords.ts';
 import { BoardRefusal }                             from './BoardRefusal.ts';
@@ -18,6 +18,7 @@ import { APPROVE_THE_CODE_STEP_KEY, CodeApprovals } from './CodeApprovals.ts';
 import type { HookPointMoves }                      from './HookPointMoves.ts';
 import type { Jobs }                                from './Jobs.ts';
 import type { PlaybookCodeApproval }                from './Playbook.ts';
+import type { TicketCommits }                       from './TicketCommits.ts';
 import { FILE_NAME_OF_KEPT_BY_FORGE_FILE }          from './constants/PipelineDefaults.ts';
 
 /** The notes of one review of the code, hashed and read before the change: the Board reads no file. */
@@ -80,6 +81,7 @@ export class CodeApprovalMoves {
     private readonly jobRules: Jobs,
     private readonly hookPointMoves: HookPointMoves,
     private readonly approvalSignOffs: ApprovalSignOffs,
+    private readonly ticketCommits: TicketCommits,
   ) {}
 
   /** Approve the code holds the ticket: merge approval is on and the ticket lands on the main line. */
@@ -168,6 +170,15 @@ export class CodeApprovalMoves {
   startReview(ticketId: string, how: CodeReviewStart, branchReading: CodeBranchReading, at: string): Logged {
     const standing = this.standingOf(ticketId, branchReading);
     if (branchReading.branchCommit === null) throw new BoardRefusal({ reason: 'code-branch-unreadable', ticketId });
+    this.ticketCommits.recordCommitWhereUsable({
+      ticketId,
+      moment: 'start',
+      madeBy: {
+        kind: 'person', rowId: APPROVE_THE_CODE_STEP_KEY, review: standing.review, userId: 'USER'
+      },
+      commit:     branchReading.branchCommit,
+      returnedBy: null,
+    }, at);
     return {
       logged: [this.records.logger.log({
         kind:   'code-review-started',
@@ -267,8 +278,20 @@ export class CodeApprovalMoves {
         approval: APPROVE_THE_CODE_STEP_KEY, by: MOVED_BY, reason, commit: handedOver.commit
       },
     }, at);
+    this.ticketCommits.endOpenPersonRuns(ticketId, handedOver.commit, at);
     const entered = this.hookPointMoves.enterHookPoint(ticketId, { hookPoint: 'after-approve-the-code', entry: 'accepted', handedOver }, at);
     return { logged: [moved, ...entered.logged] };
+  }
+
+  /**
+   * The code goes before User again as the next review: an agent changed it at the merge past the threshold, or the branch moved after the
+   * sign-off. The record starts a new pass at Approve the code; the ticket stays queued, so it keeps its place. Only an approval of the code
+   * in this pass is ever asked again: a ticket moved by hand has no signed code for a change to break.
+   */
+  askAgain(ticketId: string, asked: Omit<LogRecordFieldsOf<'code-asked-again'>, 'review'>, at: string): Logged {
+    if (this.approvalsOfThisPassOf(ticketId).length === 0) return { logged: [] };
+    const review = this.approvalRecordsOf(this.logRecordsSoFar(), ticketId).length + 1;
+    return { logged: [this.records.logger.log({ kind: 'code-asked-again', ticketId, fields: { review, ...asked } }, at)] };
   }
 
   private refuseOutside(

@@ -147,6 +147,10 @@ function sentenceOf(record: LogRecordContent): string {
       return `Ticket #${record.ticketId} queued to merge into ${record.fields.target}`;
     case 'sign-off':
       return `Ticket #${record.ticketId}: User signed off ${record.fields.file ?? 'the code'} at ${record.fields.version} for ${record.fields.approval}`;
+    case 'recorded-commit-not-kept':
+      return record.fields.commit === null
+        ? `Ticket #${record.ticketId}: its kept commits were not dropped (${record.fields.gitMessage || 'git did not start'})`
+        : `Ticket #${record.ticketId}: commit ${record.fields.commit} is recorded but not kept yet; the next sweep keeps it (${record.fields.gitMessage || 'git did not start'})`;
     case 'code-review-started':
       return `Ticket #${record.ticketId}: review ${record.fields.review} of the code started ${CODE_REVIEW_START_WORDS[record.fields.how]} at ${record.fields.commit}`;
     case 'code-bring-up-asked':

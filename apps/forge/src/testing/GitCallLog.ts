@@ -80,3 +80,16 @@ export function startGitCallLog(placeholderOfFolder: Readonly<Record<string, str
     },
   };
 }
+
+const KEPT_REFS_LINE = /^(?:update|delete) refs\/[^/]+\/kept\//u;
+
+/**
+ * The calls but the keeps of a ticket's recorded commits: an `update-ref --stdin` whose every line is under `refs/<program>/kept/`. They
+ * follow the ticket's record wherever its tracker sits, so a table of where a tracker's git runs leaves them out.
+ */
+export function callsBesideTheKeptRefs(calls: readonly LoggedGitCall[]): LoggedGitCall[] {
+  return calls.filter((call) => {
+    const isARefUpdate = call.gitArguments.join(' ') === 'update-ref --stdin' && call.standardInput !== null;
+    return !isARefUpdate || !(call.standardInput ?? '').split('\n').filter((line) => line !== '').every((line) => KEPT_REFS_LINE.test(line));
+  });
+}

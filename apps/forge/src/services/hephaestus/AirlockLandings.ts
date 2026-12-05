@@ -13,6 +13,7 @@ import { MergeRun }                             from '../lifecycle/MergeRun.ts';
 import type { AirlockLandings, AirlockSlots }   from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }    from './@types/Airlocks.ts';
 import { AirlockReadings }                      from './AirlockReadings.ts';
+import { RunCommitEntries }                     from './RunCommitEntries.ts';
 import { TrackWorktrees }                       from './TrackWorktrees.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES } from './constants/AirlockCauses.ts';
 
@@ -33,7 +34,7 @@ function targetMovesInARowOf(board: Board, ticketId: string): number {
 export function createAirlockLandings(context: AirlocksContext, slots: AirlockSlots): AirlockLandings {
   const { mainLine, branchNames } = context;
   const {
-    freeSlot, holdTarget, openDecision, refuseMerge, sharedLanding, slotWorktreeOf
+    freeSlot, holdTarget, openDecision, refuseMerge, releaseSlotKeepingTheBranch, sharedLanding, slotWorktreeOf
   } = slots;
   let trackCleanupsWereRedone = false;
 
@@ -89,7 +90,34 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
     }
   }
 
+  /**
+   * The landing of code User approved in this pass lands only the tree the slot's gates judged: a head whose tree no passing run of this
+   * slot judged, nor the row's current green in the merge phase, came in while the slot held it, and the code is asked again with the branch
+   * kept. A ticket with no approval of the code lands its head, as it always did.
+   */
+  async function headWasNotJudged(job: Readonly<Job>): Promise<boolean> {
+    const ticketId = AirlockReadings.ticketIdOf(job);
+    const worktree = slotWorktreeOf(job);
+    const signedCommit = await context.hold((hold) => (hold.board.codeApprovalAppliesTo(ticketId) ? hold.board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit : undefined));
+    if (signedCommit === undefined) return false;
+    const headTree = MergeRun.treeOf(worktree);
+    const askedAgain = await context.hold((hold) => {
+      const records = hold.board.logRecordsSoFar();
+      const slotStart = records.findIndex((record) => record.kind === 'job-launched' && record.jobId === job.id);
+      const judgedInTheSlot = records.slice(Math.max(slotStart, 0))
+        .some((record) => record.kind === 'gate-ran' && record.fields.tree === headTree && record.fields.outcome === 'passed');
+      if (headTree === null || judgedInTheSlot || hold.board.greenIsCurrent(ticketId, headTree, 'merge')) return false;
+      hold.board.askTheCodeAgain(ticketId, {
+        because: 'changed-after-the-sign-off', signedCommit, putBeforeUser: MergeRun.headOf(worktree) ?? '', mergeCommit: null, jobId: job.id
+      }, hold.at);
+      return true;
+    });
+    if (askedAgain) await releaseSlotKeepingTheBranch(job, () => undefined);
+    return askedAgain;
+  }
+
   async function runLanding(job: Readonly<Job>): Promise<boolean> {
+    if (await headWasNotJudged(job)) return true;
     const ticketId     = AirlockReadings.ticketIdOf(job);
     const slot         = AirlockReadings.slotOf(job);
     const mergedCommit = MergeRun.headOf(slotWorktreeOf(job));
@@ -115,6 +143,7 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
         ...sharedLanding,
       });
       if (verdict.verdict === 'refused') return verdict;
+      RunCommitEntries.recordAirlockPart(hold.board, job, 'landing', { start: mergedCommit, end: verdict.commit }, hold.at);
       mergedTrack = landOnTheBoard(hold, job, verdict.commit);
       return verdict;
     });

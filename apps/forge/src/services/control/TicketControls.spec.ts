@@ -9,12 +9,13 @@ import { join }                     from 'node:path';
 import { afterEach, expect, test } from 'bun:test';
 import { TicketStateFile }         from '../../adapters/ticket-states/TicketStateFile.ts';
 
-import type { Pipeline }         from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Ticket }           from '../../domain/tracker-model/@types/Ticket.ts';
-import type { Board }            from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }          from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { ControlCommandOf } from '../../shared/@types/ControlCommand.ts';
-import { OperationRefusal }      from '../../shared/OperationRefusal.ts';
+import type { Pipeline }            from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Ticket }              from '../../domain/tracker-model/@types/Ticket.ts';
+import type { TicketRecordReading } from '../../domain/tracker-model/@types/TicketRecord.ts';
+import type { Board }               from '../../domain/tracker-model/Board.ts';
+import { PipelineUtil }             from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { ControlCommandOf }    from '../../shared/@types/ControlCommand.ts';
+import { OperationRefusal }         from '../../shared/OperationRefusal.ts';
 import {
   boardFixture,
   epicFixture,
@@ -23,6 +24,8 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
 import { NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
+import { commitResolved, revisionMissing }                from '../../testing/RecordedAirlockGit.ts';
+import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
 import { createLocalRecordAllocation }                    from '../tracker/LocalRecordAllocation.ts';
@@ -34,6 +37,8 @@ import { ControlService }                                 from './ControlService
 const AT = '2026-11-03T10:00:00+01:00';
 
 const scratchDirectories: string[] = [];
+
+const recordedGit = useRecordedGit();
 
 afterEach(() => {
   for (const directory of scratchDirectories.splice(0)) removeScratchDirectory(directory);
@@ -56,12 +61,13 @@ function filingCommand(network: readonly string[]): ControlCommandOf<'ticket-add
 function boardWithOneTicket(
   ticket = ticketFixture({ id: '001', status: 'committed' }),
   pipeline: Pipeline | undefined = undefined,
+  ticketRecordReadings: ReadonlyMap<string, TicketRecordReading> = new Map(),
 ): { board: Board; change: BoardTransaction } {
   const root = createScratchDirectory('ticket-controls');
   scratchDirectories.push(root);
   const workspace = workspacePathsFor(root);
   mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
-  const { board } = boardFixture({ tickets: [ticket], ...(pipeline === undefined ? {} : { pipeline }) });
+  const { board } = boardFixture({ tickets: [ticket], ticketRecordReadings, ...(pipeline === undefined ? {} : { pipeline }) });
   const change = {
     board, workspace, at: AT, records: createLocalRecordAllocation(workspace, board, NO_UNREADABLE_RECORDS), unreadableRecords: NO_UNREADABLE_RECORDS
   } as unknown as BoardTransaction;
@@ -226,14 +232,35 @@ test('ticket-deliver-by-hand with a live Hephaestus the context names is refused
   expect(board.logRecordsSoFar()).toEqual([]);
 });
 
-test('ticket-deliver-by-hand with no live Hephaestus delivers the ticket', () => {
-  const { board, change } = boardWithOneTicket(ticketFixture({ id: '001', status: 'reviewed' }));
+const NAMED_COMMIT = 'abc1234';
+const RESOLVED_NAMED_COMMIT = 'a'.repeat(40);
 
-  ControlService.apply({
-    kind: 'ticket-deliver-by-hand', ticketReference: '1', branch: 'ticket-001', commit: 'abc1234'
-  }, change, ECHOED_CONTROL_CONTEXT);
+test('ticket-deliver-by-hand with no live Hephaestus delivers the ticket, and records the commit it names, resolved, as a by-hand end', async () => {
+  const { board, change } = boardWithOneTicket(ticketFixture({ id: '001', status: 'reviewed' }), undefined, new Map([
+    ['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries: [] } }],
+  ]));
+
+  await recordedGit.playStage([commitResolved(NAMED_COMMIT, RESOLVED_NAMED_COMMIT)], async () => {
+    ControlService.apply({
+      kind: 'ticket-deliver-by-hand', ticketReference: '1', branch: 'ticket-001', commit: NAMED_COMMIT
+    }, change, ECHOED_CONTROL_CONTEXT);
+  });
 
   expect(board.ticketByReference('1')?.frontmatter.status).toBe('delivered');
+  expect(board.queuedArtifactWrites().tickets.flatMap((ticket) => ticket.entries)).toEqual([expect.objectContaining({
+    entry: 'commit-recorded', moment: 'end', madeBy: { kind: 'by-hand', move: 'delivered-by-hand', userId: 'USER' }, commit: RESOLVED_NAMED_COMMIT
+  })]);
+});
+
+test('a commit named by hand that the repository does not hold is refused before the change', async () => {
+  const { board, change } = boardWithOneTicket(ticketFixture({ id: '001', status: 'reviewed' }));
+
+  const refusal = await recordedGit.playStage([revisionMissing(NAMED_COMMIT)], async () => operationRefusalOf(() => ControlService.apply({
+    kind: 'ticket-abandon', ticketReference: '1', commit: NAMED_COMMIT, reason: 'Example reason'
+  }, change, ECHOED_CONTROL_CONTEXT)));
+
+  expect(refusal.detail).toEqual({ kind: 'commit-does-not-resolve', ticketId: '001', commit: NAMED_COMMIT });
+  expect(board.ticketByReference('1')?.frontmatter.status).toBe('reviewed');
 });
 
 /** Two finder tickets in review and the tracks `checkout` and `search`; `checkout` is frozen by an open merge ticket when asked. */

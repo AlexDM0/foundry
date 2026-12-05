@@ -209,7 +209,9 @@ function gateRunStepReadsLost(context: JobLaunchContext, job: Readonly<Job>, pla
 }
 
 /** The phase whose gates judge a job's worktree: a review job's are the review phase's, a build job's the build phase's. */
+/** A bring-up gates in the phase its role works in: the review's where the last worker reviewed, the build's where it built. */
 function gatePhaseOfJob(job: Readonly<Job>): GatePhase {
+  if (job.kind === 'bring-up') return job.role === 'builder' ? 'build' : 'review';
   return job.kind === REVIEW_JOB_KIND ? 'review' : 'build';
 }
 

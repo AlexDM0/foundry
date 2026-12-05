@@ -3829,6 +3829,163 @@
           "cached": false
         }
       }
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "one ticket",
+        "no gate",
+        "ticket reopen"
+      ],
+      "point": {
+        "number": 4,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/1111111111111111111111111111111111111111 1111111111111111111111111111111111111111\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "one ticket",
+        "no gate",
+        "ticket reopen"
+      ],
+      "point": {
+        "number": 4,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "one ticket, review",
+        "one ticket, merge approval",
+        "one ticket, review and merge approval",
+        "a conflict with the moved main line",
+        "a pause",
+        "merge update",
+        "merge update, conflicted"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/1111111111111111111111111111111111111111 1111111111111111111111111111111111111111\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "one ticket, review",
+        "one ticket, review and merge approval",
+        "a conflict with the moved main line",
+        "a pause"
+      ],
+      "point": {
+        "number": 4,
+        "status": "in-review"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "one ticket, review",
+        "one ticket, merge approval",
+        "a pause"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "one ticket, review",
+        "one ticket, review and merge approval"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/cccccccccccccccccccccccccccccccccccccccc cccccccccccccccccccccccccccccccccccccccc\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "a red build gate"
+      ],
+      "point": {
+        "number": 3,
+        "status": "in-progress"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/1111111111111111111111111111111111111111 1111111111111111111111111111111111111111\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "a red build gate"
+      ],
+      "point": {
+        "number": 3,
+        "status": "in-progress"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "a conflict with the moved main line",
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/7777777777777777777777777777777777777777 7777777777777777777777777777777777777777\\n\""
+    },
+    {
+      "package": "5.H",
+      "decision": "[131], [166]",
+      "reason": "Each commit a run recorded in the ticket's meta.json, its start and its end, is kept under the ticket's kept ref, made right after the hold that recorded it; the ref is outside refs/heads/ and refs/tags/, so nothing pushes it.",
+      "variants": [
+        "merge update"
+      ],
+      "point": {
+        "number": 5,
+        "status": "delivered"
+      },
+      "entry": "git call",
+      "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\nupdate refs/forge/kept/<tracker id>/001/7777777777777777777777777777777777777777 7777777777777777777777777777777777777777\\n\""
     }
   ]
 }

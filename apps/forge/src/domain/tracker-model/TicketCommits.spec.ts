@@ -174,3 +174,29 @@ describe('a move by hand and a held ticket', () => {
     expect(queuedEntriesOf(scene)).toEqual([]);
   });
 });
+
+describe('the end of User\'s runs that close with no sign-off of the code', () => {
+  test('ends each open run of User at the commit named, with the review its start carried', () => {
+    const scene = sceneOf();
+    scene.commits.recordCommit(start(APPROVAL_OF_THE_CODE), AT);
+    expect(scene.commits.openPersonRunsOf(TICKET_ID)).toEqual([APPROVAL_OF_THE_CODE]);
+    scene.commits.endOpenPersonRuns(TICKET_ID, SECOND_COMMIT, AT);
+    expect(queuedEntriesOf(scene).at(-1)).toEqual({
+      entry: 'commit-recorded', moment: 'end', madeBy: APPROVAL_OF_THE_CODE, commit: SECOND_COMMIT, returnedBy: null, at: AT
+    });
+    expect(scene.commits.openPersonRunsOf(TICKET_ID)).toEqual([]);
+  });
+
+  test('ends nothing where no run of User is open', () => {
+    const scene = sceneOf();
+    scene.commits.endOpenPersonRuns(TICKET_ID, SECOND_COMMIT, AT);
+    expect(queuedEntriesOf(scene)).toEqual([]);
+  });
+
+  test('a held ticket keeps no entry where the move goes on by itself, and refuses nothing', () => {
+    const scene = sceneOf({ verdict: 'damaged', problem: { code: 'seal-differs' } });
+    scene.commits.recordCommitWhereUsable(start(BUILDER_ROUND_ONE), AT);
+    scene.commits.endOpenPersonRuns(TICKET_ID, SECOND_COMMIT, AT);
+    expect(queuedEntriesOf(scene)).toEqual([]);
+  });
+});

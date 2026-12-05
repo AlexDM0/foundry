@@ -205,6 +205,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-set","epicKey":"shop","fields":{"trackKind":"proto"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merge-filed","epicKey":"shop","fields":{"ticketId":"011","trackMerge":"merge-to-main"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merged-to-main","epicKey":"shop","fields":{"commit":"e5f6071","ticketIds":["011","010"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"recorded-commit-not-kept","ticketId":"001","fields":{"commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",'
+    + '"gitMessage":"fatal: example refusal"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"code-review-started","ticketId":"001","fields":{"review":1,"commit":"a1b2c3d","how":"as-it-is","commitsBehind":2}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"code-bring-up-asked","ticketId":"001","fields":{"review":1,"branchCommit":"a1b2c3d","commitsBehind":2,'
     + '"mainLineCommit":"b2c3d4e"}}',
