@@ -975,6 +975,7 @@ never carries it.
   pipeline update [--json]
   pipeline discard [--json]
   pipeline rollback <version> [--json]
+  pipeline write constitution|<hook id> (-- <text> | --file <path>|-) [--json]
                               The pipeline's versions, <data>/pipeline-versions/<n>.json, each
                               written once, the highest applied, and its one draft,
                               <data>/pipeline-draft.json. versions lists them, read-only; edit
@@ -984,9 +985,13 @@ never carries it.
                               set-review-phase, set-code-approver, set-step-switch,
                               save-agent-step, save-gate-step, save-approval-step, define-gate,
                               save-gate, remove-gate, add-prepare-step, save-prepare-step,
-                              remove-prepare-step, order-prepare-steps); update applies the draft
-                              as the next version, recorded as applied from the command line, and
-                              removes it; discard drops it; rollback applies an earlier version's
+                              remove-prepare-step, order-prepare-steps, write-board-document);
+                              write puts the whole text of the constitution or of an agent hook's
+                              instructions in the draft, a document's first save its one change;
+                              update applies the draft as the next version, recorded as applied
+                              from the command line, and removes it, and where the draft's board
+                              documents differ from main it waits for the Airlock to commit them
+                              first; discard drops it; rollback applies an earlier version's
                               pipeline as the next version, drops an open draft and changes no
                               board document. A stale revision, a draft made on another version,
                               one that changes nothing and an edit beside an open setup record are

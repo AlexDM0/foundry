@@ -2505,3 +2505,68 @@ here: the package, the question, the options, the reading built, and why.
 - **The order of the proposed Context (6.B).** Options: the constitution first; the delivered files first. Built: the
   files, then the constitution, as 1.A section 5.2 lists them: Plan `spec.md`, `constitution`; the builder and the
   reviewers `ticket.md`, `spec.md`, `plan.md`, `constitution`.
+
+## 6.D
+
+- **Where an update waits for its board documents' commit (6.D).** Options: commit and land in the `pipeline update`
+  command's own hold; a waiting update the main line's Airlock commits, as Apply's request. Built: the Airlock. Why: the
+  main line's landings run one at a time through its slot and the landing lock, and Customs lets a running session's
+  refs move only by a landing a `constitution-commit` job logs; a commit made in the command would race a ticket's
+  landing and refuse every running builder's turn end. The version is written in the hold that lands the commit, so it
+  records `boardDocumentsCommit`, and the spec's "while the update is on its way" is that wait.
+- **The update's wait in the draft (6.D).** Options: raise the draft's format to 3 for a key; an optional key
+  `updateRequest` at format 2, written only while an update waits or was refused, as a ticket's `hookPoint` is. Built:
+  the optional key. Why: the draft of format 2 that holds none reads the same, the frozen problems table is not moved,
+  and 6.B's one raise of the stage stands; `BoardFixtures.ts` (6.C's) builds a draft literal a required key would break.
+- **The update's moves through the Board's draft edit (6.D).** Options: new `Board` methods to ask, hold and refuse the
+  update and keep a left dialog; the Board's existing `editPipelineDraft` with a request that carries the move in place
+  of edits (`updateWait`, `leftDialogMove`), and `updatePipeline` with `boardDocuments`. Built: the second. Why:
+  `Board.ts` is 6.H's, 6.P's, 6.G's and 6.C's in this stage, and the cut names no change of 6.D there; the types are the
+  draft's own. A line to 6.C proposes named `Board` methods once it takes the file.
+- **A waiting update freezes the draft (6.D).** Options: edits go on while the commit waits; every edit, another update,
+  a left dialog and a `gate` verb are refused (`pipeline-update-waiting`), and a discard or a warned rollback drops the
+  draft and its update. Built: frozen. Why: the commit holds the texts the update was asked with, and a version written
+  in the landing's hold must be the draft User applied.
+- **Which update a job serves (6.D).** Options: record the job's id in the draft, as Apply's request does; serve the
+  one waiting update, and check at the landing that the commit holds its texts. Built: the second. Why: a board has one
+  draft, so one update waits at a time, and the texts in the job's worktree tell an earlier, dropped wait's commit apart
+  without a key the draft would have to carry.
+- **A write of the main line's text (6.D).** Options: keep the change; drop it, so the draft no longer differs there.
+  Built: drop, except for a copy, which the main line never holds while the draft makes it; an empty text matches no
+  file. Why: 1.A section 3.6 lets the draft differ only while a change leaves a document unlike the main line; the
+  Board asks git nothing, so the command reads the main line's text before the Board and hands it in.
+- **A document the main line holds already at "Update pipeline" (6.D).** Options: wait for a commit that changes
+  nothing; apply at once with no commit. Built: at once, `boardDocumentsCommit` null; the same where the Airlock finds
+  main holding every text. Why: a change by a pull or a merge makes no version, and an empty commit cannot be made.
+- **A document moved on the main line since its first save (6.D).** Options: write over it; refuse the update
+  `constitution-moved`, keeping the draft. Built: refuse, the request `refused` with the reason, as Apply's. Why: fail
+  closed: the person did not see the main line's new text. The way out is a write of the main line's text, which drops
+  the change, or a discard.
+- **The `gate` verbs over board documents (6.D).** Options: apply the definition and keep the documents in a new draft;
+  refuse (`pipeline-draft-holds-board-documents`). Built: refuse. Why: a verb applies the whole draft as a version at
+  once, and the documents reach the main line only with "Update pipeline", in one commit with the version.
+- **[178] for the `gate` verbs (6.D).** Built: the check moved to `HookInstructionsCheck.ts`, read by "Update pipeline"
+  after the update's, the hooks', the approvals' and the steps' Context checks (6.B's line, item 4), and by every `gate`
+  verb through `SettingControls.gateVerbProblemOf`, after the store's check; the verbs' controls take the context. A
+  `gate` verb's draft holds no document, so it reads only the main line.
+- **Forge's default read only (6.D).** Options: refuse in Gaia only; refuse at the command. Built: the command refuses a
+  write of a step agent's instructions the draft holds no copy of (`instructions-of-forge-default`). A copy the main
+  line holds already is written once 6.M names the copies' files (`lines/6-D-to-6-M.md`).
+- **The pipeline agent's write (6.D).** Options: the pipeline agent edits through `pipeline edit`, which no session may
+  run; a verb of its own. Built: `pipeline write constitution|<hook id>`, kind `pipeline-board-document-write`, relayed
+  under its job and stamped by the role policy, the save by `pipeline-agent` where the stamp names a pipeline agent's job,
+  else User's; a document's first save, by either, is its one change. The role policy's admission is 6.G's
+  (`lines/6-D-to-6-G.md`). The agent gets the draft's documents, by path and text, in its facts
+  (`boardDocumentsInTheDraft`); 6.G words them as labelled data.
+- **Who applied, mechanically (6.D).** Built: `BoardDocumentVersions.applierOf`, the version whose
+  `boardDocumentsCommit` is the newest commit of the file, else that commit (a pull, a merge, a commit by hand), else
+  none (6A reading 15). The commit's author needs a git call the recording does not hold: a line to 6.C, and 6.K
+  serves it.
+- **Left dialogs (6.D).** Built: `pipeline-dialog-leave` and `pipeline-dialog-drop`, a client's moves that count no
+  change and raise no revision; "Add a hook" left the first time takes the next hook id as `reservedHookId`, which a
+  write of its instructions and `add-hook` name; dropping it before the hook was added drops those instructions, the id
+  staying used. The commands are client-only, served by 6.K.
+- **The frozen tables (6.D).** No new problem of a stored pipeline and no new log kind: the draft's waiting update reads
+  through existing problem codes, and the update logs only its job's records, as Apply's commit does; so
+  `FrozenPipelineProblems.json`, `FrozenLogProblems.json` and `FrozenHephaestusLogDetails.json` are not moved, and not
+  retaken. A log kind of the update's wait would need the monitor's activity table (6.E's), a line to 6.K.
