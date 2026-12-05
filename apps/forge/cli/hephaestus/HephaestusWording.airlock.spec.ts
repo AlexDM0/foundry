@@ -1,8 +1,7 @@
 /**
  * The first message of a ticket's last worker resumed into its Airlock, and of a conflict re-reviewer: the conflict or red tree it must fix, that
  * it cannot ask, no budget of calls, and for a fresh agent its role's job and the ticket. Its instructions are its role brief, never in a message.
- * A red handoff's message ends with what its job's last red handoff does: a build, a review or a merge parks, a hook's run could not run, a
- * bring-up is abandoned.
+ * A red handoff's message ends with what its job's last red handoff does.
  */
 import { describe, expect, test } from 'bun:test';
 

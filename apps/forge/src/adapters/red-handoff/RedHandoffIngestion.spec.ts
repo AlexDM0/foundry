@@ -1,8 +1,7 @@
 /**
- * A red handoff's facts both ways. What matters: what the writer stores reads back as the same facts, a gate's and a Customs check's; a
- * stored call budget, read by nothing, is left out; a missing file is absent, a job that never went red; and a file that is not JSON, of
- * another version or none, or with any field of the wrong shape, a merge conflict's kind among them, is unreadable, never a job that did
- * not go red, so no resume ladder restarts on it, and never a throw.
+ * A red handoff's facts both ways. What matters: what the writer stores reads back, a stored call budget left out; a missing file is
+ * absent, a job that never went red; and a file not JSON, of another version, or with a field of the wrong shape, a merge conflict's kind
+ * among them, is unreadable, never a job that did not go red, so no resume ladder restarts on it, and never a throw.
  */
 import { writeFileSync } from 'node:fs';
 import { join }          from 'node:path';

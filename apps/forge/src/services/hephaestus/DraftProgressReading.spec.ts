@@ -1,8 +1,7 @@
 /**
- * Where each ticket being written stands, as the Waiting on User list reads it. What matters: a draft its spec agent writes is not listed
- * until the agent asks User, a draft of the one-ticket route is listed as before, a ticket at its hook point offers no approval of what it
- * delivered, a ticket that waits on User at a hook is listed as a hook's wait, and a ticket at Approve the code is listed by its standing,
- * since the record that started its pass, or since its bring-up stalled.
+ * Where each ticket being written stands, as the Waiting on User list reads it. What matters: a draft its agent writes is not listed until
+ * the agent asks User, a one-ticket draft is listed as before, a ticket at its hook point offers no approval and waits there as a hook's
+ * wait, and a ticket at Approve the code is listed by its standing, since its pass started or its bring-up stalled.
  */
 import { describe, expect, test } from 'bun:test';
 

@@ -1,9 +1,7 @@
 /**
  * The Waiting on User list. What matters: each kind comes from its own source; an escalated decision leads, then the rest oldest first, a
- * tie in key order, so no clock orders it; each entry names what it opens as a typed target; a draft its agent writes waits on its agent;
- * a held ticket waits on User with why; a ticket at Approve the code is the sign-off it waits for, its code asked again, or its stalled
- * bring-up, and nothing while its bring-up runs or once the code is signed off; and a board without its optional slices lists its
- * decisions alone.
+ * tie in key order; each entry names what it opens; a draft its agent writes waits on its agent; a held ticket says why; a ticket at
+ * Approve the code waits only while User must act; and a board without its optional slices lists its decisions alone.
  */
 import { describe, expect, test } from 'bun:test';
 
