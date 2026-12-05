@@ -727,7 +727,15 @@ Not built in this run (decision 154).
 
 The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-stage-8.md).
 
-- 8.A The setup record: open; cut from C8, depends on nothing.
+- 8.A The setup record: built on `claude/forge-context-pipeline-eb2941-8-A`, cut from C8. The record walks billing, research,
+  constitution, pipeline and apply (format 6, `shownStep`, `leftAt`, `agentNotFound`), Continue held by forge (`setup-continue-held`
+  with the agent's, the questions' and Billing's holds, the API key read through the context), the agent behind Billing; the setup's
+  pipeline and constitution are the one draft of purpose `setup` (draft format 3, a board document's change with its kind and row),
+  which a `gate` verb edits during a setup; no sources; the update and advise modes and the record's own draft kinds refused
+  `setup-mode-retired`; the pipeline agent beside a board document of the edit draft, its writes held under "Ask first". Readings in
+  [`run-readings.md`](run-readings.md), "8.A"; lines in `lines/8-A-to-8-B.md`, `8-A-to-8-C.md`, `8-A-to-8-D.md` and
+  `8-A-unowned.md`. Open: the contract's page types (8.D), the agent's text and the install version (8.B), Apply's commit of
+  every board document of the setup draft (8.C).
 - 8.H The pipeline a setup starts from: open; cut from C8, depends on nothing.
 - 8.B The pipeline agent's text: open; after 8.A and 8.H.
 - 8.C Apply, and the stage's end to end: open; after 8.A. Owns the stage's two end to end specs.
