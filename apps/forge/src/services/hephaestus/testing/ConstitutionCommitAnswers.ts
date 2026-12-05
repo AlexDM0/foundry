@@ -85,6 +85,8 @@ export interface ConstitutionCommitWalk {
   committedTip:       string;
   /** Main's blob of `forge/constitution.md` at `mainTip`; `MAIN_BLOB` unless set, `null` for no file. */
   mainBlob?:          string | null;
+  /** The listed paths the commit removes: main holds each at `MAIN_BLOB`, and the commit holds none of them. */
+  removedPaths?:      readonly string[];
   /** git refuses the commit for a signer that fails, or commits. */
   commit?:            'committed' | 'unsigned';
   /** The commit changes the listed paths alone, or `base.ts` beside them. */
@@ -109,7 +111,9 @@ function forcedRemoval(repository: string, worktree: string): RecordedGitStep {
 }
 
 /** The landing reads in the main checkout, and its fast-forward, which hands on to `landed` once git moved main. */
-function landingSteps(walk: Required<Omit<ConstitutionCommitWalk, 'afterLanding' | 'worktreesRoot' | 'constitutionPaths'>>, landed: RecordedGitStage): RecordedGitStep[] {
+type SettledWalk = Required<Omit<ConstitutionCommitWalk, 'afterLanding' | 'worktreesRoot' | 'constitutionPaths' | 'removedPaths'>>;
+
+function landingSteps(walk: SettledWalk, landed: RecordedGitStage): RecordedGitStep[] {
   const {
     repository, committedTip, tipAtLanding, constitutionPath
   } = walk;
@@ -161,13 +165,14 @@ function constitutionCommitAnswersOf(walk: ConstitutionCommitWalk): RecordedGitS
     repository, jobId, mainTip, committedTip, mainBlob, constitutionPath
   } = settled;
   const constitutionPaths = walk.constitutionPaths ?? [constitutionPath];
+  const removedPaths = walk.removedPaths ?? [];
   const worktree = commitWorktreeOf(repository, jobId, walk.worktreesRoot);
   const singleSubject = mainBlob === null ? 'Add the repository constitution' : UPDATE_SUBJECT;
   const keepsTheRepositorySubject = constitutionPaths.length === 1 && walk.constitutionPaths === undefined;
   const commitArguments = ['commit', '--no-verify', '-q', '-m', keepsTheRepositorySubject ? singleSubject : SEVERAL_FILES_SUBJECT];
   const sharedSteps: RecordedGitStep[] = [
-    ...constitutionPaths.map((path) => blobRead(mainTip, mainBlob, path)),
-    ...constitutionPaths.map((path) => blobRead(committedTip, CONSTITUTION_COMMIT_IDS.COMMITTED_BLOB, path)),
+    ...constitutionPaths.map((path) => blobRead(mainTip, removedPaths.includes(path) ? CONSTITUTION_COMMIT_IDS.MAIN_BLOB : mainBlob, path)),
+    ...constitutionPaths.map((path) => blobRead(committedTip, removedPaths.includes(path) ? null : CONSTITUTION_COMMIT_IDS.COMMITTED_BLOB, path)),
     stepIn(repository, { gitArguments: ['worktree', 'add', '--quiet', '--detach', worktree, mainTip], answeredAs: GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, leavesFolder: worktree }),
     stepIn(worktree, { gitArguments: ['add', '--', ...constitutionPaths], answeredAs: GIT_CALL_SHAPES.STAGE_OF_A_CHANGED_PATH }),
     stepIn(worktree, settled.commit === 'unsigned'

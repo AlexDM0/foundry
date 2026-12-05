@@ -3,15 +3,10 @@
  * and the rollback. A body is untrusted JSON, so each edit is read into its closed shape before the Board is touched, and the edited
  * definition is checked as the store would read it back.
  */
-import { DraftEditPayloadSchemas }                                   from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
-import type { Logged, PipelineDraftChanged, PipelineVersionApplied } from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type {
-  AppliedThrough,
-  BoardDocumentChange,
-  HookId,
-  PipelineDraftRecord
-} from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DraftEdit, PipelineDraftEditRequest }                      from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { DraftEditPayloadSchemas }                                       from '../../adapters/pipeline-setup/DraftEditPayloadSchemas.ts';
+import type { Logged, PipelineDraftChanged, PipelineVersionApplied }     from '../../domain/tracker-model/@types/BoardChanges.ts';
+import type { AppliedThrough, BoardDocumentChange, PipelineDraftRecord } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DefaultInstructions, DraftEdit, PipelineDraftEditRequest } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { DefinitionProblemOf }                                      from '../../domain/tracker-model/PipelineDraftMoves.ts';
 import { ApprovalRulesUtil }                                             from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
 import { BoardDocumentChangesUtil }                                      from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
@@ -19,7 +14,6 @@ import { HookRulesUtil }                                                 from '.
 import { ReaderRulesUtil }                                               from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
 import type { ControlCommandKind, ControlCommandOf as CommandOf }        from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
-import { hookInstructionsPathOf as hookInstructionsPathOfTheBoard }      from '../../shared/constants/BoardDocuments.ts';
 import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
 import { boardDocumentsOnTheMainLineOf }                                 from './BoardDocumentsOnTheMainLine.ts';
 import { hookInstructionsProblemOf }                                     from './HookInstructionsCheck.ts';
@@ -55,20 +49,30 @@ export function commandChannelOf(context: ControlContext): AppliedThrough {
   return context.commandChannel ?? 'command-line';
 }
 
-/** Every document the edits write is read on the main line before the Board, which asks git nothing. */
+/** Forge's installed default of each step the edits copy; one not installed is left out, and the Board refuses its copy. */
+function defaultInstructionsOf(edits: readonly DraftEdit[], change: BoardTransaction, context: ControlContext): DefaultInstructions[] {
+  return edits.flatMap((edit) => {
+    if (edit.kind !== 'copy-instructions') return [];
+    const reading = context.defaultInstructionsOf?.(change.workspace.rootDirectory, edit.agentStep) ?? null;
+    return reading === null ? [] : [reading];
+  });
+}
+
+/** Every document the edits change is read on the main line, and each default they copy is read, before the Board, which asks git nothing. */
 function editRequestOf(
   command: CommandOf<'pipeline-edit' | 'pipeline-edit-check'>,
   change: BoardTransaction,
   context: ControlContext,
 ): PipelineDraftEditRequest {
   const edits = editsFieldOf(command);
-  const writtenDocuments = edits.flatMap((edit) => (edit.kind === 'write-board-document' ? [edit.document] : []));
+  const changedDocuments = edits.filter(BoardDocumentChangesUtil.isBoardDocumentEdit).map(BoardDocumentChangesUtil.documentOfEdit);
   return {
     by:                          'user',
     through:                     commandChannelOf(context),
     revision:                    wholeNumberFieldOf(command, 'revision', 0),
     edits,
-    boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf(writtenDocuments, change, context),
+    boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf(changedDocuments, change, context),
+    defaultInstructions:         defaultInstructionsOf(edits, change, context),
   };
 }
 
@@ -107,11 +111,6 @@ function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-d
 function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: BoardTransaction, context: ControlContext): Logged & { draft: PipelineDraftRecord } {
   requireReadablePipeline(change);
   return { logged: [], draft: change.board.pipelineDraftAfterEdits(editRequestOf(command, change, context), definitionProblemOf, change.at) };
-}
-
-/** An agent hook's own instructions: the board's document named by the hook's id, so a rename keeps them. */
-export function hookInstructionsPathOf(hookId: HookId): string {
-  return hookInstructionsPathOfTheBoard(hookId);
 }
 
 /** The update's checks, the hooks', the approvals', the steps' Context, then each agent hook's instructions, in the draft or on the main line. */

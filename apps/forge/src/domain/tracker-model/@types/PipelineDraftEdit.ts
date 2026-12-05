@@ -9,6 +9,7 @@ import type {
   BoardDocument,
   BoardDocumentsCommitReason,
   CodeApprover,
+  CopyableAgentStep,
   DeliversEntry,
   DraftAuthor,
   AgentHook,
@@ -136,7 +137,29 @@ export interface WriteBoardDocumentEdit {
   markdown: string;
 }
 
-export type DraftEdit = DefinitionDraftEdit | WriteBoardDocumentEdit;
+/** "Copy and change": the draft holds a copy of forge's default for the step, with the default's text and hash as its origin. */
+export interface CopyInstructionsEdit {
+  kind:      'copy-instructions';
+  agentStep: CopyableAgentStep;
+}
+
+/** "Back to forge's default": the draft holds the step's copy no longer, and an update removes it and its origin from the main line. */
+export interface ReturnInstructionsToDefaultEdit {
+  kind:      'return-instructions-to-default';
+  agentStep: CopyableAgentStep;
+}
+
+/** The edits of a board document: none changes the definition. */
+export type BoardDocumentDraftEdit = WriteBoardDocumentEdit | CopyInstructionsEdit | ReturnInstructionsToDefaultEdit;
+
+export type DraftEdit = DefinitionDraftEdit | BoardDocumentDraftEdit;
+
+/** Forge's installed default of a step as a copy is made from it: its text and the content hash of its bytes. */
+export interface DefaultInstructions {
+  agentStep:   CopyableAgentStep;
+  markdown:    string;
+  contentHash: string;
+}
 
 /** A board document as the main line holds it while an edit is made: its text and blob, or `null` where the main line holds no such file. */
 export interface BoardDocumentOnTheMainLine {
@@ -169,6 +192,8 @@ export interface PipelineDraftEditRequest {
   edits:                        readonly DraftEdit[];
   /** The main line's reading of each board document the edits write, which the caller reads, since the Board asks git nothing. */
   boardDocumentsOnTheMainLine?: readonly BoardDocumentOnTheMainLine[];
+  /** Forge's default of each step the edits copy, which the caller reads, as it reads the main line's documents. */
+  defaultInstructions?:         readonly DefaultInstructions[];
   /** In place of edits, which it leaves empty: a move of the update's wait for its board documents' commit. */
   updateWait?:                  UpdateWaitMove;
   /** In place of edits, which it leaves empty: a dialog kept or dropped, which is no change and raises no revision. */

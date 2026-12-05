@@ -985,7 +985,11 @@ never carries it.
                               set-review-phase, set-code-approver, set-step-switch,
                               save-agent-step, save-gate-step, save-approval-step, define-gate,
                               save-gate, remove-gate, add-prepare-step, save-prepare-step,
-                              remove-prepare-step, order-prepare-steps, write-board-document);
+                              remove-prepare-step, order-prepare-steps, write-board-document,
+                              copy-instructions, return-instructions-to-default);
+                              copy-instructions puts a copy of the default instructions of one of
+                              the six step agents and its origin in the draft, and
+                              return-instructions-to-default takes the copy out again;
                               write puts the whole text of the constitution or of an agent hook's
                               instructions in the draft, a document's first save its one change;
                               update applies the draft as the next version, recorded as applied

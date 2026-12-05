@@ -1,7 +1,7 @@
 /**
- * The control contexts commands apply with: the pipeline agent's setup messages filled with this agent adapter's names, main's
- * `forge/constitution.md`, the adapter's billing ways and the words of a track-merge ticket. The command line reads the live Hephaestus from the
- * newest lock; inside Hephaestus no other Hephaestus owns the board.
+ * The control contexts commands apply with: setup messages in this agent adapter's names, the board's documents on the main line, forge's
+ * installed defaults a copy is made from, the adapter's billing ways and a track-merge ticket's words. The command line reads the live
+ * Hephaestus from the newest lock; inside Hephaestus no other Hephaestus owns the board.
  */
 import type { AgentAdapter }                   from '../src/lib/agent-launch/AgentAdapter.ts';
 import { AgentBillingUtil }                    from '../src/lib/agent-launch/utils/AgentBillingUtil.ts';
@@ -17,9 +17,13 @@ import { TRACK_MERGE_TICKET_WORDS }            from './TrackMergeTicketWords.ts'
 
 function controlContextWith(liveHephaestusOf: ControlContext['liveHephaestusOf'], agentAdapter: AgentAdapter): ControlContext {
   return Object.freeze<ControlContext>({
-    setupMessageWordingOf:   (message) => PipelineAgentWording.setupMessageWordingOf(message, agentAdapterOfThisProcess().promptFills),
-    mainConstitutionOf:      (rootDirectory: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory)),
-    mainBoardDocumentOf:     (rootDirectory: string, documentPath: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), documentPath),
+    setupMessageWordingOf: (message) => PipelineAgentWording.setupMessageWordingOf(message, agentAdapterOfThisProcess().promptFills),
+    mainConstitutionOf:    (rootDirectory: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory)),
+    mainBoardDocumentOf:   (rootDirectory: string, documentPath: string) => InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), documentPath),
+    defaultInstructionsOf: (rootDirectory, agentStep) => {
+      const reading = InstructionFiles.defaultInstructionsReadingOf(rootDirectory, agentStep);
+      return reading.verdict === 'read' ? { agentStep, markdown: reading.markdown, contentHash: reading.contentHash } : null;
+    },
     liveHephaestusOf,
     offeredBillingModesOf:   (vendor: string) => AgentBillingUtil.offeredModesOf(agentAdapter, vendor),
     trackMergeTicketWording: TRACK_MERGE_TICKET_WORDS,

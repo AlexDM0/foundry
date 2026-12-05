@@ -449,17 +449,18 @@ export class PipelineDraftMoves {
       if (edited.problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem: edited.problem });
       ({ definition, identifiersIssued } = edited);
       for (const row of edited.rows) rows.set(rowKeyOf(row), row);
-      if (edit.kind !== 'write-board-document' && !editKinds.includes(edit.kind)) editKinds.push(edit.kind);
+      if (!BoardDocumentChangesUtil.isBoardDocumentEdit(edit) && !editKinds.includes(edit.kind)) editKinds.push(edit.kind);
     }
     const problem = problemOf(definition);
     if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
-    const written = BoardDocumentChangesUtil.changesAfterWrites(draft, definition, request.edits, request.boardDocumentsOnTheMainLine ?? []);
+    const written = BoardDocumentChangesUtil.changesAfterEdits(draft, definition, request.edits, request.boardDocumentsOnTheMainLine ?? [], request.defaultInstructions ?? []);
     const editedDraft: PipelineDraftRecord = {
       ...withoutUpdateRequest(draft), revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes], boardDocumentChanges: written.boardDocumentChanges,
     };
     const differs = this.draftDiffers(editedDraft);
-    // Later saves of a document the draft already changes count no change.
-    const countsAChange = editKinds.length > 0 || written.firstWriteCount > 0;
+    // Later saves of a document the draft already changes count no change; a copy made or taken out again counts one.
+    const copiesOrReturns = request.edits.some((edit) => edit.kind === 'copy-instructions' || edit.kind === 'return-instructions-to-default');
+    const countsAChange = editKinds.length > 0 || written.firstWriteCount > 0 || copiesOrReturns;
     if (!differs) editedDraft.changes = [];
     else if (countsAChange) {
       const change: DraftChange = {

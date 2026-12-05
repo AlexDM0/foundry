@@ -42,6 +42,10 @@ const BUILDER_INSTRUCTIONS_PATH = `${BOARD_DOCUMENTS_FOLDER}/agents/builder.md`;
 
 const BUILDER_INSTRUCTIONS_TEXT = '# Builder\n\n- Compose before you add a part.\n';
 
+const BUILDER_ORIGIN_PATH = `${BOARD_DOCUMENTS_FOLDER}/agents/copied-from/builder.md`;
+
+const BUILDER_DEFAULT_TEXT = '# Builder\n';
+
 let repository: string | null = null;
 
 afterEach(() => {
@@ -138,6 +142,43 @@ describe('a commit', () => {
 
     expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
     expect(recordedGit.flowCalls()).toContainEqual(['add', '--', BUILDER_INSTRUCTIONS_PATH]);
+    expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
+  });
+
+  test('of a step\'s copy writes the copy and its origin, whose blob on main is not compared', () => {
+    const request = plantedRequest({
+      boardDocuments: [
+        { path: BUILDER_INSTRUCTIONS_PATH, baseBlob: MAIN_BLOB, markdown: BUILDER_INSTRUCTIONS_TEXT },
+        {
+          path: BUILDER_ORIGIN_PATH, baseBlob: null, markdown: BUILDER_DEFAULT_TEXT, baseIsCompared: false
+        },
+      ],
+    });
+    answering(request, { constitutionPaths: [BUILDER_INSTRUCTIONS_PATH, BUILDER_ORIGIN_PATH] });
+
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
+    const worktree = commitWorktreeOf(request.repositoryRoot, 'J1');
+    expect(readFileSync(join(worktree, BUILDER_INSTRUCTIONS_PATH), 'utf8')).toBe(BUILDER_INSTRUCTIONS_TEXT);
+    expect(readFileSync(join(worktree, BUILDER_ORIGIN_PATH), 'utf8')).toBe(BUILDER_DEFAULT_TEXT);
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', BUILDER_INSTRUCTIONS_PATH, BUILDER_ORIGIN_PATH]);
+  });
+
+  test('of a copy taken back to the default removes the copy and its origin, and stages both removals', () => {
+    const request = plantedRequest({
+      boardDocuments: [
+        { path: BUILDER_INSTRUCTIONS_PATH, baseBlob: MAIN_BLOB, markdown: null },
+        {
+          path: BUILDER_ORIGIN_PATH, baseBlob: null, markdown: null, baseIsCompared: false
+        },
+      ],
+    });
+    const paths = [BUILDER_INSTRUCTIONS_PATH, BUILDER_ORIGIN_PATH];
+    answering(request, { constitutionPaths: paths, removedPaths: paths });
+
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
+    const worktree = commitWorktreeOf(request.repositoryRoot, 'J1');
+    expect(paths.map((path) => existsSync(join(worktree, path)))).toEqual([false, false]);
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', ...paths]);
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
   });
 
