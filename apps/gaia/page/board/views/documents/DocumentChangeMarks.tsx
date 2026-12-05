@@ -4,16 +4,15 @@
  * assistive technology.
  */
 import { LineChangesUtil, type ChangedLine, type LineChange } from '../../utils/LineChangesUtil.ts';
+import { CHANGED_LINE_GLYPHS }                                from './ChangedLineSignsModel.ts';
 import type { PlacedPart }                                    from './DocumentBlocks.tsx';
-
-const SIGN_GLYPHS = { added: '+', removed: '−', changed: '~' } as const satisfies Readonly<Record<ChangedLine['sign'], string>>;
 
 const SIGN_WORDS = { added: 'Added', removed: 'Removed', changed: 'Changed' } as const satisfies Readonly<Record<ChangedLine['sign'], string>>;
 
 function ChangedLineRow({ line }: { readonly line: ChangedLine }) {
   return (
     <li className="board-document-change-line" data-sign={line.sign}>
-      <span className="board-document-change-sign" aria-hidden="true">{SIGN_GLYPHS[line.sign]}</span>
+      <span className="board-document-change-sign" aria-hidden="true">{CHANGED_LINE_GLYPHS[line.sign]}</span>
       <span className="board-visually-hidden">{`${SIGN_WORDS[line.sign]}: `}</span>
       {line.sign === 'changed'
         ? (

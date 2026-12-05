@@ -27,6 +27,7 @@ import { MODEL_WORDS }            from '../../constants/ModelWords.ts';
 import { ArtifactListControl }    from '../../parts/ArtifactListControl.tsx';
 import { DeliversField }          from '../../parts/DeliversField.tsx';
 import { PipelineDialogFrame }    from '../../parts/PipelineDialogFrame.tsx';
+import { ADDED_BY_DEFAULT }       from '../HookDialogModel.ts';
 import { ModelEffortFields }      from '../ModelEffortFields.tsx';
 import {
   MANY_TURNS,
@@ -129,7 +130,7 @@ export function StepDialog({
   const contextNames = form.context.map(StepDialogModel.fileNameOfEntry);
   const sourceLineOf = (fileName: string): string => {
     const earlier = listed.before.find((file) => file.fileName === fileName);
-    if (earlier !== undefined) return earlier.source === 'Added by default' ? earlier.source : `Delivered by ${earlier.source}`;
+    if (earlier !== undefined) return earlier.source === ADDED_BY_DEFAULT ? earlier.source : `Delivered by ${earlier.source}`;
     const later = listed.after.find((file) => file.fileName === fileName);
     return later === undefined ? 'Delivered by nothing on this route' : `Delivered by ${later.source}, after this step`;
   };

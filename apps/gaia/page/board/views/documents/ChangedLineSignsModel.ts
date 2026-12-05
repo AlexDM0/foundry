@@ -13,7 +13,8 @@ export interface ChangedLineSign {
   readonly words: string;
 }
 
-const GLYPHS: Readonly<Record<ChangedLineSignKind, string>> = { added: '+', removed: '−', changed: '~' };
+/** The glyph of each sign, in Code's gutter and in Preview's marks alike. */
+export const CHANGED_LINE_GLYPHS: Readonly<Record<ChangedLineSignKind, string>> = { added: '+', removed: '−', changed: '~' };
 
 function removedWordsOf(removedLines: readonly string[]): string {
   return `Removed after this line: ${removedLines.join(' / ')}`;
@@ -26,8 +27,8 @@ function signsByLineOf(changes: readonly LineChange[]): ReadonlyMap<number, Chan
     const changedLines = LineChangesUtil.changedLinesOf(change);
     let lineNumber = change.replacementFromLine;
     for (const line of changedLines) {
-      if (line.sign === 'changed') signs.set(lineNumber, { kind: 'changed', glyph: GLYPHS.changed, words: `Changed, was: ${line.was}` });
-      if (line.sign === 'added') signs.set(lineNumber, { kind: 'added', glyph: GLYPHS.added, words: 'Added' });
+      if (line.sign === 'changed') signs.set(lineNumber, { kind: 'changed', glyph: CHANGED_LINE_GLYPHS.changed, words: `Changed, was: ${line.was}` });
+      if (line.sign === 'added') signs.set(lineNumber, { kind: 'added', glyph: CHANGED_LINE_GLYPHS.added, words: 'Added' });
       if (line.sign !== 'removed') lineNumber += 1;
     }
     const removedLines = changedLines.flatMap((line) => (line.sign === 'removed' ? [line.text] : []));
@@ -35,7 +36,7 @@ function signsByLineOf(changes: readonly LineChange[]): ReadonlyMap<number, Chan
     const afterLine = LineChangesUtil.lastReplacementLineOf(change);
     const shared = signs.get(afterLine);
     signs.set(afterLine, shared === undefined
-      ? { kind: 'removed', glyph: GLYPHS.removed, words: removedWordsOf(removedLines) }
+      ? { kind: 'removed', glyph: CHANGED_LINE_GLYPHS.removed, words: removedWordsOf(removedLines) }
       : { ...shared, words: `${shared.words}. ${removedWordsOf(removedLines)}` });
   }
   return signs;

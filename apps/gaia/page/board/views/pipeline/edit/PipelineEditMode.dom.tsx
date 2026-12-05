@@ -185,6 +185,24 @@ describe('edit mode', () => {
     expect(screen.queryByRole('dialog', { name: 'Edit step' })).toBeNull();
   });
 
+  test('a refusal at the step\'s own row stands under its field, and one at another row stands at the step whole', async () => {
+    const { controls } = await renderEditMode(pipelineBoardStateOf('view-mode'));
+    await clickSettled(screen.getByRole('button', { name: 'Edit Builder' }));
+    const stepDialog = (): HTMLElement => screen.getByRole('dialog', { name: 'Edit step' });
+    const boundRefusal = 'Builder\'s bound must be a whole number of turns.';
+    controls.answerNextWith({ verdict: 'refused', refusal: boundRefusal, draftRefusalPlace: { row: { kind: 'step', stepKey: 'builder' }, field: 'boundTurns' } });
+    await clickSettled(within(stepDialog()).getByRole('button', { name: 'Save' }));
+    expect(within(stepDialog()).getByText('Change the refused bound to save')).toBeDefined();
+    expect(within(stepDialog()).getByRole('alert').textContent).toBe(boundRefusal);
+    await clickSettled(within(stepDialog()).getByRole('button', { name: 'More turns' }));
+    const hookRefusal = 'Architecture check\'s Context names "plan.md", which nothing delivers.';
+    controls.answerNextWith({ verdict: 'refused', refusal: hookRefusal, draftRefusalPlace: { row: { kind: 'hook', hookId: 'hook-2' }, field: 'context' } });
+    await clickSettled(within(stepDialog()).getByRole('button', { name: 'Save' }));
+    expect(within(stepDialog()).getByRole('alert').className).toBe('board-pipeline-failure-box');
+    expect(within(stepDialog()).getByRole('alert').textContent).toBe(hookRefusal);
+    expect(within(stepDialog()).getByText('Change the step to save')).toBeDefined();
+  });
+
   test('a step\'s name in an open row of the Artifacts panel opens "Edit step"', async () => {
     await renderEditMode(pipelineBoardStateOf('view-mode'));
     await clickSettled(screen.getByRole('button', { name: 'Artifacts' }));
