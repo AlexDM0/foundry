@@ -123,7 +123,9 @@ function screenOf(facts: Pick<BoardDocument, 'pipeline'>, route: BoardRoute): Pi
   const { appliedVersion, draft } = facts.pipeline.record;
   // A setup's draft is applied only by its Apply, so edit mode does not open over it.
   const draftIsASetups = draft.readingVerdict === 'readable' && draft.draft.purpose === 'setup';
-  if (appliedVersion.readingVerdict === 'readable' && item === EDIT_ITEM && !draftIsASetups) return { screen: 'edit' };
+  // `edit/<place>` is edit mode reached back from a board document's editor, with that panel or dialog open.
+  const editIsRouted = item === EDIT_ITEM || item?.startsWith(`${EDIT_ITEM}/`) === true;
+  if (appliedVersion.readingVerdict === 'readable' && editIsRouted && !draftIsASetups) return { screen: 'edit' };
   if (appliedVersion.readingVerdict === 'readable') return { screen: 'view', earlierVersionNumber: ViewModeModel.earlierVersionNumberOf(item) };
   if (appliedVersion.readingVerdict === 'absent' && facts.pipeline.applied.readingVerdict === 'readable') return { screen: 'flow', stage: 'live' };
   // An applied version that cannot be read is set up again, as an unreadable pipeline file is.

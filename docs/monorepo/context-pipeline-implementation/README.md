@@ -618,7 +618,7 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   each step's Details; "Used by" read from the steps' Context; PD4 to PD7, PD17 to PD20, PD30 and PE12 painted in both themes. Stage
   5's items 23 to 25: changes drawn in Code and Split, the editing agent's own Flint habitat, Staging smoke's no offering the red's
   accept. Readings in [`run-readings.md`](run-readings.md), "6.F"; lines in `lines/6-F-to-6-J.md`, `6-F-to-6-O.md` and
-  `6-F-unowned.md`. Open: a step's "Instructions" waits for 6.J.
+  `6-F-unowned.md`; a step's "Instructions" came with 6.J.
 - 6.L Contract and Gaia's server, the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-L`, cut after 6.E
   and 6.H. Forge 7.4 serves, in the board's `pipelineRecord`, each applied gate's typical time and red count over its newest 30
   runs, or its benchmark before any run (`gateStatistics`), and `prepareStepsRun`, that each prepare step runs once per worktree and
@@ -661,8 +661,7 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   its reason while Review is off; "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step" with their refusals in place; the
   Gates panel (`views/pipeline/gates/`) with each gate's figure over its last 30 runs, the benchmark before any run, "Stopped", the
   totals and the prepare steps' line. Readings in [`run-readings.md`](run-readings.md), "6.I"; the wiring and the paint in
-  `lines/6-I-to-6-J.md`. Open: nothing draws them until 6.J wires and paints them (PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33, PV4,
-  PE9, PE13 in both themes at S6-J); a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
+  `lines/6-I-to-6-J.md`, which 6.J wired and painted. Open: a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
 - 6.K Contract and Gaia's server, instructions and board documents: built on `claude/forge-context-pipeline-eb2941-6-K`, cut
   after 6.L and 6.M. Forge 7.5 serves `GET /api/v1/pipeline/board-documents` (the constitution, each of the six steps' default,
   copy, origin and whether the default changed since, each agent hook's own instructions, who applied each, and the Board artifacts
@@ -699,7 +698,17 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   recordings retaken at 7.6. Readings in [`run-readings.md`](run-readings.md), "6.N"; lines in `lines/6-N-to-6-O.md`,
   `6-N-to-6-C.md` and `6-N-unowned.md`. Open: the diff's git call shape in the git recording, and a Board method naming a ticket's
   place (6.C); the page's use of it all (6.O).
-- 6.J Gaia, board documents, the editors and the Board artifacts panel: open; depends on 6.F, 6.I and 6.K.
+- 6.J Gaia, board documents, the editors and the Board artifacts panel: built on `claude/forge-context-pipeline-eb2941-6-J`, cut after
+  6.F, 6.I and 6.K. The Board artifacts panel (`views/pipeline/panels/board-artifacts/`, PV7, PE14, PE15) with the constitution and each
+  agent's instructions in use, their source, path, version and who applied it, "Open" or "Write", and its names opening the dialogs in
+  edit mode and folding a row's Details open in view mode; "Write" in the box of an update refused at an agent hook; the three side
+  panels one at a time; the editor of a board document (`views/documents/BoardDocumentView.tsx`, ED1, ED2, ED4 to ED6, ED8)
+  with its earlier versions read only, the copy's notice, "See what changed", "Copy and change" and "Back to forge's default", each save
+  one edit of the draft; "Instructions" in each step's dialog and Details, and in a placed agent hook's dialog, with the names they do or
+  do not deliver beside Delivers; a dialog left for the editor and opened again as left. 6.I's dialogs and Gates panel wired into view
+  and edit mode and painted (PV4, PE9, PE13, PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33). Readings in
+  [`run-readings.md`](run-readings.md), "6.J"; lines in `lines/6-J-to-6-O.md` and `lines/6-J-unowned.md`. Open: "Write" from "Add a
+  hook" and the pipeline agent's conversation and comments beside a board document (`lines/6-J-unowned.md` items 5 and 6).
 - 6.O Gaia, a ticket's artifacts by its own version: open; depends on 6.J and 6.N.
 
 ### Stage 7. Reopening

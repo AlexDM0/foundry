@@ -13,6 +13,7 @@ import type { BoardAgentEffort, BoardAgentModel } from '../../../../../@types/bo
 import { CONSTITUTION_FILE_NAME }                 from '../../constants/ArtifactFileNames.ts';
 import type { DeliveredFile }                     from '../../parts/DeliversField.tsx';
 import { HookDialogModel, type ListedFile }       from '../HookDialogModel.ts';
+import { LeftDialogEditUtil }                     from '../LeftDialogEditUtil.ts';
 
 export interface StepForm {
   readonly name:             string;
@@ -161,6 +162,20 @@ function formOf(stepKey: BoardAgentStepKeyDocument, definition: BoardPipelineRec
   }
 }
 
+/** The form a dialog left for the editor of its instructions held: each field its Save would have sent, else the step as defined. */
+function formOfLeftEdit(stepKey: BoardAgentStepKeyDocument, definition: BoardPipelineRecordDefinitionDocument, unsavedEdit: Readonly<Record<string, unknown>>): StepForm {
+  const form = formOf(stepKey, definition);
+  const {
+    turnsUntilFirstDelivery, boundTurns, delivers, ...sameFields
+  } = LeftDialogEditUtil.agentStepFieldsOf(unsavedEdit, stepKey);
+  return {
+    ...form,
+    ...sameFields,
+    ...(delivers === undefined ? {} : { delivers: delivers.map(HookDialogModel.deliveredFileOf) }),
+    boundTurns: turnsUntilFirstDelivery ?? boundTurns ?? form.boundTurns,
+  };
+}
+
 /** The one edit Save sends: every field the step holds, and `null` for each it does not. */
 function editOf(stepKey: BoardAgentStepKeyDocument, form: StepForm): BoardPipelineDraftEditDocument {
   const stepShape = shapeOf(stepKey);
@@ -226,6 +241,7 @@ export const StepDialogModel = Object.freeze({
   isAgentStepKey,
   shapeOf,
   formOf,
+  formOfLeftEdit,
   paintedFormOf,
   editOf,
   localRefusalsOf,

@@ -33,10 +33,10 @@ export interface EditorLineSign {
 }
 
 export interface MarkdownEditorGutter {
-  /** Hands the caller the lines to comment on: the selection, or the line whose `+` was pressed outside it. */
-  readonly onCommentLines: (lines: EditorLineRange) => void;
+  /** Hands the caller the lines to comment on: the selection, or the line whose `+` was pressed outside it; absent, lines take no comment. */
+  readonly onCommentLines?: (lines: EditorLineRange) => void;
   /** The sign before a line's number, `null` where it has none. */
-  readonly signOf?:        (lineNumber: number) => EditorLineSign | null;
+  readonly signOf?:         (lineNumber: number) => EditorLineSign | null;
 }
 
 export interface MarkdownEditorProps {
@@ -186,17 +186,17 @@ export function MarkdownEditor({
   const [commentWaitsOnSave, setCommentWaitsOnSave] = useState(false);
   if (commentWaitsOnSave && textIsTheFacts) setCommentWaitsOnSave(false);
   const commentOn = (lineNumber: number | null): void => {
-    if (gutter === null) return;
+    if (gutter?.onCommentLines === undefined) return;
     if (!textIsTheFacts) {
       setCommentWaitsOnSave(true);
       if (!refusalIsHeld) save();
       return;
     }
     const selected = selectedLines !== null && (lineNumber === null || MarkdownEditorModel.lineIsIn(lineNumber, selectedLines));
-    if (selected) gutter.onCommentLines(selectedLines);
-    else if (lineNumber !== null) gutter.onCommentLines({ from: lineNumber, to: lineNumber });
+    if (selected) gutter.onCommentLines?.(selectedLines);
+    else if (lineNumber !== null) gutter.onCommentLines?.({ from: lineNumber, to: lineNumber });
   };
-  const selectionIsShown = gutter !== null && selection !== null && selection.start !== selection.end;
+  const selectionIsShown = gutter?.onCommentLines !== undefined && selection !== null && selection.start !== selection.end;
   const lineIsSelected = (lineNumber: number): boolean => (
     (selectionIsShown && MarkdownEditorModel.lineIsIn(lineNumber, selectedLines)) || (heldLines !== null && MarkdownEditorModel.lineIsIn(lineNumber, heldLines))
   );
@@ -218,15 +218,19 @@ export function MarkdownEditor({
                     </span>
                     <span className="board-markdown-editor-marker-place">{marker === null ? null : <GutterMarker marker={marker} />}</span>
                     <span className="board-markdown-editor-line-number">{line.number}</span>
-                    <button
-                      type="button"
-                      className="board-markdown-editor-comment-button"
-                      aria-label={`Comment on line ${line.number}`}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => commentOn(line.number)}
-                    >
-                      +
-                    </button>
+                    {gutter.onCommentLines === undefined
+                      ? null
+                      : (
+                        <button
+                          type="button"
+                          className="board-markdown-editor-comment-button"
+                          aria-label={`Comment on line ${line.number}`}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => commentOn(line.number)}
+                        >
+                          +
+                        </button>
+                      )}
                   </div>
                 );
               })}
@@ -268,7 +272,7 @@ export function MarkdownEditor({
               if (!refusalIsHeld) save();
             }}
             onKeyDown={(event) => {
-              if (commentKeyIsPressed(event) && gutter !== null) {
+              if (commentKeyIsPressed(event) && gutter?.onCommentLines !== undefined) {
                 event.preventDefault();
                 commentOn(null);
                 return;

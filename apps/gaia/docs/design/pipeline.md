@@ -606,7 +606,7 @@ instructions shows the same fields for its document: the step or hook that uses 
 | "Open" on the constitution | In edit mode: opens the constitution in the editor (ED8), with the pipeline agent and comments; its edits join the draft. In view mode: opens it read only, with no agent and no comments |
 | "Open" on a copy or a hook's own instructions | In edit mode: opens them in the editor (ED1). In view mode: read only |
 | "Open" on forge's default | Opens it read only (ED2), in either mode |
-| The names in an open row | In edit mode, links to that step's or hook's dialog, as in the Artifacts panel; in view mode plain text |
+| The names in an open row | Links, as in the Artifacts panel: in edit mode to that step's or hook's dialog; in view mode they fold that row's Details open (decision 163, A4) |
 
 In setup the head holds the same three buttons (SU5f); the Board artifacts panel there takes the agent's place as the other panels do.
 
@@ -617,7 +617,8 @@ The question: which gates run where, and what do they cost? (decision 90)
 - The head: "Gates" and "Close the gates" (×), with no "?", as the other two panels. In setup the head has no close; above it the quiet
   button back to the agent, "Pipeline agent" with its state ("2 questions for you"), closes the panel (SU5b).
 - Under the head one line: "Last 30 runs"; before any run, in setup and after it, "No runs yet" (PE13, SU5b).
-- "Prepare" with the sub line "Run once per worktree, before the build gates, in this order" (decision 108): each prepare step as a row, in
+- "Prepare" with the sub line "Run once per worktree and again after each merge of main, before the build gates, in this order"
+  (decisions 108, 163): each prepare step as a row, in
   the order they run, its name and command in mono, "· network" where it reaches the network, and "Typical time:" "12 s" (before any run
   "Benchmark time:" "12 s" "benchmark"). Open, it shows Command, Folder ("The project's folder" when empty), Network (its domains, or "Does
   not reach the network"), and in edit mode "Edit" ("Edit install"), which opens "Edit prepare step" (PD14). In edit mode and setup the
@@ -834,7 +835,7 @@ placed yet"; the gate runs nowhere until a gate step places it.
 
 ### Edit prepare step and Add a prepare step (PD14, PD32)
 
-"Edit prepare step", subtitle "Runs once per worktree, before the build gates". "Name" (`install`), "Folder" with "?" (placeholder "The
+"Edit prepare step", subtitle "Runs once per worktree and again after each merge of main, before the build gates" (decision 163). "Name" (`install`), "Folder" with "?" (placeholder "The
 project's folder"), "Command" (`bun install --frozen-lockfile`), the network control (on, `registry.npmjs.org`), "Remove prepare step",
 "Cancel", "Save". An empty name or command refuses as for a gate.
 
@@ -1450,16 +1451,38 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **"Signed off at" and "Also available at" are read from the lists of each approval that is on and each hook done by you,** and
   `code-approval-notes-*.md` is also available at Approve the code, whose fixed row shows the notes. A closed row shows its line cut
   short with its whole text on hover; the open row shows every name.
-- **A step's dialog shows no "Instructions" yet, and its Details neither:** the source of a step's instructions ("Forge's default",
-  "Your copy") is not served yet, so the row waits for the board's documents with "Open", "Copy and change" and "Back to forge's
-  default". The Ticket step's model and effort read as text, "Opus · high", since the forge keeps the pair it stores for that step.
+- **The Ticket step's model and effort read as text, "Opus · high",** since the forge keeps the pair it stores for that step.
+- **A step's "Instructions" buttons are quiet buttons,** not links: "Copy and change", "Back to forge's default" and "Open" carry the
+  agent in their names for assistive technology ("Copy and change the plan instructions"), which the library's text button cannot.
 - **Removing a Delivers entry a later row reads is refused by the forge on Save,** in its words in the dialog, not in place under the
   row before Save; the row is gone from the form until the dialog is closed or the entry added again.
 - **A Context entry whose only deliverer is on the route not taken reads "Delivered by nothing on this route",** kept and dormant
   (decision 174), and Details read the bound of Spec, Ticket and Plan as "75 turns until it first delivers" (decision 170).
-- **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`, with no "Open" and no "Write",** and a new hook
-  "No instructions yet": the editor is not built. "Update pipeline" refuses an agent hook whose document is missing, at its row, in
-  forge's words, with "Edit hook" in the box.
+- **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`,** with "Open", or "Write" where it has no
+  instructions yet; a hook not added yet reads "No instructions yet" with no "Write": its instructions are written once "Add hook" placed
+  it, since Gaia reserves no hook id for a dialog on its way to the editor. "Update pipeline" refuses an agent hook whose document is
+  missing, at its row, in forge's words, with "Write" in the box (decision 178), which opens the hook's instructions in the editor.
+- **A board document has no comments and no conversation with the pipeline agent yet:** forge starts that agent only for a setup and
+  serves no command that starts it or sends it a message beside a board document, so the agent's column beside a document that can change
+  says "Not started" and that what it writes joins the draft, with no composer, no "Ask first" | "Auto-apply" and no comment chips. Its
+  saves through `pipeline write` reach the draft as the person's do.
+- **A hook's own instructions are named by the hook in the editor bar,** "Architecture check instructions", with their path under
+  "Stored at" in the Board artifacts panel, where the bar names a board artifact by its stored path: the hook's id in the path means
+  nothing to the person.
+- **The editor saves a board document on a pause in typing and on leaving the field,** as a ticket's file does, each save one edit of the
+  draft; the bar reads "Draft saved" once the draft holds a text of it. A document opened read only from view mode has a quiet "Back" in
+  the foot, which no artboard draws.
+- **An open Board artifacts row says who applied its version beside it,** "`9b3e` · applied by you with version 3", "committed
+  outside a version" for a commit no version made, and "changed in the draft, not applied yet" in edit mode (decision 153); PE14 draws
+  the version alone.
+- **An earlier version of a board document is listed by its version and the stamp it was applied at,** "`a71f` · applied 2026-11-03
+  09:00", and a commit no version made reads "committed outside a version": the board serves no author or time for such a commit.
+- **A gate step's Details list its gates with their typical time as chips,** "lint · 9 s", and a gate step that is off reads "Off" with
+  its Details shut; Airlock merge with "Run merge gates" off reads "Runs no merge gates".
+- **The Gates panel and the gate dialogs differ in five words:** a prepare step's "Last run:" in place of "Typical time:", a total with no
+  time "–", the gate's domains in setup in place of "Yes", "Every gate runs here" as the empty line of "Add a gate", and "No gate placed"
+  for an empty gate list. "Also takes it out of Merge" stays a muted line at the end of the dialog's body, not beside "Remove gate" in
+  the foot: the dialog's shared frame takes no note beside its remove action.
 - **An approval's "You must sign off" never offers `constitution.md`,** where the menu's table offers it like any entry: the forge
   refuses the constitution to be signed off, so only "You also see" offers it. A hook done by you after the build also offers "The code
   of the ticket", in words with the source "The ticket's branch", in both lists.

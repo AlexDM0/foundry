@@ -197,16 +197,18 @@ export function GateDefinitionDialog({
                 <FieldRefusal refusal={refusalAt('definedBy')} />
               </LabelledField>
               <LabelledField label="Runs in">
-                {runsIn.kind === 'not-placed' ? <Text>Not placed yet</Text> : null}
-                {runsIn.kind === 'placed-on-add' ? <Text>{runsIn.phaseName}</Text> : null}
-                {runsIn.kind === 'placed'
-                  ? runsIn.places.map((place) => (
-                    <span key={place.stepKey} className="board-pipeline-artifacts-names">
-                      <Text>{place.phaseName}</Text>
-                      <TextButton label={place.linkText} onPress={() => onOpenStep(place.stepKey)} />
-                    </span>
-                  ))
-                  : null}
+                <span className="board-pipeline-gate-runs-in">
+                  {runsIn.kind === 'not-placed' ? <Text>Not placed yet</Text> : null}
+                  {runsIn.kind === 'placed-on-add' ? <Text>{runsIn.phaseName}</Text> : null}
+                  {runsIn.kind === 'placed'
+                    ? runsIn.places.map((place) => (
+                      <span key={place.stepKey} className="board-pipeline-artifacts-names">
+                        <Text>{place.phaseName}</Text>
+                        <TextButton label={place.linkText} onPress={() => onOpenStep(place.stepKey)} />
+                      </span>
+                    ))
+                    : null}
+                </span>
               </LabelledField>
             </>
           )

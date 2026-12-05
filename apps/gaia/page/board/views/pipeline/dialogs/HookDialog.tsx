@@ -14,6 +14,7 @@ import type {
   BoardPipelineRecordDefinitionDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import {
+  Button,
   Checkbox,
   ChipListField,
   ChoiceInput,
@@ -27,13 +28,14 @@ import {
   Toggletip,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { HookPointModel }      from '../hooks/HookPointModel.ts';
-import { ArtifactListControl } from '../parts/ArtifactListControl.tsx';
-import { DeliversField }       from '../parts/DeliversField.tsx';
-import { NetworkControl }      from '../parts/NetworkControl.tsx';
-import { PipelineDialogFrame } from '../parts/PipelineDialogFrame.tsx';
-import { SignOffLists }        from '../parts/SignOffLists.tsx';
-import { WhenItSaysNo }        from '../parts/WhenItSaysNo.tsx';
+import { HookPointModel }           from '../hooks/HookPointModel.ts';
+import { BoardArtifactsPanelModel } from '../panels/board-artifacts/BoardArtifactsPanelModel.ts';
+import { ArtifactListControl }      from '../parts/ArtifactListControl.tsx';
+import { DeliversField }            from '../parts/DeliversField.tsx';
+import { NetworkControl }           from '../parts/NetworkControl.tsx';
+import { PipelineDialogFrame }      from '../parts/PipelineDialogFrame.tsx';
+import { SignOffLists }             from '../parts/SignOffLists.tsx';
+import { WhenItSaysNo }             from '../parts/WhenItSaysNo.tsx';
 import {
   type HookFieldRefusal,
   type HookForm,
@@ -55,15 +57,26 @@ export type HookDialogTarget =
   | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument }
   | { readonly kind: 'edit'; readonly hookPoint: BoardHookPointNameDocument; readonly hook: BoardHookDocument };
 
+/** A placed agent hook's own instructions: the names they deliver, and "Open" or "Write", which leaves the dialog with the edit Save would send. */
+export interface HookInstructionsActions {
+  readonly hasText:        boolean;
+  readonly deliveredNames: readonly string[] | null;
+  readonly onOpen:         (unsavedEdit: BoardPipelineDraftEditDocument) => void;
+}
+
 export interface HookDialogProps {
-  readonly target:       HookDialogTarget;
-  readonly definition:   BoardPipelineRecordDefinitionDocument;
-  readonly rules:        BoardHookRulesDocument;
-  readonly choices:      BoardPipelineChoicesDocument;
-  readonly onSend:       (edit: BoardPipelineDraftEditDocument) => Promise<HookEditAnswer>;
-  readonly onClose:      () => void;
+  readonly target:        HookDialogTarget;
+  readonly definition:    BoardPipelineRecordDefinitionDocument;
+  readonly rules:         BoardHookRulesDocument;
+  readonly choices:       BoardPipelineChoicesDocument;
+  readonly onSend:        (edit: BoardPipelineDraftEditDocument) => Promise<HookEditAnswer>;
+  readonly onClose:       () => void;
   /** The form as a painted screen draws it at mount: its work picked, or "May change the code" switched on. */
-  readonly paintedForm?: Partial<Pick<HookForm, 'workDoneBy' | 'changesTheCode' | 'getsTheCode'>>;
+  readonly paintedForm?:  Partial<Pick<HookForm, 'workDoneBy' | 'changesTheCode' | 'getsTheCode'>>;
+  /** Absent for a hook not added yet, whose instructions are written once it is. */
+  readonly instructions?: HookInstructionsActions;
+  /** The form a dialog left for the editor held, as it opens again; else the hook as placed. */
+  readonly formAtMount?:  HookForm;
 }
 
 const WORK_CARDS: readonly { readonly work: HookWork; readonly label: string; readonly icon: 'spark' | 'terminal' | 'person' }[] = [
@@ -137,24 +150,45 @@ function WorkDoneBy({ work, youAreBarred, onChoose }: WorkDoneByProps) {
   );
 }
 
-/** The agent hook's instructions: its own document, named by its id; writing it waits for the editor. */
-function InstructionsRow({ name, hookId }: { readonly name: string; readonly hookId: string | null }) {
+interface InstructionsRowProps {
+  readonly name:    string;
+  readonly hookId:  string | null;
+  readonly actions: HookInstructionsActions | undefined;
+  readonly editOf:  () => BoardPipelineDraftEditDocument;
+}
+
+/** The agent hook's instructions: its own document by its path, opened or written in the editor; a hook not added yet has none. */
+function InstructionsRow({
+  name, hookId, actions, editOf
+}: InstructionsRowProps) {
+  const shownName = name.trim() === '' ? 'Its' : name.trim();
+  const hasText = actions?.hasText === true;
   return (
     <div className="board-pipeline-hook-dialog-instructions">
-      <span className="board-pipeline-hook-dialog-instructions-name">{`${name.trim() === '' ? 'Its' : name.trim()} instructions`}</span>
+      <span className="board-pipeline-hook-dialog-instructions-name">{`${shownName} instructions`}</span>
       <Tag tone="neutral" text="This board's" />
-      {hookId === null
-        ? <Text typeRole="small" muted>No instructions yet</Text>
-        : <code className="board-pipeline-view-chip">{`forge/agents/${hookId}.md`}</code>}
+      {hookId === null || !hasText ? <Text typeRole="small" muted>No instructions yet</Text> : null}
+      {hookId === null ? null : <code className="board-pipeline-view-chip">{`forge/agents/${hookId}.md`}</code>}
+      {hookId === null || actions === undefined
+        ? null
+        : (
+          <Button
+            label={hasText ? 'Open' : 'Write'}
+            accessibleName={`${hasText ? 'Open' : 'Write'} ${shownName.toLowerCase()} instructions`}
+            compact
+            emphasis="ghost"
+            onPress={() => actions.onOpen(editOf())}
+          />
+        )}
     </div>
   );
 }
 
 export function HookDialog({
-  target, definition, rules, choices, onSend, onClose, paintedForm
+  target, definition, rules, choices, onSend, onClose, paintedForm, instructions, formAtMount
 }: HookDialogProps) {
   const placed = target.kind === 'edit' ? target.hook : null;
-  const [form, setForm] = useState<HookForm>(() => ({ ...HookDialogModel.formOf(placed, rules), ...paintedForm }));
+  const [form, setForm] = useState<HookForm>(() => ({ ...(formAtMount ?? HookDialogModel.formOf(placed, rules)), ...paintedForm }));
   const [forgeRefusal, setForgeRefusal] = useState<HookFieldRefusal | null>(null);
   const [isSending, setIsSending] = useState(false);
   const commandRefusalId = useId();
@@ -274,7 +308,14 @@ export function HookDialog({
                 onModel={(model) => change('hook', { model })}
                 onEffort={(effort) => change('hook', { effort })}
               />
-              <Field label="Instructions"><InstructionsRow name={form.name} hookId={placed?.hookId ?? null} /></Field>
+              <Field label="Instructions">
+                <InstructionsRow
+                  name={form.name}
+                  hookId={placed?.hookId ?? null}
+                  actions={instructions}
+                  editOf={() => HookDialogModel.saveEditOf(fields, target.hookPoint, placed)}
+                />
+              </Field>
               <Field label="Context">{listOf('context')}</Field>
             </>
           )
@@ -311,8 +352,7 @@ export function HookDialog({
           onAdd={() => change('delivers', { delivers: [...form.delivers, { fileName: '', expects: 'exactly-one' }] })}
           onAddNamed={(fileName) => change('delivers', { delivers: [...form.delivers, { fileName, expects: 'exactly-one' }] })}
           onRemove={(index) => change('delivers', { delivers: form.delivers.filter((_file, i) => i !== index) })}
-          namedButMissing={[]}
-          listedButUnnamed={[]}
+          {...BoardArtifactsPanelModel.deliveryLinesOf(form.workDoneBy === 'agent' ? instructions?.deliveredNames ?? null : null, form.delivers.map((file) => file.fileName))}
           aboutFileNames={ABOUT_FILE_NAMES}
         />
         <NetworkControl

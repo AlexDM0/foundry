@@ -8,25 +8,28 @@ import { join }                 from 'node:path';
 import { pathToFileURL }        from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { MarkdownBlocks }                                               from '../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { CommandAnswerDocument, ForgeCommandBody }                 from '../@types/CommandDocument.ts';
-import type { FleetDocument }                                           from '../@types/FleetDocument.ts';
-import type { BoardDecisionDocument }                                   from '../@types/board/BoardDecisionDocuments.ts';
-import type { BoardDocument }                                           from '../@types/board/BoardDocument.ts';
-import type { BoardTicketHookPointDocument }                            from '../@types/board/BoardJobDocuments.ts';
-import type { BoardTicketDocument }                                     from '../@types/board/BoardTicketDocuments.ts';
-import type { BoardTranscriptEntryDocument }                            from '../@types/board/ConversationDocument.ts';
-import { type CommandSender, CommandSenderContext, type CommandStates } from '../api/CommandSender.ts';
-import type { BoardServices }                                           from '../board/@types/BoardServices.ts';
-import { PaintedTranscriptsContext }                                    from '../board/conversation/TranscriptLog.tsx';
-import { ControlSurroundingsContext, type ControlSurroundings }         from '../board/shared/commands/ControlAvailability.ts';
-import { BoardGoToContext, BoardTrackerContext }                        from '../board/shared/routing/BoardRouteLinks.ts';
+import { MarkdownBlocks }                                                  from '../../src/lib/markdown-render/MarkdownBlocks.ts';
+import type { CommandAnswerDocument, ForgeCommandBody }                    from '../@types/CommandDocument.ts';
+import type { FleetDocument }                                              from '../@types/FleetDocument.ts';
+import type { BoardDecisionDocument }                                      from '../@types/board/BoardDecisionDocuments.ts';
+import type { BoardDocument }                                              from '../@types/board/BoardDocument.ts';
+import type { BoardTicketHookPointDocument }                               from '../@types/board/BoardJobDocuments.ts';
+import type { BoardTicketDocument }                                        from '../@types/board/BoardTicketDocuments.ts';
+import type { BoardTranscriptEntryDocument }                               from '../@types/board/ConversationDocument.ts';
+import { type CommandSender, CommandSenderContext, type CommandStates }    from '../api/CommandSender.ts';
+import type { BoardServices }                                              from '../board/@types/BoardServices.ts';
+import { PaintedTranscriptsContext }                                       from '../board/conversation/TranscriptLog.tsx';
+import { ControlSurroundingsContext, type ControlSurroundings }            from '../board/shared/commands/ControlAvailability.ts';
+import { BoardDocumentRoute, type BoardDocumentRouteTarget }               from '../board/shared/routing/BoardDocumentRoute.ts';
+import { BoardGoToContext, BoardTrackerContext }                           from '../board/shared/routing/BoardRouteLinks.ts';
+import { EDITED_BOARD_ARTIFACTS_READING, EXAMPLE_BOARD_ARTIFACTS_READING } from '../board/testing/BoardArtifactsFixture.ts';
 import {
   BRING_UP_JOB,
   codeApprovalTicketOf,
   paintedCodeApprovalOf,
   type CodeApprovalFixtureName
 } from '../board/testing/CodeApprovalFixture.ts';
+import { gateStatisticsOfABenchmarkOf, gateStatisticsOfThirtyRunsOf } from '../board/testing/GateStatisticsFixture.ts';
 import {
   hookWaitArtifacts,
   hookWaitTicket,
@@ -35,7 +38,10 @@ import {
 } from '../board/testing/HookWaitFixture.ts';
 import {
   boardJustAppliedAt,
+  DRAWN_GATE_FIGURES,
+  drawnGatesDefinitionOf,
   exampleRecordDefinition,
+  gatesBoardStateOf,
   PIPELINE_VERSIONS_FIXTURE,
   pipelineBoardStateOf,
   pipelineDraftReadingOf,
@@ -70,7 +76,9 @@ import {
   TEST_CRITERIA_STATES,
   type EditedFileFixture
 } from '../board/testing/TicketDocumentsFixture.ts';
+import { BoardDocumentView, PaintedBoardDocumentContext, type PaintedBoardDocument }                  from '../board/views/documents/BoardDocumentView.tsx';
 import type { CommentDraft }                                                                          from '../board/views/documents/CommentPopover.tsx';
+import type { DocumentViewMode }                                                                      from '../board/views/documents/DocumentAgentStripModel.ts';
 import { bringOpenQuestionToChatTop, letChatTopFallBetweenItems }                                     from '../board/views/documents/DocumentChat.tsx';
 import { DocumentSelectionModel }                                                                     from '../board/views/documents/DocumentSelectionModel.ts';
 import { followCaretIn }                                                                              from '../board/views/documents/DocumentSplitView.tsx';
@@ -977,6 +985,79 @@ export function ticketDocumentScreenMarkupOf(screen: TicketDocumentScreen): stri
   );
 }
 
+/** The board document artboards: a step's copy of its instructions in each view, forge's default, the comparison of the defaults, and the constitution. */
+export type BoardDocumentArtboard = 'ED1' | 'ED2' | 'ED4' | 'ED5' | 'ED6' | 'ED8';
+
+export interface BoardDocumentScreen {
+  readonly artboard:   BoardDocumentArtboard;
+  readonly title:      string;
+  readonly designFile: string;
+  readonly target:     BoardDocumentRouteTarget;
+  readonly view:       DocumentViewMode;
+}
+
+const BUILDER_COPY_TARGET: BoardDocumentRouteTarget = {
+  document: { kind: 'instructions-copy', agentStep: 'builder' }, mode: 'edit', origin: { kind: 'step', stepKey: 'builder' }, comparesTheDefaults: false, earlierCommit: null,
+};
+
+export const BOARD_DOCUMENT_SCREENS: readonly BoardDocumentScreen[] = [
+  {
+    artboard: 'ED1', title: 'Builder instructions', designFile: 'colour-PA-InstructionsEditor.dc.html', target: BUILDER_COPY_TARGET, view: 'preview',
+  },
+  {
+    artboard:   'ED2',
+    title:      'Planner instructions, forge\'s default',
+    designFile: 'colour-PA-InstructionsDefault.dc.html',
+    target:     { ...BUILDER_COPY_TARGET, document: { kind: 'forge-default', agentStep: 'plan' }, origin: { kind: 'step', stepKey: 'plan' } },
+    view:       'preview',
+  },
+  {
+    artboard: 'ED4', title: 'CPB · Builder instructions, the Code view', designFile: 'colour-PB-EditorCode.dc.html', target: BUILDER_COPY_TARGET, view: 'code',
+  },
+  {
+    artboard: 'ED5', title: 'CPB · Builder instructions, the Split view', designFile: 'colour-PB-EditorSplit.dc.html', target: BUILDER_COPY_TARGET, view: 'split',
+  },
+  {
+    artboard:   'ED6',
+    title:      'CPB · Builder instructions, what changed in forge\'s default',
+    designFile: 'colour-PB-InstructionsChanged.dc.html',
+    target:     { ...BUILDER_COPY_TARGET, document: { kind: 'forge-default', agentStep: 'builder' }, comparesTheDefaults: true },
+    view:       'preview',
+  },
+  {
+    artboard:   'ED8',
+    title:      'CPC · Constitution, opened from Board artifacts',
+    designFile: 'colour-PC-ConstitutionEditor.dc.html',
+    target:     { ...BUILDER_COPY_TARGET, document: { kind: 'constitution' }, origin: { kind: 'board-artifacts' } },
+    view:       'preview',
+  },
+];
+
+/** The board document's editor as the board's panel holds it, with every control live, painted from the example's board artifacts. */
+export function boardDocumentScreenMarkupOf(screen: BoardDocumentScreen): string {
+  const painted: PaintedBoardDocument = { artifacts: EDITED_BOARD_ARTIFACTS_READING, view: screen.view };
+  return renderToStaticMarkup(
+    <BoardTrackerContext value={TRACKER_IDS.exampleStorefront}>
+      <BoardGoToContext value={doNothing}>
+        <ControlSurroundingsContext value={PAINTED_CONTROLS}>
+          <PaintedBoardDocumentContext value={painted}>
+            <div className="board-shell" style={{ height: `${TICKET_DOCUMENT_ARTBOARD_SIZE_PIXELS.height}px` }}>
+              <main className="board-panel" data-tab="documents">
+                <BoardDocumentView board={pipelineBoardStateOf('view-mode-with-draft')} route={BoardDocumentRoute.editorRouteOf(screen.target)} />
+              </main>
+            </div>
+          </PaintedBoardDocumentContext>
+        </ControlSurroundingsContext>
+      </BoardGoToContext>
+    </BoardTrackerContext>,
+  );
+}
+
+/** A whole page for a browser, at the artboards' 1440 by 900, in the screen's theme. */
+export function boardDocumentScreenDocumentOf(screen: BoardDocumentScreen, theme: ScreenTheme): string {
+  return documentAround(`Documents ${screen.artboard} ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${boardDocumentScreenMarkupOf(screen)}</div>`);
+}
+
 /** A whole page for a browser, at the artboards' 1440 by 900, in the screen's theme. */
 export function ticketDocumentScreenDocumentOf(screen: TicketDocumentScreen, theme: ScreenTheme): string {
   const bodyMarkup = `<div id="gaia-root">${ticketDocumentScreenMarkupOf(screen)}</div>${scrollScriptOf(screen)}`;
@@ -1187,13 +1268,13 @@ export function trackScreenDocumentOf(screen: TrackScreen, theme: ScreenTheme): 
 }
 
 /** The marks of the pipeline's view mode that the page builds, from `docs/design/pipeline.md`, "The artboards". */
-export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV3' | 'PV5' | 'PV6' | 'PV8' | 'SU7';
+export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV3' | 'PV4' | 'PV5' | 'PV6' | 'PV7' | 'PV8' | 'SU7';
 
 /** The marks of the pipeline's edit mode that the page builds. */
 export type PipelineEditArtboard =
-  | 'PE1' | 'PE2' | 'PE3' | 'PE4' | 'PE5' | 'PE6' | 'PE7' | 'PE8' | 'PE10' | 'PE11' | 'PE12'
-  | 'PD1' | 'PD2' | 'PD3' | 'PD4' | 'PD5' | 'PD6' | 'PD7' | 'PD10' | 'PD11' | 'PD15' | 'PD16' | 'PD17' | 'PD18' | 'PD19' | 'PD20' | 'PD21' | 'PD22'
-  | 'PD25' | 'PD26' | 'PD27' | 'PD28' | 'PD29' | 'PD30';
+  | 'PE1' | 'PE2' | 'PE3' | 'PE4' | 'PE5' | 'PE6' | 'PE7' | 'PE8' | 'PE9' | 'PE10' | 'PE11' | 'PE12' | 'PE13' | 'PE14' | 'PE15'
+  | 'PD1' | 'PD2' | 'PD3' | 'PD4' | 'PD5' | 'PD6' | 'PD7' | 'PD8' | 'PD9' | 'PD10' | 'PD11' | 'PD12' | 'PD13' | 'PD14' | 'PD15' | 'PD16' | 'PD17' | 'PD18'
+  | 'PD19' | 'PD20' | 'PD21' | 'PD22' | 'PD23' | 'PD24' | 'PD25' | 'PD26' | 'PD27' | 'PD28' | 'PD29' | 'PD30' | 'PD31' | 'PD32' | 'PD33';
 
 export interface PipelineViewScreen {
   readonly mark:       PipelineViewArtboard | PipelineEditArtboard;
@@ -1211,7 +1292,21 @@ const PAINTED_RECORD: PaintedPipelineScreen = {
   versions:        PIPELINE_VERSIONS_FIXTURE,
   versionReadings: new Map([1, 2].map((versionNumber) => [versionNumber, pipelineVersionReadingOf(versionNumber)])),
   storages:        ARTIFACT_STORAGES_FIXTURE,
+  boardArtifacts:  EXAMPLE_BOARD_ARTIFACTS_READING,
 };
+
+/** Version 3 as the gates' screens draw it, with its figures over the last 30 runs. */
+const GATES_DEFINITION = drawnGatesDefinitionOf();
+
+const GATES_BOARD = gatesBoardStateOf(GATES_DEFINITION, gateStatisticsOfThirtyRunsOf(GATES_DEFINITION, DRAWN_GATE_FIGURES));
+
+/** Before any run: each gate's benchmark, and `audit` defined after it with no time yet. */
+const GATES_BEFORE_ANY_RUN_DEFINITION = drawnGatesDefinitionOf(true);
+
+const GATES_BEFORE_ANY_RUN_BOARD = gatesBoardStateOf(
+  GATES_BEFORE_ANY_RUN_DEFINITION,
+  gateStatisticsOfABenchmarkOf(GATES_BEFORE_ANY_RUN_DEFINITION, DRAWN_GATE_FIGURES.map((figure) => figure.milliseconds)),
+);
 
 /** The rows whose Details the screen draws open. */
 const PV1_OPEN_DETAILS = ['plan', 'approve-the-plan-and-test-criteria', 'build-gates'] as const;
@@ -1246,6 +1341,14 @@ export const PIPELINE_VIEW_SCREENS: readonly PipelineViewScreen[] = [
     painted:    { ...PAINTED_RECORD, artifactsPanel: { openRowId: 'spec:spec.md' } },
   },
   {
+    mark:       'PV4',
+    title:      'CPA · View mode, the gates',
+    designFile: 'colour-PA-ViewGates.dc.html',
+    board:      GATES_BOARD,
+    boardRoute: { tab: 'pipeline', item: null },
+    painted:    { ...PAINTED_RECORD, gatesPanel: { openRowId: 'gate-4' } },
+  },
+  {
     mark:       'PV5',
     title:      'CPC · An earlier version, read only',
     designFile: 'colour-PC-VersionOpened.dc.html',
@@ -1260,6 +1363,14 @@ export const PIPELINE_VIEW_SCREENS: readonly PipelineViewScreen[] = [
     board:      pipelineBoardStateOf('view-mode-with-draft'),
     boardRoute: { tab: 'pipeline', item: 'version/2' },
     painted:    { ...PAINTED_RECORD, rollbackIsAsked: true },
+  },
+  {
+    mark:       'PV7',
+    title:      'CPC · Board artifacts, view mode',
+    designFile: 'colour-PC-ViewBoardArtifacts.dc.html',
+    board:      pipelineBoardStateOf('view-mode-with-draft'),
+    boardRoute: { tab: 'pipeline', item: null },
+    painted:    { ...PAINTED_RECORD, boardArtifactsPanel: { openRowId: null } },
   },
   {
     mark:       'PV8',
@@ -1378,6 +1489,65 @@ const PIPELINE_STEP_SCREENS: readonly PipelineViewScreen[] = [
   hookScreen('PE12', 'CPB · Edit mode, Details of Merge main into the tree', 'colour-PB-PipelineDetailsMerge.dc.html', { openDetailRowKeys: PE12_OPEN_DETAILS }),
 ];
 
+/** A gates' screen of edit mode on the draft of version 3 as the gates' screens draw it, at the state its artboard draws. */
+function gatesScreen(mark: PipelineEditArtboard, title: string, designFile: string, painted: PaintedPipelineScreen, definition = GATES_DEFINITION): PipelineViewScreen {
+  const board = definition === GATES_BEFORE_ANY_RUN_DEFINITION ? GATES_BEFORE_ANY_RUN_BOARD : GATES_BOARD;
+  return {
+    mark, title, designFile, board, boardRoute: EDIT_ROUTE, painted: { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(board, definition), ...painted },
+  };
+}
+
+const E2E_OPEN_IN_THE_PANEL: PaintedPipelineScreen = { gatesPanel: { openRowId: 'gate-4' } };
+
+const EDITING_E2E: PaintedPipelineScreen = { ...E2E_OPEN_IN_THE_PANEL, gateDialogs: { definition: { kind: 'edit-gate', gateId: 'gate-4' } } };
+
+const E2E_WITHOUT_A_DOMAIN: PaintedPipelineScreen = {
+  ...E2E_OPEN_IN_THE_PANEL,
+  gateDialogs: { definition: { kind: 'edit-gate', gateId: 'gate-4' }, definitionForm: { domains: [] } },
+};
+
+const DEFINING_A_GATE_IN_BUILD: PaintedPipelineScreen = { gateDialogs: { stepKey: 'build-gates', definition: { kind: 'new-gate', placeInGateStep: 'build-gates' } } };
+
+const EDITING_INSTALL: PaintedPipelineScreen = {
+  gatesPanel:  { openRowId: 'prepare-1' },
+  gateDialogs: { definition: { kind: 'edit-prepare-step', prepareStepId: 'prepare-1' } },
+};
+
+const ADDING_A_PREPARE_STEP: PaintedPipelineScreen = { gatesPanel: { openRowId: null }, gateDialogs: { definition: { kind: 'new-prepare-step' } } };
+
+const GATES_PANEL_OPEN: PaintedPipelineScreen = { gatesPanel: { openRowId: null } };
+
+const REVIEW_OFF_BOARD = pipelineBoardStateOf('edit-mode-review-off');
+
+/** The Gates panel, the gate steps' dialogs and the dialogs of a gate and a prepare step, in edit mode. */
+const PIPELINE_GATE_SCREENS: readonly PipelineViewScreen[] = [
+  gatesScreen('PE9', 'CPA · Edit mode, the gates', 'colour-PA-Gates.dc.html', GATES_PANEL_OPEN),
+  gatesScreen('PE13', 'CPB · Edit mode, the gates before any run', 'colour-PB-GatesNoRuns.dc.html', GATES_PANEL_OPEN, GATES_BEFORE_ANY_RUN_DEFINITION),
+  gatesScreen('PD8', 'CPG · Edit mode, editing the build gates', 'colour-PG-GateEdit.dc.html', { gateDialogs: { stepKey: 'build-gates' } }),
+  gatesScreen('PD9', 'CPA · Build gates, adding a gate', 'colour-PA-GateAddMenu.dc.html', { gateDialogs: { stepKey: 'build-gates', addGateMenuIsOpen: true } }),
+  gatesScreen('PD12', 'CPA · Editing a gate', 'colour-PA-GateEditDefinition.dc.html', EDITING_E2E),
+  gatesScreen('PD13', 'CPA · Defining a new gate', 'colour-PA-GateNew.dc.html', DEFINING_A_GATE_IN_BUILD),
+  gatesScreen('PD14', 'CPA · Editing a prepare step', 'colour-PA-PrepareEdit.dc.html', EDITING_INSTALL),
+  gatesScreen('PD23', 'CPB · Edit mode, editing Review gates', 'colour-PB-GatesReview.dc.html', { gateDialogs: { stepKey: 'review-gates' } }),
+  gatesScreen('PD24', 'CPB · Edit mode, editing Airlock merge', 'colour-PB-AirlockMerge.dc.html', { gateDialogs: { stepKey: 'airlock-merge' } }),
+  gatesScreen('PD31', 'CPC · Network on without a domain', 'colour-PC-NetworkRefused.dc.html', E2E_WITHOUT_A_DOMAIN),
+  gatesScreen('PD32', 'CPC · A new prepare step', 'colour-PC-PrepareNew.dc.html', ADDING_A_PREPARE_STEP),
+  {
+    mark:       'PD33',
+    title:      'CPC · Airlock merge with Review off',
+    designFile: 'colour-PC-AirlockMergeReviewOff.dc.html',
+    board:      REVIEW_OFF_BOARD,
+    boardRoute: EDIT_ROUTE,
+    painted:    { ...PAINTED_RECORD, draft: pipelineDraftReadingOf(REVIEW_OFF_BOARD, REVIEW_OFF_DRAFT_DEFINITION), gateDialogs: { stepKey: 'airlock-merge' } },
+  },
+];
+
+/** The Board artifacts panel in edit mode, with the constitution open and with no row open. */
+const PIPELINE_BOARD_ARTIFACTS_SCREENS: readonly PipelineViewScreen[] = [
+  hookScreen('PE14', 'CPB · Board artifacts, one selected', 'colour-PB-ArtifactsBoardArtifact.dc.html', { boardArtifactsPanel: { openRowId: 'constitution' } }),
+  hookScreen('PE15', 'CPC · Board artifacts, edit mode', 'colour-PC-BoardArtifacts.dc.html', { boardArtifactsPanel: { openRowId: null } }),
+];
+
 /** Example Storefront's pipeline in edit mode, each screen at the state its artboard draws; every one is painted in both themes. */
 export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
   {
@@ -1449,6 +1619,8 @@ export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
   ...PIPELINE_HOOK_SCREENS,
   ...PIPELINE_APPROVAL_SCREENS,
   ...PIPELINE_STEP_SCREENS,
+  ...PIPELINE_GATE_SCREENS,
+  ...PIPELINE_BOARD_ARTIFACTS_SCREENS,
 ];
 
 /** Example Storefront in place at the screen's pipeline route, drawn from its board with the screen's state at mount. */
@@ -1467,7 +1639,8 @@ export function pipelineViewScreenMarkupOf(screen: PipelineViewScreen, theme: Sc
 /** A side panel slides in once the page has laid it out, which a server render never does, so the document shows the help and artifacts panels. */
 const SHOW_HELP_PANEL_SCRIPT = [
   '<script>',
-  'for (const panel of document.querySelectorAll(\'aside[aria-label="Help"], aside[aria-label="Artifacts"]\')) panel.removeAttribute(\'data-motion\');',
+  'for (const panel of document.querySelectorAll(\'aside[aria-label="Help"], aside[aria-label="Artifacts"], aside[aria-label="Board artifacts"], aside[aria-label="Gates"]\')) '
+    + 'panel.removeAttribute(\'data-motion\');',
   '</script>',
 ].join('');
 
@@ -1476,8 +1649,11 @@ const SHOW_DIALOG_SCRIPT = '<script>for (const dialog of document.querySelectorA
 
 /** A whole page for a browser at the page's artboard size, in the screen's theme, with an open help panel in place. */
 export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: ScreenTheme): string {
-  const { storageDialog, hookDialog, approvalDialog } = screen.painted;
-  const dialogScript = storageDialog === undefined && hookDialog === undefined && approvalDialog === undefined ? '' : SHOW_DIALOG_SCRIPT;
+  const {
+    storageDialog, hookDialog, approvalDialog, stepDialog, gateDialogs
+  } = screen.painted;
+  const opensADialog = [storageDialog, hookDialog, approvalDialog, stepDialog, gateDialogs].some((dialog) => dialog !== undefined);
+  const dialogScript = opensADialog ? SHOW_DIALOG_SCRIPT : '';
   const bodyMarkup = `<div id="gaia-root">${pipelineViewScreenMarkupOf(screen, theme)}</div>\n${SHOW_HELP_PANEL_SCRIPT}${dialogScript}`;
   return documentAround(`Pipeline ${screen.mark} ${screen.title}, ${theme}`, theme, bodyMarkup);
 }

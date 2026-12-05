@@ -76,7 +76,7 @@ describe('view mode', () => {
     expect(fold.getAttribute('aria-expanded')).toBe('false');
     await clickSettled(fold);
     const details = screen.getByRole('region', { name: 'Details of Build gates' });
-    expect([...details.querySelectorAll('dt')].map((term) => term.textContent)).toEqual(['Work done by', 'Gates']);
+    expect([...details.querySelectorAll('dt')].map((term) => term.textContent)).toEqual(['Work done by', 'Gates, typical time', 'When a gate fails']);
     expect([...details.querySelectorAll('code')].map((chip) => chip.textContent)).toEqual(['lint', 'typecheck', 'test']);
     await clickSettled(fold);
     expect(screen.queryByRole('region', { name: 'Details of Build gates' })).toBeNull();

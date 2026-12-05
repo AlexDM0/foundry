@@ -3142,3 +3142,61 @@ here: the package, the question, the options, the reading built, and why.
   ticket with no branch, with a commit made by hand on its branch and of an unknown ticket, and `hephaestus-fetch-versions` with the
   unversioned forge of a scratch clone of `202fd249b^`; `hephaestus-fetch-ticket-documents` retaken (6.P's line 2). The forge route
   recording is not retaken: its generic answers do not move.
+
+## 6.J
+
+- **Where the editor of a board document lives (6.J).** Options: a screen of the Pipeline tab beside edit mode; the documents tab, as a
+  ticket's file. Built: the documents tab, at `documents/board/<edit|view>/<from>/<document>[/changes][/version/<commit>]`
+  (`views/documents/BoardDocumentView.tsx`), its routes and the pipeline's routes back (`pipeline/edit[/board-artifacts|/step/<step>|
+  /hook/<hookId>]`, `pipeline/board-artifacts`) in `page/board/shared/routing/BoardDocumentRoute.ts`, which both views read. Why: one
+  editor for every markdown document ([88]) lives in `views/documents/`, and no view imports another; a route of its own keeps the page
+  through a reload, and the route back says which panel or dialog edit mode opens again.
+- **A dialog left for the editor (6.J).** Built: "Open" and "Copy and change" in a step's dialog, and "Open" or "Write" in a placed agent
+  hook's, send `pipeline-dialog-leave` with the edit the dialog's Save would send, then lead to the editor; the route back opens that
+  dialog with the draft's `leftDialogs` entry as its form, and its Save, Cancel or close sends `pipeline-dialog-drop`. A hook not added
+  yet reads "No instructions yet" with no "Write". Options for it: reserve an id by leaving "Add a hook" (6.K's line 4) and come back to
+  "Add a hook"; write once the hook is added. Built: the second. Why: the route back to an unsaved "Add a hook" needs its hook point,
+  form and reserved id in the route and in the draft, and "Edit hook" then offers "Write" at once; an argued deviation in `pipeline.md`.
+- **The pipeline agent beside a board document (6.J).** Options: a composer and comments that send nothing; the agent's column with its
+  state and no control. Built: the second: "Pipeline agent", "Not started", and that what it writes joins the draft, beside a document
+  that can change only. Why: forge serves no command that starts it or messages it beside a board document (`lines/6-K-to-6-J.md` item
+  6, `lines/6-K-unowned.md` item 6); its saves through `pipeline write` reach the draft. Comments wait with it, since they are the
+  agent's to answer.
+- **When the editor saves (6.J).** Built: the board's markdown editor saves on a typing pause and on blur, each save one
+  `write-board-document` edit at the draft's revision, as a ticket's file saves; "Draft saved" once the draft holds a text of it. Why:
+  the specification's "each save is a version of the copy in the draft"; one way of saving in every use of the editor.
+- **Line numbers with no comments (6.J).** Built: the markdown editor's gutter takes `onCommentLines` as optional, so Code shows line
+  numbers and the comparison's signs with no "+" where nothing takes a comment (`page/board/markdown-editor/MarkdownEditor.tsx`, which
+  `lines/6-F-unowned.md` item 1 proposes for 6.J).
+- **The three side panels (6.J).** Built: `usePipelineSidePanels` holds which of Artifacts, Board artifacts and Gates is open; opening one
+  closes the other at once, pressing the open one's button lets it slide out. Why: "one at a time" in one column.
+- **Board artifacts of an earlier pipeline version (6.J).** Built: view mode reads them as for the applied version; an earlier version's
+  panel lists the main line's documents with who uses them in the applied version, and its Details name no source of instructions. Why:
+  forge serves the board documents of the applied version and the draft only, and a version does not pin them ([132]).
+- **The names the instructions deliver (6.J).** Built: compared as written, so `notes-*.md` matches only `notes-*.md`; an empty Delivers
+  row is never "not named"; a hook done by a script or by User gets neither line. Why: forge reads the names under "What you deliver" as
+  written (6A section 8).
+- **The gate screens' fixture (6.J).** Built: `drawnGatesDefinitionOf` and `gatesBoardStateOf` beside version 3's definition, which other
+  specs pin, with e2e in `apps/web`, the prepare step reaching `registry.npmjs.org`, gate steps returning the work at most 3 times, and
+  `audit` defined after the benchmark. Why: changing version 3 itself would move every spec that reads its gates.
+- **6.I's classes (6.J).** Built: `board-pipeline-gates-heads`, `-cell` (its time and note), `-totals`, `board-pipeline-gate-placed*`
+  and `board-pipeline-gate-runs-in`, added to 6.I's elements beside their `data-` attributes, the lone dash in `--ink-4`. "Also takes it
+  out of Merge" stays a muted line in the body (a deviation): `PipelineDialogFrame`'s remove action takes no note.
+- **An update on its way (6.J).** Built: a `pipeline-update` answered with the draft keeps edit mode; while the draft's `updateRequest`
+  waits or is held, "Update pipeline" is disabled and the footer says so in muted words ("The update is on its way: the main line
+  commits the board artifacts first.", "The update waits: <reason> (<files>)."); a refused one reads as a failure with git's own text,
+  and "Update pipeline" acts again. While it waits or is held the draft reads as it does when it cannot change (no switch, pencil or
+  dialog), as the forge refuses every edit then, and once a later version is applied edit mode turns to view mode at it, as an update
+  that lands at once does. Why: the specification disables Update "while the update is on its way" and draws no words for it;
+  the reasons are forge's codes, worded in Gaia as the board's other codes are (6.K's line 5).
+- **Who applied a board document's version (6.J, review).** Options: in the editor bar beside the version; in the Board artifacts panel's
+  open row. Built: the open row's "Version" reads "`9b3e` · applied by you with version 3", "committed outside a version" for a commit
+  no version made, "changed in the draft, not applied yet" for the draft's text in edit mode, and nothing for forge's default. Why:
+  [153] asks for the version and who applied it; the bar's version is already the menu of earlier versions, and "by you" is the words
+  view mode's footer gives a version.
+- **"Write" in the box of a refused update (6.J, review).** Built: an agent hook with no instructions yet offers "Write" in its box
+  ([178]), which opens its instructions in the editor with the hook as where it was opened from, so "Done" opens "Edit hook"; a hook
+  whose instructions exist keeps "Edit hook". Why: no dialog was left, and the hook's dialog is where its instructions are named.
+- **A hook added in the draft, in the editor (6.J, review).** Built: the editor bar and the breadcrumb name a hook by the draft's agents
+  in edit mode and the applied version's in view mode, the hook's id only where neither names it. Why: a hook added in the draft is in
+  no applied version yet, and its id means nothing to the person.

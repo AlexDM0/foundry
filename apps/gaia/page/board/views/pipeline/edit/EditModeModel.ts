@@ -6,12 +6,15 @@
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
 import type {
+  BoardArtifactsCommitReasonDocument,
   BoardCodeApproverDocument,
+  BoardLeftDialogOriginDocument,
   BoardPipelineDraftDocument,
   BoardPipelineDraftEditDocument,
   BoardPipelineDraftRefusalPlaceDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineDraftStandingDocument,
+  BoardPipelineUpdateRequestDocument,
   BoardSwitchableApprovalStepKeyDocument,
   BoardTicketRouteDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
@@ -124,8 +127,45 @@ function primaryButtonsOf(shown: ShownDraft, commandIsOnItsWay: boolean): Primar
   const differs = shown.state === 'shown' && shown.draft.differs;
   const changeCount = shown.state === 'shown' && differs ? shown.draft.changeCount : 0;
   return {
-    updateIsEnabled: differs && !commandIsOnItsWay, discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
+    updateIsEnabled: differs && !commandIsOnItsWay && !updateWaitsOf(shown), discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
   };
+}
+
+/** Whether "Update pipeline" waits for the main line's commit of its board artifacts or is held there; the forge refuses every edit meanwhile. */
+function updateWaitsOf(shown: ShownDraft): boolean {
+  return shown.state === 'shown' && shown.draft.updateRequest !== null && shown.draft.updateRequest.state !== 'refused';
+}
+
+/**
+ * The applied version an update waits on, so edit mode turns to view mode once a later one is applied: the applied one while the shown draft's
+ * update waits, none once a draft shows no waiting update, else the one it waited on, as a landed update removes its draft.
+ */
+function versionAnUpdateWaitsOnOf(shown: ShownDraft, appliedVersionNumber: number, waitedOn: number | null): number | null {
+  if (updateWaitsOf(shown)) return appliedVersionNumber;
+  return shown.state === 'shown' ? null : waitedOn;
+}
+
+const COMMIT_REASON_WORDS: Readonly<Record<BoardArtifactsCommitReasonDocument, string>> = {
+  'not-on-target-branch':                 'the main checkout is on another branch',
+  'dirty-checkout':                       'the main checkout has changes not committed',
+  'target-file-held':                     'a board artifact is changed by hand in the main checkout',
+  'git-failed':                           'git could not commit the board artifacts',
+  'constitution-commit-unsigned':         'the commit of the board artifacts could not be signed',
+  'constitution-commit-unexpected-paths': 'the commit would hold files besides the board artifacts',
+  'constitution-moved':                   'the constitution moved on the main line',
+};
+
+/**
+ * The footer's line while "Update pipeline" waits for the main line to commit its board artifacts, is held there, or was refused it;
+ * `null` while no update waits.
+ */
+function updateRequestLineOf(request: BoardPipelineUpdateRequestDocument | null): string | null {
+  if (request === null) return null;
+  const reason = request.reason === null ? null : COMMIT_REASON_WORDS[request.reason];
+  const files = request.blockingFiles.length === 0 ? '' : ` (${request.blockingFiles.join(', ')})`;
+  if (request.state === 'waiting') return 'The update is on its way: the main line commits the board artifacts first.';
+  if (request.state === 'held') return `The update waits: ${reason ?? 'the main checkout holds the commit'}${files}.`;
+  return `Not updated: ${request.gitFailure ?? reason ?? 'the board artifacts could not be committed'}${files}.`;
 }
 
 /** "Discard 4 changes?", one change being one saved dialog or one direct action; a draft that cannot be read is discarded whole. */
@@ -149,6 +189,18 @@ function editCommandOf(revision: number, edits: readonly BoardPipelineDraftEditD
 const UPDATE_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-update' };
 
 const DISCARD_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-discard' };
+
+/** A dialog left for a board document's editor, with the edit its primary would send; no change of the draft. */
+function dialogLeaveCommandOf(dialog: BoardLeftDialogOriginDocument, unsavedEdit: BoardPipelineDraftEditDocument): BoardCommandDocument {
+  return {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-dialog-leave', dialog, unsavedEdit,
+  };
+}
+
+/** A left dialog saved, cancelled or closed once it was opened again. */
+function dialogDropCommandOf(dialog: BoardLeftDialogOriginDocument): BoardCommandDocument {
+  return { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-dialog-drop', dialog };
+}
 
 /** The name of the row a refusal falls at, as the pipeline shows it: a step's or a hook's; `null` for any other place. */
 function rowNameOf(place: BoardPipelineDraftRefusalPlaceDocument, definition: BoardPipelineRecordDefinitionDocument): string | null {
@@ -178,9 +230,14 @@ export const EditModeModel = Object.freeze({
   revisionOf,
   draftTagOf,
   primaryButtonsOf,
+  updateWaitsOf,
+  versionAnUpdateWaitsOnOf,
+  updateRequestLineOf,
   discardQuestionOf,
   approvalSwitchOf,
   editCommandOf,
+  dialogLeaveCommandOf,
+  dialogDropCommandOf,
   updateCommand:  UPDATE_COMMAND,
   discardCommand: DISCARD_COMMAND,
 });

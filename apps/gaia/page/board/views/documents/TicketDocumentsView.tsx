@@ -33,6 +33,7 @@ import type { BoardTabViewProps }                             from '../../@types
 import { TicketArtifactsClient, type TicketArtifactsRead }    from '../../api/TicketArtifactsClient.ts';
 import { useTranscript }                                      from '../../conversation/TranscriptLog.tsx';
 import { useControlCommand }                                  from '../../shared/commands/ControlCommandSender.ts';
+import { BoardDocumentRoute }                                 from '../../shared/routing/BoardDocumentRoute.ts';
 import { useBoardHomeHref, useBoardHrefOf }                   from '../../shared/routing/BoardRouteLinks.ts';
 import { DetailRoute }                                        from '../../shared/routing/DetailRoute.ts';
 import { DraftRowsModel }                                     from '../../shared/tickets/DraftRowsModel.ts';
@@ -45,6 +46,7 @@ import {
   type EditedArtifact,
   type SignOffActionModel
 } from './ArtifactEditorModel.ts';
+import { BoardDocumentView }                                  from './BoardDocumentView.tsx';
 import type { CommentDraft }                                  from './CommentPopover.tsx';
 import { DocumentAgentStripModelUtil, type DocumentViewMode } from './DocumentAgentStripModel.ts';
 import { DocumentChat }                                       from './DocumentChat.tsx';
@@ -552,6 +554,7 @@ function ArtifactOfTicket({
 }
 
 export function TicketDocumentsView({ board, route, services }: BoardTabViewProps) {
+  if (BoardDocumentRoute.editorTargetOf(route) !== null) return <BoardDocumentView board={board} route={route} />;
   const target = BoardRouter.documentOfRoute(route);
   if (target === null) return <EmptyState text="No ticket file is at this address." />;
   return (

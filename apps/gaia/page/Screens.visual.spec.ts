@@ -55,6 +55,9 @@ import {
   SPLASH_SIZE_PIXELS,
   splashScreenAddressOf,
   TICKET_DOCUMENT_SCREENS,
+  BOARD_DOCUMENT_SCREENS,
+  boardDocumentScreenDocumentOf,
+  boardDocumentScreenMarkupOf,
   ticketDocumentScreenDocumentOf,
   ticketDocumentScreenMarkupOf,
   TICKETS_SCREENS,
@@ -594,6 +597,61 @@ describe('the ticket document screens', () => {
   });
 });
 
+/** What each board document artboard shows, in the words the page draws. */
+const BOARD_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
+  ED1: [
+    'Pipeline',
+    'Builder',
+    'Instructions',
+    'forge/agents/builder.md',
+    'Your copy',
+    'e85a',
+    'Draft saved',
+    'Forge\'s default changed since you copied it.',
+    'See what changed',
+    'Back to forge\'s default',
+    'Pipeline agent',
+    'Done',
+  ],
+  ED2: ['Pipeline', 'Plan', '.forge/agents/planner.md', 'Forge\'s default', 'b61e', 'Read only', 'Back', 'Copy and change'],
+  ED4: ['forge/agents/builder.md', 'Your copy', 'Draft saved', 'Pipeline agent'],
+  ED5: ['forge/agents/builder.md', 'How you work', 'Pipeline agent'],
+  ED6: ['.forge/agents/builder.md', 'Forge\'s default', 'c4d9', 'Read only', 'Changes since a71f', 'Forge\'s default changed since you copied it. +1, ~1', 'Back to your copy'],
+  ED8: ['Pipeline', 'Board artifacts', 'Constitution', 'forge/constitution.md', '9b3e', 'Draft saved', 'Pipeline agent', 'Done'],
+};
+
+describe('the board document screens', () => {
+  test('ED1, ED2, ED4, ED5, ED6 and ED8 are each painted once, from their own artboard source', () => {
+    expect(BOARD_DOCUMENT_SCREENS.map((screen) => [screen.artboard, screen.designFile])).toEqual([
+      ['ED1', 'colour-PA-InstructionsEditor.dc.html'],
+      ['ED2', 'colour-PA-InstructionsDefault.dc.html'],
+      ['ED4', 'colour-PB-EditorCode.dc.html'],
+      ['ED5', 'colour-PB-EditorSplit.dc.html'],
+      ['ED6', 'colour-PB-InstructionsChanged.dc.html'],
+      ['ED8', 'colour-PC-ConstitutionEditor.dc.html'],
+    ]);
+  });
+
+  test('each screen shows the state its artboard draws, and only a document that can change has the agent beside it', () => {
+    for (const screen of BOARD_DOCUMENT_SCREENS) {
+      const tree = MarkupTree.parse(boardDocumentScreenMarkupOf(screen));
+      const text = MarkupTree.textOf(tree);
+      for (const shown of BOARD_DOCUMENT_SCREEN_STATES[screen.artboard] ?? []) expect([screen.artboard, shown, text.includes(shown)]).toEqual([screen.artboard, shown, true]);
+      expect([screen.artboard, elementsLabelled(tree, 'Pipeline agent').length === 1]).toEqual([screen.artboard, !['ED2', 'ED6'].includes(screen.artboard)]);
+    }
+  });
+
+  test('a screen holds no colour of its own, and its document names its theme and links the documents\' stylesheet', () => {
+    for (const screen of BOARD_DOCUMENT_SCREENS) {
+      for (const inlineStyle of inlineStylesOf(boardDocumentScreenMarkupOf(screen))) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+      for (const theme of SCREEN_THEMES) {
+        const screenDocument = boardDocumentScreenDocumentOf(screen, theme);
+        expect([screenDocument.includes(`<html lang="en" data-theme="${theme}">`), screenDocument.includes('.board-document-page')]).toEqual([true, true]);
+      }
+    }
+  });
+});
+
 /** What each pipeline documents artboard shows, in the words the page draws: 9 the Ticket phase open, 10 the reviewer's documents. */
 const PIPELINE_DOCUMENT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
   9:  ['Phase 1 of 4', 'How a ticket is written', 'Human spec review', 'plan.md', 'An approved plan'],
@@ -629,8 +687,10 @@ const PIPELINE_VIEW_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
   PV1: ['Your pipeline', 'Spec, then plan', 'You approve the code', 'Version 3 · applied 08:30 by you · a draft with 4 changes', 'Continue editing', 'lint'],
   PV2: ['Earlier versions', 'Version 2', 'Applied 10 November, 11:40', 'Version 1', 'Applied at setup, 3 November'],
   PV3: ['Artifacts', 'With the ticket', 'Delivered by Spec', 'Delivered by Plan', 'Delivered by Architecture check', 'Expects', 'Exactly one', 'Signed off at', 'Stored in: Files'],
+  PV4: ['Gates', 'Last 30 runs', 'Prepare', 'install', 'lint', '6 red', 'e2e', 'playwright test', 'apps/web', 'All gates'],
   PV5: ['Version 2, applied 10 November. Read only.', 'Back to the current version', 'Roll back to this version'],
   PV6: ['Roll back to version 2? It is applied as version 4.', 'The 4 changes of your draft are discarded.', 'Cancel', 'Roll back'],
+  PV7: ['Board artifacts', 'Constitution', 'constitution.md', 'Used by Spec, Plan, Builder, Reviewer, Re-review', 'Instructions', 'Your copy', 'Forge\'s default', 'This board\'s'],
   PV8: ['Help', 'The pipeline', 'Hook point', 'Marks', 'A ticket passes it by', 'Moving a hook', 'Put it back'],
   SU7: ['Your pipeline', 'Single ticket', 'Version 1 · applied just now', 'Edit pipeline'],
 };
@@ -646,7 +706,7 @@ const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
   PE7:  ['Discard 4 changes?', 'Keep editing', 'Discard'],
   PE3:  ['Single ticket', 'Dormant · after the plan · 1 hook kept', 'Show the kept hook', 'Test criteria', 'Add a hook'],
   PE5:  ['Test criteria can\'t go after the ticket', 'which signs off', 'Nothing was written.'],
-  PE6:  ['Changelog note has no instructions yet', 'Not updated: 1 problem, at Changelog note', 'Edit hook'],
+  PE6:  ['Changelog note has no instructions yet', 'Not updated: 1 problem, at Changelog note', 'Write'],
   PE10: ['Move here', 'Architecture check', 'Post to #storefront'],
   PE11: ['Moving Architecture check. Up and Down to move, Enter to place, Escape to cancel.', 'Architecture check: after the review, 2 of 3', 'Move here'],
   PD1:  ['Edit hook', 'Runs after the build, before review', 'forge/agents/hook-2.md', 'Delivered by Plan', 'Delivers', 'Returns the work', 'Remove hook', 'Save'],
@@ -693,6 +753,20 @@ const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
   PD19: ['Edit step', 'Review phase', 'A snapshot of the code', 'Delivered by Plan'],
   PD20: ['Edit step', 'Review phase', 'Runs when', 'a fix is over', 'A snapshot of the code'],
   PD30: ['Over 200 turns the context may be full, and every turn spends many tokens.'],
+  PE9:  ['Gates', 'Last 30 runs', 'Add a prepare step', '1m 02s', 'Define a new gate'],
+  PE13: ['No runs yet', 'benchmark', 'audit', 'Runs in Build; no runs yet'],
+  PE14: ['Board artifacts', 'Used by', 'Stored at', 'forge/constitution.md', 'Version', '9b3e', 'Open'],
+  PE15: ['Board artifacts', 'Constitution', 'Builder', 'Your copy', 'Test criteria', 'This board\'s', 'Write'],
+  PD8:  ['Edit step', 'Run build gates', 'Typical time here: 9 s', 'Add a gate', 'When a gate fails', 'Returns the work'],
+  PD9:  ['Add a gate', 'Not in this step', 'e2e', 'Define a new gate'],
+  PD12: ['Edit gate', 'apps/web/playwright.config.ts', 'Change in Airlock merge', 'Remove gate'],
+  PD13: ['New gate', 'Runs in', 'Give it a name and a command', 'Add gate'],
+  PD14: ['Edit prepare step', 'registry.npmjs.org', 'Remove prepare step'],
+  PD23: ['Edit step', 'Review phase', 'Run review gates'],
+  PD24: ['Edit step', 'Merge phase', 'Run merge gates', 'They run on the merged tree', 'Re-review after a conflict'],
+  PD31: ['Name at least one domain', 'Name a domain to save'],
+  PD32: ['Add a prepare step', 'Give it a name and a command', 'Add prepare step'],
+  PD33: ['Run merge gates', 'Review is off for this board'],
   PE12: [
     'Merges main into the ticket\'s tree before the gates. A conflict goes to the builder.',
     'The builder\'s own session, resumed. Set on Builder.',
@@ -701,13 +775,15 @@ const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
 };
 
 describe('the pipeline view screens', () => {
-  test('PV1, PV2, PV3, PV5, PV6, PV8 and SU7 are each painted once, from their own artboard source', () => {
+  test('PV1 to PV8 and SU7 are each painted once, from their own artboard source', () => {
     expect(PIPELINE_VIEW_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['PV1', 'colour-PG-LeftBar.dc.html'],
       ['PV2', 'colour-PA-EarlierVersions.dc.html'],
       ['PV3', 'colour-PA-ViewArtifacts.dc.html'],
+      ['PV4', 'colour-PA-ViewGates.dc.html'],
       ['PV5', 'colour-PC-VersionOpened.dc.html'],
       ['PV6', 'colour-PC-RollbackConfirm.dc.html'],
+      ['PV7', 'colour-PC-ViewBoardArtifacts.dc.html'],
       ['PV8', 'colour-PC-Help.dc.html'],
       ['SU7', 'colour-PO-8-Applied.dc.html'],
     ]);
@@ -745,7 +821,7 @@ describe('the pipeline view screens', () => {
 });
 
 describe('the pipeline edit screens', () => {
-  test('PE1 to PE8, PE10 to PE12, PD1 to PD7, PD10, PD11, PD15 to PD22 and PD25 to PD30 are each painted once, from their own artboard source', () => {
+  test('PE1 to PE15 and PD1 to PD33 are each painted once, from their own artboard source', () => {
     expect(PIPELINE_EDIT_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['PE1', 'colour-PG-LeftBarEdit.dc.html'],
       ['PE2', 'colour-PA-PipelineEmpty.dc.html'],
@@ -781,6 +857,20 @@ describe('the pipeline edit screens', () => {
       ['PD20', 'colour-PB-StepReReview.dc.html'],
       ['PD30', 'colour-PC-BoundWarning.dc.html'],
       ['PE12', 'colour-PB-PipelineDetailsMerge.dc.html'],
+      ['PE9', 'colour-PA-Gates.dc.html'],
+      ['PE13', 'colour-PB-GatesNoRuns.dc.html'],
+      ['PD8', 'colour-PG-GateEdit.dc.html'],
+      ['PD9', 'colour-PA-GateAddMenu.dc.html'],
+      ['PD12', 'colour-PA-GateEditDefinition.dc.html'],
+      ['PD13', 'colour-PA-GateNew.dc.html'],
+      ['PD14', 'colour-PA-PrepareEdit.dc.html'],
+      ['PD23', 'colour-PB-GatesReview.dc.html'],
+      ['PD24', 'colour-PB-AirlockMerge.dc.html'],
+      ['PD31', 'colour-PC-NetworkRefused.dc.html'],
+      ['PD32', 'colour-PC-PrepareNew.dc.html'],
+      ['PD33', 'colour-PC-AirlockMergeReviewOff.dc.html'],
+      ['PE14', 'colour-PB-ArtifactsBoardArtifact.dc.html'],
+      ['PE15', 'colour-PC-BoardArtifacts.dc.html'],
     ]);
   });
 

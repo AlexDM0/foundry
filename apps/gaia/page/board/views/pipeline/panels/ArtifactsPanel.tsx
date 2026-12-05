@@ -16,31 +16,7 @@ import { usePaintedPipelineScreen }                     from '../PipelineRecordR
 import { PipelineSidePanel }                            from '../parts/PipelineSidePanel.tsx';
 import { storageNameOf, useArtifactStorages }           from '../storage/StorageReading.ts';
 import { ArtifactsPanelModel, type ArtifactsPanelName } from './ArtifactsPanelModel.ts';
-
-export type ArtifactsPanelState = 'closed' | 'open' | 'closing';
-
-export interface ArtifactsPanelToggle {
-  readonly state:    ArtifactsPanelState;
-  readonly toggle:   () => void;
-  readonly close:    () => void;
-  readonly onClosed: () => void;
-}
-
-export function useArtifactsPanel(): ArtifactsPanelToggle {
-  const painted = usePaintedPipelineScreen().artifactsPanel;
-  const [state, setState] = useState<ArtifactsPanelState>(painted === undefined ? 'closed' : 'open');
-  return {
-    state,
-    toggle:   () => setState((before) => (before === 'open' ? 'closing' : 'open')),
-    close:    () => setState((before) => (before === 'open' ? 'closing' : before)),
-    onClosed: () => setState('closed'),
-  };
-}
-
-/** "Artifacts" beside the page title, pressed while the panel is open. */
-export function ArtifactsPanelButton({ panel }: { readonly panel: ArtifactsPanelToggle }) {
-  return <Button label="Artifacts" compact pressed={panel.state === 'open'} onPress={panel.toggle} />;
-}
+import type { SidePanelToggle }                         from './PipelineSidePanels.tsx';
 
 function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPanelName[]; readonly onShowRow: (rowKey: string) => void }) {
   return (
@@ -54,7 +30,7 @@ function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPan
 
 export interface ArtifactsPanelProps {
   readonly definition:       BoardPipelineRecordDefinitionDocument;
-  readonly panel:            ArtifactsPanelToggle;
+  readonly panel:            SidePanelToggle;
   /** Shows the named row: opens its dialog in edit mode, folds its Details open in view mode. */
   readonly onShowRow:        (rowKey: string) => void;
   /** Opens the storage dialog; absent in view mode, which changes nothing. */

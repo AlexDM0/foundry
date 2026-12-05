@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState }       from 'react';
 import type { BoardPipelineChoicesDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type {
+  BoardAgentStepKeyDocument,
   BoardPipelineDraftDocument,
   BoardHookRulesDocument,
   BoardPipelineDraftEditDocument,
@@ -24,10 +25,16 @@ import {
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
 
-import type { BoardCommandResult }               from '../../../api/BoardCommandClient.ts';
-import type { BoardClock }                       from '../../../shared/BoardClock.ts';
-import { CommandButton }                         from '../../../shared/commands/CommandButton.tsx';
-import { useControlCommandSequence }             from '../../../shared/commands/ControlCommandSender.ts';
+import type { BoardCommandResult }   from '../../../api/BoardCommandClient.ts';
+import type { BoardClock }           from '../../../shared/BoardClock.ts';
+import { CommandButton }             from '../../../shared/commands/CommandButton.tsx';
+import { useControlCommandSequence } from '../../../shared/commands/ControlCommandSender.ts';
+import {
+  BoardDocumentRoute,
+  type BoardDocumentOrigin,
+  type BoardDocumentTarget,
+  type PipelineReturn
+} from '../../../shared/routing/BoardDocumentRoute.ts';
 import { useBoardNavigation }                    from '../../../shared/routing/BoardRouteLinks.ts';
 import { TimeUtil }                              from '../../../utils/TimeUtil.ts';
 import { MoreForThisPipelineMenu }               from '../MoreForThisPipelineMenu.tsx';
@@ -39,9 +46,15 @@ import {
   useVersionsReading
 } from '../PipelineRecordReading.ts';
 import { PipelineViewModel, type PipelineViewFacts }                     from '../PipelineViewModel.ts';
+import { useGateEditing }                                                from '../dialogs/gates/GateEditing.tsx';
 import { useStepEditing }                                                from '../dialogs/steps/StepEditing.tsx';
+import { GatesPanel }                                                    from '../gates/GatesPanel.tsx';
 import { type DraftEditAnswer, type UpdateRefusalAtRow, useHookEditing } from '../hooks/HookEditing.tsx';
-import { ArtifactsPanel, ArtifactsPanelButton, useArtifactsPanel }       from '../panels/ArtifactsPanel.tsx';
+import { ArtifactsPanel }                                                from '../panels/ArtifactsPanel.tsx';
+import { PipelineSidePanelButtons, usePipelineSidePanels }               from '../panels/PipelineSidePanels.tsx';
+import { BoardArtifactsPanel }                                           from '../panels/board-artifacts/BoardArtifactsPanel.tsx';
+import { BoardArtifactsPanelModel }                                      from '../panels/board-artifacts/BoardArtifactsPanelModel.ts';
+import { useBoardArtifacts }                                             from '../panels/board-artifacts/BoardArtifactsReading.ts';
 import type { PipelineRowSwitch }                                        from '../parts/PipelineRow.tsx';
 import { StorageDialog }                                                 from '../storage/StorageDialog.tsx';
 import {
@@ -62,8 +75,10 @@ import {
 const PAGE_TITLE = 'Your pipeline';
 
 export interface PipelineEditModeProps {
-  readonly facts: PipelineViewFacts;
-  readonly clock: BoardClock;
+  readonly facts:          PipelineViewFacts;
+  readonly clock:          BoardClock;
+  /** The panel or dialog the route reopens, as the editor of a board document leads back; `null` for none. */
+  readonly pipelineReturn: PipelineReturn | null;
 }
 
 /** The draft as read once the board's revision is read, or the shown draft as the model left it. */
@@ -164,13 +179,15 @@ function settingTextOf(phase: ViewPhase) {
 }
 
 interface ReadableEditModeProps {
-  readonly applied:      BoardPipelineVersionDocument;
-  readonly hookRules:    BoardHookRulesDocument;
-  readonly choices:      BoardPipelineChoicesDocument;
-  readonly standing:     BoardPipelineDraftStandingDocument;
-  readonly surroundings: StampSurroundings;
+  readonly facts:          PipelineViewFacts;
+  readonly pipelineReturn: PipelineReturn | null;
+  readonly applied:        BoardPipelineVersionDocument;
+  readonly hookRules:      BoardHookRulesDocument;
+  readonly choices:        BoardPipelineChoicesDocument;
+  readonly standing:       BoardPipelineDraftStandingDocument;
+  readonly surroundings:   StampSurroundings;
   /** How many tickets the board has: a board that has any asks once before another storage goes into the draft. */
-  readonly ticketCount:  number;
+  readonly ticketCount:    number;
 }
 
 /** The forge's sentence of the last refused edit, and where it falls. */
@@ -187,7 +204,7 @@ function updateRefusalAtRowOf(refusal: string, place: BoardPipelineDraftRefusalP
 }
 
 function ReadableEditMode({
-  applied, hookRules, choices, standing, surroundings, ticketCount
+  facts, pipelineReturn, applied, hookRules, choices, standing, surroundings, ticketCount
 }: ReadableEditModeProps) {
   const navigateTo = useBoardNavigation();
   const painted = usePaintedPipelineScreen();
@@ -214,11 +231,24 @@ function ReadableEditMode({
     },
   });
   const update = useControlCommandSequence({
-    onApplied:     () => navigateTo(PipelineViewModel.liveRoute),
+    onApplied: (result) => {
+      // An update whose board artifacts wait for the main line's commit answers the draft, and edit mode stays to show it waiting.
+      const leftDraft = draftLeftBy(result);
+      if (leftDraft === undefined || leftDraft === null) navigateTo(PipelineViewModel.liveRoute);
+      else setDraftAnEditLeft(EditModeModel.draftLeftOf(leftDraft, standing, applied.versionNumber));
+    },
     onRefusedHere: (refusal, place) => setUpdateRefusal(updateRefusalAtRowOf(refusal, place)),
   });
   const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending || edits.isSending);
-  const draftCanChange = shown.state === 'shown' || shown.state === 'none';
+  const updateWaits = EditModeModel.updateWaitsOf(shown);
+  const [versionAnUpdateWaitsOn, setVersionAnUpdateWaitsOn] = useState<number | null>(null);
+  const versionWaitedOn = EditModeModel.versionAnUpdateWaitsOnOf(shown, applied.versionNumber, versionAnUpdateWaitsOn);
+  if (versionWaitedOn !== versionAnUpdateWaitsOn) setVersionAnUpdateWaitsOn(versionWaitedOn);
+  const waitedUpdateLanded = versionWaitedOn !== null && applied.versionNumber > versionWaitedOn;
+  useEffect(() => {
+    if (waitedUpdateLanded) navigateTo(PipelineViewModel.liveRoute);
+  }, [waitedUpdateLanded, navigateTo]);
+  const draftCanChange = (shown.state === 'shown' || shown.state === 'none') && !updateWaits;
   const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
   const sendDraftEdits = async (sentEdits: readonly BoardPipelineDraftEditDocument[], inPlace: boolean): Promise<DraftEditAnswer> => {
     if (!draftCanChange || !edits.canSend || update.isSending) return { verdict: 'not-sent' };
@@ -236,6 +266,13 @@ function ReadableEditMode({
     setRefusalIsInPlace(inPlace);
     return { verdict: 'refused', ...refusal };
   };
+  const boardArtifacts = useBoardArtifacts(`${String(applied.versionNumber)}:${String(EditModeModel.revisionOf(shown))}`);
+  const openDocument = (document: BoardDocumentTarget, origin: BoardDocumentOrigin | null): void => {
+    navigateTo(BoardDocumentRoute.editorRouteOf({
+      document, mode: 'edit', origin: origin ?? { kind: 'board-artifacts' }, comparesTheDefaults: false, earlierCommit: null,
+    }));
+  };
+  const leftDialogs = shown.state === 'shown' ? shown.draft.leftDialogs : [];
   const approvalEditing = useApprovalEditing({
     definition,
     draftCanChange,
@@ -250,15 +287,35 @@ function ReadableEditMode({
     sendEdit:     (edit, inPlace) => sendDraftEdits([edit], inPlace),
     updateRefusal,
     openApproval: approvalEditing.openApproval,
+    instructions: {
+      boardArtifacts,
+      leftDialogs,
+      reopenedHook: pipelineReturn?.dialog?.kind === 'hook' ? pipelineReturn.dialog.hookId : null,
+      sendCommand:  (command) => edits.sendCommands([command]),
+      openDocument: (document, hookId) => openDocument(document, { kind: 'hook', hookId }),
+    },
   });
   const stepEditing = useStepEditing({
     definition,
     choices,
     draftCanChange,
-    sendEdits: (sentEdits) => sendDraftEdits(sentEdits, true),
-    onOpen:    () => hookEditing.onOtherAction(),
+    sendEdits:    (sentEdits) => sendDraftEdits(sentEdits, true),
+    onOpen:       () => hookEditing.onOtherAction(),
+    boardArtifacts,
+    leftDialogs,
+    reopenedStep: pipelineReturn?.dialog?.kind === 'step' ? pipelineReturn.dialog.stepKey : null,
+    sendCommand:  (command) => edits.sendCommands([command]),
+    openDocument: (document, stepKey) => openDocument(document, { kind: 'step', stepKey }),
   });
-  const dialogIsOpen = hookEditing.dialogIsOpen || approvalEditing.dialogIsOpen || stepEditing.dialogIsOpen;
+  const gateEditing = useGateEditing({
+    definition,
+    figureSources: { statistics: facts.pipeline.record.gateStatistics, profileRuns: facts.pipeline.profileRuns, inSetup: false },
+    draftCanChange,
+    sendEdits:     (sentEdits) => sendDraftEdits(sentEdits, true),
+    onOpen:        () => hookEditing.onOtherAction(),
+    ...(painted.gateDialogs === undefined ? {} : { painted: painted.gateDialogs }),
+  });
+  const dialogIsOpen = hookEditing.dialogIsOpen || approvalEditing.dialogIsOpen || stepEditing.dialogIsOpen || gateEditing.dialogIsOpen;
   const sendEdit = (edit: BoardPipelineDraftEditDocument): void => {
     hookEditing.onOtherAction();
     void sendDraftEdits([edit], false);
@@ -269,9 +326,25 @@ function ReadableEditMode({
     hookEditing.onOtherAction();
     void update.sendCommands([EditModeModel.updateCommand]);
   };
-  const artifactsPanel = useArtifactsPanel();
+  const panels = usePipelineSidePanels(pipelineReturn?.boardArtifactsPanelIsOpen === true ? 'board-artifacts' : null);
+  const artifactsPanel = panels.artifacts;
+  const showRow = (rowKey: string): void => {
+    const dialogOpened = hookEditing.openHook(rowKey) || approvalEditing.openApproval(rowKey) || stepEditing.openStep(rowKey) || gateEditing.openGateStep(rowKey);
+    if (!dialogOpened) setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 });
+  };
+  const readings = {
+    figureSources:      { statistics: facts.pipeline.record.gateStatistics, profileRuns: facts.pipeline.profileRuns, inSetup: false },
+    instructionsTextOf: (stepKey: BoardAgentStepKeyDocument) => (
+      boardArtifacts.state === 'read' && boardArtifacts.reading.readingVerdict === 'readable'
+        ? BoardArtifactsPanelModel.stepInstructionsOf(boardArtifacts.reading.artifacts, 'edit', stepKey)?.sourceText ?? null
+        : null
+    ),
+  };
   const [shownRow, setShownRow] = useState<ShownPipelineRow | null>(null);
   const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(painted.storageDialog !== undefined);
+  const updateRequest = shown.state === 'shown' ? shown.draft.updateRequest : null;
+  const updateRequestLine = EditModeModel.updateRequestLineOf(updateRequest);
+  const updateIsRefused = updateRequest?.state === 'refused';
   const footerLine = EditModeModel.footerFailureOf(
     lastSent,
     lastSent === 'update' ? update.refusal ?? updateRefusal?.refusal ?? null : (refusalIsInPlace ? null : edits.refusal),
@@ -283,7 +356,7 @@ function ReadableEditMode({
         <div className="board-pipeline-edit-head">
           <Text typeRole="display" element="h2">{PAGE_TITLE}</Text>
           <Tag tone="neutral" text={EditModeModel.draftTagOf(shown, applied.versionNumber)} />
-          <ArtifactsPanelButton panel={artifactsPanel} />
+          <PipelineSidePanelButtons panels={panels} />
         </div>
         {shown.state === 'unreadable'
           ? <p className="board-pipeline-edit-notice" role="status">{`The draft cannot be read: ${shown.reason}. Discard it to change the pipeline again.`}</p>
@@ -293,10 +366,10 @@ function ReadableEditMode({
           ? (draftReadFailed ? null : <Text muted>Reading the draft…</Text>)
           : (
             <PipelinePhases
-              phases={ViewModeModel.phasesOf(definition)}
+              phases={ViewModeModel.phasesOf(definition, readings)}
               headEndOf={draftCanChange ? (phase) => <PhaseSetting phase={phase} definition={definition} sendEdit={sendEdit} /> : settingTextOf}
-              {...(draftCanChange ? { switchOf: (row: ViewRow) => approvalSwitchOf(row, sendEdit) } : {})}
-              rowPartsOf={(row) => stepEditing.rowPartsOf(row, approvalEditing.rowPartsOf(row, hookEditing.rowPartsOf(row)))}
+              {...(draftCanChange ? { switchOf: (row: ViewRow) => approvalSwitchOf(row, sendEdit) ?? gateEditing.switchOf(row) } : {})}
+              rowPartsOf={(row) => gateEditing.rowPartsOf(row, stepEditing.rowPartsOf(row, approvalEditing.rowPartsOf(row, hookEditing.rowPartsOf(row))))}
               hookPointPartsOf={hookEditing.hookPointPartsOf}
               shownRow={shownRow}
             />
@@ -310,6 +383,9 @@ function ReadableEditMode({
             <>
               {footerLine === null ? null : <span className="board-pipeline-edit-failure" role="status">{footerLine}</span>}
               {footerLine === null && buttons.nothingChanged ? <Text muted>Nothing changed yet</Text> : null}
+              {footerLine === null && updateRequestLine !== null
+                ? <span className={updateIsRefused ? 'board-pipeline-edit-failure' : 'board-pipeline-edit-waiting'} role="status">{updateRequestLine}</span>
+                : null}
               <MoreForThisPipelineMenu versions={versions} surroundings={surroundings} />
               {discardIsAsked && buttons.discardIsEnabled
                 ? (
@@ -343,16 +419,43 @@ function ReadableEditMode({
       {hookEditing.dialog}
       {approvalEditing.dialog}
       {stepEditing.dialog}
+      {gateEditing.dialog}
+      {panels['board-artifacts'].state === 'closed'
+        ? null
+        : (
+          <BoardArtifactsPanel
+            reading={boardArtifacts}
+            definition={definition}
+            mode="edit"
+            panel={panels['board-artifacts']}
+            onOpen={(document) => openDocument(document, null)}
+            onShowRow={showRow}
+          />
+        )}
+      {panels.gates.state === 'closed'
+        ? null
+        : (
+          <GatesPanel
+            sources={{
+              definition,
+              statistics:      facts.pipeline.record.gateStatistics,
+              prepareStepsRun: facts.pipeline.record.prepareStepsRun,
+              profileRuns:     facts.pipeline.profileRuns,
+              stepRunTimes:    facts.pipeline.stepRunTimes,
+              inSetup:         false,
+            }}
+            panel={panels.gates}
+            {...(gateEditing.panelEditing === undefined ? {} : { editing: gateEditing.panelEditing })}
+            {...(painted.gatesPanel === undefined ? {} : { openRowIdAtMount: painted.gatesPanel.openRowId })}
+          />
+        )}
       {artifactsPanel.state === 'closed'
         ? null
         : (
           <ArtifactsPanel
             definition={definition}
             panel={artifactsPanel}
-            onShowRow={(rowKey) => {
-              const dialogOpened = hookEditing.openHook(rowKey) || approvalEditing.openApproval(rowKey) || stepEditing.openStep(rowKey);
-              if (!dialogOpened) setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 });
-            }}
+            onShowRow={showRow}
             {...(draftCanChange ? {
               onChangeStorage: () => {
                 hookEditing.onOtherAction();
@@ -379,13 +482,15 @@ function ReadableEditMode({
 }
 
 /** Edit mode is picked only for a readable applied version. */
-export function PipelineEditMode({ facts, clock }: PipelineEditModeProps) {
+export function PipelineEditMode({ facts, clock, pipelineReturn }: PipelineEditModeProps) {
   const { appliedVersion, draft, hookRules } = facts.pipeline.record;
   if (appliedVersion.readingVerdict !== 'readable') return null;
   const surroundings: StampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(facts) };
   return (
     <div className="board-pipeline-view">
       <ReadableEditMode
+        facts={facts}
+        pipelineReturn={pipelineReturn}
         applied={appliedVersion.version}
         hookRules={hookRules}
         choices={facts.pipeline.choices}

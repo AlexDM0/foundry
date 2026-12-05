@@ -35,6 +35,7 @@ import type {
 import type {
   BoardDeliversEntryDocument,
   BoardGateDefinitionDocument,
+  BoardGatesStatisticsDocument,
   BoardPipelineDraftChangeDocument,
   BoardPipelineDraftReadingDocument,
   BoardPipelineRecordDefinitionDocument,
@@ -62,6 +63,7 @@ import type { PipelineRecordClient }                   from '../api/PipelineReco
 import { BoardClockContext, type BoardClock }          from '../shared/BoardClock.ts';
 import { PipelineRecordReaderContext }                 from '../views/pipeline/PipelineRecordReading.ts';
 import { PipelineView }                                from '../views/pipeline/PipelineView.tsx';
+import { BoardArtifactsReaderContext }                 from '../views/pipeline/panels/board-artifacts/BoardArtifactsReading.ts';
 import { ArtifactStoragesReaderContext }               from '../views/pipeline/storage/StorageReading.ts';
 import {
   EXAMPLE_AGENT_TOOLS,
@@ -70,6 +72,7 @@ import {
   exampleBoardAgent,
   nothingFoundBoardAgent
 } from './AgentFixture.ts';
+import { fakeBoardArtifactsClient } from './BoardArtifactsFixture.ts';
 import {
   boardStateFixture,
   exampleAgentJob,
@@ -1125,7 +1128,8 @@ export async function renderViewMode(
   facts: BoardDocument,
   item: string | null = null,
   client = fakePipelineRecordClient(),
-  clock: BoardClock = pipelineViewServicesOf().clock
+  clock: BoardClock = pipelineViewServicesOf().clock,
+  boardArtifactsClient = fakeBoardArtifactsClient(),
 ): Promise<RenderedViewMode> {
   const controls = fakeControls();
   let showBoard: BoardShower = () => undefined;
@@ -1138,7 +1142,8 @@ export async function renderViewMode(
     },
   });
   const storagesReader = () => ({ readStorages: () => Promise.resolve({ verdict: 'read' as const, reading: ARTIFACT_STORAGES_FIXTURE }) });
-  const withStorages = createElement(ArtifactStoragesReaderContext, { value: storagesReader }, view);
+  const withBoardArtifacts = createElement(BoardArtifactsReaderContext, { value: () => boardArtifactsClient }, view);
+  const withStorages = createElement(ArtifactStoragesReaderContext, { value: storagesReader }, withBoardArtifacts);
   controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, withStorages))));
   await recordReadsSettled();
   return {
@@ -1646,4 +1651,57 @@ export function withPipelineFacts(board: BoardDocument, changes: Partial<BoardPi
 
 export function pipelineBoardStateOf(name: PipelineFixtureName): BoardDocument {
   return FIXTURE_BUILDERS[name]();
+}
+
+/** The gate steps as the gates' screens draw them: each returns the work at most 3 times. */
+const RETURNS_THE_WORK_THREE_TIMES = { kind: 'returns-the-work', atMostTimes: 3 } as const;
+
+/** The gate `audit`, defined after the benchmark and placed in Build gates, which the screen of the gates before any run draws. */
+const AUDIT_GATE: BoardGateDefinitionDocument = {
+  gateId:                'gate-5',
+  name:                  'audit',
+  folder:                null,
+  command:               'bun audit',
+  fixCommand:            null,
+  network:               { kind: 'reaches', domains: ['registry.npmjs.org'] },
+  writesOutsideWorktree: [],
+  definedBy:             [],
+  forgeOnly:             false,
+};
+
+/** Version 3's pipeline as the gates' screens draw it: e2e in `apps/web`, the prepare step reaching the registry, and `audit` where asked. */
+export function drawnGatesDefinitionOf(withAudit = false): BoardPipelineRecordDefinitionDocument {
+  const base = exampleRecordDefinition();
+  const gates = base.gates.map((gate) => (gate.name === 'e2e' ? { ...gate, folder: 'apps/web', definedBy: ['apps/web/playwright.config.ts', 'apps/web/package.json'] } : gate));
+  return exampleRecordDefinition({
+    buildPhase: {
+      ...base.buildPhase,
+      buildGates: {
+        ...base.buildPhase.buildGates,
+        placedGateIds:  [...base.buildPhase.buildGates.placedGateIds, ...(withAudit ? [AUDIT_GATE.gateId] : [])],
+        whenAGateFails: RETURNS_THE_WORK_THREE_TIMES,
+      },
+    },
+    reviewPhase:  { ...base.reviewPhase, reviewGates: { ...base.reviewPhase.reviewGates, whenAGateFails: RETURNS_THE_WORK_THREE_TIMES } },
+    mergePhase:   { ...base.mergePhase, airlockMerge: { ...base.mergePhase.airlockMerge, whenAGateFails: RETURNS_THE_WORK_THREE_TIMES } },
+    gates:        withAudit ? [...gates, AUDIT_GATE] : gates,
+    prepareSteps: [{
+      prepareStepId: 'prepare-1', name: 'install', folder: null, command: 'bun install --frozen-lockfile', network: { kind: 'reaches', domains: ['registry.npmjs.org'] },
+    }],
+  });
+}
+
+/** The drawn figures over the last 30 runs: lint 9 s with 6 reds, typecheck 41 s, test 1m 02s, e2e 3m 40s. */
+export const DRAWN_GATE_FIGURES = [
+  { milliseconds: 9_000, redCount: 6 },
+  { milliseconds: 41_000, redCount: 0 },
+  { milliseconds: 62_000, redCount: 0 },
+  { milliseconds: 220_000, redCount: 0 },
+] as const;
+
+/** Example Storefront with version 3 as the gates' screens draw it, the gates' statistics as given, and its draft of four changes. */
+export function gatesBoardStateOf(definition: BoardPipelineRecordDefinitionDocument, statistics: BoardGatesStatisticsDocument): BoardDocument {
+  const version: BoardPipelineVersionDocument = { ...APPLIED_RECORD_VERSION, definition };
+  const board = viewModeState(version, DRAWN_DRAFT_CHANGE_COUNT);
+  return { ...board, pipeline: { ...board.pipeline, record: { ...board.pipeline.record, gateStatistics: statistics } } };
 }
