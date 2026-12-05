@@ -12,3 +12,7 @@ Paths are from `apps/gaia/`. The readings are in `run-readings.md`, "6.O".
 2. **The hook wait's artifacts** (not taken): `page/board/testing/HookWaitFixture.ts`'s `hookWaitArtifacts()` reads the building list,
    which stands at `builder`; `page/testing/ArtboardScreens.tsx` sets its `currentStep` and `pipeline` to the hook point it waits at for
    TK8 and TK8-said-no. Proposed owner: the next package that changes the fixture, 9.D by default, to set both there.
+3. **`HookPointNameUtil.hookOf` is read by no code** (not taken): `page/board/utils/HookPointNameUtil.ts` keeps `hookOf`, which finds a
+   hook in the applied definition, and its spec case in `HookPointNameUtil.spec.ts`; 6.O moved the artifacts page and the approvals to
+   `views/ticket-artifacts/utils/TicketPipelineUtil.hookOf`, which reads the ticket's own lists, and they were its last callers. By "Add
+   beside, remove last" it stays until the old readers go. Proposed owner: 9.D, which removes it with its spec case.

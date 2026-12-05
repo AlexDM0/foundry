@@ -35,6 +35,14 @@ describe('the diff of a ticket\'s change', () => {
     });
   });
 
+  test('names a file whose path git quotes by that path, without the quotes', () => {
+    const read = codeChangeOf('behind');
+    if (read.reading.verdict !== 'read') throw new Error('The fixture reads the change.');
+    const quotedDiff = ['diff --git "a/docs/tab\\there.md" "b/docs/tab\\there.md"', '@@ -1 +1 @@', '-old', '+new', ''].join('\n');
+    const diff = CodeDiffModel.diffOf(changeWith({ ...read.reading, diffText: quotedDiff }));
+    expect(diff.kind === 'read' ? diff.files.map((file) => file.path) : null).toEqual(['docs/tab\\there.md']);
+  });
+
   test('says why no diff can be read', () => {
     expect([CodeDiffModel.diffOf(changeWith({ verdict: 'no-branch' })), CodeDiffModel.diffOf(changeWith({ verdict: 'unreadable' }))]).toEqual([
       { kind: 'not-read', sentence: 'The ticket\'s branch is gone, so its change cannot be read.' },

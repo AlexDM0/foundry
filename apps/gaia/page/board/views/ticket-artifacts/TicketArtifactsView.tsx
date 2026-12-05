@@ -396,6 +396,8 @@ function codeApprovalKeyOf(codeApproval: BoardTicketCodeApprovalDocument | undef
   return codeApproval === undefined ? '' : `${String(codeApproval.review)}:${codeApproval.stage}`;
 }
 
+const CODE_CHANGE_UNREADABLE_SENTENCE = 'Gaia cannot read this ticket\'s change. Reload the page to read it again.';
+
 /** The change is read again whenever the branch moves or the review moves on; `null` reads nothing for a ticket not at Approve the code. */
 function codeChangeKeyOf(ticketId: string, codeApproval: BoardTicketCodeApprovalDocument | undefined): string | null {
   if (codeApproval === undefined) return null;
@@ -421,7 +423,7 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
   const artifacts = useArtifactsRead(`${ticketId}#${approvalKeyOf(ticket?.approval)}#${codeApprovalKeyOf(ticket?.codeApproval)}`, painted.artifacts, read, true);
   const shownVersions = useShownVersions(ticket?.approval?.files ?? []);
   const readCodeChange = useMemo(() => (client: TicketArtifactsClient) => client.readCodeChange(ticketId), [ticketId]);
-  const codeChange = useArtifactsRead(codeChangeKeyOf(ticketId, ticket?.codeApproval), painted.codeChange, readCodeChange, true);
+  const codeChange = useArtifactsRead(codeChangeKeyOf(ticketId, ticket?.codeApproval), painted.codeChange, readCodeChange, true, CODE_CHANGE_UNREADABLE_SENTENCE);
   const hookWait = HookWaitAlertModel.hookWaitAlertOf(ticket);
   const surroundings: ArtifactStampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(board) };
   const pipeline = artifacts.state === 'read' ? artifacts.reading.pipeline : null;

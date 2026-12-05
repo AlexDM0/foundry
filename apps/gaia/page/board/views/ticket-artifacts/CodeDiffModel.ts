@@ -39,9 +39,13 @@ const FILE_HEAD = 'diff --git ';
 /** Lines of a file's head that name its paths and modes; the list names the file already. */
 const FILE_HEAD_LINE_LEADS = ['index ', '--- ', '+++ ', 'new file mode', 'deleted file mode', 'old mode', 'new mode', 'similarity index', 'rename ', 'Binary files'];
 
-/** "a/src/x.ts b/src/x.ts" names the file by its path after the change. */
+const QUOTED_AFTER_MARKER = ' "b/';
+
+/** "a/src/x.ts b/src/x.ts" names the file by its path after the change; git quotes a path that holds a special character. */
 function pathOfFileHead(line: string): string {
   const paths = line.slice(FILE_HEAD.length);
+  const quotedAfterMarker = paths.endsWith('"') ? paths.lastIndexOf(QUOTED_AFTER_MARKER) : -1;
+  if (quotedAfterMarker !== -1) return paths.slice(quotedAfterMarker + QUOTED_AFTER_MARKER.length, -1);
   const afterMarker = paths.lastIndexOf(' b/');
   return afterMarker === -1 ? paths : paths.slice(afterMarker + ' b/'.length);
 }

@@ -283,7 +283,8 @@
 
 .board-code-diff-path { margin: 0; padding: 6px 12px; font-size: var(--fs-tab); font-weight: 600; background: var(--wash); border-bottom: 1px solid var(--line); }
 
-.board-code-diff-lines { margin: 0; padding: 4px 0; overflow-x: auto; list-style: none; }
+/* One column as wide as the longest line, so a line's tint and edge run on when the diff scrolls sideways. */
+.board-code-diff-lines { display: grid; grid-template-columns: minmax(100%, max-content); margin: 0; padding: 4px 0; overflow-x: auto; list-style: none; }
 
 .board-code-diff-line { padding: 0 12px; font: 12.5px/19px var(--font-mono); color: var(--ink); white-space: pre; border-left: 2px solid var(--see-through); }
 

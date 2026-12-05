@@ -21,6 +21,7 @@ import { PAGE_CONTRACT_VERSIONS }            from '../../../../src/shared/consta
 import type { BoardCommandDocument }         from '../../../@types/board/BoardCommandDocument.ts';
 import type { GaiaTicketCodeChangeDocument } from '../../../@types/board/TicketCodeChangeDocuments.ts';
 import { BoardRouter }                       from '../../../shared/BoardRouter.ts';
+import type { TicketArtifactsRead }          from '../../api/TicketArtifactsClient.ts';
 import { BoardClockContext }                 from '../../shared/BoardClock.ts';
 import { ControlSurroundingsContext }        from '../../shared/commands/ControlAvailability.ts';
 import { boardRouteSurroundings }            from '../../testing/BoardRouteSurroundings.tsx';
@@ -49,12 +50,15 @@ afterEach(() => {
   cleanup();
 });
 
-async function renderCodeApproval(name: CodeApprovalFixtureName, codeChange: GaiaTicketCodeChangeDocument = codeChangeOf(name)): Promise<FakeControlSurroundings> {
+async function renderCodeApproval(
+  name: CodeApprovalFixtureName,
+  codeChangeRead: TicketArtifactsRead<GaiaTicketCodeChangeDocument> = { verdict: 'read', reading: codeChangeOf(name) },
+): Promise<FakeControlSurroundings> {
   const controls = fakeControlSurroundingsOf();
   const client = {
     ...fakeTicketArtifactsClient(),
     readArtifacts:  () => Promise.resolve({ verdict: 'read' as const, reading: codeApprovalArtifactsOf(name) }),
-    readCodeChange: () => Promise.resolve({ verdict: 'read' as const, reading: codeChange }),
+    readCodeChange: () => Promise.resolve(codeChangeRead),
   };
   const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
   const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB], endedJobs: [AIRLOCK_FIX_ENDED_JOB] }, codeApprovalTicketOf(name));
@@ -143,9 +147,15 @@ describe('a ticket at Approve the code, before its review', () => {
   });
 
   test('"Open the diff" on a branch that is gone says so', async () => {
-    await renderCodeApproval('behind', { ...codeChangeOf('behind'), reading: { verdict: 'no-branch' } });
+    await renderCodeApproval('behind', { verdict: 'read', reading: { ...codeChangeOf('behind'), reading: { verdict: 'no-branch' } } });
     await clickSettled(button('Open the diff'));
     expect(screen.getByText('The ticket\'s branch is gone, so its change cannot be read.')).toBeDefined();
+  });
+
+  test('"Open the diff" on a change Gaia cannot read names the change, not the artifacts', async () => {
+    await renderCodeApproval('behind', { verdict: 'unreadable' });
+    await clickSettled(button('Open the diff'));
+    expect(screen.getByText('Gaia cannot read this ticket\'s change. Reload the page to read it again.')).toBeDefined();
   });
 
   test('a stalled bring-up runs again, or goes back once User confirms dropping the uncommitted changes forge names', async () => {
