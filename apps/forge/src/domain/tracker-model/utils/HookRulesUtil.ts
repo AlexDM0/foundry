@@ -204,7 +204,7 @@ function readerProblemOfHook(definition: Readonly<PipelineDefinition>, placed: R
 function returnsProblemOfHook(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>): PipelineProblem | null {
   const { hook } = placed;
   if (hook.workDoneBy === 'you' || hook.whenItSaysNo.kind !== 'returns-the-work') return null;
-  const phase = RunPositionsUtil.PHASE_OF_HOOK_POINT[placed.hookPoint];
+  const phase = RunPositionsUtil.phaseOfHookPoint(placed.hookPoint);
   const entries = hook.workDoneBy === 'agent' ? hook.context : hook.reads;
   const readNames = entries.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : []));
   const phaseCanChangeWhatItReads = RunPositionsUtil.positionsBeforeHookOnEachRoute(definition, hook.hookId).some((earlier) => earlier
@@ -224,12 +224,13 @@ function updateProblemOf(definition: Readonly<PipelineDefinition>): PipelineProb
   return null;
 }
 
-/** Whether a hook may deliver or change what an entry signs off: a file one of its Delivers could name, or the code it changes. */
-function hookChangesTheSignedOff(hook: Readonly<HookAtAHookPoint>, signed: Readonly<ApprovalEntry>): string | null {
+/** What a hook may deliver or change of what an entry signs off: its Delivers entry that could name the file, or the code it changes. */
+function changedEntryOf(hook: Readonly<HookAtAHookPoint>, signed: Readonly<ApprovalEntry>): ApprovalEntry | null {
   if (hook.workDoneBy === 'you') return null;
-  if (signed.kind === 'the-code') return hook.codeAccess === 'worktree' ? 'the code' : null;
+  if (signed.kind === 'the-code') return hook.codeAccess === 'worktree' ? signed : null;
   if (signed.kind !== 'delivered-file') return null;
-  return hook.delivers.find((entry) => DeliversMatchingUtil.exampleOfTwoPatterns(entry.fileName, signed.fileName) !== null)?.fileName ?? null;
+  const delivered = hook.delivers.find((entry) => DeliversMatchingUtil.exampleOfTwoPatterns(entry.fileName, signed.fileName) !== null);
+  return delivered === undefined ? null : { kind: 'delivered-file', fileName: delivered.fileName };
 }
 
 /**
@@ -240,10 +241,10 @@ function signOffProblemOf(definition: Readonly<PipelineDefinition>, placed: Read
   for (const earlier of RunPositionsUtil.positionsBeforeHookOnEachRoute(definition, placed.hook.hookId)) {
     for (const position of earlier) {
       for (const signed of position.signsOff) {
-        const fileName = hookChangesTheSignedOff(placed.hook, signed);
-        if (fileName !== null) {
+        const changedEntry = changedEntryOf(placed.hook, signed);
+        if (changedEntry !== null) {
           return {
-            code: 'moved-after-its-sign-off', field: placed.field, hookName: placed.hook.name, fileName, approvalName: position.rowName,
+            code: 'moved-after-its-sign-off', field: placed.field, hookName: placed.hook.name, changedEntry, approvalName: position.rowName,
           };
         }
       }

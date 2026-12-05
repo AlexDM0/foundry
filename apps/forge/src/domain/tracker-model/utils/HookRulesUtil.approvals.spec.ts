@@ -105,7 +105,8 @@ describe('the move check reads each approval\'s own lists', () => {
     const definition = definitionWith([['after-the-ticket', deliversTestCriteria()]]);
     definition.ticketPhase.route = 'spec-then-plan';
     definition.ticketPhase.planApproval.mustSignOff.push({ kind: 'delivered-file', fileName: 'test-criteria.md' });
-    const refusal = { code: 'moved-after-its-sign-off', fileName: 'test-criteria.md', approvalName: 'Approve the plan and test criteria' };
+    const changedEntry = { kind: 'delivered-file', fileName: 'test-criteria.md' } as const;
+    const refusal = { code: 'moved-after-its-sign-off', changedEntry, approvalName: 'Approve the plan and test criteria' };
     expect(HookRulesUtil.signOffProblemOf(definition, placedHookNamed(definition, 'hook-2'))).toMatchObject(refusal);
   });
 
@@ -125,7 +126,7 @@ describe('the move check reads each approval\'s own lists', () => {
   test('a hook that changes the code, placed after a hook done by User that signs the code off, is refused', () => {
     const changesTheCode = agentHookOf({ hookId: 'hook-2', codeAccess: 'worktree' });
     const definition = definitionWith([['after-the-build', signOffHookOf({ mustSignOff: [{ kind: 'the-code' }] })], ['after-the-build', changesTheCode]]);
-    const refusal = { code: 'moved-after-its-sign-off', fileName: 'the code', approvalName: 'Check the build' };
+    const refusal = { code: 'moved-after-its-sign-off', changedEntry: { kind: 'the-code' }, approvalName: 'Check the build' };
     expect(HookRulesUtil.signOffProblemOf(definition, placedHookNamed(definition, 'hook-2'))).toMatchObject(refusal);
     const before = definitionWith([['after-the-build', changesTheCode], ['after-the-build', signOffHookOf({ mustSignOff: [{ kind: 'the-code' }] })]]);
     expect(HookRulesUtil.signOffProblemOf(before, placedHookNamed(before, 'hook-2'))).toBeNull();

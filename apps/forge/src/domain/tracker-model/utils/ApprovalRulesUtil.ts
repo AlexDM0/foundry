@@ -3,6 +3,7 @@
  * lists, and only files a row before them delivers; and an edit that would take away the one deliverer of a file they name.
  */
 import type { ApprovalEntry, ApprovalLists, PipelineDefinition } from '../@types/Pipeline.ts';
+import type { ApprovalStepKey }                                  from '../@types/PipelineDraftEdit.ts';
 import type { PipelineProblem }                                  from '../@types/PipelineProblem.ts';
 import { PipelineDefinitionUtil }                                from './PipelineDefinitionUtil.ts';
 import { type RunPosition, RunPositionsUtil }                    from './RunPositionsUtil.ts';
@@ -17,12 +18,13 @@ interface ApprovalReader {
   earlierOnEachRoute: RunPosition[][];
 }
 
-const APPROVAL_STEP_PATHS = Object.freeze({
-  'approve-the-spec':                   'ticketPhase.specApproval',
-  'approve-the-plan-and-test-criteria': 'ticketPhase.planApproval',
-  'approve-the-ticket':                 'ticketPhase.ticketApproval',
-  'approve-the-code':                   'mergePhase.codeApproval',
-} as const);
+/** Each approval step with the path of its record in a stored definition. */
+const APPROVAL_STEP_PATHS: readonly (readonly [ApprovalStepKey, string])[] = Object.freeze([
+  ['approve-the-spec', 'ticketPhase.specApproval'],
+  ['approve-the-plan-and-test-criteria', 'ticketPhase.planApproval'],
+  ['approve-the-ticket', 'ticketPhase.ticketApproval'],
+  ['approve-the-code', 'mergePhase.codeApproval'],
+]);
 
 function entriesAreTheSame(first: Readonly<ApprovalEntry>, second: Readonly<ApprovalEntry>): boolean {
   if (first.kind === 'delivered-file' && second.kind === 'delivered-file') return first.fileName === second.fileName;
@@ -49,10 +51,10 @@ function listsProblemOf(lists: Readonly<ApprovalLists<ApprovalEntry>>, field: st
 
 /** Every approval step with the rows that run before it; a step a route does not run is judged on the other. */
 function stepReadersOf(definition: Readonly<PipelineDefinition>): ApprovalReader[] {
-  return RunPositionsUtil.APPROVAL_STEP_KEYS.map((stepKey): ApprovalReader => ({
+  return APPROVAL_STEP_PATHS.map(([stepKey, stepPath]): ApprovalReader => ({
     readerKey:          stepKey,
     readerName:         RunPositionsUtil.stepNameOf(definition, stepKey),
-    field:              `definition.${APPROVAL_STEP_PATHS[stepKey]}`,
+    field:              `definition.${stepPath}`,
     lists:              RunPositionsUtil.approvalStepOf(definition, stepKey),
     earlierOnEachRoute: RunPositionsUtil.positionsBeforeStepOnEachRoute(definition, stepKey),
   }));

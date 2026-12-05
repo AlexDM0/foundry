@@ -355,16 +355,16 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
       };
     }
     case 'save-approval-step': {
-      const sent = (key: string): boolean => valueAt(record, key) !== undefined;
+      const keyIsSent = (key: string): boolean => valueAt(record, key) !== undefined;
       const showMe = optionalOneOf(SHOW_ME_CHOICES, record, path, 'showMe');
       return {
         kind,
         stepKey: oneOf(APPROVAL_STEP_KEYS, record, path, 'stepKey'),
         name:    textAt(record, path, 'name'),
-        ...(sent('mustSignOff') ? { mustSignOff: approvalEntriesAt(record, path, 'mustSignOff', STEP_APPROVAL_ENTRY_KINDS) } : {}),
-        ...(sent('alsoSee') ? { alsoSee: approvalEntriesAt(record, path, 'alsoSee', STEP_APPROVAL_ENTRY_KINDS) } : {}),
+        ...(keyIsSent('mustSignOff') ? { mustSignOff: approvalEntriesAt(record, path, 'mustSignOff', STEP_APPROVAL_ENTRY_KINDS) } : {}),
+        ...(keyIsSent('alsoSee') ? { alsoSee: approvalEntriesAt(record, path, 'alsoSee', STEP_APPROVAL_ENTRY_KINDS) } : {}),
         ...(showMe === undefined ? {} : { showMe }),
-        ...(sent('askedAgainAfterMergeThresholdLines')
+        ...(keyIsSent('askedAgainAfterMergeThresholdLines')
           ? { askedAgainAfterMergeThresholdLines: wholeNumberAt(record, path, 'askedAgainAfterMergeThresholdLines') }
           : {}),
       };

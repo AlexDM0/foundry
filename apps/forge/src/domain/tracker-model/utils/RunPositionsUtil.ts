@@ -176,6 +176,10 @@ function positionsBeforeHookOnEachRoute(definition: Readonly<PipelineDefinition>
   return positionsBeforeOnEachRoute(definition, (position) => position.hookId === hookId);
 }
 
+function phaseOfHookPoint(hookPoint: HookPointName): PipelinePhaseName {
+  return PHASE_OF_HOOK_POINT[hookPoint];
+}
+
 function positionsBeforeStepOnEachRoute(definition: Readonly<PipelineDefinition>, stepKey: StepKey): RunPosition[][] {
   return positionsBeforeOnEachRoute(definition, (position) => position.stepKey === stepKey);
 }
@@ -189,13 +193,11 @@ function deliveredBefore(earlierOnEachRoute: readonly (readonly RunPosition[])[]
 }
 
 export const RunPositionsUtil = Object.freeze({
-  APPROVAL_STEP_KEYS,
-  PHASE_OF_HOOK_POINT,
   approvalStepOf,
   deliveredBefore,
+  phaseOfHookPoint,
   positionsBeforeHookOnEachRoute,
   positionsBeforeStepOnEachRoute,
   positionsOfRoute,
-  stepDeliversOf,
   stepNameOf,
 });

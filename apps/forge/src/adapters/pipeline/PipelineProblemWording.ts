@@ -108,7 +108,7 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'returns-what-its-phase-cannot-change':
       return `${problem.field}: ${problem.hookName} returns the work, but reads nothing its phase delivers or changes`;
     case 'moved-after-its-sign-off':
-      return `${problem.field}: ${problem.hookName} can't go after ${problem.approvalName}, which signs off ${JSON.stringify(problem.fileName)}`;
+      return `${problem.field}: ${problem.hookName} can't go after ${problem.approvalName}, which signs off ${entryWordsOf(problem.changedEntry)}`;
     case 'names-no-hook':
       return `${problem.field} names ${JSON.stringify(problem.hookId)}, which is not a hook; the hooks are ${problem.hookIds.length === 0 ? 'none' : problem.hookIds.join(', ')}`;
     case 'has-no-instructions':

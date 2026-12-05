@@ -167,7 +167,11 @@ describe('a move past a sign-off', () => {
     const delivers = (): DeliversEntry[] => [{ fileName: '*.md', expects: { kind: 'any-number', atMost: null } }];
     const after = definitionWith([['after-the-ticket', agentHookOf({ delivers: delivers() })]]);
     expect(HookRulesUtil.signOffProblemOf(after, onlyPlacedHookOf(after))).toEqual({
-      code: 'moved-after-its-sign-off', field: 'definition.hookPoints.after-the-ticket[0]', hookName: 'Architecture check', fileName: '*.md', approvalName: 'Approve the ticket'
+      code:         'moved-after-its-sign-off',
+      field:        'definition.hookPoints.after-the-ticket[0]',
+      hookName:     'Architecture check',
+      changedEntry: { kind: 'delivered-file', fileName: '*.md' },
+      approvalName: 'Approve the ticket',
     });
     const before = definitionWith([['after-the-spec-or-ticket-step', agentHookOf({ delivers: delivers() })]]);
     expect(HookRulesUtil.signOffProblemOf(before, onlyPlacedHookOf(before))).toBeNull();

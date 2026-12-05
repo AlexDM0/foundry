@@ -80,7 +80,8 @@ export type PipelineProblem =
     readonly code:         'moved-after-its-sign-off';
     readonly field:        string;
     readonly hookName:     string;
-    readonly fileName:     string;
+    /** What the hook changes of what is signed off: the Delivers entry that could name the file, or the code. */
+    readonly changedEntry: ApprovalEntry;
     readonly approvalName: string;
   }
   | { readonly code: 'names-no-hook'; readonly field: string; readonly hookId: string; readonly hookIds: readonly string[] }
