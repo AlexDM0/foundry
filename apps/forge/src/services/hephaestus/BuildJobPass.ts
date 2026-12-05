@@ -58,14 +58,14 @@ function lostLineOf(
     return JobGateRuns.gateRunStepReadsLost(context, job, TARGET_GATE_RUN, pipeline, targetCatchUp.stepIndex) ? 'gate' : null;
   }
   if (job.state === 'gating' && gate.verdict === 'running') {
-    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(job), pipeline, gate.stepIndex) ? 'gate' : null;
+    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(job, pipeline), pipeline, gate.stepIndex) ? 'gate' : null;
   }
   return null;
 }
 
-/** A bring-up gates in the phase its role works in; every other worktree job in its own. */
-function gateRunOfJob(job: Readonly<Job>): GateRunPlace {
-  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job) : JobGateRuns.ownGateRunOf(job);
+/** A bring-up gates in the phase its ticket ends in before Approve the code; every other worktree job in its own. */
+function gateRunOfJob(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateRunPlace {
+  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job, pipeline) : JobGateRuns.ownGateRunOf(job);
 }
 
 function gateProgressOfJob(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {

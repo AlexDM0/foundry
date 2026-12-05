@@ -195,14 +195,23 @@ function plantRedResumes(scene: BringUpScene, resume: number): void {
 }
 
 describeWhenGitIsRecorded('a bring-up', () => {
-  test('runs in the role of the ticket\'s last worker, one attempt on for each run again, and gates in that role\'s phase', () => {
+  test('runs in the role of the ticket\'s last worker, one attempt on for each run again', () => {
     const scene = bringUpScene('in-customs');
     expect(scene.job()).toMatchObject({
       kind: 'bring-up', role: 'reviewer', attempt: 1, target: TARGET
     });
-    expect(BringUps.gatePhaseOf(scene.job() as Job)).toBe('review');
     expect(BringUps.bringUpLaunchOf(scene.board, '001', TARGET).attempt).toBe(2);
-    expect(BringUps.gatePhaseOf({ ...scene.job(), role: 'builder' } as Job)).toBe('build');
+  });
+
+  test('gates in the review\'s phase where the pipeline runs a review, a builder\'s bring-up too, and in the build\'s where it runs none', () => {
+    const job = bringUpScene('in-customs').job() as Job;
+    const reviewing = appliedPipelineOf(REVIEW_PIPELINE);
+    const notReviewing = appliedPipelineOf({
+      version: REVIEW_PIPELINE.version, prepare: [], gates: REVIEW_PIPELINE.gates, phases: REVIEW_PIPELINE.phases
+    });
+    expect(BringUps.gatePhaseOf(job, reviewing)).toBe('review');
+    expect(BringUps.gatePhaseOf({ ...job, role: 'builder' }, reviewing)).toBe('review');
+    expect(BringUps.gatePhaseOf({ ...job, role: 'builder' }, notReviewing)).toBe('build');
   });
 
   test('merged clean, holding the main line on a clean worktree, is gated, then ends brought up to date at its head', async () => {

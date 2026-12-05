@@ -11,6 +11,7 @@ import type { Job, JobKind, JobRole }             from '../../domain/tracker-mod
 import type { LogRecord }                         from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { AppliedPipeline }                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                             from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { WorktreesFolder }                        from '../../shared/WorktreesFolder.ts';
 import { LIFECYCLE_LIMITS }                       from '../../shared/constants/LifecycleLimits.ts';
 import { CodeApprovalReadings }                   from '../lifecycle/CodeApprovalReadings.ts';
@@ -48,29 +49,32 @@ function isBringUp(job: Readonly<Pick<Job, 'kind'>>): boolean {
   return job.kind === BRING_UP_JOB_KIND;
 }
 
-/** A builder's bring-up runs the build's gates and a reviewer's the review's: a ticket that runs a review was last a reviewer's. */
-function gatePhaseOf(job: Readonly<Job>): GatePhase {
-  return JobGateRuns.gatePhaseOfJob(job);
+/**
+ * The review's gates where the pipeline runs a review, the build's where it runs none, whichever worker the bring-up resumes: a builder
+ * resumes for a review without the code too.
+ */
+function gatePhaseOf(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): GatePhase {
+  return job.role !== 'builder' || AppliedPipelineUtil.reviewOf(pipeline) !== null ? 'review' : 'build';
 }
 
 /**
  * One gate run per child instance, so a session resumed on a red gate gates its fix in folders of its own. Each follows the agent's merge
  * of the main line, so each prepares the worktree first.
  */
-function gateRunOf(job: Readonly<Job>): GateRunPlace {
+function gateRunOf(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): GateRunPlace {
   return {
-    phase: gatePhaseOf(job), childInstance: job.childInstance, folderPrefix: '', preparesFirst: true
+    phase: gatePhaseOf(job, pipeline), childInstance: job.childInstance, folderPrefix: '', preparesFirst: true
   };
 }
 
 function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
   const treeId = WorktreeJobs.treeOf(WorktreeJobs.worktreeOf(context.workspace, job));
-  return treeId === null ? { verdict: 'pending' } : JobGateRuns.gateRunProgressOf(context, job, treeId, gateRunOf(job), pipeline);
+  return treeId === null ? { verdict: 'pending' } : JobGateRuns.gateRunProgressOf(context, job, treeId, gateRunOf(job, pipeline), pipeline);
 }
 
 async function spawnNextGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   const progress = gateProgressOf(context, job, pipeline);
-  if (progress.verdict === 'running') await JobGateRuns.spawnGateRunStep(context, job, { place: gateRunOf(job), pipeline, stepIndex: progress.stepIndex });
+  if (progress.verdict === 'running') await JobGateRuns.spawnGateRunStep(context, job, { place: gateRunOf(job, pipeline), pipeline, stepIndex: progress.stepIndex });
 }
 
 /** The main line's tip User's ask named for the ticket's newest bring-up; `null` before any ask. */
@@ -215,7 +219,8 @@ function recordRedPastItsCount(hold: HoldContext, job: Readonly<Job>, gate: Extr
 function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { gate } = observation;
   if (gate.verdict !== 'judged' || !hold.pipelineStored) return;
-  const resumesAllowed = hold.change.board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), gate.manifest?.phase ?? gatePhaseOf(job));
+  const { board } = hold.change;
+  const resumesAllowed = board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), gate.manifest?.phase ?? gatePhaseOf(job, board.appliedPipeline()));
   if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job, resumesAllowed)) {
     recordRedPastItsCount(hold, job, gate);
     return;

@@ -3005,9 +3005,14 @@ here: the package, the question, the options, the reading built, and why.
   resume. At the Airlock a halt parks as any red past its count, `merge-gate-red`. Why: User sees why the ticket waits;
   the gate's output stays in the job folder's `gate.log` and the parked decision, as for any red. A halt needs no new
   attention kind, so no line goes to 8.D.
-- **A bring-up's phase (6.C).** Built: unchanged, the role it works in (`JobGateRuns.gatePhaseOfJob`), so a reviewer's
-  bring-up runs Review gates and reads their switch and count. Why: the bring-up launches as the reviewer wherever the
-  ticket runs a review, as the cut asks; folding the phase into the ticket's review stays `lines/5-G-unowned.md` item 6's.
+- **A bring-up's phase (6.C).** Options: the role it works in (`JobGateRuns.gatePhaseOfJob`); the applied pipeline's review
+  phase. Built: the review's gates where the applied pipeline runs a review, the build's where it runs none
+  (`BringUps.gatePhaseOf`), whichever worker it resumes, so a reviewer's bring-up and a builder's bring-up of a ticket
+  whose reviewer has no snapshot of the code both run Review gates and read their switch and count. Why: [163] (D25f)
+  and 5.G section 9 give the review's gates wherever the Review phase is on, and the next gate step the bring-up is told
+  names them; since [175] the builder is the last worker of such a ticket, so the role alone ran Build gates. A Review
+  phase switched while a builder's bring-up gates leaves its manifest of the other phase unreadable, an incident User
+  sees; folding the phase into `gatePhaseOfJob` stays `lines/5-G-unowned.md` item 6's.
 - **A reviewer without the code (6.C, `lines/6-G-to-6-C.md` item 1).** Built: `JobNextGateSteps.codeChangingRunOf`
   answers no run for it, so neither its first nor its resuming message names gates.
 - **Lines not taken (6.C).** `lines/6-P-to-6-C.md` item 1 (a turn of the Ticket step's agent through the DrivePass, with
