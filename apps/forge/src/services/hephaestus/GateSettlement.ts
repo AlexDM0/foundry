@@ -147,6 +147,5 @@ export const GateSettlement = Object.freeze({
   recordGateStepRuns,
   settleJudgedGate,
   judgedRunStampOf,
-  settleBuilt,
   settleGate,
 });

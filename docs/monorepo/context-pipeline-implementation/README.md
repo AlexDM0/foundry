@@ -363,8 +363,20 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
 
 - 5.A Approvals in the record: open; starts at the cut.
 - 5.D The edit session, pins and findings: open; starts at the cut.
-- 5.G The bring-up, and `merging-main` gone: open; starts at the cut, on
-  [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md).
+- 5.G The bring-up, and `merging-main` gone: built on `claude/forge-context-pipeline-eb2941-5-G`, on
+  [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md). A passing review and a gated build end their job and merge
+  nothing unasked; no job enters `merging-main` (kept in `JOB_STATES` until 9.A, a stored job in it refused), and
+  `MainMergeRounds.ts`, the main merge's stored files, the conflict re-review before User's review, its two prompts and
+  the flow's three nodes before User's code review are gone. The job kind `bring-up` (`BringUps.ts`, tested on planted
+  jobs) resumes the last worker's session with `BringUpToDateMessage.md`, checks its merge, gates it in its role's
+  phase and ends `brought-up-to-date`, `bring-up-abandoned` or `failed`; an abandoned branch goes back to the job's
+  start, never over uncommitted changes. The run `bring-up` in `NextGateStepUtil`; a resumed session's gates from where
+  it starts (`lines/4-E-unowned.md` item 5). The standing (`CodeApprovals.ts`), the git readings
+  (`CodeApprovalReadings.ts`), the log's four new kinds; the frozen route amended (`5.G`, [129]), green in twenty
+  runs. Lines: [`lines/5-G-to-5-B.md`](lines/5-G-to-5-B.md) (the queue whatever the green, the logging moves, the
+  rule file, `docs/cli.md`, the installed reference), [`lines/5-G-to-5-L.md`](lines/5-G-to-5-L.md),
+  [`lines/5-G-to-5-I.md`](lines/5-G-to-5-I.md), [`lines/5-G-unowned.md`](lines/5-G-unowned.md); readings in
+  [`run-readings.md`](run-readings.md), 5.G.
 - 5.H The commits of a ticket: the record, the refs, `meta.json` served: open; starts at the cut, on
   [`5H-commits-of-a-ticket.md`](5H-commits-of-a-ticket.md).
 - 5.E Contract and Gaia's server, approvals in the record: open; after 5.A.
