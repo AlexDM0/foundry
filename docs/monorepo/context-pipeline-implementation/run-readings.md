@@ -2903,3 +2903,54 @@ here: the package, the question, the options, the reading built, and why.
   with its time reads "Stopped" ("Stopped at 120 s, the benchmark's limit"); a `stopped` one, which forge leaves with no time, reads as
   no runs, and in setup the newest run of each kind counts, as served oldest first. Why: forge's `stopped` is a run a person or a restart
   ended, not the limit, and has no time to tell; forge's own benchmark is its newest ended run.
+
+## 6.K
+
+- **Where the board documents are served (6.K).** Options: in the board document's `pipelineRecord`; in the draft's and the version's
+  routes; routes of their own. Built: `GET /api/v1/pipeline/board-documents`, `.../{boardDocument}/versions` and `.../versions/{commit}`,
+  three registry entries at forge 7.5. Why: a board document is read from git at the main line's tip, which the board state, read on
+  every pass, must not ask; and an earlier version's text has to be asked for by its commit [136].
+- **How a path names a board document (6.K).** Options: its stored path; a kind and a key in two segments; one segment. Built: one
+  segment, `constitution`, a copyable step's key (`builder`) or a hook's id (`hook-3`), none of which can meet another; any other segment,
+  a copy's file name or `copied-from` among them, is 404 before git is asked. Why: the registry's templates take one segment each, and a
+  client knows a step by its key, not by the default's file name.
+- **One document for the applied version and the draft (6.K).** Built: each document's state on the main line and in the draft, once,
+  and the Board artifacts of each definition beside them (`applied`, `draft`, `null` where none is readable). Why: view mode reads the
+  applied side, edit mode the draft's, and the editor of a copy needs both texts; one read serves the panel, the dialogs and the
+  editors, with no rule of forge's copied into Gaia.
+- **Which agents the Board artifacts list (6.K).** Built: every agent step and agent hook of the definition in run order, each with
+  `inUse` (false for the route not taken, a phase switched off or a dormant hook point), the other route's steps last; the
+  constitution's users are the steps and hooks in use whose Context or Reads hold it, a script hook's Reads among them. Why: the panel
+  lists what the pipeline uses [118], and a dialog of a dormant step still shows its "Instructions' source" and its delivered names.
+- **The comparison (6.K).** Options: serve a diff; serve both texts. Built: both, forge's default and the origin with their versions,
+  and `defaultChangedSinceCopied`. Why: Gaia's editor already draws the changes between two texts (5.K's change marks), and ED6 is that
+  comparison; a served diff would be a second rule of it.
+- **Who applied a commit no version made (6.K).** Built: `{ by: 'commit', commit }` with no author and no time, for the newest commit
+  of the file and for each version of the list. Why: the author and time need a git call the git recording lacks (`lines/6-D-to-6-C.md`);
+  a version's applier carries `appliedAt`, which the versions menu shows.
+- **A version's version (6.K).** Built: each commit of a document carries the content hash of its text there, `null` at the commit that
+  removed the file; the text of a removal commit or of a commit of no version is 404. Why: the versions menu shows a version by its
+  content hash's first four digits, as the editor bar does (6A section 3).
+- **Unreadable git (6.K).** Built: the whole document answers `main-line-unreadable` with the path of the first document git could not
+  answer for, never a document read as absent. Why: as 2.C reads the constitution and 6A reading 11 reads instructions.
+- **An Update that waits (6.K).** Built: `pipeline-update`'s result is the draft, with its `updateRequest`, where the draft's board
+  documents differ from the main line; otherwise the version as before. Why: `lines/6-D-to-6-K.md` item 2; Gaia's update of such a draft
+  failed its answer though the board was written.
+- **The left dialogs at the API (6.K).** Built: `pipeline-dialog-leave` and `pipeline-dialog-drop` are board commands of the contract,
+  read field by field; "Add a hook" left the first time names no reserved id, a dropped one must; the unsaved values must name a draft
+  edit's `kind`. Why: before, the route passed these bodies through unread, and a leave whose values named no kind was stored and made the
+  draft file unreadable (found taking the recording).
+- **Gaia's names (6.K).** Built: Gaia's model and page call the board documents "board artifacts" (`BoardArtifactReference`,
+  `artifactChanges`, `gaiaBoardArtifacts`), the panel's name [171]; the edit keeps the contract's `document` key. Why: Gaia's "board
+  document" is already the board's whole state.
+- **A bare 404 at Gaia (6.K).** Built: the forge's `{ refusal: 'not-found' }` of a board document or commit it holds none of reads as
+  Gaia's `not-found`. Why: forge words no refusal for it (a new refusal reason is `BoardRefusal.ts`, 6.C's file), and the page needs only
+  to know there is none.
+- **Files taken outside the cut's rows (6.K).** `HephaestusServer.ts` with its spec, and Gaia's `ForgeClient.ts`,
+  `PipelineRecordIngestion.ts`, `PageServer.ts`, `routes/PipelineRecordRoutes.ts` with its spec, `BoardRelayLogEntry.ts`,
+  `GaiaSystemVersions.ts`, `GaiaCompatibilityRegistry.ts`, the page's fixtures and specs that the new required keys broke, as 1.F and
+  6.L did (`lines/6-K-unowned.md`). Why: a route is not served, relayed or recorded without them, and every commit is green.
+- **Recordings (6.K).** Retaken from this repository's forge at 7.5: every forge recording of Gaia, `hephaestus-fetch-versions` with the
+  unversioned forge of a scratch clone of `202fd249b^`, and the new `hephaestus-fetch-board-documents`. The forge route recording
+  `cli__hephaestus__routes` is not retaken: it records commands and pictures, whose answers did not change.
+
