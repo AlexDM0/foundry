@@ -3503,3 +3503,39 @@ here: the package, the question, the options, the reading built, and why.
   owner as a line; take the folder. Built: 8.F takes `hooks/HookEditing.tsx` and `hooks/HookInstructions.dom.tsx`. Why: no package of
   stage 8 names `hooks/` (6.F's in stage 6), the cut gives 8.F that "Write" and edit mode's dialogs, and the dialog's leaving and
   reopening live there; no other branch of the stage changes the folder.
+
+## 8.G
+
+- **Billing's choice saved as made (8.G).** Options: save the choice only on Continue, as before; save each choice as it is made. Built:
+  a way to bill is saved when chosen and a cap when its field is left; Continue saves the shown choice first while the record holds none.
+  Why: SU1c's "Not set" and SU1d's invalid cap read forge's hold on the stored billing, and [94] keeps the hold forge's; the preselected
+  default is no choice of User's, so it is stored by Continue, not by opening the step.
+- **An invalid cap (8.G).** Options: judge the cap in Gaia; show forge's hold. Built: a cap that is no number is invalid at once and not
+  sent; a number is sent and shows invalid while forge holds Continue on it (`cap-invalid`). Why: no rule of forge is copied into Gaia, and
+  a text that is no number cannot be sent.
+- **Research's layers (8.G).** Options: draw six layers with "Layout" always empty; draw the topics forge records. Built: the five topics
+  forge records, "Layout" left for the round that gives apps and packages a step [139]. Why: forge records no layout finding, and an
+  always empty layer would read as research that found nothing.
+- **"Rechecking" after a correction (8.G).** Options: a mark forge records; the page's own mark until the finding changes. Built: the
+  page marks a finding once a correction about it is sent, until forge records the finding with other content; forge's `needsRecheck`
+  shows the same. Why: forge records no correction per finding, and the finding's own change is what "records the corrected finding" is.
+  The mark lasts as long as the page.
+- **The setup's constitution in the documents editor (8.G).** Options: keep a setup editor of its own; the board's editor handed in by
+  the shell. Built: `SetupConstitutionEditor` in `views/documents/`, handed to the step through the shell by 8.I. Why: one editor for
+  every markdown document [88]; a view imports no other view.
+- **"Ask first" | "Auto-apply" in the setup (8.G).** Options: draw the switch with no effect; leave it out. Built: left out of the setup's
+  Constitution. Why: forge refuses the agent beside a document while a setup is open, and the setup's agent writes its draft directly;
+  listed as a deviation for 8.I.
+- **Comments on a board document (8.G).** Options: a comment store in forge; a comment carried as a message. Built: a selection in the
+  document becomes the composer's chip "About line <n>", and the message is sent as `Comment on line <n>: "<quote>"` with the text after a
+  blank line; the panel reads its comments back from the transcript, numbered in order, each waiting until the agent answers, answering
+  while the agent's newest turn works on the newest one, and applied once the turn after it ended. Why: forge serves no comments on a board
+  document, and the transcript is what survives a reload. A selection is taken in Preview and Split's preview, where the text carries its
+  source line. The setup's constitution reads its comments, with their chips and states, from the setup agent's transcript in the same
+  format, in Preview and at the line's number in Code.
+- **An applied edit under "Auto-apply" (8.G).** Options: a record of the agent's writes from forge; the page's own comparison. Built: a
+  change of the document's text read again that is not User's own save shows as "Applied edit", from the text before to the text after.
+  Why: forge saves the write at once and serves no record of it; the comparison lasts as long as the page.
+- **The head of the agent beside a document (8.G).** Options: the setup panel's head words; a state word at every moment. Built: "Not started" with no agent or one beside another document, "Failed" for a
+  refused launch, "Stopped" once its job left the board, "Proposal ready" while it holds a proposed edit, "Working" while its turn runs,
+  and no state word between turns. Why: forge serves that agent no questions, and a state word between turns would claim work.

@@ -1,14 +1,12 @@
 /**
- * The billing step, the setup's second: the ways the record's agent bills beside the pipeline agent's panel. Continue saves a changed choice before
- * it launches the pipeline agent, since forge continues only once a billing is chosen.
+ * The billing step, the setup's first: its question and answer beside the pipeline agent's panel, over Continue, which launches the pipeline
+ * agent. The setup's frame takes the step's place once it routes the five steps.
  */
-import { useState }                                                  from 'react';
-import type { BoardPipelineSetupDocument, BoardSetupRecordDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import {
   ActionBar,
   Button,
   Row,
-  Tag,
   Text,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
@@ -20,18 +18,11 @@ import { useBoardHrefOf, useBoardNavigation }                           from '..
 import { PipelinePage }                                                 from '../PipelinePage.tsx';
 import { PipelinePanel, PipelinePanelBody }                             from '../PipelinePanel.tsx';
 import { PipelineViewModel, SETUP_STEP_LABELS, type PipelineViewFacts } from '../PipelineViewModel.ts';
-import { AgentChoiceModel }                                             from '../agent/AgentChoiceModel.ts';
-import { BillingCards }                                                 from '../agent/BillingCards.tsx';
 import { AgentMeter }                                                   from '../agent-panel/AgentMeter.tsx';
 import { AgentSessionModel }                                            from '../agent-panel/AgentSessionModel.ts';
 import { PIPELINE_AGENT_FLINT_LABEL }                                   from '../agent-panel/AgentStrip.tsx';
-import {
-  BillingStepModel,
-  HOW_IT_WORKS_LINES,
-  type BillingCard,
-  type BillingChoice
-} from './BillingStepModel.ts';
-import { SetupStepHead, SetupTitleRow } from './SetupIntro.tsx';
+import { BillingAnswer, useBillingChoice, type BillingChoiceState }     from './BillingAnswer.tsx';
+import { BILLING_QUESTION, BillingStepModel, HOW_IT_WORKS_LINES }       from './BillingStepModel.ts';
 
 export interface BillingStepProps {
   readonly facts: PipelineViewFacts;
@@ -77,19 +68,19 @@ function MeetFlint() {
 }
 
 interface ContinueOrBackProps {
-  readonly record: BoardSetupRecordDocument;
-  readonly cards:  readonly BillingCard[];
-  readonly choice: BillingChoice;
+  readonly setup:   BoardPipelineSetupDocument;
+  readonly billing: BillingChoiceState;
 }
 
-/** Continue while the record stands at billing, saving a changed choice first; else the way back to where the setup stands. */
-function ContinueOrBack({ record, cards, choice }: ContinueOrBackProps) {
+/** Continue while the record stands at billing, saving the shown choice first while the record holds none; else the way back to where it stands. */
+function ContinueOrBack({ setup, billing }: ContinueOrBackProps) {
   const hrefOf = useBoardHrefOf();
   const navigateTo = useBoardNavigation();
+  const { record } = setup;
   if (record.currentStep !== 'billing') {
     return <Button label={PipelineViewModel.backToCurrentStepLabelOf(record)} emphasis="primary" href={hrefOf(PipelineViewModel.setupStepRouteOf(record.currentStep))} />;
   }
-  const continueCommands = BillingStepModel.continueCommandsOf(record, choice, cards);
+  const continueCommands = BillingStepModel.continueIsHeld(setup) ? null : BillingStepModel.continueCommandsOf(record, billing.choice, billing.cards);
   return (
     <CommandButton
       label={`Continue to ${SETUP_STEP_LABELS.research.toLowerCase()}`}
@@ -103,25 +94,12 @@ function ContinueOrBack({ record, cards, choice }: ContinueOrBackProps) {
 
 export function BillingStep({ facts, setup }: BillingStepProps) {
   const { record } = setup;
-  const cards = BillingStepModel.billingCardsOf(facts, record);
-  const [choice, setChoice] = useState<BillingChoice>(() => BillingStepModel.billingChoiceOf(record.billing, cards));
-  const displayName = AgentChoiceModel.displayNameOf(facts.agent, AgentChoiceModel.chosenVendorOf(facts.agent, record.agent));
-  const footerLines = BillingStepModel.footerLinesOf(choice, cards, displayName);
-  const recordIsAtBilling = record.currentStep === 'billing';
+  const billing = useBillingChoice(facts, setup);
   const main = (
-    <>
-      <SetupTitleRow facts={facts} />
-      <section className="board-pipeline-setup-card" aria-label={`${PipelineViewModel.stepPositionTextOf('billing')}: Billing`}>
-        <SetupStepHead
-          step="billing"
-          lead="Who pays for the agents. The pipeline agent is billed this way too."
-          end={recordIsAtBilling
-            ? <Text typeRole="tab" muted>You can change it later</Text>
-            : <CommandButton label="Save billing" command={BillingStepModel.billingChangeCommandOf(record, choice, cards)} />}
-        />
-        <BillingCards cards={cards} choice={choice} onChoose={setChoice} />
-      </section>
-    </>
+    <View gap="sixteen">
+      <Text typeRole="page" element="h2">{BILLING_QUESTION}</Text>
+      <BillingAnswer facts={facts} setup={setup} billing={billing} />
+    </View>
   );
   const panel = (
     <PipelinePanel
@@ -138,19 +116,8 @@ export function BillingStep({ facts, setup }: BillingStepProps) {
   const footer = (
     <ActionBar
       label="Billing actions"
-      start={(
-        <>
-          <Tag text="Billing" tone="neutral" />
-          <Text bold>{footerLines.summary}</Text>
-          <Text muted>{footerLines.detail}</Text>
-        </>
-      )}
-      end={(
-        <>
-          {recordIsAtBilling ? <Text muted>Starts the pipeline agent on a snapshot of main</Text> : null}
-          <ContinueOrBack record={record} cards={cards} choice={choice} />
-        </>
-      )}
+      start={<Text muted>Draft saved</Text>}
+      end={<ContinueOrBack setup={setup} billing={billing} />}
     />
   );
   return <PipelinePage main={main} panel={panel} footer={footer} />;
