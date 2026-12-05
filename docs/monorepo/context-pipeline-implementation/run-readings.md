@@ -3221,7 +3221,7 @@ here: the package, the question, the options, the reading built, and why.
   made one. Why: decision [33] shows what a version was made from, which is everything the run read; the ticket's version leads it.
 - **Who made each commit (6.O).** Built: the approval of the code reads the code change route beside the board and names each commit's
   maker: a step by the ticket's own pipeline, the flow's fixed rows by their names, a hook by its name, a bring-up and an agent's change at
-  the merge by its job's role ("Reviewer", "Builder"), the Airlock's merge and landing as Airlock merge, a person's commit "You", and git's
+  the merge by its job's role ("Reviewer", "Builder"), read from the board's running and ended jobs, since both have ended by the review, the Airlock's merge and landing as Airlock merge, a person's commit "You", and git's
   author for a commit no run made or while the change is not read yet. Why: the board's commits carry git's author only.
 - **"Open the diff" (6.O).** Options: a view of its own at a route; a fold under the code's row. Built: the fold, "Open the diff" and
   "Close the diff" at the row's end, each file of git's diff as text with each line's sign, a hunk's head muted; a branch that is gone or
