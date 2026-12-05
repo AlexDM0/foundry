@@ -1253,6 +1253,7 @@ const PIPELINE_FLOW_SHAPE = {
 
 const PROFILE_RUN_SHAPE = {
   profileRunId:        'text',
+  gateId:              'text',
   gateName:            'text',
   phase:               vocabularyRule('gatePhase'),
   state:               vocabularyRule('profileRunState'),

@@ -8,7 +8,7 @@ forge never knows about it: each requirement below speaks of a client or a host,
 
 Forge 6.0 meets V1 to V5, V9, V11 to V15, V18 and V19: it answers `/api/versions` with current 6.0 and minimum 6.0, serves identity 1, summary
 3, monitor 6 and control 3 at their `/api/v<n>/` paths beside the unversioned ones, carries the system version in the monitor stream, and
-takes its documents from `forge-contracts`, every registry entry `shipped`. Forge 6.1, which answers current 6.1 and minimum 6.0, also meets V20, forge 6.2 V21, forge 6.3 V22, forge 6.4 V23, forge 7.0, which answers current 7.0 and minimum 7.0, V24 in place of V12's documents endpoint, forge 7.1, which answers current 7.1 and minimum 7.0, V25, forge 7.2, which answers current 7.2 and minimum 7.0, V26, and forge 7.3, which answers current 7.3 and minimum 7.0, V27. Gaia supports forge 7.3: 4.1 adds each forge's agent and meets
+takes its documents from `forge-contracts`, every registry entry `shipped`. Forge 6.1, which answers current 6.1 and minimum 6.0, also meets V20, forge 6.2 V21, forge 6.3 V22, forge 6.4 V23, forge 7.0, which answers current 7.0 and minimum 7.0, V24 in place of V12's documents endpoint, forge 7.1, which answers current 7.1 and minimum 7.0, V25, forge 7.2, which answers current 7.2 and minimum 7.0, V26, forge 7.3, which answers current 7.3 and minimum 7.0, V27, and forge 7.4, which answers current 7.4 and minimum 7.0, V28. Gaia supports forge 7.4: 4.1 adds each forge's agent and meets
 V11, 4.2 adds a ticket's documents and the pipeline's defaults and meets V12 and V13, 4.3 puts the agent before the billing and meets V14,
 4.4 adds the document agents' questions and where each draft stands and meets V15, 4.5 adds the header warning and the
 incident kind `system-file-unreadable`, which Gaia shows as it shows any warning and incident, 5.0 replaces groups and release
@@ -21,7 +21,8 @@ session, relays the session's commands by a file's name, and meets V24, and 4.14
 answered questions, names the wait in what waits on User and relays the sign-off, and meets V25, and 4.15 reads a ticket at Approve the
 code and the moves made by hand, names the two new waits and relays the approval of the code, the accept of a red and the move by hand,
 and meets V26, and 4.16 reads the agent steps' and gate steps' fields, relays their edits and reads the place of a refusal raised inside
-an edit or by Update, and meets V27.
+an edit or by Update, and meets V27, and 4.17 reads the gates' statistics, when the prepare steps run and a profile run's gate id, and
+meets V28.
 Since 2.0 forge serves no page of its own, so the
 requirements that let a host frame that page, V6 and V8, went with it, and V5 keeps only its half about the monitor stream. The numbers
 V6 to V8 are not used again.
@@ -391,9 +392,23 @@ an edit raises at another row and one Update raises at a stored entry.
 recording `hephaestus-fetch-pipeline-draft` holds the steps' fields saved, a step refused at its field, a refusal raised inside an edit
 placed at its hook and Update refused at a Context entry, taken from forge 7.3.
 
+### V28. Serve the gates' statistics, when the prepare steps run and a profile run's gate by its id (Must, met in 7.4)
+
+**Requirement.** The board's pipeline record carries, for each gate of the applied version in its order, its typical time and how often
+it was red over its newest runs, at most a count the forge names (30), or before any run the time of its benchmark, or neither; and the
+fact that each prepare step runs once per worktree and again after each merge of the main line into it. Each profile run names its gate
+by the gate's id beside the name it ran under.
+
+**Reason.** Gaia's Gates panel shows each gate's typical time and red count over the last 30 runs, the benchmark's time before any run,
+and "No runs yet" for a gate with neither; its Prepare section says when the prepare steps run; a renamed gate keeps its profile.
+
+**Acceptance.** Met: forge 7.4 serves them, typed in `forge-contracts/PipelineRecordDocuments` and `BoardPipelineDocuments`; Gaia 4.17
+reads them, and the recording `hephaestus-fetch-board` holds a profiled gate's benchmark in the statistics and a profile run by its gate's
+id, taken from forge 7.4.
+
 ## 3. What Gaia does with a forge that misses a requirement
 
-Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 7.3) and keeps nothing for an older forge: forge 1 to 6,
+Gaia supports exactly one forge system version (`SUPPORTED_FORGE_VERSION`, forge 7.4) and keeps nothing for an older forge: forge 1 to 6,
 and a forge that serves no V1 to V3, as every forge from before system versions, read as older, and Gaia offers Update forge.
 
 | Missing | Gaia shows |
@@ -406,22 +421,23 @@ and a forge that serves no V1 to V3, as every forge from before system versions,
 | V9 | Nothing at runtime. |
 | V10 | Nothing different: Gaia reads the board document anew on each `board` event. |
 | V11 | Only the vendors forge lists: no card stands for one it does not name. |
-| V12 | Nothing: forge 7.3 serves a ticket's documents through V24. |
+| V12 | Nothing: forge 7.4 serves a ticket's documents through V24. |
 | V13 | A forge before 4.2 is older than Gaia can talk to, and Gaia offers Update forge. |
 | V14 | A forge before 4.3 is older than Gaia can talk to, and Gaia offers Update forge. |
 | V15 | A forge before 4.4 is older than Gaia can talk to, and Gaia offers Update forge. |
 | V16 | A forge with no pipeline reads "Not set up yet" in the rail, known by its open `checks-not-set` decision; only the forge shown in place says its step. |
 | V17 | A program chosen for every forge runs twice before the answer comes; Gaia's wait panel says what forge checks meanwhile. |
 | V18 | A forge before 5.0 is older than Gaia can talk to, and Gaia offers Update forge. |
-| V19 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V20 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V21 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V22 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V23 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V24 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V25 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V26 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
-| V27 | Nothing: forge 7.3, the one version Gaia supports, serves it. |
+| V19 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V20 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V21 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V22 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V23 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V24 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V25 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V26 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V27 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
+| V28 | Nothing: forge 7.4, the one version Gaia supports, serves it. |
 
 ## 4. Order for forge
 

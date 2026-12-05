@@ -477,6 +477,7 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
     flow:        pipelineFlowOut(pipeline.flow),
     profileRuns: pipeline.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,
+      gateId:              run.gateId,
       gateName:            run.gateName,
       phase:               run.phase,
       state:               run.state,

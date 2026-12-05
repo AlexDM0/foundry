@@ -8,7 +8,7 @@ import type {
   BoardPipelineTool,
   BoardToolRequest
 } from './BoardAgent.ts';
-import type { BoardPipelineRecord }                      from './BoardPipelineRecord.ts';
+import type { BoardGateId, BoardPipelineRecord }         from './BoardPipelineRecord.ts';
 import type { BoardRefusal }                             from './BoardRefusal.ts';
 import type { BoardQuestionAnswer, BoardQuestionOption } from './BoardTicket.ts';
 import type {
@@ -397,8 +397,12 @@ export interface BoardPipelineFlow {
   readonly toolbarStage:      BoardFlowStage;
 }
 
+/** The newest profile run of one gate in one phase, kept by the gate's id. */
 export interface BoardGateProfileRun {
   readonly profileRunId:        string;
+  /** The applied pipeline's or the draft's gate the run profiled, which a rename keeps. */
+  readonly gateId:              BoardGateId;
+  /** The name the run executed the gate under. */
   readonly gateName:            string;
   readonly phase:               BoardGatePhase;
   readonly state:               BoardProfileRunState;

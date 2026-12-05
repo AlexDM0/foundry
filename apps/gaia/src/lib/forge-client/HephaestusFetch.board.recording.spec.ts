@@ -361,6 +361,10 @@ async function keepTheBoardOnceItShows(situation: BoardSituation, wanted: string
   return board;
 }
 
+function gateStatisticsSourcesOf(board: Record<string, unknown>): unknown[] {
+  return listOf(recordOf(recordOf(board['pipelineRecord'])['gateStatistics'])['gates']).map((gate) => gate['source']);
+}
+
 function agentOf(board: Record<string, unknown>): Record<string, unknown> {
   return recordOf(board['agent']);
 }
@@ -471,6 +475,7 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     });
     expect(started).toMatchObject({ status: SUCCESS_STATUS });
     const board = await boardOnceItShows('a profile run', (shown) => listOf(shown['profileRuns']).length > 0);
+    expect(listOf(board['profileRuns'])[0]?.['gateId']).toMatch(/^gate-\d+$/);
     const profileRunId = String(listOf(board['profileRuns'])[0]?.['profileRunId'] ?? listOf(board['profileRuns'])[0]?.['id']);
     const profileStreamRequest = streamRequestOf(forgeEndpointPathOf('profileStream', SUPPORTED_FORGE_VERSION, { profileRunId }));
     const profileStream = await openedStream(profileStreamRequest);
@@ -478,8 +483,9 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     keep('gate-profile-run', streamCallShapeOf(profileStreamRequest), { verdict: 'streaming', chunks, ending: 'stays-open' });
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline and an update whose open '
-    + 'question Apply refuses, and 401 to another token', async () => {
+  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline whose gate shows its benchmark, '
+    + 'and an update whose open question Apply refuses, and 401 to another token', async () => {
+    await boardOnceItShows('the profiled gate\'s benchmark in the gates\' statistics', (shown) => gateStatisticsSourcesOf(shown).includes('benchmark'));
     await leaveTheUpdateWithAnOpenQuestion();
     const boardRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION));
     const answer = await realHephaestusFetch().request(boardRequest);

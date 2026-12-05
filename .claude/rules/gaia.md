@@ -213,12 +213,13 @@ Verify fails on a stale stamp and on a forge recording stamped `authored`, and l
 the OS as not finished. One recording is stamped `authored`, and verify lists it as a warning: a dialog only a person
 can answer. `bun run record path-chooser` asks the person at a Mac's screen to choose a folder and cancel a file, and
 until someone has, its recording stays authored beside its spec. Every forge recording is recorded. From this
-repository's forge, at `SUPPORTED_FORGE_VERSION` (7.3): `hephaestus-fetch-supported-forge`, the forge in each situation;
+repository's forge, at `SUPPORTED_FORGE_VERSION` (7.4): `hephaestus-fetch-supported-forge`, the forge in each situation;
 `hephaestus-fetch-ticket-documents`, a ticket's spec and plan in the spec-then-plan route read from its artifacts,
 opened by the edit session's save of its spec, with the session's comment, Compact and Clear and a comment on a file
 that is no markdown refused;
 `hephaestus-fetch-presence`, a forge's presence while it serves and after User started it again after a kill, with the
-crash log it wrote; `hephaestus-fetch-board`, the board document and a command's call shapes, a hook's run again and
+crash log it wrote; `hephaestus-fetch-board`, the board document with a profiled gate's benchmark in the gates'
+statistics and a command's call shapes, a hook's run again and
 move past refused, a sign-off refused, a red's accept and a move by hand refused, and an approval of the code and a
 bring-up refused among them, at `GET /api/v6/board`;
 `hephaestus-fetch-versions`, older, ahead and newer through forge's test setting `FORGE_VERSIONS_ANSWER`, and from a

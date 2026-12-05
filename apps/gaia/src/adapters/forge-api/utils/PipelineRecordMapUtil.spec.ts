@@ -1,10 +1,11 @@
 /**
- * The pipeline record's mapper against its own contract: the board's part in each verdict with the rules of a new hook, a draft's standing,
- * a definition's steps' fields, approvals' lists and hooks of each kind, a refusal's place for every row kind, each command's result,
- * and every draft edit mapped out with a `null` stored value left as an absent key.
+ * The pipeline record's mapper against its own contract: the board's part in each verdict with the hook rules, the gates' statistics and
+ * when prepare steps run, a draft's standing, a definition's steps, approvals and hooks, a refusal's place for every row kind, each
+ * command's result, and every draft edit mapped out with a `null` stored value left as an absent key.
  */
 import { describe, expect, test }   from 'bun:test';
 import type {
+  GatesStatisticsDocument,
   HookPointOffersDocument,
   HookRulesDocument,
   PipelineDraftDocument,
@@ -73,6 +74,26 @@ const HOOK_RULES: HookRulesDocument = {
   },
 };
 
+const GATE_STATISTICS: GatesStatisticsDocument = {
+  runsCountedAtMost: 30,
+  gates:             [
+    {
+      gateId: 'gate-1', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+    },
+    {
+      gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+    },
+    {
+      gateId: 'gate-3', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+    },
+  ],
+};
+
+const PREPARE_STEPS_RUN = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+/** The board's part beside the record's own verdicts. */
+const BESIDE_THE_VERDICTS = { hookRules: HOOK_RULES, gateStatistics: GATE_STATISTICS, prepareStepsRun: PREPARE_STEPS_RUN } as const;
+
 const DRAFT_SUMMARY = {
   purpose: 'edit', baseVersionNumber: 2, revision: 5, changeCount: 3, differs: true
 } as const;
@@ -91,23 +112,31 @@ async function recordedDraft(): Promise<PipelineDraftDocument> {
 
 describe('boardRecordOf', () => {
   test('keeps an absent version and draft absent, an older one older and a malformed one with its reason', () => {
-    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: HOOK_RULES }))
-      .toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: HOOK_RULES });
-    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, hookRules: HOOK_RULES }))
-      .toEqual({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, hookRules: HOOK_RULES });
+    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS }))
+      .toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS });
+    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, ...BESIDE_THE_VERDICTS }))
+      .toEqual({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, ...BESIDE_THE_VERDICTS });
   });
 
   test('carries the rules of a new hook key for key: its fields, the count it returns the work at and each hook point\'s offers', () => {
-    const { hookRules } = PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: HOOK_RULES });
+    const absentRecord = { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS } as const;
+    const { hookRules } = PipelineRecordMapUtil.boardRecordOf(absentRecord);
 
     expect(hookRules).toEqual(HOOK_RULES);
     expect(hookRules.offersAtHookPoint['after-the-merge']).not.toBe(HOOK_RULES.offersAtHookPoint['after-the-merge']);
   });
 
+  test('carries each gate\'s statistics with no run, a benchmark only and 30 runs, and when the prepare steps run', () => {
+    const record = PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS });
+
+    expect([record.gateStatistics, record.prepareStepsRun]).toEqual([GATE_STATISTICS, PREPARE_STEPS_RUN]);
+    expect(record.gateStatistics.gates).not.toBe(GATE_STATISTICS.gates);
+  });
+
   test('carries a readable draft\'s standing and the applied version with its number and definition', async () => {
     const version = await recordedVersion();
     const appliedVersion = { readingVerdict: 'readable', version } as const;
-    const record = PipelineRecordMapUtil.boardRecordOf({ appliedVersion, draft: { readingVerdict: 'readable', draft: DRAFT_SUMMARY }, hookRules: HOOK_RULES });
+    const record = PipelineRecordMapUtil.boardRecordOf({ appliedVersion, draft: { readingVerdict: 'readable', draft: DRAFT_SUMMARY }, ...BESIDE_THE_VERDICTS });
     expect(record.draft).toEqual({ readingVerdict: 'readable', draft: DRAFT_SUMMARY });
     if (record.appliedVersion.readingVerdict !== 'readable') throw new Error('The applied version does not read.');
     expect(record.appliedVersion.version.versionNumber).toBe(version.versionNumber);
