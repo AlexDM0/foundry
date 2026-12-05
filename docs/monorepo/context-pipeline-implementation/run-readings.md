@@ -3234,3 +3234,52 @@ here: the package, the question, the options, the reading built, and why.
   6.O's folder; `page/board/testing/TicketPipelineFixture.ts` (6.N's, new in stage 6, for this page's fixtures) gained
   `exampleTicketPipelineAt`. `page/board/utils/HookPointNameUtil.ts` is unchanged: its `hookOf` reads a definition's lists, and the
   ticket's own lists are read in 6.O's folder.
+
+## The cut of stage 8
+
+- **The agent's proposals on the one draft (8.A).** Options: keep `pipeline propose`'s field edits and map them into the
+  draft; take the draft's closed edit kinds. Built: the draft's kinds, each a change by `pipeline-agent`. Why: one
+  draft, one set of edits [92], [164]; a second vocabulary would need its own refusals at the row.
+- **`update` goes with `advise` (8.A).** Options: keep an update record with its own draft; refuse it as retired. Built:
+  refused as retired (`setup-mode-retired`). Why: the draft left the setup record, edit mode replaced the update record
+  (1.J), and a second draft would break [92].
+- **The retired kinds answered, not removed (8.A, 8.D).** Options: remove them from forge and the contract now; refuse
+  them until 9.A and 9.C. Built: refuse. Why: "Add beside, remove last"; a removed kind is the contract's major bump.
+- **The step left is a move (8.A).** Options: Gaia remembers the step it shows; forge records it. Built: forge records
+  the step shown and when (`move: 'open'`). Why: [117] asks for the step left on coming back, the setup survives
+  closing Gaia on any client, and the resume line's date needs `leftAt`.
+- **Continue's hold served, worded by Gaia (8.A, 8.D, 8.E).** Options: Gaia derives the hold from the questions and
+  `readyToContinue`; forge serves it. Built: forge serves the hold and its count; Gaia words it. Why: [94] is forge's
+  rule, and no rule of forge is copied into Gaia.
+- **The agent behind Billing (8.A).** Options: keep the agent required at the start; find it. Built: optional at the
+  start, found on the machine when absent, a missing program a hold of Billing. Why: SU1 shows the agent as "Found"
+  with "Change", and SU1b is a state of Billing, not a refusal of the start.
+- **A stored `constitution-sources.json` (8.A, 8.C).** Options: refuse a board that holds one; leave it unread; remove
+  it at Apply. Built: unread, removed by the next Apply in its hold. Why: it holds no setting anyone reads, and Apply
+  already removes `pipeline.json` the same way.
+- **Apply's refusals (8.C).** Options: keep `constitution-moved` for any move of the main line; refuse only a file Apply
+  would write that the main line now holds. Built: the second, with the draft's own checks and `pipeline-moved`. Why:
+  SU6d applies on a main line that moved by itself, and SU6c's refusal names a file already on the main line.
+- **The settings Apply writes (8.C).** Options: Apply writes the board settings whole; it writes the setup's billing and
+  agent beside the settings already written. Built: beside. Why: since 8.A a setting may be written before a version,
+  and Apply must not undo it.
+- **The defaults cut off the pipeline agent's text (8.H, 8.B).** Options: one package after 8.A; two. Built: two. Why:
+  the defaults need nothing of 8.A, and User asked for as much in parallel as the files allow.
+- **The contract's step value (8.D).** Options: rename `design` to `pipeline` in place; add `pipeline` beside. Built:
+  beside, the old values kept until 9.C. Why: a rename is a major bump; forge stops sending the old values.
+- **Gaia painted by one package after three (8.E, 8.F, 8.G, 8.I).** Options: the handoff's two packages, one after the
+  other on the shared files; three side by side with a fourth that wires and paints. Built: the second; each package's
+  "painted in both themes" is met at S8-I. Why: `cut-stage-8.md` section 2.
+- **The old setup step files removed in the stage (8.G, 8.I).** Options: leave `AgentStep*`, `DesignStep*` and
+  `SourceChoices.tsx` for 9.A; remove them when their last route goes. Built: remove in the stage. Why: they are the
+  setup's own and the stage replaces them; the flow editing they shared stays for 9.A.
+- **The pipeline agent's writes beside a board document (8.A, 8.G).** Options: every write a save of the draft, the
+  editor's "Ask first" | "Auto-apply" drawn and not built; forge holds a write under "Ask first" as one proposed edit of
+  that document until User applies or discards it, and saves it at once under "Auto-apply". Built: the second. Why:
+  ED1, ED4, ED5 and ED8 draw the switch, and [112] gives the board document's agent the help "as the spec's editor has",
+  whose edits wait under "Ask first".
+- **The Board methods of `stage-6-leftovers.md` item 14 in 8.C (8.C).** Options: 8.A, as the leftovers file names;
+  8.C. Built: 8.C. Why: they change `Board.ts` only, which 8.C owns after 8.A, and 8.A heads the stage's longest chain.
+- **8.B waits for 8.H (8.B, 8.H).** Options: 8.B after 8.A only, taking 8.H's lines if 8.H is merged first; after both.
+  Built: after both. Why: the skill is written once against the defaults' spec, and 8.H, a medium package beside the
+  high 8.A, adds no time.

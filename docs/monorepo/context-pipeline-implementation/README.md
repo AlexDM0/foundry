@@ -13,12 +13,12 @@ before a package changes it.
 
 Stage 6 is closed on 5 December: its sixteen packages are merged on the run's branch in the order of the cut's graph,
 the last 6.O (`4ebbb84d7`); `bun run verify` is green, 19 of 19, and `verify:integration` green (889 pass, 1 skip) with no
-fix needed. What the
-stage left, each with its owner, is in [`stage-6-leftovers.md`](stage-6-leftovers.md). Stage 7 is not built in this
-run (decision 127), so stage 8, setting up a board, is next: it is cut into packages as a dependency graph in
-`cut-stage-8.md` before any of its packages starts, from the commit after 6.O's merge and with the items stage 6 left
-to 8.A, 8.B, 8.D and 8.E. The state, User's standing instructions and the review loop are in
-[`continuation.md`](continuation.md).
+fix needed. What the stage left, each with its owner, is in [`stage-6-leftovers.md`](stage-6-leftovers.md). Stage 7 is
+not built in this run (decision 154). Stage 8, setting up a board, is cut into nine packages in
+[`cut-stage-8.md`](cut-stage-8.md), made final against stage 6's close with stage 6's items for it taken in. Next: 8.A
+and 8.H start at once; 8.C and 8.D after 8.A, 8.B after 8.A and 8.H; 8.E, 8.F and 8.G after 8.D; 8.I after those three.
+8.C owns the stage's two end to end specs, which must pass at the stage's end. The state, User's standing instructions
+and the review loop are in [`continuation.md`](continuation.md).
 
 ## Status
 
@@ -721,15 +721,21 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
 
 ### Stage 7. Reopening
 
-Not built in this run (decision 127).
+Not built in this run (decision 154).
 
 ### Stage 8. Setting up a board
 
-- 8.A The setup record: waits for D11.
-- 8.B The pipeline agent: waits for D20.
-- 8.C Apply: open.
-- 8.D Contract and Gaia's server: open.
-- 8.E Gaia, the setup: open; five steps, no Entities step (decision 139).
+The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-stage-8.md).
+
+- 8.A The setup record: open; cut from C8, depends on nothing.
+- 8.H The pipeline a setup starts from: open; cut from C8, depends on nothing.
+- 8.B The pipeline agent's text: open; after 8.A and 8.H.
+- 8.C Apply, and the stage's end to end: open; after 8.A. Owns the stage's two end to end specs.
+- 8.D Contract and Gaia's server: open; after 8.A.
+- 8.E Gaia, the setup's frame and the agent's panel: open; after 8.D.
+- 8.F Gaia, Pipeline and Apply: open; after 8.D.
+- 8.G Gaia, Billing, Research and Constitution, and the agent beside a board document: open; after 8.D.
+- 8.I Gaia, the setup wired and painted: open; after 8.E, 8.F and 8.G.
 
 ### Stage 9. Closing
 

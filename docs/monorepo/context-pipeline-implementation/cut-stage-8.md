@@ -1,11 +1,11 @@
-# The cut of stage 8, draft
+# The cut of stage 8
 
 The packages of stage 8, setting up a board, each with its worktree, branch, dependencies, files and checks, for the
 workflow that builds it (`workflows/context-pipeline-stages.js`). Stage 7 has no package in this run (decision [154]).
-This draft was written on the branch `claude/forge-context-pipeline-eb2941-cut-8` while stage 6 builds, against the
-run's branch at `5ca98df1b` (C6 of `cut-stage-6.md`, no stage 6 package merged yet). It is made final at stage 6's
-close: every claim marked *(stage 6)* rests on a file a stage 6 package may still change, and section 8 lists them so
-the final cut checks them fast.
+A draft of this cut was written while stage 6 built, against `5ca98df1b`; this is the final cut, checked against the
+run's branch at stage 6's close (`cd0b17d3b`, after 6.O's merge `4ebbb84d7`), with the items of
+[`stage-6-leftovers.md`](stage-6-leftovers.md) and the stage 6 lines files taken in. Section 8 records what the check
+found.
 
 The packages and their goals are the handoff's section 7, stage 8, with decisions [174] to [183]. The design they build
 on is [`1A-pipeline-record.md`](1A-pipeline-record.md): section 2 for the setup record and Apply's store writes, section
@@ -26,8 +26,11 @@ a detached snapshot of the main line, and Customs refuses any change it makes th
 (`ConstitutionCommitAirlock.ts`). So no launch of the stage is given gates, and 4.E's function (`NextGateStepUtil.ts`,
 `JobNextGateSteps.ts`, `cli/hephaestus/NextGatesText.ts`) is unchanged. What the stage changes is its input: a gate
 step's switch and its placements edited in the setup's draft reach no agent until Apply stores version 1, and from then
-4.E's function reads version 1's placements like any version's (*(stage 6)*: 6.C reads the switches there). The
-pipeline agent's benchmark and `pipeline check` run gates to measure them, never as a definition of done.
+4.E's function reads the applied version's placements and switches, version 1's (6.C; a ticket's own version's
+switches are 9.A's, `stage-6-leftovers.md` item 8), like any version's. The pipeline agent's benchmark and `pipeline
+check` run gates to measure them, never as a definition of done, and the pipeline agent beside a board document (8.A,
+8.G) changes no code. 8.C's first end to end spec holds the input: the first builder launched after Apply is given
+version 1's Build gates as its definition of done, in their order with their command, folder and network.
 
 **The stage's "End to end" specs** (handoff, stage 8): a default spec that walks a setup from an empty board to "Apply
 pipeline", which makes one commit and version 1, and one that comes back to a setup left at its third step. **8.C owns
@@ -36,7 +39,7 @@ at S8-C and at the stage's end** (section 2).
 
 ## 1. What changed since the handoff was written
 
-The handoff's stage 8 was written before stages 0 to 6 were built. This draft follows the code at `5ca98df1b`:
+The handoff's stage 8 was written before stages 0 to 6 were built. This cut follows the code at `cd0b17d3b`:
 
 - **The setup record is today's, unchanged since stage 0.** `<data>/pipeline-setup.json`,
   `PIPELINE_SETUP_FORMAT_VERSION` 5 (`src/domain/tracker-model/@types/PipelineSetup.ts`), with the steps `agent`,
@@ -72,17 +75,23 @@ The handoff's stage 8 was written before stages 0 to 6 were built. This draft fo
   `resources/prompts/PipelineAgentPrompt.md`, `PipelineAgentResearch.md`, `PipelineAgentConstitution.md`,
   `PipelineAgentDesign.md`, `PipelineAgentCheck.md`, `PipelineAgentMainMoved.md` and `PipelineAgentAdvise.md`, filled by
   `cli/PipelineAgentWording.ts` and the pipeline agent's part of `cli/hephaestus/HephaestusWording.ts` (its `advise`
-  branch). `.claude/rules/skills.md` says "Only `pipeline setup`, `pipeline update` and `advise` start one".
-  *(stage 6)*: 6.A moves the pipeline agent's brief out of the install (`PipelineAgentBrief.md`, `BuiltInBrief*.md`),
-  6.D adds the pipeline agent beside a board document in edit mode (`PipelineAgentSessions.ts`), and 6.G owns
-  `skills.md` last.
+  branch). `.claude/rules/skills.md` says "Only `pipeline setup`, `pipeline update` and `advise` start one". Since 6.A
+  the pipeline agent's instructions are forge's default `resources/templates/PipelineAgentBrief.md`, read by
+  `InstructionFiles.ts` and not installed. Since 6.D the pipeline agent's message carries the board documents an edit
+  draft changes (`boardDocumentsInTheDraft` in `PipelineAgentSessions.ts`) and its saves through `pipeline write` are
+  served, but no command starts it beside a board document or sends it a message there, and its text does not name
+  `pipeline write` (`stage-6-leftovers.md` item 12; `lines/6-K-unowned.md` item 6, `lines/6-D-to-6-G.md` item 5).
 - **The defaults.** `PipelineDefinitionUtil.defaultDefinitionOf()` is the default of 1A section 5.1 and the base a
-  setup's draft starts from; `constants/PipelineDefaults.ts` holds its constants. *(stage 6)*: 6.B adds each agent
-  step's Context with the constitution, the ticket's own document of both routes ([174] keeps the one of the route not
-  taken dormant) and `plan.md`, the bounds, `readsTheCode` on by default, and the gate steps' switches and counts, 2 by
-  default; so most of the handoff's 8.B spec over the proposed pipeline may already hold at stage 6's close.
-- **Install.** `INSTALL_VERSION` is 56; *(stage 6)*: 6.A raises it to 57 and 6.M and 6.C retake the tables at 57.
-- **The contract.** `@forge/contracts` 7.2.0, forge 7.2, minimum 7.0 (*(stage 6)*: 6.E, 6.L, 6.K and 6.N raise it). The
+  setup's draft starts from; `constants/PipelineDefaults.ts` holds its constants. 6.B built most of the handoff's 8.B
+  defaults: an empty Delivers for the builder and both reviewers (`DEFAULT_DELIVERS_OF_STEP`), their Context of
+  `ticket.md`, `spec.md`, `plan.md` and the constitution, the one of the route not taken dormant [174]
+  (`DEFAULT_CONTEXT_OF_STEP`), `readsTheCode` on, each gate step returning the work at most 2 times
+  (`DEFAULT_GATE_RETURN_COUNT`), one threshold of 750 lines for the re-review, the re-review after a conflict and Approve
+  the code's asking again (`DEFAULT_RE_REVIEW_THRESHOLD_LINES`), Approve the code's "You also see" naming both own
+  documents, and the drawn names as constants (`DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE`, `DEFAULT_PLAN_FILE_NAME`,
+  `DEFAULT_TEST_CRITERIA_FILE_NAME`). No spec yet walks them on each route, which is 8.H's.
+- **Install.** `INSTALL_VERSION` is 57 (6.A), its tables retaken by 6.M and 6.C.
+- **The contract.** `@forge/contracts` 7.6.0, forge 7.6, Gaia 4.19, Gaia's `SUPPORTED_FORGE_VERSION` 7.6 (6.N). The
   board document's `pipelineSetup` (`BoardPipelineSetupDocument` in `@types/BoardPipelineDocuments.ts`) carries the
   record with the six steps, the three modes, `readyToContinue`, the questions, the `edits` and the summary; the command
   kinds `pipeline-setup-start` (the agent required), `-billing`, `-agent`, `-step` (`move: 'continue'` only),
@@ -95,39 +104,49 @@ The handoff's stage 8 was written before stages 0 to 6 were built. This draft fo
   `views/pipeline/agent/`, the panel in `views/pipeline/agent-panel/`, the step bar `page/board/shell/SetupStepBar.tsx`
   with `HeaderModel.ts` and `PipelineViewModel.ts` (`setupStepsOf`, `stepPositionTextOf`), the rail
   `page/shell/RailModel.ts` with `page/shared/@types/SetupProgress.ts`, and the router `views/pipeline/PipelineView.tsx`.
-  The design step opens today's flow editing through `FlowWorkspace.tsx` and `dialogs/` (`lines/1-J-to-9-A.md`).
-  *(stage 6)*: 6.J owns `agent-panel/`, the editors and the Board artifacts panel; 6.I the Gates panel; 6.F, 6.J and
-  6.O the shared page files and `views/pipeline/edit/`.
+  The design step opens today's flow editing through `FlowWorkspace.tsx` and `dialogs/` (`lines/1-J-to-9-A.md`), whose
+  old `AgentStepDialog`, `ReviewStepDialog`, `MergeStepDialog`, `GateDialog*` and `ProfileBox.tsx` only it still draws
+  (`stage-6-leftovers.md` item 29). Stage 6 added edit mode's step dialogs (`dialogs/steps/`), the gate dialogs and the
+  Gates panel (`dialogs/gates/`, `gates/GatesPanel*`), the Board artifacts panel (`panels/board-artifacts/`) and the
+  board document's editor with its conversation (`views/documents/BoardDocumentView.tsx`, `DocumentChat*`,
+  `DocumentAgentStrip*`). The Gates panel in setup reads a gate's benchmark from `profileRuns` by its name until the
+  setup's draft is the one draft (`lines/6-L-to-6-I.md` item 6); SU5b waits for it (`stage-6-leftovers.md` item 28).
+- **The gate profiles** are keyed by `gateId` since 6.H, but `gate-profile-start` still takes `setupId` (`string |
+  null`), not `fromDraft` (1A section 8).
+- **The setup's constitution** is still the setup record's own (`PipelineSetupConstitutions.ts`), as 6.D's cut left it
+  "until 8.A".
 - **Decisions 174 to 183 against stage 8.** [174]: the proposed Context names both routes' own documents, the one not
   taken dormant: 8.H's spec. [175]: the proposed reviewers read the code (`readsTheCode` on): 8.H's spec. [176]: a ticket
   keeps its route; no ticket exists before version 1, and a setup again over an unreadable pipeline keeps 1A section 2's
   rule: 8.C. [177]: Apply commits only the files it listed, and a hook removed in the setup's draft leaves no file:
   8.C. [178]: Apply runs the draft's checks of "Update pipeline", an agent hook with no instructions among them: 8.C.
   [179]: the pipeline agent runs on forge's fixed model and effort, and the setup record's per-role model keys go: 8.A.
-  [180] to [182]: no case beyond stages 2 to 5. [183]: above.
-- **No line is addressed to stage 8 by file name**: no `lines/*-to-8-*.md` exists at `5ca98df1b`. The items of the
-  leftovers files and the `lines/*-unowned.md` that name stage 8 or one of its packages are in section 6.
+  [180] to [182]: no case beyond stages 2 to 5. [183]: above; the stage adds no agent that works on the code, and 8.C's
+  end to end spec holds that version 1's placements reach the first builder.
+- **No line is addressed to stage 8 by file name**: no `lines/*-to-8-*.md` exists at `cd0b17d3b`. The items of the
+  leftovers files and the `lines/*-unowned.md` that name stage 8 or one of its packages, stage 6's among them, are in
+  section 6.
 
 ## 2. The order: a dependency graph
 
 Each package starts as soon as every package it depends on is merged, from the run's branch as it is then; packages that
-may run at the same time never own the same file. C8 is the run's branch at stage 6's close with the final cut
-committed; S8-X names the run's branch after package 8.X is merged.
+may run at the same time never own the same file. C8 is the run's branch at stage 6's close with this cut committed;
+S8-X names the run's branch after package 8.X is merged.
 
 ```
 8.A ──► 8.B, 8.C, 8.D
+8.H ──► 8.B
 8.D ──► 8.E, 8.F, 8.G
 8.E ──► 8.I
 8.F ──► 8.I
 8.G ──► 8.I
-8.H (alone)
 ```
 
 | Package | Depends on | Cut from | Checks after its merge, beyond typecheck and lint |
 | --- | --- | --- | --- |
 | 8.A The setup record | none | C8 | `bun run verify:forge`; the end to end specs of stages 1 to 6; the frozen route spec in twenty separate runs |
 | 8.H The pipeline a setup starts from | none | C8 | `bun run verify:forge`; the frozen route spec in twenty separate runs |
-| 8.B The pipeline agent's text | 8.A | S8-A or later | `bun run verify:forge` |
+| 8.B The pipeline agent's text | 8.A, 8.H | after both | `bun run verify:forge` |
 | 8.C Apply, and the stage's end to end | 8.A | S8-A or later | `bun run verify`; the stage's two end to end specs; the end to end specs of stages 1 to 6; the frozen route spec in twenty separate runs |
 | 8.D Contract and Gaia's server | 8.A | S8-A or later | `bun run verify` |
 | 8.E Gaia: the setup's frame and the agent's panel | 8.D | S8-D or later | `bun run verify:gaia` |
@@ -135,8 +154,9 @@ committed; S8-X names the run's branch after package 8.X is merged.
 | 8.G Gaia: Billing, Research and Constitution | 8.D | S8-D or later | `bun run verify:gaia` |
 | 8.I Gaia: the setup wired and painted | 8.E, 8.F, 8.G | after all three | `bun run verify` |
 
-**What runs at once.** Two packages start at C8 (8.A, 8.H). As soon as 8.A is in, 8.B, 8.C and 8.D start side by side;
-as soon as 8.D is in, 8.E, 8.F and 8.G start beside 8.B and 8.C: up to five packages build at one time. Counted with a
+**What runs at once.** Two packages start at C8 (8.A, 8.H). As soon as 8.A is in, 8.C and 8.D start side by side, and
+8.B with them (8.H, a medium package, is in before 8.A, a high one, in the expected case); as soon as 8.D is in, 8.E, 8.F
+and 8.G start beside 8.B and 8.C: up to five packages build at one time. Counted with a
 high package as one and a half of a medium one, the longest chain is Gaia's, 8.A, 8.D, 8.E, 8.I (high, medium, high,
 high: five and a half); forge's is 8.A, 8.C (high, high: three). At the stage's end, after the last merge, `bun run
 verify` and `cd apps/forge && bun run verify:integration` run unasked (`continuation.md` section 4), and a red spec is
@@ -154,7 +174,9 @@ fixed before the stage closes.
 - **8.H runs at C8.** The pipeline a setup starts from is `defaultDefinitionOf()` with `PipelineDefaults.ts`; no file of
   8.A's changes it, and its spec needs nothing of 8.A's walk. Cut off the handoff's 8.B, it runs beside 8.A and takes
   nothing off the stage's tail.
-- **8.B after 8.A.** The skill and the prompts describe 8.A's verbs and payloads (`pipeline propose` on the draft's edit
+- **8.B after 8.A and 8.H.** 8.H's spec fixes which files the pipeline a setup starts from already holds, which the
+  skill must not propose again, and which it proposes only on User's ask (`lines/8-H-to-8-B.md`); waiting for it costs
+  no time while 8.H is shorter than 8.A, and the skill is written once. The skill and the prompts describe 8.A's verbs and payloads (`pipeline propose` on the draft's edit
   kinds, `pipeline ready pipeline`, no `advise`, no sources), and `cli/PipelineAgentWording.ts`,
   `HephaestusWording.ts`'s pipeline agent part and `.claude/rules/skills.md` pass from 8.A to 8.B: 8.A removes the
   `advise` branch and the sentence that names it; 8.B rewrites the text.
@@ -174,14 +196,18 @@ fixed before the stage closes.
   This cut splits the frame (8.E) from the steps before Pipeline (8.G) and from Pipeline and Apply (8.F); each builds its
   controls with their `.dom.tsx` specs in its own files and hands its classes, fixture entries, artboard entries and its
   place in the router as lines to 8.I, which routes the steps in the frame and paints every setup screen in both themes.
-  Each Gaia package's "painted in both themes" is met at S8-I, as 6.I's was met at S6-J (a reading, section 7). With
+  Each Gaia package's "painted in both themes" is met at S8-I, as 6.I's was met at S6-J (a reading, `run-readings.md`,
+  "The cut of stage 8"). With
   8.E running after 8.F, the chain would be 8.A, 8.D, 8.F, 8.E (five and a half too), with one package fewer at a time
   and no painted screen before the last merge either way; three at once is the shorter wall time.
 - **No shorter graph was found.** Every Gaia package needs 8.D's page types (the five steps with `pipeline`, what holds
   back Continue, the step left and when, the files Apply commits, the agent behind Billing, the API key's presence), and
   8.D maps 8.A's record. Starting Gaia before 8.D would need page types no server fills, which the contract's rule ("a
   change is a mapper, a registry entry and a recording") does not allow. Splitting 8.A shortens nothing, since its parts
-  share the record's files (above).
+  share the record's files (above); the command that starts the pipeline agent beside a board document
+  (`stage-6-leftovers.md` item 12) is 8.A's for the same reason, since it changes `Board.ts`, `PipelineAgentControls.ts`,
+  `PipelineAgentSessions.ts` and the command files, which 8.C takes after 8.A. Splitting 8.D into the contract and
+  Gaia's server shortens nothing either: Gaia's page types are mapped from the contract's documents in the same change.
 
 **Lines between packages.** A package hands a line to the owner of the file it needs. Where that owner runs beside it,
 the line goes to the first package that depends on both and owns the file next: lines of 8.B and 8.C to each other go
@@ -199,7 +225,7 @@ writes a version but through the draft, but a setup's Apply, whose draft is stil
 files: 8.A, then 8.C. `apps/forge/docs/reference/hephaestus-api.md` is 8.D's. A package that does not own a rule file
 adds beside: it changes no behaviour a sentence of the rule file states, and writes the sentences of what it adds as
 lines to the rule file's next owner. 8.H changes no sentence of a rule file: the defaults are stated in none (checked at
-`5ca98df1b`).
+`cd0b17d3b`).
 
 **Recordings, one at a time.** The workflow runs every `bun run record` and every scratch-forge recording one at a
 time, and each package takes its recordings last, after it brought in the run's branch. The git recording
@@ -224,23 +250,23 @@ setup at that step with the question open and Continue held back, then walks on 
 0.C (`HephaestusBuildJob.frozenRoute.spec.ts` on `FrozenOneTicketRoute.json`, twenty separate runs, never
 `--rerun-each`), which stage 8 does not amend (`0C-frozen-table-plan.md` section 7: "8, 9: None: setup is outside the
 capture"); and the end to end specs of stages 1 to 6 (`HephaestusDrivePass.pipelineRecord.spec.ts`,
-`.ticketArtifacts.spec.ts`, `.hooks.spec.ts`, `.approvals.spec.ts`, *(stage 6)* `.instructionsAndGates.spec.ts`). Their
+`.ticketArtifacts.spec.ts`, `.hooks.spec.ts`, `.approvals.spec.ts`, `.instructionsAndGates.spec.ts`). Their
 twins run with `verify:integration` at the stage's end. **8.C owns the stage's "End to end" specs, and they must pass at
 the stage's end.**
 
 ## 3. The stage's shared files and their owners in order
 
 Paths from `apps/forge/` unless they start at the root or at `apps/gaia/`. A file passes from one owner to the next only
-along a dependency of section 2. Every path was checked at `5ca98df1b`; the column "At C6" names its stage 6 owners,
-whose changes the final cut checks.
+along a dependency of section 2. Every path was checked at `cd0b17d3b`; the column "In stage 6" names the stage 6
+packages that changed it.
 
-| Files | Owners in order | At C6 |
+| Files | Owners in order | In stage 6 |
 | --- | --- | --- |
 | The setup record: `src/domain/tracker-model/@types/PipelineSetup.ts`, `@types/PipelineSetupProblem.ts`, `PipelineSetups.ts` with `PipelineSetups.spec.ts` and `.agent.spec.ts`, `PipelineSetupRecord.ts`, `PipelineSetupChecks.ts`, `PipelineSetupConstitutions.ts`, `PipelineSetupDraftEdits.ts` (removed), `constants/PipelineSetupVocabulary.ts`, `utils/PipelineSetupUtil.ts`; `src/adapters/pipeline/PipelineSetupFile.ts`, `PipelineSetupProblemWording.ts`, `PipelineCheckProblemWording.ts`, `FrozenPipelineSetupProblems.json` with its frozen spec; `ConstitutionSourcesFile.ts`, `FrozenConstitutionSourcesProblems.json` with its frozen spec (removed) | 8.A | `PipelineSetup.ts` and `PipelineSetupDraftEdits.ts` 6.B, 6.D, 6.M; `PipelineSetupConstitutions.ts` 6.D |
 | The draft's edit files: `@types/PipelineDraftEdit.ts`, `utils/PipelineDraftEditUtil.ts`, `utils/PipelineDefinitionEditUtil.ts`, `src/adapters/pipeline-setup/SetupPayloadSchemas.ts`, `DraftEditPayloadSchemas.ts`, `src/services/control/PipelineDraftControls.ts`, `src/domain/tracker-model/PipelineDraftMoves.ts`, `Drafts.ts`, `DraftContents.ts`, `cli/gates/GatePipelineVerbs.ts` | 8.A; then `SetupPayloadSchemas.ts` and `PipelineDraftMoves.ts` 8.C for Apply's payload and Apply's draft | 6.B, 6.D, 6.M |
 | `src/services/control/PipelineSetupControls.ts`, `PipelineAgentControls.ts`, `src/services/hephaestus/PipelineAgentSessions.ts`, `PipelineChecking.ts`, the gate profile of a draft's gate (`GateProfileControls.ts`, `GateProfiling.ts`, `@types/GateProfile.ts`, `GateProfilesFile.ts`, `FrozenGateProfilesProblems.json`) | 8.A | `PipelineAgentSessions.ts` 6.D; the gate profiles 6.H |
 | `src/domain/tracker-model/TrackerChanges.ts`, `src/services/control/SettingControls.ts`, `src/shared/@types/ControlContext.ts`, `cli/CommandControlContext.ts` | 8.A; then 8.C for Apply's write of the board settings | 6.D |
-| `src/services/tracker/TrackerPipeline.ts`, `src/services/tracker/LocalStoreLayout.ts`, `src/services/tracker/constants/LocalStoreFiles.ts`, `architecture/StoreBoundary.spec.ts` | 8.A; then `TrackerPipeline.ts` 8.C | none named |
+| `src/services/tracker/TrackerPipeline.ts` with `TrackerPipeline.spec.ts`, `src/services/tracker/LocalStoreLayout.ts`, `src/services/tracker/constants/LocalStoreFiles.ts`, `architecture/StoreBoundary.spec.ts` | 8.A; then `TrackerPipeline.ts` with its spec 8.C | 6.B (the spec's literals) |
 | `src/domain/tracker-model/Board.ts` | 8.A; then 8.C | 6.H, 6.P, 6.G, 6.C |
 | `src/domain/tracker-model/PipelineSetupApplies.ts` with its spec | 8.A (the draft's read and the list of the files Apply commits); then 8.C | none named |
 | The command files (`src/shared/@types/ControlCommand.ts`, `cli/CommandTable.ts`, `cli/HelpText.ts`, `cli/Main.ts`, `cli/constants/JobVerbs.ts`, `cli/pipeline/`), `src/services/control/ControlService.ts`, `docs/cli.md`, `docs/reference/refusals.md`, `src/shared/OperationRefusal.ts`, `src/domain/tracker-model/BoardRefusal.ts`, `src/adapters/utils/OperationRefusalWordingUtil.ts`, `RefusalDocumentUtil.ts` with their specs | 8.A; then 8.C | 6.D, 6.M, 6.C |
@@ -248,7 +274,7 @@ whose changes the final cut checks.
 | The log's types (`@types/LogRecord.ts`, `constants/LogRecordSchema.ts`, `src/adapters/log/` with `FrozenLogProblems.json`, `src/adapters/utils/LogUtil.ts`, `FrozenHephaestusLogDetails.json`, `src/testing/EveryBoardLogRecord.ts`) | 8.A; then 8.C | 6.D, 6.M, 6.C |
 | The pipeline agent's launch: `cli/PipelineAgentWording.ts` with its spec, the pipeline agent's part of `cli/hephaestus/HephaestusWording.ts` with `HephaestusWording.pipelineAgent.spec.ts`; `resources/prompts/PipelineAgentAdvise.md` (removed) | 8.A; then 8.B (`PipelineAgentAdvise.md` 8.A's alone) | `HephaestusWording.ts` 6.A, 6.G, 6.C |
 | `.claude/rules/skills.md` | 8.A; then 8.B | 6.A, 6.G |
-| The pipeline agent's text: `skills/agent-pipeline/SKILL.md`, `resources/prompts/PipelineAgent*.md` but the advise prompt, the pipeline agent's brief (*(stage 6)*: where 6.A leaves it), `resources/templates/Reference.md` | 8.B | 6.A |
+| The pipeline agent's text: `skills/agent-pipeline/SKILL.md`, `resources/prompts/PipelineAgent*.md` but the advise prompt, the pipeline agent's instructions `resources/templates/PipelineAgentBrief.md` (forge's default, not installed), `resources/templates/Reference.md` | 8.B | 6.A |
 | `cli/constants/InstallVersion.ts`, `cli/FrozenInstalledSurface.json`, `cli/InstalledSurface.spec.ts`, `cli/adoption/` with `FrozenClaudeInstall.json`, `cli/InstalledFiles.ts`, `cli/testing/InstalledSurfaceScan.ts`, the install recording (`InstallChangeWatch`) | 8.B | 6.A, 6.M, 6.C |
 | `src/domain/tracker-model/constants/PipelineDefaults.ts`, `defaultDefinitionOf` in `utils/PipelineDefinitionUtil.ts`, a new `constants/PipelineDefaults.spec.ts` | 8.H | 6.B, 6.D, 6.G, 6.C (`PipelineDefaults.ts`); 6.B, 6.D, 6.M (`PipelineDefinitionUtil.ts`) |
 | The files the setup record's removed fields break, for that removal only: `src/services/render/PipelineFactsAssembly.ts` with its spec, `src/services/render/PipelineFlowGraph.ts`, `cli/hephaestus/routes/BoardStateReader.applyRefusal.spec.ts`, `cli/hephaestus/HephaestusPipelineSetup.spec.ts`, `src/testing/ExamplePipelineAgent.ts`, `src/testing/BoardCommandSamples.ts` | 8.A; then `PipelineFactsAssembly.ts` and `BoardCommandSamples.ts` 8.D; `BoardStateReader.applyRefusal.spec.ts`, `HephaestusPipelineSetup.spec.ts` and `ExamplePipelineAgent.ts` 8.C; `PipelineFlowGraph.ts` 9.A | the contract's chain (6.E, 6.L, 6.K, 6.N); 6.C (the testing files) |
@@ -257,8 +283,8 @@ whose changes the final cut checks.
 | Gaia's server (`apps/gaia/src/adapters/forge-api/constants/BoardDocumentShapes.ts`, `src/adapters/forge-api/utils/` with `PipelineMapUtil.ts`, `BoardCommandMapUtil.ts`, `VocabularyMapUtil.ts`, `MonitorSnapshotIngestion.ts`, `src/adapters/page-api/` with `BoardDocumentMapUtil.ts`, `PipelineDocumentMapUtil.ts`, `src/lib/forge-client/HephaestusFetch.ts`), the page's contract types (`apps/gaia/page/@types/board/`, `page/board/api/`, `src/shared/constants/PageContractVersions.ts`, `src/shared/@types/board/`), `.claude/rules/gaia.md`, Gaia's forge recordings with `src/testing/RecordedAnswers.ts`, `ForgeClient.spec.ts`, `PageServer.spec.ts`, `apps/gaia/docs/contracts.md`, `apps/gaia/docs/forge-requirements.md` | 8.D; then `.claude/rules/gaia.md` 8.I | 6.E, 6.L, 6.K, 6.N |
 | The page files a page type's change breaks, for that change only (at least `views/pipeline/PipelineView.tsx`'s choice of a step) | 8.D; then 8.I | 6.F, 6.J, 6.O |
 | The setup's frame: `apps/gaia/page/board/shell/SetupStepBar.tsx` with its `.dom.tsx`, `HeaderModel.ts` (`setupStepsOf`) with its spec, the setup functions of `views/pipeline/PipelineViewModel.ts` (`setupStepsOf`, `stepPositionTextOf`), `page/views/forge/`, `page/shell/RailModel.ts` with `RailModel.setup.spec.ts`, `page/shared/@types/SetupProgress.ts`, `page/board/shared/BoardSetupHead.ts`, `views/pipeline/setup/SetupIntro.tsx`, `SetupWelcome*`, `ResumeSummary*`, a new `setup/SetupFrame*` and `setup/SetupFooter*`; `views/pipeline/agent-panel/`, `dialogs/PipelineAgentQuestionSender.ts` | 8.E | 6.J (`agent-panel/`); none named (the rest) |
-| The steps before Pipeline: `views/pipeline/setup/BillingStep*`, `ResearchStep*`, `ResearchLayers.tsx`, `ScriptRows.tsx`, `ConstitutionStep*`, `ConstitutionEditor*`, `SourceChoices.tsx` (removed); `views/pipeline/agent/` (the agent's choice behind Billing) | 8.G | none named |
-| Pipeline and Apply: new `views/pipeline/setup/PipelineStep*` and `ApplyStep*`; `views/pipeline/edit/` and `view/` for the setup's variant and SU7; the side panels' head for the back button "Pipeline agent" (`panels/ArtifactsPanel*`, `panels/board-artifacts/`, `gates/`); `views/pipeline/apply/ApplyDialog*`, `ApplyPendingState*`, `InFlightNote.tsx` where Apply's step reuses them; `views/pipeline/storage/` for SU6b | 8.F | 6.F, 6.J, 6.O (`edit/`, `view/`, `panels/ArtifactsPanel*`); 6.J (`panels/board-artifacts/`); 6.I (`gates/`) |
+| The steps before Pipeline: `views/pipeline/setup/BillingStep*`, `ResearchStep*`, `ResearchLayers.tsx`, `ScriptRows.tsx`, `ConstitutionStep*`, `ConstitutionEditor*`, `SourceChoices.tsx` (removed); `views/pipeline/agent/` (the agent's choice behind Billing); `page/board/views/documents/` (the board document's editor, for the setup's constitution and for the pipeline agent beside a board document) | 8.G | 6.J (`views/documents/`) |
+| Pipeline and Apply: new `views/pipeline/setup/PipelineStep*` and `ApplyStep*`; `views/pipeline/edit/` and `view/` for the setup's variant and SU7; the side panels' head for the back button "Pipeline agent" (`panels/ArtifactsPanel*`, `panels/board-artifacts/`, `gates/`); `views/pipeline/apply/` (Apply's step where it reuses `ApplyDialog*`, `ApplyPendingState*` and `InFlightNote.tsx`; a board document's row in `ChangeListModel*`); `views/pipeline/storage/` for SU6b; `views/pipeline/dialogs/` but `PipelineAgentQuestionSender.ts` ("Write" from an unsaved "Add a hook"; the old dialogs only the design step draws are not changed) | 8.F | 6.F, 6.J, 6.O (`edit/`, `view/`, `panels/ArtifactsPanel*`); 6.J (`panels/board-artifacts/`); 6.I (`gates/`, `dialogs/gates/`); 6.F, 6.J (`dialogs/`) |
 | Gaia's shared page files: `apps/gaia/page/styles/board/pipeline.css`, `page/testing/ArtboardScreens.tsx`, `page/Screens.visual.spec.ts`, `page/board/testing/PipelineFixture.ts`, `BoardStateFixture.ts`, `page/testing/fixtures/fleet-storefront-in-setup.ts`, `page/board/shared/commands/ControlCommandSender.ts`, `apps/gaia/docs/design/pipeline.md` ("Deviations from the guidelines" only); the router `views/pipeline/PipelineView.tsx` and `FlowWorkspace.tsx`'s setup part; `setup/AgentStep*` and `setup/DesignStep*` (removed) | 8.I | 6.F, 6.J, 6.O |
 
 ## 4. The packages
@@ -294,8 +320,8 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
     'setup'` from the default definition (or, over an unreadable pipeline, as 1A section 2 says), refused
     `pipeline-draft-open` beside an edit draft with changes as today; the pipeline agent's proposals and User's edits are
     the draft's closed edit kinds, each a `DraftChange` with `by: 'pipeline-agent'` or `'user'` [109]; the setup's
-    constitution is the draft's board document change of `forge/constitution.md` (*(stage 6)*: 6.D's
-    `write-board-document`), the setup's copies of instructions 6.M's; a `gate` verb during a setup edits that draft and
+    constitution is the draft's board document change of `forge/constitution.md` (6.D's `write-board-document`), the
+    setup's copies of instructions 6.M's `copy-instructions`; a `gate` verb during a setup edits that draft and
     applies nothing (1A section 3.6; `run-readings.md` 1.D, "The `gate` verbs beside an open setup record"); edit mode,
     `pipeline update` and a rollback are refused while it is open, as 1A says. The setup record keeps only what is the
     setup's own: the steps and their states, the step shown and when, billing and agent, the agent's job and snapshot,
@@ -310,7 +336,7 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
     are; `pipeline draft-constitution` takes `{markdown}` and writes the draft's constitution; `pipeline ready <step>`
     names `research`, `constitution` or `pipeline`; a question's `step` is one of the same three. The profile of a
     draft's gate (`gate-profile-start`) and `pipeline check` read the setup's draft from the one draft (1A section 8:
-    `setupId` gives way to `fromDraft`, *(stage 6)* unless 6.H's re-key by `gateId` already did).
+    `gate-profile-start`'s `setupId` gives way to `fromDraft`; 6.H keyed the profiles by `gateId` and left it).
   - **No sources** [89]: `constitution-sources.json` is no longer read or written (`ConstitutionSourcesFile.ts`, its
     problems and frozen table removed; `StoreBoundary.spec.ts` and `LocalStoreFiles.ts` without it); a stored one is left
     for Apply to remove (8.C).
@@ -321,27 +347,42 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
     until 9.A and 9.C, and forge refuses either with `setup-mode-retired`, whose sentence names edit mode and `pipeline
     edit`. The setup draft's old kinds `pipeline-draft-edit`, `-undo` and `-discard`, and `pipeline-constitution-edit`
     with `draftedFrom`, are refused the same way (a reading, section 7). The pipeline agent beside a board document in
-    edit mode stays [112], [163] (D11c) (*(stage 6)*: 6.D's).
+    edit mode stays [112], [163] (D11c), and gets its command (below).
   - **The board settings before a version** (1A section 2): `assistant-`, `tools-`, `agent-` and
     `reach-without-pipeline` are no longer raised; their commands write `board-settings.json` on a board with no
     version. The codes stay, raised by nothing, for 9.A.
-  - **The list of the files Apply commits**: a function of the setup's draft (its board document changes, *(stage 6)*
-    as 6.D's and 6.M's "Update pipeline" lists them), which 8.D serves and 8.C commits.
+  - **The list of the files Apply commits**: a function of the setup's draft (its board document changes, as 6.D's and
+    6.M's "Update pipeline" lists them in `boardDocumentChanges`), which 8.D serves and 8.C commits.
+  - **A board document's change in the draft names its edit kind and row** (`stage-6-leftovers.md` item 10,
+    `lines/6-K-unowned.md` item 3, `lines/6-D-to-6-K.md` item 6): `PipelineDraftMoves.editedDraftOf` and
+    `DRAFT_EDIT_KINDS` record `write-board-document`, `copy-instructions` and `return-instructions-to-default` as
+    changes with a row that names the board document, in the one raise of the draft's format the setup's draft needs.
+  - **The pipeline agent beside a board document** ([112], [163] D11c; `stage-6-leftovers.md` item 12,
+    `lines/6-K-unowned.md` item 6): a command that starts the pipeline agent beside one board document of the edit
+    draft, with that document's text as labelled data, and one that sends it a message there, through
+    `Board.startPipelineAgent`'s path in `PipelineAgentControls.ts` and `PipelineAgentSessions.ts`; refused beside a
+    document that cannot be changed, such as forge's default [112]. Its writes follow the editor's "The agent's edits":
+    under "Auto-apply" a `pipeline write` is a save of the draft, as today; under "Ask first" forge holds it as one
+    proposed edit of that document, which User applies or discards (a reading, `run-readings.md`, "The cut of stage
+    8"). 8.B writes its text, 8.D carries the command kinds, 8.G draws the conversation.
   - The log: `pipeline-setup-opened` without the retired modes; one record of a step opened or left (`move: 'open'`);
     the frozen tables retaken with their reason.
 - Takes: `stage-1-leftovers.md` items 1 and 2 (the setup's part); `lines/1-D-unowned.md` item 10; `lines/1-F-unowned.md`
   item 5 (the setup's draft leaves the exception); `run-readings.md` 1.D, "The `gate` verbs beside an open setup
   record"; 1A section 2's four refusals; 6A section 11's row for the setup record's per-role keys; `cut-stage-6.md`
   section 6, "The setup's draft, its per-role instruction and model keys, and the pipeline agent's `advise` mode".
-  *(stage 6)*: any `lines/6-*-to-8-A.md` and the `lines/6-*-unowned.md` items section 6 gives it.
+  `stage-6-leftovers.md` items 10 (the forge part), 12 (the command), 16 (`TrackerPipeline.spec.ts`) and 28 (the
+  setup's draft the Gates panel reads); `lines/6-K-unowned.md` items 3 and 6; `lines/6-B-unowned.md` item 1.
 - Hands: to 8.B (`lines/8-A-to-8-B.md`): the verbs and their payloads, the step names, the holds Continue serves, what
   the agent is told when an earlier step changes, and the installed files whose text 8.A made untrue (`SKILL.md`,
-  `Reference.md`), whose number only 8.B raises. To 8.C (`lines/8-A-to-8-C.md`): the setup's draft and its reading, the
+  `Reference.md`), whose number only 8.B raises; the launch of the pipeline agent beside a board document and what its
+  first message holds. To 8.C (`lines/8-A-to-8-C.md`): the setup's draft and its reading, the
   list of the files Apply commits, the settings Apply writes, a git call shape the recording lacks, the sentences of the
   rule file Apply makes true. To 8.D (`lines/8-A-to-8-D.md`): the record's new and removed fields, the holds,
   `shownStep` and `leftAt`, the list of the files Apply commits, the API key's presence, the agent behind Billing, the
-  refusal `setup-mode-retired`, and what the monitor's `pipeline` reading takes (the mode, the step, the number of
-  steps).
+  refusal `setup-mode-retired`, what the monitor's `pipeline` reading takes (the mode, the step, the number of steps),
+  a board document's change with its edit kind and row, the setup draft's gates the Gates panel reads before Apply,
+  and the command kinds that start and message the pipeline agent beside a board document.
 - Decisions: [46], [82], [86], [89], [92], [94], [109], [112], [113], [117], [139], [144], [163] (D11, D11a, D11c),
   [164], [179].
 - Done when: the handoff's 8.A "Done when": the record walks Billing, Research, Constitution, Pipeline and Apply, with no
@@ -349,7 +390,9 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   follows [94]; an unfinished setup opens at the step it was left on. Also: the setup's draft is the one draft of
   purpose `setup` and the setup record holds none, its format raised with the rule file's sentence; a `gate` verb during
   a setup edits that draft; the four settings refusals are not raised; `update` and `advise` are refused as retired;
-  no file of the setup record reads the old `Pipeline` type; the frozen tables it moves are retaken with their reason;
+  no file of the setup record reads the old `Pipeline` type; a board document's change in the draft names its edit
+  kind and row; the pipeline agent starts beside a board document of the edit draft and takes a message there, and is
+  refused beside forge's default; the frozen tables it moves are retaken with their reason;
   the end to end specs of stages 1 to 6 pass; the frozen route holds in twenty separate runs; `bun run verify:forge` is
   green.
 - Tests: the walk over five steps; Continue refused for each hold, and allowed after `ready` with no open question; a
@@ -357,7 +400,8 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   step left found after a restart; the agent found, not found and changed; the API key set and not set; a proposal of
   each draft edit kind, and one refused at its row; a `gate` verb during a setup; edit mode, `pipeline update` and a
   rollback refused during a setup; a record of format 5 refused as older; `advise`, `pipeline-update-start` and the old
-  draft kinds refused as retired; each board setting written with no version.
+  draft kinds refused as retired; each board setting written with no version; a board document's change and its row in
+  the draft; the pipeline agent started and messaged beside a board document, and refused beside forge's default.
 
 ### 8.H The pipeline a setup starts from
 
@@ -373,11 +417,12 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   of Approve the code `spec.md`, or `ticket.md` on "Single ticket" [126]; the drawn names `spec.md`, `ticket.md`,
   `plan.md` and `test-criteria.md` as forge's defaults [163] (D14a). The default stays what a board reads before any
   version (1A section 5.1): the review phase off and the plan off, so the frozen route holds unamended; what setup
-  proposes beyond it is the pipeline agent's proposal (8.B's text). *(stage 6)*: 6.B builds most of these; 8.H adds only
-  what the spec finds missing, and states in its report which held already.
+  proposes beyond it is the pipeline agent's proposal (8.B's text). 6.B built most of these (section 1); 8.H adds only
+  what the spec finds missing, states in its report which held already, and checks Approve the code's "You also see"
+  on each route: today it names both own documents, the one of the route not taken dormant [174].
 - Takes: the handoff's 8.B "Done when" items on the proposed pipeline.
-- Hands: to 8.B (`lines/8-H-to-8-B.md`, taken by 8.B if 8.H is merged before 8.B is cut, else by the stage's close): the
-  defaults the skill must not propose again, and the files the skill tells the agent to propose only on User's ask.
+- Hands: to 8.B (`lines/8-H-to-8-B.md`): the defaults the skill must not propose again, and the files the skill tells
+  the agent to propose only on User's ask.
 - Decisions: [42], [124], [125], [126], [145], [163] (B16a, D14a, D20), [174], [175].
 - Done when: a spec over the pipeline a setup starts from, on each route, finds an empty Delivers for the builder, the
   reviewer and the second reviewer, no file of the builder or of an earlier reviewer in a reviewer's Context, the
@@ -389,8 +434,8 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
 
 ### 8.B The pipeline agent's text
 
-- Worktree `.claude/worktrees/8-B`; branch `claude/forge-context-pipeline-eb2941-8-B`; cut after 8.A is merged. Effort
-  medium. The handoff's 8.B but the defaults (8.H).
+- Worktree `.claude/worktrees/8-B`; branch `claude/forge-context-pipeline-eb2941-8-B`; cut after 8.A and 8.H are
+  merged. Effort medium. The handoff's 8.B but the defaults (8.H).
 - Owns: its rows of section 3 (the pipeline agent's launch files and `skills.md` after 8.A; the text and the install
   first in the stage).
 - Builds: the skill and the step prompts propose the route, the gates, the hooks, the Delivers and the approvals as
@@ -404,32 +449,38 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   and no `test-criteria.md` unless User asks for one; `test-criteria.md`, when asked for, comes with the hook that
   delivers it and Approve the plan's list (`run-readings.md`, "The proposed Context names both routes' own documents").
   `PipelineAgentDesign.md` becomes `PipelineAgentPipeline.md`; `PipelineAgentMainMoved.md` stays for the agent's
-  snapshot. New text in ASD-STE100. `INSTALL_VERSION` rises once (*(stage 6)*: from 57 to 58), with both frozen tables
-  and the install recording retaken with their reason; the installed `Reference.md` takes 8.A's payloads.
+  snapshot. The pipeline agent's instructions (`resources/templates/PipelineAgentBrief.md`) and the skill name `pipeline
+  write` for a board document of the draft, and the launch beside a board document (8.A's) gets its text: the document
+  it helps with, what it may change and that a change is a save of the draft (`stage-6-leftovers.md` item 12,
+  `lines/6-D-to-6-G.md` item 5). New text in ASD-STE100. `INSTALL_VERSION` rises once, from 57 to 58, with both frozen
+  tables and the install recording retaken with their reason; the installed `Reference.md` takes 8.A's payloads.
   `.claude/rules/skills.md` states the skill's steps, its verbs and what starts a pipeline agent.
-- Takes: `lines/8-A-to-8-B.md`, `lines/8-H-to-8-B.md` if 8.H is merged; `cut-stage-6.md` section 6, "The pipeline
+- Takes: `lines/8-A-to-8-B.md`, `lines/8-H-to-8-B.md`; `stage-6-leftovers.md` item 12 (the text);
+  `lines/6-D-to-6-G.md` item 5; `cut-stage-6.md` section 6, "The pipeline
   agent's own text: 8.B. The setup's proposal of Context lists, test criteria included: 8.B"; 6A section 11's row for
   the pipeline agent's text.
 - Hands: none known; a line for 8.C's files goes to `lines/8-B-unowned.md` with the file's next owner proposed.
-- Decisions: [42], [67], [75], [82], [85], [89], [90], [102], [124], [125], [126], [139], [145], [163], [172].
+- Decisions: [42], [67], [75], [82], [85], [89], [90], [102], [112], [124], [125], [126], [139], [145], [163], [172].
 - Done when: the handoff's 8.B "Done when" but the spec over the defaults (8.H's): the skill names the step Pipeline and
   `forge/constitution.md`, no source, no Entities step [139], and the approvals as lists of files; the skill tells the
   pipeline agent to propose none of the files 8.H's spec keeps out unless User asks for one; no prompt of the `advise`
   mode remains [163], nor one of the Entities step or a track's level; `apps/forge/cli/InstalledSurface.spec.ts` holds;
   `INSTALL_VERSION` is raised and the install recording taken again; `HephaestusWording.pipelineAgent.spec.ts` holds the
-  prompt of each step; `bun run verify:forge` is green.
-- Tests: each step's prompt filled for a setup at that step; the main line moved; the installed surface.
+  prompt of each step and of the agent beside a board document; the skill and the instructions name `pipeline write`;
+  `bun run verify:forge` is green.
+- Tests: each step's prompt filled for a setup at that step; the agent beside a board document; the main line moved;
+  the installed surface.
 
 ### 8.C Apply, and the stage's end to end
 
 - Worktree `.claude/worktrees/8-C`; branch `claude/forge-context-pipeline-eb2941-8-C`; cut after 8.A is merged. Effort
   **high** (Apply's one commit on a main line that moved, its refusals, the two end to end specs on recorded git).
 - Owns: its rows of section 3 (after 8.A for `Board.ts`, `PipelineSetupApplies.ts`, the command files, `forge.md`, the
-  log's types, `TrackerPipeline.ts`, `TrackerChanges.ts` and `SettingControls.ts`, Apply's payload and draft, and the
+  log's types, `TrackerPipeline.ts` with its spec, `TrackerChanges.ts` and `SettingControls.ts`, Apply's payload and draft, and the
   specs 8.A fixed); the stage's end to end specs with their twins and `DrivePassHarness.ts`.
 - Builds: the handoff's 8.C. "Apply pipeline" makes one commit on the main line of exactly the files 8.A's list names
-  (the constitution and the copies of instructions the setup's draft holds, *(stage 6)* through 6.D's and 6.M's
-  `commitBoardDocuments`) and stores version 1 (or, over an unreadable pipeline, one above the highest removed, 1A
+  (the constitution and the copies of instructions the setup's draft holds, through 6.D's and 6.M's
+  `ConstitutionCommits.commitBoardDocuments`) and stores version 1 (or, over an unreadable pipeline, one above the highest removed, 1A
   section 2) with `application: 'apply-pipeline'`, its channel from the request (`stage-1-leftovers.md` item 4), the
   setup's billing and agent written into `board-settings.json` beside the settings already there, the setup's draft and
   record closed and a stored `constitution-sources.json` removed in the same hold. Before it, Apply runs the checks of
@@ -439,21 +490,26 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   machine (SU6c, `storage-not-installed`, 1A section 9.2); `pipeline-moved` stays for a version applied meanwhile. On a
   main line that moved otherwise, forge applies on the new tip by itself (SU6d). The pipeline agent has no part in
   Apply [89]; the line that says how waiting tickets start stays [163] (D11a). `ConstitutionCommits.ts`'s caller of
-  Apply moves to the draft's list.
-- Takes: `lines/8-A-to-8-C.md`; `stage-1-leftovers.md` item 4 (Apply's channel); 1A section 9.2's rows of Apply.
+  Apply moves to the draft's list. In `Board.ts`, after 8.A: a method that names a ticket's place in the flow in place
+  of `standingOfTicketFile(ticketId, 'meta.json').positionRowId`, and named methods in place of the two request fields
+  (`stage-6-leftovers.md` item 14). The first end to end spec goes on past Apply to the first build launch, which names
+  version 1's Build gates as the builder's definition of done [183].
+- Takes: `lines/8-A-to-8-C.md`; `stage-1-leftovers.md` item 4 (Apply's channel); 1A section 9.2's rows of Apply;
+  `stage-6-leftovers.md` item 14 (`lines/6-N-to-6-C.md` item 3, `lines/6-D-to-6-C.md` item 1).
 - Hands: a refusal's fields Gaia needs beyond forge's sentence: to 8.D (`lines/8-C-to-8-D.md`) only if 8.D is not yet
   cut, else to `lines/8-C-unowned.md` with 9.C proposed.
-- Decisions: [46], [82], [89], [92], [118], [122], [163] (D11a), [176], [177], [178].
+- Decisions: [46], [82], [89], [92], [118], [122], [163] (D11a), [176], [177], [178], [183].
 - Done when: the handoff's 8.C "Done when": Apply makes one commit of exactly the files it listed and stores version 1;
   each of the two refusals shows after the attempt; on a main line that moved, forge applies on the new main line by
   itself; the pipeline agent has no part in it; the line that says how waiting tickets start stays [163]; the stage's two
   "End to end" specs pass on the merged work of 8.A. Also: version 1 records its channel; a setup again over an
   unreadable pipeline numbers its version as 1A section 2 says; the end to end specs of stages 1 to 6 pass; the frozen
-  route holds, unamended, in twenty separate runs; the frozen tables it moves and the git recording are retaken with
-  their reason; `bun run verify` is green.
+  route holds, unamended, in twenty separate runs; the builder launched after Apply is given version 1's Build gates
+  [183]; the frozen tables it moves and the git recording are retaken with their reason; `bun run verify` is green.
 - Tests: Apply with a constitution only, with a constitution and two copies, and with nothing to commit; each refusal
   with its allowed twin; the main line moved before and during Apply; a version applied meanwhile; an agent hook with no
-  instructions refused at its row; the channel of a command-line and of an API Apply; the two end to end specs.
+  instructions refused at its row; the channel of a command-line and of an API Apply; the Board methods that replace the
+  request fields; the two end to end specs, the first up to the builder's launch after Apply.
 
 ### 8.D Contract and Gaia's server
 
@@ -469,24 +525,32 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   reading (V16: the reading verdict and, while a setup is open, its mode, its step and its number of steps, 5); the
   command kinds of the setup, `pipeline-setup-start` with the agent optional and `pipeline-setup-step` with `move:
   'open'`; the refusal `setup-mode-retired` through forge's sentence. The setup record's `edits` are served empty and
-  its old draft fields null, as 8.A leaves them. Forge's system version rises in its minor (*(stage 6)*: from the
-  version stage 6 leaves), Gaia's with it, `SUPPORTED_FORGE_VERSION` follows; each addition has its mapper, its registry
+  its old draft fields null, as 8.A leaves them. Beside them: a board document's change in the draft with its edit kind
+  and a row that names the board document (`RowReferenceDocument`; `stage-6-leftovers.md` item 10,
+  `lines/6-K-unowned.md` item 3); the setup draft's gates in the gates' statistics, each gate the applied version lacks
+  served by its id with its benchmark or `none` (`BoardState.ts` through `GateStatistics.statisticsOf` over the draft's
+  definition; `lines/6-L-unowned.md` item 4); the command kinds that start and message the pipeline agent beside a
+  board document (8.A's). Forge's system version rises in its minor, from 7.6 to 7.7, Gaia's from 4.19 to 4.20,
+  `SUPPORTED_FORGE_VERSION` follows to 7.7; each addition has its mapper, its registry
   entry and its recording: `hephaestus-fetch-board` with a setup at its Constitution step with an open question, and
   `hephaestus-fetch-supported-forge` with a forge with no pipeline and no record and one with a setup at its research
   step (V16's acceptance), taken from a scratch forge one at a time. V14 is reworded to the agent behind Billing; V16 is
   met. The page files a page type's change breaks are fixed for that change only (section 3), the router choosing
   today's design step for `pipeline` until 8.I.
 - Takes: `lines/8-A-to-8-D.md`, `lines/8-C-to-8-D.md` if 8.C wrote one before 8.D was cut; `lines/1-F-unowned.md` item 1
-  and `lines/1-G-unowned.md` (a route's table entry and recording with the contract's owner); *(stage 6)*:
-  `lines/6-C-unowned.md`'s contract line for "halts for you", if 6.C wrote one (`cut-stage-6.md`, 6.C "Hands").
+  and `lines/1-G-unowned.md` (a route's table entry and recording with the contract's owner); `stage-6-leftovers.md`
+  items 10 (the row) and 16 (`HephaestusServer.ts`); `lines/6-K-unowned.md` items 3 and 6 (the contract's part);
+  `lines/6-L-unowned.md` item 4. 6.C wrote no contract line for "halts for you": its wait is the red gate's existing
+  one (`run-readings.md`, "The cut of stage 6").
 - Hands: to 8.E, 8.F and 8.G (`lines/8-D-to-8-E.md`, `8-D-to-8-F.md`, `8-D-to-8-G.md`): the page types each reads; to
   8.I (`lines/8-D-to-8-I.md`): the router's interim choice to undo and the recordings' fixtures.
-- Decisions: [82], [89], [94], [113], [117], [122], [139], [163].
+- Decisions: [82], [89], [90], [94], [112], [113], [117], [122], [139], [163].
 - Done when: the handoff's 8.D "Done when": each addition has its mapper, its registry entry and its recording. Also:
   V16 is met and the rail can word every forge from the monitor alone; no shape is removed; `bun run verify` is green
   with no supported-forge warning.
 - Tests: each mapper; the monitor's `pipeline` with no record, with a setup at each step, and an unreadable pipeline; the
-  commands relayed with their refusals.
+  commands relayed with their refusals; a board document's change with its row; a setup draft's new gate with its
+  benchmark and with none before Apply; the pipeline agent's commands beside a board document.
 
 ### 8.E Gaia: the setup's frame and the agent's panel
 
@@ -536,21 +600,29 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   muted, `aria-disabled`, `aria-busy`, "Applying" after the ringless working icon, "Back" and "Change" disabled [122]
   and the indicator's links plain text; a refusal above the footer in the failure style, `role="alert"`, "Not applied:
   " with forge's sentence, the step as it was and the primary enabled again (SU6c). SU7: view mode at version 1 with
-  "Version 1 · applied just now", the forge's tabs back, the rail row back.
-- Takes: `lines/8-D-to-8-F.md`.
+  "Version 1 · applied just now", the forge's tabs back, the rail row back. Also, from stage 6: the Gates panel in setup
+  (SU5b) reads the setup draft's gates and their benchmark from the gates' statistics 8.D serves, and its reading from
+  `profileRuns` by a gate's name goes (`stage-6-leftovers.md` item 28, `lines/6-L-to-6-I.md` item 6); "Write" from an
+  unsaved "Add a hook" leaves the dialog for the editor with its reserved hook id and comes back to it with its hook
+  point (`stage-6-leftovers.md` item 11, `lines/6-J-unowned.md` item 5), in edit mode and in the Pipeline step; a board
+  document's change names its row in the change list (`ChangeListModel`).
+- Takes: `lines/8-D-to-8-F.md`; `stage-6-leftovers.md` items 11 and 28 (the Gaia part); `lines/6-J-unowned.md` item 5;
+  `lines/6-L-to-6-I.md` item 6.
 - Hands: to 8.I (`lines/8-F-to-8-I.md`): the steps' classes, fixtures and artboards, their places in the router, the
   subject link's target (a row, the Gates panel), and the old `DesignStep*` and `apply/` files no route reaches any more.
 - Decisions: [82], [86], [89], [113], [118], [122], [163] (D14).
 - Done when: each control of SU5 to SU7 does what its table says; the pipeline step is the edit screen with the tag
-  "Proposed" and no version tag; "Back" is disabled while a pipeline is applied; each control has its `.dom.tsx` spec;
+  "Proposed" and no version tag; "Back" is disabled while a pipeline is applied; SU5b's Gates panel reads the setup's
+  draft; "Write" from "Add a hook" comes back to the dialog; each control has its `.dom.tsx` spec;
   `bun run verify:gaia` is green. Painted in both themes at S8-I.
 - Tests: the Pipeline step's title, footer and panels; a question's ring; Continue held and enabled; Apply's facts with
-  one and three files; "Change" of Stored in; applying; each refusal; SU7's footer note.
+  one and three files; "Change" of Stored in; applying; each refusal; SU7's footer note; the Gates panel in setup with a
+  benchmark, a stopped benchmark and none; "Write" from an unsaved "Add a hook" and back; a board document's row.
 
 ### 8.G Gaia: Billing, Research and Constitution
 
 - Worktree `.claude/worktrees/8-G`; branch `claude/forge-context-pipeline-eb2941-8-G`; cut after 8.D is merged. Effort
-  medium.
+  **high** (three steps with their states, and the pipeline agent beside a board document in the editor).
 - Owns: its row of section 3.
 - Builds: spec: "Billing (SU1, SU1b to SU1d)", "Research (SU2, SU2b, SU2c)" and "Constitution (SU4, SU4b, SU4c)".
   Billing: "How are your agents paid for?", the fact line "Agent" with the tag "Found" and "Change" ("Change the
@@ -559,18 +631,25 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   set: the crimson tag "Not set" and its line) and SU1d (an invalid cap with `aria-invalid`), each from forge's hold.
   Research: the six layers with their counts and summaries, a finding's verdict tag and needs, "Not right" putting the
   chip in the composer (8.E's), "Rechecking" until the agent records the corrected finding, the running state with
-  "Still reading". Constitution: the editor on the draft's `forge/constitution.md` (*(stage 6)*: 6.J's editor and the
-  draft's board document of 6.K), with no sources and no "Read by" [89]; the comments' states; before the first draft
-  (SU4b) the bar's "Drafting", the view switch disabled and "Writing the first draft". `SourceChoices.tsx` goes with its
-  last reader.
-- Takes: `lines/8-D-to-8-G.md`.
+  "Still reading". Constitution: the editor on the draft's `forge/constitution.md` (6.J's `views/documents/` editor on
+  the draft's board document of 6.K), with no sources and no "Read by" [89]; the comments' states; before the first
+  draft (SU4b) the bar's "Drafting", the view switch disabled and "Writing the first draft". `SourceChoices.tsx` goes
+  with its last reader. The pipeline agent beside a board document that can change, in edit mode (ED1, ED4, ED5, ED8;
+  [112]): the agent's panel in the editor with its head states, "Conversation" with "Ask first" | "Auto-apply", the
+  comments as anchors, an applied or proposed edit with "Discard" and "Apply", started and messaged through 8.D's
+  commands; none beside forge's default (ED2) (`stage-6-leftovers.md` item 12, `lines/6-J-unowned.md` item 6). The
+  deviation "A board document has no comments and no conversation with the pipeline agent yet" goes, as a line to 8.I.
+- Takes: `lines/8-D-to-8-G.md`; `stage-6-leftovers.md` item 12 (the Gaia part); `lines/6-J-unowned.md` item 6.
 - Hands: to 8.I (`lines/8-G-to-8-I.md`): the steps' classes, fixtures and artboards, their places in the router, the
-  chip's request to 8.E's composer, and the old `AgentStep*` no route reaches any more.
+  chip's request to 8.E's composer, the old `AgentStep*` no route reaches any more, and the editor's agent panel for
+  ED1, ED4, ED5 and ED8 with the deviation to remove.
 - Decisions: [82], [86], [89], [94], [112], [113], [117], [139].
 - Done when: each control of SU1, SU2 and SU4 does what its table says, with each state; no source and no "Read by"
-  appear; each control has its `.dom.tsx` spec; `bun run verify:gaia` is green. Painted in both themes at S8-I.
+  appear; the pipeline agent beside a board document starts, takes a message and shows its edits in both modes, and
+  none stands beside forge's default; each control has its `.dom.tsx` spec; `bun run verify:gaia` is green. Painted in both themes at S8-I.
 - Tests: each billing state; "Change the agent"; a finding's "Not right" and its recheck; Research running; the
-  constitution before and after its first draft, with each comment state.
+  constitution before and after its first draft, with each comment state; the agent beside a copy of instructions and
+  beside the constitution, under "Ask first" and "Auto-apply"; forge's default with no agent.
 
 ### 8.I Gaia: the setup wired and painted
 
@@ -578,19 +657,24 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   merged. Effort **high** (every setup screen in both themes, the router, the removal of the old steps).
 - Owns: its row of section 3, the shared page files first in the stage; `.claude/rules/gaia.md` after 8.D.
 - Builds: the router (`PipelineView.tsx`) chooses the frame and the five steps by the record's shown step; the old
-  `AgentStep*` and `DesignStep*` and their fixtures go, and `FlowWorkspace.tsx` no longer opens `dialogs/` for a setup
-  (its flow editing and `live/` stay for 9.A, `lines/1-J-to-9-A.md`); the chip, the subject link and the ring are wired
-  between the panel and the steps. Every setup screen is painted in both themes, each with its artboard and its states
-  (SU0 where drawn, SU1 to SU1d, SU2 to SU2c, SU4 to SU4c, SU5 to SU5f, SU6 to SU6d, SU7); SU3 is not built [139]. A
+  `AgentStep*` and `DesignStep*` and their fixtures go, and `FlowWorkspace.tsx` no longer opens `dialogs/` for a setup,
+  so no setup draws the old `AgentStepDialog`, `ReviewStepDialog`, `MergeStepDialog`, `GateDialog*` and `ProfileBox.tsx`
+  any more (`stage-6-leftovers.md` item 29: the move; their removal with the old flow view and `live/` stays for 9.A,
+  `lines/1-J-to-9-A.md`, `lines/6-I-unowned.md` item 1); the chip, the subject link and the ring are wired between the
+  panel and the steps. Every setup screen is painted in both themes, each with its artboard and its states (SU0 where
+  drawn, SU1 to SU1d, SU2 to SU2c, SU4 to SU4c, SU5 to SU5f, SU6 to SU6d, SU7); SU3 is not built [139]. ED1, ED4, ED5 and
+  ED8 are painted again with the pipeline agent's panel (8.G's), and the deviation that said the editor had none goes. A
   screen that differs from its artboard is built to the design or argued and listed under spec: "Deviations from the
   guidelines".
-- Takes: `lines/8-E-to-8-I.md`, `lines/8-F-to-8-I.md`, `lines/8-G-to-8-I.md`, `lines/8-D-to-8-I.md`.
+- Takes: `lines/8-E-to-8-I.md`, `lines/8-F-to-8-I.md`, `lines/8-G-to-8-I.md`, `lines/8-D-to-8-I.md`;
+  `stage-6-leftovers.md` item 29 (the move).
 - Hands: none known.
-- Decisions: [82], [86], [89], [94], [113], [117], [122], [139].
+- Decisions: [82], [86], [89], [94], [112], [113], [117], [122], [139].
 - Done when: the handoff's 8.E "Done when": each control of spec: "Setting up a board" does what its table says; the
   pipeline step is the edit screen with the tag "Proposed" and no version tag; "Back" is disabled while a pipeline is
-  applied; coming back to an unfinished setup opens the step left. Also: every setup screen paints in both themes; no
-  file names `AgentStep` or `DesignStep`; `bun run verify` is green.
+  applied; coming back to an unfinished setup opens the step left. Also: every setup screen paints in both themes, and
+  ED1, ED4, ED5 and ED8 with the agent's panel; no file names `AgentStep` or `DesignStep`; no setup opens the old flow
+  dialogs; `bun run verify` is green, and with it the stage's two end to end specs and their twins (8.C's).
 - Tests: the route at each step and after a reload; the screens' visual spec in both themes.
 
 ## 5. Owners this cut gives or changes
@@ -624,6 +708,23 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
   three shared files and took the other's lines; here 8.I owns them after the three that build side by side.
 - **The specs 8.A's removed fields break** (section 3's row) pass from 8.A to their next owner along a dependency, so no
   commit is red and no file has two owners at once.
+- **The pipeline agent beside a board document: 8.A, 8.B, 8.D and 8.G**, not 8.B alone (`stage-6-leftovers.md` item
+  12). The command and its control are in `Board.ts`, `PipelineAgentControls.ts`, `PipelineAgentSessions.ts` and the
+  command files, 8.A's; 8.B writes only the text. Its conversation is drawn in the editor (`views/documents/`), which
+  8.G takes for the setup's constitution, so 8.G draws it, not 9.D as `lines/6-J-unowned.md` item 6 proposed.
+- **A board document's change with its row: 8.A for the draft, 8.D for the contract, 8.F for the change list**
+  (`stage-6-leftovers.md` item 10 names 8.D for the row): recording the edit kind is `PipelineDraftMoves.ts` and the
+  draft's format, 8.A's files, and 8.A raises the draft's format once in the stage.
+- **The setup draft's gates in the statistics: 8.D, not 8.A** (`lines/6-L-unowned.md` item 4 proposed 8.A with the
+  contract's owner). The reading is in `BoardState.ts`, 8.D's, over 8.A's draft; 8.F drops the page's interim reading.
+- **"Write" from an unsaved "Add a hook" and SU5b: 8.F, not 8.E** (`stage-6-leftovers.md` items 11 and 28). The dialogs
+  of edit mode, the Gates panel and the Pipeline step are 8.F's files; 8.E owns the frame and the agent's panel.
+- **The old flow dialogs' move: 8.I, not 8.E** (`stage-6-leftovers.md` item 29). What still draws them is the design
+  step through `FlowWorkspace.tsx`, which 8.I takes with the router; their removal stays 9.A's.
+- **Board methods for a ticket's place and the request fields: 8.C** (`stage-6-leftovers.md` item 14 names 8.A). They
+  change `Board.ts` only, which 8.C owns after 8.A; 8.A is on the stage's longest chain and 8.C is not.
+- **8.B after 8.H.** The draft let 8.B take 8.H's lines only if 8.H was merged first; the edge makes it certain at no
+  cost to the stage's length.
 
 **The hot files in stage 8**, from the handoff's table, corrected:
 
@@ -638,6 +739,7 @@ of section 3; a file outside them that its change needs goes, as a line, to the 
 | `InstallVersion.ts`, the two frozen tables of what is installed, the install recording | 8.B | 8.B |
 | `PipelineDefaults.ts` | 8.B | 8.H |
 | `.claude/rules/skills.md` | 8.B | 8.A, then 8.B |
+| The pipeline agent's instructions `resources/templates/PipelineAgentBrief.md` | none (installed in the handoff) | 8.B |
 | The contract's files and `HephaestusRoutes.ts` | 8.D | 8.D |
 | `BoardDocumentShapes.ts`, `BoardDocumentMapUtil.ts`, `HephaestusFetch.ts`, `.claude/rules/gaia.md`, Gaia's recordings | 8.D | 8.D; then `gaia.md` 8.I |
 | `pipeline.css` | 8.E, the frame | 8.I |
@@ -667,6 +769,10 @@ recordings 8.D.
 | The gate profiles' files (6.H's in stage 6) | 8.A, for the profile of a draft's gate only |
 | `views/pipeline/agent-panel/` (6.J's in stage 6; `1H-shared-parts-and-tokens.md`: "8.E's") | 8.E |
 | `views/pipeline/edit/`, `view/`, the side panels (6.F, 6.J, 6.O, 6.I in stage 6) | 8.F |
+| `views/pipeline/dialogs/` (6.F, 6.I, 6.J in stage 6) | 8.F, but `PipelineAgentQuestionSender.ts` 8.E |
+| `page/board/views/documents/` (6.J's in stage 6) | 8.G |
+| `src/services/tracker/TrackerPipeline.spec.ts` (`lines/6-B-unowned.md` item 1) | 8.A, then 8.C |
+| `resources/templates/PipelineAgentBrief.md` (6.A's in stage 6) | 8.B |
 
 **Left without an owner:** nothing that stage 8 is known to change. A file a package finds that this cut does not name
 goes in `lines/<package>-unowned.md` with the owner it proposes, and is not changed until the workflow gives it one.
@@ -687,13 +793,21 @@ Items addressed to stage 8, or with no owner and touched by it:
 | `run-readings.md` 1.D, an Apply's channel | 8.C |
 | 1A section 2, the four `*-without-pipeline` refusals | 8.A |
 | 1A section 2, the setup record's format raised when its steps change | 8.A |
-| 1A section 8, a profile's `setupId` giving way to `fromDraft` | 8.A, *(stage 6)* unless 6.H did it with the re-key |
+| 1A section 8, a profile's `setupId` giving way to `fromDraft` (6.H keyed the profiles by `gateId` and left it) | 8.A |
 | 6A section 11, the setup record's per-role instruction and model keys; the pipeline agent's text | 8.A; 8.B |
 | `cut-stage-6.md` section 6, "The setup's draft, its per-role instruction and model keys, and the pipeline agent's `advise` mode: 8.A. The pipeline agent's own text: 8.B. The setup's proposal of Context lists, test criteria included: 8.B" | 8.A; 8.B; the defaults 8.H |
 | `run-readings.md`, "The proposed Context names both routes' own documents" (8.B proposes `test-criteria.md` with its hook) | 8.B |
 | `1H-shared-parts-and-tokens.md`, "the agent's panel as 8.E's" | 8.E |
-| `cut-stage-6.md`, 6.C "Hands": a contract line for "halts for you" in `lines/6-C-unowned.md` with 8.D proposed | 8.D, *(stage 6)* if 6.C wrote one |
-| *(stage 6)* `stage-6-leftovers.md`, `lines/6-*-to-8-*.md` and `lines/6-*-unowned.md` | not yet written; the final cut gives each item addressed to stage 8 an owner here |
+| `cut-stage-6.md`, 6.C "Hands": a contract line for "halts for you" | none: 6.C wrote none, its wait is the red gate's existing one |
+| `stage-6-leftovers.md` 10, a board document's change names no edit kind and no row (`lines/6-K-unowned.md` item 3, `lines/6-D-to-6-K.md` item 6) | 8.A (the draft), 8.D (the row in the contract), 8.F (the change list); the worded 404 (`lines/6-K-unowned.md` item 5) 9.A |
+| `stage-6-leftovers.md` 11, a left dialog's `unsavedEdit` and "Write" from an unsaved "Add a hook" (`lines/6-J-unowned.md` item 5) | 8.F; the stored unchecked object stays, a recorded reading of 6.B |
+| `stage-6-leftovers.md` 12, the pipeline agent beside a board document (`lines/6-K-unowned.md` item 6, `lines/6-J-unowned.md` item 6, `lines/6-D-to-6-G.md` item 5) | 8.A (the commands), 8.B (the text and `pipeline write`), 8.D (the contract), 8.G (the conversation) |
+| `stage-6-leftovers.md` 14, Board methods for a ticket's place and the request fields (`lines/6-N-to-6-C.md` item 3, `lines/6-D-to-6-C.md` item 1) | 8.C |
+| `stage-6-leftovers.md` 16, `TrackerPipeline.spec.ts` (`lines/6-B-unowned.md` item 1) and `HephaestusServer.ts` (`lines/6-K-unowned.md`, `lines/6-N-unowned.md`) | 8.A then 8.C; 8.D. The rest of item 16: 9.A |
+| `stage-6-leftovers.md` 28, SU5b, the Gates panel in setup (`lines/6-I-to-6-J.md` item 5) | 8.A (the setup's draft), 8.F (the panel) |
+| `stage-6-leftovers.md` 29, the old flow view's dialogs (`lines/6-I-unowned.md` item 1) | 8.I for the move off the setup; 9.A for the removal |
+| `lines/6-L-unowned.md` item 4, the gates' statistics of the setup's draft (`lines/6-L-to-6-I.md` item 6) | 8.D (served), 8.F (read) |
+| `lines/6-D-unowned.md` item 2, `cli/pipeline/` as command files | 8.A, then 8.C, with the command files |
 
 **What stays for later stages:**
 
@@ -714,73 +828,48 @@ Items addressed to stage 8, or with no owner and touched by it:
   over the whole draft (D11b): not built [163]. Rewinding (stage 7): not built in this run [154].
 - `stage-1-leftovers.md` items 6 to 9, the items of `stage-2-leftovers.md` to `stage-5-leftovers.md` not named above,
   and what `cut-stage-6.md` section 6 names for later stages: each keeps the stage 9 package it names.
+- `stage-6-leftovers.md` items 1 to 9, 13, 15 and the rest of 16 (9.A, 9.B or 9.C as each names), 17 to 22 (9.C), 23
+  and 24 (9.B), 25 to 27, 30 and 31 (9.D); the refusal of item 10 (9.A); the old flow dialogs' removal of item 29
+  (9.A).
 
 ## 7. Readings of this cut
 
-Behaviour or mechanics no decision settles, in the run's form; the final cut moves them into `run-readings.md` under
-"The cut of stage 8".
+The behaviour and mechanics no decision settles are in [`run-readings.md`](run-readings.md), "The cut of stage 8":
+the agent's proposals on the one draft, `update` retired with `advise`, the retired kinds answered until 9.A and 9.C,
+the step left as a move, Continue's hold served by forge, the agent behind Billing, a stored `constitution-sources.json`,
+Apply's refusals and the settings it writes, the defaults cut off the pipeline agent's text, the contract's step value
+added beside, Gaia painted by one package after three, the old setup step files removed in the stage, the pipeline
+agent's writes beside a board document, the Board methods in 8.C, and 8.B after 8.H.
 
-- **The agent's proposals on the one draft (8.A).** Options: keep `pipeline propose`'s field edits and map them into the
-  draft; take the draft's closed edit kinds. Built: the draft's kinds, each a change by `pipeline-agent`. Why: one
-  draft, one set of edits [92], [164]; a second vocabulary would need its own refusals at the row.
-- **`update` goes with `advise` (8.A).** Options: keep an update record with its own draft; refuse it as retired. Built:
-  refused as retired (`setup-mode-retired`). Why: the draft left the setup record, edit mode replaced the update record
-  (1.J), and a second draft would break [92].
-- **The retired kinds answered, not removed (8.A, 8.D).** Options: remove them from forge and the contract now; refuse
-  them until 9.A and 9.C. Built: refuse. Why: "Add beside, remove last"; a removed kind is the contract's major bump.
-- **The step left is a move (8.A).** Options: Gaia remembers the step it shows; forge records it. Built: forge records
-  the step shown and when (`move: 'open'`). Why: [117] asks for the step left on coming back, the setup survives
-  closing Gaia on any client, and the resume line's date needs `leftAt`.
-- **Continue's hold served, worded by Gaia (8.A, 8.D, 8.E).** Options: Gaia derives the hold from the questions and
-  `readyToContinue`; forge serves it. Built: forge serves the hold and its count; Gaia words it. Why: [94] is forge's
-  rule, and no rule of forge is copied into Gaia.
-- **The agent behind Billing (8.A).** Options: keep the agent required at the start; find it. Built: optional at the
-  start, found on the machine when absent, a missing program a hold of Billing. Why: SU1 shows the agent as "Found"
-  with "Change", and SU1b is a state of Billing, not a refusal of the start.
-- **A stored `constitution-sources.json` (8.A, 8.C).** Options: refuse a board that holds one; leave it unread; remove
-  it at Apply. Built: unread, removed by the next Apply in its hold. Why: it holds no setting anyone reads, and Apply
-  already removes `pipeline.json` the same way.
-- **Apply's refusals (8.C).** Options: keep `constitution-moved` for any move of the main line; refuse only a file Apply
-  would write that the main line now holds. Built: the second, with the draft's own checks and `pipeline-moved`. Why:
-  SU6d applies on a main line that moved by itself, and SU6c's refusal names a file already on the main line.
-- **The settings Apply writes (8.C).** Options: Apply writes the board settings whole; it writes the setup's billing and
-  agent beside the settings already written. Built: beside. Why: since 8.A a setting may be written before a version,
-  and Apply must not undo it.
-- **The defaults cut off the pipeline agent's text (8.H, 8.B).** Options: one package after 8.A; two. Built: two. Why:
-  the defaults need nothing of 8.A, and User asked for as much in parallel as the files allow.
-- **The contract's step value (8.D).** Options: rename `design` to `pipeline` in place; add `pipeline` beside. Built:
-  beside, the old values kept until 9.C. Why: a rename is a major bump; forge stops sending the old values.
-- **Gaia painted by one package after three (8.E, 8.F, 8.G, 8.I).** Options: the handoff's two packages, one after the
-  other on the shared files; three side by side with a fourth that wires and paints. Built: the second; each package's
-  "painted in both themes" is met at S8-I. Why: section 2.
-- **The old setup step files removed in the stage (8.G, 8.I).** Options: leave `AgentStep*`, `DesignStep*` and
-  `SourceChoices.tsx` for 9.A; remove them when their last route goes. Built: remove in the stage. Why: they are the
-  setup's own and the stage replaces them; the flow editing they shared stays for 9.A.
+## 8. What was checked at stage 6's close
 
-## 8. What the final cut checks at stage 6's close
+The draft's claims that rested on stage 6, each checked at `cd0b17d3b`:
 
-Each claim this draft marks *(stage 6)*, to check against the run's branch at stage 6's close:
-
-1. `INSTALL_VERSION` (56 here; 6.A's cut raises it to 57); 8.B raises it once from the value stage 6 leaves.
-2. The contracts' version (7.2.0 here), forge's and Gaia's system versions and `SUPPORTED_FORGE_VERSION` after 6.E,
-   6.L, 6.K and 6.N; 8.D raises the minor from there.
-3. Where 6.A leaves the pipeline agent's brief (`resources/templates/PipelineAgentBrief.md`, the program's
-   `PipelineAgentBrief.md`, `BuiltInBriefPipelineAgent.md`), and whether the skill or a prompt names an installed brief;
-   section 3's row of the pipeline agent's text follows it.
-4. 6.D's `write-board-document` and its list of the documents "Update pipeline" commits, and 6.M's copies, which 8.A's
-   setup draft and its list of the files Apply commits reuse; `ConstitutionCommits.commitBoardDocuments`' callers.
-5. Whether 6.D left the setup's constitution draft in `pipeline-setup.json` (`PipelineSetupConstitutions.ts`), as its
-   cut says, and `PipelineAgentSessions.ts`' agent beside a board document.
-6. Whether 6.H's re-key of the gate profiles by `gateId` gave `setupId` way to `fromDraft`.
-7. The defaults 6.B built in `PipelineDefaults.ts` and `defaultDefinitionOf` (Context, bounds, `readsTheCode`,
-   `whenAGateFails`), against 8.H's list; 8.H's Builds narrows to what is missing.
-8. `.claude/rules/forge.md`'s setup sentence and `.claude/rules/skills.md`'s sentence on what starts a pipeline agent
-   after 6.C and 6.G, which 8.A rewords.
-9. The stage 6 end to end spec's name (`HephaestusDrivePass.instructionsAndGates.spec.ts`) and that it passes.
-10. Gaia's folders after 6.F, 6.I, 6.J and 6.O: `agent-panel/`, `edit/`, `view/`, `panels/board-artifacts/`, `gates/`,
-    `dialogs/steps/`, `dialogs/gates/`, the editor; section 3's rows for 8.E, 8.F and 8.G follow them.
-11. 6.K's page types for the draft's board documents and the write command, which 8.G's Constitution step reads.
-12. `stage-6-leftovers.md`, every `lines/6-*-unowned.md` and `lines/6-*-to-*.md`: each item addressed to stage 8, or with
-    no owner and touched by it, gets an owner in section 6; `lines/6-C-unowned.md`'s contract line goes to 8.D.
-13. Every path of section 3 exists at stage 6's close; a file stage 6 added beside them is named in the row it joins.
-14. `0C-frozen-table-plan.md` still expects no amendment for stage 8, and the frozen route holds at stage 6's close.
+1. `INSTALL_VERSION` is 57; 8.B raises it to 58.
+2. `@forge/contracts` 7.6.0, forge 7.6, Gaia 4.19, `SUPPORTED_FORGE_VERSION` 7.6; 8.D raises them to 7.7 and 4.20.
+3. The pipeline agent's instructions are `resources/templates/PipelineAgentBrief.md`, forge's default read by
+   `InstructionFiles.ts`, not installed; no installed `BuiltInBrief*` file exists. Section 3's row follows it.
+4. 6.D's `write-board-document` and `boardDocumentChanges`, and 6.M's `copy-instructions`, exist;
+   `ConstitutionCommits.commitBoardDocuments` is called by Apply's commit (`ConstitutionCommits.ts`,
+   `ConstitutionCommitAirlock.ts`).
+5. 6.D left the setup's constitution in the setup record (`PipelineSetupConstitutions.ts`). `PipelineAgentSessions.ts`
+   gives the agent the edit draft's board documents, but no command starts it beside one (`stage-6-leftovers.md` item
+   12): 8.A builds it.
+6. 6.H keyed the gate profiles by `gateId`; `gate-profile-start` still takes `setupId`: 8.A moves it to `fromDraft`.
+7. 6.B built the defaults section 1 lists; 8.H's Builds narrows to the spec and what it finds missing.
+8. `.claude/rules/forge.md` still says "No move writes a version but through the draft, but a setup's Apply, whose
+   draft is still the setup record's own"; `.claude/rules/skills.md` still says "Only `pipeline setup`, `pipeline
+   update` and `advise` start one". 8.A rewords both.
+9. The stage 6 end to end spec is `HephaestusDrivePass.instructionsAndGates.spec.ts` with its twin; both green at the
+   stage's close (`stage-6-leftovers.md`).
+10. Gaia's folders: `agent-panel/`, `edit/`, `view/`, `panels/board-artifacts/`, `gates/` with `GatesPanel*`,
+    `dialogs/steps/`, `dialogs/gates/`, and the editor in `page/board/views/documents/`. Section 3's rows for 8.E, 8.F
+    and 8.G follow them.
+11. 6.K's page types carry the draft's board documents and `write-board-document`
+    (`page/@types/board/BoardPipelineRecordDocuments.ts`), which 8.G's Constitution step reads.
+12. `stage-6-leftovers.md` and every `lines/6-*` file were read; each item addressed to stage 8, or with no owner and
+    touched by it, has its owner in section 6. 6.C wrote no contract line for "halts for you".
+13. Every path of section 3 exists at `cd0b17d3b`; `views/documents/`, `dialogs/` and `TrackerPipeline.spec.ts` join
+    their rows.
+14. `0C-frozen-table-plan.md` still expects no amendment for stage 8 ("8, 9: None: setup is outside the capture"), and
+    stage 6 closed with `verify` and `verify:integration` green.
