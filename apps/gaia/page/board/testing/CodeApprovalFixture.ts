@@ -189,9 +189,10 @@ function codeApprovalNamed(name: CodeApprovalFixtureName): BoardTicketCodeApprov
 
 export function codeApprovalApprovalOf(): BoardTicketApprovalDocument {
   return {
-    approvalRowId: 'approve-the-code',
-    waitingSince:  WAITING_SINCE,
-    files:         [{
+    approvalRowId:   'approve-the-code',
+    waitingSince:    WAITING_SINCE,
+    movePastOffered: false,
+    files:           [{
       subject: { kind: 'code' }, currentVersion: BUILT, signedVersion: null, standing: 'to-sign-off'
     }],
   };

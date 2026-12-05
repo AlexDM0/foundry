@@ -113,7 +113,7 @@ function runLineOf(run: BoardHookRunDocument, hook: BoardTicketHookDocument, for
 /** User's moves at the wait, each red accepted among them once, oldest first. */
 function movesOfHook(hook: BoardTicketHookDocument): BoardHookMoveByHandDocument[] {
   const listed = new Set(hook.movesByHand.map((move) => `${move.kind}@${move.at}`));
-  const redsAccepted = (hook.redsAccepted ?? [])
+  const redsAccepted = hook.redsAccepted
     .map((accept): BoardHookMoveByHandDocument => ({
       kind: 'ticket-hook-red-accept', by: accept.by, reason: accept.reason, at: accept.at
     }))

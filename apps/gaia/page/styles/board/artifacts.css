@@ -240,3 +240,14 @@
 .board-code-confirm-fact { flex: 1 1 100%; margin: 0; }
 
 .board-code-approve { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+
+.board-code-notes-text {
+  min-height: 72px; padding: 8px 10px; font: var(--fs-body)/1.4 var(--font-ui); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-2); resize: vertical;
+}
+
+.board-code-notes-text:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+
+.board-code-folds { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
+
+.board-code-folds > .board-code-change { align-self: stretch; }

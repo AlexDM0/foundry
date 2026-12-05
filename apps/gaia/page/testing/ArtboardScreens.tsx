@@ -22,6 +22,12 @@ import { PaintedTranscriptsContext }                                    from '..
 import { ControlSurroundingsContext, type ControlSurroundings }         from '../board/shared/commands/ControlAvailability.ts';
 import { BoardGoToContext, BoardTrackerContext }                        from '../board/shared/routing/BoardRouteLinks.ts';
 import {
+  BRING_UP_JOB,
+  codeApprovalTicketOf,
+  paintedCodeApprovalOf,
+  type CodeApprovalFixtureName
+} from '../board/testing/CodeApprovalFixture.ts';
+import {
   hookWaitArtifacts,
   hookWaitTicket,
   STAGING_SMOKE_WAIT,
@@ -1446,19 +1452,22 @@ export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: 
 }
 
 /** The marks of a ticket's page that the page builds, its artifacts and a ticket at an approval, with the variants no artboard draws. */
-export type TicketArtifactsArtboard = 'TK1' | 'TK2' | 'TK3' | 'TK4' | 'TK5' | 'TK6' | 'TK6-meta' | 'TK6-storage' | 'TK7' | 'TK8' | 'TK8-said-no';
+export type TicketArtifactsArtboard =
+  'TK1' | 'TK2' | 'TK3' | 'TK4' | 'TK5' | 'TK6' | 'TK6-meta' | 'TK6-storage' | 'TK7' | 'TK8' | 'TK8-said-no' | 'TK9' | 'TK10' | 'TK11' | 'TK13';
 
 export interface TicketArtifactsScreen {
-  readonly mark:       TicketArtifactsArtboard;
-  readonly title:      string;
-  readonly designFile: string | null;
-  readonly fixture:    TicketArtifactsFixtureName;
+  readonly mark:          TicketArtifactsArtboard;
+  readonly title:         string;
+  readonly designFile:    string | null;
+  readonly fixture:       TicketArtifactsFixtureName;
   /** The file the screen opens, `null` for the list. */
-  readonly openFile:   string | null;
+  readonly openFile:      string | null;
   /** The hook point the ticket waits at, with the list its page reads then; absent for a ticket at none. */
-  readonly hookWait?:  BoardTicketHookPointDocument;
+  readonly hookWait?:     BoardTicketHookPointDocument;
   /** The state of the approval the ticket waits at; absent for a ticket at none. */
-  readonly approval?:  TicketApprovalFixtureName;
+  readonly approval?:     TicketApprovalFixtureName;
+  /** The state of the approval of the code the ticket waits at; absent for a ticket at none. */
+  readonly codeApproval?: CodeApprovalFixtureName;
 }
 
 /** Example Storefront's example ticket on its artifacts page, each screen at the state its artboard draws; every one is painted in both themes. */
@@ -1521,9 +1530,42 @@ export const TICKET_ARTIFACTS_SCREENS: readonly TicketArtifactsScreen[] = [
   {
     mark: 'TK8-said-no', title: 'A ticket whose hook said no and halts', designFile: null, fixture: 'building', openFile: null, hookWait: STAGING_SMOKE_WAIT,
   },
+  {
+    mark:         'TK9',
+    title:        'CPC · Approving the code, first review',
+    designFile:   'colour-PC-CodeApproval.dc.html',
+    fixture:      'building',
+    openFile:     null,
+    codeApproval: 'behind',
+  },
+  {
+    mark:         'TK10',
+    title:        'CPC · Approving the code, being brought up to date',
+    designFile:   'colour-PC-CodeApprovalUpdating.dc.html',
+    fixture:      'building',
+    openFile:     null,
+    codeApproval: 'bringing-up',
+  },
+  {
+    mark:         'TK11',
+    title:        'CPC · Approving the code, notes written',
+    designFile:   'colour-PC-CodeApprovalNotes.dc.html',
+    fixture:      'building',
+    openFile:     null,
+    codeApproval: 'notes-written',
+  },
+  {
+    mark:         'TK13',
+    title:        'CPC · Approving the code again, after an agent fixed the merge',
+    designFile:   'colour-PC-CodeApprovalAfterMerge.dc.html',
+    fixture:      'building',
+    openFile:     null,
+    codeApproval: 'asked-again',
+  },
 ];
 
 function screenTicketOf(screen: TicketArtifactsScreen): BoardTicketDocument | undefined {
+  if (screen.codeApproval !== undefined) return codeApprovalTicketOf(screen.codeApproval);
   if (screen.approval !== undefined) return approvalTicketOf(screen.approval);
   return screen.hookWait === undefined ? undefined : hookWaitTicket(screen.hookWait);
 }
@@ -1538,16 +1580,19 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
     fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute }),
     viewState:     'as-routed',
   };
-  const painted: PaintedTicketArtifacts = screen.approval === undefined
+  const approvalPainted = screen.codeApproval === undefined ? null : paintedCodeApprovalOf(screen.codeApproval);
+  const painted: PaintedTicketArtifacts = approvalPainted === null && screen.approval === undefined
     ? {
       artifacts:     screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifacts(),
       storages:      ARTIFACT_STORAGES_FIXTURE,
       fileText:      MARKDOWN_ARTIFACT_TEXT,
       folderIsShown: false,
     }
-    : { ...paintedTicketApprovalOf(screen.approval), storages: ARTIFACT_STORAGES_FIXTURE };
+    : { ...(approvalPainted ?? paintedTicketApprovalOf(screen.approval ?? 'waiting')), storages: ARTIFACT_STORAGES_FIXTURE };
   const ticket = screenTicketOf(screen);
-  const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), ticket);
+  const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
+  const jobs = screen.codeApproval === 'bringing-up' ? [...pipelineBoard.jobs, BRING_UP_JOB] : pipelineBoard.jobs;
+  const board = withArtifactsTicket({ ...pipelineBoard, jobs }, ticket);
   return screenMarkupOf(storefrontInPlace, theme, board, 'build', new Map(), null, {}, painted);
 }
 

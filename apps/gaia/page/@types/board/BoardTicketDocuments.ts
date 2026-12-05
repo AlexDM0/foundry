@@ -118,11 +118,11 @@ export interface BoardApprovalFileDocument {
 /** The approval, or the hook done by the user, a ticket waits at for the user's sign-offs; `waitingSince` is only ever shown. */
 export interface BoardTicketApprovalDocument {
   /** The approval's step key, or the hook's id. */
-  readonly approvalRowId:    string;
-  readonly waitingSince:     string;
-  readonly files:            readonly BoardApprovalFileDocument[];
+  readonly approvalRowId:   string;
+  readonly waitingSince:    string;
+  readonly files:           readonly BoardApprovalFileDocument[];
   /** The forge takes `ticket-approval-move-past` now; never at the approval of a spec or a plan, nor during a bring-up. */
-  readonly movePastOffered?: boolean;
+  readonly movePastOffered: boolean;
 }
 
 /** One commit of a change as git names it; `authorName` is the commit's author, an agent's or a person's. */
@@ -310,7 +310,7 @@ export interface BoardTicketDocument {
   /** Present only while the ticket is at Approve the code. */
   readonly codeApproval?:     BoardTicketCodeApprovalDocument;
   /** Every move the user made by hand on the ticket, oldest first. */
-  readonly movesByHand?:      readonly BoardTicketMoveByHandDocument[];
+  readonly movesByHand:       readonly BoardTicketMoveByHandDocument[];
 }
 
 export interface BoardTaskPhaseDocument {

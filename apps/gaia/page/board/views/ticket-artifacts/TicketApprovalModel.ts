@@ -506,7 +506,9 @@ function codeApprovalFilesOf(
 ): CodeApprovalFilesModel {
   const lists = listsOf(APPROVE_THE_CODE, surroundings.definition);
   const artifactFiles = approval?.files.filter((file) => file.subject.kind === 'artifact') ?? [];
-  const mustRows = mustSignOffRowsOf({ approvalRowId: APPROVE_THE_CODE, waitingSince: '', files: artifactFiles }, lists, surroundings);
+  const mustRows = mustSignOffRowsOf({
+    approvalRowId: APPROVE_THE_CODE, waitingSince: '', files: artifactFiles, movePastOffered: false,
+  }, lists, surroundings);
   const mustKeys = new Set(mustRows.map((row) => row.key));
   const notesRows = Object.entries(notesLines).flatMap(([fileName, line]) => {
     const artifact = artifactOf(fileName, surroundings);

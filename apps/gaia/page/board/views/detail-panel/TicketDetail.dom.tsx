@@ -620,7 +620,9 @@ describe('what User said on the ticket', () => {
   });
 
   test('a ticket waiting for User\'s sign-off leads to its files to sign off', () => {
-    const approval = { approvalRowId: 'approve-the-spec', waitingSince: exampleStampAt('09:00'), files: [] };
+    const approval = {
+      approvalRowId: 'approve-the-spec', waitingSince: exampleStampAt('09:00'), files: [], movePastOffered: false
+    };
     const waiting = exampleDetailBoard({ tickets: [exampleDetailTicket('031', { approval })] });
     renderTicket({ form: 'ticket', ticketId: '031' }, { board: waiting });
     expect(screen.getByRole('link', { name: 'Sign off the files' }).getAttribute('href')).toBe(boardHrefOf('artifacts/ticket/031'));

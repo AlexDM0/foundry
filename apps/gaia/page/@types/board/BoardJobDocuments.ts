@@ -201,17 +201,17 @@ export interface BoardHookRedAcceptDocument {
 
 /** A hook of a ticket's wait as its version holds it, where it stands, its runs and User's moves at this wait, and the moves forge takes now. */
 export interface BoardTicketHookDocument {
-  readonly hook:          BoardHookDocument;
-  readonly standing:      BoardHookStanding;
+  readonly hook:         BoardHookDocument;
+  readonly standing:     BoardHookStanding;
   /** Set with `could-not-run`. */
-  readonly cause:         string | null;
+  readonly cause:        string | null;
   /** Set with `said-no`. */
-  readonly findings:      readonly string[];
-  readonly runs:          readonly BoardHookRunDocument[];
-  readonly movesByHand:   readonly BoardHookMoveByHandDocument[];
-  readonly offers:        readonly BoardHookMoveKind[];
+  readonly findings:     readonly string[];
+  readonly runs:         readonly BoardHookRunDocument[];
+  readonly movesByHand:  readonly BoardHookMoveByHandDocument[];
+  readonly offers:       readonly BoardHookMoveKind[];
   /** The reds the user accepted at this wait, oldest first. */
-  readonly redsAccepted?: readonly BoardHookRedAcceptDocument[];
+  readonly redsAccepted: readonly BoardHookRedAcceptDocument[];
 }
 
 /** A ticket waiting at a hook point, with the hooks of the list it entered with in run order. */

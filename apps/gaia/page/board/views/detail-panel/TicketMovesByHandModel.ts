@@ -53,7 +53,7 @@ function moveTextOf(move: BoardTicketMoveByHandDocument, definition: BoardPipeli
 
 /** Oldest first, as forge serves them. */
 function movesByHandOf(ticket: BoardTicketDocument, definition: BoardPipelineRecordDefinitionDocument | null, format: DetailFormat): MoveByHandLineModel[] {
-  return (ticket.movesByHand ?? []).map((move, index) => ({
+  return ticket.movesByHand.map((move, index) => ({
     key:          `${move.move}@${move.at}#${String(index)}`,
     text:         moveTextOf(move, definition),
     reason:       move.reason,

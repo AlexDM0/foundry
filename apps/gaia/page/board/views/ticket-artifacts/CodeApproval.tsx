@@ -82,7 +82,7 @@ function ResolutionFolds({ row }: { readonly row: CodeRowModel }) {
   const { resolution, change } = row;
   if (resolution === null) return change === null ? null : <ChangeLists change={change} label="The change" />;
   return (
-    <div className="board-approval-changes">
+    <div className="board-code-folds">
       <Button label={resolution.foldLabel} emphasis="ghost" compact expanded={resolutionIsOpen} onPress={() => setResolutionIsOpen(!resolutionIsOpen)} />
       {resolutionIsOpen ? <ChangeLists change={resolution.change} label="The change since your sign-off" /> : null}
       {resolution.wholeChangeLabel === null || change === null ? null : (
@@ -219,7 +219,7 @@ function ApprovalBar({ ticketId, bar }: { readonly ticketId: string; readonly ba
     <footer className="board-approval-footer board-code-bar">
       <label className="board-code-notes">
         <span className="board-code-notes-head"><Text bold>Notes, kept with the ticket</Text><Text muted>Optional</Text></span>
-        <textarea className="board-approval-findings-text" placeholder={NOTES_PLACEHOLDER} value={notes} onChange={(event) => setNotes(event.target.value)} />
+        <textarea className="board-code-notes-text" placeholder={NOTES_PLACEHOLDER} value={notes} onChange={(event) => setNotes(event.target.value)} />
         <Text muted>Kept as <span className="board-artifacts-mono">{bar.notesFileName}</span> when you approve, written or empty.</Text>
       </label>
       {shownFacts === null ? null : (
