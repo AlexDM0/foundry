@@ -1,27 +1,16 @@
 /**
- * The pipeline agent panel's model, pure. Questions here are setup questions in the record, never decisions: an answer is
- * `pipeline-setup-answer`, a message `job-message`.
+ * The setup agent panel's chat and question cards, pure. Questions here are setup questions in the record, never decisions: an answer is
+ * `pipeline-setup-answer`.
  */
 
-import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
-import type {
-  BoardPipelineSetupDocument,
-  BoardResearchFindingDocument,
-  BoardSetupQuestionDocument,
-  BoardSetupRecordDocument
-} from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardDisplayState, BoardSetupQuestionStep }             from '../../../../@types/board/BoardVocabulary.ts';
-import type { BoardTranscriptEntryDocument }                          from '../../../../@types/board/ConversationDocument.ts';
-import type { TagProps }                                              from '../../../../lib/design-system/DesignSystemInterface.ts';
-import type { SpriteHabitat }                                         from '../../../../lib/flint/FlintInterface.ts';
-import type { ChatTurn }                                              from '../../../conversation/ChatThread.tsx';
-import { ChatThreadModelUtil }                                        from '../../../conversation/ChatThreadModel.ts';
-import { ChatTurnWordingUtil }                                        from '../../../conversation/ChatTurnWordingUtil.ts';
-import { FLINT_SLOT_CUES, type FlintSlotCue }                         from '../../../flint/FlintSlotCues.ts';
-import { FLINT_SLOT_HABITATS }                                        from '../../../flint/FlintSlotHabitats.ts';
-import { StateToneUtil }                                              from '../../../utils/StateToneUtil.ts';
-import { AgentSessionModel, type AgentSessionState, type SessionJob } from './AgentSessionModel.ts';
+import { PAGE_CONTRACT_VERSIONS }                                        from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }                                     from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardResearchFindingDocument, BoardSetupQuestionDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardDisplayState, BoardSetupQuestionStep }                from '../../../../@types/board/BoardVocabulary.ts';
+import type { BoardTranscriptEntryDocument }                             from '../../../../@types/board/ConversationDocument.ts';
+import type { ChatTurn }                                                 from '../../../conversation/ChatThread.tsx';
+import { ChatThreadModelUtil }                                           from '../../../conversation/ChatThreadModel.ts';
+import { ChatTurnWordingUtil }                                           from '../../../conversation/ChatTurnWordingUtil.ts';
 
 export const PIPELINE_AGENT_SPEAKER = 'Pipeline agent';
 
@@ -33,13 +22,7 @@ const PIPELINE_AGENT_TURN_STATE: BoardDisplayState = 'in-progress';
 /** Said while a turn runs and its newest entry holds no line of prose and no tool call. */
 const WORKING_TEXT = 'Working…';
 
-export const OTHER_OPTION_LABEL = 'Other';
-
 const LETTER_CODE_OF_A = 'a'.charCodeAt(0);
-
-const STOPPED_TAG: TagProps = { text: 'Stopped: a message resumes it', ...StateToneUtil.tagLookOf('abandoned'), dot: true };
-
-const RUNNING_TAG: TagProps = { text: 'Running', ...StateToneUtil.tagLookOf('in-progress'), dot: true };
 
 /** One lettered option of a setup question card. */
 interface SetupQuestionOption {
@@ -61,41 +44,6 @@ export interface SetupQuestionCard {
   /** The confirmation of a stored answer; `null` while the question is open. */
   readonly answeredText:       string | null;
 }
-
-/** The agent strip's words, and the habitat of Flint's slot on the step with its cue. */
-export interface AgentStripView {
-  readonly text:         string;
-  readonly flintHabitat: SpriteHabitat;
-  /** `null` on a step whose agent does one thing the whole time: Flint's arrival in the slot says it. */
-  readonly flintCue:     FlintSlotCue | null;
-}
-
-const RESEARCH_STRIP: AgentStripView = { text: 'Reading the repository', flintHabitat: FLINT_SLOT_HABITATS.research, flintCue: FLINT_SLOT_CUES.AGENT_READS, };
-
-const CONSTITUTION_STRIP: AgentStripView = { text: 'Drafting the constitution', flintHabitat: FLINT_SLOT_HABITATS.constitution, flintCue: null, };
-
-const DESIGNING_STRIP: AgentStripView = { text: 'Designing the pipeline', flintHabitat: FLINT_SLOT_HABITATS.pipelineDesign, flintCue: FLINT_SLOT_CUES.AGENT_THINKS, };
-
-
-const QUESTION_OPEN_TEXT = 'Waiting for your answer';
-
-/** The panel head's word for an agent with no job on the board. */
-const STOPPED_TEXT = 'Stopped';
-
-const NOT_LAUNCHED_TEXT = 'Not launched';
-
-const WORKING_STRIPS: Readonly<Record<BoardSetupQuestionStep, AgentStripView>> = Object.freeze({
-  research:     RESEARCH_STRIP,
-  constitution: CONSTITUTION_STRIP,
-  pipeline:     DESIGNING_STRIP,
-});
-
-/** Once the agent marks its step ready to continue, the strip says so in the panel head's words. */
-const READY_STRIPS: Readonly<Record<BoardSetupQuestionStep, AgentStripView>> = Object.freeze({
-  research:     { text: 'Research done', flintHabitat: FLINT_SLOT_HABITATS.research, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
-  constitution: { text: 'Draft ready', flintHabitat: FLINT_SLOT_HABITATS.constitution, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
-  pipeline:     { text: 'Proposal ready', flintHabitat: FLINT_SLOT_HABITATS.pipelineDesign, flintCue: FLINT_SLOT_CUES.AGENT_IS_DONE },
-});
 
 /** The chat of the agent's session: Hephaestus's lines as system lines, User's messages as bubbles, the agent's turns with their tools. */
 function chatTurnsOf(entries: readonly BoardTranscriptEntryDocument[], agentJobId: string, todayCalendarDate: string): ChatTurn[] {
@@ -187,22 +135,6 @@ function questionCardsOf(questions: readonly BoardSetupQuestionDocument[], step:
   return questions.filter((question) => question.step === step).map((question) => questionCardOf(question, findings));
 }
 
-/** The open questions among the ids a flow node names, in the order asked. */
-function openQuestionCardsOf(
-  questions: readonly BoardSetupQuestionDocument[],
-  questionIds: readonly string[],
-  findings: readonly BoardResearchFindingDocument[],
-): SetupQuestionCard[] {
-  return questions
-    .filter((question) => question.answer === null && questionIds.includes(question.questionId))
-    .map((question) => questionCardOf(question, findings));
-}
-
-/** The ids of the questions with no answer yet, on every step. */
-function openQuestionIdsOf(questions: readonly BoardSetupQuestionDocument[]): string[] {
-  return questions.filter((question) => question.answer === null).map((question) => question.questionId);
-}
-
 /**
  * The letters chosen after choosing one: a single question takes the letter alone; a multiple question toggles it, and since an answer is
  * either letters or the Other text, choosing Other drops the letters and choosing a letter drops Other.
@@ -235,78 +167,10 @@ function answerCommandOf(setupId: string, card: SetupQuestionCard, chosen: reado
   };
 }
 
-/** The confirmation a card shows once its answer was applied, before the facts carry the stored answer. */
-function answeredTextAfterSending(card: SetupQuestionCard, chosen: readonly string[], otherText: string): string | null {
-  const answer = answerOf(card, chosen, otherText);
-  return answer === null ? null : answeredTextOf(card.options, answer);
-}
-
-/** A message reopens a stopped agent, so it sends whenever the setup has an agent job and the text holds more than blanks. */
-function messageCommandOf(agentJobId: string | null, text: string): BoardCommandDocument | null {
-  const message = text.trim();
-  if (agentJobId === null || message === '') return null;
-  return {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'job-message', jobId: agentJobId, text: message, pictures: [], incidentId: null
-  };
-}
-
-/**
- * A question of the step that waits on User comes first, on every step; then a step the agent marked ready to continue says it is done, as
- * the panel head does; an agent whose launch forge refused, or a stopped one, shows no work; else research reads, the
- * constitution drafts and the design designs.
- */
-function agentStripOf(
-  step: BoardSetupQuestionStep,
-  record: { readonly questions: readonly BoardSetupQuestionDocument[]; readonly readyToContinue: BoardSetupRecordDocument['readyToContinue'] },
-  sessionState: AgentSessionState
-): AgentStripView {
-  const { flintHabitat } = WORKING_STRIPS[step];
-  const questionIsOpen = record.questions.some((question) => question.step === step && question.answer === null);
-  if (questionIsOpen) return { text: QUESTION_OPEN_TEXT, flintHabitat, flintCue: FLINT_SLOT_CUES.AGENT_WAITS_ON_USER };
-  if (record.readyToContinue.includes(step)) return READY_STRIPS[step];
-  if (sessionState === 'not-launched') return { text: NOT_LAUNCHED_TEXT, flintHabitat, flintCue: FLINT_SLOT_CUES.AGENT_IS_IDLE };
-  if (sessionState === 'stopped') return { text: STOPPED_TEXT, flintHabitat, flintCue: FLINT_SLOT_CUES.AGENT_IS_IDLE };
-  return WORKING_STRIPS[step];
-}
-
-const NOT_LAUNCHED_TAG: TagProps = { text: 'Not launched', tone: 'error' };
-
-/** A job whose launch forge refused reads as not launched, never as the Running its state names. */
-function composerTagOf(sessionState: AgentSessionState): TagProps {
-  if (sessionState === 'not-launched') return NOT_LAUNCHED_TAG;
-  return sessionState === 'stopped' ? STOPPED_TAG : RUNNING_TAG;
-}
-
-/** The session the chat holds: its agent's job, the session's state, and its questions and findings. */
-export interface SetupSession {
-  readonly agentJobId:   string | null;
-  readonly sessionState: AgentSessionState;
-  readonly questions:    readonly BoardSetupQuestionDocument[];
-  readonly findings:     readonly BoardResearchFindingDocument[];
-}
-
-/** The record's session, its state read with the board's jobs, so a job whose launch forge refused reads as not launched. */
-function sessionOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState'>, jobs: readonly SessionJob[]): SetupSession {
-  const { record } = setup;
-  return {
-    agentJobId:   record.agentJobId,
-    sessionState: AgentSessionModel.sessionStateOf(record.agentJobId, setup.agentJobState, jobs),
-    questions:    record.questions,
-    findings:     record.findings,
-  };
-}
-
 export const PipelineAgentPanelModel = Object.freeze({
-  sessionOf,
   chatTurnsOf,
   activityLineOf,
   questionCardsOf,
-  openQuestionCardsOf,
-  openQuestionIdsOf,
   choiceAfterChoosing,
   answerCommandOf,
-  answeredTextAfterSending,
-  messageCommandOf,
-  composerTagOf,
-  agentStripOf,
 });

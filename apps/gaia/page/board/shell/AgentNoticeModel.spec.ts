@@ -32,7 +32,7 @@ describe('the agent notice while the board is in setup', () => {
 
 describe('the agent notice once the pipeline is readable', () => {
   test('a job not launched because no agent is chosen makes the notice', () => {
-    const notice = AgentNoticeModel.agentNoticeOf(boardWithNotLaunched(pipelineBoardStateOf('A5'), { J1: NO_AGENT_CHOSEN }));
+    const notice = AgentNoticeModel.agentNoticeOf(boardWithNotLaunched(pipelineBoardStateOf('view-mode'), { J1: NO_AGENT_CHOSEN }));
     expect(notice?.text).toBe('Job J1 is not launched: no agent is chosen for this board.');
   });
 });

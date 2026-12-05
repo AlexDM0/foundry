@@ -276,53 +276,6 @@ export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 
 
 export type BoardCheckedGateVerdict = 'green' | 'red' | 'cannot-run' | 'disagreeing';
 
-export type BoardPipelineNodeKind =
-  | 'ticket-creation'
-  | 'human-ticket-review'
-  | 'spec-writing'
-  | 'human-spec-review'
-  | 'plan-writing'
-  | 'human-plan-review'
-  | 'builder'
-  | 'gates'
-  | 'review'
-  | 're-review'
-  | 'merge-main-into-tree'
-  | 'human-code-review'
-  | 'ready-for-airlock'
-  | 'airlock'
-  | 'fast-forward-main';
-
-export type BoardPipelineNodeMark = 'unchanged' | 'proposed' | 'changed' | 'new' | 'removed';
-
-export type BoardMergePlacement = 'before-review' | 'before-human-code-review' | 'airlock';
-
-export type BoardDerivedSettingsSource = 'last-worker' | 'builder';
-
-export type BoardSwitchState = 'on' | 'off';
-
-export type BoardNodeDialogTarget = 'agent-step' | 'review-step' | 'review-step-re-review' | 'merge-step' | 'merge-step-re-review' | 'gates-tab';
-
-export type BoardEdgeTone = 'forward' | 'rollback' | 'loop';
-
-export type BoardEdgeLabelKind =
-  | 'all-green'
-  | 'red-builder-fixes'
-  | 'conflict-or-red-builder-fixes'
-  | 'red-reviewer-fixes'
-  | 'red-last-worker-fixes'
-  | 'gates-again-after-re-review';
-
-export type BoardInsertableStep = 'build-gates' | 'review' | 'human-code-review' | 'review-gates' | 're-review' | 'merge-gates' | 'airlock-re-review';
-
-export type BoardOccupantKind = 'ticket' | 'draft';
-
-export type BoardGateRowKind = 'prepare' | 'gate';
-
-export type BoardChangeKind = 'changed' | 'new' | 'removed';
-
-export type BoardFlowStage = 'proposal' | 'live' | 'editing';
-
 export type BoardProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'cannot-run' | 'timed-out' | 'stopped';
 
 export type BoardCacheReport = 'hit' | 'partial' | 'miss';
@@ -330,20 +283,6 @@ export type BoardCacheReport = 'hit' | 'partial' | 'miss';
 export type BoardStepKind = 'prepare' | 'gate';
 
 export type BoardStepEnding = 'passed' | 'failed' | 'time-bound';
-
-/** The pipeline records the live view's history shows. */
-export type BoardPipelineHistoryKind =
-  | 'pipeline-gate-added'
-  | 'pipeline-gate-removed'
-  | 'pipeline-gates-none'
-  | 'pipeline-gates-ordered'
-  | 'pipeline-prepare-step-set'
-  | 'pipeline-approval-set'
-  | 'pipeline-assistant-set'
-  | 'pipeline-setup-opened'
-  | 'pipeline-draft-discarded'
-  | 'pipeline-setup-discarded'
-  | 'hephaestus-set';
 
 /** In the order a view offers them. */
 export const BOARD_TICKET_WRITING_ROUTES = ['one-ticket', 'spec-then-plan'] as const;

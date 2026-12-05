@@ -1,45 +1,27 @@
 /**
- * A forge's pipeline facts as Gaia holds them: the stored pipeline, the open setup record and its Apply refusal, the flow a view draws, the
- * gates' runs, cache marks and run times, the history, and a step's choices. Values only: the forge words only its refusals.
+ * A forge's pipeline facts as Gaia holds them: the pipeline's record, the stored billing, the open setup record and its Apply refusal, the
+ * gates' runs, cache marks and run times, and a step's choices. Values only: the forge words only its refusals.
  */
-import type {
-  BoardAgentTool,
-  BoardPipelineAgent,
-  BoardPipelineTool,
-  BoardToolRequest
-} from './BoardAgent.ts';
-import type { BoardGateId, BoardPipelineRecord }         from './BoardPipelineRecord.ts';
-import type { BoardRefusal }                             from './BoardRefusal.ts';
-import type { BoardQuestionAnswer, BoardQuestionOption } from './BoardTicket.ts';
+import type { BoardAgentTool, BoardPipelineAgent, BoardToolRequest } from './BoardAgent.ts';
+import type { BoardGateId, BoardPipelineRecord }                     from './BoardPipelineRecord.ts';
+import type { BoardRefusal }                                         from './BoardRefusal.ts';
+import type { BoardQuestionAnswer, BoardQuestionOption }             from './BoardTicket.ts';
 import type {
   BoardAgentEffort,
   BoardAgentModel,
   BoardApplyRequestReason,
   BoardApplyRequestState,
   BoardCacheReport,
-  BoardChangeKind,
   BoardCheckedGateVerdict,
   BoardCheckState,
-  BoardDerivedSettingsSource,
-  BoardEdgeLabelKind,
-  BoardEdgeTone,
   BoardEditAuthor,
   BoardFindingTopic,
-  BoardFlowStage,
   BoardGateCandidacy,
   BoardGatePhase,
-  BoardGateRowKind,
-  BoardInsertableStep,
   BoardJobState,
-  BoardMergePlacement,
-  BoardNodeDialogTarget,
-  BoardOccupantKind,
-  BoardHephaestusSetting,
   BoardPipelineAgentRole,
   BoardDocumentReadingRule,
   BoardPipelineApproval,
-  BoardPipelineNodeKind,
-  BoardPipelineNodeMark,
   BoardProfileRunState,
   BoardSetupContinueHoldKind,
   BoardSetupMode,
@@ -50,7 +32,6 @@ import type {
   BoardSourceAnnotationKind,
   BoardStepEnding,
   BoardStepKind,
-  BoardSwitchState,
   BoardTicketDocumentKind,
   BoardTicketWritingRoute,
 } from './BoardVocabulary.ts';
@@ -75,8 +56,6 @@ export interface BoardPipelineGate {
   readonly network: readonly string[];
   readonly writes:  readonly string[];
 }
-
-export type BoardPhaseOrders = Readonly<Record<BoardGatePhase, readonly string[]>>;
 
 export type BoardInstruction =
   | { readonly kind: 'constitution' }
@@ -108,45 +87,6 @@ export interface BoardPipelineAirlock {
 export type BoardBilling =
   | { readonly mode: 'subscription' }
   | { readonly mode: 'api'; readonly maximumBudgetDollars: number | null };
-
-/** A pipeline as the forge holds it; the forge's rules for what it leaves out stay the forge's, so absent stays absent here. */
-export interface BoardPipelineDefinition {
-  readonly version:          number;
-  readonly prepare:          readonly BoardPipelineStep[];
-  readonly gates:            readonly BoardPipelineGate[];
-  readonly phases:           BoardPhaseOrders;
-  readonly review:           BoardPipelineReview | null;
-  readonly airlock:          BoardPipelineAirlock | null;
-  readonly constitutionPath: string | null;
-  readonly agents:           Readonly<Partial<Record<BoardPipelineAgentRole, BoardAgentStepSettings>>>;
-  readonly approvals:        Readonly<Partial<Record<BoardPipelineApproval, boolean>>>;
-  readonly billing:          BoardBilling | null;
-  /** `null`: no agent is chosen, and no job launches. */
-  readonly agent:            BoardPipelineAgent | null;
-  /** `null`: the tools follow the pipeline's programs. */
-  readonly tools:            readonly BoardPipelineTool[] | null;
-  readonly reach:            readonly string[];
-  /** Absent is `one-ticket`. */
-  readonly ticketWriting?:   BoardTicketWritingRoute;
-}
-
-export interface BoardPipelineApplication {
-  readonly appliedRevision:    number;
-  readonly appliedAt:          string;
-  readonly constitutionCommit: string | null;
-}
-
-export type BoardAppliedPipeline =
-  | { readonly readingVerdict: 'absent' }
-  | { readonly readingVerdict: 'older'; readonly fileText: string }
-  | { readonly readingVerdict: 'malformed'; readonly reason: string; readonly fileText: string }
-  | {
-    readonly readingVerdict: 'readable';
-    readonly pipeline:       BoardPipelineDefinition;
-    readonly contentHash:    string;
-    readonly fileText:       string;
-    readonly application:    BoardPipelineApplication | null;
-  };
 
 export type BoardSetupStepStates = Readonly<Record<BoardSetupStep, BoardSetupStepState>>;
 
@@ -265,7 +205,6 @@ export interface BoardSetupRecord {
   readonly findings:                   readonly BoardResearchFinding[];
   readonly questions:                  readonly BoardSetupQuestion[];
   readonly constitution:               BoardConstitutionDraft | null;
-  readonly draft:                      BoardPipelineDefinition | null;
   readonly draftRevision:              number;
   readonly edits:                      readonly BoardSetupEdit[];
   readonly replacesUnreadablePipeline: boolean;
@@ -352,89 +291,6 @@ export interface BoardPipelineSetup {
   readonly apply:                BoardSetupApplyFacts;
 }
 
-export interface BoardResolvedInstruction {
-  readonly entry:       BoardInstruction;
-  readonly fileName:    string;
-  readonly readByRoles: readonly BoardPipelineAgentRole[];
-  readonly text:        string | null;
-  readonly textIsCut:   boolean;
-}
-
-export interface BoardGateChip {
-  readonly gateName: string;
-  readonly mark:     BoardPipelineNodeMark;
-}
-
-export interface BoardFlowNode {
-  readonly nodeId:             string;
-  readonly nodeKind:           BoardPipelineNodeKind;
-  readonly role:               BoardPipelineAgentRole | null;
-  readonly settings:           BoardAgentPair | null;
-  readonly instructionEntries: readonly BoardResolvedInstruction[];
-  readonly derivedFrom:        BoardDerivedSettingsSource | null;
-  readonly mergePlacement:     BoardMergePlacement | null;
-  readonly phase:              BoardGatePhase | null;
-  readonly conditional:        boolean;
-  readonly thresholdLines:     number | null;
-  readonly switchState:        BoardSwitchState | null;
-  readonly gateChips:          readonly BoardGateChip[];
-  readonly mark:               BoardPipelineNodeMark;
-  readonly dialogTarget:       BoardNodeDialogTarget | null;
-  readonly questionIds:        readonly string[];
-}
-
-export interface BoardFlowEdge {
-  readonly from:      string;
-  readonly to:        string;
-  readonly tone:      BoardEdgeTone;
-  readonly labelKind: BoardEdgeLabelKind | null;
-  readonly active:    boolean;
-}
-
-export interface BoardInsertSlot {
-  readonly slotId:       string;
-  readonly after:        string;
-  readonly offeredSteps: readonly BoardInsertableStep[];
-}
-
-export interface BoardFlowOccupant {
-  readonly occupantKind: BoardOccupantKind;
-  readonly occupantId:   string;
-  readonly nodeId:       string;
-  readonly jobId:        string | null;
-  readonly since:        string;
-}
-
-export interface BoardGateRow {
-  readonly rowKind:      BoardGateRowKind;
-  readonly name:         string;
-  readonly run:          string;
-  readonly fix:          string | null;
-  readonly runsIn:       string | null;
-  readonly network:      readonly string[];
-  readonly alsoInPhases: readonly BoardGatePhase[];
-  readonly mark:         BoardPipelineNodeMark;
-}
-
-export type BoardGateRows = Readonly<Record<BoardGatePhase, readonly BoardGateRow[]>>;
-
-export interface BoardPipelineChange {
-  readonly field:      string;
-  readonly changeKind: BoardChangeKind;
-  readonly editId:     string | null;
-}
-
-export interface BoardPipelineFlow {
-  readonly nodes:             readonly BoardFlowNode[];
-  readonly edges:             readonly BoardFlowEdge[];
-  readonly insertSlots:       readonly BoardInsertSlot[];
-  readonly gateRows:          BoardGateRows;
-  readonly occupants:         readonly BoardFlowOccupant[];
-  readonly changeList:        readonly BoardPipelineChange[];
-  readonly ticketIdsInFlight: readonly string[];
-  readonly toolbarStage:      BoardFlowStage;
-}
-
 /** The newest profile run of one gate in one phase, kept by the gate's id. */
 export interface BoardGateProfileRun {
   readonly profileRunId:        string;
@@ -465,26 +321,6 @@ export interface BoardStepRunTime {
   readonly at:              string;
 }
 
-export type BoardPipelineHistoryEntry =
-  | { readonly kind: 'pipeline-gate-added'; readonly at: string; readonly name: string; readonly run: string }
-  | { readonly kind: 'pipeline-gate-removed'; readonly at: string; readonly name: string }
-  | { readonly kind: 'pipeline-gates-none'; readonly at: string }
-  | { readonly kind: 'pipeline-gates-ordered'; readonly at: string; readonly phase: BoardGatePhase; readonly names: readonly string[] }
-  | { readonly kind: 'pipeline-prepare-step-set'; readonly at: string; readonly name: string; readonly run: string }
-  | { readonly kind: 'pipeline-approval-set'; readonly at: string; readonly approval: string; readonly state: string }
-  /** The Assistant's switch; `state` is `on` or `off`. */
-  | { readonly kind: 'pipeline-assistant-set'; readonly at: string; readonly state: string }
-  | {
-    readonly kind:                       'pipeline-setup-opened';
-    readonly at:                         string;
-    readonly setupId:                    string;
-    readonly mode:                       BoardSetupMode;
-    readonly replacesUnreadablePipeline: boolean;
-  }
-  | { readonly kind: 'pipeline-draft-discarded'; readonly at: string; readonly setupId: string; readonly revision: number }
-  | { readonly kind: 'pipeline-setup-discarded'; readonly at: string; readonly setupId: string }
-  | { readonly kind: 'hephaestus-set'; readonly at: string; readonly state: BoardHephaestusSetting };
-
 export interface BoardPipelineChoices {
   readonly models:  readonly BoardAgentModel[];
   readonly efforts: readonly BoardAgentEffort[];
@@ -492,15 +328,14 @@ export interface BoardPipelineChoices {
 
 /** Everything of a forge's board about its pipeline, in one place of the board. */
 export interface BoardPipelineFacts {
-  /** The applied version and where the one draft stands, beside `applied`, the same pipeline in the shape the old tab reads. */
+  /** The applied version and where the one draft stands. */
   readonly record:         BoardPipelineRecord;
-  readonly applied:        BoardAppliedPipeline;
+  /** The billing the forge's settings store, which every job launches under; `null` while none is stored. */
+  readonly storedBilling:  BoardBilling | null;
   readonly setup:          BoardPipelineSetup | null;
-  readonly flow:           BoardPipelineFlow | null;
   readonly profileRuns:    readonly BoardGateProfileRun[];
   readonly gateCacheMarks: readonly BoardGateCacheMark[];
   readonly stepRunTimes:   readonly BoardStepRunTime[];
-  readonly history:        readonly BoardPipelineHistoryEntry[];
   readonly choices:        BoardPipelineChoices;
   readonly agentDefaults:  BoardAgentPair;
 }

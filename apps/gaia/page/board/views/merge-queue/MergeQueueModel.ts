@@ -6,7 +6,7 @@
 import type { BoardLimitsDocument, BoardNoticeDocument }                     from '../../../@types/board/BoardFactDocuments.ts';
 import type { BoardMergeCandidateDocument, BoardMergeQueueDocument }         from '../../../@types/board/BoardJobDocuments.ts';
 import type { BoardMergeTargetDocument }                                     from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardAppliedPipelineDocument }                                 from '../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardAppliedPipelineVersionDocument }                          from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardEpicDocument, BoardTicketDocument }                       from '../../../@types/board/BoardTicketDocuments.ts';
 import type { BoardDisplayState, BoardMergePrediction, BoardTicketPriority } from '../../../@types/board/BoardVocabulary.ts';
 import { CountTextUtil }                                                     from '../../../shared/utils/CountTextUtil.ts';
@@ -135,9 +135,11 @@ function targetOf(facts: BoardMergeTargetDocument, notices: readonly BoardNotice
   };
 }
 
-/** With merge approval on in the applied pipeline, User's press order sets the train; otherwise the five keys do. */
-function orderTextOf(applied: BoardAppliedPipelineDocument, defaults: Pick<BoardLimitsDocument, 'defaultApprovals'>): string {
-  const mergeApprovalIsOn = applied.readingVerdict === 'readable' && (applied.pipeline.approvals.merge ?? defaults.defaultApprovals.merge);
+/** While User approves the code of the applied version, User's press order sets the train; otherwise the five keys do. */
+function orderTextOf(applied: BoardAppliedPipelineVersionDocument, defaults: Pick<BoardLimitsDocument, 'defaultApprovals'>): string {
+  const mergeApprovalIsOn = applied.readingVerdict === 'readable'
+    ? applied.version.definition.mergePhase.codeApprover === 'you-approve-the-code'
+    : defaults.defaultApprovals.merge;
   return mergeApprovalIsOn ? PRESS_ORDER_TEXT : FIVE_KEY_ORDER_TEXT;
 }
 

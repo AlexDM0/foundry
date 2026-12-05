@@ -1,18 +1,18 @@
 /**
  * The billing step's model: the billing cards in forge's order, the choice and cap it sends and when, what it adds to the frame's Continue,
- * the waiting tickets, the pipeline agent's meter, and what Billing shows in place from forge's hold: the agent not found, the key not set,
+ * the waiting tickets, and what Billing shows in place from forge's hold: the agent not found, the key not set,
  * an invalid cap.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { BoardPipelineSetupDocument, BoardSetupRecordDocument }                  from '../../../../@types/board/BoardPipelineDocuments.ts';
 import { EXAMPLE_AGENT_KEY_VARIABLE_NAME, EXAMPLE_PIPELINE_AGENT, exampleBoardAgent } from '../../../testing/AgentFixture.ts';
-import { PIPELINE_CHOICES_FIXTURE, pipelineBoardStateOf }                             from '../../../testing/PipelineFixture.ts';
+import { pipelineBoardStateOf }                                                       from '../../../testing/PipelineFixture.ts';
 import { BillingStepModel, type BillingCard }                                         from './BillingStepModel.ts';
 
 const {
   billingCardsOf, billingChoiceOf, billingOf, billingChangeCommandOf, stepContinueOf, pendingTicketCountOf, waitingTicketsTextOf,
-  pipelineAgentMeterOf, agentFactOf, missingKeyVariableOf, capIsInvalid, continueIsHeld
+  agentFactOf, missingKeyVariableOf, capIsInvalid, continueIsHeld
 } = BillingStepModel;
 
 function setupRecordOf(name: 'A0b-running' | 'A0b-at-billing' | 'A0b-at-billing-api' | 'A1'): BoardSetupRecordDocument {
@@ -135,29 +135,6 @@ describe('the waiting tickets', () => {
     expect(waitingTicketsTextOf(3)).toBe('3 tickets wait for a pipeline');
     expect(waitingTicketsTextOf(1)).toBe('1 ticket waits for a pipeline');
     expect(waitingTicketsTextOf(0)).toBe('No ticket waits for a pipeline');
-  });
-});
-
-describe('the pipeline agent\'s meter', () => {
-  test('shows Hephaestus\'s default pair over five bars before any draft', () => {
-    expect(pipelineAgentMeterOf(null, pipelineBoardStateOf('A0'))).toEqual({
-      model: 'opus', effort: 'high', level: 3, levelCount: 5, accessibleName: 'Pipeline agent: opus, high effort',
-    });
-    const board = pipelineBoardStateOf('A0');
-    expect(pipelineAgentMeterOf(null, { pipeline: { ...board.pipeline, agentDefaults: { model: 'sonnet', effort: 'low' } } }))
-      .toMatchObject({ model: 'sonnet', effort: 'low', level: 1 });
-  });
-
-  test('counts its bars in the efforts the forge serves', () => {
-    const board = pipelineBoardStateOf('A0');
-    expect(pipelineAgentMeterOf(null, { pipeline: { ...board.pipeline, choices: { ...PIPELINE_CHOICES_FIXTURE, efforts: ['low', 'high'] } } }))
-      .toMatchObject({ level: 2, levelCount: 2 });
-  });
-
-  test('shows the pair a draft names for the pipeline agent', () => {
-    const record = setupRecordOf('A0b-running');
-    const draft = record.draft === null ? null : { ...record.draft, agents: { pipelineAgent: { model: 'fable', effort: 'max', instructions: null } } } as const;
-    expect(pipelineAgentMeterOf({ ...record, draft }, pipelineBoardStateOf('A0'))).toMatchObject({ model: 'fable', effort: 'max', level: 5 });
   });
 });
 

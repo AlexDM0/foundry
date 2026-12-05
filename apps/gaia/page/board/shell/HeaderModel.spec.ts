@@ -22,7 +22,7 @@ import { headerModelOf }        from './HeaderModel.ts';
 
 /** The fixture board with a readable pipeline, so the header is out of setup, and the changes given. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
-  return boardStateFixture({ pipeline: pipelineBoardStateOf('A5').pipeline, ...changes });
+  return boardStateFixture({ pipeline: pipelineBoardStateOf('view-mode').pipeline, ...changes });
 }
 
 function noticeOf(kind: string, text: string): BoardNoticeDocument {
@@ -132,7 +132,7 @@ describe('the header in setup', () => {
   test('the setup stands at the record\'s current step among the steps it walks, and has not started before a record opens', () => {
     expect(headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 2, stepCount: 5 });
     expect(headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'not-started' });
-    expect(headerModelOf(pipelineBoardStateOf('A5'), FIXTURE_NOW, 'live').setupProgress).toBeNull();
+    expect(headerModelOf(pipelineBoardStateOf('view-mode'), FIXTURE_NOW, 'live').setupProgress).toBeNull();
   });
 
   test('a job not launched for want of an agent is no notice in setup; new code and every other notice are listed', () => {
@@ -149,7 +149,7 @@ describe('the header in setup', () => {
 
   test('an unreadable pipeline is setup too, a readable one is not, and before the first board the header is not in setup', () => {
     expect(headerModelOf(pipelineBoardStateOf('A0-unreadable'), FIXTURE_NOW, 'live').setupSteps).not.toBeNull();
-    expect(headerModelOf(pipelineBoardStateOf('A5'), FIXTURE_NOW, 'live').setupSteps).toBeNull();
+    expect(headerModelOf(pipelineBoardStateOf('view-mode'), FIXTURE_NOW, 'live').setupSteps).toBeNull();
     expect(headerModelOf(null, FIXTURE_NOW, 'connecting').setupSteps).toBeNull();
   });
 });

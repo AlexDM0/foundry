@@ -58,7 +58,7 @@ const NO_NOTIFIER: QuestionNotifier = {
 
 /** The fixture board with a readable pipeline, so the header is out of setup, and the changes given. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
-  return boardStateFixture({ pipeline: pipelineBoardStateOf('A5').pipeline, ...changes });
+  return boardStateFixture({ pipeline: pipelineBoardStateOf('view-mode').pipeline, ...changes });
 }
 
 function tickingClock(startsAt: Date = FIXTURE_NOW): { clock: BoardClock; advance: (milliseconds: number) => void } {
@@ -561,7 +561,7 @@ describe('the header in setup', () => {
 
 describe('the header with a pipeline set', () => {
   test('the Pipeline tab is last', () => {
-    renderedHeader(pipelineBoardStateOf('A5'), { shownTabs: BoardRouter.shownTabsOf(true, true, true) });
+    renderedHeader(pipelineBoardStateOf('view-mode'), { shownTabs: BoardRouter.shownTabsOf(true, true, true) });
     const tabs = [...within(screen.getByRole('navigation', { name: 'Views' })).getAllByRole('link')].map((tab) => tab.textContent);
     expect(tabs.at(-1)).toBe('Pipeline');
     expect(screen.queryByRole('list', { name: 'Setup steps' })).toBeNull();

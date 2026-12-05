@@ -1,21 +1,18 @@
 /**
- * Maps the pipeline facts of a forge's board document, its shape already checked, into Gaia's `BoardPipelineFacts`: the stored pipeline,
- * the open setup with its Apply refusal, the flow, the gates' runs and marks, the step run times and the history.
+ * Maps the pipeline facts of a forge's board document, its shape already checked, into Gaia's `BoardPipelineFacts`: the pipeline's record,
+ * the stored billing, the open setup with its Apply refusal, the gates' runs and marks, the step run times and a step's choices.
  */
 import type {
   AgentPairDocument,
   AgentStepSettingsDocument,
   BoardAppliedPipelineDocument,
   ConditionalReReviewDocument,
-  BoardPipelineFlowDocument,
-  BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
   ConstitutionDraftDocument,
   PipelineCheckDocument,
   PipelineDefinitionDocument,
   PipelineDraftEditDocument,
   PipelineGateDocument,
-  PipelineGateRowDocument,
   PipelineReviewDocument,
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
@@ -32,18 +29,13 @@ import type { ForgeBoardDocument }  from 'forge-contracts/ForgeBoardDocument';
 import type {
   BoardAgentPair,
   BoardAgentStepSettings,
-  BoardAppliedPipeline,
   BoardBilling,
   BoardConditionalReReview,
   BoardConstitutionDraft,
   BoardDraftEdit,
-  BoardGateRow,
   BoardPipelineCheck,
-  BoardPipelineDefinition,
   BoardPipelineFacts,
-  BoardPipelineFlow,
   BoardPipelineGate,
-  BoardPipelineHistoryEntry,
   BoardPipelineReview,
   BoardPipelineSetup,
   BoardPipelineStep,
@@ -105,55 +97,9 @@ function reviewOf(review: PipelineReviewDocument): BoardPipelineReview {
   return { name: review.name, reReview: reReviewOf(review.reReview) };
 }
 
-function phaseOrdersOf(phases: PipelineDefinitionDocument['phases']): BoardPipelineDefinition['phases'] {
-  return VocabularyMapUtil.keyedRecordOf(VOCABULARIES.gatePhase, phases, (names) => names);
-}
-
 function billingOf(billing: NonNullable<PipelineDefinitionDocument['billing']>): BoardBilling {
   if (billing.mode === 'subscription') return { mode: 'subscription' };
   return { mode: 'api', maximumBudgetDollars: billing.maxBudgetUsd ?? null };
-}
-
-function pipelineDefinitionOf(pipeline: PipelineDefinitionDocument): BoardPipelineDefinition {
-  return {
-    version:          pipeline.version,
-    prepare:          pipeline.prepare.map(stepOf),
-    gates:            pipeline.gates.map(gateOf),
-    phases:           phaseOrdersOf(pipeline.phases),
-    review:           pipeline.review === undefined ? null : reviewOf(pipeline.review),
-    airlock:          pipeline.airlock === undefined ? null : { reReview: reReviewOf(pipeline.airlock.reReview) },
-    constitutionPath: pipeline.constitution?.path ?? null,
-    agents:           VocabularyMapUtil.partiallyKeyedRecordOf(VOCABULARIES.pipelineAgentRole, pipeline.agents, agentStepSettingsOf),
-    approvals:        VocabularyMapUtil.partiallyKeyedRecordOf(VOCABULARIES.pipelineApproval, pipeline.approvals, (isOn) => isOn),
-    billing:          pipeline.billing === undefined ? null : billingOf(pipeline.billing),
-    agent:            pipeline.agent === undefined ? null : BoardAgentMapUtil.pipelineAgentOf(pipeline.agent),
-    tools:            pipeline.tools === undefined ? null : pipeline.tools.map((tool) => ({ name: tool.name, path: tool.path })),
-    reach:            pipeline.reach ?? [],
-    ...pipeline.ticketWriting === undefined ? {} : { ticketWriting: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketWritingRoute, pipeline.ticketWriting) },
-  };
-}
-
-function appliedPipelineOf(applied: BoardAppliedPipelineDocument): BoardAppliedPipeline {
-  switch (applied.readingVerdict) {
-    case 'absent':
-      return { readingVerdict: 'absent' };
-    case 'older':
-      return { readingVerdict: 'older', fileText: applied.fileText };
-    case 'malformed':
-      return { readingVerdict: 'malformed', reason: applied.reason, fileText: applied.fileText };
-    case 'readable':
-      return {
-        readingVerdict: 'readable',
-        pipeline:       pipelineDefinitionOf(applied.pipeline),
-        contentHash:    applied.contentHash,
-        fileText:       applied.fileText,
-        application:    applied.application === null ? null : {
-          appliedRevision:    applied.application.appliedRevision,
-          appliedAt:          applied.application.appliedAt,
-          constitutionCommit: applied.application.constitutionCommit,
-        },
-      };
-  }
 }
 
 function researchFindingOf(finding: ResearchFindingDocument): BoardResearchFinding {
@@ -260,7 +206,6 @@ function setupRecordOf(record: PipelineSetupRecordDocument): BoardSetupRecord {
     findings:        record.findings.map(researchFindingOf),
     questions:       record.questions.map(setupQuestionOf),
     constitution:    constitutionDraftOf(record.constitution),
-    draft:           record.draft === null ? null : pipelineDefinitionOf(record.draft),
     draftRevision:   record.draftRevision,
     edits:           record.edits.map((edit) => ({
       editId:  edit.editId,
@@ -365,128 +310,17 @@ function pipelineSetupOf(setup: BoardPipelineSetupDocument | null): BoardPipelin
   };
 }
 
-function gateRowOf(row: PipelineGateRowDocument): BoardGateRow {
-  return {
-    rowKind:      VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gateRowKind, row.rowKind),
-    name:         row.name,
-    run:          row.run,
-    fix:          row.fix,
-    runsIn:       row.in,
-    network:      row.network,
-    alsoInPhases: VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.gatePhase, row.alsoInPhases),
-    mark:         VocabularyMapUtil.gaiaValueOf(VOCABULARIES.pipelineNodeMark, row.mark),
-  };
-}
-
-function flowShapeOf(flow: BoardPipelineFlowDocument): Pick<BoardPipelineFlow, 'nodes' | 'edges' | 'insertSlots' | 'gateRows'> {
-  return {
-    nodes: flow.nodes.map((node) => ({
-      nodeId:             node.nodeId,
-      nodeKind:           VocabularyMapUtil.gaiaValueOf(VOCABULARIES.pipelineNodeKind, node.nodeKind),
-      role:               VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.pipelineAgentRole, node.role),
-      settings:           node.settings === null ? null : agentPairOf(node.settings),
-      instructionEntries: node.instructionEntries.map((resolved) => ({
-        entry:       BoardMapUtil.instructionOf(resolved.entry),
-        fileName:    resolved.fileName,
-        readByRoles: VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.pipelineAgentRole, resolved.readByRoles),
-        text:        resolved.text,
-        textIsCut:   resolved.textIsCut,
-      })),
-      derivedFrom:    VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.derivedSettingsSource, node.derivedFrom),
-      mergePlacement: VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.mergePlacement, node.mergePlacement),
-      phase:          VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.gatePhase, node.phase),
-      conditional:    node.conditional,
-      thresholdLines: node.thresholdLines,
-      switchState:    VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.switchState, node.switchState),
-      gateChips:      node.gateChips.map((chip) => ({ gateName: chip.gateName, mark: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.pipelineNodeMark, chip.mark) })),
-      mark:           VocabularyMapUtil.gaiaValueOf(VOCABULARIES.pipelineNodeMark, node.mark),
-      dialogTarget:   VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.nodeDialogTarget, node.dialogTarget),
-      questionIds:    node.questionIds,
-    })),
-    edges: flow.edges.map((edge) => ({
-      from:      edge.from,
-      to:        edge.to,
-      tone:      VocabularyMapUtil.gaiaValueOf(VOCABULARIES.edgeTone, edge.tone),
-      labelKind: VocabularyMapUtil.nullableGaiaValueOf(VOCABULARIES.edgeLabelKind, edge.labelKind),
-      active:    edge.active,
-    })),
-    insertSlots: flow.insertSlots.map((slot) => ({
-      slotId:       slot.slotId,
-      after:        slot.after,
-      offeredSteps: VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.insertableStep, slot.offeredSteps),
-    })),
-    gateRows: VocabularyMapUtil.keyedRecordOf(VOCABULARIES.gatePhase, flow.gateRows, (rows) => rows.map(gateRowOf)),
-  };
-}
-
-function pipelineFlowOf(flow: BoardPipelineFlowDocument | null): BoardPipelineFlow | null {
-  if (flow === null) return null;
-  return {
-    ...flowShapeOf(flow),
-    occupants: flow.occupants.map((occupant) => ({
-      occupantKind: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.occupantKind, occupant.occupantKind),
-      occupantId:   occupant.occupantId,
-      nodeId:       occupant.nodeId,
-      jobId:        occupant.jobId,
-      since:        occupant.since,
-    })),
-    changeList: flow.changeList.map((change) => ({
-      field:      change.field,
-      changeKind: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.changeKind, change.changeKind),
-      editId:     change.editId,
-    })),
-    ticketIdsInFlight: flow.ticketIdsInFlight,
-    toolbarStage:      VocabularyMapUtil.gaiaValueOf(VOCABULARIES.flowStage, flow.toolbarStage),
-  };
-}
-
-function historyEntryOf(entry: BoardPipelineHistoryEntryDocument): BoardPipelineHistoryEntry {
-  switch (entry.kind) {
-    case 'pipeline-gate-added':
-    case 'pipeline-prepare-step-set':
-      return {
-        kind: entry.kind, at: entry.at, name: entry.fields.name, run: entry.fields.run
-      };
-    case 'pipeline-gate-removed':
-      return { kind: 'pipeline-gate-removed', at: entry.at, name: entry.fields.name };
-    case 'pipeline-gates-none':
-      return { kind: 'pipeline-gates-none', at: entry.at };
-    case 'pipeline-gates-ordered':
-      return {
-        kind: 'pipeline-gates-ordered', at: entry.at, phase: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gatePhase, entry.fields.phase), names: entry.fields.names
-      };
-    case 'pipeline-approval-set':
-      return {
-        kind: 'pipeline-approval-set', at: entry.at, approval: entry.fields.approval, state: entry.fields.state
-      };
-    case 'pipeline-assistant-set':
-      return { kind: 'pipeline-assistant-set', at: entry.at, state: entry.fields.state };
-    case 'pipeline-setup-opened':
-      return {
-        kind:                       'pipeline-setup-opened',
-        at:                         entry.at,
-        setupId:                    entry.setupId,
-        mode:                       VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupMode, entry.fields.mode),
-        replacesUnreadablePipeline: entry.fields.replacesUnreadablePipeline,
-      };
-    case 'pipeline-draft-discarded':
-      return {
-        kind: 'pipeline-draft-discarded', at: entry.at, setupId: entry.setupId, revision: entry.fields.revision
-      };
-    case 'pipeline-setup-discarded':
-      return { kind: 'pipeline-setup-discarded', at: entry.at, setupId: entry.setupId };
-    case 'hephaestus-set':
-      return { kind: 'hephaestus-set', at: entry.at, state: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.hephaestusSetting, entry.fields.state) };
-  }
+/** Of the forge's stored pipeline only its billing is read: the billing its settings keep, which every job launches under. */
+function storedBillingOf(stored: BoardAppliedPipelineDocument): BoardBilling | null {
+  return stored.readingVerdict === 'readable' && stored.pipeline.billing !== undefined ? billingOf(stored.pipeline.billing) : null;
 }
 
 function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
   return {
-    record:      PipelineRecordMapUtil.boardRecordOf(document.pipelineRecord),
-    applied:     appliedPipelineOf(document.pipeline),
-    setup:       pipelineSetupOf(document.pipelineSetup),
-    flow:        pipelineFlowOf(document.pipelineFlow),
-    profileRuns: document.profileRuns.map((run) => ({
+    record:        PipelineRecordMapUtil.boardRecordOf(document.pipelineRecord),
+    storedBilling: storedBillingOf(document.pipeline),
+    setup:         pipelineSetupOf(document.pipelineSetup),
+    profileRuns:   document.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,
       gateId:              run.gateId,
       gateName:            run.gateName,
@@ -508,7 +342,6 @@ function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
       ending:          VocabularyMapUtil.gaiaValueOf(VOCABULARIES.stepEnding, runTime.ending),
       at:              runTime.at,
     })),
-    history: document.pipelineHistory.map(historyEntryOf),
     choices: {
       models:  VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.agentModel, document.pipelineChoices.models),
       efforts: VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.agentEffort, document.pipelineChoices.efforts),

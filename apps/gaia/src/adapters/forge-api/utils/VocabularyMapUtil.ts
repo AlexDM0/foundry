@@ -20,32 +20,18 @@ import type { BoardCodeApprovalOfferDocument, BoardHephaestusSetting } from 'for
 import type {
   ApplyRequestReason,
   ApplyRequestState,
-  BoardPipelineHistoryEntryDocument,
   BoardPipelineStepRunTimeDocument,
   CheckedGateVerdict,
-  DerivedSettingsSource,
   GateCacheReport,
   GateCandidacy,
   GateProfileRunState,
-  MergePlacement,
   PipelineApproval,
   PipelineBillingDocument,
-  PipelineChangeDocument,
   PipelineCheckState,
-  PipelineEdgeLabelKind,
-  PipelineEdgeTone,
-  PipelineFlowStage,
-  PipelineGateRowDocument,
-  PipelineInsertableStep,
-  PipelineNodeDialogTarget,
-  PipelineNodeKind,
-  PipelineNodeMark,
-  PipelineOccupantDocument,
   PipelineSetupMode,
   PipelineSetupStep,
   PipelineSetupStepState,
   PipelineStepEnding,
-  PipelineSwitchState,
   ResearchFindingTopic,
   SetupEditDocument,
   SetupContinueHoldDocument,
@@ -609,83 +595,6 @@ const CHECKED_GATE_VERDICT = {
   'disagreeing': 'disagreeing',
 } as const satisfies Record<CheckedGateVerdict, Gaia.BoardCheckedGateVerdict>;
 
-const PIPELINE_NODE_KIND = {
-  'ticket-creation':      'ticket-creation',
-  'human-ticket-review':  'human-ticket-review',
-  'spec-writing':         'spec-writing',
-  'human-spec-review':    'human-spec-review',
-  'plan-writing':         'plan-writing',
-  'human-plan-review':    'human-plan-review',
-  'builder':              'builder',
-  'gates':                'gates',
-  'review':               'review',
-  're-review':            're-review',
-  'merge-main-into-tree': 'merge-main-into-tree',
-  'human-code-review':    'human-code-review',
-  'ready-for-airlock':    'ready-for-airlock',
-  'airlock':              'airlock',
-  'fast-forward-main':    'fast-forward-main',
-} as const satisfies Record<PipelineNodeKind, Gaia.BoardPipelineNodeKind>;
-
-const PIPELINE_NODE_MARK = {
-  unchanged: 'unchanged',
-  proposed:  'proposed',
-  changed:   'changed',
-  new:       'new',
-  removed:   'removed',
-} as const satisfies Record<PipelineNodeMark, Gaia.BoardPipelineNodeMark>;
-
-const MERGE_PLACEMENT = {
-  'before-review':            'before-review',
-  'before-human-code-review': 'before-human-code-review',
-  'airlock':                  'airlock',
-} as const satisfies Record<MergePlacement, Gaia.BoardMergePlacement>;
-
-const DERIVED_SETTINGS_SOURCE = {
-  'last-worker': 'last-worker',
-  'builder':     'builder',
-} as const satisfies Record<DerivedSettingsSource, Gaia.BoardDerivedSettingsSource>;
-
-const SWITCH_STATE = { on: 'on', off: 'off' } as const satisfies Record<PipelineSwitchState, Gaia.BoardSwitchState>;
-
-const NODE_DIALOG_TARGET = {
-  'agent-step':            'agent-step',
-  'review-step':           'review-step',
-  'review-step-re-review': 'review-step-re-review',
-  'merge-step':            'merge-step',
-  'merge-step-re-review':  'merge-step-re-review',
-  'gates-tab':             'gates-tab',
-} as const satisfies Record<PipelineNodeDialogTarget, Gaia.BoardNodeDialogTarget>;
-
-const EDGE_TONE = { forward: 'forward', rollback: 'rollback', loop: 'loop' } as const satisfies Record<PipelineEdgeTone, Gaia.BoardEdgeTone>;
-
-const EDGE_LABEL_KIND = {
-  'all-green':                     'all-green',
-  'red-builder-fixes':             'red-builder-fixes',
-  'conflict-or-red-builder-fixes': 'conflict-or-red-builder-fixes',
-  'red-reviewer-fixes':            'red-reviewer-fixes',
-  'red-last-worker-fixes':         'red-last-worker-fixes',
-  'gates-again-after-re-review':   'gates-again-after-re-review',
-} as const satisfies Record<PipelineEdgeLabelKind, Gaia.BoardEdgeLabelKind>;
-
-const INSERTABLE_STEP = {
-  'build-gates':       'build-gates',
-  'review':            'review',
-  'human-code-review': 'human-code-review',
-  'review-gates':      'review-gates',
-  're-review':         're-review',
-  'merge-gates':       'merge-gates',
-  'airlock-re-review': 'airlock-re-review',
-} as const satisfies Record<PipelineInsertableStep, Gaia.BoardInsertableStep>;
-
-const OCCUPANT_KIND = { ticket: 'ticket', draft: 'draft' } as const satisfies Record<PipelineOccupantDocument['occupantKind'], Gaia.BoardOccupantKind>;
-
-const GATE_ROW_KIND = { prepare: 'prepare', gate: 'gate' } as const satisfies Record<PipelineGateRowDocument['rowKind'], Gaia.BoardGateRowKind>;
-
-const CHANGE_KIND = { changed: 'changed', new: 'new', removed: 'removed' } as const satisfies Record<PipelineChangeDocument['changeKind'], Gaia.BoardChangeKind>;
-
-const FLOW_STAGE = { proposal: 'proposal', live: 'live', editing: 'editing' } as const satisfies Record<PipelineFlowStage, Gaia.BoardFlowStage>;
-
 const PROFILE_RUN_STATE = {
   'queued':     'queued',
   'running':    'running',
@@ -701,20 +610,6 @@ const CACHE_REPORT = { hit: 'hit', partial: 'partial', miss: 'miss' } as const s
 const STEP_KIND = { prepare: 'prepare', gate: 'gate' } as const satisfies Record<BoardPipelineStepRunTimeDocument['stepKind'], Gaia.BoardStepKind>;
 
 const STEP_ENDING = { 'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound' } as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
-
-const PIPELINE_HISTORY_KIND = {
-  'pipeline-gate-added':       'pipeline-gate-added',
-  'pipeline-gate-removed':     'pipeline-gate-removed',
-  'pipeline-gates-none':       'pipeline-gates-none',
-  'pipeline-gates-ordered':    'pipeline-gates-ordered',
-  'pipeline-prepare-step-set': 'pipeline-prepare-step-set',
-  'pipeline-approval-set':     'pipeline-approval-set',
-  'pipeline-assistant-set':    'pipeline-assistant-set',
-  'pipeline-setup-opened':     'pipeline-setup-opened',
-  'pipeline-draft-discarded':  'pipeline-draft-discarded',
-  'pipeline-setup-discarded':  'pipeline-setup-discarded',
-  'hephaestus-set':            'hephaestus-set',
-} as const satisfies Record<BoardPipelineHistoryEntryDocument['kind'], Gaia.BoardPipelineHistoryKind>;
 
 /** Every value list of the board Gaia reads, each by the name of its union. */
 const BOARD_VOCABULARIES = {
@@ -788,24 +683,10 @@ const BOARD_VOCABULARIES = {
   applyRequestReason:       APPLY_REQUEST_REASON,
   checkState:               CHECK_STATE,
   checkedGateVerdict:       CHECKED_GATE_VERDICT,
-  pipelineNodeKind:         PIPELINE_NODE_KIND,
-  pipelineNodeMark:         PIPELINE_NODE_MARK,
-  mergePlacement:           MERGE_PLACEMENT,
-  derivedSettingsSource:    DERIVED_SETTINGS_SOURCE,
-  switchState:              SWITCH_STATE,
-  nodeDialogTarget:         NODE_DIALOG_TARGET,
-  edgeTone:                 EDGE_TONE,
-  edgeLabelKind:            EDGE_LABEL_KIND,
-  insertableStep:           INSERTABLE_STEP,
-  occupantKind:             OCCUPANT_KIND,
-  gateRowKind:              GATE_ROW_KIND,
-  changeKind:               CHANGE_KIND,
-  flowStage:                FLOW_STAGE,
   profileRunState:          PROFILE_RUN_STATE,
   cacheReport:              CACHE_REPORT,
   stepKind:                 STEP_KIND,
   stepEnding:               STEP_ENDING,
-  pipelineHistoryKind:      PIPELINE_HISTORY_KIND,
 } as const;
 
 export type BoardVocabularyName = keyof typeof BOARD_VOCABULARIES;

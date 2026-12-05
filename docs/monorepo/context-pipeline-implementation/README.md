@@ -816,7 +816,14 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   flow and old artboards withdrawn and the HTML artifact's frame named; `screens.md` A1's pills, `tickets.md` and
   `agent-questions.md` (the route by file name, "Sign off <file>") made true; the design README's row. Lines to 9.C (rules 7 and 10
   checked true), 9.D and `lines/9-F-unowned.md`; readings in `run-readings.md`, "9.F".
-- 9.G Gaia: the old pipeline view and its documents removed: open.
+- 9.G Gaia: the old pipeline view and its documents removed: built on `claude/forge-context-pipeline-eb2941-9-G`, cut from C9. The
+  flow, the live flow, the update mode's editing and agent parts, the old dialogs and gates area and everything only they read are
+  removed with their classes, fixtures and specs; a board with no applied version opens the welcome, a record of a retired mode is passed
+  over, and view mode's "More for this pipeline" opens the forge's settings. Gaia no longer reads `pipelineFlow`, `pipelineHistory` or
+  the setup record's `draft`, and of the old `pipeline` only its billing (`storedBilling`) and the Assistant's switch. Stage 8's small
+  removals done; `CommentRuns.spec.ts` catches a two-letter artboard mark. The pipeline's, the setup's and the board documents' artboards
+  are in `PipelineArtboards.tsx` and `PipelineScreens.visual.spec.ts`. Took `lines/1-J-to-9-A.md`; readings in
+  [`run-readings.md`](run-readings.md), "9.G"; lines in `lines/9-G-to-9-E.md`, `9-G-to-9-D.md`, `9-G-to-9-M.md`, `9-G-unowned.md`.
 - 9.H Forge: the agents of any file, and the moves by hand: built on `claude/forge-context-pipeline-eb2941-9-H`, cut from C9. The
   Ticket step's agent and the editing agent of a hook's file propose, ready and ask on their file (`Jobs.liveFileAgentOf`,
   `ArtifactSessions.proposeOfAgent`), held to the turn's end, each applied edit a version stamped `edit-session` that pins a hook's file,

@@ -4,27 +4,16 @@
  */
 import type {
   BoardAgentPairDocument,
-  BoardAgentStepSettingsDocument,
-  BoardAppliedPipelineDocument,
   BoardApplyStateDocument,
   BoardBillingDocument,
   BoardCheckResultDocument,
-  BoardConditionalReReviewDocument,
   BoardConstitutionDraftDocument,
   BoardConstitutionOutlineDocument,
   BoardConstitutionSourcesDocument,
-  BoardFlowNodeDocument,
-  BoardGateRowsDocument,
   BoardInstructionDocument,
   BoardPipelineCheckDocument,
-  BoardPipelineDefinitionDocument,
   BoardPipelineFactsDocument,
-  BoardPipelineFlowDocument,
-  BoardPipelineGateDocument,
-  BoardPipelineHistoryEntryDocument,
-  BoardPipelineReviewDocument,
   BoardPipelineSetupDocument,
-  BoardPipelineStepDocument,
   BoardResearchFindingDocument,
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument,
@@ -36,27 +25,16 @@ import type { BoardQuestionAnswerDocument, BoardQuestionOptionDocument } from '.
 import type { MarkdownRendering }                                        from '../../lib/markdown-render/MarkdownRenderer.ts';
 import type {
   BoardAgentPair,
-  BoardAgentStepSettings,
-  BoardAppliedPipeline,
   BoardApplyState,
   BoardBilling,
   BoardCheckResult,
-  BoardConditionalReReview,
   BoardConstitutionDraft,
   BoardConstitutionOutline,
   BoardConstitutionSources,
-  BoardFlowNode,
-  BoardGateRows,
   BoardInstruction,
   BoardPipelineCheck,
-  BoardPipelineDefinition,
   BoardPipelineFacts,
-  BoardPipelineFlow,
-  BoardPipelineGate,
-  BoardPipelineHistoryEntry,
-  BoardPipelineReview,
   BoardPipelineSetup,
-  BoardPipelineStep,
   BoardResearchFinding,
   BoardSetupQuestion,
   BoardSetupRecord,
@@ -75,13 +53,6 @@ function recordOutOf<ModelValue, PageValue, Key extends string>(
   return Object.fromEntries(Object.entries<ModelValue>(record).map(([key, modelValue]) => [key, pageValueOf(modelValue)])) as Record<Key, PageValue>;
 }
 
-function partialRecordOutOf<ModelValue, PageValue, Key extends string>(
-  record: Readonly<Partial<Record<Key, ModelValue>>>, pageValueOf: (modelValue: ModelValue) => PageValue,
-): Readonly<Partial<Record<Key, PageValue>>> {
-  const entries = Object.entries(record) as [Key, ModelValue | undefined][];
-  return Object.fromEntries(entries.flatMap(([key, modelValue]) => modelValue === undefined ? [] : [[key, pageValueOf(modelValue)]])) as Partial<Record<Key, PageValue>>;
-}
-
 /** A forge's refusal as the page shows it: its code, its fields and the forge's sentence, byte for byte. */
 function refusalOut(refusal: BoardRefusal): BoardForgeRefusalDocument {
   return {
@@ -96,21 +67,6 @@ function agentPairOut(pair: BoardAgentPair): BoardAgentPairDocument {
   return { model: pair.model, effort: pair.effort };
 }
 
-function stepOut(step: BoardPipelineStep): BoardPipelineStepDocument {
-  return { name: step.name, run: step.run, runsIn: step.runsIn };
-}
-
-function gateOut(gate: BoardPipelineGate): BoardPipelineGateDocument {
-  return {
-    name:    gate.name,
-    run:     gate.run,
-    fix:     gate.fix,
-    runsIn:  gate.runsIn,
-    network: gate.network,
-    writes:  gate.writes,
-  };
-}
-
 function instructionOut(instruction: BoardInstruction): BoardInstructionDocument {
   switch (instruction.kind) {
     case 'constitution':
@@ -122,72 +78,8 @@ function instructionOut(instruction: BoardInstruction): BoardInstructionDocument
   }
 }
 
-function agentStepSettingsOut(settings: BoardAgentStepSettings): BoardAgentStepSettingsDocument {
-  return {
-    model:        settings.model,
-    effort:       settings.effort,
-    instructions: settings.instructions === null ? null : settings.instructions.map(instructionOut),
-    ...settings.documents === undefined ? {} : {
-      documents: {
-        ...settings.documents.spec === undefined ? {} : { spec: settings.documents.spec },
-        ...settings.documents.plan === undefined ? {} : { plan: settings.documents.plan },
-      },
-    },
-  };
-}
-
-function reReviewOut(reReview: BoardConditionalReReview | null): BoardConditionalReReviewDocument | null {
-  return reReview === null ? null : { thresholdLines: reReview.thresholdLines };
-}
-
-function reviewOut(review: BoardPipelineReview | null): BoardPipelineReviewDocument | null {
-  return review === null ? null : { name: review.name, reReview: reReviewOut(review.reReview) };
-}
-
 function billingOut(billing: BoardBilling): BoardBillingDocument {
   return billing.mode === 'subscription' ? { mode: 'subscription' } : { mode: 'api', maximumBudgetDollars: billing.maximumBudgetDollars };
-}
-
-function pipelineDefinitionOut(pipeline: BoardPipelineDefinition): BoardPipelineDefinitionDocument {
-  return {
-    version:          pipeline.version,
-    prepare:          pipeline.prepare.map(stepOut),
-    gates:            pipeline.gates.map(gateOut),
-    phases:           recordOutOf(pipeline.phases, (names) => names),
-    review:           reviewOut(pipeline.review),
-    airlock:          pipeline.airlock === null ? null : { reReview: reReviewOut(pipeline.airlock.reReview) },
-    constitutionPath: pipeline.constitutionPath,
-    agents:           partialRecordOutOf(pipeline.agents, agentStepSettingsOut),
-    approvals:        partialRecordOutOf(pipeline.approvals, (approved) => approved),
-    billing:          pipeline.billing === null ? null : billingOut(pipeline.billing),
-    agent:            pipeline.agent === null ? null : BoardAgentDocumentMapUtil.pipelineAgentOut(pipeline.agent),
-    tools:            pipeline.tools === null ? null : pipeline.tools.map((tool) => ({ name: tool.name, path: tool.path })),
-    reach:            pipeline.reach,
-    ...pipeline.ticketWriting === undefined ? {} : { ticketWriting: pipeline.ticketWriting },
-  };
-}
-
-function appliedPipelineOut(applied: BoardAppliedPipeline): BoardAppliedPipelineDocument {
-  switch (applied.readingVerdict) {
-    case 'absent':
-      return { readingVerdict: 'absent' };
-    case 'older':
-      return { readingVerdict: 'older', fileText: applied.fileText };
-    case 'malformed':
-      return { readingVerdict: 'malformed', reason: applied.reason, fileText: applied.fileText };
-    case 'readable':
-      return {
-        readingVerdict: 'readable',
-        pipeline:       pipelineDefinitionOut(applied.pipeline),
-        contentHash:    applied.contentHash,
-        fileText:       applied.fileText,
-        application:    applied.application === null ? null : {
-          appliedRevision:    applied.application.appliedRevision,
-          appliedAt:          applied.application.appliedAt,
-          constitutionCommit: applied.application.constitutionCommit,
-        },
-      };
-  }
 }
 
 function researchFindingOut(finding: BoardResearchFinding): BoardResearchFindingDocument {
@@ -299,7 +191,6 @@ function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
     findings:        record.findings.map(researchFindingOut),
     questions:       record.questions.map(setupQuestionOut),
     constitution:    constitutionDraftOut(record.constitution),
-    draft:           record.draft === null ? null : pipelineDefinitionOut(record.draft),
     draftRevision:   record.draftRevision,
     edits:           record.edits.map((edit) => ({
       editId:  edit.editId,
@@ -360,127 +251,12 @@ function pipelineSetupOut(setup: BoardPipelineSetup | null, renderMarkdown: Mark
   };
 }
 
-function flowNodeOut(node: BoardFlowNode): BoardFlowNodeDocument {
-  return {
-    nodeId:             node.nodeId,
-    nodeKind:           node.nodeKind,
-    role:               node.role,
-    settings:           node.settings === null ? null : agentPairOut(node.settings),
-    instructionEntries: node.instructionEntries.map((entry) => ({
-      entry:       instructionOut(entry.entry),
-      fileName:    entry.fileName,
-      readByRoles: entry.readByRoles,
-      text:        entry.text,
-      textIsCut:   entry.textIsCut,
-    })),
-    derivedFrom:    node.derivedFrom,
-    mergePlacement: node.mergePlacement,
-    phase:          node.phase,
-    conditional:    node.conditional,
-    thresholdLines: node.thresholdLines,
-    switchState:    node.switchState,
-    gateChips:      node.gateChips.map((chip) => ({ gateName: chip.gateName, mark: chip.mark })),
-    mark:           node.mark,
-    dialogTarget:   node.dialogTarget,
-    questionIds:    node.questionIds,
-  };
-}
-
-function gateRowsOut(gateRows: BoardGateRows): BoardGateRowsDocument {
-  return recordOutOf(gateRows, (rows) => rows.map((row) => ({
-    rowKind:      row.rowKind,
-    name:         row.name,
-    run:          row.run,
-    fix:          row.fix,
-    runsIn:       row.runsIn,
-    network:      row.network,
-    alsoInPhases: row.alsoInPhases,
-    mark:         row.mark,
-  })));
-}
-
-function flowShapeOut(flow: BoardPipelineFlow): Pick<BoardPipelineFlowDocument, 'nodes' | 'edges' | 'insertSlots' | 'gateRows'> {
-  return {
-    nodes: flow.nodes.map(flowNodeOut),
-    edges: flow.edges.map((edge) => ({
-      from:      edge.from,
-      to:        edge.to,
-      tone:      edge.tone,
-      labelKind: edge.labelKind,
-      active:    edge.active,
-    })),
-    insertSlots: flow.insertSlots.map((slot) => ({ slotId: slot.slotId, after: slot.after, offeredSteps: slot.offeredSteps })),
-    gateRows:    gateRowsOut(flow.gateRows),
-  };
-}
-
-function pipelineFlowOut(flow: BoardPipelineFlow | null): BoardPipelineFlowDocument | null {
-  if (flow === null) return null;
-  return {
-    ...flowShapeOut(flow),
-    occupants: flow.occupants.map((occupant) => ({
-      occupantKind: occupant.occupantKind,
-      occupantId:   occupant.occupantId,
-      nodeId:       occupant.nodeId,
-      jobId:        occupant.jobId,
-      since:        occupant.since,
-    })),
-    changeList:        flow.changeList.map((change) => ({ field: change.field, changeKind: change.changeKind, editId: change.editId })),
-    ticketIdsInFlight: flow.ticketIdsInFlight,
-    toolbarStage:      flow.toolbarStage,
-  };
-}
-
-function historyEntryOut(entry: BoardPipelineHistoryEntry): BoardPipelineHistoryEntryDocument {
-  switch (entry.kind) {
-    case 'pipeline-gate-added':
-      return {
-        kind: entry.kind, at: entry.at, name: entry.name, run: entry.run
-      };
-    case 'pipeline-gate-removed':
-      return { kind: entry.kind, at: entry.at, name: entry.name };
-    case 'pipeline-gates-none':
-      return { kind: entry.kind, at: entry.at };
-    case 'pipeline-gates-ordered':
-      return {
-        kind: entry.kind, at: entry.at, phase: entry.phase, names: entry.names
-      };
-    case 'pipeline-prepare-step-set':
-      return {
-        kind: entry.kind, at: entry.at, name: entry.name, run: entry.run
-      };
-    case 'pipeline-approval-set':
-      return {
-        kind: entry.kind, at: entry.at, approval: entry.approval, state: entry.state
-      };
-    case 'pipeline-assistant-set':
-      return { kind: entry.kind, at: entry.at, state: entry.state };
-    case 'pipeline-setup-opened':
-      return {
-        kind:                       entry.kind,
-        at:                         entry.at,
-        setupId:                    entry.setupId,
-        mode:                       entry.mode,
-        replacesUnreadablePipeline: entry.replacesUnreadablePipeline,
-      };
-    case 'pipeline-draft-discarded':
-      return {
-        kind: entry.kind, at: entry.at, setupId: entry.setupId, revision: entry.revision
-      };
-    case 'pipeline-setup-discarded':
-      return { kind: entry.kind, at: entry.at, setupId: entry.setupId };
-    case 'hephaestus-set':
-      return { kind: entry.kind, at: entry.at, state: entry.state };
-  }
-}
-
 function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: MarkdownRendering): BoardPipelineFactsDocument {
   return {
-    record:      PipelineRecordDocumentMapUtil.boardRecordOut(pipeline.record),
-    applied:     appliedPipelineOut(pipeline.applied),
-    setup:       pipelineSetupOut(pipeline.setup, renderMarkdown),
-    flow:        pipelineFlowOut(pipeline.flow),
-    profileRuns: pipeline.profileRuns.map((run) => ({
+    record:        PipelineRecordDocumentMapUtil.boardRecordOut(pipeline.record),
+    storedBilling: pipeline.storedBilling === null ? null : billingOut(pipeline.storedBilling),
+    setup:         pipelineSetupOut(pipeline.setup, renderMarkdown),
+    profileRuns:   pipeline.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,
       gateId:              run.gateId,
       gateName:            run.gateName,
@@ -502,7 +278,6 @@ function pipelineFactsOut(pipeline: BoardPipelineFacts, renderMarkdown: Markdown
       ending:          runTime.ending,
       at:              runTime.at,
     })),
-    history:       pipeline.history.map(historyEntryOut),
     choices:       { models: pipeline.choices.models, efforts: pipeline.choices.efforts },
     agentDefaults: agentPairOut(pipeline.agentDefaults),
   };
