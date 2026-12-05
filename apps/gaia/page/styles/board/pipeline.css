@@ -522,25 +522,8 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
   background: var(--wash); border: 1px solid var(--line); border-radius: var(--r-1);
 }
 
-/* "More for this pipeline" sits in the page's bottom bar, so its menu opens upward from it. */
-.board-pipeline-view-menu { position: relative; display: inline-flex; }
-.board-pipeline-view-menu-popover {
-  position: absolute; right: 0; bottom: calc(100% + var(--space-6)); z-index: 10;
-  display: flex; flex-direction: column; gap: var(--space-2); width: min(356px, calc(100vw - 2 * var(--sp-4))); padding: var(--space-6);
-  font-size: var(--fs-small); background: var(--popover-surface); border: 1px solid var(--line-strong); border-radius: var(--r-3);
-  box-shadow: var(--shadow-menu);
-}
+/* A line of "More for this pipeline" that is no item: while the versions are read, cannot be, or there is none. */
 .board-pipeline-view-menu-line { display: flex; padding: var(--space-6) var(--space-10); }
-.board-pipeline-view-menu-group { display: flex; flex-direction: column; gap: var(--space-2); }
-.board-pipeline-view-menu-heading { padding: var(--space-6) var(--space-10) var(--space-2); font-size: var(--fs-small); font-weight: 600; color: var(--ink-muted); }
-.board-pipeline-view-menu-item {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); width: 100%; min-height: 32px;
-  padding: var(--space-6) var(--space-10); font: 500 var(--fs-small)/1.3 var(--font-ui); text-align: left; color: var(--ink);
-  background: none; border: 0; border-radius: var(--r-2); cursor: pointer;
-}
-.board-pipeline-view-menu-item:hover { background: var(--wash); }
-.board-pipeline-view-menu-item:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
-.board-pipeline-view-menu-item-description { font-weight: 400; color: var(--ink-muted); }
 
 /* An earlier version's strip: a neutral notice on the lane's grey, never orange; the question with a draft is the danger strip. */
 .board-pipeline-version-strip {

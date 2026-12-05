@@ -163,6 +163,7 @@ export function GateStepDialog({
             label="Add a gate"
             trigger="outlined"
             align="start"
+            overlays
             isOpen={menuIsOpen}
             onOpenChange={setMenuIsOpen}
             triggerContent={(

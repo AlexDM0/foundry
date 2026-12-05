@@ -31,14 +31,15 @@ import type {
   BoardStepContextEntryDocument,
   BoardSwitchableApprovalStepDocument
 } from '../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketDocument }                    from '../../@types/board/BoardTicketDocuments.ts';
-import type { ProfileLogFollower, TranscriptFollower } from '../@types/BoardServices.ts';
-import type { PipelineRecordClient }                   from '../api/PipelineRecordClient.ts';
-import { BoardClockContext, type BoardClock }          from '../shared/BoardClock.ts';
-import { PipelineRecordReaderContext }                 from '../views/pipeline/PipelineRecordReading.ts';
-import { PipelineView }                                from '../views/pipeline/PipelineView.tsx';
-import { BoardArtifactsReaderContext }                 from '../views/pipeline/panels/board-artifacts/BoardArtifactsReading.ts';
-import { ArtifactStoragesReaderContext }               from '../views/pipeline/storage/StorageReading.ts';
+import type { BoardTicketDocument }                       from '../../@types/board/BoardTicketDocuments.ts';
+import { HelpPanelChannelContext, type HelpPanelChannel } from '../../shared/HelpPanelChannel.ts';
+import type { ProfileLogFollower, TranscriptFollower }    from '../@types/BoardServices.ts';
+import type { PipelineRecordClient }                      from '../api/PipelineRecordClient.ts';
+import { BoardClockContext, type BoardClock }             from '../shared/BoardClock.ts';
+import { PipelineRecordReaderContext }                    from '../views/pipeline/PipelineRecordReading.ts';
+import { PipelineView }                                   from '../views/pipeline/PipelineView.tsx';
+import { BoardArtifactsReaderContext }                    from '../views/pipeline/panels/board-artifacts/BoardArtifactsReading.ts';
+import { ArtifactStoragesReaderContext }                  from '../views/pipeline/storage/StorageReading.ts';
 import {
   EXAMPLE_AGENT_TOOLS,
   EXAMPLE_NOT_LAUNCHED,
@@ -596,6 +597,7 @@ export async function renderViewMode(
   client = fakePipelineRecordClient(),
   clock: BoardClock = pipelineViewServicesOf().clock,
   boardArtifactsClient = fakeBoardArtifactsClient(),
+  helpPanel: HelpPanelChannel | null = null,
 ): Promise<RenderedViewMode> {
   const controls = fakeControls();
   let showBoard: BoardShower = () => undefined;
@@ -610,7 +612,8 @@ export async function renderViewMode(
   const storagesReader = () => ({ readStorages: () => Promise.resolve({ verdict: 'read' as const, reading: ARTIFACT_STORAGES_FIXTURE }) });
   const withBoardArtifacts = createElement(BoardArtifactsReaderContext, { value: () => boardArtifactsClient }, view);
   const withStorages = createElement(ArtifactStoragesReaderContext, { value: storagesReader }, withBoardArtifacts);
-  controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, withStorages))));
+  const withHelpPanel = createElement(HelpPanelChannelContext, { value: helpPanel }, withStorages);
+  controls.render(onBoard(createElement(BoardClockContext, { value: clock }, createElement(PipelineRecordReaderContext, { value: () => client }, withHelpPanel))));
   await recordReadsSettled();
   return {
     controls,
