@@ -22,3 +22,26 @@ export function gateStatisticsBeforeAnyRunOf(definition: BoardPipelineRecordDefi
     })),
   };
 }
+
+/** Each gate of the definition with its benchmark's time before any run, the times in the definition's gate order. */
+export function gateStatisticsOfABenchmarkOf(definition: BoardPipelineRecordDefinitionDocument, milliseconds: readonly number[]): BoardGatesStatisticsDocument {
+  return {
+    runsCountedAtMost: RUNS_COUNTED_AT_MOST,
+    gates:             definition.gates.map(({ gateId }, i): BoardGateStatisticsDocument => ({
+      gateId, source: 'benchmark', typicalMilliseconds: milliseconds[i] ?? null, redCount: 0, runsCounted: 0,
+    })),
+  };
+}
+
+/** Each gate of the definition over its newest 30 runs, its typical time and red count in the definition's gate order. */
+export function gateStatisticsOfThirtyRunsOf(
+  definition: BoardPipelineRecordDefinitionDocument,
+  figures: readonly { readonly milliseconds: number; readonly redCount: number }[],
+): BoardGatesStatisticsDocument {
+  return {
+    runsCountedAtMost: RUNS_COUNTED_AT_MOST,
+    gates:             definition.gates.map(({ gateId }, i): BoardGateStatisticsDocument => ({
+      gateId, source: 'runs', typicalMilliseconds: figures[i]?.milliseconds ?? null, redCount: figures[i]?.redCount ?? 0, runsCounted: RUNS_COUNTED_AT_MOST,
+    })),
+  };
+}
