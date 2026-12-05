@@ -455,7 +455,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
     options:     [{ label: 'CSV', description: 'Comma separated', isRecommended: false }, { label: 'JSON', description: 'One document', isRecommended: false }],
   };
   board.openDecision({
-    kind: 'agent-question', ticketIds: ['002'], jobId: null, askedBy: 'builder', requestId: 'request-1', questions: [question], context: 'Example cart',
+    kind: 'agent-question', ticketIds: ['002'], jobId: job.id, askedBy: 'builder', requestId: 'request-1', questions: [question], context: 'Example cart',
   }, at);
   board.answerDecision('E1', ['CSV'], at);
   board.openDecision({
@@ -463,7 +463,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   }, at);
   board.withdrawDecision('E2', 'job stopped', at);
   const incidentOpening = {
-    kind: 'system-question', ticketIds: ['002'], jobId: null, facts: { requestId: 'request-2' }, defaultMove: 'incident-escalate',
+    kind: 'system-question', ticketIds: ['002'], jobId: job.id, facts: { requestId: 'request-2' }, defaultMove: 'incident-escalate',
   } as const;
   board.openIncident(incidentOpening, at);
   board.answerIncident('I1', 'Use the example setup script', at);

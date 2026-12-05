@@ -470,13 +470,13 @@ function sentenceOf(record: LogRecordContent): string {
     case 'worktree-repaired':
       return `Worktree of #${record.ticketId} repaired: ${record.fields.step}${record.fields.patchPath === null ? '' : `, its changes saved to ${record.fields.patchPath}`}`;
     case 'decision-opened':
-      return `Decision ${record.decisionId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}`;
+      return `Decision ${record.decisionId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}${jobSuffixOf(record.fields.jobId)}`;
     case 'decision-answered':
       return decisionAnsweredTextOf(record.decisionId, record.fields.answer);
     case 'decision-withdrawn':
       return `Decision ${record.decisionId} withdrawn: ${record.fields.reason}`;
     case 'incident-opened':
-      return `Incident ${record.incidentId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}`;
+      return `Incident ${record.incidentId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}${jobSuffixOf(record.fields.jobId)}`;
     case 'incident-handled':
       return `Incident ${record.incidentId} handled by ${record.fields.move}`;
     case 'incident-defaulted':
@@ -559,6 +559,10 @@ function flintBrainEndedTextOf(run: LogRecordFieldsOf<'flint-brain-ended'>): str
 
 function ticketsSuffixOf(ticketIds: readonly string[]): string {
   return ticketIds.length === 0 ? '' : ` for ${TicketPhraseUtil.ticketReferencesText(ticketIds)}`;
+}
+
+function jobSuffixOf(jobId: string | undefined): string {
+  return jobId === undefined ? '' : ` (job ${jobId})`;
 }
 
 /** Answers are quoted as given, after the question they answer, in the order the decision asked them. */

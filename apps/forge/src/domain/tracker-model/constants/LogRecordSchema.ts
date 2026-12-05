@@ -546,11 +546,13 @@ export const LOG_RECORD_SCHEMA = {
       findings:          'optional-findings',
     },
   },
-  'decision-opened':    { subject: 'decision', fields: { kind: 'decision-kind', ticketIds: 'ticket-ids' } },
+  // `jobId` names the job the decision was opened for, the asking agent's for its question; absent where it names none, as in older logs.
+  'decision-opened':    { subject: 'decision', fields: { kind: 'decision-kind', ticketIds: 'ticket-ids', jobId: 'optional-text' } },
   // The question request it answered, so Hephaestus delivers the answer to that request, however long after the answering hold.
   'decision-answered':  { subject: 'decision', fields: { answer: 'decision-answer', requestId: 'optional-text' } },
   'decision-withdrawn': { subject: 'decision', fields: { reason: 'text' } },
-  'incident-opened':    { subject: 'incident', fields: { kind: 'incident-kind', ticketIds: 'ticket-ids' } },
+  // `jobId` names the job the incident was opened for, the asking agent's for its question; absent where it names none, as in older logs.
+  'incident-opened':    { subject: 'incident', fields: { kind: 'incident-kind', ticketIds: 'ticket-ids', jobId: 'optional-text' } },
   'incident-handled':   { subject: 'incident', fields: { move: 'incident-move' } },
   'incident-defaulted': { subject: 'incident', fields: { move: 'incident-move', cause: 'incident-default-cause' } },
   'incident-escalated': { subject: 'incident', fields: { decisionId: 'text' } },
