@@ -175,6 +175,7 @@ function boardDocumentReadsOf(projectDirectory: string): BoardDocumentReads {
     commitsOf:          (path) => BoardDocumentVersions.versionsOf(projectDirectory, mainLine, path),
     documentAt:         (commit, path) => InstructionFiles.mainConstitutionAt(projectDirectory, commit, path),
     defaultOf:          (agentStep) => InstructionFiles.defaultInstructionsReadingOf(projectDirectory, agentStep),
+    authorshipOf:       (commit) => BoardDocumentVersions.authorshipOf(projectDirectory, commit),
   };
 }
 

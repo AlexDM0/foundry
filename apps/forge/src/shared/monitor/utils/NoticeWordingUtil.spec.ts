@@ -49,9 +49,9 @@ describe('NoticeWordingUtil.noticeSentenceOf', () => {
     for (const sentence of notices.map(NoticeWordingUtil.noticeSentenceOf)) expect(sentence).not.toMatch(new RegExp(`\`|${PRODUCT_NAMES.PROGRAM} `, 'u'));
   });
 
-  test('a missing instruction file names its job and its path, never the bare kind', () => {
-    expect(NoticeWordingUtil.noticeSentenceOf({ kind: 'instructions-missing', jobId: 'J7', path: 'briefs/defaults/builder.md' }))
-      .toBe('job J7 is not launched: the instruction file briefs/defaults/builder.md its pipeline names is missing');
+  test('a launch refused for its instructions names its job, the file and the three causes, never the bare kind', () => {
+    expect(NoticeWordingUtil.noticeSentenceOf({ kind: 'instructions-missing', jobId: 'J7', path: 'forge/agents/builder.md' }))
+      .toBe('job J7 is not launched: its instructions document or constitution forge/agents/builder.md is missing, or git cannot read the main line that holds it');
   });
 
   test('a refused agent program appends the adapter\'s repair when the notice carries one, and only the reason when it is null', () => {
