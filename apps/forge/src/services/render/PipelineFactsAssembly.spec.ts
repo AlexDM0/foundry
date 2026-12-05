@@ -509,6 +509,15 @@ describe('the live occupants', () => {
     expect(nodeOfTicket(FULL_PIPELINE, documentAgent('spec-agent'), '008')).toBeUndefined();
   });
 
+  test('the Ticket step\'s agent stands on the ticket\'s creation, and the editing agent of a hook\'s file on no node of its own', () => {
+    const documentAgent = (role: Job['role']): Job[] => [jobFixture({
+      id: 'J8', kind: 'document-agent', role, ticketIds: ['008'], fileName: role === 'editing-agent' ? 'scan.md' : 'ticket.md'
+    })];
+    const specThenPlan: Pipeline = { ...FULL_PIPELINE, ticketWriting: 'spec-then-plan' };
+    expect(nodeOfTicket(FULL_PIPELINE, documentAgent('ticket-writer'), '008')).toBe('ticket-creation');
+    expect(nodeOfTicket(specThenPlan, documentAgent('editing-agent'), '008')).not.toBe('spec-writing');
+  });
+
   test('an Airlock job stands where its phase is, and the constitution commit job is no occupant', () => {
     const mergeJob = (phase: NonNullable<Job['airlock']>['phase']): Job[] => [jobFixture({
       id: 'J5', kind: 'merge', role: null, ticketIds: ['005'], state: 'merging', airlock: airlockOf(phase)

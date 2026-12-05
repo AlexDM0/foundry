@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { CodeApprovalGitReads }                    from '../../adapters/@types/CodeApprovalParts.ts';
+import type { BringUpGateFacts, CodeApprovalGitReads }  from '../../adapters/@types/CodeApprovalParts.ts';
 import type { CodeApprovalStanding }                    from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Task }                                    from '../../domain/tracker-model/@types/Task.ts';
@@ -83,10 +83,14 @@ function plantedGitReads(asked: string[]): CodeApprovalGitReads {
   };
 }
 
+const NO_READS = { gitReads: null, bringUpGatesOf: null } as const;
+
+const BRING_UP_GATES: BringUpGateFacts = { phase: 'review', gates: [{ name: 'Example tests', standing: 'running' }] };
+
 describe('the facts of a ticket at Approve the code', () => {
   test('read the open review\'s own start and ask again, number the notes of each approval of the code, and ask git for the branch first', () => {
     const asked: string[] = [];
-    const facts = CodeApprovalAssembly.codeApprovalFactsOf(boardAt(IN_SECOND_REVIEW), RECORDS, TICKET_ID, undefined, plantedGitReads(asked));
+    const facts = CodeApprovalAssembly.codeApprovalFactsOf(boardAt(IN_SECOND_REVIEW), RECORDS, TICKET_ID, undefined, { gitReads: plantedGitReads(asked), bringUpGatesOf: null });
     expect([facts?.reviewStart, facts?.askedAgain?.mergeCommit, facts?.askedAgain?.changedLines, facts?.earlierNotes]).toEqual([
       { how: 'up-to-date', commit: SECOND_COMMIT, startedAt: LATER },
       MERGE_COMMIT,
@@ -103,12 +107,27 @@ describe('the facts of a ticket at Approve the code', () => {
     const choosing: CodeApprovalStanding = {
       stage: 'choosing', review: 3, commitsBehind: null, branchCommit: null
     };
-    const facts = CodeApprovalAssembly.codeApprovalFactsOf(boardAt(choosing), RECORDS, TICKET_ID, { ...rowOfTheTicket(), greenPhase: 'review', greenTree: 'a'.repeat(40) }, null);
+    const ownRow = { ...rowOfTheTicket(), greenPhase: 'review', greenTree: 'a'.repeat(40) } as const;
+    const facts = CodeApprovalAssembly.codeApprovalFactsOf(boardAt(choosing), RECORDS, TICKET_ID, ownRow, NO_READS);
     expect([facts?.reviewStart, facts?.askedAgain, facts?.abandonedBringUp, facts?.summary, facts?.greenPhase]).toEqual([null, null, null, null, 'review']);
   });
 
+  test('read a running bring-up\'s gates from its job, and none in a stage with no bring-up', () => {
+    const askedJobs: string[] = [];
+    const bringUpGatesOf = (jobId: string): BringUpGateFacts => {
+      askedJobs.push(jobId);
+      return BRING_UP_GATES;
+    };
+    const bringingUp: CodeApprovalStanding = { stage: 'bringing-up', review: 1, jobId: 'J7' };
+    expect(CodeApprovalAssembly.codeApprovalFactsOf(boardAt(bringingUp), RECORDS, TICKET_ID, undefined, { gitReads: null, bringUpGatesOf })?.bringUpGates)
+      .toEqual(BRING_UP_GATES);
+    expect(CodeApprovalAssembly.codeApprovalFactsOf(boardAt(IN_SECOND_REVIEW), RECORDS, TICKET_ID, undefined, { gitReads: null, bringUpGatesOf })?.bringUpGates)
+      .toBeNull();
+    expect(askedJobs).toEqual(['J7']);
+  });
+
   test('are none for a ticket not at Approve the code', () => {
-    expect(CodeApprovalAssembly.codeApprovalFactsOf(boardAt(IN_SECOND_REVIEW), RECORDS, '002', undefined, null)).toBeNull();
+    expect(CodeApprovalAssembly.codeApprovalFactsOf(boardAt(IN_SECOND_REVIEW), RECORDS, '002', undefined, NO_READS)).toBeNull();
   });
 });
 

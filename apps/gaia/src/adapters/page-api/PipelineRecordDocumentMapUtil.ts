@@ -31,6 +31,7 @@ import type {
   BoardPipelineDraftRefusalPlaceDocument,
   BoardPipelineDraftStandingDocument,
   BoardPipelineRecordCommandResultDocument,
+  BoardPipelinePhasesDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineRecordDocument,
   BoardPipelineVersionDocument,
@@ -82,6 +83,7 @@ import type {
   BoardPipelineDraftStanding,
   BoardPipelineRecord,
   BoardPipelineRecordCommandResult,
+  BoardPipelinePhases,
   BoardPipelineRecordDefinition,
   BoardPipelineVersion,
   BoardPipelineVersionReading,
@@ -307,10 +309,11 @@ function hookRulesOut(rules: BoardHookRules): BoardHookRulesDocument {
   };
 }
 
-function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipelineRecordDefinitionDocument {
+/** The four phases of a definition, and of the pipeline one ticket runs on. */
+function phasesOut(phases: BoardPipelinePhases): BoardPipelinePhasesDocument {
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
-  } = definition;
+  } = phases;
   return {
     ticketPhase: {
       route:          ticketPhase.route,
@@ -337,6 +340,12 @@ function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipeline
         reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
       },
     },
+  };
+}
+
+function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipelineRecordDefinitionDocument {
+  return {
+    ...phasesOut(definition),
     hookPoints:            hookPointsOut(definition.hookPoints),
     gates:                 definition.gates.map(gateDefinitionOut),
     prepareSteps:          definition.prepareSteps.map(prepareStepDefinitionOut),
@@ -528,6 +537,7 @@ function refusalPlaceOut(place: BoardPipelineDraftRefusalPlace): BoardPipelineDr
 export const PipelineRecordDocumentMapUtil = {
   boardRecordOut,
   hookOut,
+  phasesOut,
   versionsAnswerOf,
   versionAnswerOf,
   draftAnswerOf,

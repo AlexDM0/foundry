@@ -85,6 +85,8 @@ export interface ForgeClient {
   /** A ticket's file as bytes, at `version` or the current one when `null`. */
   readonly ticketArtifactFileOf:    (access: HephaestusAccess, ticketId: string, fileName: string, version: string | null) => Promise<ForgeTicketArtifactFileAnswer>;
   readonly artifactStoragesOf:      (access: HephaestusAccess) => Promise<ForgeTicketArtifactsAnswer>;
+  /** A ticket's code change with its diff, keeping the forge's status and whole body, so an unknown ticket (404) reads with its refusal. */
+  readonly ticketCodeChangeOf:      (access: HephaestusAccess, ticketId: string) => Promise<ForgeTicketArtifactsAnswer>;
 }
 
 const HEPHAESTUS_REQUEST_TIMEOUT_MILLISECONDS = 5_000;
@@ -114,6 +116,7 @@ const HEPHAESTUS_ENDPOINTS = {
   ticketArtifacts:       'tickets/{ticketId}/artifacts',
   ticketArtifactFile:    'tickets/{ticketId}/artifacts/{fileName}',
   artifactStorages:      'artifact-storages',
+  ticketCodeChange:      'tickets/{ticketId}/code-change',
 } as const;
 
 export type HephaestusEndpointName = keyof typeof HEPHAESTUS_ENDPOINTS;
@@ -309,6 +312,11 @@ export function forgeClientOf(settings: ForgeClientSettings): ForgeClient {
     return boardCommandAnswerOf(await hephaestusFetch.request(hephaestusRequestOf(access.hephaestusUrl, 'GET', storagesPath, access.bearerToken, null)));
   }
 
+  async function ticketCodeChangeOf(access: HephaestusAccess, ticketId: string): Promise<ForgeTicketArtifactsAnswer> {
+    const codeChangePath = endpointPathOf('ticketCodeChange', { ticketId });
+    return boardCommandAnswerOf(await hephaestusFetch.request(hephaestusRequestOf(access.hephaestusUrl, 'GET', codeChangePath, access.bearerToken, null)));
+  }
+
   async function uploadPicture(access: HephaestusAccess, bytes: Uint8Array, mediaType: string): Promise<ForgePictureUploadAnswer> {
     const uploadBodies = { jsonBody: null, byteBody: { bytes, mediaType }, answerAs: 'text' } as const;
     const uploadRequest = byteRequestOf(access.hephaestusUrl, 'POST', endpointPathOf('pictures'), access.bearerToken, uploadBodies);
@@ -418,5 +426,6 @@ export function forgeClientOf(settings: ForgeClientSettings): ForgeClient {
     ticketArtifactsOf,
     ticketArtifactFileOf,
     artifactStoragesOf,
+    ticketCodeChangeOf,
   };
 }

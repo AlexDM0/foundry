@@ -115,6 +115,9 @@ import { PipelineDefinitionUtil }                                               
 import { PipelineProblemWording }                                                       from '../../pipeline/PipelineProblemWording.ts';
 
 /** Whether a draft differs from its base, which only the Board can judge. */
+/** The four phases of the pipeline record's definition. */
+export type PipelinePhasesDocument = Pick<PipelineRecordDefinitionDocument, 'ticketPhase' | 'buildPhase' | 'reviewPhase' | 'mergePhase'>;
+
 export type DraftDiffersOf = (draft: Readonly<PipelineDraftRecord>) => boolean;
 
 function deliversEntryOf(entry: Readonly<DeliversEntry>): DeliversEntryDocument {
@@ -279,10 +282,11 @@ function switchableApprovalStepOf(step: Readonly<SwitchableApprovalStep>): Switc
   return { ...approvalStepOf(step), enabled: step.enabled };
 }
 
-function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordDefinitionDocument {
+/** The four phases of a definition, or of the pipeline one ticket runs on. */
+function phasesOf(phases: Readonly<Pick<PipelineDefinition, 'ticketPhase' | 'buildPhase' | 'reviewPhase' | 'mergePhase'>>): PipelinePhasesDocument {
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
-  } = definition;
+  } = phases;
   return {
     ticketPhase: {
       route:          ticketPhase.route,
@@ -312,6 +316,12 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
         reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
       },
     },
+  };
+}
+
+function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordDefinitionDocument {
+  return {
+    ...phasesOf(definition),
     hookPoints:            hookPointsOf(definition.hookPoints),
     gates:                 definition.gates.map(gateOf),
     prepareSteps:          definition.prepareSteps.map(prepareStepOf),
@@ -579,6 +589,7 @@ export const PipelineRecordMappingUtil = Object.freeze({
   draftReadingOf,
   hookOf,
   hookRulesOf,
+  phasesOf,
   rowOf,
   versionOf,
   versionReadingOf,

@@ -213,7 +213,7 @@ Verify fails on a stale stamp and on a forge recording stamped `authored`, and l
 the OS as not finished. One recording is stamped `authored`, and verify lists it as a warning: a dialog only a person
 can answer. `bun run record path-chooser` asks the person at a Mac's screen to choose a folder and cancel a file, and
 until someone has, its recording stays authored beside its spec. Every forge recording is recorded. From this
-repository's forge, at `SUPPORTED_FORGE_VERSION` (7.5): `hephaestus-fetch-supported-forge`, the forge in each situation;
+repository's forge, at `SUPPORTED_FORGE_VERSION` (7.6): `hephaestus-fetch-supported-forge`, the forge in each situation;
 `hephaestus-fetch-ticket-documents`, a ticket's spec and plan in the spec-then-plan route read from its artifacts,
 opened by the edit session's save of its spec, with the session's comment, Compact and Clear and a comment on a file
 that is no markdown refused;
@@ -234,7 +234,8 @@ committed by hand, its versions and its text, a commit of no version and a docum
 in the draft with their refusals, a dialog left and dropped, and Update waiting for the documents' commit; and
 `hephaestus-fetch-ticket-artifacts`, the installed storages before and after an Apply, a filed ticket's artifacts, a
 file not delivered yet, an unknown ticket, the own document handed over twice by hand with its bytes served now and at
-the earlier version, and a ticket held for a `meta.json` changed by hand.
+the earlier version, its code change with no branch, with a commit on its branch made by hand and for an unknown
+ticket, and a ticket held for a `meta.json` changed by hand.
 `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
 recording stamped with the newest install version. macOS's programs are stamped with the Darwin release. The forge's
 version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's agent-progress.ts> bun run record <name>`

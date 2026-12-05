@@ -12,6 +12,8 @@ import type {
   BoardTicketArtifacts
 } from '../../../shared/@types/board/TicketArtifacts.ts';
 import type { BoardTicketDocument } from '../../../shared/@types/board/TicketDocuments.ts';
+import { TICKET_PIPELINE_DOCUMENT } from '../testing/TicketPipelineFixture.ts';
+import { TicketArtifactsMapUtil }   from './TicketArtifactsMapUtil.ts';
 import { TicketDocumentsMapUtil }   from './TicketDocumentsMapUtil.ts';
 
 const FIRST_HASH = 'a'.repeat(64);
@@ -26,31 +28,39 @@ const EMPTY_SESSION: BoardArtifactSession = {
 
 function versionOf(number: number, version: string): BoardArtifactVersion {
   return {
-    number, version, byteCount: EXAMPLE_BYTE_COUNT, at: `2026-12-0${number}T10:00:00+01:00`, deliveredBy: { kind: 'person', rowId: 'spec' }
+    number, version, byteCount: EXAMPLE_BYTE_COUNT, at: `2026-12-0${number}T10:00:00+01:00`, deliveredBy: { kind: 'person', rowId: 'spec' }, madeFrom: null
   };
 }
 
 function specFileOf(fields: Partial<BoardTicketArtifact> = {}): BoardTicketArtifact {
   return {
-    fileName:        'spec.md',
-    group:           'ticket',
-    deliveringRowId: 'spec',
-    deliversEntry:   null,
-    standing:        'delivered',
-    currentVersion:  versionOf(2, SECOND_HASH),
-    earlierVersions: [versionOf(1, FIRST_HASH)],
-    signOffs:        [],
-    stepStanding:    'at-its-step',
-    keptByForge:     false,
-    lastWrittenAt:   null,
-    session:         EMPTY_SESSION,
+    fileName:         'spec.md',
+    group:            'ticket',
+    deliveringRowId:  'spec',
+    deliveringHookId: null,
+    deliversEntry:    null,
+    standing:         'delivered',
+    currentVersion:   versionOf(2, SECOND_HASH),
+    earlierVersions:  [versionOf(1, FIRST_HASH)],
+    signOffs:         [],
+    stepStanding:     'at-its-step',
+    keptByForge:      false,
+    lastWrittenAt:    null,
+    session:          EMPTY_SESSION,
     ...fields,
   };
 }
 
 function listedArtifactsOf(artifacts: readonly BoardTicketArtifact[]): BoardTicketArtifacts {
   return {
-    ticketId: '004', storageAdapterId: 'files', folder: null, listing: { verdict: 'listed', artifacts }
+    ticketId:         '004',
+    storageAdapterId: 'files',
+    folder:           null,
+    currentStep:      'spec',
+    pipeline:         TicketArtifactsMapUtil.ticketArtifactsOf({
+      ticketId: '004', storageAdapterId: 'files', folder: null, currentStep: 'spec', pipeline: TICKET_PIPELINE_DOCUMENT, listing: { verdict: 'listed', artifacts: [] },
+    }).pipeline,
+    listing: { verdict: 'listed', artifacts },
   };
 }
 

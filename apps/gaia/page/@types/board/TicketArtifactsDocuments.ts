@@ -1,14 +1,46 @@
 /**
- * A ticket's artifacts and the storages installed on a forge's machine as the page reads them: each file of the ticket in the pipeline's
- * order with its versions, who delivers it and a markdown file's edit session, or the hold on a ticket whose record cannot be used; and
- * what "Stored in" offers. A file's bytes come from their own route, unchanged.
+ * A ticket's artifacts and the storages installed on a forge's machine as the page reads them: each file in the pipeline's order with its
+ * versions, who delivers it, what each version was made from and its edit session, or the hold on a ticket whose record cannot be used; the
+ * pipeline the ticket runs on with where it stands; and what "Stored in" offers. A file's bytes come from their own route, unchanged.
  */
-import type { PAGE_CONTRACT_VERSIONS }                                      from '../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardDeliversEntryDocument, BoardStepKeyDocument }            from './BoardPipelineRecordDocuments.ts';
+import type { PAGE_CONTRACT_VERSIONS } from '../../../src/shared/constants/PageContractVersions.ts';
+import type {
+  BoardDeliversEntryDocument,
+  BoardHookDocument,
+  BoardHookIdDocument,
+  BoardHookPointNameDocument,
+  BoardPipelinePhasesDocument,
+  BoardStepKeyDocument
+} from './BoardPipelineRecordDocuments.ts';
 import type { BoardProposalMode }                                           from './BoardVocabulary.ts';
 import type { BoardDocumentMessageDocument, BoardDocumentProposalDocument } from './TicketDocumentsDocument.ts';
 
 export type BoardFlowRowKeyDocument = BoardStepKeyDocument | 'done-on-main';
+
+/** Where a ticket stands in its flow: at a row, or waiting at a hook point between two. */
+export type BoardTicketFlowPositionDocument = BoardFlowRowKeyDocument | BoardHookPointNameDocument;
+
+/** One hook point of the ticket's route, passed, waited at or ahead, with the hooks of the version its list is read from. */
+export interface BoardTicketHookPointListDocument {
+  readonly hookPoint:       BoardHookPointNameDocument;
+  readonly standing:        'passed' | 'waiting-here' | 'ahead';
+  /** `null` where no version applies, as for a hook point passed without waiting. */
+  readonly pipelineVersion: number | null;
+  readonly hooks:           readonly BoardHookDocument[];
+}
+
+/** The pipeline a ticket runs on: the phases its runs read, the Ticket phase from the version it was filed under, and its hook points in run order. */
+export interface BoardTicketPipelineDocument extends BoardPipelinePhasesDocument {
+  /** `null` for a ticket filed while no version was applied. */
+  readonly filedUnderVersion: number | null;
+  readonly hookPoints:        readonly BoardTicketHookPointListDocument[];
+}
+
+/** What the run that made a version read: each of the ticket's files at its version, and the main line's commit it started from. */
+export interface BoardArtifactMadeFromDocument {
+  readonly files:      readonly { readonly fileName: string; readonly version: string }[];
+  readonly mainCommit: string | null;
+}
 
 /** The phase a file is listed under; a group that holds nothing is not shown. */
 export type BoardArtifactGroupDocument = 'ticket' | 'build' | 'review' | 'merge' | 'after-the-merge';
@@ -59,6 +91,8 @@ export interface BoardArtifactVersionDocument {
   readonly byteCount:   number;
   readonly at:          string;
   readonly deliveredBy: BoardArtifactDelivererDocument;
+  /** `null` for a version a person or forge made. */
+  readonly madeFrom:    BoardArtifactMadeFromDocument | null;
 }
 
 export interface BoardArtifactSignOffDocument {
@@ -69,22 +103,24 @@ export interface BoardArtifactSignOffDocument {
 
 export interface BoardTicketArtifactDocument {
   /** The file's name, or a Delivers entry with `*` while no file matched it. */
-  readonly fileName:        string;
-  readonly group:           BoardArtifactGroupDocument;
-  /** `null` for a file forge keeps. */
-  readonly deliveringRowId: BoardFlowRowKeyDocument | null;
-  readonly deliversEntry:   BoardDeliversEntryDocument | null;
-  readonly standing:        BoardArtifactStandingDocument;
-  readonly currentVersion:  BoardArtifactVersionDocument | null;
+  readonly fileName:         string;
+  readonly group:            BoardArtifactGroupDocument;
+  /** `null` for a file forge keeps and for one a hook delivers. */
+  readonly deliveringRowId:  BoardFlowRowKeyDocument | null;
+  /** The hook that delivers the file; `null` for a file of a row or one forge keeps. */
+  readonly deliveringHookId: BoardHookIdDocument | null;
+  readonly deliversEntry:    BoardDeliversEntryDocument | null;
+  readonly standing:         BoardArtifactStandingDocument;
+  readonly currentVersion:   BoardArtifactVersionDocument | null;
   /** Oldest first; a withdrawn file's versions stay readable. */
-  readonly earlierVersions: readonly BoardArtifactVersionDocument[];
-  readonly signOffs:        readonly BoardArtifactSignOffDocument[];
-  readonly stepStanding:    BoardArtifactStepStandingDocument | null;
-  readonly keptByForge:     boolean;
+  readonly earlierVersions:  readonly BoardArtifactVersionDocument[];
+  readonly signOffs:         readonly BoardArtifactSignOffDocument[];
+  readonly stepStanding:     BoardArtifactStepStandingDocument | null;
+  readonly keptByForge:      boolean;
   /** For `meta.json` only: the time of its last entry. */
-  readonly lastWrittenAt:   string | null;
+  readonly lastWrittenAt:    string | null;
   /** A markdown file's edit session; `null` for any other file and for a Delivers entry no file matched yet. */
-  readonly session:         BoardArtifactSessionDocument | null;
+  readonly session:          BoardArtifactSessionDocument | null;
 }
 
 /** Why a held ticket's record cannot be used; `reason` is the forge's own sentence, shown as it is. */
@@ -101,6 +137,8 @@ export interface GaiaTicketArtifactsDocument {
   readonly storageAdapterId:       string;
   /** Where a person finds the ticket's stored files; `null` offers no "Show the ticket's folder". */
   readonly folder:                 string | null;
+  readonly currentStep:            BoardTicketFlowPositionDocument;
+  readonly pipeline:               BoardTicketPipelineDocument;
   readonly listing:
     | { readonly verdict: 'listed'; readonly artifacts: readonly BoardTicketArtifactDocument[] }
     | { readonly verdict: 'held'; readonly record: BoardHeldTicketRecordDocument };

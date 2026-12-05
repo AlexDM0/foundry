@@ -31,8 +31,12 @@ function codeApprovalOf(approval: BoardTicketCodeApprovalDocument): BoardTicketC
     review:       approval.review,
     bringUpJobId: approval.bringUpJobId,
     stall:        approval.stall === null ? null : { jobId: approval.stall.jobId, outcome: approval.stall.outcome, cause: approval.stall.cause },
-    reviewStart:  reviewStart === null ? null : reviewStartOf(reviewStart),
-    askedAgain:   askedAgain === null ? null : {
+    bringUpGates: approval.bringUpGates === null ? null : {
+      phase: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.gatePhase, approval.bringUpGates.phase),
+      gates: approval.bringUpGates.gates.map((gate) => ({ name: gate.name, standing: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.bringUpGateStanding, gate.standing) })),
+    },
+    reviewStart: reviewStart === null ? null : reviewStartOf(reviewStart),
+    askedAgain:  askedAgain === null ? null : {
       because:        VocabularyMapUtil.gaiaValueOf(VOCABULARIES.codeAskedAgainCause, askedAgain.because),
       signedCommit:   askedAgain.signedCommit,
       putBeforeUser:  askedAgain.putBeforeUser,

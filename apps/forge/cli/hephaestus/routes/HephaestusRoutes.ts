@@ -6,21 +6,23 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';
 
-import type { HephaestusLog }                             from '../../../src/adapters/@types/HephaestusLogRecord.ts';
-import { BoardDocumentsMappingUtil }                      from '../../../src/adapters/board-document/utils/BoardDocumentsMappingUtil.ts';
-import { PipelineRecordMappingUtil }                      from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
-import { RefusalDocumentUtil }                            from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
-import type { LogRecord }                                 from '../../../src/domain/tracker-model/@types/LogRecord.ts';
-import type { BoardDocument, PipelineVersionRecord }      from '../../../src/domain/tracker-model/@types/Pipeline.ts';
-import type { BoardRefusalDetail }                        from '../../../src/domain/tracker-model/BoardRefusal.ts';
-import { BoardDocumentAssembly }                          from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
-import { BoardDocumentVersions }                          from '../../../src/services/hephaestus/BoardDocumentVersions.ts';
-import { BoardDocumentsReading, type BoardDocumentReads } from '../../../src/services/hephaestus/BoardDocumentsReading.ts';
-import { BoardStateAssembly }                             from '../../../src/services/hephaestus/BoardState.ts';
-import { codeApprovalGitReadsOf }                         from '../../../src/services/hephaestus/CodeApprovalGitReads.ts';
-import type { EventBroker }                               from '../../../src/services/hephaestus/EventBroker.ts';
-import { GateProfiling }                                  from '../../../src/services/hephaestus/GateProfiling.ts';
-import { hephaestusFilesIn }                              from '../../../src/services/hephaestus/HephaestusFiles.ts';
+import type { BringUpGateFacts }                              from '../../../src/adapters/@types/CodeApprovalParts.ts';
+import type { HephaestusLog }                                 from '../../../src/adapters/@types/HephaestusLogRecord.ts';
+import { BoardDocumentsMappingUtil }                          from '../../../src/adapters/board-document/utils/BoardDocumentsMappingUtil.ts';
+import { PipelineRecordMappingUtil }                          from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import { RefusalDocumentUtil }                                from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
+import type { LogRecord }                                     from '../../../src/domain/tracker-model/@types/LogRecord.ts';
+import type { BoardDocument, PipelineVersionRecord }          from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { BoardRefusalDetail }                            from '../../../src/domain/tracker-model/BoardRefusal.ts';
+import { BoardDocumentAssembly }                              from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
+import { BoardDocumentVersions }                              from '../../../src/services/hephaestus/BoardDocumentVersions.ts';
+import { BoardDocumentsReading, type BoardDocumentReads }     from '../../../src/services/hephaestus/BoardDocumentsReading.ts';
+import { BoardStateAssembly }                                 from '../../../src/services/hephaestus/BoardState.ts';
+import { BringUpGateReadings }                                from '../../../src/services/hephaestus/BringUpGateReadings.ts';
+import { codeApprovalGitReadsOf, ticketCodeChangeGitReadsOf } from '../../../src/services/hephaestus/CodeApprovalGitReads.ts';
+import type { EventBroker }                                   from '../../../src/services/hephaestus/EventBroker.ts';
+import { GateProfiling }                                      from '../../../src/services/hephaestus/GateProfiling.ts';
+import { hephaestusFilesIn }                                  from '../../../src/services/hephaestus/HephaestusFiles.ts';
 import {
   HephaestusServer,
   type AnswerKind,
@@ -36,6 +38,7 @@ import { JobTranscript }                                                       f
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts }                from '../../../src/services/hephaestus/MonitorSnapshotAssembly.ts';
 import type { MonitorStream }                                                  from '../../../src/services/hephaestus/MonitorStream.ts';
 import { TicketArtifactsAssembly }                                             from '../../../src/services/hephaestus/TicketArtifactsAssembly.ts';
+import { TicketCodeChangeAssembly }                                            from '../../../src/services/hephaestus/TicketCodeChangeAssembly.ts';
 import type { UnreadableBoardFiles }                                           from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
 import { mainLineOf }                                                          from '../../../src/services/lifecycle/MergeTargets.ts';
 import type { StoreReadFace }                                                  from '../../../src/services/store/BoardStore.ts';
@@ -127,6 +130,19 @@ async function ticketArtifactFileAnswerOf(boardReads: StoreReadFace, ticketRefer
   if (reading.verdict === 'no-ticket') return { verdict: 'refused', answer: noTicketAnswerOf(ticketReference) };
   if (reading.verdict === 'not-a-version') return { verdict: 'refused', answer: HephaestusServer.routeAnswerOf('not-found', { refusal: 'not-found' }) };
   return { verdict: 'refused', answer: HephaestusServer.routeAnswerOf('not-found', { refusal: 'artifact-not-served', verdict: reading.verdict }) };
+}
+
+/**
+ * `GET /api/tickets/<ticket>/code-change`: the change of the ticket's branch with its diff and who made each commit, read from git at the
+ * repository root; 404 worded for a reference that names no ticket.
+ */
+async function ticketCodeChangeAnswerOf(boardReads: StoreReadFace, repositoryRoot: string, mainLine: string, ticketReference: string): Promise<RouteAnswer> {
+  const board = readingBoardOfContents(boardReads.requireBoard());
+  const gitReads = ticketCodeChangeGitReadsOf({
+    repositoryRoot, mainLine, branchNames: branchNamesOf(board.branchNamespace()), ticketLineOf: (ticketId) => board.ticketLineOf(ticketId),
+  });
+  const document = await TicketCodeChangeAssembly.ticketCodeChangeOf(boardReads, ticketReference, gitReads);
+  return document === null ? noTicketAnswerOf(ticketReference) : HephaestusServer.routeAnswerOf('answered', document);
 }
 
 function boardRefusalAnswerOf(boardRefusal: BoardRefusalDetail): RouteAnswer {
@@ -234,10 +250,13 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
     pipelineRecord:     (pipelineRecordRequest) => pipelineRecordAnswerOf(boardReads, workspace.rootDirectory, pipelineRecordRequest),
     ticketArtifacts:    (ticketReference) => ticketArtifactsAnswerOf(boardReads, ticketReference),
     ticketArtifactFile: (ticketReference, fileName, version) => ticketArtifactFileAnswerOf(boardReads, ticketReference, fileName, version),
-    artifactStorages:   async () => HephaestusServer.routeAnswerOf('answered', await TicketArtifactsAssembly.artifactStoragesOf(boardReads)),
-    onNudge:            request.wake,
-    state:              () => readBoardState(boardStateSource).state,
-    board:              () => {
+    ticketCodeChange:   (ticketReference) => ticketCodeChangeAnswerOf(
+      boardReads, workspace.rootDirectory, request.mainLine ?? mainLineOf(workspace.rootDirectory), ticketReference,
+    ),
+    artifactStorages: async () => HephaestusServer.routeAnswerOf('answered', await TicketArtifactsAssembly.artifactStoragesOf(boardReads)),
+    onNudge:          request.wake,
+    state:            () => readBoardState(boardStateSource).state,
+    board:            () => {
       const read = readBoardState(boardStateSource);
       const { mainLine } = request;
       // Git is read for the board document alone: the monitor and the state, read on every pass, ask nothing of a ticket's branch.
@@ -247,7 +266,13 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
         branchNames:    branchNamesOf(read.board.branchNamespace()),
         ticketLineOf:   (ticketId) => read.board.ticketLineOf(ticketId),
       });
-      return BoardDocumentAssembly.boardDocumentOf({ ...read, now: context.now(), ...(codeApprovalGitReads === null ? {} : { codeApprovalGitReads }) });
+      const bringUpGatesOf = (jobId: string): BringUpGateFacts | null => {
+        const job = read.board.jobById(jobId);
+        return job === undefined ? null : BringUpGateReadings.bringUpGatesOf({ job, jobFolder: request.boardChildren.jobFolderOf(jobId), pipeline: read.board.appliedPipeline() });
+      };
+      return BoardDocumentAssembly.boardDocumentOf({
+        ...read, now: context.now(), bringUpGatesOf, ...(codeApprovalGitReads === null ? {} : { codeApprovalGitReads })
+      });
     },
     summary: () => {
       const { state, project, readyTicketIds } = readBoardState(boardStateSource);

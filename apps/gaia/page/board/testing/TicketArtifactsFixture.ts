@@ -14,6 +14,7 @@ import type {
 } from '../../@types/board/TicketArtifactsDocuments.ts';
 import type { TicketArtifactsClient, TicketArtifactsRead } from '../api/TicketArtifactsClient.ts';
 import { exampleTicket }                                   from './BoardStateFixture.ts';
+import { exampleTicketPipeline }                           from './TicketPipelineFixture.ts';
 
 export const ARTIFACTS_TICKET_ID = '142';
 
@@ -33,6 +34,7 @@ export function exampleArtifactVersion(digits: string, at: string, rowId: string
     deliveredBy: kind === 'person' ? { kind: 'person', rowId } : {
       kind: 'agent', rowId, runIdentity: `${rowId}-run`, jobId: 'J12'
     },
+    madeFrom: null,
   };
 }
 
@@ -41,14 +43,15 @@ function artifact(changes: Partial<BoardTicketArtifactDocument> & Pick<BoardTick
   const earlierVersions = (changes.earlierVersions ?? []).map((version, index) => ({ ...version, number: index + 1 }));
   const currentVersion = changes.currentVersion === undefined || changes.currentVersion === null ? null : { ...changes.currentVersion, number: earlierVersions.length + 1 };
   return {
-    deliveringRowId: null,
-    deliversEntry:   null,
-    standing:        'not-delivered-yet',
-    signOffs:        [],
-    stepStanding:    'before-its-step',
-    keptByForge:     false,
-    lastWrittenAt:   null,
-    session:         null,
+    deliveringRowId:  null,
+    deliveringHookId: null,
+    deliversEntry:    null,
+    standing:         'not-delivered-yet',
+    signOffs:         [],
+    stepStanding:     'before-its-step',
+    keptByForge:      false,
+    lastWrittenAt:    null,
+    session:          null,
     ...changes,
     earlierVersions,
     currentVersion,
@@ -163,6 +166,8 @@ function listed(artifacts: readonly BoardTicketArtifactDocument[]): GaiaTicketAr
     ticketId:               ARTIFACTS_TICKET_ID,
     storageAdapterId:       'files',
     folder:                 ARTIFACTS_TICKET_FOLDER,
+    currentStep:            'builder',
+    pipeline:               exampleTicketPipeline(),
     listing:                { verdict: 'listed', artifacts },
   };
 }
@@ -233,7 +238,7 @@ export function withArtifactsTicket(board: BoardDocument, ticket: BoardTicketDoc
   return { ...board, page: { ...board.page, tickets: [...board.page.tickets.filter((candidate) => candidate.id !== ticket.id), ticket] } };
 }
 
-/** A stand-in for the relay's reads: the named list, each file's text by its name, and the storages; it notes every file read. */
+/** A stand-in for the relay's reads: the named list, each file's text by its name, the storages and no branch; it notes every file read. */
 export function fakeTicketArtifactsClient(
   name: TicketArtifactsFixtureName = 'building',
   storages: GaiaArtifactStoragesDocument = ARTIFACT_STORAGES_FIXTURE,
@@ -248,6 +253,9 @@ export function fakeTicketArtifactsClient(
       fileReads.push(version === null ? fileName : `${fileName}@${version.slice(0, 4)}`);
       return read(encoder.encode(fileName.endsWith('.html') ? HTML_ARTIFACT_TEXT : MARKDOWN_ARTIFACT_TEXT));
     },
-    readStorages: () => read(storages),
+    readStorages:   () => read(storages),
+    readCodeChange: (ticketId) => read({
+      ticketCodeChangeVersion: PAGE_CONTRACT_VERSIONS.gaiaTicketCodeChange, ticketId, branch: `ticket-${ticketId}`, target: 'main', reading: { verdict: 'no-branch' },
+    }),
   };
 }

@@ -56,6 +56,9 @@ export type FlowRowKey = StepKey | 'done-on-main';
 /** Where a ticket is in the flow: at a row, or at a hook point between two. */
 export type FlowPosition = FlowRowKey | HookPointName;
 
+/** A hook point of the ticket's route it has passed, the one it waits at, or one still ahead of it. */
+export type HookPointStanding = 'passed' | 'waiting-here' | 'ahead';
+
 /** The approvals of the Ticket phase and what each must sign off in the pipeline forge proposes, until an approval's own lists are stored. */
 const SIGNED_OFF_ROWS_OF_APPROVAL: Readonly<Partial<Record<StepKey, Extract<StepKey, 'spec' | 'plan' | 'ticket'>>>> = Object.freeze({
   'approve-the-spec':                   'spec',
@@ -110,6 +113,16 @@ function hookPointsBehindOf(view: Readonly<TicketPipelinePhases>, position: Flow
   const positions = positionsOf(view);
   const behind = position === 'done-on-main' ? positions : positions.slice(0, Math.max(positions.indexOf(position), 0));
   return behind.filter((candidate): candidate is HookPointName => (HOOK_POINT_NAMES as readonly FlowPosition[]).includes(candidate));
+}
+
+function hookPointStandingOf(view: Readonly<TicketPipelinePhases>, position: FlowPosition, hookPoint: HookPointName): HookPointStanding {
+  if (position === hookPoint) return 'waiting-here';
+  return hookPointsBehindOf(view, position).includes(hookPoint) ? 'passed' : 'ahead';
+}
+
+/** The route's hook points in the order a ticket passes them. */
+function hookPointsOfRouteOf(view: Readonly<TicketPipelinePhases>): HookPointName[] {
+  return positionsOf(view).filter((position): position is HookPointName => (HOOK_POINT_NAMES as readonly FlowPosition[]).includes(position));
 }
 
 /** A row id of a hook, `hook-<n>`, which delivers by its own Delivers, never by a step's. */
@@ -300,6 +313,8 @@ export const ArtifactStepUtil = Object.freeze({
   deliversOfRow,
   flowRowsOf,
   hookPointsBehindOf,
+  hookPointStandingOf,
+  hookPointsOfRouteOf,
   positionOf,
   positionsOf,
   spanOf,

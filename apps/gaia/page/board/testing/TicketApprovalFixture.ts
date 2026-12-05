@@ -18,6 +18,7 @@ import {
   artifactsTicket,
   exampleArtifactVersion
 } from './TicketArtifactsFixture.ts';
+import { exampleTicketPipeline } from './TicketPipelineFixture.ts';
 
 export type TicketApprovalFixtureName = 'waiting' | 'changed-while-open' | 'every-file-signed' | 'file-withdrawn';
 
@@ -60,34 +61,36 @@ function delivered(
   const numbered = versions.map((version, index) => ({ ...version, number: index + 1 }));
   return {
     fileName,
-    group:           'ticket',
+    group:            'ticket',
     deliveringRowId,
-    deliversEntry:   { fileName: entryName, expects: entryName.includes('*') ? { kind: 'any-number', atMost: null } : { kind: 'exactly-one' } },
-    standing:        'delivered',
-    currentVersion:  numbered.at(-1) ?? null,
-    earlierVersions: numbered.slice(0, -1),
-    signOffs:        [],
-    stepStanding:    'at-its-step',
-    keptByForge:     false,
-    lastWrittenAt:   null,
-    session:         null,
+    deliveringHookId: null,
+    deliversEntry:    { fileName: entryName, expects: entryName.includes('*') ? { kind: 'any-number', atMost: null } : { kind: 'exactly-one' } },
+    standing:         'delivered',
+    currentVersion:   numbered.at(-1) ?? null,
+    earlierVersions:  numbered.slice(0, -1),
+    signOffs:         [],
+    stepStanding:     'at-its-step',
+    keptByForge:      false,
+    lastWrittenAt:    null,
+    session:          null,
     ...changes,
   };
 }
 
 const META: BoardTicketArtifactDocument = {
-  fileName:        'meta.json',
-  group:           'ticket',
-  deliveringRowId: null,
-  deliversEntry:   null,
-  standing:        'delivered',
-  currentVersion:  null,
-  earlierVersions: [],
-  signOffs:        [],
-  stepStanding:    null,
-  keptByForge:     true,
-  lastWrittenAt:   '2026-11-12T08:25:00+00:00',
-  session:         null,
+  fileName:         'meta.json',
+  group:            'ticket',
+  deliveringRowId:  null,
+  deliveringHookId: null,
+  deliversEntry:    null,
+  standing:         'delivered',
+  currentVersion:   null,
+  earlierVersions:  [],
+  signOffs:         [],
+  stepStanding:     null,
+  keptByForge:      true,
+  lastWrittenAt:    '2026-11-12T08:25:00+00:00',
+  session:          null,
 };
 
 const PLAN_SIGNED_OFF = signOff(PLAN_EDITED, '2026-11-12T08:25:00+00:00');
@@ -127,6 +130,8 @@ export function ticketApprovalArtifactsOf(name: TicketApprovalFixtureName): Gaia
     ticketId:               ARTIFACTS_TICKET_ID,
     storageAdapterId:       'files',
     folder:                 ARTIFACTS_TICKET_FOLDER,
+    currentStep:            'approve-the-plan-and-test-criteria',
+    pipeline:               exampleTicketPipeline(),
     listing:                { verdict: 'listed', artifacts: artifactListOf(name) },
   };
 }

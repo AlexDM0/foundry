@@ -1,6 +1,6 @@
 /**
  * The address of each route of Gaia's relay of one forge's board, at its version: the board and its streams, the pictures, the commands,
- * a ticket's documents, the pipeline's versions, draft and board artifacts with their versions, a ticket's artifacts with a file's bytes,
+ * a ticket's documents, the pipeline's versions, draft and board artifacts, a ticket's artifacts with a file's bytes and its code change,
  * and the installed storages. Each tracker id and item id is encoded once.
  */
 import { ApiPathUtil }            from '../../../src/lib/api-paths/ApiPathUtil.ts';
@@ -95,6 +95,10 @@ function ticketArtifactFilePathOf(trackerId: string, ticketId: string, fileName:
   return version === null ? path : `${path}?${new URLSearchParams({ [VERSION_QUERY_PARAMETER]: version }).toString()}`;
 }
 
+function ticketCodeChangePathOf(trackerId: string, ticketId: string): string {
+  return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, `/tickets/${encodeURIComponent(ticketId)}/code-change`), GAIA_ENDPOINT_VERSIONS.forgeTicketCodeChange);
+}
+
 function artifactStoragesPathOf(trackerId: string): string {
   return ApiPathUtil.versionedPathOf(forgeEndpointOf(trackerId, '/artifact-storages'), GAIA_ENDPOINT_VERSIONS.forgeArtifactStorages);
 }
@@ -117,4 +121,5 @@ export const BoardApiPaths = {
   ticketArtifactsPathOf,
   ticketArtifactFilePathOf,
   artifactStoragesPathOf,
+  ticketCodeChangePathOf,
 } as const;

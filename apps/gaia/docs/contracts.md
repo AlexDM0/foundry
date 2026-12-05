@@ -100,6 +100,7 @@ endpoint already had.
 | `forgeBoardDocuments` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/board-documents` | none |
 | `forgeBoardDocumentVersions` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/board-documents/<boardDocument>/versions` | none |
 | `forgeBoardDocumentVersion` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/board-documents/<boardDocument>/versions/<commit>` | none |
+| `forgeTicketCodeChange` | 1 | `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/code-change` | none |
 
 `GET /api/versions` is the one route served at an unversioned path. The seven `forge*` routes, Gaia's relay of one forge's board,
 came with Gaia 1.2, and `forgeCrashLog`, one crash log of a forge that serves again, with Gaia 1.3; Gaia 2.0 took Flint's brain out of the
@@ -179,7 +180,14 @@ and `forgeBoardDocumentVersion`, each read afresh from the forge's board documen
 `artifactChanges`, `leftDialogs` and `updateRequest` and a version's `boardDocumentsCommit`; the edits `write-board-document` (`{document,
 markdown}`), `copy-instructions` and `return-instructions-to-default` (`{agentStep}`) and an `add-hook`'s `reservedHookId`; the commands
 `pipeline-dialog-leave` (`{dialog, unsavedEdit}`, "Add a hook" left the first time with a `null` reserved id) and `pipeline-dialog-drop`
-(`{dialog}`); and a `pipeline-update` whose board artifacts wait for their commit answers the draft in place of a version.
+(`{dialog}`); and a `pipeline-update` whose board artifacts wait for their commit answers the draft in place of a version. Gaia 4.19 reads
+forge 7.6 and adds one route, `forgeTicketCodeChange`, read afresh from the forge's code change of a ticket and answered under
+`gaiaTicketCodeChange`: the change of its branch since it left its line, each commit with who in the ticket's runs made it (`madeBy`, a
+step's, a hook's, a bring-up's or the Airlock's job, or the person at a review; `null` for a commit no run made), the files and git's diff,
+or `no-branch` or `unreadable`. A ticket's artifacts add, as keys only, `currentStep`, the `pipeline` the ticket runs on (its phases, the
+version it was filed under and each hook point's list with its standing, its version and its hooks), each version's `madeFrom` and a
+file's `deliveringHookId` beside `deliveringRowId`, which stays `null` for a hook's file; the board's Approve the code adds
+`bringUpGates`, each gate with its standing. No other page contract version changes.
 
 ## Versioned contracts
 
@@ -210,14 +218,15 @@ version, major.minor.
 | `gaiaArtifactFrame` | 1 | `protocolVersion` | each message between the page and an HTML artifact's frame, both ways, under the protocol name `gaia-artifact-frame`: the frame says it is ready, and the page sends the artifact's HTML once | the page and the frame send and read | `page/shared/@types/ArtifactFrameMessages.ts`, answered by `page/artifact-frame/ArtifactFrameScript.ts` | Gaia, in the frame served at `/artifact-frame/` |
 | `gaiaPipelineRecord` | 1 | `pipelineRecordVersion` | the pipeline's record as the page reads it from Gaia 4.8: its versions, one version with its definition, and its one draft with its changes; a forge's refusal, such as a version it holds no file of, answers as the forge's sentence, and one of Gaia's as its code with Gaia's sentence | serves; the page reads | `page/@types/board/BoardPipelineRecordDocuments.ts`, mapped out by `src/adapters/page-api/PipelineRecordDocumentMapUtil.ts` | Gaia, at `forgePipelineVersions`, `forgePipelineVersion` and `forgePipelineDraft` |
 | `gaiaBoardArtifacts` | 1 | `boardArtifactsVersion` | a forge's board artifacts as the page reads them from Gaia 4.18: the constitution, each step's instructions with the forge's default, the copy and its origin, each agent hook's own, who applied each and the Board artifacts of the applied version and of the draft; a board artifact's versions and its text at one of them; a forge's refusal answers as the forge's sentence | serves; the page reads | `page/@types/board/BoardArtifactsDocuments.ts`, mapped out by `src/adapters/page-api/BoardArtifactsDocumentMapUtil.ts` | Gaia, at `forgeBoardDocuments`, `forgeBoardDocumentVersions` and `forgeBoardDocumentVersion` |
-| `gaiaTicketArtifacts` | 1 | `ticketArtifactsVersion` | a ticket's artifacts and the storages installed on a forge's machine as the page reads them from Gaia 4.9: each file with its versions and who delivers it, or the hold on a ticket whose record cannot be used; a forge's refusal, such as no ticket, answers as the forge's sentence | serves; the page reads | `page/@types/board/TicketArtifactsDocuments.ts`, mapped out by `src/adapters/page-api/TicketArtifactsDocumentMapUtil.ts` | Gaia, at `forgeTicketArtifacts` and `forgeArtifactStorages` |
+| `gaiaTicketArtifacts` | 1 | `ticketArtifactsVersion` | a ticket's artifacts and the storages installed on a forge's machine as the page reads them from Gaia 4.9: each file with its versions and who delivers it, or the hold on a ticket whose record cannot be used; from Gaia 4.19 the ticket's current step and pipeline, each version's `madeFrom` and a hook as a file's deliverer (keys it only adds); a forge's refusal, such as no ticket, answers as the forge's sentence | serves; the page reads | `page/@types/board/TicketArtifactsDocuments.ts`, mapped out by `src/adapters/page-api/TicketArtifactsDocumentMapUtil.ts` | Gaia, at `forgeTicketArtifacts` and `forgeArtifactStorages` |
+| `gaiaTicketCodeChange` | 1 | `ticketCodeChangeVersion` | a ticket's code change as the page reads it from Gaia 4.19 for "Open the diff": its branch and the line it lands on, each commit with who in the ticket's runs made it, the files and git's diff, or no branch or none readable; a forge's refusal, such as no ticket, answers as the forge's sentence | serves; the page reads | `page/@types/board/TicketCodeChangeDocuments.ts`, mapped out by `src/adapters/page-api/TicketCodeChangeDocumentMapUtil.ts` | Gaia, at `forgeTicketCodeChange` |
 | `gaiaCrashLog` | 1 | `crashLogVersion` | one crash log of a forge that serves again, read through its API when User opens it, once per start of its Hephaestus | serves; the page reads | `page/@types/CrashLogDocument.ts`, mapped out by `src/adapters/page-api/CrashLogDocumentMapUtil.ts` | Gaia, at `forgeCrashLog` |
 | `gaiaProgramAnswer` | 1 | `answerVersion` | `gaia version --json` on standard output | writes | `src/Main.ts` | Gaia |
 | `boundaryRecording` | 1.0 | `recordingVersion`, `recordingMinor` | `src/testing/recordings/<os>/<name>.json`, a boundary's recorded answers; test-only | writes in `bun run record`, reads in specs and verify | `src/testing/BoundaryRecordings.ts` | Gaia |
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 7.5: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 7.6: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate, whose profile run, named by
@@ -246,7 +255,8 @@ Update, Discard, a rollback refused beside a draft with changes and one that dis
 `hephaestus-fetch-ticket-artifacts`, Example Atelier's installed storages before and after its first version is applied, a filed ticket's
 artifacts (its own document not delivered yet and the `meta.json` forge keeps), that document asked for as bytes and refused, an unknown
 ticket, the document then handed over twice by hand (listed delivered with its versions and deliverer, its bytes served now and at the
-earlier version, the current ones bytes no text decoding keeps), and the ticket held once its `meta.json` is changed by hand;
+earlier version, the current ones bytes no text decoding keeps), its code change with no branch, then with a commit on its branch made by
+hand, and for an unknown ticket, and the ticket held once its `meta.json` is changed by hand;
 `hephaestus-fetch-ticket-documents`, Example Bookshop with a pipeline stored in the spec-then-plan route and two drafts: the edit
 session's save of one draft's spec, which opens its documents, with the board's events up to the `documents` event, the ticket's
 artifacts, the spec's text and the board read after it; the spec agent's question, the approval it refuses and its answer; the session's

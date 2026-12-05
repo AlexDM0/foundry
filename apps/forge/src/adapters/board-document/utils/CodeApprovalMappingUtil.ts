@@ -3,14 +3,20 @@
  * facts are set only in their stage; a green run is current only where git read the branch's tree as the one the run judged.
  */
 import type {
+  BoardBringUpGatesDocument,
   BoardCodeChangeDocument,
   BoardCodeSummaryDocument,
   BoardTicketCodeApprovalDocument,
   BoardTicketMoveByHandDocument
 } from 'forge-contracts/BoardPageDocuments';
 
-import type { TicketMoveByHand }                           from '../../../domain/tracker-model/ApprovalMovesByHand.ts';
-import type { CodeApprovalFacts, CodeChange, CodeSummary } from '../../@types/CodeApprovalParts.ts';
+import type { TicketMoveByHand } from '../../../domain/tracker-model/ApprovalMovesByHand.ts';
+import type {
+  BringUpGateFacts,
+  CodeApprovalFacts,
+  CodeChange,
+  CodeSummary
+} from '../../@types/CodeApprovalParts.ts';
 
 function changeOf(change: Readonly<CodeChange>): BoardCodeChangeDocument {
   return {
@@ -38,6 +44,10 @@ function greenIsCurrentOf(facts: Readonly<CodeApprovalFacts>): boolean | null {
   return facts.greenTree === null || branchTree === null ? null : facts.greenTree === branchTree;
 }
 
+function bringUpGatesOf(gates: Readonly<BringUpGateFacts> | null): BoardBringUpGatesDocument | null {
+  return gates === null ? null : { phase: gates.phase, gates: gates.gates.map((gate) => ({ name: gate.name, standing: gate.standing })) };
+}
+
 function codeApprovalOf(facts: Readonly<CodeApprovalFacts>): BoardTicketCodeApprovalDocument {
   const { standing } = facts;
   const { askedAgain, abandonedBringUp } = facts;
@@ -46,6 +56,7 @@ function codeApprovalOf(facts: Readonly<CodeApprovalFacts>): BoardTicketCodeAppr
     review:       standing.review,
     bringUpJobId: standing.stage === 'bringing-up' || standing.stage === 'bring-up-stalled' ? standing.jobId : null,
     stall:        standing.stage === 'bring-up-stalled' ? { jobId: standing.jobId, outcome: standing.ending.outcome, cause: standing.ending.cause ?? null } : null,
+    bringUpGates: bringUpGatesOf(facts.bringUpGates),
     reviewStart:  facts.reviewStart === null ? null : { how: facts.reviewStart.how, commit: facts.reviewStart.commit, startedAt: facts.reviewStart.startedAt },
     askedAgain:   askedAgain === null ? null : {
       because:        askedAgain.because,
