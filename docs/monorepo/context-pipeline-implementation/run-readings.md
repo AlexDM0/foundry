@@ -3021,3 +3021,64 @@ here: the package, the question, the options, the reading built, and why.
   branch is read, and a board that never committed one asks git nothing new. Why: a git call at each launch would change
   every recorded flow's calls, which are 6.C's this stage. 6.M's lines 1 and 3 are applied: the copies' file names are
   `INSTRUCTIONS_FILE_NAMES_OF_STEPS` alone, and `CopyableAgentStep` is `Pipeline.ts`'s alone.
+
+## 6.N
+
+- **"Made from" (6.N).** Options: the ticket's own pipeline version and a main line commit per approval; what the run that made each
+  version read, which 2A section 6.5 designs ("ticket version `9a20`" is four hex digits: a file's version, not a pipeline version).
+  Built: both. Each version a run made carries `madeFrom` (the files with their versions the run read and the main line's commit it
+  started from), found by the run's logged hand-over (the same run identity, or the edit session's job, the file and the moment); a
+  person's or forge's version carries none. The ticket's pipeline carries `filedUnderVersion`. Why: decision [33] shows what a version
+  was made from, which is the run's; the version the ticket was filed under is a fact of its own the page also shows.
+- **Where the ticket's current step and its pipeline are served (6.N).** Options: the board document; the ticket's artifacts. Built:
+  the artifacts' `currentStep` and `pipeline`. Why: a draft's step is read from its record's sign-offs, and the board route reads no
+  ticket's record (it is synchronous and serves every ticket); the ticket's page reads its artifacts anyway. The step is the place
+  `Board.standingOfTicketFile` judges a file from (`positionRowId`), since `Board.ts` is 6.C's this stage
+  (`lines/6-N-to-6-C.md` item 3).
+- **A passed hook point's list and the ticket's own version for the page (6.N, 6.G's line 2).** Built: the artifacts serve the phases
+  the ticket's runs read (`TicketPipelineView`) and each hook point of its route, `passed`, `waiting-here` or `ahead`, with its list's
+  version and that version's hooks in full; a hook point passed without waiting lists none. "Also available", "Used by", the steps'
+  model, effort, Context and bound are read from there. Why: one document answers every list a ticket's page shows by its own version
+  [176], with no second fetch of a version and no rule of forge's in Gaia.
+- **A hook as a file's deliverer (6.N).** Built: forge's `deliveringRowId` names the hook's id; the hook's Delivers entries no file
+  matched are listed, under the phase its hook point follows (`after-the-merge` under After the merge), at its hook point's place, a
+  step standing judged by the hook point (waiting here: at its step; passed: past it; ahead: before it). Gaia's page keeps
+  `deliveringRowId` a row's key only, `null` for a hook's file as before, and adds `deliveringHookId`. Why: the page's views read
+  `deliveringRowId` as a step key; widening it would change files 6.J and 6.O own, and the new key only adds.
+- **Who made each commit (6.N).** Options: on the board document's commits; on a route of its own. Built: `GET
+  /api/v1/tickets/{ticketId}/code-change`, each commit's `madeBy` from the ticket's record: a run made the commits after its start up to
+  its end in git's order, an open run (a review under way) every one after its start, a review of the code ends at its sign-off; a
+  commit no run made has `null` and git's author names it. The board document's commits keep `authorName` only. Why: the makers need the
+  ticket's record, which the board route does not read (see above); the code change route reads it for the one ticket asked.
+- **The diff (TK9, 6.N).** Options: a diff of the change since the review started; since the branch left its target. Built: since it
+  left its target, `git diff <target>...<commit>` with no renames and no external diff or text conversion, the options and range of the
+  files' counts, so the diff shows exactly the files listed; served while the branch exists, whatever the ticket's step, `no-branch`
+  otherwise. Why: it is "the change" the code's row lists; a person reviewing at their own tools still sees the same. The new git call
+  shape is a line to 6.C for the git recording (`lines/6-N-to-6-C.md` item 2).
+- **A bring-up's gates (TK10, 6.N).** Built: `bringUpGates` on Approve the code while `bringing-up` or `bring-up-stalled`, read from the
+  bring-up's job folder as the board is read: its run's manifest once written, else the applied pipeline's gates of its phase; each
+  gate `passed`, `failed` or `cannot-run` by its kept verdict, the first without one `running` while the job gates, the rest `waiting`;
+  none where the manifest cannot be read. Read only: a line that ended but whose verdict the pass has not kept reads `running` until the
+  next pass. `JobGateRuns.ts` gained two exported path functions (`gateRunManifestFileOf`, `stepVerdictFileOf`), its only change
+  (`lines/6-N-to-6-C.md` item 1). Why: no log record ties a gate's run to its job; the job folder is the one place, and a board read
+  must write nothing, which the pass's own reader does at its first read.
+- **The monitor's `callBudget` (6.G's line 1).** Built: the bound in turns the job's first launch recorded
+  (`SessionBounds.recordedBoundTurnsOf`), its step's default where none is; the field keeps its name and still `null` for any job
+  but a build or a review. `JobLiveFactsReader.ts` and its spec, which the cut gives no owner, taken with the monitor snapshot.
+- **Where a document agent stands on the pipeline map (6.P's line 3).** Built: `spec-agent` on Spec, `plan-agent` on Plan,
+  `ticket-writer` on the ticket's creation, the editing agent of a hook's file on no node of its own, so its ticket stands where it
+  waits.
+- **`agentJobId` (6.P's line 1).** Nothing to add: 6.P fills it for any file's session, and the contract names no more of the agent.
+- **`TicketArtifactMoves.ts` (stage 4 item 21).** Not changed: its hand-over already gives a hook's files to the hook's own row; the
+  listing reads that row.
+- **Files taken beside the cut's rows (6.N).** `src/services/hephaestus/CodeApprovalGitReads.ts` (the git half of
+  `CodeApprovalAssembly.ts`, for the code change), `HephaestusServer.ts` with its specs (the new route's path, as 6.K took it for its
+  routes), `JobLiveFactsReader.ts`, and the page's fixtures 5.M, 5.O and 5.K left (`TicketArtifactsFixture.ts`,
+  `CodeApprovalFixture.ts`, `TicketApprovalFixture.ts`, `TicketDocumentsFixture.ts`), each changed only to compile against the page's
+  types, with `page/board/testing/TicketPipelineFixture.ts` new (`lines/6-N-to-6-O.md` item 6).
+- **Versions and recordings (6.N).** Forge 7.6, contracts 7.6.0, one registry entry (`tickets/{ticketId}/code-change`); Gaia 4.19 with
+  the route `forgeTicketCodeChange` and the page contract `gaiaTicketCodeChange` 1; `gaiaTicketArtifacts` and `gaiaBoard` unchanged,
+  since their keys only add. Gaia's forge recordings retaken at 7.6, `hephaestus-fetch-ticket-artifacts` with the code change of a
+  ticket with no branch, with a commit made by hand on its branch and of an unknown ticket, and `hephaestus-fetch-versions` with the
+  unversioned forge of a scratch clone of `202fd249b^`; `hephaestus-fetch-ticket-documents` retaken (6.P's line 2). The forge route
+  recording is not retaken: its generic answers do not move.
