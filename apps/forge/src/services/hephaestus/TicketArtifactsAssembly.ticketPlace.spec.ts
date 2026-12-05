@@ -1,8 +1,7 @@
 /**
- * Where a ticket stands and the pipeline it runs on, as its artifacts serve them, on an in-memory Board. What matters: the current step at
- * each phase, an approval and the merge queue among them, which the files' standings do not name; an approval of a ticket filed under an
- * earlier version reads that version's lists; and a hook point the ticket passed keeps the hooks of the version it passed with, though a
- * later version changed them.
+ * Where a ticket stands and the pipeline it runs on, as its artifacts serve them. What matters: the current step at each phase, an approval
+ * and the merge queue among them; an approval reads the lists of the version the ticket was filed under; a passed hook point keeps the hooks
+ * of the version it passed with.
  */
 import { describe, expect, test } from 'bun:test';
 
