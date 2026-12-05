@@ -19,4 +19,4 @@ export const GATE_PROFILE_RUN_ID_PREFIX = 'P';
 /** The number the first run a tracker queues takes, `P1`. */
 export const FIRST_GATE_PROFILE_RUN_NUMBER = 1;
 
-export const GATE_PROFILES_FORMAT_VERSION = 1;
+export const GATE_PROFILES_FORMAT_VERSION = 2;

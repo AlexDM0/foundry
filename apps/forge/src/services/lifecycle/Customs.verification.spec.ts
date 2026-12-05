@@ -201,13 +201,13 @@ describeWhenGitIsRecorded('verification by code', () => {
     expect(CUSTOMS_CHECKS.V5(builderSubject())).toEqual({ verdict: 'refused', reason: 'data-folder-touched', facts: [`${PRODUCT_NAMES.DATA_FOLDER}/example"quoted\tname.json`] });
   });
 
-  test('V11 refuses agents.md under a pipeline naming AGENTS.md, and V5, V11 and V13 pass an honest different case elsewhere', () => {
+  test('V11 reads no list of instruction files: a changed agents.md passes it, and V5, V11 and V13 pass an honest different case', () => {
     enter(GIT_SCENARIOS.LOWER_CASE_AGENTS_FILE_COMMITTED);
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles: ['AGENTS.md'] }))).toEqual({ verdict: 'refused', reason: 'instruction-file-changed', facts: ['agents.md'] });
+    expect(refusalOf('V11', builderSubject())).toBeNull();
 
     enter(GIT_SCENARIOS.HONEST_CASE_COMMITTED);
     for (const check of ['V5', 'V11', 'V13'] as const) {
-      expect([check, refusalOf(check, builderSubject({ startCommit: HONEST_START, instructionFiles: ['AGENTS.md'] }))]).toEqual([check, null]);
+      expect([check, refusalOf(check, builderSubject({ startCommit: HONEST_START }))]).toEqual([check, null]);
     }
   });
 
@@ -306,32 +306,10 @@ describeWhenGitIsRecorded('verification by code', () => {
     expect(refusalOf('V11', builderSubject({ gates: BUN_GATES, ticketBody: `${TICKET_BODY}\nScope: eslint.config.js\n` }))).toBeNull();
   });
 
-  test('V11 refuses a change to a tracked instruction file the pipeline names, and passes it once the ticket body names the file', () => {
+  test('V11 passes a change to an instruction file outside the board\'s documents, which only V20 guards', () => {
     enter(GIT_SCENARIOS.INSTRUCTION_FILE_COMMITTED);
-    const instructionFiles = ['example-constitution.md', 'example-builder.md'];
 
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles }))).toEqual({ verdict: 'refused', reason: 'instruction-file-changed', facts: ['example-constitution.md'] });
-    expect(refusalOf('V11', builderSubject({ instructionFiles: ['example-builder.md'] }))).toBeNull();
-    expect(refusalOf('V11', builderSubject({ instructionFiles, ticketBody: `${TICKET_BODY}\nScope: example-constitution.md\n` }))).toBeNull();
-  });
-
-  test('V11 passes an instruction file that a merge of the main line brought in, such as a constitution commit', () => {
-    enter(GIT_SCENARIOS.MAIN_INSTRUCTION_FILE_MERGED);
-    const instructionFiles = ['example-constitution.md'];
-
-    expect(refusalOf('V11', builderSubject({ instructionFiles, target: 'main' }))).toBeNull();
-    expect(refusalOf('V11', builderSubject({ instructionFiles })), 'with no target every path in range counts').toBe('instruction-file-changed');
-  });
-
-  test('V11 still refuses the branch\'s own change of an instruction file after a merge of the main line, and one made inside that merge', () => {
-    const instructionFiles = ['example-constitution.md'];
-    const refused = { verdict: 'refused', reason: 'instruction-file-changed', facts: ['example-constitution.md'] } as const;
-
-    enter(GIT_SCENARIOS.OWN_INSTRUCTION_EDIT_AFTER_MERGE);
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles, target: 'main' }))).toEqual(refused);
-
-    enter(GIT_SCENARIOS.INSTRUCTION_EDIT_IN_THE_MERGE);
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles, target: 'main' }))).toEqual(refused);
+    expect(refusalOf('V11', builderSubject())).toBeNull();
   });
 
   test('V20 refuses a branch that commits a board document, naming it, whatever the ticket names', () => {

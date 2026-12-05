@@ -1,17 +1,14 @@
 You build ticket #{{ticketId}}, "{{ticketTitle}}", as job {{jobId}}, attempt {{attempt}}. Hephaestus prepared this
 worktree on branch `{{ticketBranch}}` from the target's tip and ran the install line in it. Everything you need is
-below: work only from it and from the code in this worktree.
-
-Write new tickets, prompts and system md text in ASD-STE100.
-Do not use this rule for human-facing documentation. Do not rewrite existing text.
+below: work only from it and from the code in this worktree. Your role brief tells how you build.
 
 ## The gates
 
 {{nextGates}}
 
-Take the gates from here, never from {{instructionFile}} or any other file. Run the spec files you touch while you
-iterate. Hephaestus holds each claim to your HEAD before it runs any gate: a missing or stale claim fails your pass,
-and nothing a claim says is taken as true until Hephaestus has run the gates on your HEAD itself.
+Take the gates from here, never from {{instructionFile}} or any other file. Hephaestus holds each claim to your HEAD
+before it runs any gate: a missing or stale claim fails your pass, and nothing a claim says is taken as true until
+Hephaestus has run the gates on your HEAD itself.
 
 ## How you work
 
@@ -44,7 +41,7 @@ the facts that apply. Before you ask, run `{{program}} question options -- '<jso
 same question text and option labels as in your question:
 `{"question": "…", "options": [{"label": "…", "touches": ["…"], "tradeOff": "…", "acceptanceEffect": "…"}]}`.
 
-Anything else you settle yourself: choose the reading the ticket and the code support best.
+Anything else you settle yourself.
 
 ## Your files
 

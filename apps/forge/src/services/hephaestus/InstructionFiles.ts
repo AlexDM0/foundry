@@ -1,38 +1,85 @@
 /**
- * The instruction files a role reads, its default list until a version holds one per agent, each entry resolved to a path. A
- * tracked file is read from the main line, never from a ticket's branch. Paths here are the project's, mapped to the repository's only where
- * git is asked, and git runs at the repository's root.
+ * An agent's instructions, one document read whole at each launch: a board's copy on the main line, else forge's installed default, or the
+ * program's own text for the three fixed agents; and the constitution its first message carries as data. A tracked file is read from the main
+ * line, never from a ticket's branch, a worktree or a draft. Paths here are the project's, mapped to the repository's only where git is asked.
  */
-import { createHash }   from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join }         from 'node:path';
+import { createHash }               from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join }                     from 'node:path';
 
-import type { Job }        from '../../domain/tracker-model/@types/Job.ts';
 import {
-  PIPELINE_AGENT_ROLES,
-  type InstructionEntry,
-  type Pipeline,
-  type PipelineAgentRole
-} from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { MainConstitutionReading, PipelineSetup } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Board }                                  from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { readCurrentBranch }                           from '../../lib/git/BranchIntegration.ts';
-import { GitProcess }                                  from '../../lib/git/GitProcess.ts';
-import { resourceFilePathOf }                          from '../../shared/ResourceFilePath.ts';
-import { BOARD_CONSTITUTION_PATH }                     from '../../shared/constants/BoardDocuments.ts';
-import { PRODUCT_NAMES }                               from '../../shared/constants/ProductNames.ts';
-import { PathNestingUtil }                             from '../../shared/utils/PathNestingUtil.ts';
-import { ProjectPathsUtil }                            from '../../shared/utils/ProjectPathsUtil.ts';
-import { projectLocationOf }                           from '../tracker/ProjectLocation.ts';
-import { AssistantBoot }                               from './AssistantBoot.ts';
-import { LaunchSettings }                              from './LaunchSettings.ts';
+  FIXED_AGENTS,
+  type CopyableAgentStep,
+  type FixedAgent,
+  type InstructionsAgent,
+  type InstructionsSource
+} from '../../domain/tracker-model/@types/AgentInstructions.ts';
+import type { Job, JobRole }                                  from '../../domain/tracker-model/@types/Job.ts';
+import type { InstructionEntry, Pipeline, PipelineAgentRole } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { MainConstitutionReading, PipelineSetup }        from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }                                         from '../../domain/tracker-model/Board.ts';
+import { readCurrentBranch }                                  from '../../lib/git/BranchIntegration.ts';
+import { GitProcess }                                         from '../../lib/git/GitProcess.ts';
+import { resourceFilePathOf }                                 from '../../shared/ResourceFilePath.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf }           from '../../shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }                                      from '../../shared/constants/ProductNames.ts';
+import { PathNestingUtil }                                    from '../../shared/utils/PathNestingUtil.ts';
+import { ProjectPathsUtil }                                   from '../../shared/utils/ProjectPathsUtil.ts';
+import { projectLocationOf }                                  from '../tracker/ProjectLocation.ts';
+import { AssistantBoot }                                      from './AssistantBoot.ts';
 
-export const INSTRUCTION_DEFAULTS_FOLDER = `${PRODUCT_NAMES.DATA_FOLDER}/briefs/defaults`;
+/** Forge's six defaults, installed and replaced at each update; no board writes them. */
+export const INSTALLED_AGENTS_FOLDER = `${PRODUCT_NAMES.DATA_FOLDER}/agents`;
 
-export const CONSTITUTION_DEFAULT_PATH = `${INSTRUCTION_DEFAULTS_FOLDER}/constitution.md`;
+/** The constitution an agent gets where git confirms the main line holds no `forge/constitution.md`. */
+export const CONSTITUTION_DEFAULT_PATH = `${PRODUCT_NAMES.DATA_FOLDER}/default-constitution.md`;
 
-const CONTENT_HASH_LENGTH_CHARACTERS = 16;
+/** Each copyable step's file name without its extension, under `<data>/agents/` and, for a board's copy, under `forge/agents/`. */
+export const AGENT_INSTRUCTION_FILES: Readonly<Record<CopyableAgentStep, string>> = Object.freeze({
+  'spec':      'spec-writer',
+  'ticket':    'ticket-writer',
+  'plan':      'planner',
+  'builder':   'builder',
+  'reviewer':  'reviewer',
+  're-review': 're-reviewer',
+});
+
+/** An agent whose document forge reads at launch: a hook's own is read by its run, which knows the hook. */
+type ReadAgent = Exclude<InstructionsAgent, { kind: 'hook' }>;
+
+/** Where the program keeps each fixed agent's text, read at every launch and never installed. */
+const FIXED_INSTRUCTIONS_RESOURCES: Readonly<Record<FixedAgent, readonly [folder: string, fileName: string]>> = Object.freeze({
+  'product-owner':  ['prompts', 'ProductOwnerPrompt.md'],
+  'pipeline-agent': ['templates', 'PipelineAgentBrief.md'],
+  'assistant':      ['templates', 'AssistantBrief.md'],
+});
+
+/** A conflict re-review reads Re-review's document; it has no document of its own. */
+const INSTRUCTIONS_AGENT_OF_JOB_ROLE: Readonly<Record<JobRole, InstructionsAgent>> = Object.freeze({
+  'builder':              { kind: 'step', agentStep: 'builder' },
+  'reviewer':             { kind: 'step', agentStep: 'reviewer' },
+  're-reviewer':          { kind: 'step', agentStep: 're-review' },
+  'conflict-re-reviewer': { kind: 'step', agentStep: 're-review' },
+  'spec-agent':           { kind: 'step', agentStep: 'spec' },
+  'plan-agent':           { kind: 'step', agentStep: 'plan' },
+  'product-owner':        { kind: 'fixed', agent: 'product-owner' },
+  'pipeline-agent':       { kind: 'fixed', agent: 'pipeline-agent' },
+  'assistant':            { kind: 'fixed', agent: 'assistant' },
+  'hook-agent':           { kind: 'hook' },
+});
+
+/** The old record's roles, whose instruction entries the old pipeline facts still show, by the document each now reads. */
+const INSTRUCTIONS_AGENT_OF_PIPELINE_ROLE: Readonly<Record<PipelineAgentRole, ReadAgent>> = Object.freeze({
+  productOwner:       { kind: 'fixed', agent: 'product-owner' },
+  specAgent:          { kind: 'step', agentStep: 'spec' },
+  planAgent:          { kind: 'step', agentStep: 'plan' },
+  builder:            { kind: 'step', agentStep: 'builder' },
+  reviewer:           { kind: 'step', agentStep: 'reviewer' },
+  reReviewer:         { kind: 'step', agentStep: 're-review' },
+  conflictReReviewer: { kind: 'step', agentStep: 're-review' },
+  pipelineAgent:      { kind: 'fixed', agent: 'pipeline-agent' },
+  assistant:          { kind: 'fixed', agent: 'assistant' },
+});
 
 export interface InstructionFileRead {
   path:        string;
@@ -45,33 +92,42 @@ export interface ProjectFile {
   repositoryPath: string;
 }
 
-export type InstructionReading =
-  | { verdict: 'read'; text: string; files: readonly InstructionFileRead[] }
-  | { verdict: 'instructions-missing'; path: string };
+/** An agent's instructions document as read, or why the launch is refused, naming the file. */
+export type InstructionsReading =
+  | { verdict: 'read'; source: InstructionsSource; path: string; markdown: string; contentHash: string }
+  | { verdict: 'instructions-missing'; path: string }
+  | { verdict: 'main-line-unreadable'; path: string };
 
-export function defaultInstructionPathOf(role: PipelineAgentRole): string {
-  return `${INSTRUCTION_DEFAULTS_FOLDER}/${role}.md`;
+type InstructionsRefusal = Exclude<InstructionsReading, { verdict: 'read' }>;
+
+/** What a launch reads: the role brief, the constitution its first message carries as data, and each board or installed file it read. */
+export type LaunchInstructionsReading =
+  | { verdict: 'read'; instructions: string; constitution: string | null; files: readonly InstructionFileRead[] }
+  | InstructionsRefusal;
+
+export function defaultInstructionsPathOf(agentStep: CopyableAgentStep): string {
+  return `${INSTALLED_AGENTS_FOLDER}/${AGENT_INSTRUCTION_FILES[agentStep]}.md`;
 }
 
-/** A role's built-in brief in the program's `resources/prompts/`: `reReviewer` reads `BuiltInBriefReReviewer.md`. */
-export function builtInBriefPathOf(role: PipelineAgentRole): string {
-  return resourceFilePathOf('prompts', `BuiltInBrief${role.charAt(0).toUpperCase()}${role.slice(1)}.md`);
+export function boardCopyPathOfStep(agentStep: CopyableAgentStep): string {
+  return boardCopyPathOf(AGENT_INSTRUCTION_FILES[agentStep]);
 }
 
-/**
- * The pipeline role whose files a job reads; `null` for a job no list speaks for. A review past its first round is a re-reviewer, and an
- * Airlock agent reads the list of the role it stands in for.
- */
-function instructionRoleOf(job: Readonly<Job>): PipelineAgentRole | null {
-  if (AssistantBoot.isAssistantJob(job)) return 'assistant';
-  if (job.kind === 'build') return 'builder';
-  return LaunchSettings.pipelineRoleOf(job) ?? (job.kind === 'review' ? 'reviewer' : null);
+export function fixedInstructionsPathOf(agent: FixedAgent): string {
+  return resourceFilePathOf(...FIXED_INSTRUCTIONS_RESOURCES[agent]);
 }
 
-/** The path an entry names in a pipeline of the setup's draft shape: a draft's own constitution, else the one agents read on the board. */
-function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
-  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
-  return appliedInstructionPathOf(entry, null);
+/** Whose instructions a job's agent reads; `null` for a job no agent document speaks for. An Airlock agent reads its role's. */
+function instructionsAgentOf(job: Readonly<Pick<Job, 'kind' | 'role'>>): InstructionsAgent | null {
+  if (AssistantBoot.isAssistantJob(job)) return INSTRUCTIONS_AGENT_OF_JOB_ROLE.assistant;
+  if (job.kind === 'build') return INSTRUCTIONS_AGENT_OF_JOB_ROLE.builder;
+  if (job.role !== null) return INSTRUCTIONS_AGENT_OF_JOB_ROLE[job.role];
+  return job.kind === 'review' ? INSTRUCTIONS_AGENT_OF_JOB_ROLE.reviewer : null;
+}
+
+/** Every agent whose instructions read the constitution before it became data; the product owner, the Assistant and hooks get none. */
+function getsTheConstitution(agent: InstructionsAgent): boolean {
+  return agent.kind === 'step' || (agent.kind === 'fixed' && agent.agent === 'pipeline-agent');
 }
 
 /** The board's constitution, which agents read from the main line once the board has one; else none, and the installed default is read. */
@@ -79,11 +135,12 @@ function trackedConstitutionPathOf(board: Pick<Board, 'constitutionIsTracked'>):
   return board.constitutionIsTracked() ? BOARD_CONSTITUTION_PATH : null;
 }
 
-/** The path an entry names on the applied pipeline, whose constitution is the tracked one, if any. */
-function appliedInstructionPathOf(entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
-  if (entry.kind === 'constitution') return trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
-  if (entry.kind === 'default-brief') return defaultInstructionPathOf(entry.role);
-  return entry.path;
+/** The path an old record's entry names, by the document its role reads now; a draft's own constitution where the setup's draft names one. */
+function instructionPathOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>, trackedConstitutionPath: string | null): string {
+  if (entry.kind === 'constitution') return pipeline?.constitution?.path ?? trackedConstitutionPath ?? CONSTITUTION_DEFAULT_PATH;
+  if (entry.kind === 'file') return entry.path;
+  const agent = INSTRUCTIONS_AGENT_OF_PIPELINE_ROLE[entry.role];
+  return agent.kind === 'step' ? defaultInstructionsPathOf(agent.agentStep) : fixedInstructionsPathOf(agent.agent);
 }
 
 function projectFileOf(projectDirectory: string, projectPath: string): ProjectFile {
@@ -95,29 +152,19 @@ function isDataFolderPath(path: string): boolean {
   return path.startsWith(`${PRODUCT_NAMES.DATA_FOLDER}/`);
 }
 
-function namedInstructionPathsOf(trackedConstitutionPath: string | null): string[] {
-  const listedPaths = PIPELINE_AGENT_ROLES.flatMap((role) => PipelineUtil.resolvedInstructionsOf(null, role))
-    .map((entry) => appliedInstructionPathOf(entry, trackedConstitutionPath));
-  return [...(trackedConstitutionPath === null ? [] : [trackedConstitutionPath]), ...listedPaths];
-}
-
-/**
- * Every tracked file a role's resolved list names, and the board's constitution, a change of which Customs refuses whatever the ticket names.
- * They are repository paths, as the checks-definition check (`checksDefinitionUnchanged`) compares them with git's; `projectPrefix` is
- * `ProjectLocation.projectPrefix`, `''` at the root.
- */
-function trackedInstructionPathsOf(trackedConstitutionPath: string | null, projectPrefix = ''): string[] {
-  const trackedProjectPaths = namedInstructionPathsOf(trackedConstitutionPath).filter((path) => !isDataFolderPath(path));
-  return [...new Set(trackedProjectPaths.map((projectPath) => ProjectPathsUtil.toRepositoryPath(projectPrefix, projectPath)))];
-}
-
 type InstructionFileText = { verdict: 'read'; text: string } | { verdict: 'missing' } | { verdict: 'unreadable' };
 
 /**
- * A path leaving the repository on any host, a backslash included, is read as missing, never followed. `mainRevision` is the main line's
- * name or a commit of it. A git that could not be started is `unreadable`, never `missing`, so a caller keeps no answer of it.
+ * A path leaving the repository on any host, a backslash included, is read as missing, never followed; a fixed agent's program text, which an
+ * old record's entry names, is read from the program. `mainRevision` is the main line's name or a commit of it. A git that could not be
+ * started is `unreadable`, never `missing`, so a caller keeps no answer of it.
  */
 function fileTextReadingOf(projectDirectory: string, mainRevision: string, path: string): InstructionFileText {
+  const fixedAgent = FIXED_AGENTS.find((agent) => fixedInstructionsPathOf(agent) === path);
+  if (fixedAgent !== undefined) {
+    const fixedReading = fixedInstructionsReadingOf(fixedAgent);
+    return fixedReading.verdict === 'read' ? { verdict: 'read', text: fixedReading.markdown } : { verdict: 'missing' };
+  }
   if (!PathNestingUtil.relativeWirePathStaysInside(path)) return { verdict: 'missing' };
   if (isDataFolderPath(path)) {
     try {
@@ -137,18 +184,62 @@ function fileTextOf(projectDirectory: string, mainRevision: string, path: string
   return reading.verdict === 'read' ? reading.text : null;
 }
 
+/** The full SHA-256 of the text's bytes; the screens show its first four hex digits. */
 function contentHashOf(text: string): string {
-  return createHash('sha256').update(text).digest('hex').slice(0, CONTENT_HASH_LENGTH_CHARACTERS);
+  return createHash('sha256').update(text).digest('hex');
 }
 
-/** Part of the program, never of the board, so it records no file read; the program missing it refuses like a missing file. */
-function builtInBriefReadingOf(role: PipelineAgentRole): InstructionReading {
-  const path = builtInBriefPathOf(role);
+function installedFileReadingOf(projectDirectory: string, source: InstructionsSource, path: string): InstructionsReading {
   try {
-    return { verdict: 'read', text: readFileSync(path, 'utf8'), files: [] };
+    const markdown = readFileSync(join(projectDirectory, path), 'utf8');
+    return {
+      verdict: 'read', source, path, markdown, contentHash: contentHashOf(markdown)
+    };
   } catch {
     return { verdict: 'instructions-missing', path };
   }
+}
+
+/** Forge's installed default of a step, whatever the board copied: the text and hash a copy is made from and compared with. */
+function defaultInstructionsReadingOf(projectDirectory: string, agentStep: CopyableAgentStep): InstructionsReading {
+  return installedFileReadingOf(projectDirectory, { kind: 'default', agentStep }, defaultInstructionsPathOf(agentStep));
+}
+
+/**
+ * A step's copy where the main line's tip holds one, else forge's default; git is asked only where the main checkout shows a copy, as the
+ * constitution is asked only where the board may have one. A main line git cannot read refuses, never falling back to the default.
+ */
+function stepInstructionsReadingOf(projectDirectory: string, mainLine: string, agentStep: CopyableAgentStep): InstructionsReading {
+  const copyPath = boardCopyPathOfStep(agentStep);
+  if (existsSync(join(projectDirectory, copyPath))) {
+    const onMain = mainConstitutionOf(projectDirectory, mainLine, copyPath);
+    if (onMain.verdict === 'unreadable') return { verdict: 'main-line-unreadable', path: copyPath };
+    if (onMain.verdict === 'read') {
+      const { markdown } = onMain.constitution;
+      return {
+        verdict: 'read', source: { kind: 'board-copy', agentStep }, path: copyPath, markdown, contentHash: contentHashOf(markdown)
+      };
+    }
+  }
+  return defaultInstructionsReadingOf(projectDirectory, agentStep);
+}
+
+/** Part of the program, never of the board, whatever a draft or a version holds; the program missing it refuses like a missing file. */
+function fixedInstructionsReadingOf(agent: FixedAgent): InstructionsReading {
+  const path = fixedInstructionsPathOf(agent);
+  try {
+    const markdown = readFileSync(path, 'utf8');
+    return {
+      verdict: 'read', source: { kind: 'fixed', agent }, path, markdown, contentHash: contentHashOf(markdown)
+    };
+  } catch {
+    return { verdict: 'instructions-missing', path };
+  }
+}
+
+/** The one document that is the agent's instructions. */
+function instructionsReadingOf(projectDirectory: string, mainLine: string, agent: ReadAgent): InstructionsReading {
+  return agent.kind === 'step' ? stepInstructionsReadingOf(projectDirectory, mainLine, agent.agentStep) : fixedInstructionsReadingOf(agent.agent);
 }
 
 /** A setup record's draft constitution, which a pipeline agent the record serves reads in place of any file; `null`: none drafted yet. */
@@ -158,64 +249,77 @@ interface DraftConstitution {
 
 /** The record's draft when the job is its pipeline agent; `null` when the open record serves no such job. */
 function draftConstitutionOf(setup: Readonly<PipelineSetup> | null, job: Readonly<Job>): DraftConstitution | null {
-  if (setup === null || setup.agentJobId !== job.id) return null;
+  const agent = instructionsAgentOf(job);
+  if (setup === null || setup.agentJobId !== job.id || agent?.kind !== 'fixed' || agent.agent !== 'pipeline-agent') return null;
   return { markdown: setup.constitution?.markdown ?? null };
 }
 
-function lineEndedTextOf(text: string): string {
-  return text.endsWith('\n') ? text : `${text}\n`;
+type ConstitutionReading = { verdict: 'read'; markdown: string; file: InstructionFileRead | null } | { verdict: 'none' } | InstructionsRefusal;
+
+/**
+ * The board's constitution as the main line holds it once the board may have one; the installed default only where git confirms the main line
+ * holds none, so a main line git cannot read refuses the launch, naming the board's file.
+ */
+function boardConstitutionReadingOf(projectDirectory: string, mainLine: string, trackedConstitutionPath: string | null): ConstitutionReading {
+  if (trackedConstitutionPath !== null) {
+    const onMain = mainConstitutionOf(projectDirectory, mainLine, trackedConstitutionPath);
+    if (onMain.verdict === 'unreadable') return { verdict: 'instructions-missing', path: trackedConstitutionPath };
+    if (onMain.verdict === 'read') {
+      const { markdown } = onMain.constitution;
+      return { verdict: 'read', markdown, file: { path: trackedConstitutionPath, contentHash: contentHashOf(markdown) } };
+    }
+  }
+  const installed = fileTextReadingOf(projectDirectory, mainLine, CONSTITUTION_DEFAULT_PATH);
+  if (installed.verdict !== 'read') return { verdict: 'instructions-missing', path: CONSTITUTION_DEFAULT_PATH };
+  return { verdict: 'read', markdown: installed.text, file: { path: CONSTITUTION_DEFAULT_PATH, contentHash: contentHashOf(installed.text) } };
+}
+
+/** The pipeline agent the open setup record serves gets the record's draft, never a file, and none while nothing is drafted. */
+function constitutionReadingOf(
+  projectDirectory: string, mainLine: string, trackedConstitutionPath: string | null, job: Readonly<Job>, setup: Readonly<PipelineSetup> | null,
+): ConstitutionReading {
+  const draft = draftConstitutionOf(setup, job);
+  if (draft === null) return boardConstitutionReadingOf(projectDirectory, mainLine, trackedConstitutionPath);
+  return draft.markdown === null ? { verdict: 'none' } : { verdict: 'read', markdown: draft.markdown, file: null };
 }
 
 /**
- * The board's constitution as the main line holds it; the installed default only where git confirms the main line holds no such file, so a
- * main line git cannot read refuses the launch, naming the board's file.
+ * Read whole at each launch and resume, so a changed copy, default or constitution reaches the next one. The instructions are the role brief;
+ * the constitution goes to the agents that read it in their instructions before, as data. A job no document speaks for, and a hook's agent,
+ * whose run reads its own, read nothing here.
  */
-function boardConstitutionReadingOf(projectDirectory: string, mainLine: string, path: string): { path: string; reading: InstructionFileText } {
-  const onMain = mainConstitutionOf(projectDirectory, mainLine, path);
-  if (onMain.verdict === 'read') return { path, reading: { verdict: 'read', text: onMain.constitution.markdown } };
-  if (onMain.verdict === 'unreadable') return { path, reading: { verdict: 'unreadable' } };
-  return { path: CONSTITUTION_DEFAULT_PATH, reading: fileTextReadingOf(projectDirectory, mainLine, CONSTITUTION_DEFAULT_PATH) };
-}
-
-/**
- * Read whole at each launch, so a changed file, default or pipeline reaches the next launch or resume; one missing file refuses them all. An
- * empty list reads the role's built-in brief, so the agent still knows its job.
- * A pipeline agent that the open setup record serves reads the record's draft constitution, never a file, and none while nothing is drafted.
- */
-function readingFor(
+function launchReadingFor(
   projectDirectory: string,
   mainLine: string,
   trackedConstitutionPath: string | null,
   job: Readonly<Job>,
   setup: Readonly<PipelineSetup> | null = null,
-): InstructionReading {
-  const role = instructionRoleOf(job);
-  if (role === null) return { verdict: 'read', text: '', files: [] };
-  const entries = PipelineUtil.resolvedInstructionsOf(null, role);
-  if (entries.length === 0) return builtInBriefReadingOf(role);
-  const draftConstitution = role === 'pipelineAgent' ? draftConstitutionOf(setup, job) : null;
-  const texts: string[] = [];
-  const files: InstructionFileRead[] = [];
-  for (const entry of entries) {
-    if (entry.kind === 'constitution' && draftConstitution !== null) {
-      if (draftConstitution.markdown !== null) texts.push(lineEndedTextOf(draftConstitution.markdown));
-      continue;
-    }
-    const path = appliedInstructionPathOf(entry, trackedConstitutionPath);
-    const read = entry.kind === 'constitution' && path !== CONSTITUTION_DEFAULT_PATH
-      ? boardConstitutionReadingOf(projectDirectory, mainLine, path)
-      : { path, reading: fileTextReadingOf(projectDirectory, mainLine, path) };
-    if (read.reading.verdict !== 'read') return { verdict: 'instructions-missing', path: read.path };
-    texts.push(lineEndedTextOf(read.reading.text));
-    files.push({ path: read.path, contentHash: contentHashOf(read.reading.text) });
-  }
-  return { verdict: 'read', text: texts.join('\n'), files };
+): LaunchInstructionsReading {
+  const agent = instructionsAgentOf(job);
+  if (agent === null || agent.kind === 'hook') return {
+    verdict: 'read', instructions: '', constitution: null, files: []
+  };
+  const instructions = instructionsReadingOf(projectDirectory, mainLine, agent);
+  if (instructions.verdict !== 'read') return instructions;
+  const instructionsFiles = instructions.source.kind === 'fixed' ? [] : [{ path: instructions.path, contentHash: instructions.contentHash }];
+  if (!getsTheConstitution(agent)) return {
+    verdict: 'read', instructions: instructions.markdown, constitution: null, files: instructionsFiles
+  };
+  const constitution = constitutionReadingOf(projectDirectory, mainLine, trackedConstitutionPath, job, setup);
+  if (constitution.verdict === 'instructions-missing' || constitution.verdict === 'main-line-unreadable') return constitution;
+  if (constitution.verdict === 'none') return {
+    verdict: 'read', instructions: instructions.markdown, constitution: null, files: instructionsFiles
+  };
+  const constitutionFiles = constitution.file === null ? [] : [constitution.file];
+  return {
+    verdict: 'read', instructions: instructions.markdown, constitution: constitution.markdown, files: [...instructionsFiles, ...constitutionFiles]
+  };
 }
 
 /**
- * A constitution on main, the board's `forge/constitution.md` unless another path is given, its text and its blob id read from one commit of
- * the main line, so the two always belong together. A main line checked out with no commit yet holds no file, so it is absent; any other
- * main line that does not resolve, or a git that cannot answer, is unreadable, never absent.
+ * A board document on main, `forge/constitution.md` unless another path is given, its text and its blob id read from one commit of the main
+ * line, so the two always belong together. A main line checked out with no commit yet holds no file, so it is absent; any other main line
+ * that does not resolve, or a git that cannot answer, is unreadable, never absent.
  */
 function mainConstitutionOf(projectDirectory: string, mainLine: string, constitutionPath = BOARD_CONSTITUTION_PATH): MainConstitutionReading {
   const { repositoryRoot } = projectLocationOf(projectDirectory);
@@ -226,7 +330,7 @@ function mainConstitutionOf(projectDirectory: string, mainLine: string, constitu
   return { verdict: 'unreadable', problem: { code: 'main-line-unresolved', mainLine } };
 }
 
-/** A constitution at one resolved commit of the main line, the board's `forge/constitution.md` unless given, named by its project path. */
+/** A board document at one resolved commit of the main line, the board's `forge/constitution.md` unless given, named by its project path. */
 function mainConstitutionAt(projectDirectory: string, mainTip: string, constitutionPath = BOARD_CONSTITUTION_PATH): MainConstitutionReading {
   const constitution = projectFileOf(projectDirectory, constitutionPath);
   const blobArguments = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${mainTip}:${constitution.repositoryPath}`];
@@ -240,9 +344,12 @@ function mainConstitutionAt(projectDirectory: string, mainTip: string, constitut
 }
 
 export const InstructionFiles = Object.freeze({
-  readingFor,
-  trackedInstructionPathsOf,
-  instructionRoleOf,
+  launchReadingFor,
+  instructionsReadingOf,
+  defaultInstructionsReadingOf,
+  instructionsAgentOf,
+  getsTheConstitution,
+  contentHashOf,
   instructionPathOf,
   projectFileOf,
   isDataFolderPath,

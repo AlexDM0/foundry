@@ -1,7 +1,7 @@
 /**
- * The gate profile moves on a Board: one queued or running run per gate and phase, only the newest run kept and no run id reused, a run
- * ending with its duration and cache report unless stopped, Hephaestus's start stopping a run left running, and a malformed file refusing
- * every move.
+ * The gate profile moves on a Board: one queued or running run per gate and phase, the gate found by its id so a renamed gate keeps its
+ * run, only the newest run kept and no run id reused, a run ending with its duration and cache report unless stopped, Hephaestus's start
+ * stopping a run left running, and a malformed file refusing every move.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -13,7 +13,7 @@ const AT = '2026-11-12T10:00:00+01:00';
 
 function request(overrides: Partial<GateProfileRequest> = {}): GateProfileRequest {
   return {
-    setupId: 'S1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: [{ name: 'install', run: 'bun install' }], ...overrides
+    setupId: 'S1', gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: [{ name: 'install', run: 'bun install' }], ...overrides
   };
 }
 
@@ -35,7 +35,7 @@ describe('a press', () => {
     const { run } = board.queueGateProfile(request(), AT);
 
     expect(run).toMatchObject({
-      profileRunId: 'P1', setupId: 'S1', phase: 'build', state: 'queued', stopRequested: false, elapsedMilliseconds: null
+      profileRunId: 'P1', gateId: 'gate-1', fromDraft: true, phase: 'build', state: 'queued', stopRequested: false, elapsedMilliseconds: null
     });
     expect(records.map((record) => record.kind)).toEqual(['gate-profile-requested']);
     expect(board.gateProfilesWrite()).toMatchObject({ write: 'profiles', profiles: { nextRunNumber: 2 } });
@@ -78,6 +78,39 @@ describe('a press', () => {
     const changed = board.queueGateProfile(request({ phase: 'review', gate: { name: 'tests', run: 'bun test --bail' } }), AT).run.gateHash;
 
     expect(changed).not.toBe(first);
+  });
+});
+
+describe('a gate\'s id', () => {
+  test('keeps the run of a renamed gate: a press under its new name replaces it, and refuses while it waits', () => {
+    const { board } = boardFixture();
+    board.queueGateProfile(request(), AT);
+
+    const renamed = request({ gate: { name: 'unit-tests', run: 'bun test' } });
+    expect(refusalOf(() => board.queueGateProfile(renamed, AT))).toEqual({
+      reason: 'gate-profile-running', gateName: 'unit-tests', phase: 'build', profileRunId: 'P1'
+    });
+    board.stopGateProfile('P1', AT);
+    board.queueGateProfile(renamed, AT);
+
+    expect(board.gateProfileRuns().map((run) => [run.profileRunId, run.gateId, run.gate.name])).toEqual([['P2', 'gate-1', 'unit-tests']]);
+  });
+
+  test('keeps the runs of two gates of one name apart', () => {
+    const { board } = boardFixture();
+    board.queueGateProfile(request(), AT);
+    board.queueGateProfile(request({ gateId: 'gate-2' }), AT);
+
+    expect(board.gateProfileRuns().map((run) => run.gateId)).toEqual(['gate-1', 'gate-2']);
+  });
+
+  test('a run from the draft is marked so, and the log still names the setup it came from', () => {
+    const { board, records } = boardFixture();
+    board.queueGateProfile(request(), AT);
+    board.queueGateProfile(request({ setupId: null, phase: 'merge' }), AT);
+
+    expect(board.gateProfileRuns().map((run) => run.fromDraft)).toEqual([true, false]);
+    expect(records.map((record) => record.kind === 'gate-profile-requested' && record.fields.setupId)).toEqual(['S1', null]);
   });
 });
 

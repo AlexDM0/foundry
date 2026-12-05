@@ -20,6 +20,7 @@ import type { GateRunPlace, GateStep }                       from './@types/JobG
 import type { JobLaunchContext }                             from './@types/JobLaunchContext.ts';
 import { JobLaunch }                                         from './JobLaunch.ts';
 import { JobLines, type LineChildSpawn, type LineChildStep } from './JobLines.ts';
+import { JobPreparation }                                    from './JobPreparation.ts';
 import { StoredFileUnreadable }                              from './StoredFileUnreadable.ts';
 import { REVIEW_JOB_KIND, WorktreeJobs }                     from './WorktreeJobs.ts';
 
@@ -34,9 +35,11 @@ export const GATE_LOG_FILE = 'gate.log';
 /** A review job's record that its row's green was not current on the tree it left, so its gates run though it changed nothing. */
 export const REGATE_MARKER_FILE = 'regate-required';
 
-/** A job's own gate run: its phase's gates, in folders of the session's current child instance. */
+/** A job's own gate run: its phase's gates, in folders of the session's current child instance, on a worktree its install prepared. */
 function ownGateRunOf(job: Readonly<Job>): GateRunPlace {
-  return { phase: gatePhaseOfJob(job), childInstance: job.childInstance, folderPrefix: '' };
+  return {
+    phase: gatePhaseOfJob(job), childInstance: job.childInstance, folderPrefix: '', preparesFirst: false
+  };
 }
 
 function instanceSuffixOf(childInstance: number): string {
@@ -72,14 +75,15 @@ function gateRunManifestOf(
 }
 
 /**
- * Each prepare step, then each gate of the manifest in its run order, each in a child folder named by its position; a manifest with no gates
- * passes at once. A session resumed after a red handoff gates again in folders suffixed with its child instance, since a child folder runs
- * once.
+ * Each gate of the manifest in its run order, after each prepare step where the run follows a merge of the main line, each in a child folder
+ * named by its position; a manifest with no gates passes at once. A session resumed after a red handoff gates again in folders suffixed
+ * with its child instance, since a child folder runs once.
  */
 function gateStepsOf(manifest: Readonly<GateRunManifest>, place: GateRunPlace): GateStep[] {
   if (manifest.gates.length === 0) return [];
   const suffix = instanceSuffixOf(place.childInstance);
-  const prepare = manifest.prepare.map((step, stepIndex): GateStep => ({
+  const prepareSteps = place.preparesFirst ? manifest.prepare : [];
+  const prepare = prepareSteps.map((step, stepIndex): GateStep => ({
     kind:        'prepare',
     name:        PREPARE_STEP_NAME,
     stepName:    step.name,
@@ -132,9 +136,15 @@ function stepVerdictOf(
   const { shellLine } = context.platformPorts;
   const reportFile = stepReportFileOf(jobFolder, step);
   const cacheReport = reportFile === null ? null : GateRun.takeCacheReport(reportFile);
-  const run = { ...JobLines.stepExitReportOf(end, jobFolder, step.folder), cacheReport, output: JobLines.lineOutputOf(context.boardChildren, lineFolder) };
+  const run = {
+    ...JobLines.stepExitReportOf(end, jobFolder, step.folder), endReason: end.reason, cacheReport, output: JobLines.lineOutputOf(context.boardChildren, lineFolder)
+  };
   let judged: StepVerdict;
-  if (step.kind === 'prepare') {
+  if (step.kind === 'prepare' && GateRun.lineRanPastTheStop(run)) {
+    judged = {
+      treeId, ...gateRunStampOnlyOf(stamp), outcome: 'cannot-run', output: run.output, exitCode: run.exitCode
+    };
+  } else if (step.kind === 'prepare') {
     const failureOutput = GateRun.prepareFailureOutputOf(shellLine, run, WorktreeJobs.worktreeOf(context.workspace, job));
     judged = {
       treeId, ...gateRunStampOnlyOf(stamp), outcome: failureOutput === null ? 'passed' : 'setup-failed', output: failureOutput ?? run.output, exitCode: run.exitCode
@@ -187,16 +197,39 @@ function gateRunProgressOf(
   if (StoredFileUnreadable.isUnreadableFile(manifest)) return manifest;
   const cacheReports: GateCacheReportOfGate[] = [];
   const stepRuns: PipelineStepRun[] = [];
-  for (const [stepIndex, step] of gateStepsOf(manifest, place).entries()) {
+  const steps = gateStepsOf(manifest, place);
+  const recordPreparation = (passedPrepareSteps: number): void => {
+    if (!place.preparesFirst || manifest.prepare.length === 0) return;
+    JobPreparation.recordPreparationAfterAMerge(WorktreeJobs.worktreeOf(context.workspace, job), manifest.prepare, passedPrepareSteps === manifest.prepare.length);
+  };
+  let passedPrepareSteps = 0;
+  for (const [stepIndex, step] of steps.entries()) {
     const verdict = stepVerdictOf(context, job, treeId, step, manifest);
-    if (verdict === null) return { verdict: 'running', treeId, stepIndex };
+    if (verdict === null) {
+      recordPreparation(passedPrepareSteps);
+      return { verdict: 'running', treeId, stepIndex };
+    }
     if (StoredFileUnreadable.isUnreadableFile(verdict)) return verdict;
     if (step.kind === 'gate') cacheReports.push({ gateName: step.name, cacheReport: verdict.cacheReport ?? null });
+    if (step.kind === 'prepare' && verdict.outcome === 'passed') passedPrepareSteps += 1;
     if (verdict.stepRun !== undefined) stepRuns.push(verdict.stepRun);
-    if (verdict.outcome !== 'passed') return {
-      verdict: 'judged', treeId, outcome: verdict.outcome, step: step.name, output: verdict.output, ran: true, exitCode: verdict.exitCode ?? null, manifest, cacheReports, stepRuns
+    if (verdict.outcome === 'passed') continue;
+    recordPreparation(passedPrepareSteps);
+    return {
+      verdict:  'judged',
+      treeId,
+      outcome:  verdict.outcome,
+      // A prepare step that could not run is named itself, as a gate is; one that failed is the run's setup.
+      step:     step.kind === 'prepare' && verdict.outcome === 'cannot-run' ? step.stepName : step.name,
+      output:   verdict.output,
+      ran:      true,
+      exitCode: verdict.exitCode ?? null,
+      manifest,
+      cacheReports,
+      stepRuns
     };
   }
+  recordPreparation(passedPrepareSteps);
   return {
     verdict: 'judged', treeId, outcome: 'passed', step: null, output: '', ran: true, manifest, cacheReports, stepRuns
   };
@@ -261,6 +294,7 @@ export const JobGateRuns = Object.freeze({
   ownGateRunOf,
   instanceSuffixOf,
   manifestOf,
+  gateStepsOf,
   gateProgressOf,
   gateRunProgressOf,
   gateRunStepReadsLost,

@@ -75,7 +75,7 @@ import type { BoardChildren }                                               from
 import type { DrivePass }                                                   from './DrivePass.ts';
 import { GATE_PROFILE_WORKTREES_FOLDER, GateProfiling }                     from './GateProfiling.ts';
 import { jobFolderIn }                                                      from './HephaestusFiles.ts';
-import { CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf }              from './InstructionFiles.ts';
+import { CONSTITUTION_DEFAULT_PATH, defaultInstructionsPathOf }             from './InstructionFiles.ts';
 import { IntakeSessions }                                                   from './IntakeSessions.ts';
 import { JobResumption }                                                    from './JobResumption.ts';
 import { RedHandoff }                                                       from './RedHandoff.ts';
@@ -228,7 +228,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a gate profile running when i
       now,
       mutate:    (change) => {
         change.board.queueGateProfile({
-          setupId: null, phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
+          setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
         }, change.at);
         change.board.markGateProfileRunning('P1');
       },
@@ -746,7 +746,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
     hephaestusLog        = [];
     mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(sessionWorkspace);
-    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'conflictReReviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
+    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 're-review'] as const).map(defaultInstructionsPathOf)];
     for (const path of instructionDefaults) {
       mkdirSync(join(repository, path, '..'), { recursive: true });
       writeFileSync(join(repository, path), 'Example instructions.\n');

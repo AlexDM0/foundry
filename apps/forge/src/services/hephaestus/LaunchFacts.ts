@@ -215,10 +215,11 @@ function launchFactsOf(
   board: Board,
   request: LaunchFactsSource,
   job: Readonly<Job>,
-  launch: { instructions: string; airlock: AirlockFacts | null; place: SessionPlace; runContext?: RunContextFacts },
+  launch: { instructions: string; constitution?: string | null; airlock: AirlockFacts | null; place: SessionPlace; runContext?: RunContextFacts },
 ): JobLaunchFacts | StoredFileUnreadable {
   const { trackerDirectory } = request.workspace;
   const { instructions, airlock, place } = launch;
+  const constitution = launch.constitution ?? null;
   const pipelineAgentLaunch = { lineGrammar: request.platformPorts.shellLine.lineGrammar, rootDirectory: request.workspace.rootDirectory, agentAdapter: request.agentAdapter };
   const targetCatchUp = targetCatchUpOf(board, trackerDirectory, job);
   if (StoredFileUnreadable.isUnreadableFile(targetCatchUp)) return targetCatchUp;
@@ -230,6 +231,7 @@ function launchFactsOf(
   const fixesAMerge = lineMergeConflict !== null || targetCatchUp?.handover?.kind === 'conflict' || redHandoff?.kind === 'merge-conflict';
   return {
     instructions,
+    constitution,
     confinement: SessionConfinement.launchConfinementOf(request.agentAdapter.capabilities, request.platformPorts.gateConfinement),
     airlock,
     tickets:     board.tickets()
