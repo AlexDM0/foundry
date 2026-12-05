@@ -339,7 +339,7 @@ export type BoardDocumentAuthor = 'person' | 'agent';
 
 export type BoardDocumentApprover = 'person' | 'pipeline';
 
-/** `board`: the forge itself told the agent, such as an effect reading's result or an edit that conflicted. */
+/** `board`: the forge itself told the agent, such as an edit that conflicted. */
 export type BoardDocumentMessageSender = 'person' | 'board';
 
 export type BoardCommentView = 'preview' | 'code';
