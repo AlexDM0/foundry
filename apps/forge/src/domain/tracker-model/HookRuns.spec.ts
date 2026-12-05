@@ -377,6 +377,24 @@ describe('User\'s accept of a hook\'s red', () => {
     expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
   });
 
+  test('a no that returns the work has a red to accept once its count parked the ticket, and the hook then stands passed', () => {
+    const world = builtWorld([agentHookOf('hook-1', { whenItSaysNo: RETURNS_TWICE })]);
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The example is wrong'] });
+    for (let returned = 0; returned < 2; returned += 1) {
+      expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
+      world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(`${returned}`.repeat(40)) }, AT);
+      world.follow();
+      world.endRun({ outcome: 'said-no', findings: ['Still wrong'] });
+    }
+    expect(stepKindsOf(world.follow())).toEqual(['park']);
+    expect(world.board.hookWaitsOf()).toMatchObject([{ hookId: 'hook-1', waitsFor: 'said-no' }]);
+    world.board.acceptHookRed('001', 'hook-1', 'The example finding is accepted', AT);
+    expect(world.records.at(-1)).toMatchObject({ kind: 'hook-red-accepted', fields: { hookId: 'hook-1', reason: 'The example finding is accepted' } });
+    expect(world.board.hookWaitsOf()).toEqual([]);
+    expect(world.board.hookRunStandingsOf('001')).toEqual([{ hookId: 'hook-1', standing: { standing: 'passed' } }]);
+  });
+
   test('the accept holds for the version it accepted: on a new commit the hook runs again, on the same one it stays passed', () => {
     const returnedAt = (commit: string): HookRunWorld => {
       const world = haltedWorld();

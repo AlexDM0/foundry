@@ -68,7 +68,7 @@ export function signOffsOfTheWaitOf(logRecords: readonly LogRecord[], ticketId: 
 }
 
 /** User moved the ticket past the hook done by User in its present wait: a `hook-moved-past` logged since it last entered a hook point. */
-export function signOffHookWasMovedPastIn(logRecords: readonly LogRecord[], ticketId: string, hookId: HookId): boolean {
+function signOffHookWasMovedPastIn(logRecords: readonly LogRecord[], ticketId: string, hookId: HookId): boolean {
   const entered = logRecords.findLastIndex((record) => record.kind === 'hook-point-entered' && record.ticketId === ticketId);
   return logRecords.slice(entered + 1).some((record) => record.kind === 'hook-moved-past' && record.ticketId === ticketId && record.fields.hookId === hookId);
 }
