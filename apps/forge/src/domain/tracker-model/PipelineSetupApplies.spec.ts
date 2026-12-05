@@ -376,6 +376,25 @@ describe('idempotent by setup and revision', () => {
     expect(board.pipelineVersions()).toHaveLength(1);
   });
 
+  test('Hephaestus\'s start leaves alone a record whose stored draft cannot be read, rather than fail its start', () => {
+    const { board: first, setupId } = firstSetupAtApply();
+    first.requestApply(setupId, { draftRevision: DRAFT_REVISION_AT_APPLY, resumesBoard: false, mainConstitution: null }, AT);
+    const setup = structuredClone(openSetupOf(first)) as PipelineSetup;
+    first.finishApply(setupId, {
+      draftRevision: DRAFT_REVISION_AT_APPLY, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION, constitutionCommit: 'd'.repeat(40)
+    }, AT);
+    const { board } = boardFixture({
+      pipelineRecords: {
+        ...storedRecordsOf(first),
+        draftReading: { verdict: 'malformed', location: 'pipeline-draft.json', problem: { code: 'not-an-object', field: 'definition' } },
+      },
+      pipelineSetup: { verdict: 'readable', setup },
+    });
+
+    expect(board.finishHalfAppliedSetup({ mainConstitution: MAIN_CONSTITUTION }, AT)).toBeNull();
+    expect(board.pipelineSetup()?.setupId).toBe(setupId);
+  });
+
   test('Hephaestus\'s start leaves alone a record whose Apply stored nothing yet', () => {
     const { board, setupId } = firstSetupAtApply();
 

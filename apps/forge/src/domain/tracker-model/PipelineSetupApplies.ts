@@ -156,12 +156,13 @@ export class PipelineSetupApplies {
 
   /**
    * An open record whose Apply stored its version and was cut short before its close: the applied version is an Apply's of the setup's draft,
-   * or the draft is gone with the version stored. Hephaestus's start finishes it, resuming the board only as a stored request asked.
+   * or the draft is gone with the version stored. Hephaestus's start finishes it, resuming the board only as a stored request asked; a draft
+   * that cannot be read leaves the record for User, as its Apply cannot be judged.
    */
   finishHalfAppliedSetup(reading: ApplyMainReading, at: string): PipelineApplyChanged | null {
     const setup = this.setupRecord.openSetupRecord();
-    const draft = this.pipelineDraftMoves.setupDraft();
-    if (setup === null || !this.draftIsApplied(draft) || !mainHoldsTheDraftText(draft, reading.mainConstitution)) return null;
+    const draft = this.readableSetupDraft();
+    if (setup === null || draft === 'unreadable' || !this.draftIsApplied(draft) || !mainHoldsTheDraftText(draft, reading.mainConstitution)) return null;
     return this.finishApply(setup.setupId, {
       ...reading, draftRevision: draft?.revision ?? setup.applyRequest?.draftRevision ?? 0, resumesBoard: setup.applyRequest?.resumesBoard ?? false, constitutionCommit: null
     }, at);
@@ -282,6 +283,16 @@ export class PipelineSetupApplies {
     this.refuseMovedConstitution(setup, draft, requesting.mainConstitution);
     this.refuseMovedPipeline(setup, draft);
     return 'proceeds';
+  }
+
+  /** The setup's draft, `null` where none is open, or `unreadable` where the stored draft cannot be read. */
+  private readableSetupDraft(): Readonly<PipelineDraftRecord> | null | 'unreadable' {
+    try {
+      return this.pipelineDraftMoves.setupDraft();
+    } catch (refusal) {
+      if (refusal instanceof BoardRefusal) return 'unreadable';
+      throw refusal;
+    }
   }
 
   private requireSetupDraft(): Readonly<PipelineDraftRecord> {
