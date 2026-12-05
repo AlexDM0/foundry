@@ -1,8 +1,7 @@
 /**
- * Which gate steps a gating job runs and how each line is judged: a review that left the build's tree runs none, a build only the build
- * phase's gates, each prepare step a process of its own, once per worktree and again only after a merge of the main line, a line past the
- * run's own stop could not run, a paused or lost line never judged, and a run's steps and stamp fixed by its manifest. Git answers the tree
- * reads from the recordings of `src/testing/RecordedGit.ts`.
+ * Which gate steps a gating job runs and how each line is judged: a build only the build phase's gates, each prepare step a process of its
+ * own, once per worktree and again after a merge of the main line, a line past the run's own stop could not run, a paused or lost line
+ * never judged, and a run fixed by its manifest. Git answers from the recordings of `src/testing/RecordedGit.ts`.
  */
 import {
   existsSync,

@@ -1,0 +1,128 @@
+/**
+ * The gates' statistics: with no run and no benchmark a gate has none, before any run its benchmark's time stands, and once it ran its
+ * typical time and red count are read from its last 30 judged runs, a run that could not run counting for nothing. A renamed gate is found
+ * by its id, and two gates of one name are kept apart.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import type { GateProfileRun }                          from '../../domain/tracker-model/@types/GateProfile.ts';
+import type { PipelineStepEnding }                      from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Pipeline, PipelineDefinition }            from '../../domain/tracker-model/@types/Pipeline.ts';
+import { appliedPipelineOf }                            from '../../testing/PipelineRecordsOfPipeline.ts';
+import { GATE_STATISTICS_RUNS_COUNTED, GateStatistics } from './GateStatistics.ts';
+
+const AT = '2026-12-05T10:00:00+01:00';
+
+const PIPELINE: Pipeline = {
+  version: 5,
+  prepare: [],
+  gates:   [{ name: 'tests', run: 'bun test' }, { name: 'lint', run: 'bun run lint' }],
+  phases:  { build: ['tests', 'lint'], review: ['tests'], merge: ['tests'] },
+};
+
+const DEFINITION: PipelineDefinition = appliedPipelineOf(PIPELINE).definition;
+
+function gateRan(stepName: string, runMilliseconds: number, ending: PipelineStepEnding = 'passed'): LogRecord {
+  return {
+    kind:   'pipeline-step-ran',
+    at:     AT,
+    fields: {
+      stepKind: 'gate', stepName, phase: 'build', runMilliseconds, ending
+    }
+  };
+}
+
+function profileRun(profileRunId: string, gateId: GateProfileRun['gateId'], state: GateProfileRun['state'], elapsedMilliseconds: number | null): GateProfileRun {
+  return {
+    profileRunId,
+    gateId,
+    fromDraft:     false,
+    phase:         'build',
+    gate:          { name: 'tests', run: 'bun test' },
+    gateHash:      'example-gate-hash',
+    prepare:       [],
+    state,
+    stopRequested: false,
+    elapsedMilliseconds,
+  };
+}
+
+function statisticsOfTests(logRecords: readonly LogRecord[], profileRuns: readonly GateProfileRun[] = []): unknown {
+  return GateStatistics.statisticsOf({ definition: DEFINITION, logRecords, profileRuns }).find((statistics) => statistics.gateId === 'gate-1');
+}
+
+describe('before any run', () => {
+  test('a gate with no benchmark has no statistics, and no applied pipeline lists no gate', () => {
+    expect(statisticsOfTests([])).toEqual({
+      gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+    });
+    expect(GateStatistics.statisticsOf({ definition: null, logRecords: [], profileRuns: [] })).toEqual([]);
+  });
+
+  test('the newest benchmark that ended on a verdict gives the typical time, in any phase', () => {
+    const profileRuns = [profileRun('P1', 'gate-1', 'passed', 4000), profileRun('P3', 'gate-1', 'red', 6000), profileRun('P4', 'gate-1', 'stopped', null)];
+
+    expect(statisticsOfTests([], profileRuns)).toEqual({
+      gateId: 'gate-1', source: 'benchmark', typicalMilliseconds: 6000, redCount: 0, runsCounted: 0
+    });
+  });
+
+  test('a benchmark that could not run gives no time', () => {
+    expect(statisticsOfTests([], [profileRun('P1', 'gate-1', 'cannot-run', 0)])).toMatchObject({ source: 'none' });
+  });
+});
+
+describe('after runs', () => {
+  test('fewer than 30 give the median time and the red count of them all, the benchmark set aside', () => {
+    const runs = [gateRan('tests', 1000), gateRan('tests', 3000, 'failed'), gateRan('tests', 2000), gateRan('tests', 9000)];
+
+    expect(statisticsOfTests(runs, [profileRun('P1', 'gate-1', 'passed', 100)])).toEqual({
+      gateId: 'gate-1', source: 'runs', typicalMilliseconds: 2500, redCount: 1, runsCounted: 4
+    });
+  });
+
+  test('more than 30 count only the last 30', () => {
+    const earlyRed = Array.from({ length: 5 }, () => gateRan('tests', 50_000, 'failed'));
+    const lastRuns = Array.from({ length: GATE_STATISTICS_RUNS_COUNTED }, (_unused, i) => gateRan('tests', 1000 + i, i < 2 ? 'failed' : 'passed'));
+
+    expect(statisticsOfTests([...earlyRed, ...lastRuns])).toEqual({
+      gateId: 'gate-1', source: 'runs', typicalMilliseconds: 1015, redCount: 2, runsCounted: GATE_STATISTICS_RUNS_COUNTED
+    });
+  });
+
+  test('a run stopped at the run\'s own stop counts as no run and no red', () => {
+    expect(statisticsOfTests([gateRan('tests', 3_600_000, 'time-bound'), gateRan('tests', 2000)])).toMatchObject({ redCount: 0, runsCounted: 1 });
+  });
+
+  test('each gate reads only its own runs, and a prepare step\'s run is no gate\'s', () => {
+    const prepareRan: LogRecord = {
+      kind:   'pipeline-step-ran',
+      at:     AT,
+      fields: {
+        stepKind: 'prepare', stepName: 'tests', runMilliseconds: 9999, ending: 'failed'
+      }
+    };
+    const statistics = GateStatistics.statisticsOf({ definition: DEFINITION, logRecords: [gateRan('lint', 700), prepareRan], profileRuns: [] });
+
+    expect(statistics.map((gate) => [gate.gateId, gate.source, gate.typicalMilliseconds])).toEqual([['gate-1', 'none', null], ['gate-2', 'runs', 700]]);
+  });
+});
+
+describe('a gate\'s id', () => {
+  test('finds the benchmark of a renamed gate', () => {
+    const renamed: PipelineDefinition = { ...DEFINITION, gates: DEFINITION.gates.map((gate) => (gate.gateId === 'gate-1' ? { ...gate, name: 'unit-tests' } : gate)) };
+
+    const statistics = GateStatistics.statisticsOf({ definition: renamed, logRecords: [gateRan('unit-tests', 1200)], profileRuns: [] });
+
+    expect(statistics[0]).toMatchObject({ gateId: 'gate-1', source: 'runs', typicalMilliseconds: 1200 });
+  });
+
+  test('keeps two gates of one name apart by the names the run executes them under', () => {
+    const twoNamedAlike: PipelineDefinition = { ...DEFINITION, gates: DEFINITION.gates.map((gate) => ({ ...gate, name: 'tests' })) };
+
+    const statistics = GateStatistics.statisticsOf({ definition: twoNamedAlike, logRecords: [gateRan('tests', 100), gateRan('tests (gate-2)', 900)], profileRuns: [] });
+
+    expect(statistics.map((gate) => gate.typicalMilliseconds)).toEqual([100, 900]);
+  });
+});
