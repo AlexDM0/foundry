@@ -11,10 +11,11 @@ import type { BoardPipelineSetupDocument }                                 from 
 import type { BoardSetupStep }                                             from '../../@types/board/BoardVocabulary.ts';
 import type { SetupProgress }                                              from '../../shared/@types/SetupProgress.ts';
 import type { BoardRoute, BoardTab }                                       from '../../shared/BoardRouter.ts';
+import { SETUP_STEPS }                                                     from '../../shared/constants/SetupSteps.ts';
 import { CountTextUtil }                                                   from '../../shared/utils/CountTextUtil.ts';
 import type { ConnectionState }                                            from '../api/BoardEventStreamClient.ts';
 import { TimeUtil }                                                        from '../utils/TimeUtil.ts';
-import { PIPELINE_SETUP_STEPS, PipelineViewModel, SETUP_STEP_NAMES }       from '../views/pipeline/PipelineViewModel.ts';
+import { PipelineViewModel, SETUP_STEP_NAMES }                             from '../views/pipeline/PipelineViewModel.ts';
 import { ActivityStripModel, NO_ACTIVITY, type ActivityStripFacts }        from './ActivityStripModel.ts';
 
 /** The state pill's state: `live` only while serving, unpaused, with the event stream up; the pill is orange and its dot pulses only then. */
@@ -138,10 +139,10 @@ function setupStepReachOf(setup: BoardPipelineSetupDocument, step: BoardSetupSte
  * with no record Billing is shown, reached, and nothing opens.
  */
 function setupStepsOf(setup: BoardPipelineSetupDocument | null): SetupStepView[] {
-  return PIPELINE_SETUP_STEPS.map((step) => {
+  return SETUP_STEPS.map((step) => {
     const label = SETUP_STEP_NAMES[step];
     if (setup === null) {
-      const isShown = step === PIPELINE_SETUP_STEPS[0];
+      const isShown = step === SETUP_STEPS[0];
       return {
         key: step, label, isShown, reach: isShown ? 'reached' : 'later', opening: null,
       };
@@ -168,7 +169,7 @@ function setupStepsOfBoard(board: BoardDocument | null): SetupStepView[] | null 
 function setupProgressOf(board: BoardDocument): SetupProgress {
   const record = board.pipeline.setup?.record ?? null;
   if (record?.mode !== 'setup') return { stage: 'not-started' };
-  return { stage: 'setting-up', stepNumber: PIPELINE_SETUP_STEPS.indexOf(record.currentStep) + 1, stepCount: PIPELINE_SETUP_STEPS.length };
+  return { stage: 'setting-up', stepNumber: SETUP_STEPS.indexOf(record.currentStep) + 1, stepCount: SETUP_STEPS.length };
 }
 
 /** A job not launched because the board has no agent yet says only what the setup is there to choose. */

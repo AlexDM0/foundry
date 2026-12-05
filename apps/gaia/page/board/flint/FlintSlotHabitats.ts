@@ -59,12 +59,6 @@ function slotHabitatOf({
 }
 
 export const FLINT_SLOT_HABITATS = Object.freeze({
-  setup: slotHabitatOf({
-    kind:        'setup-slot',
-    description: 'The pipeline agent on the Setup step, before it starts: Flint meets User.',
-    cues:        [],
-    onArrival:   'greet',
-  }),
   research: slotHabitatOf({
     kind:        'research-slot',
     description: 'The pipeline agent on the Research step: it reads the repository, waits on User\'s answer, is done, or is stopped.',

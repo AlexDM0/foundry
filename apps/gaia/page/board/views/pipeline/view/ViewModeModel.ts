@@ -149,8 +149,6 @@ interface PlacedRow extends Omit<ViewRow, 'detailName'> {
   readonly phase: PipelinePhase;
 }
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
-
 const PHASE_NAMES: Readonly<Record<PipelinePhase, string>> = {
   ticket: 'Ticket',
   build:  'Build',
@@ -533,10 +531,10 @@ function phasesOf(definition: BoardPipelineRecordDefinitionDocument, readings: V
 
 /** "21 November" from a stamp, sliced as written, never parsed; the year is added for another year than the viewer's. */
 function dayTextOf(stamp: string, surroundings: StampSurroundings): string {
-  const [year = '', month = '', day = ''] = stamp.slice(0, surroundings.slices.calendarDateLength).split('-');
-  const monthName = MONTH_NAMES[Number(month) - 1] ?? month;
+  const calendarDate = stamp.slice(0, surroundings.slices.calendarDateLength);
+  const [year = ''] = calendarDate.split('-', 1);
   const [viewerYear] = TimeUtil.calendarDateOf(surroundings.now.getTime()).split('-', 1);
-  const dayAndMonth = `${String(Number(day))} ${monthName}`;
+  const dayAndMonth = TimeUtil.dayAndMonthTextOf(calendarDate) ?? calendarDate;
   return year === viewerYear ? dayAndMonth : `${dayAndMonth} ${year}`;
 }
 

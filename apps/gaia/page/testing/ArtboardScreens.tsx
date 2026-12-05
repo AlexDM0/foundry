@@ -812,8 +812,8 @@ export function splashScreenAddressOf(screen: SplashScreen, theme: ScreenTheme):
 }
 
 /**
- * The ticket document artboards: 1 to 6 and 11 of the spec and plan design, and ED3 and ED7 of the pipeline's, a ticket's artifact with
- * its changes since the version signed off shown and hidden, each by its file among the owner's drawings.
+ * The ticket document artboards: the numbered ones of the spec and plan design, and the two of the pipeline's design that show a ticket's
+ * artifact with its changes since the version signed off shown and hidden, each by its file among the owner's drawings.
  */
 export type TicketDocumentArtboard = 1 | 2 | 3 | 4 | 5 | 6 | 11 | 'ED3' | 'ED7';
 

@@ -9,8 +9,9 @@ import type { BoardJobDocument }                                           from 
 import type { BoardPipelineSetupDocument, BoardSetupContinueHoldDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardSetupStep }                                             from '../../../../@types/board/BoardVocabulary.ts';
 import type { BoardRoute }                                                 from '../../../../shared/BoardRouter.ts';
-import type { TimestampSlices }                                            from '../../../utils/TimeUtil.ts';
-import { PIPELINE_SETUP_STEPS, PipelineViewModel, SETUP_STEP_NAMES }       from '../PipelineViewModel.ts';
+import { SETUP_STEPS }                                                     from '../../../../shared/constants/SetupSteps.ts';
+import { TimeUtil, type TimestampSlices }                                  from '../../../utils/TimeUtil.ts';
+import { PipelineViewModel, SETUP_STEP_NAMES }                             from '../PipelineViewModel.ts';
 
 /** The page title of each step: the one question the step answers. */
 const STEP_QUESTIONS: Readonly<Record<BoardSetupStep, string>> = {
@@ -51,8 +52,6 @@ const STEP_HELPS: Readonly<Record<BoardSetupStep, SetupStepHelp>> = {
   },
 };
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
 /** A move of the footer: the route it shows and the command that records it with forge. */
 export interface SetupFooterMove {
   readonly route:    BoardRoute;
@@ -86,14 +85,6 @@ function helpOf(step: BoardSetupStep): SetupStepHelp {
   return STEP_HELPS[step];
 }
 
-/** "28 November" of a calendar date `2026-11-28`. */
-function dayAndMonthOf(calendarDate: string): string | null {
-  const [, month, day] = calendarDate.split('-').map(Number);
-  const monthName = month === undefined ? undefined : MONTH_NAMES[month - 1];
-  if (monthName === undefined || day === undefined || Number.isNaN(day)) return null;
-  return `${day} ${monthName}`;
-}
-
 /**
  * "You left off here on 28 November." while the step shown was opened on an earlier day than today: User comes back to it. A step opened
  * today was opened in this sitting, and says nothing. The stamp's date is sliced as written, since it keeps the recording machine's clock.
@@ -101,16 +92,16 @@ function dayAndMonthOf(calendarDate: string): string | null {
 function resumeLineOf(leftAt: string, todayCalendarDate: string, slices: TimestampSlices): string | null {
   const leftOnDate = leftAt.slice(0, slices.calendarDateLength);
   if (leftOnDate >= todayCalendarDate) return null;
-  const dayAndMonth = dayAndMonthOf(leftOnDate);
+  const dayAndMonth = TimeUtil.dayAndMonthTextOf(leftOnDate);
   return dayAndMonth === null ? null : `You left off here on ${dayAndMonth}.`;
 }
 
 function stepBeforeOf(step: BoardSetupStep): BoardSetupStep | null {
-  return PIPELINE_SETUP_STEPS[PIPELINE_SETUP_STEPS.indexOf(step) - 1] ?? null;
+  return SETUP_STEPS[SETUP_STEPS.indexOf(step) - 1] ?? null;
 }
 
 function stepAfterOf(step: BoardSetupStep): BoardSetupStep | null {
-  return PIPELINE_SETUP_STEPS[PIPELINE_SETUP_STEPS.indexOf(step) + 1] ?? null;
+  return SETUP_STEPS[SETUP_STEPS.indexOf(step) + 1] ?? null;
 }
 
 /** "Back" opens the step before the one shown; Billing has none, and none moves while an Apply is under way. */

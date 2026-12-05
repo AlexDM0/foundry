@@ -1,5 +1,5 @@
 /**
- * The Pipeline view's model, pure: which screen the facts and the route pick, the setup steps in order with their words, and each step's
+ * The Pipeline view's model, pure: which screen the facts and the route pick, the setup steps' words, and each step's
  * route (`pipeline/setup/<step>`). The facts decide first: an open setup shows the step its record shows, whatever the route names.
  */
 import { PAGE_CONTRACT_VERSIONS }                             from '../../../../src/shared/constants/PageContractVersions.ts';
@@ -8,12 +8,8 @@ import type { BoardDocument }                                 from '../../../@ty
 import type { BoardPipelineSetupDocument }                    from '../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardAgentProgramRefusalCause, BoardSetupStep } from '../../../@types/board/BoardVocabulary.ts';
 import type { BoardRoute }                                    from '../../../shared/BoardRouter.ts';
-import { SETUP_STEPS }                                        from '../../../shared/constants/SetupSteps.ts';
 import { AgentChoiceModel }                                   from './agent/AgentChoiceModel.ts';
 import { ViewModeModel }                                      from './view/ViewModeModel.ts';
-
-/** The setup steps in their order. */
-export const PIPELINE_SETUP_STEPS = SETUP_STEPS;
 
 /** The steps' names as the setup's frame shows them: the step indicator, the welcome and the footer's primary. */
 export const SETUP_STEP_NAMES: Readonly<Record<BoardSetupStep, string>> = {

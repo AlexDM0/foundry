@@ -10,7 +10,7 @@ import type { BoardCommandDocument }                       from '../../../@types
 import type { BoardDocument }                              from '../../../@types/board/BoardDocument.ts';
 import type { BoardRoute }                                 from '../../../shared/BoardRouter.ts';
 import { PIPELINE_FIXTURE_SETUP_ID, pipelineBoardStateOf } from '../../testing/PipelineFixture.ts';
-import { PIPELINE_SETUP_STEPS, PipelineViewModel }         from './PipelineViewModel.ts';
+import { PipelineViewModel }                               from './PipelineViewModel.ts';
 
 const { screenOf } = PipelineViewModel;
 
@@ -134,12 +134,6 @@ describe('the words and routes', () => {
       .toBe('The pipeline cannot be read: it is in an older format. A new setup replaces it when it is applied.');
     expect(PipelineViewModel.unreadableTextOf({ readingVerdict: 'malformed', reason: 'gates[1] has no run line' }))
       .toBe('The pipeline cannot be read: gates[1] has no run line. A new setup replaces it when it is applied.');
-  });
-});
-
-describe('the five steps', () => {
-  test('Billing leads the steps, the agent chosen behind it', () => {
-    expect(PIPELINE_SETUP_STEPS).toEqual(['billing', 'research', 'constitution', 'pipeline', 'apply']);
   });
 });
 
