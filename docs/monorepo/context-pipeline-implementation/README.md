@@ -365,8 +365,15 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
 - 5.D The edit session, pins and findings: open; starts at the cut.
 - 5.G The bring-up, and `merging-main` gone: open; starts at the cut, on
   [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md).
-- 5.H The commits of a ticket: the record, the refs, `meta.json` served: open; starts at the cut, on
-  [`5H-commits-of-a-ticket.md`](5H-commits-of-a-ticket.md).
+- 5.H The commits of a ticket: the record, the refs, `meta.json` served: built on
+  [`5H-commits-of-a-ticket.md`](5H-commits-of-a-ticket.md): the entry `commit-recorded`, `TicketCommits.recordCommit`,
+  the kept refs (`KeptCommitRefs.ts`, `TicketCommitRefs.ts`) made, dropped and swept, the Customs exemption, and
+  `meta.json` served through `keptByForge`. Retaken with their reason: `FrozenTicketRecordProblems.json`, where
+  `commit-recorded` is now a known entry, so the unknown kind's case names `note-added`, and nine cases of the new
+  entry's refusals join 2.B's, `not-a-commit` among them; the git recording, for the call shapes `KEPT_REFS_*` of the
+  keep, the listing and the drop that `KeptCommitRefs.integration.spec.ts` records (taken whole, so the scenarios'
+  commit names change with the time they were made). Its sites are 5.I's
+  ([`lines/5-H-to-5-I.md`](lines/5-H-to-5-I.md)); lines to 5.L and [`lines/5-H-unowned.md`](lines/5-H-unowned.md).
 - 5.E Contract and Gaia's server, approvals in the record: open; after 5.A.
 - 5.B Sign-offs in the flow, and the approval of the code's commands: open; after 5.A, 5.D and 5.G.
 - 5.F Gaia, approvals in edit mode: open; after 5.E.
