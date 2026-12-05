@@ -24,8 +24,9 @@ import type {
   TicketRecordEntry,
   WaiverEntry
 } from './@types/TicketRecord.ts';
-import type { BoardRecords } from './BoardRecords.ts';
-import { BoardRefusal }      from './BoardRefusal.ts';
+import type { BoardRecords }                        from './BoardRecords.ts';
+import { BoardRefusal }                             from './BoardRefusal.ts';
+import { APPROVE_THE_CODE_STEP_KEY, CodeApprovals } from './CodeApprovals.ts';
 import {
   ArtifactStepUtil,
   type ArtifactStepStanding,
@@ -107,8 +108,8 @@ export class TicketArtifactMoves {
 
   /**
    * Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. A file a hook made is at
-   * its step while the ticket waits at that hook's hook point, and until a Ticket phase approval that must sign it off signed its current
-   * version, as a step's file is; past it after.
+   * its step while the ticket waits at that hook's hook point, and until an approval that must sign it off signed its current version, as a
+   * step's file is; past it after.
    */
   standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
     const phases = this.pipelinePhasesOf(ticketId);
@@ -116,7 +117,8 @@ export class TicketArtifactMoves {
     const record = this.records.ticketRecordOf(ticketId);
     const hookId = this.makingHookOf(record, fileName);
     if (hookId === null) return ArtifactStepUtil.standingOf(phases, position, record, fileName);
-    const signingApprovalRowId = this.approvalStillToSignOf(phases, position, record, fileName);
+    const codeApprovalApplies = CodeApprovals.approvalAppliesToLine(this.records.mergeApprovalIsOn(), this.records.lineOfTicket(this.records.requireTicket(ticketId)));
+    const signingApprovalRowId = this.approvalStillToSignOf(phases, position, record, fileName, codeApprovalApplies);
     return {
       fileName,
       standing:      this.hookIsOfTheWait(ticketId, hookId) || signingApprovalRowId !== null ? 'at-its-step' : 'past-its-step',
@@ -125,15 +127,19 @@ export class TicketArtifactMoves {
     };
   }
 
-  /** The switched-on Ticket phase approval the ticket has not passed whose "You must sign off" names the file and has not signed its current version. */
+  /**
+   * The switched-on approval the ticket has not passed whose "You must sign off" names the file and has not signed its current version: one of
+   * the Ticket phase, or Approve the code where it holds the ticket's landing.
+   */
   private approvalStillToSignOf(
-    phases: Readonly<TicketPipelinePhases>, position: FlowPosition, record: Readonly<TicketRecord> | null, fileName: string,
+    phases: Readonly<TicketPipelinePhases>, position: FlowPosition, record: Readonly<TicketRecord> | null, fileName: string, codeApprovalApplies: boolean,
   ): StepKey | null {
-    const { ticketPhase } = phases;
+    const { ticketPhase, mergePhase } = phases;
     const approvals = [
       { rowKey: 'approve-the-spec', approval: ticketPhase.specApproval },
       { rowKey: 'approve-the-plan-and-test-criteria', approval: ticketPhase.planApproval },
       { rowKey: 'approve-the-ticket', approval: ticketPhase.ticketApproval },
+      { rowKey: APPROVE_THE_CODE_STEP_KEY, approval: { enabled: codeApprovalApplies, mustSignOff: mergePhase.codeApproval.mustSignOff } },
     ] as const;
     const positions = ArtifactStepUtil.positionsOf(phases);
     const positionIndex = positions.indexOf(position);

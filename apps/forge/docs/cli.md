@@ -821,7 +821,8 @@ version; a file a hook, a script, forge or a worker of the code makes is refused
   A name another step of the ticket delivered is refused (`artifact-delivered-by-another-row`), and so is a file not at
   its step (`artifact-not-at-its-step`): nothing of the hand-over is then stored.
 - A hook's file is at its step while the ticket waits at that hook's hook point, and until a switched-on Ticket phase
-  approval the ticket has not passed, whose "You must sign off" names the file, signed its current version. User's
+  approval the ticket has not passed, or Approve the code where it holds the ticket's landing, whose "You must sign off"
+  names the file, signed its current version. User's
   version of it pins it: the
   hook's later hand-over neither stores nor withdraws it. A hand-over from a run that read other versions than the run
   whose file User edited stores its bytes, offers them in the file's session as a proposal, and asks User again with a
