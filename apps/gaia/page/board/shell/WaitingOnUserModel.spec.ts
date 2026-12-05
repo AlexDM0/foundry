@@ -76,7 +76,7 @@ describe('the served entries', () => {
 });
 
 describe('the tab counts and the accessible names', () => {
-  test('Questions is escalated while any decision is, Tickets sums drafts and reviews, Progress merge accepts, the Assistant its incidents in grey', () => {
+  test('Questions is escalated while any decision is, Tickets sums drafts and reviews, Progress the code to approve, the Assistant its incidents in grey', () => {
     const board = waitingOnUserBoard();
     expect(tabCountsOf(board, waitingOnUserOf(board))).toEqual({
       tickets:   { count: 4, tone: 'waiting', ariaLabel: 'Tickets, 4 wait on User' },
@@ -124,14 +124,20 @@ describe('a held ticket', () => {
 describe('a ticket at an approval', () => {
   const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, SIGN_OFF_ATTENTION] });
 
-  test('opens on the ticket, where User signs off its files, with the served label', () => {
+  test('opens on the ticket\'s artifacts, the approval where User signs off its files, with the served label', () => {
     const waiting = waitingOnUserOf(board).byAge.find((item) => item.kind === 'sign-off');
-    expect([waiting?.action.label, waiting?.action.route, waiting?.action.primary]).toEqual(['Open', BoardRouter.routeOfTarget({ subject: 'ticket', id: '144' }), false]);
+    expect([waiting?.action.label, waiting?.action.route, waiting?.action.primary]).toEqual(['Open', { tab: 'artifacts', item: 'ticket/144' }, false]);
   });
 
   test('is counted on Tickets and named Sign off, not in the failure colours', () => {
     expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
     expect(ATTENTION_KIND_WORDING['sign-off']).toEqual({ text: 'Sign off', state: 'ready-for-review', isFailure: false });
+  });
+});
+
+describe('a ticket at Approve the code', () => {
+  test('is named Approve, the word of the approval of the code', () => {
+    expect(ATTENTION_KIND_WORDING['merge-accept']).toEqual({ text: 'Approve', state: 'ready-for-review', isFailure: false });
   });
 });
 
