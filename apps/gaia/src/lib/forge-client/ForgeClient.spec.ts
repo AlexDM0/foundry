@@ -761,6 +761,18 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
       body:    expect.objectContaining({ refusal: 'no-approval-waits', fields: expect.objectContaining({ ticketId: expect.any(String) }) }),
     },
   },
+  ...([
+    ['board-red-accept-refused', 'hook-not-waiting'],
+    ['board-approval-move-past-refused', 'no-approval-waits'],
+    ['board-code-approve-refused', 'code-branch-unreadable'],
+    ['board-code-bring-up-refused', 'code-approval-off'],
+  ] as const).map(([situation, refusal]): BoardOutcomeCase => ({
+    call:      'sendBoardCommand',
+    situation,
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch: RecordedHephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, EXAMPLE_COMMAND),
+    expected:  { verdict: 'answered', status: 409, body: expect.objectContaining({ refusal }) },
+  })),
   {
     call:      'sendBoardCommand',
     situation: 'board-install-held',

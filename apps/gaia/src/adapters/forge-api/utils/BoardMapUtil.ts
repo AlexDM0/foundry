@@ -73,6 +73,7 @@ import type { ForgeBoard }        from '../../../shared/@types/board/ForgeBoard.
 import type { ResumeWaitsOfJobs } from '../@types/ResumeWaitsOfJobs.ts';
 import { ArtifactSessionMapUtil } from './ArtifactSessionMapUtil.ts';
 import { BoardAgentMapUtil }      from './BoardAgentMapUtil.ts';
+import { CodeApprovalMapUtil }    from './CodeApprovalMapUtil.ts';
 import { PipelineRecordMapUtil }  from './PipelineRecordMapUtil.ts';
 import { VocabularyMapUtil }      from './VocabularyMapUtil.ts';
 
@@ -162,16 +163,20 @@ function ticketHookPointOf(hookPoint: BoardTicketHookPointDocument): BoardTicket
       movesByHand: ticketHook.movesByHand.map((move) => ({
         kind: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.hookMoveKind, move.kind), by: move.by, reason: move.reason, at: move.at
       })),
-      offers: VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.hookMoveKind, ticketHook.offers),
+      offers:       VocabularyMapUtil.gaiaValuesOf(VOCABULARIES.hookMoveKind, ticketHook.offers),
+      redsAccepted: ticketHook.redsAccepted.map((accept) => ({
+        jobId: accept.jobId, by: accept.by, reason: accept.reason, at: accept.at
+      })),
     })),
   };
 }
 
 function ticketApprovalOf(approval: BoardTicketApprovalDocument): BoardTicketApproval {
   return {
-    approvalRowId: approval.approvalRowId,
-    waitingSince:  approval.waitingSince,
-    files:         approval.files.map((file) => ({
+    approvalRowId:   approval.approvalRowId,
+    waitingSince:    approval.waitingSince,
+    movePastOffered: approval.movePastOffered,
+    files:           approval.files.map((file) => ({
       subject:        file.subject.kind === 'code' ? { kind: 'code' } : { kind: 'artifact', fileName: file.subject.fileName },
       currentVersion: file.currentVersion,
       signedVersion:  file.signedVersion,
@@ -231,6 +236,8 @@ function ticketOf(ticket: BoardTicketDocument): BoardTicket {
     answeredQuestions: ticket.answeredQuestions.map((answered) => ({
       askedIn: answered.askedIn, question: answered.question, answer: answered.answer, askedByJobKind: answered.askedByJobKind, answeredAt: answered.answeredAt
     })),
+    ...ticket.codeApproval === undefined ? {} : { codeApproval: CodeApprovalMapUtil.codeApprovalOf(ticket.codeApproval) },
+    movesByHand: ticket.movesByHand.map(CodeApprovalMapUtil.moveByHandOf),
   };
 }
 

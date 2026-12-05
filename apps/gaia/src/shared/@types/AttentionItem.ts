@@ -20,6 +20,8 @@ export type AttentionKind =
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled'
   | ForgeAlertKind
   | FleetAlertKind;
 

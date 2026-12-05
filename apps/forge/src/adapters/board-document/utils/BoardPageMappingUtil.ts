@@ -18,9 +18,11 @@ import type {
   BoardRowFactsDocument,
   BoardTaskDocument,
   BoardTicketApprovalDocument,
+  BoardTicketCodeApprovalDocument,
   BoardTicketDocument,
   BoardTicketDocumentsSummaryDocument,
   BoardTicketDraftDocument,
+  BoardTicketMoveByHandDocument,
   BoardTicketWaiverDocument,
   BoardTrackDocument,
   BoardTrackOfferDocument
@@ -62,7 +64,8 @@ import { BoardReadingMappingUtil }     from './BoardReadingMappingUtil.ts';
 
 /**
  * What forge reads of one ticket beyond its file: its facts, the commands it accepts now, where its documents stand, if it has any, where
- * it stands while it is written, waits at a hook point or at an approval, the waivers its record keeps and the questions answered on it.
+ * it stands while it is written, waits at a hook point, at an approval or at Approve the code, the waivers its record keeps, the questions
+ * answered on it and the moves User made by hand on it.
  */
 export interface TicketReadings {
   readonly facts:             BoardTicketFactsDocument;
@@ -73,13 +76,16 @@ export interface TicketReadings {
   readonly approval:          BoardTicketApprovalDocument | null;
   readonly waivers:           readonly BoardTicketWaiverDocument[];
   readonly answeredQuestions: readonly BoardAnsweredQuestionDocument[];
+  readonly codeApproval:      BoardTicketCodeApprovalDocument | null;
+  readonly movesByHand:       readonly BoardTicketMoveByHandDocument[];
 }
 
 /** The approval a ticket waits at with each file it asks for; how long it waited is only ever shown. */
-function ticketApprovalOf(wait: Readonly<ApprovalWait>, waitingSince: string): BoardTicketApprovalDocument {
+function ticketApprovalOf(wait: Readonly<ApprovalWait>, waitingSince: string, movePastOffered: boolean): BoardTicketApprovalDocument {
   return {
     approvalRowId: wait.approvalRowId,
     waitingSince,
+    movePastOffered,
     files:         wait.files.map((file) => ({
       subject:        file.subject.kind === 'code' ? { kind: 'code' } : { kind: 'artifact', fileName: file.subject.fileName },
       currentVersion: file.currentVersion,
@@ -172,6 +178,8 @@ function ticketOf(ticket: PageTicket, readings: TicketReadings, trackEpicKeys: R
     ...(readings.approval === null ? {} : { approval: readings.approval }),
     waivers:           [...readings.waivers],
     answeredQuestions: [...readings.answeredQuestions],
+    ...(readings.codeApproval === null ? {} : { codeApproval: readings.codeApproval }),
+    movesByHand:       [...readings.movesByHand],
   };
 }
 

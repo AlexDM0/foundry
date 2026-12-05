@@ -149,6 +149,34 @@ export const SIGN_OFF_ATTENTION: BoardAttentionEntryDocument = attentionEntryOf(
   target:      { subject: 'ticket', id: '144' },
 });
 
+/** A ticket whose code is put before User again after an agent changed it at the merge, as the forge serves it. */
+export const CODE_ASKED_AGAIN_ATTENTION: BoardAttentionEntryDocument = attentionEntryOf({
+  key:         'code-asked-again:145',
+  kind:        'code-asked-again',
+  idText:      '#145',
+  ticketIds:   [],
+  subject:     'Retry failed webhook deliveries',
+  metaText:    'the Reviewer changed the code at the merge, so it waits for User\'s approval again',
+  stampWord:   'waiting since',
+  actionLabel: 'Open',
+  stamp:       '2026-11-09T13:40:00',
+  target:      { subject: 'ticket', id: '145' },
+});
+
+/** A ticket whose bring-up's agent could not run, as the forge serves it. */
+export const BRING_UP_STALLED_ATTENTION: BoardAttentionEntryDocument = attentionEntryOf({
+  key:         'bring-up-stalled:146',
+  kind:        'bring-up-stalled',
+  idText:      '#146',
+  ticketIds:   [],
+  subject:     'Example checkout page',
+  metaText:    'its bring-up could not run, so it waits until User runs it again or reviews the branch as it was before',
+  stampWord:   'held since',
+  actionLabel: 'Open',
+  stamp:       '2026-11-09T13:50:00',
+  target:      { subject: 'ticket', id: '146' },
+});
+
 /** What waits on User on this board as the forge serves it: the escalated question first, then the rest oldest first across kinds. */
 export const WAITING_ATTENTION: readonly BoardAttentionEntryDocument[] = [
   attentionEntryOf({

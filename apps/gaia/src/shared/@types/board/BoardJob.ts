@@ -191,17 +191,27 @@ export interface BoardHookMoveByHand {
   readonly at:     string;
 }
 
+/** The user's accept of a hook's red: the run whose no was let through, by whom and why; `at` is only ever shown. */
+export interface BoardHookRedAccept {
+  readonly jobId:  string;
+  readonly by:     string;
+  readonly reason: string;
+  readonly at:     string;
+}
+
 /** A hook of a ticket's wait as its version holds it, where it stands, its runs and User's moves at this wait, and the moves forge takes now. */
 export interface BoardTicketHook {
-  readonly hook:        BoardHook;
-  readonly standing:    BoardHookStanding;
+  readonly hook:         BoardHook;
+  readonly standing:     BoardHookStanding;
   /** Set with `could-not-run`. */
-  readonly cause:       string | null;
+  readonly cause:        string | null;
   /** Set with `said-no`. */
-  readonly findings:    readonly string[];
-  readonly runs:        readonly BoardHookRun[];
-  readonly movesByHand: readonly BoardHookMoveByHand[];
-  readonly offers:      readonly BoardHookMoveKind[];
+  readonly findings:     readonly string[];
+  readonly runs:         readonly BoardHookRun[];
+  readonly movesByHand:  readonly BoardHookMoveByHand[];
+  readonly offers:       readonly BoardHookMoveKind[];
+  /** The reds the user accepted at this wait, oldest first. */
+  readonly redsAccepted: readonly BoardHookRedAccept[];
 }
 
 /** A ticket waiting at a hook point, with the hooks of the list it entered with in run order. */

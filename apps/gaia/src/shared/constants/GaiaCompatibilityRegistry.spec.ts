@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.14 reads a ticket at an approval and relays its sign-off, only adding to the page documents; the minimum supported is 4.0', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 14 }, minimumSupported: { major: 4, minor: 0 } });
+  test('Gaia 4.15 reads a ticket at Approve the code and relays its commands, only adding to the page documents; the minimum supported is 4.0', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 15 }, minimumSupported: { major: 4, minor: 0 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {

@@ -156,7 +156,10 @@ function ticketHookPointOf(view: Readonly<TicketHookPointView>): BoardTicketHook
       movesByHand: hookView.movesByHand.map((move) => ({
         kind: COMMAND_KIND_OF_MOVE[move.move], by: move.by, reason: move.reason, at: move.at
       })),
-      offers: hookView.offers.map((move) => COMMAND_KIND_OF_MOVE[move]),
+      offers:       [...hookView.offers.map((move) => COMMAND_KIND_OF_MOVE[move]), ...(hookView.acceptOffered ? ['ticket-hook-red-accept' as const] : [])],
+      redsAccepted: hookView.redsAccepted.map((accept) => ({
+        jobId: accept.jobId, by: accept.by, reason: accept.reason, at: accept.at
+      })),
     })),
   };
 }
