@@ -27,7 +27,27 @@ export function boardDocumentsInTheDraftSectionOf(facts: Readonly<Pick<JobLaunch
   return `\n\n${section.trim()}\n`;
 }
 
+const WRITES_SENTENCES = {
+  'ask-first':  'Each write waits for User, who applies it or discards it.',
+  'auto-apply': 'Each write goes into the draft immediately.',
+} as const;
+
+/** The one board document User started the pipeline agent beside, with its text; nothing for any other session. */
+export function documentBesideTheAgentSectionOf(facts: Readonly<Pick<JobLaunchFacts, 'pipelineAgent'>>): string {
+  const beside = facts.pipelineAgent?.besideDocument;
+  if (beside === undefined) return '';
+  const template = readFileSync(resourceFilePathOf('prompts', 'DocumentBesideTheAgentSection.md'), 'utf8');
+  const section = filledTemplateOf(template, {
+    program:      PRODUCT_NAMES.PROGRAM,
+    path:         beside.path,
+    documentName: beside.documentName,
+    writes:       WRITES_SENTENCES[beside.writes],
+    text:         beside.markdown === null ? 'The document has no text yet.' : `### ${beside.path}\n\n${beside.markdown.trim()}`,
+  });
+  return `\n\n${section.trim()}\n`;
+}
+
 /** Everything the session reads as labelled data beside its task, as one text a resume compares with what the session was given. */
 export function labelledDataSectionOf(facts: Readonly<Pick<JobLaunchFacts, 'constitution' | 'pipelineAgent'>>): string {
-  return constitutionSectionOf(facts) + boardDocumentsInTheDraftSectionOf(facts);
+  return constitutionSectionOf(facts) + boardDocumentsInTheDraftSectionOf(facts) + documentBesideTheAgentSectionOf(facts);
 }

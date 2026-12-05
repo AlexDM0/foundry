@@ -49,9 +49,9 @@ const HATCH_READABLE_STATES: ReadonlySet<JobState> = new Set([
 ]);
 
 /**
- * The Bouncer admits no User setup command from a session, so a relayed command never words a setup message, reads main's constitution or
- * judges a billing; one that did is a Bouncer defect, which fails the hold rather than send a message nobody worded. A relayed command is applied inside
- * the live Hephaestus's own hold, so no other Hephaestus owns its board.
+ * A relayed command never words a setup message, reads main's constitution or judges a billing, and one that did fails the hold. The
+ * pipeline agent's write of a board document reads that document on the main line as its change's base. It applies in the live
+ * Hephaestus's own hold.
  */
 const RELAYED_COMMAND_CONTEXT: ControlContext = Object.freeze({
   setupMessageWordingOf: (message: SetupMessage): string => {
@@ -60,6 +60,7 @@ const RELAYED_COMMAND_CONTEXT: ControlContext = Object.freeze({
   mainConstitutionOf: (): never => {
     throw new OperationRefusal('unrepaired', { kind: 'relayed-command-read-main-constitution' });
   },
+  mainBoardDocumentOf:   PipelineAgentSessions.mainBoardDocumentOf,
   liveHephaestusOf:      () => null,
   offeredBillingModesOf: (vendor: string): never => {
     throw new OperationRefusal('unrepaired', { kind: 'relayed-command-judged-billing', vendor });

@@ -64,6 +64,8 @@ const EXAMPLE_LEFT_DIALOG: LeftDialog = {
   unsavedEdit: { kind: 'save-agent-step', stepKey: 'builder', name: 'Example builder' },
 };
 
+const README_ROW = { kind: 'board-document', document: { kind: 'readme' } };
+
 const WAITING_UPDATE = {
   through: 'api', state: 'waiting', reason: null, blockingFiles: [], gitFailure: null
 };
@@ -110,6 +112,15 @@ describe('a readable draft', () => {
     expect(readingOfText(storedText({}))).toEqual({ verdict: 'readable', draft: expect.not.objectContaining({ updateRequest: expect.anything() }) });
   });
 
+  test('a change\'s row naming a board document and the agent beside one read back as stored, and no agent is no key', () => {
+    const documentChange = { ...EXAMPLE_CHANGE, editKinds: ['write-board-document'], rows: [{ kind: 'board-document', document: { kind: 'constitution' } }] };
+    const documentAgent = {
+      jobId: 'J4', document: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first', proposedEdit: { markdown: '# Builder\n', at: '2026-12-05T10:00:00+01:00' }
+    };
+    expect(readingOfText(storedText({ changes: [documentChange], documentAgent }))).toMatchObject({ verdict: 'readable', draft: { changes: [documentChange], documentAgent } });
+    expect(readingOfText(storedText({}))).toEqual({ verdict: 'readable', draft: expect.not.objectContaining({ documentAgent: expect.anything() }) });
+  });
+
   test('a draft of a board with no version reads with no base', () => {
     expect(readingOfText(storedText({ baseVersionNumber: null }))).toMatchObject({ verdict: 'readable', draft: { baseVersionNumber: null } });
   });
@@ -128,6 +139,7 @@ describe('an older draft', () => {
     ['a definition of the format before the approvals\' lists', { definitionFormatVersion: 8 }],
     ['a definition of the format before the steps\' Context, bounds and gate steps\' switches', { definitionFormatVersion: 9 }],
     ['a draft of the format before its board documents and left dialogs', { formatVersion: 1 }],
+    ['a draft of the format before a board document\'s change named its kind and row', { formatVersion: 2 }],
     ['a definition of a later format', { definitionFormatVersion: 11 }],
     ['no definition format', { definitionFormatVersion: undefined }],
   ])('%s is older', (_case, overrides) => {
@@ -156,7 +168,7 @@ const GATE_ROW_BY_NAME_PROBLEM = { code: 'not-an-identifier', field: 'changes[0]
 
 describe('a malformed draft', () => {
   test.each<[string, Record<string, unknown>, unknown]>([
-    ['a higher draft format', { formatVersion: 3 }, { code: 'newer-format', field: 'formatVersion', storedVersion: 3 }],
+    ['a higher draft format', { formatVersion: 4 }, { code: 'newer-format', field: 'formatVersion', storedVersion: 4 }],
     ['a definition format that is no number', { definitionFormatVersion: 'six' }, { code: 'not-a-whole-number', field: 'definitionFormatVersion' }],
     ['an unknown key', { undoneChanges: [] }, { code: 'unknown-pipeline-key', key: 'undoneChanges' }],
     ['no board document changes', { boardDocumentChanges: undefined }, { code: 'missing', field: 'boardDocumentChanges' }],
@@ -169,6 +181,12 @@ describe('a malformed draft', () => {
     ['a held update with no reason', { updateRequest: { ...WAITING_UPDATE, state: 'held' } }, { code: 'not-one-of', field: 'updateRequest.reason' }],
     ['an update with a key of its own', { updateRequest: { ...WAITING_UPDATE, commitJobId: 'J1' } }, { code: 'unknown-pipeline-key', field: 'updateRequest', key: 'commitJobId' }],
     ['an unknown purpose', { purpose: 'review' }, { code: 'not-one-of', field: 'purpose' }],
+    ['an agent beside a document writing in an unknown way', {
+      documentAgent: {
+        jobId: 'J4', document: { kind: 'constitution' }, writes: 'sometimes', proposedEdit: null
+      }
+    }, { code: 'not-one-of', field: 'documentAgent.writes' }],
+    ['a row of a board document forge does not know', { changes: [{ ...EXAMPLE_CHANGE, rows: [README_ROW] }] }, problemAt('changes[0].rows[0].document.kind')],
     ['a base under one', { baseVersionNumber: 0 }, { code: 'not-a-whole-number-of-at-least', field: 'baseVersionNumber', lowest: 1 }],
     ['a negative revision', { revision: -1 }, { code: 'not-a-whole-number-of-at-least', field: 'revision', lowest: 0 }],
     ['no changes', { changes: undefined }, { code: 'missing', field: 'changes' }],

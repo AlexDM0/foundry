@@ -18,7 +18,7 @@ import {
   type TicketPhase
 } from './@types/Pipeline.ts';
 import type { PipelineRecordWrites, StoredPipelineRecords }                           from './@types/PipelineRecordReadings.ts';
-import type { ConstitutionSourcesReading, PipelineSetupReading }                      from './@types/PipelineSetup.ts';
+import type { PipelineSetupReading }                                                  from './@types/PipelineSetup.ts';
 import type { Task, TaskStatus }                                                      from './@types/Task.ts';
 import type { Ticket, TicketStatus }                                                  from './@types/Ticket.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactVersion, QueuedArtifactWrites } from './@types/TicketArtifact.ts';
@@ -117,8 +117,6 @@ export class BoardRecords {
 
   /** Set once a profile move changed a run, so the hold writes `gate-profiles.json`. */
   gateProfilesChanged = false;
-  /** Set once an Apply stored the sources of the constitution main holds, so the hold writes `constitution-sources.json`. */
-  constitutionSourcesChanged = false;
 
   constructor(
     readonly progress: TrackerProgress,
@@ -131,8 +129,6 @@ export class BoardRecords {
     public pipelineSetupReading: PipelineSetupReading,
     /** A malformed file stays as read: every profile move refuses rather than write over it. */
     public gateProfilesReading: GateProfilesReading,
-    /** A malformed file shows no source tags, and only an Apply writes over it. */
-    public constitutionSourcesReading: ConstitutionSourcesReading,
     /** One per ticket whose documents are opened to their agents. */
     readonly artifactSessionRecords: ArtifactSessionRecord[],
     /** The tickets whose session record could not be read, which no record above stands for. */

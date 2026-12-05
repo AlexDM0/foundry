@@ -22,6 +22,7 @@ import {
 import { FIXED_AGENTS }                                                               from '../../domain/tracker-model/@types/AgentInstructions.ts';
 import type { Job, JobRole }                                                          from '../../domain/tracker-model/@types/Job.ts';
 import { COPYABLE_AGENT_STEPS, type CopyableAgentStep }                               from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDraftRecord }                                                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                                                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { DEFAULT_DELIVERS_OF_STEP }                                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { InstructionNamesUtil }                                                       from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
@@ -416,13 +417,15 @@ describeWhenGitIsRecorded('the board\'s constitution as data', () => {
 describe('a pipeline agent\'s constitution', () => {
   const PIPELINE_AGENT_JOB = jobOf('pipeline-agent', 'pipeline-agent');
 
-  /** Only the fields the reading looks at: which session the record holds, and its draft. */
-  function setupServing(agentJobId: string | null, constitution: string | null): Readonly<PipelineSetup> {
-    return { agentJobId, constitution: constitution === null ? null : { markdown: constitution } } as unknown as Readonly<PipelineSetup>;
+  /** Only the fields the reading looks at: which session the record holds, and the constitution its draft writes. */
+  function setupServing(agentJobId: string | null, constitution: string | null): { setup: Readonly<PipelineSetup>; setupDraft: Readonly<PipelineDraftRecord> } {
+    const written = { document: { kind: 'constitution' }, change: { kind: 'write', markdown: constitution }, mainBlobWhenStarted: null };
+    const boardDocumentChanges = constitution === null ? [] : [written];
+    return { setup: { agentJobId } as unknown as Readonly<PipelineSetup>, setupDraft: { boardDocumentChanges } as unknown as Readonly<PipelineDraftRecord> };
   }
 
-  function constitutionOf(job: Readonly<Job>, setup: Readonly<PipelineSetup> | null): string | null {
-    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job, { setup });
+  function constitutionOf(job: Readonly<Job>, serving: ReturnType<typeof setupServing> | null): string | null {
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job, serving ?? { setup: null });
     if (reading.verdict !== 'read') throw new Error(`the reading was ${reading.verdict} of ${reading.path}`);
     return reading.constitution;
   }

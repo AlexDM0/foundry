@@ -1,20 +1,25 @@
 /**
- * `pipeline setup|billing|agent|continue|start-over|resume|answer|constitution|check|apply|apply-cancel`: User's verbs of the pipeline setup
- * record; `pipeline versions|edit|update|discard|rollback`: User's verbs of the pipeline's one draft and its versions; `pipeline
- * profile|profile-stop`: User's gate profiles; `pipeline finding|ask|draft-constitution|propose|ready`: the pipeline agent's, relayed under its job.
+ * `pipeline setup…|apply-cancel`: User's setup verbs; `pipeline versions|edit|update|discard|rollback|write`: User's verbs of the one draft;
+ * `pipeline document-agent…`: User's agent beside a board document; `pipeline profile|profile-stop`: gate profiles; `pipeline
+ * finding|ask|draft-constitution|propose|ready`: the pipeline agent's, relayed under its job.
  */
-import type { CommandHandler }                       from '../CommandHandler.ts';
-import { refuseUsage }                               from '../RecordedIncidentMove.ts';
-import { setPipelineAgent }                          from './PipelineAgent.ts';
-import { answerPipelineQuestion }                    from './PipelineAnswer.ts';
-import { applyPipelineSetup }                        from './PipelineApply.ts';
-import { cancelPipelineApply }                       from './PipelineApplyCancel.ts';
-import { askPipelineQuestion }                       from './PipelineAsk.ts';
-import { setPipelineBilling }                        from './PipelineBilling.ts';
-import { checkPipelineDraft }                        from './PipelineCheck.ts';
-import { editPipelineConstitution }                  from './PipelineConstitution.ts';
-import { continuePipelineStep }                      from './PipelineContinue.ts';
-import { discardPipelineDraft }                      from './PipelineDiscard.ts';
+import type { CommandHandler }                    from '../CommandHandler.ts';
+import { refuseUsage }                            from '../RecordedIncidentMove.ts';
+import { setPipelineAgent }                       from './PipelineAgent.ts';
+import { answerPipelineQuestion }                 from './PipelineAnswer.ts';
+import { applyPipelineSetup }                     from './PipelineApply.ts';
+import { cancelPipelineApply }                    from './PipelineApplyCancel.ts';
+import { askPipelineQuestion }                    from './PipelineAsk.ts';
+import { setPipelineBilling }                     from './PipelineBilling.ts';
+import { checkPipelineDraft }                     from './PipelineCheck.ts';
+import { continuePipelineStep, openPipelineStep } from './PipelineContinue.ts';
+import { discardPipelineDraft }                   from './PipelineDiscard.ts';
+import {
+  decideDocumentAgentProposal,
+  messageDocumentAgent,
+  setDocumentAgentWrites,
+  startDocumentAgent
+} from './PipelineDocumentAgent.ts';
 import { draftPipelineConstitution }                 from './PipelineDraftConstitution.ts';
 import { editPipelineDraft }                         from './PipelineEdit.ts';
 import { recordPipelineFinding }                     from './PipelineFinding.ts';
@@ -34,30 +39,34 @@ import { type PIPELINE_AGENT_USAGE, PIPELINE_USAGE } from './constants/PipelineU
 type PipelineSubcommand = keyof typeof PIPELINE_USAGE | keyof typeof PIPELINE_AGENT_USAGE;
 
 const SUBCOMMANDS: Readonly<Record<PipelineSubcommand, CommandHandler>> = {
-  'setup':              startPipelineSetup,
-  'billing':            setPipelineBilling,
-  'agent':              setPipelineAgent,
-  'continue':           continuePipelineStep,
-  'start-over':         startPipelineSetupOver,
-  'resume':             resumePipelineSetup,
-  'answer':             answerPipelineQuestion,
-  'constitution':       editPipelineConstitution,
-  'versions':           listPipelineVersions,
-  'edit':               editPipelineDraft,
-  'update':             updatePipeline,
-  'discard':            discardPipelineDraft,
-  'rollback':           rollBackPipeline,
-  'write':              writePipelineBoardDocument,
-  'check':              checkPipelineDraft,
-  'profile':            profilePipelineGate,
-  'profile-stop':       stopPipelineGateProfile,
-  'apply':              applyPipelineSetup,
-  'apply-cancel':       cancelPipelineApply,
-  'finding':            recordPipelineFinding,
-  'ask':                askPipelineQuestion,
-  'draft-constitution': draftPipelineConstitution,
-  'propose':            proposePipelineEdits,
-  'ready':              suggestPipelineStepReady,
+  'setup':                   startPipelineSetup,
+  'billing':                 setPipelineBilling,
+  'agent':                   setPipelineAgent,
+  'continue':                continuePipelineStep,
+  'open':                    openPipelineStep,
+  'start-over':              startPipelineSetupOver,
+  'resume':                  resumePipelineSetup,
+  'answer':                  answerPipelineQuestion,
+  'versions':                listPipelineVersions,
+  'edit':                    editPipelineDraft,
+  'update':                  updatePipeline,
+  'discard':                 discardPipelineDraft,
+  'rollback':                rollBackPipeline,
+  'write':                   writePipelineBoardDocument,
+  'check':                   checkPipelineDraft,
+  'profile':                 profilePipelineGate,
+  'profile-stop':            stopPipelineGateProfile,
+  'apply':                   applyPipelineSetup,
+  'apply-cancel':            cancelPipelineApply,
+  'document-agent':          startDocumentAgent,
+  'document-agent-message':  messageDocumentAgent,
+  'document-agent-writes':   setDocumentAgentWrites,
+  'document-agent-proposal': decideDocumentAgentProposal,
+  'finding':                 recordPipelineFinding,
+  'ask':                     askPipelineQuestion,
+  'draft-constitution':      draftPipelineConstitution,
+  'propose':                 proposePipelineEdits,
+  'ready':                   suggestPipelineStepReady,
 };
 
 export const PIPELINE_SUBCOMMAND_NAMES = Object.freeze(Object.keys(SUBCOMMANDS)) as readonly PipelineSubcommand[];

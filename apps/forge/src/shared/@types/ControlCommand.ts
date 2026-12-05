@@ -18,6 +18,7 @@ import type { JobStopMode, PictureReference }                   from '../../doma
 import type { OptionNote }                                      from '../../domain/tracker-model/@types/OptionConsequences.ts';
 import type {
   BoardDocument,
+  DocumentAgentWrites,
   PipelineAgent,
   PipelineApproval,
   PipelineBilling,
@@ -27,14 +28,11 @@ import type {
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit, LeftDialogMove } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
-  ConstitutionSources,
-  PipelineDraftEdit,
-  PipelineDraftField,
   PipelineSetupStep,
   ResearchFindingRecording,
+  SetupAgentNotFound,
   SetupQuestionStep,
-  SetupQuestionSubject,
-  SourceAnnotation
+  SetupQuestionSubject
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { TaskStatus } from '../../domain/tracker-model/@types/Task.ts';
 import type {
@@ -53,17 +51,6 @@ export type ListEdit = 'replace' | 'add' | 'remove';
 export interface DocumentQuestionOptionSubmission extends OptionNote {
   description?: string;
   recommended?: boolean;
-}
-
-/** One field of the draft pipeline and its new value, as the field names it; a `null` value removes the field or writes its default back. */
-export interface PipelineFieldEdit {
-  field: PipelineDraftField;
-  value: unknown;
-}
-
-/** The pipeline agent's edit of one draft field, with its own one-sentence summary that the edit list shows. */
-export interface ProposedFieldEdit extends PipelineFieldEdit {
-  summary: string;
 }
 
 export type WorktreeRepairStep = 'prune' | 'reinstall' | 'recreate' | 'unlock';
@@ -210,6 +197,7 @@ export type ControlCommand =
   | { kind: 'job-message'; jobId: string; text: string; pictures?: PictureReference[]; incidentId?: string }
   /** With pictures the text may be blank. */
   | { kind: 'intake-start'; text: string; pictures?: PictureReference[] }
+  /** Retired with the advise record: refused `setup-mode-retired`, kept while the contract names it. */
   | { kind: 'pipeline-agent-advise' }
   /** Relayed by a product owner without `jobId`: the role policy stamps its own job, from the Hatch folder. */
   | { kind: 'intake-close'; jobId?: string; proposedDraftSets: string[][] }
@@ -237,12 +225,21 @@ export type ControlCommand =
   | { kind: 'agent-look-again' }
   /** The whole reach, each a repository path leading with `/`; an empty list clears it. */
   | { kind: 'pipeline-reach-set'; paths: string[] }
-  /** User's first setup of the pipeline: it opens the setup record; `replacesUnreadablePipeline` lets Apply write over an unreadable file. */
-  // The agent starts it, its program checked before the command reached the board; with no `billing` the record opens at the billing step.
-  | { kind: 'pipeline-setup-start'; agent: PipelineAgent; billing?: PipelineBilling; replacesUnreadablePipeline: boolean }
+  /**
+   * User's setup of the pipeline: it opens the setup record and its draft; `replacesUnreadablePipeline` lets Apply write over unreadable
+   * versions. With no `agent` the check before the hold finds the machine's program, or sets `agentNotFound`, which no client sends.
+   */
+  | {
+    kind:                       'pipeline-setup-start';
+    agent?:                     PipelineAgent;
+    agentNotFound?:             SetupAgentNotFound;
+    billing?:                   PipelineBilling;
+    replacesUnreadablePipeline: boolean;
+  }
   | { kind: 'pipeline-setup-billing'; setupId: string; billing: PipelineBilling }
   | { kind: 'pipeline-setup-agent'; setupId: string; agent: PipelineAgent }
-  | { kind: 'pipeline-setup-step'; setupId: string; step: PipelineSetupStep; move: 'continue' }
+  /** `continue` finishes the current step; `open` shows a step already reached, as "Back" and a finished step's link do. */
+  | { kind: 'pipeline-setup-step'; setupId: string; step: PipelineSetupStep; move: 'continue' | 'open' }
   | { kind: 'pipeline-setup-start-over'; setupId: string }
   /** Opens the record's pipeline agent again; when main moved, its snapshot moves to main's tip first. */
   | { kind: 'pipeline-setup-resume'; setupId: string }
@@ -253,7 +250,7 @@ export type ControlCommand =
     setupId:      string;
     revision:     number;
     markdown?:    string;
-    draftedFrom?: ConstitutionSources;
+    draftedFrom?: Readonly<Record<string, boolean>>;
   }
   /** One command's edits of the pipeline's one draft, at the revision the sender saw: one change. It opens the draft where none is open. */
   | { kind: 'pipeline-edit'; revision: number; edits: readonly DraftEdit[] }
@@ -266,6 +263,14 @@ export type ControlCommand =
    * relayed without `jobId`, which the role policy stamps.
    */
   | { kind: 'pipeline-board-document-write'; jobId?: string; document: BoardDocument; markdown: string }
+  /** User starts the pipeline agent beside one board document of the edit draft, its writes held for User's word or saved at once. */
+  | { kind: 'pipeline-document-agent-start'; document: BoardDocument; writes: DocumentAgentWrites }
+  /** User's chat turn to the pipeline agent beside a board document. */
+  | { kind: 'pipeline-document-agent-message'; text: string }
+  /** Switches how the pipeline agent beside a board document writes it: "Ask first" or "Auto-apply". */
+  | { kind: 'pipeline-document-agent-writes'; writes: DocumentAgentWrites }
+  /** User's word on the write the agent proposed under "Ask first": saved into the draft, or dropped. */
+  | { kind: 'pipeline-document-agent-proposal'; move: 'apply' | 'discard' }
   /** A dialog left for another, with its unsaved values; "Add a hook" left the first time is given its reserved hook id. No change. */
   | { kind: 'pipeline-dialog-leave'; move: Extract<LeftDialogMove, { kind: 'leave' }> }
   /** A left dialog saved, cancelled or closed. No change. */
@@ -277,14 +282,14 @@ export type ControlCommand =
    * sends once it warned of the drop; else the rollback is refused.
    */
   | { kind: 'pipeline-rollback'; versionNumber: number; discardsDraft?: boolean }
-  /** Opens an update record on the stored pipeline. */
+  /** Retired with the update record: refused `setup-mode-retired`, kept while the contract names it. */
   | { kind: 'pipeline-update-start' }
-  /** Typed edits, each addressed by its target. */
-  | { kind: 'pipeline-draft-edit'; setupId: string; draftRevision: number; edits: readonly PipelineDraftEdit[] }
+  /** Retired with the setup record's own draft: each is refused `setup-mode-retired`, kept while the contract names it. */
+  | { kind: 'pipeline-draft-edit'; setupId: string; draftRevision: number; edits: readonly unknown[] }
   | { kind: 'pipeline-draft-undo'; setupId: string; editId: string }
   | { kind: 'pipeline-draft-discard'; setupId: string }
-  /** User's press: one gate in one phase, from the open setup's draft, or with `setupId` `null` from the stored pipeline. */
-  | { kind: 'gate-profile-start'; setupId: string | null; gateName: string; phase: GatePhase }
+  /** User's press: one gate in one phase, from the pipeline's one draft with `fromDraft`, else from the applied pipeline. */
+  | { kind: 'gate-profile-start'; fromDraft: boolean; gateName: string; phase: GatePhase }
   | { kind: 'gate-profile-stop'; profileRunId: string }
   /** Stage 1 of an Apply of the draft at `draftRevision`; `resumesBoard` resumes a paused board once the pipeline is stored. */
   | { kind: 'pipeline-apply'; setupId: string; draftRevision: number; resumesBoard: boolean }
@@ -309,11 +314,10 @@ export type ControlCommand =
     recommended: string[];
     multiple:    boolean;
   }
-  /** The whole document each time, never a section; `sources` name the lines a source stands behind. */
-  | {
-    kind: 'pipeline-constitution-draft'; jobId?: string; setupId?: string; markdown: string; sources: SourceAnnotation[]
-  }
-  | { kind: 'pipeline-draft-propose'; jobId?: string; setupId?: string; edits: ProposedFieldEdit[] }
+  /** The whole constitution each time, never a section: the setup's draft's `forge/constitution.md`. */
+  | { kind: 'pipeline-constitution-draft'; jobId?: string; setupId?: string; markdown: string }
+  /** The agent's edits of the setup's draft, of the closed kinds User's edits have: one change by the pipeline agent. */
+  | { kind: 'pipeline-draft-propose'; jobId?: string; setupId?: string; edits: DraftEdit[] }
   /** The agent's suggestion that User may continue the step; it never moves a step. */
   | { kind: 'pipeline-step-ready'; jobId?: string; setupId?: string; step: SetupQuestionStep }
   /** Retired: refused with the verb that replaced it, kept while the contract's mapper names it. */

@@ -33,6 +33,7 @@ import {
 } from '../../testing/RecordedGit.ts';
 import { type RecordedTalosStages, useRecordedTalosStages }                            from '../../testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }                              from '../../testing/ScratchWorkspace.ts';
+import { setupWithAConstitutionOf }                                                    from '../../testing/SetupDraftFixtures.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }                           from '../../testing/ToolGuard.ts';
 import { EXAMPLE_TICKET_FILE_NAME, writeReadableTracker }                              from '../../testing/TrackerFileFixtures.ts';
 import { waitUntil }                                                                   from '../../testing/WaitUntil.ts';
@@ -99,16 +100,13 @@ function startedDrivePass(): DrivePass {
   });
 }
 
-/** An update's Apply of a constitution main does not hold yet: the request waits for its commit. */
+/** A setup's Apply of a constitution main does not hold yet: the request waits for its commit. */
 function requestApply(board: Board, at: string): void {
   board.addGate({ name: 'checks', run: 'true' }, at);
   board.setAssistant(true, at);
   board.setHephaestusState('running', at);
-  const { setupId } = board.openSetup({
-    mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
-  }, at).setup;
-  board.editConstitution(setupId, { revision: 0, markdown: DRAFT_CONSTITUTION_TEXT }, at);
-  board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, at);
+  const { setupId, draftRevision } = setupWithAConstitutionOf(board, DRAFT_CONSTITUTION_TEXT, at);
+  board.requestApply(setupId, { draftRevision, resumesBoard: false, mainConstitution: null }, at);
 }
 
 function loggedKinds(): string[] {

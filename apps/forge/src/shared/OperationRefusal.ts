@@ -100,6 +100,8 @@ export type OperationRefusalDetail =
   | { kind: 'commit-does-not-resolve'; ticketId: string; commit: string }
   /** A control kind whose command is gone, kept while the contract maps it; `replacedBy` names the verb that does its work now. */
   | { kind: 'command-replaced'; commandKind: string; replacedBy: string }
+  /** An update or advise record, or the setup record's own draft, which edit mode and the one draft replaced. */
+  | { kind: 'setup-mode-retired'; commandKind: string }
   /**
    * The approval of the code asks one confirm per fact: uncommitted paths in forge's worktree of the ticket, which are not signed off, and a
    * commit that does not descend from the commit the review started at. Sent again with the facts confirmed, the commit is taken.

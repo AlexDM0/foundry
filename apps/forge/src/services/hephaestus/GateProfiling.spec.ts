@@ -208,6 +208,12 @@ function profilingWith(
   });
 }
 
+/** A setup opened beside the stored pipeline, whose draft, forge's default, a gate verb gives the tests gate. */
+async function openSetupWithTheTestsGate(run = 'bun test'): Promise<void> {
+  await applied({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: false });
+  await applied({ kind: 'pipeline-gate-add', gate: { name: 'tests', run } });
+}
+
 async function storeAPipeline(): Promise<void> {
   await applied({ kind: 'pipeline-prepare-step-set', step: { name: 'install', run: 'bun install --frozen-lockfile' } });
   await applied({
@@ -222,7 +228,7 @@ describe('a queued run', () => {
   testWhenGitIsRecorded('runs once in a fresh worktree of main, writes not granted, and ends with its time, never a green or a gate-ran record', async () => {
     await storeAPipeline();
     await applied({
-      kind: 'gate-profile-start', setupId: null, gateName: 'tests', phase: 'merge'
+      kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'merge'
     });
     const profiling = profilingWith(async (request) => {
       request.onOutputLine?.('example output');
@@ -259,7 +265,7 @@ describe('a queued run', () => {
   testWhenGitIsRecorded('holds its slot by its folder of lines, and a gate Talos stopped at its bound ends it timed out with the line\'s run time', async () => {
     await storeAPipeline();
     await applied({
-      kind: 'gate-profile-start', setupId: null, gateName: 'tests', phase: 'build'
+      kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'build'
     });
     const slotHoldersDuringTheRun: string[][] = [];
     const profiling = profilingWith(() => {
@@ -291,7 +297,7 @@ describe('a queued run', () => {
   test('waits queued while no slot is free after the real gates, and starts nothing', async () => {
     await storeAPipeline();
     await applied({
-      kind: 'gate-profile-start', setupId: null, gateName: 'tests', phase: 'build'
+      kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'build'
     });
     slotsFree = false;
     const profiling = profilingWith(() => Promise.resolve(passedRun()));
@@ -306,7 +312,7 @@ describe('a queued run', () => {
   testWhenGitIsRecorded('a red gate ends red with its time', async () => {
     await storeAPipeline();
     await applied({
-      kind: 'gate-profile-start', setupId: null, gateName: 'tests', phase: 'build'
+      kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'build'
     });
     const profiling = profilingWith(() => Promise.resolve({
       failedStep:    null,
@@ -328,7 +334,7 @@ describe('a queued run', () => {
 testWhenGitIsRecorded('a Stop of a running run sends stop to its running line and records it stopped, with no duration', async () => {
   await storeAPipeline();
   await applied({
-    kind: 'gate-profile-start', setupId: null, gateName: 'tests', phase: 'build'
+    kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'build'
   });
   const profiling = profilingWith(stoppableRun);
 
@@ -349,7 +355,7 @@ testWhenGitIsRecorded('a Stop of a running run sends stop to its running line an
 testWhenGitIsRecorded('a Hephaestus stop sends stop to a running run\'s line and records it stopped, with no duration', async () => {
   await storeAPipeline();
   await applied({
-    kind: 'gate-profile-start', setupId: null, gateName: 'tests', phase: 'build'
+    kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'build'
   });
   const profiling = profilingWith(stoppableRun);
 
@@ -381,15 +387,9 @@ testWhenGitIsRecorded('the next start stops the lines an earlier Hephaestus left
 describe('nothing but User\'s press queues a run', () => {
   test('a proposal, a draft edit and a Hephaestus start queue none, so no line runs', async () => {
     await storeAPipeline();
-    await applied({ kind: 'pipeline-update-start' });
+    await openSetupWithTheTestsGate();
     await applied({
-      kind:          'pipeline-draft-edit',
-      setupId:       'S1',
-      draftRevision: 0,
-      edits:         [{ target: 'gate', name: 'lint', value: { name: 'lint', run: 'bun run lint' } }, { target: 'phase-order', phase: 'build', names: ['tests', 'lint'] }],
-    });
-    await applied({
-      kind: 'pipeline-draft-propose', jobId: 'J1', setupId: 'S1', edits: [{ field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' }]
+      kind: 'pipeline-draft-propose', jobId: 'J1', setupId: 'S1', edits: [{ kind: 'set-review-phase', enabled: true }]
     });
     const profiling = profilingWith(() => Promise.resolve(passedRun()));
 
@@ -406,9 +406,9 @@ describe('nothing but User\'s press queues a run', () => {
 
 testWhenGitIsRecorded('a run of the open setup turns a slow gate with no caching tool into a note finding, once', async () => {
   await storeAPipeline();
-  await applied({ kind: 'pipeline-update-start' });
+  await openSetupWithTheTestsGate();
   await applied({
-    kind: 'gate-profile-start', setupId: 'S1', gateName: 'tests', phase: 'build'
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'build'
   });
   const profiling = profilingWith(() => Promise.resolve(passedRun(SLOW_GATE_MILLISECONDS)));
 
@@ -417,7 +417,7 @@ testWhenGitIsRecorded('a run of the open setup turns a slow gate with no caching
     await profiling.idle();
   });
   await applied({
-    kind: 'gate-profile-start', setupId: 'S1', gateName: 'tests', phase: 'merge'
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'merge'
   });
   await recordedGit.playStage(worktreeAddAndRemoveOf('P2'), async () => {
     profiling.followRuns(await storedBoard());
@@ -431,9 +431,9 @@ testWhenGitIsRecorded('a run of the open setup turns a slow gate with no caching
 
 testWhenGitIsRecorded('a run of the open setup reads no time an earlier setup recorded of a gate the draft has since changed', async () => {
   await storeAPipeline();
-  await applied({ kind: 'pipeline-update-start' });
+  await openSetupWithTheTestsGate();
   await applied({
-    kind: 'gate-profile-start', setupId: 'S1', gateName: 'tests', phase: 'merge'
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'merge'
   });
   const slowProfiling = profilingWith(() => Promise.resolve(passedRun(SLOW_GATE_MILLISECONDS)));
   await recordedGit.playStage(worktreeAddAndRemoveOf('P1'), async () => {
@@ -441,14 +441,11 @@ testWhenGitIsRecorded('a run of the open setup reads no time an earlier setup re
     await slowProfiling.idle();
   });
   await applied({
-    kind: 'pipeline-apply', setupId: 'S1', draftRevision: 0, resumesBoard: false
+    kind: 'pipeline-apply', setupId: 'S1', draftRevision: 1, resumesBoard: false
   });
-  await applied({ kind: 'pipeline-update-start' });
+  await openSetupWithTheTestsGate('bun test --bail');
   await applied({
-    kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 0, edits: [{ target: 'gate', name: 'tests', value: { name: 'tests', run: 'bun test --bail' } }]
-  });
-  await applied({
-    kind: 'gate-profile-start', setupId: 'S2', gateName: 'tests', phase: 'build'
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'build'
   });
   const fastProfiling = profilingWith(() => Promise.resolve(passedRun()));
 
@@ -462,9 +459,9 @@ testWhenGitIsRecorded('a run of the open setup reads no time an earlier setup re
 
 testWhenGitIsRecorded('a run of the open setup flags a turbo.json it cannot read as a note finding naming that file', async () => {
   await storeAPipeline();
-  await applied({ kind: 'pipeline-update-start' });
+  await openSetupWithTheTestsGate();
   await applied({
-    kind: 'gate-profile-start', setupId: 'S1', gateName: 'tests', phase: 'build'
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'build'
   });
   writeFileSync(join(repository, 'turbo.json'), '{ "tasks": ');
   const profiling = profilingWith(() => Promise.resolve(passedRun(SLOW_GATE_MILLISECONDS)));

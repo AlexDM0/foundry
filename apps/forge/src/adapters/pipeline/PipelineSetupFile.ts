@@ -4,12 +4,10 @@
  * level, after its own, in their stored order, so a read and a write leave the file byte-identical.
  */
 import type { DraftAnswer, DraftQuestionOption } from '../../domain/tracker-model/@types/Draft.ts';
-import type { Pipeline }                         from '../../domain/tracker-model/@types/Pipeline.ts';
 import {
   type ApplyRequest,
   type CheckedGate,
   PIPELINE_SETUP_FORMAT_VERSION,
-  type ConstitutionDraft,
   type PipelineCheck,
   type PipelineCheckResult,
   type PipelineSetup,
@@ -17,10 +15,9 @@ import {
   type PipelineSetupStepStates,
   type ResearchFinding,
   type ResearchScript,
-  type SetupEdit,
+  type SetupAgentNotFound,
   type SetupQuestion,
-  type SetupQuestionSubject,
-  type SourceAnnotation
+  type SetupQuestionSubject
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { PipelineSetupProblem } from '../../domain/tracker-model/@types/PipelineSetupProblem.ts';
 import { GATE_OUTCOMES }             from '../../domain/tracker-model/constants/JobStates.ts';
@@ -31,40 +28,33 @@ import {
   FIRST_SETUP_ITEM_NUMBER,
   GATE_CANDIDACIES,
   PIPELINE_CHECK_STATES,
-  PIPELINE_SETUP_MODES,
   PIPELINE_SETUP_STEP_STATES,
   PIPELINE_SETUP_STEPS,
   RESEARCH_FINDING_TOPICS,
-  SETUP_EDIT_AUTHORS,
   SETUP_QUESTION_STEPS,
-  SETUP_QUESTION_SUBJECT_KINDS,
-  SOURCE_ANNOTATION_KINDS
+  SETUP_QUESTION_SUBJECT_KINDS
 } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { PipelineDraftEditUtil } from '../../domain/tracker-model/utils/PipelineDraftEditUtil.ts';
-import { JsonRecordUtil }        from '../../lib/json-record/JsonRecordUtil.ts';
-import { JsonTextUtil }          from '../../shared/utils/JsonTextUtil.ts';
-import { storedFileTextOf }      from '../StoredFileText.ts';
-import { StoredValueUtil }       from '../utils/StoredValueUtil.ts';
-import { PipelineFile }          from './PipelineFile.ts';
+import { JsonRecordUtil }   from '../../lib/json-record/JsonRecordUtil.ts';
+import { JsonTextUtil }     from '../../shared/utils/JsonTextUtil.ts';
+import { storedFileTextOf } from '../StoredFileText.ts';
+import { StoredValueUtil }  from '../utils/StoredValueUtil.ts';
+import { PipelineFile }     from './PipelineFile.ts';
 
 const OWNED_KEYS = [
   'formatVersion',
   'setupId',
-  'mode',
-  'baseContentHash',
   'stepStates',
   'currentStep',
+  'shownStep',
+  'leftAt',
   'billing',
   'agent',
+  'agentNotFound',
   'agentJobId',
   'snapshotCommit',
   'readyToContinue',
   'findings',
   'questions',
-  'constitution',
-  'draft',
-  'draftRevision',
-  'edits',
   'replacesUnreadablePipeline',
   'applyRequest',
   'nextNumbers',
@@ -79,12 +69,9 @@ const SCRIPT_KEYS      = ['name', 'run', 'meaning', 'gateCandidate', 'needs'] as
 const QUESTION_KEYS    = ['questionId', 'step', 'subject', 'question', 'context', 'options', 'recommended', 'multiple', 'answer'] as const;
 const SUBJECT_KEYS     = ['kind', 'reference'] as const;
 const OPTION_KEYS      = ['letter', 'text'] as const;
-const CONSTITUTION_KEYS = ['markdown', 'annotations', 'draftedFrom', 'baseBlob', 'revision'] as const;
-const ANNOTATION_KEYS  = ['lineText', 'occurrence', 'kind', 'path'] as const;
-const SOURCES_KEYS     = ['contributing', 'research', 'installedDefault'] as const;
-const EDIT_KEYS        = ['editId', 'by', 'field', 'summary', 'undone'] as const;
+const AGENT_NOT_FOUND_KEYS = ['cause', 'programPath'] as const;
 const APPLY_KEYS       = ['draftRevision', 'resumesBoard', 'commitJobId', 'state', 'reason'] as const;
-const NEXT_NUMBER_KEYS = ['finding', 'question', 'edit'] as const;
+const NEXT_NUMBER_KEYS = ['finding', 'question'] as const;
 const CHECK_KEYS       = ['draftRevision', 'gateNames', 'state', 'result', 'reason'] as const;
 const CHECK_RESULT_KEYS = ['snapshotCommit', 'prepare', 'gates'] as const;
 const CHECK_PREPARE_KEYS = ['failedSteps', 'output'] as const;
@@ -247,58 +234,13 @@ function questionOf(value: unknown, path: string): Mapped<SetupQuestion> {
   });
 }
 
-function annotationOf(value: unknown, path: string): Mapped<SourceAnnotation> {
-  const record = closedRecordOf(value, path, ANNOTATION_KEYS);
-  if ('problem' in record) return record;
-  const fields = record.value;
-  return fieldsOf<SourceAnnotation>({
-    lineText:   textOf(fields['lineText'], `${path}.lineText`),
-    occurrence: countOf(fields['occurrence'], `${path}.occurrence`, 1),
-    kind:       wordOf(fields['kind'], `${path}.kind`, SOURCE_ANNOTATION_KINDS),
-    path:       nullableTextOf(fields['path'], `${path}.path`),
-  });
-}
-
-function constitutionOf(value: unknown, path: string): Mapped<ConstitutionDraft | null> {
+function agentNotFoundOf(value: unknown): Mapped<SetupAgentNotFound | null> {
   if (value === null) return { value: null };
-  const record = closedRecordOf(value, path, CONSTITUTION_KEYS);
+  const record = closedRecordOf(value, 'agentNotFound', AGENT_NOT_FOUND_KEYS);
   if ('problem' in record) return record;
-  const fields  = record.value;
-  const sources = closedRecordOf(fields['draftedFrom'], `${path}.draftedFrom`, SOURCES_KEYS);
-  if ('problem' in sources) return sources;
-  const draftedFrom = fieldsOf<ConstitutionDraft['draftedFrom']>({
-    contributing:     flagOf(sources.value['contributing'], `${path}.draftedFrom.contributing`),
-    research:         flagOf(sources.value['research'], `${path}.draftedFrom.research`),
-    installedDefault: flagOf(sources.value['installedDefault'], `${path}.draftedFrom.installedDefault`),
-  });
-  return fieldsOf<ConstitutionDraft>({
-    markdown:    textOf(fields['markdown'], `${path}.markdown`),
-    annotations: listOf(fields['annotations'], `${path}.annotations`, annotationOf),
-    draftedFrom,
-    baseBlob:    nullableTextOf(fields['baseBlob'], `${path}.baseBlob`),
-    revision:    countOf(fields['revision'], `${path}.revision`, 0),
-  });
-}
-
-function draftOf(value: unknown): Mapped<Pipeline | null> {
-  if (value === null) return { value: null };
-  const reading = PipelineFile.documentReadingOf(value);
-  if (reading.verdict === 'readable') return { value: reading.pipeline };
-  return problemOf({ code: 'draft-not-a-pipeline', field: 'draft', draftProblem: reading.verdict === 'malformed' ? reading.problem : null });
-}
-
-function editOf(value: unknown, path: string): Mapped<SetupEdit> {
-  const record = closedRecordOf(value, path, EDIT_KEYS);
-  if ('problem' in record) return record;
-  const fields = record.value;
-  const { field } = fields;
-  if (typeof field !== 'string' || !PipelineDraftEditUtil.fieldIsWellFormed(field)) return problemOf({ code: 'not-a-draft-field', field: `${path}.field` });
-  return fieldsOf<SetupEdit>({
-    editId:  textOf(fields['editId'], `${path}.editId`),
-    by:      wordOf(fields['by'], `${path}.by`, SETUP_EDIT_AUTHORS),
-    field:   { value: field },
-    summary: textOf(fields['summary'], `${path}.summary`),
-    undone:  flagOf(fields['undone'], `${path}.undone`),
+  return fieldsOf<SetupAgentNotFound>({
+    cause:       textOf(record.value['cause'], 'agentNotFound.cause'),
+    programPath: nullableTextOf(record.value['programPath'], 'agentNotFound.programPath'),
   });
 }
 
@@ -365,11 +307,10 @@ function nextNumbersOf(value: unknown): Mapped<PipelineSetup['nextNumbers']> {
   return fieldsOf<PipelineSetup['nextNumbers']>({
     finding:  countOf(record.value['finding'], 'nextNumbers.finding', FIRST_SETUP_ITEM_NUMBER),
     question: countOf(record.value['question'], 'nextNumbers.question', FIRST_SETUP_ITEM_NUMBER),
-    edit:     countOf(record.value['edit'], 'nextNumbers.edit', FIRST_SETUP_ITEM_NUMBER),
   });
 }
 
-/** `null` until User chose one of the agent's ways to bill, else the billing as `pipeline.json` stores it. */
+/** `null` until User chose one of the agent's ways to bill, else the billing as the board settings store it. */
 function billingOf(value: unknown): Mapped<PipelineSetup['billing']> {
   if (value === null) return { value: null };
   const billing = PipelineFile.billingOf(value);
@@ -377,7 +318,7 @@ function billingOf(value: unknown): Mapped<PipelineSetup['billing']> {
   return billing.value === undefined ? problemOf({ code: 'missing', field: 'billing' }) : { value: billing.value };
 }
 
-/** `null` until User chose the agent, else the agent as `pipeline.json` stores it. */
+/** `null` while no agent was found or chosen, else the agent as the board settings store it. */
 function setupAgentOf(value: unknown): Mapped<PipelineSetup['agent']> {
   if (value === null) return { value: null };
   const agent = PipelineFile.agentOf(value);
@@ -398,21 +339,18 @@ function setupOf(document: Record<string, unknown>): Mapped<PipelineSetup> {
   if (check !== null && 'problem' in check) return check;
   const mapped = fieldsOf<Omit<PipelineSetup, 'formatVersion' | 'extra' | 'check'>>({
     setupId:                    setupIdOf(document['setupId']),
-    mode:                       wordOf(document['mode'], 'mode', PIPELINE_SETUP_MODES),
-    baseContentHash:            nullableTextOf(document['baseContentHash'], 'baseContentHash'),
     stepStates:                 stepStatesOf(document['stepStates']),
     currentStep:                wordOf(document['currentStep'], 'currentStep', PIPELINE_SETUP_STEPS),
+    shownStep:                  wordOf(document['shownStep'], 'shownStep', PIPELINE_SETUP_STEPS),
+    leftAt:                     textOf(document['leftAt'], 'leftAt'),
     billing:                    billingOf(document['billing']),
     agent:                      setupAgentOf(document['agent']),
+    agentNotFound:              agentNotFoundOf(document['agentNotFound']),
     agentJobId:                 nullableTextOf(document['agentJobId'], 'agentJobId'),
     snapshotCommit:             nullableTextOf(document['snapshotCommit'], 'snapshotCommit'),
-    readyToContinue:            listOf(document['readyToContinue'], 'readyToContinue', (item, path) => wordOf(item, path, PIPELINE_SETUP_STEPS)),
+    readyToContinue:            listOf(document['readyToContinue'], 'readyToContinue', (item, path) => wordOf(item, path, SETUP_QUESTION_STEPS)),
     findings:                   listOf(document['findings'], 'findings', findingOf),
     questions:                  listOf(document['questions'], 'questions', questionOf),
-    constitution:               constitutionOf(document['constitution'], 'constitution'),
-    draft:                      draftOf(document['draft']),
-    draftRevision:              countOf(document['draftRevision'], 'draftRevision', 0),
-    edits:                      listOf(document['edits'], 'edits', editOf),
     replacesUnreadablePipeline: flagOf(document['replacesUnreadablePipeline'], 'replacesUnreadablePipeline'),
     applyRequest:               applyRequestOf(document['applyRequest']),
     nextNumbers:                nextNumbersOf(document['nextNumbers']),
@@ -454,26 +392,22 @@ function read(setupFilePath: string): PipelineSetupReading {
 }
 
 function documentOf(setup: Readonly<PipelineSetup>): Record<string, unknown> {
-  const draft = setup.draft === null ? null : JSON.parse(PipelineFile.contentsOf(setup.draft)) as unknown;
   // `fromEntries` makes every stored key an own property, so a stored `__proto__` stays data instead of setting the prototype.
   return Object.fromEntries([
     ['formatVersion', PIPELINE_SETUP_FORMAT_VERSION],
     ['setupId', setup.setupId],
-    ['mode', setup.mode],
-    ['baseContentHash', setup.baseContentHash],
     ['stepStates', Object.fromEntries(PIPELINE_SETUP_STEPS.map((step) => [step, setup.stepStates[step]]))],
     ['currentStep', setup.currentStep],
+    ['shownStep', setup.shownStep],
+    ['leftAt', setup.leftAt],
     ['billing', setup.billing],
     ['agent', setup.agent],
+    ['agentNotFound', setup.agentNotFound],
     ['agentJobId', setup.agentJobId],
     ['snapshotCommit', setup.snapshotCommit],
     ['readyToContinue', setup.readyToContinue],
     ['findings', setup.findings],
     ['questions', setup.questions],
-    ['constitution', setup.constitution],
-    ['draft', draft],
-    ['draftRevision', setup.draftRevision],
-    ['edits', setup.edits],
     ['replacesUnreadablePipeline', setup.replacesUnreadablePipeline],
     ['applyRequest', setup.applyRequest],
     ...(setup.check === undefined ? [] : [['check', setup.check]]),
@@ -491,4 +425,4 @@ function contentsOf(setup: Readonly<PipelineSetup>): string {
   return JsonTextUtil.storedFileTextOf(documentOf(reading.verdict === 'readable' ? reading.setup : setup));
 }
 
-export const PipelineSetupFile = Object.freeze({ read, contentsOf, annotationOf });
+export const PipelineSetupFile = Object.freeze({ read, contentsOf });

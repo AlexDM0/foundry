@@ -30,49 +30,60 @@ export const READ_ONLY_VERBS_UNDER_A_JOB: readonly string[] = [
   'pipeline versions',
 ];
 
-/** Verbs that build a kind whose own verb is named above: `job wind-down` is a `job-stop` of mode `wind-down`. */
-export const OTHER_VERBS_OF_CONTROL_KIND: Readonly<Partial<Record<ControlCommandKind, readonly string[]>>> = { 'job-stop': ['job wind-down'], };
+/**
+ * Verbs that build a kind whose own verb is named below: `job wind-down` is a `job-stop` of mode `wind-down`, `pipeline open` a
+ * `pipeline-setup-step` of move `open`.
+ */
+export const OTHER_VERBS_OF_CONTROL_KIND: Readonly<Partial<Record<ControlCommandKind, readonly string[]>>> = {
+  'job-stop':            ['job wind-down'],
+  'pipeline-setup-step': ['pipeline open'],
+};
 
 /**
  * Kinds only User sends: a client holding the token, or the verb outside a job. Under a job the verb is refused
  * before it runs, never relayed.
  */
 export const UNRELAYED_VERB_OF_CONTROL_KIND = {
-  'chart-range-set':           'range',
-  'tracker-clear':             'clear',
+  'chart-range-set':                  'range',
+  'tracker-clear':                    'clear',
   // A ticket's file changes by User's edit or by its step's hand-over, never by another session's verb.
-  'artifact-edit':             'artifact edit',
-  'ticket-deliver-by-hand':    'ticket deliver --by-hand',
+  'artifact-edit':                    'artifact edit',
+  'ticket-deliver-by-hand':           'ticket deliver --by-hand',
   // Every sign-off is User's, never a session's, and so is each move at Approve the code.
-  'ticket-sign-off':           'ticket sign-off',
-  'code-approve':              'code approve',
-  'code-bring-up':             'code bring-up',
-  'code-review-as-it-is':      'code review-as-it-is',
-  'code-bring-up-abandon':     'code bring-up-abandon',
-  'talos-restart':             'talos-restart',
+  'ticket-sign-off':                  'ticket sign-off',
+  'code-approve':                     'code approve',
+  'code-bring-up':                    'code bring-up',
+  'code-review-as-it-is':             'code review-as-it-is',
+  'code-bring-up-abandon':            'code bring-up-abandon',
+  'talos-restart':                    'talos-restart',
   // The agent's program and the tools are User's choice of what runs on the machine, never a session's; a setup starts with that choice.
-  'machine-agent-program-set': 'machine agent',
-  'pipeline-setup-start':      'pipeline setup',
-  'pipeline-setup-agent':      'pipeline agent',
-  'pipeline-agent-set':        'gate agent',
-  'pipeline-tools-set':        'gate tools',
-  'agent-look-again':          'gate look-again',
+  'machine-agent-program-set':        'machine agent',
+  'pipeline-setup-start':             'pipeline setup',
+  'pipeline-setup-agent':             'pipeline agent',
+  'pipeline-agent-set':               'gate agent',
+  'pipeline-tools-set':               'gate tools',
+  'agent-look-again':                 'gate look-again',
   // The pipeline's draft and its versions are User's: a session never edits, applies or rolls back the pipeline, nor runs a verb that does.
-  'pipeline-edit':             'pipeline edit',
-  'pipeline-update':           'pipeline update',
-  'pipeline-discard':          'pipeline discard',
-  'pipeline-rollback':         'pipeline rollback',
-  'pipeline-prepare-step-set': 'gate prepare',
-  'pipeline-gate-add':         'gate add',
-  'pipeline-gate-order':       'gate order',
-  'pipeline-gates-none':       'gate none',
-  'pipeline-gate-remove':      'gate remove',
-  'pipeline-approval-set':     'gate approval',
+  'pipeline-edit':                    'pipeline edit',
+  'pipeline-update':                  'pipeline update',
+  'pipeline-discard':                 'pipeline discard',
+  'pipeline-rollback':                'pipeline rollback',
+  'pipeline-prepare-step-set':        'gate prepare',
+  'pipeline-gate-add':                'gate add',
+  'pipeline-gate-order':              'gate order',
+  'pipeline-gates-none':              'gate none',
+  'pipeline-gate-remove':             'gate remove',
+  'pipeline-approval-set':            'gate approval',
+  // The pipeline agent beside a board document is User's helper in the editor: a session never starts, answers or decides for it.
+  'pipeline-document-agent-start':    'pipeline document-agent',
+  'pipeline-document-agent-message':  'pipeline document-agent-message',
+  'pipeline-document-agent-writes':   'pipeline document-agent-writes',
+  'pipeline-document-agent-proposal': 'pipeline document-agent-proposal',
   // A track's merge, its main brought in and its kind are User's calls on what reaches main and which gates run, never a session's.
-  'track-merge-to-main':       'track merge',
-  'track-bring-main-in':       'track bring-main-in',
-  'track-kind-set':            'track kind',
-  'track-kind-switch-cancel':  'track cancel-switch',
+  'track-merge-to-main':              'track merge',
+  'track-bring-main-in':              'track bring-main-in',
+  'track-kind-set':                   'track kind',
+  'track-kind-switch-cancel':         'track cancel-switch',
 } as const satisfies Partial<Record<ControlCommandKind, string>>;
 
 /**
@@ -104,13 +115,15 @@ export const BY_HAND_COMMAND_KINDS = Object.freeze(Object.keys(BY_HAND_VERB_OF_C
 
 /**
  * Kinds only a client sends, which no verb builds: User's moves on a ticket's documents and on any markdown file's edit session, a dialog's
- * check of a draft edit, and the update record's draft, whose verbs the one draft took over. Never relayed from a job.
+ * check of a draft edit, and the retired kinds of the update record and of the setup record's own draft, whose verbs the one draft took
+ * over. Never relayed from a job.
  */
 export const CLIENT_ONLY_CONTROL_KINDS = [
   'pipeline-edit-check',
   'pipeline-dialog-leave',
   'pipeline-dialog-drop',
   'pipeline-update-start',
+  'pipeline-constitution-edit',
   'pipeline-draft-edit',
   'pipeline-draft-undo',
   'pipeline-draft-discard',
@@ -206,7 +219,6 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'pipeline-setup-start-over':     'pipeline start-over',
   'pipeline-setup-resume':         'pipeline resume',
   'pipeline-setup-answer':         'pipeline answer',
-  'pipeline-constitution-edit':    'pipeline constitution',
   'gate-profile-start':            'pipeline profile',
   'gate-profile-stop':             'pipeline profile-stop',
   'pipeline-apply':                'pipeline apply',

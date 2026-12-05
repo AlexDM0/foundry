@@ -22,6 +22,7 @@ import { HOOK_RED_ACCEPT_CONTROLS }                                  from './Hoo
 import { INCIDENT_CONTROLS }                                         from './IncidentControls.ts';
 import { JOB_CONTROLS }                                              from './JobControls.ts';
 import { PIPELINE_AGENT_CONTROLS }                                   from './PipelineAgentControls.ts';
+import { PIPELINE_DOCUMENT_AGENT_CONTROLS }                          from './PipelineDocumentAgentControls.ts';
 import { PIPELINE_DRAFT_CONTROLS }                                   from './PipelineDraftControls.ts';
 import { PIPELINE_SETUP_CONTROLS }                                   from './PipelineSetupControls.ts';
 import { REPAIR_CONTROLS }                                           from './RepairControls.ts';
@@ -53,6 +54,7 @@ const CONTROL_APPLIERS = {
   ...PIPELINE_DRAFT_CONTROLS,
   ...GATE_PROFILE_CONTROLS,
   ...PIPELINE_AGENT_CONTROLS,
+  ...PIPELINE_DOCUMENT_AGENT_CONTROLS,
   ...BOARD_LIFETIME_CONTROLS,
   ...TASK_CONTROLS,
   ...TICKET_DOCUMENT_CONTROLS,

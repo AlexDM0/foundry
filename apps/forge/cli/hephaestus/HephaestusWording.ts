@@ -2,22 +2,21 @@
  * The words Hephaestus's DrivePass needs and services may not hold: a code-opened decision's question, and what a launched session is told.
  * The role prompts that replace the launch text come with the prompt templates later in the chain.
  */
-import { readFileSync }                                       from 'node:fs';
-import type { RedHandoffFacts }                               from '../../src/adapters/red-handoff/RedHandoffIngestion.ts';
-import { HookPointPhraseUtil }                                from '../../src/adapters/utils/HookPointPhraseUtil.ts';
-import { UnreadableFileProblemWordingUtil }                   from '../../src/adapters/utils/UnreadableFileProblemWordingUtil.ts';
-import type { DecisionAnswer }                                from '../../src/domain/tracker-model/@types/Decision.ts';
-import type { DocumentApprover, TicketDocumentKind }          from '../../src/domain/tracker-model/@types/EditedDocument.ts';
-import type { Incident }                                      from '../../src/domain/tracker-model/@types/Incident.ts';
-import type { Job }                                           from '../../src/domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                      from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup, ResearchFinding, SetupQuestion } from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
-import type { DecisionDraft, DecisionWording }                from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
-import { DEFAULT_CONSTITUTION_SOURCES }                       from '../../src/domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import type { NextGateStep }                                  from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
-import type { AgentAdapter }                                  from '../../src/lib/agent-launch/AgentAdapter.ts';
-import { AgentBillingUtil }                                   from '../../src/lib/agent-launch/utils/AgentBillingUtil.ts';
-import { ALLOWED_MOVES_BY_INCIDENT_KIND }                     from '../../src/services/control/constants/AllowedMovesByIncidentKind.ts';
+import { readFileSync }                              from 'node:fs';
+import type { RedHandoffFacts }                      from '../../src/adapters/red-handoff/RedHandoffIngestion.ts';
+import { HookPointPhraseUtil }                       from '../../src/adapters/utils/HookPointPhraseUtil.ts';
+import { UnreadableFileProblemWordingUtil }          from '../../src/adapters/utils/UnreadableFileProblemWordingUtil.ts';
+import type { DecisionAnswer }                       from '../../src/domain/tracker-model/@types/Decision.ts';
+import type { DocumentApprover, TicketDocumentKind } from '../../src/domain/tracker-model/@types/EditedDocument.ts';
+import type { Incident }                             from '../../src/domain/tracker-model/@types/Incident.ts';
+import type { Job }                                  from '../../src/domain/tracker-model/@types/Job.ts';
+import type { DraftChange, PipelineDraftRecord }     from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { ResearchFinding, SetupQuestion }       from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
+import type { DecisionDraft, DecisionWording }       from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
+import type { NextGateStep }                         from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
+import type { AgentAdapter }                         from '../../src/lib/agent-launch/AgentAdapter.ts';
+import { AgentBillingUtil }                          from '../../src/lib/agent-launch/utils/AgentBillingUtil.ts';
+import { ALLOWED_MOVES_BY_INCIDENT_KIND }            from '../../src/services/control/constants/AllowedMovesByIncidentKind.ts';
 import type {
   AirlockFacts,
   BringUpFacts,
@@ -28,20 +27,26 @@ import type {
   ReviewFindingsFacts,
   TargetCatchUpFacts
 } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import type { AssistantFacts }                                                             from '../../src/services/hephaestus/AssistantBoot.ts';
-import type { AssistantChatFacts }                                                         from '../../src/services/hephaestus/AssistantSession.ts';
-import { filledTemplateOf, productNameTemplateValuesOf }                                   from '../../src/shared/FilledTemplate.ts';
-import { resourceFilePathOf }                                                              from '../../src/shared/ResourceFilePath.ts';
-import { ASSISTANT_TURN_CALL_BUDGET }                                                      from '../../src/shared/constants/HephaestusLimits.ts';
-import { PRODUCT_NAMES }                                                                   from '../../src/shared/constants/ProductNames.ts';
-import { LINE_GRAMMAR_WORDING }                                                            from '../LineGrammarWording.ts';
-import { PipelineAgentWording }                                                            from '../PipelineAgentWording.ts';
-import { boardDocumentsInTheDraftSectionOf, constitutionSectionOf, labelledDataSectionOf } from './ConstitutionText.ts';
-import { deliveredFilesSentenceOf }                                                        from './DeliveredFilesText.ts';
-import { documentLaunchTextOf }                                                            from './DocumentLaunchText.ts';
-import { hookLaunchTextOf }                                                                from './HookLaunchText.ts';
-import { type GateClaims, NextGatesText }                                                  from './NextGatesText.ts';
-import { runContextSectionOf }                                                             from './RunContextText.ts';
+import type { AssistantFacts }                           from '../../src/services/hephaestus/AssistantBoot.ts';
+import type { AssistantChatFacts }                       from '../../src/services/hephaestus/AssistantSession.ts';
+import { filledTemplateOf, productNameTemplateValuesOf } from '../../src/shared/FilledTemplate.ts';
+import { resourceFilePathOf }                            from '../../src/shared/ResourceFilePath.ts';
+import { BOARD_CONSTITUTION_PATH }                       from '../../src/shared/constants/BoardDocuments.ts';
+import { ASSISTANT_TURN_CALL_BUDGET }                    from '../../src/shared/constants/HephaestusLimits.ts';
+import { PRODUCT_NAMES }                                 from '../../src/shared/constants/ProductNames.ts';
+import { LINE_GRAMMAR_WORDING }                          from '../LineGrammarWording.ts';
+import { PipelineAgentWording }                          from '../PipelineAgentWording.ts';
+import {
+  boardDocumentsInTheDraftSectionOf,
+  constitutionSectionOf,
+  documentBesideTheAgentSectionOf,
+  labelledDataSectionOf
+} from './ConstitutionText.ts';
+import { deliveredFilesSentenceOf }       from './DeliveredFilesText.ts';
+import { documentLaunchTextOf }           from './DocumentLaunchText.ts';
+import { hookLaunchTextOf }               from './HookLaunchText.ts';
+import { type GateClaims, NextGatesText } from './NextGatesText.ts';
+import { runContextSectionOf }            from './RunContextText.ts';
 
 function ticketsPhraseOf(ticketIds: readonly string[]): string {
   return ticketIds.length === 0 ? 'the board' : ticketIds.map((ticketId) => `#${ticketId}`).join(', ');
@@ -529,45 +534,36 @@ function questionLinesOf(question: Readonly<SetupQuestion>): string[] {
   return [`- ${question.questionId} (${question.step}${subject}${question.multiple ? ', several options' : ''}): ${question.question}`, ...options, answerLine];
 }
 
-function constitutionLinesOf(constitution: Readonly<PipelineSetup>['constitution']): string[] {
-  if (constitution === null) return [`No constitution is drafted yet. The SOURCES ticks select: ${PipelineAgentWording.sourceTicksTextOf(DEFAULT_CONSTITUTION_SOURCES)}.`];
-  const sources = constitution.annotations.map((annotation) => `- Line "${annotation.lineText}" (occurrence ${annotation.occurrence}): `
-    + `${annotation.kind}${annotation.path === null ? '' : `, ${annotation.path}`}`);
-  return [
-    `Revision ${constitution.revision}. The SOURCES ticks select: ${PipelineAgentWording.sourceTicksTextOf(constitution.draftedFrom)}.`,
-    PipelineAgentWording.fencedBlockOf(constitution.markdown, 'markdown'),
-    ...(sources.length === 0 ? ['No line names a source.'] : ['Sources:', ...sources]),
-  ];
+/** The setup draft's constitution as the agent reads it: the text its change holds, or none yet. */
+function constitutionLinesOf(draft: Readonly<PipelineDraftRecord> | null): string[] {
+  const held = draft?.boardDocumentChanges.find((change) => change.document.kind === 'constitution') ?? null;
+  if (held === null || held.change.kind === 'remove') return [`The draft does not change ${BOARD_CONSTITUTION_PATH} yet.`];
+  return [PipelineAgentWording.fencedBlockOf(held.change.markdown, 'markdown')];
 }
 
-function pipelineBlockOf(pipeline: Readonly<Pipeline>): string {
-  return PipelineAgentWording.fencedBlockOf(JSON.stringify(pipeline, null, 2), 'json');
+function definitionBlockOf(draft: Readonly<PipelineDraftRecord>): string {
+  return PipelineAgentWording.fencedBlockOf(JSON.stringify(draft.definition, null, 2), 'json');
 }
 
-/** The record as the agent reads it in its first message: a fresh session in place of a replaced one starts from it. */
+function changeLineOf(change: Readonly<DraftChange>): string {
+  return `- Change ${change.changeNumber} by ${change.by}: ${change.editKinds.join(', ')}`;
+}
+
+/** The record and its draft as the agent reads them in its first message: a fresh session in place of a replaced one starts from them. */
 function setupFactsTextOf(facts: PipelineAgentFacts): string {
-  const { setup } = facts;
-  const sections: string[] = [];
-  if (setup === null) {
-    sections.push('No setup record names this job.');
-    sections.push(facts.storedPipeline === null ? 'No pipeline is stored.' : `The stored pipeline:\n\n${pipelineBlockOf(facts.storedPipeline)}`);
-  } else {
-    const stepStates = Object.entries(setup.stepStates).map(([step, state]) => `${step} ${state}`).join(', ');
-    const edits = setup.edits.map((edit) => `- ${edit.editId} by ${edit.by}, ${edit.field}: ${edit.summary}${edit.undone ? ' (undone)' : ''}`);
-    sections.push(
-      `Setup ${setup.setupId}, mode ${setup.mode}. The current step is ${setup.currentStep}. Steps: ${stepStates}.`,
-      `### Findings\n\n${setup.findings.length === 0 ? 'None yet.' : setup.findings.map(findingLineOf).join('\n')}`,
-      `### Questions\n\n${setup.questions.length === 0 ? 'None yet.' : setup.questions.flatMap(questionLinesOf).join('\n')}`,
-      `### Constitution\n\n${constitutionLinesOf(setup.constitution).join('\n\n')}`,
-      `### Draft pipeline\n\n${setup.draft === null ? 'No draft yet.' : `Revision ${setup.draftRevision}.\n\n${pipelineBlockOf(setup.draft)}`}`,
-      `### Edits\n\n${edits.length === 0 ? 'None yet.' : edits.join('\n')}`,
-    );
-  }
-  if (facts.mode !== 'advise' && facts.installedConstitution !== null) {
+  const { setup, setupDraft } = facts;
+  if (setup === null) return 'No setup record names this job.';
+  const stepStates = Object.entries(setup.stepStates).map(([step, state]) => `${step} ${state}`).join(', ');
+  const sections = [
+    `Setup ${setup.setupId}. The current step is ${setup.currentStep}. Steps: ${stepStates}.`,
+    `### Findings\n\n${setup.findings.length === 0 ? 'None yet.' : setup.findings.map(findingLineOf).join('\n')}`,
+    `### Questions\n\n${setup.questions.length === 0 ? 'None yet.' : setup.questions.flatMap(questionLinesOf).join('\n')}`,
+    `### Constitution\n\n${constitutionLinesOf(setupDraft).join('\n\n')}`,
+    `### Draft pipeline\n\n${setupDraft === null ? 'No draft.' : `Revision ${setupDraft.revision}.\n\n${definitionBlockOf(setupDraft)}`}`,
+    `### Changes\n\n${setupDraft === null || setupDraft.changes.length === 0 ? 'None yet.' : setupDraft.changes.map(changeLineOf).join('\n')}`,
+  ];
+  if (facts.installedConstitution !== null) {
     sections.push(`### The installed default constitution\n\n${PipelineAgentWording.fencedBlockOf(facts.installedConstitution, 'markdown')}`);
-  }
-  if (facts.mode === 'advise') {
-    sections.push(`### Gate history, newest last\n\n${facts.gateHistory.length === 0 ? 'None recorded.' : facts.gateHistory.join('\n')}`);
   }
   return sections.join('\n\n');
 }
@@ -591,9 +587,10 @@ function pipelineAgentTextOf(
     pipelineAgentLimits: CONFINEMENT_WORDING[confinement].pipelineAgentLimits,
     lineGrammar:         LINE_GRAMMAR_WORDING[facts.lineGrammar],
     setupFacts:          setupFactsTextOf(facts),
-    stepInstructions:    PipelineAgentWording.stepInstructionsOf(facts.mode, facts.setup?.currentStep ?? 'research', promptFills),
+    stepInstructions:    PipelineAgentWording.stepInstructionsOf(facts.setup?.currentStep ?? 'research', promptFills),
   });
-  const labelledData = constitutionSectionOf(constitutionFacts) + boardDocumentsInTheDraftSectionOf({ pipelineAgent: facts });
+  const labelledData = constitutionSectionOf(constitutionFacts) + boardDocumentsInTheDraftSectionOf({ pipelineAgent: facts })
+    + documentBesideTheAgentSectionOf({ pipelineAgent: facts });
   return { firstMessage: `${facts.firstLine}\n\n${procedure}${labelledData}`, roleBrief: filledTemplateOf(instructions, fills) };
 }
 

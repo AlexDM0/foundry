@@ -262,13 +262,12 @@ describe('the Assistant\'s switch', () => {
     expect(fixture.records.filter((record) => record.kind === 'job-stop-requested')).toHaveLength(1);
   });
 
-  test('with no stored pipeline it is refused assistant-without-pipeline, and nothing is written', () => {
+  test('with no version applied it writes the board settings and applies no version', () => {
     const fixture = boardFixture();
 
-    const detail = refusalDetailOf(() => ControlService.apply({ kind: 'pipeline-assistant-set', on: true }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT));
+    ControlService.apply({ kind: 'pipeline-assistant-set', on: true }, changeOf(fixture, null), ECHOED_CONTROL_CONTEXT);
 
-    expect(detail).toEqual({ reason: 'assistant-without-pipeline' });
-    expect(pipelineRecordsChanged(fixture.board)).toBe(false);
-    expect(fixture.records).toEqual([]);
+    expect([fixture.board.boardSettings()?.assistant, fixture.board.appliedPipeline()]).toEqual([true, null]);
+    expect(fixture.records.map((record) => record.kind)).toEqual(['pipeline-assistant-set']);
   });
 });

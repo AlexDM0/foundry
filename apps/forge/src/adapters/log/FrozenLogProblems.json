@@ -352,7 +352,7 @@
   {
     "case": "the setup-step field step of pipeline-question-asked holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"pipeline-question-asked\",\"setupId\":\"S1\",\"fields\":{\"questionId\":\"Q1\",\"step\":{}}}\n",
-    "sentence": "{file}, line 1: fields.step is {}, which is not one of agent, billing, research, constitution, design, apply"
+    "sentence": "{file}, line 1: fields.step is {}, which is not one of agent, billing, research, constitution, design, pipeline, apply"
   },
   {
     "case": "the setup-step-state field state of pipeline-setup-step-moved holds an empty object",
@@ -362,7 +362,7 @@
   {
     "case": "the setup-steps field needsRecheck of pipeline-setup-step-moved holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"pipeline-setup-step-moved\",\"setupId\":\"S1\",\"fields\":{\"step\":\"research\",\"state\":\"done\",\"currentStep\":\"constitution\",\"needsRecheck\":{}}}\n",
-    "sentence": "{file}, line 1: fields.needsRecheck is not a list of setup steps, each one of agent, billing, research, constitution, design, apply"
+    "sentence": "{file}, line 1: fields.needsRecheck is not a list of setup steps, each one of agent, billing, research, constitution, design, pipeline, apply"
   },
   {
     "case": "the start-kind field kind of start-classified holds an empty object",

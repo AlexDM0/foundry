@@ -170,6 +170,7 @@ async function launchAgentChild(
     ? InstructionFiles.launchReadingFor(
       workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, {
         setup:                           board.pipelineSetup(),
+        setupDraft:                      board.pipelineSetupDraft(),
         stepContextNamesTheConstitution: stepContextNamesTheConstitution(board, job),
         boardDocumentsWereCommitted:     board.pipelineVersions().some((version) => version.boardDocumentsCommit !== null),
       },

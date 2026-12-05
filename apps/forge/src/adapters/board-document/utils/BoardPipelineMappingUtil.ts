@@ -14,7 +14,6 @@ import type {
   BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
-  ConstitutionDraftDocument,
   InstructionEntryDocument,
   PipelineAirlockDocument,
   PipelineBillingDocument,
@@ -69,12 +68,12 @@ import type {
 } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
   ApplyRequest,
-  ConstitutionDraft,
   PipelineCheck,
   PipelineSetup,
+  PipelineSetupStep,
   ResearchFinding,
   SetupQuestion,
-  SourceAnnotation
+  SetupQuestionStep
 } from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { AgentPair }         from '../../../domain/tracker-model/@types/Ticket.ts';
 import type { ToolFacts }         from '../../../shared/@types/AgentFacts.ts';
@@ -232,7 +231,7 @@ function answerOf(answer: DraftAnswer | null): SetupQuestionDocument['answer'] {
 function setupQuestionOf(question: SetupQuestion): SetupQuestionDocument {
   return {
     questionId:  question.questionId,
-    step:        question.step,
+    step:        setupQuestionStepDocumentOf(question.step),
     subject:     question.subject === null ? null : { kind: question.subject.kind, reference: question.subject.reference },
     question:    question.question,
     context:     question.context,
@@ -243,7 +242,7 @@ function setupQuestionOf(question: SetupQuestion): SetupQuestionDocument {
   };
 }
 
-function annotationOf(annotation: SourceAnnotation): SourceAnnotationDocument {
+function annotationOf(annotation: ResolvedSourceAnnotation): SourceAnnotationDocument {
   return {
     lineText: annotation.lineText, occurrence: annotation.occurrence, kind: annotation.kind, path: annotation.path
   };
@@ -253,16 +252,13 @@ function resolvedAnnotationOf(annotation: ResolvedSourceAnnotation): ResolvedSou
   return { ...annotationOf(annotation), lineIndex: annotation.lineIndex };
 }
 
-function constitutionDraftOf(constitution: ConstitutionDraft | null): ConstitutionDraftDocument | null {
-  if (constitution === null) return null;
-  const { draftedFrom } = constitution;
-  return {
-    markdown:    constitution.markdown,
-    annotations: constitution.annotations.map(annotationOf),
-    draftedFrom: { contributing: draftedFrom.contributing, research: draftedFrom.research, installedDefault: draftedFrom.installedDefault },
-    baseBlob:    constitution.baseBlob,
-    revision:    constitution.revision,
-  };
+/** Forge's setup step as the contract names it until the contract's next minor: the Pipeline step is still `design` there. */
+function setupStepDocumentOf<Step extends PipelineSetupStep>(step: Step): Exclude<Step, 'pipeline'> | 'design' {
+  return step === 'pipeline' ? 'design' : step as Exclude<Step, 'pipeline'>;
+}
+
+function setupQuestionStepDocumentOf(step: SetupQuestionStep): Exclude<SetupQuestionStep, 'pipeline'> | 'design' {
+  return setupStepDocumentOf(step);
 }
 
 function checkOf(check: PipelineCheck | undefined): PipelineCheckDocument | null {
@@ -297,39 +293,37 @@ function applyRequestOf(applyRequest: ApplyRequest): ApplyRequestDocument {
   };
 }
 
-function setupRecordOf(record: PipelineSetup, tools: readonly ToolFacts[]): PipelineSetupRecordDocument {
+/**
+ * The record as the contract still carries it: one mode, `setup`, no agent step, the Pipeline step as `design`, and no draft of its own,
+ * whose fields are served empty or null until the contract drops them.
+ */
+function setupRecordOf(record: PipelineSetup, draft: Pipeline | null, draftRevision: number, tools: readonly ToolFacts[]): PipelineSetupRecordDocument {
   const { stepStates } = record;
   return {
     setupId:         record.setupId,
-    mode:            record.mode,
-    baseContentHash: record.baseContentHash,
+    mode:            'setup',
+    baseContentHash: null,
     stepStates:      {
-      agent:        stepStates.agent,
+      agent:        record.agent === null ? 'in-progress' : 'done',
       billing:      stepStates.billing,
       research:     stepStates.research,
       constitution: stepStates.constitution,
-      design:       stepStates.design,
+      design:       stepStates.pipeline,
       apply:        stepStates.apply,
     },
-    currentStep:     record.currentStep,
-    billing:         record.billing === null ? null : billingOf(record.billing),
-    agent:           record.agent === null ? null : BoardAgentMappingUtil.pipelineAgentOf(record.agent),
-    tools:           tools.map(BoardAgentMappingUtil.toolOf),
-    agentJobId:      record.agentJobId,
-    snapshotCommit:  record.snapshotCommit,
-    readyToContinue: [...record.readyToContinue],
-    findings:        record.findings.map(findingOf),
-    questions:       record.questions.map(setupQuestionOf),
-    constitution:    constitutionDraftOf(record.constitution),
-    draft:           record.draft === null ? null : pipelineDefinitionOf(record.draft),
-    draftRevision:   record.draftRevision,
-    edits:           record.edits.map((edit) => ({
-      editId:  edit.editId,
-      by:      edit.by,
-      field:   edit.field,
-      summary: edit.summary,
-      undone:  edit.undone,
-    })),
+    currentStep:                setupStepDocumentOf(record.currentStep),
+    billing:                    record.billing === null ? null : billingOf(record.billing),
+    agent:                      record.agent === null ? null : BoardAgentMappingUtil.pipelineAgentOf(record.agent),
+    tools:                      tools.map(BoardAgentMappingUtil.toolOf),
+    agentJobId:                 record.agentJobId,
+    snapshotCommit:             record.snapshotCommit,
+    readyToContinue:            record.readyToContinue.map(setupQuestionStepDocumentOf),
+    findings:                   record.findings.map(findingOf),
+    questions:                  record.questions.map(setupQuestionOf),
+    constitution:               null,
+    draft:                      draft === null ? null : pipelineDefinitionOf(draft),
+    draftRevision,
+    edits:                      [],
     replacesUnreadablePipeline: record.replacesUnreadablePipeline,
     applyRequest:               record.applyRequest === null ? null : applyRequestOf(record.applyRequest),
     check:                      checkOf(record.check),
@@ -365,7 +359,7 @@ function applyRefusalOf(refusal: ApplyRefusalFacts | null): ForgeRefusalDocument
 function pipelineSetupOf(setup: PipelineSetupFacts | null, tools: readonly ToolFacts[] = []): BoardPipelineSetupDocument | null {
   if (setup === null) return null;
   return {
-    record:               setupRecordOf(setup.record, tools),
+    record:               setupRecordOf(setup.record, setup.draftPipeline, setup.draftRevision, tools),
     summary:              { ...setupSummaryOf(setup.summary), userEditsKeptCount: setup.summary.userEditsKeptCount },
     openQuestionCount:    setup.openQuestionCount,
     agentJobState:        setup.agentJobState,

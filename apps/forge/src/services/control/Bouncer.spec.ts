@@ -250,8 +250,8 @@ describe('pipeline agent', () => {
       recommended: ['a'],
       multiple:    false,
     },
-    { kind: 'pipeline-constitution-draft', markdown: '# Example Agency\n\n- Keep it small.\n', sources: [] },
-    { kind: 'pipeline-draft-propose', edits: [{ field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' }] },
+    { kind: 'pipeline-constitution-draft', markdown: '# Example Agency\n\n- Keep it small.\n' },
+    { kind: 'pipeline-draft-propose', edits: [{ kind: 'set-review-phase', enabled: true }] },
     { kind: 'pipeline-step-ready', step: 'research' },
   ];
   const ADMITTED_KINDS = new Set<string>([...PIPELINE_AGENT_COMMANDS.map((command) => command.kind), 'question-options', 'pipeline-board-document-write']);
@@ -284,16 +284,6 @@ describe('pipeline agent', () => {
     expect(Bouncer.verdictOf(agent, command)).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
   });
 
-  test('a proposal that names the tools agents run is refused tools-set-by-user-only, whatever else it proposes', () => {
-    const command: ControlCommand = {
-      kind:  'pipeline-draft-propose',
-      edits: [
-        { field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' },
-        { field: 'tools', value: [{ name: 'bun', path: '/opt/example/bin/bun' }], summary: 'Run bun from here.' },
-      ],
-    };
-    expect(Bouncer.verdictOf(agent, command)).toEqual({ verdict: 'refused', reason: 'tools-set-by-user-only' });
-  });
 
   test('an agent whose job serves no open setup record is refused job-serves-no-setup', () => {
     expect(Bouncer.verdictOf(jobOf('pipeline-agent'), { kind: 'pipeline-step-ready', step: 'research' })).toEqual({ verdict: 'refused', reason: 'job-serves-no-setup' });

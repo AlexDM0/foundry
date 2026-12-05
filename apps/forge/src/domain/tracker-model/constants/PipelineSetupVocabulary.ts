@@ -4,39 +4,38 @@ import type {
   ApplyRequestReason,
   ApplyRequestState,
   CheckedGateVerdict,
-  ConstitutionSources,
   GateCandidacy,
+  LoggedSetupMode,
+  LoggedSetupStep,
   PipelineCheckState,
-  PipelineSetupMode,
   PipelineSetupStep,
   PipelineSetupStepState,
   ResearchFindingTopic,
-  SetupEditAuthor,
+  SetupContinueHoldKind,
   SetupQuestionStep,
-  SetupQuestionSubjectKind,
-  SourceAnnotationKind
+  SetupQuestionSubjectKind
 } from '../@types/PipelineSetup.ts';
 
 /** The steps in the order the setup walks them. */
-export const PIPELINE_SETUP_STEPS = ['agent', 'billing', 'research', 'constitution', 'design', 'apply'] as const satisfies readonly PipelineSetupStep[];
+export const PIPELINE_SETUP_STEPS = ['billing', 'research', 'constitution', 'pipeline', 'apply'] as const satisfies readonly PipelineSetupStep[];
+
+/** Every step a log record may name, the retired ones of earlier releases included, so an older log stays readable. */
+export const LOGGED_SETUP_STEPS = ['agent', 'billing', 'research', 'constitution', 'design', 'pipeline', 'apply'] as const satisfies readonly LoggedSetupStep[];
+
+/** Every mode a setup's opening logged, the retired ones of earlier releases included; a new opening logs `setup`. */
+export const LOGGED_SETUP_MODES = ['setup', 'update', 'advise'] as const satisfies readonly LoggedSetupMode[];
 
 export const PIPELINE_SETUP_STEP_STATES = ['not-started', 'in-progress', 'done', 'needs-recheck'] as const satisfies readonly PipelineSetupStepState[];
 
 export const PIPELINE_BILLING_MODES = ['subscription', 'api'] as const satisfies readonly PipelineBilling['mode'][];
 
-export const PIPELINE_SETUP_MODES = ['setup', 'update', 'advise'] as const satisfies readonly PipelineSetupMode[];
-
 export const RESEARCH_FINDING_TOPICS = ['stack', 'scripts', 'conventions', 'continuous-integration', 'note'] as const satisfies readonly ResearchFindingTopic[];
 
 export const GATE_CANDIDACIES = ['gate', 'not-a-gate', 'unsure'] as const satisfies readonly GateCandidacy[];
 
-export const SETUP_QUESTION_STEPS = ['research', 'constitution', 'design'] as const satisfies readonly SetupQuestionStep[];
+export const SETUP_QUESTION_STEPS = ['research', 'constitution', 'pipeline'] as const satisfies readonly SetupQuestionStep[];
 
 export const SETUP_QUESTION_SUBJECT_KINDS = ['node', 'gate', 'rule', 'finding'] as const satisfies readonly SetupQuestionSubjectKind[];
-
-export const SOURCE_ANNOTATION_KINDS = ['contributing', 'research', 'installed-default'] as const satisfies readonly SourceAnnotationKind[];
-
-export const SETUP_EDIT_AUTHORS = ['agent', 'user'] as const satisfies readonly SetupEditAuthor[];
 
 export const APPLY_REQUEST_STATES = ['committing', 'held', 'refused'] as const satisfies readonly ApplyRequestState[];
 
@@ -74,7 +73,7 @@ export const CHECK_OUTPUT_LIMIT_CHARACTERS = 4_000;
 /** The number the first setup a tracker opens takes, `S1`: the lowest `nextSetupId` a progress file may store. */
 export const FIRST_SETUP_NUMBER = 1;
 
-/** The number a record's first finding, question and edit take: `F1`, `Q1`, `E1`. */
+/** The number a record's first finding and question take: `F1`, `Q1`. */
 export const FIRST_SETUP_ITEM_NUMBER = 1;
 
 export const SETUP_ID_PREFIX = 'S';
@@ -82,8 +81,6 @@ export const SETUP_ID_PREFIX = 'S';
 export const FINDING_ID_PREFIX = 'F';
 
 export const SETUP_QUESTION_ID_PREFIX = 'Q';
-
-export const SETUP_EDIT_ID_PREFIX = 'E';
 
 /** A setup question's options are lettered in the order given: two to four of them, and no Other option. */
 export const SETUP_QUESTION_OPTION_LETTERS = ['a', 'b', 'c', 'd'] as const;
@@ -93,5 +90,22 @@ export const MINIMUM_SETUP_QUESTION_OPTIONS = 2;
 /** The longest constitution the pipeline agent or User may store, in characters. */
 export const CONSTITUTION_LIMIT_CHARACTERS = 20_000;
 
-/** What A3b ticks before User changes it: CONTRIBUTING.md and the research, not the installed default. */
-export const DEFAULT_CONSTITUTION_SOURCES: Readonly<ConstitutionSources> = Object.freeze({ contributing: true, research: true, installedDefault: false });
+export const SETUP_CONTINUE_HOLD_KINDS = [
+  'agent-not-started',
+  'agent-reading',
+  'agent-writing',
+  'agent-proposing',
+  'questions-open',
+  'agent-stopped',
+  'no-agent-program',
+  'billing-not-chosen',
+  'api-key-not-set',
+  'cap-invalid',
+] as const satisfies readonly SetupContinueHoldKind[];
+
+/** The hold of a step whose agent is still at its work, by the work the step asks of it. */
+export const WORKING_HOLD_OF_STEP = Object.freeze({
+  research:     'agent-reading',
+  constitution: 'agent-writing',
+  pipeline:     'agent-proposing',
+} as const satisfies Record<SetupQuestionStep, SetupContinueHoldKind>);

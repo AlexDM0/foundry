@@ -308,6 +308,7 @@ export const LOG_RECORD_SCHEMA = {
   'draft-question-answered':    { subject: 'draft', fields: { questionId: 'text', answer: 'text' } },
   // A dropped question's follow-ups are dropped too, one record each after it.
   'draft-item-dropped':         { subject: 'draft', fields: { itemId: 'text' } },
+  // `mode` is `setup` since the update and advise records were retired; an earlier release's log may name either.
   'pipeline-setup-opened':      { subject: 'pipeline-setup', fields: { mode: 'setup-mode', replacesUnreadablePipeline: 'flag' } },
   // `maxBudgetUsd` is set only on API billing with a cap.
   'pipeline-setup-billing-set': { subject: 'pipeline-setup', fields: { mode: 'billing-mode', maxBudgetUsd: 'optional-cost-usd' } },
@@ -320,6 +321,8 @@ export const LOG_RECORD_SCHEMA = {
       step: 'setup-step', state: 'setup-step-state', currentStep: 'setup-step', needsRecheck: 'setup-steps'
     },
   },
+  // "Back" or a finished step's link: `step` is shown from now on; no step's state moves.
+  'pipeline-setup-step-opened':    { subject: 'pipeline-setup', fields: { step: 'setup-step' } },
   // The pipeline agent suggests User may continue `step`; no step moves.
   'pipeline-step-ready-suggested': { subject: 'pipeline-setup', fields: { step: 'setup-step' } },
   // The snapshot moved to `snapshotCommit`; `changedPaths` changed on main since the earlier one.
@@ -330,7 +333,8 @@ export const LOG_RECORD_SCHEMA = {
   'pipeline-question-asked':       { subject: 'pipeline-setup', fields: { questionId: 'text', step: 'setup-step' } },
   // `answer` is the option letters joined by commas, or the free text.
   'pipeline-question-answered':    { subject: 'pipeline-setup', fields: { questionId: 'text', answer: 'text' } },
-  // `by` is `agent` or `user`; `revision` is the constitution's new revision.
+  // This kind and the three after it are in `RETIRED_LOG_RECORD_KINDS`: the setup's draft became the one draft, which logs its changes
+  // itself; read, never logged. `by` is `agent` or `user`; `revision` is the constitution's new revision.
   'pipeline-constitution-set':     { subject: 'pipeline-setup', fields: { by: 'text', revision: 'count' } },
   // One record for the edits of one move, in order; `revision` is the draft's new revision.
   'pipeline-draft-edited':         {
@@ -606,4 +610,8 @@ export const RETIRED_LOG_RECORD_KINDS = [
   'checks-definition-files-set',
   'gate-key-command-set',
   'gate-cache-paths-set',
+  'pipeline-constitution-set',
+  'pipeline-draft-edited',
+  'pipeline-draft-undone',
+  'pipeline-draft-discarded',
 ] as const satisfies readonly (keyof typeof LOG_RECORD_SCHEMA)[];

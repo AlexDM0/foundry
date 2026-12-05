@@ -29,7 +29,6 @@ export function singleRecordFilePathOf(workspace: Workspace, reference: RecordRe
     case 'pipeline':             return layout.pipelineRecordPath;
     case 'pipeline-setup':       return layout.pipelineSetupRecordPath;
     case 'gate-profiles':        return layout.gateProfilesRecordPath;
-    case 'constitution-sources': return layout.constitutionSourcesRecordPath;
     case 'log':                  return layout.logRecordPath;
     case 'unfinished-write':     return layout.holdJournalPath;
   }

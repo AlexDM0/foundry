@@ -3283,3 +3283,64 @@ here: the package, the question, the options, the reading built, and why.
 - **8.B waits for 8.H (8.B, 8.H).** Options: 8.B after 8.A only, taking 8.H's lines if 8.H is merged first; after both.
   Built: after both. Why: the skill is written once against the defaults' spec, and 8.H, a medium package beside the
   high 8.A, adds no time.
+
+## 8.A
+
+- **What the setup's draft is made on (8.A).** Options: forge's default with no base, every Apply refused once any
+  version is applied; the version applied when the setup opened, counters and all, its Apply refused only when another
+  version is applied meanwhile. Built: the second, the draft's definition forge's default either way. Why: a board that
+  holds a version can still be set up again (the Airlock specs do), and the refusal then names the version that moved,
+  `pipeline-moved` `{ setupId, appliedVersionNumber }`.
+- **Billing with no billing (8.A).** Options: a refusal of its own, as `setup-billing-not-chosen` was; one hold among
+  Billing's. Built: `billing-not-chosen` is a hold, judged after the agent and before the cap and the key. Why: [94]
+  lists what holds Continue back as one list; the old codes stay worded until the retired refusals go.
+- **The API key's presence (8.A).** Options: read the environment in the Board; read it at the edge. Built:
+  `ControlContext.billingKeyReadingOf`, filled by `cli/CommandControlContext.ts` from the agent adapter's variable and
+  the process environment; a context that reads none holds nothing. Why: the domain does no I/O, and the key is read
+  where Hephaestus or the command runs, which is where the agent launches.
+- **When the agent's work on a step counts as done (8.A).** Options: the agent's `pipeline ready`; no open question;
+  both. Built: both: an open question of the step holds first (`questions-open`, its count), then the agent's word,
+  which a later finding, question or change of the step takes back. An agent whose job ended is `agent-stopped`; one not
+  started, `agent-not-started`. Why: [94] names both holds, and a word given before a new question no longer stands.
+- **The step left (8.A).** Options: a stored "last viewed" step only; `shownStep` and `leftAt`. Built:
+  `pipeline-setup-step` move `open` sets `shownStep`, and `leftAt` is when the shown step opened; Continue of a done
+  step shown before the current one shows the next. Logged once as `pipeline-setup-step-opened`. Why: an unfinished
+  setup opens at the step left, and Back is a move User makes, not a reopen.
+- **User's change of the draft and the steps (8.A).** Options: every change reopens the step it belongs to; only a
+  change at a step before the current one reopens it, the agent's changes never. Built: the second, the step judged as
+  `constitution` for a constitution write and `pipeline` for anything else; a `gate` verb during a setup edits the draft
+  and reopens nothing. Why: the record kept this rule for its own draft, and a `gate` verb is no step's form.
+- **When the constitution is tracked (8.A).** Options: when main holds the file; when any Apply ran. Built: any
+  `pipeline-applied` record in the log, or the file in the checkout. Why: a main that held a hand-made constitution
+  before forge's first Apply is not yet the board's.
+- **A board document's change counted in the draft (8.A).** Options: a write counts only where the definition differs
+  too; every write, copy and return counts as a change with its kind and row. Built: the second, one row per document, a
+  write that brings the main line's text back emptying it again. Why: `stage-6-leftovers.md` item 10, and the change
+  list then shows what an Apply or an update commits.
+- **The retired modes and kinds (8.A).** Options: remove the kinds from the contract with the modes; keep them refused.
+  Built: kept and refused `setup-mode-retired`, naming edit mode; `advise` stays a verb that refuses, since the
+  installed files at INSTALL_VERSION 57 name it; the log keeps `mode: 'setup'` and reads `update` and `advise` in an
+  older log. Why: the contract is 8.D's and the installed text 8.B's; a stored log is never rewritten.
+- **The setup record of format 5 (8.A).** Built: refused as older and set up again, as a start over does, never
+  migrated. Why: the root `CLAUDE.md`, stored formats before 1.0.
+- **The pipeline agent's writes beside a board document (8.A).** Options for storing the agent and its held write: on
+  the job; on the edit draft. Built: the draft's `documentAgent` (`jobId`, `document`, `writes`, `proposedEdit`),
+  written only once one is started, in the draft's format 3. One agent beside a document at a time; under "Ask first",
+  the default of the verb, only a write of its own document is held, a later write replacing it, and holding or
+  discarding logs nothing, while an apply logs `pipeline-draft-changed` by the pipeline agent. Why: the draft is 8.A's
+  file and goes with the edit it serves; a held write changes no record the log describes.
+- **The agent beside a document reads main (8.A).** Options: give the relayed context a main line reading; skip the base
+  of the agent's write. Built: the first (`HatchInbox`, `lines/8-A-unowned.md` item 1), and the launch reads the
+  document's main line text when the draft holds none. Why: a board document change with no known base cannot be
+  committed safely.
+- **A start with its billing (8.A, review).** Options: a start with an agent and a billing always opens at the research;
+  it opens there only where Billing's Continue would not be held. Built: the second; a cap of 0 or below or an API
+  billing whose key's variable is not set opens the record at Billing, and no pipeline agent launches. Why: [94] holds
+  Billing's Continue for each, and SU1c names the key as what the pipeline agent's launch lacks.
+- **The retakes of the frozen tables (8.A).** `FrozenPipelineSetupProblems.json`: every stored row is now a record of
+  format 6, the rows of `mode`, `baseContentHash`, `constitution`, `draft`, `draftRevision`, `edits` and their nested
+  keys go with those fields, and the step lists name `billing`, `research`, `constitution`, `pipeline`, `apply`.
+  `FrozenLogProblems.json`: two sentences list the logged setup steps, which gain `pipeline`. Both retaken by running
+  their frozen specs after the format raise and checking each changed sentence against the field it names.
+  `FrozenConstitutionSourcesProblems.json` is removed with the file it describes. Why: the setup record's format moved
+  once, and a stored log keeps the steps of earlier setups.

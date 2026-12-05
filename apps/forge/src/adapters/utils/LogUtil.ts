@@ -313,6 +313,8 @@ function sentenceOf(record: LogRecordContent): string {
     case 'pipeline-setup-step-moved':
       return `Pipeline setup ${record.setupId} step ${record.fields.step} ${record.fields.state}, now at ${record.fields.currentStep}`
         + `${record.fields.needsRecheck.length === 0 ? '' : `; ${record.fields.needsRecheck.join(', ')} need a recheck`}`;
+    case 'pipeline-setup-step-opened':
+      return `Pipeline setup ${record.setupId} shows the ${record.fields.step} step`;
     case 'pipeline-step-ready-suggested':
       return `Pipeline setup ${record.setupId} agent suggests the ${record.fields.step} step is ready to continue`;
     case 'pipeline-setup-resumed':

@@ -3,6 +3,7 @@
  * word every kind, role and label, and a client keeps no copy of the rules that decide which nodes, slots and marks exist.
  */
 import type { BoardRefusalDetail } from '../BoardRefusal.ts';
+import type { PipelineDraftField } from '../utils/PipelineChangeUtil.ts';
 import type { GatePhase }          from './GatePhase.ts';
 import type {
   GateCacheReport,
@@ -18,15 +19,9 @@ import type {
   PipelineDraftPurpose,
   PipelineVersionRecord
 } from './Pipeline.ts';
-import type { PipelineProblem } from './PipelineProblem.ts';
-import type {
-  ApplyRequest,
-  MainConstitutionProblem,
-  PipelineDraftField,
-  PipelineSetup,
-  SourceAnnotation
-} from './PipelineSetup.ts';
-import type { AgentEffort, AgentModel, AgentPair } from './Ticket.ts';
+import type { PipelineProblem }                                      from './PipelineProblem.ts';
+import type { ApplyRequest, MainConstitutionProblem, PipelineSetup } from './PipelineSetup.ts';
+import type { AgentEffort, AgentModel, AgentPair }                   from './Ticket.ts';
 
 export type PipelineReadingVerdict = 'absent' | 'readable' | 'older' | 'malformed';
 
@@ -72,9 +67,13 @@ export interface ConstitutionOutline {
   ruleCount:    number;
 }
 
-/** An annotation with the zero-based index of the markdown line it anchors to. */
-export interface ResolvedSourceAnnotation extends SourceAnnotation {
-  lineIndex: number;
+/** A source a line of the constitution named, with the zero-based index of its line: none since the constitution has no sources. */
+export interface ResolvedSourceAnnotation {
+  lineText:   string;
+  occurrence: number;
+  kind:       'contributing' | 'research' | 'installed-default';
+  path:       string | null;
+  lineIndex:  number;
 }
 
 /** The pending Apply, with what holds it: the files that block the main checkout and the ticket whose Airlock holds main. */
@@ -90,6 +89,10 @@ export type ApplyRefusalFacts =
 
 export interface PipelineSetupFacts {
   record:               PipelineSetup;
+  /** The revision of the setup's draft, which an Apply names; 0 while no setup's draft can be read. */
+  draftRevision:        number;
+  /** The setup's draft as a pipeline, which the contract still carries on the record; null while no setup's draft can be read. */
+  draftPipeline:        Pipeline | null;
   summary:              PipelineSetupSummary;
   openQuestionCount:    number;
   /** Null when no agent job is on the board: it ended, or none started. */

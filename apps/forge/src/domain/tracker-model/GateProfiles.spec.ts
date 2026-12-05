@@ -13,7 +13,7 @@ const AT = '2026-11-12T10:00:00+01:00';
 
 function request(overrides: Partial<GateProfileRequest> = {}): GateProfileRequest {
   return {
-    setupId: 'S1', gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: [{ name: 'install', run: 'bun install' }], ...overrides
+    fromDraft: true, setupId: 'S1', gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: [{ name: 'install', run: 'bun install' }], ...overrides
   };
 }
 
@@ -107,7 +107,7 @@ describe('a gate\'s id', () => {
   test('a run from the draft is marked so, and the log still names the setup it came from', () => {
     const { board, records } = boardFixture();
     board.queueGateProfile(request(), AT);
-    board.queueGateProfile(request({ setupId: null, phase: 'merge' }), AT);
+    board.queueGateProfile(request({ fromDraft: false, setupId: null, phase: 'merge' }), AT);
 
     expect(board.gateProfileRuns().map((run) => run.fromDraft)).toEqual([true, false]);
     expect(records.map((record) => record.kind === 'gate-profile-requested' && record.fields.setupId)).toEqual(['S1', null]);

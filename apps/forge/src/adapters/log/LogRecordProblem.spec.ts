@@ -66,6 +66,24 @@ const RETIRED_RECORDS: readonly LogRecord[] = [
   {
     at: RECORDED_AT, kind: 'job-ended', jobId: 'J9', fields: { outcome: 'refreshed', commit: 'a1b2c3d', deniedPermissions: [] }
   },
+  // The setup record's own constitution and draft became the one draft, whose changes log `pipeline-draft-changed`.
+  {
+    at: RECORDED_AT, kind: 'pipeline-constitution-set', setupId: 'S1', fields: { by: 'agent', revision: 1 }
+  },
+  {
+    at:      RECORDED_AT,
+    kind:    'pipeline-draft-edited',
+    setupId: 'S1',
+    fields:  {
+      by: 'agent', revision: 2, editIds: ['E1'], fields: ['review']
+    }
+  },
+  {
+    at: RECORDED_AT, kind: 'pipeline-draft-undone', setupId: 'S1', fields: { editId: 'E1', field: 'review', revision: 3 }
+  },
+  {
+    at: RECORDED_AT, kind: 'pipeline-draft-discarded', setupId: 'S1', fields: { revision: 4 }
+  },
 ];
 
 const RECORDS_THE_BOARD_LOGS = [...everyRecordKindTheBoardLogs(RECORDED_AT), ...RETIRED_RECORDS];

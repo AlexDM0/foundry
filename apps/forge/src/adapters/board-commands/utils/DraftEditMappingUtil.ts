@@ -30,7 +30,7 @@ import type {
   GateFailureAction,
   LeftDialogOrigin,
   NetworkReach,
-  RowReference,
+  DefinitionRowReference,
   SignOffHook,
   StepApprovalEntry,
   StepContextEntry,
@@ -247,7 +247,7 @@ function draftEditOf(edit: DraftEditDocument): DraftEdit {
   }
 }
 
-function rowOf(row: RowReferenceDocument): RowReference {
+function rowOf(row: RowReferenceDocument): DefinitionRowReference {
   switch (row.kind) {
     case 'step':         return { kind: 'step', stepKey: row.stepKey };
     case 'hook':         return { kind: 'hook', hookId: row.hookId };

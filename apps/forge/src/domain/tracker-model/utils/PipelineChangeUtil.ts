@@ -16,11 +16,24 @@ import type {
   PipelineStep,
   TicketWritingRoute
 } from '../@types/Pipeline.ts';
-import { PIPELINE_AGENT_ROLES }    from '../@types/Pipeline.ts';
-import type { PipelineDraftField } from '../@types/PipelineSetup.ts';
-import { DEFAULT_APPROVALS }       from '../constants/PipelineDefaults.ts';
-import { PipelineUtil }            from './PipelineUtil.ts';
-import { TicketWritingUtil }       from './TicketWritingUtil.ts';
+import { PIPELINE_AGENT_ROLES } from '../@types/Pipeline.ts';
+import { DEFAULT_APPROVALS }    from '../constants/PipelineDefaults.ts';
+import { PipelineUtil }         from './PipelineUtil.ts';
+import { TicketWritingUtil }    from './TicketWritingUtil.ts';
+
+/** An addressable part of a pipeline in the old record's shape: a gate, a phase's order, a prepare step, a role, a switch. */
+export type PipelineDraftField =
+  | `gate:${string}`
+  | `phase-order:${GatePhase}`
+  | `prepare:${string}`
+  | 'prepare-order'
+  | 'review'
+  | 'constitution'
+  | `role:${PipelineAgentRole}`
+  | 'airlock'
+  | 'tools'
+  | `approval:${PipelineApproval}`
+  | 'ticket-writing';
 
 export type PipelineChangeKind = 'changed' | 'new' | 'removed';
 

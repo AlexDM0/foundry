@@ -17,7 +17,7 @@ import type { ControlContext }                                           from '.
 import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
 import { boardDocumentsOnTheMainLineOf }                                 from './BoardDocumentsOnTheMainLine.ts';
 import { hookInstructionsProblemOf }                                     from './HookInstructionsCheck.ts';
-import { refuseMalformedSetupCommand }                                   from './PipelineSetupControls.ts';
+import { messagedToTheSetupAgent, refuseMalformedSetupCommand }          from './PipelineSetupControls.ts';
 import { definitionProblemOf, requireReadablePipeline, updateProblemOf } from './SettingControls.ts';
 
 interface SentCommand {
@@ -76,9 +76,33 @@ function editRequestOf(
   };
 }
 
+/** A setup over unreadable versions replaces them, so its draft takes edits; an edit draft is built on readable versions only. */
+function requireReadablePipelineOutsideASetup(change: BoardTransaction): void {
+  if (change.board.pipelineSetup() === null) requireReadablePipeline(change);
+}
+
+/** The setup's pipeline agent hears User's change of the setup's draft, in the same hold, as it hears every other move of User's. */
+function messagedToTheSetupAgentOf(changed: PipelineDraftChanged, change: BoardTransaction, context: ControlContext, edits: readonly DraftEdit[]): PipelineDraftChanged {
+  const setup = change.board.pipelineSetup();
+  const lastChange = changed.draft?.changes.at(-1);
+  if (setup === null || changed.draft?.purpose !== 'setup') return changed;
+  const constitution = edits.findLast((edit) => edit.kind === 'write-board-document' && edit.document.kind === 'constitution');
+  const text = context.setupMessageWordingOf({
+    kind:          'setup-draft-changed',
+    setupId:       setup.setupId,
+    draftRevision: changed.draft.revision,
+    editKinds:     lastChange?.editKinds ?? [],
+    rows:          lastChange?.rows ?? [],
+    constitution:  constitution?.kind === 'write-board-document' ? constitution.markdown : null,
+  });
+  const messaged = messagedToTheSetupAgent({ setup, logged: changed.logged }, change.board, text, change.at);
+  return { ...changed, logged: messaged.logged };
+}
+
 function editDraft(command: CommandOf<'pipeline-edit'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
-  requireReadablePipeline(change);
-  return change.board.editPipelineDraft(editRequestOf(command, change, context), definitionProblemOf, change.at);
+  requireReadablePipelineOutsideASetup(change);
+  const request = editRequestOf(command, change, context);
+  return messagedToTheSetupAgentOf(change.board.editPipelineDraft(request, definitionProblemOf, change.at), change, context, request.edits);
 }
 
 /**
@@ -86,22 +110,36 @@ function editDraft(command: CommandOf<'pipeline-edit'>, change: BoardTransaction
  * edit as `pipeline-edit`'s, made on whatever revision the draft is at, so an agent's save never races a form.
  */
 function writeBoardDocument(command: CommandOf<'pipeline-board-document-write'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
-  requireReadablePipeline(change);
+  requireReadablePipelineOutsideASetup(change);
   const stampedJob = command.jobId === undefined ? undefined : change.board.jobById(command.jobId);
   if (command.jobId !== undefined && stampedJob?.kind !== 'pipeline-agent') refuseMalformedSetupCommand(command.kind, 'jobId');
+  const held = heldDocumentAgentWriteOf(command, change);
+  if (held !== null) return held;
   const edits: DraftEdit[] = [{ kind: 'write-board-document', document: command.document, markdown: command.markdown }];
-  return change.board.editPipelineDraft({
+  const changed = change.board.editPipelineDraft({
     by:                          stampedJob === undefined ? 'user' : 'pipeline-agent',
     through:                     commandChannelOf(context),
     revision:                    null,
     edits,
     boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf([command.document], change, context),
   }, definitionProblemOf, change.at);
+  return stampedJob === undefined ? messagedToTheSetupAgentOf(changed, change, context, edits) : changed;
+}
+
+/**
+ * The write of the pipeline agent beside a board document, of that document, under "Ask first": it waits as the one proposed edit of the
+ * document for User's word. `null`: the write goes into the draft at once.
+ */
+function heldDocumentAgentWriteOf(command: CommandOf<'pipeline-board-document-write'>, change: BoardTransaction): PipelineDraftChanged | null {
+  const documentAgent = command.jobId === undefined ? null : change.board.pipelineDocumentAgentOf(command.jobId);
+  if (documentAgent?.writes !== 'ask-first' || !BoardDocumentChangesUtil.documentsAreEqual(documentAgent.document, command.document)) return null;
+  change.board.holdProposedDocumentEdit(command.markdown, change.at);
+  return { logged: [], draft: change.board.pipelineDraft() };
 }
 
 /** A dialog kept or dropped in the draft, a client's move that counts no change; it opens the draft where none is open. */
 function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-dialog-drop'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
-  requireReadablePipeline(change);
+  requireReadablePipelineOutsideASetup(change);
   return change.board.editPipelineDraft({
     by: 'user', through: commandChannelOf(context), revision: null, edits: [], leftDialogMove: command.move
   }, definitionProblemOf, change.at);
@@ -109,7 +147,7 @@ function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-d
 
 /** Stores nothing and logs nothing: the draft as the edits would leave it, or the refusal they would meet. */
 function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: BoardTransaction, context: ControlContext): Logged & { draft: PipelineDraftRecord } {
-  requireReadablePipeline(change);
+  requireReadablePipelineOutsideASetup(change);
   return { logged: [], draft: change.board.pipelineDraftAfterEdits(editRequestOf(command, change, context), definitionProblemOf, change.at) };
 }
 

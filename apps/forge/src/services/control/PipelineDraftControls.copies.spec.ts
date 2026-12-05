@@ -75,7 +75,7 @@ function freshBoard(): Board {
 }
 
 describe('"Copy and change"', () => {
-  test('puts forge\'s installed default into the draft as the copy and its origin, and is one change at the builder\'s row', () => {
+  test('puts forge\'s installed default into the draft as the copy and its origin, and is one change of kind copy-instructions at the builder\'s row and the copy\'s', () => {
     const board = freshBoard();
     applied(board, copied(0));
 
@@ -87,7 +87,11 @@ describe('"Copy and change"', () => {
       },
       mainBlobWhenStarted: null,
     }]);
-    expect(draft?.changes).toMatchObject([{ changeNumber: 1, editKinds: [], rows: [{ kind: 'step', stepKey: 'builder' }] }]);
+    expect(draft?.changes).toMatchObject([{
+      changeNumber: 1,
+      editKinds:    ['copy-instructions'],
+      rows:         [{ kind: 'step', stepKey: 'builder' }, { kind: 'board-document', document: { kind: 'instructions-copy', agentStep: 'builder' } }],
+    }]);
   });
 
   test('of the product owner is refused at the command, before the draft opens', () => {

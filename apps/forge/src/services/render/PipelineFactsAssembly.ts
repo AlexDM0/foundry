@@ -34,18 +34,15 @@ import type {
   PipelineSetupSummary,
   PipelineStepRunTimeFacts,
   ResolvedInstructionEntry,
-  ResolvedSourceAnnotation,
   UnreadablePipelineRecordFacts
 } from '../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { StoredPipelineRecords, UnreadablePipelineRecordReading } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type {
-  ConstitutionDraft,
   MainConstitutionReading,
   PipelineSetup,
   PipelineSetupReading,
   ResearchFinding,
-  SetupQuestion,
-  SourceAnnotation
+  SetupQuestion
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { AgentPair }                              from '../../domain/tracker-model/@types/Ticket.ts';
 import type { Board }                                  from '../../domain/tracker-model/Board.ts';
@@ -143,7 +140,7 @@ function appliedRecordReadingOf(records: StoredPipelineRecords): AppliedRecordRe
   return { verdict: 'readable', appliedVersion, boardSettings: boardSettingsReading.verdict === 'readable' ? boardSettingsReading.boardSettings : null };
 }
 
-/** The applied version in the shape the setup record's draft still has, for the documents that compare with that draft. */
+/** The applied version in the shape the flow view still draws, for the documents that compare with a draft. */
 function storedPipelineOf(input: PipelineFactsInput): Pipeline | null {
   const reading = appliedRecordReadingOf(input.pipelineRecords);
   return reading.verdict === 'readable' ? PipelineFromDefinitionUtil.pipelineOf(reading.appliedVersion.definition, reading.boardSettings) : null;
@@ -223,15 +220,6 @@ function constitutionOutlineOf(markdown: string): ConstitutionOutline {
   };
 }
 
-/** Each annotation with the index of the line it anchors to: the `occurrence`-th line with its exact text. One that anchors nowhere is left out. */
-function resolvedAnnotationsOf(markdown: string, annotations: readonly SourceAnnotation[]): ResolvedSourceAnnotation[] {
-  const lines = markdownLinesOf(markdown);
-  return annotations.flatMap((annotation) => {
-    const lineIndex = lines.flatMap((line, index) => (line === annotation.lineText ? [index] : []))[annotation.occurrence - 1];
-    return lineIndex === undefined ? [] : [{ ...annotation, lineIndex }];
-  });
-}
-
 function rolesReadingOf(pipeline: Readonly<Pipeline> | null, entry: Readonly<InstructionEntry>): PipelineAgentRole[] {
   const sameEntry = (other: Readonly<InstructionEntry>): boolean => JSON.stringify(other) === JSON.stringify(entry);
   return PIPELINE_AGENT_ROLES.filter((role) => PipelineUtil.resolvedInstructionsOf(pipeline, role).some(sameEntry));
@@ -288,12 +276,24 @@ function summaryOf(part: SummarisedPart, pipeline: Readonly<Pipeline> | null): O
 
 type ConstitutionFacts = Pick<PipelineSetupFacts, 'constitutionMarkdown' | 'constitutionOutline' | 'annotations'>;
 
-function constitutionFactsOf(constitution: Readonly<ConstitutionDraft> | null): ConstitutionFacts {
-  return {
-    constitutionMarkdown: constitution === null ? null : constitution.markdown,
-    constitutionOutline:  constitution === null ? null : constitutionOutlineOf(constitution.markdown),
-    annotations:          constitution === null ? [] : resolvedAnnotationsOf(constitution.markdown, constitution.annotations),
-  };
+/** The setup draft's constitution, or main's where the draft does not change it; a constitution has no sources. */
+function constitutionFactsOf(input: PipelineFactsInput): ConstitutionFacts {
+  const markdown = setupConstitutionTextOf(input);
+  return { constitutionMarkdown: markdown, constitutionOutline: markdown === null ? null : constitutionOutlineOf(markdown), annotations: [] };
+}
+
+/** The text the setup's draft holds for `forge/constitution.md`, else main's; null with neither. */
+function setupConstitutionTextOf(input: PipelineFactsInput): string | null {
+  const held = input.board.pipelineSetupDraft()?.boardDocumentChanges.find((change) => change.document.kind === 'constitution') ?? null;
+  if (held !== null) return held.change.kind === 'remove' ? null : held.change.markdown;
+  const main = input.mainLineTexts.mainConstitution();
+  return main.verdict === 'read' ? main.constitution.markdown : null;
+}
+
+/** The setup's draft in the shape the flow view draws, beside the board settings; null while no setup's draft can be read. */
+function setupDraftPipelineOf(input: PipelineFactsInput): Pipeline | null {
+  const draft = input.board.pipelineSetupDraft();
+  return draft === null ? null : PipelineFromDefinitionUtil.pipelineOf(draft.definition, input.board.boardSettings());
 }
 
 function agentJobStateOf(input: PipelineFactsInput, agentJobId: string | null): PipelineSetupFacts['agentJobState'] {
@@ -307,44 +307,37 @@ function agentJobStateOf(input: PipelineFactsInput, agentJobId: string | null): 
 function applyRefusalOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): ApplyRefusalFacts | null {
   const forgeConstitution = input.mainLineTexts.mainConstitution();
   if (forgeConstitution.verdict === 'unreadable') return { kind: 'main-constitution-unreadable', problem: forgeConstitution.problem };
-  const refusal = input.board.applyRefusalOf(setup.setupId, { mainConstitution: forgeConstitution.verdict === 'read' ? forgeConstitution.constitution : null, });
+  const refusal = input.board.applyRefusalOf(setup.setupId, { mainConstitution: forgeConstitution.verdict === 'read' ? forgeConstitution.constitution : null });
   return refusal === null ? null : { kind: 'board-refusal', boardRefusal: refusal };
 }
 
 function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): PipelineSetupFacts {
-  const { constitution, draft } = setup;
+  const draft = setupDraftPipelineOf(input);
   const readPipeline = draft ?? storedPipelineOf(input);
+  const draftChanges = input.board.pipelineSetupDraft()?.changes ?? [];
   return {
-    record:  setup,
-    summary: {
+    record:        setup,
+    draftRevision: input.board.pipelineSetupDraft()?.revision ?? 0,
+    draftPipeline: draft,
+    summary:       {
       ...summaryOf(setup, draft),
-      userEditsKeptCount: setup.edits.filter((edit) => edit.by === 'user' && !edit.undone).length,
+      userEditsKeptCount: draftChanges.filter((change) => change.by === 'user').length,
     },
     openQuestionCount:  setup.questions.filter((question) => question.answer === null).length,
     agentJobState:      agentJobStateOf(input, setup.agentJobId),
     mainMovedByCommits: input.mainLineTexts.mainMovedByCommitsOf(setup.snapshotCommit),
-    ...constitutionFactsOf(constitution),
+    ...constitutionFactsOf(input),
     readByRoles:        rolesReadingOf(readPipeline, { kind: 'constitution' }),
     applyState:         applyStateOf(input, setup),
     applyRefusal:       applyRefusalOf(input, setup),
   };
 }
 
-/** A drafted text that main does not hold is a change; a main that git could not read is never taken to hold it. */
-function constitutionTextChanged(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): boolean {
-  if (setup.constitution === null) return false;
-  const main = input.mainLineTexts.mainConstitution();
-  return main.verdict !== 'read' || main.constitution.markdown !== setup.constitution.markdown;
-}
-
-/** Every field the draft changes against the stored pipeline, or the minimal one, with the newest edit Undo would send. */
-function changeListOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>, draft: Readonly<Pipeline>): PipelineChange[] {
+/** A constitution the setup's draft changes is a change; the draft's own changes carry no Undo, so no edit is named. */
+function changeListOf(input: PipelineFactsInput, draft: Readonly<Pipeline>): PipelineChange[] {
   const base = storedPipelineOf(input) ?? PipelineUtil.minimalPipelineOf();
-  return PipelineChangeUtil.changesBetween(base, draft, constitutionTextChanged(input, setup)).map((change) => ({
-    field:      change.field,
-    changeKind: change.change,
-    editId:     setup.edits.findLast((edit) => edit.field === change.field && !edit.undone)?.editId ?? null,
-  }));
+  const constitutionChanged = input.board.pipelineSetupDraft()?.boardDocumentChanges.some((change) => change.document.kind === 'constitution') ?? false;
+  return PipelineChangeUtil.changesBetween(base, draft, constitutionChanged).map((change) => ({ field: change.field, changeKind: change.change, editId: null }));
 }
 
 /** A question on a `node` subject marks that node, named by id or kind; one on a `gate` subject marks each gates node holding that gate. */
@@ -484,16 +477,15 @@ function occupantsOf(input: PipelineFactsInput, nodes: readonly PipelineFlowNode
   return [...ticketCreationOccupantsOf(context), ...jobOccupantsOf(context), ...queuedOccupantsOf(context)];
 }
 
-/** A first setup is a proposal, an update or advise record is an edit, and with no record the stored pipeline is live. */
+/** A setup's draft is a proposal, and with no record the stored pipeline is live. */
 function flowStageOf(setup: Readonly<PipelineSetup> | null): PipelineFlowStage {
-  if (setup === null) return 'live';
-  return setup.mode === 'setup' ? 'proposal' : 'editing';
+  return setup === null ? 'live' : 'proposal';
 }
 
 function pipelineFlowOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup> | null): PipelineFlowFacts | null {
   const stored = storedPipelineOf(input);
   const stage  = flowStageOf(setup);
-  const drawn  = setup === null ? stored : setup.draft;
+  const drawn  = setup === null ? stored : setupDraftPipelineOf(input);
   if (drawn === null) return null;
   const graph = pipelineFlowGraphOf({
     pipeline:             drawn,
@@ -507,7 +499,7 @@ function pipelineFlowOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup
     ...graph,
     nodes,
     occupants:         stage === 'live' ? occupantsOf(input, nodes, drawn) : [],
-    changeList:        setup === null ? [] : changeListOf(input, setup, drawn),
+    changeList:        setup === null ? [] : changeListOf(input, drawn),
     ticketIdsInFlight: input.board.tickets().map(({ frontmatter }) => frontmatter).filter((frontmatter) => IN_FLIGHT_TICKET_STATUSES.has(frontmatter.status))
       .map((frontmatter) => frontmatter.id),
     toolbarStage: stage,

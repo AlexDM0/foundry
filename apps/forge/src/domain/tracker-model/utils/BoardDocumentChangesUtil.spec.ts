@@ -21,7 +21,7 @@ const ON_MAIN: BoardDocumentOnTheMainLine = { document: CONSTITUTION, onMainLine
 
 function draftOf(changes: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
   return {
-    formatVersion:           2,
+    formatVersion:           3,
     definitionFormatVersion: 10,
     purpose:                 'edit',
     baseVersionNumber:       1,
@@ -190,5 +190,13 @@ describe('a copy of forge\'s default', () => {
       boardDocumentChanges: [{ document: BUILDER_COPY, change: { kind: 'write', markdown: 'changed' }, mainBlobWhenStarted: MAIN_BLOB }],
       firstWriteCount:      1,
     });
+  });
+});
+
+describe('a document\'s name', () => {
+  test('is `constitution`, a copy\'s step key, or a hook\'s id, as a command names the document', () => {
+    expect(BoardDocumentChangesUtil.documentNameOf(CONSTITUTION)).toBe('constitution');
+    expect(BoardDocumentChangesUtil.documentNameOf(BUILDER_COPY)).toBe('builder');
+    expect(BoardDocumentChangesUtil.documentNameOf({ kind: 'hook-instructions', hookId: 'hook-3' })).toBe('hook-3');
   });
 });

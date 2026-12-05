@@ -5,11 +5,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { BOARD_COMMAND_SAMPLES, DRAFT_EDIT_SAMPLES } from '../../../testing/BoardCommandSamples.ts';
-import { BoardCommandMappingUtil }                   from './BoardCommandMappingUtil.ts';
+import { BOARD_COMMAND_SAMPLES }   from '../../../testing/BoardCommandSamples.ts';
+import { BoardCommandMappingUtil } from './BoardCommandMappingUtil.ts';
 
 /** The one kind whose fields the model shapes differently: a new track's choice holds the model's track proposal. */
-const KINDS_THE_MODEL_RESHAPES: readonly string[] = ['ticket-track-set'];
+const KINDS_THE_MODEL_RESHAPES: readonly string[] = ['ticket-track-set', 'gate-profile-start', 'pipeline-setup-step'];
 
 describe('a board command', () => {
   for (const command of Object.values(BOARD_COMMAND_SAMPLES).filter((sample) => !KINDS_THE_MODEL_RESHAPES.includes(sample.kind))) {
@@ -113,10 +113,28 @@ describe('a board command', () => {
   });
 });
 
-describe('a typed draft edit', () => {
-  for (const edit of DRAFT_EDIT_SAMPLES) {
-    test(`of target ${edit.target} maps to the model's edit`, () => {
-      expect<unknown>(BoardCommandMappingUtil.draftEditOf(edit)).toEqual(edit);
+describe('a setup command forge names otherwise', () => {
+  test('a profile of the open setup\'s draft is a profile from the one draft, and one of no setup from the applied pipeline', () => {
+    expect(BoardCommandMappingUtil.controlCommandOf({
+      kind: 'gate-profile-start', setupId: 'S1', gateName: 'test', phase: 'build'
+    })).toEqual({
+      kind: 'gate-profile-start', fromDraft: true, gateName: 'test', phase: 'build'
     });
-  }
+    expect(BoardCommandMappingUtil.controlCommandOf({
+      kind: 'gate-profile-start', setupId: null, gateName: 'test', phase: 'build'
+    })).toEqual({
+      kind: 'gate-profile-start', fromDraft: false, gateName: 'test', phase: 'build'
+    });
+  });
+
+  test('the design step is forge\'s pipeline step, and the agent step is Billing, behind which the agent is chosen', () => {
+    expect(BoardCommandMappingUtil.controlCommandOf({
+      kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'
+    })).toEqual({
+      kind: 'pipeline-setup-step', setupId: 'S1', step: 'pipeline', move: 'continue'
+    });
+    expect(BoardCommandMappingUtil.controlCommandOf({
+      kind: 'pipeline-setup-step', setupId: 'S1', step: 'agent', move: 'continue'
+    })).toMatchObject({ step: 'billing' });
+  });
 });

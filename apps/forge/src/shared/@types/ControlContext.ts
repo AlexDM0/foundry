@@ -3,49 +3,40 @@
  * of main's `forge/constitution.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board, which only the caller's
  * process can judge.
  */
-import type { AppliedThrough, CopyableAgentStep } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DefaultInstructions }               from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
-  ConstitutionSources,
+  AppliedThrough,
+  CopyableAgentStep,
+  DraftEditKind,
+  RowReference
+} from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DefaultInstructions } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type {
+  BillingKeyReadingOf,
   MainConstitutionReading,
   OfferedBillingModesOf,
   PipelineCheck,
-  PipelineDraftField,
-  PipelineSetupMode,
   PipelineSetupStep,
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { PipelineFieldValue }      from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
 import type { HandedOverFolder }        from './ArtifactHandOver.ts';
 import type { TrackMergeTicketWording } from './TrackMergeTicketWording.ts';
 
-/** One field a draft move changed, with the value the draft holds now; `null` when the draft holds none there. */
-export interface DraftFieldValue {
-  field: PipelineDraftField;
-  value: PipelineFieldValue | null;
-}
-
 /**
- * A User move on the setup record that the pipeline agent must hear about, or the end of User's check, as values. The agent has no read of
- * the record, so a move carries what it changed: the constitution's new text or ticks (`null` when unchanged), and each draft field the
- * move changed with its value now.
+ * A User move on the setup record or its draft that the pipeline agent must hear about, or the end of User's check, as values. The agent
+ * has no read of the record, so a change of the draft carries the kinds and rows it changed, and the constitution's text where it changed.
  */
 export type SetupMessage =
   | { kind: 'question-answered'; setupId: string; questionId: string; reply: SetupQuestionReply }
-  | { kind: 'step-continued'; setupId: string; mode: PipelineSetupMode; step: PipelineSetupStep; currentStep: PipelineSetupStep }
-  | { kind: 'constitution-edited'; setupId: string; revision: number; markdown: string | null; draftedFrom: ConstitutionSources | null }
+  | { kind: 'step-continued'; setupId: string; step: PipelineSetupStep; currentStep: PipelineSetupStep }
   | {
-    kind:          'draft-edited';
+    kind:          'setup-draft-changed';
     setupId:       string;
     draftRevision: number;
-    editIds:       readonly string[];
-    fields:        readonly PipelineDraftField[];
-    changes:       readonly DraftFieldValue[];
+    editKinds:     readonly DraftEditKind[];
+    rows:          readonly RowReference[];
+    /** The constitution's whole text where the change wrote it; null where it did not. */
+    constitution:  string | null;
   }
-  | {
-    kind: 'draft-edit-undone'; setupId: string; draftRevision: number; editId: string; field: PipelineDraftField; changes: readonly DraftFieldValue[]
-  }
-  | { kind: 'draft-discarded'; setupId: string; draftRevision: number; changes: readonly DraftFieldValue[] }
   | { kind: 'setup-resumed'; setupId: string; mainMovedByCommits: number; changedPaths: readonly string[] }
   | { kind: 'check-requested'; setupId: string; draftRevision: number; gateNames: readonly string[] }
   /** Hephaestus's, once the check ended `checked` or `cannot-run`. */
@@ -72,6 +63,8 @@ export interface ControlContext {
   liveHephaestusOf:         (dataFolder: string) => LiveHephaestus | null;
   /** The ways a vendor's agent bills, through this process's agent adapter: a billing and an agent change are judged by it. */
   offeredBillingModesOf:    OfferedBillingModesOf;
+  /** Whether a billing's API key is set in this process's environment, by the variable its billing option names; absent reads every key as set. */
+  billingKeyReadingOf?:     BillingKeyReadingOf;
   /** Words the ticket a track's Merge to main or Bring main in files; absent where no track command applies (a relayed request). */
   trackMergeTicketWording?: TrackMergeTicketWording;
   /** Where the command came from, which a pipeline version records; absent is the command line, a relayed verb's too. */

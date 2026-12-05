@@ -160,6 +160,7 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'ticket-has-live-job':
     case 'commit-does-not-resolve':
     case 'command-replaced':
+    case 'setup-mode-retired':
     case 'code-approval-needs-a-confirm':
     case 'code-bring-up-with-uncommitted-changes':
     case 'code-bring-up-abandon-needs-a-confirm':

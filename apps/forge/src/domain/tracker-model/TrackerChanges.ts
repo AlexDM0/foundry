@@ -17,11 +17,11 @@ import {
   type GateId,
   type NetworkReach,
   PIPELINE_DEFINITION_FORMAT_VERSION,
-  type Pipeline,
   type PipelineAgent,
   type PipelineApproval,
   type PipelineBilling,
   type PipelineDefinition,
+  type PipelineDraftRecord,
   type PipelineGate,
   type PipelineStep,
   type PipelineTool
@@ -37,14 +37,18 @@ import type { BoardRecords }                            from './BoardRecords.ts'
 import { BoardRefusal }                                 from './BoardRefusal.ts';
 import type { DispatchQueries }                         from './DispatchQueries.ts';
 import type { DefinitionProblemOf, PipelineDraftMoves } from './PipelineDraftMoves.ts';
-import { NO_IDENTIFIERS_ISSUED }                        from './constants/PipelineDefaults.ts';
 import { PENDING_APPLY_REQUEST_STATES }                 from './constants/PipelineSetupVocabulary.ts';
 import { PipelineDefinitionEditUtil }                   from './utils/PipelineDefinitionEditUtil.ts';
-import { PipelineDefinitionOfPipelineUtil }             from './utils/PipelineDefinitionOfPipelineUtil.ts';
 import { PipelineDefinitionUtil }                       from './utils/PipelineDefinitionUtil.ts';
 import { TicketChartUtil }                              from './utils/TicketChartUtil.ts';
 
 const ACCEPTS_EVERY_DEFINITION: DefinitionProblemOf = () => null;
+
+/** What a setup chose outside its draft, which its Apply writes into the board settings: none where the setup chose none. */
+export interface SetupChoices {
+  billing: PipelineBilling | null;
+  agent:   PipelineAgent | null;
+}
 
 const BOARD_SETTINGS_KEYS = ['formatVersion', 'billing', 'agent', 'tools', 'assistant', 'reach'] as const satisfies readonly (keyof BoardSettingsRecord)[];
 
@@ -246,19 +250,16 @@ export class TrackerChanges {
   }
 
   /**
-   * Apply's write of the whole pipeline, which replaces the stored one: the next version where the pipeline itself changed, and the board
-   * settings where they changed; unreadable versions are replaced, numbered by the store. Apply logs the change itself.
+   * Apply's write: the setup's draft as the next version, where the applied one is not already it, with the setup's billing and agent written
+   * into the board settings beside the settings already there; unreadable versions and settings are replaced, and the draft goes in the same
+   * hold. Apply logs the change itself.
    */
-  applyPipeline(pipeline: Readonly<Pipeline>, at: string): void {
+  applySetupDraft(draft: Readonly<PipelineDraftRecord>, chosen: SetupChoices, at: string): void {
     const { versionsReading, boardSettingsReading } = this.records.pipelineRecords;
     const replacesUnreadableVersions = versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed';
     const appliedVersion = replacesUnreadableVersions ? null : this.pipelineDraftMoves.appliedVersion();
-    const base = appliedVersion === null
-      ? { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } }
-      : { definition: appliedVersion.definition, identifiersIssued: appliedVersion.identifiersIssued };
-    const changed = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, base);
     const writes = this.records.pipelineRecordWrites;
-    if (appliedVersion === null || !PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, changed.definition)) {
+    if (appliedVersion === null || !PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, draft.definition)) {
       writes.appliedVersion = {
         formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
         versionNumber:        (appliedVersion?.versionNumber ?? 0) + 1,
@@ -266,18 +267,20 @@ export class TrackerChanges {
         appliedBy:            'USER',
         application:          'apply-pipeline',
         appliedThrough:       'command-line',
-        identifiersIssued:    changed.identifiersIssued,
-        definition:           changed.definition,
+        identifiersIssued:    { ...draft.identifiersIssued },
+        definition:           structuredClone(draft.definition) as PipelineDefinition,
         boardDocumentsCommit: null,
       };
     }
-    const boardSettings = PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline);
-    const storedSettings = boardSettingsReading.verdict === 'readable' ? boardSettingsReading.boardSettings : null;
+    const storedSettings = this.pipelineDraftMoves.boardSettings();
+    const boardSettings: BoardSettingsRecord = structuredClone(storedSettings ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION }) as BoardSettingsRecord;
+    if (chosen.billing !== null) boardSettings.billing = { ...chosen.billing };
+    if (chosen.agent !== null) boardSettings.agent = structuredClone(chosen.agent) as PipelineAgent;
     const settingsAreUnreadable = boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed';
-    const settingsStayUnstored = storedSettings === null && !settingsAreUnreadable && boardSettingsAreTheSame(boardSettings, { formatVersion: BOARD_SETTINGS_FORMAT_VERSION });
-    const settingsDiffer = storedSettings === null ? !settingsStayUnstored : !boardSettingsAreTheSame(boardSettings, storedSettings);
+    const settingsDiffer = !boardSettingsAreTheSame(boardSettings, storedSettings ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION });
     if (replacesUnreadableVersions || settingsAreUnreadable || settingsDiffer) writes.boardSettings = boardSettings;
     writes.removesUnreadablePipeline = replacesUnreadableVersions;
+    this.pipelineDraftMoves.dropSetupDraft();
   }
 
   /** No gates on purpose: a version that places none, which counts as set, unlike no version at all. */
@@ -295,10 +298,14 @@ export class TrackerChanges {
     return this.appliedGateVerbOf([{ kind: 'remove-gate', gateId }], logged, problemOf, at);
   }
 
-  /** Refused with no version applied: its version would read as no gates on purpose and lift `checks-not-set`. */
+  /**
+   * Refused with no version applied, but during a setup, whose draft it edits: its version would read as no gates on purpose and lift
+   * `checks-not-set`.
+   */
   setApproval(approval: PipelineApproval, on: boolean, at: string, problemOf: DefinitionProblemOf = ACCEPTS_EVERY_DEFINITION): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'approval-without-pipeline', approval });
+    const setupIsOpen = this.records.pipelineSetupReading.verdict === 'readable';
+    if (this.records.appliedPipeline() === null && !setupIsOpen) throw new BoardRefusal({ reason: 'approval-without-pipeline', approval });
     const edit: DraftEdit = approval === 'merge'
       ? { kind: 'set-code-approver', codeApprover: on ? 'you-approve-the-code' : 'airlock-only' }
       : { kind: 'set-step-switch', stepKey: SWITCHED_APPROVAL_STEP_OF_APPROVAL[approval], enabled: on };
@@ -306,10 +313,9 @@ export class TrackerChanges {
     return this.appliedGateVerbOf([edit], logged, problemOf, at);
   }
 
-  /** Refused with no stored pipeline, as an approval is. */
+  /** A board setting, written beside the pipeline: a board with no version takes it too. */
   setAssistant(on: boolean, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'assistant-without-pipeline' });
     const logged = [this.records.logger.log({ kind: 'pipeline-assistant-set', fields: { state: on ? 'on' : 'off' } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
       if (on) boardSettings.assistant = true;
@@ -317,10 +323,9 @@ export class TrackerChanges {
     }, logged);
   }
 
-  /** Refused with no stored pipeline, as an approval is; `null` removes the key, so the tools follow the pipeline again. */
+  /** `null` removes the key, so the tools follow the pipeline again. */
   setTools(tools: readonly PipelineTool[] | null, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'tools-without-pipeline' });
     const kept = tools === null ? [] : tools.map((tool) => ({ name: tool.name, path: tool.path }));
     const logged = [this.records.logger.log({ kind: 'pipeline-tools-set', fields: { paths: kept.map((tool) => tool.path) } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
@@ -332,7 +337,6 @@ export class TrackerChanges {
   /** The stored pipeline's agent, with the billing sent with it, which the caller judged against the agent's vendor. */
   setAgent(agent: Readonly<PipelineAgent>, billing: Readonly<PipelineBilling> | undefined, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'agent-without-pipeline' });
     const program = 'pinned' in agent.program ? agent.program.pinned : 'machine';
     const logged = [this.records.logger.log({ kind: 'pipeline-agent-set', fields: { vendor: agent.vendor, program } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
@@ -341,10 +345,8 @@ export class TrackerChanges {
     }, logged);
   }
 
-  /** Refused with no stored pipeline, as an approval is: a file holding only the reach would read as no gates on purpose. */
   setReach(paths: readonly string[], at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'reach-without-pipeline' });
     const logged = [this.records.logger.log({ kind: 'pipeline-reach-set', fields: { paths: [...paths] } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
       if (paths.length === 0) delete boardSettings.reach;

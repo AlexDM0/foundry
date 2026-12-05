@@ -51,8 +51,9 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   `pipelineAgent` as a `pipeline.json` role key.
 - The pipeline is written only through its one draft (`PipelineDraftMoves.ts`): an edit, Gaia's or a `gate` verb's,
   changes the draft, and an update, a `gate` verb or a rollback applies it as the next version file, written once and
-  never rewritten. No move writes a version but through the draft, but a setup's Apply, whose draft is still the setup
-  record's own; each version records who applied it and how. A session applies no version: the `gate` verbs that
+  never rewritten. No move writes a version but through the draft: a setup's draft is the one draft of purpose `setup`,
+  which only its Apply applies, and beside which a `gate` verb edits the draft and applies nothing; each version records
+  who applied it and how. A session applies no version: the `gate` verbs that
   apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
   `DraftEditPayloadSchemas.ts`). A `gate` verb is refused over a draft that changes a board document, which only
   "Update pipeline" commits, and checks an agent hook's instructions as "Update pipeline" does
@@ -158,8 +159,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
 - The pipeline definition's format is 10, raised for the agent steps' and the gate steps' fields; a version or a draft
-  of format 9 is older and set up again. The draft's own format is 2, raised for its `boardDocumentChanges` and
-  `leftDialogs`, and a version records its `boardDocumentsCommit`, null where it changed no board document; the draft
+  of format 9 is older and set up again. The draft's own format is 3, raised for its `purpose` (`edit` or `setup`) and
+  for a board document's change counted with its edit kind and row; a draft of format 2 is older, which `pipeline
+  discard` drops. The setup record's format is 6, raised when its pipeline and constitution moved into the setup's
+  draft and its steps became billing, research, constitution, pipeline and apply; a record of format 5 is set up again.
+  A version records its `boardDocumentsCommit`, null where it changed no board document; the draft
   holds `updateRequest` only while "Update pipeline" waits for the board documents' commit, or was refused it. Every
   agent step holds its Context (`context`: delivered files and
   the constitution, never a file forge keeps); Spec, Ticket and Plan their turns until the first delivery, Plan alone

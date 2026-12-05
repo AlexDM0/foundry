@@ -117,20 +117,25 @@ function everyTicketRecordHoldOf(at: string): LogRecord[] {
   ];
 }
 
+/** Every billing's key reads as set, so no hold of Billing stands in the walk. */
+const NO_BILLING_KEY_READ = (): null => null;
+
+/** Accepts every definition, as a fixture needs no store's validation. */
+const ACCEPTS_EVERY_DEFINITION = (): null => null;
+
 /**
  * One setup record walked through every move, each logging its own kind once, its Apply request held, refused and cancelled before it is
  * started over; a second record, with no constitution, is applied at once.
  */
 function logEverySetupRecordKind(board: Board, at: string): void {
-  const { setup } = board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'subscription' },
+  const opening = {
     agent:                      EXAMPLE_PIPELINE_AGENT,
+    agentNotFound:              null,
+    billing:                    { mode: 'subscription' as const },
     offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
     replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
-  }, at);
+  };
+  const { setup } = board.openSetup(opening, at);
   const { setupId } = setup;
   board.setSetupBilling(setupId, { mode: 'api', maxBudgetUsd: 5 }, EVERY_BILLING_MODE_OFFERED, at);
   board.setSetupAgent(setupId, EXAMPLE_PIPELINE_AGENT, EVERY_BILLING_MODE_OFFERED, at);
@@ -150,41 +155,35 @@ function logEverySetupRecordKind(board: Board, at: string): void {
   board.recordSetupSnapshotTouched(setupId, { check: 'V4', reason: 'worktree-dirty' }, at);
   board.suggestSetupStepReady(setupId, 'research', at);
   board.resumeSetup(setupId, 'e5f60718293a4b5c6d7e8f9012345678901234ab', ['package.json'], at);
-  board.continueSetupStep(setupId, 'research', at);
-  board.setConstitution(setupId, { markdown: '# Example constitution\n\n- Keep every change small.\n', annotations: [] }, at);
-  board.editDraft(setupId, {
-    by:       'agent',
+  board.continueSetupStep(setupId, 'research', NO_BILLING_KEY_READ, at);
+  board.openSetupStep(setupId, 'research', at);
+  const { draft } = board.editPipelineDraft({
+    by:       'pipeline-agent',
+    through:  'command-line',
     revision: null,
-    edits:    [
-      { edit: { target: 'review', value: { name: 'Review' } }, summary: 'Review every ticket.' },
-      { edit: { target: 'gate', name: 'tests', value: { name: 'tests', run: 'bun test' } }, summary: 'Run the tests.' },
-    ],
-  }, at);
-  board.undoDraftEdit(setupId, 'E1', at);
+    edits:    [{
+      kind: 'define-gate',
+      gate: {
+        name: 'tests', folder: null, command: 'bun test', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+      },
+      placeInGateStep: 'build-gates',
+    }, { kind: 'write-board-document', document: { kind: 'constitution' }, markdown: '# Example constitution\n\n- Keep every change small.\n' }],
+    boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: null }],
+  }, ACCEPTS_EVERY_DEFINITION, at);
   board.requestPipelineCheck(setupId, at);
-  board.discardDraft(setupId, at);
-  // The edit, its Undo and the discard each took the draft one revision further.
-  board.requestApply(setupId, { draftRevision: 3, resumesBoard: false, mainConstitution: null }, at);
+  board.requestApply(setupId, { draftRevision: draft?.revision ?? 0, resumesBoard: false, mainConstitution: null }, at);
   board.holdApply(setupId, { reason: 'dirty-checkout', blockingFiles: [BOARD_CONSTITUTION_PATH] }, at);
   board.refuseApply(setupId, { reason: 'git-failed', gitFailure: 'fatal: example failure' }, at);
   board.cancelApply(setupId, at);
   board.startOverSetup(setupId, at);
-  const applied = board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'subscription' },
-    agent:                      EXAMPLE_PIPELINE_AGENT,
-    offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
-    replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
-  }, at);
+  const applied = board.openSetup(opening, at);
   board.requestApply(applied.setup.setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, at);
 }
 
 /** One gate profile that ends by itself, and one User stops while it waits, each logging its own kind once. */
 function logEveryGateProfileRecordKind(board: Board, at: string): void {
   const request = {
-    setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
+    fromDraft: false, setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
   } as const;
   const { run } = board.queueGateProfile(request, at);
   board.markGateProfileRunning(run.profileRunId);

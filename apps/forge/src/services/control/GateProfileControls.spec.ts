@@ -1,5 +1,5 @@
 /**
- * User's gate profile kinds, applied as a hold applies them: a start queues the gate from the open setup's draft or the stored pipeline, with its
+ * User's gate profile kinds, applied as a hold applies them: a start queues the gate from the pipeline's one draft or the stored pipeline, with its
  * prepare steps, or is refused in its own words, and no role relays one.
  */
 import { describe, expect, test } from 'bun:test';
@@ -61,34 +61,35 @@ function refusalDetailOf(attempt: () => unknown): unknown {
   throw new Error('the command was not refused');
 }
 
-/** A stored pipeline and an open update record `S1` whose draft is that pipeline with one more gate. */
+/** A stored pipeline and an open draft that is that pipeline with one more gate, placed in the build gates. */
 function boardWithAnUpdate(): BoardFixture {
   const fixture = boardFixture({ pipeline: structuredClone(STORED_PIPELINE) });
-  apply(fixture, { kind: 'pipeline-update-start' });
   apply(fixture, {
-    kind:          'pipeline-draft-edit',
-    setupId:       'S1',
-    draftRevision: 0,
-    edits:         [
-      { target: 'gate', name: 'typecheck', value: { name: 'typecheck', run: 'bun run typecheck' } },
-      { target: 'phase-order', phase: 'build', names: ['typecheck'] },
-    ],
+    kind:     'pipeline-edit',
+    revision: 0,
+    edits:    [{
+      kind: 'define-gate',
+      gate: {
+        name: 'typecheck', folder: null, command: 'bun run typecheck', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+      },
+      placeInGateStep: 'build-gates',
+    }],
   });
   return fixture;
 }
 
-function start(setupId: string | null, gateName: string, phase: 'build' | 'merge' = 'merge'): ControlCommand {
+function start(fromDraft: boolean, gateName: string, phase: 'build' | 'merge' = 'merge'): ControlCommand {
   return {
-    kind: 'gate-profile-start', setupId, gateName, phase
+    kind: 'gate-profile-start', fromDraft, gateName, phase
   };
 }
 
 describe('a start', () => {
-  test('from the open setup queues the draft\'s gate in the phase by the id its Apply gives it, with the draft\'s prepare steps and never its writes', () => {
+  test('from the draft queues the draft\'s gate in the phase by the id its Apply gives it, with the draft\'s prepare steps and never its writes', () => {
     const fixture = boardWithAnUpdate();
 
-    apply(fixture, start('S1', 'typecheck', 'build'));
-    apply(fixture, start('S1', 'browser-tests'));
+    apply(fixture, start(true, 'typecheck', 'build'));
+    apply(fixture, start(true, 'browser-tests'));
 
     expect(fixture.board.gateProfileRuns()).toMatchObject([
       {
@@ -112,10 +113,10 @@ describe('a start', () => {
     expect(Object.keys(fixture.board.gateProfileRuns()[1]?.gate ?? {})).toEqual(['name', 'run', 'in', 'network']);
   });
 
-  test('with no setup named queues the stored pipeline\'s gate', () => {
+  test('not from the draft queues the stored pipeline\'s gate', () => {
     const fixture = boardFixture({ pipeline: structuredClone(STORED_PIPELINE) });
 
-    apply(fixture, start(null, 'browser-tests'));
+    apply(fixture, start(false, 'browser-tests'));
 
     expect(fixture.board.gateProfileRuns()).toMatchObject([{
       profileRunId: 'P1', gateId: 'gate-1', fromDraft: false, gate: { name: 'browser-tests' }
@@ -124,9 +125,9 @@ describe('a start', () => {
 
   test('of a gate and phase with a run not ended refuses gate-profile-running', () => {
     const fixture = boardWithAnUpdate();
-    apply(fixture, start('S1', 'browser-tests'));
+    apply(fixture, start(true, 'browser-tests'));
 
-    expect(refusalDetailOf(() => apply(fixture, start('S1', 'browser-tests')))).toEqual({
+    expect(refusalDetailOf(() => apply(fixture, start(true, 'browser-tests')))).toEqual({
       reason: 'gate-profile-running', gateName: 'browser-tests', phase: 'merge', profileRunId: 'P1'
     });
   });
@@ -134,15 +135,15 @@ describe('a start', () => {
   const unknownGateOfTheDraft = { reason: 'unknown-gate', gateName: 'lint', gateNames: ['browser-tests', 'typecheck'] };
   const olderPipelineRefusal = { kind: 'older-pipeline', filePath: createFixtureRecordAllocation(boardFixture().board).locationOf({ record: 'pipeline' }) };
   const malformedFieldOf = (field: string): object => ({ kind: 'malformed-setup-command', commandKind: 'gate-profile-start', field });
-  const misshapen = (change: Record<string, unknown>): ControlCommand => ({ ...start('S1', 'browser-tests'), ...change }) as unknown as ControlCommand;
+  const misshapen = (change: Record<string, unknown>): ControlCommand => ({ ...start(true, 'browser-tests'), ...change }) as unknown as ControlCommand;
 
   test.each([
-    ['a gate the draft does not define', () => apply(boardWithAnUpdate(), start('S1', 'lint')), unknownGateOfTheDraft],
-    ['a gate with no pipeline stored', () => apply(boardFixture(), start(null, 'lint')), { reason: 'unknown-gate', gateName: 'lint', gateNames: [] }],
-    ['another setup than the open one', () => apply(boardWithAnUpdate(), start('S4', 'browser-tests')), { reason: 'no-setup-open', setupId: 'S4' }],
-    ['a stored pipeline that is older', () => apply(boardFixture(), start(null, 'lint'), { verdict: 'older', location: UNREADABLE_PIPELINE_LOCATION }), olderPipelineRefusal],
+    ['a gate the draft does not define', () => apply(boardWithAnUpdate(), start(true, 'lint')), unknownGateOfTheDraft],
+    ['a gate with no pipeline stored', () => apply(boardFixture(), start(false, 'lint')), { reason: 'unknown-gate', gateName: 'lint', gateNames: [] }],
+    ['a gate of a draft with none open', () => apply(boardFixture(), start(true, 'lint')), { reason: 'unknown-gate', gateName: 'lint', gateNames: [] }],
+    ['a stored pipeline that is older', () => apply(boardFixture(), start(false, 'lint'), { verdict: 'older', location: UNREADABLE_PIPELINE_LOCATION }), olderPipelineRefusal],
     ['a phase that is none', () => apply(boardWithAnUpdate(), misshapen({ phase: 'deploy' })), malformedFieldOf('phase')],
-    ['a setup id that is no text', () => apply(boardWithAnUpdate(), misshapen({ setupId: 3 })), malformedFieldOf('setupId')],
+    ['a draft switch that is no boolean', () => apply(boardWithAnUpdate(), misshapen({ fromDraft: 'yes' })), malformedFieldOf('fromDraft')],
   ])('refuses %s', (_case, attempt, detail) => {
     expect(refusalDetailOf(attempt)).toEqual(detail);
   });
@@ -150,7 +151,7 @@ describe('a start', () => {
 
 test('a stop of a queued run stops it; an unknown run refuses unknown-profile-run', () => {
   const fixture = boardWithAnUpdate();
-  apply(fixture, start('S1', 'browser-tests'));
+  apply(fixture, start(true, 'browser-tests'));
 
   apply(fixture, { kind: 'gate-profile-stop', profileRunId: 'P1' });
 
@@ -161,7 +162,7 @@ test('a stop of a queued run stops it; an unknown run refuses unknown-profile-ru
 test('no role relays a start or a stop: only User\'s press sends them', () => {
   const roles = ['builder', 'reviewer', 'product-owner', 'assistant', 'pipeline-agent'] as const;
   for (const role of roles) {
-    for (const command of [start(null, 'browser-tests'), { kind: 'gate-profile-stop', profileRunId: 'P1' } as const]) {
+    for (const command of [start(false, 'browser-tests'), { kind: 'gate-profile-stop', profileRunId: 'P1' } as const]) {
       const job = {
         id: 'J12', role, ticketIds: [], filedTickets: [], deliveredIncidents: [], ticketIdsReadyForReviewOrCommitted: [], setupId: 'S1'
       };

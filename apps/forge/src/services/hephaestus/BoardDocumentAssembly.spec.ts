@@ -18,7 +18,7 @@ const STATE_PATH_OF_DOCUMENT_FIELD: Readonly<Record<string, readonly string[]>> 
   limits:      ['page', 'payload', 'limits'],
 };
 
-/** Filtered by the mapper, so its positions differ from the state's: its own spec holds it. */
+/** Filtered by the mapper, so its positions differ from the state's: its own spec holds it. The contract names the setup's pipeline step `design`. */
 const FIELDS_COMPARED_ELSEWHERE: ReadonlySet<string> = new Set(['pipelineHistory', 'notices']);
 
 interface FieldComparison {
@@ -74,7 +74,8 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
       .filter(([field]) => !FIELDS_COMPARED_ELSEWHERE.has(field))
       .flatMap(([field, value]) => sharedLeavesOf({ [field]: value }, state, [], []));
     expect(comparisons.length).toBeGreaterThan(200);
-    const differing = comparisons.filter((comparison) => !Bun.deepEquals(comparison.documentValue, comparison.stateValue));
+    const differing = comparisons.filter((comparison) => !Bun.deepEquals(comparison.documentValue, comparison.stateValue))
+      .filter((comparison) => !(comparison.documentValue === 'design' && comparison.stateValue === 'pipeline'));
     expect(differing).toEqual([]);
   });
 
@@ -83,7 +84,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(document.jobs.map((job) => [job.id, job.interruption, job.live.tokens])).toEqual([['J1', 'network-outage', 48_000]]);
     expect(document.decisions.map((decision) => decision.questions[0]?.options.map((option) => option.recommended))).toEqual([[true, false]]);
     expect(document.incidents.map((incident) => incident.facts)).toEqual([{ reason: 'The registry is down.' }]);
-    expect(document.pipelineSetup?.record.draft?.gates.map((gate) => gate.name)).toEqual(['Example lint', 'Example tests', 'lint']);
+    expect(document.pipelineSetup?.record.draft?.gates.map((gate) => gate.name)).toEqual(['Example lint', 'Example tests']);
     expect(document.pipeline.readingVerdict).toBe('readable');
   });
 
@@ -94,7 +95,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
       draft:          {
         readingVerdict: 'readable',
         draft:          {
-          purpose: 'edit', baseVersionNumber: 2, revision: 1, changeCount: BOARD_STATE_FIXTURE_DRAFT.changes.length, differs: true
+          purpose: 'setup', baseVersionNumber: 1, revision: 1, changeCount: BOARD_STATE_FIXTURE_DRAFT.changes.length, differs: true
         },
       },
       hookRules:      PipelineRecordMappingUtil.hookRulesOf(),

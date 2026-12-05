@@ -64,8 +64,15 @@ function pendingApplyOf(board: Board, commitJobId?: string): ApplyCommitRequest 
     setupId:        setup.setupId,
     draftRevision:  request.draftRevision,
     resumesBoard:   request.resumesBoard,
-    boardDocuments: [{ path: BOARD_CONSTITUTION_PATH, markdown: setup.constitution?.markdown ?? '', baseBlob: setup.constitution?.baseBlob ?? null }],
+    boardDocuments: [setupConstitutionToCommitOf(board)],
   };
+}
+
+/** The setup draft's constitution as Apply commits it: its text and the main line's blob it started on; none written leaves it as main has it. */
+function setupConstitutionToCommitOf(board: Board): { path: string; markdown: string; baseBlob: string | null } {
+  const held = draftOf(board)?.boardDocumentChanges.find((change) => change.document.kind === 'constitution') ?? null;
+  const markdown = held === null || held.change.kind === 'remove' ? '' : held.change.markdown;
+  return { path: BOARD_CONSTITUTION_PATH, markdown, baseBlob: held?.mainBlobWhenStarted ?? null };
 }
 
 /** A draft that cannot be read waits for no commit: its one way out is a discard. */
@@ -266,7 +273,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       const mainReading = committedReadingOf(commit, request, committedBlobs);
       if (mainReading === null) return { verdict: 'orphaned' } as const;
       if (request.kind === 'update' && landedUpdateRefusal(hold, request, worktree) !== null) return { verdict: 'orphaned' } as const;
-      const stageTwoRefusal = request.kind === 'apply' ? stageTwoRefusalOf(hold, request.setupId, mainReading) : null;
+      const stageTwoRefusal = request.kind === 'apply' ? stageTwoRefusalOf(hold, request.setupId) : null;
       if (request.kind === 'apply' && stageTwoRefusal !== null) {
         hold.board.endConstitutionCommitJob(job.id, { outcome: 'failed', cause: stageTwoRefusal }, hold.at);
         hold.board.refuseApply(request.setupId, { reason: stageTwoRefusal, gitFailure: null }, hold.at);
@@ -343,8 +350,8 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
    * What stage 2 would refuse, checked before the commit lands so that a refused Apply leaves main as it was: the stored pipeline moved
    * while the request waited.
    */
-  function stageTwoRefusalOf(hold: AirlockHold, setupId: string, mainReading: ApplyMainReading): ApplyRequestReason | null {
-    return hold.board.storedPipelineMovedSince(setupId, mainReading) ? 'pipeline-moved' : null;
+  function stageTwoRefusalOf(hold: AirlockHold, setupId: string): ApplyRequestReason | null {
+    return hold.board.storedPipelineMovedSince(setupId) ? 'pipeline-moved' : null;
   }
 
   /**
@@ -356,7 +363,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       hold.board.updatePipeline({ through: request.through, appliesUnchangedFirstDraft: false, boardDocuments: { kind: 'landed-for-the-waiting-update', commit: null } }, hold.at);
       return;
     }
-    const stageTwoRefusal = stageTwoRefusalOf(hold, request.setupId, mainReading);
+    const stageTwoRefusal = stageTwoRefusalOf(hold, request.setupId);
     if (stageTwoRefusal !== null) {
       hold.board.refuseApply(request.setupId, { reason: stageTwoRefusal, gitFailure: null }, hold.at);
       return;

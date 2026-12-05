@@ -148,6 +148,30 @@ function changesAfterEdits(
   return { boardDocumentChanges, firstWriteCount };
 }
 
+/** The draft's change of a document, or `null` where it changes none. */
+function heldChangeOf(draft: Readonly<PipelineDraftRecord>, document: Readonly<BoardDocument>): Readonly<BoardDocumentChange> | null {
+  return draft.boardDocumentChanges.find((held) => documentsAreEqual(held.document, document)) ?? null;
+}
+
+/** A document the pipeline agent can work beside is one a write could change: forge's default and a hook with no agent are refused. */
+function refuseAnAgentBesideNoBoardDocument(draft: Readonly<PipelineDraftRecord>, onMainLine: Readonly<BoardDocumentOnTheMainLine>): void {
+  const held = heldChangeOf(draft, onMainLine.document);
+  refuseAWriteOfNoBoardDocument(draft, draft.definition, onMainLine.document, boardHoldsACopy(held, onMainLine.onMainLine));
+}
+
+/** The document's text as the draft holds it, else as the main line does; `null` where neither holds it. */
+function documentTextOf(draft: Readonly<PipelineDraftRecord> | null, document: Readonly<BoardDocument>, mainLineText: string | null): string | null {
+  const held = draft === null ? null : heldChangeOf(draft, document);
+  if (held === null) return mainLineText;
+  return held.change.kind === 'remove' ? null : held.change.markdown;
+}
+
+/** What a command names the document by: `constitution`, a step's key, or a hook's id. */
+function documentNameOf(document: Readonly<BoardDocument>): string {
+  if (document.kind === 'constitution') return 'constitution';
+  return document.kind === 'instructions-copy' ? document.agentStep : document.hookId;
+}
+
 export const BoardDocumentChangesUtil = Object.freeze({
-  changesAfterEdits, documentOfEdit, documentsAreEqual, isBoardDocumentEdit, textIsTheMainLines
+  changesAfterEdits, documentNameOf, documentOfEdit, documentsAreEqual, documentTextOf, isBoardDocumentEdit, refuseAnAgentBesideNoBoardDocument, textIsTheMainLines
 });

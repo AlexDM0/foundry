@@ -6,7 +6,7 @@ import type {
   BoardDocumentChangeOfTextKind,
   CopyableAgentStep,
   HookId,
-  RowReference,
+  DefinitionRowReference,
   UserId
 } from './Pipeline.ts';
 
@@ -61,7 +61,7 @@ export interface AgentInstructions {
 }
 
 export interface BoardArtifacts {
-  constitutionUsedBy: RowReference[];
+  constitutionUsedBy: DefinitionRowReference[];
   instructions:       AgentInstructions[];
 }
 

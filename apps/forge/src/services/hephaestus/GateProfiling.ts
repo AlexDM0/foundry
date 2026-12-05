@@ -12,9 +12,11 @@ import { createGateProfileOutputWriter }                                        
 import type { TurboConfigurationProblem }                                                 from '../../adapters/turbo-configuration/@types/TurboConfigurationProblem.ts';
 import type { GateProfileRun, GateProfileRunEnd, GateProfileRunEnding }                   from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { GateOutcome, PipelineStepRun }                                              from '../../domain/tracker-model/@types/Job.ts';
+import { BOARD_SETTINGS_FORMAT_VERSION }                                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { ResearchFindingRecording }                                                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
+import { AppliedPipelineUtil }                                                            from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import type { PlatformPorts }                                                             from '../../lib/platform-ports/PlatformPortsFor.ts';
@@ -122,8 +124,9 @@ function recordCachingFindings(
   board: Board, repositoryRoot: string, run: Readonly<GateProfileRun>, at: string, findingSentenceOf: GateProfilingContext['findingSentenceOf'],
 ): void {
   const setup = board.pipelineSetup();
-  if (setup === null || !run.fromDraft) return;
-  const gates = setup.draft?.gates ?? [];
+  const draft = board.pipelineSetupDraft();
+  if (setup === null || draft === null || !run.fromDraft) return;
+  const gates = AppliedPipelineUtil.runGatesOf({ definition: draft.definition, boardSettings: { formatVersion: BOARD_SETTINGS_FORMAT_VERSION } });
   // A time an earlier setup's draft recorded of a gate since changed would judge the gate the draft holds now.
   const stillRunAsProfiled = (profiled: Readonly<GateProfileRun>): boolean => gates.some((gate) => gate.name === profiled.gate.name
     && gate.run === profiled.gate.run && (gate.in ?? null) === (profiled.gate.in ?? null));
