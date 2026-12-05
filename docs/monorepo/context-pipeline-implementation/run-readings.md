@@ -3962,9 +3962,10 @@ here: the package, the question, the options, the reading built, and why.
   `spec.md` in its place. Built: the second. The spec's agent proposes on User's spec with the proposals applied as they arrive,
   calls it ready, and User approves the spec where `ticket show` offers the move by hand past it; the plan's agent writes the plan
   alone and hands over its illustration. Why: the route the cut names is the one with document agents, and their snapshots on the
-  main line that holds the constitution are new flow stages either way; the Ticket step's agent's moves stay held by
-  `ArtifactSessions.agents.spec.ts` and `DocumentAgentControls.spec.ts`, and its snapshot place is left in
-  `lines/9-N-unowned.md`.
+  main line that holds the constitution are new flow stages either way. The Ticket step's agent's own turn is a case of
+  `HephaestusDrivePass.ticketArtifacts.spec.ts` on a ticket of "Single ticket", on the recorded flow stage `ticket agent worktree
+  made` (its snapshot `document-agent/001-ticket.md`): it proposes on `ticket.md`, the edit waits in ask-first, and User's apply
+  makes the agent's version.
 - **What the closing walk stops short of.** The cut's walk adds an agent hook after the builder that says no and passes on the
   next version, a reviewer that fixes its own findings, and Approve the code with a bring-up. Options: record every flow stage they
   need on the landed constitution in this package; walk the part the recorded flow holds and leave the rest named. Built: the
@@ -3986,3 +3987,31 @@ here: the package, the question, the options, the reading built, and why.
   `log.showSignature true` on an unsigned commit. Built: the second, in `RecordedGitAnswers.integration.spec.ts` and
   `CommitAuthorship.integration.spec.ts`. Why: a recording no machine without a key can take is not one any machine retakes;
   `--no-show-signature` is the argument under test either way.
+- **The cases of the cut's list no spec holds** (9.N's review). The cut asks each case of 9.N's list to be a spec or a recorded
+  reason why it cannot be. Options: record every flow they need in this package; record why each is left. Built: the second, each
+  case in `lines/9-N-unowned.md` with the flow it lacks. Why: each needs recorded flow stages on a repository state no recorded flow
+  holds, and no package after 9.N in the stage takes a recording (9.A takes none, 9.C retakes Gaia's and the install recording):
+  - an agent hook (said no, then passed on the next version; "May change the code"; the worktree hook; its environment): a setup or
+    update that commits `forge/agents/hook-1.md` on the main line, the snapshot `sessions/<job>/code` with its reset, clean and
+    Customs calls, and a fake session that reports a hook's verdict. Its logic is held by `HookRuns.spec.ts`,
+    `AgentHookSessions.spec.ts` and `HookCommitGates.spec.ts`;
+  - after-the-merge hooks on a track board: a track branch, which no recorded flow stage holds;
+  - the approval of the code's cases (a person's commit accepted, three reviews with one asked again, `resolvedFiles`, a
+    bring-up's launch in the crash matrix, 5.I's four crash tests, the landing after a new sign-off where the main line moved): a
+    commit by another author, further review rounds, a conflict resolved on the landed constitution, and the main line moved after
+    a sign-off, each a stage of its own; the frozen route's `code bring-up` variants hold the bring-up end to end on the main
+    line's first tip;
+  - a constitution changed between a launch and its resume, and a main line moved before or during Apply: a second commit of the
+    constitution, and the main line moved while the setup's Apply worktree stands; the Airlock's "moved main gets a fresh job" spec
+    and the unit specs of 6.G hold them;
+  - the [179] draft holding a model for a fixed agent: no draft reaches the launch of the product owner, the pipeline agent or the
+    Assistant (`stage-6-leftovers.md` item 22), so the case needs a stored record planted by hand and a launch read from it, not a
+    recorded flow;
+  - 9.J's second ticket under version 2 while the first builds: a second ticket branch beside the first; its crash case: a
+    `gating` ticket in `CrashMatrix.spec.ts` whose version 1 gates run on recorded Talos stages, held by 9.J's own specs.
+- **Recorded answers no spec plays** (9.N's review). `checkout --quiet --detach <commit>` was recorded though no code makes it, and the
+  scenarios `INSTRUCTION_EDIT_IN_THE_MERGE` (which lost its V11 case) and `COMMIT_WORKTREE_REMOVED` were recorded though no spec
+  enters them. Options: give each a case; drop them. Built: dropped, and the recording retaken. Why: no code asks the first, and the
+  Customs checks the two scenarios served read the same calls in `MAIN_INSTRUCTION_FILE_MERGED` and `COMMIT_WORKTREE_COMMITTED_IN`.
+  The authorship's three shapes and the code change's four are made by code (`CommitAuthorship.ts`, `CodeApprovalGitReads.ts`) but
+  played by no spec yet: their consumers' specs are not 9.N's (`lines/9-N-unowned.md` item 11).
