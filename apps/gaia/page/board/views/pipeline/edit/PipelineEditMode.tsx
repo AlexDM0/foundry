@@ -253,6 +253,13 @@ function ReadableEditMode({
     setRefusalIsInPlace(inPlace);
     return { verdict: 'refused', ...refusal };
   };
+  const boardArtifacts = useBoardArtifacts(`${String(applied.versionNumber)}:${String(EditModeModel.revisionOf(shown))}`);
+  const openDocument = (document: BoardDocumentTarget, origin: BoardDocumentOrigin | null): void => {
+    navigateTo(BoardDocumentRoute.editorRouteOf({
+      document, mode: 'edit', origin: origin ?? { kind: 'board-artifacts' }, comparesTheDefaults: false, earlierCommit: null,
+    }));
+  };
+  const leftDialogs = shown.state === 'shown' ? shown.draft.leftDialogs : [];
   const approvalEditing = useApprovalEditing({
     definition,
     draftCanChange,
@@ -267,13 +274,14 @@ function ReadableEditMode({
     sendEdit:     (edit, inPlace) => sendDraftEdits([edit], inPlace),
     updateRefusal,
     openApproval: approvalEditing.openApproval,
+    instructions: {
+      boardArtifacts,
+      leftDialogs,
+      reopenedHook: pipelineReturn?.dialog?.kind === 'hook' ? pipelineReturn.dialog.hookId : null,
+      sendCommand:  (command) => edits.sendCommands([command]),
+      openDocument: (document, hookId) => openDocument(document, { kind: 'hook', hookId }),
+    },
   });
-  const boardArtifacts = useBoardArtifacts(`${String(applied.versionNumber)}:${String(EditModeModel.revisionOf(shown))}`);
-  const openDocument = (document: BoardDocumentTarget, origin: BoardDocumentOrigin | null): void => {
-    navigateTo(BoardDocumentRoute.editorRouteOf({
-      document, mode: 'edit', origin: origin ?? { kind: 'board-artifacts' }, comparesTheDefaults: false, earlierCommit: null,
-    }));
-  };
   const stepEditing = useStepEditing({
     definition,
     choices,

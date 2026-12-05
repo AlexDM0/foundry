@@ -12,20 +12,29 @@ import {
   useState
 } from 'react';
 
+import type { BoardCommandDocument }         from '../../../../@types/board/BoardCommandDocument.ts';
 import type { BoardPipelineChoicesDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type {
+  BoardHookIdDocument,
   BoardHookPointNameDocument,
+  BoardLeftDialogDocument,
+  BoardLeftDialogOriginDocument,
   BoardHookRulesDocument,
   BoardPipelineDraftEditDocument,
   BoardPipelineDraftRefusalPlaceDocument,
   BoardPipelineRecordDefinitionDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import { Button, Icon, IconButton }                                              from '../../../../lib/design-system/DesignSystemInterface.ts';
+import type { BoardDocumentTarget }                                              from '../../../shared/routing/BoardDocumentRoute.ts';
 import { HookPointNameUtil }                                                     from '../../../utils/HookPointNameUtil.ts';
 import { type PipelineHookPointParts, type PipelineRowParts, ROW_KEY_ATTRIBUTE } from '../PipelinePhases.tsx';
 import { usePaintedPipelineScreen }                                              from '../PipelineRecordReading.ts';
 import { ApprovalDialogModel }                                                   from '../dialogs/ApprovalDialogModel.ts';
 import { HookDialog, type HookDialogTarget, type HookEditAnswer }                from '../dialogs/HookDialog.tsx';
+import { HookDialogModel }                                                       from '../dialogs/HookDialogModel.ts';
+import { EditModeModel }                                                         from '../edit/EditModeModel.ts';
+import { BoardArtifactsPanelModel }                                              from '../panels/board-artifacts/BoardArtifactsPanelModel.ts';
+import type { BoardArtifactsReading }                                            from '../panels/board-artifacts/BoardArtifactsReading.ts';
 import type { ViewHookPoint, ViewHookRow, ViewRow }                              from '../view/ViewModeModel.ts';
 import { HookMoveModel, type LiftedHook }                                        from './HookMoveModel.ts';
 import { HookPointModel }                                                        from './HookPointModel.ts';
@@ -69,6 +78,25 @@ export interface HookEditingOptions {
   readonly updateRefusal:  UpdateRefusalAtRow | null;
   /** Opens an approval's dialog, from "Edit approval" in the box of a refused update under its row. */
   readonly openApproval?:  (rowKey: string) => boolean;
+  /** What a placed agent hook's instructions are read from, and how its dialog leaves for their editor and comes back as left. */
+  readonly instructions?:  HookInstructionsSurroundings;
+}
+
+export interface HookInstructionsSurroundings {
+  readonly boardArtifacts: BoardArtifactsReading;
+  readonly leftDialogs:    readonly BoardLeftDialogDocument[];
+  /** The hook whose dialog the route opens again; `null` for none. */
+  readonly reopenedHook:   BoardHookIdDocument | null;
+  readonly sendCommand:    (command: BoardCommandDocument) => Promise<boolean>;
+  readonly openDocument:   (document: BoardDocumentTarget, hookId: BoardHookIdDocument) => void;
+}
+
+function hookOriginOf(hookId: BoardHookIdDocument): BoardLeftDialogOriginDocument {
+  return { kind: 'row', row: { kind: 'hook', hookId } };
+}
+
+function leftHookDialogOf(leftDialogs: readonly BoardLeftDialogDocument[], hookId: string): BoardLeftDialogDocument | null {
+  return leftDialogs.find(({ dialog }) => dialog.kind === 'row' && dialog.row.kind === 'hook' && dialog.row.hookId === hookId) ?? null;
 }
 
 export interface HookEditing {
@@ -123,11 +151,12 @@ function FailureBox({ title, sentence, action }: { readonly title?: string; read
 }
 
 export function useHookEditing({
-  definition, rules, choices, draftCanChange, sendEdit, updateRefusal, openApproval
+  definition, rules, choices, draftCanChange, sendEdit, updateRefusal, openApproval, instructions
 }: HookEditingOptions): HookEditing {
   const painted = usePaintedPipelineScreen();
   const [dialog, setDialog] = useState<HookDialogTarget | null>(() => {
-    const paintedDialog = painted.hookDialog;
+    const reopenedHook = instructions?.reopenedHook ?? null;
+    const paintedDialog = painted.hookDialog ?? (reopenedHook === null ? undefined : { kind: 'edit', hookId: reopenedHook });
     if (paintedDialog === undefined) return null;
     if (paintedDialog.kind === 'add') return { kind: 'add', hookPoint: paintedDialog.hookPoint };
     const hook = HookPointNameUtil.hookOf(paintedDialog.hookId, definition);
@@ -350,18 +379,46 @@ export function useHookEditing({
     : painted.hookDialog.kind === 'add'
       ? (painted.hookDialog.workDoneBy === undefined ? undefined : { workDoneBy: painted.hookDialog.workDoneBy })
       : (painted.hookDialog.changesTheCode === true ? { getsTheCode: true, changesTheCode: true } : undefined);
+  const placedHookId = dialog?.kind === 'edit' ? dialog.hook.hookId : null;
+  const leftDialog = placedHookId === null || instructions === undefined ? null : leftHookDialogOf(instructions.leftDialogs, placedHookId);
+  const closeDialog = (): void => {
+    if (leftDialog !== null) void instructions?.sendCommand(EditModeModel.dialogDropCommandOf(leftDialog.dialog));
+    setDialog(null);
+  };
+  const instructionsActionsOf = (hookId: BoardHookIdDocument, surroundings: HookInstructionsSurroundings) => {
+    const { boardArtifacts } = surroundings;
+    const entry = boardArtifacts.state === 'read' && boardArtifacts.reading.readingVerdict === 'readable'
+      ? BoardArtifactsPanelModel.hookInstructionsOf(boardArtifacts.reading.artifacts, 'edit', hookId)
+      : null;
+    return {
+      hasText:        entry !== null && entry.contentHash !== null,
+      deliveredNames: entry?.deliveredNames ?? null,
+      onOpen:         (unsavedEdit: BoardPipelineDraftEditDocument) => {
+        void surroundings.sendCommand(EditModeModel.dialogLeaveCommandOf(hookOriginOf(hookId), unsavedEdit)).then((wasLeft) => {
+          if (wasLeft) surroundings.openDocument({ kind: 'hook-instructions', hookId }, hookId);
+        });
+      },
+    };
+  };
+  const leftEdit = leftDialog?.unsavedEdit;
+  const formAtMount = leftEdit?.['kind'] === 'save-hook' && typeof leftEdit['hook'] === 'object' && leftEdit['hook'] !== null
+    // The forge kept the edit this dialog sent as it left, so its hook has the fields of a Save.
+    ? HookDialogModel.formOf(leftEdit['hook'] as Parameters<typeof HookDialogModel.formOf>[0], rules)
+    : undefined;
   const dialogElement = dialog === null
     ? null
     : (
       <HookDialog
-        key={dialog.kind === 'edit' ? dialog.hook.hookId : dialog.hookPoint}
+        key={`${dialog.kind === 'edit' ? dialog.hook.hookId : dialog.hookPoint}:${formAtMount === undefined ? 'as-placed' : 'as-left'}`}
         target={dialog}
         definition={definition}
         rules={rules}
         choices={choices}
         onSend={sendFromDialog}
-        onClose={() => setDialog(null)}
+        onClose={closeDialog}
         {...(paintedForm === undefined ? {} : { paintedForm })}
+        {...(placedHookId === null || instructions === undefined ? {} : { instructions: instructionsActionsOf(placedHookId, instructions) })}
+        {...(formAtMount === undefined ? {} : { formAtMount })}
       />
     );
 
