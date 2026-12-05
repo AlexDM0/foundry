@@ -381,8 +381,10 @@ function fileNameOfEntry(entry: BoardContextEntryDocument): string {
   return entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName;
 }
 
-/** The edit the primary sends: a new hook appended at its hook point, or the placed hook whole. */
-/** A new hook is added under the id a left "Add a hook" reserved, so the instructions written on the way belong to it. */
+/**
+ * The edit the primary sends: the placed hook whole, or a new hook appended at its hook point, under the id a left "Add a hook" reserved
+ * so the instructions written on the way belong to it.
+ */
 function saveEditOf(
   fields: BoardHookFieldsDocument,
   hookPoint: BoardHookPointNameDocument,
