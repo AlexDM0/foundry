@@ -71,7 +71,7 @@ import { scrollToLines, TicketDocumentsPage, type PageStateAtMount }            
 import { PaintedPipelineScreenContext, type PaintedPipelineScreen }                                   from '../board/views/pipeline/PipelineRecordReading.ts';
 import { FirstOpenPhaseContext }                                                                      from '../board/views/pipeline/flow/FlowSelection.ts';
 import type { PipelinePhase }                                                                         from '../board/views/pipeline/flow/PipelinePhaseModel.ts';
-import { PaintedTicketArtifactsContext, type PaintedTicketArtifacts }                                 from '../board/views/ticket-artifacts/TicketArtifactsView.tsx';
+import { PaintedTicketArtifactsContext, type PaintedTicketArtifacts }                                 from '../board/views/ticket-artifacts/TicketArtifactsReads.ts';
 import type { SetupProgress }                                                                         from '../shared/@types/SetupProgress.ts';
 import { BoardRouter, type BoardRoute }                                                               from '../shared/BoardRouter.ts';
 import { HashRouter }                                                                                 from '../shared/HashRouter.ts';

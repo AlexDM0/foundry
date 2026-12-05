@@ -19,10 +19,10 @@ import type {
 import type { EditedFileRoute }                       from '../../../shared/BoardRouter.ts';
 import { CountTextUtil }                              from '../../../shared/utils/CountTextUtil.ts';
 import { HookPointNameUtil }                          from '../../utils/HookPointNameUtil.ts';
+import { LineChangesUtil, type LineChange }           from '../../utils/LineChangesUtil.ts';
 import { TimeUtil }                                   from '../../utils/TimeUtil.ts';
 import { DocumentQuestionsModel }                     from './DocumentQuestionsModel.ts';
 import { TicketDocumentCommands, type DocumentPlace } from './TicketDocumentCommands.ts';
-import { LineChangesUtil, type LineChange }           from './utils/LineChangesUtil.ts';
 
 /** How many hex digits of a version's SHA-256 the editor shows. */
 const SHOWN_VERSION_DIGITS = 4;

@@ -8,6 +8,7 @@ import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { MarkdownBlocks, type MarkdownBlock, type SourcePosition } from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardDocumentMessageDocument }                       from '../../../@types/board/TicketDocumentsDocument.ts';
 import type { DiagramNode }                                        from '../../../shared/@types/DiagramFrameMessages.ts';
+import { LineChangesUtil, type LineChange }                        from '../../utils/LineChangesUtil.ts';
 import { CommentPopover, type CommentDraft }                       from './CommentPopover.tsx';
 import { CommentPopoverModel }                                     from './CommentPopoverModel.ts';
 import {
@@ -23,7 +24,6 @@ import { DocumentSelectionModel, type PreviewSelection }  from './DocumentSelect
 import { InlineProposal }                                 from './ProposalCard.tsx';
 import type { OpenProposalModel }                         from './ProposalModel.ts';
 import type { DocumentPlace }                             from './TicketDocumentCommands.ts';
-import { LineChangesUtil, type LineChange }               from './utils/LineChangesUtil.ts';
 
 type DiagramBlock = Extract<MarkdownBlock, { readonly kind: 'diagram' }>;
 

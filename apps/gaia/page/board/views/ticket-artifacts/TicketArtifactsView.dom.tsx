@@ -34,7 +34,8 @@ import {
   type TicketArtifactsFixtureName
 } from '../../testing/TicketArtifactsFixture.ts';
 import { ARTIFACT_FRAME_SANDBOX, ArtifactFrameAddressContext, LEFT_FRAME_NOTE } from './ArtifactFrame.tsx';
-import { TicketArtifactsReaderContext, TicketArtifactsView }                    from './TicketArtifactsView.tsx';
+import { TicketArtifactsReaderContext }                                         from './TicketArtifactsReads.ts';
+import { TicketArtifactsView }                                                  from './TicketArtifactsView.tsx';
 
 afterEach(() => {
   cleanup();

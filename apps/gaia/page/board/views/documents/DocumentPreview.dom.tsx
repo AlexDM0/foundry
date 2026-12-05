@@ -31,11 +31,11 @@ import {
   SPEC_MARKDOWN,
   lineOf
 } from '../../testing/TicketDocumentsFixture.ts';
+import { LineChangesUtil, type LineChange }      from '../../utils/LineChangesUtil.ts';
 import type { CommentDraft }                     from './CommentPopover.tsx';
 import { DiagramFrameAddressContext }            from './DiagramFrame.tsx';
 import { DocumentPreview }                       from './DocumentPreview.tsx';
 import { ProposalModel, type OpenProposalModel } from './ProposalModel.ts';
-import { LineChangesUtil, type LineChange }      from './utils/LineChangesUtil.ts';
 
 afterEach(() => {
   cleanup();

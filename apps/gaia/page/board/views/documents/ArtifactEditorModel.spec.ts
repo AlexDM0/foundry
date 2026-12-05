@@ -13,8 +13,8 @@ import {
   editedFileOf,
   TEST_CRITERIA_STATES
 } from '../../testing/TicketDocumentsFixture.ts';
+import { LineChangesUtil }                                                            from '../../utils/LineChangesUtil.ts';
 import { ArtifactEditorModel, OPEN_PROPOSAL_LOCK_REASON, OPEN_QUESTIONS_LOCK_REASON } from './ArtifactEditorModel.ts';
-import { LineChangesUtil }                                                            from './utils/LineChangesUtil.ts';
 
 const SPEC_ARTIFACTS = DOCUMENT_STATES.specWorking.artifacts.listing.verdict === 'listed' ? DOCUMENT_STATES.specWorking.artifacts.listing.artifacts : [];
 

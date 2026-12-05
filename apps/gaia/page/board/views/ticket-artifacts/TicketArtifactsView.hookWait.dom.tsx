@@ -36,7 +36,8 @@ import {
 import { pipelineBoardStateOf, pipelineViewServicesOf, recordReadsSettled }    from '../../testing/PipelineFixture.ts';
 import { ARTIFACTS_TICKET_ID, fakeTicketArtifactsClient, withArtifactsTicket } from '../../testing/TicketArtifactsFixture.ts';
 import { ArtifactFrameAddressContext }                                         from './ArtifactFrame.tsx';
-import { TicketArtifactsReaderContext, TicketArtifactsView }                   from './TicketArtifactsView.tsx';
+import { TicketArtifactsReaderContext }                                        from './TicketArtifactsReads.ts';
+import { TicketArtifactsView }                                                 from './TicketArtifactsView.tsx';
 
 const REFUSAL = 'Ticket #142 waits at no hook point, so it was not moved past: a hook that runs or passed is not moved past. Nothing was written.';
 

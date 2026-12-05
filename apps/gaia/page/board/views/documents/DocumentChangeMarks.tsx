@@ -3,7 +3,7 @@
  * added, "−" removed and struck, "~" changed with what it was struck beside what it is now. The words of each sign are there for
  * assistive technology.
  */
-import { LineChangesUtil, type ChangedLine, type LineChange } from './utils/LineChangesUtil.ts';
+import { LineChangesUtil, type ChangedLine, type LineChange } from '../../utils/LineChangesUtil.ts';
 
 const SIGN_GLYPHS = { added: '+', removed: '−', changed: '~' } as const satisfies Readonly<Record<ChangedLine['sign'], string>>;
 
