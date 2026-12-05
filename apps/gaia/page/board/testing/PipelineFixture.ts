@@ -891,6 +891,8 @@ const CODE_READER_CONTEXT: readonly BoardStepContextEntryDocument[] = [
 
 const SPEC_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'spec.md', expects: { kind: 'exactly-one' } }];
 
+const TICKET_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'ticket.md', expects: { kind: 'exactly-one' } }];
+
 /** The plan with its illustrations and notes; the test criteria are the hook Test criteria's. */
 const PLAN_DELIVERS: readonly BoardDeliversEntryDocument[] = [
   { fileName: 'plan.md', expects: { kind: 'exactly-one' } },
@@ -921,7 +923,7 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
         ...approvalStep('Approve the plan and test criteria', ['plan.md', 'test-criteria.md', 'illustration-*.html']),
         alsoSee: [{ kind: 'delivered-file', fileName: 'notes-*.md' }],
       },
-      ticket:         { ...agentStep('Ticket', [], [CONSTITUTION]), turnsUntilFirstDelivery: 75 },
+      ticket:         { ...agentStep('Ticket', TICKET_DELIVERS, [CONSTITUTION]), turnsUntilFirstDelivery: 75 },
       ticketApproval: approvalStep('Approve the ticket', ['ticket.md']),
     },
     buildPhase: {

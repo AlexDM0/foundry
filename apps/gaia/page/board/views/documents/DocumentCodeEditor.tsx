@@ -3,7 +3,7 @@
  * comment popover as Preview, anchored on the head's lines, so only while the text is the head's; an unsaved edit is saved first. The
  * text saves with the version User saw on a typing pause and on blur; the forge merges it onto a newer head.
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { MarkdownBlocks }                    from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
@@ -15,6 +15,8 @@ import type {
   EditorText
 } from '../../markdown-editor/MarkdownEditorModel.ts';
 import { MarkdownEditorModel }                        from '../../markdown-editor/MarkdownEditorModel.ts';
+import type { LineChange }                            from '../../utils/LineChangesUtil.ts';
+import { ChangedLineSignsModel }                      from './ChangedLineSignsModel.ts';
 import { CommentPopover, type CommentDraft }          from './CommentPopover.tsx';
 import { CommentPopoverModel }                        from './CommentPopoverModel.ts';
 import { DocumentSelectionModel }                     from './DocumentSelectionModel.ts';
@@ -22,6 +24,8 @@ import { TicketDocumentCommands, type DocumentPlace } from './TicketDocumentComm
 
 /** A pause in typing this long saves the text. */
 export const DOCUMENT_SAVE_IDLE_MILLISECONDS = 1500;
+
+const NO_CHANGES: readonly LineChange[] = [];
 
 /** A document with no version yet is revision 0 in the editor, and its first save names no base. */
 const NO_VERSION_REVISION = 0;
@@ -38,6 +42,8 @@ export interface DocumentCodeEditorProps {
   readonly onCaretLine?:  (lineNumber: number) => void;
   /** The head line over the editor, Code's own by default. */
   readonly headLine?:     string;
+  /** The changes since the version signed off, drawn as signs in the gutter while the toggle is pressed. */
+  readonly changes?:      readonly LineChange[];
   readonly draftText?:    string;
 }
 
@@ -60,8 +66,15 @@ export function saveCommandOf(place: DocumentPlace, editorText: EditorText) {
 }
 
 export function DocumentCodeEditor({
-  place, markdown, versionNumber, messages, readOnly, draft, onDraft, onTextChange, onCaretLine, headLine, draftText
+  place, markdown, versionNumber, messages, readOnly, draft, onDraft, onTextChange, onCaretLine, headLine, draftText, changes = NO_CHANGES
 }: DocumentCodeEditorProps) {
+  const [editedText, setEditedText] = useState(markdown);
+  // The changes are numbered on the saved text, so the gutter drops their signs while User's text differs from it.
+  const signsByLine = useMemo(() => ChangedLineSignsModel.signsByLineOf(editedText === markdown ? changes : NO_CHANGES), [changes, editedText, markdown]);
+  const followText = useCallback((text: string): void => {
+    setEditedText(text);
+    onTextChange?.(text);
+  }, [onTextChange]);
   const blocks = useMemo(() => MarkdownBlocks.blocksOf(markdown), [markdown]);
   const markersByLine = useMemo(() => markersByLineOf(messages), [messages]);
   const markerOf = useCallback((line: EditorLine) => markersByLine.get(line.number) ?? null, [markersByLine]);
@@ -84,11 +97,11 @@ export function DocumentCodeEditor({
         saveCommandOf={(editorText) => saveCommandOf(place, editorText)}
         markerOf={markerOf}
         markerListLabel="Comments on the lines"
-        gutter={{ onCommentLines: commentOnLines }}
+        gutter={{ onCommentLines: commentOnLines, signOf: (lineNumber) => signsByLine.get(lineNumber) ?? null }}
         idleSaveMilliseconds={DOCUMENT_SAVE_IDLE_MILLISECONDS}
         readOnly={readOnly}
         heldLines={codeDraft?.anchor.lines ?? null}
-        {...(onTextChange === undefined ? {} : { onTextChange })}
+        onTextChange={followText}
         {...(onCaretLine === undefined ? {} : { onCaretLine })}
       />
       {codeDraft === null

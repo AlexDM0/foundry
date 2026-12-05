@@ -3,6 +3,7 @@
  * where a refusal of the forge falls in it, why its primary waits, and the files its Context or Reads may add, before and after it.
  */
 import type {
+  BoardAgentStepKeyDocument,
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
   BoardDeliversExpectationDocument,
@@ -219,12 +220,33 @@ function fieldRefusalOf(text: string, forgeField: string | null): HookFieldRefus
   return { field, index: indexText === undefined ? null : Number(indexText), text };
 }
 
-/** Who delivers each file of the pipeline but this hook, by the exact text of its Delivers entry. */
-function deliverersOf(definition: BoardPipelineRecordDefinitionDocument, ownHookId: string | null): ReadonlyMap<string, string> {
-  const deliverers = new Map<string, string>();
+/** The rows a list's menu stands at: a hook point, with the hook the dialog edits there, or an agent step. */
+export type ListPlace =
+  | { readonly kind: 'hook-point'; readonly hookPoint: BoardHookPointNameDocument; readonly ownHookId: string | null }
+  | { readonly kind: 'step'; readonly stepKey: BoardAgentStepKeyDocument };
+
+/** The agent steps by their keys, in the order a ticket passes them on either route. */
+function agentStepsOf(definition: BoardPipelineRecordDefinitionDocument): readonly (PlacedDeliverer & { readonly stepKey: BoardAgentStepKeyDocument })[] {
   const { ticketPhase, buildPhase, reviewPhase } = definition;
-  for (const step of [ticketPhase.spec, ticketPhase.plan, ticketPhase.ticket, buildPhase.builder, reviewPhase.reviewer, reviewPhase.reReview]) {
-    for (const entry of step.delivers) deliverers.set(entry.fileName, step.name);
+  return [
+    { ...ticketPhase.spec, stepKey: 'spec' },
+    { ...ticketPhase.plan, stepKey: 'plan' },
+    { ...ticketPhase.ticket, stepKey: 'ticket' },
+    { ...buildPhase.builder, stepKey: 'builder' },
+    { ...reviewPhase.reviewer, stepKey: 'reviewer' },
+    { ...reviewPhase.reReview, stepKey: 're-review' },
+  ];
+}
+
+/** Who delivers each file of the pipeline but the row a dialog edits, by the exact text of its Delivers entry. */
+function deliverersOf(
+  definition: BoardPipelineRecordDefinitionDocument,
+  ownHookId: string | null,
+  ownStepKey: BoardAgentStepKeyDocument | null = null,
+): ReadonlyMap<string, string> {
+  const deliverers = new Map<string, string>();
+  for (const step of agentStepsOf(definition)) {
+    if (step.stepKey !== ownStepKey) for (const entry of step.delivers) deliverers.set(entry.fileName, step.name);
   }
   for (const hook of HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint) => definition.hookPoints[hookPoint])) {
     if (hook.hookId !== ownHookId && hook.workDoneBy !== 'you') for (const entry of hook.delivers) deliverers.set(entry.fileName, hook.name);
@@ -232,12 +254,13 @@ function deliverersOf(definition: BoardPipelineRecordDefinitionDocument, ownHook
   return deliverers;
 }
 
-function deliversRefusalOf(file: DeliveredFile, index: number, form: HookForm, deliverers: ReadonlyMap<string, string>): string | undefined {
+/** A Delivers entry's refusal in its dialog: a name the rule refuses, one another row delivers, or one listed twice. */
+function deliversRefusalOf(file: DeliveredFile, index: number, delivers: readonly DeliveredFile[], deliverers: ReadonlyMap<string, string>): string | undefined {
   const { fileName } = file;
   if (!FILE_NAME_PATTERN.test(fileName)) return FILE_NAME_RULE;
   const deliverer = deliverers.get(fileName);
   if (deliverer !== undefined) return `${fileName} is already delivered by ${deliverer}.`;
-  const earlier = form.delivers.slice(0, index).find((other) => other.fileName === fileName);
+  const earlier = delivers.slice(0, index).find((other) => other.fileName === fileName);
   return earlier === undefined ? undefined : `${fileName} is listed twice.`;
 }
 
@@ -250,7 +273,7 @@ function localRefusalsOf(form: HookForm, definition: BoardPipelineRecordDefiniti
     ...(nameIsEmpty ? { name: 'A name is needed.' } : {}),
     ...(commandIsEmpty ? { command: 'A command is needed.' } : {}),
     ...(networkIsRefused ? { network: 'Name at least one domain' } : {}),
-    delivers: form.workDoneBy === 'you' ? [] : form.delivers.map((file, index) => deliversRefusalOf(file, index, form, deliverers)),
+    delivers: form.workDoneBy === 'you' ? [] : form.delivers.map((file, index) => deliversRefusalOf(file, index, form.delivers, deliverers)),
   };
 }
 
@@ -275,28 +298,30 @@ function primaryReasonOf(form: HookForm, local: HookLocalRefusals, forgeRefusal:
 interface PlacedDeliverer {
   readonly name:     string;
   readonly delivers: readonly BoardDeliversEntryDocument[];
+  readonly stepKey?: BoardAgentStepKeyDocument;
 }
 
 /** The deliverers a ticket passes on this route, with the hook points between them, in run order; a dormant hook point delivers nothing. */
 function runOrderOf(definition: BoardPipelineRecordDefinitionDocument): readonly (PlacedDeliverer | BoardHookPointNameDocument)[] {
-  const { ticketPhase, buildPhase, reviewPhase } = definition;
-  const ticketSteps: (PlacedDeliverer | BoardHookPointNameDocument)[] = ticketPhase.route === 'single-ticket'
-    ? [ticketPhase.ticket, 'after-the-spec-or-ticket-step', 'after-the-plan']
-    : [ticketPhase.spec, 'after-the-spec-or-ticket-step', ticketPhase.plan, 'after-the-plan'];
-  const reviewSteps = reviewPhase.enabled ? [reviewPhase.reviewer, reviewPhase.reReview] : [];
-  return [
-    ...ticketSteps, 'after-the-ticket', buildPhase.builder, 'after-the-build', ...reviewSteps, 'after-the-review', 'after-approve-the-code', 'after-the-merge',
+  const { reviewPhase } = definition;
+  const [spec, plan, ticket, builder, reviewer, reReview] = agentStepsOf(definition);
+  const ticketSteps: (PlacedDeliverer | BoardHookPointNameDocument | undefined)[] = definition.ticketPhase.route === 'single-ticket'
+    ? [ticket, 'after-the-spec-or-ticket-step', 'after-the-plan']
+    : [spec, 'after-the-spec-or-ticket-step', plan, 'after-the-plan'];
+  const reviewSteps = reviewPhase.enabled ? [reviewer, reReview] : [];
+  const order: (PlacedDeliverer | BoardHookPointNameDocument | undefined)[] = [
+    ...ticketSteps, 'after-the-ticket', builder, 'after-the-build', ...reviewSteps, 'after-the-review', 'after-approve-the-code', 'after-the-merge',
   ];
+  return order.filter((item) => item !== undefined);
 }
 
 /**
- * The files a hook's or an approval's lists may add, delivered before it, with the constitution added by default, and those delivered after it,
- * shown and not offered. A new hook is placed last at its hook point.
+ * The files a list may add, delivered before its place, with the constitution added by default, and those delivered after it, shown and not
+ * offered. A new hook is placed last at its hook point; a step's own files are neither.
  */
-function listedFilesOf(
+function listedFilesAt(
   definition: BoardPipelineRecordDefinitionDocument,
-  hookPoint: BoardHookPointNameDocument,
-  ownHookId: string | null,
+  place: ListPlace,
 ): { readonly before: readonly ListedFile[]; readonly after: readonly ListedFile[] } {
   const before: ListedFile[] = [{ fileName: CONSTITUTION_FILE_NAME, source: ADDED_BY_DEFAULT }];
   const after: ListedFile[] = [];
@@ -306,18 +331,28 @@ function listedFilesOf(
   };
   for (const item of runOrderOf(definition)) {
     if (typeof item !== 'string') {
-      add(item);
+      if (place.kind === 'step' && item.stepKey === place.stepKey) isPast = true;
+      else add(item);
       continue;
     }
-    const isOwn = item === hookPoint;
+    const isOwn = place.kind === 'hook-point' && item === place.hookPoint;
     if (HookPointNameUtil.hookPointIsDormant(item, definition) && !isOwn) continue;
     for (const hook of definition.hookPoints[item]) {
-      if (hook.hookId === ownHookId) isPast = true;
+      if (place.kind === 'hook-point' && hook.hookId === place.ownHookId) isPast = true;
       else if (hook.workDoneBy !== 'you') add(hook);
     }
     if (isOwn) isPast = true;
   }
   return { before, after };
+}
+
+/** The files a hook's or an approval's lists may add at a hook point, and those delivered after it. */
+function listedFilesOf(
+  definition: BoardPipelineRecordDefinitionDocument,
+  hookPoint: BoardHookPointNameDocument,
+  ownHookId: string | null,
+): { readonly before: readonly ListedFile[]; readonly after: readonly ListedFile[] } {
+  return listedFilesAt(definition, { kind: 'hook-point', hookPoint, ownHookId });
 }
 
 /** "Delivered by Plan", or the constitution's "Added by default", for an entry of a hook's list. */
@@ -357,6 +392,11 @@ export const HookDialogModel = Object.freeze({
   localRefusalsOf,
   primaryReasonOf,
   listedFilesOf,
+  listedFilesAt,
+  deliverersOf,
+  deliversRefusalOf,
+  deliveredFileOf,
+  deliversEntryOf,
   keptByForgeFilesOf,
   sourceLineOf,
   contextEntryOf,
