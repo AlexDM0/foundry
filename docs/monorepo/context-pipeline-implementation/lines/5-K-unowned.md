@@ -18,3 +18,5 @@ Gaia's paths are from `apps/gaia/`.
    they go with the route. The message, proposal, anchor and line-range types the editor still reads
    (`TicketDocumentsDocument.ts`) move to `TicketArtifactsDocuments.ts` then (`lines/5-J-to-5-K.md` item 4).
    5.L and 5.N, the owners of Gaia's server after 5.K was cut, are merged; proposed owner of items 3 and 4: 9.A.
+5. **`page/styles/board/tokens.css`: the effect pane's `--tree-depth`.** The cut names no owner. Taken by 5.K's review, removed
+   only: the token and its comment, which named `EffectPane.tsx`, read by nothing once the effect pane went. No owner needed.

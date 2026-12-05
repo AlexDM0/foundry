@@ -44,9 +44,23 @@ function commonLengthsOf(originalLines: readonly string[], replacementLines: rea
   return lengths;
 }
 
+/** How many lines both versions share at their start, and then at their end, which no change can touch. */
+function sharedEndsOf(originalLines: readonly string[], replacementLines: readonly string[]): { readonly leading: number; readonly trailing: number } {
+  const shorterLength = Math.min(originalLines.length, replacementLines.length);
+  let leading = 0;
+  while (leading < shorterLength && originalLines[leading] === replacementLines[leading]) leading += 1;
+  let trailing = 0;
+  while (leading + trailing < shorterLength && originalLines.at(-1 - trailing) === replacementLines.at(-1 - trailing)) trailing += 1;
+  return { leading, trailing };
+}
+
+/** The runs that differ, aligned on the longest run of lines both versions share; the shared ends are set aside first so the table stays small. */
 function changesOf(originalText: string, replacementText: string): LineChange[] {
-  const originalLines = linesOf(originalText);
-  const replacementLines = linesOf(replacementText);
+  const allOriginalLines = linesOf(originalText);
+  const allReplacementLines = linesOf(replacementText);
+  const { leading, trailing } = sharedEndsOf(allOriginalLines, allReplacementLines);
+  const originalLines = allOriginalLines.slice(leading, allOriginalLines.length - trailing);
+  const replacementLines = allReplacementLines.slice(leading, allReplacementLines.length - trailing);
   const lengths = commonLengthsOf(originalLines, replacementLines);
   const columnCount = replacementLines.length + 1;
   const changes: LineChange[] = [];
@@ -56,9 +70,9 @@ function changesOf(originalText: string, replacementText: string): LineChange[] 
   const closePending = (): void => {
     if (pending === null) return;
     changes.push({
-      originalFromLine:    pending.originalFrom + 1,
+      originalFromLine:    leading + pending.originalFrom + 1,
       originalLines:       originalLines.slice(pending.originalFrom, originalPosition),
-      replacementFromLine: pending.replacementFrom + 1,
+      replacementFromLine: leading + pending.replacementFrom + 1,
       replacementLines:    replacementLines.slice(pending.replacementFrom, replacementPosition),
     });
     pending = null;

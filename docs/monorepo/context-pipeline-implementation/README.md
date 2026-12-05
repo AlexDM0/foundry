@@ -485,8 +485,8 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   Spec, Ticket and Plan agents, and has no effect pane (`EffectPane`, `EffectTreeModel`, `OutOfDateNotice` gone). Took
   `lines/5-F-to-5-K.md` and `lines/5-J-to-5-K.md`; readings in [`run-readings.md`](run-readings.md), "5.K"; lines in
   [`lines/5-K-to-5-M.md`](lines/5-K-to-5-M.md) and
-  [`lines/5-K-unowned.md`](lines/5-K-unowned.md). `bun run verify:gaia` green. Open: the sign-off of a file that is no spec or
-  plan, with 5.L's `ticket-sign-off`, is 5.M's (`lines/5-K-to-5-M.md` item 2).
+  [`lines/5-K-unowned.md`](lines/5-K-unowned.md). `bun run verify:gaia` green. The sign-off of a file that is no spec or plan
+  sends 5.L's `ticket-sign-off`; moving the spec and the plan onto it too is 5.M's (`lines/5-K-to-5-M.md` item 2).
 - 5.L Contract and Gaia's server, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-L`, cut after 5.B and
   5.J. A ticket of the board document carries `approval` while it waits at an approval or a hook done by User (each file with its current
   and signed-off versions and its standing, and since when it waits), its `waivers` from `meta.json` and its `answeredQuestions` from the

@@ -1,6 +1,6 @@
 /**
  * The changes between two versions of a file: unchanged text has none, a replaced line pairs as changed, lines past the pairs are added
- * or removed, and each run is placed by its lines in both versions, which the editor draws its marks after.
+ * or removed, and each run is placed by its lines in both versions, which the editor draws its marks after, also between long shared ends.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -39,6 +39,21 @@ describe('the changes between two versions', () => {
     expect(LineChangesUtil.countsTextOf(LineChangesUtil.countsOf(changes))).toBe('−1');
     expect(changes.map(LineChangesUtil.lastReplacementLineOf)).toEqual([3]);
     expect(changes.flatMap(LineChangesUtil.changedLinesOf)).toEqual([{ sign: 'removed', text: '2. Logs each retry.' }]);
+  });
+
+  test('a change between long shared ends is placed by its own lines in both versions', () => {
+    const sharedLines = Array.from({ length: 2000 }, (_line, i) => `Shared line ${i + 1}.`);
+    const original = [...sharedLines, 'Retries five times.', ...sharedLines].join('\n');
+    const replacement = [...sharedLines, 'Retries three times.', 'Alerts the owner.', ...sharedLines].join('\n');
+    expect(LineChangesUtil.changesOf(original, replacement)).toEqual([{
+      originalFromLine: 2001, originalLines: ['Retries five times.'], replacementFromLine: 2001, replacementLines: ['Retries three times.', 'Alerts the owner.']
+    }]);
+  });
+
+  test('a removed first line is placed at the top of both versions', () => {
+    expect(LineChangesUtil.changesOf(SIGNED_OFF, SIGNED_OFF.replace('# Test criteria\n', ''))).toEqual([{
+      originalFromLine: 1, originalLines: ['# Test criteria'], replacementFromLine: 1, replacementLines: []
+    }]);
   });
 
   test('a changed line keeps what it was beside what it is now', () => {

@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { MarkdownBlocks }                                                                   from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardProposalMode }                                                           from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardArtifactSessionDocument }                                                from '../../../@types/board/TicketArtifactsDocuments.ts';
 import type { BoardLineRangeDocument }                                                      from '../../../@types/board/TicketDocumentsDocument.ts';
 import { Button, SegmentedControl, type SegmentOption }                                     from '../../../lib/design-system/DesignSystemInterface.ts';
 import { FLINT_SLOT_CUES }                                                                  from '../../flint/FlintSlotCues.ts';
@@ -115,13 +116,13 @@ function ModeSwitch({ place, mode }: { readonly place: DocumentPlace; readonly m
 
 /** Compact and Clear, and what the next start of the agent does once one was pressed. */
 export interface ContextResetModel {
-  readonly freshStart: 'compact' | 'clear' | null;
+  readonly freshStart: BoardArtifactSessionDocument['freshStart'];
 }
 
 const FRESH_START_NOTES = {
   compact: 'Compacted. The agent goes on with a shorter conversation.',
   clear:   'Cleared. The agent starts again with the file as it is now.',
-} as const;
+} as const satisfies Readonly<Record<NonNullable<ContextResetModel['freshStart']>, string>>;
 
 function ContextResetControls({ place, reset }: { readonly place: DocumentPlace; readonly reset: ContextResetModel }) {
   const compact = useControlCommand(reset.freshStart === 'compact' ? null : TicketDocumentCommands.compactOf(place));
