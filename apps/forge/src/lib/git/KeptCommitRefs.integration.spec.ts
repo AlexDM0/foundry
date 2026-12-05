@@ -99,12 +99,15 @@ describeWhenGitIsPresent('kept commits', () => {
     const remoteDirectory = createScratchDirectory('kept-refs-remote');
     scratchDirectories.push(remoteDirectory);
     gitOutputIn(remoteDirectory, ['init', '--quiet', '--bare']);
+    gitOutputIn(commits.repositoryDirectory, ['tag', 'example-release', commits.firstCommit]);
     KeptCommitRefs.keepCommits(commits.repositoryDirectory, keptRefsOf(commits));
     const pushed = Bun.spawnSync(['git', 'push', '--dry-run', '--porcelain', '--all', remoteDirectory], { cwd: commits.repositoryDirectory, stdout: 'pipe', stderr: 'pipe' });
     const pushedTags = Bun.spawnSync(['git', 'push', '--dry-run', '--porcelain', '--tags', remoteDirectory], { cwd: commits.repositoryDirectory, stdout: 'pipe', stderr: 'pipe' });
     expect(pushed.exitCode).toBe(0);
     expect(pushed.stdout.toString()).toContain('refs/heads/example-ticket');
     expect(pushed.stdout.toString()).not.toContain('refs/example-program/');
+    expect(pushedTags.exitCode).toBe(0);
+    expect(pushedTags.stdout.toString()).toContain('refs/tags/example-release');
     expect(pushedTags.stdout.toString()).not.toContain('refs/example-program/');
   });
 
