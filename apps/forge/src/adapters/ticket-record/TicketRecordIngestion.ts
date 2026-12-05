@@ -8,6 +8,7 @@ import type {
   TicketRecordProblem,
   TicketRecordReading
 } from '../../domain/tracker-model/@types/TicketRecord.ts';
+import { RecordedCommitUtil }   from '../../domain/tracker-model/utils/RecordedCommitUtil.ts';
 import { JsonRecordUtil }       from '../../lib/json-record/JsonRecordUtil.ts';
 import { ArtifactVersionUtil }  from '../../shared/utils/ArtifactVersionUtil.ts';
 import { utf8TextOf }           from '../Utf8Text.ts';
@@ -30,9 +31,19 @@ const LOWEST_ACCEPTANCE_ITEM = 1;
 
 const LOWEST_REVIEW_ROUND = 1;
 
+const LOWEST_ROUND = 1;
+
+const LOWEST_REVIEW = 1;
+
 const text: FieldCheck = (value, field) => (typeof value === 'string' ? { value } : { problem: { code: 'not-a-text', field } });
 
 const version: FieldCheck = (value, field) => (ArtifactVersionUtil.versionIsWellFormed(value) ? { value } : { problem: { code: 'not-a-version', field } });
+
+const commitName: FieldCheck = (value, field) => (RecordedCommitUtil.commitNameIsFull(value) ? { value } : { problem: { code: 'not-a-commit', field } });
+
+function nullOr(check: FieldCheck): FieldCheck {
+  return (value, field) => (value === null ? { value } : check(value, field));
+}
 
 function wholeNumberOfAtLeast(lowest: number): FieldCheck {
   return (value, field) => (StoredValueUtil.wholeNumberIsAtLeast(value, lowest) ? { value } : { problem: { code: 'not-a-whole-number-of-at-least', field, lowest } });
@@ -98,6 +109,33 @@ const signOffSubject = variantOf('kind', {
   code:     { kind: wordOf(['code']) },
 });
 
+function runMaker(kind: string, rowId: FieldCheck, part?: FieldCheck): Readonly<Record<string, FieldCheck>> {
+  return {
+    kind:        wordOf([kind]),
+    rowId,
+    ...(part === undefined ? {} : { part }),
+    runIdentity: text,
+    round:       wholeNumberOfAtLeast(LOWEST_ROUND),
+    jobId:       text,
+  };
+}
+
+const commitMaker = variantOf('kind', {
+  'step':     runMaker('step', wordOf(TICKET_RECORD_FORMAT.CODE_CHANGING_STEP_ROW_IDS)),
+  'hook':     runMaker('hook', text),
+  'bring-up': runMaker('bring-up', wordOf(['approve-the-code'])),
+  'airlock':  runMaker('airlock', wordOf(['airlock-merge']), wordOf(TICKET_RECORD_FORMAT.AIRLOCK_MERGE_PARTS)),
+  'person':   {
+    kind: wordOf(['person']), rowId: text, review: nullOr(wholeNumberOfAtLeast(LOWEST_REVIEW)), userId: wordOf(USER_IDS)
+  },
+  'by-hand': { kind: wordOf(['by-hand']), move: wordOf(TICKET_RECORD_FORMAT.BY_HAND_MOVES), userId: wordOf(USER_IDS) },
+});
+
+const returnedWorkSource = variantOf('kind', {
+  row:     { kind: wordOf(['row']), rowId: text },
+  customs: { kind: wordOf(['customs']) },
+});
+
 const entry = variantOf('entry', {
   'artifact-version': {
     entry: wordOf(['artifact-version']), fileName: text, version, byteCount: wholeNumberOfAtLeast(0), at: text, deliveredBy: deliverer,
@@ -116,15 +154,35 @@ const entry = variantOf('entry', {
     reviewRound:    wholeNumberOfAtLeast(LOWEST_REVIEW_ROUND),
     at:             text,
   },
+  'commit-recorded': {
+    entry:      wordOf(['commit-recorded']),
+    moment:     wordOf(['start', 'end']),
+    madeBy:     commitMaker,
+    commit:     nullOr(commitName),
+    returnedBy: nullOr(returnedWorkSource),
+    at:         text,
+  },
 });
+
+/** A move by hand names the commit it ended on, so it records an end only. */
+function ruleProblemOf(checkedEntry: TicketRecordEntry, field: string): TicketRecordProblem | null {
+  if (checkedEntry.entry !== 'commit-recorded' || checkedEntry.madeBy.kind !== 'by-hand' || checkedEntry.moment === 'end') return null;
+  return {
+    code: 'not-a-word-of', field: `${field}.moment`, storedValue: checkedEntry.moment, vocabulary: ['end']
+  };
+}
 
 function entriesOf(value: unknown): { entries: TicketRecordEntry[] } | { problem: TicketRecordProblem } {
   if (!Array.isArray(value)) return { problem: { code: 'not-a-list', field: 'entries' } };
   const entries: TicketRecordEntry[] = [];
   for (const [index, storedEntry] of value.entries()) {
-    const reading = entry(storedEntry, `entries[${index}]`);
+    const field = `entries[${index}]`;
+    const reading = entry(storedEntry, field);
     if ('problem' in reading) return reading;
-    entries.push(reading.value as TicketRecordEntry);
+    const checkedEntry = reading.value as TicketRecordEntry;
+    const ruleProblem = ruleProblemOf(checkedEntry, field);
+    if (ruleProblem !== null) return { problem: ruleProblem };
+    entries.push(checkedEntry);
   }
   return { entries };
 }
