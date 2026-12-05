@@ -113,10 +113,10 @@ export const DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE: Readonly<Record<TicketRoute, st
 
 /** The plan's file and the test criteria a hook of the plan delivers, as the pipeline forge proposes names them. */
 export const DEFAULT_PLAN_FILE_NAME = 'plan.md';
+export const DEFAULT_TEST_CRITERIA_FILE_NAME = 'test-criteria.md';
 
 /** The planner's pages that show the change: at least one, and no more than a reader takes in beside the plan. */
 export const DEFAULT_PLAN_ILLUSTRATIONS_AT_MOST = 5;
-export const DEFAULT_TEST_CRITERIA_FILE_NAME = 'test-criteria.md';
 
 /** What each agent step delivers in the pipeline forge proposes: the Ticket phase its documents, the builder and reviewers nothing. */
 export const DEFAULT_DELIVERS_OF_STEP: Readonly<Record<AgentStepKey, readonly DeliversEntry[]>> = Object.freeze({
