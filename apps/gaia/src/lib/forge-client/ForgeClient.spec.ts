@@ -87,6 +87,9 @@ const SUPPORTED_FORGE_VERSIONS = { current: SUPPORTED_FORGE_VERSION, minimumSupp
 /** The version the ahead forge was recorded at: one minor past the one this client supports. */
 const ONE_MINOR_AHEAD = { major: SUPPORTED_FORGE_VERSION.major, minor: SUPPORTED_FORGE_VERSION.minor + 1 };
 
+/** Example Storefront's setup at its research step, of the five steps, beside no pipeline applied. */
+const STOREFRONT_PIPELINE_AT_RESEARCH = { readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'research', stepCount: 5 } } as const;
+
 const OUTCOME_CASES: readonly OutcomeCase[] = [
   ...(['serving', 'serving-every-contract', 'starting'] as const).map((situation): OutcomeCase => ({
     call:      'versionsOf',
@@ -190,7 +193,17 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     situation: 'serving-every-contract',
     callShape: 'GET /api/v5/monitor with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).monitorOf(ACCESS),
-    expected:  { verdict: 'answered', document: expect.objectContaining({ monitorVersion: 6, trackerId: 'example-storefront-7c41' }) },
+    expected:  {
+      verdict:  'answered',
+      document: expect.objectContaining({ monitorVersion: 6, trackerId: 'example-storefront-7c41', pipeline: STOREFRONT_PIPELINE_AT_RESEARCH }),
+    },
+  },
+  {
+    call:      'monitorOf',
+    situation: 'not-set-up',
+    callShape: 'GET /api/v5/monitor with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).monitorOf(ACCESS),
+    expected:  { verdict: 'answered', document: expect.objectContaining({ pipeline: { readingVerdict: 'absent', setup: null } }) },
   },
   {
     call:      'monitorOf',
@@ -664,6 +677,16 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   },
   {
     call:      'boardOf',
+    situation: 'setup-step-left',
+    callShape: 'GET /api/v6/board with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
+    expected:  {
+      verdict:  'answered',
+      document: expect.objectContaining({ pipelineSetup: expect.objectContaining({ record: expect.objectContaining({ currentStep: 'constitution', shownStep: 'research' }) }), }),
+    },
+  },
+  {
+    call:      'boardOf',
     situation: 'job-not-launched',
     callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
@@ -766,6 +789,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
     ['board-approval-move-past-refused', 'no-approval-waits'],
     ['board-code-approve-refused', 'code-branch-unreadable'],
     ['board-code-bring-up-refused', 'code-approval-off'],
+    ['board-setup-mode-retired', 'setup-mode-retired'],
   ] as const).map(([situation, refusal]): BoardOutcomeCase => ({
     call:      'sendBoardCommand',
     situation,
@@ -851,7 +875,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
       const follow = (onEvent: (event: ForgeStreamEvent) => void) => clientOf(hephaestusFetch).followProfileStream(ACCESS, RECORDED_PROFILE_RUN_ID, null, null, onEvent);
       return (await followedEventsOf(follow, 2)).events;
     },
-    expected: [BOARD_STREAM_EVENT_OF_THE_HANDSHAKE, { id: '1', eventName: 'line', data: JSON.stringify({ text: 'Example gate passed\n' }) }],
+    expected: [BOARD_STREAM_EVENT_OF_THE_HANDSHAKE, { id: '1', eventName: 'line', data: JSON.stringify({ text: 'Example e2e passed\n' }) }],
   },
 ];
 

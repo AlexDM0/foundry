@@ -32,7 +32,7 @@ function renderPanel() {
   controls.render(onBoard(
     <PipelineAgentPanel
       setup={designSetup()}
-      step="design"
+      step="pipeline"
       followTranscript={transcripts.follow}
       todayCalendarDate="2026-11-12"
       composerPlaceholder="Ask for a change, or ask why"

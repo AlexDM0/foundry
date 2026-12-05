@@ -30,7 +30,7 @@ import type { LaunchSlots }                                                     
 import type { LogRecord }                                                                     from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { GatesStatisticsFacts }                                                          from '../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { StoredPipelineRecords }                                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import type { PipelineSetupReading }                                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { BillingKeyReadingOf, PipelineSetupReading }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Ticket }                                                                        from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketForecast }                                                                from '../../domain/tracker-model/@types/TicketForecast.ts';
 import type { TrackerProgress }                                                               from '../../domain/tracker-model/@types/TrackerProgress.ts';
@@ -98,6 +98,8 @@ export interface PipelineSources {
   gateProfilesReading:  GateProfilesReading;
   mainLine:             string | null;
   mainLineTexts:        MainLineTexts;
+  /** Whether a setup's billing has its API key in Hephaestus's environment; absent reads no key. */
+  billingKeyReadingOf?: BillingKeyReadingOf;
 }
 
 export interface BoardState extends Omit<FullStatusDocument, 'jobs' | 'decisions' | 'incidents'>, PipelineFacts {
@@ -332,11 +334,21 @@ function boardStateOf(reading: BoardStateReading): BoardState {
       : null,
     agent:          reading.agent,
     heldTickets:    heldTicketsOf(board, reading.logRecords),
-    gateStatistics: {
-      runsCountedAtMost: GATE_STATISTICS_RUNS_COUNTED,
-      gates:             GateStatistics.statisticsOf({ definition: board.appliedPipelineDefinition(), logRecords: reading.logRecords, profileRuns: board.gateProfileRuns() }),
-    },
+    gateStatistics: { runsCountedAtMost: GATE_STATISTICS_RUNS_COUNTED, gates: gateStatisticsOf(board, reading.logRecords) },
   };
+}
+
+/**
+ * Each gate of the applied version over its newest runs, then each gate of the setup's draft the applied version lacks, which has run on
+ * no ticket yet: its benchmark, or `none`.
+ */
+function gateStatisticsOf(board: Board, logRecords: readonly LogRecord[]): GatesStatisticsFacts['gates'] {
+  const profileRuns = board.gateProfileRuns();
+  const applied = GateStatistics.statisticsOf({ definition: board.appliedPipelineDefinition(), logRecords, profileRuns });
+  const appliedGateIds = new Set(applied.map((statistics) => statistics.gateId));
+  const setupDraft = board.pipelineSetupDraft();
+  const drafted = GateStatistics.statisticsOf({ definition: setupDraft?.definition ?? null, logRecords: [], profileRuns });
+  return [...applied, ...drafted.filter((statistics) => !appliedGateIds.has(statistics.gateId))];
 }
 
 /**

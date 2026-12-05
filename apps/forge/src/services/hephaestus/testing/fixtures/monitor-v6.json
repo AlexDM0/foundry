@@ -411,5 +411,9 @@
       "text": "Example milestone",
       "target": null
     }
-  ]
+  ],
+  "pipeline": {
+    "readingVerdict": "readable",
+    "setup": null
+  }
 }

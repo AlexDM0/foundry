@@ -271,15 +271,19 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'pipeline-setup-agent':      { kind: 'pipeline-setup-agent', setupId: 'S1', agent: { vendor: 'example-agent', program: { follows: 'machine' } } },
   'pipeline-setup-start-over': { kind: 'pipeline-setup-start-over', setupId: 'S1' },
   'pipeline-setup-step':       {
-    kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'
+    kind: 'pipeline-setup-step', setupId: 'S1', step: 'pipeline', move: 'open'
   },
-  'pipeline-update-start': { kind: 'pipeline-update-start' },
-  'pipeline-edit':         { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
-  'pipeline-edit-check':   { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
-  'pipeline-update':       { kind: 'pipeline-update' },
-  'pipeline-discard':      { kind: 'pipeline-discard' },
-  'pipeline-rollback':     { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true },
-  'pipeline-dialog-leave': {
+  'pipeline-document-agent-start':    { kind: 'pipeline-document-agent-start', document: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first' },
+  'pipeline-document-agent-message':  { kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' },
+  'pipeline-document-agent-writes':   { kind: 'pipeline-document-agent-writes', writes: 'auto-apply' },
+  'pipeline-document-agent-proposal': { kind: 'pipeline-document-agent-proposal', move: 'discard' },
+  'pipeline-update-start':            { kind: 'pipeline-update-start' },
+  'pipeline-edit':                    { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
+  'pipeline-edit-check':              { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
+  'pipeline-update':                  { kind: 'pipeline-update' },
+  'pipeline-discard':                 { kind: 'pipeline-discard' },
+  'pipeline-rollback':                { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true },
+  'pipeline-dialog-leave':            {
     kind: 'pipeline-dialog-leave',
     move: { kind: 'leave', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build' }, unsavedEdit: { kind: 'add-hook', hookPoint: 'after-the-build' } },
   },

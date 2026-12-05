@@ -4,8 +4,9 @@
  */
 import type { SystemVersion } from 'system-versions/VersionsDocument';
 
-import type { MONITOR_INTERRUPTION_CAUSES } from '../constants/MonitorInterruptionCauses.ts';
-import type { BoardTarget }                 from './BoardReadingDocuments.ts';
+import type { MONITOR_INTERRUPTION_CAUSES }                                        from '../constants/MonitorInterruptionCauses.ts';
+import type { BoardAppliedPipelineDocument, PipelineSetupMode, PipelineSetupStep } from './BoardPipelineDocuments.ts';
+import type { BoardTarget }                                                        from './BoardReadingDocuments.ts';
 
 
 /**
@@ -133,6 +134,21 @@ export interface MonitorUsageDocument extends UsageLimitDocument {
   readonly currentWindowResetsAt: string | null;
 }
 
+/** An open setup as the monitor names it: its mode, the step it stands at and how many steps it walks, 5 from forge 7.7. */
+export interface MonitorPipelineSetupDocument {
+  readonly mode:        PipelineSetupMode;
+  readonly currentStep: PipelineSetupStep;
+  readonly stepCount:   number;
+}
+
+/** Where the board's pipeline stands, so a reader of every forge words one with no pipeline without its board. From forge 7.7. */
+export interface MonitorPipelineDocument {
+  /** The applied pipeline's reading, as the board's `pipeline.readingVerdict`. */
+  readonly readingVerdict: BoardAppliedPipelineDocument['readingVerdict'];
+  /** `null` while no setup record is open. */
+  readonly setup:          MonitorPipelineSetupDocument | null;
+}
+
 export interface MonitorSnapshotDocument {
   readonly monitorVersion: number;
   readonly trackerId:      string;
@@ -150,6 +166,8 @@ export interface MonitorSnapshotDocument {
   readonly today:          MonitorTodayDocument;
   readonly usage:          MonitorUsageDocument;
   readonly activity:       readonly MonitorActivityEntryDocument[];
+  /** From forge 7.7. */
+  readonly pipeline:       MonitorPipelineDocument;
 }
 
 /** The first event of `GET /api/v5/monitor/events`, `event: handshake`, sent before any `monitor` event. */

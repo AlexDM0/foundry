@@ -11,6 +11,8 @@ import type {
   MonitorJobDocument,
   MonitorNoticeDocument,
   MonitorHephaestusDocument,
+  MonitorPipelineDocument,
+  MonitorPipelineSetupDocument,
   MonitorSnapshotDocument,
   MonitorTodayDocument,
   MonitorUsageDocument,
@@ -24,6 +26,7 @@ import { ContractVersionUtil }                                          from '..
 import type { ForgeDocumentReading, ForgeIdentity, ForgeRegistryFacts } from './@types/ForgeDocumentReading.ts';
 import { TARGET_SHAPE }                                                 from './constants/BoardDocumentShapes.ts';
 import { ForgeReadingMapUtil }                                          from './utils/ForgeReadingMapUtil.ts';
+import { VocabularyMapUtil }                                            from './utils/VocabularyMapUtil.ts';
 
 const VERSION_KEYS = { majorKey: 'monitorVersion' } as const;
 
@@ -127,6 +130,17 @@ const USAGE_SHAPE = {
 /** A warning's kind is read as text: a kind this Gaia does not know is shown as a warning, worded only by the command guard. */
 const WARNING_SHAPE = NOTICE_SHAPE;
 
+const PIPELINE_SETUP_SHAPE = {
+  mode:        { oneOf: VocabularyMapUtil.forgeValuesOf(VocabularyMapUtil.vocabularies.setupMode) },
+  currentStep: { oneOf: VocabularyMapUtil.forgeValuesOf(VocabularyMapUtil.vocabularies.setupStep) },
+  stepCount:   'whole-number',
+} as const satisfies ShapeOf<MonitorPipelineSetupDocument>;
+
+const PIPELINE_SHAPE = {
+  readingVerdict: { oneOf: ['absent', 'readable', 'older', 'malformed'] },
+  setup:          { nullable: { object: PIPELINE_SETUP_SHAPE } },
+} as const satisfies ShapeOf<MonitorPipelineDocument>;
+
 const MONITOR_SNAPSHOT_SHAPE = {
   monitorVersion: 'whole-number',
   trackerId:      'text',
@@ -143,6 +157,7 @@ const MONITOR_SNAPSHOT_SHAPE = {
   today:          { object: TODAY_SHAPE },
   usage:          { object: USAGE_SHAPE },
   activity:       { listOf: ACTIVITY_ENTRY_SHAPE },
+  pipeline:       { object: PIPELINE_SHAPE },
 } as const satisfies ShapeOf<MonitorSnapshotDocument>;
 
 export class MonitorSnapshotIngestion {

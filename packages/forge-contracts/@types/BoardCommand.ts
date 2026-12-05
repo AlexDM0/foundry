@@ -20,7 +20,8 @@ import type {
   PipelineDraftEditDocument,
   PipelineSetupStep
 } from './BoardPipelineDocuments.ts';
-import type { ForgeJobStopMode } from './ForgeControlCommand.ts';
+import type { ForgeJobStopMode }                                   from './ForgeControlCommand.ts';
+import type { BoardDocumentDocument, DocumentAgentWritesDocument } from './PipelineRecordDocuments.ts';
 
 /** `tasks-and-log` keeps the tickets; `everything` also deletes the tickets, the epics and the pictures. */
 export type TrackerClearScope = 'tasks-and-log' | 'everything';
@@ -125,6 +126,7 @@ export type ForgeBoardCommand =
     readonly incidentId?: string;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: ForgeJobStopMode }
+  /** Refused `setup-mode-retired` from forge 7.7, as are `pipeline-update-start`, `pipeline-constitution-edit` and the setup draft's own kinds. */
   | { readonly kind: 'pipeline-agent-advise' }
   /**
    * The forge's agent, kept only once its program runs; the open setup record follows it. From forge 4.1. `billing`, from forge 4.3, is
@@ -158,17 +160,27 @@ export type ForgeBoardCommand =
   | { readonly kind: 'pipeline-setup-billing'; readonly setupId: string; readonly billing: PipelineBillingDocument }
   | { readonly kind: 'pipeline-setup-resume'; readonly setupId: string }
   /**
-   * The chosen agent starts the setup: the record opens at the billing step, or with `billing` past it with its pipeline agent launched.
-   * `agent` from forge 4.1, required and `billing` optional from forge 4.3.
+   * Starts the setup: the record opens at Billing, or with `billing` past it with its pipeline agent launched while Billing holds nothing.
+   * `agent` from forge 4.1, required and `billing` optional from forge 4.3; from forge 7.7 `agent` is optional, and without one forge finds
+   * the machine's program or opens the record with none and why (`agentNotFound`).
    */
   | {
     readonly kind:                       'pipeline-setup-start';
-    readonly agent:                      PipelineAgentDocument;
+    readonly agent?:                     PipelineAgentDocument;
     readonly billing?:                   PipelineBillingDocument;
     readonly replacesUnreadablePipeline: boolean;
   }
   | { readonly kind: 'pipeline-setup-start-over'; readonly setupId: string }
-  | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: PipelineSetupStep; readonly move: 'continue' }
+  /** `continue` finishes the current step; from forge 7.7 `open` shows a step already reached, as "Back" and a finished step's link do. */
+  | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: PipelineSetupStep; readonly move: 'continue' | 'open' }
+  /**
+   * From forge 7.7, the pipeline agent beside one board document of the edit draft: started with how it writes, refused beside a document
+   * that cannot change such as forge's default; a message to it; how it writes; and the user's word on the write it holds under "Ask first".
+   */
+  | { readonly kind: 'pipeline-document-agent-start'; readonly document: BoardDocumentDocument; readonly writes: DocumentAgentWritesDocument }
+  | { readonly kind: 'pipeline-document-agent-message'; readonly text: string }
+  | { readonly kind: 'pipeline-document-agent-writes'; readonly writes: DocumentAgentWritesDocument }
+  | { readonly kind: 'pipeline-document-agent-proposal'; readonly move: 'apply' | 'discard' }
   /** The stored pipeline's tools, a tool named alone found by forge; `null` follows the pipeline's programs again. From forge 4.1. */
   | { readonly kind: 'pipeline-tools-set'; readonly tools: readonly PipelineToolRequestDocument[] | null }
   | { readonly kind: 'pipeline-update-start' }

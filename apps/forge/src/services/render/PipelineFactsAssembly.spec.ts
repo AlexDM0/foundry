@@ -31,6 +31,7 @@ import { createLogger }                                            from '../../d
 import { NO_IDENTIFIERS_ISSUED }                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { PipelineDefinitionOfPipelineUtil, type DefinitionBase }   from '../../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
 import { PipelineDefinitionUtil }                                  from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { boardDocumentPathOf }                                     from '../../shared/constants/BoardDocuments.ts';
 import { pipelineVersionFixture, taskFixture, ticketFixture }      from '../../testing/BoardFixtures.ts';
 import {
   PIPELINE_HISTORY_RECORDS_SHOWN,
@@ -347,6 +348,39 @@ describe('the setup facts', () => {
       },
     }, { setupDraft: setupDraftOf(MINIMAL_PIPELINE) }));
     expect(facts.pipelineSetup?.constitutionMarkdown).toBe(CONSTITUTION_MARKDOWN);
+  });
+
+  test('hold the current step\'s Continue as the Board judges it: an open question of the step, then the agent\'s work, then nothing once ready', () => {
+    const agentJob = jobFixture({
+      id: 'J4', kind: 'pipeline-agent', role: 'pipeline-agent', target: null
+    });
+    const holdOf = (changes: Partial<PipelineSetup>): unknown => {
+      const input = inputOf({ pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf(changes) } }, { jobs: [agentJob] });
+      return pipelineFactsOf(input).pipelineSetup?.continueHold;
+    };
+    expect(holdOf({ questions: [{ ...questionOf('Q1', null), step: 'constitution' }] })).toEqual({ kind: 'questions-open', count: 1 });
+    expect(holdOf({})).toEqual({ kind: 'agent-writing' });
+    expect(holdOf({ readyToContinue: ['constitution'] })).toBeNull();
+  });
+
+  test('read the billing\'s API key by its variable, hold Billing while it is not set, and read none with no billing', () => {
+    const atBilling = setupRecordOf({ currentStep: 'billing', shownStep: 'billing', billing: { mode: 'api', maxBudgetUsd: 5 } });
+    const billingKeyReadingOf = () => ({ keyVariableName: 'EXAMPLE_API_KEY', isSet: false });
+    const setup = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: atBilling }, billingKeyReadingOf })).pipelineSetup;
+    expect(setup?.billingKey).toEqual({ keyVariableName: 'EXAMPLE_API_KEY', isSet: false });
+    expect(setup?.continueHold).toEqual({ kind: 'api-key-not-set', keyVariableName: 'EXAMPLE_API_KEY' });
+    const withNoBilling = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: { ...atBilling, billing: null } }, billingKeyReadingOf }));
+    expect([withNoBilling.pipelineSetup?.billingKey, withNoBilling.pipelineSetup?.continueHold]).toEqual([null, { kind: 'billing-not-chosen' }]);
+  });
+
+  test('name the paths Apply commits, the setup draft\'s board documents in its order, and the storage the draft names', () => {
+    const copy: BoardDocumentChange = { document: { kind: 'instructions-copy', agentStep: 'builder' }, change: { kind: 'remove' }, mainBlobWhenStarted: null };
+    const setupDraft = setupDraftOf(MINIMAL_PIPELINE, { boardDocumentChanges: [constitutionChangeOf(CONSTITUTION_MARKDOWN), copy] });
+    const setup = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf() } }, { setupDraft })).pipelineSetup;
+    expect(setup?.committedPaths).toEqual(['forge/constitution.md', boardDocumentPathOf(copy.document)]);
+    expect(setup?.storageAdapterId).toBe(setupDraft.definition.ticketArtifactStorage.adapterId);
+    const withNoDraft = pipelineFactsOf(inputOf({ pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf() } })).pipelineSetup;
+    expect([withNoDraft?.committedPaths, withNoDraft?.storageAdapterId]).toEqual([[], null]);
   });
 
   test('a held Apply carries the blocking files of its newest held record and the ticket whose Airlock job holds main', () => {

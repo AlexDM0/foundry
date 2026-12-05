@@ -1,6 +1,6 @@
 /**
- * The board's pipeline facts against the contract's pipeline documents: the pipeline, the stored pipeline, the setup record and its
- * history map field by field, an absent optional field stays absent, and stored bookkeeping stays out; a profile run names its gate by id.
+ * The board's pipeline facts against the contract's pipeline documents: the pipeline, the stored pipeline, the setup record with its hold,
+ * its key and Apply's files, and its history map field by field; an absent optional field stays absent, and stored bookkeeping stays out.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -127,7 +127,11 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
       blockingFiles:       ['README.md'],
       ticketIdHoldingMain: null,
     },
-    applyRefusal: null,
+    applyRefusal:     null,
+    continueHold:     null,
+    billingKey:       null,
+    committedPaths:   [],
+    storageAdapterId: 'files',
   };
 
   test('maps the record with no check as null, and none of its stored bookkeeping', () => {
@@ -136,22 +140,50 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
     expect(document === null ? [] : ['formatVersion', 'nextNumbers', 'extra'].filter((field) => Object.hasOwn(document.record, field))).toEqual([]);
   });
 
-  test('serves the record as the contract still carries it: the Pipeline step as design, the agent step done with an agent, one mode', () => {
+  test('serves the five steps with pipeline, the step shown and when, one mode, and agent and design for older clients', () => {
     const document = BoardPipelineMappingUtil.pipelineSetupOf(setup);
     expect(document?.record).toMatchObject({
       mode:            'setup',
       baseContentHash: null,
       stepStates:      {
-        agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'in-progress'
+        agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', pipeline: 'done', apply: 'in-progress'
       },
       currentStep:     'apply',
-      readyToContinue: ['design'],
+      shownStep:       'pipeline',
+      leftAt:          '2026-11-12T10:00:00+01:00',
+      agentNotFound:   null,
+      readyToContinue: ['pipeline'],
       constitution:    null,
       draft:           null,
       draftRevision:   7,
       edits:           [],
     });
     expect(document === null ? [] : ['formatVersion', 'nextNumbers', 'extra'].filter((field) => Object.hasOwn(document.record, field))).toEqual([]);
+  });
+
+  test('serves the agent step in progress and why no agent was found, while the record holds none', () => {
+    const agentNotFound = { cause: 'not-there', programPath: '/opt/example/bin/agent' };
+    const document = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, record: { ...setup.record, agent: null, agentNotFound } });
+    expect([document?.record.stepStates.agent, document?.record.agentNotFound]).toEqual(['in-progress', agentNotFound]);
+  });
+
+  test('serves the hold of the current step with its count or its key variable, and none as null', () => {
+    const held = (continueHold: PipelineSetupFacts['continueHold']): unknown => BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, continueHold })?.continueHold;
+    expect(held({ kind: 'questions-open', count: 2 })).toEqual({ kind: 'questions-open', count: 2 });
+    expect(held({ kind: 'api-key-not-set', keyVariableName: 'EXAMPLE_API_KEY' })).toEqual({ kind: 'api-key-not-set', keyVariableName: 'EXAMPLE_API_KEY' });
+    expect(held({ kind: 'agent-reading' })).toEqual({ kind: 'agent-reading' });
+    expect(held(null)).toBeNull();
+  });
+
+  test('serves the API key\'s presence by its variable, never a value', () => {
+    const document = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, billingKey: { keyVariableName: 'EXAMPLE_API_KEY', isSet: false } });
+    expect(document?.billingKey).toEqual({ keyVariableName: 'EXAMPLE_API_KEY', isSet: false });
+  });
+
+  test('serves the paths Apply commits in the draft\'s order and the storage the draft names, or none without a draft', () => {
+    const committedPaths = ['forge/constitution.md', 'forge/agents/builder.md'];
+    expect(BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, committedPaths })?.apply).toEqual({ committedPaths, ticketArtifactStorage: { adapterId: 'files' } });
+    expect(BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, storageAdapterId: null })?.apply).toEqual({ committedPaths: [], ticketArtifactStorage: null });
   });
 
   test('serves the setup\'s draft as the record\'s pipeline, which the contract still carries there', () => {

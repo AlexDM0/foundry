@@ -29,7 +29,7 @@ import {
 } from '../../../testing/PipelineFixture.ts';
 import { PipelineView } from '../PipelineView.tsx';
 
-const DESIGN_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/design' };
+const DESIGN_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/pipeline' };
 
 afterEach(cleanup);
 
@@ -146,7 +146,7 @@ describe('the pipeline agent\'s panel', () => {
     if (answeredSetup === null || answeredSetup === undefined) throw new Error('the fixture A2 has no setup');
     show(answered);
     expect(screen.getByText('Designing the pipeline', { selector: '.board-pipeline-agent-strip *' })).toBeDefined();
-    show(withPipelineFacts(answered, { setup: { ...answeredSetup, record: { ...answeredSetup.record, readyToContinue: ['design'] } } }));
+    show(withPipelineFacts(answered, { setup: { ...answeredSetup, record: { ...answeredSetup.record, readyToContinue: ['pipeline'] } } }));
     expect(screen.getByText('Proposal ready', { selector: '.board-pipeline-agent-strip *' })).toBeDefined();
     expect(document.querySelectorAll('.design-system-flint-slot')).toHaveLength(1);
   });

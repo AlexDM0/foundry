@@ -46,7 +46,7 @@ const PREPARE_PREFIX = 'prepare:';
 function agentStateOf(setup: BoardPipelineSetupDocument, sessionState: AgentSessionState): DesignAgentState {
   if (sessionState === 'not-launched') return 'not-launched';
   if (sessionState === 'stopped') return 'not-running';
-  return setup.record.readyToContinue.includes('design') ? 'ready' : 'designing';
+  return setup.record.readyToContinue.includes('pipeline') ? 'ready' : 'designing';
 }
 
 /** The panel head's dot and word: "Proposal ready", as drawn. */

@@ -19,6 +19,7 @@ import type {
   DeliversExpectationDocument,
   DocumentAgentStepDocument,
   DraftChangeDocument,
+  DraftChangeRowDocument,
   GateDefinitionDocument,
   GateFailureActionDocument,
   GateStatisticsDocument,
@@ -30,6 +31,7 @@ import type {
   LeftDialogDocument,
   LeftDialogOriginDocument,
   NetworkReachDocument,
+  PipelineDocumentAgentDocument,
   PipelineDraftDocument,
   PipelineDraftReadingDocument,
   PipelineDraftRefusalPlaceDocument,
@@ -40,6 +42,7 @@ import type {
   PipelineVersionDocument,
   PipelineVersionReadingDocument,
   PipelineVersionsDocument,
+  ProposedDocumentEditDocument,
   PipelineVersionSummaryDocument,
   PlanAgentStepDocument,
   PrepareStepDefinitionDocument,
@@ -301,25 +304,17 @@ const VERSION_SHAPE = { ...VERSION_SUMMARY_SHAPE, definition: { object: DEFINITI
 
 type RowReferenceOf<Kind extends RowReferenceDocument['kind']> = Extract<RowReferenceDocument, { kind: Kind }>;
 
-/** A row by its step key, hook id, gate id, prepare step id or phase. */
-export const ROW_REFERENCE_RULE: FieldRule = {
-  anyShapeOf: [
-    { kind: { oneOf: ['step'] }, stepKey: vocabularyRule('stepKey') } as const satisfies ShapeOf<RowReferenceOf<'step'>>,
-    { kind: { oneOf: ['hook'] }, hookId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'hook'>>,
-    { kind: { oneOf: ['gate'] }, gateId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'gate'>>,
-    { kind: { oneOf: ['prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'prepare-step'>>,
-    { kind: { oneOf: ['phase'] }, phase: vocabularyRule('phaseWithASwitch') } as const satisfies ShapeOf<RowReferenceOf<'phase'>>,
-  ],
-};
+const ROW_REFERENCE_SHAPES: readonly DocumentShape[] = [
+  { kind: { oneOf: ['step'] }, stepKey: vocabularyRule('stepKey') } as const satisfies ShapeOf<RowReferenceOf<'step'>>,
+  { kind: { oneOf: ['hook'] }, hookId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'hook'>>,
+  { kind: { oneOf: ['gate'] }, gateId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'gate'>>,
+  { kind: { oneOf: ['prepare-step'] }, prepareStepId: 'text' } as const satisfies ShapeOf<RowReferenceOf<'prepare-step'>>,
+  { kind: { oneOf: ['phase'] }, phase: vocabularyRule('phaseWithASwitch') } as const satisfies ShapeOf<RowReferenceOf<'phase'>>,
+];
 
-const DRAFT_CHANGE_SHAPE = {
-  changeNumber: 'whole-number',
-  by:           vocabularyRule('changeAuthor'),
-  through:      vocabularyRule('appliedThrough'),
-  editKinds:    { eachOf: vocabularyRule('draftEditKind') },
-  rows:         { eachOf: ROW_REFERENCE_RULE },
-  at:           'text',
-} as const satisfies ShapeOf<DraftChangeDocument>;
+/** A row by its step key, hook id, gate id, prepare step id or phase. */
+export const ROW_REFERENCE_RULE: FieldRule = { anyShapeOf: ROW_REFERENCE_SHAPES };
+
 
 const DRAFT_SUMMARY_SHAPE = {
   purpose:           vocabularyRule('draftPurpose'),
@@ -359,6 +354,32 @@ const UPDATE_REQUEST_SHAPE = {
   gitFailure:    TEXT_OR_NULL,
 } as const satisfies ShapeOf<PipelineUpdateRequestDocument>;
 
+type BoardDocumentRowOf = Extract<DraftChangeRowDocument, { kind: 'board-document' }>;
+
+/** A change's row: a row of the definition, or the board document a write, a copy or a return changed. */
+const DRAFT_CHANGE_ROW_RULE: FieldRule = {
+  anyShapeOf: [
+    ...ROW_REFERENCE_SHAPES,
+    { kind: { oneOf: ['board-document'] }, document: BOARD_DOCUMENT_RULE } as const satisfies ShapeOf<BoardDocumentRowOf>,
+  ],
+};
+
+const DRAFT_CHANGE_SHAPE = {
+  changeNumber: 'whole-number',
+  by:           vocabularyRule('changeAuthor'),
+  through:      vocabularyRule('appliedThrough'),
+  editKinds:    { eachOf: vocabularyRule('draftEditKind') },
+  rows:         { eachOf: DRAFT_CHANGE_ROW_RULE },
+  at:           'text',
+} as const satisfies ShapeOf<DraftChangeDocument>;
+
+const DOCUMENT_AGENT_SHAPE = {
+  jobId:        'text',
+  document:     BOARD_DOCUMENT_RULE,
+  writes:       vocabularyRule('documentAgentWrites'),
+  proposedEdit: { nullable: { object: { markdown: 'text', at: 'text' } as const satisfies ShapeOf<ProposedDocumentEditDocument> } },
+} as const satisfies ShapeOf<PipelineDocumentAgentDocument>;
+
 const DRAFT_SHAPE = {
   ...DRAFT_SUMMARY_SHAPE,
   definition:           { object: DEFINITION_SHAPE },
@@ -366,6 +387,7 @@ const DRAFT_SHAPE = {
   boardDocumentChanges: { listOf: { document: BOARD_DOCUMENT_RULE, change: vocabularyRule('artifactChangeKind') } as const satisfies ShapeOf<BoardDocumentChangeDocument>, },
   leftDialogs:          { listOf: { dialog: LEFT_DIALOG_ORIGIN_RULE, unsavedEdit: { recordOf: 'json' } } as const satisfies ShapeOf<LeftDialogDocument> },
   updateRequest:        { nullable: { object: UPDATE_REQUEST_SHAPE } },
+  documentAgent:        { nullable: { object: DOCUMENT_AGENT_SHAPE } },
 } as const satisfies ShapeOf<PipelineDraftDocument>;
 
 type UnreadableOf<Verdict extends UnreadablePipelineRecordDocument['readingVerdict']> = Extract<UnreadablePipelineRecordDocument, { readingVerdict: Verdict }>;

@@ -366,8 +366,14 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'pipeline-setup-step':       {
     ...VERSION, kind: 'pipeline-setup-step', setupId: 'S2', step: 'constitution', move: 'continue'
   },
-  'pipeline-update-start':     { ...VERSION, kind: 'pipeline-update-start' },
-  'ticket-approval-move-past': {
+  'pipeline-document-agent-start': {
+    ...VERSION, kind: 'pipeline-document-agent-start', artifact: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first'
+  },
+  'pipeline-document-agent-message':  { ...VERSION, kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' },
+  'pipeline-document-agent-writes':   { ...VERSION, kind: 'pipeline-document-agent-writes', writes: 'auto-apply' },
+  'pipeline-document-agent-proposal': { ...VERSION, kind: 'pipeline-document-agent-proposal', move: 'apply' },
+  'pipeline-update-start':            { ...VERSION, kind: 'pipeline-update-start' },
+  'ticket-approval-move-past':        {
     ...VERSION, kind: 'ticket-approval-move-past', ticketId: '002', reason: 'Reviewed outside forge.'
   },
   'ticket-deliver-by-hand': {

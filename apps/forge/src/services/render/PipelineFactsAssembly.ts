@@ -38,6 +38,7 @@ import type {
 } from '../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { StoredPipelineRecords, UnreadablePipelineRecordReading } from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type {
+  BillingKeyReadingOf,
   MainConstitutionReading,
   PipelineSetup,
   PipelineSetupReading,
@@ -50,6 +51,7 @@ import { AGENT_EFFORTS, AGENT_MODELS }                 from '../../domain/tracke
 import { PipelineChangeUtil }                          from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
 import { PipelineFromDefinitionUtil }                  from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import { PipelineUtil }                                from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { boardDocumentPathOf }                         from '../../shared/constants/BoardDocuments.ts';
 import { PIPELINE_FLOW_NODE_IDS, pipelineFlowGraphOf } from './PipelineFlowGraph.ts';
 
 /** How much of an instruction file the flow carries for its preview; the editor reads the rest itself. */
@@ -105,7 +107,11 @@ export interface PipelineFactsInput {
   defaultSettingsOf:    (role: PipelineAgentRole) => AgentPair;
   /** Shown as an occupant's start only when the log lost the stamp of its start. */
   generatedAt:          Date;
+  /** Whether the setup's billing has its API key in Hephaestus's environment; absent reads no key, so none holds Billing back. */
+  billingKeyReadingOf?: BillingKeyReadingOf;
 }
+
+const NO_BILLING_KEY_READ: BillingKeyReadingOf = () => null;
 
 export interface PipelineFacts {
   pipeline:              AppliedPipelineFacts;
@@ -313,8 +319,10 @@ function applyRefusalOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup
 
 function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): PipelineSetupFacts {
   const draft = setupDraftPipelineOf(input);
+  const setupDraft = input.board.pipelineSetupDraft();
+  const billingKeyReadingOf = input.billingKeyReadingOf ?? NO_BILLING_KEY_READ;
   const readPipeline = draft ?? storedPipelineOf(input);
-  const draftChanges = input.board.pipelineSetupDraft()?.changes ?? [];
+  const draftChanges = setupDraft?.changes ?? [];
   return {
     record:        setup,
     draftRevision: input.board.pipelineSetupDraft()?.revision ?? 0,
@@ -330,6 +338,10 @@ function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>)
     readByRoles:        rolesReadingOf(readPipeline, { kind: 'constitution' }),
     applyState:         applyStateOf(input, setup),
     applyRefusal:       applyRefusalOf(input, setup),
+    continueHold:       input.board.setupContinueHoldOf(setup, setup.currentStep, billingKeyReadingOf),
+    billingKey:         setup.agent === null || setup.billing === null ? null : billingKeyReadingOf(setup.agent, setup.billing),
+    committedPaths:     setupDraft?.boardDocumentChanges.map((change) => boardDocumentPathOf(change.document)) ?? [],
+    storageAdapterId:   setupDraft?.definition.ticketArtifactStorage.adapterId ?? null,
   };
 }
 

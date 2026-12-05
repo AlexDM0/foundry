@@ -161,6 +161,26 @@ describe('contractCommandOf', () => {
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-setup-start'))).toEqual({ kind: 'pipeline-setup-start', agent, replacesUnreadablePipeline: false });
   });
 
+  test('starts a setup with no agent for the forge to find one, and shows a step already reached by its contract name', () => {
+    expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true }))
+      .toEqual({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true });
+    const stepShown = {
+      kind: 'pipeline-setup-step', setupId: 'S2', step: 'pipeline', move: 'open'
+    } as const;
+    expect(BoardCommandMapUtil.contractCommandOf(stepShown)).toEqual(stepShown);
+  });
+
+  test('starts the pipeline agent beside a board artifact as the contract\'s board document, and passes its other moves as they are', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-start')))
+      .toEqual({ kind: 'pipeline-document-agent-start', document: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first' });
+    expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-document-agent-start', artifact: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' }))
+      .toEqual({ kind: 'pipeline-document-agent-start', document: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-message')))
+      .toEqual({ kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-writes'))).toEqual({ kind: 'pipeline-document-agent-writes', writes: 'auto-apply' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-proposal'))).toEqual({ kind: 'pipeline-document-agent-proposal', move: 'apply' });
+  });
+
   test('sends a tool named without a path by its name alone, for the forge to find, and no list as null', () => {
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-tools-set'))).toEqual({ kind: 'pipeline-tools-set', tools: [{ name: 'gh' }] });
     expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-tools-set', tools: null })).toEqual({ kind: 'pipeline-tools-set', tools: null });

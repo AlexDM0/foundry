@@ -758,7 +758,15 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   first builder, given version 1's Build gates) and `.boardSetupResumed` with their twins, on new recorded flow stages
   (`constitution commit worktree made` to `constitution worktree made`) and the git recording retaken. Readings in
   [`run-readings.md`](run-readings.md), "8.C"; lines in `lines/8-C-unowned.md`.
-- 8.D Contract and Gaia's server: open; after 8.A.
+- 8.D Contract and Gaia's server: built on `claude/forge-context-pipeline-eb2941-8-D`, cut from S8-A. Forge 7.7 (contracts 7.7.0) and
+  Gaia 4.20, `SUPPORTED_FORGE_VERSION` 7.7, each addition beside the old: the setup's step `pipeline` (step states keep `agent` and `design`
+  for older clients), the record's `shownStep`, `leftAt` and `agentNotFound`, beside it `continueHold`, `billingKey` and `apply` (the paths
+  Apply commits and the draft's storage); the monitor's `pipeline` (V16 met, carried to the fleet document); a draft change's row of a
+  board document and the draft's `documentAgent`; `pipeline-setup-start` with no agent, `pipeline-setup-step` `open`, the four commands of
+  the pipeline agent beside a board document, the retired kinds refused `setup-mode-retired`; the setup draft's new gates in the gates'
+  statistics. Gaia's model and page name the five steps alone, the router drawing the design step for `pipeline` until 8.I. Every forge
+  recording of Gaia retaken. Readings in [`run-readings.md`](run-readings.md), "8.D"; lines in `lines/8-D-to-8-E.md`, `8-D-to-8-F.md`,
+  `8-D-to-8-G.md`, `8-D-to-8-I.md` and `8-D-unowned.md`. Open: the version an Apply stores, not served (`lines/8-D-unowned.md` item 2).
 - 8.E Gaia, the setup's frame and the agent's panel: open; after 8.D.
 - 8.F Gaia, Pipeline and Apply: open; after 8.D.
 - 8.G Gaia, Billing, Research and Constitution, and the agent beside a board document: open; after 8.D.

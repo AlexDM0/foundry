@@ -18,7 +18,9 @@ import type {
   ContextEntryDocument,
   DeliversEntryDocument,
   DocumentAgentStepDocument,
+  DocumentAgentWritesDocument,
   DraftChangeDocument,
+  DraftChangeRowDocument,
   DraftEditDocument,
   ForgePipelineRecordCommand,
   GateDefinitionDocument,
@@ -39,6 +41,7 @@ import type {
   LeftDialogLeaveDocument,
   LeftDialogOriginDocument,
   NetworkReachDocument,
+  PipelineDocumentAgentDocument,
   PipelineDraftDocument,
   PipelineDraftReadingDocument,
   PipelineDraftRefusalPlaceDocument,
@@ -267,6 +270,8 @@ const ARTIFACTS_COMMIT_REASON = {
 
 type UpdateRequestState = Gaia.BoardPipelineUpdateRequest['state'];
 
+const DOCUMENT_AGENT_WRITES = { 'ask-first': 'ask-first', 'auto-apply': 'auto-apply' } as const satisfies BothWays<DocumentAgentWritesDocument, Gaia.BoardArtifactAgent['writes']>;
+
 const UPDATE_REQUEST_STATE = { waiting: 'waiting', held: 'held', refused: 'refused' } as const satisfies BothWays<PipelineUpdateRequestDocument['state'], UpdateRequestState>;
 
 /** Every value list of the record, by the name a shape's `oneOf` reads it under. */
@@ -293,6 +298,7 @@ const RECORD_VOCABULARIES = {
   artifactChangeKind:    ARTIFACT_CHANGE_KIND,
   artifactsCommitReason: ARTIFACTS_COMMIT_REASON,
   updateRequestState:    UPDATE_REQUEST_STATE,
+  documentAgentWrites:   DOCUMENT_AGENT_WRITES,
   hookPointName:         HOOK_POINT_NAME,
 } as const;
 
@@ -619,14 +625,28 @@ function rowReferenceOf(row: RowReferenceDocument): BoardRowReference {
   }
 }
 
+function draftChangeRowOf(row: DraftChangeRowDocument): Gaia.BoardDraftChangeRow {
+  return row.kind === 'board-document' ? { kind: 'artifact', artifact: artifactOf(row.document) } : rowReferenceOf(row);
+}
+
 function draftChangeOf(change: DraftChangeDocument): BoardPipelineDraftChange {
   return {
     changeNumber: change.changeNumber,
     by:           CHANGE_AUTHOR[change.by],
     through:      APPLIED_THROUGH[change.through],
     editKinds:    change.editKinds.map((editKind) => DRAFT_EDIT_KIND[editKind]),
-    rows:         change.rows.map(rowReferenceOf),
+    rows:         change.rows.map(draftChangeRowOf),
     at:           change.at,
+  };
+}
+
+function artifactAgentOf(documentAgent: PipelineDocumentAgentDocument): Gaia.BoardArtifactAgent {
+  const { proposedEdit } = documentAgent;
+  return {
+    jobId:        documentAgent.jobId,
+    artifact:     artifactOf(documentAgent.document),
+    writes:       DOCUMENT_AGENT_WRITES[documentAgent.writes],
+    proposedEdit: proposedEdit === null ? null : { markdown: proposedEdit.markdown, at: proposedEdit.at },
   };
 }
 
@@ -681,6 +701,7 @@ function draftOf(draft: PipelineDraftDocument): BoardPipelineDraft {
     artifactChanges:   draft.boardDocumentChanges.map((change) => ({ artifact: artifactOf(change.document), change: ARTIFACT_CHANGE_KIND[change.change] })),
     leftDialogs:       draft.leftDialogs.map(leftDialogOf),
     updateRequest:     draft.updateRequest === null ? null : updateRequestOf(draft.updateRequest),
+    artifactAgent:     draft.documentAgent === null ? null : artifactAgentOf(draft.documentAgent),
   };
 }
 
@@ -983,4 +1004,5 @@ export const PipelineRecordMapUtil = {
   leftDialogOriginOut,
   rowReferenceOf,
   artifactOf,
+  artifactOut,
 } as const;

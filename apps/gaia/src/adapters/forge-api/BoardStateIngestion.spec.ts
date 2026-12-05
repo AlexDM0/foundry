@@ -186,15 +186,34 @@ describe('boardOf, on the board of a forge at work', () => {
       sentence: expect.stringMatching(/^Pipeline setup S2/),
     });
     expect(setup?.record.stepStates).toEqual({
-      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started'
+      billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started'
     });
+  });
+
+  test('keeps the setup at its constitution: the step shown and when, its open question holding Continue, no key to read and what Apply commits', async () => {
+    const { setup } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument())).pipeline;
+    expect(setup?.record).toMatchObject({
+      currentStep: 'constitution', shownStep: 'constitution', leftAt: expect.any(String), agentNotFound: null
+    });
+    expect([setup?.continueHold, setup?.billingKey, setup?.apply]).toEqual([{ kind: 'questions-open', count: 1 }, null, { committedPaths: [], storageAdapterId: 'files' }]);
+  });
+
+  test('keeps a step left for an earlier one: the research shown while the setup stands at its constitution', async () => {
+    const { setup } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await recordedBoardDocumentOf('setup-step-left'))).pipeline;
+    expect([setup?.record.currentStep, setup?.record.shownStep]).toEqual(['constitution', 'research']);
+  });
+
+  test('keeps the gate a setup\'s draft adds before any Apply in the gates\' statistics, by its id with its benchmark', async () => {
+    const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
+    const [profileRun] = pipeline.profileRuns;
+    expect(pipeline.record?.gateStatistics.gates.find((gate) => gate.gateId === profileRun?.gateId)).toMatchObject({ source: 'benchmark' });
   });
 
   test('keeps each step line\'s newest run time with its kind, name, phase and ending', async () => {
     const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
     expect(pipeline.stepRunTimes).toEqual([{
       stepKind:        'gate',
-      stepName:        'unit',
+      stepName:        'e2e',
       phase:           'build',
       runMilliseconds: expect.any(Number),
       ending:          'passed',
@@ -232,20 +251,20 @@ describe('boardOf, on a forge\'s agent', () => {
     expect(record?.currentStep).toBe('billing');
     expect(record?.billing).toBeNull();
     expect(record?.agent).toEqual({ vendor: vendors[0]?.vendor ?? '', program: { pinned: '/Users/example/.bun/bin/bun' } });
-    expect(record?.stepStates).toMatchObject({ agent: 'done', billing: 'in-progress', research: 'not-started' });
+    expect(record?.stepStates).toMatchObject({ billing: 'in-progress', research: 'not-started' });
     expect(record?.tools).toEqual(board.agent.tools);
     expect(record?.agentJobId).toBeNull();
     expect(board.jobs).toEqual([]);
   });
 
-  test('reads the agent chosen, pinned to its program, which runs with its version, beside the applied pipeline and the update that follow it', async () => {
+  test('reads the agent chosen, pinned to its program, which runs with its version, beside the applied pipeline and the second setup that follow it', async () => {
     const document = await boardAtWorkDocument();
     const [vendor] = recordAt(document, ['agent'])['vendors'] as { vendor: string }[];
     const board = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, document));
     const choice = { vendor: vendor?.vendor, program: { pinned: '/Users/example/.bun/bin/bun' } };
     expect(board.agent).toMatchObject({ choice, programPath: '/Users/example/.bun/bin/bun', check: { verdict: 'runs', version: expect.any(String) } });
     expect(board.pipeline.applied).toMatchObject({ pipeline: { agent: choice, tools: null } });
-    expect(board.pipeline.setup?.record).toMatchObject({ currentStep: 'design', agent: choice, tools: board.agent.tools });
+    expect(board.pipeline.setup?.record).toMatchObject({ currentStep: 'constitution', agent: choice, tools: board.agent.tools });
     expect(board.jobs.map((job) => job.notLaunched)).toEqual(board.jobs.map(() => null));
   });
 

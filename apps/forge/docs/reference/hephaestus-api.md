@@ -487,6 +487,9 @@ main line and passes the texts in.
 | `pipelineSetup.annotations[]` | Each annotation with `lineIndex`, the zero-based index of the line it anchors to; one that anchors nowhere is left out |
 | `pipelineSetup.readByRoles` | The roles whose instruction lists, of the draft or else the stored pipeline, hold the constitution |
 | `pipelineSetup.applyState` | `null` with no Apply waiting; else the record's `applyRequest` plus `blockingFiles`, from the newest `pipeline-apply-held` record while `held`, and `ticketIdHoldingMain`, the ticket whose Airlock job holds the main line |
+| `pipelineSetup.continueHold` | From forge 7.7: what holds back the current step's Continue now, the hold a press of it is refused `setup-continue-held` with: `agent-not-started`, `agent-reading`, `agent-writing`, `agent-proposing`, `questions-open` with its `count`, `agent-stopped`, or on Billing `no-agent-program`, `billing-not-chosen`, `api-key-not-set` with its `keyVariableName`, `cap-invalid`; `null` when nothing holds it, and on Apply |
+| `pipelineSetup.billingKey` | From forge 7.7: `{keyVariableName, isSet}`, the variable the record's billing's key is read from and whether Hephaestus's environment sets it, never its value; `null` with no agent or billing, or a billing that needs no key |
+| `pipelineSetup.apply` | From forge 7.7: `committedPaths`, each repository path Apply's one commit writes or removes, the setup draft's `boardDocumentChanges` in their order, and `ticketArtifactStorage`, the storage the setup's draft names (`null` with no draft), which `GET /api/v1/artifact-storages` describes |
 | `pipelineFlow.nodes[]` | From `pipelineFlowGraphOf`, each instruction entry with its file name and its text on main cut at `INSTRUCTION_PREVIEW_LIMIT_CHARACTERS` (4000), and `questionIds`: the questions whose subject is the node (by id or kind) or, on a gates node, one of its gates |
 | `pipelineFlow.occupants[]` | Live only: `{occupantKind, occupantId, nodeId, jobId, since}`, below |
 | `pipelineFlow.changeList[]` | `{field, changeKind, editId}`: each field the draft changes against the stored pipeline, or the minimal one, `editId` the newest edit of that field that is not undone; a constitution whose text main does not hold is a `constitution` row. Empty live. |
@@ -664,7 +667,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `7.6` and `7.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `7.7` and `7.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -863,6 +866,16 @@ file's `deliveringRowId` with its files not delivered yet listed, and each versi
 `bringUpGates`; and `GET /api/v1/tickets/{ticketId}/code-change`, a new endpoint with its entry. The monitor's `callBudget` reads the
 job's bound in turns recorded at its first launch. Every change adds, so the minor rises.
 
+Forge 7.7 serves a setup of five steps: the step value `pipeline` beside `agent` and `design`, which it no longer names as a step a setup
+stands at (its step states keep both keys for older clients: `agent` done once the record holds an agent, `design` the Pipeline step's);
+the record's `shownStep`, `leftAt` and `agentNotFound`; beside the record `continueHold`, `billingKey` and `apply` (`committedPaths` and
+`ticketArtifactStorage`); the monitor's `pipeline`; a draft change's row of a board document (`DraftChangeRowDocument`) and the draft's
+`documentAgent`; `pipeline-setup-start` with no agent, `pipeline-setup-step` with the move `open`, and the commands
+`pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`. The retired kinds `pipeline-agent-advise`,
+`pipeline-update-start`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `-undo` and `-discard` stay in the contract and are refused
+`setup-mode-retired`. No endpoint changes its version and no new one is served, so the registry gains no entry. Every change adds, so the
+minor rises.
+
 The system version is set by interoperability, never by a package's version:
 
 - A change that only adds, such as a key, a route, a command kind, a message kind or an event, raises the minor. Every
@@ -982,6 +995,7 @@ warning of a failed restart `restart-failed`. `src/services/hephaestus/testing/f
 | `today` | `{deliveredTickets, tokens}`: the tickets delivered on Hephaestus's local date, and the tokens of the rows running or ended on it |
 | `usage` | `{resetsAt, window, currentWindow, currentWindowResetsAt}`. `resetsAt` and `window` are the [usage marker](../glossary.md#usage-marker)'s limit, both `null` when no limit was hit. `currentWindow` and `currentWindowResetsAt` are the newest `usageWindow` across the board's `jobs[].live`, as in [Job live facts](#job-live-facts): the window a session is in, also under the limit. The newest is the one whose `reportedAt` names the latest instant; a report with no stamp or an unreadable one counts as the oldest. Both are `null` when no job on the board reported one, so the window of a job that left the board is no longer shown. The reset is passed on as reported, also once it is past. |
 | `activity[]` | The newest 50 log entries a person cares about, oldest first: `{logPosition, at, category, text, target}`. `logPosition` is the record's index in the log, from 0; `category` is `needs-user`, `landed`, `agent` or `forge`; `text` is the sentence the board document carries for the entry; `target` is the record's subject, the first of its decision, job, ticket, draft or incident, or `null` for the board's own. |
+| `pipeline` | From forge 7.7: `{readingVerdict, setup}`. `readingVerdict` is the board's `pipeline.readingVerdict` (`absent`, `readable`, `older` or `malformed`); `setup` is `null` with no open setup record, else `{mode, currentStep, stepCount}`, the mode `setup`, the step the setup stands at and the number of steps it walks, 5. |
 
 </details>
 
@@ -1170,6 +1184,16 @@ dialog, unsavedEdit}}` keeps a dialog left for another (an "Add a hook" left the
 issues) and `pipeline-dialog-drop` `{move: {kind: 'drop', dialog}}` forgets it; neither is a change, and each answers the draft. A
 `pipeline-update` of a draft whose board documents differ from the main line answers the draft, its `updateRequest` waiting, in place of
 the version, which is written once the main line's Airlock lands their commit.
+
+From forge 7.7 a change that writes a board document, copies a step's instructions or returns them to forge's default names the
+document as its row, `{kind: 'board-document', document}`, so a change's `rows` are `DraftChangeRowDocument`s; a refusal's place and a
+left dialog's row stay a row of the definition. The draft names the pipeline agent beside one of its board documents (`documentAgent`:
+`jobId`, `document`, `writes` `ask-first` or `auto-apply`, and `proposedEdit`, the write it holds under "Ask first" as `{markdown, at}`,
+or `null`), `null` while none was started. The board commands `pipeline-document-agent-start` `{document, writes}`,
+`pipeline-document-agent-message` `{text}`, `pipeline-document-agent-writes` `{writes}` and `pipeline-document-agent-proposal` `{move:
+'apply' | 'discard'}` start it, message it, switch how it writes and decide its held write; forge refuses a start beside a document
+that cannot change, such as forge's default, `pipeline-agent-already-beside-a-document` beside a second, and
+`no-pipeline-agent-beside-a-document` or `no-proposed-document-edit` where there is nothing to move.
 
 ## The board's documents
 

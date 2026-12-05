@@ -430,7 +430,7 @@ describe('the pipeline', () => {
     renderedBoard(fake, null, BOARD_TAB_VIEWS);
     await fake.answerReads(pipelineBoardStateOf('A0b-recheck'));
     expect(document.querySelector('.board-header')).toBeNull();
-    expect(pageHead().textContent).toStartWith('Step 3 of 6');
+    expect(pageHead().textContent).toStartWith('Step 2 of 5');
     expect(within(within(pageHead()).getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((step) => step.textContent))
       .toEqual(expect.arrayContaining([expect.stringContaining('Research')]));
     expect(screen.queryByRole('link', { name: 'Agents' })).toBeNull();
@@ -448,7 +448,7 @@ describe('the pipeline', () => {
     const fake = fakeBoardOf();
     renderedBoard(fake, { tab: 'pipeline', item: 'setup/agent' }, BOARD_TAB_VIEWS);
     await fake.answerReads(pipelineBoardStateOf('A0'));
-    expect(pageHead().textContent).toStartWith('Step 1 of 6');
+    expect(pageHead().textContent).toStartWith('Step 1 of 5');
     const steps = within(within(pageHead()).getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem');
     expect(steps.findIndex((step) => step.getAttribute('aria-current') === 'step' || step.querySelector('[aria-current="step"]') !== null)).toBe(0);
     expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-start');

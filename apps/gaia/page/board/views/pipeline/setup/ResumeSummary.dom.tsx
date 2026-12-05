@@ -45,24 +45,23 @@ describe('the resume summary', () => {
   test('each step row shows its status and summary, and a done row Open', () => {
     renderResume('A0b-running');
     const rows = stepRows();
-    expect(rows.map((row) => row.getAttribute('data-status'))).toEqual(['done', 'done', 'done', 'done', 'current', 'upcoming']);
-    expect(rows[0]?.textContent).toContain('This machine\'s program');
-    expect(rows[1]?.textContent).toContain('Subscription');
-    expect(rows[2]?.textContent).toContain('1 stack item, 2 scripts, 1 question answered');
-    expect(rows[4]?.textContent).toContain('Pipeline agent J4 running');
-    expect(rows[5]?.textContent).toContain('not yet');
-    expect(within(rows[3] as HTMLElement).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/constitution');
-    expect(within(rows[4] as HTMLElement).queryByRole('link', { name: 'Open' })).toBeNull();
+    expect(rows.map((row) => row.getAttribute('data-status'))).toEqual(['done', 'done', 'done', 'current', 'upcoming']);
+    expect(rows[0]?.textContent).toContain('Subscription');
+    expect(rows[1]?.textContent).toContain('1 stack item, 2 scripts, 1 question answered');
+    expect(rows[3]?.textContent).toContain('Pipeline agent J4 running');
+    expect(rows[4]?.textContent).toContain('not yet');
+    expect(within(rows[2] as HTMLElement).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/constitution');
+    expect(within(rows[3] as HTMLElement).queryByRole('link', { name: 'Open' })).toBeNull();
   });
 
   test('a double-click on a reached step\'s row goes to that step, the current one included; an upcoming row stays', () => {
     renderResume('A0b-running');
     const rows = stepRows();
-    fireEvent.doubleClick(rows[5] as HTMLElement);
-    expect(window.location.hash).toBe('');
     fireEvent.doubleClick(rows[4] as HTMLElement);
-    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/design');
-    fireEvent.doubleClick(rows[1] as HTMLElement);
+    expect(window.location.hash).toBe('');
+    fireEvent.doubleClick(rows[3] as HTMLElement);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/pipeline');
+    fireEvent.doubleClick(rows[0] as HTMLElement);
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/billing');
   });
 
@@ -87,7 +86,7 @@ describe('the resume summary', () => {
 
   test('the footer counts the steps done', () => {
     renderResume('A0b-running');
-    expect(within(screen.getByRole('region', { name: 'Resume setup actions' })).getByText('4 of 6 steps done')).toBeDefined();
+    expect(within(screen.getByRole('region', { name: 'Resume setup actions' })).getByText('3 of 5 steps done')).toBeDefined();
   });
 
   test('the main-moved note shows only while main moved', () => {
@@ -102,7 +101,7 @@ describe('the resume summary', () => {
     const controls = renderResume('A0b-stopped');
     await clickSettled(screen.getByRole('button', { name: 'Resume pipeline design' }));
     expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-resume', setupId: 'S1' }]);
-    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/design');
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/pipeline');
   });
 
   test('before a first setup\'s billing, Resume sends nothing, since forge starts no agent without a billing, and opens the billing step', () => {
@@ -115,6 +114,6 @@ describe('the resume summary', () => {
 
   test('a pending Apply names the constitution commit on its row', () => {
     renderResume('A0b-apply-pending');
-    expect(stepRows()[5]?.textContent).toContain('Committing forge/constitution.md to main');
+    expect(stepRows()[4]?.textContent).toContain('Committing forge/constitution.md to main');
   });
 });

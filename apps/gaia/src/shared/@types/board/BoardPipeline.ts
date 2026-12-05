@@ -41,6 +41,7 @@ import type {
   BoardPipelineNodeKind,
   BoardPipelineNodeMark,
   BoardProfileRunState,
+  BoardSetupContinueHoldKind,
   BoardSetupMode,
   BoardSetupQuestionStep,
   BoardSetupQuestionSubjectKind,
@@ -234,11 +235,24 @@ export interface BoardPipelineCheck {
   readonly reason:        string | null;
 }
 
+/** Why the setup holds no agent: the check's code and the program path it checked. */
+export interface BoardSetupAgentNotFound {
+  readonly cause:       string;
+  readonly programPath: string | null;
+}
+
 export interface BoardSetupRecord {
   readonly setupId:                    string;
   readonly mode:                       BoardSetupMode;
   readonly stepStates:                 BoardSetupStepStates;
+  /** The step the walk stands at, the one its Continue finishes. */
   readonly currentStep:                BoardSetupStep;
+  /** The step a client shows, which "Back" and a finished step's link move. */
+  readonly shownStep:                  BoardSetupStep;
+  /** When the shown step was opened: the date a client says the setup was left. */
+  readonly leftAt:                     string;
+  /** Why no agent was found when the setup opened; `null` once one is chosen or found. */
+  readonly agentNotFound:              BoardSetupAgentNotFound | null;
   /** `null` until chosen, and again once a change of agent to a vendor that does not bill that way cleared it. */
   readonly billing:                    BoardBilling | null;
   /** A first setup starts with it; an update over a pipeline without one has none. */
@@ -299,6 +313,25 @@ export type BoardDraftEdit =
   | { readonly target: 'approval'; readonly approval: BoardPipelineApproval; readonly value: boolean | null }
   | { readonly target: 'ticket-writing'; readonly value: BoardTicketWritingRoute | null };
 
+/** What holds back the current step's Continue, as forge judges it; a view words it. */
+export type BoardSetupContinueHold =
+  | { readonly kind: Exclude<BoardSetupContinueHoldKind, 'questions-open' | 'api-key-not-set'> }
+  | { readonly kind: 'questions-open'; readonly count: number }
+  | { readonly kind: 'api-key-not-set'; readonly keyVariableName: string };
+
+/** The billing's API key by its variable, and whether Hephaestus's environment sets it; never its value. */
+export interface BoardSetupBillingKey {
+  readonly keyVariableName: string;
+  readonly isSet:           boolean;
+}
+
+/** What Apply commits to the main line as one commit, and the storage the setup's draft keeps tickets' artifacts in. */
+export interface BoardSetupApplyFacts {
+  readonly committedPaths:   readonly string[];
+  /** `null` while no setup's draft can be read. */
+  readonly storageAdapterId: string | null;
+}
+
 export interface BoardPipelineSetup {
   readonly record:               BoardSetupRecord;
   readonly summary:              BoardSetupSummary;
@@ -312,6 +345,11 @@ export interface BoardPipelineSetup {
   readonly applyState:           BoardApplyState | null;
   /** The refusal an Apply of the current draft meets now, as the forge serves it; `null` when it would proceed. */
   readonly applyRefusal:         BoardRefusal | null;
+  /** What holds back the current step's Continue now; `null` when nothing does, and on Apply. */
+  readonly continueHold:         BoardSetupContinueHold | null;
+  /** `null` with no agent or billing, or a billing that needs no key. */
+  readonly billingKey:           BoardSetupBillingKey | null;
+  readonly apply:                BoardSetupApplyFacts;
 }
 
 export interface BoardResolvedInstruction {

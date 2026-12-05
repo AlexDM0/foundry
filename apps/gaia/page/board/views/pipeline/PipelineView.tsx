@@ -203,7 +203,7 @@ function ScreenContent({
   const { setup } = facts.pipeline;
   if (screen.screen === 'setup-landing') return <SetupWelcome facts={facts} unreadable={screen.unreadable} />;
   if (screen.screen === 'setup-start') return <AgentStep facts={facts} setup={null} replacesUnreadablePipeline={screen.unreadable !== null} />;
-  if (screen.screen === 'setup-step' && screen.step === 'agent' && setup !== null) return <AgentStep facts={facts} setup={setup} replacesUnreadablePipeline={false} />;
+  if (screen.screen === 'setup-agent' && setup !== null) return <AgentStep facts={facts} setup={setup} replacesUnreadablePipeline={false} />;
   if (screen.screen === 'setup-step' && screen.step === 'billing' && setup !== null) return <BillingStep facts={facts} setup={setup} />;
   if (screen.screen === 'setup-step' && screen.step === 'research' && setup !== null) {
     return <ResearchStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} />;
@@ -224,7 +224,8 @@ function ScreenContent({
     );
   }
   if (screen.screen === 'edit') return <PipelineEditMode facts={facts} clock={clock} pipelineReturn={pipelineReturn} />;
-  if (screen.screen === 'setup-step' && screen.step === 'design' && setup !== null) {
+  // The Pipeline step draws today's design step until the setup's own frame routes its five steps.
+  if (screen.screen === 'setup-step' && screen.step === 'pipeline' && setup !== null) {
     return (
       <DesignStep facts={facts} setup={setup} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />
     );

@@ -110,6 +110,29 @@ async function recordedDraft(): Promise<PipelineDraftDocument> {
   return reading.draft;
 }
 
+const BUILDER_COPY = { kind: 'instructions-copy', agentStep: 'builder' } as const;
+
+const PROPOSED_EDIT = { markdown: '# Builder\n\nExample rule.\n', at: '2026-12-02T10:00:00+01:00' } as const;
+
+/** The recorded draft with one change that wrote the builder's copy, and the pipeline agent beside that copy holding a write. */
+async function draftWithTheAgentBesideACopy(): Promise<PipelineDraftDocument> {
+  const change = {
+    changeNumber: 1,
+    by:           'pipeline-agent',
+    through:      'command-line',
+    editKinds:    ['write-board-document'],
+    rows:         [{ kind: 'board-document', document: BUILDER_COPY }],
+    at:           PROPOSED_EDIT.at,
+  } as const;
+  return {
+    ...await recordedDraft(),
+    changes:       [change],
+    documentAgent: {
+      jobId: 'J7', document: BUILDER_COPY, writes: 'ask-first', proposedEdit: PROPOSED_EDIT
+    },
+  };
+}
+
 describe('boardRecordOf', () => {
   test('keeps an absent version and draft absent, an older one older and a malformed one with its reason', () => {
     expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS }))
@@ -258,6 +281,17 @@ describe('versionsOf, versionReadingOf and draftReadingOf', () => {
     expect(PipelineRecordMapUtil.versionsOf({ readingVerdict: 'older' })).toEqual({ readingVerdict: 'older' });
     expect(PipelineRecordMapUtil.versionReadingOf(MALFORMED)).toEqual(MALFORMED);
     expect(PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'absent' })).toEqual({ readingVerdict: 'absent' });
+  });
+
+  test('carry a change\'s board document row as its artifact, and the pipeline agent beside a document with how it writes and its held write', async () => {
+    const draft = await draftWithTheAgentBesideACopy();
+    const reading = PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'readable', draft });
+    if (reading.readingVerdict !== 'readable') throw new Error('The draft does not read.');
+    expect(reading.draft.changes[0]?.rows).toEqual([{ kind: 'artifact', artifact: BUILDER_COPY }]);
+    expect(reading.draft.artifactAgent).toEqual({
+      jobId: 'J7', artifact: BUILDER_COPY, writes: 'ask-first', proposedEdit: PROPOSED_EDIT
+    });
+    expect(PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'readable', draft: { ...draft, documentAgent: null } })).toMatchObject({ draft: { artifactAgent: null } });
   });
 });
 

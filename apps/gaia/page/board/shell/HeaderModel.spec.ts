@@ -93,34 +93,33 @@ describe('the status details', () => {
 });
 
 describe('the header in setup', () => {
-  test('a board with no pipeline is in setup with Agent current and the rest upcoming', () => {
+  test('a board with no pipeline is in setup with Billing current and the rest upcoming', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live');
     expect(model.setupSteps?.map(({ label, status }) => [label, status])).toEqual([
-      ['Agent', 'current'], ['Billing', 'upcoming'], ['Research', 'upcoming'], ['Constitution', 'upcoming'], ['Pipeline design', 'upcoming'], ['Apply', 'upcoming'],
+      ['Billing', 'current'], ['Research', 'upcoming'], ['Constitution', 'upcoming'], ['Pipeline design', 'upcoming'], ['Apply', 'upcoming'],
     ]);
   });
 
   test('the stepper shows the record\'s statuses, and only a done or recheck step reopens at its route', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live');
     expect(model.setupSteps?.map(({ key, status, reopensAt }) => [key, status, reopensAt])).toEqual([
-      ['agent', 'done', { tab: 'pipeline', item: 'setup/agent' }],
       ['billing', 'done', { tab: 'pipeline', item: 'setup/billing' }],
       ['research', 'current', null],
       ['constitution', 'recheck', { tab: 'pipeline', item: 'setup/constitution' }],
-      ['design', 'recheck', { tab: 'pipeline', item: 'setup/design' }],
+      ['pipeline', 'recheck', { tab: 'pipeline', item: 'setup/pipeline' }],
       ['apply', 'upcoming', null],
     ]);
   });
 
   test('the setup stands at the record\'s current step among the steps it walks, and has not started before a record opens', () => {
-    expect(headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 3, stepCount: 6 });
+    expect(headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 2, stepCount: 5 });
     expect(headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'not-started' });
     expect(headerModelOf(pipelineBoardStateOf('A5'), FIXTURE_NOW, 'live').setupProgress).toBeNull();
   });
 
   test('on the agent step that starts a setup, before a record opens, the setup stands at its first step', () => {
     const setupSteps = headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupSteps ?? [];
-    expect(setupProgressOnStartingStepOf(setupSteps)).toEqual({ stage: 'setting-up', stepNumber: 1, stepCount: 6 });
+    expect(setupProgressOnStartingStepOf(setupSteps)).toEqual({ stage: 'setting-up', stepNumber: 1, stepCount: 5 });
   });
 
   test('a job not launched for want of an agent is no notice in setup; new code and every other notice are listed', () => {

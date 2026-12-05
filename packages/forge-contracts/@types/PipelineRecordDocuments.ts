@@ -368,13 +368,16 @@ export type PipelineDraftRefusalPlaceDocument = {
 
 export type DraftEditKindDocument = DraftEditDocument['kind'];
 
+/** A row a draft's change names: a row of the definition, or from forge 7.7 the board document a write, a copy or a return changed. */
+export type DraftChangeRowDocument = RowReferenceDocument | { readonly kind: 'board-document'; readonly document: BoardDocumentDocument };
+
 /** One saved dialog or one direct action. */
 export interface DraftChangeDocument {
   readonly changeNumber: number;
   readonly by:           'user' | 'pipeline-agent';
   readonly through:      AppliedThroughDocument;
   readonly editKinds:    readonly DraftEditKindDocument[];
-  readonly rows:         readonly RowReferenceDocument[];
+  readonly rows:         readonly DraftChangeRowDocument[];
   readonly at:           string;
 }
 
@@ -458,6 +461,25 @@ export interface PipelineDraftDocument {
   readonly leftDialogs:          readonly LeftDialogDocument[];
   /** From forge 7.5: the update that waits for its board documents' commit, or was refused it; `null` otherwise. */
   readonly updateRequest:        PipelineUpdateRequestDocument | null;
+  /** From forge 7.7: the pipeline agent beside one board document of the draft; `null` while none was started. */
+  readonly documentAgent:        PipelineDocumentAgentDocument | null;
+}
+
+/** How the pipeline agent beside a board document writes it: each write held for the user's word, or saved at once. From forge 7.7. */
+export type DocumentAgentWritesDocument = 'ask-first' | 'auto-apply';
+
+/** The agent's write held under "Ask first": the whole text of its document, until the user applies or discards it. From forge 7.7. */
+export interface ProposedDocumentEditDocument {
+  readonly markdown: string;
+  readonly at:       string;
+}
+
+/** The pipeline agent beside a board document of the draft: its job, the document, how it writes and its held write. From forge 7.7. */
+export interface PipelineDocumentAgentDocument {
+  readonly jobId:        string;
+  readonly document:     BoardDocumentDocument;
+  readonly writes:       DocumentAgentWritesDocument;
+  readonly proposedEdit: ProposedDocumentEditDocument | null;
 }
 
 /** `GET /api/v1/pipeline/draft`. */

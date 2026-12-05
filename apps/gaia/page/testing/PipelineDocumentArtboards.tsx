@@ -33,7 +33,7 @@ export interface PipelineDocumentScreen {
 }
 
 /** The design step, where the Ticket phase opens on its four steps. */
-const DESIGN_STEP_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/design' };
+const DESIGN_STEP_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/pipeline' };
 
 /** User asks for a spec, then a plan, and the agent's turn says what it changed and where the reviewer's reading of the plan is set. */
 const SPEC_THEN_PLAN_AGENT_TRANSCRIPT: readonly BoardTranscriptEntryDocument[] = [

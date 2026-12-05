@@ -34,6 +34,8 @@ import {
   TICKET_DOCUMENT_KINDS
 } from 'forge-contracts/BoardVocabulary';
 import type {
+  BoardDocumentDocument,
+  DocumentAgentWritesDocument,
   DraftEditDocument,
   ForgePipelineRecordCommand,
   GateIdDocument,
@@ -45,14 +47,14 @@ import type {
   RowReferenceDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
-import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
-import { STEP_KEYS }                    from '../../../domain/tracker-model/@types/Pipeline.ts';
-import { HOOK_POINT_NAMES }             from '../../../domain/tracker-model/constants/HookPointVocabulary.ts';
-import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
-import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
-import { JsonRecordUtil }               from '../../../lib/json-record/JsonRecordUtil.ts';
-import { BOARD_COMMAND_CONTRACT_KINDS } from '../../../shared/constants/HephaestusApiContracts.ts';
-import { DraftEditPayloadSchemas }      from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
+import { GATE_PHASES }                     from '../../../domain/tracker-model/@types/GatePhase.ts';
+import { COPYABLE_AGENT_STEPS, STEP_KEYS } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import { HOOK_POINT_NAMES }                from '../../../domain/tracker-model/constants/HookPointVocabulary.ts';
+import { TICKET_PRIORITIES }               from '../../../domain/tracker-model/constants/TicketFields.ts';
+import { TRACK_KINDS }                     from '../../../domain/tracker-model/constants/TrackFields.ts';
+import { JsonRecordUtil }                  from '../../../lib/json-record/JsonRecordUtil.ts';
+import { BOARD_COMMAND_CONTRACT_KINDS }    from '../../../shared/constants/HephaestusApiContracts.ts';
+import { DraftEditPayloadSchemas }         from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
 
 /**
  * Every command a view sends of the contract's board kinds: the board's own, from forge 4.2 the user's approval of a ticket's document,
@@ -75,7 +77,13 @@ const BILLING_KEYS: readonly string[] = ['mode', 'maxBudgetUsd'];
 const CONSTITUTION_SOURCE_KEYS = ['contributing', 'research', 'installedDefault'] as const;
 
 /** The setup steps the contract names, `agent` and `design` among them, which forge maps to its own steps. */
-const CONTRACT_SETUP_STEPS = ['agent', 'billing', 'research', 'constitution', 'design', 'apply'] as const satisfies readonly PipelineSetupStepDocument[];
+const CONTRACT_SETUP_STEPS = ['agent', 'billing', 'research', 'constitution', 'design', 'pipeline', 'apply'] as const satisfies readonly PipelineSetupStepDocument[];
+
+const SETUP_STEP_MOVES = ['continue', 'open'] as const;
+
+const DOCUMENT_AGENT_WRITES = ['ask-first', 'auto-apply'] as const satisfies readonly DocumentAgentWritesDocument[];
+
+const DOCUMENT_AGENT_PROPOSAL_MOVES = ['apply', 'discard'] as const;
 
 const COMMENT_VIEWS = ['preview', 'code'] as const satisfies readonly CommentView[];
 
@@ -286,6 +294,19 @@ function optionalBooleanAt<Key extends string>(record: BodyRecord, key: Key): { 
   return Object.hasOwn(record, key) ? { [key]: booleanAt(record, key) } as { [Field in Key]?: boolean } : {};
 }
 
+/** The constitution, a step's copy of forge's default instructions, or an agent hook's own, each with no other key. */
+function boardDocumentAt(body: BodyRecord): BoardDocumentDocument {
+  const value = valueAt(body, 'document');
+  const kind = valueAt(recordOf(value), 'kind');
+  if (kind === 'constitution') {
+    recordOfKeys(value, ['kind']);
+    return { kind };
+  }
+  if (kind === 'instructions-copy') return { kind, agentStep: oneOf(COPYABLE_AGENT_STEPS, recordOfKeys(value, ['kind', 'agentStep']), 'agentStep') };
+  if (kind === 'hook-instructions') return { kind, hookId: issuedIdAt<HookIdDocument>(recordOfKeys(value, ['kind', 'hookId']), 'hookId', 'hook') };
+  return malformed();
+}
+
 function draftSetsOf(value: unknown): string[][] {
   if (!Array.isArray(value)) malformed();
   return value.map(textListOf);
@@ -476,28 +497,29 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'pipeline-setup-resume':  (body) => ({ kind: 'pipeline-setup-resume', setupId: textAt(body, 'setupId') }),
   'pipeline-setup-start':   (body) => ({
     kind:                       'pipeline-setup-start',
-    agent:                      agentOf(valueAt(body, 'agent')),
+    ...(Object.hasOwn(body, 'agent') ? { agent: agentOf(valueAt(body, 'agent')) } : {}),
     replacesUnreadablePipeline: booleanAt(body, 'replacesUnreadablePipeline'),
     ...optionalBillingAt(body),
   }),
   'pipeline-setup-start-over': (body) => ({ kind: 'pipeline-setup-start-over', setupId: textAt(body, 'setupId') }),
-  'pipeline-setup-step':       (body) => {
-    if (valueAt(body, 'move') !== 'continue') malformed();
-    return {
-      kind: 'pipeline-setup-step', setupId: textAt(body, 'setupId'), step: oneOf(CONTRACT_SETUP_STEPS, body, 'step'), move: 'continue'
-    };
-  },
-  'pipeline-tools-set':        (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
-  'pipeline-update-start':     () => ({ kind: 'pipeline-update-start' }),
-  'pipeline-edit':             (body) => ({ kind: 'pipeline-edit', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
-  'pipeline-edit-check':       (body) => ({ kind: 'pipeline-edit-check', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
-  'pipeline-update':           () => ({ kind: 'pipeline-update' }),
-  'pipeline-discard':          () => ({ kind: 'pipeline-discard' }),
-  'pipeline-rollback':         (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
-  'pipeline-dialog-leave':     (body) => ({ kind: 'pipeline-dialog-leave', move: leftDialogLeaveOf(valueAt(body, 'move')) }),
-  'pipeline-dialog-drop':      (body) => ({ kind: 'pipeline-dialog-drop', move: leftDialogDropOf(valueAt(body, 'move')) }),
-  'ticket-approval-move-past': (body) => ({ kind: 'ticket-approval-move-past', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
-  'ticket-deliver-by-hand':    (body) => ({
+  'pipeline-setup-step':       (body) => ({
+    kind: 'pipeline-setup-step', setupId: textAt(body, 'setupId'), step: oneOf(CONTRACT_SETUP_STEPS, body, 'step'), move: oneOf(SETUP_STEP_MOVES, body, 'move')
+  }),
+  'pipeline-document-agent-start':    (body) => ({ kind: 'pipeline-document-agent-start', document: boardDocumentAt(body), writes: oneOf(DOCUMENT_AGENT_WRITES, body, 'writes') }),
+  'pipeline-document-agent-message':  (body) => ({ kind: 'pipeline-document-agent-message', text: textAt(body, 'text') }),
+  'pipeline-document-agent-writes':   (body) => ({ kind: 'pipeline-document-agent-writes', writes: oneOf(DOCUMENT_AGENT_WRITES, body, 'writes') }),
+  'pipeline-document-agent-proposal': (body) => ({ kind: 'pipeline-document-agent-proposal', move: oneOf(DOCUMENT_AGENT_PROPOSAL_MOVES, body, 'move') }),
+  'pipeline-tools-set':               (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
+  'pipeline-update-start':            () => ({ kind: 'pipeline-update-start' }),
+  'pipeline-edit':                    (body) => ({ kind: 'pipeline-edit', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-edit-check':              (body) => ({ kind: 'pipeline-edit-check', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-update':                  () => ({ kind: 'pipeline-update' }),
+  'pipeline-discard':                 () => ({ kind: 'pipeline-discard' }),
+  'pipeline-rollback':                (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
+  'pipeline-dialog-leave':            (body) => ({ kind: 'pipeline-dialog-leave', move: leftDialogLeaveOf(valueAt(body, 'move')) }),
+  'pipeline-dialog-drop':             (body) => ({ kind: 'pipeline-dialog-drop', move: leftDialogDropOf(valueAt(body, 'move')) }),
+  'ticket-approval-move-past':        (body) => ({ kind: 'ticket-approval-move-past', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
+  'ticket-deliver-by-hand':           (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')
   }),
   'ticket-hold':           (body) => ({ kind: 'ticket-hold', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),

@@ -159,7 +159,7 @@ export function ConstitutionStep({
               command={ConstitutionStepModel.continueCommandOf(setup)}
               primary
               attention={ConstitutionStepModel.continueHasAttention(setup)}
-              onApplied={() => navigateTo(PipelineViewModel.setupStepRouteOf('design'))}
+              onApplied={() => navigateTo(PipelineViewModel.setupStepRouteOf('pipeline'))}
             />
           </>
         )
