@@ -3,6 +3,7 @@
  * a patch text touches with its lines counted. Output not in that shape reads as `null`, never as a guess.
  */
 import type { CodeCommit, CodeFileChange } from '../../../adapters/@types/CodeApprovalParts.ts';
+import { ReworkCountUtil }                 from '../../../shared/rework/utils/ReworkCountUtil.ts';
 
 /** The fields `log` prints per commit with the format it is asked for: the commit, its author's name and its subject. */
 const FIELDS_PER_COMMIT = 3;
@@ -12,10 +13,8 @@ const NUMSTAT_ENTRY = /^(-|\d+)\t(-|\d+)\t(.+)$/s;
 
 const BINARY_COUNT = '-';
 
-const NEW_FILE_HEADER   = /^\+\+\+ (?:b\/(.+)|\/dev\/null)$/;
-const OLD_FILE_HEADER   = /^--- (?:a\/(.+)|\/dev\/null)$/;
+/** A hunk line starts with a space, a plus or a minus, so a line in this shape is always the header of a binary file. */
 const BINARY_FILES_LINE = /^Binary files (?:a\/(.+?)|\/dev\/null) and (?:b\/(.+)|\/dev\/null) differ$/;
-const DIFF_HEADER       = /^diff --git /;
 
 function commitsOfLog(output: string): CodeCommit[] | null {
   const fields = output.split('\0');
@@ -52,36 +51,14 @@ function fileChangesOfNumstat(output: string): CodeFileChange[] | null {
 /** Each file a patch text touches, once, its added and removed lines summed over every hunk and commit that touch it. */
 function fileChangesOfPatch(patchText: string): CodeFileChange[] {
   const counts = new Map<string, CodeFileChange>();
-  let oldPath: string | undefined;
-  let current: CodeFileChange | null = null;
+  for (const file of ReworkCountUtil.readDiff(patchText)) {
+    const linesAdded = file.lines.filter((line) => line.side === 'added').length;
+    counts.set(file.path, { path: file.path, linesAdded, linesRemoved: file.lines.length - linesAdded });
+  }
   for (const line of patchText.split('\n')) {
-    if (DIFF_HEADER.test(line)) {
-      current = null;
-      oldPath = undefined;
-      continue;
-    }
-    const oldHeader: RegExpExecArray | null = current === null ? OLD_FILE_HEADER.exec(line) : null;
-    if (oldHeader !== null) {
-      oldPath = oldHeader[1];
-      continue;
-    }
-    const newHeader: RegExpExecArray | null = current === null ? NEW_FILE_HEADER.exec(line) : null;
-    if (newHeader !== null) {
-      const path: string | undefined = newHeader[1] ?? oldPath;
-      if (path === undefined) continue;
-      current = counts.get(path) ?? { path, linesAdded: 0, linesRemoved: 0 };
-      counts.set(path, current);
-      continue;
-    }
     const binary = BINARY_FILES_LINE.exec(line);
-    if (binary !== null) {
-      const path = binary[2] ?? binary[1];
-      if (path !== undefined) counts.set(path, { path, linesAdded: null, linesRemoved: null });
-      continue;
-    }
-    if (current === null || current.linesAdded === null || current.linesRemoved === null) continue;
-    if (line.startsWith('+')) current.linesAdded += 1;
-    else if (line.startsWith('-')) current.linesRemoved += 1;
+    const path = binary === null ? undefined : binary[2] ?? binary[1];
+    if (path !== undefined) counts.set(path, { path, linesAdded: null, linesRemoved: null });
   }
   return [...counts.values()].toSorted(byPath);
 }

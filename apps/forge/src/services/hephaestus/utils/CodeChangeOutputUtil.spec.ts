@@ -72,6 +72,27 @@ describe('the files of a patch', () => {
     ]);
   });
 
+  test('reads a path holding a space without the tab git ends its header with, and a quoted path unquoted', () => {
+    const spacedAndQuoted = [
+      'diff --git a/docs/a file.md b/docs/a file.md',
+      '--- a/docs/a file.md\t',
+      '+++ b/docs/a file.md\t',
+      '@@ -1 +1,2 @@',
+      ' # Retries',
+      '+Start the delay at 30 seconds.',
+      'diff --git "a/say \\"hi\\".ts" "b/say \\"hi\\".ts"',
+      '--- "a/say \\"hi\\".ts"',
+      '+++ "b/say \\"hi\\".ts"',
+      '@@ -1 +1 @@',
+      '-export const word = 1;',
+      '+export const word = 2;',
+    ].join('\n');
+    expect(CodeChangeOutputUtil.fileChangesOfPatch(spacedAndQuoted)).toEqual([
+      { path: 'docs/a file.md', linesAdded: 1, linesRemoved: 0 },
+      { path: 'say "hi".ts', linesAdded: 1, linesRemoved: 1 },
+    ]);
+  });
+
   test('reads no file from an empty patch', () => {
     expect(CodeChangeOutputUtil.fileChangesOfPatch('')).toEqual([]);
   });

@@ -525,7 +525,7 @@ describe('boardDocumentOf, on a ticket at Approve the code', () => {
           branchCommit,
           commitsBehind: 3,
           change:        {
-            fromCommit: 'refs/heads/main',
+            fromCommit: '4'.repeat(40),
             toCommit:   branchCommit,
             commits:    [{ commit: branchCommit, subject: 'Retry failed deliveries', authorName: 'Builder' }],
             files:      [{ path: 'src/worker.ts', linesAdded: 48, linesRemoved: 6 }],

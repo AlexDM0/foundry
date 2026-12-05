@@ -45,11 +45,19 @@ function treeOfCommit(repositoryRoot: string, commit: string): string | null {
   return GitProcess.succeeded(run) ? run.standardOutput.trim() : null;
 }
 
+/** The commit the branch left the target at, which a three-dot diff compares from. */
+function forkPointOf(repositoryRoot: string, target: string, commit: string): string | null {
+  const run = GitProcess.run(repositoryRoot, ['merge-base', '--end-of-options', `refs/heads/${target}`, commit]);
+  return GitProcess.succeeded(run) ? run.standardOutput.trim() : null;
+}
+
 function changeSinceTheTargetOf(repositoryRoot: string, target: string, commit: string): CodeChange | null {
+  const forkPoint = forkPointOf(repositoryRoot, target, commit);
+  if (forkPoint === null) return null;
   const commits = commitsBetweenOf(repositoryRoot, `refs/heads/${target}..${commit}`, false);
   const files = filesSinceTheTargetOf(repositoryRoot, target, commit);
   return commits === null || files === null ? null : {
-    fromCommit: `refs/heads/${target}`, toCommit: commit, commits, files
+    fromCommit: forkPoint, toCommit: commit, commits, files
   };
 }
 
