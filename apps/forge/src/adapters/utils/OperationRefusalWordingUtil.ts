@@ -251,6 +251,12 @@ function trackRefusalSentenceOf(detail: TrackRefusalDetail, channel: RefusalChan
   return sentencesOf(trackRefusalApiSentenceOf(detail), trackRefusalCommandLineAdviceOf(detail), NOTHING_WAS_WRITTEN);
 }
 
+/** How a sentence names a board document: the constitution, a step agent's copy of its instructions, or a hook's own. */
+function boardDocumentNameOf(document: Extract<BoardRefusalDetail, { reason: 'board-document-unread-on-the-main-line' }>['document']): string {
+  if (document.kind === 'constitution') return 'constitution';
+  return document.kind === 'instructions-copy' ? `copy of the instructions of ${document.agentStep}` : `instructions of ${document.hookId}`;
+}
+
 function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChannel): string {
   if (detailIsATrackRefusal(detail)) return trackRefusalSentenceOf(detail, channel);
   switch (detail.reason) {
@@ -613,6 +619,22 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + adviceFor(channel, ` Discard it with \`${PRODUCT_NAMES.PROGRAM} pipeline discard\` and edit again.`, ' Discard the changes and edit again.');
     case 'pipeline-draft-refused':
       return `The pipeline's draft would not be a pipeline the board can run: ${PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'instructions-of-forge-default':
+      return `The instructions of ${detail.agentStep} are ${PRODUCT_NAMES.PROGRAM}'s default, which is read only: copy them into the draft first. ${NOTHING_WAS_WRITTEN}`;
+    case 'board-document-of-no-agent-hook':
+      return `${detail.hookId} is no agent hook of the pipeline's draft, so it has no instructions of its own to write. ${NOTHING_WAS_WRITTEN}`;
+    case 'board-document-unread-on-the-main-line':
+      return `The main line's text of the ${boardDocumentNameOf(detail.document)} was not read, so its change would have no base. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-update-waiting':
+      return `The pipeline's update ${detail.state === 'held' ? 'is held while the main checkout stops its commit' : 'waits for the commit of its board documents'}: `
+        + `the draft takes no change until it lands. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` \`${PRODUCT_NAMES.PROGRAM} pipeline discard\` drops the draft and its update.`, ' Discarding the changes drops the update.');
+    case 'pipeline-draft-holds-board-documents':
+      return `The pipeline's draft changes ${detail.documentCount} board ${detail.documentCount === 1 ? 'document' : 'documents'}, which reach the main line only `
+        + `with "Update pipeline". ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` Run \`${PRODUCT_NAMES.PROGRAM} pipeline update\` first.`, ' Update the pipeline first.');
+    case 'no-pipeline-update-waiting':
+      return `No update of the pipeline waits for the commit of its board documents. ${NOTHING_WAS_WRITTEN}`;
     case 'unknown-pipeline-version':
       return `There is no pipeline version ${detail.versionNumber}: `
         + `${detail.versionNumbers.length === 0 ? 'none is applied' : `the versions are ${detail.versionNumbers.join(', ')}`}. ${NOTHING_WAS_WRITTEN}`;

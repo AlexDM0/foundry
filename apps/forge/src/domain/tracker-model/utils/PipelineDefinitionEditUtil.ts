@@ -389,6 +389,9 @@ function definitionAfterEdit(base: Readonly<PipelineDefinition>, identifiersIssu
       rows.push({ kind: 'hook', hookId: edit.hookId });
       break;
     }
+    // A board document is no part of the definition: the draft's moves keep it beside the definition.
+    case 'write-board-document':
+      break;
   }
   const problem = moveProblem ?? ReaderRulesUtil.deliveryStillReadProblemOf(base, definition);
   return {

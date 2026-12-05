@@ -16,16 +16,17 @@ import {
   type PipelineVersionRecord,
   type RowReference
 } from './@types/Pipeline.ts';
-import type { PipelineDraftEditRequest } from './@types/PipelineDraftEdit.ts';
-import type { PipelineProblem }          from './@types/PipelineProblem.ts';
-import type { BoardRecords }             from './BoardRecords.ts';
-import { BoardRefusal }                  from './BoardRefusal.ts';
-import { NO_IDENTIFIERS_ISSUED }         from './constants/PipelineDefaults.ts';
-import { ApprovalRulesUtil }             from './utils/ApprovalRulesUtil.ts';
-import { HookRulesUtil }                 from './utils/HookRulesUtil.ts';
-import { PipelineDefinitionEditUtil }    from './utils/PipelineDefinitionEditUtil.ts';
-import { PipelineDefinitionUtil }        from './utils/PipelineDefinitionUtil.ts';
-import { ReaderRulesUtil }               from './utils/ReaderRulesUtil.ts';
+import type { PipelineDraftEditRequest, UpdateWaitMove } from './@types/PipelineDraftEdit.ts';
+import type { PipelineProblem }                          from './@types/PipelineProblem.ts';
+import type { BoardRecords }                             from './BoardRecords.ts';
+import { BoardRefusal }                                  from './BoardRefusal.ts';
+import { NO_IDENTIFIERS_ISSUED }                         from './constants/PipelineDefaults.ts';
+import { ApprovalRulesUtil }                             from './utils/ApprovalRulesUtil.ts';
+import { BoardDocumentChangesUtil }                      from './utils/BoardDocumentChangesUtil.ts';
+import { HookRulesUtil }                                 from './utils/HookRulesUtil.ts';
+import { PipelineDefinitionEditUtil }                    from './utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionUtil }                        from './utils/PipelineDefinitionUtil.ts';
+import { ReaderRulesUtil }                               from './utils/ReaderRulesUtil.ts';
 
 /** Why a definition is not one forge can run, `null` when it is: the store's own validation, handed in so the Board does no I/O. */
 export type DefinitionProblemOf = (definition: Readonly<PipelineDefinition>) => PipelineProblem | null;
@@ -36,6 +37,11 @@ export interface DraftApplication {
   appliesUnchangedFirstDraft: boolean;
   /** What refuses the draft at the update, beside what each edit was refused for; absent judges nothing more. */
   problemOf?:                 DefinitionProblemOf;
+  /**
+   * How the board documents the draft changes reach the main line: it holds their text already, or the main line's Airlock committed them
+   * for the waiting update. Absent, the draft may change none.
+   */
+  boardDocuments?:            { kind: 'held-by-the-main-line' } | { kind: 'committed'; commit: string };
 }
 
 /** A rollback drops a draft with changes only once User was warned and went on: the screen's warning, or a discard first. */
@@ -51,6 +57,17 @@ interface EditedDraft {
 
 function rowKeyOf(row: RowReference): string {
   return JSON.stringify(row);
+}
+
+function updateWaits(draft: Readonly<PipelineDraftRecord>): boolean {
+  return draft.updateRequest !== undefined && draft.updateRequest.state !== 'refused';
+}
+
+/** An edit or a new update clears a refused request: it said why the last update did not land. */
+function withoutUpdateRequest(draft: Readonly<PipelineDraftRecord>): PipelineDraftRecord {
+  const copy = { ...draft };
+  delete copy.updateRequest;
+  return copy;
 }
 
 export class PipelineDraftMoves {
@@ -107,8 +124,12 @@ export class PipelineDraftMoves {
     return this.editedDraftOf(request, problemOf, at).draft;
   }
 
-  /** One command's edits are one change; a draft that no longer differs from its base counts none. */
+  /**
+   * One command's edits are one change; a draft that no longer differs from its base counts none. A request that carries a move of the
+   * update's wait instead moves that wait, which is no change.
+   */
   editDraft(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftChanged {
+    if (request.updateWait !== undefined) return this.movedUpdateWait(request.updateWait, request.through, problemOf);
     const { draft } = this.editedDraftOf(request, problemOf, at);
     this.records.pipelineRecordWrites.draft = { write: 'written', draft };
     const fields = {
@@ -132,13 +153,19 @@ export class PipelineDraftMoves {
     const draft = this.draft();
     if (draft === null) throw new BoardRefusal({ reason: 'no-pipeline-draft' });
     if (draft.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
+    const committed = application.boardDocuments?.kind === 'committed' ? application.boardDocuments.commit : null;
+    if (committed !== null && !updateWaits(draft)) throw new BoardRefusal({ reason: 'no-pipeline-update-waiting' });
+    if (committed === null) this.refuseWhileTheUpdateWaits(draft);
+    if (application.boardDocuments === undefined && draft.boardDocumentChanges.length > 0) {
+      throw new BoardRefusal({ reason: 'pipeline-draft-holds-board-documents', documentCount: draft.boardDocumentChanges.length });
+    }
     const applied = this.appliedVersion();
     const appliedVersionNumber = applied?.versionNumber ?? null;
     if (draft.baseVersionNumber !== appliedVersionNumber) {
       throw new BoardRefusal({ reason: 'pipeline-draft-base-stale', baseVersionNumber: draft.baseVersionNumber, appliedVersionNumber });
     }
     const appliesUnchanged = application.appliesUnchangedFirstDraft && applied === null;
-    if (!appliesUnchanged && !this.draftDiffers(draft)) throw new BoardRefusal({ reason: 'pipeline-draft-unchanged' });
+    if (!appliesUnchanged && committed === null && !this.definitionDiffers(draft)) throw new BoardRefusal({ reason: 'pipeline-draft-unchanged' });
     const problem = application.problemOf?.(draft.definition) ?? null;
     if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
     const version: PipelineVersionRecord = {
@@ -150,7 +177,7 @@ export class PipelineDraftMoves {
       appliedThrough:       application.through,
       identifiersIssued:    { ...draft.identifiersIssued },
       definition:           structuredClone(draft.definition) as PipelineDefinition,
-      boardDocumentsCommit: null,
+      boardDocumentsCommit: committed,
     };
     return this.appliedOf(version, draft.changes.length, at);
   }
@@ -202,6 +229,8 @@ export class PipelineDraftMoves {
       ?? ApprovalRulesUtil.updateProblemOf(definition)
       ?? ReaderRulesUtil.updateProblemOf(definition);
     const edited = this.editedDraftOf(request, updateProblemOf, at, { besideAnOpenSetup: true });
+    const documentCount = edited.draft.boardDocumentChanges.length;
+    if (documentCount > 0) throw new BoardRefusal({ reason: 'pipeline-draft-holds-board-documents', documentCount });
     const applied = this.appliedVersion();
     // A stale base is refused before the no-change shortcut, which compares with the base and would drop the draft for nothing.
     if (edited.draft.baseVersionNumber !== (applied?.versionNumber ?? null)) {
@@ -235,9 +264,66 @@ export class PipelineDraftMoves {
     return this.draft()?.identifiersIssued ?? this.appliedVersion()?.identifiersIssued ?? { ...NO_IDENTIFIERS_ISSUED };
   }
 
-  /** Whether a draft differs from the version it was made on, or from forge's default where it was made on none. */
+  /**
+   * Whether a draft differs from the version it was made on, or from forge's default where it was made on none, or changes a board document:
+   * a write that leaves a document as the main line holds it takes it out of the draft.
+   */
   draftDiffers(draft: Readonly<PipelineDraftRecord>): boolean {
+    return this.definitionDiffers(draft) || draft.boardDocumentChanges.length > 0;
+  }
+
+  private definitionDiffers(draft: Readonly<PipelineDraftRecord>): boolean {
     return !PipelineDefinitionUtil.definitionsAreEqual(draft.definition, this.baseDefinitionOf(draft));
+  }
+
+  private refuseWhileTheUpdateWaits(draft: Readonly<PipelineDraftRecord>): void {
+    if (draft.updateRequest !== undefined && updateWaits(draft)) throw new BoardRefusal({ reason: 'pipeline-update-waiting', state: draft.updateRequest.state });
+  }
+
+  /**
+   * "Update pipeline" of a draft whose board documents differ from the main line asks the Airlock for their commit, after the checks of an
+   * update; the Airlock holds or refuses the wait, a move that finds no wait leaves the draft as it is.
+   */
+  private movedUpdateWait(move: UpdateWaitMove, through: AppliedThrough, problemOf: DefinitionProblemOf): PipelineDraftChanged {
+    if (move.kind === 'ask') return this.askedUpdate(through, problemOf);
+    const draft = this.draft();
+    if (draft === null || !updateWaits(draft)) return { logged: [], draft };
+    const moved: PipelineDraftRecord = {
+      ...draft,
+      updateRequest: move.kind === 'hold'
+        ? {
+          through: draft.updateRequest?.through ?? through, state: 'held', reason: move.reason, blockingFiles: [...move.blockingFiles], gitFailure: null
+        }
+        : {
+          through: draft.updateRequest?.through ?? through, state: 'refused', reason: move.reason, blockingFiles: [], gitFailure: move.gitFailure
+        },
+    };
+    this.records.pipelineRecordWrites.draft = { write: 'written', draft: moved };
+    return { logged: [], draft: moved };
+  }
+
+  private askedUpdate(through: AppliedThrough, problemOf: DefinitionProblemOf): PipelineDraftChanged {
+    this.refuseBesideAnOpenSetup();
+    this.refuseUnreadableVersions();
+    const draft = this.draft();
+    if (draft === null) throw new BoardRefusal({ reason: 'no-pipeline-draft' });
+    if (draft.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
+    this.refuseWhileTheUpdateWaits(draft);
+    const appliedVersionNumber = this.appliedVersion()?.versionNumber ?? null;
+    if (draft.baseVersionNumber !== appliedVersionNumber) {
+      throw new BoardRefusal({ reason: 'pipeline-draft-base-stale', baseVersionNumber: draft.baseVersionNumber, appliedVersionNumber });
+    }
+    if (draft.boardDocumentChanges.length === 0) throw new BoardRefusal({ reason: 'pipeline-draft-unchanged' });
+    const problem = problemOf(draft.definition);
+    if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
+    const asked: PipelineDraftRecord = {
+      ...draft,
+      updateRequest: {
+        through, state: 'waiting', reason: null, blockingFiles: [], gitFailure: null
+      }
+    };
+    this.records.pipelineRecordWrites.draft = { write: 'written', draft: asked };
+    return { logged: [], draft: asked };
   }
 
   private appliedOf(version: PipelineVersionRecord, changeCount: number, at: string): PipelineVersionApplied {
@@ -282,6 +368,7 @@ export class PipelineDraftMoves {
     this.refuseUnreadableVersions();
     const draft = this.draft() ?? this.openedDraft();
     if (draft.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
+    this.refuseWhileTheUpdateWaits(draft);
     if (request.revision !== null && request.revision !== draft.revision) {
       throw new BoardRefusal({ reason: 'pipeline-draft-revision-stale', revision: request.revision, currentRevision: draft.revision });
     }
@@ -293,16 +380,19 @@ export class PipelineDraftMoves {
       if (edited.problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem: edited.problem });
       ({ definition, identifiersIssued } = edited);
       for (const row of edited.rows) rows.set(rowKeyOf(row), row);
-      if (!editKinds.includes(edit.kind)) editKinds.push(edit.kind);
+      if (edit.kind !== 'write-board-document' && !editKinds.includes(edit.kind)) editKinds.push(edit.kind);
     }
     const problem = problemOf(definition);
     if (problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem });
+    const written = BoardDocumentChangesUtil.changesAfterWrites(draft, definition, request.edits, request.boardDocumentsOnTheMainLine ?? []);
     const editedDraft: PipelineDraftRecord = {
-      ...draft, revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes]
+      ...withoutUpdateRequest(draft), revision: draft.revision + 1, identifiersIssued, definition, changes: [...draft.changes], boardDocumentChanges: written.boardDocumentChanges,
     };
     const differs = this.draftDiffers(editedDraft);
+    // Later saves of a document the draft already changes count no change.
+    const countsAChange = editKinds.length > 0 || written.firstWriteCount > 0;
     if (!differs) editedDraft.changes = [];
-    else {
+    else if (countsAChange) {
       const change: DraftChange = {
         changeNumber: (draft.changes.at(-1)?.changeNumber ?? 0) + 1, by: request.by, through: request.through, editKinds, rows: [...rows.values()], at
       };

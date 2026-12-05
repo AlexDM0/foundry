@@ -6,6 +6,8 @@ import type { AgentStepKey }  from '../constants/PipelineDefaults.ts';
 import type { HookPointName } from './HookPoint.ts';
 import type {
   AppliedThrough,
+  BoardDocument,
+  BoardDocumentsCommitReason,
   CodeApprover,
   DeliversEntry,
   DraftAuthor,
@@ -89,7 +91,8 @@ export interface SaveApprovalStepEdit {
   askedAgainAfterMergeThresholdLines?: number;
 }
 
-export type DraftEdit =
+/** The edits of the definition the draft holds, which the contract carries today. */
+export type DefinitionDraftEdit =
   | { kind: 'set-ticket-route'; route: TicketRoute }
   | { kind: 'set-review-phase'; enabled: boolean }
   | { kind: 'set-code-approver'; codeApprover: CodeApprover }
@@ -119,10 +122,41 @@ export type DraftEdit =
   /** Its instructions stay under the board's documents, so a rollback to a version that held it brings it back whole. */
   | { kind: 'remove-hook'; hookId: HookId };
 
+/**
+ * The whole text of a board document, saved by User or by the pipeline agent beside the editor: it changes no definition, and only its
+ * first save in the draft counts as a change.
+ */
+export interface WriteBoardDocumentEdit {
+  kind:     'write-board-document';
+  document: BoardDocument;
+  markdown: string;
+}
+
+export type DraftEdit = DefinitionDraftEdit | WriteBoardDocumentEdit;
+
+/** A board document as the main line holds it while an edit is made: its text and blob, or `null` where the main line holds no such file. */
+export interface BoardDocumentOnTheMainLine {
+  document:   BoardDocument;
+  onMainLine: { markdown: string; blob: string } | null;
+}
+
+/**
+ * Forge's own moves of an update that waits for its board documents' commit, never a client's and never a change: "Update pipeline" asks
+ * for it, and the main line's Airlock holds or refuses it.
+ */
+export type UpdateWaitMove =
+  | { kind: 'ask' }
+  | { kind: 'hold'; reason: BoardDocumentsCommitReason; blockingFiles: readonly string[] }
+  | { kind: 'refuse'; reason: BoardDocumentsCommitReason; gitFailure: string | null };
+
 /** One command's edits of the draft: who made them, through which channel, and the revision they were made on, `null` for a `gate` verb. */
 export interface PipelineDraftEditRequest {
-  by:       DraftAuthor;
-  through:  AppliedThrough;
-  revision: number | null;
-  edits:    readonly DraftEdit[];
+  by:                           DraftAuthor;
+  through:                      AppliedThrough;
+  revision:                     number | null;
+  edits:                        readonly DraftEdit[];
+  /** The main line's reading of each board document the edits write, which the caller reads, since the Board asks git nothing. */
+  boardDocumentsOnTheMainLine?: readonly BoardDocumentOnTheMainLine[];
+  /** In place of edits, which it leaves empty: a move of the update's wait for its board documents' commit. */
+  updateWait?:                  UpdateWaitMove;
 }

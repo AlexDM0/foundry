@@ -1,0 +1,206 @@
+/**
+ * Board documents through the draft's commands. What matters: a document's first save is the one change, whoever saves it; a save of the main
+ * line's text takes it out of the draft; forge's default is read only; a hook's own instructions in the draft satisfy "Update pipeline",
+ * which then waits for the documents' commit and freezes the draft; a rollback and the `gate` verbs leave the documents as the main line has them.
+ */
+import { describe, expect, test } from 'bun:test';
+
+import type { BoardDocument }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { MainConstitutionReading }                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }                                           from '../../domain/tracker-model/Board.ts';
+import { PipelineDefinitionUtil }                               from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                                  from '../../shared/@types/ControlContext.ts';
+import { boardWithAppliedVersions }                             from '../../testing/AppliedPipelineBoard.ts';
+import { pipelineVersionFixture, refusalDetailOf }              from '../../testing/BoardFixtures.ts';
+import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
+import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
+import { ControlService }                                       from './ControlService.ts';
+
+const CHANGED_AT = '2026-12-05T10:00:00+01:00';
+
+const CONSTITUTION: BoardDocument = { kind: 'constitution' };
+
+const MAIN_CONSTITUTION_TEXT = '# Example Agency\n\n- Keep the basket page fast.\n';
+
+const MAIN_CONSTITUTION_BLOB = 'e'.repeat(40);
+
+const EDITED_CONSTITUTION_TEXT = `${MAIN_CONSTITUTION_TEXT}- Name things in full.\n`;
+
+const ARCHITECTURE_CHECK = PipelineDefinitionUtil.newHookFieldsOf('agent', 'Architecture check');
+
+/** Main holds the constitution, and no hook's instructions. */
+const MAIN_LINE_CONTEXT: ControlContext = Object.freeze({
+  ...ECHOED_CONTROL_CONTEXT,
+  mainBoardDocumentOf: (_rootDirectory: string, documentPath: string): MainConstitutionReading => (documentPath === 'forge/constitution.md'
+    ? { verdict: 'read', constitution: { path: documentPath, markdown: MAIN_CONSTITUTION_TEXT, blob: MAIN_CONSTITUTION_BLOB } }
+    : { verdict: 'absent' }),
+});
+
+function changeOf(board: Board): BoardTransaction {
+  return {
+    board,
+    workspace:                      workspacePathsFor('/example-agency/storefront'),
+    at:                             CHANGED_AT,
+    records:                        createFixtureRecordAllocation(board),
+    unreadableRecords:              NO_UNREADABLE_RECORDS,
+    unreadablePipeline:             null,
+    storedLogEntryCount:            0,
+    storedLogRecords:               [],
+    deleteAllTicketFilesAfterwards: () => undefined,
+  };
+}
+
+function applied(board: Board, command: ControlCommand, context: ControlContext = MAIN_LINE_CONTEXT): unknown {
+  return ControlService.apply(command, changeOf(board), context).result;
+}
+
+function written(document: BoardDocument, markdown: string, revision: number): ControlCommand {
+  return { kind: 'pipeline-edit', revision, edits: [{ kind: 'write-board-document', document, markdown }] };
+}
+
+function freshBoard(): Board {
+  return boardWithAppliedVersions([pipelineVersionFixture()]).board;
+}
+
+describe('a write of a board document', () => {
+  test('changes the draft once at its first save, keeping the main line\'s blob, and a later save counts no change', () => {
+    const board = freshBoard();
+    applied(board, written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0));
+    applied(board, written(CONSTITUTION, `${EDITED_CONSTITUTION_TEXT}- Test the checkout.\n`, 1));
+
+    const draft = board.pipelineDraft();
+    expect(draft?.changes).toMatchObject([{ by: 'user', editKinds: [], rows: [] }]);
+    const change = { kind: 'write' as const, markdown: `${EDITED_CONSTITUTION_TEXT}- Test the checkout.\n` };
+    expect(draft?.boardDocumentChanges).toEqual([{ document: CONSTITUTION, change, mainBlobWhenStarted: MAIN_CONSTITUTION_BLOB }]);
+    expect(draft === null ? false : board.pipelineDraftDiffers(draft)).toBe(true);
+  });
+
+  test('by the pipeline agent and then by User is one change, whose author made the first save', () => {
+    const board = freshBoard();
+    const onMainLine = { markdown: MAIN_CONSTITUTION_TEXT, blob: MAIN_CONSTITUTION_BLOB };
+    const edits = [{ kind: 'write-board-document' as const, document: CONSTITUTION, markdown: EDITED_CONSTITUTION_TEXT }];
+    board.editPipelineDraft({
+      by: 'pipeline-agent', through: 'api', revision: null, edits, boardDocumentsOnTheMainLine: [{ document: CONSTITUTION, onMainLine }]
+    }, () => null, CHANGED_AT);
+    applied(board, written(CONSTITUTION, `${EDITED_CONSTITUTION_TEXT}- Test the checkout.\n`, 1));
+
+    expect(board.pipelineDraft()?.changes).toMatchObject([{ changeNumber: 1, by: 'pipeline-agent' }]);
+  });
+
+  test('of the main line\'s text takes the document out of the draft, which then has no change', () => {
+    const board = freshBoard();
+    applied(board, written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0));
+    applied(board, written(CONSTITUTION, MAIN_CONSTITUTION_TEXT, 1));
+
+    expect(board.pipelineDraft()).toMatchObject({ boardDocumentChanges: [], changes: [] });
+  });
+
+  test('of forge\'s default is refused: its copy is made first', () => {
+    const board = freshBoard();
+
+    const writeOfTheDefault = written({ kind: 'instructions-copy', agentStep: 'plan' }, '# Plan\n', 0);
+    expect(refusalDetailOf(() => applied(board, writeOfTheDefault))).toEqual({ reason: 'instructions-of-forge-default', agentStep: 'plan' });
+  });
+
+  test('of a hook\'s own instructions is refused for a hook the draft does not hold as an agent hook', () => {
+    const board = freshBoard();
+
+    const writeOfNoHook = written({ kind: 'hook-instructions', hookId: 'hook-4' }, '# Check\n', 0);
+    expect(refusalDetailOf(() => applied(board, writeOfNoHook))).toEqual({ reason: 'board-document-of-no-agent-hook', hookId: 'hook-4' });
+  });
+
+  test('is refused where the main line cannot be read, as its change would have no base', () => {
+    const board = freshBoard();
+    const unreadable: ControlContext = Object.freeze({
+      ...ECHOED_CONTROL_CONTEXT,
+      mainBoardDocumentOf: (): MainConstitutionReading => ({ verdict: 'unreadable', problem: { code: 'main-line-unresolved', mainLine: 'main' } }),
+    });
+
+    const write = written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0);
+    expect(refusalDetailOf(() => applied(board, write, unreadable))).toEqual({ reason: 'board-document-unread-on-the-main-line', document: CONSTITUTION });
+  });
+});
+
+describe('"Update pipeline" over board documents', () => {
+  test('takes an agent hook\'s instructions written in the draft, and waits for the documents\' commit', () => {
+    const board = freshBoard();
+    applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK }] });
+    applied(board, written({ kind: 'hook-instructions', hookId: 'hook-1' }, '# Architecture check\n', 1));
+
+    applied(board, { kind: 'pipeline-update' });
+
+    expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
+    expect(board.pipelineDraft()?.updateRequest).toEqual({
+      through: 'command-line', state: 'waiting', reason: null, blockingFiles: [], gitFailure: null
+    });
+    expect(board.pipelineDraft()?.changes).toHaveLength(2);
+  });
+
+  test('freezes the draft while it waits: an edit, another update and a `gate` verb are refused, a discard drops it', () => {
+    const board = freshBoard();
+    applied(board, written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0));
+    applied(board, { kind: 'pipeline-update' });
+    const waiting = { reason: 'pipeline-update-waiting' as const, state: 'waiting' as const };
+
+    expect(refusalDetailOf(() => applied(board, written(CONSTITUTION, MAIN_CONSTITUTION_TEXT, 1)))).toEqual(waiting);
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-update' }))).toEqual(waiting);
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-gate-remove', name: 'Example lint' }))).toEqual(waiting);
+    applied(board, { kind: 'pipeline-discard' });
+    expect(board.pipelineDraft()).toBeNull();
+  });
+
+  test('of documents the main line holds already applies the version at once, with no commit', () => {
+    const board = freshBoard();
+    applied(board, written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0));
+    applied(board, { kind: 'pipeline-edit', revision: 1, edits: [{ kind: 'remove-gate', gateId: 'gate-1' }] });
+    const pulled: ControlContext = Object.freeze({
+      ...ECHOED_CONTROL_CONTEXT,
+      mainBoardDocumentOf: (_rootDirectory: string, documentPath: string): MainConstitutionReading => (
+        { verdict: 'read', constitution: { path: documentPath, markdown: EDITED_CONSTITUTION_TEXT, blob: 'f'.repeat(40) } }
+      ),
+    });
+
+    applied(board, { kind: 'pipeline-update' }, pulled);
+
+    expect(board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 2, boardDocumentsCommit: null });
+    expect(board.pipelineDraft()).toBeNull();
+  });
+});
+
+describe('a rollback', () => {
+  test('drops a draft\'s documents with its changes once warned, and changes no document', () => {
+    const later = boardWithAppliedVersions([pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 2 })]);
+    applied(later.board, written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0));
+
+    applied(later.board, { kind: 'pipeline-rollback', versionNumber: 1, discardsDraft: true });
+
+    expect(later.board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 3, rolledBackTo: 1, boardDocumentsCommit: null });
+    expect(later.board.pipelineDraft()).toBeNull();
+  });
+});
+
+describe('a `gate` verb', () => {
+  test('refuses a draft that changes a board document, which only "Update pipeline" commits', () => {
+    const board = freshBoard();
+    applied(board, written(CONSTITUTION, EDITED_CONSTITUTION_TEXT, 0));
+
+    const holding = { reason: 'pipeline-draft-holds-board-documents' as const, documentCount: 1 };
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-gate-remove', name: 'Example lint' }))).toEqual(holding);
+  });
+
+  test('refuses a draft that holds an agent hook with no instructions on the main line, at the hook\'s row', () => {
+    const board = freshBoard();
+    applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK }] });
+
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-gate-remove', name: 'Example lint' }))).toEqual({
+      reason:  'pipeline-draft-refused',
+      problem: {
+        code: 'has-no-instructions', field: 'definition.hookPoints.after-the-build[0]', hookName: 'Architecture check', documentPath: 'forge/agents/hook-1.md'
+      },
+    });
+    expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
+  });
+});
