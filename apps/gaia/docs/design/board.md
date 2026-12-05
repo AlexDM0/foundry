@@ -159,7 +159,9 @@ edit mode, whose dialogs a row's pencil opens (`pipeline.md`, "A row of the pipe
 
 The Pipeline tab and the setup are specified in `pipeline.md`, by the marks of its artboards (PV, PE, PD, ED, TK, SU); A0 to A7 and the
 `Mono` artboards are withdrawn with the flow. Each pipeline spec reads one whole board from `page/board/testing/PipelineFixture.ts`, by
-name; no view keeps fixtures of its own. A fixture named by a mark is that artboard's state, and a suffix names a variant of it.
+name; no view keeps fixtures of its own. The fixtures keep their names: one named by an old mark (`A0b-at-billing`, `A2-question-open`) is
+the board state that artboard drew, which the setup's and the old view's specs still read, and a suffix names a variant of it; the
+others (`view-mode-…`, `flow-…`, `profile-…`, `header-…`) name a state by what it shows.
 
 ## Flint on the board
 

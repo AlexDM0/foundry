@@ -18,3 +18,7 @@ Paths are from `apps/gaia/` unless they start at the root. Readings are in `run-
    `merge-accept` and the kind `reviews-and-merge-accepts` ("Reviews and merge accepts"). 9.L renames the setting and removes the
    waiting list's words of `merge-accept`, and 9.E retires the kind; neither owns `screens.md`, and the cut names no owner of it after
    9.F. Proposed owner: 9.M, the by-eye pass of the shell and the fleet, which takes 9.L's files after it.
+5. **`docs/design/board.md`, "The pipeline artboards and their fixtures"**: it says the fixtures of `page/board/testing/PipelineFixture.ts`
+   keep their old names (`A0b-at-billing`, `A2-question-open`, `view-mode-…`, `flow-…`), as they are at C9. A package that renames or
+   removes them (9.G with the old view, 9.D with the fixtures after 9.E) words the sentence again in the same change. Proposed owner:
+   9.D, the last package to take `PipelineFixture.ts` before 9.P.
