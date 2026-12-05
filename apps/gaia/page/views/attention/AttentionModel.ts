@@ -238,6 +238,8 @@ const KIND_TEXTS: Readonly<Record<FleetDocumentAttentionKind, string>> = {
   'ticket-held':            'Held',
   'hook-wait':              'Hook',
   'sign-off':               'Sign off',
+  'code-asked-again':       'Asked again',
+  'bring-up-stalled':       'Stalled',
   'forge-crashed':          'Crashed',
   'forge-down':             'Down',
   'forge-hung':             'Not supervised',

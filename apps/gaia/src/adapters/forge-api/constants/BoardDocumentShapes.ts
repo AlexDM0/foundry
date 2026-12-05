@@ -27,6 +27,7 @@ import type {
 import type {
   BoardEndedJobDocument,
   BoardHookMoveByHandDocument,
+  BoardHookRedAcceptDocument,
   BoardHookRunDocument,
   BoardJobDocument,
   BoardJobIntakeDocument,
@@ -51,9 +52,19 @@ import type {
   BoardWaitingForMergeEntryDocument,
 } from 'forge-contracts/BoardMergeQueueDocument';
 import type {
+  BoardAbandonedBringUpDocument,
   BoardAcceptanceItemDocument,
   BoardAnsweredQuestionDocument,
   BoardApprovalFileDocument,
+  BoardBringUpStallDocument,
+  BoardCodeAskedAgainDocument,
+  BoardCodeChangeDocument,
+  BoardCodeCommitDocument,
+  BoardCodeFileChangeDocument,
+  BoardCodeGatesDocument,
+  BoardCodeReviewNotesDocument,
+  BoardCodeReviewStartDocument,
+  BoardCodeSummaryDocument,
   BoardDraftAgentDocument,
   BoardDraftAnswerDocument,
   BoardDraftQuestionDocument,
@@ -74,9 +85,11 @@ import type {
   BoardTaskDocument,
   BoardTaskPhaseDocument,
   BoardTicketApprovalDocument,
+  BoardTicketCodeApprovalDocument,
   BoardTicketDocument,
   BoardTicketDocumentsSummaryDocument,
   BoardTicketDraftDocument,
+  BoardTicketMoveByHandDocument,
   BoardTicketSectionDocument,
   BoardTicketTrackProposalDocument,
   BoardTicketWaiverDocument,
@@ -372,14 +385,19 @@ const HOOK_MOVE_BY_HAND_SHAPE = {
   kind: vocabularyRule('hookMoveKind'), by: 'text', reason: 'text', at: 'text'
 } as const satisfies ShapeOf<BoardHookMoveByHandDocument>;
 
+const HOOK_RED_ACCEPT_SHAPE = {
+  jobId: 'text', by: 'text', reason: 'text', at: 'text'
+} as const satisfies ShapeOf<BoardHookRedAcceptDocument>;
+
 const TICKET_HOOK_SHAPE = {
-  hook:        HOOK_RULE,
-  standing:    vocabularyRule('hookStanding'),
-  cause:       TEXT_OR_NULL,
-  findings:    'text-list',
-  runs:        { listOf: HOOK_RUN_SHAPE },
-  movesByHand: { listOf: HOOK_MOVE_BY_HAND_SHAPE },
-  offers:      vocabularyListRule('hookMoveKind'),
+  hook:         HOOK_RULE,
+  standing:     vocabularyRule('hookStanding'),
+  cause:        TEXT_OR_NULL,
+  findings:     'text-list',
+  runs:         { listOf: HOOK_RUN_SHAPE },
+  movesByHand:  { listOf: HOOK_MOVE_BY_HAND_SHAPE },
+  offers:       vocabularyListRule('hookMoveKind'),
+  redsAccepted: { listOf: HOOK_RED_ACCEPT_SHAPE },
 } as const satisfies ShapeOf<BoardTicketHookDocument>;
 
 const TICKET_HOOK_POINT_SHAPE = {
@@ -404,10 +422,92 @@ const APPROVAL_FILE_SHAPE = {
 } as const satisfies ShapeOf<BoardApprovalFileDocument>;
 
 const TICKET_APPROVAL_SHAPE = {
-  approvalRowId: 'text',
-  waitingSince:  'text',
-  files:         { listOf: APPROVAL_FILE_SHAPE },
+  approvalRowId:   'text',
+  waitingSince:    'text',
+  files:           { listOf: APPROVAL_FILE_SHAPE },
+  movePastOffered: 'boolean',
 } as const satisfies ShapeOf<BoardTicketApprovalDocument>;
+
+const CODE_COMMIT_SHAPE = { commit: 'text', subject: 'text', authorName: 'text' } as const satisfies ShapeOf<BoardCodeCommitDocument>;
+
+const CODE_FILE_CHANGE_SHAPE = { path: 'text', linesAdded: WHOLE_NUMBER_OR_NULL, linesRemoved: WHOLE_NUMBER_OR_NULL } as const satisfies ShapeOf<BoardCodeFileChangeDocument>;
+
+const CODE_CHANGE_SHAPE = {
+  fromCommit: 'text',
+  toCommit:   'text',
+  commits:    { listOf: CODE_COMMIT_SHAPE },
+  files:      { listOf: CODE_FILE_CHANGE_SHAPE },
+} as const satisfies ShapeOf<BoardCodeChangeDocument>;
+
+const CODE_SUMMARY_SHAPE = {
+  branch:                  'text',
+  target:                  'text',
+  branchCommit:            TEXT_OR_NULL,
+  commitsBehind:           WHOLE_NUMBER_OR_NULL,
+  change:                  { nullable: { object: CODE_CHANGE_SHAPE } },
+  uncommittedPaths:        { nullable: 'text-list' },
+  descendsFromReviewStart: { nullable: vocabularyRule('commitDescent') },
+} as const satisfies ShapeOf<BoardCodeSummaryDocument>;
+
+const CODE_GATES_SHAPE = { greenPhase: { nullable: vocabularyRule('gatePhase') }, greenIsCurrent: { nullable: 'boolean' } } as const satisfies ShapeOf<BoardCodeGatesDocument>;
+
+const CODE_REVIEW_START_SHAPE = { how: vocabularyRule('codeReviewStart'), commit: 'text', startedAt: 'text' } as const satisfies ShapeOf<BoardCodeReviewStartDocument>;
+
+const CODE_ASKED_AGAIN_SHAPE = {
+  because:        vocabularyRule('codeAskedAgainCause'),
+  signedCommit:   'text',
+  putBeforeUser:  'text',
+  mergeCommit:    TEXT_OR_NULL,
+  changedLines:   WHOLE_NUMBER_OR_NULL,
+  thresholdLines: WHOLE_NUMBER_OR_NULL,
+  resolution:     { nullable: { object: CODE_CHANGE_SHAPE } },
+} as const satisfies ShapeOf<BoardCodeAskedAgainDocument>;
+
+const ABANDONED_BRING_UP_SHAPE = {
+  because:         vocabularyRule('bringUpAbandonCause'),
+  resetTo:         'text',
+  leftAt:          'text',
+  commitsTakenOff: 'whole-number',
+  droppedPaths:    'text-list',
+} as const satisfies ShapeOf<BoardAbandonedBringUpDocument>;
+
+const BRING_UP_STALL_SHAPE = { jobId: 'text', outcome: 'text', cause: TEXT_OR_NULL } as const satisfies ShapeOf<BoardBringUpStallDocument>;
+
+const CODE_REVIEW_NOTES_SHAPE = {
+  review: 'whole-number', fileName: 'text', signedCommit: 'text', signedAt: 'text'
+} as const satisfies ShapeOf<BoardCodeReviewNotesDocument>;
+
+const TICKET_CODE_APPROVAL_SHAPE = {
+  stage:            vocabularyRule('codeApprovalStage'),
+  review:           'whole-number',
+  bringUpJobId:     TEXT_OR_NULL,
+  stall:            { nullable: { object: BRING_UP_STALL_SHAPE } },
+  reviewStart:      { nullable: { object: CODE_REVIEW_START_SHAPE } },
+  askedAgain:       { nullable: { object: CODE_ASKED_AGAIN_SHAPE } },
+  abandonedBringUp: { nullable: { object: ABANDONED_BRING_UP_SHAPE } },
+  signedCommit:     TEXT_OR_NULL,
+  movedByHandAt:    TEXT_OR_NULL,
+  gates:            { object: CODE_GATES_SHAPE },
+  summary:          { nullable: { object: CODE_SUMMARY_SHAPE } },
+  earlierNotes:     { listOf: CODE_REVIEW_NOTES_SHAPE },
+  offers:           vocabularyListRule('codeApprovalOffer'),
+} as const satisfies ShapeOf<BoardTicketCodeApprovalDocument>;
+
+type MoveByHandOf<Move extends BoardTicketMoveByHandDocument['move']> = Extract<BoardTicketMoveByHandDocument, { move: Move }>;
+
+const TICKET_MOVE_BY_HAND_RULE = {
+  anyShapeOf: [
+    {
+      move: { oneOf: ['move-past-hook'] }, hookId: 'text', by: 'text', reason: 'text', at: 'text'
+    } as const satisfies ShapeOf<MoveByHandOf<'move-past-hook'>>,
+    {
+      move: { oneOf: ['accept-red'] }, hookId: 'text', jobId: 'text', by: 'text', reason: 'text', at: 'text'
+    } as const satisfies ShapeOf<MoveByHandOf<'accept-red'>>,
+    {
+      move: { oneOf: ['move-past-approval'] }, approval: 'text', commit: TEXT_OR_NULL, by: 'text', reason: 'text', at: 'text'
+    } as const satisfies ShapeOf<MoveByHandOf<'move-past-approval'>>,
+  ],
+} as const;
 
 const TICKET_WAIVER_SHAPE = { acceptanceItem: 'whole-number', reason: 'text' } as const satisfies ShapeOf<BoardTicketWaiverDocument>;
 
@@ -456,6 +556,8 @@ const TICKET_SHAPE = {
   approval:          { optional: { object: TICKET_APPROVAL_SHAPE } },
   waivers:           { listOf: TICKET_WAIVER_SHAPE },
   answeredQuestions: { listOf: ANSWERED_QUESTION_SHAPE },
+  codeApproval:      { optional: { object: TICKET_CODE_APPROVAL_SHAPE } },
+  movesByHand:       { eachOf: TICKET_MOVE_BY_HAND_RULE },
 } as const satisfies ShapeOf<BoardTicketDocument>;
 
 const TASK_PHASE_SHAPE = { status: vocabularyRule('taskStatus'), at: 'text' } as const satisfies ShapeOf<BoardTaskPhaseDocument>;

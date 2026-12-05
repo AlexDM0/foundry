@@ -203,7 +203,8 @@ describe('BoardJobMappingUtil.ticketHookPointOf', () => {
         movesByHand: [{
           kind: 'ticket-hook-run-again', by: 'USER', reason: 'The example service is back.', at: AT
         }],
-        offers: ['ticket-hook-run-again', 'ticket-hook-move-past'],
+        offers:       ['ticket-hook-run-again', 'ticket-hook-move-past'],
+        redsAccepted: [],
       }],
     });
   });

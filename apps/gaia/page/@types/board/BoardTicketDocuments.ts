@@ -5,6 +5,13 @@
  */
 import type { BoardTicketHookPointDocument } from './BoardJobDocuments.ts';
 import type {
+  BoardBringUpAbandonCause,
+  BoardCodeApprovalOffer,
+  BoardCodeApprovalStage,
+  BoardCodeAskedAgainCause,
+  BoardCodeReviewStart,
+  BoardCommitDescent,
+  BoardGatePhase,
   BoardDisplayState,
   BoardDocumentStanding,
   BoardDraftStage,
@@ -111,10 +118,130 @@ export interface BoardApprovalFileDocument {
 /** The approval, or the hook done by the user, a ticket waits at for the user's sign-offs; `waitingSince` is only ever shown. */
 export interface BoardTicketApprovalDocument {
   /** The approval's step key, or the hook's id. */
-  readonly approvalRowId: string;
-  readonly waitingSince:  string;
-  readonly files:         readonly BoardApprovalFileDocument[];
+  readonly approvalRowId:    string;
+  readonly waitingSince:     string;
+  readonly files:            readonly BoardApprovalFileDocument[];
+  /** The forge takes `ticket-approval-move-past` now; never at the approval of a spec or a plan, nor during a bring-up. */
+  readonly movePastOffered?: boolean;
 }
+
+/** One commit of a change as git names it; `authorName` is the commit's author, an agent's or a person's. */
+export interface BoardCodeCommitDocument {
+  readonly commit:     string;
+  readonly subject:    string;
+  readonly authorName: string;
+}
+
+/** One file a change touches with its lines added and removed; both `null` for a binary file. */
+export interface BoardCodeFileChangeDocument {
+  readonly path:         string;
+  readonly linesAdded:   number | null;
+  readonly linesRemoved: number | null;
+}
+
+/** A change of the code between two commits: its commits oldest first, the files it touches in path order. */
+export interface BoardCodeChangeDocument {
+  readonly fromCommit: string;
+  readonly toCommit:   string;
+  readonly commits:    readonly BoardCodeCommitDocument[];
+  readonly files:      readonly BoardCodeFileChangeDocument[];
+}
+
+/** What the user reviews at Approve the code, as git read it when the board was read; each fact `null` where git could not tell. */
+export interface BoardCodeSummaryDocument {
+  readonly branch:                  string;
+  /** The line the ticket lands on. */
+  readonly target:                  string;
+  readonly branchCommit:            string | null;
+  readonly commitsBehind:           number | null;
+  readonly change:                  BoardCodeChangeDocument | null;
+  /** The uncommitted paths of forge's worktree of the ticket; approving them asks a confirm. */
+  readonly uncommittedPaths:        readonly string[] | null;
+  /** `null` before a review starts; a commit that does not descend from the review's start asks a confirm. */
+  readonly descendsFromReviewStart: BoardCommitDescent | null;
+}
+
+/** The gates the code last passed: the phase of the newest green run, and whether it judged the branch's tree as it is now. */
+export interface BoardCodeGatesDocument {
+  readonly greenPhase:     BoardGatePhase | null;
+  readonly greenIsCurrent: boolean | null;
+}
+
+export interface BoardCodeReviewUnderWayDocument {
+  readonly how:       BoardCodeReviewStart;
+  readonly commit:    string;
+  /** Only ever shown. */
+  readonly startedAt: string;
+}
+
+/** Why the code is put before the user again; `resolution` is an agent's change at the merge, its merge counted against git's own merge. */
+export interface BoardCodeAskedAgainDocument {
+  readonly because:        BoardCodeAskedAgainCause;
+  readonly signedCommit:   string;
+  readonly putBeforeUser:  string;
+  readonly mergeCommit:    string | null;
+  readonly changedLines:   number | null;
+  readonly thresholdLines: number | null;
+  readonly resolution:     BoardCodeChangeDocument | null;
+}
+
+/** A bring-up that was abandoned: why, where the branch went back to and from, the commits taken off and kept, and the paths dropped. */
+export interface BoardAbandonedBringUpDocument {
+  readonly because:         BoardBringUpAbandonCause;
+  readonly resetTo:         string;
+  readonly leftAt:          string;
+  readonly commitsTakenOff: number;
+  readonly droppedPaths:    readonly string[];
+}
+
+/** A bring-up whose agent could not run: its job and how the job ended. */
+export interface BoardBringUpStallDocument {
+  readonly jobId:   string;
+  readonly outcome: string;
+  readonly cause:   string | null;
+}
+
+/** The notes of an earlier review of the code and the sign-off that wrote them. */
+export interface BoardCodeReviewNotesDocument {
+  readonly review:       number;
+  readonly fileName:     string;
+  readonly signedCommit: string;
+  /** Only ever shown. */
+  readonly signedAt:     string;
+}
+
+/** A ticket at Approve the code: `review` is N; each stage's facts are set only in their stage. */
+export interface BoardTicketCodeApprovalDocument {
+  readonly stage:            BoardCodeApprovalStage;
+  readonly review:           number;
+  readonly bringUpJobId:     string | null;
+  readonly stall:            BoardBringUpStallDocument | null;
+  readonly reviewStart:      BoardCodeReviewUnderWayDocument | null;
+  readonly askedAgain:       BoardCodeAskedAgainDocument | null;
+  readonly abandonedBringUp: BoardAbandonedBringUpDocument | null;
+  readonly signedCommit:     string | null;
+  /** Only ever shown. */
+  readonly movedByHandAt:    string | null;
+  readonly gates:            BoardCodeGatesDocument;
+  /** `null` while the forge read no git for the board. */
+  readonly summary:          BoardCodeSummaryDocument | null;
+  readonly earlierNotes:     readonly BoardCodeReviewNotesDocument[];
+  readonly offers:           readonly BoardCodeApprovalOffer[];
+}
+
+/** One move the user made by hand on a ticket, with who and why: past a hook, a hook's red accepted, or past an approval. */
+export type BoardTicketMoveByHandDocument =
+  | { readonly move: 'move-past-hook'; readonly hookId: string; readonly by: string; readonly reason: string; readonly at: string }
+  | { readonly move: 'accept-red'; readonly hookId: string; readonly jobId: string; readonly by: string; readonly reason: string; readonly at: string }
+  | {
+    readonly move:     'move-past-approval';
+    readonly approval: string;
+    /** The branch's commit the move handed on at Approve the code; `null` at any other approval. */
+    readonly commit:   string | null;
+    readonly by:       string;
+    readonly reason:   string;
+    readonly at:       string;
+  };
 
 /** A waiver of an Acceptance item the user granted; `acceptanceItem` is n of `A<n>`. */
 export interface BoardTicketWaiverDocument {
@@ -183,6 +310,10 @@ export interface BoardTicketDocument {
   readonly waivers?:           readonly BoardTicketWaiverDocument[];
   /** Oldest answer first; the server always sends it, and absent reads as none. */
   readonly answeredQuestions?: readonly BoardAnsweredQuestionDocument[];
+  /** Present only while the ticket is at Approve the code. */
+  readonly codeApproval?:      BoardTicketCodeApprovalDocument;
+  /** Every move the user made by hand on the ticket, oldest first. */
+  readonly movesByHand?:       readonly BoardTicketMoveByHandDocument[];
 }
 
 export interface BoardTaskPhaseDocument {
