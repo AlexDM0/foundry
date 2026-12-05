@@ -18,7 +18,8 @@ import type {
   ForgeArtifactSessionCommand,
   ForgeBoardCommand,
   ForgeTicketDocumentCommand,
-  PictureReferenceDocument
+  PictureReferenceDocument,
+  TicketSignOffDocument
 } from 'forge-contracts/BoardCommand';
 import type { ConstitutionSourcesDocument, PipelineBillingDocument, PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
 import { PROPOSAL_MODES, TICKET_DOCUMENT_KINDS }                                                from 'forge-contracts/BoardVocabulary';
@@ -130,6 +131,20 @@ function lineChoiceOf(value: unknown): BoardTicketLineChoiceDocument {
     default:
       return malformed();
   }
+}
+
+const EVERY_OPEN_FILE = 'every-open-file';
+
+/** Each file by its name, `null` for the code, with the version the user saw where it names one; or every file still open. */
+function signOffsOf(value: unknown): TicketSignOffDocument[] | typeof EVERY_OPEN_FILE {
+  if (value === EVERY_OPEN_FILE) return EVERY_OPEN_FILE;
+  if (!Array.isArray(value) || value.length === 0) malformed();
+  return value.map((item: unknown) => {
+    const signOff = recordOf(item);
+    const file = valueAt(signOff, 'file');
+    if (file !== null && typeof file !== 'string') malformed();
+    return { file, ...optionalTextAt(signOff, 'version') };
+  });
 }
 
 function ticketReferenceOrNullAt(record: BodyRecord, key: string): string | null {
@@ -394,6 +409,7 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   }),
   'ticket-priority':     (body) => ({ kind: 'ticket-priority', ticketReference: textAt(body, 'ticketReference'), priority: oneOf(TICKET_PRIORITIES, body, 'priority') }),
   'ticket-ready':        (body) => ({ kind: 'ticket-ready', ticketReferences: textListOf(valueAt(body, 'ticketReferences')) }),
+  'ticket-sign-off':     (body) => ({ kind: 'ticket-sign-off', ticketReference: textAt(body, 'ticketReference'), signOffs: signOffsOf(valueAt(body, 'signOffs')) }),
   'ticket-unhold':       (body) => ({ kind: 'ticket-unhold', ticketReference: textAt(body, 'ticketReference') }),
   'ticket-track-set':    (body) => ({ kind: 'ticket-track-set', ticketReferences: textListOf(valueAt(body, 'ticketReferences')), line: lineChoiceOf(valueAt(body, 'line')) }),
   'track-bring-main-in': (body) => ({ kind: 'track-bring-main-in', epicKey: textAt(body, 'epicKey') }),

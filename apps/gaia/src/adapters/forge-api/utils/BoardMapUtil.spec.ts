@@ -1,7 +1,7 @@
 /**
- * The board mapper against its own contract, on parts the recorded board does not hold: absent fields read as `null` or empty, every forecast
- * step keeps its kind, a track keeps every fact and an offer's refusal its forge sentence, a job and a refusal keep their values, and the
- * spec-then-plan board keeps each ticket's documents summary, each draft's stage and a spec agent's question.
+ * The board mapper on parts the recorded board does not hold: absent fields read as `null` or empty, every forecast step keeps its kind, a
+ * track keeps every fact and an offer's refusal its sentence, a job and a refusal keep their values, the spec-then-plan board keeps its
+ * documents, drafts and questions, and a ticket at an approval keeps each file with both versions, its waivers and its answered questions.
  */
 import { describe, expect, test }  from 'bun:test';
 import type { ForgeBoardDocument } from 'forge-contracts/ForgeBoardDocument';
@@ -318,5 +318,50 @@ describe('a ticket waiting at a hook point', () => {
     const unknownStanding = { ...WAIT_AT_THE_HOOK_POINT, hooks: [{ ...WAIT_AT_THE_HOOK_POINT.hooks[0], standing: 'example-standing' }] };
     const waiting = { ...document, page: { ...document.page, tickets: [{ ...firstTicket, hookPoint: unknownStanding }, ...otherTickets] } };
     expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, waiting as unknown as ForgeBoardDocument).board).toBeNull();
+  });
+});
+
+describe('a ticket at an approval', () => {
+  const APPROVAL = {
+    approvalRowId: 'approve-the-plan-and-test-criteria',
+    waitingSince:  '2026-12-04T10:00:00+01:00',
+    files:         [
+      {
+        subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: 'c'.repeat(64), signedVersion: 'd'.repeat(64), standing: 'asked-again'
+      },
+      {
+        subject: { kind: 'code' }, currentVersion: 'e'.repeat(40), signedVersion: null, standing: 'to-sign-off'
+      },
+    ],
+  } as const;
+  const WAIVERS = [{ acceptanceItem: 2, reason: 'The example service has no sandbox.' }] as const;
+  const ANSWERED_QUESTIONS = [{
+    askedIn: 'E3', question: 'Which example store?', answer: 'Example Storefront', askedByJobKind: 'build', answeredAt: '2026-12-04T09:00:00+01:00'
+  }] as const;
+
+  async function atTheApproval(approval: unknown): Promise<ForgeBoardDocument> {
+    const document = await recordedDocument();
+    const [firstTicket, ...otherTickets] = document.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const waiting = {
+      ...firstTicket, approval, waivers: WAIVERS, answeredQuestions: ANSWERED_QUESTIONS
+    };
+    return { ...document, page: { ...document.page, tickets: [waiting, ...otherTickets] } } as unknown as ForgeBoardDocument;
+  }
+
+  test('ingests each file it asks for with both versions and its standing, its waivers and its answered questions, and serves no commit', async () => {
+    const reading = new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atTheApproval(APPROVAL));
+    if (reading.board === null) throw new Error(`The board at an approval does not ingest: ${reading.reason.invalidKeys.join(', ')}`);
+    const [mappedTicket, ...otherMappedTickets] = reading.board.page.tickets;
+    expect([mappedTicket?.approval, mappedTicket?.waivers, mappedTicket?.answeredQuestions]).toEqual([APPROVAL, WAIVERS, ANSWERED_QUESTIONS]);
+    expect(otherMappedTickets.filter((ticket) => 'approval' in ticket)).toEqual([]);
+    expect(reading.board.page.tickets.filter((ticket) => 'commit' in ticket)).toEqual([]);
+  });
+
+  test('refuses a file standing the forge does not name, and a subject that is neither a file nor the code', async () => {
+    const unknownStanding = { ...APPROVAL, files: [{ ...APPROVAL.files[0], standing: 'example-standing' }] };
+    const unknownSubject = { ...APPROVAL, files: [{ ...APPROVAL.files[0], subject: { kind: 'example-subject' } }] };
+    expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atTheApproval(unknownStanding)).board).toBeNull();
+    expect(new BoardStateIngestion().boardOf(EXAMPLE_TRACKER_ID, await atTheApproval(unknownSubject)).board).toBeNull();
   });
 });

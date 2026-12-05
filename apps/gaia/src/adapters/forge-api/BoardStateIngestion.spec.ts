@@ -149,7 +149,7 @@ describe('boardOf, on the board of a forge at work', () => {
       { model: 'sonnet', effort: 'medium' },
       { model: 'opus', effort: 'high' },
     ]);
-    expect(limits.defaultDocumentsOfRole).toEqual({ builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'if-person-approved' } });
+    expect(limits.defaultDocumentsOfRole).toEqual({ builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'always' } });
     expect(limits.fixedDocumentsOfRole).toEqual({ builder: [], reviewer: ['spec'] });
     expect(limits.defaultApprovals).toEqual({
       tickets: true, merge: false, spec: true, plan: true

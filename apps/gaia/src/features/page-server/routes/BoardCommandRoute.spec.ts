@@ -69,7 +69,9 @@ async function exchangeOf(body: string, hephaestusFetch: RecordedHephaestusFetch
 }
 
 function recordedRefusalOf(
-  situation: 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held' | 'board-hook-run-again-refused' | 'board-hook-move-past-refused',
+  situation:
+    | 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held' | 'board-hook-run-again-refused' | 'board-hook-move-past-refused'
+    | 'board-sign-off-refused',
 ): RecordedRefusal {
   const answer = recordedBoardAnswersOf(situation).find(({ callShape }) => callShape === COMMANDS_CALL_SHAPE)?.answer;
   if (answer?.verdict !== 'answered') throw new Error(`The ${situation} situation holds no answered command.`);
@@ -135,6 +137,21 @@ describe('a board command the forge answers', () => {
         kind, ticketReference: '001', hookId: 'hook-2', reason: EXAMPLE_BOARD_COMMAND_DOCUMENTS[kind].reason
       });
     }
+  });
+
+  test('relays a sign-off of every open file as the forge\'s command, and answers the forge\'s refusal unchanged under 409', async () => {
+    const recorded = recordedRefusalOf('board-sign-off-refused');
+    const hephaestusFetch = boardAnswering('board-sign-off-refused');
+    const everyOpenFile = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-sign-off'], signOffs: null };
+    const exchange = await exchangeOf(JSON.stringify(everyOpenFile), hephaestusFetch);
+    expect([exchange.status, exchange.document]).toEqual([409, expect.objectContaining({
+      outcome: 'refused',
+      refusal: {
+        refusedBy: 'forge', code: 'no-approval-waits', fields: recorded.fields, text: recorded.text
+      },
+    })]);
+    const [call] = hephaestusFetch.callsAnswered();
+    expect(JSON.parse(call?.jsonBody ?? 'null')).toEqual({ kind: 'ticket-sign-off', ticketReference: '004', signOffs: 'every-open-file' });
   });
 
   test('answers a command the forge does not know as the forge\'s refusal too', async () => {

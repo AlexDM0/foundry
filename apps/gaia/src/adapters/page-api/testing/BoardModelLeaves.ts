@@ -20,8 +20,11 @@ export function markdownLeftAsWritten(markdown: string): string {
   return markdown;
 }
 
-/** The keys only the page contract carries: a document's version, who refused, and Gaia's own count of other forges following the machine's program. */
-const PAGE_ONLY_KEYS: ReadonlySet<string> = new Set(['boardVersion', 'ticketDocumentsVersion', 'refusedBy', 'otherForgesFollowingMachine']);
+/**
+ * The keys only the page contract carries: a document's version, who refused, Gaia's own count of other forges following the machine's
+ * program, and a ticket's commit, which forge no longer serves and the page reads as `null`.
+ */
+const PAGE_ONLY_KEYS: ReadonlySet<string> = new Set(['boardVersion', 'ticketDocumentsVersion', 'refusedBy', 'otherForgesFollowingMachine', 'commit']);
 
 const EMPTY_LIST_LEAF = '[]';
 const EMPTY_RECORD_LEAF = '{}';

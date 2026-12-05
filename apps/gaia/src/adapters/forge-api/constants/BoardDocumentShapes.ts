@@ -52,6 +52,8 @@ import type {
 } from 'forge-contracts/BoardMergeQueueDocument';
 import type {
   BoardAcceptanceItemDocument,
+  BoardAnsweredQuestionDocument,
+  BoardApprovalFileDocument,
   BoardDraftAgentDocument,
   BoardDraftAnswerDocument,
   BoardDraftQuestionDocument,
@@ -71,14 +73,17 @@ import type {
   BoardRowFactsDocument,
   BoardTaskDocument,
   BoardTaskPhaseDocument,
+  BoardTicketApprovalDocument,
   BoardTicketDocument,
   BoardTicketDocumentsSummaryDocument,
   BoardTicketDraftDocument,
   BoardTicketSectionDocument,
   BoardTicketTrackProposalDocument,
+  BoardTicketWaiverDocument,
   BoardTrackDependencyNotBroughtInDocument,
   BoardTrackDocument,
   BoardTrackOfferDocument,
+  BoardSignOffSubjectDocument,
   BoardViewRangeDocument,
   TicketDocumentSummaryDocument
 } from 'forge-contracts/BoardPageDocuments';
@@ -384,41 +389,73 @@ const TICKET_HOOK_POINT_SHAPE = {
   hooks:           { listOf: TICKET_HOOK_SHAPE },
 } as const satisfies ShapeOf<BoardTicketHookPointDocument>;
 
+type SignOffSubjectOf<Kind extends BoardSignOffSubjectDocument['kind']> = Extract<BoardSignOffSubjectDocument, { kind: Kind }>;
+
+const APPROVAL_FILE_SHAPE = {
+  subject: {
+    anyShapeOf: [
+      { kind: { oneOf: ['artifact'] }, fileName: 'text' } as const satisfies ShapeOf<SignOffSubjectOf<'artifact'>>,
+      { kind: { oneOf: ['code'] } } as const satisfies ShapeOf<SignOffSubjectOf<'code'>>,
+    ],
+  },
+  currentVersion: 'text',
+  signedVersion:  TEXT_OR_NULL,
+  standing:       { oneOf: ['to-sign-off', 'signed-off', 'asked-again'] },
+} as const satisfies ShapeOf<BoardApprovalFileDocument>;
+
+const TICKET_APPROVAL_SHAPE = {
+  approvalRowId: 'text',
+  waitingSince:  'text',
+  files:         { listOf: APPROVAL_FILE_SHAPE },
+} as const satisfies ShapeOf<BoardTicketApprovalDocument>;
+
+const TICKET_WAIVER_SHAPE = { acceptanceItem: 'whole-number', reason: 'text' } as const satisfies ShapeOf<BoardTicketWaiverDocument>;
+
+const ANSWERED_QUESTION_SHAPE = {
+  askedIn:        'text',
+  question:       'text',
+  answer:         'text',
+  askedByJobKind: TEXT_OR_NULL,
+  answeredAt:     'text',
+} as const satisfies ShapeOf<BoardAnsweredQuestionDocument>;
+
 const TICKET_SHAPE = {
-  id:              'text',
-  title:           'text',
-  type:            vocabularyRule('ticketType'),
-  status:          vocabularyRule('ticketStatus'),
-  priority:        { optional: vocabularyRule('ticketPriority') },
-  size:            { optional: vocabularyRule('ticketSize') },
-  hold:            OPTIONAL_TEXT,
-  epics:           OPTIONAL_TEXT_LIST,
-  track:           OPTIONAL_TEXT,
-  trackMerge:      { optional: vocabularyRule('trackMergeKind') },
-  trackProposal:   { optional: { object: TICKET_TRACK_PROPOSAL_SHAPE } },
-  dependsOn:       OPTIONAL_TEXT_LIST,
-  branch:          OPTIONAL_TEXT,
-  commit:          OPTIONAL_TEXT,
-  reason:          OPTIONAL_TEXT,
-  network:         OPTIONAL_TEXT_LIST,
-  introducedBy:    OPTIONAL_TEXT,
-  foundInReview:   OPTIONAL_TEXT,
-  filedByJob:      OPTIONAL_TEXT,
-  task:            WHOLE_NUMBER_OR_NULL,
-  filed:           'text',
-  updated:         'text',
-  started:         TEXT_OR_NULL,
-  finished:        TEXT_OR_NULL,
-  delivered:       TEXT_OR_NULL,
-  abandonedAt:     TEXT_OR_NULL,
-  bodyMarkdown:    'text',
-  sections:        { listOf: TICKET_SECTION_SHAPE },
-  acceptanceItems: { listOf: ACCEPTANCE_ITEM_SHAPE },
-  facts:           { object: TICKET_FACTS_SHAPE },
-  offers:          { object: TICKET_OFFERS_SHAPE },
-  documents:       { optional: { object: TICKET_DOCUMENTS_SUMMARY_SHAPE } },
-  draft:           { optional: { object: TICKET_DRAFT_SHAPE } },
-  hookPoint:       { optional: { object: TICKET_HOOK_POINT_SHAPE } },
+  id:                'text',
+  title:             'text',
+  type:              vocabularyRule('ticketType'),
+  status:            vocabularyRule('ticketStatus'),
+  priority:          { optional: vocabularyRule('ticketPriority') },
+  size:              { optional: vocabularyRule('ticketSize') },
+  hold:              OPTIONAL_TEXT,
+  epics:             OPTIONAL_TEXT_LIST,
+  track:             OPTIONAL_TEXT,
+  trackMerge:        { optional: vocabularyRule('trackMergeKind') },
+  trackProposal:     { optional: { object: TICKET_TRACK_PROPOSAL_SHAPE } },
+  dependsOn:         OPTIONAL_TEXT_LIST,
+  branch:            OPTIONAL_TEXT,
+  reason:            OPTIONAL_TEXT,
+  network:           OPTIONAL_TEXT_LIST,
+  introducedBy:      OPTIONAL_TEXT,
+  foundInReview:     OPTIONAL_TEXT,
+  filedByJob:        OPTIONAL_TEXT,
+  task:              WHOLE_NUMBER_OR_NULL,
+  filed:             'text',
+  updated:           'text',
+  started:           TEXT_OR_NULL,
+  finished:          TEXT_OR_NULL,
+  delivered:         TEXT_OR_NULL,
+  abandonedAt:       TEXT_OR_NULL,
+  bodyMarkdown:      'text',
+  sections:          { listOf: TICKET_SECTION_SHAPE },
+  acceptanceItems:   { listOf: ACCEPTANCE_ITEM_SHAPE },
+  facts:             { object: TICKET_FACTS_SHAPE },
+  offers:            { object: TICKET_OFFERS_SHAPE },
+  documents:         { optional: { object: TICKET_DOCUMENTS_SUMMARY_SHAPE } },
+  draft:             { optional: { object: TICKET_DRAFT_SHAPE } },
+  hookPoint:         { optional: { object: TICKET_HOOK_POINT_SHAPE } },
+  approval:          { optional: { object: TICKET_APPROVAL_SHAPE } },
+  waivers:           { listOf: TICKET_WAIVER_SHAPE },
+  answeredQuestions: { listOf: ANSWERED_QUESTION_SHAPE },
 } as const satisfies ShapeOf<BoardTicketDocument>;
 
 const TASK_PHASE_SHAPE = { status: vocabularyRule('taskStatus'), at: 'text' } as const satisfies ShapeOf<BoardTaskPhaseDocument>;

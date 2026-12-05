@@ -5,11 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                  from '../../domain/tracker-model/@types/Job.ts';
-import { PipelineUtil }              from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { ControlCommand }       from '../../shared/@types/ControlCommand.ts';
-import type { EffectReadingRequest } from '../../shared/@types/EffectReading.ts';
-import { OperationRefusal }          from '../../shared/OperationRefusal.ts';
+import type { Job }            from '../../domain/tracker-model/@types/Job.ts';
+import { PipelineUtil }        from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
+import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
 import {
   boardFixture,
   refusalDetailOf,
@@ -64,17 +63,6 @@ function changeOf(fixture: BoardFixture): BoardTransaction {
     storedLogEntryCount:            0,
     storedLogRecords:               [],
     deleteAllTicketFilesAfterwards: () => undefined,
-  };
-}
-
-function readingsAsked(): { requests: EffectReadingRequest[]; context: typeof ECHOED_CONTROL_CONTEXT } {
-  const requests: EffectReadingRequest[] = [];
-  return {
-    requests,
-    context: {
-      ...ECHOED_CONTROL_CONTEXT,
-      effectReadings: { readingsOf: () => [], request: (request) => requests.push(request), onChanged: () => () => undefined },
-    },
   };
 }
 
@@ -218,8 +206,7 @@ describe('ready', () => {
 });
 
 describe('an effect reading', () => {
-  test('User\'s ask is refused, and nothing is asked', () => {
-    const { requests, context } = readingsAsked();
+  test('User\'s ask is refused', () => {
     const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')]);
     const asks: ControlCommand[] = [
       {
@@ -229,13 +216,12 @@ describe('an effect reading', () => {
     for (const ask of asks) {
       let thrown: unknown = null;
       try {
-        apply(fixture, ask, context);
+        apply(fixture, ask);
       } catch (error) {
         thrown = error;
       }
       expect(thrown instanceof OperationRefusal && thrown.detail).toEqual({ kind: 'effect-readings-gone', commandKind: ask.kind });
     }
-    expect(requests).toEqual([]);
   });
 });
 

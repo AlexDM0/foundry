@@ -1,7 +1,7 @@
 /**
  * What the control service takes from its caller besides the command and the hold: the message wording, which lives in `cli/`, the reading
- * of main's `forge/constitution.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board with the effect readings only it
- * runs, which only the caller's process can judge.
+ * of main's `forge/constitution.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board, which only the caller's
+ * process can judge.
  */
 import type { AppliedThrough } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
@@ -16,7 +16,6 @@ import type {
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { PipelineFieldValue }      from '../../domain/tracker-model/utils/PipelineChangeUtil.ts';
 import type { HandedOverFolder }        from './ArtifactHandOver.ts';
-import type { EffectReadingSource }     from './EffectReading.ts';
 import type { TrackMergeTicketWording } from './TrackMergeTicketWording.ts';
 
 /** One field a draft move changed, with the value the draft holds now; `null` when the draft holds none there. */
@@ -70,8 +69,6 @@ export interface ControlContext {
   liveHephaestusOf:         (dataFolder: string) => LiveHephaestus | null;
   /** The ways a vendor's agent bills, through this process's agent adapter: a billing and an agent change are judged by it. */
   offeredBillingModesOf:    OfferedBillingModesOf;
-  /** The live Hephaestus's effect readings, which an effect read asks for; absent outside it, where an effect read is refused. */
-  effectReadings?:          EffectReadingSource;
   /** Words the ticket a track's Merge to main or Bring main in files; absent where no track command applies (a relayed request). */
   trackMergeTicketWording?: TrackMergeTicketWording;
   /** Where the command came from, which a pipeline version records; absent is the command line, a relayed verb's too. */

@@ -4,11 +4,13 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { BoardRouter } from '../../shared/BoardRouter.ts';
 import {
   AGENT_DECISION,
   HELD_TICKET_ATTENTION,
   HOOK_WAIT_ATTENTION,
   nothingWaitingBoard,
+  SIGN_OFF_ATTENTION,
   WAITING_ATTENTION,
   waitingOnUserBoard
 } from '../testing/WaitingOnUserFixture.ts';
@@ -114,6 +116,20 @@ describe('a held ticket', () => {
   test('is counted on Tickets and named Held in the failure colours', () => {
     expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
     expect(ATTENTION_KIND_WORDING['ticket-held']).toEqual({ text: 'Held', state: 'paused', isFailure: true });
+  });
+});
+
+describe('a ticket at an approval', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, SIGN_OFF_ATTENTION] });
+
+  test('opens on the ticket, where User signs off its files, with the served label', () => {
+    const waiting = waitingOnUserOf(board).byAge.find((item) => item.kind === 'sign-off');
+    expect([waiting?.action.label, waiting?.action.route, waiting?.action.primary]).toEqual(['Open', BoardRouter.routeOfTarget({ subject: 'ticket', id: '144' }), false]);
+  });
+
+  test('is counted on Tickets and named Sign off, not in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
+    expect(ATTENTION_KIND_WORDING['sign-off']).toEqual({ text: 'Sign off', state: 'ready-for-review', isFailure: false });
   });
 });
 
