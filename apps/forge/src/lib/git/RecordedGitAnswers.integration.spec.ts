@@ -580,16 +580,42 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(recordedRun(GIT_CALL_SHAPES.UNMERGED_FILES_ONE, ticketWorktree, ['ls-files', '-u']).standardOutput).toContain('\tshared.txt\n');
   });
 
-  test('a constitution changed by two of three commits counts two up to the tip, and a commit the repository does not hold fails', () => {
+  /** The name the scratch repository's commits carry. */
+  const SCRATCH_AUTHOR_NAME = 'Alex Example';
+
+  test('a branch\'s code change since its target: the fork point, the commits, the files and the diff, and the author of a commit', () => {
     const repositoryDirectory = realpathSync(scratchRepository());
-    commitFile(repositoryDirectory, 'CONSTITUTION.md', '# Example Agency\n');
-    commitFile(repositoryDirectory, 'base.ts', 'export const base = 1;\n');
-    const tip = commitFile(repositoryDirectory, 'CONSTITUTION.md', '# Example Agency\n\nWrite tests first.\n').trim();
-    expect(recordedRun(GIT_CALL_SHAPES.COMMITS_OF_A_PATH_TWO, repositoryDirectory, ['rev-list', '--count', '--end-of-options', tip, '--', 'CONSTITUTION.md']).standardOutput)
-      .toBe('2\n');
+    const target = gitOutputIn(repositoryDirectory, ['symbolic-ref', '--quiet', '--short', 'HEAD']).trim();
+    const forkPoint = commitFile(repositoryDirectory, 'base.ts', 'export const base = 1;\n').trim();
+    gitOutputIn(repositoryDirectory, ['checkout', '-q', '-b', 'ticket-example']);
+    writeFileSync(join(repositoryDirectory, 'feature.ts'), 'export const feature = true;\n');
+    gitOutputIn(repositoryDirectory, ['add', 'feature.ts']);
+    const commit = commitFile(repositoryDirectory, 'base.ts', 'export const base = 2;\n').trim();
+    const recordedWithPlaceholders = (callShape: GitCallShape, gitArguments: readonly string[]): GitRun => {
+      const answer = GitProcess.run(repositoryDirectory, gitArguments);
+      if (answer === null) throw new Error(`git ${gitArguments.join(' ')} could not be started`);
+      const placeholdersOf = (text: string): string => text.replaceAll(commit, RECORDED_PLACEHOLDERS.COMMIT).replaceAll(forkPoint, RECORDED_PLACEHOLDERS.FIRST_TIP);
+      recordAnswer(callShape, { ...answer, standardOutput: placeholdersOf(answer.standardOutput), standardError: placeholdersOf(answer.standardError) });
+      return answer;
+    };
+    const range = `refs/heads/${target}...${commit}`;
+
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.FORK_POINT_OF_A_BRANCH, ['merge-base', '--end-of-options', `refs/heads/${target}`, commit]).standardOutput)
+      .toBe(`${forkPoint}\n`);
+    const commitsArguments = ['log', '-z', '--reverse', '--no-show-signature', '--format=%H%x00%an%x00%s', '--end-of-options', `${forkPoint}..${commit}`, '--'];
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.COMMITS_SINCE_THE_TARGET, commitsArguments).standardOutput).toStartWith(`${commit}\0`);
+    const filesArguments = ['diff', '--numstat', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', '--end-of-options', range, '--'];
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.FILES_SINCE_THE_TARGET, filesArguments).standardOutput).toBe('1\t1\tbase.ts\0' + '1\t0\tfeature.ts\0');
+    const diffArguments = ['diff', '--no-color', '--no-renames', '--no-ext-diff', '--no-textconv', '--end-of-options', range, '--'];
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.DIFF_SINCE_THE_TARGET, diffArguments).standardOutput).toContain('+export const feature = true;');
+
+    const authorshipOf = (revision: string): string[] => ['log', '-1', '--no-show-signature', '--format=%an%x00%ae%x00%cI', '--end-of-options', revision, '--'];
+    const [authorName] = recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_OF_A_COMMIT, authorshipOf(commit)).standardOutput.split('\0');
+    expect(authorName).toBe(SCRATCH_AUTHOR_NAME);
+    gitOutputIn(repositoryDirectory, ['config', 'log.showSignature', 'true']);
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_UNDER_SHOW_SIGNATURE, authorshipOf(commit)).standardOutput).toStartWith(`${SCRATCH_AUTHOR_NAME}\0`);
     const absentCommit = '0123456789abcdef0123456789abcdef01234567';
-    const absentCommitArguments = ['rev-list', '--count', '--end-of-options', absentCommit, '--', 'CONSTITUTION.md'];
-    expect(recordedRun(GIT_CALL_SHAPES.COMMITS_OF_A_PATH_AT_NO_COMMIT, repositoryDirectory, absentCommitArguments).exitCode).not.toBe(0);
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_OF_AN_UNKNOWN_COMMIT, authorshipOf(absentCommit)).exitCode).toBe(128);
   });
 
   test('a board document changed by two of three commits lists both, newest first, and a main line the repository does not hold fails', () => {
