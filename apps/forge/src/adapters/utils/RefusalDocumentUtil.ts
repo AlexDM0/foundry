@@ -143,6 +143,7 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'hephaestus-still-live':
     case 'restart-failed':
     case 'hephaestus-control-is-runtime-only':
+    case 'effect-readings-gone':
     case 'intake-close-without-job':
     case 'intake-title-without-job':
     case 'question-options-without-job':

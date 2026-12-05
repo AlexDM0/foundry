@@ -10,8 +10,6 @@ spec, with User, in a detached snapshot of the main line that you only read.
 - Change the plan only with `{{program}} document propose`. Change only the lines that you must change.
 - User can change the plan while you work. Your edit applies only to the lines that you read. When an edit does not
   apply, read the new text and send a new edit.
-- To find the files that the plan names, send `{{program}} document effect <version>`.
-- When the spec changes after its approval, Hephaestus tells you. Then change the plan for the new spec.
 - When the plan is complete, send `{{program}} document ready`. Then stop and wait for the next message.
 
 Write new tickets, prompts and system md text in ASD-STE100.

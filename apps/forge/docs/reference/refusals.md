@@ -486,7 +486,7 @@ Words here: [Hephaestus](../glossary.md#hephaestus), [Hephaestus lock](../glossa
 [Starting Hephaestus is refused](../operations/runbook.md#starting-hephaestus-is-refused).
 
 <details open>
-<summary>22 sentences</summary>
+<summary>23 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -506,6 +506,7 @@ Words here: [Hephaestus](../glossary.md#hephaestus), [Hephaestus lock](../glossa
 | `is still live after being asked to stop` | `hephaestus-still-live` | The Hephaestus lock stayed live through `HEPHAESTUS_STOP_TRIES` tries. | Run `status`, then stop it again. | |
 | `The restart to code <code version> failed at <step>` | `restart-failed` | `update` or `restart` sent a restart whose preflight failed: at one of its steps (`read-board`, `read-jobs`, `read-child-records`, `install-version`), at `spawn` when it could not be started, or at `preflight` when it left no report within `RESTART_PREFLIGHT_TIMEOUT_MILLISECONDS`. The old Hephaestus keeps driving (`keeps driving at <url>`). At step `serve` of code `unknown` either the old Hephaestus had let go and no successor served (`no Hephaestus is on the board`), or it never let go (`still holds the board at <url>`). | Run `status` and read the Hephaestus log; fix the step and run `restart` again. If no Hephaestus is on the board, run `start`. What `update` installed stands. | [cli.md](../cli.md#restart) |
 | `is sent to the live Hephaestus, never applied to the board` | `hephaestus-control-is-runtime-only` | Never printed: the API route, `stop` and the Bouncer each stop `hephaestus-stop` and `hephaestus-restart` earlier, and the API route and the command line `talos-restart`. | Nothing to do. | |
+| `effect readings are gone` | `effect-readings-gone` | A client's `ticket-document-effect-read`, or an agent's `ticket-document-agent-effect-read` sent with no verb: nothing reads what a version names in the main line any more. | Nothing: read the files the version names. | |
 | `so only it delivers tickets` | `hephaestus-owns-the-lifecycle` | `ticket deliver --by-hand` with a live Hephaestus. | Send `ticket-deliver-by-hand` through the API, as a client's control does, or run `stop` first. | [cli.md](../cli.md) |
 | `speaks protocol version <answered>, and this Hephaestus speaks <required>` | `talos-protocol-differs` | The Talos Hephaestus started from the program on disk answered another protocol version, so no Talos starts again while this Hephaestus lives. **Exit 2.** | Update the program checkout, then start Hephaestus again. | |
 | `so Hephaestus did not start and no agent runs` | `talos-unavailable` | The Talos Hephaestus started never served: its endpoint does not fit this platform, it refused its start, or it did not serve within its start wait. **Exit 2.** | For the endpoint, move the home folder to a shorter path; otherwise read the board's Talos log, then start Hephaestus again. | |

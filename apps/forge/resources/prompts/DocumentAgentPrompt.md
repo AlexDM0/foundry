@@ -15,8 +15,6 @@ facts that the {{document}} needs. Do not run a script. Do not change a file. {{
   these lines are not changed.
 - Add `answers` when the edit answers a message. Write the `messageId` of that message, for example `M3`.
 - When the {{document}} is complete, send `{{program}} document ready`.
-- To find the files that a version names in the main line, send `{{program}} document effect <version>`. The result
-  comes to you as a message from the board.
 - Hephaestus applies your commands at the end of your turn. Then stop and wait.
 
 ## The other files of your step
@@ -51,7 +49,7 @@ Each message of User comes to you as a new turn, one at a time, in the order Use
 its id (`messageId`), the {{document}}, the version that you see, and the text. A comment also names its lines at that
 version, the section, the quote and the lines around it. Read those lines first. When the version changed since your
 last turn, the message also holds the new text with line numbers. A message `from` the board tells you a fact, for
-example an edit that did not apply or the result of `document effect`.
+example an edit that did not apply.
 
 ## The ticket
 

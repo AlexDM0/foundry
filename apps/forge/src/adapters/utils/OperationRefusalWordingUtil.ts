@@ -1045,6 +1045,8 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
         + `see ${adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} status\` and `, '')}the Hephaestus log.`;
     case 'hephaestus-control-is-runtime-only':
       return `${detail.commandKind} is sent to the live Hephaestus, never applied to the board. ${NOTHING_WAS_WRITTEN}`;
+    case 'effect-readings-gone':
+      return `${detail.commandKind} is refused: effect readings are gone, and nothing reads what a version names in the main line. ${NOTHING_WAS_WRITTEN}`;
     case 'intake-close-without-job':
       return `Name the product-owner job whose intake to close, as J4. ${NOTHING_WAS_WRITTEN}`;
     case 'intake-title-without-job':

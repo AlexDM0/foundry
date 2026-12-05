@@ -204,24 +204,9 @@ describeWhenGitIsRecorded('a ticket\'s documents at the route', () => {
     ]);
   });
 
-  test('an effect read through the command route asks the serving pass\'s readings for the person', async () => {
-    const asked: EffectReadingRequest[] = [];
-    const { routes, boardStore } = routesOf(effectReadingsAsked(asked));
-    const ticketId = await ticketWithOpenRecord(routes, boardStore);
-    await savedSpec(routes);
-
-    const answer = await routes.command({
-      kind: 'ticket-document-effect-read', ticketReference: '1', document: 'spec', version: 1
-    });
-
-    expect(answer.status).toBe(200);
-    expect(asked).toEqual([{
-      ticketId, document: 'spec', versionNumber: 1, requestedByAgent: false
-    }]);
-  });
-
-  test('an effect read while no pass serves is refused as runtime only', async () => {
-    const { routes, boardStore } = routesOf(null);
+  test.each([['serving', true], ['no', false]] as const)('an effect read through the command route with %s pass is refused, and nothing is asked', async (_pass, serves) => {
+    const requests: EffectReadingRequest[] = [];
+    const { routes, boardStore } = routesOf(serves ? effectReadingsAsked(requests) : null);
     await ticketWithOpenRecord(routes, boardStore);
     await savedSpec(routes);
 
@@ -230,6 +215,7 @@ describeWhenGitIsRecorded('a ticket\'s documents at the route', () => {
     });
 
     expect(answer.status).toBe(409);
-    expect(answer.body).toMatchObject({ refusal: 'hephaestus-control-is-runtime-only' });
+    expect(answer.body).toMatchObject({ refusal: 'effect-readings-gone' });
+    expect(requests).toEqual([]);
   });
 });

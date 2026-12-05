@@ -386,6 +386,7 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
     kind: 'restart-failed', successorCodeVersion: 'code-example', step: 'read-jobs', error: 'Example error', url: URL
   },
   'hephaestus-control-is-runtime-only': { kind: 'hephaestus-control-is-runtime-only', commandKind: 'hephaestus-stop' },
+  'effect-readings-gone':               { kind: 'effect-readings-gone', commandKind: 'ticket-document-effect-read' },
   'intake-close-without-job':           { kind: 'intake-close-without-job' },
   'intake-title-without-job':           { kind: 'intake-title-without-job' },
   'question-options-without-job':       { kind: 'question-options-without-job' },

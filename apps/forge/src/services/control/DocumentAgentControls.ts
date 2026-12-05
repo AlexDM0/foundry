@@ -1,6 +1,6 @@
 /**
- * The moves on a ticket document's agent: the agent's own proposal, ready, effect reading and question through its Hatch, each refused
- * unless its job is the live agent of that ticket document, and User's effect reading of a version and stop of the agent's running turn.
+ * The moves on a ticket document's agent: the agent's own proposal, ready and question through its Hatch, each refused unless its job is the
+ * live agent of that ticket document, and User's stop of the agent's running turn. An effect reading, asked by either, is refused.
  */
 import type { DocumentProposal, LineEdit, LineRange }                                  from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DecisionOpened }                                                         from '../../domain/tracker-model/@types/BoardChanges.ts';
@@ -14,8 +14,6 @@ import { DocumentAgentJobUtil }                                                 
 import { EditedDocumentUtil }                                                          from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
 import { OptionConsequencesUtil }                                                      from '../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
 import type { ControlCommandKind, ControlCommandOf, DocumentQuestionOptionSubmission } from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }                                                         from '../../shared/@types/ControlContext.ts';
-import type { EffectReadingRequest }                                                   from '../../shared/@types/EffectReading.ts';
 import { OperationRefusal }                                                            from '../../shared/OperationRefusal.ts';
 import type { BoardTransaction }                                                       from '../tracker/BoardTransaction.ts';
 import { ticketIdOfReference }                                                         from './ControlTicketLookup.ts';
@@ -190,30 +188,9 @@ function ask(command: ControlCommandOf<'ticket-document-agent-ask'>, change: Boa
   }, change.at);
 }
 
-/** Only a live Hephaestus runs readings: outside it the command is refused before anything is asked. */
-function requestReading(context: ControlContext, commandKind: ControlCommandKind, request: EffectReadingRequest): EffectReadingRequest {
-  if (context.effectReadings === undefined) throw new OperationRefusal('refused', { kind: 'hephaestus-control-is-runtime-only', commandKind });
-  context.effectReadings.request(request);
-  return request;
-}
-
-function readAgentEffect(
-  command: ControlCommandOf<'ticket-document-agent-effect-read'>, change: BoardTransaction, context: ControlContext
-): { request: EffectReadingRequest; logged: readonly LogRecord[] } {
-  const agent = change.board.liveDocumentAgentOf(command.jobId);
-  change.board.ticketDocuments().requireHeldVersion(agent.ticketId, agent.document, command.version);
-  const request = requestReading(context, command.kind, {
-    ticketId: agent.ticketId, document: agent.document, versionNumber: command.version, requestedByAgent: true
-  });
-  return { request, logged: [] };
-}
-
-function readEffect(command: ControlCommandOf<'ticket-document-effect-read'>, change: BoardTransaction, context: ControlContext): EffectReadingRequest {
-  const ticketId = ticketIdOfReference(change, command.ticketReference);
-  change.board.ticketDocuments().requireHeldVersion(ticketId, command.document, command.version);
-  return requestReading(context, command.kind, {
-    ticketId, document: command.document, versionNumber: command.version, requestedByAgent: false
-  });
+/** Nothing asks what a version names in the main line any more: either side's ask is refused before the Board is read. */
+function refuseAnEffectReading(command: ControlCommandOf<'ticket-document-agent-effect-read' | 'ticket-document-effect-read'>): never {
+  throw new OperationRefusal('refused', { kind: 'effect-readings-gone', commandKind: command.kind });
 }
 
 /**
@@ -232,8 +209,8 @@ function stopTurn(command: ControlCommandOf<'ticket-document-turn-stop'>, change
 export const DOCUMENT_AGENT_CONTROLS = {
   'ticket-document-agent-propose':     propose,
   'ticket-document-agent-ready':       markReady,
-  'ticket-document-agent-effect-read': readAgentEffect,
+  'ticket-document-agent-effect-read': refuseAnEffectReading,
   'ticket-document-agent-ask':         ask,
-  'ticket-document-effect-read':       readEffect,
+  'ticket-document-effect-read':       refuseAnEffectReading,
   'ticket-document-turn-stop':         stopTurn,
 } as const;

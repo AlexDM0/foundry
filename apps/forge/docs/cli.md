@@ -1701,7 +1701,6 @@ refused `worktree-repair-failed`. Without `--incident` it takes the ticket's one
 | `document propose [-- <json>] [--json]` | A spec or plan agent's edit of the document its job writes, `{baseVersion, edits, summary, answers}`, as JSON after `--` or on standard input; only under its own job. [The document verbs](#document-verbs) are below. |
 | `document ready [--json]` | A spec or plan agent tells that the head version of its document is complete; only under its own job. |
 | `document ask [-- <json>] [--json]` | A spec or plan agent asks User a question on lines of a version of its document, `{version, lines, question, context?, options}`, which opens an `agent-question` decision with that context; only under its own job. |
-| `document effect <version> [--json]` | A spec or plan agent asks what a version of its document names in the main line's tree; only under its own job. The reading reaches it as a message from the board. |
 | `await [--json] [--after <n>]` | Wait until the log holds a `decision-opened` or `incident-escalated` record past position `<n>` (the log's length at the start when absent; positions count from 1), then print them and stop. `--json` prints `{after, position, records}`, each record with its `position`; the next wait is `await --after <position>`. A stop signal ends the wait with nothing printed. Read-only, no lock. |
 | `incidents [--json]` | The open incidents for the [Assistant](glossary.md#assistant), read from `progress.json` (no lock, nothing written), in opening order, each with its facts, the moves its kind allows and its default. `--json` prints `{incidents}` as `progress.json` stores them. |
 | `incident answer <I> -- <text> [--json]` | Answer a `system-question` or `malformed-ticket` (`incident-not-a-question` for another kind): logged `incident-handled` and `incident-answered` with the question's request, which joins the waiting job's `answeredRequestIds`, and the job moves to `running` once nothing else it asked is open. The answer does not reach the session. One whose build or review job ended before it stays in the log and reaches the ticket's next job of that kind in its first message; nothing is written into the ticket. |
@@ -1906,7 +1905,6 @@ session of the intake, a fresh one after a replacement included.
 ```
 document propose [-- <json>] [--json]
 document ready [--json]
-document effect <version> [--json]
 document ask [-- <json>] [--json]
 ```
 
@@ -1919,8 +1917,6 @@ a job each is refused at exit 1. A job's role names the document: `spec-agent` t
   originalLines, replacementLines}`, lines `fromLine` to `toLine` of that version, `toLine` one before `fromLine` to
   insert; `answers` is the message it answers, as `M3`. A field not of its shape is refused `malformed-setup-command`.
 - `document ready` tells that the head version is complete.
-- `document effect <version>` asks what a version names in the main line's tree. The answer reaches the agent as a
-  message from the board once the reading ends.
 - `document ask` asks User a question as JSON after `--` or on standard input: `{version, lines, question, options}`.
   `lines` is `{from, to}`, the lines of version `version` that the question changes; each of the two to four options is
   `{label, description?, touches?, tradeOff?, acceptanceEffect?, recommended?}`, the labels distinct and at most one
@@ -3504,9 +3500,8 @@ ticket that builds carries both.
 take the rest: the spec's approved version holds the numbered Acceptance, and the plan's approved version takes the
 place of the Brief. Such a ticket is readied by the approval that leaves both documents approved, and `ticket ready`
 judges `acceptance-unnumbered` from the spec, never `brief-missing`, and refuses a ticket whose spec is not approved
-(`spec-unapproved`), whose plan is not approved (`plan-unapproved`) or whose plan was approved on an older spec
-(`plan-out-of-date`). A ticket with documents is judged by them ever after; one whose documents cannot be read is
-never ready, and its build is held.
+(`spec-unapproved`) or whose plan is not approved (`plan-unapproved`). A ticket with documents is judged by them ever
+after; one whose documents cannot be read is never ready, and its build is held.
 
 #### A ticket at a hook point
 

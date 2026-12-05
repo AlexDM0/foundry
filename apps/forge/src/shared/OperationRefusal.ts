@@ -62,6 +62,8 @@ export type OperationRefusalDetail =
   | { kind: 'hephaestus-still-live'; url: string; processId: number }
   | { kind: 'restart-failed'; successorCodeVersion: string; step: string; error: string; url: string | null }
   | { kind: 'hephaestus-control-is-runtime-only'; commandKind: string }
+  /** A command that asked what a document's version names in the main line: nothing reads that any more. */
+  | { kind: 'effect-readings-gone'; commandKind: string }
   | { kind: 'intake-close-without-job' }
   | { kind: 'intake-title-without-job' }
   | { kind: 'question-options-without-job' }
