@@ -137,14 +137,14 @@ export class TicketArtifactMoves {
     const positions = ArtifactStepUtil.positionsOf(phases);
     const positionIndex = positions.indexOf(position);
     const currentVersion = record === null ? null : ArtifactStepUtil.currentVersionOf(record, fileName)?.version ?? null;
-    const signedAt = (rowKey: StepKey): boolean => (record?.entries ?? []).some((entry) => (
+    const approvalSignedTheCurrentVersion = (rowKey: StepKey): boolean => (record?.entries ?? []).some((entry) => (
       entry.entry === 'sign-off' && entry.approvalRowId === rowKey && entry.subject.kind === 'artifact'
       && DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName) && entry.version === currentVersion
     ));
     const signing = approvals.find(({ rowKey, approval }) => {
       const approvalIndex = positions.indexOf(rowKey);
       const mustSignItOff = approval.mustSignOff.some((entry) => entry.kind === 'delivered-file' && DeliversMatchingUtil.patternMatches(entry.fileName, fileName));
-      return approval.enabled && approvalIndex !== -1 && positionIndex !== -1 && positionIndex <= approvalIndex && mustSignItOff && !signedAt(rowKey);
+      return approval.enabled && approvalIndex !== -1 && positionIndex !== -1 && positionIndex <= approvalIndex && mustSignItOff && !approvalSignedTheCurrentVersion(rowKey);
     });
     return signing?.rowKey ?? null;
   }

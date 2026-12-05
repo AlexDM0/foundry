@@ -644,8 +644,8 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'artifact-session-proposal-not-open':
       return `Proposal ${detail.proposalId} on #${detail.ticketId}'s ${detail.fileName} is ${detail.state}, so it can no longer be applied or discarded. ${NOTHING_WAS_WRITTEN}`;
     case 'findings-without-their-agent':
-      return `No findings were sent: ticket #${detail.ticketId}'s ${detail.fileName} was made by ${detail.madeBy}, and findings go only to the agent of a `
-        + `ticket's document that made it. ${NOTHING_WAS_WRITTEN}`;
+      return `No findings were sent: ticket #${detail.ticketId}'s ${detail.fileName} is made by ${detail.madeBy}, and findings go only to the agent of a `
+        + `ticket's document that makes it. ${NOTHING_WAS_WRITTEN}`;
     case 'artifact-delivered-by-another-row':
       return `Ticket #${detail.ticketId}'s ${detail.fileName} was not stored: the step ${detail.deliveringRowId} already delivered a file of that name, `
         + `and a name is delivered by one step only. ${NOTHING_WAS_WRITTEN}`;

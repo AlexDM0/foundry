@@ -262,7 +262,7 @@ reads its own through the Hatch.
 | `so it can no longer be withdrawn` | `artifact-session-message-not-queued` | A withdraw of a message already sent. | Nothing: it was sent. | |
 | `The session of` … `has no proposal` | `artifact-session-unknown-proposal` | An Apply or Discard named a proposal the file's session does not hold. | Read the session again. | |
 | `so it can no longer be applied or discarded` | `artifact-session-proposal-not-open` | An Apply or Discard of a proposal already settled, or an Apply of a proposal that is no hook's offer on a file that is no spec or plan. | Read the session again. | |
-| `findings go only to the agent of a ticket's document that made it` | `findings-without-their-agent` | Findings on a file that a hook, a script, forge or a worker of the code makes; a person's version of a hook's file is the hook's. | Edit the file, or ask the hook to run again. | [cli.md](../cli.md#artifacts) |
+| `findings go only to the agent of a ticket's document that makes it` | `findings-without-their-agent` | Findings on a file that a hook, a script, forge or a worker of the code makes; a person's version of a hook's file is the hook's. | Edit the file, or ask the hook to run again. | [cli.md](../cli.md#artifacts) |
 
 </details>
 
