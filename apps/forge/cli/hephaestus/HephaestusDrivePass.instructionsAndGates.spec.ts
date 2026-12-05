@@ -1,8 +1,6 @@
 /**
- * Stage 6's end to end, behind the Talos boundary: a board's copy of the builder's instructions on the main line is the builder's role
- * brief; a red build gate returns the work to the builder at most Build gates' count, then the ticket waits for User; and Build gates set
- * to halt wait for User at their first red, returning no work. Every change is a command User runs; only the lines' ends, git and the
- * sessions are fakes.
+ * Stage 6's end to end behind the Talos boundary: a board's copy of the builder's instructions on the main line is its role brief; a red
+ * build gate returns the work at most Build gates' count, then the ticket waits for User; Build gates set to halt wait at the first red.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join }                          from 'node:path';

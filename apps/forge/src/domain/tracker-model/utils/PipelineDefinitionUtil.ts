@@ -300,10 +300,8 @@ function canonicalGateOf(gate: Readonly<GateDefinition>): object {
 }
 
 /**
- * The green hash of a phase: the prepare steps and the gates a run of the phase runs, in run order, by their content and never their ids, so
- * a gate defined again unchanged stales no green, and a switch that turns the step's gates on stales every green judged without them. It
- * equals the hash today's `Pipeline` gives the same gates while their names are unique and no prepare step reaches the network; otherwise a
- * green stamped through `PipelineFromDefinitionUtil` goes stale once, when its reader moves here.
+ * The green hash of a phase: the prepare steps and the gates a run of the phase runs, by content and never by id, so a gate defined again
+ * unchanged stales no green, and a switch that turns a step's gates on stales every green judged without them.
  */
 function phaseHashOf(definition: Readonly<PipelineDefinition>, phase: GatePhase): string {
   const canonical = {
