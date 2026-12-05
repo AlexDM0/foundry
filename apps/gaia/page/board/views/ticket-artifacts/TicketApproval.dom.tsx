@@ -61,6 +61,8 @@ function boardOf(name: TicketApprovalFixtureName): BoardDocument {
 
 interface RenderedApproval {
   readonly controls:  FakeControlSurroundings;
+  /** Each file read through the relay, as `<file name>@<version>`. */
+  readonly fileReads: readonly string[];
   readonly showBoard: (name: TicketApprovalFixtureName) => Promise<void>;
 }
 
@@ -68,10 +70,12 @@ async function renderApproval(name: TicketApprovalFixtureName): Promise<Rendered
   const controls = fakeControlSurroundingsOf();
   let shownFixture = name;
   const encoder = new TextEncoder();
+  const fileReads: string[] = [];
   const client = {
     ...fakeTicketArtifactsClient(),
     readArtifacts: () => Promise.resolve({ verdict: 'read' as const, reading: ticketApprovalArtifactsOf(shownFixture) }),
     readFile:      (_ticketId: string, fileName: string, version: string | null) => {
+      fileReads.push(`${fileName}@${version ?? ''}`);
       const reading = encoder.encode(TICKET_APPROVAL_FILE_TEXTS[`${fileName}@${version ?? ''}`] ?? '');
       return Promise.resolve({ verdict: 'read' as const, reading });
     },
@@ -92,6 +96,7 @@ async function renderApproval(name: TicketApprovalFixtureName): Promise<Rendered
   await recordReadsSettled();
   return {
     controls,
+    fileReads,
     showBoard: async (next) => {
       shownFixture = next;
       rendered.rerender(pageOf(boardOf(next)));
@@ -154,6 +159,12 @@ describe('a ticket at an approval', () => {
     expect(screen.getByTitle('plan.md')).toBeDefined();
     await clickSettled(screen.getByRole('button', { name: 'Close plan.md' }));
     expect(screen.queryByTitle('plan.md')).toBeNull();
+  });
+
+  test('reads only the two versions of a file whose changes it shows, and nothing for a file with none', async () => {
+    const { fileReads } = await renderApproval('waiting');
+    const { criteriaFirst, criteriaAgain } = TICKET_APPROVAL_VERSIONS;
+    expect([...new Set(fileReads)].sort()).toEqual([`test-criteria.md@${criteriaFirst}`, `test-criteria.md@${criteriaAgain}`].sort());
   });
 
   test('"Open" leads a markdown file to the editor, and an HTML file has none', async () => {

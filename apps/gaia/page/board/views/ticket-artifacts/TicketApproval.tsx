@@ -32,8 +32,6 @@ import type {
 } from './TicketApprovalModel.ts';
 import { PaintedTicketArtifactsContext, useArtifactsRead } from './TicketArtifactsReads.ts';
 
-const markdownRenderer = createMarkdownRenderer();
-
 const MARK_NAMES = { 'signed-off': 'Signed off', 'open': 'To sign off', 'none': undefined } as const satisfies Readonly<Record<ApprovalFileRowModel['mark'], string | undefined>>;
 
 const textDecoder = new TextDecoder();
@@ -46,23 +44,27 @@ function Words({ parts }: { readonly parts: readonly ApprovalWordPart[] }) {
   return <>{parts.map((part, index) => (part.kind === 'mono' ? <span key={index} className="board-artifacts-mono">{part.text}</span> : part.text))}</>;
 }
 
-/** A file's text at one version, read through the relay or taken from a painted screen. */
-function useFileText(ticketId: string, fileName: string, version: string) {
+/** A file's text at one version, read through the relay or taken from a painted screen; with no version nothing is read. */
+function useFileText(ticketId: string, fileName: string, version: string | null) {
   const painted = useContext(PaintedTicketArtifactsContext);
-  const key = `${fileName}@${version}`;
+  const key = version === null ? null : `${fileName}@${version}`;
   const read = useMemo(
     () => (client: TicketArtifactsClient) => client.readFile(ticketId, fileName, version).then((answer) => (
       answer.verdict === 'read' ? { verdict: 'read' as const, reading: textDecoder.decode(answer.reading) } : answer
     )),
     [ticketId, fileName, version],
   );
-  return useArtifactsRead(key, painted.fileTexts?.[key], read);
+  return useArtifactsRead(key, key === null ? undefined : painted.fileTexts?.[key], read);
 }
 
 function FilePreview({ ticketId, row }: { readonly ticketId: string; readonly row: ApprovalFileRowModel }) {
   const fileName = row.fileName ?? '';
-  const fileText = useFileText(ticketId, fileName, row.previewVersion ?? '');
-  const html = useMemo(() => (row.showing === 'markdown' && fileText.state === 'read' ? markdownRenderer.renderMarkdown(fileText.reading) : ''), [row.showing, fileText]);
+  const fileText = useFileText(ticketId, fileName, row.previewVersion);
+  const markdownRenderer = useMemo(() => createMarkdownRenderer(), []);
+  const html = useMemo(
+    () => (row.showing === 'markdown' && fileText.state === 'read' ? markdownRenderer.renderMarkdown(fileText.reading) : ''),
+    [markdownRenderer, row.showing, fileText],
+  );
   if (fileText.state === 'reading') return <Text muted>Reading the file…</Text>;
   if (fileText.state === 'failed') return <p className="board-artifacts-note" role="status">{fileText.sentence}</p>;
   if (row.showing === 'markdown') return <SandboxedHtmlFrame title={fileName} html={html} placement="artifact" />;
@@ -87,8 +89,8 @@ function FileChanges({ ticketId, row, startsOpen }: { readonly ticketId: string;
   const [isOpen, setIsOpen] = useState(startsOpen);
   const fileName = row.fileName ?? '';
   const { changes } = row;
-  const signedText = useFileText(ticketId, fileName, changes?.signedVersion ?? '');
-  const currentText = useFileText(ticketId, fileName, changes?.currentVersion ?? '');
+  const signedText = useFileText(ticketId, fileName, changes?.signedVersion ?? null);
+  const currentText = useFileText(ticketId, fileName, changes?.currentVersion ?? null);
   const lineChanges = useMemo(
     () => (signedText.state === 'read' && currentText.state === 'read' ? LineChangesUtil.changesOf(signedText.reading, currentText.reading) : null),
     [signedText, currentText],
