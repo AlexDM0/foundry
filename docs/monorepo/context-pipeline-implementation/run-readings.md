@@ -3200,3 +3200,37 @@ here: the package, the question, the options, the reading built, and why.
 - **A hook added in the draft, in the editor (6.J, review).** Built: the editor bar and the breadcrumb name a hook by the draft's agents
   in edit mode and the applied version's in view mode, the hook's id only where neither names it. Why: a hook added in the draft is in
   no applied version yet, and its id means nothing to the person.
+
+## 6.O
+
+- **Where a passed hook point's list is read (6.O).** Options: the ticket form's "Hooks" block, where 4.J lists the hook points, which
+  reads only the board document; the artifacts page, which reads the ticket's own pipeline. Built: the artifacts page and the approvals
+  read every step's and hook's name and every approval's lists from `GaiaTicketArtifactsDocument.pipeline`, so a file a hook delivered at
+  a passed hook point names that hook from the ticket's own list though a later version dropped it; the form keeps the applied version
+  (`lines/6-O-unowned.md` item 1). Why: the cut gives 6.O the ticket's artifacts page and its files; the form is in no package's files,
+  and reading the artifacts endpoint there is a read of its own.
+- **The head (6.O).** Built: the ticket's title and state, then its step over its phase, from `currentStep`; a hook point it stands at
+  while its hooks run by its hooks' names over the hook point's phase; done on the main line by "Done on main" with no phase. An approval,
+  the approval of the code and a hook that waits on User keep their own head. Why: the specification draws "Builder" over "Build phase";
+  a hook point has no step name, and its hooks are what runs there.
+- **A hook's file not delivered (6.O).** Built: "Not delivered yet · <hook>" by `deliveringHookId`, under the group forge lists it in,
+  and "Not delivered" where the hook the ticket waits on could not run, matched by its id, no longer by its Delivers names.
+- **"Made from" (6.O).** Options: the ticket's version and the main line alone, as drawn; every file the run read. Built: "Made from:
+  ticket version `2b7e` · `plan.md` version `4f1c` · main at `3e1b77`", the ticket's own document (the first Delivers entry of the route's
+  first step, as forge names it) as "ticket version", from the first file to sign off whose current version a run made; none where no run
+  made one. Why: decision [33] shows what a version was made from, which is everything the run read; the ticket's version leads it.
+- **Who made each commit (6.O).** Built: the approval of the code reads the code change route beside the board and names each commit's
+  maker: a step by the ticket's own pipeline, the flow's fixed rows by their names, a hook by its name, a bring-up and an agent's change at
+  the merge by its job's role ("Reviewer", "Builder"), the Airlock's merge and landing as Airlock merge, a person's commit "You", and git's
+  author for a commit no run made or while the change is not read yet. Why: the board's commits carry git's author only.
+- **"Open the diff" (6.O).** Options: a view of its own at a route; a fold under the code's row. Built: the fold, "Open the diff" and
+  "Close the diff" at the row's end, each file of git's diff as text with each line's sign, a hunk's head muted; a branch that is gone or
+  a change forge cannot read says so in its place. Why: a route would change `page/shared/BoardRouter.ts`, which no package of the stage
+  owns, and the diff is read beside the commits and files it details; an argued deviation in `pipeline.md`.
+- **A bring-up's gates (6.O).** Built: each gate forge lists with "Waiting", "Running", "Passed", "Failed" or "Could not run", a dashed
+  ring, a ring, a fill or a crimson fill, under its phase's gates ("Review gates"), in the block while the branch is brought up to date and
+  in the failure box of a stalled bring-up; where forge lists none, the line naming their phase stays.
+- **Files taken beside the cut's rows (6.O).** `views/ticket-artifacts/utils/TicketPipelineUtil.ts` and `CodeDiffModel.ts` are new in
+  6.O's folder; `page/board/testing/TicketPipelineFixture.ts` (6.N's, new in stage 6, for this page's fixtures) gained
+  `exampleTicketPipelineAt`. `page/board/utils/HookPointNameUtil.ts` is unchanged: its `hookOf` reads a definition's lists, and the
+  ticket's own lists are read in 6.O's folder.
