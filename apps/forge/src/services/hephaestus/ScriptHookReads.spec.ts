@@ -120,6 +120,24 @@ describe('the files a script hook reads', () => {
     expect(existsSync(readCopiesFolderOf(`${RUN}-1`))).toBe(false);
   });
 
+  test('Reads that name `meta.json` ask for the ticket\'s record, alone or beside named files, and hand it as one more copy', async () => {
+    const recordReading: FilesForRunReading = {
+      files: [{
+        fileName: 'meta.json', version: 'c'.repeat(64), content: bytesOf('{"entries": []}'), keptByForge: true
+      }],
+      unmatched: [],
+      damaged:   [],
+      heldBy:    null,
+    };
+    const reading = await ScriptHookReads.readsOf(sourceWith({ reading: recordReading }), { ...REQUEST, readNames: [], readsKeptByForge: ['meta.json'] }, 1);
+    expect(requests).toEqual([{ ticketNumber: TICKET, namedFiles: [], keptByForge: ['meta.json'] }]);
+    expect(reading).toEqual({
+      verdict: 'written', paths: [join(readCopiesFolderOf(`${RUN}-1`), 'meta.json')], damaged: [], unmatched: []
+    });
+    await ScriptHookReads.readsOf(sourceWith(), { ...REQUEST, readsKeptByForge: ['meta.json'] }, 2);
+    expect(requests.at(-1)).toEqual({ ticketNumber: TICKET, namedFiles: ['plan.md', 'notes-*.md'], keptByForge: ['meta.json'] });
+  });
+
   test('a hook that reads nothing makes no call and no folder', async () => {
     expect(await ScriptHookReads.readsOf(sourceWith(), { ...REQUEST, readNames: [] }, 1)).toEqual({
       verdict: 'written', paths: [], damaged: [], unmatched: []
