@@ -117,9 +117,11 @@ function prepareRowOf(row: GatesPanelPrepareRow, editing: GatesPanelEditing | un
     id:    row.prepareStepId,
     label: row.name,
     end:   (
-      <span className="board-pipeline-artifacts-line">
-        <code className="board-pipeline-gate-command">{row.command}</code>
-        {row.reachesNetwork ? ' · network' : null}
+      <span className="board-pipeline-prepare-end">
+        <span className="board-pipeline-artifacts-line">
+          <code className="board-pipeline-gate-command">{row.command}</code>
+          {row.reachesNetwork ? ' · network' : null}
+        </span>
         {row.typicalTimeText === null ? null : <Text typeRole="small" muted>{`Typical time: ${row.typicalTimeText}`}</Text>}
         {row.couldNotRunLast ? <Text typeRole="small" muted>Could not run last time</Text> : null}
       </span>

@@ -581,6 +581,9 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { b
 .board-pipeline-view-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); max-width: 960px; }
 .board-pipeline-panel-buttons { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-inline-start: auto; }
 
+/* A prepare step's closed row: its command on one cut line, its typical time and a run that could not run under it. */
+.board-pipeline-prepare-end { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+
 /* The Artifacts panel: a closed row's one line, the names an open row links, and the foot that says where the files are stored. */
 .board-pipeline-artifacts-line {
   display: block;
