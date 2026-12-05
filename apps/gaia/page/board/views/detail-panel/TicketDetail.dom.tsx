@@ -566,3 +566,56 @@ describe('the controls', () => {
     expect(screen.getByRole('link', { name: 'Watch J4' }).getAttribute('href')).toBe(boardHrefOf('agents/J4'));
   });
 });
+
+describe('what User said on the ticket', () => {
+  const ANSWERED = exampleDetailBoard({
+    tickets: [exampleDetailTicket('030', {
+      acceptanceItems:   [{ label: 'A1', text: 'Retries five times', waived: false }, { label: 'A2', text: 'Logs each retry', waived: true }],
+      waivers:           [{ acceptanceItem: 1, reason: 'The vendor caps retries at three.' }],
+      answeredQuestions: [{
+        askedIn: 'D4', question: 'Which retry cap?', answer: 'Ten minutes.', askedByJobKind: 'plan', answeredAt: exampleStampAt('11:20'),
+      }],
+    })],
+  });
+
+  test('the Overview shows each answered question with who asked, and each waived item with why', () => {
+    renderTicket({ form: 'ticket', ticketId: '030' }, { board: ANSWERED });
+    const answered = within(screen.getByRole('list', { name: 'Answered questions' }));
+    expect(answered.getByText('Which retry cap?')).toBeTruthy();
+    expect(answered.getByText('Ten minutes.')).toBeTruthy();
+    expect(answered.getByText(/^Asked in D4 by its plan job · answered/u)).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Waived Acceptance items' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'A2 · Logs each retryWaived in the ticket',
+      'A1 · Retries five timesWaived by you: The vendor caps retries at three.',
+    ]);
+  });
+
+  test('a ticket with neither shows neither block, and its facts name no commit', () => {
+    renderTicket(BUILDING);
+    expect([screen.queryByRole('list', { name: 'Answered questions' }), screen.queryByRole('list', { name: 'Waived Acceptance items' })]).toEqual([null, null]);
+    expect(screen.queryByText('commit')).toBeNull();
+  });
+
+  test('a ticket waiting for User\'s sign-off leads to its files to sign off', () => {
+    const approval = { approvalRowId: 'approve-the-spec', waitingSince: exampleStampAt('09:00'), files: [] };
+    const waiting = exampleDetailBoard({ tickets: [exampleDetailTicket('031', { approval })] });
+    renderTicket({ form: 'ticket', ticketId: '031' }, { board: waiting });
+    expect(screen.getByRole('link', { name: 'Sign off the files' }).getAttribute('href')).toBe(boardHrefOf('artifacts/ticket/031'));
+  });
+});
+
+describe('a delivery by hand', () => {
+  test('a commit that does not resolve is refused in forge\'s words beside Record delivered, and the row stays open', async () => {
+    const refusal = 'Commit 0000000 does not resolve in this repository, so ticket #020 was not recorded as delivered. Nothing was written.';
+    const reviewed = renderTicket({ form: 'ticket', ticketId: '020' });
+    reviewed.answerWith({ verdict: 'refused', refusal });
+    await clicked(screen.getByRole('button', { name: 'Delivered by hand…' }));
+    act(() => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Commit' }), { target: { value: '0000000' } });
+    });
+    await clicked(screen.getByRole('button', { name: 'Record delivered' }));
+    expect(reviewed.sent.map((command) => (command.kind === 'ticket-deliver-by-hand' ? command.commit : null))).toEqual(['0000000']);
+    const group = within(screen.getByRole('group', { name: 'Delivered by hand' }));
+    expect(group.getByRole('status').textContent).toBe(refusal);
+  });
+});

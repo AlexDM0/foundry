@@ -22,13 +22,9 @@ export function markdownLeftAsWritten(markdown: string): string {
 
 /**
  * The keys only the page contract carries: a document's version, who refused, Gaia's own count of other forges following the machine's
- * program, and a ticket's commit, which forge no longer serves and the page reads as `null`.
+ * program.
  */
 const PAGE_ONLY_KEYS: ReadonlySet<string> = new Set(['boardVersion', 'ticketDocumentsVersion', 'refusedBy', 'otherForgesFollowingMachine']);
-
-/** A ticket's own `commit`; a commit named deeper in a ticket, as at Approve the code, is the model's. */
-const TICKET_PATH = /^page\.tickets\[\d+\]$/;
-const TICKET_COMMIT_KEY = 'commit';
 
 const EMPTY_LIST_LEAF = '[]';
 const EMPTY_RECORD_LEAF = '{}';
@@ -71,6 +67,6 @@ export function modelLeavesOf(model: unknown): ReadonlyMap<string, unknown> {
 /** Every leaf of a page document but those only the page contract carries. */
 export function pageLeavesOf(document: unknown): ReadonlyMap<string, unknown> {
   const leaves = new Map<string, unknown>();
-  collectLeaves(document, '', (key, parentPath) => PAGE_ONLY_KEYS.has(key) || (key === TICKET_COMMIT_KEY && TICKET_PATH.test(parentPath)) ? null : key, leaves);
+  collectLeaves(document, '', (key) => PAGE_ONLY_KEYS.has(key) ? null : key, leaves);
   return leaves;
 }

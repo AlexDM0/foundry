@@ -259,61 +259,58 @@ export interface BoardAnsweredQuestionDocument {
 }
 
 export interface BoardTicketDocument {
-  readonly id:                 string;
-  readonly title:              string;
-  readonly type:               BoardTicketType;
-  readonly status:             BoardTicketStatus;
+  readonly id:                string;
+  readonly title:             string;
+  readonly type:              BoardTicketType;
+  readonly status:            BoardTicketStatus;
   /** As filed; `resolvedPriority` in `facts` is the one it runs at. */
-  readonly priority:           BoardTicketPriority | null;
-  readonly size:               BoardTicketSize | null;
+  readonly priority:          BoardTicketPriority | null;
+  readonly size:              BoardTicketSize | null;
   /** The hold's reason, empty when none was given; `null` while no hold holds the ticket. */
-  readonly hold:               string | null;
-  readonly epics:              readonly string[];
+  readonly hold:              string | null;
+  readonly epics:             readonly string[];
   /** The key of the track epic the ticket lands on; `null` on the main line. */
-  readonly track:              string | null;
+  readonly track:             string | null;
   /** Present only on a ticket a track's Merge to main or Bring main in filed. */
-  readonly trackMerge:         BoardTrackMergeKind | null;
-  readonly trackProposal:      BoardTrackProposalDocument | null;
-  readonly dependsOn:          readonly string[];
-  readonly branch:             string | null;
-  /** Always `null`: forge serves no commit on a ticket, which its record keeps. */
-  readonly commit:             string | null;
-  readonly reason:             string | null;
-  readonly network:            readonly string[];
+  readonly trackMerge:        BoardTrackMergeKind | null;
+  readonly trackProposal:     BoardTrackProposalDocument | null;
+  readonly dependsOn:         readonly string[];
+  readonly branch:            string | null;
+  readonly reason:            string | null;
+  readonly network:           readonly string[];
   /** The delivered ticket whose change let this bug out, `null` when the bug names none. */
-  readonly introducedBy:       string | null;
+  readonly introducedBy:      string | null;
   /** The review whose finding filed this ticket, `null` when no review filed it. */
-  readonly foundInReview:      string | null;
-  readonly filedByJob:         string | null;
-  readonly task:               number | null;
-  readonly filed:              string;
-  readonly updated:            string;
-  readonly started:            string | null;
-  readonly finished:           string | null;
-  readonly delivered:          string | null;
-  readonly abandonedAt:        string | null;
+  readonly foundInReview:     string | null;
+  readonly filedByJob:        string | null;
+  readonly task:              number | null;
+  readonly filed:             string;
+  readonly updated:           string;
+  readonly started:           string | null;
+  readonly finished:          string | null;
+  readonly delivered:         string | null;
+  readonly abandonedAt:       string | null;
   /** Agent-written markup: shown only inside a sandboxed frame. */
-  readonly bodyHtml:           string;
-  readonly sections:           readonly BoardTicketSectionDocument[];
-  readonly acceptanceItems:    readonly BoardAcceptanceItemDocument[];
-  readonly facts:              BoardTicketFactsDocument;
-  readonly offers:             BoardTicketOffersDocument;
+  readonly bodyHtml:          string;
+  readonly sections:          readonly BoardTicketSectionDocument[];
+  readonly acceptanceItems:   readonly BoardAcceptanceItemDocument[];
+  readonly facts:             BoardTicketFactsDocument;
+  readonly offers:            BoardTicketOffersDocument;
   /** Present only on a ticket in the spec-then-plan route. */
-  readonly documents?:         BoardTicketDocumentsSummaryDocument;
+  readonly documents?:        BoardTicketDocumentsSummaryDocument;
   /** Present only on a draft of the spec-then-plan route and a ticket in `ready-for-review`. */
-  readonly draft?:             BoardTicketDraftDocument;
+  readonly draft?:            BoardTicketDraftDocument;
   /** Present only while the ticket waits at a hook point. */
-  readonly hookPoint?:         BoardTicketHookPointDocument;
+  readonly hookPoint?:        BoardTicketHookPointDocument;
   /** Present only while the ticket waits at an approval, or a hook done by the user, for the user's sign-off of its files. */
-  readonly approval?:          BoardTicketApprovalDocument;
-  /** The server always sends it; absent reads as none. */
-  readonly waivers?:           readonly BoardTicketWaiverDocument[];
-  /** Oldest answer first; the server always sends it, and absent reads as none. */
-  readonly answeredQuestions?: readonly BoardAnsweredQuestionDocument[];
+  readonly approval?:         BoardTicketApprovalDocument;
+  readonly waivers:           readonly BoardTicketWaiverDocument[];
+  /** Oldest answer first. */
+  readonly answeredQuestions: readonly BoardAnsweredQuestionDocument[];
   /** Present only while the ticket is at Approve the code. */
-  readonly codeApproval?:      BoardTicketCodeApprovalDocument;
+  readonly codeApproval?:     BoardTicketCodeApprovalDocument;
   /** Every move the user made by hand on the ticket, oldest first. */
-  readonly movesByHand?:       readonly BoardTicketMoveByHandDocument[];
+  readonly movesByHand?:      readonly BoardTicketMoveByHandDocument[];
 }
 
 export interface BoardTaskPhaseDocument {

@@ -295,3 +295,8 @@ b.board-detail-figure { font-weight: 500; color: var(--ink); }
 .board-detail-hook-runs { margin: 2px 0 0; padding-left: 16px; font-size: var(--fs-small); color: var(--ink-muted); }
 
 .board-detail-hook-findings { margin: 2px 0 0; padding-left: 16px; color: var(--ink); }
+
+/* What User said on the ticket: each answered question or waived item, its words over who asked and when. */
+.board-detail-answers { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+.board-detail-answer { display: flex; flex-direction: column; gap: 2px; }

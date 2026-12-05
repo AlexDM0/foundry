@@ -28,8 +28,9 @@ import {
   type DetailLinkModel,
   type StampModel
 } from './DetailFactsModel.ts';
-import { TicketHooksModel, type HookPointGroupModel }    from './TicketHooksModel.ts';
-import { WhereItLandsModelUtil, type WhereItLandsModel } from './WhereItLandsModel.ts';
+import { TicketAnswersModelUtil, type TicketAnswersModel } from './TicketAnswersModel.ts';
+import { TicketHooksModel, type HookPointGroupModel }      from './TicketHooksModel.ts';
+import { WhereItLandsModelUtil, type WhereItLandsModel }   from './WhereItLandsModel.ts';
 
 /** The jobs that work on a ticket; a session (assistant, product owner) may name a ticket and is never joined. */
 const TICKET_JOB_KINDS: readonly string[] = ['build', 'review', 'merge-agent'];
@@ -195,6 +196,9 @@ export interface TicketOverviewModel {
   /** Where the ticket lands, while User still chooses it; `null` once the forge no longer offers the choice. */
   readonly whereItLands:    WhereItLandsModel | null;
   readonly facts:           readonly DetailFactModel[];
+  readonly answers:         TicketAnswersModel;
+  /** The ticket waits for User's sign-off of its files, which its artifacts page asks for. */
+  readonly waitsForSignOff: boolean;
 }
 
 /** What the Overview reads of the ticket form's model: the ticket, its board facts and rows, and the controls the panel offers. */
@@ -704,6 +708,8 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
     documents:       documentsOf(ticket),
     whereItLands,
     facts:           factsOf(reading, liveJob),
+    answers:         TicketAnswersModelUtil.answersOf(ticket, reading.format),
+    waitsForSignOff: ticket.approval !== undefined && ticket.codeApproval === undefined,
   };
 }
 

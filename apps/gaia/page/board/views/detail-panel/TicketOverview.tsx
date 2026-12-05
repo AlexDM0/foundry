@@ -25,6 +25,7 @@ import { useBoardHrefOf }                    from '../../shared/routing/BoardRou
 import { StateToneUtil }                     from '../../utils/StateToneUtil.ts';
 import { DetailFacts, TextParts }            from './DetailParts.tsx';
 import { JobStopMenu }                       from './JobStopMenu.tsx';
+import { TicketAnswers }                     from './TicketAnswers.tsx';
 import { TicketHooks }                       from './TicketHooks.tsx';
 import { TicketMoves, MoveButton }           from './TicketMoves.tsx';
 import type {
@@ -148,10 +149,10 @@ function TicketDocumentRows({ documents }: { readonly documents: TicketDocuments
   );
 }
 
-/** The ticket's files, from its own document to what a hook after the merge delivers, on their own page. */
-function ArtifactsLink({ ticketId }: { readonly ticketId: string }) {
+/** The ticket's files, from its own document to what a hook after the merge delivers, on their own page, which asks for a sign-off that waits. */
+function ArtifactsLink({ ticketId, waitsForSignOff }: { readonly ticketId: string; readonly waitsForSignOff: boolean }) {
   const hrefOf = useBoardHrefOf();
-  return <a className="board-detail-document-link" href={hrefOf(BoardRouter.artifactsRouteOf(ticketId))}>Open the artifacts</a>;
+  return <a className="board-detail-document-link" href={hrefOf(BoardRouter.artifactsRouteOf(ticketId))}>{waitsForSignOff ? 'Sign off the files' : 'Open the artifacts'}</a>;
 }
 
 function NumberedSteps({ steps }: { readonly steps: readonly NextStepModel[] }) {
@@ -180,7 +181,8 @@ export function TicketOverview({ ticketId, model }: { readonly ticketId: string;
         </ul>
       )}
       {model.documents === null ? null : <TitledBlock title="Documents" rule="above"><TicketDocumentRows documents={model.documents} /></TitledBlock>}
-      <TitledBlock title="Artifacts" rule="above"><ArtifactsLink ticketId={ticketId} /></TitledBlock>
+      <TitledBlock title="Artifacts" rule="above"><ArtifactsLink ticketId={ticketId} waitsForSignOff={model.waitsForSignOff} /></TitledBlock>
+      <TicketAnswers answers={model.answers} />
       {model.whereItLands === null ? null : <WhereItLands key={ticketId} ticketId={ticketId} model={model.whereItLands} />}
       {model.nextSteps === null ? null : <TitledBlock title="Next" rule="above"><NumberedSteps steps={model.nextSteps} /></TitledBlock>}
       {model.hookPoints.length === 0 ? null : <TitledBlock title="Hooks" rule="above"><TicketHooks hookPoints={model.hookPoints} /></TitledBlock>}

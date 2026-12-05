@@ -197,7 +197,7 @@ function rowTicketOf(board: BoardDocument, ticket: BoardTicketDocument, format: 
         [CLOSING_EVENT_WORD.delivered, ticket.delivered],
         [CLOSING_EVENT_WORD.abandoned, ticket.abandonedAt],
       ], format),
-      ...DetailFactsModel.textFactsOf([['branch', ticket.branch], ['commit', ticket.commit], ['reason', ticket.reason]]),
+      ...DetailFactsModel.textFactsOf([['branch', ticket.branch], ['reason', ticket.reason]]),
       ...DetailFactsModel.taskFactsOf(ticket),
       ...DetailFactsModel.ticketLinksFactsOf('waits on', ticket.dependsOn, 'ticket-row'),
       ...DetailFactsModel.networkFactsOf(ticket),

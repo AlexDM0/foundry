@@ -426,7 +426,6 @@ function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): Boar
     },
     dependsOn:       ticket.dependsOn,
     branch:          ticket.branch,
-    commit:          null,
     reason:          ticket.reason,
     network:         ticket.network,
     introducedBy:    ticket.introducedBy,
