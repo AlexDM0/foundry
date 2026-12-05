@@ -8,6 +8,7 @@ import type {
   BoardArtifactVersionDocument,
   BoardHeldTicketRecordDocument,
   BoardTicketArtifactDocument,
+  BoardTicketPipelineDocument,
   GaiaArtifactStoragesDocument,
   GaiaTicketArtifactsDocument,
 } from '../../../page/@types/board/TicketArtifactsDocuments.ts';
@@ -19,8 +20,10 @@ import type {
   BoardHeldTicketRecord,
   BoardTicketArtifact,
   BoardTicketArtifacts,
+  BoardTicketPipeline,
 } from '../../shared/@types/board/TicketArtifacts.ts';
 import { PAGE_CONTRACT_VERSIONS }         from '../../shared/constants/PageContractVersions.ts';
+import { PipelineRecordDocumentMapUtil }  from './PipelineRecordDocumentMapUtil.ts';
 import { TicketDocumentsDocumentMapUtil } from './TicketDocumentsDocumentMapUtil.ts';
 
 function delivererOut(deliverer: BoardArtifactDeliverer): BoardArtifactDelivererDocument {
@@ -41,8 +44,24 @@ function delivererOut(deliverer: BoardArtifactDeliverer): BoardArtifactDeliverer
 }
 
 function versionOut(version: BoardArtifactVersion): BoardArtifactVersionDocument {
+  const { madeFrom } = version;
   return {
-    number: version.number, version: version.version, byteCount: version.byteCount, at: version.at, deliveredBy: delivererOut(version.deliveredBy)
+    number:      version.number,
+    version:     version.version,
+    byteCount:   version.byteCount,
+    at:          version.at,
+    deliveredBy: delivererOut(version.deliveredBy),
+    madeFrom:    madeFrom === null ? null : { files: madeFrom.files.map((file) => ({ fileName: file.fileName, version: file.version })), mainCommit: madeFrom.mainCommit },
+  };
+}
+
+function ticketPipelineOut(pipeline: BoardTicketPipeline): BoardTicketPipelineDocument {
+  return {
+    filedUnderVersion: pipeline.filedUnderVersion,
+    ...PipelineRecordDocumentMapUtil.phasesOut(pipeline),
+    hookPoints:        pipeline.hookPoints.map((list) => ({
+      hookPoint: list.hookPoint, standing: list.standing, pipelineVersion: list.pipelineVersion, hooks: list.hooks.map(PipelineRecordDocumentMapUtil.hookOut),
+    })),
   };
 }
 
@@ -71,10 +90,11 @@ function sessionOut(session: BoardArtifactSession): BoardArtifactSessionDocument
 function artifactOut(artifact: BoardTicketArtifact): BoardTicketArtifactDocument {
   const { deliversEntry } = artifact;
   return {
-    fileName:        artifact.fileName,
-    group:           artifact.group,
-    deliveringRowId: artifact.deliveringRowId,
-    deliversEntry:   deliversEntry === null ? null : {
+    fileName:         artifact.fileName,
+    group:            artifact.group,
+    deliveringRowId:  artifact.deliveringRowId,
+    deliveringHookId: artifact.deliveringHookId,
+    deliversEntry:    deliversEntry === null ? null : {
       fileName: deliversEntry.fileName,
       expects:  deliversEntry.expects.kind === 'exactly-one'
         ? { kind: 'exactly-one' }
@@ -110,6 +130,8 @@ function ticketArtifactsDocumentOf(ticketArtifacts: BoardTicketArtifacts): GaiaT
     ticketId:               ticketArtifacts.ticketId,
     storageAdapterId:       ticketArtifacts.storageAdapterId,
     folder:                 ticketArtifacts.folder,
+    currentStep:            ticketArtifacts.currentStep,
+    pipeline:               ticketPipelineOut(ticketArtifacts.pipeline),
     listing:                listing.verdict === 'listed'
       ? { verdict: 'listed', artifacts: listing.artifacts.map(artifactOut) }
       : { verdict: 'held', record: heldRecordOut(listing.record) },

@@ -101,6 +101,8 @@ export interface HephaestusRoutes {
   ticketArtifacts:    (ticketId: string) => Promise<RouteAnswer>;
   /** `GET /api/tickets/<id>/artifacts/<name>?version=<v>`: the file's bytes, at the current version without one, or 404. */
   ticketArtifactFile: (ticketId: string, fileName: string, version: string | null) => Promise<TicketArtifactFileAnswer>;
+  /** `GET /api/tickets/<id>/code-change`: 200 and the ticket's `ForgeTicketCodeChangeDocument`, or 404 worded for a reference that names no ticket. */
+  ticketCodeChange:   (ticketId: string) => Promise<RouteAnswer>;
   /** `GET /api/artifact-storages`: 200 and the `ForgeArtifactStoragesDocument`. */
   artifactStorages:   () => Promise<RouteAnswer>;
   /** A verb's body-less `POST /api/nudge` after its write: it only schedules a pass, so it needs no token. */
@@ -181,6 +183,7 @@ const PIPELINE_VERSIONS_PATH = '/api/pipeline/versions';
 const TICKET_ARTIFACTS_PATH = /^\/api\/tickets\/([\w.-]+)\/artifacts$/;
 const TICKET_ARTIFACT_FILE_PATH = /^\/api\/tickets\/([\w.-]+)\/artifacts\/([\w.-]+)$/;
 const ARTIFACT_STORAGES_PATH = '/api/artifact-storages';
+const TICKET_CODE_CHANGE_PATH = /^\/api\/tickets\/([\w.-]+)\/code-change$/;
 const ARTIFACT_VERSION_PARAMETER = 'version';
 const PIPELINE_DRAFT_PATH = '/api/pipeline/draft';
 const BOARD_DOCUMENTS_PATH = '/api/pipeline/board-documents';
@@ -509,6 +512,8 @@ function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: E
     return () => ticketArtifactFileResponse(routes, fileTicketId, artifactFileName, searchParams.get(ARTIFACT_VERSION_PARAMETER));
   }
   if (pathname === ARTIFACT_STORAGES_PATH) return async () => jsonResponse(await routes.artifactStorages());
+  const codeChangeTicketId = TICKET_CODE_CHANGE_PATH.exec(pathname)?.[1];
+  if (codeChangeTicketId !== undefined) return async () => jsonResponse(await routes.ticketCodeChange(codeChangeTicketId));
   return null;
 }
 

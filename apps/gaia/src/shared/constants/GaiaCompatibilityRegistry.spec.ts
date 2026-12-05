@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.18 relays a forge\'s board documents and their versions, only adding routes and page documents; the minimum supported is 4.0', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 18 }, minimumSupported: { major: 4, minor: 0 } });
+  test('Gaia 4.19 relays a ticket\'s code change, only adding a route and page documents; the minimum supported is 4.0', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 19 }, minimumSupported: { major: 4, minor: 0 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {

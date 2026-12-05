@@ -20,6 +20,7 @@ import {
   artifactsTicket,
   exampleArtifactVersion
 } from './TicketArtifactsFixture.ts';
+import { exampleTicketPipeline } from './TicketPipelineFixture.ts';
 
 export type CodeApprovalFixtureName = 'behind' | 'bringing-up' | 'notes-written' | 'asked-again' | 'stalled' | 'abandoned' | 'to-confirm';
 
@@ -98,6 +99,7 @@ function codeApprovalOf(changes: Partial<BoardTicketCodeApprovalDocument>): Boar
     review:           1,
     bringUpJobId:     null,
     stall:            null,
+    bringUpGates:     null,
     reviewStart:      null,
     askedAgain:       null,
     abandonedBringUp: null,
@@ -217,17 +219,18 @@ const NOTES_ONE = exampleArtifactVersion('8c3d', '2026-11-12T08:50:00+00:00', 'a
 function delivered(fileName: string, version: typeof SPEC, deliveringRowId: BoardTicketArtifactDocument['deliveringRowId'], keptByForge: boolean): BoardTicketArtifactDocument {
   return {
     fileName,
-    group:           'ticket',
+    group:            'ticket',
     deliveringRowId,
-    deliversEntry:   keptByForge ? null : { fileName, expects: { kind: 'exactly-one' } },
-    standing:        'delivered',
-    currentVersion:  version,
-    earlierVersions: [],
-    signOffs:        [],
-    stepStanding:    'past-its-step',
+    deliveringHookId: null,
+    deliversEntry:    keptByForge ? null : { fileName, expects: { kind: 'exactly-one' } },
+    standing:         'delivered',
+    currentVersion:   version,
+    earlierVersions:  [],
+    signOffs:         [],
+    stepStanding:     'past-its-step',
     keptByForge,
-    lastWrittenAt:   null,
-    session:         null,
+    lastWrittenAt:    null,
+    session:          null,
   };
 }
 
@@ -238,6 +241,8 @@ export function codeApprovalArtifactsOf(name: CodeApprovalFixtureName): GaiaTick
     ticketId:               ARTIFACTS_TICKET_ID,
     storageAdapterId:       'files',
     folder:                 ARTIFACTS_TICKET_FOLDER,
+    currentStep:            'approve-the-code',
+    pipeline:               exampleTicketPipeline(),
     listing:                { verdict: 'listed', artifacts: [delivered('spec.md', SPEC, 'spec', false), ...notes] },
   };
 }

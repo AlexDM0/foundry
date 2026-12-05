@@ -384,6 +384,9 @@ export type BoardCodeReviewStart = 'up-to-date' | 'as-it-is' | 'brought-up-to-da
 
 export type BoardBringUpAbandonCause = 'red-past-its-count' | 'cannot-resolve' | 'review-as-it-was-before' | 'stopped-by-user';
 
+/** Where one gate of a bring-up's run stands; a gate after a red one never runs and stays `waiting`. */
+export type BoardBringUpGateStanding = 'waiting' | 'running' | 'passed' | 'failed' | 'cannot-run';
+
 /** Why the code is put before the user again: an agent's change at the merge, or a commit after the sign-off. */
 export type BoardCodeAskedAgainCause = 'agent-change-at-the-merge' | 'changed-after-the-sign-off';
 

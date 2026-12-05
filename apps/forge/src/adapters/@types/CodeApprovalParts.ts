@@ -58,6 +58,19 @@ export interface CodeApprovalGitReads {
   resolutionOf:    (signedCommit: string, mergeCommit: string, putBeforeUser: string) => CodeChange | null;
 }
 
+/** A ticket's change since its branch left its target, with git's diff of it; no branch, or `unreadable` where git cannot tell. */
+export type CodeChangeWithDiffReading =
+  | { verdict: 'read'; change: CodeChange; diffText: string }
+  | { verdict: 'no-branch' }
+  | { verdict: 'unreadable' };
+
+/** The git a ticket's code change asks when it is read: its branch's and its target's names, and the change with its diff. */
+export interface TicketCodeChangeGitReads {
+  branchOf:         (ticketId: string) => string;
+  targetOf:         (ticketId: string) => string;
+  changeWithDiffOf: (ticketId: string) => CodeChangeWithDiffReading;
+}
+
 /** The review under way, as its `code-review-started` record names it. */
 export interface CodeReviewStartFacts {
   how:       CodeReviewStart;
@@ -93,6 +106,18 @@ export interface CodeReviewNotesFacts {
   signedAt:     string;
 }
 
+/** Where one gate of a bring-up's run stands; a gate after a red one never runs and stays `waiting`. */
+export type BringUpGateStanding = 'waiting' | 'running' | 'passed' | 'failed' | 'cannot-run';
+
+/** The gates a bring-up runs again, in run order, and the phase they are of. */
+export interface BringUpGateFacts {
+  phase: GatePhase;
+  gates: readonly { name: string; standing: BringUpGateStanding }[];
+}
+
+/** The gates of the bring-up job that id names, read from its folder; `null` where they cannot be read. */
+export type BringUpGatesOf = (jobId: string) => BringUpGateFacts | null;
+
 /** The moves User may make at Approve the code now: the approval's own, and the move by hand past it. */
 export type CodeApprovalOffer = CodeApprovalOfferKind | 'ticket-approval-move-past';
 
@@ -102,6 +127,8 @@ export interface CodeApprovalFacts {
   reviewStart:      CodeReviewStartFacts | null;
   askedAgain:       CodeAskedAgainFacts | null;
   abandonedBringUp: AbandonedBringUpFacts | null;
+  /** While a bring-up runs or stalled; `null` in every other stage and where its gates cannot be read. */
+  bringUpGates:     BringUpGateFacts | null;
   /** The phase and tree of the ticket's newest green run; both `null` before one passed. */
   greenPhase:       GatePhase | null;
   greenTree:        string | null;

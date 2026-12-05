@@ -110,6 +110,7 @@ function streamRoutesOf(broker: EventBroker, profileOutputOf: HephaestusRoutes['
     ticketArtifacts:    neverCalled,
     ticketArtifactFile: neverCalled,
     artifactStorages:   neverCalled,
+    ticketCodeChange:   neverCalled,
     onNudge:            neverCalled,
     state:              neverCalled,
     board:              neverCalled,
@@ -240,6 +241,7 @@ const VERSIONED_ENDPOINTS = [
   'pipeline/board-documents',
   'pipeline/board-documents/{boardDocument}/versions',
   'pipeline/board-documents/{boardDocument}/versions/{commit}',
+  'tickets/{ticketId}/code-change',
 ];
 const EXAMPLE_ARTIFACT_BYTES = Uint8Array.from([0x23, 0x20, 0x00, 0xff, 0x0a]);
 const EXAMPLE_ARTIFACT_VERSION = 'b'.repeat(64);
@@ -294,6 +296,7 @@ function versionedRoutesOf(started: () => boolean): HephaestusRoutes {
       ? { verdict: 'read', content: EXAMPLE_ARTIFACT_BYTES }
       : { verdict: 'refused', answer: { status: 404, body: { refusal: 'artifact-not-served', verdict: 'not-delivered' } } }),
     artifactStorages: () => Promise.resolve({ status: 200, body: { storages: [], boardChoice: null } }),
+    ticketCodeChange: (ticketId) => Promise.resolve({ status: 200, body: { ticketId } }),
   } as Partial<HephaestusRoutes> as HephaestusRoutes;
 }
 
@@ -389,6 +392,7 @@ describe('the versioned paths', () => {
       { endpoint: 'pipeline/board-documents' },
       { endpoint: 'pipeline/board-documents/{boardDocument}/versions', values: { boardDocument: 'builder' } },
       { endpoint: 'pipeline/board-documents/{boardDocument}/versions/{commit}', values: { boardDocument: 'hook-3', commit: 'a71f'.repeat(10) } },
+      { endpoint: 'tickets/{ticketId}/code-change', values: { ticketId: '004' } },
     ];
     for (const {
       endpoint, values = {}, method, body
@@ -590,6 +594,7 @@ const DATA_ROUTE_PATHS = [
   '/api/tickets/004/artifacts',
   '/api/tickets/004/artifacts/summary.md',
   '/api/artifact-storages',
+  '/api/tickets/004/code-change',
 ];
 /** A cookie named as a browser session of this server once was. */
 const COOKIE_HEADERS = { ...HOST_HEADERS, cookie: `forge-session-${PORT}=example-secret` };

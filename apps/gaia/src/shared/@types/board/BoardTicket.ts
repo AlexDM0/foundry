@@ -6,6 +6,7 @@
 import type { BoardTicketHookPoint } from './BoardJob.ts';
 import type {
   BoardBringUpAbandonCause,
+  BoardBringUpGateStanding,
   BoardCodeApprovalOffer,
   BoardCodeApprovalStage,
   BoardCodeAskedAgainCause,
@@ -202,6 +203,12 @@ export interface BoardBringUpStall {
   readonly cause:   string | null;
 }
 
+/** The gates a bring-up runs again, in run order, with the phase they are of. */
+export interface BoardBringUpGates {
+  readonly phase: BoardGatePhase;
+  readonly gates: readonly { readonly name: string; readonly standing: BoardBringUpGateStanding }[];
+}
+
 /** The notes of an earlier review of the code and the sign-off that wrote them. */
 export interface BoardCodeReviewNotes {
   readonly review:       number;
@@ -217,6 +224,8 @@ export interface BoardTicketCodeApproval {
   readonly review:           number;
   readonly bringUpJobId:     string | null;
   readonly stall:            BoardBringUpStall | null;
+  /** While a bring-up runs or stalled; `null` in every other stage. */
+  readonly bringUpGates:     BoardBringUpGates | null;
   readonly reviewStart:      BoardCodeReviewUnderWay | null;
   readonly askedAgain:       BoardCodeAskedAgain | null;
   readonly abandonedBringUp: BoardAbandonedBringUp | null;

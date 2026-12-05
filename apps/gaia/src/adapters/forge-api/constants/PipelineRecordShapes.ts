@@ -248,7 +248,8 @@ export const HOOK_POINT_NAME_RULE: FieldRule = { oneOf: Object.keys(HOOK_POINTS_
 
 type BuildPhaseDocument = PipelineRecordDefinitionDocument['buildPhase'];
 
-const DEFINITION_SHAPE = {
+/** The four phases of a definition, and of the pipeline one ticket runs on. */
+export const PHASES_SHAPE = {
   ticketPhase: {
     object: {
       route:          vocabularyRule('ticketRoute'),
@@ -276,6 +277,10 @@ const DEFINITION_SHAPE = {
       airlockMerge: { object: AIRLOCK_MERGE_STEP_SHAPE },
     } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['mergePhase']>,
   },
+} as const satisfies ShapeOf<Pick<PipelineRecordDefinitionDocument, 'ticketPhase' | 'buildPhase' | 'reviewPhase' | 'mergePhase'>>;
+
+const DEFINITION_SHAPE = {
+  ...PHASES_SHAPE,
   hookPoints:            { object: HOOK_POINTS_SHAPE },
   gates:                 { listOf: GATE_DEFINITION_SHAPE },
   prepareSteps:          { listOf: PREPARE_STEP_DEFINITION_SHAPE },

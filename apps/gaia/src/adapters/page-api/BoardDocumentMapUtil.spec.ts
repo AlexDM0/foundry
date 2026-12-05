@@ -511,6 +511,7 @@ describe('boardDocumentOf, on a ticket at Approve the code', () => {
         review:           1,
         bringUpJobId:     null,
         stall:            null,
+        bringUpGates:     null,
         reviewStart:      { how: 'bring-up-abandoned', commit: branchCommit, startedAt: '2026-12-04T10:00:00+01:00' },
         askedAgain:       null,
         abandonedBringUp: {

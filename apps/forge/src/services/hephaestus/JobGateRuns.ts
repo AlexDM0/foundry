@@ -108,6 +108,11 @@ function gateRunStampOnlyOf(stamp: Readonly<GateRunStamp>): GateRunStamp {
   return { phase: stamp.phase, phaseHash: stamp.phaseHash };
 }
 
+/** Where a step's verdict is kept in the job folder, beside the step's child folder. */
+function stepVerdictFileOf(step: Pick<GateStep, 'folder'>): string {
+  return `${step.folder}${STEP_VERDICT_SUFFIX}`;
+}
+
 /** A gate step's report path; a prepare step is no gate run and is handed none. */
 function stepReportFileOf(jobFolder: string, step: Pick<GateStep, 'kind' | 'folder'>): string | null {
   return step.kind === 'gate' ? GateRun.gateReportFileFor(join(jobFolder, step.folder)) : null;
@@ -122,7 +127,7 @@ function stepVerdictOf(
   context: JobLaunchContext, job: Readonly<Job>, treeId: string, step: GateStep, stamp: GateRunStamp
 ): StepVerdict | null | StoredFileUnreadable {
   const jobFolder   = WorktreeJobs.jobFolderOf(context.workspace, job);
-  const verdictPath = join(jobFolder, `${step.folder}${STEP_VERDICT_SUFFIX}`);
+  const verdictPath = join(jobFolder, stepVerdictFileOf(step));
   const kept        = new StepVerdictIngestion(verdictPath).read();
   if (kept.verdict === 'unreadable') return StoredFileUnreadable.unreadableFileOf(context.workspace.trackerDirectory, verdictPath, kept.problem);
   if (kept.verdict === 'readable') {
@@ -292,6 +297,8 @@ async function spawnGateStep(context: JobLaunchContext, job: Readonly<Job>, pipe
 
 export const JobGateRuns = Object.freeze({
   ownGateRunOf,
+  gateRunManifestFileOf,
+  stepVerdictFileOf,
   instanceSuffixOf,
   manifestOf,
   gateStepsOf,

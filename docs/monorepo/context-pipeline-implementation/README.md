@@ -689,7 +689,16 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   removal's recorded staging. The stage's end to end, `HephaestusDrivePass.instructionsAndGates.spec.ts` with its twin;
   the git recording retaken. Readings in [`run-readings.md`](run-readings.md), "6.C"; lines in
   [`lines/6-C-unowned.md`](lines/6-C-unowned.md).
-- 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
+- 6.N Contract and Gaia's server, a ticket's artifacts by its own version: built on `claude/forge-context-pipeline-eb2941-6-N`, cut
+  after 6.G and 6.K. Forge 7.6 serves on a ticket's artifacts its `currentStep` and the `pipeline` it runs on (the phases its runs read,
+  the version it was filed under, each hook point of its route passed, waited at or ahead with its version's hooks), a hook as a file's
+  deliverer with its undelivered files listed, and each version's `madeFrom`; Approve the code's `bringUpGates`, read from the
+  bring-up's job folder; and `GET /api/v1/tickets/{ticketId}/code-change` (each commit with who in the ticket's runs made it, the files
+  and the diff), one registry entry. The monitor's `callBudget` reads the recorded bound; each document agent stands on its own step.
+  Gaia 4.19 relays them (`forgeTicketCodeChange`, `gaiaTicketCodeChange`, the page's `deliveringHookId`); contracts 7.6.0; Gaia's forge
+  recordings retaken at 7.6. Readings in [`run-readings.md`](run-readings.md), "6.N"; lines in `lines/6-N-to-6-O.md`,
+  `6-N-to-6-C.md` and `6-N-unowned.md`. Open: the diff's git call shape in the git recording, and a Board method naming a ticket's
+  place (6.C); the page's use of it all (6.O).
 - 6.J Gaia, board documents, the editors and the Board artifacts panel: open; depends on 6.F, 6.I and 6.K.
 - 6.O Gaia, a ticket's artifacts by its own version: open; depends on 6.J and 6.N.
 

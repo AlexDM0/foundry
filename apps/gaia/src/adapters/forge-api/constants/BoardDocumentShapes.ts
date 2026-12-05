@@ -56,6 +56,8 @@ import type {
   BoardAcceptanceItemDocument,
   BoardAnsweredQuestionDocument,
   BoardApprovalFileDocument,
+  BoardBringUpGateDocument,
+  BoardBringUpGatesDocument,
   BoardBringUpStallDocument,
   BoardCodeAskedAgainDocument,
   BoardCodeChangeDocument,
@@ -430,7 +432,11 @@ const TICKET_APPROVAL_SHAPE = {
 
 const CODE_COMMIT_SHAPE = { commit: 'text', subject: 'text', authorName: 'text' } as const satisfies ShapeOf<BoardCodeCommitDocument>;
 
-const CODE_FILE_CHANGE_SHAPE = { path: 'text', linesAdded: WHOLE_NUMBER_OR_NULL, linesRemoved: WHOLE_NUMBER_OR_NULL } as const satisfies ShapeOf<BoardCodeFileChangeDocument>;
+export const CODE_FILE_CHANGE_SHAPE = {
+  path:         'text',
+  linesAdded:   WHOLE_NUMBER_OR_NULL,
+  linesRemoved: WHOLE_NUMBER_OR_NULL,
+} as const satisfies ShapeOf<BoardCodeFileChangeDocument>;
 
 const CODE_CHANGE_SHAPE = {
   fromCommit: 'text',
@@ -473,6 +479,11 @@ const ABANDONED_BRING_UP_SHAPE = {
 
 const BRING_UP_STALL_SHAPE = { jobId: 'text', outcome: 'text', cause: TEXT_OR_NULL } as const satisfies ShapeOf<BoardBringUpStallDocument>;
 
+const BRING_UP_GATES_SHAPE = {
+  phase: vocabularyRule('gatePhase'),
+  gates: { listOf: { name: 'text', standing: vocabularyRule('bringUpGateStanding') } as const satisfies ShapeOf<BoardBringUpGateDocument> },
+} as const satisfies ShapeOf<BoardBringUpGatesDocument>;
+
 const CODE_REVIEW_NOTES_SHAPE = {
   review: 'whole-number', fileName: 'text', signedCommit: 'text', signedAt: 'text'
 } as const satisfies ShapeOf<BoardCodeReviewNotesDocument>;
@@ -482,6 +493,7 @@ const TICKET_CODE_APPROVAL_SHAPE = {
   review:           'whole-number',
   bringUpJobId:     TEXT_OR_NULL,
   stall:            { nullable: { object: BRING_UP_STALL_SHAPE } },
+  bringUpGates:     { nullable: { object: BRING_UP_GATES_SHAPE } },
   reviewStart:      { nullable: { object: CODE_REVIEW_START_SHAPE } },
   askedAgain:       { nullable: { object: CODE_ASKED_AGAIN_SHAPE } },
   abandonedBringUp: { nullable: { object: ABANDONED_BRING_UP_SHAPE } },

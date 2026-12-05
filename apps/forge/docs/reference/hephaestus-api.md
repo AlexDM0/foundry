@@ -57,6 +57,7 @@ sentence the command line prints, which may name a command. A bare verb such as 
 | `GET /api/pipeline/versions/<n>` | bearer token | `PipelineVersionReadingDocument`: `readable` with version `<n>` and its definition, or `older` or `malformed` for versions forge cannot read, as the two sibling routes answer them, from forge 6.0 | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `unknown-pipeline-version` for a number no readable list holds; 404 `not-found` for `<n>` that is no whole number from 1 | a monitor |
 | `GET /api/tickets/<ticket>/artifacts` | bearer token | `ForgeTicketArtifactsDocument` of the ticket, read fresh for this request through the storage port, from forge 6.1, see [A ticket's artifacts](#a-tickets-artifacts) | 401 `unauthorized`; 404 `{refusal, fields, text}`, the refusal document of `no-readable-ticket` for a reference that names no ticket; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/tickets/<ticket>/artifacts/<name>?version=<v>` | bearer token; `<name>` a file name of letters, digits, `.`, `-` and `_` | The file's bytes at `<v>`, at its current version without one, as `application/octet-stream` with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store`, from forge 6.1 | 401 `unauthorized`; 404 `{refusal: 'artifact-not-served', verdict}` for a file not delivered, withdrawn (without a version), damaged, unreachable or of a record that cannot be used; 404 the refusal document of `no-readable-ticket`; 404 `not-found` for a version that is no SHA-256 | a monitor |
+| `GET /api/tickets/<ticket>/code-change` | bearer token | `ForgeTicketCodeChangeDocument`: the ticket's branch, the line it lands on, and the change since the branch left it, each commit with who in the ticket's runs made it, the files and git's diff, or `no-branch` or `unreadable`, read from git at the repository root for this request, from forge 7.6, see [A ticket's artifacts](#a-tickets-artifacts) | 401 `unauthorized`; 404 the refusal document of `no-readable-ticket`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/artifact-storages` | bearer token | `ForgeArtifactStoragesDocument`: each storage installed on the machine with its reachability, and the applied version's choice, `null` while none is applied, from forge 6.1 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/draft` | bearer token | `PipelineDraftReadingDocument`, the one draft with its changes, their count and whether it differs from its base, from forge 6.0 | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
 | `GET /api/pipeline/board-documents` | bearer token | `BoardDocumentsReadingDocument`: the board's documents on the main line and in the draft, each step's instructions with forge's default and the copy's origin, and the Board artifacts of the applied version and of the draft, or `main-line-unreadable` with the path git could not answer for, from forge 7.5, see [The board's documents](#the-boards-documents) | 401 `unauthorized`; 500 `read-failed` when the read throws | a monitor |
@@ -557,7 +558,7 @@ adapter's `sessionSubagentsOf`. A malformed log adds nothing and does not fail t
 | --- | --- | --- |
 | `jobId` | The job | The job |
 | `calls` | Distinct `messageId`s of the job's own assistant turns, across every [child instance](../glossary.md#child-instance). Cumulative, and shown only. | Event logs |
-| `callBudget` | The [role](../glossary.md#role)'s [call budget](../glossary.md#call-budget) from `BuildJobSessions.callBudgetOf`; `null` unless the job kind is `build` or `review` | The job |
+| `callBudget` | The job's bound in turns, recorded at its first launch, or its step's default where none is recorded, under the name it had as a budget of calls; `null` unless the job kind is `build` or `review` | The job |
 | `tokens` | Input, output and both cache figures, counted once per `messageId`, the job's own and its subagents' | Event logs, transcripts |
 | `toolCalls` | The job's own `tool-call` events | Event logs |
 | `lastToolCall` | `{toolName, startedAt, running}` of the job's newest call; `running` holds until a result names its id | Event logs |
@@ -663,7 +664,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `7.5` and `7.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `7.6` and `7.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -856,6 +857,12 @@ new endpoints with an entry each; the draft's `boardDocumentChanges`, `leftDialo
 `reservedHookId`, and the commands `pipeline-dialog-leave` and `pipeline-dialog-drop`. A `pipeline-update` whose board documents wait for
 their commit answers the draft in place of a version. Every change adds, so the minor rises.
 
+Forge 7.6 serves a ticket's artifacts by its own version and its code change: the artifacts' `currentStep`, `pipeline` (the phases the
+ticket's runs read, `filedUnderVersion` and each hook point of its route with its standing, its version and its hooks), a hook's id as a
+file's `deliveringRowId` with its files not delivered yet listed, and each version's `madeFrom`; the board's Approve the code
+`bringUpGates`; and `GET /api/v1/tickets/{ticketId}/code-change`, a new endpoint with its entry. The monitor's `callBudget` reads the
+job's bound in turns recorded at its first launch. Every change adds, so the minor rises.
+
 The system version is set by interoperability, never by a package's version:
 
 - A change that only adds, such as a key, a route, a command kind, a message kind or an event, raises the minor. Every
@@ -901,6 +908,7 @@ id check are the same. An answer carries no endpoint version. A version or an en
 | pipeline/draft | `GET /api/v1/pipeline/draft`, from 6.0 |
 | tickets/{ticketId}/artifacts | `GET /api/v1/tickets/<ticket>/artifacts`, from 6.1 |
 | tickets/{ticketId}/artifacts/{fileName} | `GET /api/v1/tickets/<ticket>/artifacts/<name>?version=<v>`, from 6.1 |
+| tickets/{ticketId}/code-change | `GET /api/v1/tickets/<ticket>/code-change`, from 7.6 |
 | artifact-storages | `GET /api/v1/artifact-storages`, from 6.1 |
 | pipeline/board-documents | `GET /api/v1/pipeline/board-documents`, from 7.5 |
 | pipeline/board-documents/{boardDocument}/versions | `GET /api/v1/pipeline/board-documents/<document>/versions`, from 7.5 |
@@ -1063,7 +1071,7 @@ The document serves as finished facts what a view would otherwise recompute with
 | From forge 7.1, on a ticket at an approval or a hook done by User only: the approval's step key or the hook's id, since when it waits (a hook's since its hook point was entered, any other since the ticket's last change), and each file of "You must sign off" its record holds, or the code, with its current version, the version signed off at this approval in this pass and its standing, `to-sign-off`, `signed-off` or `asked-again`; what changed since is the difference of the two versions' bytes, which a ticket's artifacts serve | `page.tickets[].approval` | a reader |
 | From forge 7.1: the waivers of Acceptance items the ticket's `meta.json` keeps, each `{acceptanceItem, reason}` | `page.tickets[].waivers` | a reader |
 | From forge 7.1: each question answered on the ticket, `{askedIn, question, answer, askedByJobKind, answeredAt}`, from the log's `decision-answered` and `incident-answered` of an `agent-question` decision or a `system-question` or `malformed-ticket` incident whose opening named the ticket, forge's own decisions left out; the job kind only while the asking job is on the board | `page.tickets[].answeredQuestions` | a reader |
-| From forge 7.2, on a ticket at Approve the code only: its `stage` (`choosing`, `bringing-up`, `bring-up-stalled`, `in-review`, `signed-off` or `moved-by-hand`), the review's number `review`, `bringUpJobId` and `stall` while a bring-up runs or stalled, `reviewStart` (`how`, `commit`, `startedAt`) while a review is under way, `askedAgain` (why, the commit signed off, the one put before User, the merge commit, the lines changed against the threshold, and `resolution`, the agent's change: the merge's resolution against git's automatic merge and every commit after it), `abandonedBringUp` (why, `resetTo`, `leftAt`, `commitsTakenOff`, `droppedPaths`), `signedCommit`, `movedByHandAt`, `gates` (the phase of the newest green run and whether it judged the branch's tree as it is), `summary` (the branch, its target, its commit, how far behind, the change since it left the target with its commits and each file's lines, the worktree's uncommitted paths, and whether the commit descends from the review's start), read from git only by `GET /api/v6/board` and `null` where it reads none, `earlierNotes` (each `code-approval-notes-<n>.md` with the sign-off that wrote it) and `offers` | `page.tickets[].codeApproval` | a reader |
+| From forge 7.2, on a ticket at Approve the code only: its `stage` (`choosing`, `bringing-up`, `bring-up-stalled`, `in-review`, `signed-off` or `moved-by-hand`), the review's number `review`, `bringUpJobId` and `stall` while a bring-up runs or stalled, from forge 7.6 `bringUpGates` then (its phase and each gate in run order, `waiting`, `running`, `passed`, `failed` or `cannot-run`, read from the bring-up's job folder), `reviewStart` (`how`, `commit`, `startedAt`) while a review is under way, `askedAgain` (why, the commit signed off, the one put before User, the merge commit, the lines changed against the threshold, and `resolution`, the agent's change: the merge's resolution against git's automatic merge and every commit after it), `abandonedBringUp` (why, `resetTo`, `leftAt`, `commitsTakenOff`, `droppedPaths`), `signedCommit`, `movedByHandAt`, `gates` (the phase of the newest green run and whether it judged the branch's tree as it is), `summary` (the branch, its target, its commit, how far behind, the change since it left the target with its commits and each file's lines, the worktree's uncommitted paths, and whether the commit descends from the review's start), read from git only by `GET /api/v6/board` and `null` where it reads none, `earlierNotes` (each `code-approval-notes-<n>.md` with the sign-off that wrote it) and `offers` | `page.tickets[].codeApproval` | a reader |
 | From forge 7.2: every move User made by hand on the ticket, oldest first: `move-past-hook` with its hook, `accept-red` with its hook and the run whose no was accepted, `move-past-approval` with its approval and the branch's commit at Approve the code; each with `by`, `reason` and `at` | `page.tickets[].movesByHand` | a reader |
 | From forge 4.4, on a spec or plan agent's question only: the document, the anchor as asked and its lines on the head now | `decisions[].document`, `decisions[].anchor`, `decisions[].placement` | a reader |
 | The hold each stop mode leaves, and the stop modes, fresh agent and message each job takes | `jobs[].stopHolds`, `jobs[].offers` | forge (the holds); a reader (the offers) |
@@ -1208,6 +1216,18 @@ folder a person opens. `TicketArtifactsAssembly` in `src/services/hephaestus/Tic
 - `GET /api/tickets/<ticket>/artifacts/<name>` serves a file's bytes as they were stored, checked against the version the record names;
   `?version=<v>` serves an earlier version, a withdrawn file's among them. From forge 7.1 `meta.json` is served as stored, at no version,
   as a run that names it is handed it; asked at a version it is `not-delivered`.
+- From forge 7.6 the document also names the ticket's `currentStep`, the row it stands at or the hook point it waits at, and the
+  `pipeline` it runs on: the phases its runs read (the Ticket phase from the version it was filed under, `filedUnderVersion`) and each
+  hook point of its route in run order, `passed`, `waiting-here` or `ahead`, with the version its list is read from and that version's
+  hooks; a hook point passed without waiting lists none. A file a hook delivers names the hook's id as its `deliveringRowId`, under its
+  hook point's phase, and a hook's Delivers entries no file matched yet are listed too. Each version a run made carries `madeFrom`, the
+  files with their versions the run read and the main line's commit it started from, as its hand-over logged them; `null` for a
+  person's and forge's.
+- `GET /api/tickets/<ticket>/code-change` (from forge 7.6, `TicketCodeChangeDocuments`, `TicketCodeChangeAssembly`) serves the change of
+  the ticket's branch since it left the line it lands on: its commits oldest first, each with `madeBy`, the run of the ticket's record
+  whose start and end hold it (a step's, a hook's, a bring-up's or the Airlock's job, or the person at a review of the code), `null` for
+  a commit no run made; the files with their counts; and git's `diffText`. A branch git does not hold reads `no-branch`, one git cannot
+  read `unreadable`.
 - `GET /api/artifact-storages` serves what "Stored in" offers: each installed storage with its name, description and reachability, and
   `boardChoice`, the applied version's storage.
 

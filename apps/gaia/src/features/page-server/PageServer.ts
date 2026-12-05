@@ -236,6 +236,10 @@ function boardRelayRoutesOf(context: RouteContext): readonly PageServerRoute[] {
       return ticketArtifacts.fileAnswerFor(values.trackerId, values.itemId, values.fileName, version);
     }),
     relayRoute('GET', 'forgeArtifactStorages', (_request, endpoint) => ticketArtifacts.storagesAnswerFor(relayValuesOf('forgeArtifactStorages', endpoint).trackerId)),
+    relayRoute('GET', 'forgeTicketCodeChange', (_request, endpoint) => {
+      const { trackerId, itemId } = relayValuesOf('forgeTicketCodeChange', endpoint);
+      return ticketArtifacts.codeChangeAnswerFor(trackerId, itemId);
+    }),
   ];
 }
 

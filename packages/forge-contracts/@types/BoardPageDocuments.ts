@@ -5,6 +5,7 @@
 import type {
   BoardTicketGateSetDocument,
   BringUpAbandonCause,
+  BringUpGateStanding,
   CodeApprovalStage,
   CodeAskedAgainCause,
   CodeReviewStart,
@@ -112,7 +113,10 @@ export interface BoardTicketApprovalDocument {
   readonly movePastOffered: boolean;
 }
 
-/** From forge 7.2: one commit of a change, as git names it; `authorName` is the commit's author, an agent's or a person's. */
+/**
+ * From forge 7.2: one commit of a change, as git names it; `authorName` is the commit's author, an agent's or a person's. Who in the run made
+ * it is `GET /api/v1/tickets/{ticketId}/code-change`'s, from forge 7.6.
+ */
 export interface BoardCodeCommitDocument {
   readonly commit:     string;
   readonly subject:    string;
@@ -199,6 +203,18 @@ export interface BoardBringUpStallDocument {
   readonly cause:   string | null;
 }
 
+/** From forge 7.6: one gate a bring-up runs once its agent merged the main line in, by its name. */
+export interface BoardBringUpGateDocument {
+  readonly name:     string;
+  readonly standing: BringUpGateStanding;
+}
+
+/** From forge 7.6: the gates a bring-up runs again, its phase's gates in run order as its run fixed them, or the pipeline's before it starts. */
+export interface BoardBringUpGatesDocument {
+  readonly phase: GatePhase;
+  readonly gates: readonly BoardBringUpGateDocument[];
+}
+
 /** From forge 7.2: the notes of an earlier review of the code, kept as `code-approval-notes-<review>.md`, and the sign-off that wrote them. */
 export interface BoardCodeReviewNotesDocument {
   readonly review:       number;
@@ -222,6 +238,8 @@ export interface BoardTicketCodeApprovalDocument {
   /** The bring-up's job while `bringing-up` or `bring-up-stalled`; `null` until the pass launches the job asked for. */
   readonly bringUpJobId:     string | null;
   readonly stall:            BoardBringUpStallDocument | null;
+  /** From forge 7.6: the bring-up's gates while `bringing-up` or `bring-up-stalled`; `null` in every other stage. */
+  readonly bringUpGates:     BoardBringUpGatesDocument | null;
   readonly reviewStart:      BoardCodeReviewStartDocument | null;
   readonly askedAgain:       BoardCodeAskedAgainDocument | null;
   readonly abandonedBringUp: BoardAbandonedBringUpDocument | null;

@@ -1,13 +1,17 @@
 /**
- * A ticket's artifacts and the installed storages, mapped into the contract key for key: every deliverer, each version's number, a markdown
- * file's session and none for any other file, every hold and both reachabilities.
+ * A ticket's artifacts and the installed storages, mapped into the contract key for key: every deliverer, each version's number and what its
+ * run made it from, a markdown file's session and none for any other file, every hold and both reachabilities, and the pipeline the ticket
+ * runs on with each hook point's hooks and where it stands.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { ArtifactSessionOfFile }              from '../../../domain/tracker-model/@types/ArtifactSession.ts';
-import type { ArtifactVersionEntry, SignOffEntry } from '../../../domain/tracker-model/@types/TicketRecord.ts';
-import { TicketArtifactsMappingUtil }              from './TicketArtifactsMappingUtil.ts';
-import type { TicketArtifactListingEntryFacts }    from './TicketArtifactsMappingUtil.ts';
+import type { ArtifactSessionOfFile }                                 from '../../../domain/tracker-model/@types/ArtifactSession.ts';
+import type { AgentHook }                                             from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { ArtifactVersionEntry, SignOffEntry }                    from '../../../domain/tracker-model/@types/TicketRecord.ts';
+import { PipelineDefinitionUtil }                                     from '../../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { PipelineRecordMappingUtil }                                  from './PipelineRecordMappingUtil.ts';
+import { TicketArtifactsMappingUtil }                                 from './TicketArtifactsMappingUtil.ts';
+import type { TicketArtifactListingEntryFacts, TicketArtifactsFacts } from './TicketArtifactsMappingUtil.ts';
 
 const FIRST_VERSION = 'a'.repeat(64);
 const SECOND_VERSION = 'b'.repeat(64);
@@ -95,15 +99,75 @@ const KEPT_NOTES: TicketArtifactListingEntryFacts = {
   session:         null,
 };
 
+const DEFINITION = PipelineDefinitionUtil.defaultDefinitionOf();
+
+const SCAN_HOOK: AgentHook = {
+  hookId:       'hook-1',
+  name:         'Example scan',
+  workDoneBy:   'agent',
+  model:        'sonnet',
+  effort:       'medium',
+  context:      [],
+  codeAccess:   'snapshot',
+  delivers:     [{ fileName: 'scan.md', expects: { kind: 'exactly-one' } }],
+  network:      { kind: 'does-not-reach' },
+  boundTurns:   20,
+  whenItSaysNo: { kind: 'never-blocks' },
+};
+
+const MADE_FROM = { files: [{ fileName: 'ticket.md', version: FIRST_VERSION }], mainCommit: '3e1b77'.padEnd(40, '0') };
+
+/** The facts beside a listing: a ticket at the builder, filed under version 2, past a hook point whose list held the scan. */
+const PIPELINE_FACTS: Omit<TicketArtifactsFacts, 'listing' | 'folder'> = {
+  ticketId:         '003',
+  storageAdapterId: 'files',
+  currentStep:      'builder',
+  pipeline:         {
+    filedUnderVersion: 2,
+    phases:            {
+      ticketPhase: DEFINITION.ticketPhase, buildPhase: DEFINITION.buildPhase, reviewPhase: DEFINITION.reviewPhase, mergePhase: DEFINITION.mergePhase
+    },
+    hookPoints: [
+      {
+        hookPoint: 'after-the-spec-or-ticket-step', standing: 'passed', pipelineVersion: 2, hooks: [SCAN_HOOK]
+      },
+      {
+        hookPoint: 'after-the-build', standing: 'ahead', pipelineVersion: 3, hooks: []
+      },
+    ],
+  },
+  madeFromOfVersion: (entry) => (entry.version === FIRST_VERSION ? MADE_FROM : null),
+};
+
+describe('a ticket\'s pipeline', () => {
+  test('maps the phases as the record does, each hook point with its standing, its version and its hooks, and the current step', () => {
+    const document = TicketArtifactsMappingUtil.ticketArtifactsOf({ ...PIPELINE_FACTS, folder: null, listing: { verdict: 'listed', entries: [] } });
+    expect(document.currentStep).toBe('builder');
+    expect(document.pipeline).toEqual({
+      filedUnderVersion: 2,
+      ...PipelineRecordMappingUtil.phasesOf(DEFINITION),
+      hookPoints:        [
+        {
+          hookPoint: 'after-the-spec-or-ticket-step', standing: 'passed', pipelineVersion: 2, hooks: [PipelineRecordMappingUtil.hookOf(SCAN_HOOK)]
+        },
+        {
+          hookPoint: 'after-the-build', standing: 'ahead', pipelineVersion: 3, hooks: []
+        },
+      ],
+    });
+  });
+});
+
 describe('a listed ticket', () => {
   test('maps each entry with its numbered versions by every deliverer, its sign-offs, its Delivers entry and its session, key for key', () => {
-    const document = TicketArtifactsMappingUtil.ticketArtifactsOf({
-      ticketId: '003', storageAdapterId: 'files', folder: '/example/tickets/003', listing: { verdict: 'listed', entries: [DELIVERED_SPEC, KEPT_NOTES] },
-    });
+    const listing = { verdict: 'listed', entries: [DELIVERED_SPEC, KEPT_NOTES] } as const;
+    const document = TicketArtifactsMappingUtil.ticketArtifactsOf({ ...PIPELINE_FACTS, folder: '/example/tickets/003', listing });
     expect(document).toEqual({
       ticketId:         '003',
       storageAdapterId: 'files',
       folder:           '/example/tickets/003',
+      currentStep:      document.currentStep,
+      pipeline:         document.pipeline,
       listing:          {
         verdict:   'listed',
         artifacts: [
@@ -114,7 +178,7 @@ describe('a listed ticket', () => {
             deliversEntry:   { fileName: 'spec.md', expects: { kind: 'at-least-one', atMost: 3 } },
             standing:        'delivered',
             currentVersion:  {
-              number: 4, version: FOURTH_VERSION, byteCount: 120, at: '2026-12-01T09:30:00.000Z', deliveredBy: { kind: 'edit-session', rowId: 'spec', jobId: 'J9' },
+              number: 4, version: FOURTH_VERSION, byteCount: 120, at: '2026-12-01T09:30:00.000Z', deliveredBy: { kind: 'edit-session', rowId: 'spec', jobId: 'J9' }, madeFrom: null,
             },
             earlierVersions: [
               {
@@ -125,12 +189,18 @@ describe('a listed ticket', () => {
                 deliveredBy: {
                   kind: 'agent', rowId: 'spec', runIdentity: 'run-1', jobId: 'J4'
                 },
+                madeFrom: MADE_FROM,
               },
               {
-                number: 2, version: SECOND_VERSION, byteCount: 120, at: '2026-12-01T09:10:00.000Z', deliveredBy: { kind: 'script', rowId: 'spec', runIdentity: 'run-2' },
+                number:      2,
+                version:     SECOND_VERSION,
+                byteCount:   120,
+                at:          '2026-12-01T09:10:00.000Z',
+                deliveredBy: { kind: 'script', rowId: 'spec', runIdentity: 'run-2' },
+                madeFrom:    null,
               },
               {
-                number: 3, version: THIRD_VERSION, byteCount: 120, at: '2026-12-01T09:20:00.000Z', deliveredBy: { kind: 'person', rowId: 'spec', userId: 'USER' },
+                number: 3, version: THIRD_VERSION, byteCount: 120, at: '2026-12-01T09:20:00.000Z', deliveredBy: { kind: 'person', rowId: 'spec', userId: 'USER' }, madeFrom: null,
               },
             ],
             signOffs:      [{ version: THIRD_VERSION, approvalRowId: 'approve-the-spec', at: '2026-12-01T09:25:00.000Z' }],
@@ -168,7 +238,7 @@ describe('a listed ticket', () => {
             standing:        'withdrawn',
             currentVersion:  null,
             earlierVersions: [{
-              number: 1, version: FIFTH_VERSION, byteCount: 8, at: '2026-12-01T09:40:00.000Z', deliveredBy: { kind: 'kept-by-forge', rowId: 'build' },
+              number: 1, version: FIFTH_VERSION, byteCount: 8, at: '2026-12-01T09:40:00.000Z', deliveredBy: { kind: 'kept-by-forge', rowId: 'build' }, madeFrom: null,
             }],
             signOffs:      [],
             stepStanding:  null,
@@ -183,9 +253,7 @@ describe('a listed ticket', () => {
 
   test('maps a Delivers entry that expects exactly one with no bound', () => {
     const exactlyOne: TicketArtifactListingEntryFacts = { ...DELIVERED_SPEC, deliversEntry: { fileName: 'spec.md', expects: { kind: 'exactly-one' } } };
-    const document = TicketArtifactsMappingUtil.ticketArtifactsOf({
-      ticketId: '003', storageAdapterId: 'files', folder: null, listing: { verdict: 'listed', entries: [exactlyOne] },
-    });
+    const document = TicketArtifactsMappingUtil.ticketArtifactsOf({ ...PIPELINE_FACTS, folder: null, listing: { verdict: 'listed', entries: [exactlyOne] } });
     expect(document.listing.verdict === 'listed' ? document.listing.artifacts[0]?.deliversEntry : null).toEqual({ fileName: 'spec.md', expects: { kind: 'exactly-one' } });
     expect(document.folder).toBeNull();
   });
@@ -202,12 +270,9 @@ describe('a held ticket', () => {
   });
 
   test('is listed as held with its record in place of the files', () => {
-    const document = TicketArtifactsMappingUtil.ticketArtifactsOf({
-      ticketId: '003', storageAdapterId: 'files', folder: '/example/tickets/003', listing: { verdict: 'held', reading: { verdict: 'absent' } },
-    });
-    expect(document).toEqual({
-      ticketId: '003', storageAdapterId: 'files', folder: '/example/tickets/003', listing: { verdict: 'held', record: { verdict: 'absent' } },
-    });
+    const listing = { verdict: 'held', reading: { verdict: 'absent' } } as const;
+    const document = TicketArtifactsMappingUtil.ticketArtifactsOf({ ...PIPELINE_FACTS, folder: '/example/tickets/003', listing });
+    expect(document.listing).toEqual({ verdict: 'held', record: { verdict: 'absent' } });
   });
 });
 
