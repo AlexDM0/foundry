@@ -86,14 +86,11 @@
 
 .board-pipeline-title { margin: 0; font: 600 var(--fs-page)/1.2 var(--font-ui); color: var(--ink); }
 
-/* The setup pages (A0Setup, A0bResume), as FlowSetup and FlowResume draw them. The billing step's cards sit on the surface with the
-   board's strong line and the section radius: the Billing step card, its head over a hairline with the signal dot of the current step,
-   and the two billing cards in the question colours. The pipeline agent's panel lists what Flint does, numbered, over the quiet note.
-   The resume summary is one centred 760 px column. */
-.board-pipeline-setup-card {
-  display: flex; flex-direction: column; flex-shrink: 0;
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-3);
-}
+/* The setup pages. Billing's ways to bill are one column of cards, muted while no agent program is found. The pipeline agent's
+   panel lists what Flint does, numbered, over the quiet note. The resume summary is one centred 760 px column. */
+.board-pipeline-billing { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 720px; }
+
+.board-pipeline-billing[data-muted] { opacity: 0.6; }
 
 .board-pipeline-setup-card-head {
   display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); padding: 16px 22px 14px;
@@ -144,8 +141,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .board-pipeline-setup-card,
-.board-pipeline-resume-steps {
+  .board-pipeline-resume-steps {
     animation: board-rise var(--motion-rise) var(--ease-out) both;
   }
 }
