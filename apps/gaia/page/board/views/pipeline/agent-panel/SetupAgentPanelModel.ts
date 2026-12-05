@@ -1,0 +1,179 @@
+/**
+ * The setup agent panel's model, pure: the head's state and its words, a question's subject, an answered question's answer, what the panel
+ * says when the agent ended before its work was done, and the composer's message with its chip. Forge's facts decide every state.
+ */
+import { PAGE_CONTRACT_VERSIONS }     from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }  from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardEndedJobDocument } from '../../../../@types/board/BoardJobDocuments.ts';
+import type {
+  BoardPipelineSetupDocument,
+  BoardResearchFindingDocument,
+  BoardSetupQuestionDocument,
+  BoardSetupQuestionSubjectDocument
+} from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type { BoardSetupQuestionStep, BoardSetupStep } from '../../../../@types/board/BoardVocabulary.ts';
+import type { PanelStatus }                            from '../PipelinePanel.tsx';
+import { AgentSessionModel, type SessionJob }          from './AgentSessionModel.ts';
+import type { SetupComposerChip }                      from './SetupComposerChip.ts';
+
+/** The head's state: what the agent does for the step shown, from forge's record and the board's jobs. */
+export type SetupAgentHeadState =
+  | { readonly kind: 'not-started' }
+  | { readonly kind: 'working' }
+  | { readonly kind: 'questions'; readonly count: number }
+  | { readonly kind: 'proposal-ready' }
+  | { readonly kind: 'stopped' }
+  | { readonly kind: 'failed' };
+
+/** The board's jobs as the head reads them: a launch forge refused, and how an ended job ended. */
+export interface SetupAgentJobs {
+  readonly jobs:      readonly SessionJob[];
+  readonly endedJobs: readonly Pick<BoardEndedJobDocument, 'id' | 'outcome'>[];
+}
+
+/** What the failure says: what happened, and what is kept. */
+export interface SetupAgentFailureWords {
+  readonly happened: string;
+  readonly kept:     string;
+}
+
+/** The outcome forge gives a job a person stopped; any other end before the step's work was done is a failure. */
+const STOPPED_OUTCOME = 'stopped';
+
+const COMPOSER_PLACEHOLDER = 'Message, or select text to comment';
+
+const NOT_STARTED_LINE = 'It starts when you continue.';
+
+const FAILURE_WORDS: Readonly<Record<BoardSetupQuestionStep, SetupAgentFailureWords>> = {
+  research:     { happened: 'It ended before it finished the research.', kept: 'What it found so far is kept.' },
+  constitution: { happened: 'It ended before it finished the constitution.', kept: 'What it wrote so far is kept in the draft.' },
+  pipeline:     { happened: 'It ended before it finished the proposal.', kept: 'What it proposed so far is kept in the draft.' },
+};
+
+function questionStepOf(step: BoardSetupStep): BoardSetupQuestionStep | null {
+  return step === 'research' || step === 'constitution' || step === 'pipeline' ? step : null;
+}
+
+function openQuestionCountOf(questions: readonly BoardSetupQuestionDocument[], step: BoardSetupStep): number {
+  return questions.filter((question) => question.step === step && question.answer === null).length;
+}
+
+/** A job that left the board ended stopped by a person, or failed; one the board no longer lists reads as stopped. */
+function endedStateOf(agentJobId: string, endedJobs: SetupAgentJobs['endedJobs']): SetupAgentHeadState {
+  const ended = endedJobs.find((job) => job.id === agentJobId);
+  return ended === undefined || ended.outcome === STOPPED_OUTCOME ? { kind: 'stopped' } : { kind: 'failed' };
+}
+
+/**
+ * No agent job is not started; a launch forge refused failed; a job that left the board stopped or failed; then the step's open questions,
+ * the agent's word that the step is done, and else it works.
+ */
+function headStateOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState'>, step: BoardSetupStep, boardJobs: SetupAgentJobs): SetupAgentHeadState {
+  const { record } = setup;
+  if (record.agentJobId === null) return { kind: 'not-started' };
+  const sessionState = AgentSessionModel.setupSessionStateOf(setup, boardJobs.jobs);
+  if (sessionState === 'not-launched') return { kind: 'failed' };
+  if (sessionState === 'stopped') return endedStateOf(record.agentJobId, boardJobs.endedJobs);
+  const count = openQuestionCountOf(record.questions, step);
+  if (count > 0) return { kind: 'questions', count };
+  return record.readyToContinue.includes(step) ? { kind: 'proposal-ready' } : { kind: 'working' };
+}
+
+function headWordsOf(state: SetupAgentHeadState): string {
+  switch (state.kind) {
+    case 'not-started':
+      return 'Not started';
+    case 'working':
+      return 'Working';
+    case 'questions':
+      return state.count === 1 ? '1 question for you' : `${state.count} questions for you`;
+    case 'proposal-ready':
+      return 'Proposal ready';
+    case 'stopped':
+      return 'Stopped';
+    case 'failed':
+      return 'Failed';
+  }
+}
+
+const HEAD_TONES: Readonly<Record<SetupAgentHeadState['kind'], PanelStatus['tone']>> = {
+  'not-started':    'idle',
+  'working':        'working',
+  'questions':      'working',
+  'proposal-ready': 'ready',
+  'stopped':        'failed',
+  'failed':         'failed',
+};
+
+function panelStatusOf(state: SetupAgentHeadState): PanelStatus {
+  return { tone: HEAD_TONES[state.kind], text: headWordsOf(state) };
+}
+
+/** An agent that ended or never launched shows the failure with "Start again"; the composer is closed then and before it starts. */
+function agentHasEnded(state: SetupAgentHeadState): boolean {
+  return state.kind === 'stopped' || state.kind === 'failed';
+}
+
+function composerIsOpen(state: SetupAgentHeadState): boolean {
+  return state.kind !== 'not-started' && !agentHasEnded(state);
+}
+
+/** Billing's agent and any step's whose work has no failure words of its own say what the proposal's do. */
+function failureWordsOf(step: BoardSetupStep): SetupAgentFailureWords {
+  return FAILURE_WORDS[questionStepOf(step) ?? 'pipeline'];
+}
+
+/** The name a question's subject goes by: a finding by its label, any other subject by forge's reference. */
+function subjectNameOf(subject: BoardSetupQuestionSubjectDocument, findings: readonly BoardResearchFindingDocument[]): string {
+  if (subject.kind !== 'finding') return subject.reference;
+  return findings.find((finding) => finding.findingId === subject.reference)?.label ?? subject.reference;
+}
+
+/** The answer as User gave it: "a Yes, at merge only", each chosen letter with its option, or the words given. */
+function answerTextOf(question: BoardSetupQuestionDocument): string | null {
+  const { answer } = question;
+  if (answer === null) return null;
+  if (answer.form === 'text') return answer.text;
+  return answer.letters
+    .map((letter) => {
+      const option = question.options.find((candidate) => candidate.letter === letter);
+      return option === undefined ? letter : `${letter} ${option.text}`;
+    })
+    .join(', ');
+}
+
+function chipTextOf(chip: SetupComposerChip): string {
+  return `About ${chip.subjectName}`;
+}
+
+/** A message carries its chip's words before its text, so the agent reads what it is about; blanks alone send nothing. */
+function messageCommandOf(agentJobId: string | null, chip: SetupComposerChip | null, text: string): BoardCommandDocument | null {
+  const message = text.trim();
+  if (agentJobId === null || message === '') return null;
+  const aboutText = chip === null ? '' : `${chipTextOf(chip)}: `;
+  return {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'job-message', jobId: agentJobId, text: `${aboutText}${message}`, pictures: [], incidentId: null
+  };
+}
+
+/** "Start again": forge opens the record's pipeline agent again, from the draft as it stands. */
+function startAgainCommandOf(setupId: string): BoardCommandDocument {
+  return { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-setup-resume', setupId };
+}
+
+export const SetupAgentPanelModel = Object.freeze({
+  composerPlaceholder: COMPOSER_PLACEHOLDER,
+  notStartedLine:      NOT_STARTED_LINE,
+  questionStepOf,
+  headStateOf,
+  headWordsOf,
+  panelStatusOf,
+  agentHasEnded,
+  composerIsOpen,
+  failureWordsOf,
+  subjectNameOf,
+  answerTextOf,
+  chipTextOf,
+  messageCommandOf,
+  startAgainCommandOf,
+});
