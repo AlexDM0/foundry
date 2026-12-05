@@ -2648,3 +2648,8 @@ here: the package, the question, the options, the reading built, and why.
   the unversioned forge of a scratch clone of `202fd249b^`. The statistics with no version applied, none, a benchmark only and 30
   runs are held by the mappers' specs on both sides; no recording runs a gate 30 times. The route recording
   `cli__hephaestus__routes` is not retaken: no route changes.
+- **The benchmark of a setup's gate (6.L, review).** Options: serve the statistics of the open setup's draft gates now, by the ids their
+  Apply would give them; serve the applied version's gates only and let setup read its benchmarks from `profileRuns`. Built: the second,
+  until 8.A (`lines/6-L-unowned.md` item 4, `lines/6-L-to-6-I.md` item 6). Why: the setup's draft holds no gate ids before Apply, so a
+  page in setup could join an entry keyed by id to its gate only through the profile runs; once the setup's draft is the record's
+  draft [92], its gates carry ids and the statistics can list them.

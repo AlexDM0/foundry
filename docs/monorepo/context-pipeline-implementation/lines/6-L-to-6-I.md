@@ -22,3 +22,8 @@ Gaia's paths are from `apps/gaia/`. The page types are in `page/@types/board/Boa
    need them. 6.L changed these page files only to compile, for their owners to accept: `page/board/testing/PipelineFixture.ts`
    and `BoardStateFixture.ts` (the record's two new keys, a profile run's `gateId`), `views/pipeline/apply/ChangeListModel.spec.ts`,
    `views/pipeline/dialogs/GateDialogModel.spec.ts` and `views/pipeline/gates/GatesAreaModel.spec.ts` (a profile run's `gateId`).
+6. **The benchmark in setup.** `gateStatistics` lists the applied version's gates only, so a first setup, with no version applied, has
+   none, and a setup's new gate has no entry until it is applied. Until the setup's draft becomes the record's draft (8.A), the panel in
+   setup reads a gate's benchmark from `pipeline.profileRuns` by the setup gate's name (`gateName`, the name the run executed): the
+   newest run of the gate that ended `passed` or `red` gives "Benchmark time:", one the benchmark stopped gives "Stopped", none gives
+   "No runs yet". Outside setup, read only `gateStatistics`.
