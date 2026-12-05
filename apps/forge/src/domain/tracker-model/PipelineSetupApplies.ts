@@ -2,13 +2,8 @@
  * The setup record's Apply: the request checks the record and waits for main to hold the setup draft's constitution; the finish stores the
  * draft as a version with the setup's billing and agent, logs and closes the record and its draft, idempotent by setup and draft revision.
  */
-import type { Logged, PipelineApplyChanged, PipelineSetupChanged } from './@types/BoardChanges.ts';
-import type {
-  BoardDocument,
-  BoardDocumentChange,
-  PipelineDraftRecord,
-  RowReference
-} from './@types/Pipeline.ts';
+import type { Logged, PipelineApplyChanged, PipelineSetupChanged }     from './@types/BoardChanges.ts';
+import type { BoardDocumentChange, PipelineDraftRecord, RowReference } from './@types/Pipeline.ts';
 import type {
   ApplyFinishing,
   ApplyHolding,
@@ -28,6 +23,7 @@ import type { PipelineSetupRecord }                                             
 import type { TrackerChanges }                                                          from './TrackerChanges.ts';
 import { PIPELINE_APPLIED_DECISION_REASON }                                             from './constants/DecisionAndIncidentVocabulary.ts';
 import { INTERRUPTED_APPLY_REASON, PENDING_APPLY_REQUEST_STATES, PIPELINE_SETUP_STEPS } from './constants/PipelineSetupVocabulary.ts';
+import { BoardDocumentChangesUtil }                                                     from './utils/BoardDocumentChangesUtil.ts';
 import { PipelineDefinitionUtil }                                                       from './utils/PipelineDefinitionUtil.ts';
 
 /** The draft's change of `forge/constitution.md`; `null` while the draft leaves it as the main line holds it. */
@@ -49,11 +45,6 @@ function mainHoldsTheDraftText(draft: Readonly<PipelineDraftRecord> | null, main
   return draftConstitutionTextOf(draft, mainConstitution) === (mainConstitution?.markdown ?? null);
 }
 
-function boardDocumentNameOf(document: Readonly<BoardDocument>): string {
-  if (document.kind === 'constitution') return 'constitution';
-  return document.kind === 'instructions-copy' ? document.agentStep : document.hookId;
-}
-
 /** A row of the draft's changes as the applied record names it, such as `step:builder` or `board-document:constitution`. */
 function rowNameOf(row: Readonly<RowReference>): string {
   switch (row.kind) {
@@ -62,7 +53,7 @@ function rowNameOf(row: Readonly<RowReference>): string {
     case 'gate':           return `gate:${row.gateId}`;
     case 'prepare-step':   return `prepare-step:${row.prepareStepId}`;
     case 'phase':          return `phase:${row.phase}`;
-    case 'board-document': return `board-document:${boardDocumentNameOf(row.document)}`;
+    case 'board-document': return `board-document:${BoardDocumentChangesUtil.documentNameOf(row.document)}`;
   }
 }
 

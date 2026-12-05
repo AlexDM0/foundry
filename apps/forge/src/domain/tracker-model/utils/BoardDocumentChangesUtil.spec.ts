@@ -192,3 +192,11 @@ describe('a copy of forge\'s default', () => {
     });
   });
 });
+
+describe('a document\'s name', () => {
+  test('is `constitution`, a copy\'s step key, or a hook\'s id, as a command names the document', () => {
+    expect(BoardDocumentChangesUtil.documentNameOf(CONSTITUTION)).toBe('constitution');
+    expect(BoardDocumentChangesUtil.documentNameOf(BUILDER_COPY)).toBe('builder');
+    expect(BoardDocumentChangesUtil.documentNameOf({ kind: 'hook-instructions', hookId: 'hook-3' })).toBe('hook-3');
+  });
+});

@@ -18,7 +18,6 @@ import { clientEntryOf }                              from '../../domain/talos/T
 
 import type { InterruptionCause, Job } from '../../domain/tracker-model/@types/Job.ts';
 import type {
-  BoardDocument,
   DocumentAgentWrites,
   PipelineAgent,
   PipelineBilling,
@@ -288,12 +287,6 @@ function boardDocumentsInTheDraftOf(board: Board): BoardDocumentInTheDraft[] {
   });
 }
 
-/** What the verb `pipeline write` names the document by: `constitution`, a step, or a hook's id. */
-function documentNameOf(document: Readonly<BoardDocument>): string {
-  if (document.kind === 'constitution') return 'constitution';
-  return document.kind === 'instructions-copy' ? document.agentStep : document.hookId;
-}
-
 /** The document beside which User started this job, its text the draft's change or else the main line's, read at each launch. */
 function documentBesideTheAgentOf(board: Board, job: Readonly<Job>, rootDirectory: string): DocumentBesideTheAgent | null {
   const documentAgent = board.pipelineDocumentAgentOf(job.id);
@@ -303,7 +296,7 @@ function documentBesideTheAgentOf(board: Board, job: Readonly<Job>, rootDirector
   const mainLineText = onMainLine.verdict === 'read' ? onMainLine.constitution.markdown : null;
   return {
     path,
-    documentName: documentNameOf(documentAgent.document),
+    documentName: BoardDocumentChangesUtil.documentNameOf(documentAgent.document),
     markdown:     BoardDocumentChangesUtil.documentTextOf(readableDraftOf(board), documentAgent.document, mainLineText),
     writes:       documentAgent.writes,
   };

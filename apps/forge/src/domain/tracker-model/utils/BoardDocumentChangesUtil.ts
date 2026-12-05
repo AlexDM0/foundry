@@ -166,6 +166,12 @@ function documentTextOf(draft: Readonly<PipelineDraftRecord> | null, document: R
   return held.change.kind === 'remove' ? null : held.change.markdown;
 }
 
+/** What a command names the document by: `constitution`, a step's key, or a hook's id. */
+function documentNameOf(document: Readonly<BoardDocument>): string {
+  if (document.kind === 'constitution') return 'constitution';
+  return document.kind === 'instructions-copy' ? document.agentStep : document.hookId;
+}
+
 export const BoardDocumentChangesUtil = Object.freeze({
-  changesAfterEdits, documentOfEdit, documentsAreEqual, documentTextOf, isBoardDocumentEdit, refuseAnAgentBesideNoBoardDocument, textIsTheMainLines
+  changesAfterEdits, documentNameOf, documentOfEdit, documentsAreEqual, documentTextOf, isBoardDocumentEdit, refuseAnAgentBesideNoBoardDocument, textIsTheMainLines
 });
