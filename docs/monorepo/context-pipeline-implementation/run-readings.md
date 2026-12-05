@@ -2618,3 +2618,33 @@ here: the package, the question, the options, the reading built, and why.
   the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
   of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
   [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).
+
+## 6.L
+
+- **One figure per gate, or one per gate and phase (6.L).** Options: serve the typical time and red count per gate and phase, as the
+  Gates panel draws a column per phase; serve one figure per gate. Built: one per gate, as 6.H's reader counts a gate's runs across
+  phases (`GateStatistics.ts`); the panel shows that figure in each column the gate runs in. Why: a gate is one command wherever it
+  runs [90], [172], so its time does not depend on the phase, and 30 runs split three ways would make each figure thinner.
+- **Where the statistics are served (6.L).** Options: a new endpoint; the board document's `pipelineRecord`. Built: the second,
+  `pipelineRecord.gateStatistics`, read anew with each board state. Why: a gate run changes them, and the board event already
+  carries each change to Gaia; no endpoint and no registry entry is added, as for every addition of the record since 6.2.
+- **The count of runs (6.L).** Built: `runsCountedAtMost` (30) is served beside the gates, and each gate's `runsCounted`. Why: the
+  panel words "Last 30 runs" from forge's number, so a change of the window reaches no page as a copy.
+- **When the prepare steps run (6.L).** Options: a field on each prepare step; one value on the record; nothing, the page words it.
+  Built: `prepareStepsRun`, one value, `once-per-worktree-and-after-each-merge-of-the-main-line`, which a view words. Why: the rule is
+  forge's and holds for every prepare step [108]; served as a value, a change of it reaches Gaia through the contract.
+- **A prepare step's typical time (6.L).** Options: serve it now from the log beside the reader; serve none. Built: none; the
+  board document's `stepRunTimes` keeps each prepare step's newest run, which the Prepare section can show until a reader counts
+  prepare steps as it counts gates (`lines/6-L-unowned.md` item 2, 6.C proposed). Why: the cut gives 6.L the gates' statistics,
+  and the reader is 6.H's file.
+- **A profile run's keys (6.L).** Options: serve `gateId` and `fromDraft`; `gateId` only. Built: `gateId` only, beside `gateName`, the
+  name the run executed. Why: a gate's id is never given to another gate, so it names the gate of the draft and of the applied
+  pipeline alike, and no view asks where the run came from.
+- **The facts' type of the statistics (6.L).** Built: `GatesStatisticsFacts` in `@types/PipelineFacts.ts`, which `BoardState.ts`
+  fills from `GateStatistics.statisticsOf` and the mapper reads, since an adapter may not import a service. Why: the import
+  direction; `GateStatistics.ts` may name the domain type in place of its own (`lines/6-L-unowned.md` item 1).
+- **Recordings (6.L).** Retaken from this repository's forge at 7.4: every forge recording of Gaia, `hephaestus-fetch-board` with
+  the profiled gate's benchmark in the statistics and its profile run named by its gate's id, and `hephaestus-fetch-versions` with
+  the unversioned forge of a scratch clone of `202fd249b^`. The statistics with no version applied, none, a benchmark only and 30
+  runs are held by the mappers' specs on both sides; no recording runs a gate 30 times. The route recording
+  `cli__hephaestus__routes` is not retaken: no route changes.
