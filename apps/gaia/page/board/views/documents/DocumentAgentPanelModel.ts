@@ -42,6 +42,9 @@ export type ConversationItem =
   | { readonly kind: 'user'; readonly key: string; readonly text: string }
   | { readonly kind: 'comment'; readonly key: string; readonly number: number; readonly comment: DocumentComment; readonly state: CommentState };
 
+/** A comment User sent, with its state. */
+export type CommentItem = Extract<ConversationItem, { readonly kind: 'comment' }>;
+
 /** A selection made in the document, before it is sent as a comment. */
 export interface DocumentSelection {
   readonly line:  number;
@@ -157,6 +160,11 @@ function conversationOf(entries: readonly BoardTranscriptEntryDocument[], head: 
   });
 }
 
+/** The comments of an agent read from its transcript alone, as the setup's: one answering while the agent's newest turn works on it. */
+function commentsOf(entries: readonly BoardTranscriptEntryDocument[]): CommentItem[] {
+  return conversationOf(entries, agentIsWorking(entries) ? 'working' : 'idle').filter((item): item is CommentItem => item.kind === 'comment');
+}
+
 /** The comment's mark by its number and line, in the panel and after its text in the document. */
 function commentMarkOf(number: number, line: number): string {
   return `C${String(number)} · line ${String(line)}`;
@@ -202,6 +210,7 @@ export const DocumentAgentPanelModel = Object.freeze({
   commentMessageOf,
   commentOf,
   conversationOf,
+  commentsOf,
   commentMarkOf,
   lineOfQuote,
   selectionOf,

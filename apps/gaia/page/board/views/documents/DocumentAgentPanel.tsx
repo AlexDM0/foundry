@@ -35,6 +35,7 @@ import { BoardTrackerContext }              from '../../shared/routing/BoardRout
 import { LineChangesUtil, type LineChange } from '../../utils/LineChangesUtil.ts';
 import {
   DocumentAgentPanelModel,
+  type CommentItem,
   type ConversationItem,
   type DocumentAgentHead,
   type DocumentSelection
@@ -53,9 +54,6 @@ const WRITES_OPTIONS: readonly SegmentOption<BoardDocumentAgentWrites>[] = [
   { value: 'ask-first', label: 'Ask first' },
   { value: 'auto-apply', label: 'Auto-apply' },
 ];
-
-/** A comment User sent, with its state. */
-export type CommentItem = Extract<ConversationItem, { readonly kind: 'comment' }>;
 
 const STATE_WORDS = { waiting: 'waiting', answering: 'answering', applied: 'applied' } as const;
 
@@ -136,14 +134,14 @@ function ConversationItemView({ item, onShowLine }: { readonly item: Conversatio
 }
 
 /** The text the document held before the agent's newest write under "Auto-apply", and the text after it; `null` before any. */
-function useAppliedEdit(markdown: string, ownSavedText: string | null, agentIsBeside: boolean): { readonly before: string; readonly after: string } | null {
+function useAppliedEdit(markdown: string, textIsOwnSave: (text: string) => boolean, agentIsBeside: boolean): { readonly before: string; readonly after: string } | null {
   const previous = useRef(markdown);
   const [applied, setApplied] = useState<{ readonly before: string; readonly after: string } | null>(null);
   useEffect(() => {
     if (markdown === previous.current) return;
-    if (agentIsBeside && markdown !== ownSavedText) setApplied({ before: previous.current, after: markdown });
+    if (agentIsBeside && !textIsOwnSave(markdown)) setApplied({ before: previous.current, after: markdown });
     previous.current = markdown;
-  }, [markdown, ownSavedText, agentIsBeside]);
+  }, [markdown, textIsOwnSave, agentIsBeside]);
   return applied;
 }
 
@@ -153,8 +151,8 @@ export interface DocumentAgentPanelProps {
   /** The document's text as the editor shows it, from which an edit is drawn. */
   readonly markdown:         string;
   readonly versionDigits:    string | null;
-  /** The text User saved last, so a change of the document that is not User's own reads as the agent's. */
-  readonly ownSavedText:     string | null;
+  /** Whether a text is the one User saved last, so a change of the document that is not User's own reads as the agent's. */
+  readonly textIsOwnSave:    (text: string) => boolean;
   readonly followTranscript: TranscriptFollower;
   readonly selection:        DocumentSelection | null;
   readonly onClearSelection: () => void;
@@ -164,7 +162,7 @@ export interface DocumentAgentPanelProps {
 }
 
 export function DocumentAgentPanel({
-  board, reference, markdown, versionDigits, ownSavedText, followTranscript, selection, onClearSelection, onShowLine, onComments
+  board, reference, markdown, versionDigits, textIsOwnSave, followTranscript, selection, onClearSelection, onShowLine, onComments
 }: DocumentAgentPanelProps) {
   const trackerId = useContext(BoardTrackerContext);
   const reader = useContext(DocumentDraftReaderContext);
@@ -186,7 +184,7 @@ export function DocumentAgentPanel({
   if (entries.length !== entryCount) setEntryCount(entries.length);
   const session = DocumentAgentPanelModel.sessionOf(agent, board.jobs, reference, entries);
   const besideThis = session.agent;
-  const appliedEdit = useAppliedEdit(markdown, ownSavedText, besideThis?.writes === 'auto-apply');
+  const appliedEdit = useAppliedEdit(markdown, textIsOwnSave, besideThis?.writes === 'auto-apply');
   const send = (command: BoardCommandDocument): void => {
     void commands.sendCommands([command]).then(() => setSentCount((count) => count + 1));
   };

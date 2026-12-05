@@ -3478,10 +3478,11 @@ here: the package, the question, the options, the reading built, and why.
   blank line; the panel reads its comments back from the transcript, numbered in order, each waiting until the agent answers, answering
   while the agent's newest turn works on the newest one, and applied once the turn after it ended. Why: forge serves no comments on a board
   document, and the transcript is what survives a reload. A selection is taken in Preview and Split's preview, where the text carries its
-  source line.
+  source line. The setup's constitution reads its comments, with their chips and states, from the setup agent's transcript in the same
+  format, in Preview and at the line's number in Code.
 - **An applied edit under "Auto-apply" (8.G).** Options: a record of the agent's writes from forge; the page's own comparison. Built: a
   change of the document's text read again that is not User's own save shows as "Applied edit", from the text before to the text after.
   Why: forge saves the write at once and serves no record of it; the comparison lasts as long as the page.
-- **The head of the agent beside a document (8.G).** Built: "Not started" with no agent or one beside another document, "Failed" for a
+- **The head of the agent beside a document (8.G).** Options: the setup panel's head words; a state word at every moment. Built: "Not started" with no agent or one beside another document, "Failed" for a
   refused launch, "Stopped" once its job left the board, "Proposal ready" while it holds a proposed edit, "Working" while its turn runs,
   and no state word between turns. Why: forge serves that agent no questions, and a state word between turns would claim work.

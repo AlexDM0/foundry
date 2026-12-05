@@ -27,7 +27,9 @@ import {
 import type { BoardRoute }                                                             from '../../../shared/BoardRouter.ts';
 import type { TranscriptFollower }                                                     from '../../@types/BoardServices.ts';
 import { BoardArtifactsClient }                                                        from '../../api/BoardArtifactsClient.ts';
+import { useTranscript }                                                               from '../../conversation/TranscriptLog.tsx';
 import { MarkdownEditor }                                                              from '../../markdown-editor/MarkdownEditor.tsx';
+import type { EditorLineMarker }                                                       from '../../markdown-editor/MarkdownEditorModel.ts';
 import { useControlCommandSequence }                                                   from '../../shared/commands/ControlCommandSender.ts';
 import { BoardDocumentRoute, type BoardDocumentRouteTarget, type BoardDocumentTarget } from '../../shared/routing/BoardDocumentRoute.ts';
 import { BoardTrackerContext, useBoardHrefOf, useBoardNavigation }                     from '../../shared/routing/BoardRouteLinks.ts';
@@ -35,8 +37,8 @@ import type { LineChange }                                                      
 import { TimeUtil }                                                                    from '../../utils/TimeUtil.ts';
 import { BoardDocumentModel, type BoardDocumentCrumb, type OpenedBoardDocument }       from './BoardDocumentModel.ts';
 import { ChangedLineSignsModel }                                                       from './ChangedLineSignsModel.ts';
-import { DocumentAgentPanel, type CommentItem }                                        from './DocumentAgentPanel.tsx';
-import { DocumentAgentPanelModel, type DocumentSelection }                             from './DocumentAgentPanelModel.ts';
+import { DocumentAgentPanel }                                                          from './DocumentAgentPanel.tsx';
+import { DocumentAgentPanelModel, type CommentItem, type DocumentSelection }           from './DocumentAgentPanelModel.ts';
 import type { DocumentViewMode }                                                       from './DocumentAgentStripModel.ts';
 import { DocumentBlocks, type CommentChip }                                            from './DocumentBlocks.tsx';
 import { changePartsOf }                                                               from './DocumentChangeMarks.tsx';
@@ -188,6 +190,9 @@ function DocumentBody({
   const changes = useMemo(() => (changesShown && comparison !== null ? comparison.changes : NO_CHANGES), [changesShown, comparison]);
   const blocks = useMemo(() => MarkdownBlocks.blocksOf(view === 'split' ? shownText : markdown), [view, shownText, markdown]);
   const signsByLine = useMemo(() => ChangedLineSignsModel.signsByLineOf(changes), [changes]);
+  const markersByLine = useMemo(() => new Map(chips.map((chip): [number, EditorLineMarker] => [
+    chip.line, { text: chip.text, title: chip.title, tone: chip.applied ? 'settled' : 'open' },
+  ])), [chips]);
   const { reference } = document;
   const preview = (
     <article className="board-document-article" aria-label={document.fileText}>
@@ -204,8 +209,8 @@ function DocumentBody({
           onOwnSave(editorText.text);
           return BoardDocumentModel.saveCommandOf(revision, reference, editorText.text);
         }}
-        markerOf={() => null}
-        markerListLabel="Changed lines"
+        markerOf={(line) => markersByLine.get(line.number) ?? null}
+        markerListLabel="Comments on the lines"
         gutter={{ signOf: (lineNumber) => signsByLine.get(lineNumber) ?? null }}
         idleSaveMilliseconds={DOCUMENT_SAVE_IDLE_MILLISECONDS}
         readOnly={readOnly}
@@ -237,10 +242,12 @@ interface OpenedPageProps {
 
 /** The setup's constitution: no breadcrumb and no footer, "Drafting" before its first draft, and a selection handed to the setup's agent. */
 interface SetupVariant {
-  readonly kind:         'setup';
+  readonly kind:             'setup';
   /** The agent writes the first draft and the draft holds no constitution yet. */
-  readonly drafting:     boolean;
-  readonly onSelectText: (selection: DocumentSelection) => void;
+  readonly drafting:         boolean;
+  readonly onSelectText:     (selection: DocumentSelection) => void;
+  /** Follows the setup agent's transcript, which holds the comments sent on the constitution. */
+  readonly followTranscript: TranscriptFollower;
 }
 
 const STATE_CHIP_WORDS = { waiting: 'waiting', answering: 'answering', applied: 'applied' } as const;
@@ -275,8 +282,12 @@ function OpenedPage({
   const [view, setView] = useState<DocumentViewMode>(painted.view ?? 'preview');
   const [changesShown, setChangesShown] = useState(true);
   const [selection, setSelection] = useState<DocumentSelection | null>(null);
-  const [ownSavedText, setOwnSavedText] = useState<string | null>(null);
-  const [comments, setComments] = useState<readonly CommentItem[]>([]);
+  // Kept in a ref: the editor asks for its save command while it renders, where no state of this page may change.
+  const ownSavedText = useRef<string | null>(null);
+  const [panelComments, setPanelComments] = useState<readonly CommentItem[]>([]);
+  const setupAgentJobId = variant.kind === 'setup' ? board.pipeline.setup?.record.agentJobId ?? null : null;
+  const { entries: setupEntries } = useTranscript(setupAgentJobId, variant.followTranscript);
+  const comments = variant.kind === 'setup' ? DocumentAgentPanelModel.commentsOf(setupEntries) : panelComments;
   const mainRef = useRef<HTMLElement | null>(null);
   const drafting = variant.kind === 'setup' && variant.drafting;
   const commands = useControlCommandSequence();
@@ -389,7 +400,9 @@ function OpenedPage({
                 revision={draftRevisionOf(board)}
                 changesShown={changesShown}
                 chips={readOnly ? [] : chipsOf(comments, markdown)}
-                onOwnSave={setOwnSavedText}
+                onOwnSave={(text) => {
+                  ownSavedText.current = text;
+                }}
               />
             )}
         </main>
@@ -401,12 +414,12 @@ function OpenedPage({
               reference={document.reference}
               markdown={markdown}
               versionDigits={document.versionDigits}
-              ownSavedText={ownSavedText}
+              textIsOwnSave={(text) => text === ownSavedText.current}
               followTranscript={variant.followTranscript}
               selection={selection}
               onClearSelection={() => setSelection(null)}
               onShowLine={showLine}
-              onComments={setComments}
+              onComments={setPanelComments}
             />
           )}
       </div>
@@ -486,14 +499,23 @@ const SETUP_CONSTITUTION_TARGET: BoardDocumentRouteTarget = {
 };
 
 export interface SetupConstitutionEditorProps {
-  readonly board:        BoardDocument;
+  readonly board:            BoardDocument;
   /** The setup's agent writes the first draft: before the draft holds one, the editor says so and takes no edit. */
-  readonly agentWrites:  boolean;
+  readonly agentWrites:      boolean;
   /** A selection in the constitution, handed to the setup's agent as what a message is about. */
-  readonly onSelectText: (selection: DocumentSelection) => void;
+  readonly onSelectText:     (selection: DocumentSelection) => void;
+  /** Follows the setup agent's transcript, from which each comment's chip and state are read. */
+  readonly followTranscript: TranscriptFollower;
 }
 
-/** The setup's draft of `forge/constitution.md` in the editor, with no sources and no readers; the setup's agent stands beside it. */
-export function SetupConstitutionEditor({ board, agentWrites, onSelectText }: SetupConstitutionEditorProps) {
-  return <BoardDocumentOfTarget board={board} target={SETUP_CONSTITUTION_TARGET} variant={{ kind: 'setup', drafting: agentWrites, onSelectText }} />;
+/**
+ * The setup's draft of `forge/constitution.md` in the editor, with no sources and no readers; the setup's agent stands beside it, and each
+ * comment sent to it shows its chip and state.
+ */
+export function SetupConstitutionEditor({
+  board, agentWrites, onSelectText, followTranscript
+}: SetupConstitutionEditorProps) {
+  return <BoardDocumentOfTarget board={board} target={SETUP_CONSTITUTION_TARGET} variant={{
+    kind: 'setup', drafting: agentWrites, onSelectText, followTranscript
+  }} />;
 }

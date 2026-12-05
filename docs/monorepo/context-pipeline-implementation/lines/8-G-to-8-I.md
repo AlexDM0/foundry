@@ -21,7 +21,8 @@ frame and removes the wrappers' own footers, titles and panels.
    - Constitution: the answer is the editor `SetupConstitutionEditor` of `views/documents/BoardDocumentView.tsx`, which a pipeline view
      cannot import: the board's shell hands it in. `ConstitutionStep` takes it as `editor`; today's router passes none, so the interim
      step draws only its question. Pass `<SetupConstitutionEditor board agentWrites={ConstitutionStepModel.agentWrites(setup)}
-     onSelectText />` from `shell/BoardTabViews.tsx`'s `PipelineTabView` through `PipelineView` (see `lines/8-G-unowned.md` item 1).
+     onSelectText followTranscript />` (the shell's `services.followTranscript`, from which the editor reads each comment's chip and state
+     in the setup agent's transcript) from `shell/BoardTabViews.tsx`'s `PipelineTabView` through `PipelineView` (see `lines/8-G-unowned.md` item 1).
      `onSelectText` receives `{ line, quote }` of a selection in the constitution: the setup panel's composer shows it as its chip and
      sends the message as a comment, in the format `DocumentAgentPanelModel.commentMessageOf` writes
      (`Comment on line <n>: "<quote>"` and the text after a blank line). That second reader hoists `commentMessageOf` and `commentOf` to

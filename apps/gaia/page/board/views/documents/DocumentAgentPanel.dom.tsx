@@ -251,8 +251,15 @@ describe('the conversation', () => {
 describe('the setup\'s constitution', () => {
   const setupBoard = pipelineBoardStateOf('A3b');
 
+  const setupAgentJobId = setupBoard.pipeline.setup?.record.agentJobId ?? 'no setup agent';
+
   async function renderSetupEditor(agentWrites: boolean, artifacts: BoardArtifactsReadingDocument, onSelectText: SelectionTaker = () => undefined) {
-    await renderWithRelays(onBoard(createElement(SetupConstitutionEditor, { board: setupBoard, agentWrites, onSelectText })), null, artifacts);
+    const transcripts = fakeTranscripts();
+    const editor = createElement(SetupConstitutionEditor, {
+      board: setupBoard, agentWrites, onSelectText, followTranscript: transcripts.follow,
+    });
+    await renderWithRelays(onBoard(editor), null, artifacts);
+    return transcripts;
   }
 
   const absentConstitution = { path: 'forge/constitution.md', onMainLine: null, inDraft: null };
@@ -283,6 +290,24 @@ describe('the setup\'s constitution', () => {
     expect(screen.queryByText('Sources')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Pipeline agent' })).toBeNull();
+  });
+
+  test('each comment sent to the setup\'s agent shows its chip and state: waiting, answering, then applied', async () => {
+    const transcripts = await renderSetupEditor(false, DRAFTED);
+    const commentEntry = exampleTranscriptEntry({
+      cursor: '1.1', role: 'user', clientAct: 'chat', sentBy: 'user', text: 'Comment on line 4: "Use TypeScript in strict mode."\n\nAlso in scripts.'
+    });
+    transcripts.feed(setupAgentJobId, [commentEntry]);
+    await readsSettled();
+    expect(screen.getByRole('main').textContent).toContain('C1 · waiting');
+    transcripts.feed(setupAgentJobId, [exampleTranscriptEntry({ cursor: '1.2', role: 'assistant', text: 'Reading the scripts.' })]);
+    await readsSettled();
+    expect(screen.getByRole('main').textContent).toContain('C1 · answering');
+    transcripts.feed(setupAgentJobId, [exampleTranscriptEntry({ cursor: '1.3', role: 'turn-end', text: '' })]);
+    await readsSettled();
+    expect(screen.getByRole('main').textContent).toContain('C1 · applied');
+    await clickSettled(within(screen.getByRole('banner')).getByRole('button', { name: 'Code' }));
+    expect(screen.getByRole('main').textContent).toContain('C1 · applied');
   });
 
   test('a selection is handed to the setup\'s agent', async () => {

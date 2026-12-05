@@ -75,6 +75,15 @@ describe('a comment', () => {
     ]);
   });
 
+  test('read from a transcript alone, a comment is answering while the agent\'s newest turn works, and only comments are kept', () => {
+    const entries = [userEntry('1.1', 'Hello.'), userEntry('1.2', DocumentAgentPanelModel.commentMessageOf(COMMENT))];
+    const working = [...entries, exampleTranscriptEntry({ cursor: '1.3', role: 'assistant', text: 'On it.' })];
+    expect(DocumentAgentPanelModel.commentsOf(entries).map((item) => item.state)).toEqual(['waiting']);
+    expect(DocumentAgentPanelModel.commentsOf(working).map((item) => item.state)).toEqual(['answering']);
+    const ended = [...working, exampleTranscriptEntry({ cursor: '1.4', role: 'turn-end', text: '' })];
+    expect(DocumentAgentPanelModel.commentsOf(ended).map((item) => item.state)).toEqual(['applied']);
+  });
+
   test('stands on its line while that line holds its quote, else where the quote moved, and nowhere once it is gone', () => {
     expect(DocumentAgentPanelModel.lineOfQuote('a\nb\nc\nd\nName every identifier in full words.', COMMENT)).toBe(5);
     expect(DocumentAgentPanelModel.lineOfQuote('Name every identifier in full words.', COMMENT)).toBe(1);
