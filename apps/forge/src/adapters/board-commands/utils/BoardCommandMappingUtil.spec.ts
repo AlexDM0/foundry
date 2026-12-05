@@ -1,6 +1,7 @@
 /**
- * The contract's board command mapped into forge's: each kind and each typed draft edit maps to forge's with equal fields, optional ones
- * kept only when sent, and the mapped command shares no array with the contract's, so the model may change it without touching the read.
+ * The contract's board command mapped into forge's: each kind and each typed draft edit maps to forge's with equal fields, an agent
+ * step's and a gate step's among them, optional ones kept only when sent, and the mapped command shares no array with the contract's, so
+ * the model may change it without touching the read.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -82,6 +83,26 @@ describe('a board command', () => {
     expect<unknown>(mappedApproval).toEqual(sentApproval);
     expect(mappedApproval?.kind === 'save-approval-step' && sentApproval?.kind === 'save-approval-step' && mappedApproval.mustSignOff !== sentApproval.mustSignOff).toBe(true);
     expect<unknown>(mappedSignOffHook).toEqual(sentSignOffHook);
+  });
+
+  test('an agent step\'s Context, bounds and plan\'s way and a gate step\'s count map as sent, the Context copied, never shared', () => {
+    const command = BOARD_COMMAND_SAMPLES['pipeline-edit'];
+    const mapped = BoardCommandMappingUtil.controlCommandOf(command);
+    const mappedEdits = mapped.kind === 'pipeline-edit' ? mapped.edits : [];
+    const sentReviewer = command.edits.find((edit) => edit.kind === 'save-agent-step' && edit.stepKey === 'reviewer');
+    const mappedReviewer = mappedEdits.find((edit) => edit.kind === 'save-agent-step' && edit.stepKey === 'reviewer');
+
+    expect<unknown>(mappedReviewer).toEqual(sentReviewer);
+    expect(mappedReviewer?.kind === 'save-agent-step' && sentReviewer?.kind === 'save-agent-step' && mappedReviewer.context !== sentReviewer.context).toBe(true);
+    expect(mappedEdits.filter((edit) => edit.kind === 'save-gate-step').map((edit) => edit.whenAGateFails))
+      .toEqual([undefined, { kind: 'returns-the-work', atMostTimes: 3 }, { kind: 'halts-for-you' }]);
+  });
+
+  test('an agent step\'s save that sends only its name keeps every field of the record absent', () => {
+    const nameOnly = { kind: 'save-agent-step', stepKey: 'reviewer', name: 'Reviewer' } as const;
+    const mapped = BoardCommandMappingUtil.controlCommandOf({ kind: 'pipeline-edit', revision: 1, edits: [nameOnly] });
+
+    expect(mapped.kind === 'pipeline-edit' ? mapped.edits : null).toEqual([nameOnly]);
   });
 
   test('an approval\'s save that sends only its name keeps every list and the threshold absent', () => {

@@ -42,6 +42,7 @@ import type {
   BoardPipelineVersionDocument,
   BoardPipelineVersionReadingDocument,
   BoardPipelineVersionsDocument,
+  BoardStepContextEntryDocument,
   BoardSwitchableApprovalStepDocument
 } from '../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument } from '../../@types/board/BoardTicketDocuments.ts';
@@ -874,6 +875,16 @@ const RECORD_GATES: readonly BoardGateDefinitionDocument[] = [
 
 const RECORD_THRESHOLD_LINES = 750;
 
+const CONSTITUTION = { kind: 'constitution' } as const;
+
+/** What the builder and the reviewers read by default: the ticket's own document of both routes, the plan and the constitution. */
+const CODE_READER_CONTEXT: readonly BoardStepContextEntryDocument[] = [
+  { kind: 'delivered-file', fileName: 'ticket.md' },
+  { kind: 'delivered-file', fileName: 'spec.md' },
+  { kind: 'delivered-file', fileName: 'plan.md' },
+  CONSTITUTION,
+];
+
 const SPEC_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'spec.md', expects: { kind: 'exactly-one' } }];
 
 /** The plan with its illustrations and notes; the test criteria are the hook Test criteria's. */
@@ -885,31 +896,45 @@ const PLAN_DELIVERS: readonly BoardDeliversEntryDocument[] = [
 
 /** Example Storefront's pipeline as version 3 holds it: spec, then plan, every approval on, Review on, User approving the code, five hooks. */
 export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefinitionDocument> = {}): BoardPipelineRecordDefinitionDocument {
-  const agentStep = (name: string, delivers: readonly BoardDeliversEntryDocument[] = []) => ({
-    name, model: 'opus', effort: 'high', delivers
+  const agentStep = (name: string, delivers: readonly BoardDeliversEntryDocument[] = [], context: readonly BoardStepContextEntryDocument[] = CODE_READER_CONTEXT) => ({
+    name, model: 'opus', effort: 'high', context, delivers
   } as const);
+  const returnsTheWorkTwice = { kind: 'returns-the-work', atMostTimes: 2 } as const;
   const approvalStep = (name: string, fileNames: readonly string[]): BoardSwitchableApprovalStepDocument => ({
     name, enabled: true, mustSignOff: fileNames.map((fileName) => ({ kind: 'delivered-file', fileName })), alsoSee: [], showMe: 'what-changed-since-signed-off',
   });
   return {
     ticketPhase: {
       route:        'spec-then-plan',
-      spec:         agentStep('Spec', SPEC_DELIVERS),
+      spec:         { ...agentStep('Spec', SPEC_DELIVERS, [CONSTITUTION]), turnsUntilFirstDelivery: 75 },
       specApproval: approvalStep('Approve the spec', ['spec.md']),
-      plan:         agentStep('Plan', PLAN_DELIVERS),
+      plan:         {
+        ...agentStep('Plan', PLAN_DELIVERS, [{ kind: 'delivered-file', fileName: 'spec.md' }, CONSTITUTION]),
+        turnsUntilFirstDelivery: 75,
+        howThePlanIsMade:        'in-a-conversation-with-you',
+      },
       planApproval: {
         ...approvalStep('Approve the plan and test criteria', ['plan.md', 'test-criteria.md', 'illustration-*.html']),
         alsoSee: [{ kind: 'delivered-file', fileName: 'notes-*.md' }],
       },
-      ticket:         agentStep('Ticket'),
+      ticket:         { ...agentStep('Ticket', [], [CONSTITUTION]), turnsUntilFirstDelivery: 75 },
       ticketApproval: approvalStep('Approve the ticket', ['ticket.md']),
     },
-    buildPhase:  { builder: agentStep('Builder'), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
+    buildPhase: {
+      builder:    { ...agentStep('Builder'), boundTurns: 150 },
+      buildGates: {
+        name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'], enabled: true, whenAGateFails: returnsTheWorkTwice
+      },
+    },
     reviewPhase: {
       enabled:     true,
-      reviewGates: { name: 'Review gates', placedGateIds: ['gate-2', 'gate-3'] },
-      reviewer:    agentStep('Reviewer'),
-      reReview:    { ...agentStep('Re-review'), thresholdLines: RECORD_THRESHOLD_LINES },
+      reviewGates: {
+        name: 'Review gates', placedGateIds: ['gate-2', 'gate-3'], enabled: true, whenAGateFails: returnsTheWorkTwice
+      },
+      reviewer: { ...agentStep('Reviewer'), boundTurns: 75, readsTheCode: true },
+      reReview: {
+        ...agentStep('Re-review'), boundTurns: 75, readsTheCode: true, thresholdLines: RECORD_THRESHOLD_LINES
+      },
     },
     mergePhase: {
       codeApprover: 'you-approve-the-code',
@@ -920,7 +945,13 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
         showMe:                             'what-changed-since-signed-off',
         askedAgainAfterMergeThresholdLines: RECORD_THRESHOLD_LINES,
       },
-      airlockMerge: { name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-3', 'gate-4'], reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES },
+      airlockMerge: {
+        name:                                'Airlock merge',
+        placedGateIds:                       ['gate-2', 'gate-3', 'gate-4'],
+        whenAGateFails:                      returnsTheWorkTwice,
+        runMergeGates:                       true,
+        reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES,
+      },
     },
     hookPoints:   EXAMPLE_HOOK_POINTS,
     gates:        RECORD_GATES,

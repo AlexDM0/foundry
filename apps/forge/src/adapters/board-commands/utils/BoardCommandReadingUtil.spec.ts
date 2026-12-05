@@ -165,6 +165,28 @@ describe('a body of a board kind', () => {
         kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec', showMe: 'the-diff'
       }],
     }],
+    ['a file forge keeps in an agent step\'s Context', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', context: [{ kind: 'kept-by-forge', file: 'meta.json' }]
+      }],
+    }],
+    ['a plan made in no way forge offers', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', howThePlanIsMade: 'by-the-reviewer'
+      }]
+    }],
+    ['a red that never blocks at a gate step', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'never-blocks' }
+      }],
+    }],
+    ['a switch of an agent step', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-step-switch', stepKey: 'builder', enabled: false }] }],
     ['a hook moved to no hook point', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-deploy' }] }],
     ['a hook named by no id forge issues', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'gate-1' }] }],
     ['a kind outside the board\'s', { kind: 'ticket-add', title: 'Example' }],
@@ -188,6 +210,17 @@ describe('a body of a board kind', () => {
       .toEqual({
         kind: 'track-kind-set', epicKey: 'checkout-redesign', trackKind: 'proto', afterTicketReference: null
       });
+  });
+
+  test('a gate step\'s switch reads as sent, and a red that returns the work with no count returns it twice', () => {
+    const switchedOff = { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false } as const;
+    const countless = {
+      kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'returns-the-work' }
+    } as const;
+    const returnsTwice = { ...countless, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } } as const;
+
+    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'pipeline-edit', revision: 2, edits: [switchedOff, countless] }))
+      .toEqual({ kind: 'pipeline-edit', revision: 2, edits: [switchedOff, returnsTwice] });
   });
 
   test('a first save reads with a null base version', () => {

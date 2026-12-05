@@ -1,7 +1,7 @@
 /**
  * The pipeline record at the routes, read from the store and commanded as a client. What matters: a client's update records `api`; the
- * applied version is the stored one; an unknown version is 404; each hook and approval edit answers its draft, and a refused one the row
- * and the field or list entry it falls at.
+ * applied version is the stored one; an unknown version is 404; each step, gate step, hook and approval edit answers its draft, and a
+ * refused one the row and the field or list entry it falls at, a refusal raised inside an edit and a refused "Update pipeline" too.
  */
 import {
   afterEach,
@@ -17,23 +17,25 @@ import type {
   PipelineVersionsDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
-import { PipelineRecordMappingUtil }                      from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
-import type { HephaestusRoutes }                          from '../../../src/services/hephaestus/HephaestusServer.ts';
-import { createUnreadableBoardFiles }                     from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
-import type { BoardStore }                                from '../../../src/services/store/BoardStore.ts';
-import { requireWorkspace }                               from '../../../src/services/tracker/Workspace.ts';
-import { pipelineVersionFixture }                         from '../../../src/testing/BoardFixtures.ts';
-import { useRecordedGit }                                 from '../../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                         from '../../../src/testing/ScratchWorkspace.ts';
-import { writePipelineVersion, writePipelineVersionText } from '../../../src/testing/StoredPipelineRecords.ts';
-import { talosChildReadingsWith }                         from '../../../src/testing/TalosChildReadings.ts';
-import { describeWhenGitIsRecorded }                      from '../../../src/testing/ToolGuard.ts';
-import { boardStoreIn }                                   from '../../BoardStoreOf.ts';
-import { runCommandLine }                                 from '../../Main.ts';
-import { createArgumentParser }                           from '../../arguments/ArgumentParser.ts';
-import { createCapturedCommandContext }                   from '../../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository }         from '../../testing/InitializedScratchRepository.ts';
-import { hephaestusRoutesOf }                             from './HephaestusRoutes.ts';
+import { PipelineRecordMappingUtil }                         from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
+import type { AgentHook, PipelineDefinition }                from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import { PipelineDefinitionUtil }                            from '../../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import type { HephaestusRoutes }                             from '../../../src/services/hephaestus/HephaestusServer.ts';
+import { createUnreadableBoardFiles }                        from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
+import type { BoardStore }                                   from '../../../src/services/store/BoardStore.ts';
+import { requireWorkspace }                                  from '../../../src/services/tracker/Workspace.ts';
+import { pipelineDefinitionFixture, pipelineVersionFixture } from '../../../src/testing/BoardFixtures.ts';
+import { useRecordedGit }                                    from '../../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                            from '../../../src/testing/ScratchWorkspace.ts';
+import { writePipelineVersion, writePipelineVersionText }    from '../../../src/testing/StoredPipelineRecords.ts';
+import { talosChildReadingsWith }                            from '../../../src/testing/TalosChildReadings.ts';
+import { describeWhenGitIsRecorded }                         from '../../../src/testing/ToolGuard.ts';
+import { boardStoreIn }                                      from '../../BoardStoreOf.ts';
+import { runCommandLine }                                    from '../../Main.ts';
+import { createArgumentParser }                              from '../../arguments/ArgumentParser.ts';
+import { createCapturedCommandContext }                      from '../../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }            from '../../testing/InitializedScratchRepository.ts';
+import { hephaestusRoutesOf }                                from './HephaestusRoutes.ts';
 
 const FROZEN_NOW = new Date('2026-12-02T10:00:00+01:00');
 
@@ -104,6 +106,20 @@ function routesOf(launchesHeld = false): { routes: HephaestusRoutes; boardStore:
 function routesWithVersionOne(launchesHeld = false): { routes: HephaestusRoutes; boardStore: BoardStore } {
   writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionFixture());
   return routesOf(launchesHeld);
+}
+
+/** A board whose builder delivers build notes that an agent hook after the build reads, so a refusal can fall inside an edit. */
+function routesWithAHookReadingTheBuildNotes(): { routes: HephaestusRoutes; boardStore: BoardStore } {
+  const definition: PipelineDefinition = pipelineDefinitionFixture();
+  const architectureCheck: AgentHook = {
+    hookId:  'hook-1',
+    ...PipelineDefinitionUtil.newHookFieldsOf('agent', 'Architecture check'),
+    context: [{ kind: 'delivered-file', fileName: 'build-notes.md' }],
+  };
+  definition.buildPhase.builder.delivers = [{ fileName: 'build-notes.md', expects: { kind: 'exactly-one' } }];
+  definition.hookPoints['after-the-build'] = [architectureCheck];
+  writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionFixture({ definition, identifiersIssued: { hooks: 1, gates: 2, prepareSteps: 1 } }));
+  return routesOf();
 }
 
 async function resultOf(routes: HephaestusRoutes, body: unknown): Promise<PipelineRecordCommandResultDocument> {
@@ -358,6 +374,92 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
     expect(notesTooEarly.body).toMatchObject({
       refusal: 'pipeline-draft-refused',
       fields:  { problem: { code: 'reads-what-nothing-earlier-delivers', field: 'definition.hookPoints.after-the-build[0].reads[0]', fileName: 'code-approval-notes-*.md' } },
+    });
+  });
+
+  test('an agent step\'s Context, bounds and plan\'s way, and a gate step\'s count and switches, are relayed with the draft they left', async () => {
+    const { routes } = routesWithVersionOne();
+    const reviewer = {
+      kind: 'save-agent-step', stepKey: 'reviewer', name: 'Reviewer', model: 'opus', effort: 'high', context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false
+    };
+    const plan = {
+      kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'high', turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone'
+    };
+    const buildGates = {
+      kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: ['gate-1'], whenAGateFails: { kind: 'halts-for-you' }
+    };
+    const switchesOff = [{ kind: 'set-step-switch', stepKey: 'review-gates', enabled: false }, { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false }];
+    const edits = [reviewer, plan, buildGates, ...switchesOff];
+
+    const edited = await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits });
+
+    expect(edited).toMatchObject({
+      draft: {
+        changes:    [{ editKinds: ['save-agent-step', 'save-gate-step', 'set-step-switch'] }],
+        definition: {
+          ticketPhase: { plan: { turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone' } },
+          buildPhase:  { builder: { boundTurns: 150 }, buildGates: { enabled: true, whenAGateFails: { kind: 'halts-for-you' } } },
+          reviewPhase: { reviewer: { context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false }, reviewGates: { enabled: false } },
+          mergePhase:  { airlockMerge: { runMergeGates: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } } },
+        },
+      },
+    });
+  });
+
+  test('a refused step names its row and the field it falls at, a field of another step and a count under one among them', async () => {
+    const { routes } = routesWithVersionOne();
+    const boundOfTheSpec = {
+      kind: 'save-agent-step', stepKey: 'spec', name: 'Spec', model: 'opus', effort: 'low', boundTurns: 20
+    };
+    const noTurnsForTheBuilder = {
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'low', boundTurns: 0
+    };
+    const noReturns = {
+      kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'returns-the-work', atMostTimes: 0 }
+    };
+
+    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [boundOfTheSpec] })).body)
+      .toMatchObject({ refusal: 'draft-edit-field-not-of-its-step', fields: { place: { row: { kind: 'step', stepKey: 'spec' }, field: 'boundTurns' } } });
+    expect((await routes.command({ kind: 'pipeline-edit-check', revision: 0, edits: [noTurnsForTheBuilder] })).body)
+      .toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'builder' }, field: 'boundTurns' } } });
+    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [noReturns] })).body)
+      .toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'review-gates' }, field: 'whenAGateFails' } } });
+    expect(routes.pipelineRecord({ kind: 'draft' }).body).toEqual({ readingVerdict: 'absent' });
+  });
+
+  test('a refusal raised inside an edit, by a save that leaves a hook\'s file undelivered or a move of that hook, is placed at the hook', async () => {
+    const { routes } = routesWithAHookReadingTheBuildNotes();
+    const builderDeliversNothing = {
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'medium', delivers: []
+    };
+    const hookBeforeTheBuild = { kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-ticket' };
+    const hookPlace = { row: { kind: 'hook', hookId: 'hook-1' }, field: 'context[0]' };
+
+    for (const edits of [[builderDeliversNothing], [REVIEW_PHASE_ON, hookBeforeTheBuild]]) {
+      for (const kind of ['pipeline-edit', 'pipeline-edit-check']) {
+        const answer = await routes.command({ kind, revision: 0, edits });
+        expect(answer.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { problem: { code: 'delivery-still-read' }, place: hookPlace } });
+      }
+    }
+  });
+
+  test('a refused "Update pipeline" names the row and the field of the stored draft it falls at', async () => {
+    const { routes } = routesWithVersionOne();
+    const builderContext = [...PipelineDefinitionUtil.defaultDefinitionOf().buildPhase.builder.context, { kind: 'delivered-file', fileName: 'design.md' }];
+    await resultOf(routes, {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'medium', context: builderContext
+      }]
+    });
+
+    const refused = await routes.command({ kind: 'pipeline-update' });
+
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({
+      refusal: 'pipeline-draft-refused',
+      fields:  { problem: { code: 'reads-what-nothing-earlier-delivers' }, place: { row: { kind: 'step', stepKey: 'builder' }, field: 'context[4]' } },
     });
   });
 

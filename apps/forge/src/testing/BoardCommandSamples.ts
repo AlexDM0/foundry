@@ -61,6 +61,8 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
   { kind: 'set-review-phase', enabled: true },
   { kind: 'set-code-approver', codeApprover: 'you-approve-the-code' },
   { kind: 'set-step-switch', stepKey: 'approve-the-ticket', enabled: false },
+  { kind: 'set-step-switch', stepKey: 'build-gates', enabled: false },
+  { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false },
   {
     kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
   },
@@ -76,7 +78,24 @@ const ONE_DRAFT_EDIT_SAMPLES: readonly DraftEditDocument[] = [
     ],
   },
   {
+    kind:         'save-agent-step',
+    stepKey:      'reviewer',
+    name:         'Reviewer',
+    context:      [{ kind: 'constitution' }, { kind: 'delivered-file', fileName: 'ticket.md' }],
+    boundTurns:   90,
+    readsTheCode: false,
+  },
+  {
+    kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone'
+  },
+  {
     kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 30
+  },
+  {
+    kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: ['gate-1'], whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 }
+  },
+  {
+    kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'halts-for-you' }
   },
   { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' },
   {

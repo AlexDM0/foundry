@@ -7,12 +7,14 @@ import type {
   ContextEntryDocument,
   DeliversEntryDocument,
   DraftEditDocument,
+  GateFailureActionDocument,
   GateFieldsDocument,
   HookFieldsDocument,
   NetworkReachDocument,
   PrepareStepFieldsDocument,
   SignOffHookEntryDocument,
   SignOffHookFieldsDocument,
+  StepContextEntryDocument,
   WhenItSaysNoDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
@@ -20,9 +22,11 @@ import type {
   ApprovalEntry,
   ContextEntry,
   DeliversEntry,
+  GateFailureAction,
   NetworkReach,
   SignOffHook,
   StepApprovalEntry,
+  StepContextEntry,
   WhenItSaysNo
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type {
@@ -94,6 +98,14 @@ function signOffHookFieldsOf(hook: SignOffHookFieldsDocument): Omit<SignOffHook,
   };
 }
 
+function stepContextEntryOf(entry: StepContextEntryDocument): StepContextEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function gateFailureActionOf(action: GateFailureActionDocument): GateFailureAction {
+  return action.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: action.atMostTimes } : { kind: 'halts-for-you' };
+}
+
 function whenItSaysNoOf(whenItSaysNo: WhenItSaysNoDocument): WhenItSaysNo {
   return whenItSaysNo.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: whenItSaysNo.atMostTimes } : { kind: whenItSaysNo.kind };
 }
@@ -133,7 +145,12 @@ function saveAgentStepOf(edit: DraftEditDocumentOf<'save-agent-step'>): DraftEdi
     ...(edit.model === undefined ? {} : { model: edit.model }),
     ...(edit.effort === undefined ? {} : { effort: edit.effort }),
     ...(edit.thresholdLines === undefined ? {} : { thresholdLines: edit.thresholdLines }),
+    ...(edit.context === undefined ? {} : { context: edit.context.map(stepContextEntryOf) }),
     ...(edit.delivers === undefined ? {} : { delivers: edit.delivers.map(deliversEntryOf) }),
+    ...(edit.turnsUntilFirstDelivery === undefined ? {} : { turnsUntilFirstDelivery: edit.turnsUntilFirstDelivery }),
+    ...(edit.howThePlanIsMade === undefined ? {} : { howThePlanIsMade: edit.howThePlanIsMade }),
+    ...(edit.boundTurns === undefined ? {} : { boundTurns: edit.boundTurns }),
+    ...(edit.readsTheCode === undefined ? {} : { readsTheCode: edit.readsTheCode }),
   };
 }
 
@@ -144,6 +161,7 @@ function saveGateStepOf(edit: DraftEditDocumentOf<'save-gate-step'>): DraftEdit 
     name:          edit.name,
     placedGateIds: [...edit.placedGateIds],
     ...(edit.reReviewAfterConflictThresholdLines === undefined ? {} : { reReviewAfterConflictThresholdLines: edit.reReviewAfterConflictThresholdLines }),
+    ...(edit.whenAGateFails === undefined ? {} : { whenAGateFails: gateFailureActionOf(edit.whenAGateFails) }),
   };
 }
 
