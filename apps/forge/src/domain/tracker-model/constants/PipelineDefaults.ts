@@ -11,8 +11,10 @@ import type {
   DocumentReadingRule,
   InstructionEntry,
   IssuedIdentifiers,
+  KeptByForgeFile,
   PipelineAgentRole,
   PipelineApproval,
+  ShowMe,
   StepKey,
   TicketRoute,
   TicketWritingRoute
@@ -91,7 +93,7 @@ export const DEFAULT_TICKET_ROUTE: TicketRoute = 'single-ticket';
 
 export const DEFAULT_CODE_APPROVER: CodeApprover = 'airlock-only';
 
-/** The re-review threshold and the re-review after a conflict both start here. */
+/** The re-review threshold, the re-review after a conflict and Approve the code's threshold for asking again after the merge all start here. */
 export const DEFAULT_RE_REVIEW_THRESHOLD_LINES = 750;
 
 /** The lowest threshold, bound or count a definition may store. */
@@ -120,8 +122,20 @@ export const DEFAULT_DELIVERS_OF_STEP: Readonly<Record<AgentStepKey, readonly De
   're-review': Object.freeze<DeliversEntry[]>([]),
 });
 
+/** The name of each file forge keeps itself; `*` stands for the number of the review of the code whose notes it holds. */
+export const FILE_NAME_OF_KEPT_BY_FORGE_FILE: Readonly<Record<KeptByForgeFile, string>> = Object.freeze({
+  'meta.json':           'meta.json',
+  'code-approval-notes': 'code-approval-notes-*.md',
+});
+
 /** The files forge keeps itself, which no Delivers entry names and which count as delivered by forge when two rows are compared. */
-export const KEPT_BY_FORGE_FILE_NAMES: readonly string[] = Object.freeze(['meta.json', 'code-approval-notes-*.md']);
+export const KEPT_BY_FORGE_FILE_NAMES: readonly string[] = Object.freeze(Object.values(FILE_NAME_OF_KEPT_BY_FORGE_FILE));
+
+/** The notes of the reviews of the code exist only once the code was approved, so only a hook at these hook points may read them. */
+export const HOOK_POINTS_THAT_MAY_READ_THE_CODE_APPROVAL_NOTES: readonly HookPointName[] = Object.freeze(['after-approve-the-code', 'after-the-merge']);
+
+/** What an approval shows of a file asked again until the person chooses: the change since the version they signed off. */
+export const DEFAULT_SHOW_ME: ShowMe = 'what-changed-since-signed-off';
 
 export const NO_IDENTIFIERS_ISSUED: Readonly<IssuedIdentifiers> = Object.freeze({ hooks: 0, gates: 0, prepareSteps: 0 });
 

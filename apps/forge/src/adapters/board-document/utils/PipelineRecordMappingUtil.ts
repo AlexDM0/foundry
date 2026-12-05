@@ -113,8 +113,12 @@ function prepareStepOf(prepareStep: Readonly<PrepareStep>): PrepareStepDefinitio
   };
 }
 
-function contextEntryOf(entry: Readonly<ContextEntry>): ContextEntryDocument {
-  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+/** The contract carries no file forge keeps yet, so such an entry is left out of what it shows. */
+function contextEntriesOf(entries: readonly ContextEntry[]): ContextEntryDocument[] {
+  return entries.flatMap((entry): ContextEntryDocument[] => {
+    if (entry.kind === 'kept-by-forge') return [];
+    return [entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' }];
+  });
 }
 
 function whenItSaysNoOf(whenItSaysNo: Readonly<WhenItSaysNo>): WhenItSaysNoDocument {
@@ -127,7 +131,7 @@ function agentHookFieldsOf(hook: Readonly<Omit<AgentHook, 'hookId'>>): AgentHook
     workDoneBy:   'agent',
     model:        hook.model,
     effort:       hook.effort,
-    context:      hook.context.map(contextEntryOf),
+    context:      contextEntriesOf(hook.context),
     codeAccess:   hook.codeAccess,
     delivers:     hook.delivers.map(deliversEntryOf),
     network:      networkOf(hook.network),
@@ -141,7 +145,7 @@ function scriptHookFieldsOf(hook: Readonly<Omit<ScriptHook, 'hookId'>>): ScriptH
     name:         hook.name,
     workDoneBy:   'script',
     command:      hook.command,
-    reads:        hook.reads.map(contextEntryOf),
+    reads:        contextEntriesOf(hook.reads),
     codeAccess:   hook.codeAccess,
     delivers:     hook.delivers.map(deliversEntryOf),
     network:      networkOf(hook.network),
@@ -156,7 +160,8 @@ function hookOf(hook: Readonly<Hook>): HookDocument {
 }
 
 function hookPointsOf(hookPoints: Readonly<HookPointLists>): HookPointListsDocument {
-  return HookPointStateUtil.byHookPoint((hookPoint) => hookPoints[hookPoint].map(hookOf));
+  // The contract carries no hook done by User yet, so such a hook is left out of what it shows.
+  return HookPointStateUtil.byHookPoint((hookPoint) => hookPoints[hookPoint].flatMap((hook) => (hook.workDoneBy === 'you' ? [] : [hookOf(hook)])));
 }
 
 function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordDefinitionDocument {

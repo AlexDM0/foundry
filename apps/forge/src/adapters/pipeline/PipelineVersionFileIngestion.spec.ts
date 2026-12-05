@@ -55,6 +55,7 @@ describe('an older version', () => {
   test.each([
     ['no format version', { ...STORED_VERSION, formatVersion: undefined }],
     ['the format of pipeline.json', { ...STORED_VERSION, formatVersion: 5 }],
+    ['the format before the approvals\' lists', { ...STORED_VERSION, formatVersion: 8 }],
   ])('%s is older, naming its file', (_case, document) => {
     const reading = readingOfDocument(JSON.parse(JSON.stringify(document)) as Record<string, unknown>);
     expect(reading).toMatchObject({ verdict: 'older' });
@@ -69,8 +70,8 @@ describe('a malformed version', () => {
   test.each<[string, string, unknown]>([
     ['text that is no JSON', 'not json', { code: 'not-json' }],
     ['a JSON list', '[]\n', { code: 'not-a-json-object' }],
-    ['a higher format', JSON.stringify({ ...STORED_VERSION, formatVersion: 9 }), {
-      code: 'newer-format', field: 'formatVersion', storedVersion: 9, readVersion: 8
+    ['a higher format', JSON.stringify({ ...STORED_VERSION, formatVersion: 10 }), {
+      code: 'newer-format', field: 'formatVersion', storedVersion: 10, readVersion: 9
     }],
     ['an unknown key', JSON.stringify({ ...STORED_VERSION, note: 'Example' }), { code: 'unknown-pipeline-key', key: 'note' }],
     ['a number under one', JSON.stringify({ ...STORED_VERSION, versionNumber: 0 }), { code: 'not-a-whole-number-of-at-least', field: 'versionNumber', lowest: 1 }],

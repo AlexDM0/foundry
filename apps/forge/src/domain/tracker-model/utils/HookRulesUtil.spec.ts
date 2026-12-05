@@ -129,7 +129,7 @@ describe('what a hook reads', () => {
 
   test('a name nothing delivers before the hook is refused, also when a row delivers it only later', () => {
     expect(HookRulesUtil.updateProblemOf(readsPlan('after-the-build', (definition) => { definition.ticketPhase.plan.delivers = []; }))).toEqual({
-      code: 'reads-what-nothing-earlier-delivers', field: `${FIELD}.context[0]`, hookName: 'Architecture check', fileName: 'plan.md'
+      code: 'reads-what-nothing-earlier-delivers', field: `${FIELD}.context[0]`, readerName: 'Architecture check', fileName: 'plan.md'
     });
     expect(HookRulesUtil.updateProblemOf(readsPlan('after-the-spec-or-ticket-step'))).toMatchObject({ code: 'reads-what-nothing-earlier-delivers' });
   });
@@ -167,7 +167,11 @@ describe('a move past a sign-off', () => {
     const delivers = (): DeliversEntry[] => [{ fileName: '*.md', expects: { kind: 'any-number', atMost: null } }];
     const after = definitionWith([['after-the-ticket', agentHookOf({ delivers: delivers() })]]);
     expect(HookRulesUtil.signOffProblemOf(after, onlyPlacedHookOf(after))).toEqual({
-      code: 'moved-after-its-sign-off', field: 'definition.hookPoints.after-the-ticket[0]', hookName: 'Architecture check', fileName: '*.md', approvalName: 'Approve the ticket'
+      code:         'moved-after-its-sign-off',
+      field:        'definition.hookPoints.after-the-ticket[0]',
+      hookName:     'Architecture check',
+      changedEntry: { kind: 'delivered-file', fileName: '*.md' },
+      approvalName: 'Approve the ticket',
     });
     const before = definitionWith([['after-the-spec-or-ticket-step', agentHookOf({ delivers: delivers() })]]);
     expect(HookRulesUtil.signOffProblemOf(before, onlyPlacedHookOf(before))).toBeNull();

@@ -1,4 +1,5 @@
 import type { HookPointName }         from '../../domain/tracker-model/@types/HookPoint.ts';
+import type { ApprovalEntry }         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineProblem }       from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import { PRODUCT_NAMES }              from '../../shared/constants/ProductNames.ts';
 import { StoredRecordProblemWording } from './StoredRecordProblemWording.ts';
@@ -19,6 +20,15 @@ const HOOK_POINT_WORDS: Readonly<Record<HookPointName, string>> = Object.freeze(
 /** A delivering row by its step's name; forge's own files, which no step delivers, as the screens name them. */
 function rowNameOf(rowName: string | null): string {
   return rowName ?? `Kept by ${PRODUCT_NAMES.PROGRAM}`;
+}
+
+/** An approval's entry as its list shows it: a file by its name, the constitution and the code in words. */
+function entryWordsOf(entry: Readonly<ApprovalEntry>): string {
+  switch (entry.kind) {
+    case 'delivered-file': return JSON.stringify(entry.fileName);
+    case 'constitution':   return 'the constitution';
+    case 'the-code':       return 'the code of the ticket';
+  }
 }
 
 function sentenceOf(problem: PipelineProblem): string {
@@ -89,11 +99,16 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'reads-the-code-before-it-exists':
       return `${problem.field}: a hook ${HOOK_POINT_WORDS[problem.hookPoint]} cannot get the code, which exists only once the build has run`;
     case 'reads-what-nothing-earlier-delivers':
-      return `${problem.field}: nothing delivers ${JSON.stringify(problem.fileName)} before ${problem.hookName}`;
+      return `${problem.field}: nothing delivers ${JSON.stringify(problem.fileName)} before ${problem.readerName}`;
+    case 'nothing-to-sign-off':                return `${problem.field}: choose at least one file to sign off`;
+    case 'constitution-to-sign-off':           return `${problem.field}: the constitution is never signed off; it can be in You also see`;
+    case 'in-both-lists':                      return `${problem.field}: ${entryWordsOf(problem.entry)} is in both You must sign off and You also see`;
+    case 'delivery-still-read':
+      return `${problem.field}: ${problem.readerName} still names ${JSON.stringify(problem.fileName)}, and nothing else delivers it before it`;
     case 'returns-what-its-phase-cannot-change':
       return `${problem.field}: ${problem.hookName} returns the work, but reads nothing its phase delivers or changes`;
     case 'moved-after-its-sign-off':
-      return `${problem.field}: ${problem.hookName} can't go after ${problem.approvalName}, which signs off ${JSON.stringify(problem.fileName)}`;
+      return `${problem.field}: ${problem.hookName} can't go after ${problem.approvalName}, which signs off ${entryWordsOf(problem.changedEntry)}`;
     case 'names-no-hook':
       return `${problem.field} names ${JSON.stringify(problem.hookId)}, which is not a hook; the hooks are ${problem.hookIds.length === 0 ? 'none' : problem.hookIds.join(', ')}`;
     case 'has-no-instructions':

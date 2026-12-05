@@ -44,7 +44,7 @@ describe('the hooks of a definition', () => {
     withAHook.hookPoints['after-the-review'].push(hook);
 
     expect(PipelineDefinitionUtil.definitionsAreEqual(base, withAHook)).toBe(false);
-    expect(PipelineDefinitionUtil.placedHookOf(withAHook, 'hook-1')).toEqual({
+    expect(PipelineDefinitionUtil.placedHookAtAHookPointOf(withAHook, 'hook-1')).toEqual({
       hook, hookPoint: 'after-the-review', index: 0, field: 'definition.hookPoints.after-the-review[0]'
     });
     expect(PipelineDefinitionUtil.placedHookOf(withAHook, 'hook-2')).toBeNull();

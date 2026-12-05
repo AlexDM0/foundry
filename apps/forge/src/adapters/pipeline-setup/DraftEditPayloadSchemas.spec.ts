@@ -1,4 +1,7 @@
-/** The closed shape of each kind of draft edit: a well-formed edit reads as itself, and a missing, misshapen or unknown key names its field. */
+/**
+ * The closed shape of each kind of draft edit: a well-formed edit reads as itself, an approval's and a hook done by User's lists among them,
+ * and a missing, misshapen or unknown key names its field.
+ */
 import { describe, expect, test } from 'bun:test';
 
 import type { DraftEdit }          from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
@@ -44,6 +47,14 @@ const SCRIPT_HOOK_FIELDS = {
   whenItSaysNo: { kind: 'never-blocks' },
 } as const;
 
+const SIGN_OFF_HOOK_FIELDS = {
+  name:        'Check the build',
+  workDoneBy:  'you',
+  mustSignOff: [{ kind: 'the-code' }],
+  alsoSee:     [{ kind: 'delivered-file', fileName: 'ticket.md' }, { kind: 'constitution' }],
+  showMe:      'the-whole-artifact',
+} as const;
+
 const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'set-ticket-route', route: 'spec-then-plan' },
   { kind: 'set-review-phase', enabled: true },
@@ -61,7 +72,15 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   {
     kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-1'], reReviewAfterConflictThresholdLines: 750
   },
-  { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' },
+  {
+    kind:                               'save-approval-step',
+    stepKey:                            'approve-the-code',
+    name:                               'Approve the code',
+    mustSignOff:                        [],
+    alsoSee:                            [{ kind: 'delivered-file', fileName: 'spec.md' }],
+    showMe:                             'what-changed-since-signed-off',
+    askedAgainAfterMergeThresholdLines: 750,
+  },
   {
     kind: 'define-gate', gate: structuredClone(GATE_FIELDS) as never, placeInGateStep: null, forgeOnly: true
   },
@@ -79,6 +98,18 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
 ];
 
 describe('a draft edit read from JSON', () => {
+  test('an approval saved with its name alone reads as itself, keeping the stored lists', () => {
+    const nameOnly = { kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec' };
+    expect<unknown>(DraftEditPayloadSchemas.draftEditReadingOf(nameOnly, 0)).toEqual({ verdict: 'read', value: nameOnly });
+  });
+
+  test('a hook done by User and a hook reading a file forge keeps read as themselves', () => {
+    const signOff = { kind: 'add-hook', hookPoint: 'after-the-build', hook: SIGN_OFF_HOOK_FIELDS };
+    expect<unknown>(DraftEditPayloadSchemas.draftEditReadingOf(JSON.parse(JSON.stringify(signOff)), 0)).toEqual({ verdict: 'read', value: signOff });
+    const readsTheRecord = { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, context: [{ kind: 'kept-by-forge', file: 'meta.json' }] } };
+    expect<unknown>(DraftEditPayloadSchemas.draftEditReadingOf(JSON.parse(JSON.stringify(readsTheRecord)), 0)).toEqual({ verdict: 'read', value: readsTheRecord });
+  });
+
   test('a hook that returns the work with no count sent returns it at most twice, a count sent is kept', () => {
     const withoutCount = { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, whenItSaysNo: { kind: 'returns-the-work' } } };
     expect(DraftEditPayloadSchemas.draftEditReadingOf(withoutCount, 0))
@@ -128,6 +159,22 @@ describe('a draft edit read from JSON', () => {
       'edits[0].hook.whenItSaysNo.atMostTimes',
     ],
     ['a hook id not of its form', { kind: 'remove-hook', hookId: 'gate-1' }, 'edits[0].hookId'],
+    ['the code in an approval step\'s list', {
+      kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code', mustSignOff: [{ kind: 'the-code' }]
+    }, 'edits[0].mustSignOff[0].kind'],
+    ['a "Show me" it does not know', {
+      kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec', showMe: 'everything'
+    }, 'edits[0].showMe'],
+    [
+      'a network sent to a hook done by User',
+      { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...SIGN_OFF_HOOK_FIELDS, network: { kind: 'does-not-reach' } } },
+      'edits[0].hook.network',
+    ],
+    [
+      'a file forge does not keep',
+      { kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...AGENT_HOOK_FIELDS, context: [{ kind: 'kept-by-forge', file: 'notes.md' }] } },
+      'edits[0].hook.context[0].file',
+    ],
   ])('%s names its field', (_case, edit, field) => {
     expect(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field });
   });

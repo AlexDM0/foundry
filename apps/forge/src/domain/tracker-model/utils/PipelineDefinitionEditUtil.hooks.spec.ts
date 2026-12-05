@@ -81,7 +81,11 @@ describe('move-hook', () => {
     ])).toEqual({
       reason:  'pipeline-draft-refused',
       problem: {
-        code: 'moved-after-its-sign-off', field: 'definition.hookPoints.after-the-ticket[0]', hookName: 'Architecture check', fileName: '*.md', approvalName: 'Approve the ticket'
+        code:         'moved-after-its-sign-off',
+        field:        'definition.hookPoints.after-the-ticket[0]',
+        hookName:     'Architecture check',
+        changedEntry: { kind: 'delivered-file', fileName: '*.md' },
+        approvalName: 'Approve the ticket',
       },
     });
   });

@@ -6,12 +6,17 @@
 import type { GatePhase, GateRunStamp } from '../@types/GatePhase.ts';
 import type { HookPointName }           from '../@types/HookPoint.ts';
 import type {
+  AgentHook,
   AgentStep,
+  ApprovalEntry,
+  ApprovalLists,
+  ApprovalStep,
   ContextEntry,
   DeliversEntry,
   GateDefinition,
   GateStep,
   Hook,
+  HookAtAHookPoint,
   HookId,
   HookPointLists,
   HookWorkDoneBy,
@@ -20,6 +25,8 @@ import type {
   NetworkReach,
   PipelineDefinition,
   PrepareStep,
+  ScriptHook,
+  SignOffHook,
   SwitchableApprovalStep,
   WhenItSaysNo
 } from '../@types/Pipeline.ts';
@@ -30,7 +37,10 @@ import {
   DEFAULT_AGENT_PAIR_OF_STEP,
   DEFAULT_CODE_APPROVER,
   DEFAULT_DELIVERS_OF_STEP,
+  DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE,
+  DEFAULT_PLAN_FILE_NAME,
   DEFAULT_RE_REVIEW_THRESHOLD_LINES,
+  DEFAULT_SHOW_ME,
   DEFAULT_STEP_NAME_OF_STEP,
   DEFAULT_TICKET_ARTIFACT_STORAGE_ID,
   DEFAULT_TICKET_ROUTE,
@@ -49,8 +59,33 @@ function agentStepOf(stepKey: AgentStepKey): AgentStep {
   return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], ...DEFAULT_AGENT_PAIR_OF_STEP[stepKey], delivers: structuredClone([...DEFAULT_DELIVERS_OF_STEP[stepKey]]) };
 }
 
+/** The file each approval of the Ticket phase signs off in the pipeline forge proposes: the document its step delivers. */
+const SIGNED_OFF_FILE_NAME_OF_APPROVAL: Readonly<Record<SwitchableApprovalKey, string>> = Object.freeze({
+  'approve-the-spec':                   DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['spec-then-plan'],
+  'approve-the-plan-and-test-criteria': DEFAULT_PLAN_FILE_NAME,
+  'approve-the-ticket':                 DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['single-ticket'],
+});
+
 function switchedOnApprovalOf(stepKey: SwitchableApprovalKey): SwitchableApprovalStep {
-  return { name: DEFAULT_STEP_NAME_OF_STEP[stepKey], enabled: true };
+  return {
+    name:        DEFAULT_STEP_NAME_OF_STEP[stepKey],
+    enabled:     true,
+    mustSignOff: [{ kind: 'delivered-file', fileName: SIGNED_OFF_FILE_NAME_OF_APPROVAL[stepKey] }],
+    alsoSee:     [],
+    showMe:      DEFAULT_SHOW_ME,
+  };
+}
+
+/** Approve the code signs off its fixed row, the code, and shows the ticket's own document of either route beside it. */
+function codeApprovalOf(): PipelineDefinition['mergePhase']['codeApproval'] {
+  const ownDocumentNames = [DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['spec-then-plan'], DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['single-ticket']];
+  return {
+    name:                               DEFAULT_STEP_NAME_OF_STEP['approve-the-code'],
+    mustSignOff:                        [],
+    alsoSee:                            ownDocumentNames.map((fileName) => ({ kind: 'delivered-file', fileName })),
+    showMe:                             DEFAULT_SHOW_ME,
+    askedAgainAfterMergeThresholdLines: DEFAULT_RE_REVIEW_THRESHOLD_LINES,
+  };
 }
 
 function emptyGateStepOf(stepKey: 'build-gates' | 'review-gates'): GateStep {
@@ -58,8 +93,8 @@ function emptyGateStepOf(stepKey: 'build-gates' | 'review-gates'): GateStep {
 }
 
 /** A hook of a definition with the hook point it stands at, its place in that list, and the path of its record in a stored definition. */
-export interface PlacedHook {
-  hook:      Hook;
+export interface PlacedHook<Placed extends HookAtAHookPoint = HookAtAHookPoint> {
+  hook:      Placed;
   hookPoint: HookPointName;
   index:     number;
   field:     string;
@@ -98,7 +133,7 @@ function defaultDefinitionOf(): PipelineDefinition {
     },
     mergePhase: {
       codeApprover: DEFAULT_CODE_APPROVER,
-      codeApproval: { name: DEFAULT_STEP_NAME_OF_STEP['approve-the-code'] },
+      codeApproval: codeApprovalOf(),
       airlockMerge: {
         name:                                DEFAULT_STEP_NAME_OF_STEP['airlock-merge'],
         placedGateIds:                       [],
@@ -112,8 +147,21 @@ function defaultDefinitionOf(): PipelineDefinition {
   };
 }
 
-/** A new hook as its dialog starts it: no code, nothing read or delivered, no network, never blocks, and the bound of its kind of work. */
+/**
+ * A new hook as its dialog starts it: no code, nothing read or delivered, no network, never blocks, and the bound of its kind of work; one
+ * done by User with both lists empty.
+ */
+function newHookFieldsOf(workDoneBy: 'agent', name: string): Omit<AgentHook, 'hookId'>;
+function newHookFieldsOf(workDoneBy: 'script', name: string): Omit<ScriptHook, 'hookId'>;
+function newHookFieldsOf(workDoneBy: 'you', name: string): Omit<SignOffHook, 'hookId'>;
+function newHookFieldsOf(workDoneBy: HookWorkDoneBy, name: string): HookFields;
+
 function newHookFieldsOf(workDoneBy: HookWorkDoneBy, name: string): HookFields {
+  if (workDoneBy === 'you') {
+    return {
+      name, workDoneBy, mustSignOff: [], alsoSee: [], showMe: DEFAULT_SHOW_ME,
+    };
+  }
   if (workDoneBy === 'agent') {
     return {
       name,
@@ -148,9 +196,16 @@ function placedHooksOf(definition: Readonly<PipelineDefinition>, pathPrefix = 'd
   })));
 }
 
-/** The hook of that id where the definition holds it; `null` for an id it does not hold. */
-function placedHookOf(definition: Readonly<PipelineDefinition>, hookId: HookId): PlacedHook | null {
+/** The hook of that id where the definition holds it, whatever its work; `null` for an id it does not hold. */
+function placedHookAtAHookPointOf(definition: Readonly<PipelineDefinition>, hookId: HookId): PlacedHook | null {
   return placedHooksOf(definition).find((placed) => placed.hook.hookId === hookId) ?? null;
+}
+
+/** The hook of that id whose work runs as a job; `null` for an id the definition does not hold, or that names a hook done by User. */
+function placedHookOf(definition: Readonly<PipelineDefinition>, hookId: HookId): PlacedHook<Hook> | null {
+  const placed = placedHookAtAHookPointOf(definition, hookId);
+  if (placed === null || placed.hook.workDoneBy === 'you') return null;
+  return { ...placed, hook: placed.hook };
 }
 
 /** Build gates, Review gates and Airlock merge run the gates of the build, review and merge phase. */
@@ -217,8 +272,19 @@ function canonicalAgentStepOf(step: Readonly<AgentStep>): object {
   };
 }
 
-function canonicalEntriesOf(entries: readonly ContextEntry[]): object[] {
-  return entries.map((entry) => (entry.kind === 'delivered-file' ? { kind: entry.kind, fileName: entry.fileName } : { kind: entry.kind }));
+function canonicalEntriesOf(entries: readonly (ContextEntry | ApprovalEntry)[]): object[] {
+  return entries.map((entry) => {
+    if (entry.kind === 'delivered-file') return { kind: entry.kind, fileName: entry.fileName };
+    return entry.kind === 'kept-by-forge' ? { kind: entry.kind, file: entry.file } : { kind: entry.kind };
+  });
+}
+
+function canonicalApprovalListsOf(lists: Readonly<ApprovalLists<ApprovalEntry>>): object {
+  return { mustSignOff: canonicalEntriesOf(lists.mustSignOff), alsoSee: canonicalEntriesOf(lists.alsoSee), showMe: lists.showMe };
+}
+
+function canonicalApprovalStepOf(step: Readonly<ApprovalStep>): object {
+  return { name: step.name, ...canonicalApprovalListsOf(step) };
 }
 
 function canonicalDeliversOf(delivers: readonly DeliversEntry[]): object[] {
@@ -229,7 +295,10 @@ function canonicalWhenItSaysNoOf(whenItSaysNo: Readonly<WhenItSaysNo>): object {
   return { kind: whenItSaysNo.kind, atMostTimes: whenItSaysNo.kind === 'returns-the-work' ? whenItSaysNo.atMostTimes : null };
 }
 
-function canonicalHookOf(hook: Readonly<Hook>): object {
+function canonicalHookOf(hook: Readonly<HookAtAHookPoint>): object {
+  if (hook.workDoneBy === 'you') return {
+    hookId: hook.hookId, name: hook.name, workDoneBy: hook.workDoneBy, ...canonicalApprovalListsOf(hook)
+  };
   const shared = {
     hookId:       hook.hookId,
     name:         hook.name,
@@ -263,11 +332,11 @@ function canonicalDefinitionOf(definition: Readonly<PipelineDefinition>): string
     ticketPhase: {
       route:          ticketPhase.route,
       spec:           canonicalAgentStepOf(ticketPhase.spec),
-      specApproval:   { name: ticketPhase.specApproval.name, enabled: ticketPhase.specApproval.enabled },
+      specApproval:   { ...canonicalApprovalStepOf(ticketPhase.specApproval), enabled: ticketPhase.specApproval.enabled },
       plan:           canonicalAgentStepOf(ticketPhase.plan),
-      planApproval:   { name: ticketPhase.planApproval.name, enabled: ticketPhase.planApproval.enabled },
+      planApproval:   { ...canonicalApprovalStepOf(ticketPhase.planApproval), enabled: ticketPhase.planApproval.enabled },
       ticket:         canonicalAgentStepOf(ticketPhase.ticket),
-      ticketApproval: { name: ticketPhase.ticketApproval.name, enabled: ticketPhase.ticketApproval.enabled },
+      ticketApproval: { ...canonicalApprovalStepOf(ticketPhase.ticketApproval), enabled: ticketPhase.ticketApproval.enabled },
     },
     buildPhase:  { builder: canonicalAgentStepOf(buildPhase.builder), buildGates: canonicalGateStepOf(buildPhase.buildGates) },
     reviewPhase: {
@@ -278,7 +347,10 @@ function canonicalDefinitionOf(definition: Readonly<PipelineDefinition>): string
     },
     mergePhase: {
       codeApprover: mergePhase.codeApprover,
-      codeApproval: { name: mergePhase.codeApproval.name },
+      codeApproval: {
+        ...canonicalApprovalStepOf(mergePhase.codeApproval),
+        askedAgainAfterMergeThresholdLines: mergePhase.codeApproval.askedAgainAfterMergeThresholdLines,
+      },
       airlockMerge: { ...canonicalGateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
     },
     hookPoints:   HOOK_POINT_NAMES.map((hookPoint) => definition.hookPoints[hookPoint].map(canonicalHookOf)),
@@ -336,6 +408,7 @@ export const PipelineDefinitionUtil = Object.freeze({
   nextIdentifierOf,
   numberOfIdentifier,
   phaseHashOf,
+  placedHookAtAHookPointOf,
   placedHookOf,
   placedHooksOf,
 });
