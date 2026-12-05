@@ -279,13 +279,15 @@ export type BoardRefusalDetail =
   | { reason: 'job-awaits-user-answer'; jobId: string }
   | { reason: 'job-is-product-owner'; jobId: string }
   | { reason: 'job-is-document-agent'; jobId: string; ticketId: string; document: TicketDocumentKind }
+  /** The agent of a ticket's file that is no spec or plan takes its messages and its stop through that file's session alone. */
+  | { reason: 'job-is-file-agent'; jobId: string; ticketId: string; fileName: string }
   | { reason: 'worktree-in-use'; ticketId: string; jobIds: readonly string[] }
   | { reason: 'ticket-has-no-documents'; ticketId: string }
   /** A sign-off of a ticket that waits at no approval and at no hook done by User. */
   | { reason: 'no-approval-waits'; ticketId: string }
   /** A move by hand past an approval is logged with why, so one without a reason moves nothing. */
   | { reason: 'approval-move-without-reason'; ticketId: string; approval: string }
-  /** The approval of a spec or a plan is passed only by its sign-off, which the document's next step reads. */
+  /** An approval no move by hand passes: a document with no version to move past. */
   | { reason: 'approval-move-not-offered'; ticketId: string; approval: string }
   /** A bring-up's agent works on the branch, so the ticket is not moved past Approve the code under it. */
   | { reason: 'code-bring-up-running'; ticketId: string }
@@ -310,6 +312,8 @@ export type BoardRefusalDetail =
   | { reason: 'document-has-open-questions'; ticketId: string; document: TicketDocumentKind; decisionIds: readonly string[] }
   | { reason: 'document-agent-not-live'; ticketId: string; document: TicketDocumentKind; jobId: string }
   | { reason: 'document-snapshot-touched'; ticketId: string; document: TicketDocumentKind; jobId: string; checks: readonly string[] }
+  | { reason: 'file-agent-not-live'; ticketId: string; fileName: string; jobId: string }
+  | { reason: 'file-snapshot-touched'; ticketId: string; fileName: string; jobId: string; checks: readonly string[] }
   | { reason: 'document-run-short-of-files'; ticketId: string; document: TicketDocumentKind; jobId: string; fileNames: readonly string[] };
 
 export class BoardRefusal extends Error {

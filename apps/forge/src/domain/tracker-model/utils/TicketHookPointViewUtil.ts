@@ -1,7 +1,7 @@
 /**
- * A ticket's wait at a hook point as a view shows it, read from what the Board answers: each hook's standing from the Board, or else the
- * forecast or the log; the hook that stops it from its wait on User; each hook's runs and User's moves from the log since the wait began.
- * Pure, so every reader of one state answers the same.
+ * A ticket's wait at a hook point as a view shows it, read from what the Board answers: each hook's standing from the Board; the hook that
+ * stops it from its wait on User; each hook's runs and User's moves from the log since the wait began. Pure, so every reader of one state
+ * answers the same.
  */
 import type { TicketAtHookPoint }  from '../@types/HookPoint.ts';
 import type { LogRecord }          from '../@types/LogRecord.ts';
@@ -27,17 +27,17 @@ export interface TicketHookWaitFacts {
 }
 
 export interface TicketHookPointFacts {
-  ticketId:      string;
-  state:         Readonly<TicketAtHookPoint>;
+  ticketId:       string;
+  state:          Readonly<TicketAtHookPoint>;
   /** The hooks of the list the ticket entered with, in run order. */
-  hooks:         readonly Readonly<Hook>[];
-  /** The ticket's forecast, whose `hook-run` steps are the hooks still to pass with their live runs; empty for a ticket forecast for none. */
-  forecastSteps: readonly TicketForecastStep[];
+  hooks:          readonly Readonly<Hook>[];
+  /** Read by no rule: each hook stands as `standings` says. */
+  forecastSteps?: readonly TicketForecastStep[];
   /** The ticket's wait on User at a hook; `null` while none stops it. */
-  wait:          Readonly<TicketHookWaitFacts> | null;
-  logRecords:    readonly LogRecord[];
-  /** Each hook's standing as `Board.hookRunStandingsOf` reads it; where given, it is read in place of the forecast and the log. */
-  standings?:    readonly TicketHookRunStandingFacts[];
+  wait:           Readonly<TicketHookWaitFacts> | null;
+  logRecords:     readonly LogRecord[];
+  /** Each hook's standing as `Board.hookRunStandingsOf` reads it; a hook it does not name is due. */
+  standings:      readonly TicketHookRunStandingFacts[];
 }
 
 /** A hook of the wait with where the Board's moves read it to stand. */
@@ -58,21 +58,15 @@ const STANDINGS_OF_MOVE: Readonly<Record<HookMoveOfUser, readonly TicketHookStan
 
 const MOVES_BY_HAND: readonly HookMoveByHand[] = ['run-again', 'move-past'];
 
-/** The first hook still to pass stands as its wait on User or its live run says; the later ones are due. */
+/** A hook stands as its wait on User says, else as the Board's standing of it; one the Board does not name is due. */
 function standingOf(hook: Readonly<Hook>, facts: TicketHookPointFacts): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
   if (facts.wait?.hookId === hook.hookId) {
     return facts.wait.waitsFor === 'could-not-run'
       ? { standing: 'could-not-run', cause: facts.wait.cause, findings: [] }
       : { standing: 'said-no', cause: null, findings: [...facts.wait.findings] };
   }
-  const boardStanding = facts.standings?.find((candidate) => candidate.hookId === hook.hookId)?.standing;
-  if (boardStanding !== undefined) return viewStandingOf(boardStanding);
-  if (facts.standings !== undefined) return { standing: 'due', cause: null, findings: [] };
-  if (!facts.forecastSteps.some((step) => step.kind === 'at-hook-point')) return loggedStandingOf(hook, facts);
-  const pending = facts.forecastSteps.flatMap((step) => (step.kind === 'hook-run' ? [step] : []));
-  const pendingStep = pending.find((step) => step.hookId === hook.hookId);
-  if (pendingStep === undefined) return { standing: 'passed', cause: null, findings: [] };
-  return { standing: pendingStep.jobId === null ? 'due' : 'running', cause: null, findings: [] };
+  const boardStanding = facts.standings.find((candidate) => candidate.hookId === hook.hookId)?.standing;
+  return boardStanding === undefined ? { standing: 'due', cause: null, findings: [] } : viewStandingOf(boardStanding);
 }
 
 function viewStandingOf(standing: HookRunStanding): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
@@ -84,16 +78,6 @@ function viewStandingOf(standing: HookRunStanding): Pick<TicketHookView, 'standi
     default:
       return { standing: standing.standing, cause: null, findings: [] };
   }
-}
-
-/**
- * A ticket forecast for none (one being written, approved or merged) stands as the log of its present wait says, by the Board's own rule;
- * a hook that passed at an earlier wait on the same version reads due here.
- */
-function loggedStandingOf(hook: Readonly<Hook>, facts: TicketHookPointFacts): Pick<TicketHookView, 'standing' | 'cause' | 'findings'> {
-  return viewStandingOf(HookRunUtil.standingOf({
-    ticketId: facts.ticketId, hook, hookPoint: facts.state.hookPoint, readsVersion: null, logRecords: facts.logRecords
-  }));
 }
 
 function outcomeOf(ended: Extract<LogRecord, { kind: 'job-ended' }> | undefined): TicketHookRun['outcome'] {

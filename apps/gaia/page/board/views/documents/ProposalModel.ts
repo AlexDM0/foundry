@@ -4,7 +4,7 @@
  * edit; the forge lands either on the newest text, never over it.
  */
 import type { BoardCommandDocument }                                  from '../../../@types/board/BoardCommandDocument.ts';
-import type { BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { TicketDocumentCommands, type DocumentPlace }                 from './TicketDocumentCommands.ts';
 
 export interface DiffRow {

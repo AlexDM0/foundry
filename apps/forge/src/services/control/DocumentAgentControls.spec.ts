@@ -1,7 +1,7 @@
 /**
  * The moves on a ticket document's agent: a move is refused `document-agent-not-live` unless its job is the document's one live agent; a proposal's
  * untrusted payload is checked before the Board sees it; ready approves as the pipeline with the review off; an effect reading is refused from either
- * side, since nothing asks for one; and a turn stop closes a running agent's input only.
+ * side, since nothing asks for one; and a turn stop closes a running agent's input only. The agent of another file moves on its file's session.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -237,5 +237,88 @@ describe('a turn stop', () => {
     expect(apply(fixture, { kind: 'ticket-document-turn-stop', ticketReference: '4', document: 'spec' })).toEqual({ changed: false, jobId: 'J9' });
     expect(apply(fixture, { kind: 'ticket-document-turn-stop', ticketReference: '4', document: 'plan' })).toEqual({ changed: false, jobId: null });
     expect(fixture.board.jobById('J9')?.state).toBe('awaiting-answer');
+  });
+});
+
+describe('the agent of a file that is no spec or plan', () => {
+  const TICKET_TEXT = '# Example basket\n\nShow the total.';
+  const TICKET_VERSION = versionOfTextFixture(TICKET_TEXT);
+
+  /** A draft `004` in the route "Single ticket", its ticket.md written by User, and its Ticket step's agent `J9` at work. */
+  function ticketFileBoard(): BoardFixture {
+    const record = {
+      formatVersion: 2,
+      ticketNumber:  '004',
+      entries:       [{
+        entry:       'artifact-version' as const,
+        fileName:    'ticket.md',
+        version:     TICKET_VERSION,
+        byteCount:   31,
+        at:          DOCUMENT_FIXTURE_AT,
+        deliveredBy: { kind: 'person' as const, rowId: 'ticket', userId: 'USER' as const },
+      }],
+    };
+    const fixture = boardFixture({
+      tickets:              [ticketFixture({ id: '004', status: 'draft' })],
+      pipeline:             PipelineUtil.minimalPipelineOf(),
+      ticketRecordReadings: new Map([['004', { verdict: 'read' as const, record }]]),
+    });
+    fixture.board.holdDocumentTexts([{ ticketId: '004', version: TICKET_VERSION, text: TICKET_TEXT }]);
+    fixture.progress.jobs = [documentAgentJobFixture('004', 'spec', { role: 'ticket-writer', fileName: 'ticket.md' })];
+    return fixture;
+  }
+
+  const FILE_PROPOSAL: ControlCommand = {
+    kind:               'ticket-document-agent-propose',
+    jobId:              'J9',
+    constitutionCommit: SNAPSHOT_COMMIT_FIXTURE,
+    baseVersion:        1,
+    edits:              [{
+      fromLine: 3, toLine: 3, originalLines: ['Show the total.'], replacementLines: ['Show the total in euro.']
+    }],
+    summary: 'Name the currency',
+  };
+
+  test('proposes on its file\'s session, where the edit waits for User in ask-first', () => {
+    const fixture = ticketFileBoard();
+    expect(apply(fixture, FILE_PROPOSAL)).toMatchObject({ proposal: { proposalId: 'P1', jobId: 'J9', state: 'proposed' } });
+    expect(fixture.board.artifactSessions().agentSessionOf('004', 'ticket.md')?.proposals).toHaveLength(1);
+  });
+
+  test('marks its file ready at the current version', () => {
+    const fixture = ticketFileBoard();
+    expect(apply(fixture, { kind: 'ticket-document-agent-ready', jobId: 'J9', constitutionCommit: SNAPSHOT_COMMIT_FIXTURE })).toMatchObject({ jobId: 'J9' });
+    expect(fixture.board.artifactSessions().agentSessionOf('004', 'ticket.md')?.readyAtNumber).toBe(1);
+  });
+
+  test('asks User a question on its file, a decision of its job headed by the file\'s name', () => {
+    const fixture = ticketFileBoard();
+    const asked = apply(fixture, {
+      kind:     'ticket-document-agent-ask',
+      jobId:    'J9',
+      version:  1,
+      lines:    { from: 3, to: 3 },
+      question: 'Which currency?',
+      options:  [{ label: 'Euro' }, { label: 'Dollar' }],
+    }) as { decision: { jobId: string; questions: { header: string }[]; document?: string } };
+    expect([asked.decision.jobId, asked.decision.questions[0]?.header, asked.decision.document]).toEqual(['J9', 'ticket.md', undefined]);
+  });
+
+  test('a move without the stamped snapshot commit is refused naming the file, and a version the file lacks is refused', () => {
+    const fixture = ticketFileBoard();
+    let thrown: unknown = null;
+    try {
+      apply(fixture, { kind: 'ticket-document-agent-ready', jobId: 'J9' });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown instanceof OperationRefusal && thrown.detail).toEqual({
+      kind: 'file-agent-not-live', ticketId: '004', fileName: 'ticket.md', jobId: 'J9'
+    });
+    expect(refusalDetailOf(() => apply(fixture, {
+      kind: 'ticket-document-agent-ask', jobId: 'J9', version: 4, lines: { from: 1, to: 1 }, question: 'Which currency?', options: [{ label: 'Euro' }, { label: 'Dollar' }],
+    }))).toEqual({
+      reason: 'artifact-version-moved', ticketId: '004', fileName: 'ticket.md', version: 4, currentNumber: 1
+    });
   });
 });

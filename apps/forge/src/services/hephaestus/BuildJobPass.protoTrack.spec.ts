@@ -93,7 +93,7 @@ async function buildManifestOf(target: string): Promise<unknown> {
     id: 'J2', kind: 'build', state: 'gating', ticketIds: ['001'], childInstance: 1, target
   } as unknown as Job;
   const gate = await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(
-    BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(PIPELINE))[0]?.gate,
+    BuildJobPass.observeBuildJobs(scene.context, [job], () => appliedPipelineOf(PIPELINE))[0]?.gate,
   ));
   expect(gate).toMatchObject({ verdict: 'running', stepIndex: 0 });
   return JSON.parse(readFileSync(scene.gateRunFile, 'utf8'));
@@ -157,7 +157,7 @@ function settleAReviewThatRanNothing(scene: ReviewScene, gate: JudgedGate = RAN_
   };
   const job = scene.board.jobById(scene.jobId);
   if (job === undefined) throw new Error(`no job ${scene.jobId}`);
-  expect(GateSettlement.settleJudgedGate(hold, job, gate, GateSettlement.judgedRunStampOf(scene.board, gate, 'review'))).toBe(true);
+  expect(GateSettlement.settleJudgedGate(hold, job, gate, GateSettlement.judgedRunStampOf(scene.board, job.ticketIds[0] ?? '', gate, 'review'))).toBe(true);
 }
 
 describe('a review that ran no gate', () => {

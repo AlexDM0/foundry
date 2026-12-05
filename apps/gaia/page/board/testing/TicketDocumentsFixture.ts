@@ -14,15 +14,17 @@ import type {
   BoardArtifactSignOffDocument,
   BoardArtifactStepStandingDocument,
   BoardArtifactVersionDocument,
+  BoardCommentAnchorDocument,
+  BoardDocumentMessageDocument,
+  BoardDocumentProposalDocument,
   BoardTicketArtifactDocument,
   GaiaTicketArtifactsDocument
 } from '../../@types/board/TicketArtifactsDocuments.ts';
-import type { BoardCommentAnchorDocument, BoardDocumentMessageDocument, BoardDocumentProposalDocument } from '../../@types/board/TicketDocumentsDocument.ts';
-import { ArtifactEditorModel, type EditedArtifact }                                                     from '../views/documents/ArtifactEditorModel.ts';
-import { boardStateFixture, exampleTicket }                                                             from './BoardStateFixture.ts';
-import { exampleRecordDefinition, pipelineVersionReadingOf }                                            from './PipelineFixture.ts';
-import { exampleTicketPipeline }                                                                        from './TicketPipelineFixture.ts';
-import { exampleTranscriptEntry }                                                                       from './TranscriptEntryFixture.ts';
+import { ArtifactEditorModel, type EditedArtifact }          from '../views/documents/ArtifactEditorModel.ts';
+import { boardStateFixture, exampleTicket }                  from './BoardStateFixture.ts';
+import { exampleRecordDefinition, pipelineVersionReadingOf } from './PipelineFixture.ts';
+import { exampleTicketPipeline }                             from './TicketPipelineFixture.ts';
+import { exampleTranscriptEntry }                            from './TranscriptEntryFixture.ts';
 
 export const DOCUMENTS_TICKET_ID = '004';
 

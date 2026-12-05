@@ -1,10 +1,11 @@
 /**
  * The words the pipeline setup agent reads about its record: the step blocks it works under, and the message for each move User or a
- * check makes on the record. Both the command line's control context and Hephaestus's send these messages.
+ * check makes on the record, and the end of a benchmark of its draft. Both the command line's control context and Hephaestus's send these messages.
  */
 import { readFileSync } from 'node:fs';
 
-import type { RowReference } from '../src/domain/tracker-model/@types/Pipeline.ts';
+import type { GateProfileRunEnding } from '../src/domain/tracker-model/@types/GateProfile.ts';
+import type { RowReference }         from '../src/domain/tracker-model/@types/Pipeline.ts';
 import type {
   CheckedGate,
   PipelineCheck,
@@ -101,6 +102,22 @@ function checkEndedMessageOf(check: Readonly<PipelineCheck>): string {
   }).trim();
 }
 
+const PROFILE_ENDING_PHRASES: Readonly<Record<GateProfileRunEnding, string>> = {
+  'passed':     'passed',
+  'red':        'was red',
+  'cannot-run': 'could not run',
+  'timed-out':  'did not finish in the time limit of the benchmark',
+};
+
+const MILLISECONDS_PER_SECOND = 1000;
+
+/** A benchmark of User's that ended by itself: the agent may ask User about a slow, red or unfinished gate, and runs nothing itself. */
+function profileEndedMessageOf(message: Extract<SetupMessage, { kind: 'profile-ended' }>): string {
+  const seconds = Math.round(message.elapsedMilliseconds / MILLISECONDS_PER_SECOND);
+  return `The benchmark of gate ${message.gateId} (\`${message.gateName}\`) in the ${message.phase} phase ${PROFILE_ENDING_PHRASES[message.ending]} `
+    + `after ${seconds} seconds. If this gate is slow, red or did not finish, you can ask User about it. Do not run a gate or a script yourself.`;
+}
+
 /** User's change of the setup's draft: the rows it changed, and the constitution's whole text where the change wrote it. */
 function setupDraftChangedMessageOf(message: Extract<SetupMessage, { kind: 'setup-draft-changed' }>): string {
   const rows = message.rows.length === 0 ? 'no row' : message.rows.map(rowTextOf).join(', ');
@@ -113,7 +130,7 @@ function setupDraftChangedMessageOf(message: Extract<SetupMessage, { kind: 'setu
 
 /**
  * What the pipeline agent reads when User answers, continues, changes the setup's draft or asks for a check on its setup record, and when
- * User's check ends. The agent has no read of the record, so each message carries what changed.
+ * User's check or a benchmark of the draft ends. The agent has no read of the record, so each message carries what changed.
  */
 function setupMessageWordingOf(message: SetupMessage, promptFills: PromptFills): string {
   switch (message.kind) {
@@ -137,6 +154,8 @@ function setupMessageWordingOf(message: SetupMessage, promptFills: PromptFills):
         + `of main: ${message.gateNames.join(', ')}. You get the result in a later message. Do not run a gate or a script yourself.`;
     case 'check-ended':
       return checkEndedMessageOf(message.check);
+    case 'profile-ended':
+      return profileEndedMessageOf(message);
   }
 }
 

@@ -259,14 +259,14 @@ function replyRebuiltFrom(applied: HatchAppliedRecord): HatchReply | null {
 function applyPendingRequests(change: BoardTransaction, repositoryRoot: string, pending: readonly PendingHatchRequest[]): HatchReplyToWrite[] {
   const heldUntilTurnEnd = (request: PendingHatchRequest): boolean => {
     const job = change.board.jobById(request.jobId);
-    return job !== undefined && DocumentAgentJobUtil.documentOf(job) !== null;
+    return job !== undefined && DocumentAgentJobUtil.isDocumentAgent(job);
   };
   return applyEach(change, repositoryRoot, pending.filter((request) => !heldUntilTurnEnd(request)), (job, request) => replyOf(change, job, request));
 }
 
 /**
- * A document agent's requests, held until its turn ended and Customs found its snapshot clean: applied as any request is, with the live
- * Hephaestus's context and its snapshot's commit stamped on its document moves.
+ * The requests of the agent of any file of a ticket, held until its turn ended and Customs found its snapshot clean: applied as any request
+ * is, with the live Hephaestus's context and its snapshot's commit stamped on its moves of its file.
  */
 function applyTurnEndRequests(
   change: BoardTransaction, repositoryRoot: string, pending: readonly PendingHatchRequest[], context: ControlContext, snapshotCommit: string | null,

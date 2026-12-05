@@ -107,15 +107,18 @@ describe('builder and reviewer', () => {
   });
 });
 
-describe('spec and plan agents', () => {
+describe('the agents of a ticket\'s files', () => {
   const DOCUMENT_AGENT_COMMANDS: readonly ControlCommand[] = [
     {
       kind: 'ticket-document-agent-propose', baseVersion: 2, edits: [], summary: 'Name the basket total'
     },
     { kind: 'ticket-document-agent-ready' },
+    {
+      kind: 'ticket-document-agent-ask', version: 2, lines: { from: 1, to: 1 }, question: 'Which currency?', options: []
+    },
   ];
 
-  test.each(['spec-agent', 'plan-agent'] as const)('a %s\'s document moves are admitted, stamped with its own job', (role) => {
+  test.each(['spec-agent', 'plan-agent', 'ticket-writer', 'editing-agent'] as const)('a %s\'s moves on its file are admitted, stamped with its own job', (role) => {
     for (const command of DOCUMENT_AGENT_COMMANDS) {
       const stamped = { ...command, jobId: 'J12' } as ControlCommand;
       expect(Bouncer.verdictOf(jobOf(role), command), command.kind).toEqual({ verdict: 'admitted', command: stamped });
@@ -129,6 +132,12 @@ describe('spec and plan agents', () => {
 
   test.each(['builder', 'reviewer', 'product-owner', 'assistant', 'pipeline-agent'] as const)('a %s is refused every document move', (role) => {
     for (const command of DOCUMENT_AGENT_COMMANDS) expect(Bouncer.verdictOf(jobOf(role, { setupId: 'S1' }), command).verdict, command.kind).toBe('refused');
+  });
+
+  test('a hand-over is admitted only from an agent whose step delivers files, never from the agent of a file a hook made', () => {
+    expect(Bouncer.verdictOf(jobOf('spec-agent'), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'admitted', command: { kind: 'artifact-hand-over', jobId: 'J12' } });
+    expect(Bouncer.verdictOf(jobOf('editing-agent'), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
+    expect(Bouncer.verdictOf(jobOf('ticket-writer'), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
   });
 
   test('a document move naming its own job or snapshot commit is a forgery', () => {

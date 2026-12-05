@@ -337,6 +337,10 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.setPrepareStep({ name: 'install', run: 'bun install --frozen-lockfile' }, at);
   board.addGate({ name: 'checks', run: 'bun run example-checks' }, at);
   board.orderPhaseGates('merge', ['checks'], at);
+  // A gate's run while the gate is applied, so its record names the gate's id.
+  board.recordPipelineStepsRan([{
+    stepKind: 'gate', stepName: 'checks', runMilliseconds: 4200, ending: 'passed'
+  }], 'build', at);
   board.removeGate('checks', at);
   board.setNoGates(at);
   board.setApproval('tickets', false, at);
@@ -349,9 +353,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   }, () => null, at);
   board.discardPipelineDraft(at);
   board.recordGateRan({ tree: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', outcome: 'passed', cached: true }, at);
-  board.recordPipelineStepsRan([{
-    stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'passed'
-  }], 'build', at);
   board.moveTicket('001', 'in-review', { checksLegality: true }, at);
   board.startReviewBar('001', { round: 1 }, at);
   board.recordReview('001', {
@@ -454,7 +455,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
     options:     [{ label: 'CSV', description: 'Comma separated', isRecommended: false }, { label: 'JSON', description: 'One document', isRecommended: false }],
   };
   board.openDecision({
-    kind: 'agent-question', ticketIds: ['002'], jobId: null, askedBy: 'builder', requestId: 'request-1', questions: [question], context: 'Example cart',
+    kind: 'agent-question', ticketIds: ['002'], jobId: job.id, askedBy: 'builder', requestId: 'request-1', questions: [question], context: 'Example cart',
   }, at);
   board.answerDecision('E1', ['CSV'], at);
   board.openDecision({
@@ -462,7 +463,7 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   }, at);
   board.withdrawDecision('E2', 'job stopped', at);
   const incidentOpening = {
-    kind: 'system-question', ticketIds: ['002'], jobId: null, facts: { requestId: 'request-2' }, defaultMove: 'incident-escalate',
+    kind: 'system-question', ticketIds: ['002'], jobId: job.id, facts: { requestId: 'request-2' }, defaultMove: 'incident-escalate',
   } as const;
   board.openIncident(incidentOpening, at);
   board.answerIncident('I1', 'Use the example setup script', at);

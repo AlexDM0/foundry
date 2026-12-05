@@ -12,7 +12,7 @@ import {
 } from 'react';
 
 import type { MarkdownBlock }              from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { BoardCommentAnchorDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { Button }                          from '../../../lib/design-system/DesignSystemInterface.ts';
 import { useControlCommand }               from '../../shared/commands/ControlCommandSender.ts';
 import { CommentPopoverModel }             from './CommentPopoverModel.ts';

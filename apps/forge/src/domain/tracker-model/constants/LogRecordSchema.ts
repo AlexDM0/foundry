@@ -452,12 +452,17 @@ export const LOG_RECORD_SCHEMA = {
       tree: 'text', outcome: 'gate-outcome', cached: 'flag', cacheReports: 'optional-cache-reports'
     }
   },
-  // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only, never compared or waited on.
-  // `phase` is absent for a job's install step.
+  // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only. `gateId` is a gate's id by its run name,
+  // absent for a prepare step and in older logs; `phase` is absent for a job's install step.
   'pipeline-step-ran': {
     subject: 'board',
     fields:  {
-      stepKind: 'pipeline-step-kind', stepName: 'text', phase: 'optional-gate-phase', runMilliseconds: 'count', ending: 'pipeline-step-ending'
+      stepKind:        'pipeline-step-kind',
+      stepName:        'text',
+      gateId:          'optional-text',
+      phase:           'optional-gate-phase',
+      runMilliseconds: 'count',
+      ending:          'pipeline-step-ending'
     }
   },
   'tracker-cleared':    { subject: 'board', fields: NO_FIELDS },
@@ -540,11 +545,13 @@ export const LOG_RECORD_SCHEMA = {
       findings:          'optional-findings',
     },
   },
-  'decision-opened':    { subject: 'decision', fields: { kind: 'decision-kind', ticketIds: 'ticket-ids' } },
+  // `jobId` names the job the decision was opened for, the asking agent's for its question; absent where it names none, as in older logs.
+  'decision-opened':    { subject: 'decision', fields: { kind: 'decision-kind', ticketIds: 'ticket-ids', jobId: 'optional-text' } },
   // The question request it answered, so Hephaestus delivers the answer to that request, however long after the answering hold.
   'decision-answered':  { subject: 'decision', fields: { answer: 'decision-answer', requestId: 'optional-text' } },
   'decision-withdrawn': { subject: 'decision', fields: { reason: 'text' } },
-  'incident-opened':    { subject: 'incident', fields: { kind: 'incident-kind', ticketIds: 'ticket-ids' } },
+  // `jobId` names the job the incident was opened for, the asking agent's for its question; absent where it names none, as in older logs.
+  'incident-opened':    { subject: 'incident', fields: { kind: 'incident-kind', ticketIds: 'ticket-ids', jobId: 'optional-text' } },
   'incident-handled':   { subject: 'incident', fields: { move: 'incident-move' } },
   'incident-defaulted': { subject: 'incident', fields: { move: 'incident-move', cause: 'incident-default-cause' } },
   'incident-escalated': { subject: 'incident', fields: { decisionId: 'text' } },

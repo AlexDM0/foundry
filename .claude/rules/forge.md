@@ -188,15 +188,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   the work to the last agent that worked on the code at most its gate step's count (`Board.redResumesAllowedOf`, read
   from the pipeline the ticket runs on), which the red handoff records and the Playbook, a bring-up, the Airlock, a
   stale green and a hook's commits read; past it the ticket waits for User, and a step that halts for User makes it
-  wait at the first red (`gate-halts-for-you`; at the Airlock `merge-gate-red`), returning no work. The switch and the
-  gates a run runs are the applied version's, as its green is. A failed Customs or merge check, a review that does
-  not hold and a red of the review's catch-up keep the lifecycle's own count, the catch-up parking at once where Build
-  gates halt for User. Every install, prepare and gate line stops at the run's own stop, 60 minutes of awake time
-  (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a line past it could not run
-  (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a whole has no limit. A
-  prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the steps it ran, and again
-  before the gates of a run that follows a merge of the main line: the review's catch-up and a bring-up's; a track
-  build's line merge installs again. A job's own gate run runs no prepare step.
+  wait at the first red (`gate-halts-for-you`; at the Airlock `merge-gate-red`), returning no work. The switch, the
+  gates a run runs and their order are those of the version the ticket was filed under (`TicketGatePipelines.ts`), as
+  its green's phase hash and its agents' next gate step are, so a later version leaves them as they were. A failed
+  Customs or merge check, a review that does not hold and a red of the review's catch-up keep the lifecycle's own
+  count, the catch-up parking at once where Build gates halt for User. Every install, prepare and gate line stops at the
+  run's own stop, 60 minutes of awake time (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a
+  line past it could not run (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a
+  whole has no limit. A prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the
+  steps it ran, and again before the gates of a run that follows a merge of the main line: the review's catch-up and a
+  bring-up's; a track build's line merge installs again. A job's own gate run runs no prepare step.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
@@ -228,19 +229,21 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
   `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is
-  `<data>/artifact-sessions/<number>.json` in the board store (`src/adapters/artifact-sessions/`); its being there
-  opens the ticket's documents to their agents. Any markdown file of a ticket has its session there, known by the
-  ticket and the file name; a record that holds only other files' sessions says `documentsOpened: false` and opens no
-  document. A file and its session change only at the file's step. A message queued in the session of the spec, the
-  plan, the ticket's own file in the route "Single ticket" or a markdown file a hook made starts a turn of that file's
-  agent (`spec-agent`, `plan-agent`, `ticket-writer`, `editing-agent`), a job named by its file (`Job.fileName`) while
-  the file stands at its step; a hook's offer is written as told to User and starts none. The turn stop, Compact and
-  Clear of `artifact-session-*` act on that agent. The agent of a file that is no spec or plan reads it and answers;
-  it changes nothing of the file yet. A plan the planner makes alone (`howThePlanIsMade`) takes each of the planner's
-  edits as it comes; in a conversation they wait for User's Apply in ask-first. A write reads the texts of their
-  versions through the port before the Board opens (`DocumentTextReads.ts`); the Board reads no file, and a Board that
-  only reads without the lock takes the texts and records the store's newest write held (`documentTextsAsLastWritten`,
-  `ticketRecordsAsLastWritten`).
+  `<data>/artifact-sessions/<number>.json` in the board store (`src/adapters/artifact-sessions/`); its being there opens
+  the ticket's documents to their agents. Any markdown file of a ticket has its session there, known by the ticket and
+  the file name; a record that holds only other files' sessions says `documentsOpened: false` and opens no document. A
+  file and its session change only at the file's step. A message queued in the session of the spec, the plan, the
+  ticket's own file in the route "Single ticket" or a markdown file a hook made starts a turn of that file's agent
+  (`spec-agent`, `plan-agent`, `ticket-writer`, `editing-agent`), a job named by its file (`Job.fileName`) while the
+  file stands at its step; a hook's offer is written as told to User and starts none. The turn stop, Compact and Clear
+  of `artifact-session-*` act on that agent. The agent of a file that is no spec or plan proposes edits of it in its
+  session (`document propose`, `ready`, `ask`, held to its turn end as a document agent's are): in ask-first they wait
+  for User's Apply, in auto-apply they apply at once, each a version stamped `edit-session`, and User's answer to its
+  question is its file's next message; it takes no job-level stop or message (`job-is-file-agent`). A plan the planner
+  makes alone (`howThePlanIsMade`) takes each of the planner's edits as it comes; in a conversation they wait for User's
+  Apply in ask-first. A write reads the texts of their versions through the port before the Board opens
+  (`DocumentTextReads.ts`); the Board reads no file, and a Board that only reads without the lock takes the texts and
+  records the store's newest write held (`documentTextsAsLastWritten`, `ticketRecordsAsLastWritten`).
 - A run gets the ticket's files through `readFilesForRun` at its launch (`RunContextFiles.ts`): the files its step's
   Context names (`ArtifactStepUtil.namesReadByRowOf`), an entry only the route not taken delivers dormant and read by
   nothing, a file of text as labelled data and any other as the path of a read-only copy; a damaged file
@@ -552,9 +555,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   held a worker's job waits in Customs; once the record is usable, a run that was held hands its folder over before it
   is judged. A spec or plan agent is bound in turns only until it first delivers its document; after that User manages
   its context: Compact ends it and its successor gets the conversation so far, Clear ends it and its successor starts
-  with the document alone. A person's version of a file a hook made pins it: the hook's later hand-over keeps it, and
-  one from changed inputs is offered in the file's session. An edit of the ticket's text at a hook point is a return
-  that enters the hook point again.
+  with the document alone. A person's version of a file a hook made, or its edit session's, pins it: the hook's later
+  hand-over keeps it, and one from changed inputs is offered in the file's session. An edit of the ticket's text at a
+  hook point is a return that enters the hook point again.
 - A ticket at an approval, or at a hook done by User, waits for each file of "You must sign off" that its record holds,
   and the code where the list names it, read from its own version (`ApprovalWaitUtil.ts`, `ApprovalSignOffs.ts`). Each
   sign-off is User's alone (`ticket sign-off`, a document's approve, `ticket ready` at ticket review, `code approve`),
@@ -570,8 +573,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   version of what the hook read. A no that returns the work by itself has no red to accept until its count parks the
   ticket. Where User may run a hook again, move past it or accept its red is one list,
   `TicketHookPointViewUtil.STANDINGS_OF_MOVE`, which the Board's refusals and the view read. `ticket
-  move-past-approval` passes ticket review, a hook done by User or Approve the code without a sign-off; the approval of
-  a spec or a plan is passed only by its sign-off (`approval-move-not-offered`).
+  move-past-approval` passes ticket review, a hook done by User, Approve the code or the approval of a spec or a plan
+  without a sign-off; past a spec or a plan it is an `approval-moved-past` entry of `meta.json`, which the document's
+  next step reads as its approval (`MoveOffers.approvalMovePastIsOffered` is where it is offered).
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. The exception is a reviewer
   whose step has "A snapshot of the code" off (`readsTheCode`): it works in a folder of its own, its sandbox denies it

@@ -23,7 +23,6 @@ export type BoardRelayLogEntry =
   | { readonly kind: 'board-unreadable'; readonly trackerId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'presence-unreadable'; readonly trackerId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'crash-log-unreadable'; readonly trackerId: string; readonly invalidKeys: readonly string[] }
-  | { readonly kind: 'ticket-documents-unreadable'; readonly trackerId: string; readonly ticketId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'pipeline-record-unreadable'; readonly trackerId: string; readonly part: PipelineRecordPart; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'ticket-artifacts-unreadable'; readonly trackerId: string; readonly ticketId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'ticket-code-change-unreadable'; readonly trackerId: string; readonly ticketId: string; readonly invalidKeys: readonly string[] }

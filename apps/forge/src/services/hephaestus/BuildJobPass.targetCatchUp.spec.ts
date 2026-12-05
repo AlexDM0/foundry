@@ -147,7 +147,7 @@ function catchUpScene(pipeline: Pipeline = PIPELINE, whenBuildGatesFail?: GateFa
   } as unknown as JobLaunchContext;
   const change = { board, at: AT } as unknown as BoardTransaction;
   const pass = async (): Promise<void> => {
-    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), board.appliedPipeline());
+    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), () => board.appliedPipeline());
     BuildJobPass.applyBuildJobObservations(change, context, observations);
     await BuildJobPass.runBuildJobEffects(context, board, observations);
   };
@@ -258,7 +258,7 @@ testWhenGitIsRecorded('a branch behind the target gets the tip merged in by a li
 testWhenGitIsRecorded('after a clean merge the reviewer starts only once the gates on the merged tree are green', async () => {
   const scene = await cleanlyMergedScene();
   expect(scene.reviewJob()?.state).toBe('preparing');
-  expect(BuildJobPass.observeBuildJobs(scene.context, scene.board.jobs(), appliedPipelineOf(PIPELINE))[0]?.targetCatchUp).toEqual({ verdict: 'gating', stepIndex: 0 });
+  expect(BuildJobPass.observeBuildJobs(scene.context, scene.board.jobs(), () => appliedPipelineOf(PIPELINE))[0]?.targetCatchUp).toEqual({ verdict: 'gating', stepIndex: 0 });
   expect(JSON.parse(readFileSync(join(scene.jobFolder(), 'target-gate-run.json'), 'utf8'))).toMatchObject({ phase: 'build' });
 
   endLine(join(scene.jobFolder(), 'target-gate-1'), 0);

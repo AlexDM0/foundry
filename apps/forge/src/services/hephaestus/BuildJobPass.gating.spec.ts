@@ -44,6 +44,7 @@ import {
   useRecordedGit
 } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { pipelineVersionOf }                              from '../../testing/StoredPipelineRecords.ts';
 import { EVERY_TALOS_IS_LIVE, talosChildReadingsWith }    from '../../testing/TalosChildReadings.ts';
 import { testWhenGitIsRecorded }                          from '../../testing/ToolGuard.ts';
 import { GateRun }                                        from '../lifecycle/GateRun.ts';
@@ -57,6 +58,7 @@ import { jobFolderIn }                                    from './HephaestusFile
 import { JobGateRuns }                                    from './JobGateRuns.ts';
 import { JobPreparation }                                 from './JobPreparation.ts';
 import { TARGET_GATE_RUN }                                from './TargetCatchUps.ts';
+import { TicketGatePipelines }                            from './TicketGatePipelines.ts';
 
 const PIPELINE: Pipeline = {
   version: 5,
@@ -67,6 +69,8 @@ const PIPELINE: Pipeline = {
 const START_COMMIT = 'example-start-commit';
 const SETTLED_AT = '2026-10-30T10:00:00+01:00';
 const EXAMPLE_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+/** A POSIX shell's exit when the line's command is not found, which the gating scene's native shell reads as could not run. */
+const COMMAND_NOT_FOUND_EXIT_CODE = 127;
 
 const recordedGit = useRecordedGit();
 const folders: string[] = [];
@@ -112,7 +116,7 @@ function gatingScene(): GatingScene {
 }
 
 function gateOf(scene: GatingScene, kind: 'build' | 'review', stage: RecordedGitStage, pipeline: Pipeline = PIPELINE): Promise<unknown> {
-  return recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf(kind)], appliedPipelineOf(pipeline))[0]?.gate));
+  return recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf(kind)], () => appliedPipelineOf(pipeline))[0]?.gate));
 }
 
 testWhenGitIsRecorded('a review that left the tree it was given runs no gate and is judged passed', async () => {
@@ -167,7 +171,7 @@ function endStepExited(scene: GatingScene, folderName: string, exitCode: number)
 
 function setupOf(scene: GatingScene): Promise<unknown> {
   const job = { ...scene.jobOf('build'), state: 'preparing' } as Job;
-  return recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(TWO_PREPARE_STEPS))[0]?.setup));
+  return recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], () => appliedPipelineOf(TWO_PREPARE_STEPS))[0]?.setup));
 }
 
 testWhenGitIsRecorded('each prepare step installs as a line of its own: installed only once every step exited 0', async () => {
@@ -206,7 +210,7 @@ function linkWorktree(scene: GatingScene): void {
 /** The setup a later job of the same ticket, `J3`, reads, which has run nothing of its own. */
 function laterJobSetupOf(scene: GatingScene, pipeline: Pipeline = TWO_PREPARE_STEPS): unknown {
   const laterJob = { ...scene.jobOf('build'), id: 'J3', state: 'preparing' } as Job;
-  return BuildJobPass.observeBuildJobs(scene.context, [laterJob], appliedPipelineOf(pipeline))[0]?.setup;
+  return BuildJobPass.observeBuildJobs(scene.context, [laterJob], () => appliedPipelineOf(pipeline))[0]?.setup;
 }
 
 describe('a worktree\'s install', () => {
@@ -300,7 +304,7 @@ testWhenGitIsRecorded('an install step gone with no end of its own is never judg
   });
   const job = { ...scene.jobOf('build'), state: 'preparing' } as Job;
 
-  const [observation] = await recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(TWO_PREPARE_STEPS))));
+  const [observation] = await recordedGit.playStage([], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], () => appliedPipelineOf(TWO_PREPARE_STEPS))));
 
   expect(observation).toMatchObject({ setup: 'installing', lostLine: 'install' });
 });
@@ -490,6 +494,21 @@ describe('the gate-run manifest', () => {
     expect(readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8')).toBe(writtenAtTheStart);
   });
 
+  testWhenGitIsRecorded('is written from the version the job\'s ticket was filed under, not a later one the store applied', async () => {
+    const scene = gatingScene();
+    const reads = {
+      readPipelineVersions: () => ({ verdict: 'readable' as const, versions: [pipelineVersionOf(PIPELINE, 1), pipelineVersionOf(AUDIT_ADDED_IN_FRONT, 2)] }),
+      listTickets:          () => ({ tickets: [ticketFixture({ id: '001', pipelineVersion: 1 })], unreadable: [] }),
+    };
+    const pipelineOf = TicketGatePipelines.storedPipelineOfJobOf(reads, appliedPipelineOf(AUDIT_ADDED_IN_FRONT));
+
+    const observe = (): Promise<unknown> => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf('build')], pipelineOf));
+    await recordedGit.playStage([HEAD_ON_THE_START_TREE], observe);
+
+    const phaseHash = AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build');
+    expect(JSON.parse(readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8'))).toMatchObject({ phaseHash, gates: PIPELINE.gates });
+  });
+
   testWhenGitIsRecorded('a gate added in front mid-run never passes unrun: the run keeps its manifest\'s gates and its hash', async () => {
     const scene = gatingScene();
     expect(await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE])).toMatchObject({ verdict: 'running', stepIndex: 0 });
@@ -551,7 +570,7 @@ describe('the gate-run manifest', () => {
   testWhenGitIsRecorded('a session resumed after a red handoff starts a run of its own, with a manifest of its own', async () => {
     const scene = gatingScene();
     const resumed = { ...scene.jobOf('build'), childInstance: 2 } as Job;
-    await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [resumed], appliedPipelineOf(PIPELINE))));
+    await recordedGit.playStage([HEAD_ON_THE_START_TREE], () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [resumed], () => appliedPipelineOf(PIPELINE))));
 
     expect(existsSync(jobFileOf(scene, 'gate-run-2.json'))).toBe(true);
     expect(existsSync(jobFileOf(scene, 'gate-run.json'))).toBe(false);
@@ -707,7 +726,7 @@ describe('the step run times', () => {
   }
 
   async function observationOf(scene: GatingScene, job: Job, stage: RecordedGitStage, pipeline: Pipeline): Promise<BuildJobObservation> {
-    const [observation] = await recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], appliedPipelineOf(pipeline))));
+    const [observation] = await recordedGit.playStage(stage, () => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [job], () => appliedPipelineOf(pipeline))));
     if (observation === undefined) throw new Error('The scene observed no job.');
     return observation;
   }
@@ -779,7 +798,7 @@ describe('the step run times', () => {
     applyTo(scene, board, { ...observation, jobId, report: { headCommit: 'example-head-commit' } });
 
     expect(stepRunFieldsOf(records)).toEqual([{
-      stepKind: 'gate', stepName: 'lint', phase: 'build', runMilliseconds: 7000, ending: 'passed'
+      stepKind: 'gate', stepName: 'lint', gateId: 'gate-3', phase: 'build', runMilliseconds: 7000, ending: 'passed'
     }]);
   });
 
@@ -794,7 +813,7 @@ describe('the step run times', () => {
     applyTo(scene, board, { ...observation, jobId });
 
     expect(stepRunFieldsOf(records).at(-1)).toEqual({
-      stepKind: 'gate', stepName: 'lint', phase: 'build', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS, ending: 'time-bound'
+      stepKind: 'gate', stepName: 'lint', gateId: 'gate-3', phase: 'build', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS, ending: 'time-bound'
     });
   });
 
@@ -808,6 +827,19 @@ describe('the step run times', () => {
     const gate = await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE, TRACKED_TREE_UNCHANGED], ONE_GATE_PER_PHASE);
 
     expect(gate).toMatchObject({ verdict: 'judged', stepRuns: [{ stepName: 'lint', runMilliseconds: 8000, ending: 'failed' }] });
+  });
+
+  testWhenGitIsRecorded('an install step and a gate whose command was not found record their runs as could not run, never failed', async () => {
+    const scene = gatingScene();
+    endStepLine(scene, 'install', { exitCode: COMMAND_NOT_FOUND_EXIT_CODE, runMilliseconds: 40 });
+    const installing = await observationOf(scene, { ...scene.jobOf('build'), state: 'preparing' } as Job, [], TWO_PREPARE_STEPS);
+    endStepLine(scene, 'gate-1', { exitCode: COMMAND_NOT_FOUND_EXIT_CODE, runMilliseconds: 50 });
+    const gate = await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE, TRACKED_TREE_UNCHANGED], ONE_GATE_PER_PHASE);
+
+    expect(installing.installStepRuns).toEqual([{
+      stepKind: 'prepare', stepName: 'install', runMilliseconds: 40, ending: 'cannot-run'
+    }]);
+    expect(gate).toMatchObject({ verdict: 'judged', stepRuns: [{ stepName: 'lint', runMilliseconds: 50, ending: 'cannot-run' }] });
   });
 
   testWhenGitIsRecorded('a review that left the tree its build\'s gates passed ran no line and has no step run', async () => {
@@ -856,7 +888,7 @@ describe('a gate line a start found lost', () => {
     };
     const change = { board, at: SETTLED_AT } as unknown as BoardTransaction;
     const pass = (stage: RecordedGitStage): Promise<void> => recordedGit.playStage(stage, async () => {
-      const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), appliedPipelineOf(ONE_GATE));
+      const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), () => appliedPipelineOf(ONE_GATE));
       BuildJobPass.applyBuildJobObservations(change, context, observations);
       await BuildJobPass.runBuildJobEffects(context, board, observations);
     });

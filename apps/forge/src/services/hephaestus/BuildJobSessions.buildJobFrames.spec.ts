@@ -58,7 +58,6 @@ function redHandoffFactsIn(jobFolder: string): RedHandoffFacts {
     fullLogPath:         join(jobFolder, 'gate.log'),
     resume:              1,
     resumesAllowed:      2,
-    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
     interruptedInstance: 1,
   };
 }

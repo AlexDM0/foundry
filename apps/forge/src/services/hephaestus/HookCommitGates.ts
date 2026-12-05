@@ -11,13 +11,13 @@ import type { HookPointName }                from '../../domain/tracker-model/@t
 import type { Job }                          from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                        from '../../domain/tracker-model/Board.ts';
 import { HANDOFF_RED_INTERRUPTION }          from '../../domain/tracker-model/constants/JobStates.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }    from '../../shared/constants/HephaestusLimits.ts';
 import { MergeRun }                          from '../lifecycle/MergeRun.ts';
 import type { AirlockHold, AirlocksContext } from './@types/Airlocks.ts';
 import { AgentHookSessions }                 from './AgentHookSessions.ts';
 import { AirlockReadings }                   from './AirlockReadings.ts';
 import { gateRanFieldsOf, recordStepRuns }   from './MergedTreeGating.ts';
 import { RedHandoff }                        from './RedHandoff.ts';
+import { TicketGatePipelines }               from './TicketGatePipelines.ts';
 import { HOOK_RUN_CAUSES }                   from './constants/HookRunCauses.ts';
 
 /** The gates a hook's commits pass again: those of its hook point's phase. */
@@ -61,7 +61,7 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
       return;
     }
     const jobFolder = context.jobFolderOf(job);
-    const pipelineGate = AirlockReadings.redGateOf(hold.board.appliedPipeline(), gate.step ?? '');
+    const pipelineGate = AirlockReadings.redGateOf(TicketGatePipelines.pipelineOfTicketOnBoard(hold.board, waiting.ticketId), gate.step ?? '');
     RedHandoff.writeRedHandoff(jobFolder, {
       kind:                'gate',
       name:                gate.step ?? '',
@@ -73,7 +73,6 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
       fullLogPath:         null,
       resume:              resumes + 1,
       resumesAllowed,
-      callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
       interruptedInstance: job.childInstance,
     }, gate.output);
     hold.board.interruptJob(job.id, HANDOFF_RED_INTERRUPTION, hold.at);
@@ -130,7 +129,7 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
         moved = true;
         continue;
       }
-      const gate = context.mergedTreeGateOf(worktree, tree, phase, waiting.job.id);
+      const gate = context.mergedTreeGateOf(worktree, tree, phase, waiting.job.id, waiting.ticketId);
       // The run ends beside the pass and wakes the pass whose sweep settles it.
       if (gate === 'running') continue;
       await context.hold((hold) => settleGate(hold, waiting, { commit, tree }, gate));

@@ -1,7 +1,7 @@
 /**
  * A ticket's answered questions from the log: each question of an answered agent question lands on every ticket its opening named, oldest
- * answer first; a withdrawn decision, one still open and forge's own decisions answer nothing; the asking job's kind is named only while it
- * is on the board.
+ * answer first; withdrawn, open and forge's own decisions answer nothing; the asking job's kind outlives the job where the opening named it,
+ * and for an older opening only while the job is on the board.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -70,5 +70,36 @@ describe('answeredQuestionsByTicketOf', () => {
   test('a ticket whose questions were withdrawn or are still open, or only forge itself asked, has none answered', () => {
     expect(answered.get('003')).toBeUndefined();
     expect([...answered.keys()].sort()).toEqual(['001', '002']);
+  });
+});
+
+describe('an opening that names its asking job', () => {
+  const NAMING_LOG: readonly LogRecord[] = [
+    {
+      kind:   'job-launched',
+      jobId:  'J4',
+      fields: {
+        kind: 'document-agent', role: 'spec-agent', ticketIds: ['007'], attempt: 1, target: null, parentJobId: null
+      },
+      at: OPENED_AT,
+    },
+    {
+      kind: 'decision-opened', decisionId: 'E8', fields: { kind: 'agent-question', ticketIds: ['007'], jobId: 'J4' }, at: OPENED_AT
+    },
+    {
+      kind: 'incident-opened', incidentId: 'I9', fields: { kind: 'malformed-ticket', ticketIds: ['007'], jobId: 'J5' }, at: OPENED_AT
+    },
+    {
+      kind: 'decision-answered', decisionId: 'E8', fields: { answer: { 'Which example field?': 'Title' }, requestId: 'request-8' }, at: ANSWERED_AT
+    },
+    {
+      kind: 'incident-answered', incidentId: 'I9', fields: { answer: { 'Fix the example front matter?': 'Yes' } }, at: LATER_AT
+    },
+  ];
+
+  test('names the asking job\'s kind after the job left the board, and none for a job the log never launched', () => {
+    const answered = answeredQuestionsByTicketOf(NAMING_LOG, []).get('007');
+
+    expect(answered?.map((question) => [question.askedIn, question.askedByJobKind])).toEqual([['E8', 'document-agent'], ['I9', null]]);
   });
 });

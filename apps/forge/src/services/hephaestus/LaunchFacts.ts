@@ -270,7 +270,7 @@ function launchFactsOf(
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
   const lineMergeConflict = lineMergeConflictOf(board, request, job);
   if (StoredFileUnreadable.isUnreadableFile(lineMergeConflict)) return lineMergeConflict;
-  const fixesAMerge = lineMergeConflict !== null || targetCatchUp?.handover?.kind === 'conflict' || redHandoff?.kind === 'merge-conflict';
+  const fixesAMerge = lineMergeConflict !== null || targetCatchUp?.handover?.kind === 'conflict';
   return {
     instructions,
     constitution,

@@ -1,6 +1,6 @@
 /**
- * The settings writer with the ingestion under a scratch home: a round trip keeps every key, the stored form is exactly version 1's keys,
- * Gaia's folder is made owner-only, and a file of a newer version is kept untouched.
+ * The settings writer with the ingestion under a scratch home: a round trip keeps every key, the stored form is exactly version 2's keys,
+ * Gaia's folder is made owner-only, a file of an older version is set up again, and a file of a newer version is kept untouched.
  */
 import {
   mkdirSync,
@@ -36,7 +36,7 @@ const EVERY_KEY_CHANGED: GaiaSettings = {
     kinds:   {
       'escalated-questions':        false,
       'questions':                  false,
-      'reviews-and-merge-accepts':  false,
+      'reviews-and-code-approvals': false,
       'forges-held-or-unreachable': false,
       'quiet-agents':               false,
       'machine-at-agent-limit':     true,
@@ -63,7 +63,7 @@ describe('a settings round trip', () => {
   test('keeps every key: what is written reads back equal', async () => {
     expect(EVERY_KEY_CHANGED).not.toEqual(GAIA_SETTINGS_DEFAULTS);
     expect(await createSettingsWriter(homeDirectory).write(EVERY_KEY_CHANGED)).toEqual({ verdict: 'written' });
-    expect(await new SettingsFile(homeDirectory).read()).toEqual({ verdict: 'readable', storedVersion: { major: 1, minor: 0 }, settings: EVERY_KEY_CHANGED });
+    expect(await new SettingsFile(homeDirectory).read()).toEqual({ verdict: 'readable', storedVersion: { major: 2, minor: 0 }, settings: EVERY_KEY_CHANGED });
   });
 
   test('keeps every key of a stored file: read, written again and stored the same', async () => {
@@ -74,9 +74,9 @@ describe('a settings round trip', () => {
     expect(storedJson()).toEqual(storedBefore);
   });
 
-  test('stores exactly the keys of version 1, with the version and its minor', async () => {
+  test('stores exactly the keys of version 2, with the version and its minor', async () => {
     await createSettingsWriter(homeDirectory).write(EVERY_KEY_CHANGED);
-    expect(storedJson()).toEqual({ version: 1, minor: 0, ...EVERY_KEY_CHANGED });
+    expect(storedJson()).toEqual({ version: 2, minor: 0, ...EVERY_KEY_CHANGED });
   });
 });
 
@@ -90,14 +90,22 @@ describe('a settings write', () => {
     mkdirSync(dirname(settingsFilePathIn(homeDirectory)), { recursive: true });
     writeFileSync(settingsFilePathIn(homeDirectory), 'not json');
     expect(await createSettingsWriter(homeDirectory).write(EVERY_KEY_CHANGED)).toEqual({ verdict: 'written' });
-    expect(await new SettingsFile(homeDirectory).read()).toEqual({ verdict: 'readable', storedVersion: { major: 1, minor: 0 }, settings: EVERY_KEY_CHANGED });
+    expect(await new SettingsFile(homeDirectory).read()).toEqual({ verdict: 'readable', storedVersion: { major: 2, minor: 0 }, settings: EVERY_KEY_CHANGED });
+  });
+
+  test('sets a file of an older version up again with the settings it is given, at version 2', async () => {
+    const olderText = JSON.stringify({ version: 1, minor: 0, ...EVERY_KEY_CHANGED });
+    mkdirSync(dirname(settingsFilePathIn(homeDirectory)), { recursive: true });
+    writeFileSync(settingsFilePathIn(homeDirectory), olderText);
+    expect(await createSettingsWriter(homeDirectory).write(GAIA_SETTINGS_DEFAULTS)).toEqual({ verdict: 'written' });
+    expect(storedJson()).toEqual({ version: 2, minor: 0, ...GAIA_SETTINGS_DEFAULTS });
   });
 
   test('keeps a file of a newer version byte for byte and says so', async () => {
-    const newerText = JSON.stringify({ version: 2, theme: 'midnight' });
+    const newerText = JSON.stringify({ version: 3, theme: 'midnight' });
     mkdirSync(dirname(settingsFilePathIn(homeDirectory)), { recursive: true });
     writeFileSync(settingsFilePathIn(homeDirectory), newerText);
-    expect(await createSettingsWriter(homeDirectory).write(EVERY_KEY_CHANGED)).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: 2, minor: 0 } });
+    expect(await createSettingsWriter(homeDirectory).write(EVERY_KEY_CHANGED)).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: 3, minor: 0 } });
     expect(readFileSync(settingsFilePathIn(homeDirectory), 'utf8')).toBe(newerText);
   });
 
@@ -105,7 +113,7 @@ describe('a settings write', () => {
     await createSettingsWriter(homeDirectory).write(GAIA_SETTINGS_DEFAULTS);
     const newerMinorText = JSON.stringify({ ...storedJson() as object, minor: 1, exampleAddedKey: true });
     writeFileSync(settingsFilePathIn(homeDirectory), newerMinorText);
-    expect(await createSettingsWriter(homeDirectory).write(EVERY_KEY_CHANGED)).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: 1, minor: 1 } });
+    expect(await createSettingsWriter(homeDirectory).write(EVERY_KEY_CHANGED)).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: 2, minor: 1 } });
     expect(readFileSync(settingsFilePathIn(homeDirectory), 'utf8')).toBe(newerMinorText);
   });
 

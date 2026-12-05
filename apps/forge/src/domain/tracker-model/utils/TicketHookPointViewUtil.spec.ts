@@ -1,7 +1,7 @@
 /**
- * A ticket's wait at a hook point as a view reads it, on a Board whose hooks really ran: each hook stands as the forecast and wait say, or
- * as the log or the Board's own standings where given; runs carry their outcomes, User's moves keep who and why, the offers are exactly
- * the moves the Board takes, and only the present wait's runs are shown.
+ * A ticket's wait at a hook point as a view reads it, on a Board whose hooks really ran: each hook stands as its wait on User or the Board's
+ * own standings say; runs carry their outcomes, User's moves keep who and why, the offers are exactly the moves the Board takes, and only
+ * the present wait's runs are shown.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -28,19 +28,18 @@ function builtWorld(hooks: Hook[]): HookRunWorld {
   return world;
 }
 
-function viewOf(world: HookRunWorld, forecast: 'forecast' | 'no-forecast' | 'board-standings' = 'forecast') {
+function viewOf(world: HookRunWorld) {
   const state = world.board.hookPointOfTicket('001');
   if (state === null) throw new Error('the ticket waits at no hook point');
   const hooks = world.board.ticketPipelineViewOf('001').hookPoints[state.hookPoint].hooks
     .flatMap((hookId) => world.board.hookOfRun({ ticketIds: ['001'], hookId }) ?? []);
   return TicketHookPointViewUtil.hookPointViewOf({
-    ticketId:      '001',
+    ticketId:   '001',
     state,
     hooks,
-    forecastSteps: forecast === 'no-forecast' ? [] : world.board.ticketForecastsOf(null).find((candidate) => candidate.ticketId === '001')?.steps ?? [],
-    wait:          world.board.hookWaitsOf()[0] ?? null,
-    logRecords:    world.records,
-    ...(forecast === 'board-standings' ? { standings: world.board.hookRunStandingsOf('001') } : {}),
+    wait:       world.board.hookWaitsOf()[0] ?? null,
+    logRecords: world.records,
+    standings:  world.board.hookRunStandingsOf('001'),
   });
 }
 
@@ -92,7 +91,7 @@ describe('TicketHookPointViewUtil.hookPointViewOf', () => {
     const world = builtWorld([scriptHookOf('hook-1', { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 } })]);
     world.follow();
     world.endRun({ outcome: 'said-no', findings: ['The example check failed'] });
-    expect(viewOf(world, 'board-standings').hooks.map((hook) => [hook.standing, hook.acceptOffered])).toEqual([['said-no', false]]);
+    expect(viewOf(world).hooks.map((hook) => [hook.standing, hook.acceptOffered])).toEqual([['said-no', false]]);
   });
 
   test('a hook whose red User accepted stands passed, with the accept naming the run whose no it let through', () => {
@@ -126,21 +125,21 @@ describe('TicketHookPointViewUtil.hookPointViewOf', () => {
     expect(viewOf(world).hooks.map((hook) => hook.runs.length)).toEqual([0, 0]);
   });
 
-  test('a ticket forecast for none, as one being written, stands each hook as the log says, not as passed', () => {
+  test('stands each hook as the Board does, a hook it ran passed and the next running, whatever the ticket\'s forecast', () => {
     const world = builtWorld([scriptHookOf('hook-1'), scriptHookOf('hook-2', { delivers: [...REPORT] }), scriptHookOf('hook-3')]);
     world.follow();
     world.endRun({ outcome: 'said-yes' });
     world.follow();
-    expect(viewOf(world, 'no-forecast').hooks.map((hook) => hook.standing)).toEqual(['passed', 'running', 'due']);
+    expect(viewOf(world).hooks.map((hook) => hook.standing)).toEqual(['passed', 'running', 'due']);
     world.endRun({ outcome: 'could-not-run', cause: 'time-bound' });
-    expect(viewOf(world, 'no-forecast').hooks.map((hook) => [hook.standing, hook.cause, hook.offers])).toEqual([
+    expect(viewOf(world).hooks.map((hook) => [hook.standing, hook.cause, hook.offers])).toEqual([
       ['passed', null, []],
       ['could-not-run', 'time-bound', ['run-again', 'move-past']],
       ['due', null, ['move-past']],
     ]);
   });
 
-  test('with the Board\'s standings, a hook that passed at an earlier wait on the same version reads passed, as the Board moves it', () => {
+  test('a hook that passed at an earlier wait on the same version reads passed, as the Board moves it', () => {
     const world = builtWorld([scriptHookOf('hook-1', { codeAccess: 'snapshot' }), scriptHookOf('hook-2', { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 } })]);
     world.follow();
     world.endRun({ outcome: 'said-yes' });
@@ -148,8 +147,7 @@ describe('TicketHookPointViewUtil.hookPointViewOf', () => {
     world.endRun({ outcome: 'said-no', findings: ['The example is wrong'] });
     world.follow();
     world.board.enterHookPoint('001', { hookPoint: HOOK_POINT, entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, HOOK_RUN_AT);
-    expect(viewOf(world, 'no-forecast').hooks.map((hook) => hook.standing)).toEqual(['due', 'due']);
-    expect(viewOf(world, 'board-standings').hooks.map((hook) => hook.standing)).toEqual(['passed', 'due']);
+    expect(viewOf(world).hooks.map((hook) => hook.standing)).toEqual(['passed', 'due']);
     world.follow();
     expect(world.jobs().map((job) => job.hookId)).toEqual(['hook-2']);
   });

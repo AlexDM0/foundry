@@ -145,9 +145,9 @@ export class AirlockClaims {
   }
 
   /**
-   * The tickets that wait for Hephaestus outside the Airlock: a queued one whose green is stale, since its tree or the pipeline changed,
-   * and, with no review phase, one in review and not queued, which only a current green queues. A ticket Approve the code holds is never
-   * gated again outside the Airlock: it is queued whatever its green, and no red of a person's commit calls an agent back.
+   * The tickets that wait for Hephaestus outside the Airlock: a queued one whose green is stale by its own version's gates, and, with no
+   * review phase, one in review and not queued, which only a current green queues. A ticket Approve the code holds is never gated again
+   * outside the Airlock: it is queued whatever its green, and no red of a person's commit calls an agent back.
    */
   ticketsAwaitingGreenOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): TicketAwaitingGreen[] {
     const incidents   = this.records.progress.incidents ?? [];

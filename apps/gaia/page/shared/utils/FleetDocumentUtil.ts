@@ -22,11 +22,6 @@ function isNoPipelineQuestion(item: FleetDocumentAttentionItem): boolean {
   return item.decisionKind === NO_PIPELINE_DECISION_KIND;
 }
 
-/** Whether the forge reported its "no pipeline" question, so it has no pipeline yet. */
-function reportsNoPipeline(forge: FleetDocumentForge): boolean {
-  return forge.attention.some(isNoPipelineQuestion);
-}
-
 /** What of the forge waits on User, as the forge last reported it. */
 function attentionWaitingOnUserOf(forge: FleetDocumentForge): FleetDocumentAttentionItem[] {
   return forge.attention.filter((item) => !isNoPipelineQuestion(item));
@@ -64,7 +59,6 @@ function newerHephaestusCodeIsInstalled({ hephaestusRunning, hephaestusNewest }:
 
 export const FleetDocumentUtil = {
   forgeOf,
-  reportsNoPipeline,
   attentionWaitingOnUserOf,
   fleetAttentionWaitingOnUserOf,
   waitingOnUserTotalOf,

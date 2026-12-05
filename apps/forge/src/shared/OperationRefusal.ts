@@ -117,6 +117,8 @@ export type OperationRefusalDetail =
   | { kind: 'worktree-repair-failed'; ticketId: string; step: string; problem: WorktreeStepProblem | WorktreeRemovalProblem }
   /** A document agent's move that Hephaestus did not stamp with its snapshot's commit, worded as the Board's own `document-agent-not-live`. */
   | { kind: 'document-agent-not-live'; ticketId: string; document: TicketDocumentKind; jobId: string }
+  /** The same of the agent of a file that is no spec or plan, worded as the Board's own `file-agent-not-live`. */
+  | { kind: 'file-agent-not-live'; ticketId: string; fileName: string; jobId: string }
   | { kind: 'chart-range-bound-unreadable'; bound: 'from' | 'to'; written: string }
   | { kind: 'chart-range-backwards'; from: string; to: string }
   | { kind: 'chart-range-tick-unreadable'; tickMinutes: string }

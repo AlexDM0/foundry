@@ -798,8 +798,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         NOTHING_WAS_WRITTEN,
       );
     case 'approval-move-not-offered':
-      return `Ticket #${detail.ticketId} waits at ${detail.approval}, which is passed only by its sign-off: the next step of its document `
-        + `reads the version signed off. ${NOTHING_WAS_WRITTEN}`;
+      return `Ticket #${detail.ticketId} waits at ${detail.approval}, which holds no version to move past. ${NOTHING_WAS_WRITTEN}`;
     case 'code-bring-up-running':
       return `The bring-up of #${detail.ticketId} still works on its branch, so the ticket was not moved past Approve the code. ${NOTHING_WAS_WRITTEN}`;
     case 'airlock-held':
@@ -841,6 +840,9 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'job-is-document-agent':
       return `Job ${detail.jobId} is the agent of the ${detail.document} of #${detail.ticketId}; it takes messages and stops through that `
         + `document only. ${NOTHING_WAS_WRITTEN}`;
+    case 'job-is-file-agent':
+      return `Job ${detail.jobId} is the agent of ${detail.fileName} of #${detail.ticketId}; it takes messages and stops through that file's `
+        + `session only. ${NOTHING_WAS_WRITTEN}`;
     case 'worktree-in-use':
       return `Job ${detail.jobIds.join(', ')} still runs on the worktree of #${detail.ticketId}; stop it first. ${NOTHING_WAS_WRITTEN}`;
     case 'ticket-has-no-documents':
@@ -889,6 +891,11 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `Job ${detail.jobId} is not the live agent of the ${detail.document} of #${detail.ticketId}. ${NOTHING_WAS_WRITTEN}`;
     case 'document-snapshot-touched':
       return `The agent of the ${detail.document} of #${detail.ticketId} changed its read-only snapshot (${detail.checks.join(', ')}), `
+        + `so job ${detail.jobId} ended and its moves of this turn were refused. ${NOTHING_WAS_WRITTEN}`;
+    case 'file-agent-not-live':
+      return `Job ${detail.jobId} is not the live agent of ${detail.fileName} of #${detail.ticketId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'file-snapshot-touched':
+      return `The agent of ${detail.fileName} of #${detail.ticketId} changed its read-only snapshot (${detail.checks.join(', ')}), `
         + `so job ${detail.jobId} ended and its moves of this turn were refused. ${NOTHING_WAS_WRITTEN}`;
     case 'document-run-short-of-files':
       return `The agent of the ${detail.document} of #${detail.ticketId} called it ready without the files its step expects (${detail.fileNames.join(', ')}), `
@@ -1218,6 +1225,10 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
     case 'document-agent-not-live':
       return boardRefusalSentenceOf({
         reason: 'document-agent-not-live', ticketId: detail.ticketId, document: detail.document, jobId: detail.jobId
+      }, channel);
+    case 'file-agent-not-live':
+      return boardRefusalSentenceOf({
+        reason: 'file-agent-not-live', ticketId: detail.ticketId, fileName: detail.fileName, jobId: detail.jobId
       }, channel);
     case 'ticket-has-live-job':
       return `Ticket #${detail.ticketId} has job ${detail.jobId} live (${detail.state}), so it cannot be recorded delivered by hand. ${NOTHING_WAS_WRITTEN}`;

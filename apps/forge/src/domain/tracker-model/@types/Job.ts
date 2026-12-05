@@ -6,7 +6,7 @@
 import type { TicketDocumentKind }  from './EditedDocument.ts';
 import type { GatePhase }           from './GatePhase.ts';
 import type { QuestionOptionNotes } from './OptionConsequences.ts';
-import type { HookId }              from './Pipeline.ts';
+import type { GateId, HookId }      from './Pipeline.ts';
 
 /**
  * `pipeline-agent` proposes or advises on the pipeline; `constitution-commit` lands an Apply's `forge/constitution.md` through the Airlock
@@ -295,13 +295,18 @@ export type PipelineStepKind = 'prepare' | 'gate';
 /** The kind of a job's line a crash or a reboot cut short: an install step or a step of a gate run, its prepare steps included. */
 export type LostLineKind = 'gate' | 'install';
 
-/** How a step line that ran ended: `time-bound` when Talos stopped it at its bound, else as its run was judged. */
-export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound';
+/**
+ * How a step line that ran ended: `time-bound` when Talos stopped it at its bound, `cannot-run` when its exit says it could not run (no
+ * shell, no command, a signal), else as its run was judged.
+ */
+export type PipelineStepEnding = 'passed' | 'failed' | 'cannot-run' | 'time-bound';
 
 /** One step line that ran, with its run time in the measure of its bound, a sleep not counted: recorded and shown only. */
 export interface PipelineStepRun {
   stepKind:        PipelineStepKind;
   stepName:        string;
+  /** The gate's id where the run knew it, as a benchmark does; else the log names the gate by its run name. */
+  gateId?:         GateId;
   runMilliseconds: number;
   ending:          PipelineStepEnding;
 }

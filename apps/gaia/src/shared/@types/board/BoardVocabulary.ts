@@ -284,10 +284,6 @@ export type BoardDocumentMessageState = 'queued' | 'sent' | 'applied' | 'withdra
 
 export type BoardDocumentProposalState = 'proposed' | 'applied' | 'discarded' | 'conflicted';
 
-export type BoardDocumentAuthor = 'person' | 'agent';
-
-export type BoardDocumentApprover = 'person' | 'pipeline';
-
 /** `board`: the forge itself told the agent, such as an edit that conflicted or a hook's version offered again. */
 export type BoardDocumentMessageSender = 'person' | 'board';
 

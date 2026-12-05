@@ -1,14 +1,16 @@
 /**
- * User's moves by hand past an approval: a hook done by User passes without its sign-offs, ticket review readies the ticket, each logged
- * with who and why and shown on the ticket among its moves at hooks; a move without a reason, or where no approval waits, moves nothing.
- * The move by hand past Approve the code is pinned in `CodeApprovalMoves.spec.ts` and `Board.airlocks.spec.ts`.
+ * User's moves by hand past an approval: a hook done by User passes without its sign-offs, ticket review readies the ticket, the approval of
+ * a spec or a plan approves its document through an entry of the ticket's record, each logged with who and why and shown on the ticket; a
+ * move without a reason, or where no approval waits, moves nothing. Approve the code's is pinned in `CodeApprovalMoves.spec.ts`.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { refusalDetailOf }                              from '../../testing/BoardFixtures.ts';
+import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { ticketDocumentsFixture, versionOfTextFixture } from '../../testing/TicketDocumentFixtures.ts';
 import type { SignOffHook }                             from './@types/Pipeline.ts';
 import type { PlaybookStep }                            from './@types/PlaybookStep.ts';
 import type { ArtifactVersionEntry, TicketRecordEntry } from './@types/TicketRecord.ts';
+import type { Board }                                   from './Board.ts';
 import {
   HANDED_OVER_COMMIT,
   handedOverAt,
@@ -18,6 +20,7 @@ import {
   versionWithHooks,
   type HookRunWorld
 } from './testing/HookRunWorld.ts';
+import { PipelineUtil } from './utils/PipelineUtil.ts';
 
 const AT = HOOK_RUN_AT;
 const NO_BODY_GAPS = (): readonly [] => [];
@@ -116,5 +119,92 @@ describe('a move by hand past ticket review', () => {
     world.board.moveTicketPastApproval('001', 'Filed from the example review', null, NO_BODY_GAPS, AT);
     expect(refusalDetailOf(() => world.board.moveTicketPastApproval('001', 'Again', null, NO_BODY_GAPS, AT))).toMatchObject({ reason: 'no-approval-waits' });
     expect(world.board.movesByHandOf('001')).toHaveLength(1);
+  });
+});
+
+const NUMBERED_SPEC = '# Example spec\n\n## Acceptance\n\nA1. Alex Example sees the basket.\n';
+
+const PLAN_TEXT = '# Example plan\n\n## Files\n\nWork belongs in: apps/web/src/Basket.ts\n';
+
+/** Draft `004` on the spec-then-plan route, its spec at version 1 called ready, with the plan given called ready too where it is. */
+function documentsAwaitingApproval(planText: string | null): Board {
+  const { board } = boardFixture({
+    tickets:         [ticketFixture({ id: '004', status: 'draft' })],
+    pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+    ticketDocuments: [ticketDocumentsFixture('004', [
+      { kind: 'spec', texts: [NUMBERED_SPEC], readyAtNumber: 1 },
+      ...(planText === null ? [] : [{ kind: 'plan' as const, texts: [planText], readyAtNumber: 1 }]),
+    ])],
+  });
+  return board;
+}
+
+describe('a move by hand past the approval of a spec or a plan', () => {
+  test('records the move on the ticket\'s record and approves the spec at its head, logged with who and why', () => {
+    const board = documentsAwaitingApproval(null);
+    expect(board.approvalWaitOf('004')?.approvalRowId).toBe('approve-the-spec');
+
+    const { logged } = board.moveTicketPastApproval('004', 'Read it with the example team', null, NO_BODY_GAPS, AT);
+
+    expect(logged.map((record) => record.kind)).toEqual(['approval-moved-past', 'ticket-document-approved']);
+    expect(logged[0]?.kind === 'approval-moved-past' ? logged[0].fields : null).toEqual({ approval: 'approve-the-spec', by: 'USER', reason: 'Read it with the example team' });
+    expect(board.queuedArtifactWrites().tickets[0]?.entries).toEqual([{
+      entry:         'approval-moved-past',
+      approvalRowId: 'approve-the-spec',
+      fileName:      'spec.md',
+      version:       versionOfTextFixture(NUMBERED_SPEC),
+      reason:        'Read it with the example team',
+      userId:        'USER',
+      at:            AT,
+    }]);
+    expect(board.ticketDocuments().standingOf('004', 'spec')).toBe('approved');
+    expect(board.approvalWaitOf('004')).toBeNull();
+    expect(board.movesByHandOf('004')).toMatchObject([{ move: 'move-past-approval', approval: 'approve-the-spec', reason: 'Read it with the example team' }]);
+  });
+
+  test('past the plan readies the draft once the spec stands approved too', () => {
+    const board = documentsAwaitingApproval(PLAN_TEXT);
+    board.moveTicketPastApproval('004', 'Spec read in the meeting', null, NO_BODY_GAPS, AT);
+    expect(board.approvalWaitOf('004')?.approvalRowId).toBe('approve-the-plan-and-test-criteria');
+
+    const { logged } = board.moveTicketPastApproval('004', 'Plan read in the meeting', null, NO_BODY_GAPS, AT);
+
+    expect(logged.map((record) => record.kind)).toContain('ticket-committed');
+    expect(board.tickets()[0]?.frontmatter.status).toBe('committed');
+  });
+
+  test('is refused without a reason, recording nothing', () => {
+    const board = documentsAwaitingApproval(null);
+    expect(refusalDetailOf(() => board.moveTicketPastApproval('004', ' ', null, NO_BODY_GAPS, AT)))
+      .toMatchObject({ reason: 'approval-move-without-reason', approval: 'approve-the-spec' });
+    expect(board.queuedArtifactWrites().tickets).toEqual([]);
+  });
+});
+
+describe('the moves by hand the Board offers on a ticket', () => {
+  const UNREAD_BRANCH = { branchCommit: null, commitsBehind: null } as const;
+
+  test('are the move past the approval of a spec waiting for its sign-off, and none once it is moved past', () => {
+    const board = documentsAwaitingApproval(null);
+    expect(board.movesByHandOfferedOf('004', UNREAD_BRANCH)).toEqual([{ move: 'move-past-approval', approval: 'approve-the-spec' }]);
+    board.moveTicketPastApproval('004', 'Read it with the example team', null, NO_BODY_GAPS, AT);
+    expect(board.movesByHandOfferedOf('004', UNREAD_BRANCH)).toEqual([]);
+  });
+
+  test('are a hook\'s run again and accept of its red where it said no and halts for User', () => {
+    const version = versionWithHooks({ 'after-the-build': [scriptHookOf('hook-1', { whenItSaysNo: { kind: 'halts-for-you' } })] });
+    const world = hookRunWorldOf({ version, ticket: { status: 'in-progress', branch: 'forge/001' } });
+    world.board.enterHookPoint('001', { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, AT);
+    expect(world.board.movesByHandOfferedOf('001', UNREAD_BRANCH)).toEqual([{ move: 'move-past-hook', hookId: 'hook-1' }]);
+    world.follow();
+    world.endRun({ outcome: 'said-no', findings: ['The example check failed'] });
+    expect(world.board.movesByHandOfferedOf('001', UNREAD_BRANCH)).toEqual([
+      { move: 'run-hook-again', hookId: 'hook-1' },
+      { move: 'accept-red', hookId: 'hook-1' },
+    ]);
+  });
+
+  test('are the move past a hook done by User the ticket halts at', () => {
+    expect(haltedAtASignOffHook().board.movesByHandOfferedOf('001', UNREAD_BRANCH)).toContainEqual({ move: 'move-past-approval', approval: 'hook-2' });
   });
 });

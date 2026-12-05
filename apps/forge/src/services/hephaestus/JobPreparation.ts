@@ -6,10 +6,9 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  rmSync,
-  statSync
+  rmSync
 } from 'node:fs';
-import { isAbsolute, join, resolve }               from 'node:path';
+import { join }                                    from 'node:path';
 import type { WorktreeCreationFailure }            from '../../adapters/worktree-failure/@types/WorktreeCreationFailure.ts';
 import { createWorktreeFailureWriter }             from '../../adapters/worktree-failure/WorktreeFailureWriter.ts';
 import type { Job, PipelineStepRun }               from '../../domain/tracker-model/@types/Job.ts';
@@ -21,8 +20,8 @@ import { TicketLineUtil }                          from '../../domain/tracker-mo
 import { writeFileAtomically }                     from '../../lib/atomic-file/AtomicFile.ts';
 import { GitProcess }                              from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                            from '../../lib/git/GitWorktrees.ts';
+import { worktreeGitFolderWithoutGit }             from '../../lib/git/RepositoryRootWithoutGit.ts';
 import { changedTrackedPathsOf }                   from '../../lib/git/Worktrees.ts';
-import { GIT_ENTRY_NAME }                          from '../../lib/git/constants/GitConventions.ts';
 import { WorktreesFolder }                         from '../../shared/WorktreesFolder.ts';
 import { GateRun }                                 from '../lifecycle/GateRun.ts';
 import type { BuildJobObservation, SetupProgress } from './@types/BuildJobObservation.ts';
@@ -39,27 +38,13 @@ export const INSTALL_CHILD_FOLDER = 'install';
 /** In the worktree's own git folder, which git removes with the worktree: the hash of the prepare steps its last install ran. */
 const PREPARED_STEPS_FILE = 'forge-prepared-steps';
 
-/** The worktree's own git folder its `.git` file points at; `null` for a folder that is no linked worktree, which is never prepared. */
-function worktreeGitFolderOf(worktree: string): string | null {
-  const gitEntry = join(worktree, GIT_ENTRY_NAME);
-  try {
-    if (!statSync(gitEntry).isFile()) return null;
-    const pointer = readFileSync(gitEntry, 'utf8').trim();
-    if (!pointer.startsWith('gitdir:')) return null;
-    const gitFolder = pointer.slice('gitdir:'.length).trim();
-    return isAbsolute(gitFolder) ? gitFolder : resolve(worktree, gitFolder);
-  } catch {
-    return null;
-  }
-}
-
 function preparedStepsHashOf(prepare: readonly PipelineStep[]): string {
   return TicketBodyHashUtil.bodyHashOf(JSON.stringify(prepare.map((step) => ({ name: step.name, run: step.run, in: step.in ?? null }))));
 }
 
 /** A worktree whose last install ran these prepare steps; one never prepared, or prepared for other steps, is not. */
 function worktreeIsPreparedFor(worktree: string, prepare: readonly PipelineStep[]): boolean {
-  const gitFolder = worktreeGitFolderOf(worktree);
+  const gitFolder = worktreeGitFolderWithoutGit(worktree);
   if (gitFolder === null) return false;
   try {
     return readFileSync(join(gitFolder, PREPARED_STEPS_FILE), 'utf8').trim() === preparedStepsHashOf(prepare);
@@ -100,9 +85,9 @@ function setupReadingOf(context: JobLaunchContext, job: Readonly<Job>, prepare: 
     const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
     const end = JobLines.lineEndOf(context.boardChildren, join(jobFolder, folderName));
     if (JobLines.lineIsUnjudged(end)) return { setup: 'installing', installStepRuns };
-    const passed = JobLines.stepPassed(context, end, jobFolder, folderName);
-    installStepRuns.push(...JobLines.stepRunsOfLine({ kind: 'prepare', stepName: step.name }, end, passed));
-    if (!passed) return { setup: GateRun.lineRanPastTheStop({ endReason: end.reason }) ? 'install-cannot-run' : 'install-failed', installStepRuns };
+    const exitMeaning = JobLines.stepExitMeaningOf(context, end, jobFolder, folderName);
+    installStepRuns.push(...JobLines.stepRunsOfLineWithOutcome({ kind: 'prepare', stepName: step.name }, end, exitMeaning));
+    if (exitMeaning !== 'passed') return { setup: GateRun.lineRanPastTheStop({ endReason: end.reason }) ? 'install-cannot-run' : 'install-failed', installStepRuns };
   }
   return { setup: 'installed', installStepRuns };
 }
@@ -189,7 +174,7 @@ function markWorktreePrepared(context: JobLaunchContext, job: Readonly<Job>, pip
 }
 
 function markWorktreePreparedFor(worktree: string, prepare: readonly PipelineStep[]): void {
-  const gitFolder = worktreeGitFolderOf(worktree);
+  const gitFolder = worktreeGitFolderWithoutGit(worktree);
   if (gitFolder !== null && !worktreeIsPreparedFor(worktree, prepare)) writeFileAtomically(join(gitFolder, PREPARED_STEPS_FILE), `${preparedStepsHashOf(prepare)}\n`);
 }
 
@@ -202,7 +187,7 @@ function recordPreparationAfterAMerge(worktree: string, prepare: readonly Pipeli
     markWorktreePreparedFor(worktree, prepare);
     return;
   }
-  const gitFolder = worktreeGitFolderOf(worktree);
+  const gitFolder = worktreeGitFolderWithoutGit(worktree);
   if (gitFolder !== null) rmSync(join(gitFolder, PREPARED_STEPS_FILE), { force: true });
 }
 

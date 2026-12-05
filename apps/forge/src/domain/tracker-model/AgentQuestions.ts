@@ -15,6 +15,7 @@ import type { TicketDocumentKind }                     from './@types/EditedDocu
 import type { Incident }                               from './@types/Incident.ts';
 import type { Job, JobOutcome }                        from './@types/Job.ts';
 import type { LogRecord }                              from './@types/LogRecord.ts';
+import type { ArtifactSessions }                       from './ArtifactSessions.ts';
 import type { BoardRecords }                           from './BoardRecords.ts';
 import { BoardRefusal }                                from './BoardRefusal.ts';
 import type { Decisions }                              from './Decisions.ts';
@@ -23,6 +24,7 @@ import type { Jobs }                                   from './Jobs.ts';
 import type { TicketDocuments }                        from './TicketDocuments.ts';
 import type { TicketSettings }                         from './TicketSettings.ts';
 import { AWAITING_ANSWER_HOLD_PREFIX, QUESTIONS_FACT } from './constants/DecisionAndIncidentVocabulary.ts';
+import { DocumentAgentJobUtil }                        from './utils/DocumentAgentJobUtil.ts';
 import { OptionConsequencesUtil }                      from './utils/OptionConsequencesUtil.ts';
 
 const FIRST_OPTION_LETTER_CODE = 'a'.charCodeAt(0);
@@ -94,6 +96,7 @@ export class AgentQuestions {
     private readonly decisionRules: Decisions,
     private readonly ticketSettings: TicketSettings,
     private readonly ticketDocuments: TicketDocuments,
+    private readonly artifactSessions: ArtifactSessions,
   ) {}
 
   /** One answer per question; free text, or a note beside the letters, only for a decision asking one question. */
@@ -120,6 +123,8 @@ export class AgentQuestions {
    */
   afterAnswer(decision: Readonly<Decision>, answer: DecisionAnswer, at: string): LogRecord[] {
     if (decision.document !== undefined && decision.anchor !== undefined) return this.queueDocumentAnswer(decision, decision.document, decision.anchor, answer, at);
+    const askingFile = this.askingFileOf(decision);
+    if (askingFile !== null) return this.queueFileAnswer(decision, askingFile, answer, at);
     const job = decision.jobId === null ? undefined : this.jobRules.jobById(decision.jobId);
     if (job !== undefined) {
       return job.state === 'waiting-for-answer' && !this.jobIsStillAsking(job.id) ? [...this.jobRules.moveJob(job.id, 'running', at).logged] : [];
@@ -154,6 +159,26 @@ export class AgentQuestions {
     const [asked] = decision.questions;
     const parts = asked === undefined ? null : documentAnswerOf(asked, answerTextOf(asked));
     return [...this.ticketDocuments.queueAnswer(ticketId, document, { decisionId: decision.id, answer: parts }, anchor, text, at).logged];
+  }
+
+  /** The file whose agent asked the question, from its job's launch, where that is a file of the ticket that is no spec or plan. */
+  private askingFileOf(decision: Readonly<Decision>): string | null {
+    if (decision.kind !== 'agent-question' || decision.jobId === null) return null;
+    const { jobId } = decision;
+    const launch = [...this.records.storedLogRecords, ...this.records.loggedRecords].findLast((record) => record.kind === 'job-launched' && record.jobId === jobId);
+    if (launch?.kind !== 'job-launched' || launch.fields.fileName === undefined || launch.fields.kind !== 'document-agent') return null;
+    const asker = { kind: launch.fields.kind, role: launch.fields.role };
+    return DocumentAgentJobUtil.isDocumentAgent(asker) && DocumentAgentJobUtil.documentOf(asker) === null ? launch.fields.fileName : null;
+  }
+
+  /** The question of the agent of a file is answered in the file's session, as its next message, whichever agent of the file is live then. */
+  private queueFileAnswer(decision: Readonly<Decision>, fileName: string, answer: DecisionAnswer, at: string): LogRecord[] {
+    const [ticketId] = decision.ticketIds;
+    const [asked] = decision.questions;
+    if (ticketId === undefined || asked === undefined) return [];
+    const answerText = Object.hasOwn(answer, asked.question) ? answer[asked.question] ?? '' : '';
+    const answered = { decisionId: decision.id, answer: documentAnswerOf(asked, answerText) };
+    return [...this.artifactSessions.queueAnswer(ticketId, fileName, answered, `${asked.question}\n${answerText}`, at).logged];
   }
 
   /** A ticket job that ended `replaced` or `stopped` leaves its open questions on its ticket, held `awaiting answer (E<n>)`. */

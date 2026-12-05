@@ -83,7 +83,7 @@ const PIPELINE_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'pipeline-step-ready',
 ]);
 
-/** A spec or plan agent's moves on the document its job writes, stamped with its job; the job names the ticket and the document. */
+/** The moves of the agent of a ticket's file on that file, stamped with its job; the job names the ticket and the file. */
 const DOCUMENT_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'ticket-document-agent-propose',
   'ticket-document-agent-ready',
@@ -91,7 +91,8 @@ const DOCUMENT_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'artifact-hand-over',
 ]);
 
-const DOCUMENT_AGENT_ROLES: ReadonlySet<JobRole> = new Set(['spec-agent', 'plan-agent']);
+/** The agents of a ticket's file: the spec's, the plan's, the Ticket step's and the editing agent of a markdown file a hook made. */
+const DOCUMENT_AGENT_ROLES: ReadonlySet<JobRole> = new Set(['spec-agent', 'plan-agent', 'ticket-writer', 'editing-agent']);
 
 /** `constitutionCommit` is the commit of a document agent's snapshot, which Hephaestus stamps after the policy admits the move. */
 const FIELDS_ONLY_HEPHAESTUS_DECIDES = ['jobId', 'role', 'admission', 'constitutionCommit'] as const;
@@ -184,6 +185,7 @@ function pipelineAgentVerdictOf(job: RelayingJob, command: ControlCommand): Boun
 
 function documentAgentVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (!DOCUMENT_AGENT_KINDS.has(command.kind)) return refused('command-not-allowed-for-role');
+  if (command.kind === 'artifact-hand-over') return handOverVerdictOf(job, command);
   return { verdict: 'admitted', command: { ...command, jobId: job.id } as ControlCommand };
 }
 

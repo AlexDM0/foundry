@@ -83,11 +83,12 @@ function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, docu
   return { firstMessage, roleBrief: instructions };
 }
 
-/** The agent of a file that is no spec or plan only reads and answers: it has no document moves and no step's files to hand over. */
+/** The agent of a file that is no spec or plan proposes, readies and asks on its file alone: it has no step's files to hand over. */
 function fileAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, fileName: string, launch: Readonly<JobLaunchFacts>): JobLaunchText {
   const firstMessage = filledTemplateOf(promptOf('FileAgentPrompt.md'), {
     jobId:               job.id,
     ticketId:            facts.ticket.id,
+    program:             PRODUCT_NAMES.PROGRAM,
     fileName,
     documentAgentLimits: DOCUMENT_AGENT_LIMITS[launch.confinement],
     ticketTitle:         facts.ticket.title,

@@ -35,7 +35,6 @@ const {
 beforeEach(async () => {
   await drive.reset();
   await run(['unpause']);
-  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
 });
 
 afterEach(() => {
@@ -45,6 +44,8 @@ afterEach(() => {
 test('a gate named as not run and a gate claimed falsely both pass Customs, and Hephaestus runs both, the false one red', async () => {
   await run(['gate', 'add', 'registry', '--network', 'registry.example.com', '--', 'true']);
   await run(['gate', 'add', 'tests', '--', RED_TESTS_LINE]);
+  // Filed after the gates, so its own version runs them.
+  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
   const report = builderReport({
     gates:       [{ name: 'tests', commit: FAKE_HEAD_PLACEHOLDER }],
     gatesNotRun: [{ name: 'registry', reason: 'It needs the network, and this session has none.' }],

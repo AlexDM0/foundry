@@ -1,12 +1,17 @@
 /**
  * Maps a ticket's artifacts, each markdown file with its edit session, and the installed storages, as Gaia holds them, out to the page's
- * documents, key by key, so a key the model gains reaches the page only when the contract names it.
+ * documents, key by key, so a key the model gains reaches the page only when the contract names it; and a comment's anchor and lines,
+ * which a decision on a file carries too.
  */
 import type {
   BoardArtifactDelivererDocument,
   BoardArtifactSessionDocument,
   BoardArtifactVersionDocument,
+  BoardCommentAnchorDocument,
+  BoardDocumentMessageDocument,
+  BoardDocumentProposalDocument,
   BoardHeldTicketRecordDocument,
+  BoardLineRangeDocument,
   BoardTicketArtifactDocument,
   BoardTicketPipelineDocument,
   GaiaArtifactStoragesDocument,
@@ -17,14 +22,82 @@ import type {
   BoardArtifactSession,
   BoardArtifactStorages,
   BoardArtifactVersion,
+  BoardCommentAnchor,
+  BoardDocumentMessage,
+  BoardDocumentProposal,
   BoardHeldTicketRecord,
+  BoardLineRange,
   BoardTicketArtifact,
   BoardTicketArtifacts,
   BoardTicketPipeline,
 } from '../../shared/@types/board/TicketArtifacts.ts';
-import { PAGE_CONTRACT_VERSIONS }         from '../../shared/constants/PageContractVersions.ts';
-import { PipelineRecordDocumentMapUtil }  from './PipelineRecordDocumentMapUtil.ts';
-import { TicketDocumentsDocumentMapUtil } from './TicketDocumentsDocumentMapUtil.ts';
+import { PAGE_CONTRACT_VERSIONS }        from '../../shared/constants/PageContractVersions.ts';
+import { PipelineRecordDocumentMapUtil } from './PipelineRecordDocumentMapUtil.ts';
+
+function lineRangeOut(range: BoardLineRange): BoardLineRangeDocument {
+  return { from: range.from, to: range.to };
+}
+
+function nullableLineRangeOut(range: BoardLineRange | null): BoardLineRangeDocument | null {
+  return range === null ? null : lineRangeOut(range);
+}
+
+function commentAnchorOut(anchor: BoardCommentAnchor): BoardCommentAnchorDocument {
+  return {
+    view:             anchor.view,
+    versionNumber:    anchor.versionNumber,
+    lines:            lineRangeOut(anchor.lines),
+    columns:          anchor.columns === null ? null : { from: anchor.columns.from, to: anchor.columns.to },
+    sectionPath:      anchor.sectionPath,
+    quote:            anchor.quote,
+    surroundingLines: lineRangeOut(anchor.surroundingLines),
+    diagram:          anchor.diagram === null ? null : {
+      lines:       lineRangeOut(anchor.diagram.lines),
+      diagramKind: anchor.diagram.diagramKind,
+      nodeId:      anchor.diagram.nodeId,
+      nodeLabel:   anchor.diagram.nodeLabel,
+    },
+  };
+}
+
+function messageOut(message: BoardDocumentMessage): BoardDocumentMessageDocument {
+  return {
+    messageId:      message.messageId,
+    commentNumber:  message.commentNumber,
+    decisionId:     message.decisionId,
+    answer:         message.answer === null ? null : { question: message.answer.question, choice: message.answer.choice, note: message.answer.note },
+    anchor:         message.anchor === null ? null : commentAnchorOut(message.anchor),
+    placement:      nullableLineRangeOut(message.placement),
+    orphaned:       message.orphaned,
+    text:           message.text,
+    from:           message.from,
+    state:          message.state,
+    queuedAt:       message.queuedAt,
+    deliveryNumber: message.deliveryNumber,
+    agentTurn:      message.agentTurn,
+  };
+}
+
+function proposalOut(proposal: BoardDocumentProposal): BoardDocumentProposalDocument {
+  return {
+    proposalId: proposal.proposalId,
+    jobId:      proposal.jobId,
+    baseNumber: proposal.baseNumber,
+    edits:      proposal.edits.map((edit) => ({
+      fromLine:         edit.fromLine,
+      toLine:           edit.toLine,
+      originalLines:    edit.originalLines,
+      replacementLines: edit.replacementLines,
+    })),
+    summary:          proposal.summary,
+    answersMessageId: proposal.answersMessageId,
+    forSpecNumber:    proposal.forSpecNumber,
+    state:            proposal.state,
+    appliedNumber:    proposal.appliedNumber,
+    at:               proposal.at,
+    headLines:        nullableLineRangeOut(proposal.headLines),
+  };
+}
 
 function delivererOut(deliverer: BoardArtifactDeliverer): BoardArtifactDelivererDocument {
   switch (deliverer.kind) {
@@ -71,9 +144,9 @@ function sessionOut(session: BoardArtifactSession): BoardArtifactSessionDocument
     readyAtNumber: session.readyAtNumber,
     freshStart:    session.freshStart,
     agentJobId:    session.agentJobId,
-    messages:      session.messages.map(TicketDocumentsDocumentMapUtil.messageOut),
+    messages:      session.messages.map(messageOut),
     proposals:     session.proposals.map((proposal) => ({
-      ...TicketDocumentsDocumentMapUtil.proposalOut(proposal),
+      ...proposalOut(proposal),
       offer: proposal.offer === null ? null : {
         version:     proposal.offer.version,
         byteCount:   proposal.offer.byteCount,
@@ -154,4 +227,6 @@ function artifactStoragesDocumentOf(storages: BoardArtifactStorages): GaiaArtifa
 export const TicketArtifactsDocumentMapUtil = {
   ticketArtifactsDocumentOf,
   artifactStoragesDocumentOf,
+  commentAnchorOut,
+  lineRangeOut,
 } as const;

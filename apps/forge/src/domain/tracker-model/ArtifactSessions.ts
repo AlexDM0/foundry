@@ -6,10 +6,12 @@
 import type {
   ArtifactSessionOfFile,
   CommentAnchor,
+  DocumentAnswer,
   DocumentMessage,
   DocumentMessageState,
   DocumentProposal,
   FreshStart,
+  LineEdit,
   OfferedVersion,
   ProposalMode
 } from './@types/ArtifactSession.ts';
@@ -25,14 +27,18 @@ import type {
   DocumentMessageQueued,
   DocumentMoved,
   DocumentMoveJudges,
+  DocumentProposed,
   DocumentSaved,
   DocumentSettingChanged,
+  ProposalSubmission,
   TicketDocuments
 } from './TicketDocuments.ts';
-import { ArtifactStepUtil }     from './utils/ArtifactStepUtil.ts';
-import { DeliversMatchingUtil } from './utils/DeliversMatchingUtil.ts';
-import { DocumentAgentJobUtil } from './utils/DocumentAgentJobUtil.ts';
-import { EditedDocumentUtil }   from './utils/EditedDocumentUtil.ts';
+import { ArtifactStepUtil }      from './utils/ArtifactStepUtil.ts';
+import { DeliversMatchingUtil }  from './utils/DeliversMatchingUtil.ts';
+import { DocumentAgentJobUtil }  from './utils/DocumentAgentJobUtil.ts';
+import { DocumentLineMergeUtil } from './utils/DocumentLineMergeUtil.ts';
+import { EditedDocumentUtil }    from './utils/EditedDocumentUtil.ts';
+import { LineDiffUtil }          from './utils/LineDiffUtil.ts';
 
 /** User's edit of one file through the Board, which also returns a ticket waiting at a hook point when the file is its text. */
 export type EditTicketArtifact = (edit: ArtifactEdit, at: string) => { stored: boolean; logged: readonly LogRecord[] };
@@ -45,6 +51,11 @@ export interface HookOffer {
 }
 
 const MARKDOWN_FILE_PATTERN = /\.md$/iu;
+
+/** Only a markdown file takes an edit session: its messages, its agent's proposals and its versions made in the session. */
+export function fileTakesAnEditSession(fileName: string): boolean {
+  return MARKDOWN_FILE_PATTERN.test(fileName);
+}
 
 /** A file of the ticket that is no spec or plan, with its session in the ticket's session record. */
 interface ArtifactInHand {
@@ -86,7 +97,7 @@ export class ArtifactSessions {
   agentFileOf(ticketId: string, fileName: string): DocumentAgentFile | null {
     const document = this.documentKindOf(ticketId, fileName);
     if (document !== null) return { fileName, role: DocumentAgentJobUtil.roleOf(document) };
-    if (!MARKDOWN_FILE_PATTERN.test(fileName)) return null;
+    if (!fileTakesAnEditSession(fileName)) return null;
     const ownDocumentName = this.records.ownDocumentNameOf(ticketId);
     const isTheTicketsFile = ownDocumentName !== null && DeliversMatchingUtil.namesAreOne(ownDocumentName, fileName);
     if (isTheTicketsFile && this.records.ticketPhaseOf(ticketId).route === 'single-ticket') return { fileName, role: 'ticket-writer' };
@@ -231,8 +242,8 @@ export class ArtifactSessions {
   }
 
   /**
-   * User's Apply of an open proposal. On another file than the spec and the plan the one proposal is a hook's offer, whose Apply makes the
-   * version the hook made current, stamped by the hook's run, which ends the pin.
+   * User's Apply of an open proposal. On another file than the spec and the plan a hook's offer makes the version the hook made current,
+   * stamped by the hook's run, which ends the pin; the file's agent's edits apply as its own, or as User's where User's lines replace them.
    */
   applyProposal(
     ticketId: string, fileName: string, proposalId: string, replacementLines: string[][] | null, judges: DocumentMoveJudges, at: string,
@@ -243,9 +254,13 @@ export class ArtifactSessions {
     const inHand   = this.requireSession(ticketId, fileName);
     const proposal = this.requireOpenProposal(inHand, proposalId);
     const { offer } = proposal;
-    if (offer === undefined) throw new BoardRefusal({
-      reason: 'artifact-session-proposal-not-open', ticketId, fileName, proposalId, state: proposal.state
-    });
+    if (offer === undefined) {
+      if (replacementLines !== null && replacementLines.length !== proposal.edits.length) {
+        throw new TypeError(`replacementLines holds ${replacementLines.length} lists, not one for each of the ${proposal.edits.length} edits`);
+      }
+      const edits = replacementLines === null ? proposal.edits : proposal.edits.map((edit, index) => ({ ...edit, replacementLines: replacementLines[index] ?? [] }));
+      return { logged: this.settleByApplying(inHand, proposal, edits, replacementLines === null ? proposal.jobId : null, judges, at) };
+    }
     this.requireCurrentVersion(ticketId, fileName, proposal.baseNumber);
     this.artifactMoves.recordOfferedVersion(ticketId, fileName, offer, at);
     proposal.state         = 'applied';
@@ -263,6 +278,62 @@ export class ArtifactSessions {
     proposal.state = 'discarded';
     this.records.markArtifactSessionChanged(ticketId);
     return { logged: [this.logSettled(inHand, proposal, at)] };
+  }
+
+  /**
+   * The edits of the agent of a file that is no spec or plan, on the version it read: the first write, and in auto-apply every one, applies
+   * at once onto the current version, else it waits for User's Apply; one whose lines no longer stand there is conflicted.
+   */
+  proposeOfAgent(ticketId: string, fileName: string, jobId: string, submission: ProposalSubmission, judges: DocumentMoveJudges, at: string): DocumentProposed {
+    this.requireFileAtItsStep(ticketId, fileName);
+    const inHand = this.requireSession(ticketId, fileName);
+    const { session } = inHand;
+    const proposal: DocumentProposal = {
+      proposalId: `P${session.nextProposalNumber}`,
+      jobId,
+      baseNumber: submission.baseNumber,
+      edits:      submission.edits.map((edit) => ({
+        fromLine: edit.fromLine, toLine: edit.toLine, originalLines: [...edit.originalLines], replacementLines: [...edit.replacementLines]
+      })),
+      summary: submission.summary,
+      ...(submission.answersMessageId === undefined ? {} : { answersMessageId: submission.answersMessageId }),
+      state:   'proposed',
+      at,
+    };
+    session.nextProposalNumber += 1;
+    session.proposals.push(proposal);
+    this.records.markArtifactSessionChanged(ticketId);
+    const proposed = this.records.logger.log({ kind: 'ticket-document-proposed', ticketId, fields: { document: fileName, proposalId: proposal.proposalId } }, at);
+    const isFirstWrite = submission.baseNumber === null && this.currentNumberOf(ticketId, fileName) === null;
+    if (!isFirstWrite && session.proposalMode === 'ask-first') return { proposal, logged: [proposed] };
+    return { proposal, logged: [proposed, ...this.settleByApplying(inHand, proposal, proposal.edits, jobId, judges, at)] };
+  }
+
+  /** The file's agent calls its current version ready; a held ticket's record cannot be judged, so its ready is refused. */
+  markReadyOfAgent(ticketId: string, fileName: string): DocumentMoved {
+    this.requireFileAtItsStep(ticketId, fileName);
+    const inHand = this.requireSession(ticketId, fileName);
+    const currentNumber = this.currentNumberOf(ticketId, fileName);
+    if (currentNumber === null || inHand.session.readyAtNumber === currentNumber) return { logged: [] };
+    inHand.session.readyAtNumber = currentNumber;
+    this.records.markArtifactSessionChanged(ticketId);
+    return { logged: [] };
+  }
+
+  /** A version the file's agent names must be one the file holds, whose text the board holds; else `artifact-version-moved`. */
+  requireHeldVersion(ticketId: string, fileName: string, versionNumber: number): string {
+    const text = Number.isSafeInteger(versionNumber) && versionNumber >= 1 ? this.versionTextOf(ticketId, fileName, versionNumber) : null;
+    if (text === null) throw new BoardRefusal({
+      reason: 'artifact-version-moved', ticketId, fileName, version: versionNumber, currentNumber: this.currentNumberOf(ticketId, fileName)
+    });
+    return text;
+  }
+
+  /** User's answer to the file's agent's question, queued for the agent as its next message wherever the file stands. */
+  queueAnswer(ticketId: string, fileName: string, answered: { decisionId: string; answer: DocumentAnswer | null }, text: string, at: string): DocumentMessageQueued {
+    return this.queueMessage(this.requireSession(ticketId, fileName), {
+      text, from: 'person', decisionId: answered.decisionId, ...(answered.answer === null ? {} : { answer: answered.answer })
+    }, at);
   }
 
   /** forge's own message to the file's agent, queued like User's; it opens the file's session where none is. */
@@ -301,10 +372,54 @@ export class ArtifactSessions {
     return [...logged, ...this.queueMessage(inHand, { text: hookOffer.notice, from: 'board' }, at, 'sent').logged];
   }
 
+  /**
+   * The edits carried from the proposal's base onto the current version and stored as the next version, made in the session by the agent
+   * of `madeBy`, or by User where `null`. Edits whose lines no longer stand there, or a version whose text is not held, conflict.
+   */
+  private settleByApplying(
+    inHand: ArtifactInHand, proposal: DocumentProposal, edits: readonly LineEdit[], madeBy: string | null, judges: DocumentMoveJudges, at: string,
+  ): readonly LogRecord[] {
+    const { ticketId, fileName, session } = inHand;
+    const versions  = this.versionsOf(ticketId, fileName);
+    const head      = versions.at(-1) ?? null;
+    const base      = proposal.baseNumber === null ? null : versions.find((version) => version.number === proposal.baseNumber) ?? null;
+    const baseFound = proposal.baseNumber === null ? head === null : base !== null;
+    const headLines = this.linesOfVersion(ticketId, head);
+    const baseLines = this.linesOfVersion(ticketId, base);
+    const mapped    = baseFound && headLines !== null && baseLines !== null ? DocumentLineMergeUtil.editsOnHeadOf(baseLines, headLines, edits) : null;
+    if (mapped === null || headLines === null) return this.conflict(inHand, proposal, judges, at);
+    const text = DocumentLineMergeUtil.linesWithEditsApplied(headLines, mapped).join('\n');
+    const { contentHash, content } = judges.versionOfText(text);
+    const edited = this.editTicketArtifact({
+      ticketId, fileName, file: { version: contentHash, byteCount: content.byteLength, content }, ...(madeBy === null ? {} : { madeInTheSessionBy: madeBy })
+    }, at);
+    this.records.holdDocumentText(ticketId, contentHash, text);
+    proposal.state         = 'applied';
+    proposal.appliedNumber = this.currentNumberOf(ticketId, fileName) ?? 0;
+    const answered = proposal.answersMessageId === undefined ? undefined : session.messages.find((message) => message.messageId === proposal.answersMessageId);
+    if (answered !== undefined) answered.state = 'applied';
+    this.records.markArtifactSessionChanged(ticketId);
+    return [...edited.logged, this.logSettled(inHand, proposal, at)];
+  }
+
+  /** The proposal could not land on the current version: it is settled conflicted, and a board message tells the file's agent. */
+  private conflict(inHand: ArtifactInHand, proposal: DocumentProposal, judges: DocumentMoveJudges, at: string): readonly LogRecord[] {
+    proposal.state = 'conflicted';
+    this.records.markArtifactSessionChanged(inHand.ticketId);
+    return [this.logSettled(inHand, proposal, at), ...this.queueMessage(inHand, { text: judges.conflictNoticeOf(proposal), from: 'board' }, at).logged];
+  }
+
+  /** A file with no version has no lines; `null` for a version whose text the board does not hold. */
+  private linesOfVersion(ticketId: string, version: Readonly<DocumentVersion> | null): string[] | null {
+    if (version === null) return [];
+    const texts = this.records.documentTextsOf(ticketId);
+    return Object.hasOwn(texts, version.contentHash) ? LineDiffUtil.linesOf(texts[version.contentHash] ?? '') : null;
+  }
+
   /** A markdown file of a ticket whose record can be used, at the step that makes it. */
   private requireFileAtItsStep(ticketId: string, fileName: string): void {
     this.records.requireTicket(ticketId);
-    if (!MARKDOWN_FILE_PATTERN.test(fileName)) throw new BoardRefusal({ reason: 'artifact-not-markdown', ticketId, fileName });
+    if (!fileTakesAnEditSession(fileName)) throw new BoardRefusal({ reason: 'artifact-not-markdown', ticketId, fileName });
     this.artifactMoves.requireUsableRecord(ticketId);
     const { standing } = this.artifactMoves.standingOfFile(ticketId, fileName);
     if (standing !== 'at-its-step') throw new BoardRefusal({
@@ -364,7 +479,7 @@ export class ArtifactSessions {
   /** A message for the file's agent is `queued`; one addressed to User is written `sent` with no delivery, so no agent ever takes it. */
   private queueMessage(
     inHand: ArtifactInHand,
-    content: Pick<DocumentMessage, 'text' | 'from' | 'anchor' | 'placement'>,
+    content: Pick<DocumentMessage, 'text' | 'from' | 'anchor' | 'placement' | 'decisionId' | 'answer'>,
     at: string,
     state: Extract<DocumentMessageState, 'queued' | 'sent'> = 'queued',
   ): DocumentMessageQueued {
@@ -373,6 +488,8 @@ export class ArtifactSessions {
     const message: DocumentMessage = {
       messageId: `M${session.nextMessageNumber}`,
       ...(isComment ? { commentNumber: session.nextCommentNumber } : {}),
+      ...(content.decisionId === undefined ? {} : { decisionId: content.decisionId }),
+      ...(content.answer === undefined ? {} : { answer: content.answer }),
       ...(content.anchor === undefined ? {} : { anchor: content.anchor }),
       ...(content.placement === undefined ? {} : { placement: content.placement }),
       text:      content.text,

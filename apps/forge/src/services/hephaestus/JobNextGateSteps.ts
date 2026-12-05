@@ -1,12 +1,24 @@
 /** Which run a job's agent makes on the code, read from its kind, and the next gate step after that run. */
 import type { HookPointName }                                        from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { Job }                                                  from '../../domain/tracker-model/@types/Job.ts';
+import type { AppliedPipeline }                                      from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                                from '../../domain/tracker-model/Board.ts';
 import { JobAgentStepUtil }                                          from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
 import { type CodeChangingRun, type NextGateStep, NextGateStepUtil } from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
+import { type TicketGatePipelineBoard, TicketGatePipelines }         from './TicketGatePipelines.ts';
 import { REVIEW_JOB_KIND }                                           from './WorktreeJobs.ts';
 
-export type NextGateStepBoard = Pick<Board, 'appliedPipeline' | 'jobs' | 'reviewIsSetFor' | 'hookOfRun' | 'hookPointOfTicket' | 'ticketPipelineViewOfJob'>;
+/** The ticket's version is read where the board answers it; a board that does not reads the applied version. */
+export type NextGateStepBoard = Pick<Board, 'appliedPipeline' | 'jobs' | 'reviewIsSetFor' | 'hookOfRun' | 'hookPointOfTicket' | 'ticketPipelineViewOfJob'>
+  & Partial<Pick<Board, 'pipelineOfTicket' | 'ticketByReference'>>;
+
+function boardReadsTicketVersions(board: NextGateStepBoard): board is NextGateStepBoard & TicketGatePipelineBoard {
+  return board.pipelineOfTicket !== undefined && board.ticketByReference !== undefined;
+}
+
+function gatePipelineOfJob(board: NextGateStepBoard, job: Readonly<Job>): Readonly<AppliedPipeline> | null {
+  return boardReadsTicketVersions(board) ? TicketGatePipelines.pipelineOfJobOnBoard(board, job) : board.appliedPipeline();
+}
 
 /** The hook points where a hook may change the code, each with the run its commits make. */
 const HOOK_RUN_OF_HOOK_POINT: Readonly<Partial<Record<HookPointName, CodeChangingRun>>> = Object.freeze({
@@ -37,12 +49,15 @@ function codeChangingRunOf(
   return job.kind === 'merge-agent' ? 'conflict-at-the-merge' : null;
 }
 
-/** `null` for a job whose agent changes no code, or while no pipeline is applied. */
+/**
+ * From the version the job's ticket was filed under, as its gates will run: a later version's gates are not its definition of done. `null`
+ * for a job whose agent changes no code, or while no pipeline is applied.
+ */
 function nextGateStepOfJob(board: NextGateStepBoard, job: Readonly<Job>, fixesAMerge = false): NextGateStep | null {
   const run = codeChangingRunOf(board, job, fixesAMerge);
-  const applied = board.appliedPipeline();
-  if (run === null || applied === null) return null;
-  return NextGateStepUtil.nextGateStepOf(applied.definition, run, board.reviewIsSetFor(job.ticketIds[0] ?? ''));
+  const pipeline = gatePipelineOfJob(board, job);
+  if (run === null || pipeline === null) return null;
+  return NextGateStepUtil.nextGateStepOf(pipeline.definition, run, board.reviewIsSetFor(job.ticketIds[0] ?? ''));
 }
 
 export const JobNextGateSteps = Object.freeze({

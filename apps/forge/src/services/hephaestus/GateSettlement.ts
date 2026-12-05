@@ -7,7 +7,6 @@ import { join }                                   from 'node:path';
 import type { GatePhase, GateRunStamp }           from '../../domain/tracker-model/@types/GatePhase.ts';
 import type { GateOutcome, Job }                  from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecordFieldsOf }                 from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Board }                             from '../../domain/tracker-model/Board.ts';
 import { AppliedPipelineUtil }                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { writeFileAtomically }                    from '../../lib/atomic-file/AtomicFile.ts';
 import { LIFECYCLE_LIMITS }                       from '../../shared/constants/LifecycleLimits.ts';
@@ -22,10 +21,11 @@ import {
   PREPARE_STEP_NAME,
   REGATE_MARKER_FILE
 } from './JobGateRuns.ts';
-import { JobLaunch }                     from './JobLaunch.ts';
-import { StoredFileUnreadable }          from './StoredFileUnreadable.ts';
-import { REVIEW_JOB_KIND, WorktreeJobs } from './WorktreeJobs.ts';
-import { BUILD_JOB_CAUSES }              from './constants/BuildJobCauses.ts';
+import { JobLaunch }                                         from './JobLaunch.ts';
+import { StoredFileUnreadable }                              from './StoredFileUnreadable.ts';
+import { type TicketGatePipelineBoard, TicketGatePipelines } from './TicketGatePipelines.ts';
+import { REVIEW_JOB_KIND, WorktreeJobs }                     from './WorktreeJobs.ts';
+import { BUILD_JOB_CAUSES }                                  from './constants/BuildJobCauses.ts';
 
 /** A judged run's log record: its gates' cache reports go with the phase of the manifest it ran. */
 function gateRanFieldsOf(gate: Extract<GateProgress, { verdict: 'judged' }>, outcome: GateOutcome): LogRecordFieldsOf<'gate-ran'> {
@@ -81,10 +81,15 @@ function settleJudgedGate(hold: HoldContext, job: Readonly<Job>, gate: Extract<G
   return true;
 }
 
-/** The stamp a judged run records: the manifest it ran under; a run that ran nothing keeps the stamp of the gates its phase runs now. */
-function judgedRunStampOf(board: Pick<Board, 'appliedPipeline'>, gate: Extract<GateProgress, { verdict: 'judged' }>, phase: GatePhase): GateRunStamp | null {
+/**
+ * The stamp a judged run records: the manifest it ran under; a run that ran nothing keeps the stamp of the gates its phase runs in the
+ * version the ticket was filed under.
+ */
+function judgedRunStampOf(
+  board: TicketGatePipelineBoard, ticketId: string, gate: Extract<GateProgress, { verdict: 'judged' }>, phase: GatePhase
+): GateRunStamp | null {
   if (gate.ran) return gate.manifest;
-  const pipeline = board.appliedPipeline();
+  const pipeline = TicketGatePipelines.pipelineOfTicketOnBoard(board, ticketId);
   return pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
 }
 
@@ -120,7 +125,7 @@ function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJob
     return;
   }
   // A review that ran nothing keeps the green the hold just found current.
-  if (!settleJudgedGate(hold, job, gate, judgedRunStampOf(board, gate, phase))) return;
+  if (!settleJudgedGate(hold, job, gate, judgedRunStampOf(board, WorktreeJobs.ticketIdOf(job), gate, phase))) return;
   const headCommit = String(BuildReport.reportFieldOf(observation.report, 'headCommit'));
   if (job.kind === REVIEW_JOB_KIND) {
     const settled = ReviewOutcome.settleReviewPass({
