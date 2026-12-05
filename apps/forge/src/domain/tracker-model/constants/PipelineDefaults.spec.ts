@@ -32,15 +32,22 @@ const CODE_READING_STEP_KEYS = ['builder', 'reviewer', 're-review'] as const;
 
 type CodeReadingStepKey = typeof CODE_READING_STEP_KEYS[number];
 
-function definitionOnRoute(route: TicketRoute): PipelineDefinition {
-  const edited = PipelineDefinitionEditUtil.definitionAfterEdit(PipelineDefinitionUtil.defaultDefinitionOf(), NO_IDENTIFIERS_ISSUED, { kind: 'set-ticket-route', route });
+function definitionAfterRouteSwitch(definition: Readonly<PipelineDefinition>, route: TicketRoute): PipelineDefinition {
+  const edited = PipelineDefinitionEditUtil.definitionAfterEdit(definition, NO_IDENTIFIERS_ISSUED, { kind: 'set-ticket-route', route });
   expect(edited.problem).toBeNull();
   return edited.definition;
 }
 
+/** Each route is reached by a switch from the other one, so its Context is the one a switch leaves. */
+function definitionOnRoute(route: TicketRoute, otherRoute: TicketRoute): PipelineDefinition {
+  return definitionAfterRouteSwitch(definitionAfterRouteSwitch(PipelineDefinitionUtil.defaultDefinitionOf(), otherRoute), route);
+}
+
 function positionsBeforeStepOnRoute(definition: Readonly<PipelineDefinition>, route: TicketRoute, stepKey: StepKey): RunPosition[] {
   const positions = RunPositionsUtil.positionsOfRoute(definition, route);
-  return positions.slice(0, positions.findIndex((position) => position.stepKey === stepKey));
+  const stepIndex = positions.findIndex((position) => position.stepKey === stepKey);
+  expect(stepIndex).toBeGreaterThanOrEqual(0);
+  return positions.slice(0, stepIndex);
 }
 
 function fileIsDeliveredBy(positions: readonly RunPosition[], fileName: string): boolean {
@@ -85,9 +92,9 @@ describe('the pipeline a setup starts from', () => {
 });
 
 describe.each([...TICKET_ROUTES])('the pipeline a setup starts from on the route %s', (route) => {
-  const definition = definitionOnRoute(route);
-  const ownDocument = DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE[route];
   const otherRoute = TICKET_ROUTES.find((candidate) => candidate !== route) ?? route;
+  const definition = definitionOnRoute(route, otherRoute);
+  const ownDocument = DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE[route];
   const otherOwnDocument = DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE[otherRoute];
 
   test('is a definition "Update pipeline" accepts', () => {
