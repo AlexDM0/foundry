@@ -2499,3 +2499,47 @@ here: the package, the question, the options, the reading built, and why.
 - **The specs that wrote `briefs/defaults/`.** Options: leave them red for their owners; move them. Built: moved, with
   `AgentHookSessions.ts`'s one Customs line (`lines/6-A-unowned.md` items 1 and 2). Why: no package of the stage owns
   them before 6.A's merge, and `verify:forge` must be green at it.
+
+## 6.B
+
+- **The names of the gate steps' shapes (6.B).** Options: 1.A's `GateStep` with `enabled` and a separate
+  `AirlockMergeStep`; `GateStep` as what every gate step holds (name, placed gates, `whenAGateFails`) and
+  `SwitchableGateStep` adding `enabled`, as `SwitchableApprovalStep` does. Built: the second. Why: `AirlockMergeStep`
+  stays a `GateStep`, so every reader of a gate step's placed gates (the contract's mapper, the next gate step, the
+  bridge) compiles unchanged, and Airlock merge holds no switch of its own ("Run merge gates" is `runMergeGates`).
+- **A left dialog's unsaved values (6.B, 6.D).** Options: the typed `DraftEdit`; the edit as its primary would send it,
+  an object whose `kind` is a kind of edit. Built: the second. Why: 1.A says the values are "unchecked until then", and
+  `PipelineDraftRecord` lives in `Pipeline.ts`, which `PipelineDraftEdit.ts` imports, so a typed edit there would make an
+  import cycle; the primary's send checks the values as any edit.
+- **The version's commit and a change's main blob (6.B, 6.D).** Options: any text; a git object's name. Built: forty or
+  sixty-four hex digits, or null (`not-a-git-object-name`). Why: both name git objects that 6.D reads back; the check
+  costs nothing and catches a hand-edited file.
+- **The new fields of a saved dialog (6.B, 6.E, 6.F).** Options: required on the steps that hold them; optional, an
+  absent one keeping the stored value, as `delivers` and the approvals' lists are. Built: optional. Why: Gaia's dialogs
+  and the contract do not send them until 6.E and 6.F, and a Save must never clear what its dialog does not show; a
+  field sent to a step that does not hold it is refused `draft-edit-field-not-of-its-step`.
+- **Where a step's Context entry nothing earlier delivers is refused (6.B).** Options: when a stored definition is
+  read; at "Update pipeline" and a `gate` verb. Built: the second, as for the hooks' and the approvals' lists. Why: the
+  same rule at the same place for every reader; a stored version holding such an entry still reads.
+- **One rule for every reader's deliverer (6.B).** Options: extend `ApprovalRulesUtil.deliveryStillReadProblemOf` to
+  steps and hooks; a reader rule of its own. Built: `ReaderRulesUtil.ts`, holding every reader in run order, the step
+  Context's check and `delivery-still-read`; `ApprovalRulesUtil.ts` keeps the approvals' own lists. Why: a file named
+  for approvals would hold steps and hooks. `ApprovalRulesUtil.ts`, `RunPositionsUtil.ts`,
+  `PipelineDefinitionOfPipelineUtil.ts` and `src/testing/PipelineRecordsOfPipeline.ts` are 5.A's and earlier record
+  packages' validation and the record's own mapping, so 6.B took them as the record's neighbours (section 3's first row).
+- **A move of a hook before the deliverer of a file it reads (6.B).** Options: allowed, refused at "Update pipeline";
+  refused at the move as `delivery-still-read`. Built: refused at the move. Why: the reader had its file before the edit
+  and has none after it, which is what `delivery-still-read` states; the refusal names the hook in its new place.
+- **A refusal of what an edit made, placed (6.B, 6.E).** Options: the route reruns the edits with no checks through the
+  Board; the domain returns the refusal beside the definition it made. Built: the second:
+  `PipelineDefinitionEditUtil.definitionAfterEdit` returns `problem` beside the definition, the draft's moves throw it,
+  and `uncheckedDefinitionAfterEdits` folds the edits up to and with the first refused one, the definition the
+  refusal's path indexes into. Why: `Board.ts` is not the record's in this stage, and the route needs only the base it
+  already reads; 6.E calls it from `CommandRoute.editedDefinitionOf` (`lines/6-B-to-6-E.md`).
+- **A gate step's switch at the contract until 6.E (6.B, 6.E).** Options: widen the contract's edit now; keep the
+  route's reader of edits to the approvals' switches. Built: the second, a type guard in
+  `BoardCommandReadingUtil.oneDraftEditsOf` that refuses a gate step's `set-step-switch` as malformed. Why: the contract
+  is 6.E's; forge's own commands take the switch from 6.B on.
+- **The order of the proposed Context (6.B).** Options: the constitution first; the delivered files first. Built: the
+  files, then the constitution, as 1.A section 5.2 lists them: Plan `spec.md`, `constitution`; the builder and the
+  reviewers `ticket.md`, `spec.md`, `plan.md`, `constitution`.

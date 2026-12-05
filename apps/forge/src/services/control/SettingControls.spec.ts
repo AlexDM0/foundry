@@ -200,6 +200,8 @@ describe('the gate kinds on a readable pipeline', () => {
       changes:                 [{
         changeNumber: 1, by: 'user', through: 'api', editKinds: ['define-gate'], rows: [], at: CHANGED_AT
       }],
+      boardDocumentChanges: [],
+      leftDialogs:          [],
     };
     const { board } = boardWithAppliedVersions([first, second], {
       pipelineRecords: {

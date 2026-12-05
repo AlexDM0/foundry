@@ -30,14 +30,15 @@ import {
 } from 'forge-contracts/BoardVocabulary';
 import type { DraftEditDocument, ForgePipelineRecordCommand } from 'forge-contracts/PipelineRecordDocuments';
 
-import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
-import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
-import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
-import { JsonRecordUtil }               from '../../../lib/json-record/JsonRecordUtil.ts';
-import { BOARD_COMMAND_CONTRACT_KINDS } from '../../../shared/constants/HephaestusApiContracts.ts';
-import { DraftEditPayloadSchemas }      from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
-import { SetupPayloadSchemas }          from '../../pipeline-setup/SetupPayloadSchemas.ts';
+import { GATE_PHASES }                               from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { DraftEdit, SwitchableApprovalStepKey } from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { PIPELINE_SETUP_STEPS }                      from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
+import { TICKET_PRIORITIES }                         from '../../../domain/tracker-model/constants/TicketFields.ts';
+import { TRACK_KINDS }                               from '../../../domain/tracker-model/constants/TrackFields.ts';
+import { JsonRecordUtil }                            from '../../../lib/json-record/JsonRecordUtil.ts';
+import { BOARD_COMMAND_CONTRACT_KINDS }              from '../../../shared/constants/HephaestusApiContracts.ts';
+import { DraftEditPayloadSchemas }                   from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
+import { SetupPayloadSchemas }                       from '../../pipeline-setup/SetupPayloadSchemas.ts';
 
 /**
  * Every command a view sends of the contract's board kinds: the board's own, from forge 4.2 the user's approval of a ticket's document,
@@ -258,12 +259,19 @@ function draftEditsOf(value: unknown): PipelineDraftEditDocument[] {
   });
 }
 
+/** The contract switches only an approval; a gate step's switch is the record's and reaches the contract later. */
+type ContractDraftEdit = Exclude<DraftEdit, { kind: 'set-step-switch' }> | Extract<DraftEdit, { kind: 'set-step-switch'; stepKey: SwitchableApprovalStepKey }>;
+
+function editIsOfTheContract(edit: DraftEdit): edit is ContractDraftEdit {
+  return edit.kind !== 'set-step-switch' || !(['build-gates', 'review-gates', 'airlock-merge'] as const).some((stepKey) => stepKey === edit.stepKey);
+}
+
 /** Each edit of the one draft read into its closed shape, as forge's applier reads it. */
 function oneDraftEditsOf(value: unknown): DraftEditDocument[] {
   if (!Array.isArray(value) || value.length === 0) malformed();
   return value.map((edit: unknown, index) => {
     const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
-    if (reading.verdict === 'malformed') malformed();
+    if (reading.verdict === 'malformed' || !editIsOfTheContract(reading.value)) malformed();
     return reading.value;
   });
 }

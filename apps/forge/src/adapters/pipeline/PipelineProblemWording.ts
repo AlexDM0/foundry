@@ -57,6 +57,7 @@ function sentenceOf(problem: PipelineProblem): string {
     case 'not-machine':                        return `${problem.field} is not machine`;
     case 'neither-follows-nor-pinned':         return `${problem.field} names neither follows nor pinned alone`;
     case 'not-a-whole-number':                 return `${problem.field} is not a whole number`;
+    case 'not-a-git-object-name':              return `${problem.field} is not a commit or blob name of forty or sixty-four hex digits`;
     case 'not-a-repository-path':
       return `${problem.field} names ${JSON.stringify(problem.path)}, which is not a repository path leading with /`;
     case 'names-no-gate':                      return `${problem.field} names ${JSON.stringify(problem.name)}, which is not a gate`;

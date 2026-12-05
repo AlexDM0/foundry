@@ -9,12 +9,15 @@ import type {
   CodeApprover,
   DeliversEntry,
   DocumentReadingRule,
+  GateFailureAction,
+  HowThePlanIsMade,
   InstructionEntry,
   IssuedIdentifiers,
   KeptByForgeFile,
   PipelineAgentRole,
   PipelineApproval,
   ShowMe,
+  StepContextEntry,
   StepKey,
   TicketRoute,
   TicketWritingRoute
@@ -120,6 +123,54 @@ export const DEFAULT_DELIVERS_OF_STEP: Readonly<Record<AgentStepKey, readonly De
   'builder':   Object.freeze<DeliversEntry[]>([]),
   'reviewer':  Object.freeze<DeliversEntry[]>([]),
   're-review': Object.freeze<DeliversEntry[]>([]),
+});
+
+/** The steps whose agent is bound in turns only until its first delivery, and those bound over their whole session. */
+export type DocumentAgentStepKey = Extract<AgentStepKey, 'spec' | 'plan' | 'ticket'>;
+export type BoundAgentStepKey = Extract<AgentStepKey, 'builder' | 'reviewer' | 're-review'>;
+
+/** Spec, Ticket and Plan start here: the turns their agent may take before it delivers a first version. */
+export const DEFAULT_TURNS_UNTIL_FIRST_DELIVERY = 75;
+
+export const DEFAULT_BOUND_TURNS_OF_STEP: Readonly<Record<BoundAgentStepKey, number>> = Object.freeze({
+  'builder':   150,
+  'reviewer':  75,
+  're-review': 75,
+});
+
+export const DEFAULT_HOW_THE_PLAN_IS_MADE: HowThePlanIsMade = 'in-a-conversation-with-you';
+
+/** How often a red gate returns the work before its ticket is parked, until the person sets the gate step's own count. */
+export const DEFAULT_GATE_RETURN_COUNT = 2;
+
+export const DEFAULT_WHEN_A_GATE_FAILS: Readonly<GateFailureAction> = Object.freeze({ kind: 'returns-the-work', atMostTimes: DEFAULT_GATE_RETURN_COUNT });
+
+const CONSTITUTION_ENTRY: StepContextEntry = Object.freeze({ kind: 'constitution' });
+
+function deliveredFileEntryOf(fileName: string): StepContextEntry {
+  return Object.freeze({ kind: 'delivered-file', fileName });
+}
+
+function codeReaderContextOf(): StepContextEntry[] {
+  return [
+    deliveredFileEntryOf(DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['single-ticket']),
+    deliveredFileEntryOf(DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['spec-then-plan']),
+    deliveredFileEntryOf(DEFAULT_PLAN_FILE_NAME),
+    CONSTITUTION_ENTRY,
+  ];
+}
+
+/**
+ * What each agent step reads in the pipeline forge proposes: the constitution, the spec for Plan, and for the builder and the reviewers the
+ * ticket's own document of both routes and the plan, the one a route does not deliver left dormant.
+ */
+export const DEFAULT_CONTEXT_OF_STEP: Readonly<Record<AgentStepKey, readonly StepContextEntry[]>> = Object.freeze({
+  'spec':      Object.freeze([CONSTITUTION_ENTRY]),
+  'plan':      Object.freeze([deliveredFileEntryOf(DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['spec-then-plan']), CONSTITUTION_ENTRY]),
+  'ticket':    Object.freeze([CONSTITUTION_ENTRY]),
+  'builder':   Object.freeze(codeReaderContextOf()),
+  'reviewer':  Object.freeze(codeReaderContextOf()),
+  're-review': Object.freeze(codeReaderContextOf()),
 });
 
 /** The name of each file forge keeps itself; `*` stands for the number of the review of the code whose notes it holds. */

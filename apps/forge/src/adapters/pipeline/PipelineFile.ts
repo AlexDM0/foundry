@@ -21,6 +21,7 @@ import {
   BOARD_SETTINGS_FORMAT_VERSION,
   type BoardSettingsRecord,
   type BuildPhase,
+  type BuilderStep,
   CODE_APPROVERS,
   type CodeApprovalStep,
   CONTEXT_ENTRY_KINDS,
@@ -28,10 +29,14 @@ import {
   DELIVERS_EXPECTATION_KINDS,
   type DeliversEntry,
   type DeliversExpectation,
+  type DocumentAgentStep,
+  GATE_FAILURE_ACTION_KINDS,
   type GateDefinition,
+  type GateFailureAction,
   type GateId,
   type GateStep,
   HOOK_WORK_DONE_BY,
+  HOW_THE_PLAN_IS_MADE_CHOICES,
   type HookAtAHookPoint,
   type HookPointLists,
   type IdentifierOfCounter,
@@ -40,16 +45,21 @@ import {
   type MergePhase,
   type NetworkReach,
   type PipelineDefinition,
+  type PlanAgentStep,
   type PrepareStep,
   type ReReviewStep,
   type ReviewPhase,
+  type ReviewerStep,
   SCRIPT_HOOK_CODE_ACCESSES,
   type ScriptHook,
   SHOW_ME_CHOICES,
   type SignOffHook,
   STEP_APPROVAL_ENTRY_KINDS,
+  STEP_CONTEXT_ENTRY_KINDS,
   type StepApprovalEntry,
+  type StepContextEntry,
   type SwitchableApprovalStep,
+  type SwitchableGateStep,
   TICKET_ROUTES,
   type TicketArtifactStorageChoice,
   type TicketPhase,
@@ -670,7 +680,19 @@ const TICKET_PHASE_KEYS        = ['route', 'spec', 'specApproval', 'plan', 'plan
 const BUILD_PHASE_KEYS         = ['builder', 'buildGates'] as const satisfies readonly (keyof BuildPhase)[];
 const REVIEW_PHASE_KEYS        = ['enabled', 'reviewGates', 'reviewer', 'reReview'] as const satisfies readonly (keyof ReviewPhase)[];
 const MERGE_PHASE_KEYS         = ['codeApprover', 'codeApproval', 'airlockMerge'] as const satisfies readonly (keyof MergePhase)[];
-const AGENT_STEP_KEYS          = ['name', 'model', 'effort', 'delivers'] as const satisfies readonly (keyof AgentStep)[];
+const AGENT_STEP_KEYS          = ['name', 'model', 'effort', 'context', 'delivers'] as const satisfies readonly (keyof AgentStep)[];
+const DOCUMENT_AGENT_STEP_KEYS = [...AGENT_STEP_KEYS, 'turnsUntilFirstDelivery'] as const satisfies readonly (keyof DocumentAgentStep)[];
+const PLAN_AGENT_STEP_KEYS     = [...DOCUMENT_AGENT_STEP_KEYS, 'howThePlanIsMade'] as const satisfies readonly (keyof PlanAgentStep)[];
+const BUILDER_STEP_KEYS        = [...AGENT_STEP_KEYS, 'boundTurns'] as const satisfies readonly (keyof BuilderStep)[];
+const REVIEWER_STEP_KEYS       = [...AGENT_STEP_KEYS, 'boundTurns', 'readsTheCode'] as const satisfies readonly (keyof ReviewerStep)[];
+const STEP_CONTEXT_ENTRY_KEYS_OF_KIND = {
+  'delivered-file': ['kind', 'fileName'],
+  'constitution':   ['kind'],
+} as const satisfies Record<StepContextEntry['kind'], readonly string[]>;
+const GATE_FAILURE_ACTION_KEYS_OF_KIND = {
+  'returns-the-work': ['kind', 'atMostTimes'],
+  'halts-for-you':    ['kind'],
+} as const satisfies Record<GateFailureAction['kind'], readonly string[]>;
 const DELIVERS_ENTRY_KEYS      = ['fileName', 'expects'] as const satisfies readonly (keyof DeliversEntry)[];
 const EXPECTATION_KEYS_OF_KIND = {
   'exactly-one':  ['kind'],
@@ -678,12 +700,13 @@ const EXPECTATION_KEYS_OF_KIND = {
   'any-number':   ['kind', 'atMost'],
 } as const satisfies Record<DeliversExpectation['kind'], readonly string[]>;
 const TICKET_ARTIFACT_STORAGE_KEYS = ['adapterId'] as const satisfies readonly (keyof TicketArtifactStorageChoice)[];
-const RE_REVIEW_STEP_KEYS      = [...AGENT_STEP_KEYS, 'thresholdLines'] as const satisfies readonly (keyof ReReviewStep)[];
+const RE_REVIEW_STEP_KEYS      = [...REVIEWER_STEP_KEYS, 'thresholdLines'] as const satisfies readonly (keyof ReReviewStep)[];
 const APPROVAL_STEP_KEYS       = ['name', 'mustSignOff', 'alsoSee', 'showMe'] as const satisfies readonly (keyof ApprovalStep)[];
 const SWITCHABLE_APPROVAL_KEYS = [...APPROVAL_STEP_KEYS, 'enabled'] as const satisfies readonly (keyof SwitchableApprovalStep)[];
 const CODE_APPROVAL_KEYS       = [...APPROVAL_STEP_KEYS, 'askedAgainAfterMergeThresholdLines'] as const satisfies readonly (keyof CodeApprovalStep)[];
-const GATE_STEP_KEYS           = ['name', 'placedGateIds'] as const satisfies readonly (keyof GateStep)[];
-const AIRLOCK_MERGE_KEYS       = [...GATE_STEP_KEYS, 'reReviewAfterConflictThresholdLines'] as const satisfies readonly (keyof AirlockMergeStep)[];
+const GATE_STEP_KEYS           = ['name', 'placedGateIds', 'whenAGateFails'] as const satisfies readonly (keyof GateStep)[];
+const SWITCHABLE_GATE_STEP_KEYS = [...GATE_STEP_KEYS, 'enabled'] as const satisfies readonly (keyof SwitchableGateStep)[];
+const AIRLOCK_MERGE_KEYS       = [...GATE_STEP_KEYS, 'runMergeGates', 'reReviewAfterConflictThresholdLines'] as const satisfies readonly (keyof AirlockMergeStep)[];
 const GATE_DEFINITION_KEYS     = [
   'gateId',
   'name',
@@ -798,21 +821,79 @@ function deliversEntryOf(value: unknown, path: string): Mapped<DeliversEntry> {
   return 'problem' in expects ? expects : { value: { fileName, expects: expects.value } };
 }
 
-function agentStepOf(value: unknown, path: string): Mapped<AgentStep> {
-  const record = wholeRecordOf(value, path, AGENT_STEP_KEYS);
+/** A step reads only a file a row delivers, or the constitution; a file forge keeps is a hook's to read. */
+function stepContextEntryOf(value: unknown, path: string): Mapped<StepContextEntry> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const kind = wordOf(value['kind'], `${path}.kind`, STEP_CONTEXT_ENTRY_KINDS);
+  if ('problem' in kind) return kind;
+  const record = wholeRecordOf(value, path, STEP_CONTEXT_ENTRY_KEYS_OF_KIND[kind.value]);
   if ('problem' in record) return record;
-  const { model, effort } = record.value;
-  const name = stepNameOf(record.value['name'], path);
+  if (kind.value === 'constitution') return { value: { kind: kind.value } };
+  const { fileName } = record.value;
+  if (typeof fileName !== 'string' || !DeliversMatchingUtil.fileNameIsWellFormed(fileName)) return problemOf({ code: 'not-a-file-name', field: `${path}.fileName` });
+  return { value: { kind: kind.value, fileName } };
+}
+
+/** The fields every agent step holds, read from a record whose keys its kind of step has already judged. */
+function agentStepFieldsOf(record: Record<string, unknown>, path: string): Mapped<AgentStep> {
+  const { model, effort } = record;
+  const name = stepNameOf(record['name'], path);
   if ('problem' in name) return name;
   if (!(typeof model === 'string' && VocabularyUtil.agentModelIsKnown(model))) return problemOf({ code: 'not-a-known-model', field: `${path}.model` });
   if (!(typeof effort === 'string' && VocabularyUtil.agentEffortIsKnown(effort))) return problemOf({ code: 'not-a-known-effort', field: `${path}.effort` });
-  const delivers = listOf(record.value['delivers'], `${path}.delivers`, deliversEntryOf);
+  const context = listOf(record['context'], `${path}.context`, stepContextEntryOf);
+  if ('problem' in context) return context;
+  const delivers = listOf(record['delivers'], `${path}.delivers`, deliversEntryOf);
   if ('problem' in delivers) return delivers;
   return {
     value: {
-      name: name.value, model, effort, delivers: delivers.value
+      name: name.value, model, effort, context: context.value, delivers: delivers.value
     },
   };
+}
+
+/** Spec and Ticket: bound in turns until their first delivery. A bound of any height is stored; only one under one is refused. */
+function documentAgentStepOf(value: unknown, path: string): Mapped<DocumentAgentStep> {
+  const record = wholeRecordOf(value, path, DOCUMENT_AGENT_STEP_KEYS);
+  if ('problem' in record) return record;
+  const agentStep = agentStepFieldsOf(record.value, path);
+  if ('problem' in agentStep) return agentStep;
+  const turnsUntilFirstDelivery = countOf(record.value['turnsUntilFirstDelivery'], `${path}.turnsUntilFirstDelivery`);
+  return 'problem' in turnsUntilFirstDelivery ? turnsUntilFirstDelivery : { value: { ...agentStep.value, turnsUntilFirstDelivery: turnsUntilFirstDelivery.value } };
+}
+
+function planAgentStepOf(value: unknown, path: string): Mapped<PlanAgentStep> {
+  const record = wholeRecordOf(value, path, PLAN_AGENT_STEP_KEYS);
+  if ('problem' in record) return record;
+  const { howThePlanIsMade: storedHowThePlanIsMade, ...documentAgentFields } = record.value;
+  const documentAgentStep = documentAgentStepOf(documentAgentFields, path);
+  if ('problem' in documentAgentStep) return documentAgentStep;
+  const howThePlanIsMade = wordOf(storedHowThePlanIsMade, `${path}.howThePlanIsMade`, HOW_THE_PLAN_IS_MADE_CHOICES);
+  return 'problem' in howThePlanIsMade ? howThePlanIsMade : { value: { ...documentAgentStep.value, howThePlanIsMade: howThePlanIsMade.value } };
+}
+
+function builderStepOf(value: unknown, path: string): Mapped<BuilderStep> {
+  const record = wholeRecordOf(value, path, BUILDER_STEP_KEYS);
+  if ('problem' in record) return record;
+  const agentStep = agentStepFieldsOf(record.value, path);
+  if ('problem' in agentStep) return agentStep;
+  const boundTurns = countOf(record.value['boundTurns'], `${path}.boundTurns`);
+  return 'problem' in boundTurns ? boundTurns : { value: { ...agentStep.value, boundTurns: boundTurns.value } };
+}
+
+/** The reviewer's fields, read from a record whose keys the reviewer or Re-review has already judged. */
+function reviewerStepFieldsOf(record: Record<string, unknown>, path: string): Mapped<ReviewerStep> {
+  const agentStep = agentStepFieldsOf(record, path);
+  if ('problem' in agentStep) return agentStep;
+  const boundTurns = countOf(record['boundTurns'], `${path}.boundTurns`);
+  if ('problem' in boundTurns) return boundTurns;
+  const readsTheCode = switchOf(record['readsTheCode'], `${path}.readsTheCode`);
+  return 'problem' in readsTheCode ? readsTheCode : { value: { ...agentStep.value, boundTurns: boundTurns.value, readsTheCode: readsTheCode.value } };
+}
+
+function reviewerStepOf(value: unknown, path: string): Mapped<ReviewerStep> {
+  const record = wholeRecordOf(value, path, REVIEWER_STEP_KEYS);
+  return 'problem' in record ? record : reviewerStepFieldsOf(record.value, path);
 }
 
 /** The storage's id is any name; whether it is installed on this machine is judged where a version is stored, never where one is read. */
@@ -826,11 +907,10 @@ function ticketArtifactStorageOf(value: unknown, path: string): Mapped<TicketArt
 function reReviewStepOf(value: unknown, path: string): Mapped<ReReviewStep> {
   const record = wholeRecordOf(value, path, RE_REVIEW_STEP_KEYS);
   if ('problem' in record) return record;
-  const { thresholdLines, ...agentFields } = record.value;
-  const agentStep = agentStepOf(agentFields, path);
-  if ('problem' in agentStep) return agentStep;
-  const threshold = countOf(thresholdLines, `${path}.thresholdLines`);
-  return 'problem' in threshold ? threshold : { value: { ...agentStep.value, thresholdLines: threshold.value } };
+  const reviewerStep = reviewerStepFieldsOf(record.value, path);
+  if ('problem' in reviewerStep) return reviewerStep;
+  const threshold = countOf(record.value['thresholdLines'], `${path}.thresholdLines`);
+  return 'problem' in threshold ? threshold : { value: { ...reviewerStep.value, thresholdLines: threshold.value } };
 }
 
 function approvalEntryOf<Kind extends ApprovalEntry['kind']>(value: unknown, path: string, kinds: readonly Kind[]): Mapped<Extract<ApprovalEntry, { kind: Kind }>> {
@@ -905,23 +985,46 @@ function placedGateIdsOf(value: unknown, path: string, gateIds: readonly GateId[
   return { value: placed };
 }
 
-function gateStepOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<GateStep> {
-  const record = wholeRecordOf(value, path, GATE_STEP_KEYS);
+/** A red returns the work at most a count of times, or waits for User. */
+function gateFailureActionOf(value: unknown, path: string): Mapped<GateFailureAction> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return problemOf({ code: 'not-an-object', field: path });
+  const kind = wordOf(value['kind'], `${path}.kind`, GATE_FAILURE_ACTION_KINDS);
+  if ('problem' in kind) return kind;
+  const record = wholeRecordOf(value, path, GATE_FAILURE_ACTION_KEYS_OF_KIND[kind.value]);
   if ('problem' in record) return record;
-  const name = stepNameOf(record.value['name'], path);
+  if (kind.value === 'halts-for-you') return { value: { kind: kind.value } };
+  const atMostTimes = countOf(record.value['atMostTimes'], `${path}.atMostTimes`);
+  return 'problem' in atMostTimes ? atMostTimes : { value: { kind: kind.value, atMostTimes: atMostTimes.value } };
+}
+
+/** The fields every gate step holds, read from a record whose keys its kind of step has already judged. */
+function gateStepFieldsOf(record: Record<string, unknown>, path: string, gateIds: readonly GateId[]): Mapped<GateStep> {
+  const name = stepNameOf(record['name'], path);
   if ('problem' in name) return name;
-  const placedGateIds = placedGateIdsOf(record.value['placedGateIds'], `${path}.placedGateIds`, gateIds);
-  return 'problem' in placedGateIds ? placedGateIds : { value: { name: name.value, placedGateIds: placedGateIds.value } };
+  const placedGateIds = placedGateIdsOf(record['placedGateIds'], `${path}.placedGateIds`, gateIds);
+  if ('problem' in placedGateIds) return placedGateIds;
+  const whenAGateFails = gateFailureActionOf(record['whenAGateFails'], `${path}.whenAGateFails`);
+  return 'problem' in whenAGateFails ? whenAGateFails : { value: { name: name.value, placedGateIds: placedGateIds.value, whenAGateFails: whenAGateFails.value } };
+}
+
+function gateStepOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<SwitchableGateStep> {
+  const record = wholeRecordOf(value, path, SWITCHABLE_GATE_STEP_KEYS);
+  if ('problem' in record) return record;
+  const gateStep = gateStepFieldsOf(record.value, path, gateIds);
+  if ('problem' in gateStep) return gateStep;
+  const enabled = switchOf(record.value['enabled'], `${path}.enabled`);
+  return 'problem' in enabled ? enabled : { value: { ...gateStep.value, enabled: enabled.value } };
 }
 
 function airlockMergeStepOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<AirlockMergeStep> {
   const record = wholeRecordOf(value, path, AIRLOCK_MERGE_KEYS);
   if ('problem' in record) return record;
-  const { reReviewAfterConflictThresholdLines, ...gateStepFields } = record.value;
-  const gateStep = gateStepOf(gateStepFields, path, gateIds);
+  const gateStep = gateStepFieldsOf(record.value, path, gateIds);
   if ('problem' in gateStep) return gateStep;
-  const threshold = countOf(reReviewAfterConflictThresholdLines, `${path}.reReviewAfterConflictThresholdLines`);
-  return 'problem' in threshold ? threshold : { value: { ...gateStep.value, reReviewAfterConflictThresholdLines: threshold.value } };
+  const runMergeGates = switchOf(record.value['runMergeGates'], `${path}.runMergeGates`);
+  if ('problem' in runMergeGates) return runMergeGates;
+  const threshold = countOf(record.value['reReviewAfterConflictThresholdLines'], `${path}.reReviewAfterConflictThresholdLines`);
+  return 'problem' in threshold ? threshold : { value: { ...gateStep.value, runMergeGates: runMergeGates.value, reReviewAfterConflictThresholdLines: threshold.value } };
 }
 
 function definedGateOf(value: unknown, path: string): Mapped<GateDefinition> {
@@ -1157,15 +1260,15 @@ function ticketPhaseOf(value: unknown, path: string): Mapped<TicketPhase> {
   const fields = record.value;
   const route = wordOf(fields['route'], `${path}.route`, TICKET_ROUTES);
   if ('problem' in route) return route;
-  const spec = agentStepOf(fields['spec'], `${path}.spec`);
+  const spec = documentAgentStepOf(fields['spec'], `${path}.spec`);
   if ('problem' in spec) return spec;
   const specApproval = switchableApprovalStepOf(fields['specApproval'], `${path}.specApproval`);
   if ('problem' in specApproval) return specApproval;
-  const plan = agentStepOf(fields['plan'], `${path}.plan`);
+  const plan = planAgentStepOf(fields['plan'], `${path}.plan`);
   if ('problem' in plan) return plan;
   const planApproval = switchableApprovalStepOf(fields['planApproval'], `${path}.planApproval`);
   if ('problem' in planApproval) return planApproval;
-  const ticket = agentStepOf(fields['ticket'], `${path}.ticket`);
+  const ticket = documentAgentStepOf(fields['ticket'], `${path}.ticket`);
   if ('problem' in ticket) return ticket;
   const ticketApproval = switchableApprovalStepOf(fields['ticketApproval'], `${path}.ticketApproval`);
   if ('problem' in ticketApproval) return ticketApproval;
@@ -1185,7 +1288,7 @@ function ticketPhaseOf(value: unknown, path: string): Mapped<TicketPhase> {
 function buildPhaseOf(value: unknown, path: string, gateIds: readonly GateId[]): Mapped<BuildPhase> {
   const record = wholeRecordOf(value, path, BUILD_PHASE_KEYS);
   if ('problem' in record) return record;
-  const builder = agentStepOf(record.value['builder'], `${path}.builder`);
+  const builder = builderStepOf(record.value['builder'], `${path}.builder`);
   if ('problem' in builder) return builder;
   const buildGates = gateStepOf(record.value['buildGates'], `${path}.buildGates`, gateIds);
   return 'problem' in buildGates ? buildGates : { value: { builder: builder.value, buildGates: buildGates.value } };
@@ -1198,7 +1301,7 @@ function reviewPhaseOf(value: unknown, path: string, gateIds: readonly GateId[])
   if ('problem' in enabled) return enabled;
   const reviewGates = gateStepOf(record.value['reviewGates'], `${path}.reviewGates`, gateIds);
   if ('problem' in reviewGates) return reviewGates;
-  const reviewer = agentStepOf(record.value['reviewer'], `${path}.reviewer`);
+  const reviewer = reviewerStepOf(record.value['reviewer'], `${path}.reviewer`);
   if ('problem' in reviewer) return reviewer;
   const reReview = reReviewStepOf(record.value['reReview'], `${path}.reReview`);
   if ('problem' in reReview) return reReview;
