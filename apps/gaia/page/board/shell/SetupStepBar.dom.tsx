@@ -1,8 +1,7 @@
 /**
- * The setup's step indicator in a mounted board. What matters: it is a `nav` named "Setting up the pipeline" of the five step names with no
- * numbers; the step the record shows is `aria-current="step"`; a finished step carries its check with "Done:" for assistive technology; a
- * reached step but the one shown links to its route and its press sends `move: 'open'`; a later step and every step while an Apply is under
- * way are plain text.
+ * The setup's step indicator. What matters: a `nav` "Setting up the pipeline" of the five names with no numbers, the step the record shows
+ * `aria-current="step"`, a finished step's check read "Done:"; a reached step but the one shown links to its route and sends `move: 'open'`;
+ * a later step, and every step while an Apply is under way, is plain text.
  */
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, expect, test } from 'bun:test';
