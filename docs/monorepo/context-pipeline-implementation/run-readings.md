@@ -3690,3 +3690,43 @@ here: the package, the question, the options, the reading built, and why.
 - **A log record of a held or discarded proposal (the cut, 9.A).** Options: log `pipeline-draft-proposal-held` and
   `-discarded`; log nothing. Built: nothing. Why: the log records what changed the draft, and a held or discarded
   proposal changed nothing.
+
+## 9.G
+
+- **The stored billing (9.G).** Options: keep reading the old applied `pipeline` for the forge settings' billing; drop the billing card;
+  map only the billing out of `pipeline` into a fact of its own. Built: `pipeline.storedBilling` in Gaia's model and the page's contract,
+  mapped from `pipeline.pipeline.billing` alone, which the forge settings' billing card reads; the update and advise modes' record
+  billing is no longer read. Why: forge serves the board settings' billing only inside the old `pipeline`, and the card is the one way
+  to fix a stored billing the agent does not offer; the narrow fact lets 9.E move its source without a page change
+  (`lines/9-G-to-9-E.md` item 2).
+- **Where the forge's settings open (9.G).** Options: reachable only from a notice's fix; an item of view mode's "More for this
+  pipeline". Built: the item, last in the menu. Why: the live flow's footer was the settings' only standing entry, and the design says
+  the billing "can be changed later in the forge's settings"; 9.D judges its place (`lines/9-G-to-9-D.md` item 1).
+- **A record of a retired mode (9.G).** Options: draw nothing for it; pass it over. Built: passed over: a board shows its applied version
+  in view or edit mode, else the setup's welcome. Why: forge refuses the update and advise modes and sends no such record since 8.A.
+- **The welcome of a board with no applied version (9.G).** Options: read the old pipeline file's verdict for the banner; read the
+  record's applied version. Built: the record's: no applied version shows the welcome with no banner, whatever the old file holds, and an
+  applied version that cannot be read shows its reason. Why: the cut's "Done when", and the record is the pipeline since stage 1.
+- **The readers of the old applied pipeline outside the old view (9.G).** Options: keep `applied` for them; move them to the record.
+  Built: the board's tabs and the proto-track offer read whether the applied version reads; the merge queue's order text reads Approve the
+  code's approver of the applied version, else the forge's default approval, as forge's `mergeApprovalIsOn` does; Flint's Apply occasion
+  reads the applied version's number. Why: each asks what forge itself reads from the record.
+- **`choices` and `hookOf` stay (9.G).** Options: remove them as the cut lists; keep them. Built: kept. Why: edit mode's step dialog
+  reads `pipeline.choices` (`edit/DraftEditing.tsx`), and `HookPointNameUtil.hookOf` has seven readers outside the old view; the cut's
+  premise for each no longer holds.
+- **The change list (9.G).** Options: keep `apply/ChangeList.tsx` for 9.D; remove it and cut `ChangeListModel.ts` to the one draft's
+  rows. Built: removed and cut. Why: `ChangeList.tsx` drew only the old flow's change rows, whose document 9.G removes; the one draft's
+  change has its own rows, which `draftChangeRowNamesOf` words for 9.D.
+- **The parts only the old view read (9.G).** Options: remove the named files only; remove with them every part no remaining screen
+  reads. Built: every such part: the panel model's strip, composer tag, session and flow-node questions; the agent choice's start of a
+  setup with an agent and its held program choice; the tool list's draft target; the pipeline agent's meter; the old view's 82
+  stylesheet classes and its glyphs but the research fold's chevron. Why: the cut removes "everything only it reads", and a part with no
+  reader is a stale fact.
+- **The profile log (9.G).** Options: remove the follower, the client and the stream route with the old gate dialog; keep them. Built:
+  kept, still provided by `PipelineView.tsx`. Why: the route is Gaia's server's and 9.E's, and the new gates panel or gate dialogs may
+  show the log again (`lines/9-G-to-9-D.md` item 2).
+- **The shared page files' split (9.G).** Options: move the pipeline's view and edit artboards and the board documents' alone; move the
+  setup's painters too. Built: the setup's painters (`setupScreenMarkupOf`, `setupScreenDocumentOf`) move into
+  `page/testing/PipelineArtboards.tsx` with the pipeline's and the board documents', and the visual cases of all three into
+  `page/PipelineScreens.visual.spec.ts`; the two specs' common reads (a colour in an inline style, the elements a label names) are
+  hoisted into `page/testing/ScreenMarkupChecks.ts`. Why: so 9.D's pass of the setup touches no file of 9.M's.
