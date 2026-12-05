@@ -409,7 +409,14 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   readings in [`run-readings.md`](run-readings.md), "5.E"; lines in [`lines/5-E-to-5-F.md`](lines/5-E-to-5-F.md) and
   [`lines/5-E-unowned.md`](lines/5-E-unowned.md).
 - 5.B Sign-offs in the flow, and the approval of the code's commands: open; after 5.A, 5.D and 5.G.
-- 5.F Gaia, approvals in edit mode: open; after 5.E.
+- 5.F Gaia, approvals in edit mode: built on `claude/forge-context-pipeline-eb2941-5-F`, cut after 5.E. "Edit approval"
+  (PD10, PD11, PD21, PD22) from each approval's pencil and from the Artifacts panel, with both lists, "Show me", the switch,
+  Approve the code's fixed rows and "Asked again after the merge", a refusal drawn at its list; a hook done by User with its
+  lists (PD25), saved and placed; a hook's menus ending with `meta.json` and, after Approve the code and the merge, the
+  notes, "Kept by forge"; "Signed off at" and "Also available at" in the Artifacts panel read from the lists; the lists in
+  Details. Painted in both themes. `bun run verify:gaia` green. Took `lines/5-E-to-5-F.md` and `stage-4-leftovers.md` items
+  18 and 24; readings in [`run-readings.md`](run-readings.md), "5.F"; lines in [`lines/5-F-to-5-K.md`](lines/5-F-to-5-K.md)
+  and [`lines/5-F-unowned.md`](lines/5-F-unowned.md).
 - 5.J Contract and Gaia's server, the edit session: open; after 5.D and 5.E.
 - 5.C Halts for you, the accept on a red, the move by hand: open; after 5.B.
 - 5.K Gaia, a ticket's artifact in the editor: open; after 5.F and 5.J.

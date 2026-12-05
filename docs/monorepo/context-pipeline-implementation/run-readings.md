@@ -1872,3 +1872,26 @@ here: the package, the question, the options, the reading built, and why.
   question tool, as an Airlock agent. Built: no question tool (`LaunchProfile.ts`). Why: the bring-up reports as an
   Airlock agent, its message says it cannot ask, and a question would add a wait on User inside the step User chose to
   skip waiting for.
+
+## 5.F
+
+- **The constitution in an approval's menus.** Options: offer `constitution.md` in both lists, as the menu's table says, and
+  let the forge refuse it in "You must sign off" (`constitution-to-sign-off`); offer it only in "You also see". Built: the
+  second (`SignOffListsModel.menuOf`), listed as a deviation in `apps/gaia/docs/design/pipeline.md`. Why: a dialog offers no
+  choice the forge refuses, as the hook dialog does with the rules of each hook point.
+- **"The code of the ticket" in a hook done by User's menus.** Options: a fixed row, as at Approve the code; an entry of the
+  menu where `signsOffTheCode` holds. Built: an entry of both menus, in words, with the source "The ticket's branch", moved
+  between the lists as any file. Why: a hook done by User may sign off or only see the code, and only from the build on, so
+  it is a choice, not a fixed row; no artboard draws it, so its source line is the run's own.
+- **The switch "Ask for this approval" in the dialog.** Options: an immediate edit, as the row's switch; part of Save.
+  Built: part of Save, sent as `set-step-switch` after `save-approval-step` in the one command, only where it changed. Why:
+  Cancel undoes nothing that was sent, and one saved dialog is one change.
+- **"You" after the merge.** Options: offer the card and let the forge refuse it (`blocks-after-the-merge`); disable it where
+  `doneByYou` is false. Built: disabled, unless the hook already is one. Why: as above; a placed one keeps its card so its
+  refusal can still be read.
+- **What the Artifacts panel names at Approve the code.** Options: `spec.md` and the ticket's document by the old rule; what
+  "You also see" holds. Built: the lists alone, with `code-approval-notes-*.md` also available at Approve the code by its
+  fixed row "Notes of earlier reviews". Why: decision 120 names the lists; the fixed row always shows the notes.
+- **An approval's and a hook done by User's Details.** Options: "Work done by: You" alone, as 5.E left it; every setting of
+  the dialog. Built: the second ("You must sign off", "You also see", "Show me", and at Approve the code the fixed rows as the
+  lead and "Asked again after the merge"). Why: the spec's Details show every setting of a row's dialog.

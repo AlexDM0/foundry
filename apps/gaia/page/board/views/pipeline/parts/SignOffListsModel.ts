@@ -32,7 +32,15 @@ export const LIST_NAMES: Readonly<Record<SignOffListName, string>> = {
   alsoSee:     'You also see',
 };
 
+export const SHOW_ME_WORDS: Readonly<Record<BoardShowMeDocument, string>> = {
+  'what-changed-since-signed-off': 'What changed since the version you signed off',
+  'the-whole-artifact':            'The whole artifact',
+};
+
 export const THE_CODE_OF_THE_TICKET = 'The code of the ticket';
+
+/** Approve the code's fixed row of "You also see". */
+export const NOTES_OF_EARLIER_REVIEWS = 'Notes of earlier reviews';
 
 const THE_CODE_SOURCE = 'The ticket\'s branch';
 

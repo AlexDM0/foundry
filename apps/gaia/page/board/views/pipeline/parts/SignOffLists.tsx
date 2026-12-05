@@ -9,6 +9,7 @@ import { ChoiceInput, ChoiceOption, Text }          from '../../../../lib/design
 import { ArtifactListControl, type ListedArtifact } from './ArtifactListControl.tsx';
 import {
   LIST_NAMES,
+  SHOW_ME_WORDS,
   type SignOffListName,
   type SignOffLists,
   SignOffListsModel,
@@ -33,10 +34,7 @@ export interface SignOffListsProps {
 
 const FIXED_ROW_HINT = 'Always';
 
-const SHOW_ME_CARDS: readonly { readonly showMe: BoardShowMeDocument; readonly label: string }[] = [
-  { showMe: 'what-changed-since-signed-off', label: 'What changed since the version you signed off' },
-  { showMe: 'the-whole-artifact', label: 'The whole artifact' },
-];
+const SHOW_ME_CHOICES: readonly BoardShowMeDocument[] = ['what-changed-since-signed-off', 'the-whole-artifact'];
 
 function Refusal({ refusal }: { readonly refusal: string | undefined }) {
   return refusal === undefined ? null : <p className="board-pipeline-delivers-refusal" role="alert">{refusal}</p>;
@@ -79,20 +77,20 @@ export function SignOffLists({
           {showMeHint === undefined ? null : <Text typeRole="small" muted>{showMeHint}</Text>}
         </span>
         <div className="board-pipeline-sign-off-show-me" role="radiogroup" aria-label="Show me">
-          {SHOW_ME_CARDS.map((card) => (
+          {SHOW_ME_CHOICES.map((showMe) => (
             <ChoiceOption
-              key={card.showMe}
-              label={card.label}
-              chosen={card.showMe === lists.showMe}
+              key={showMe}
+              label={SHOW_ME_WORDS[showMe]}
+              chosen={showMe === lists.showMe}
               variant="card"
               chosenLook="filled"
               input={(
                 <ChoiceInput
                   type="radio"
                   name={showMeGroupName}
-                  checked={card.showMe === lists.showMe}
-                  accessibleName={card.label}
-                  onChange={() => onChange({ ...lists, showMe: card.showMe })}
+                  checked={showMe === lists.showMe}
+                  accessibleName={SHOW_ME_WORDS[showMe]}
+                  onChange={() => onChange({ ...lists, showMe })}
                 />
               )}
             />

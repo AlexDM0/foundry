@@ -13,9 +13,9 @@ import {
   TextField,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { PipelineDialogFrame }                          from '../parts/PipelineDialogFrame.tsx';
-import { SignOffLists }                                 from '../parts/SignOffLists.tsx';
-import { THE_CODE_OF_THE_TICKET, type SignOffListName } from '../parts/SignOffListsModel.ts';
+import { PipelineDialogFrame }                                                    from '../parts/PipelineDialogFrame.tsx';
+import { SignOffLists }                                                           from '../parts/SignOffLists.tsx';
+import { NOTES_OF_EARLIER_REVIEWS, THE_CODE_OF_THE_TICKET, type SignOffListName } from '../parts/SignOffListsModel.ts';
 import {
   APPROVE_THE_CODE,
   type ApprovalFieldRefusal,
@@ -40,7 +40,7 @@ export interface ApprovalDialogProps {
 
 const APPROVE_THE_CODE_FIXED_ROWS: Readonly<Record<SignOffListName, string>> = {
   mustSignOff: THE_CODE_OF_THE_TICKET,
-  alsoSee:     'Notes of earlier reviews',
+  alsoSee:     NOTES_OF_EARLIER_REVIEWS,
 };
 
 const LIST_FIELDS: readonly ApprovalFieldRefusal['field'][] = ['mustSignOff', 'alsoSee', 'showMe'];

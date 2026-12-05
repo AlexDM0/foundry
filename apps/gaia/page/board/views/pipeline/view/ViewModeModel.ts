@@ -19,18 +19,18 @@ import type {
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineVersionSummaryDocument,
   BoardPipelineVersionsDocument,
-  BoardShowMeDocument,
   BoardSignOffHookEntryDocument,
   BoardWhenItSaysNoDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardAgentEffort, BoardAgentModel } from '../../../../@types/board/BoardVocabulary.ts';
-import type { BoardRoute }                        from '../../../../shared/BoardRouter.ts';
-import { MILLISECONDS_PER_MINUTE }                from '../../../../shared/constants/TimeUnits.ts';
-import { HookPointNameUtil }                      from '../../../utils/HookPointNameUtil.ts';
-import { TimeUtil, type TimestampSlices }         from '../../../utils/TimeUtil.ts';
-import { HookPointModel }                         from '../hooks/HookPointModel.ts';
-import type { PipelinePhase }                     from '../parts/PhaseArea.tsx';
-import type { PipelineRowKind }                   from '../parts/PipelineRow.tsx';
+import type { BoardAgentEffort, BoardAgentModel }                          from '../../../../@types/board/BoardVocabulary.ts';
+import type { BoardRoute }                                                 from '../../../../shared/BoardRouter.ts';
+import { MILLISECONDS_PER_MINUTE }                                         from '../../../../shared/constants/TimeUnits.ts';
+import { HookPointNameUtil }                                               from '../../../utils/HookPointNameUtil.ts';
+import { TimeUtil, type TimestampSlices }                                  from '../../../utils/TimeUtil.ts';
+import { HookPointModel }                                                  from '../hooks/HookPointModel.ts';
+import type { PipelinePhase }                                              from '../parts/PhaseArea.tsx';
+import type { PipelineRowKind }                                            from '../parts/PipelineRow.tsx';
+import { NOTES_OF_EARLIER_REVIEWS, SHOW_ME_WORDS, THE_CODE_OF_THE_TICKET } from '../parts/SignOffListsModel.ts';
 
 /**
  * A value of a row's Details: words, or machine values as mono chips with the words shown while there is none, a line of words before
@@ -183,13 +183,6 @@ function agentRow(rowKey: string, phase: PipelinePhase, step: AgentStepSettings)
   };
 }
 
-const SHOW_ME_WORDS: Readonly<Record<BoardShowMeDocument, string>> = {
-  'what-changed-since-signed-off': 'What changed since the version you signed off',
-  'the-whole-artifact':            'The whole artifact',
-};
-
-const THE_CODE_OF_THE_TICKET = 'The code of the ticket';
-
 function signOffChipsOf(entries: readonly BoardSignOffHookEntryDocument[]): string[] {
   return entries.flatMap((entry) => {
     if (entry.kind === 'the-code') return [];
@@ -233,7 +226,7 @@ function approvalRow(rowKey: string, phase: PipelinePhase, step: BoardApprovalSt
 /** Approve the code: its fixed rows lead its lists, and it says when the person is asked again after the merge. */
 function codeApprovalRow(definition: BoardPipelineRecordDefinitionDocument): PlacedRow {
   const { codeApproval } = definition.mergePhase;
-  const fixedRows = { mustSignOff: THE_CODE_OF_THE_TICKET, alsoSee: 'Notes of earlier reviews' };
+  const fixedRows = { mustSignOff: THE_CODE_OF_THE_TICKET, alsoSee: NOTES_OF_EARLIER_REVIEWS };
   const askedAgain = `When an agent's change at the merge is over ${String(codeApproval.askedAgainAfterMergeThresholdLines)} lines`;
   return {
     ...approvalRow('approve-the-code', 'merge', codeApproval),
