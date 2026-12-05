@@ -195,21 +195,21 @@ testWhenGitIsRecorded('an install step Talos stopped at the run\'s own stop coul
   expect(await setupOf(scene)).toBe('install-cannot-run');
 });
 
+/** The scene's worktree made a linked worktree: its `.git` file points at a git folder of its own. */
+function linkWorktree(scene: GatingScene): void {
+  const { rootDirectory } = scene.context.workspace;
+  const gitFolder = join(rootDirectory, 'repository-git', 'worktrees', 'ticket-001');
+  mkdirSync(gitFolder, { recursive: true });
+  writeFileSync(join(rootDirectory, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001', '.git'), `gitdir: ${gitFolder}\n`);
+}
+
+/** The setup a later job of the same ticket, `J3`, reads, which has run nothing of its own. */
+function laterJobSetupOf(scene: GatingScene, pipeline: Pipeline = TWO_PREPARE_STEPS): unknown {
+  const laterJob = { ...scene.jobOf('build'), id: 'J3', state: 'preparing' } as Job;
+  return BuildJobPass.observeBuildJobs(scene.context, [laterJob], appliedPipelineOf(pipeline))[0]?.setup;
+}
+
 describe('a worktree\'s install', () => {
-  /** The scene's worktree made a linked worktree: its `.git` file points at a git folder of its own. */
-  function linkWorktree(scene: GatingScene): void {
-    const { rootDirectory } = scene.context.workspace;
-    const gitFolder = join(rootDirectory, 'repository-git', 'worktrees', 'ticket-001');
-    mkdirSync(gitFolder, { recursive: true });
-    writeFileSync(join(rootDirectory, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001', '.git'), `gitdir: ${gitFolder}\n`);
-  }
-
-  /** The setup a later job of the same ticket, `J3`, reads, which has run nothing of its own. */
-  function laterJobSetupOf(scene: GatingScene, pipeline: Pipeline = TWO_PREPARE_STEPS): unknown {
-    const laterJob = { ...scene.jobOf('build'), id: 'J3', state: 'preparing' } as Job;
-    return BuildJobPass.observeBuildJobs(scene.context, [laterJob], appliedPipelineOf(pipeline))[0]?.setup;
-  }
-
   function installOfJ2Passed(scene: GatingScene): void {
     endStepExited(scene, 'install', 0);
     endStepExited(scene, 'install2', 0);
@@ -257,6 +257,16 @@ describe('a worktree\'s install', () => {
     createMergeSettlementWriter(join(laterJobFolder, 'line-merge-settlement.json')).write({ verdict: 'merged', mergeCommit: START_COMMIT });
 
     expect(laterJobSetupOf(scene)).toBe('installed');
+  });
+
+  test('is left to the gate run after a review\'s merge of the target, never kept by that review\'s own install', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    const targetMerge = { startTip: START_COMMIT, mergedTip: 'example-target-tip' };
+    createMergeSidesWriter(join(jobFolderIn(scene.context.workspace.trackerDirectory, 'J2'), 'target-merge.json')).write(targetMerge);
+    installOfJ2Passed(scene);
+
+    expect(laterJobSetupOf(scene)).toBe('installing');
   });
 
   test('is never kept for a folder that is no linked worktree, or after an install that did not pass', () => {
@@ -373,6 +383,23 @@ describe('the prepare steps of a gate run', () => {
       verdict: 'judged', outcome: 'setup-failed', step: 'prepare', ran: true
     });
     expect(JSON.stringify(gate)).toContain('source.txt');
+  });
+
+  testWhenGitIsRecorded('leave the worktree prepared once they all passed, and unprepared after one that could not run', async () => {
+    const prepared = gatingScene();
+    linkWorktree(prepared);
+    endStepExited(prepared, 'gate-prepare', 0);
+    endStepExited(prepared, 'gate-prepare2', 0);
+    await gateAfterAMergeOf(prepared, [TRACKED_TREE_UNCHANGED, TRACKED_TREE_UNCHANGED]);
+    const stopped = gatingScene();
+    linkWorktree(stopped);
+    endStepExited(stopped, 'install', 0);
+    endStepExited(stopped, 'install2', 0);
+    JobPreparation.markWorktreePrepared(stopped.context, stopped.jobOf('build'), appliedPipelineOf(TWO_PREPARE_STEPS));
+    endStepLine(stopped, 'gate-prepare', { reason: 'time-bound', exitCode: null, signal: 'SIGTERM' });
+    await gateAfterAMergeOf(stopped, []);
+
+    expect([laterJobSetupOf(prepared), laterJobSetupOf(stopped)]).toEqual(['installed', 'installing']);
   });
 
   testWhenGitIsRecorded('end as could not run, named by the step, at one Talos stopped at the run\'s own stop', async () => {

@@ -20,6 +20,7 @@ import type { GateRunPlace, GateStep }                       from './@types/JobG
 import type { JobLaunchContext }                             from './@types/JobLaunchContext.ts';
 import { JobLaunch }                                         from './JobLaunch.ts';
 import { JobLines, type LineChildSpawn, type LineChildStep } from './JobLines.ts';
+import { JobPreparation }                                    from './JobPreparation.ts';
 import { StoredFileUnreadable }                              from './StoredFileUnreadable.ts';
 import { REVIEW_JOB_KIND, WorktreeJobs }                     from './WorktreeJobs.ts';
 
@@ -196,13 +197,25 @@ function gateRunProgressOf(
   if (StoredFileUnreadable.isUnreadableFile(manifest)) return manifest;
   const cacheReports: GateCacheReportOfGate[] = [];
   const stepRuns: PipelineStepRun[] = [];
-  for (const [stepIndex, step] of gateStepsOf(manifest, place).entries()) {
+  const steps = gateStepsOf(manifest, place);
+  const recordPreparation = (passedPrepareSteps: number): void => {
+    if (!place.preparesFirst || manifest.prepare.length === 0) return;
+    JobPreparation.recordPreparationAfterAMerge(WorktreeJobs.worktreeOf(context.workspace, job), manifest.prepare, passedPrepareSteps === manifest.prepare.length);
+  };
+  let passedPrepareSteps = 0;
+  for (const [stepIndex, step] of steps.entries()) {
     const verdict = stepVerdictOf(context, job, treeId, step, manifest);
-    if (verdict === null) return { verdict: 'running', treeId, stepIndex };
+    if (verdict === null) {
+      recordPreparation(passedPrepareSteps);
+      return { verdict: 'running', treeId, stepIndex };
+    }
     if (StoredFileUnreadable.isUnreadableFile(verdict)) return verdict;
     if (step.kind === 'gate') cacheReports.push({ gateName: step.name, cacheReport: verdict.cacheReport ?? null });
+    if (step.kind === 'prepare' && verdict.outcome === 'passed') passedPrepareSteps += 1;
     if (verdict.stepRun !== undefined) stepRuns.push(verdict.stepRun);
-    if (verdict.outcome !== 'passed') return {
+    if (verdict.outcome === 'passed') continue;
+    recordPreparation(passedPrepareSteps);
+    return {
       verdict:  'judged',
       treeId,
       outcome:  verdict.outcome,
@@ -216,6 +229,7 @@ function gateRunProgressOf(
       stepRuns
     };
   }
+  recordPreparation(passedPrepareSteps);
   return {
     verdict: 'judged', treeId, outcome: 'passed', step: null, output: '', ran: true, manifest, cacheReports, stepRuns
   };

@@ -12,3 +12,7 @@ Paths are from `apps/forge/`. Each was taken to keep every commit green; the pro
    `CrashMatrix.spec.ts`, `src/services/render/PipelineFactsAssembly.spec.ts`, `src/services/tracker/TrackerPipeline.spec.ts`,
    `cli/hephaestus/HephaestusApi.integration.spec.ts` (profile fixtures in format 2), `src/services/hephaestus/StaleGreenRegates.spec.ts`
    (a stale green's regate that could not run). Proposed owner: 6.C.
+4. **`src/lib/git/RepositoryRootWithoutGit.ts`** (no row of the cut): `JobPreparation.worktreeGitFolderOf` reads a linked
+   worktree's `.git` file and its `gitdir:` line itself, a git convention outside the git boundary (conventions section
+   13). Move it beside `repositoryRootFromGitFile` as an exported `worktreeGitFolderWithoutGit(worktree)` and call it
+   from `JobPreparation.ts`. Proposed owner: 6.C, which takes `JobPreparation.ts` next.

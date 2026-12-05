@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   statSync
 } from 'node:fs';
 import { isAbsolute, join, resolve }               from 'node:path';
@@ -165,19 +166,39 @@ function prepareWorktree(context: JobLaunchContext, board: Board, job: Readonly<
   return GitWorktrees.worktreeIsCheckoutOf(repositoryRoot, worktree);
 }
 
-/** After the hold: a job whose own install passed every step marks its worktree prepared for those steps, once. */
+/**
+ * After the hold: a job whose own install passed every step marks its worktree prepared for those steps, once. A review that merged the
+ * target in leaves the mark to the gate run after that merge.
+ */
 function markWorktreePrepared(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): void {
   const prepare = AppliedPipelineUtil.prepareStepsOf(pipeline);
   const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
-  if (prepare.length === 0 || worktreeIsPreparedFor(worktree, prepare)) return;
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
+  if (prepare.length === 0 || existsSync(join(jobFolder, JOB_FILES.targetMerge)) || worktreeIsPreparedFor(worktree, prepare)) return;
   const everyStepPassed = prepare.every((_step, stepIndex) => {
     const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
     const end = JobLines.lineEndOf(context.boardChildren, join(jobFolder, folderName));
     return !JobLines.lineIsUnjudged(end) && JobLines.stepPassed(context, end, jobFolder, folderName);
   });
+  if (everyStepPassed) markWorktreePreparedFor(worktree, prepare);
+}
+
+function markWorktreePreparedFor(worktree: string, prepare: readonly PipelineStep[]): void {
   const gitFolder = worktreeGitFolderOf(worktree);
-  if (everyStepPassed && gitFolder !== null) writeFileAtomically(join(gitFolder, PREPARED_STEPS_FILE), `${preparedStepsHashOf(prepare)}\n`);
+  if (gitFolder !== null && !worktreeIsPreparedFor(worktree, prepare)) writeFileAtomically(join(gitFolder, PREPARED_STEPS_FILE), `${preparedStepsHashOf(prepare)}\n`);
+}
+
+/**
+ * A gate run after a merge of the main line keeps the mark only once its prepare steps all passed; until then the worktree is not prepared,
+ * so a job after a run that stopped before they passed installs again.
+ */
+function recordPreparationAfterAMerge(worktree: string, prepare: readonly PipelineStep[], everyStepPassed: boolean): void {
+  if (everyStepPassed) {
+    markWorktreePreparedFor(worktree, prepare);
+    return;
+  }
+  const gitFolder = worktreeGitFolderOf(worktree);
+  if (gitFolder !== null) rmSync(join(gitFolder, PREPARED_STEPS_FILE), { force: true });
 }
 
 /**
@@ -205,5 +226,6 @@ export const JobPreparation = Object.freeze({
   prepareWorktree,
   spawnNextInstallStep,
   markWorktreePrepared,
+  recordPreparationAfterAMerge,
   worktreeIsPreparedFor,
 });

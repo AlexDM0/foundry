@@ -114,18 +114,21 @@ function sameFinding(recording: ResearchFindingRecording, other: ResearchFinding
 }
 
 /**
- * The caching checks over every time the profiles of the run's setup recorded so far, each new suggestion a finding of the record. A record
- * that takes no move now, such as one whose Apply waits, gets none: the profile's end is recorded all the same.
+ * The caching checks over every time the draft's profiles recorded so far of a gate the open draft still runs as profiled, each new
+ * suggestion a finding of the record. A record that takes no move now, such as one whose Apply waits, gets none: the profile's end is
+ * recorded all the same.
  */
 function recordCachingFindings(
   board: Board, repositoryRoot: string, run: Readonly<GateProfileRun>, at: string, findingSentenceOf: GateProfilingContext['findingSentenceOf'],
 ): void {
   const setup = board.pipelineSetup();
   if (setup === null || !run.fromDraft) return;
-  const recordedTimes: RecordedGateTime[] = board.gateProfileRuns()
-    .filter((profiled) => profiled.fromDraft && profiled.elapsedMilliseconds !== null)
-    .map((profiled) => ({ name: profiled.gate.name, milliseconds: profiled.elapsedMilliseconds ?? 0 }));
   const gates = setup.draft?.gates ?? [];
+  // A time an earlier setup's draft recorded of a gate since changed would judge the gate the draft holds now.
+  const stillRunAsProfiled = (profiled: Readonly<GateProfileRun>): boolean => gates.some((gate) => gate.name === profiled.gate.name && gate.run === profiled.gate.run);
+  const recordedTimes: RecordedGateTime[] = board.gateProfileRuns()
+    .filter((profiled) => profiled.fromDraft && profiled.elapsedMilliseconds !== null && stillRunAsProfiled(profiled))
+    .map((profiled) => ({ name: profiled.gate.name, milliseconds: profiled.elapsedMilliseconds ?? 0 }));
   for (const suggestion of CachingChecks.cachingSuggestionsOf(repositoryRoot, gates, recordedTimes)) {
     const recording = cachingFindingOf(suggestion, findingSentenceOf);
     const recorded = board.pipelineSetup()?.findings ?? [];
