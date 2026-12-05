@@ -180,6 +180,12 @@ function handedOverCommitOf(board: Board, job: Readonly<Job>): string | null {
   return board.hookPointOfTicket(job.ticketIds[0] ?? '')?.handedOver?.commit ?? null;
 }
 
+/** Why a run that reads code found none: its wait handed none over, or handed code over whose commit it does not name. */
+function noCodeCauseOf(board: Board, job: Readonly<Job>): string {
+  const handedOver = board.hookPointOfTicket(job.ticketIds[0] ?? '')?.handedOver ?? null;
+  return handedOver === null ? HOOK_RUN_CAUSES.noCodeHandedOver : HOOK_RUN_CAUSES.handedOverNoCommit;
+}
+
 /** Whether the snapshot holds a change or a file of its own; one git cannot read counts, so it is reset. */
 function snapshotIsDirty(snapshot: string): boolean {
   const status = GitProcess.run(snapshot, ['status', '--porcelain=v1', '--untracked-files=all'], 'hooks-off', undefined, GitWorktrees.ceilingOf(snapshot));
@@ -459,7 +465,7 @@ function settleRuns(change: Pick<BoardTransaction, 'board' | 'at'>, settling: Ag
       continue;
     }
     if (job.state === 'launching' && run.readsCode && handedOverCommitOf(board, job) === null) {
-      board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noCodeHandedOver }, at);
+      board.endJob(job.id, { outcome: 'could-not-run', cause: noCodeCauseOf(board, job) }, at);
       continue;
     }
     const reading = settling.readings.find((candidate) => candidate.jobId === job.id);
@@ -545,6 +551,7 @@ function restoreWorktreesAtHandedOverCode(board: Board, workspace: Workspace): v
 
 export const AgentHookSessions = Object.freeze({
   isAgentHookJob,
+  noCodeCauseOf,
   sessionFolderOf,
   codeSnapshotOf,
   instructionsPathOf,

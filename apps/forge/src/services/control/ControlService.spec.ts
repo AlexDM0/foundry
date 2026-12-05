@@ -264,7 +264,31 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'ticket-document-effect-read': {
     kind: 'ticket-document-effect-read', ticketReference: '3', document: 'plan', version: 2
   },
-  'ticket-document-turn-stop':     { kind: 'ticket-document-turn-stop', ticketReference: '3', document: 'spec' },
+  'ticket-document-turn-stop': { kind: 'ticket-document-turn-stop', ticketReference: '3', document: 'spec' },
+  'artifact-session-save':     {
+    kind: 'artifact-session-save', ticketReference: '3', fileName: 'review-notes.md', baseVersion: 1, markdown: '# Notes\n'
+  },
+  'artifact-session-comment': {
+    kind: 'artifact-session-comment', ticketReference: '3', fileName: 'review-notes.md', anchor: null, text: 'Name the owner.'
+  },
+  'artifact-session-comment-withdraw': {
+    kind: 'artifact-session-comment-withdraw', ticketReference: '3', fileName: 'review-notes.md', messageId: 'M1'
+  },
+  'artifact-session-proposal-apply': {
+    kind: 'artifact-session-proposal-apply', ticketReference: '3', fileName: 'review-notes.md', proposalId: 'P1'
+  },
+  'artifact-session-proposal-discard': {
+    kind: 'artifact-session-proposal-discard', ticketReference: '3', fileName: 'review-notes.md', proposalId: 'P1'
+  },
+  'artifact-session-mode-set': {
+    kind: 'artifact-session-mode-set', ticketReference: '3', fileName: 'review-notes.md', mode: 'auto-apply'
+  },
+  'artifact-session-turn-stop': { kind: 'artifact-session-turn-stop', ticketReference: '3', fileName: 'spec.md' },
+  'artifact-session-compact':   { kind: 'artifact-session-compact', ticketReference: '3', fileName: 'spec.md' },
+  'artifact-session-clear':     { kind: 'artifact-session-clear', ticketReference: '3', fileName: 'spec.md' },
+  'artifact-findings-send':     {
+    kind: 'artifact-findings-send', ticketReference: '3', fileName: 'spec.md', text: 'The total is missing.'
+  },
   'ticket-document-agent-propose': {
     kind:        'ticket-document-agent-propose',
     baseVersion: 2,

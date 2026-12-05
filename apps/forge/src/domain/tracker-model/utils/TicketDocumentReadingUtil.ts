@@ -8,12 +8,11 @@ import type {
   EditedDocuments,
   TicketDocumentKind
 } from '../@types/EditedDocument.ts';
-import { TICKET_DOCUMENT_KINDS }      from '../@types/EditedDocument.ts';
-import type { DocumentReadingRule }   from '../@types/Pipeline.ts';
-import { AppliedPipelineUtil }        from './AppliedPipelineUtil.ts';
-import { TicketDocumentStandingUtil } from './TicketDocumentStandingUtil.ts';
-import { TicketDocumentVersionUtil }  from './TicketDocumentVersionUtil.ts';
-import type { TicketWorkAgentRole }   from './TicketWritingUtil.ts';
+import { TICKET_DOCUMENT_KINDS }     from '../@types/EditedDocument.ts';
+import type { DocumentReadingRule }  from '../@types/Pipeline.ts';
+import { AppliedPipelineUtil }       from './AppliedPipelineUtil.ts';
+import { TicketDocumentVersionUtil } from './TicketDocumentVersionUtil.ts';
+import type { TicketWorkAgentRole }  from './TicketWritingUtil.ts';
 
 /** One document as a role reads it: the version given, who approved it, and its text. */
 export interface DocumentReading {
@@ -53,18 +52,9 @@ function approvedHeadOf(documents: Readonly<EditedDocuments>, kind: TicketDocume
   return document === null || approval === null ? null : readingOfVersion(documents, document, approval.contentHash, approval.by);
 }
 
-/**
- * The version a rule gives. `if-person-approved` gives the version of the newest approval a person made, and of a plan only while the plan
- * is not out of date, so a plan written for an older spec never overrides the spec given.
- */
+/** The version a rule gives: none for `never`, else the approved head; a stored `if-person-approved` is read as `always`. */
 function readingByRuleOf(documents: Readonly<EditedDocuments>, kind: TicketDocumentKind, rule: DocumentReadingRule): DocumentReading | null {
-  if (rule === 'never') return null;
-  if (rule === 'always') return approvedHeadOf(documents, kind);
-  const document       = documentOfKind(documents, kind);
-  const personApproval = document?.approvals.findLast((approval) => approval.by === 'person');
-  if (document === null || personApproval === undefined) return null;
-  if (kind === 'plan' && TicketDocumentStandingUtil.standingsOf(documents).plan === 'out-of-date') return null;
-  return readingOfVersion(documents, document, personApproval.contentHash, 'person');
+  return rule === 'never' ? null : approvedHeadOf(documents, kind);
 }
 
 /**

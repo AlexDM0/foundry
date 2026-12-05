@@ -316,6 +316,22 @@ export type ControlCommand =
   | { kind: 'ticket-document-mode-set'; ticketReference: string; document: TicketDocumentKind; mode: ProposalMode }
   | { kind: 'ticket-document-approve'; ticketReference: string; document: TicketDocumentKind; version: number }
   | { kind: 'ticket-document-effect-read'; ticketReference: string; document: TicketDocumentKind; version: number }
+  /**
+   * User's moves on the edit session of any markdown file of a ticket, known by the ticket and the file name, sent only from a client: the
+   * spec's and the plan's files go to their documents' moves. A turn stop ends the running turn; Compact and Clear end the file's agent so its
+   * next turn starts a fresh one with the file at its current version, after Compact with the conversation so far. Findings go to the agent
+   * that made the file only.
+   */
+  | { kind: 'artifact-session-save'; ticketReference: string; fileName: string; baseVersion: number | null; markdown: string }
+  | { kind: 'artifact-session-comment'; ticketReference: string; fileName: string; anchor: CommentAnchor | null; text: string }
+  | { kind: 'artifact-session-comment-withdraw'; ticketReference: string; fileName: string; messageId: string }
+  | { kind: 'artifact-session-proposal-apply'; ticketReference: string; fileName: string; proposalId: string; replacementLines?: string[][] }
+  | { kind: 'artifact-session-proposal-discard'; ticketReference: string; fileName: string; proposalId: string }
+  | { kind: 'artifact-session-mode-set'; ticketReference: string; fileName: string; mode: ProposalMode }
+  | { kind: 'artifact-session-turn-stop'; ticketReference: string; fileName: string }
+  | { kind: 'artifact-session-compact'; ticketReference: string; fileName: string }
+  | { kind: 'artifact-session-clear'; ticketReference: string; fileName: string }
+  | { kind: 'artifact-findings-send'; ticketReference: string; fileName: string; text: string }
   /** Ends the document agent's running turn and keeps its session; its queued messages then go on in order. */
   | { kind: 'ticket-document-turn-stop'; ticketReference: string; document: TicketDocumentKind }
   /**

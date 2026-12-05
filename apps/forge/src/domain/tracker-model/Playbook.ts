@@ -106,12 +106,10 @@ export interface PlaybookFacts {
 
 /** What a document agent's launch reads of one document. */
 export interface PlaybookDocumentFacts {
-  hasVersion:                  boolean;
-  standing:                    DocumentStanding;
+  hasVersion:   boolean;
+  standing:     DocumentStanding;
   /** A message waits in its queue for the document's agent. */
-  messageWaits:                boolean;
-  /** For a plan: an edit its agent proposed for the spec's approved version is still open. */
-  openProposalForApprovedSpec: boolean;
+  messageWaits: boolean;
 }
 
 export interface PlaybookTicketDocuments {
@@ -696,13 +694,11 @@ function freeSlotsOf(facts: PlaybookFacts): number {
 
 const DOCUMENT_AGENT_KIND: JobKind = 'document-agent';
 
-function documentFactsOf(document: Readonly<EditedDocument> | undefined, standing: DocumentStanding, approvedSpecNumber: number | null): PlaybookDocumentFacts {
+function documentFactsOf(document: Readonly<EditedDocument> | undefined, standing: DocumentStanding): PlaybookDocumentFacts {
   return {
-    hasVersion:                  document !== undefined && document.versions.length > 0,
+    hasVersion:   document !== undefined && document.versions.length > 0,
     standing,
-    messageWaits:                document?.session.messages.some((message) => message.state === 'queued') ?? false,
-    openProposalForApprovedSpec: approvedSpecNumber !== null
-      && (document?.session.proposals.some((proposal) => proposal.state === 'proposed' && proposal.forSpecNumber === approvedSpecNumber) ?? false),
+    messageWaits: document?.session.messages.some((message) => message.state === 'queued') ?? false,
   };
 }
 
@@ -715,8 +711,8 @@ function ticketDocumentFactsOf(everyEditedDocuments: readonly Readonly<EditedDoc
     const approvedSpecNumber = spec === undefined ? null : TicketDocumentVersionUtil.approvedHeadNumberOf(spec);
     return {
       ticketId: editedDocuments.ticketId,
-      spec:     documentFactsOf(spec, standings.spec, null),
-      plan:     documentFactsOf(documentOfKind('plan'), standings.plan, approvedSpecNumber),
+      spec:     documentFactsOf(spec, standings.spec),
+      plan:     documentFactsOf(documentOfKind('plan'), standings.plan),
       approvedSpecNumber,
     };
   });
@@ -736,9 +732,8 @@ function documentAgentLaunchesOf(
 }
 
 /**
- * Whether a document's agent starts by itself: the spec's first write, the plan's first write once the spec is approved, or the plan again
- * once a newer spec version is approved and no edit for it is open. Each starts once per spec version a plan is written for, and never
- * after its agent failed: only a message User queues starts it then.
+ * Whether a document's agent starts by itself: the spec's first write, or the plan's first write once the spec is approved. Each starts once
+ * per spec version a plan is written for, and never after its agent failed: only a message User queues starts it then.
  */
 function documentAgentIsDue(documents: PlaybookTicketDocuments, document: TicketDocumentKind, facts: IndexedPlaybookFacts): boolean {
   const launches = documentAgentLaunchesOf(documents.ticketId, document, facts);
@@ -747,19 +742,20 @@ function documentAgentIsDue(documents: PlaybookTicketDocuments, document: Ticket
   const { approvedSpecNumber, plan } = documents;
   if (documents.spec.standing !== 'approved' || approvedSpecNumber === null) return false;
   if (launches.some((launch) => launch.attempt === approvedSpecNumber)) return false;
-  return !plan.hasVersion || (plan.standing === 'out-of-date' && !plan.openProposalForApprovedSpec);
+  return !plan.hasVersion;
 }
 
 /**
  * A ticket no agent picked up whose document needs its agent: a queued message, or a first write or a newer spec, with no agent working it.
  * A waiting agent is started again only by a message, but for a waiting plan agent given an older spec than the approved one, which a fresh
- * agent replaces once the plan is due for the newer spec.
+ * agent replaces once the plan is due for the newer spec. A ticket whose record cannot be used starts no turn: its files cannot be judged.
  */
 function documentAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
+  const recordHeldTicketIds = facts.recordHeldTicketIds ?? [];
   return (facts.ticketDocuments ?? []).flatMap((documents) => {
     const status = facts.statusById.get(documents.ticketId);
     if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return [];
-    if (facts.ticketById.get(documents.ticketId)?.waitsAt !== undefined) return [];
+    if (facts.ticketById.get(documents.ticketId)?.waitsAt !== undefined || recordHeldTicketIds.includes(documents.ticketId)) return [];
     return (['spec', 'plan'] as const).flatMap((document): PlaybookStep[] => {
       const agent = DocumentAgentJobUtil.liveAgentOf(facts.jobs, documents.ticketId, document);
       if (agent !== null && agent.state !== 'awaiting-answer') return [];

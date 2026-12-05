@@ -1,7 +1,7 @@
 /**
  * User's document moves through the control service: each page kind reaches its Board move with the ticket its reference names; a save of the head's
  * own text answers `nothing-to-do`; an approval records the main line's tip and refuses a spec without numbered Acceptance; and an approval that
- * leaves both documents approved readies the draft.
+ * leaves both documents approved readies the draft; findings reach only the agent of the spec, the ticket or the plan.
  */
 import {
   afterEach,
@@ -157,5 +157,79 @@ describe('the document moves', () => {
       kind: 'ticket-document-approve', ticketReference: '4', document: 'plan', version: 1
     });
     expect(board.ticketByReference('004')?.frontmatter.status).toBe('committed');
+  });
+});
+
+describe('a document past its step', () => {
+  test('once User signed the spec off, its save, its edit and its session\'s comment are each refused', () => {
+    const board = routeBoard();
+    apply(board, {
+      kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: null, markdown: SPEC
+    });
+    apply(board, {
+      kind: 'ticket-document-approve', ticketReference: '4', document: 'spec', version: 1
+    });
+    const pastItsStep = {
+      reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'spec.md', standing: 'past-its-step'
+    } as const;
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: 1, markdown: `${SPEC}A2. The total shows.\n`
+    }))).toEqual(pastItsStep);
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'artifact-edit', ticketReference: '4', fileName: 'spec.md', text: `${SPEC}A2. The total shows.\n`
+    }))).toEqual(pastItsStep);
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'artifact-session-comment', ticketReference: '4', fileName: 'spec.md', anchor: null, text: 'Add the total.'
+    }))).toEqual(pastItsStep);
+  });
+});
+
+describe('findings', () => {
+  test('go to the spec\'s agent as User\'s message, also where User wrote the spec\'s current version', () => {
+    const board = routeBoard();
+    apply(board, {
+      kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: null, markdown: SPEC
+    });
+    expect(board.artifactSessions().makerOf('004', 'spec.md')?.kind).toBe('person');
+    apply(board, {
+      kind: 'artifact-findings-send', ticketReference: '4', fileName: 'spec.md', text: 'The total is missing.'
+    });
+    const messages = board.ticketDocuments().documentOf('004', 'spec')?.session.messages ?? [];
+    expect(messages.map((message) => [message.from, message.text, message.state])).toEqual([['person', 'The total is missing.', 'queued']]);
+  });
+
+  test('are refused for a hook\'s file, also where User wrote its current version: nothing is sent to a hook', () => {
+    const { board } = boardFixture({
+      tickets:              [ticketFixture({ id: '004', status: 'in-progress' })],
+      ticketRecordReadings: new Map([['004', {
+        verdict: 'read',
+        record:  {
+          formatVersion: 1,
+          ticketNumber:  '004',
+          entries:       [{
+            entry:       'artifact-version',
+            fileName:    'review-notes.md',
+            version:     'notes one',
+            byteCount:   5,
+            at:          AT,
+            deliveredBy: { kind: 'person', rowId: 'hook-1', userId: 'USER' },
+          }],
+        },
+      }]]),
+    });
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'artifact-findings-send', ticketReference: '4', fileName: 'review-notes.md', text: 'Name the owner.'
+    }))).toEqual({
+      reason: 'findings-without-their-agent', ticketId: '004', fileName: 'review-notes.md', madeBy: 'the hook hook-1'
+    });
+  });
+
+  test('are refused for a file that nobody made yet, since no agent made it', () => {
+    const board = routeBoard();
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'artifact-findings-send', ticketReference: '4', fileName: 'plan.md', text: 'The test is missing.'
+    }))).toEqual({
+      reason: 'findings-without-their-agent', ticketId: '004', fileName: 'plan.md', madeBy: 'nobody yet'
+    });
   });
 });

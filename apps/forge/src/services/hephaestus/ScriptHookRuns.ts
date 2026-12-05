@@ -152,14 +152,18 @@ async function launchDue(context: ScriptHookRunsContext, board: Board, lines: Re
   return launched;
 }
 
-/** In a hold after the launches: a run that started runs, one that could not start ends could not run, and the rest are tried again. */
+/**
+ * In a hold after the launches: a run that started runs, its job taking the instance its line was launched as, so a paused line launched
+ * again keeps its new instance's read copies; one that could not start ends could not run, and the rest are tried again.
+ */
 function recordLaunches(change: Pick<BoardTransaction, 'board' | 'at'>, launched: readonly ScriptHookLaunched[]): void {
   for (const { jobId, outcome } of launched) {
     const job = change.board.jobById(jobId);
     if (job === undefined) continue;
     if (outcome.verdict === 'launched' && job.state === 'launching') change.board.moveJob(jobId, 'running', change.at);
+    if (outcome.verdict === 'launched') change.board.recordLaunchedInstance(jobId, outcome.instance);
     if (outcome.verdict === 'could-not-run') change.board.endJob(jobId, { outcome: 'could-not-run', cause: outcome.failure.cause }, change.at);
-    if (outcome.verdict === 'no-code-handed-over') change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noCodeHandedOver }, change.at);
+    if (outcome.verdict === 'no-code-handed-over') change.board.endJob(jobId, { outcome: 'could-not-run', cause: AgentHookSessions.noCodeCauseOf(change.board, job) }, change.at);
     if (outcome.verdict === 'code-snapshot-unmade') change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.snapshotUnmade }, change.at);
   }
 }

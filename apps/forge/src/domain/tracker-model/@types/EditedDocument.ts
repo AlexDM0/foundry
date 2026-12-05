@@ -17,6 +17,7 @@ export type DocumentAuthor = 'person' | 'agent';
 
 export type DocumentApprover = 'person' | 'pipeline';
 
+/** `out-of-date` is judged by nothing; it stays while the board document's mapper names it. */
 export type DocumentStanding = 'unwritten' | 'drafting' | 'awaiting-review' | 'approved' | 'changed-since-approval' | 'out-of-date';
 
 export interface DocumentVersion {

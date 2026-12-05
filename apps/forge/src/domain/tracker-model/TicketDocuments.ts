@@ -8,6 +8,7 @@ import type {
   DocumentAnswer,
   DocumentMessage,
   DocumentProposal,
+  FreshStart,
   LineEdit,
   LineRange,
   ProposalMode
@@ -59,6 +60,12 @@ export interface DocumentMoveJudges {
   /** A text's bytes and their content hash, the SHA-256 the ticket's record names a version by, computed outside the model. */
   versionOfText:    (text: string) => { contentHash: string; content: Uint8Array };
 }
+
+/** What ends a document agent User compacted or cleared, as its `job-ended` names it: the next agent reads it to carry the conversation. */
+export const FRESH_START_CAUSES: Readonly<Record<FreshStart, string>> = Object.freeze({
+  compact: 'compacted by User',
+  clear:   'cleared by User',
+});
 
 /** Readies a draft ticket whose documents are both approved, through the Board's one way to `committed`. */
 export type ReadyDraftTicket = (ticketId: string, bodyGapsOf: BodyGapsOf, at: string) => readonly LogRecord[];
@@ -215,12 +222,21 @@ export class TicketDocuments {
     this.records.markArtifactSessionChanged(ticketId);
   }
 
-  /** Opens the ticket's spec and plan to their agents with an empty session record; a ticket that has one is left as it is. */
+  /**
+   * Opens the ticket's spec and plan to their agents with an empty session record, or in the record other files' sessions opened; a ticket
+   * whose documents are opened is left as it is.
+   */
   open(ticketId: string, at: string): DocumentMoved {
     this.records.requireTicket(ticketId);
-    if (this.records.artifactSessionRecordOf(ticketId) !== undefined) return { logged: [] };
-    const sessionRecord = this.records.openArtifactSessionRecord({ formatVersion: ARTIFACT_SESSION_FORMAT_VERSION, ticketNumber: ticketId, files: {} });
+    const held = this.records.artifactSessionRecordOf(ticketId);
+    if (held !== undefined && held.documentsOpened !== false) return { logged: [] };
+    if (held !== undefined) {
+      delete held.documentsOpened;
+      this.records.markArtifactSessionChanged(ticketId);
+    }
+    const sessionRecord = held ?? this.records.openArtifactSessionRecord({ formatVersion: ARTIFACT_SESSION_FORMAT_VERSION, ticketNumber: ticketId, files: {} });
     for (const document of this.records.editedDocumentsOf(ticketId)?.documents ?? []) {
+      if (Object.hasOwn(sessionRecord.files, document.fileName)) continue;
       Object.defineProperty(sessionRecord.files, document.fileName, { value: EditedDocumentUtil.emptySessionOfFile(), enumerable: true, writable: true });
     }
     return { logged: [this.records.logger.log({ kind: 'ticket-documents-opened', ticketId, fields: {} }, at)] };
@@ -236,6 +252,7 @@ export class TicketDocuments {
     const inHand = this.editableDocumentOf(ticketId, document);
     this.refuseAnEditOfADocumentItsAgentKeeps(inHand);
     this.refuseAPlanBeforeAnApprovedSpec(inHand);
+    this.refuseADocumentPastItsStep(inHand);
     if (markdown.length > DOCUMENT_CHARACTER_LIMIT) {
       throw new BoardRefusal({
         reason: 'document-too-long', ticketId, document, characterCount: markdown.length, characterLimit: DOCUMENT_CHARACTER_LIMIT
@@ -294,6 +311,7 @@ export class TicketDocuments {
     const opened = this.openForUser(ticketId, at);
     const inHand = this.editableDocumentOf(ticketId, document);
     this.refuseAPlanBeforeAnApprovedSpec(inHand);
+    this.refuseADocumentPastItsStep(inHand);
     const placed = anchor === null ? {} : this.placedAnchorOf(inHand, anchor);
     const queued = this.queueMessage(inHand, { text, from: 'person', ...placed }, at);
     return { message: queued.message, logged: [...opened, ...queued.logged] };
@@ -348,7 +366,26 @@ export class TicketDocuments {
     }
   }
 
-  /** forge's own message to the agent, such as an effect reading's result, queued like User's. */
+  /** User's Compact or Clear, kept on the document's session until its agent's session ended; `null` clears it once it did. */
+  markFreshStart(ticketId: string, kind: TicketDocumentKind, freshStart: FreshStart | null): void {
+    const { session } = this.requireDocument(ticketId, kind).document;
+    if (freshStart === null) delete session.freshStart;
+    else session.freshStart = freshStart;
+    this.records.markArtifactSessionChanged(ticketId);
+  }
+
+  /**
+   * A blocking hook's no returns the work to the document's agent: the document is no longer ready, so its step opens again, and the
+   * returned work reaches the agent as the board's message.
+   */
+  returnTheWork(ticketId: string, kind: TicketDocumentKind, text: string, at: string): DocumentMessageQueued {
+    const inHand = this.requireDocument(ticketId, kind);
+    delete inHand.document.session.readyAtNumber;
+    this.records.markArtifactSessionChanged(ticketId);
+    return this.queueMessage(inHand, { text, from: 'board' }, at);
+  }
+
+  /** forge's own message to the agent, such as an edit that conflicted, queued like User's. */
   queueBoardMessage(ticketId: string, document: TicketDocumentKind, text: string, at: string): DocumentMessageQueued {
     return this.queueMessage(this.requireDocument(ticketId, document), { text, from: 'board' }, at);
   }
@@ -367,6 +404,7 @@ export class TicketDocuments {
     at: string
   ): DocumentProposed {
     const inHand   = this.editableDocumentOf(ticketId, document);
+    this.refuseADocumentPastItsStep(inHand);
     const proposed = this.addProposal(inHand, { ...submission, jobId }, at);
     const { proposal } = proposed;
     const isFirstWrite = submission.baseNumber === null && inHand.document.versions.length === 0;
@@ -387,6 +425,7 @@ export class TicketDocuments {
   ): DocumentMoved {
     const inHand   = this.editableDocumentOf(ticketId, document);
     this.refuseAnEditOfADocumentItsAgentKeeps(inHand);
+    this.refuseADocumentPastItsStep(inHand);
     const proposal = this.requireOpenProposal(inHand, proposalId);
     if (replacementLines !== null && replacementLines.length !== proposal.edits.length) {
       throw new TypeError(`replacementLines holds ${replacementLines.length} lists, not one for each of the ${proposal.edits.length} edits`);
@@ -399,6 +438,7 @@ export class TicketDocuments {
   discardProposal(ticketId: string, document: TicketDocumentKind, proposalId: string, at: string): DocumentMoved {
     const inHand   = this.editableDocumentOf(ticketId, document);
     this.refuseAnEditOfADocumentItsAgentKeeps(inHand);
+    this.refuseADocumentPastItsStep(inHand);
     const proposal = this.requireOpenProposal(inHand, proposalId);
     proposal.state = 'discarded';
     this.records.markArtifactSessionChanged(ticketId);
@@ -408,6 +448,7 @@ export class TicketDocuments {
   /** Whether the agent's proposals wait for User's Apply or apply as they arrive; it changes no open proposal. */
   setProposalMode(ticketId: string, document: TicketDocumentKind, mode: ProposalMode, at: string): DocumentSettingChanged {
     const inHand = this.editableDocumentOf(ticketId, document);
+    this.refuseADocumentPastItsStep(inHand);
     if (inHand.document.session.proposalMode === mode) return { changed: false, logged: [] };
     inHand.document.session.proposalMode = mode;
     this.records.markArtifactSessionChanged(ticketId);
@@ -623,7 +664,8 @@ export class TicketDocuments {
     const versionNumber = TicketDocumentVersionUtil.headOf(document)?.number ?? 1;
     const fields = { document: document.kind, number: versionNumber, author: authorship.author };
     const logged = this.records.logger.log({ kind: 'ticket-document-versioned', ticketId, fields }, at);
-    return { versionNumber, logged: [logged] };
+    const waitsAtItsHookPoint = this.hookPointMoves.hookPointOfTicket(ticketId)?.hookPoint === HookPointStateUtil.hookPointOfDocument(document.kind);
+    return { versionNumber, logged: [logged, ...(waitsAtItsHookPoint ? this.hookPointMoves.leaveAfterAnEdit(ticketId, at).logged : [])] };
   }
 
   private placeMessage(message: DocumentMessage, placement: LineRange | null): void {
@@ -693,7 +735,7 @@ export class TicketDocuments {
 
   /** User's first save or message on a draft opens its session, but only in the spec-then-plan route. */
   private openForUser(ticketId: string, at: string): readonly LogRecord[] {
-    if (this.records.artifactSessionRecordOf(ticketId) !== undefined) return [];
+    if (this.records.editedDocumentsOf(ticketId) !== undefined) return [];
     const ticket = this.records.requireTicket(ticketId);
     if (AppliedPipelineUtil.ticketWritingRouteOf(this.records.pipelineOfTicket(ticketId)) !== 'spec-then-plan' || ticket.frontmatter.status !== 'draft') {
       throw new BoardRefusal({ reason: 'ticket-has-no-documents', ticketId });
@@ -751,6 +793,16 @@ export class TicketDocuments {
     if (inHand.document.reviewIsOn) return;
     throw new BoardRefusal({
       reason: 'document-not-editable', ticketId: inHand.ticket.frontmatter.id, document: inHand.document.kind, status: inHand.ticket.frontmatter.status
+    });
+  }
+
+  /** A document changes only at its step: once its approval signed it, or with its approval off once it left its hook point, it is read only. */
+  private refuseADocumentPastItsStep(inHand: DocumentInHand): void {
+    const ticketId = inHand.ticket.frontmatter.id;
+    const { fileName } = inHand.document;
+    if (this.artifactMoves.standingOfFile(ticketId, fileName).standing !== 'past-its-step') return;
+    throw new BoardRefusal({
+      reason: 'artifact-not-at-its-step', ticketId, fileName, standing: 'past-its-step'
     });
   }
 

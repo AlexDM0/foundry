@@ -12,5 +12,4 @@ agent, so you get this basic brief.
 - Change the plan only through the commands that Hephaestus gives you. Change only the lines that you must change.
 - User can change the plan while you work. Your edit applies to the newest text. When an edit fails, read the plan
   again and send a new edit.
-- When the spec changes after its approval, Hephaestus tells you. Then change the plan for the new spec.
 - When the plan is complete, tell Hephaestus that it is ready. Then stop and wait for the next message.

@@ -16,10 +16,12 @@ import type { DocumentMessage }                                                 
 import type { EditedDocument, TicketDocumentKind }                                        from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                                                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
+import { FRESH_START_CAUSES }                                                             from '../../domain/tracker-model/TicketDocuments.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                         from '../../domain/tracker-model/constants/Statuses.ts';
 import { DocumentAgentJobUtil }                                                           from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { EditedDocumentUtil }                                                             from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
 import { ExpectedArtifactsUtil }                                                          from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { HookPointStateUtil }                                                             from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { TicketDocumentVersionUtil }                                                      from '../../domain/tracker-model/utils/TicketDocumentVersionUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
@@ -63,22 +65,35 @@ const UNREADABLE_LAUNCH_FILE_CAUSE = 'system-file-unreadable';
 
 const SHORT_OF_FILES_CAUSE = 'expected-artifact-missing';
 
+/** The top-level turns a spec, ticket or plan agent may take in one instance before its first delivery; after it, no bound holds. */
+export const DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY = 75;
+
+/** One line of the conversation a compacted agent's successor is given: who said it, and what. */
+export interface ConversationLine {
+  from: 'person' | 'board' | 'agent';
+  text: string;
+}
+
 /** What the agent's session printed in its current instance, read from its event log. */
 export interface DocumentAgentReading {
   jobId:    string;
   instance: number;
   results:  number;
+  /** Top-level turns of its current instance, which the bound before the first delivery counts, so User's next message starts it anew. */
+  turns:    number;
 }
 
 /** What a document agent's first message is filled from. */
 export interface DocumentAgentFacts {
   document:     TicketDocumentKind;
   ticket:       { id: string; title: string; body: string };
-  /** `write` a first version, `update` the plan for the newer approved spec, `read` the head and wait for the messages after it. */
-  request:      'write' | 'update' | 'read';
+  /** `write` a first version, `read` the head and wait for the messages after it. */
+  request:      'write' | 'read';
   head:         { versionNumber: number; text: string } | null;
   /** For a plan: the spec version it is written for, the one approved at the spec's head; `null` for a spec or while none is. */
   approvedSpec: { versionNumber: number; text: string } | null;
+  /** The conversation so far, in order, when User compacted the agent before this one; `null` after a Clear or any other start. */
+  conversation: readonly ConversationLine[] | null;
 }
 
 function isDocumentAgentJob(job: Readonly<Job>): boolean {
@@ -173,23 +188,62 @@ function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFa
   const spec     = board.ticketDocuments().documentOf(ticketId, 'spec');
   const head     = versionTextOf(board, ticketId, document, held === null ? undefined : TicketDocumentVersionUtil.headOf(held)?.number);
   const approvedSpec = document === 'plan' && spec !== null ? versionTextOf(board, ticketId, 'spec', job.attempt) : null;
-  const outOfDate = document === 'plan' && board.ticketDocuments().standingOf(ticketId, 'plan') === 'out-of-date';
   return {
     document,
-    ticket:  { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.request ?? '' },
-    request: head === null ? 'write' : outOfDate ? 'update' : 'read',
+    ticket:       { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.request ?? '' },
+    request:      head === null ? 'write' : 'read',
     head,
     approvedSpec,
+    conversation: previousAgentWasCompacted(board, job) && held !== null ? conversationOf(held) : null,
   };
+}
+
+/** The newest agent of the same ticket document before this job ended as User's Compact ends it. */
+function previousAgentWasCompacted(board: Board, job: Readonly<Job>): boolean {
+  const records = board.logRecordsSoFar();
+  const earlierAgentIds = new Set(records.flatMap((record) => (
+    record.kind === 'job-launched' && record.jobId !== job.id && record.fields.kind === job.kind && record.fields.role === job.role
+      && record.fields.ticketIds[0] === job.ticketIds[0] ? [record.jobId] : []
+  )));
+  const newestEnd = records.findLast((record) => record.kind === 'job-ended' && earlierAgentIds.has(record.jobId));
+  return newestEnd?.kind === 'job-ended' && newestEnd.fields.cause === FRESH_START_CAUSES.compact;
+}
+
+/** User's and the board's messages the agents took, and each proposal's summary, in the order they came. */
+function conversationOf(document: Readonly<EditedDocument>): ConversationLine[] {
+  const said = document.session.messages
+    .filter((message) => message.state === 'sent' || message.state === 'applied')
+    .map((message) => ({ at: message.queuedAt, line: { from: message.from, text: message.text } }));
+  const proposed = document.session.proposals.map((proposal) => ({ at: proposal.at, line: { from: 'agent' as const, text: proposal.summary } }));
+  return [...said, ...proposed].sort((a, b) => a.at.localeCompare(b.at)).map((entry) => entry.line);
 }
 
 function readingOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'eventsOf'>, job: Readonly<Job>): DocumentAgentReading {
   const entries = children.eventsAfter(children.jobFolderOf(job.id), job.childInstance, 0);
   let results = 0;
+  const topLevelTurnIds = new Set<string>();
   for (const entry of entries === 'malformed' ? [] : entries.filter((logged) => logged.origin === 'agent')) {
-    for (const event of adapter.eventsOf(entry.line)) if (event.kind === 'result') results += 1;
+    for (const event of adapter.eventsOf(entry.line)) {
+      if (event.kind === 'result') results += 1;
+      if (event.kind === 'assistant-turn' && event.parentToolUseId === null) topLevelTurnIds.add(event.messageId);
+    }
   }
-  return { jobId: job.id, instance: job.childInstance, results };
+  return {
+    jobId: job.id, instance: job.childInstance, results, turns: topLevelTurnIds.size
+  };
+}
+
+/**
+ * The document's agent has delivered it once: it called a version ready, a version stands approved, or a ready entered the document's hook
+ * point, since a hook's return takes the ready away again.
+ */
+function documentWasDelivered(board: Board, job: Readonly<Job>): boolean {
+  const document = documentOf(board, job);
+  if (document !== null && (document.session.readyAtNumber !== undefined || document.approvals.length > 0)) return true;
+  const hookPoint = HookPointStateUtil.hookPointOfDocument(documentOfJob(job));
+  return board.logRecordsSoFar().some((record) => (
+    record.kind === 'hook-point-entered' && record.ticketId === job.ticketIds[0] && record.fields.hookPoint === hookPoint && record.fields.entry === 'document-ready'
+  ));
 }
 
 /** Outside the lock: each running agent's turns so far in its current instance. */
@@ -317,18 +371,27 @@ function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[]
       continue;
     }
     const reading = readings.find((candidate) => candidate.jobId === job.id);
+    if ((reading?.turns ?? 0) > DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY && !documentWasDelivered(board, job)) {
+      board.moveJob(job.id, 'stopping', at);
+      continue;
+    }
     if (!isIdle(trackerDirectory, board, job, reading)) continue;
     if (!deliverNextMessage(trackerDirectory, board, job)) board.moveJob(job.id, 'stopping', at);
   }
 }
 
 /**
- * Run in the hold where a stopping agent's session ended: it waits for its next message, or ends `closed` once its document is done. One
- * whose launch file cannot be read could take no message again: it ends `replaced`, and the next message launches a fresh agent.
+ * Run in the hold where a stopping agent's session ended: one User compacted or cleared ends `replaced`, so the next turn starts a fresh
+ * agent; else it waits for its next message, or ends `closed` once its document is done. One whose launch file cannot be read could take
+ * no message again: it ends `replaced`, and the next message launches a fresh agent.
  */
 function settleEndedSession(board: Board, trackerDirectory: string, job: Readonly<Job>, at: string): void {
   const launchFilePath = join(jobFolderIn(trackerDirectory, job.id), LAUNCH_FILE);
-  if (documentIsDone(board, job)) board.endJob(job.id, { outcome: 'closed' }, at);
+  const freshStart = documentOf(board, job)?.session.freshStart;
+  if (freshStart !== undefined) {
+    board.ticketDocuments().markFreshStart(job.ticketIds[0] ?? '', documentOfJob(job), null);
+    board.endJob(job.id, { outcome: 'replaced', cause: FRESH_START_CAUSES[freshStart] }, at);
+  } else if (documentIsDone(board, job)) board.endJob(job.id, { outcome: 'closed' }, at);
   else if (new DeliveryBaseIngestion(launchFilePath).read().verdict === 'unreadable') board.endJob(job.id, { outcome: 'replaced', cause: UNREADABLE_LAUNCH_FILE_CAUSE }, at);
   else board.moveJob(job.id, 'awaiting-answer', at);
 }

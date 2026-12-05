@@ -249,8 +249,16 @@ describe('the verdict of a hook\'s agent', () => {
     expect(endedFieldsOf(fixture)).toBeNull();
   });
 
-  test('a run of a hook that reads code could not run where no commit was handed over, before it launched', () => {
+  test('a run of a hook that reads code could not run where the code handed over names no commit, before it launched, and says so', () => {
     const fixture = worldWith([hookJob({ state: 'launching' })], null);
+    settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'handed-over-code-has-no-commit', deniedPermissions: [] });
+  });
+
+  test('a run of a hook that reads code could not run where its wait handed no code over at all', () => {
+    const fixture = worldWith([hookJob({ state: 'launching' })]);
+    const ticket = fixture.board.tickets()[0];
+    if (ticket?.frontmatter.hookPoint !== undefined) ticket.frontmatter.hookPoint = { ...ticket.frontmatter.hookPoint, handedOver: null };
     settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
     expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'no-code-handed-over', deniedPermissions: [] });
   });

@@ -638,8 +638,8 @@ naming its status), or when any is incomplete (`incomplete-tickets`, naming each
 - `brief-missing` when it has no `## Brief` holding a non-blank line.
 
 A ticket with [documents](#ticket-documents) is judged by them instead: `acceptance-unnumbered` when the spec's head
-holds no numbered Acceptance item, `spec-unapproved` and `plan-unapproved` while a document is not approved at its
-head, and `plan-out-of-date` when the plan was approved on an older spec. Its body's Brief is not judged.
+holds no numbered Acceptance item, and `spec-unapproved` and `plan-unapproved` while a document is not approved at its
+head; nothing judges `plan-out-of-date` any more. Its body's Brief is not judged.
 
 Only `ticket unready` returns a ticket to `draft`, and a draft ticket moves on only through `ticket ready`,
 `ticket submit`, `intake close` or `ticket abandon`. It also readies a ticket in `ready-for-review`: that is User's
@@ -756,13 +756,27 @@ documents is judged by them ever after, whatever the route becomes. User moves t
   decision; the agent then proposes the edit.
 - The approval that leaves both documents approved readies a draft ticket in the same write, as `ticket ready` would,
   its refusals included.
-- A plan its agent wrote for another spec version than the spec's approved head is out of date. A committed ticket whose
-  spec, or a document its builder reads, is not approved at its head, or whose plan is out of date, is held
+- No plan is out of date: an approved spec is past its step, so the spec a plan was written for stays the one approved.
+  A committed ticket whose spec, or a document its builder reads, is not approved at its head, is held
   (`documents-not-in-order`): it is not ready, `concurrency.heldTicketIds` lists it, and its frontmatter `hold` stays as
   it was.
-- Edits, messages and approvals are refused once an agent picked the ticket up (`document-not-editable`).
-- A builder reads the spec and the plan at their approved heads; a reviewer the spec and, by default, the plan only
-  once a person approved it on the spec given (`agents.<builder|reviewer>.documents`). Both are added after the brief.
+- Edits, messages and approvals are refused once an agent picked the ticket up (`document-not-editable`), and a save, a
+  comment, a proposal, an Apply, a Discard and a mode change are refused once the document is past its step
+  (`artifact-not-at-its-step`): signed off, or with its approval off once it left its hook point.
+- A save of a document while the ticket waits at the document's hook point leaves the hook point `returned`, naming no
+  hook; the document's next ready enters it again, so every hook runs on the new version.
+- A spec or plan agent is bound to `DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY` (75) top-level turns in each instance
+  until it first delivers its document, a version it called ready or one approved; past it the agent stops and waits,
+  and the next message resumes it with the bound counted anew. After its first delivery no bound holds. A held ticket
+  starts no turn of its documents' agents.
+- Compact and Clear (`artifact-session-compact`, `artifact-session-clear`) end the document's agent, a running one once
+  its session ended, as `replaced` with the cause `compacted by User` or `cleared by User`. Its next turn starts a fresh
+  agent with the document at its current version; after a Compact its first message also carries the conversation so
+  far, User's and the board's messages and the agent's proposal summaries in order.
+- A blocking hook's no after the spec, the ticket step or the plan returns the work to the agent of that document: the
+  document is no longer ready, so its step opens again, and the hook's findings reach the agent as the board's message.
+- A builder and a reviewer read the spec and the plan at their approved heads; a stored reading rule
+  `if-person-approved` reads as `always` (`agents.<builder|reviewer>.documents`). Both are added after the brief.
   Customs V8 reads the Acceptance from the approved spec, and a landing accounts for the spec's items from the ticket's
   newest review record.
 
@@ -777,6 +791,15 @@ approval that signs it off has signed; before or past its step every change is r
 |---|---|
 | `artifact edit <ticket> <file name> (--file <path\|-> \| --text <text>) [--json]` | Store User's new text of one of a ticket's files as its next version, stamped as User's at the step that delivers it, from `--file` (`-` reads standard input) or `--text`. The text of the current version stores nothing and exits 0. Refused at exit 1 with nothing written: a file before or past its step, or one the ticket's pipeline names nowhere (`artifact-not-at-its-step`), and a ticket whose record cannot be used (`ticket-record-unusable`). Never relayed from a job. |
 | `artifact hand-over [--json]` | A builder's, reviewer's or document agent's session hands over every file its job folder holds; [the rules](#artifact-hand-over) are below. Under `--json` the answer follows the `done` line as JSON. Outside a job it is refused at exit 1 (`hand-over-without-job`). |
+
+User's moves on the edit session of any markdown file of a ticket are control commands a client sends, known by the
+ticket and the file name: `artifact-session-save`, `-comment`, `-comment-withdraw`, `-proposal-apply`,
+`-proposal-discard`, `-mode-set`, `-turn-stop`, `-compact` and `-clear`. The spec's and the plan's files take the moves
+of [the ticket documents](#ticket-documents); another file takes a save or an anchored comment on its current version
+only (`artifact-version-moved`), a markdown file only (`artifact-not-markdown`), at its step only
+(`artifact-not-at-its-step`), and its session opens no document. `artifact-findings-send` sends User's findings on a
+file as a message to the agent of the spec, the ticket or the plan that makes it, also where User wrote its current
+version; a file a hook, a script, forge or a worker of the code makes is refused (`findings-without-their-agent`).
 
 #### `artifact hand-over`
 
@@ -796,6 +819,14 @@ approval that signs it off has signed; before or past its step every change is r
 - A file the step delivered before and the folder no longer holds is withdrawn, on record; its versions stay readable.
   A name another step of the ticket delivered is refused (`artifact-delivered-by-another-row`), and so is a file not at
   its step (`artifact-not-at-its-step`): nothing of the hand-over is then stored.
+- A hook's file is at its step while the ticket waits at that hook's hook point, and until a switched-on Ticket phase
+  approval the ticket has not passed, whose "You must sign off" names the file, signed its current version. User's
+  version of it pins it: the
+  hook's later hand-over neither stores nor withdraws it. A hand-over from a run that read other versions than the run
+  whose file User edited stores its bytes, offers them in the file's session as a proposal, and asks User again with a
+  board message; User's Apply makes the hook's version current, stamped by its run, which ends the pin.
+- An edit of the ticket's own text while the ticket waits at a hook point is a return that enters the hook point
+  again: the wait is left `returned`, naming no hook, and entered anew, so every hook runs on the new version.
 - The answer names what is stored, unchanged, withdrawn, missing (an entry that holds fewer files than it expects),
   empty, too large (more than 64 MiB, never read), more than an entry takes, unreadable and ignored, so the session can
   still repair it and hand over again. A reply rebuilt after a lost one carries no answer: hand over again to read it.
@@ -1673,7 +1704,6 @@ refused `worktree-repair-failed`. Without `--incident` it takes the ticket's one
 | `document propose [-- <json>] [--json]` | A spec or plan agent's edit of the document its job writes, `{baseVersion, edits, summary, answers}`, as JSON after `--` or on standard input; only under its own job. [The document verbs](#document-verbs) are below. |
 | `document ready [--json]` | A spec or plan agent tells that the head version of its document is complete; only under its own job. |
 | `document ask [-- <json>] [--json]` | A spec or plan agent asks User a question on lines of a version of its document, `{version, lines, question, context?, options}`, which opens an `agent-question` decision with that context; only under its own job. |
-| `document effect <version> [--json]` | A spec or plan agent asks what a version of its document names in the main line's tree; only under its own job. The reading reaches it as a message from the board. |
 | `await [--json] [--after <n>]` | Wait until the log holds a `decision-opened` or `incident-escalated` record past position `<n>` (the log's length at the start when absent; positions count from 1), then print them and stop. `--json` prints `{after, position, records}`, each record with its `position`; the next wait is `await --after <position>`. A stop signal ends the wait with nothing printed. Read-only, no lock. |
 | `incidents [--json]` | The open incidents for the [Assistant](glossary.md#assistant), read from `progress.json` (no lock, nothing written), in opening order, each with its facts, the moves its kind allows and its default. `--json` prints `{incidents}` as `progress.json` stores them. |
 | `incident answer <I> -- <text> [--json]` | Answer a `system-question` or `malformed-ticket` (`incident-not-a-question` for another kind): logged `incident-handled` and `incident-answered` with the question's request, which joins the waiting job's `answeredRequestIds`, and the job moves to `running` once nothing else it asked is open. The answer does not reach the session. One whose build or review job ended before it stays in the log and reaches the ticket's next job of that kind in its first message; nothing is written into the ticket. |
@@ -1878,7 +1908,6 @@ session of the intake, a fresh one after a replacement included.
 ```
 document propose [-- <json>] [--json]
 document ready [--json]
-document effect <version> [--json]
 document ask [-- <json>] [--json]
 ```
 
@@ -1891,8 +1920,6 @@ a job each is refused at exit 1. A job's role names the document: `spec-agent` t
   originalLines, replacementLines}`, lines `fromLine` to `toLine` of that version, `toLine` one before `fromLine` to
   insert; `answers` is the message it answers, as `M3`. A field not of its shape is refused `malformed-setup-command`.
 - `document ready` tells that the head version is complete.
-- `document effect <version>` asks what a version names in the main line's tree. The answer reaches the agent as a
-  message from the board once the reading ends.
 - `document ask` asks User a question as JSON after `--` or on standard input: `{version, lines, question, options}`.
   `lines` is `{from, to}`, the lines of version `version` that the question changes; each of the two to four options is
   `{label, description?, touches?, tradeOff?, acceptanceEffect?, recommended?}`, the labels distinct and at most one
@@ -2352,10 +2379,13 @@ offset of the machine that wrote them and are displayed as written, never re-par
 
 ### `<data>/artifact-sessions/003.json`
 
-A ticket's edit session, one record per ticket whose spec and plan are opened, in the board store. The spec and the
-plan themselves are files of their steps on the storage port: each version an `artifact-version` entry of the ticket's
-`meta.json`, each of User's approvals a `sign-off` entry. The record holds `formatVersion` (1), `ticketNumber` and
-`files`, keyed by file name, each with its `messages`, `proposals`, `proposalMode`, optional `readyAtNumber` and its
+A ticket's edit session, one record per ticket whose spec and plan are opened or whose markdown file has a session,
+in the board store. The files themselves are files of their steps on the storage port: each version an
+`artifact-version` entry of the ticket's `meta.json`, each of User's approvals a `sign-off` entry. The record holds
+`formatVersion` (1), `ticketNumber`, `documentsOpened` (written `false` only while the record holds the sessions of
+files that are no spec or plan, so it opens no document) and `files`, keyed by file name, each with its `messages`,
+`proposals` (a hook's offer with its `offer`: `version`, `byteCount` and `deliveredBy`), `proposalMode`, optional
+`readyAtNumber`, optional `freshStart` (`compact` or `clear`, while the agent User compacted or cleared ends) and its
 next message, comment and proposal numbers. A version is named by its number, its place among the file's version
 entries. An optional key is written only once set. A record that cannot be read, or that names another ticket than
 its file name, is listed as unreadable and never overwritten: `status` and every write report it on standard error, its
@@ -2746,7 +2776,7 @@ version and the board settings, and which `gate list` and a `gate` verb's `--jso
 | `review` | no | `name`, and `reReview` (`thresholdLines`, a whole number of at least 50) when a re-review after the review's fixes is on; its presence sets the review phase. |
 | `airlock` | no | the merge train: `reReview` (`thresholdLines`, a whole number of at least 50) when a re-review after a conflict merge is on: see [The Airlocks](#the-airlocks) |
 | `constitution` | no | `{ path }`, a path inside the repository, in place of `<data>/briefs/defaults/constitution.md`. An [Apply](#apply) sets it to `forge/constitution.md` when its draft holds a constitution |
-| `agents` | no | settings per role: `productOwner`, `specAgent`, `planAgent`, `builder`, `reviewer`, `reReviewer`, `conflictReReviewer`, `pipelineAgent`, `assistant`. Each holds an optional `model` (`haiku`, `sonnet`, `opus`, `fable`), `effort` (`low`, `medium`, `high`, `xhigh`, `max`) and `instructions`, a list read top to bottom of `{ "kind": "constitution" }`, `{ "kind": "default-brief", "role": <role> }` (`<data>/briefs/defaults/<role>.md`) and `{ "kind": "file", "path": <path> }` (a path inside the repository; one under `<data>/` is read from disk, any other from the main line). Absent `instructions` is the role's default list: the constitution then the role's default brief for `specAgent`, `planAgent`, `builder`, `reviewer` and `pipelineAgent`; the constitution, the reviewer's default brief, then the role's own for `reReviewer` and `conflictReReviewer`; the role's default brief alone for the others. A pipeline agent that an open setup record serves reads the record's draft constitution, of its own level, in place of the constitution entry's file, and no constitution while nothing is drafted. An empty list reads the role's built-in brief, a short brief the program carries and never installs, so the agent still knows its job. Each entry is listed at most once. A role's `model` and `effort` apply at each session's first launch; one it does not name is its default: `opus` and `medium`, `sonnet` and `medium` for `assistant` and `specAgent`, `opus` and `high` for `pipelineAgent` and `planAgent`. A review past its first round runs as `reReviewer` and reads its list. An Airlock agent reads the list of the role whose session it carries on, and takes the pair of the build or review job whose session it carries on. A ticket's `model` and `effort` are not applied. `builder` and `reviewer` may also hold `documents`, `{ "spec"?, "plan"? }`, each `always` (the document's approved head), `if-person-approved` (the version User approved last, only while it was approved on the spec version given) or `never`: which [ticket documents](#ticket-documents) the role reads. Absent, the builder reads both `always`, the reviewer the spec `always` and the plan `if-person-approved`; `reReviewer` and `conflictReReviewer` read the reviewer's rule. The reviewer's `spec` is `always` or absent, and `documents` on any other role makes the file malformed |
+| `agents` | no | settings per role: `productOwner`, `specAgent`, `planAgent`, `builder`, `reviewer`, `reReviewer`, `conflictReReviewer`, `pipelineAgent`, `assistant`. Each holds an optional `model` (`haiku`, `sonnet`, `opus`, `fable`), `effort` (`low`, `medium`, `high`, `xhigh`, `max`) and `instructions`, a list read top to bottom of `{ "kind": "constitution" }`, `{ "kind": "default-brief", "role": <role> }` (`<data>/briefs/defaults/<role>.md`) and `{ "kind": "file", "path": <path> }` (a path inside the repository; one under `<data>/` is read from disk, any other from the main line). Absent `instructions` is the role's default list: the constitution then the role's default brief for `specAgent`, `planAgent`, `builder`, `reviewer` and `pipelineAgent`; the constitution, the reviewer's default brief, then the role's own for `reReviewer` and `conflictReReviewer`; the role's default brief alone for the others. A pipeline agent that an open setup record serves reads the record's draft constitution, of its own level, in place of the constitution entry's file, and no constitution while nothing is drafted. An empty list reads the role's built-in brief, a short brief the program carries and never installs, so the agent still knows its job. Each entry is listed at most once. A role's `model` and `effort` apply at each session's first launch; one it does not name is its default: `opus` and `medium`, `sonnet` and `medium` for `assistant` and `specAgent`, `opus` and `high` for `pipelineAgent` and `planAgent`. A review past its first round runs as `reReviewer` and reads its list. An Airlock agent reads the list of the role whose session it carries on, and takes the pair of the build or review job whose session it carries on. A ticket's `model` and `effort` are not applied. `builder` and `reviewer` may also hold `documents`, `{ "spec"?, "plan"? }`, each `always` (the document's approved head), `if-person-approved` (read as `always`: nothing reads that rule any more) or `never`: which [ticket documents](#ticket-documents) the role reads. Absent, the builder reads both `always`, the reviewer the spec `always` and the plan `if-person-approved`, read as `always`; `reReviewer` and `conflictReReviewer` read the reviewer's rule. The reviewer's `spec` is `always` or absent, and `documents` on any other role makes the file malformed |
 | `approvals` | no | `tickets`: `true` or `false`, the ticket review switch `gate approval` writes; absent reads as `true`. `merge`: `true` or `false`, the merge approval switch; absent reads as `false`. `spec` and `plan`: `true` or `false`, User's review of each [ticket document](#ticket-documents); absent reads as `true`, and off, the pipeline approves the document at its agent's ready. Any other key or value makes the file malformed. It is not part of `pipelineHash`. |
 | `ticketWriting` | no | how a ticket is written: `one-ticket`, the product owner's ticket, as with no key; or `spec-then-plan`, where the product owner writes the Report and the Wanted and the spec agent and the plan agent write the [ticket documents](#ticket-documents). Any other value makes the file malformed. It is written last, only once set, and it is not part of `pipelineHash`; a pipeline without it keeps its `contentHash`, as one without `spec`, `plan` or `documents` does. |
 | `billing` | no | How every agent Hephaestus starts is billed, the Assistant and the product owner included. A setup's Apply writes the billing its record chose (`pipeline billing`). Each mode is one the agent's vendor bills by (its adapter's `billingOptions`); under another, a job stands not launched `billing-not-offered`. Absent is the vendor's default way, the first it names (for Claude Code, the subscription of the Claude login); `{ "mode": "subscription" }` is the subscription of the agent's own login. `{ "mode": "api", "maxBudgetUsd": <number> }` bills the account of the API key in the variable the agent adapter names (for Claude Code, the Claude Console account of `ANTHROPIC_API_KEY`; [API billing set-up](#api-billing-set-up)); `maxBudgetUsd` is optional, a positive number that the agent adapter gives each launch of a session as its budget (for Claude Code, `--max-budget-usd`). It holds no key and no command: any other key or mode, or `maxBudgetUsd` with `subscription`, makes the file malformed. It is not part of `pipelineHash`. |
@@ -3473,9 +3503,8 @@ ticket that builds carries both.
 take the rest: the spec's approved version holds the numbered Acceptance, and the plan's approved version takes the
 place of the Brief. Such a ticket is readied by the approval that leaves both documents approved, and `ticket ready`
 judges `acceptance-unnumbered` from the spec, never `brief-missing`, and refuses a ticket whose spec is not approved
-(`spec-unapproved`), whose plan is not approved (`plan-unapproved`) or whose plan was approved on an older spec
-(`plan-out-of-date`). A ticket with documents is judged by them ever after; one whose documents cannot be read is
-never ready, and its build is held.
+(`spec-unapproved`) or whose plan is not approved (`plan-unapproved`). A ticket with documents is judged by them ever
+after; one whose documents cannot be read is never ready, and its build is held.
 
 #### A ticket at a hook point
 

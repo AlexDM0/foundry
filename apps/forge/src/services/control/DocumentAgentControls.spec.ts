@@ -1,7 +1,7 @@
 /**
  * The moves on a ticket document's agent: a move is refused `document-agent-not-live` unless its job is the document's one live agent; a proposal's
- * untrusted payload is checked before the Board sees it; ready approves as the pipeline with the review off; an effect reading needs a version the
- * document holds and a live Hephaestus; and a turn stop closes a running agent's input only.
+ * untrusted payload is checked before the Board sees it; ready approves as the pipeline with the review off; an effect reading is refused from either
+ * side, since nothing asks for one; and a turn stop closes a running agent's input only.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -40,7 +40,7 @@ function documentsBoard(jobs: Job[], records: TicketDocumentsFixture[] = [specAn
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' }), ticketFixture({ id: '005', status: 'draft' })],
     ticketDocuments: records,
-    ...(reviewIsOn ? {} : { pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } } }),
+    pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', ...(reviewIsOn ? {} : { approvals: { spec: false, plan: false } }) },
   });
   fixture.progress.jobs = jobs;
   return fixture;
@@ -218,48 +218,25 @@ describe('ready', () => {
 });
 
 describe('an effect reading', () => {
-  test('the agent asks for a version its document holds, marked as asked by the agent', () => {
+  test('the agent\'s ask and User\'s are both refused, and nothing is asked', () => {
     const { requests, context } = readingsAsked();
-    apply(documentsBoard([documentAgentJobFixture('004', 'spec')]), { kind: 'ticket-document-agent-effect-read', jobId: 'J9', version: 2 }, context);
-    expect(requests).toEqual([{
-      ticketId: '004', document: 'spec', versionNumber: 2, requestedByAgent: true
-    }]);
-  });
-
-  test('User asks for a version of a ticket\'s document, which no agent asked', () => {
-    const { requests, context } = readingsAsked();
-    apply(documentsBoard([]), {
-      kind: 'ticket-document-effect-read', ticketReference: '#4', document: 'plan', version: 1
-    }, context);
-    expect(requests).toEqual([{
-      ticketId: '004', document: 'plan', versionNumber: 1, requestedByAgent: false
-    }]);
-  });
-
-  test('a version the document does not hold is refused naming its head, and a ticket with no record is refused', () => {
-    const { requests, context } = readingsAsked();
-    const fixture = documentsBoard([]);
-    expect(refusalDetailOf(() => apply(fixture, {
-      kind: 'ticket-document-effect-read', ticketReference: '4', document: 'spec', version: 3
-    }, context))).toEqual({
-      reason: 'document-version-moved', ticketId: '004', document: 'spec', version: 3, headNumber: 2
-    });
-    expect(refusalDetailOf(() => apply(fixture, {
-      kind: 'ticket-document-effect-read', ticketReference: '5', document: 'spec', version: 1
-    }, context))).toEqual({ reason: 'ticket-has-no-documents', ticketId: '005' });
-    expect(requests).toEqual([]);
-  });
-
-  test('outside a live Hephaestus the reading is refused, since only it runs readings', () => {
-    let thrown: unknown = null;
-    try {
-      apply(documentsBoard([]), {
-        kind: 'ticket-document-effect-read', ticketReference: '4', document: 'spec', version: 1
-      });
-    } catch (error) {
-      thrown = error;
+    const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')]);
+    const asks: ControlCommand[] = [
+      { kind: 'ticket-document-agent-effect-read', jobId: 'J9', version: 2 },
+      {
+        kind: 'ticket-document-effect-read', ticketReference: '#4', document: 'plan', version: 1
+      },
+    ];
+    for (const ask of asks) {
+      let thrown: unknown = null;
+      try {
+        apply(fixture, ask, context);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown instanceof OperationRefusal && thrown.detail).toEqual({ kind: 'effect-readings-gone', commandKind: ask.kind });
     }
-    expect(thrown instanceof OperationRefusal && thrown.detail).toEqual({ kind: 'hephaestus-control-is-runtime-only', commandKind: 'ticket-document-effect-read' });
+    expect(requests).toEqual([]);
   });
 });
 

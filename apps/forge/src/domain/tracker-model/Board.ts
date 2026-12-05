@@ -4,6 +4,7 @@
  * records it was handed in place. Each rule lives in the module beside it that the method hands it to.
  */
 import type { ArtifactSessionRecord } from './@types/ArtifactSession.ts';
+import type { FreshStart }            from './@types/ArtifactSession.ts';
 import type {
   AgentChoice,
   AgentStopRecorded,
@@ -61,6 +62,7 @@ import type {
   DraftSummary
 }                                                           from './@types/Draft.ts';
 import type { DocumentTextReading, EditedDocuments } from './@types/EditedDocument.ts';
+import type { TicketDocumentKind }                   from './@types/EditedDocument.ts';
 import type {
   Epic,
   EpicAddition,
@@ -187,6 +189,7 @@ import {
   type MergeTargetOf,
   type TicketAwaitingGreen
 }                                              from './AirlockClaims.ts';
+import { ArtifactSessions }                      from './ArtifactSessions.ts';
 import { BoardRecords, noStoredPipelineRecords } from './BoardRecords.ts';
 import { type BoardRefusalDetail }               from './BoardRefusal.ts';
 import { Decisions }                             from './Decisions.ts';
@@ -201,6 +204,7 @@ import {
   type HookPointArrival,
   type HookPointClearing,
   type HookPointHooks,
+  enteredHookOf,
   HookPointMoves,
   recordedHookPointHooksOf
 } from './HookPointMoves.ts';
@@ -241,7 +245,7 @@ import {
 } from './TicketArtifactMoves.ts';
 import { TicketClaims }                                                         from './TicketClaims.ts';
 import { TicketDependencies }                                                   from './TicketDependencies.ts';
-import { TicketDocuments }                                                      from './TicketDocuments.ts';
+import { FRESH_START_CAUSES, TicketDocuments }                                  from './TicketDocuments.ts';
 import type { TicketEdit, TicketEdited }                                        from './TicketEdits.ts';
 import { TicketEdits }                                                          from './TicketEdits.ts';
 import { TicketForecasts }                                                      from './TicketForecasts.ts';
@@ -254,6 +258,7 @@ import { Tracks }                                                               
 import { AppliedPipelineUtil }                                                  from './utils/AppliedPipelineUtil.ts';
 import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
 import { DeliversMatchingUtil }                                                 from './utils/DeliversMatchingUtil.ts';
+import { DocumentAgentJobUtil }                                                 from './utils/DocumentAgentJobUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall }                          from './utils/ExpectedArtifactsUtil.ts';
 import type { MergeForecast }                                                   from './utils/MergeQueueUtil.ts';
 import { OptionConsequencesUtil }                                               from './utils/OptionConsequencesUtil.ts';
@@ -361,7 +366,8 @@ export class Board {
 
   private readonly incidentMoves: IncidentMoves;
 
-  private readonly ticketDocumentRules: TicketDocuments;
+  private readonly ticketDocumentRules:  TicketDocuments;
+  private readonly artifactSessionRules: ArtifactSessions;
 
   private readonly findings: Findings;
 
@@ -392,7 +398,14 @@ export class Board {
       moveIntoReview:      (ticketId, commit, at) => this.moveIntoReviewAtItsExit(ticketId, commit, at),
       queueWhileGreen:     (ticketId, target, tree, at) => this.mergeQueueMarks.queueWhileGreen(ticketId, target, tree, at),
     });
-    this.ticketArtifactMoves = new TicketArtifactMoves(this.records, (ticketId, hookPointsBehind) => this.hookPointMoves.hookPointListsOf(ticketId, hookPointsBehind));
+    this.ticketArtifactMoves = new TicketArtifactMoves(
+      this.records,
+      (ticketId, hookPointsBehind) => this.hookPointMoves.hookPointListsOf(ticketId, hookPointsBehind),
+      (ticketId, hookId) => {
+        const state = this.hookPointMoves.hookPointOfTicket(ticketId);
+        return state !== null && enteredHookOf(this.records, state, hookId) !== null;
+      },
+    );
     this.pipelineDraftMoves = new PipelineDraftMoves(this.records);
     this.reviewBars         = new ReviewBars(this.records);
     this.tracks             = new Tracks(this.records, {
@@ -412,6 +425,7 @@ export class Board {
     this.ticketDocumentRules = new TicketDocuments(this.records, this.ticketArtifactMoves, (ticketId, bodyGapsOf, at) => this.ticketMoves.readyDraftTickets(
       [ticketId], bodyGapsOf, at, ['draft']
     ).logged, this.hookPointMoves);
+    this.artifactSessionRules = new ArtifactSessions(this.records, this.ticketArtifactMoves, this.ticketDocumentRules, (edit, at) => this.editTicketArtifact(edit, at));
     this.ticketClaims       = new TicketClaims(this.records, this.ticketMoves, this.reviewBars, this.dispatchQueries, this.hookPointMoves);
     this.ticketSettings     = new TicketSettings(this.records);
     this.ticketEdits        = new TicketEdits(this.records);
@@ -455,9 +469,16 @@ export class Board {
         this.mergeQueueMarks.setTicketMergeQueued(ticketId, false, at);
         return cleared;
       },
-      moveBackToTheBuilder: (ticketId, at) => this.ticketMoves.moveTicket(ticketId, 'in-progress', { checksLegality: true }, at).logged,
-      queuePlannerMessage:  (ticketId, text, at) => this.ticketDocumentRules.queueBoardMessage(ticketId, 'plan', text, at).logged,
-      reviewIsSetFor:       (ticketId) => this.reviewIsSetFor(ticketId),
+      moveBackToTheBuilder:   (ticketId, at) => this.ticketMoves.moveTicket(ticketId, 'in-progress', { checksLegality: true }, at).logged,
+      documentFileNameBefore: (ticketId, hookPoint) => (hookPoint === 'after-the-plan'
+        ? this.ticketDocumentRules.documentOf(ticketId, 'plan')?.fileName ?? null
+        : this.ticketArtifactMoves.ownDocumentNameOf(ticketId)),
+      returnToTheDocumentAgent: (ticketId, fileName, text, at) => {
+        const kind = this.artifactSessionRules.documentKindOf(ticketId, fileName);
+        if (kind === null) return this.artifactSessionRules.queueBoardMessage(ticketId, fileName, text, at).logged;
+        return this.ticketDocumentRules.returnTheWork(ticketId, kind, text, at).logged;
+      },
+      reviewIsSetFor: (ticketId) => this.reviewIsSetFor(ticketId),
     });
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
@@ -572,6 +593,12 @@ export class Board {
 
   launchJob(launch: JobLaunch, at: string): JobChanged {
     return this.jobRules.launchJob(launch, at);
+  }
+
+  /** A line launched as a later instance than its job holds, as a paused script hook's line is, is that job's instance from now on. */
+  recordLaunchedInstance(jobId: string, instance: number): void {
+    const job = this.records.progress.jobs?.find((candidate) => candidate.id === jobId);
+    if (job !== undefined && instance > job.childInstance) job.childInstance = instance;
   }
 
   moveJob(jobId: string, targetState: SteppedJobState, at: string, options: JobMoveOptions = {}): JobChanged {
@@ -1685,8 +1712,13 @@ export class Board {
     return this.ticketArtifactMoves.recordHandOver(handOver, at);
   }
 
-  editTicketArtifact(edit: ArtifactEdit, at: string): { stored: boolean } {
-    return this.ticketArtifactMoves.editArtifact(edit, at);
+  /** User's edit of one file; one of the ticket's text while the ticket waits at a hook point returns it there and enters again. */
+  editTicketArtifact(edit: ArtifactEdit, at: string): { stored: boolean; logged: readonly LogRecord[] } {
+    const { stored } = this.ticketArtifactMoves.editArtifact(edit, at);
+    const ownDocumentName = this.ticketArtifactMoves.ownDocumentNameOf(edit.ticketId);
+    const isTheTicketsText = ownDocumentName !== null && DeliversMatchingUtil.namesAreOne(ownDocumentName, edit.fileName);
+    if (!stored || !isTheTicketsText) return { stored, logged: [] };
+    return { stored, logged: this.hookPointMoves.enterAgainAfterAnEdit(edit.ticketId, at).logged };
   }
 
   /** What a run of the row still owes when it ends, from the ticket's record and the folder's files too large to store. */
@@ -1928,6 +1960,29 @@ export class Board {
   /** The spec and plan moves of the tickets in the spec-then-plan route. */
   ticketDocuments(): TicketDocuments {
     return this.ticketDocumentRules;
+  }
+
+  /** The edit session of any markdown file of a ticket, by the ticket and the file name. */
+  artifactSessions(): ArtifactSessions {
+    return this.artifactSessionRules;
+  }
+
+  /**
+   * User's Compact or Clear of a document's agent: a running one stops at once and ends `replaced` when its session ended, a waiting one ends
+   * here, and the document's next turn starts a fresh agent with the document at its current version. No live agent has nothing to end.
+   */
+  startDocumentAgentAfresh(
+    ticketId: string, document: TicketDocumentKind, freshStart: FreshStart, at: string,
+  ): { changed: boolean; jobId: string | null; logged: readonly LogRecord[] } {
+    this.ticketDocumentRules.requireHeldDocument(ticketId, document);
+    const agent = DocumentAgentJobUtil.liveAgentOf(this.jobs(), ticketId, document);
+    if (agent === null) return { changed: false, jobId: null, logged: [] };
+    if (agent.state === 'running' || agent.state === 'stopping') {
+      this.ticketDocumentRules.markFreshStart(ticketId, document, freshStart);
+      const moved = agent.state === 'running' ? this.jobRules.moveJob(agent.id, 'stopping', at).logged : [];
+      return { changed: true, jobId: agent.id, logged: moved };
+    }
+    return { changed: true, jobId: agent.id, logged: this.endJob(agent.id, { outcome: 'replaced', cause: FRESH_START_CAUSES[freshStart] }, at).logged };
   }
 
   liveDocumentAgentOf(jobId: string | undefined): LiveDocumentAgent {

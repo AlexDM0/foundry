@@ -2,6 +2,8 @@
  * The artifact kinds of the control contract: User's edit of one of a ticket's files, and a worker's hand-over of its job folder, which
  * Hephaestus listed before the hold. The Board matches, refuses and queues; a hand-over reads only the files that match its row.
  */
+import { readFileSync } from 'node:fs';
+
 import type { Job }                                              from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                        from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { DeliversEntry, HookId, StepKey }                   from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -14,7 +16,9 @@ import { ExpectedArtifactsUtil }                                 from '../../dom
 import type { FolderFileSize, HandedOverFolder, HandOverAnswer } from '../../shared/@types/ArtifactHandOver.ts';
 import type { ControlCommandOf as CommandOf }                    from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                   from '../../shared/@types/ControlContext.ts';
+import { filledTemplateOf }                                      from '../../shared/FilledTemplate.ts';
 import { OperationRefusal }                                      from '../../shared/OperationRefusal.ts';
+import { resourceFilePathOf }                                    from '../../shared/ResourceFilePath.ts';
 import { ArtifactVersionUtil }                                   from '../../shared/utils/ArtifactVersionUtil.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import { ticketIdOfReference }                                   from './ControlTicketLookup.ts';
@@ -36,6 +40,20 @@ export interface ArtifactHandedOver {
   logged:   readonly LogRecord[];
 }
 
+/** Each pinned file the hook made anew from changed inputs is offered in its session, and the person is asked again. */
+function offersOf(change: BoardTransaction, ticketId: string, recorded: ArtifactHandOverRecorded, hookName: string): readonly LogRecord[] {
+  return recorded.pinned.flatMap(({ fileName, offer }) => {
+    if (offer === null) return [];
+    const summary = `${hookName} made ${fileName} anew`;
+    return change.board.artifactSessions().offerHookVersion(ticketId, fileName, { offer, summary, notice: hookOfferNoticeOf(hookName, fileName) }, change.at);
+  });
+}
+
+/** The board's message that asks the person again, when a hook made a pinned file anew from changed inputs. */
+function hookOfferNoticeOf(hookName: string, fileName: string): string {
+  return filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'HookOfferNotice.md'), 'utf8'), { hookName, fileName }).trim();
+}
+
 function ticketOf(change: BoardTransaction, ticketId: string): Readonly<Ticket> {
   const ticket = change.board.ticketByReference(ticketId);
   if (ticket === undefined) throw new OperationRefusal('refused', { kind: 'no-readable-ticket', reference: ticketId });
@@ -46,9 +64,9 @@ function editArtifact(command: CommandOf<'artifact-edit'>, change: BoardTransact
   const ticketId = ticketIdOfReference(change, command.ticketReference);
   const content  = new TextEncoder().encode(command.text);
   const file = { version: ArtifactVersionUtil.versionOf(content), byteCount: content.byteLength, content };
-  const { stored } = change.board.editTicketArtifact({ ticketId, fileName: command.fileName, file }, change.at);
+  const { stored, logged } = change.board.editTicketArtifact({ ticketId, fileName: command.fileName, file }, change.at);
   return {
-    ticket: ticketOf(change, ticketId), fileName: command.fileName, changed: stored, logged: []
+    ticket: ticketOf(change, ticketId), fileName: command.fileName, changed: stored, logged
   };
 }
 
@@ -121,6 +139,7 @@ function handOverJobFolder(change: BoardTransaction, jobId: string | undefined, 
     ...(hookDelivers === undefined ? {} : { hookDelivers }),
   }, change.at);
   const hook = change.board.hookOfRun(job);
+  const offered = offersOf(change, ticketId, recorded, hook?.name ?? rowId);
   const filesRead = hook !== null ? change.board.filesReadByHookOf(ticketId, hook) : ArtifactStepUtil.rowIsAHook(rowId) ? [] : change.board.filesReadByRowOf(ticketId, rowId);
   const madeFrom = { files: filesRead, mainCommit: folder.runStartCommit ?? null };
   const handedOver = change.board.logArtifactHandOver(ticketId, {
@@ -129,8 +148,8 @@ function handOverJobFolder(change: BoardTransaction, jobId: string | undefined, 
   return {
     ticket:   ticketOf(change, ticketId),
     handOver: answerOf(recorded, { tooLarge, ignored, unreadable: [...folder.unreadable, ...read.unreadable] }),
-    changed:  recorded.stored.length > 0 || recorded.withdrawn.length > 0,
-    logged:   [handedOver],
+    changed:  recorded.stored.length > 0 || recorded.withdrawn.length > 0 || offered.length > 0,
+    logged:   [handedOver, ...offered],
   };
 }
 

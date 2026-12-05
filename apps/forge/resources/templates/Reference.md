@@ -74,9 +74,8 @@ ticket that builds carries both.
 take the rest: the spec's approved version holds the numbered Acceptance, and the plan's approved version takes the
 place of the Brief. Such a ticket is readied by the approval that leaves both documents approved, and `ticket ready`
 judges `acceptance-unnumbered` from the spec, never `brief-missing`, and refuses a ticket whose spec is not approved
-(`spec-unapproved`), whose plan is not approved (`plan-unapproved`) or whose plan was approved on an older spec
-(`plan-out-of-date`). A ticket with documents is judged by them ever after; one whose documents cannot be read is
-never ready, and its build is held.
+(`spec-unapproved`) or whose plan is not approved (`plan-unapproved`). A ticket with documents is judged by them ever
+after; one whose documents cannot be read is never ready, and its build is held.
 
 ## The Brief template
 

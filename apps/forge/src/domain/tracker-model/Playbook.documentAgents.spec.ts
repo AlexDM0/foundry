@@ -1,7 +1,7 @@
 /**
- * When the Playbook starts a ticket document's agent: the spec agent once the record opens, the plan agent once per newer approved spec
- * version, a queued message's agent, and an interrupted agent with its question open at once; nothing while an agent works the document,
- * after pickup or after a failure; and a document agent's turn is first in line for a slot.
+ * When the Playbook starts a ticket document's agent: the spec's, the plan's once the spec is approved, a queued message's, an interrupted
+ * one with its question open; none for a plan written for an older spec, while an agent works, after pickup or failure, or on a held
+ * ticket; and its turn is first in line for a slot.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -111,27 +111,16 @@ describe('the plan agent', () => {
     expect(documentLaunchesOf(stepsOf({ documents: [{ kind: 'spec', texts: [SPEC_TEXT] }] }))).toEqual([]);
   });
 
-  test('starts again once a newer spec is approved and the plan is out of date', () => {
-    const documents: DocumentFixture[] = [
+  test('starts no second time once a newer spec is approved over the plan it wrote, and none while its edit is open', () => {
+    const writtenForSpecOne: DocumentFixture[] = [
       { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] },
       {
         kind: 'plan', texts: [PLAN_TEXT], approvals: [1], proposals: [PLAN_FOR_SPEC_ONE]
       },
     ];
-    expect(documentLaunchesOf(stepsOf({ documents, log: agentLaunched('J5', 'plan-agent', 1) })))
-      .toEqual([{ kind: 'launch-document-agent', ticketId: '004', document: 'plan' }]);
-  });
-
-  test('starts once per approved spec version, and not while its edit for that spec is open', () => {
-    const outOfDate: DocumentFixture[] = [
-      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] },
-      {
-        kind: 'plan', texts: [PLAN_TEXT], approvals: [1], proposals: [PLAN_FOR_SPEC_ONE]
-      },
-    ];
-    expect(documentLaunchesOf(stepsOf({ documents: outOfDate, log: [...agentLaunched('J5', 'plan-agent', 1), ...agentLaunched('J6', 'plan-agent', 2)] }))).toEqual([]);
-    const withOpenEdit: DocumentFixture[] = [outOfDate[0] as DocumentFixture, {
-      ...outOfDate[1] as DocumentFixture,
+    expect(documentLaunchesOf(stepsOf({ documents: writtenForSpecOne, log: agentLaunched('J5', 'plan-agent', 1) }))).toEqual([]);
+    const withOpenEdit: DocumentFixture[] = [writtenForSpecOne[0] as DocumentFixture, {
+      ...writtenForSpecOne[1] as DocumentFixture,
       proposals: [PLAN_FOR_SPEC_ONE, {
         proposalId: 'P2', jobId: 'J5', baseNumber: 1, edits: [], summary: 'For spec 2', forSpecNumber: 2, state: 'proposed', at: FIXTURE_AT
       }],
@@ -151,30 +140,12 @@ const PLAN_WRITTEN_FOR_SPEC_ONE: DocumentFixture = {
 
 const SPEC_APPROVED_AT_TWO: DocumentFixture = { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT], approvals: [1, 2] };
 
-describe('the plan agent for a newer spec', () => {
-  test('starts again when the spec\'s text went back to an approved older one, the head a newer version than any launch carried', () => {
-    const documents: DocumentFixture[] = [
-      { kind: 'spec', texts: [SPEC_TEXT, NEWER_SPEC_TEXT, SPEC_TEXT], approvals: [1, 2] },
-      {
-        kind: 'plan', texts: [PLAN_TEXT], approvals: [1], proposals: [{ ...PLAN_FOR_SPEC_ONE, forSpecNumber: 2 }]
-      },
-    ];
-    expect(documentLaunchesOf(stepsOf({ documents, log: [...agentLaunched('J5', 'plan-agent', 1), ...agentLaunched('J6', 'plan-agent', 2)] })))
-      .toEqual([{ kind: 'launch-document-agent', ticketId: '004', document: 'plan' }]);
-  });
-
-  test('starts for a plan not yet approved that its agent wrote for an older spec', () => {
-    expect(documentLaunchesOf(stepsOf({ documents: [SPEC_APPROVED_AT_TWO, PLAN_WRITTEN_FOR_SPEC_ONE], log: agentLaunched('J5', 'plan-agent', 1) })))
-      .toEqual([{ kind: 'launch-document-agent', ticketId: '004', document: 'plan' }]);
-  });
-
-  test('replaces a waiting plan agent given an older spec, and leaves one given the approved spec waiting', () => {
+describe('a plan written for an older spec', () => {
+  test('is not out of date: it starts no agent by itself and replaces no waiting one', () => {
     const documents = [SPEC_APPROVED_AT_TWO, PLAN_WRITTEN_FOR_SPEC_ONE];
+    expect(documentLaunchesOf(stepsOf({ documents, log: agentLaunched('J5', 'plan-agent', 1) }))).toEqual([]);
     const olderAgent = documentAgentJobFixture('004', 'plan', { state: 'awaiting-answer', attempt: 1 });
-    expect(documentLaunchesOf(stepsOf({ documents, jobs: [olderAgent], log: agentLaunched('J9', 'plan-agent', 1, null) })))
-      .toEqual([{ kind: 'launch-document-agent', ticketId: '004', document: 'plan' }]);
-    const currentAgent = documentAgentJobFixture('004', 'plan', { state: 'awaiting-answer', attempt: 2 });
-    expect(documentLaunchesOf(stepsOf({ documents, jobs: [currentAgent], log: agentLaunched('J9', 'plan-agent', 2, null) }))).toEqual([]);
+    expect(documentLaunchesOf(stepsOf({ documents, jobs: [olderAgent], log: agentLaunched('J9', 'plan-agent', 1, null) }))).toEqual([]);
   });
 });
 
@@ -230,6 +201,16 @@ describe('an interrupted agent with its question open', () => {
 describe('the ticket and the slots', () => {
   test.each(['in-progress', 'in-review', 'delivered'] as const)('a ticket %s starts no document agent', (status) => {
     expect(documentLaunchesOf(stepsOf({ documents: [{ kind: 'spec', messages: [documentMessageFixture('M1')] }], status }))).toEqual([]);
+  });
+
+  test('a ticket whose record is held starts no document agent, not even for a queued message', () => {
+    const facts = factsWith({
+      tickets:             [ticketOf('004', 'draft')],
+      jobs:                [LIVE_ASSISTANT],
+      ticketDocuments:     Playbook.ticketDocumentFactsOf([editedDocumentsFixture('004', [{ kind: 'spec', messages: [documentMessageFixture('M1')] }])]),
+      recordHeldTicketIds: ['004'],
+    });
+    expect(documentLaunchesOf(Playbook.nextStepsOf(facts, FIXTURE_LIMITS))).toEqual([]);
   });
 
   test('a document agent is first in line: it takes the free slot before a ready build, and waits when none is free', () => {

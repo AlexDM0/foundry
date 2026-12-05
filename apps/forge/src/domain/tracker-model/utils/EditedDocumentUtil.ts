@@ -90,8 +90,12 @@ function sessionOfFileIn(sessionRecord: Readonly<ArtifactSessionRecord>, fileNam
   return Object.hasOwn(sessionRecord.files, fileName) ? sessionRecord.files[fileName] ?? emptySessionOfFile() : emptySessionOfFile();
 }
 
-/** The documents whose step names a file; each view reads its versions, approvals and session afresh on every access. */
-function editedDocumentsOf(source: EditedDocumentsSource): EditedDocuments {
+/**
+ * The documents whose step names a file, each view reading its versions, approvals and session afresh on every access; `undefined` while
+ * the session record holds only other files' sessions, which open no document.
+ */
+function editedDocumentsOf(source: EditedDocumentsSource): EditedDocuments | undefined {
+  if (source.sessionRecord.documentsOpened === false) return undefined;
   const documents = TICKET_DOCUMENT_KINDS.flatMap((kind): EditedDocument[] => {
     const fileName = documentFileNameOf(source.ticketPhase, kind);
     if (fileName === null) return [];
@@ -126,4 +130,5 @@ export const EditedDocumentUtil = Object.freeze({
   documentOfKind,
   editedDocumentsOf,
   sessionOfFileIn,
+  versionsOfFile: versionsOf,
 });

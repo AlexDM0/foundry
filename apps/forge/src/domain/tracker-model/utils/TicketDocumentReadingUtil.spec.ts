@@ -1,6 +1,6 @@
 /**
- * Which version of each document a builder or reviewer reads: `always` the approved head, `if-person-approved` the newest a person approved
- * (none for a plan written for an older spec), `never` nothing; and the plan as the Brief puts every line under one `## Brief`.
+ * Which version of each document a builder or reviewer reads: `always` the approved head, a stored `if-person-approved` the same, since
+ * nothing reads that rule any more, `never` nothing; and the plan as the Brief puts every line under one `## Brief`.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -37,24 +37,23 @@ describe('readingsForRoleOf', () => {
     expect(versionsReadBy('builder', planThePipelineApproved())).toEqual(['spec 1 person', 'plan 1 pipeline']);
   });
 
-  test('if-person-approved gives no plan only the pipeline approved', () => {
-    expect(versionsReadBy('reviewer', planThePipelineApproved())).toEqual(['spec 1 person']);
+  test('a stored if-person-approved reads as always: the reviewer reads the plan the pipeline approved', () => {
+    expect(versionsReadBy('reviewer', planThePipelineApproved())).toEqual(['spec 1 person', 'plan 1 pipeline']);
   });
 
-  test('if-person-approved gives the version a person approved when the plan changed since', () => {
+  test('a stored if-person-approved gives no plan that changed since its approval, as always gives none', () => {
     const record = editedDocumentsFixture('004', [APPROVED_SPEC, { kind: 'plan', texts: [PLAN_V1, PLAN_V2], approvals: [1] }]);
-    const [, plan] = TicketDocumentReadingUtil.readingsForRoleOf(record, 'reviewer');
-    expect(plan).toMatchObject({ document: 'plan', versionNumber: 1, text: PLAN_V1 });
+    expect(versionsReadBy('reviewer', record)).toEqual(['spec 1 person']);
   });
 
-  test('if-person-approved gives no plan written for an older spec than the approved one', () => {
+  test('a plan written for an older spec than the approved one is read at its approved head', () => {
     const record = editedDocumentsFixture('004', [
       { kind: 'spec', texts: [SPEC_V1, SPEC_V2], approvals: [1, 2] },
       {
         kind: 'plan', texts: [PLAN_V1], approvals: [1], proposals: [planMadeFor(1)]
       },
     ]);
-    expect(versionsReadBy('reviewer', record)).toEqual(['spec 2 person']);
+    expect(versionsReadBy('reviewer', record)).toEqual(['spec 2 person', 'plan 1 person']);
   });
 
   test('never gives nothing', () => {

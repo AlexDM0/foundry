@@ -157,15 +157,17 @@ describe('a blocking no returns the work to the agent of its hook point', () => 
     return world;
   }
 
-  test('before any code, after the spec, the ticket goes back to draft for User', () => {
+  test('before any code, after the ticket step, the ticket goes back to draft and the ticket\'s agent gets the findings in its file\'s session', () => {
     const world = saidNoAt('after-the-spec-or-ticket-step', 'submitted', 'draft');
     expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
     expect(world.board.hookPointOfTicket('001')).toBeNull();
     expect(world.tickets[0]?.frontmatter.status).toBe('draft');
-    expect(world.records.at(-1)).toMatchObject({ kind: 'hook-point-left', fields: { how: 'returned', hookId: 'hook-1' } });
+    expect(world.records.at(-2)).toMatchObject({ kind: 'hook-point-left', fields: { how: 'returned', hookId: 'hook-1' } });
+    expect(world.records.at(-1)).toMatchObject({ kind: 'ticket-document-message-queued', fields: { document: 'ticket.md', messageId: 'M1' } });
+    expect(world.board.artifactSessions().sessionOf('001', 'ticket.md')?.messages.map((message) => message.from)).toEqual(['board']);
   });
 
-  test('after the plan the planner takes the work back: a message names the hook and its findings, and its agent is launched next', () => {
+  test('after the plan the planner takes the work back: a message names the hook and its findings, the plan\'s step opens again, and its agent is launched next', () => {
     const judges: DocumentMoveJudges = {
       bodyGapsOf:       () => [],
       conflictNoticeOf: (proposal) => `Example notice: ${proposal.proposalId} conflicted.`,
@@ -200,6 +202,15 @@ describe('a blocking no returns the work to the agent of its hook point', () => 
     const plan = world.board.editedDocumentsOf('001')?.documents.find((document) => document.kind === 'plan');
     expect(plan?.session.messages).toEqual([expect.objectContaining({ from: 'board', state: 'queued', text: 'Example agent hook-1 said no: The plan names no test' })]);
     expect(world.follow()).toEqual([{ kind: 'launch-document-agent', ticketId: '001', document: 'plan' }]);
+    expect(plan?.session.readyAtNumber).toBeUndefined();
+    const corrected = documents.propose('001', 'plan', 'J6', {
+      baseNumber: 1,
+      edits:      [{
+        fromLine: 1, toLine: 1, originalLines: ['# Example plan'], replacementLines: ['# Example plan', '', 'Test the basket.']
+      }],
+      summary: 'Name the test'
+    }, judges, AT);
+    expect(corrected.proposal.state).toBe('applied');
   });
 
   test('after the ticket a blocking no can only halt for User: nothing is returned', () => {

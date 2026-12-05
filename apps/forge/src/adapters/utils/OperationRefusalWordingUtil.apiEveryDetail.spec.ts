@@ -116,7 +116,26 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   },
   'lowering-a-ticket-that-is-not-committed': { reason: 'lowering-a-ticket-that-is-not-committed', ticketId: '004', status: 'in-progress' },
   'content-of-a-committed-ticket':           { reason: 'content-of-a-committed-ticket', ticketId: '004', status: 'in-progress' },
-  'artifact-not-at-its-step':                {
+  'artifact-not-markdown':                   { reason: 'artifact-not-markdown', ticketId: '004', fileName: 'diagram.png' },
+  'artifact-version-moved':                  {
+    reason: 'artifact-version-moved', ticketId: '004', fileName: 'review-notes.md', version: 1, currentNumber: 2
+  },
+  'artifact-session-unknown-message': {
+    reason: 'artifact-session-unknown-message', ticketId: '004', fileName: 'review-notes.md', messageId: 'M9'
+  },
+  'artifact-session-message-not-queued': {
+    reason: 'artifact-session-message-not-queued', ticketId: '004', fileName: 'review-notes.md', messageId: 'M2', state: 'sent'
+  },
+  'artifact-session-unknown-proposal': {
+    reason: 'artifact-session-unknown-proposal', ticketId: '004', fileName: 'review-notes.md', proposalId: 'P9'
+  },
+  'artifact-session-proposal-not-open': {
+    reason: 'artifact-session-proposal-not-open', ticketId: '004', fileName: 'review-notes.md', proposalId: 'P1', state: 'applied'
+  },
+  'findings-without-their-agent': {
+    reason: 'findings-without-their-agent', ticketId: '004', fileName: 'review-notes.md', madeBy: 'the hook hook-1'
+  },
+  'artifact-not-at-its-step': {
     reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'plan.md', standing: 'past-its-step'
   },
   'artifact-delivered-by-another-row': {
@@ -367,6 +386,7 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
     kind: 'restart-failed', successorCodeVersion: 'code-example', step: 'read-jobs', error: 'Example error', url: URL
   },
   'hephaestus-control-is-runtime-only': { kind: 'hephaestus-control-is-runtime-only', commandKind: 'hephaestus-stop' },
+  'effect-readings-gone':               { kind: 'effect-readings-gone', commandKind: 'ticket-document-effect-read' },
   'intake-close-without-job':           { kind: 'intake-close-without-job' },
   'intake-title-without-job':           { kind: 'intake-title-without-job' },
   'question-options-without-job':       { kind: 'question-options-without-job' },
