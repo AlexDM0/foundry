@@ -4,10 +4,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardDocument }                      from '../../../@types/board/BoardDocument.ts';
-import type { BoardRoute }                         from '../../../shared/BoardRouter.ts';
-import { pipelineBoardStateOf }                    from '../../testing/PipelineFixture.ts';
-import { PIPELINE_SETUP_STEPS, PipelineViewModel } from './PipelineViewModel.ts';
+import { PAGE_CONTRACT_VERSIONS }                          from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }                       from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardDocument }                              from '../../../@types/board/BoardDocument.ts';
+import type { BoardRoute }                                 from '../../../shared/BoardRouter.ts';
+import { PIPELINE_FIXTURE_SETUP_ID, pipelineBoardStateOf } from '../../testing/PipelineFixture.ts';
+import { PIPELINE_SETUP_STEPS, PipelineViewModel }         from './PipelineViewModel.ts';
 
 const { screenOf } = PipelineViewModel;
 
@@ -139,18 +141,22 @@ describe('the five steps', () => {
 });
 
 describe('where a job forge did not launch is fixed', () => {
-  test('a program cause leads to the agent\'s choice while a first setup is open, the landing with no setup, else the settings', () => {
+  const openBilling: BoardCommandDocument = {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-setup-step', setupId: PIPELINE_FIXTURE_SETUP_ID, step: 'billing', move: 'open',
+  };
+
+  test('a program cause leads to Billing, by its move, while a first setup shows another step, the landing with no setup, else the settings', () => {
     expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A1'), 'not-there'))
-      .toEqual({ label: 'Choose the Example Agent program…', route: pipelineRoute('setup/billing') });
-    expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A0'), 'not-there')).toEqual({ label: 'Set up the pipeline', route: pipelineRoute(null) });
+      .toEqual({ label: 'Choose the Example Agent program…', route: pipelineRoute('setup/billing'), opening: openBilling });
+    expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A0'), 'not-there')).toEqual({ label: 'Set up the pipeline', route: pipelineRoute(null), opening: null });
     expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A5'), 'not-there'))
-      .toEqual({ label: 'Choose the Example Agent program…', route: pipelineRoute('settings') });
+      .toEqual({ label: 'Choose the Example Agent program…', route: pipelineRoute('settings'), opening: null });
   });
 
   test('a billing its vendor does not offer leads to the billing step while a first setup is open, else to the forge\'s settings\' billing', () => {
     expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A1'), 'billing-not-offered'))
-      .toEqual({ label: 'Choose how the agent bills', route: pipelineRoute('setup/billing') });
+      .toEqual({ label: 'Choose how the agent bills', route: pipelineRoute('setup/billing'), opening: openBilling });
     expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A5'), 'billing-not-offered'))
-      .toEqual({ label: 'Choose how the agent bills', route: pipelineRoute('settings') });
+      .toEqual({ label: 'Choose how the agent bills', route: pipelineRoute('settings'), opening: null });
   });
 });

@@ -71,8 +71,10 @@ export type UnreadablePipeline =
 
 /** Where a job forge did not launch is fixed, and the words of the control that leads there. */
 export interface NotLaunchedFix {
-  readonly label: string;
-  readonly route: BoardRoute;
+  readonly label:   string;
+  readonly route:   BoardRoute;
+  /** The move that shows Billing while an open setup shows another step, since the setup's route alone shows nothing; `null` for none. */
+  readonly opening: BoardCommandDocument | null;
 }
 
 export type PipelineScreen =
@@ -160,12 +162,12 @@ function isNotLaunchedForWantOfAnAgent(cause: unknown): boolean {
  */
 function notLaunchedFixOf(facts: Pick<BoardDocument, 'pipeline' | 'agent'>, cause: BoardAgentProgramRefusalCause): NotLaunchedFix {
   const route = agentChoiceRouteOf(facts);
-  if (cause === 'billing-not-offered') {
-    return { label: 'Choose how the agent bills', route: facts.pipeline.setup?.record.mode === 'setup' ? setupStepRouteOf('billing') : route };
-  }
-  if (route === SETUP_LANDING_ROUTE) return { label: 'Set up the pipeline', route };
+  const record = facts.pipeline.setup?.record ?? null;
+  const opening = record?.mode === 'setup' && record.shownStep !== 'billing' ? setupStepMoveCommandOf(record.setupId, 'billing', 'open') : null;
+  if (cause === 'billing-not-offered') return { label: 'Choose how the agent bills', route, opening };
+  if (route === SETUP_LANDING_ROUTE) return { label: 'Set up the pipeline', route, opening };
   const displayName = AgentChoiceModel.displayNameOf(facts.agent, AgentChoiceModel.chosenVendorOf(facts.agent, facts.agent.choice));
-  return { label: `Choose the ${displayName} program…`, route };
+  return { label: `Choose the ${displayName} program…`, route, opening };
 }
 
 /** Where the constitution is edited: its setup step in a first setup, else `pipeline/edit/constitution` (an update, advise or a live board). */

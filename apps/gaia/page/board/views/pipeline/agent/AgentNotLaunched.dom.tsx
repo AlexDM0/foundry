@@ -38,9 +38,30 @@ describe('a pipeline agent forge did not launch', () => {
     expect(screen.queryByLabelText('Waiting for the first findings')).toBeNull();
     const job = screen.getByRole('region', { name: 'J4 not launched' });
     expect(within(job).getByText(EXAMPLE_NOT_LAUNCHED.text)).toBeDefined();
-    expect(within(job).getByRole('link', { name: 'Choose the Example Agent program…' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/billing');
     await clickSettled(within(job).getByRole('button', { name: 'Look again' }));
     expect(controls.sent).toEqual([{ ...SENT_COMMAND_VERSION, kind: 'agent-look-again' }]);
+  });
+
+  test('its fix shows Billing by the move that opens it, since the route of a step the setup does not show shows nothing', async () => {
+    const controls = fakeControls();
+    controls.render(onBoard(<PipelineView facts={pipelineBoardStateOf('A1-not-launched')} route={{ tab: 'pipeline', item: 'setup/research' }} {...pipelineViewServicesOf()} />));
+    const job = screen.getByRole('region', { name: 'J4 not launched' });
+    await clickSettled(within(job).getByRole('button', { name: 'Choose the Example Agent program…' }));
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'billing', move: 'open'
+    }]);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/billing');
+  });
+
+  test('on Billing it offers no way elsewhere: Billing\'s "Change the agent" fixes it', () => {
+    const facts = pipelineBoardStateOf('A1-not-launched');
+    const { setup } = facts.pipeline;
+    if (setup === null) throw new Error('the fixture A1-not-launched has no setup');
+    const atBilling = { ...facts, pipeline: { ...facts.pipeline, setup: { ...setup, record: { ...setup.record, shownStep: 'billing' as const } } } };
+    fakeControls().render(onBoard(<PipelineView facts={atBilling} route={{ tab: 'pipeline', item: 'setup/billing' }} {...pipelineViewServicesOf()} />));
+    const job = screen.getByRole('region', { name: 'J4 not launched' });
+    expect(within(job).queryByRole('link', { name: 'Choose the Example Agent program…' })).toBeNull();
+    expect(within(job).queryByRole('button', { name: 'Choose the Example Agent program…' })).toBeNull();
   });
 });
 
@@ -73,17 +94,27 @@ describe('a pipeline agent forge did not launch, on every setup step', () => {
 });
 
 describe('the board\'s agent notice', () => {
-  function noticeOf(view: AgentNoticeView | null): HTMLElement {
+  function shownNoticeOf(view: AgentNoticeView | null): AgentNoticeView {
     if (view === null) throw new Error('the fixture shows no agent notice');
-    render(onBoard(<AgentNotice notice={view} />));
+    return view;
+  }
+
+  function noticeOf(view: AgentNoticeView | null): HTMLElement {
+    render(onBoard(<AgentNotice notice={shownNoticeOf(view)} />));
     return screen.getByRole('status');
   }
 
-  test('names each job not launched with forge\'s reason, and leads to Billing, where the setup chooses its agent', () => {
-    const notice = noticeOf(AgentNoticeModel.agentNoticeOf(pipelineBoardStateOf('A1-not-launched')));
+  test('names each job not launched with forge\'s reason, and leads to Billing, where the setup chooses its agent, by the move that opens it', async () => {
+    const controls = fakeControls();
+    controls.render(onBoard(<AgentNotice notice={shownNoticeOf(AgentNoticeModel.agentNoticeOf(pipelineBoardStateOf('A1-not-launched')))} />));
+    const notice = screen.getByRole('status');
     expect(notice.textContent).toContain(`Job J4 is not launched: ${EXAMPLE_NOT_LAUNCHED.text}.`);
-    expect(within(notice).getByRole('link', { name: 'Choose the Example Agent program…' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/billing');
     expect(within(notice).getByRole('button', { name: 'Look again' })).toBeDefined();
+    await clickSettled(within(notice).getByRole('button', { name: 'Choose the Example Agent program…' }));
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'billing', move: 'open'
+    }]);
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/billing');
   });
 
   test('leads a job not launched on a forge with no pipeline and no setup to the setup landing, where its agent is chosen', () => {
@@ -107,8 +138,8 @@ describe('the board\'s agent notice', () => {
   test('leads a job whose billing its vendor does not offer to the billing step while a first setup is open', () => {
     const facts = pipelineBoardStateOf('A1-not-launched');
     const jobs = facts.jobs.map((job) => (job.notLaunched === null ? job : { ...job, notLaunched: { ...job.notLaunched, cause: 'billing-not-offered' as const } }));
-    const notice = noticeOf(AgentNoticeModel.agentNoticeOf({ ...facts, jobs }));
-    expect(within(notice).getByRole('link', { name: 'Choose how the agent bills' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/billing');
+    fakeControls().render(onBoard(<AgentNotice notice={shownNoticeOf(AgentNoticeModel.agentNoticeOf({ ...facts, jobs }))} />));
+    expect(within(screen.getByRole('status')).getByRole('button', { name: 'Choose how the agent bills' })).toBeDefined();
   });
 
   test('leads a job whose billing its vendor does not offer to the forge\'s settings, which show the billing, once the pipeline is live', () => {

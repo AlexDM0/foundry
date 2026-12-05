@@ -42,7 +42,14 @@ function StepOfTheFrame({
     timestampSlices:  TimeUtil.timestampSlicesOf(facts),
     notice:           notLaunched === null
       ? null
-      : <NotLaunchedJob jobId={setup.record.agentJobId} notLaunched={notLaunched} fix={PipelineViewModel.notLaunchedFixOf(facts, notLaunched.cause)} />,
+      : (
+        <NotLaunchedJob
+          jobId={setup.record.agentJobId}
+          notLaunched={notLaunched}
+          // Billing's own "Change the agent" fixes the cause there, so the notice leads nowhere else.
+          fix={step === 'billing' ? null : PipelineViewModel.notLaunchedFixOf(facts, notLaunched.cause)}
+        />
+      ),
   };
   switch (step) {
     case 'billing':
