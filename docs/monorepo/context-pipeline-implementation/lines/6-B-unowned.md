@@ -10,3 +10,7 @@ Paths are from `apps/forge/`.
    `utils/PipelineDefinitionOfPipelineUtil.ts` (an agent step keeps every field today's pipeline does not say) and
    `src/testing/PipelineRecordsOfPipeline.ts` (the version's `boardDocumentsCommit`). `RunPositionsUtil.ts` is read and
    unchanged. Proposed owner after 6.B: 6.D, then 6.M, as section 3's first row.
+3. **`src/testing/StoredPipelineRecords.ts`** (`writeNextPipelineVersion`, used by `cli/testing/BuildJobDrive.ts`)
+   checked an edit by the throw `definitionAfterEdit` made; since that function returns the edit's refusal as `problem`,
+   the helper wrote a version `pipeline update` refuses. The review of 6.B made it throw on `edited.problem` too, and
+   changed nothing else. Proposed owner: 6.D, as item 2.
