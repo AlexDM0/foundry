@@ -439,8 +439,9 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   [`run-readings.md`](run-readings.md), "5.B"; lines in [`lines/5-B-to-5-C.md`](lines/5-B-to-5-C.md),
   [`lines/5-B-to-5-L.md`](lines/5-B-to-5-L.md), [`lines/5-B-to-5-I.md`](lines/5-B-to-5-I.md) and
   [`lines/5-B-unowned.md`](lines/5-B-unowned.md). Open: 5.D's line for the job's type of a session of any markdown file
-  and the Ticket step's agent's role, 5.G's case "the accept of a branch with a person's commit" in the end to end, and
-  a sessionless bring-up's stop (`lines/5-B-unowned.md` items 5 and 6).
+  and the Ticket step's agent's role, and 5.G's case "the accept of a branch with a person's commit" in the end to end
+  (`lines/5-B-to-5-C.md` items 4 and 5), and a sessionless bring-up's stop (`lines/5-B-unowned.md` item 5). Reviewed
+  ([`reviews/5-B.md`](reviews/5-B.md)).
 - 5.F Gaia, approvals in edit mode: built on `claude/forge-context-pipeline-eb2941-5-F`, cut after 5.E. "Edit approval"
   (PD10, PD11, PD21, PD22) from each approval's pencil and from the Artifacts panel, with both lists, "Show me", the switch,
   Approve the code's fixed rows and "Asked again after the merge", a refusal drawn at its list; a hook done by User with its

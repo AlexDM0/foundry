@@ -16,8 +16,8 @@ Paths are from `apps/forge/`. Each change passes with 5.B's merge.
 5. `src/domain/tracker-model/JobControls.ts` (`lines/5-G-unowned.md` item 9, proposed for 5.B): not changed. User's
    stop of a bring-up with no session still ends it `stopped`, not `bring-up-abandoned`. Proposed owner: 5.C.
 6. 5.D's line to 5.B items 4 to 6 (the job's own type for the session of any markdown file, the Ticket step's agent's
-   role `ticket-agent`, a hook's offer starting no turn) and item 13 (Approve the code read by
-   `TicketArtifactMoves.approvalStillToSignOf`) are not built. Proposed owner: 5.C, which owns the chain's files next.
+   role `ticket-agent`, a hook's offer starting no turn) are not built: handed to 5.C as `lines/5-B-to-5-C.md` item 5.
+   Item 13 (Approve the code read by `TicketArtifactMoves.approvalStillToSignOf`) is built.
 7. `src/domain/tracker-model/utils/TicketDocumentStandingUtil.ts`, `TicketDocumentReadingUtil.ts` and
    `TicketDocumentReadinessUtil.ts` (`lines/5-D-unowned.md` item 1, proposed for 5.B): not changed by 5.B. Proposed
    owner: 5.C.
