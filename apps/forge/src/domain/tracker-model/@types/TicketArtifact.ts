@@ -36,10 +36,15 @@ export type ArtifactReading =
   | { verdict: 'unreachable'; reason: string }
   | { verdict: 'record-unusable'; reading: UnusableTicketRecordReading };
 
+/** The ticket's record, the one file forge keeps that no step delivers and no version names. */
+export type TicketRecordFileName = 'meta.json';
+
 export interface FilesForRunRequest {
   ticketNumber: TicketNumber;
-  /** The run's Context or Reads names of delivered and kept files; `*` stands for any run of characters. */
+  /** The run's Context or Reads names of delivered and stored files; `*` stands for any run of characters and never matches the record. */
   namedFiles:   readonly string[];
+  /** The run's Context or Reads entries kept by forge that are no stored file: the record is served only when named here. */
+  keptByForge?: readonly TicketRecordFileName[];
 }
 
 export interface FileForRun {

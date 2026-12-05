@@ -1749,3 +1749,38 @@ here: the package, the question, the options, the reading built, and why.
   the merge. Options: offer it everywhere; leave out after the ticket, as the cut says; leave out after the merge.
   Built: every hook point but after the merge, refused `blocks-after-the-merge` at `.workDoneBy`. Why: the decisions win
   over the cut, and a sign-off after the merge would hold a ticket already on main, which [23] refuses of any hook.
+
+## 5.H
+
+- **When a record's kept refs are dropped.** Options: after the hold for every removed or refiled ticket, as the note's
+  section 5.2 says, with a `for-each-ref` at each; just before the record itself is removed, and only for a record that
+  names a commit or cannot be read. Built: the second, in `TicketArtifacts.performArtifactWrites` through the hold's
+  `dropKeptCommitsOf`. Why: every filing starts a record, so the first runs git at every filing and `clear`, in flows
+  whose recorded git 5.H does not own; dropping before the record goes leaves, after any crash, either the record
+  (whose next `clear` or refiling drops its refs) or neither, and a drop git refuses keeps the record as a leftover
+  the next filing of its number drops and removes, so no ref outlives its record. A refiled leftover's refs go before
+  the hold, as its record does (2.A); a drop refused there cannot keep the record, which the filing replaces.
+- **A commit that is no full object name, handed to `recordCommit`.** Options: refuse the change; write it as given;
+  write `null`. Built: `null`. Why: the ingestion refuses anything but 40 or 64 lower-case hex digits, so a written
+  `''` or short name would hold the ticket; a refusal would refuse the whole hold over a fact for later analysis; the
+  note writes `null` where there is no commit to read.
+- **A person's run and a sign-off of the code.** Options: the dedupe reads only `person` commit entries; it reads a
+  sign-off of the code at the row as an end too. Built: the second. Why: the note closes a person's run by its
+  sign-off (handoff 3.14), so after a review's sign-off the next review's start must be written, and an unsigned end
+  after a sign-off must not.
+- **A keep that fails.** Options: report every commit of the transaction as not kept; try each ref alone after a failed
+  transaction. Built: each alone. Why: `update-ref --stdin` is all or nothing, so one commit git lost would leave every
+  other commit of the hold, and of the sweep, without its ref until it was pruned too.
+- **Who logs a ref that was not made or not dropped.** Options: `writeTracker` logs it; it returns it. Built:
+  `TrackerWritten.commitRefProblems`, logged by 5.I with `recorded-commit-not-kept`. Why: the log's types are not 5.H's
+  in this stage, and the hold is already written when the keep runs.
+- **Where git runs for the refs.** Options: the tracker's folder; the repository root. Built: the root,
+  `projectLocationOf(workspace.rootDirectory).repositoryRoot`. Why: git runs at a toplevel only
+  (`architecture/GitRunsAtAToplevel.spec.ts`); the refs are one set for every folder of the repository.
+- **`keptByForge` optional.** Options: required in `FilesForRunRequest`; optional. Built: optional. Why: its callers
+  (`RunContextFiles.ts`, `ScriptHookReads.ts`) are 5.I's to fill from a run's Context or Reads, and absent asks for no
+  kept file, which is what they ask today.
+- **The call shapes of the kept refs.** Options: a file of their own; `src/testing/RecordedGit.ts`, which no row of the
+  cut names. Built: `RecordedGit.ts`, as part of the git recording 5.H owns first. Why: a step's `answeredAs` is typed by
+  `GIT_CALL_SHAPES`, and a second list would be a second reference for one recording; the file goes to the git
+  recording's next owners (`lines/5-H-unowned.md`).
