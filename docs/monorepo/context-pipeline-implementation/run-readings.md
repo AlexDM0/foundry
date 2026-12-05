@@ -2772,3 +2772,38 @@ here: the package, the question, the options, the reading built, and why.
 - **"Compact" and "Clear" (6.F).** Built: nothing more; `DocumentChat.tsx` holds them under the head of the Spec, Ticket and Plan
   agents' panel (5.K), the only place the specification draws them.
 - **The fixture's Ticket step (6.F).** Built: it delivers `ticket.md`, as PD18 draws and the Context of the forge's defaults names.
+
+## 6.M
+
+- **How a copy and its return count (6.M).** Options: add `copy-instructions` and `return-instructions-to-default` to
+  `DraftChange.editKinds`; count them as a change with no new word there, as `write-board-document` counts with none.
+  Built: one change each at the step's row, no new word in `editKinds`. Why: `editKinds` is served through the
+  contract, whose words are 6.K's; a change's row names the step already, and 1.A's table makes each one change.
+- **"Copy and change" of a step the board holds a copy of (6.M).** Options: replace the copy with today's default; refuse.
+  Built: `instructions-already-copied`. Why: fail closed; replacing would drop the board's text, and the screen offers
+  "Copy and change" only on the default.
+- **"Back to forge's default" of a step on the default (6.M).** Options: no change; refuse. Built:
+  `instructions-of-forge-default`. Why: a command that changes nothing would still raise the draft's revision and
+  count a change; the refusal names the state.
+- **A copy the main line holds (6.M).** Built: it is the board's; a write of it is a `write` change keeping the main
+  line's blob, and a return makes a `remove` change; a step the draft and the main line hold no copy of is refused as
+  before. Why: [85], `lines/6-D-to-6-M.md` item 2; the copy reaches the main line only by "Update pipeline" or a pull.
+- **The origin's blob at the commit (6.M).** Options: keep the main line's blob of `copied-from/<file>.md` in the draft
+  and compare it; write or remove it whatever main holds. Built: not compared (`baseIsCompared: false`); the copy's own
+  blob is compared, and a removal of an origin main lacks is not staged. Why: the origin is forge's bookkeeping, which
+  no editor opens and which moves only with its copy, so the copy's blob guards the pair; no field of the draft grows.
+- **The draft's format (6.M).** Options: raise `PIPELINE_DRAFT_FORMAT_VERSION` for `copiedFromDefaultMarkdown`; add the
+  key at format 2. Built: the key at format 2, required in a `copy-from-default` change. Why: no command could write a
+  `copy-from-default` change before 6.M, so no stored draft holds one without the key; the frozen tables do not move.
+- **The default a copy is made from (6.M).** Built: the command reads it before the Board, as it reads the main line's
+  documents, through `ControlContext.defaultInstructionsOf`, which the command line's context answers with
+  `InstructionFiles.defaultInstructionsReadingOf`; a default not installed is `default-instructions-unread`. Why: the
+  control service may not import Hephaestus's files, and the Board asks the disk nothing. `ControlContext.ts` and
+  `cli/CommandControlContext.ts` are 6.D's in the cut, with no later owner; 6.D is merged, so 6.M took them for this
+  one field.
+- **A hook's run and its instructions' name (6.M).** Options: keep `AgentHookRun.instructionsName` and map it to a path in
+  `BoardDocuments.ts`; read the path from the run's `hookId`. Built: the `hookId`, through
+  `BoardDocuments.hookInstructionsPathOf`; `instructionsName`, always the hook's id, and
+  `AgentHookSessions.instructionsPathOf` are gone. Why: `stage-4-leftovers.md` item 6; one name for one path.
+- **The test helper of the commit's answers (6.M).** `src/services/hephaestus/testing/ConstitutionCommitAnswers.ts`, which
+  no row of the cut names, follows `ConstitutionCommits.ts`: 6.M added `removedPaths` to its walk.
