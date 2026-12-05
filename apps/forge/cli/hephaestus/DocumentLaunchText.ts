@@ -47,6 +47,16 @@ function otherDeliveredFilesSentenceOf(launch: Readonly<JobLaunchFacts>): string
   return deliveredFilesSentenceOf(otherFiles, 'Your step delivers no other file, so you hand over no file.', 'Your step also delivers these files');
 }
 
+const SPEAKER_OF_LINE = { person: 'User', board: 'The board', agent: 'You' } as const;
+
+/** After User's Compact the agent starts afresh, given the conversation so far in place of the session it had. */
+function conversationSectionOf(facts: DocumentAgentFacts): string {
+  if (facts.conversation === null) return '';
+  const lines = facts.conversation.map((line) => `- ${SPEAKER_OF_LINE[line.from]}: ${line.text.replaceAll('\n', ' ')}`);
+  const said = lines.length === 0 ? ['Nobody said a thing yet.'] : lines;
+  return ['## The conversation so far', '', 'User made your earlier session shorter. These are its messages, in order.', '', ...said, '', ''].join('\n');
+}
+
 function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, launch: Readonly<JobLaunchFacts>): JobLaunchText {
   const { instructions, confinement } = launch;
   const fills = { jobId: job.id, ticketId: facts.ticket.id, program: PRODUCT_NAMES.PROGRAM };
@@ -57,6 +67,7 @@ function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, laun
     ticketTitle:         facts.ticket.title,
     ticketBody:          facts.ticket.body.trim(),
     specSection:         specSectionOf(facts),
+    conversationSection: conversationSectionOf(facts),
     headSection:         headSectionOf(facts),
     requestText:         requestTextOf(facts),
     artifactFolder:      launch.handOver?.artifactFolder ?? '',

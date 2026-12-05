@@ -59,7 +59,7 @@ example an edit that did not apply or the result of `document effect`.
 
 {{ticketBody}}
 
-{{specSection}}## The {{document}} now
+{{specSection}}{{conversationSection}}## The {{document}} now
 
 {{headSection}}
 
