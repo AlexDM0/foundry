@@ -3021,3 +3021,43 @@ here: the package, the question, the options, the reading built, and why.
   branch is read, and a board that never committed one asks git nothing new. Why: a git call at each launch would change
   every recorded flow's calls, which are 6.C's this stage. 6.M's lines 1 and 3 are applied: the copies' file names are
   `INSTRUCTIONS_FILE_NAMES_OF_STEPS` alone, and `CopyableAgentStep` is `Pipeline.ts`'s alone.
+
+## 6.J
+
+- **Where the editor of a board document lives (6.J).** Options: a screen of the Pipeline tab beside edit mode; the documents tab, as a
+  ticket's file. Built: the documents tab, at `documents/board/<edit|view>/<from>/<document>[/changes][/version/<commit>]`
+  (`views/documents/BoardDocumentView.tsx`), its routes and the pipeline's routes back (`pipeline/edit[/board-artifacts|/step/<step>|
+  /hook/<hookId>]`, `pipeline/board-artifacts`) in `page/board/shared/routing/BoardDocumentRoute.ts`, which both views read. Why: one
+  editor for every markdown document ([88]) lives in `views/documents/`, and no view imports another; a route of its own keeps the page
+  through a reload, and the route back says which panel or dialog edit mode opens again.
+- **A dialog left for the editor (6.J).** Built: "Open" and "Copy and change" in a step's dialog, and "Open" or "Write" in a placed agent
+  hook's, send `pipeline-dialog-leave` with the edit the dialog's Save would send, then lead to the editor; the route back opens that
+  dialog with the draft's `leftDialogs` entry as its form, and its Save, Cancel or close sends `pipeline-dialog-drop`. A hook not added
+  yet reads "No instructions yet" with no "Write". Options for it: reserve an id by leaving "Add a hook" (6.K's line 4) and come back to
+  "Add a hook"; write once the hook is added. Built: the second. Why: the route back to an unsaved "Add a hook" needs its hook point,
+  form and reserved id in the route and in the draft, and "Edit hook" then offers "Write" at once; an argued deviation in `pipeline.md`.
+- **The pipeline agent beside a board document (6.J).** Options: a composer and comments that send nothing; the agent's column with its
+  state and no control. Built: the second: "Pipeline agent", "Not started", and that what it writes joins the draft, beside a document
+  that can change only. Why: forge serves no command that starts it or messages it beside a board document (`lines/6-K-to-6-J.md` item
+  6, `lines/6-K-unowned.md` item 6); its saves through `pipeline write` reach the draft. Comments wait with it, since they are the
+  agent's to answer.
+- **When the editor saves (6.J).** Built: the board's markdown editor saves on a typing pause and on blur, each save one
+  `write-board-document` edit at the draft's revision, as a ticket's file saves; "Draft saved" once the draft holds a text of it. Why:
+  the specification's "each save is a version of the copy in the draft"; one way of saving in every use of the editor.
+- **Line numbers with no comments (6.J).** Built: the markdown editor's gutter takes `onCommentLines` as optional, so Code shows line
+  numbers and the comparison's signs with no "+" where nothing takes a comment (`page/board/markdown-editor/MarkdownEditor.tsx`, which
+  `lines/6-F-unowned.md` item 1 proposes for 6.J).
+- **The three side panels (6.J).** Built: `usePipelineSidePanels` holds which of Artifacts, Board artifacts and Gates is open; opening one
+  closes the other at once, pressing the open one's button lets it slide out. Why: "one at a time" in one column.
+- **Board artifacts of an earlier pipeline version (6.J).** Built: view mode reads them only for the applied version; an earlier version's
+  panel lists the main line's documents with who uses them in the applied version. Why: forge serves the board documents of the applied
+  version and the draft only.
+- **The names the instructions deliver (6.J).** Built: compared as written, so `notes-*.md` matches only `notes-*.md`; an empty Delivers
+  row is never "not named"; a hook done by a script or by User gets neither line. Why: forge reads the names under "What you deliver" as
+  written (6A section 8).
+- **The gate screens' fixture (6.J).** Built: `drawnGatesDefinitionOf` and `gatesBoardStateOf` beside version 3's definition, which other
+  specs pin, with e2e in `apps/web`, the prepare step reaching `registry.npmjs.org`, gate steps returning the work at most 3 times, and
+  `audit` defined after the benchmark. Why: changing version 3 itself would move every spec that reads its gates.
+- **6.I's classes (6.J).** Built: `board-pipeline-gates-heads`, `-cell` (its time and note), `-totals`, `board-pipeline-gate-placed*`
+  and `board-pipeline-gate-runs-in`, added to 6.I's elements beside their `data-` attributes, the lone dash in `--ink-4`. "Also takes it
+  out of Merge" stays a muted line in the body (a deviation): `PipelineDialogFrame`'s remove action takes no note.

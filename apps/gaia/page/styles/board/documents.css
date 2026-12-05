@@ -482,7 +482,7 @@ button.board-document-anchor:hover { background: var(--wash); }
    version's menu of earlier versions, the pipeline agent's column beside a document that can change, and the foot. */
 .board-document-crumb { display: inline-flex; align-items: center; gap: 8px; }
 
-.board-document-page .board-document-changes-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px auto 0; }
+.board-document-page .board-document-changes-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 
 .board-document-earlier-strip {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 10px 24px; font-size: var(--fs-tab); color: var(--ink);

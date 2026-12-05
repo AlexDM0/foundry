@@ -13,10 +13,10 @@ import {
   useState
 } from 'react';
 
-import { MarkdownBlocks }                      from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type * as Artifacts                     from '../../../@types/board/BoardArtifactsDocuments.ts';
-import type { BoardDocument }                  from '../../../@types/board/BoardDocument.ts';
-import type { BoardArtifactReferenceDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { MarkdownBlocks }                                                 from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
+import type * as Artifacts                                                from '../../../@types/board/BoardArtifactsDocuments.ts';
+import type { BoardDocument }                                             from '../../../@types/board/BoardDocument.ts';
+import type { BoardAgentStepKeyDocument, BoardArtifactReferenceDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import {
   Button,
   EmptyState,
@@ -26,21 +26,21 @@ import {
   useDismissal,
   type SegmentOption
 } from '../../../lib/design-system/DesignSystemInterface.ts';
-import type { BoardRoute }                                         from '../../../shared/BoardRouter.ts';
-import { BoardArtifactsClient }                                    from '../../api/BoardArtifactsClient.ts';
-import type { PipelineRecordRead }                                 from '../../api/PipelineRecordClient.ts';
-import { MarkdownEditor }                                          from '../../markdown-editor/MarkdownEditor.tsx';
-import { useControlCommandSequence }                               from '../../shared/commands/ControlCommandSender.ts';
-import { BoardDocumentRoute, type BoardDocumentRouteTarget }       from '../../shared/routing/BoardDocumentRoute.ts';
-import { BoardTrackerContext, useBoardHrefOf, useBoardNavigation } from '../../shared/routing/BoardRouteLinks.ts';
-import type { LineChange }                                         from '../../utils/LineChangesUtil.ts';
-import { TimeUtil }                                                from '../../utils/TimeUtil.ts';
-import { BoardDocumentModel, type OpenedBoardDocument }            from './BoardDocumentModel.ts';
-import { ChangedLineSignsModel }                                   from './ChangedLineSignsModel.ts';
-import type { DocumentViewMode }                                   from './DocumentAgentStripModel.ts';
-import { DocumentBlocks }                                          from './DocumentBlocks.tsx';
-import { changePartsOf }                                           from './DocumentChangeMarks.tsx';
-import { DOCUMENT_SAVE_IDLE_MILLISECONDS }                         from './DocumentCodeEditor.tsx';
+import type { BoardRoute }                                                             from '../../../shared/BoardRouter.ts';
+import { BoardArtifactsClient }                                                        from '../../api/BoardArtifactsClient.ts';
+import type { PipelineRecordRead }                                                     from '../../api/PipelineRecordClient.ts';
+import { MarkdownEditor }                                                              from '../../markdown-editor/MarkdownEditor.tsx';
+import { useControlCommandSequence }                                                   from '../../shared/commands/ControlCommandSender.ts';
+import { BoardDocumentRoute, type BoardDocumentRouteTarget, type BoardDocumentTarget } from '../../shared/routing/BoardDocumentRoute.ts';
+import { BoardTrackerContext, useBoardHrefOf, useBoardNavigation }                     from '../../shared/routing/BoardRouteLinks.ts';
+import type { LineChange }                                                             from '../../utils/LineChangesUtil.ts';
+import { TimeUtil }                                                                    from '../../utils/TimeUtil.ts';
+import { BoardDocumentModel, type OpenedBoardDocument }                                from './BoardDocumentModel.ts';
+import { ChangedLineSignsModel }                                                       from './ChangedLineSignsModel.ts';
+import type { DocumentViewMode }                                                       from './DocumentAgentStripModel.ts';
+import { DocumentBlocks }                                                              from './DocumentBlocks.tsx';
+import { changePartsOf }                                                               from './DocumentChangeMarks.tsx';
+import { DOCUMENT_SAVE_IDLE_MILLISECONDS }                                             from './DocumentCodeEditor.tsx';
 
 /** What the editor reads of a tracker's board artifacts; a DOM spec hands its own relay. */
 export type BoardDocumentReader = (trackerId: string) => Pick<BoardArtifactsClient, 'readArtifacts' | 'readVersions' | 'readVersion'>;
@@ -92,6 +92,10 @@ function useRelayRead<Value>(key: string | null, painted: Value | undefined, rea
   }, [key, painted]);
   if (painted !== undefined) return { state: 'read', value: painted };
   return keyed === null ? { state: 'reading' } : keyed.reading;
+}
+
+function defaultOfCopy(agentStep: BoardAgentStepKeyDocument): BoardDocumentTarget {
+  return { kind: 'forge-default', agentStep };
 }
 
 function draftRevisionOf(board: BoardDocument): number {
@@ -318,30 +322,30 @@ function OpenedPage({
             <Button label="Back to the current version" compact emphasis="ghost" onPress={() => navigateTo(BoardDocumentModel.routeOf(target, {}))} />
           </p>
         )}
-      {earlier === null && document.defaultChanged
-        ? (
-          <p className="board-document-changes-notice" role="status">
-            <span>Forge&apos;s default changed since you copied it.</span>
-            {opened.kind === 'instructions-copy'
-              ? (
-                <>
-                  <Button
-                    label="See what changed"
-                    compact
-                    emphasis="ghost"
-                    onPress={() => navigateTo(BoardDocumentModel.routeOf(target, { document: { kind: 'forge-default', agentStep: opened.agentStep }, comparesTheDefaults: true }))}
-                  />
-                  <Button label="Back to forge's default" compact emphasis="ghost" onPress={() => sendEditThen('back', BoardDocumentModel.originRouteOf(target))} />
-                </>
-              )
-              : null}
-          </p>
-        )
-        : null}
-      {comparison !== null && changesShown ? <p className="board-document-changes-notice" role="status">{BoardDocumentModel.comparisonNoticeOf(comparison.changes)}</p> : null}
-      {commands.refusal === null ? null : <p className="board-refusal" role="status">{commands.refusal}</p>}
       <div className="board-document-body">
         <main className="board-document-main" aria-label={document.fileText}>
+          {earlier === null && document.defaultChanged
+            ? (
+              <p className="board-document-changes-notice" role="status">
+                <span>Forge&apos;s default changed since you copied it.</span>
+                {opened.kind === 'instructions-copy'
+                  ? (
+                    <>
+                      <Button
+                        label="See what changed"
+                        compact
+                        emphasis="ghost"
+                        onPress={() => navigateTo(BoardDocumentModel.routeOf(target, { document: defaultOfCopy(opened.agentStep), comparesTheDefaults: true }))}
+                      />
+                      <Button label="Back to forge's default" compact emphasis="ghost" onPress={() => sendEditThen('back', BoardDocumentModel.originRouteOf(target))} />
+                    </>
+                  )
+                  : null}
+              </p>
+            )
+            : null}
+          {comparison !== null && changesShown ? <p className="board-document-changes-notice" role="status">{BoardDocumentModel.comparisonNoticeOf(comparison.changes)}</p> : null}
+          {commands.refusal === null ? null : <p className="board-refusal" role="status">{commands.refusal}</p>}
           <DocumentBody
             key={`${view}:${earlier?.contentHash ?? 'current'}`}
             document={document}

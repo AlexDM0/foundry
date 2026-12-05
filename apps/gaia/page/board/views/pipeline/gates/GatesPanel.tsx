@@ -98,7 +98,7 @@ function Cell({ cell }: { readonly cell: GatesPanelCell }) {
   return (
     <span className="board-pipeline-gates-cell" data-gates-panel-cell={cell.column} data-placed={cell.isPlaced ? '' : undefined}>
       <span className="board-pipeline-visually-hidden">{cell.accessibleText}</span>
-      <span aria-hidden="true">
+      <span className="board-pipeline-gates-cell-face" aria-hidden="true">
         {cell.isPlaced
           ? (
             <>
@@ -146,7 +146,7 @@ function gateRowOf(row: GatesPanelGateRow, editing: GatesPanelEditing | undefine
     id:    row.gateId,
     label: row.name,
     end:   (
-      <span className="board-pipeline-artifacts-line">
+      <span className="board-pipeline-gates-row-end">
         {row.lineParts.length === 0 ? null : <Text typeRole="small" muted>{row.lineParts.join(' · ')}</Text>}
         {row.noRunsYet ? <Text typeRole="small" muted>No runs yet</Text> : null}
         {row.cells.map((cell) => <Cell key={cell.column} cell={cell} />)}
@@ -182,8 +182,8 @@ export function GatesPanel({
         : <div className="board-pipeline-side-panel-head"><Text typeRole="title" element="h2">Gates</Text></div>}
       <SidePanelBody>
         <div className="board-pipeline-side-panel">
-          <Text muted>{view.runsLine}</Text>
-          <Text typeRole="small" muted>{view.prepareLine}</Text>
+          <Text muted element="p">{view.runsLine}</Text>
+          <Text typeRole="small" muted element="p">{view.prepareLine}</Text>
           <DisclosureList
             groups={[{ heading: 'Prepare', rows: view.prepareRows.map((row) => prepareRowOf(row, editing)) }]}
             openRowId={openRowId}
