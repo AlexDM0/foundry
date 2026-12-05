@@ -21,8 +21,9 @@ export const TEST_CRITERIA_COULD_NOT_RUN: BoardTicketHookDocument = {
   runs:     [{
     jobId: 'J31', launchedAt: '2026-11-12T09:06:00+00:00', outcome: 'could-not-run', cause: 'delivery-short', findings: [], endedAt: '2026-11-12T09:41:00+00:00',
   }],
-  movesByHand: [],
-  offers:      BOTH_MOVES,
+  movesByHand:  [],
+  offers:       BOTH_MOVES,
+  redsAccepted: [],
 };
 
 export const TEST_CRITERIA_WAIT: BoardTicketHookPointDocument = {
@@ -48,7 +49,8 @@ export const STAGING_SMOKE_SAID_NO: BoardTicketHookDocument = {
   movesByHand: [{
     kind: 'ticket-hook-run-again', by: 'User', reason: 'Staging was down for a deploy.', at: '2026-11-12T11:19:00+00:00',
   }],
-  offers: BOTH_MOVES,
+  offers:       BOTH_MOVES,
+  redsAccepted: [],
 };
 
 export const STAGING_SMOKE_WAIT: BoardTicketHookPointDocument = {

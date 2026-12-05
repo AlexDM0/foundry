@@ -234,7 +234,7 @@ const KIND_TEXTS: Readonly<Record<FleetDocumentAttentionKind, string>> = {
   'draft-ticket':           'Draft',
   'filing-draft':           'Draft',
   'review':                 'Review',
-  'merge-accept':           'Accept',
+  'merge-accept':           'Approve',
   'ticket-held':            'Held',
   'hook-wait':              'Hook',
   'sign-off':               'Sign off',
@@ -275,18 +275,22 @@ function forgeInPlaceHrefOf(trackerId: string, boardRoute: FleetDocumentBoardRou
   return HashRouter.servedBoardFragmentOf(trackerId, boardRoute);
 }
 
-/** A held ticket and one whose hook could not run, the failures of a ticket, which open on its artifacts where the alert says why. */
-const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['ticket-held', 'hook-wait']);
+/** A held ticket, one whose hook could not run and one whose bring-up stalled, the failures of a ticket, which open where the alert says why. */
+const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['ticket-held', 'hook-wait', 'bring-up-stalled']);
 
-/** A ticket's failure opens on its artifacts, as on the board; every other entry on its served place. */
+/** A ticket at Approve the code, asked again or not, waits for User's approval on its artifacts page. */
+const CODE_APPROVAL_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['merge-accept', 'code-asked-again']);
+
+/** A ticket's failure and its approval of the code open on its artifacts, as on the board; every other entry on its served place. */
 function attentionItemHrefOf(trackerId: string, item: FleetDocumentAttentionItem): string {
-  const [failedTicketId] = item.ticketIds;
-  if (!TICKET_FAILURE_KINDS.has(item.kind) || failedTicketId === undefined) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
-  return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(failedTicketId));
+  const [ticketId] = item.ticketIds;
+  const opensOnArtifacts = TICKET_FAILURE_KINDS.has(item.kind) || CODE_APPROVAL_KINDS.has(item.kind);
+  if (!opensOnArtifacts || ticketId === undefined) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
+  return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(ticketId));
 }
 
 function kindToneOf(kind: FleetDocumentAttentionKind): AttentionKindTone {
-  if (kind === 'merge-accept') return 'pass';
+  if (CODE_APPROVAL_KINDS.has(kind)) return 'pass';
   return TICKET_FAILURE_KINDS.has(kind) ? 'error' : 'warn';
 }
 

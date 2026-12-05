@@ -2340,3 +2340,54 @@ here: the package, the question, the options, the reading built, and why.
 - **The deliver-by-hand dialog.** Built: no change; forge's refusal of a commit that does not resolve shows beside "Record delivered" as
   any refusal does, now held by a spec.
 - **The painted previews.** TK1 is painted with its previews folded: a server render draws no frame.
+
+## 5.O
+
+- **Where a ticket at Approve the code is shown.** Options: the ticket's form; the artifacts page, as 5.M's approvals. Built: the
+  artifacts page, the code's approval in place of the list, the whole list folded under it; the form leads there with "Approve the code".
+  Why: TK9 to TK13 follow TK1's page, and 5.M's lead to an approval's files is the same.
+- **When the approval bar shows.** Built: only at the stage `in-review`; before the review (`choosing`), during a bring-up and at a stall
+  there is no bar [129]. The block "How the review begins" shows at `choosing` with the buttons forge offers; its line "This branch is N
+  commits behind main." only where the board's summary counts commits behind.
+- **The confirms of an approval.** Options: send first and confirm on forge's refusal; confirm from the board's summary first. Built:
+  both. The summary's uncommitted paths and a commit that does not descend from the review's start open the question before the first
+  send; a `code-approval-needs-a-confirm` refusal opens it from forge's fields, and the answer sends the command again with each fact in
+  `confirmed`. Why: [168] and [163] ask one confirm each, and the board's summary is read only once per board pass.
+- **"Approve the code" is never disabled** [168]: while the board says controls may not act, a press sends nothing, as every sender.
+- **Going back from a stall.** Built: "Review it as it was before" sends `code-bring-up-abandon` with no confirm; forge's refusal
+  `code-bring-up-abandon-needs-a-confirm` opens "Drop them and go back", naming its paths. Why: only forge knows the worktree's state.
+- **An ask again's change.** Built: the agent's resolution folded open under the code's row, its files "changed by the agent", and the
+  whole change one press away under "Show the whole change: N commits, M files" [163]. The notice gives the lines and the board's limit
+  where forge serves them.
+- **The gates' line.** Built: "Up to date with main · <phase> gates passed" where the branch is not behind, with "at <commit>" where the
+  green is not the branch's tree as it is now (the review's start commit); else each passed phase on its own line. While the branch is
+  brought up to date only "Build gates passed". Why: TK9 to TK13.
+- **The approval's history.** Built: the files' own entries, each earlier approval of the code from the notes it wrote ("You approved
+  the code", at its commit and review), and "Asked again" after the last of them, at its stamp: the board serves no stamp of the ask.
+- **The move by hand past an approval.** Built: "Move past <approval>…" among the form's Other moves, where the approval serves
+  `movePastOffered`, asking why before it sends `ticket-approval-move-past`. Every move by hand shows under "Moves by hand" with who, why,
+  when and, past Approve the code, the commit handed on [12]. A hook's accepted red shows among that hook's moves.
+- **The accept of a red.** Built: "Accept the red" on the hook's alert where forge offers `ticket-hook-red-accept`, with the same "Why"
+  row, and the trail "until you run it again or accept its red".
+- **The Kanban's leading group.** Built: the tickets at Approve the code before their approval lead their lane, in place of the Merge
+  queue's tickets waiting for User's accept.
+- **The fleet's attention.** Built: Gaia's kind tag "Approve" for `merge-accept`; `merge-accept` and `code-asked-again` open the ticket's
+  artifacts in the pass tone, `bring-up-stalled` opens them as a ticket's failure. The item's action label and meta text stay forge's
+  ("Accept"), a line to the unowned. The setting's label reads "Reviews and approvals of the code".
+- **The page's types.** `movePastOffered`, `movesByHand` and `redsAccepted` are required, as the server maps them; `codeApproval` stays
+  optional, present only at Approve the code.
+- **Who brings the branch up to date, and which gates run again** (review). Options: the drawn "The Reviewer" and "the review gates"
+  always; read from the applied definition. Built: the definition; with the Review phase on, the Reviewer and the review gates; with it
+  off, the Builder and the build gates; where that phase places no gate, no gates are named, and while the branch is brought up to date
+  only the gates before the phase that runs again stand on the code's row. Why: [129] and [163] name the build's gates where the Review
+  phase is off and none with no review gates; the board serves the placed gates, not a switch of its own.
+  Once a bring-up runs, its job's own role decides instead (a builder's the build gates, any other the review's), as forge gates it, so
+  the agent named and the gates named never disagree (review, 5.O-R1-1).
+- **Confirms answered in steps** (review). Built: each confirm User gives is kept until the approval is applied or cancelled, so an answer
+  to forge's refusal sends every fact confirmed so far. Why: forge's refusal names only the facts still unconfirmed; sending only those
+  would be refused again for the earlier fact, without end.
+- **Which confirms a press carries** (code review). Options: keep every confirm until the approval applies or is cancelled; carry
+  them only through answers to forge's refusals. Built: a fresh press of "Approve the code" starts with none, and only "Approve anyway"
+  carries the earlier ones. Why: a confirm kept across a refusal of another kind would approve facts User never saw [168].
+- **The Kanban's leading group while a branch is brought up to date** (review). Built: it leads only at the stages that wait on User:
+  before the review, a stall and the review. Why: during the bring-up an agent works and the ticket waits on no one.

@@ -1507,3 +1507,17 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **A ticket's form shows the answered questions and the waived Acceptance items** under "Answered questions" and "Waived", each answer
   with where it was asked and when, each waiver with its reason, or "Waived in the ticket" where the ticket's text marks it; no artboard
   draws them.
+- **The approval of the code shows no "Open the diff":** the board serves the change's commits and files with their counts, which the
+  code's row lists, but no diff to read; the person reads the change with their own tools on the ticket's branch (decision 128).
+- **Being brought up to date names the agent at work and the gates that run again after it,** not each gate with "Waiting": the board
+  serves the bring-up's job, not the gates it is running. Where the Review phase is off the Builder brings the branch up to date and the
+  build's gates run again; where that phase places no gate, none run, and the screen names none (decisions 129 and 163).
+- **Approving with a fact to confirm opens one question under the field,** naming each fact (the uncommitted paths in forge's worktree of
+  the ticket, a commit that does not descend from where the review started), with "Approve anyway" and "Cancel"; "Approve the code"
+  itself is never disabled. A fact forge names that the board did not show yet opens the same question.
+- **A stall reads "Could not bring up to date"** in the failure box over the list, why the agent ended, "Run again" and "Review it as it
+  was before"; going back asks once, naming the paths it drops, where forge finds uncommitted changes. An abandoned bring-up reads its
+  reason, where the branch went back to, the commits taken off and the paths dropped, above "You must sign off".
+- **A commit's author reads as git names it,** not "You" for a person's commit: the board serves the author's name only.
+- **The Kanban leads each lane with the tickets at Approve the code, "Waiting for User's approval of the code",** where it led the Merge
+  queue with the tickets waiting for User's accept.

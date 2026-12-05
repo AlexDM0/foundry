@@ -77,14 +77,23 @@ function NowCard({ now }: { readonly now: NowCardModel }) {
   );
 }
 
-function LeadAction({ ticketId, lead }: { readonly ticketId: string; readonly lead: LeadActionModel }) {
-  const effect = lead.kind === 'watch-job' ? lead.effect : lead.move.effect;
+function LeadButton({ ticketId, lead }: { readonly ticketId: string; readonly lead: LeadActionModel }) {
   const hrefOf = useBoardHrefOf();
+  switch (lead.kind) {
+    case 'watch-job':
+      return <Button label={`Watch ${lead.jobId}`} href={hrefOf({ tab: 'agents', item: lead.jobId })} emphasis="primary" />;
+    case 'open-approval':
+      return <Button label={lead.label} href={hrefOf(lead.route)} emphasis="primary" />;
+    default:
+      return <MoveButton ticketId={ticketId} move={lead.move} primary />;
+  }
+}
+
+function LeadAction({ ticketId, lead }: { readonly ticketId: string; readonly lead: LeadActionModel }) {
+  const effect = lead.kind === 'move' ? lead.move.effect : lead.effect;
   return (
     <div className="board-detail-lead">
-      {lead.kind === 'watch-job'
-        ? <Button label={`Watch ${lead.jobId}`} href={hrefOf({ tab: 'agents', item: lead.jobId })} emphasis="primary" />
-        : <MoveButton ticketId={ticketId} move={lead.move} primary />}
+      <LeadButton ticketId={ticketId} lead={lead} />
       <p className="board-detail-effect"><TextParts parts={effect} /></p>
     </div>
   );
@@ -155,6 +164,24 @@ function ArtifactsLink({ ticketId, waitsForSignOff }: { readonly ticketId: strin
   return <a className="board-detail-document-link" href={hrefOf(BoardRouter.artifactsRouteOf(ticketId))}>{waitsForSignOff ? 'Sign off the files' : 'Open the artifacts'}</a>;
 }
 
+/** Every move User made by hand on the ticket, with who, why and when. */
+function MovesByHand({ moves }: { readonly moves: TicketOverviewModel['movesByHand'] }) {
+  return (
+    <ul className="board-detail-documents" aria-label="Moves by hand">
+      {moves.map((move) => (
+        <li key={move.key} className="board-detail-document">
+          <Text bold>{move.text}</Text>
+          <Text muted>{move.reason}</Text>
+          <Text muted>
+            <Stamp shortText={move.at.shortText} fullText={move.at.fullText} />
+            {move.commitDigits === null ? null : <>{' · at '}<span className="board-detail-figure">{move.commitDigits}</span></>}
+          </Text>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function NumberedSteps({ steps }: { readonly steps: readonly NextStepModel[] }) {
   return (
     <ol className="board-detail-steps">
@@ -186,6 +213,7 @@ export function TicketOverview({ ticketId, model }: { readonly ticketId: string;
       {model.whereItLands === null ? null : <WhereItLands key={ticketId} ticketId={ticketId} model={model.whereItLands} />}
       {model.nextSteps === null ? null : <TitledBlock title="Next" rule="above"><NumberedSteps steps={model.nextSteps} /></TitledBlock>}
       {model.hookPoints.length === 0 ? null : <TitledBlock title="Hooks" rule="above"><TicketHooks hookPoints={model.hookPoints} /></TitledBlock>}
+      {model.movesByHand.length === 0 ? null : <TitledBlock title="Moves by hand" rule="above"><MovesByHand moves={model.movesByHand} /></TitledBlock>}
       {model.otherMoves.length === 0 ? null : (
         <TitledBlock title="Other moves" rule="above">
           <TicketMoves key={ticketId} ticketId={ticketId} moves={model.otherMoves} />

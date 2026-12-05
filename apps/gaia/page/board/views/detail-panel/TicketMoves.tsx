@@ -26,12 +26,8 @@ function commandOf(ticketId: string, move: MoveModel): BoardCommandDocument | nu
   switch (move.move) {
     case 'ready':
       return { boardCommandVersion: COMMAND_VERSION, kind: 'ticket-ready', ticketIds: [ticketId] };
-    case 'merge-accept':
-      return { boardCommandVersion: COMMAND_VERSION, kind: 'merge-accept', ticketId };
     case 'unhold':
       return { boardCommandVersion: COMMAND_VERSION, kind: 'ticket-unhold', ticketId };
-    case 'merge-update':
-      return { boardCommandVersion: COMMAND_VERSION, kind: 'merge-update', ticketId };
     default:
       return null;
   }
@@ -45,7 +41,7 @@ interface MoveButtonProps {
   readonly compact?: boolean;
 }
 
-/** A move sent at once, such as Ready, Accept or Update branch. */
+/** A move sent at once, such as Ready or Unhold. */
 export function MoveButton({
   ticketId, move, primary = false, compact = false
 }: MoveButtonProps) {
@@ -58,22 +54,45 @@ interface FieldRowProps {
   readonly onClose:  () => void;
 }
 
-/** Park asks User a question, so it needs a reason; a hold may go without one. */
+const REASON_ROWS = {
+  'hold':               { groupName: 'Hold with a reason', confirmLabel: 'Hold' },
+  'park':               { groupName: 'Park with a reason', confirmLabel: 'Park' },
+  'move-past-approval': { groupName: 'Move past with a reason', confirmLabel: 'Move past' },
+} as const;
+
+type ReasonMove = keyof typeof REASON_ROWS;
+
+function reasonMoveOf(move: TicketMove): ReasonMove {
+  return move === 'park' || move === 'move-past-approval' ? move : 'hold';
+}
+
+/** Park asks User a question and a move past an approval is recorded with why, so both need a reason; a hold may go without one. */
+function reasonCommandOf(ticketId: string, move: ReasonMove, reason: string): BoardCommandDocument | null {
+  const trimmed = reason.trim();
+  switch (move) {
+    case 'park':
+      return trimmed === '' ? null : {
+        boardCommandVersion: COMMAND_VERSION, kind: 'ticket-park', ticketId, reason, incidentId: null
+      };
+    case 'move-past-approval':
+      return trimmed === '' ? null : {
+        boardCommandVersion: COMMAND_VERSION, kind: 'ticket-approval-move-past', ticketId, reason: trimmed
+      };
+    default:
+      return {
+        boardCommandVersion: COMMAND_VERSION, kind: 'ticket-hold', ticketId, reason
+      };
+  }
+}
+
 function ReasonRow({ ticketId, move, onClose }: FieldRowProps) {
   const [reason, setReason] = useState('');
-  const isPark = move.move === 'park';
-  let command: BoardCommandDocument | null = {
-    boardCommandVersion: COMMAND_VERSION, kind: 'ticket-hold', ticketId, reason
-  };
-  if (isPark) {
-    command = reason.trim() === '' ? null : {
-      boardCommandVersion: COMMAND_VERSION, kind: 'ticket-park', ticketId, reason, incidentId: null
-    };
-  }
+  const reasonMove = reasonMoveOf(move.move);
+  const { groupName, confirmLabel } = REASON_ROWS[reasonMove];
   return (
-    <div className="board-detail-reason" role="group" aria-label={isPark ? 'Park with a reason' : 'Hold with a reason'}>
+    <div className="board-detail-reason" role="group" aria-label={groupName}>
       <input className="board-detail-input" aria-label="Reason" placeholder="Reason" value={reason} onChange={(event) => setReason(event.target.value)} />
-      <CommandButton label={isPark ? 'Park' : 'Hold'} command={command} primary onApplied={onClose} />
+      <CommandButton label={confirmLabel} command={reasonCommandOf(ticketId, reasonMove, reason)} primary onApplied={onClose} />
       <Button label="Cancel" onPress={onClose} />
     </div>
   );

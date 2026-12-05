@@ -160,9 +160,10 @@ describe('the approvals this page does not show', () => {
 
   test('a hook done by User signing off the code shows the code\'s row, signed at the commit shown', () => {
     const approval: BoardTicketApprovalDocument = {
-      approvalRowId: 'hook-9',
-      waitingSince:  '2026-11-12T09:00:00+00:00',
-      files:         [{
+      approvalRowId:   'hook-9',
+      waitingSince:    '2026-11-12T09:00:00+00:00',
+      movePastOffered: false,
+      files:           [{
         subject: { kind: 'code' }, currentVersion: '5c2a91e0', signedVersion: null, standing: 'to-sign-off'
       }],
     };

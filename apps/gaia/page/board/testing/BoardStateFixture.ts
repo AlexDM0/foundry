@@ -68,6 +68,7 @@ export function exampleTicket(changes: Partial<BoardTicketDocument> & Pick<Board
     acceptanceItems:   [],
     waivers:           [],
     answeredQuestions: [],
+    movesByHand:       [],
     facts:             {
       resolvedPriority:                'normal',
       settlesADependency:              false,

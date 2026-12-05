@@ -155,7 +155,9 @@ function approvalFilesOf(name: TicketApprovalFixtureName): BoardApprovalFileDocu
 }
 
 export function ticketApprovalOf(name: TicketApprovalFixtureName): BoardTicketApprovalDocument {
-  return { approvalRowId: PLAN_APPROVAL, waitingSince: WAITING_SINCE, files: approvalFilesOf(name) };
+  return {
+    approvalRowId: PLAN_APPROVAL, waitingSince: WAITING_SINCE, files: approvalFilesOf(name), movePastOffered: false,
+  };
 }
 
 /** The example ticket as the board holds it while it waits at the approval. */

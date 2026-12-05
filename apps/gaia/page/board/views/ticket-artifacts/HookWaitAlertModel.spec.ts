@@ -1,13 +1,14 @@
 /**
  * The alert of a ticket that waits on User at a hook. What matters: a hook that could not run says why and marks its files not delivered,
- * a no that halts shows its findings, only the moves forge takes now are offered, run again first, and a ticket at no hook point, or
- * whose hooks all pass or run, has no alert.
+ * a no that halts shows its findings, only the moves forge takes now are offered, run again first, the accept of a red among them, and a
+ * ticket at no hook point, or whose hooks all pass or run, has no alert.
  */
 import { describe, expect, test } from 'bun:test';
 
 import {
   hookWaitTicket,
   STAGING_SMOKE_FINDING,
+  STAGING_SMOKE_SAID_NO,
   STAGING_SMOKE_WAIT,
   TEST_CRITERIA_COULD_NOT_RUN,
   TEST_CRITERIA_WAIT
@@ -31,6 +32,13 @@ describe('the alert of a hook the ticket waits on', () => {
     const alert = HookWaitAlertModel.hookWaitAlertOf(hookWaitTicket(STAGING_SMOKE_WAIT));
     expect([alert?.title, alert?.findings, alert?.causeParts, alert?.notDeliveredFileNames, alert?.headLine])
       .toEqual(['Staging smoke said no', [STAGING_SMOKE_FINDING], [], [], 'Staging smoke · Merge phase']);
+  });
+
+  test('offers the accept of a red where forge offers it at a no, and says how the ticket goes on', () => {
+    const redOffered = { ...STAGING_SMOKE_WAIT, hooks: [{ ...STAGING_SMOKE_SAID_NO, offers: ['ticket-hook-run-again' as const, 'ticket-hook-red-accept' as const] }] };
+    const alert = HookWaitAlertModel.hookWaitAlertOf(hookWaitTicket(redOffered));
+    expect(alert?.moves.map((move) => [move.label, move.confirmLabel])).toEqual([['Run Staging smoke again', 'Run again'], ['Accept the red', 'Accept the red']]);
+    expect(alert?.trail).toBe('The ticket waits here until you run it again or accept its red.');
   });
 
   test('offers only the moves forge takes now', () => {

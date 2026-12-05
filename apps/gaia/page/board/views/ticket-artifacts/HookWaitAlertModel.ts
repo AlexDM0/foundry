@@ -9,7 +9,7 @@ import type { BoardHookMoveKind }              from '../../../@types/board/Board
 import { HookPointNameUtil }                   from '../../utils/HookPointNameUtil.ts';
 import { HookRunWordsUtil, type HookWordPart } from '../../utils/HookRunWordsUtil.ts';
 
-/** One of the two moves, with the words of its control and of its confirmation. */
+/** One of the moves, with the words of its control and of its confirmation. */
 export interface HookWaitMoveModel {
   readonly kind:         BoardHookMoveKind;
   /** "Run Test criteria again", "Move past Test criteria". */
@@ -39,12 +39,24 @@ const COULD_NOT_RUN_TRAIL = 'Nothing runs it again by itself: the ticket waits h
 
 const SAID_NO_TRAIL = 'The ticket waits here until you run it again or move the ticket past it.';
 
-const MOVE_ORDER: readonly BoardHookMoveKind[] = ['ticket-hook-run-again', 'ticket-hook-move-past'];
+const RED_ACCEPT_TRAIL = 'The ticket waits here until you run it again or accept its red.';
+
+const MOVE_ORDER: readonly BoardHookMoveKind[] = ['ticket-hook-run-again', 'ticket-hook-move-past', 'ticket-hook-red-accept'];
 
 function moveOf(kind: BoardHookMoveKind, hook: BoardHookDocument): HookWaitMoveModel {
-  return kind === 'ticket-hook-run-again'
-    ? { kind, label: `Run ${hook.name} again`, confirmLabel: 'Run again' }
-    : { kind, label: `Move past ${hook.name}`, confirmLabel: 'Move past' };
+  switch (kind) {
+    case 'ticket-hook-run-again':
+      return { kind, label: `Run ${hook.name} again`, confirmLabel: 'Run again' };
+    case 'ticket-hook-move-past':
+      return { kind, label: `Move past ${hook.name}`, confirmLabel: 'Move past' };
+    default:
+      return { kind, label: 'Accept the red', confirmLabel: 'Accept the red' };
+  }
+}
+
+function trailOf(couldNotRun: boolean, offers: readonly BoardHookMoveKind[]): string {
+  if (couldNotRun) return COULD_NOT_RUN_TRAIL;
+  return offers.includes('ticket-hook-red-accept') ? RED_ACCEPT_TRAIL : SAID_NO_TRAIL;
 }
 
 /** The first hook of the wait that stops the ticket for User: it could not run, or said no and halts; `null` while none does. */
@@ -59,7 +71,7 @@ function alertOf(hookPoint: BoardTicketHookPointDocument): HookWaitAlert | null 
     title:                 `${hook.name} ${couldNotRun ? 'could not run' : 'said no'}`,
     causeParts:            couldNotRun ? HookRunWordsUtil.couldNotRunPartsOf(waiting.cause, hook) : [],
     findings:              couldNotRun ? [] : waiting.findings,
-    trail:                 couldNotRun ? COULD_NOT_RUN_TRAIL : SAID_NO_TRAIL,
+    trail:                 trailOf(couldNotRun, waiting.offers),
     moves:                 MOVE_ORDER.filter((kind) => waiting.offers.includes(kind)).map((kind) => moveOf(kind, hook)),
     headLine:              `${hook.name} · ${HookPointNameUtil.phaseNameOf(hookPoint.hookPoint)}`,
     notDeliveredFileNames: couldNotRun && hook.workDoneBy !== 'you' ? hook.delivers.map((entry) => entry.fileName) : [],

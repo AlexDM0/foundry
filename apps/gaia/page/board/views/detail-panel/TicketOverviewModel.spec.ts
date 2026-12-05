@@ -5,9 +5,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardDocument }    from '../../../@types/board/BoardDocument.ts';
-import type { BoardJobDocument } from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardJobState }    from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardDocument }                           from '../../../@types/board/BoardDocument.ts';
+import type { BoardJobDocument }                        from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardJobState }                           from '../../../@types/board/BoardVocabulary.ts';
+import { BoardRouter }                                  from '../../../shared/BoardRouter.ts';
+import { codeApprovalApprovalOf, codeApprovalTicketOf } from '../../testing/CodeApprovalFixture.ts';
 import {
   EXAMPLE_DETAIL_FORMAT,
   exampleDetailBoard,
@@ -270,12 +272,38 @@ describe('a ticket with no job', () => {
     ]);
   });
 
-  test('leads with Ready, Unhold or Accept as the forge offers them, and with nothing otherwise', () => {
+  test('leads with Ready or Unhold as the forge offers them, offers no Accept to a ticket waiting for merge, and leads with nothing otherwise', () => {
     const leadOf = (ticketId: string) => {
       const { lead } = overviewOf(WAITING_BOARD, ticketId);
       return lead?.kind === 'move' ? lead.move.move : lead;
     };
-    expect(['013', '015', '020', '017'].map(leadOf)).toEqual(['ready', 'unhold', 'merge-accept', null]);
+    expect(['013', '015', '020', '017'].map(leadOf)).toEqual(['ready', 'unhold', null, null]);
+  });
+
+  test('a ticket at Approve the code leads to its page, and offers the move past it by hand where forge does', () => {
+    const atTheCode = codeApprovalTicketOf('notes-written', { id: '020', approval: { ...codeApprovalApprovalOf(), movePastOffered: true } });
+    const overview = overviewOf(exampleDetailBoard({ tickets: [atTheCode] }), '020');
+    expect(overview.lead?.kind === 'open-approval' ? [overview.lead.label, overview.lead.route] : null).toEqual(['Approve the code', BoardRouter.artifactsRouteOf('020')]);
+    expect(overview.otherMoves.map((move) => [move.move, move.label, move.opens])).toContainEqual(['move-past-approval', 'Move past Approve the code…', 'reason']);
+    expect(overviewOf(exampleDetailBoard({ tickets: [{ ...atTheCode, approval: codeApprovalApprovalOf() }] }), '020').otherMoves.map((move) => move.move))
+      .not.toContain('move-past-approval');
+  });
+
+  test('lists every move by hand on the ticket with who, why and the commit a move past Approve the code handed on', () => {
+    const moved = exampleDetailTicket('020', {
+      movesByHand: [
+        {
+          move: 'accept-red', hookId: 'hook-9', jobId: 'J7', by: 'USER', reason: 'Fails on an unrelated file.', at: '2026-11-12T08:00:00+00:00'
+        },
+        {
+          move: 'move-past-approval', approval: 'approve-the-code', commit: 'e07b44'.padEnd(40, '0'), by: 'USER', reason: 'Reviewed outside forge.', at: '2026-11-12T08:30:00+00:00'
+        },
+      ],
+    });
+    expect(overviewOf(exampleDetailBoard({ tickets: [moved] }), '020').movesByHand.map((move) => [move.text, move.reason, move.commitDigits])).toEqual([
+      ['Accepted the red of hook-9 by USER', 'Fails on an unrelated file.', null],
+      ['Moved past Approve the code by USER', 'Reviewed outside forge.', 'e07b44'],
+    ]);
   });
 
   test('a ticket whose line User still chooses is readied by Where it lands alone, so no Ready leads or waits among the other moves', () => {
@@ -285,16 +313,13 @@ describe('a ticket with no job', () => {
     expect([overview.whereItLands?.readies, overview.lead, overview.otherMoves.map((move) => move.move)]).toEqual([true, null, ['hold']]);
   });
 
-  test('Accept is sendable only while the forge offers it, and only a conflicting prediction lists its files', () => {
-    const clean = overviewOf(WAITING_BOARD, '020');
-    const conflicting = overviewOf(WAITING_BOARD, '021');
-    expect([clean.lead?.kind === 'move' && clean.lead.move.sendable, conflicting.lead?.kind === 'move' && conflicting.lead.move.sendable]).toEqual([true, false]);
-    expect([clean.conflictedFiles, conflicting.conflictedFiles]).toEqual([[], ['src/Example.ts']]);
+  test('only a conflicting prediction lists its files', () => {
+    expect([overviewOf(WAITING_BOARD, '020').conflictedFiles, overviewOf(WAITING_BOARD, '021').conflictedFiles]).toEqual([[], ['src/Example.ts']]);
   });
 });
 
 describe('the other moves', () => {
-  test('keep their order without the lead: Update branch, then Hold…, Priority…, Park…, Set network… and Delivered by hand…', () => {
+  test('keep their order without the lead: Hold…, Priority…, Park…, Set network… and Delivered by hand…, with no Update branch', () => {
     const board = exampleDetailBoard({
       tickets:      [exampleDetailTicket('013', { status: 'draft' }), exampleDetailTicket('020', { status: 'in-review' })],
       mergeTargets: [{
@@ -305,7 +330,7 @@ describe('the other moves', () => {
       }],
     });
     expect(overviewOf(board, '013').otherMoves.map((move) => move.label)).toEqual(['Hold…', 'Priority…', 'Park…', 'Set network…']);
-    expect(overviewOf(board, '020').otherMoves.map((move) => move.label)).toEqual(['Update branch', 'Hold…', 'Priority…', 'Park…', 'Delivered by hand…']);
+    expect(overviewOf(board, '020').otherMoves.map((move) => move.label)).toEqual(['Hold…', 'Priority…', 'Park…', 'Delivered by hand…']);
   });
 
   test('show exactly the moves the forge offers, whatever the ticket\'s status', () => {

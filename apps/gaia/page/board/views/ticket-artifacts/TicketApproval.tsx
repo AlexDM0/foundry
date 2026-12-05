@@ -40,7 +40,7 @@ const SIGN_GLYPHS = { added: '+', removed: '−', changed: '~' } as const satisf
 
 const SIGN_WORDS = { added: 'Added', removed: 'Removed', changed: 'Changed' } as const satisfies Readonly<Record<ChangedLine['sign'], string>>;
 
-function Words({ parts }: { readonly parts: readonly ApprovalWordPart[] }) {
+export function Words({ parts }: { readonly parts: readonly ApprovalWordPart[] }) {
   return <>{parts.map((part, index) => (part.kind === 'mono' ? <span key={index} className="board-artifacts-mono">{part.text}</span> : part.text))}</>;
 }
 
@@ -132,7 +132,7 @@ function SignOffControl({ ticketId, row, alertId }: { readonly ticketId: string;
   );
 }
 
-function FileRow({ ticketId, row, showMe }: { readonly ticketId: string; readonly row: ApprovalFileRowModel; readonly showMe: ApprovalPageModel['showMe'] }) {
+export function FileRow({ ticketId, row, showMe }: { readonly ticketId: string; readonly row: ApprovalFileRowModel; readonly showMe: ApprovalPageModel['showMe'] }) {
   const painted = useContext(PaintedTicketArtifactsContext);
   const hrefOf = useBoardHrefOf();
   const alertId = useId();
@@ -201,7 +201,7 @@ function PatternFold({ ticketId, entry, showMe }: { readonly ticketId: string; r
   );
 }
 
-function ApprovalEntries({
+export function ApprovalEntries({
   ticketId, entries, label, showMe
 }: { readonly ticketId: string; readonly entries: readonly ApprovalEntryModel[]; readonly label: string; readonly showMe: ApprovalPageModel['showMe'] }) {
   return (
@@ -213,7 +213,7 @@ function ApprovalEntries({
   );
 }
 
-function History({ entries }: { readonly entries: readonly ApprovalHistoryEntryModel[] }) {
+export function History({ entries }: { readonly entries: readonly ApprovalHistoryEntryModel[] }) {
   return (
     <aside className="board-approval-history" aria-label="Sign-offs on this ticket">
       <Text typeRole="title" element="h3">Sign-offs on this ticket</Text>

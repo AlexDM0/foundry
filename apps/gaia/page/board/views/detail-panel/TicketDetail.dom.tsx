@@ -18,13 +18,14 @@ import {
   test
 } from 'bun:test';
 
-import type { BoardDocument }         from '../../../@types/board/BoardDocument.ts';
-import type { BoardJobDocument }      from '../../../@types/board/BoardJobDocuments.ts';
-import { QuestionPanelShownContext }  from '../../shared/CoveringPanel.ts';
-import { ControlSurroundingsContext } from '../../shared/commands/ControlAvailability.ts';
-import type { ControlAvailability }   from '../../shared/commands/ControlAvailability.ts';
-import type { DetailItem }            from '../../shared/routing/DetailRoute.ts';
-import { boardHrefOf }                from '../../testing/BoardRouteSurroundings.tsx';
+import type { BoardDocument }                           from '../../../@types/board/BoardDocument.ts';
+import type { BoardJobDocument }                        from '../../../@types/board/BoardJobDocuments.ts';
+import { QuestionPanelShownContext }                    from '../../shared/CoveringPanel.ts';
+import { ControlSurroundingsContext }                   from '../../shared/commands/ControlAvailability.ts';
+import type { ControlAvailability }                     from '../../shared/commands/ControlAvailability.ts';
+import type { DetailItem }                              from '../../shared/routing/DetailRoute.ts';
+import { boardHrefOf }                                  from '../../testing/BoardRouteSurroundings.tsx';
+import { codeApprovalApprovalOf, codeApprovalTicketOf } from '../../testing/CodeApprovalFixture.ts';
 import {
   EXAMPLE_DETAIL_FORMAT,
   exampleDetailBoard,
@@ -270,15 +271,38 @@ describe('the Overview', () => {
     expect(held.sent).toEqual([{ boardCommandVersion: 5, kind: 'ticket-unhold', ticketId: '015' }]);
   });
 
-  test('a ticket waiting for merge leads with Accept, disabled while the forge does not offer it, and offers Update branch under Other moves', async () => {
-    const clean = renderTicket({ form: 'ticket', ticketId: '020' });
-    await clicked(screen.getByRole('button', { name: 'Accept' }));
-    await clicked(region('Other moves').getByRole('button', { name: 'Update branch' }));
-    expect(clean.sent).toEqual([{ boardCommandVersion: 5, kind: 'merge-accept', ticketId: '020' }, { boardCommandVersion: 5, kind: 'merge-update', ticketId: '020' }]);
+  test('a ticket waiting for merge offers neither Accept nor Update branch, and lists the files git predicts to conflict', () => {
+    renderTicket({ form: 'ticket', ticketId: '020' });
+    expect([screen.queryByRole('button', { name: 'Accept' }), screen.queryByRole('button', { name: 'Update branch' })]).toEqual([null, null]);
     cleanup();
     renderTicket({ form: 'ticket', ticketId: '021' });
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Accept' }).disabled).toBe(true);
     expect(within(screen.getByRole('list', { name: 'Conflicted files' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['src/Example.ts']);
+  });
+
+  test('a ticket at Approve the code leads to its page, and its move past by hand asks why before it is sent', async () => {
+    const atTheCode = codeApprovalTicketOf('notes-written', { id: '032', approval: { ...codeApprovalApprovalOf(), movePastOffered: true } });
+    const panel = renderTicket({ form: 'ticket', ticketId: '032' }, { board: exampleDetailBoard({ tickets: [atTheCode] }) });
+    expect(screen.getByRole('link', { name: 'Approve the code' }).getAttribute('href')).toBe(boardHrefOf('artifacts/ticket/032'));
+    await clicked(region('Other moves').getByRole('button', { name: 'Move past Approve the code…' }));
+    const group = within(screen.getByRole('group', { name: 'Move past with a reason' }));
+    expect(group.getByRole<HTMLButtonElement>('button', { name: 'Move past' }).disabled).toBe(true);
+    act(() => {
+      fireEvent.change(group.getByRole('textbox', { name: 'Reason' }), { target: { value: ' Reviewed outside forge. ' } });
+    });
+    await clicked(group.getByRole('button', { name: 'Move past' }));
+    expect(panel.sent).toEqual([{
+      boardCommandVersion: 5, kind: 'ticket-approval-move-past', ticketId: '032', reason: 'Reviewed outside forge.'
+    }]);
+  });
+
+  test('every move by hand on the ticket shows with who and why', () => {
+    const moved = exampleDetailTicket('033', {
+      movesByHand: [{
+        move: 'move-past-hook', hookId: 'hook-9', by: 'USER', reason: 'Staging was down.', at: exampleStampAt('09:00')
+      }],
+    });
+    renderTicket({ form: 'ticket', ticketId: '033' }, { board: exampleDetailBoard({ tickets: [moved] }) });
+    expect(region('Moves by hand').getByRole('list', { name: 'Moves by hand' }).textContent).toContain('Moved past hook-9 by USERStaging was down.');
   });
 
   test('Park… opens the reason row; Park posts ticket-park with the typed reason, and Cancel closes it with nothing sent', async () => {
@@ -558,9 +582,8 @@ describe('the controls', () => {
   });
 
   test('every command button is disabled while the stream is down, but Watch J4 still leads to the transcript', () => {
-    renderTicket({ form: 'ticket', ticketId: '020' }, { availability: 'stream-down' });
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Accept' }).disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Update branch' }).disabled).toBe(true);
+    renderTicket({ form: 'ticket', ticketId: '013' }, { availability: 'stream-down' });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Ready' }).disabled).toBe(true);
     cleanup();
     renderTicket(BUILDING, { availability: 'stream-down' });
     expect(screen.getByRole('link', { name: 'Watch J4' }).getAttribute('href')).toBe(boardHrefOf('agents/J4'));
@@ -597,7 +620,9 @@ describe('what User said on the ticket', () => {
   });
 
   test('a ticket waiting for User\'s sign-off leads to its files to sign off', () => {
-    const approval = { approvalRowId: 'approve-the-spec', waitingSince: exampleStampAt('09:00'), files: [] };
+    const approval = {
+      approvalRowId: 'approve-the-spec', waitingSince: exampleStampAt('09:00'), files: [], movePastOffered: false
+    };
     const waiting = exampleDetailBoard({ tickets: [exampleDetailTicket('031', { approval })] });
     renderTicket({ form: 'ticket', ticketId: '031' }, { board: waiting });
     expect(screen.getByRole('link', { name: 'Sign off the files' }).getAttribute('href')).toBe(boardHrefOf('artifacts/ticket/031'));

@@ -19,7 +19,7 @@ import { FlintSlotCueUtil }                                                    f
 import { HookPointNameUtil }                                                   from '../../utils/HookPointNameUtil.ts';
 import { JobLiveFactsUtil }                                                    from '../../utils/JobLiveFactsUtil.ts';
 import { TimeUtil }                                                            from '../../utils/TimeUtil.ts';
-import type { DetailControlsModel, MergeWaitModel }                            from './DetailControlsModel.ts';
+import type { DetailControlsModel }                                            from './DetailControlsModel.ts';
 import {
   CLOSING_EVENT_WORD,
   DetailFactsModel,
@@ -28,9 +28,10 @@ import {
   type DetailLinkModel,
   type StampModel
 } from './DetailFactsModel.ts';
-import { TicketAnswersModelUtil, type TicketAnswersModel } from './TicketAnswersModel.ts';
-import { TicketHooksModel, type HookPointGroupModel }      from './TicketHooksModel.ts';
-import { WhereItLandsModelUtil, type WhereItLandsModel }   from './WhereItLandsModel.ts';
+import { TicketAnswersModelUtil, type TicketAnswersModel }  from './TicketAnswersModel.ts';
+import { TicketHooksModel, type HookPointGroupModel }       from './TicketHooksModel.ts';
+import { TicketMovesByHandModel, type MoveByHandLineModel } from './TicketMovesByHandModel.ts';
+import { WhereItLandsModelUtil, type WhereItLandsModel }    from './WhereItLandsModel.ts';
 
 /** The jobs that work on a ticket; a session (assistant, product owner) may name a ticket and is never joined. */
 const TICKET_JOB_KINDS: readonly string[] = ['build', 'review', 'merge-agent'];
@@ -77,7 +78,7 @@ const USER_PARK_HOLD = 'parked:user';
 
 const QUEUED_NOTE = 'In the queue.';
 
-export type TicketMove = 'ready' | 'merge-accept' | 'unhold' | 'merge-update' | 'hold' | 'priority' | 'park' | 'network' | 'deliver-by-hand';
+export type TicketMove = 'ready' | 'unhold' | 'hold' | 'priority' | 'park' | 'network' | 'deliver-by-hand' | 'move-past-approval';
 
 export type TextPartModel =
   | { readonly kind: 'text'; readonly text: string }
@@ -123,7 +124,9 @@ export interface MoveModel {
 
 export type LeadActionModel =
   | { readonly kind: 'watch-job'; readonly jobId: string; readonly effect: readonly TextPartModel[] }
-  | { readonly kind: 'move'; readonly move: MoveModel };
+  | { readonly kind: 'move'; readonly move: MoveModel }
+  /** A ticket at Approve the code: its page holds the approval. */
+  | { readonly kind: 'open-approval'; readonly label: string; readonly route: BoardRoute; readonly effect: readonly TextPartModel[] };
 
 export interface NextStepModel {
   readonly key:     string;
@@ -184,7 +187,7 @@ export interface TicketOverviewModel {
   readonly lead:            LeadActionModel | null;
   /** `null` with no live job on the ticket. */
   readonly jobControls:     TicketJobControlsModel | null;
-  /** The conflicted files under the lead while the ticket waits for merge; empty otherwise. */
+  /** The conflicted files git predicts while the ticket waits for merge; empty otherwise. */
   readonly conflictedFiles: readonly string[];
   /** `null` when the board carries no forecast for the ticket: an older Hephaestus, a closed ticket or a draft. */
   readonly nextSteps:       readonly NextStepModel[] | null;
@@ -199,6 +202,8 @@ export interface TicketOverviewModel {
   readonly answers:         TicketAnswersModel;
   /** The ticket waits for User's sign-off of its files, which its artifacts page asks for. */
   readonly waitsForSignOff: boolean;
+  /** Every move User made by hand on the ticket, oldest first. */
+  readonly movesByHand:     readonly MoveByHandLineModel[];
 }
 
 /** What the Overview reads of the ticket form's model: the ticket, its board facts and rows, and the controls the panel offers. */
@@ -290,7 +295,7 @@ function closedNoteOf(ticket: BoardTicketDocument, format: DetailFormat): string
   return ticket.abandonedAt === null ? null : `Abandoned at ${DetailFactsModel.stampOf(ticket.abandonedAt, format).shortText}.`;
 }
 
-/** Why nothing works on the ticket: held, waiting on its dependencies, waiting for User's accept, queued, or closed. */
+/** Why nothing works on the ticket: held, waiting on its dependencies, waiting for merge, queued, or closed. */
 function noteOf(reading: TicketOverviewReading): string | null {
   const { ticket, waitingOn, controls } = reading;
   if (ticket.hold !== null) return ticket.hold === '' ? 'Held, with no reason given.' : `Held: ${ticket.hold}`;
@@ -314,19 +319,20 @@ function nowCardOf(liveJob: BoardJobDocument | null, reading: TicketOverviewRead
   };
 }
 
-function acceptMoveOf(ticketId: string, mergeWait: MergeWaitModel): MoveModel {
+/** User's move by hand past the approval the ticket waits at, recorded with why; no agent ever passes an approval. */
+function movePastApprovalMoveOf(ticketId: string, approvalName: string): MoveModel {
   return {
-    move:   'merge-accept',
-    label:  'Accept',
+    move:   'move-past-approval',
+    label:  `Move past ${approvalName}…`,
     effect: [
-      textOf('Accepts '),
+      textOf('Moves '),
       emphasisOf(idTextOf(ticketId)),
-      textOf(' into '),
-      figureOf(mergeWait.target),
-      textOf(mergeWait.accepts ? ', so its Airlock may land it.' : ', so its Airlock may land it. The forge takes no accept of it now.'),
+      textOf(' past '),
+      figureOf(approvalName),
+      textOf(' by hand; forge records it with who and why, and the ticket shows it.'),
     ],
-    opens:    null,
-    sendable: mergeWait.accepts,
+    opens:    'reason',
+    sendable: true,
   };
 }
 
@@ -363,7 +369,7 @@ function deliverByHandMoveOf(ticketId: string): MoveModel {
 }
 
 /** Every move the controls offer, in the order the panel lists them; the lead is taken out of them by `overviewOf`. */
-function movesOf(controls: DetailControlsModel, ticketId: string, liveJob: BoardJobDocument | null): MoveModel[] {
+function movesOf(controls: DetailControlsModel, ticketId: string, liveJob: BoardJobDocument | null, movePastApproval: string | null): MoveModel[] {
   const id = idTextOf(ticketId);
   const moves: MoveModel[] = [];
   if (controls.readies) {
@@ -375,7 +381,6 @@ function movesOf(controls: DetailControlsModel, ticketId: string, liveJob: Board
       sendable: true,
     });
   }
-  if (controls.mergeWait !== undefined) moves.push(acceptMoveOf(ticketId, controls.mergeWait));
   if (controls.holdMove === 'unhold') {
     moves.push({
       move:     'unhold',
@@ -383,15 +388,6 @@ function movesOf(controls: DetailControlsModel, ticketId: string, liveJob: Board
       effect:   [textOf('Lifts the hold on '), emphasisOf(id), textOf('; the step it held starts at Hephaestus\'s next Pass.')],
       opens:    null,
       sendable: true,
-    });
-  }
-  if (controls.mergeWait !== undefined) {
-    moves.push({
-      move:     'merge-update',
-      label:    'Update branch',
-      effect:   [textOf('Merges '), figureOf(controls.mergeWait.target), textOf(' into the branch of '), emphasisOf(id), textOf('; Hephaestus gates it again on its next Pass.')],
-      opens:    null,
-      sendable: controls.mergeWait.updates,
     });
   }
   if (controls.holdMove === 'hold') {
@@ -425,13 +421,28 @@ function movesOf(controls: DetailControlsModel, ticketId: string, liveJob: Board
     });
   }
   if (controls.deliversByHand) moves.push(deliverByHandMoveOf(ticketId));
+  if (movePastApproval !== null) moves.push(movePastApprovalMoveOf(ticketId, movePastApproval));
   return moves;
 }
 
-/** The one likely action: watch the job at work; else Accept a ticket waiting for merge, Ready a draft, or Unhold a held ticket. */
-function leadOf(liveJob: BoardJobDocument | null, moves: readonly MoveModel[]): LeadActionModel | null {
+/** A ticket at Approve the code leads to its page, which says how the review begins, runs or stalled. */
+function approvalLeadOf(ticket: BoardTicketDocument): LeadActionModel | null {
+  const { codeApproval } = ticket;
+  if (codeApproval === undefined || codeApproval.stage === 'signed-off' || codeApproval.stage === 'moved-by-hand') return null;
+  return {
+    kind:   'open-approval',
+    label:  'Approve the code',
+    route:  BoardRouter.artifactsRouteOf(ticket.id),
+    effect: [textOf('Opens the review of '), emphasisOf(idTextOf(ticket.id)), textOf('\'s code: its branch, its change and the approval.')],
+  };
+}
+
+/** The one likely action: watch the job at work; else open a ticket's approval of the code, Ready a draft, or Unhold a held ticket. */
+function leadOf(liveJob: BoardJobDocument | null, ticket: BoardTicketDocument, moves: readonly MoveModel[]): LeadActionModel | null {
   if (liveJob !== null) return { kind: 'watch-job', jobId: liveJob.id, effect: [textOf(`Opens ${liveJob.id}'s transcript on Agents.`)] };
-  const leadMove = moves.find((move) => move.move === 'merge-accept' || move.move === 'ready' || move.move === 'unhold');
+  const approvalLead = approvalLeadOf(ticket);
+  if (approvalLead !== null) return approvalLead;
+  const leadMove = moves.find((move) => move.move === 'ready' || move.move === 'unhold');
   return leadMove === undefined ? null : { kind: 'move', move: leadMove };
 }
 
@@ -693,16 +704,18 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
   const liveJob = liveJobOf(board.jobs, ticket.id);
   const whereItLands = controls.setsLine ? WhereItLandsModelUtil.whereItLandsOf(ticket, board) : null;
   // Where it lands sends the line it shows before the ready, so a second Ready beside it would ready the ticket on the stored line.
-  const moves = movesOf(controls, ticket.id, liveJob).filter((move) => whereItLands === null || move.move !== 'ready');
-  const lead = leadOf(liveJob, moves);
+  const definition = TicketHooksModel.appliedDefinitionOf(board);
+  const movePastApproval = ticket.approval?.movePastOffered === true ? TicketMovesByHandModel.approvalNameOf(ticket.approval.approvalRowId, definition) : null;
+  const moves = movesOf(controls, ticket.id, liveJob, movePastApproval).filter((move) => whereItLands === null || move.move !== 'ready');
+  const lead = leadOf(liveJob, ticket, moves);
   const leadMove = lead?.kind === 'move' ? lead.move.move : null;
   return {
     now:             nowCardOf(liveJob, reading),
     openIncident:    openIncidentOf(board, ticket.id),
     lead,
     jobControls:     jobControlsOf(liveJob, ticket),
-    conflictedFiles: leadMove === 'merge-accept' ? controls.mergeWait?.conflictedFiles ?? [] : [],
-    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, TicketHooksModel.appliedDefinitionOf(board)),
+    conflictedFiles: controls.mergeWait?.conflictedFiles ?? [],
+    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, definition),
     hookPoints:      TicketHooksModel.hookPointGroupsOf(ticket, board, reading.format),
     otherMoves:      moves.filter((move) => move.move !== leadMove),
     documents:       documentsOf(ticket),
@@ -710,6 +723,7 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
     facts:           factsOf(reading, liveJob),
     answers:         TicketAnswersModelUtil.answersOf(ticket, reading.format),
     waitsForSignOff: ticket.approval !== undefined && ticket.codeApproval === undefined,
+    movesByHand:     TicketMovesByHandModel.movesByHandOf(ticket, definition, reading.format),
   };
 }
 

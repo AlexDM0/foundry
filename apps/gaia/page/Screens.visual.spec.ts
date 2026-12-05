@@ -994,11 +994,45 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
     'Run Test criteria again',
     'Not delivered',
     'Version 8c3d · Plan, today 09:05'],
+  'TK9': ['Waiting on you',
+    'Approve the code',
+    'Merge phase',
+    'This branch is 3 commits behind main.',
+    'Bring up to date first',
+    'Review it as it is',
+    'The Reviewer merges main into this branch and the review gates run again. Your review starts after that.',
+    'The code of the ticket',
+    'Branch frg-142-retry-webhooks · at 5c2a91',
+    'Build gates passed',
+    'Review gates passed',
+    '3 commits',
+    '4 files changed +165 −15'],
+  'TK10': ['Being brought up to date', 'Your review starts when the branch is up to date.', 'The Reviewer is merging main', 'Build gates passed'],
+  'TK11': ['Up to date with main · review gates passed at 3f8e20',
+    'Notes, kept with the ticket',
+    'Optional',
+    'I shortened the first retry delay',
+    'Kept as code-approval-notes-1.md when you approve, written or empty.',
+    'Approve the code',
+    'Approving takes the latest commit of this branch, your own changes included.',
+    'Start the retry delay at 30 seconds'],
+  'TK13': ['Review 2',
+    'Main changed after you approved.',
+    'Up to date with main · merge gates passed',
+    'Signed off at e07b44 in review 1 · changed since',
+    '2 commits, 2 files',
+    'Resolve the conflict in the delivery worker',
+    '2 files changed by the agent +612 −188',
+    'Show the whole change: 5 commits, 4 files',
+    'code-approval-notes-1.md',
+    'You approved the code',
+    'Asked again',
+    'Kept as code-approval-notes-2.md when you approve, written or empty.'],
   'TK8-said-no': ['Staging smoke · Merge phase', 'Staging smoke said no', 'The checkout page answered 502 on staging.', 'Run Staging smoke again', 'Move past Staging smoke'],
 };
 
 describe('the ticket\'s artifacts screens', () => {
-  test('TK1 to TK8 are each painted once from their own artboard source, with the variants no artboard draws', () => {
+  test('TK1 to TK13 are each painted once from their own artboard source, but TK12, drawn for later, with the variants no artboard draws', () => {
     expect(TICKET_ARTIFACTS_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['TK1', 'colour-PG-TicketSignoff.dc.html'],
       ['TK2', 'colour-PA-TicketArtifacts.dc.html'],
@@ -1011,6 +1045,10 @@ describe('the ticket\'s artifacts screens', () => {
       ['TK7', 'colour-PC-FileWithdrawn.dc.html'],
       ['TK8', 'colour-PC-HookCouldNotRun.dc.html'],
       ['TK8-said-no', null],
+      ['TK9', 'colour-PC-CodeApproval.dc.html'],
+      ['TK10', 'colour-PC-CodeApprovalUpdating.dc.html'],
+      ['TK11', 'colour-PC-CodeApprovalNotes.dc.html'],
+      ['TK13', 'colour-PC-CodeApprovalAfterMerge.dc.html'],
     ]);
   });
 
