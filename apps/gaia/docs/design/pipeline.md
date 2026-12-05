@@ -29,20 +29,21 @@ The forge bar, the rail and the brand bar are the existing ones (`screens.md`, t
 ## Where it is built
 
 Each part is drawn by Gaia from what forge serves from the version named; Gaia's version is the one that first relays it. Paths are
-from `apps/gaia/page/board/views/pipeline/` but where they start at `page/`. The painted screens are held by `page/Screens.visual.spec.ts`
-in both themes, from `page/testing/ArtboardScreens.tsx` and, for the setup, `page/testing/SetupArtboards.ts`, over the fixtures of
-`page/board/testing/PipelineFixture.ts`.
+from `apps/gaia/page/board/views/pipeline/` but where they start at `page/`. The painted screens of the Pipeline tab, the setup and a board
+document's editor are held by `page/PipelineScreens.visual.spec.ts` in both themes, from `page/testing/PipelineArtboards.tsx` and, for the
+setup, `page/testing/SetupArtboards.ts`, over the fixtures of `page/board/testing/PipelineFixture.ts`; a ticket's screens by
+`page/Screens.visual.spec.ts`, from `page/testing/ArtboardScreens.tsx`.
 
 | Part | Built in | Held by | Forge, Gaia |
 | --- | --- | --- | --- |
 | View mode, an earlier version and the rollback (PV1 to PV6) | `view/` (`PipelineViewMode.tsx`, `ViewModeModel.ts`, `ViewModePhases.tsx`, `EarlierVersionStrip.tsx`), `PipelinePhases.tsx`, `MoreForThisPipelineMenu.tsx`, `PipelineRecordReading.ts`, `PipelineView.tsx`, `PipelineViewModel.ts` | `view/ViewModeModel.spec.ts`, `PipelineViewMode.dom.tsx`, `EarlierVersionStrip.dom.tsx`, `MoreForThisPipelineMenu.dom.tsx`, `PipelineViewModel.spec.ts`, `PipelineView.dom.tsx` | 6.0, 4.8 |
-| The help panel (PV8) | `view/PipelineHelpPanel.tsx` | `view/PipelineHelpPanel.dom.tsx` | no served part |
+| The help panel (PV8) and "Help" in the brand bar | `view/PipelineHelpPanel.tsx`, `page/components/BrandBar.tsx`, `page/shell/GaiaApp.tsx`, `page/shared/HelpPanelChannel.ts` | `view/PipelineHelpPanel.dom.tsx`, `page/components/BrandBar.spec.tsx`, `page/shared/HelpPanelChannel.spec.ts` | no served part |
 | Edit mode, the draft, "Update pipeline" and "Discard changes" (PE1 to PE7) | `edit/` (`PipelineEditMode.tsx`, `EditModeModel.ts`, `DraftEditing.tsx`, `ApprovalEditing.tsx`), `parts/` (`PipelineRow.tsx`, `RowDetails.tsx`, `PhaseArea.tsx`, `PipelineDialogFrame.tsx`, `WhenItSaysNo.tsx`) | `edit/EditModeModel.spec.ts`, `PipelineEditMode.dom.tsx`, the `.dom.tsx` specs of `parts/` | 6.0, 4.8 |
 | Delivers, the Artifacts panel and the storage (PE8, PD6, PD15, PD16) | `parts/DeliversField.tsx`, `ArtifactListControl.tsx`, `panels/` (`ArtifactsPanel.tsx`, `ArtifactsPanelModel.ts`, `PipelineSidePanels.tsx`), `storage/` | `panels/ArtifactsPanelModel.spec.ts`, `ArtifactsPanel.dom.tsx`, `parts/DeliversField.dom.tsx`, `ArtifactListControl.dom.tsx`, `storage/StorageDialogModel.spec.ts` | 6.1, 4.9 |
 | Hooks, their dialog and moving them (PE5, PE10, PE11, PD1 to PD3, PD25 to PD29) | `hooks/` (`HookEditing.tsx`, `HookMoveModel.ts`, `HookPointModel.ts`), `dialogs/HookDialog.tsx`, `HookDialogModel.ts`, `parts/NetworkControl.tsx` | `hooks/HookMoveModel.spec.ts`, `HookPointModel.spec.ts`, `HookEditing.dom.tsx`, `HookInstructions.dom.tsx`, `dialogs/HookDialog.dom.tsx`, `parts/NetworkControl.dom.tsx` | 6.2, 4.10 |
 | Approvals and a hook done by you (PD10, PD11, PD21, PD22, PD25) | `dialogs/ApprovalDialog.tsx`, `ApprovalDialogModel.ts`, `parts/SignOffLists.tsx`, `SignOffListsModel.ts` | `dialogs/ApprovalDialog.dom.tsx`, `parts/SignOffListsModel.spec.ts` | 6.4, 4.12 |
 | Agent steps and gate steps (PD4 to PD9, PD17 to PD20, PD23, PD24, PD30, PD33) | `dialogs/steps/` (`StepDialog.tsx`, `StepDialogModel.ts`, `StepEditing.tsx`), `dialogs/gates/` (`GateStepDialog.tsx`, `GateStepDialogModel.ts`) | `dialogs/steps/StepDialogModel.spec.ts`, `StepDialog.dom.tsx`, `StepInstructions.dom.tsx`, `dialogs/gates/GateStepDialogModel.spec.ts`, `GateStepDialog.dom.tsx` | 7.3, 4.16 |
-| The Gates panel, a gate's and a prepare step's dialog (PE9, PE13, PD12 to PD14, PD31, PD32) | `gates/` (`GatesPanel.tsx`, `GatesPanelModel.ts`, `GateFiguresModel.ts`, `GateCacheMarkModel.ts`), `dialogs/gates/GateDefinitionDialog.tsx`, `GateDefinitionDialogModel.ts`, `GateEditing.tsx` | `gates/GatesPanelModel.spec.ts`, `GatesPanel.dom.tsx`, `GateFiguresModel.spec.ts`, `GateCacheMarkModel.spec.ts`, `dialogs/gates/GateDefinitionDialogModel.spec.ts`, `GateDefinitionDialog.dom.tsx`, `GateEditing.dom.tsx` | 7.4, 4.17 |
+| The Gates panel, a gate's and a prepare step's dialog (PE9, PE13, PD12 to PD14, PD31, PD32) | `gates/` (`GatesPanel.tsx`, `GatesPanelModel.ts`, `GateFiguresModel.ts`), `dialogs/gates/GateDefinitionDialog.tsx`, `GateDefinitionDialogModel.ts`, `GateEditing.tsx` | `gates/GatesPanelModel.spec.ts`, `GatesPanel.dom.tsx`, `GateFiguresModel.spec.ts`, `dialogs/gates/GateDefinitionDialogModel.spec.ts`, `GateDefinitionDialog.dom.tsx`, `GateEditing.dom.tsx` | 7.4, 4.17 |
 | The Board artifacts panel, the board's copies and an earlier version of a board document (PE14, PE15, PV7, ED1, ED2, ED4 to ED6, ED8) | `panels/board-artifacts/`, `page/board/views/documents/BoardDocumentView.tsx`, `BoardDocumentModel.ts`, `DocumentAgentPanel.tsx` | `panels/board-artifacts/BoardArtifactsPanelModel.spec.ts`, `BoardArtifactsPanel.dom.tsx`, `page/board/views/documents/BoardDocumentModel.spec.ts`, `BoardDocumentView.dom.tsx`, `DocumentAgentPanel.dom.tsx` | 7.5, 4.18 |
 | The markdown editor and a ticket's artifact in it (ED3, ED7) | `page/board/markdown-editor/`, `page/board/views/documents/` (`TicketDocumentsView.tsx`, `ArtifactEditorModel.ts`, `DocumentPreview.tsx`, `DocumentCodeEditor.tsx`, `DocumentSplitView.tsx`, `ChangedLineSignsModel.ts`, `DocumentChat.tsx`) | `page/board/markdown-editor/MarkdownEditorModel.spec.ts`, `page/board/views/documents/ArtifactEditorModel.spec.ts`, `ChangedLineSignsModel.spec.ts`, `TicketDocumentsView.dom.tsx`, `DocumentPreview.dom.tsx`, `DocumentCodeEditor.dom.tsx`, `DocumentSplitView.dom.tsx`, `DocumentChat.dom.tsx` | 7.0, 4.13 |
 | A ticket's artifacts (TK2, TK5, TK6) | `page/board/views/ticket-artifacts/` (`TicketArtifactsView.tsx`, `TicketArtifactsModel.ts`, `TicketArtifactsReads.ts`, `ArtifactFrame.tsx`) | `page/board/views/ticket-artifacts/TicketArtifactsModel.spec.ts`, `TicketArtifactsView.dom.tsx` | 6.1, 4.9; by the ticket's own version 7.6, 4.19 |
@@ -1462,14 +1463,13 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   draft; the bar reads "Draft saved" once the draft holds a text of it. A document opened read only from view mode has a quiet "Back" in
   the foot, which no artboard draws.
 - **An open Board artifacts row says who applied its version beside it,** "`9b3e` · applied by you with version 3", "committed
-  outside a version" for a commit no version made, and "changed in the draft, not applied yet" in edit mode (decision 153); PE14 draws
-  the version alone.
+  outside a version by Alex Example" with git's author for a commit no version made, and "changed in the draft, not applied yet" in edit
+  mode (decision 153); PE14 draws the version alone.
 - **An earlier version of a board document is listed by its version and the stamp it was applied at,** "`a71f` · applied 2026-11-03
   09:00", and a commit no version made reads "committed outside a version": the board serves no author or time for such a commit.
 - **A gate step's Details list its gates with their typical time as chips,** "lint · 9 s", and a gate step that is off reads "Off" with
   its Details shut; Airlock merge with "Run merge gates" off reads "Runs no merge gates".
-- **The Gates panel and the gate dialogs differ in five words:** a prepare step's "Last run:" in place of "Typical time:", a total with no
-  time "–", the gate's domains in setup in place of "Yes", "Every gate runs here" as the empty line of "Add a gate", and "No gate placed"
+- **The Gates panel and the gate dialogs differ in four words:** a total with no time "–", the gate's domains in setup in place of "Yes", "Every gate runs here" as the empty line of "Add a gate", and "No gate placed"
   for an empty gate list. "Also takes it out of Merge" stays a muted line at the end of the dialog's body, not beside "Remove gate" in
   the foot: the dialog's shared frame takes no note beside its remove action.
 - **An approval's "You must sign off" never offers `constitution.md`,** where the menu's table offers it like any entry: the forge
@@ -1539,6 +1539,26 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   under the main column alone. The Pipeline step keeps edit mode's layout, the panel at 380 px beside the phases. One frame for every
   pipeline page keeps a step from moving its parts as User walks from one to the next.
 - **Research has five layers, with no "Layout":** forge records no layout finding, so a sixth fold would always read "None found".
+- **The phases stand in a column of at most 960 px, with "Artifacts", "Board artifacts" and "Gates" at its right edge,** where the
+  artboards stretch both across the page: a row's Details and its name stay within one reach of the eye on a wide window, and the panel
+  buttons stay over the phases they open panels on.
+- **Details are the library's fact grid, two columns under micro-caps labels,** where the artboards draw three columns under sentence-case
+  labels; the grid is the one look of label over value on every screen of Gaia. Delivers there names each file alone; what it expects
+  ("Exactly one") is read in the step's dialog and in the Artifacts panel.
+- **A row's fold reads "Details" beside its chevron,** where the artboards draw the chevron alone: the word says what the fold holds,
+  and the button keeps its name "Details of <name>" for assistive technology.
+- **"Forge settings" is the last item of "More for this pipeline",** under a line after the earlier versions, a place no artboard draws:
+  the forge's settings (the agent, its program and its tools, and the billing the setup asks "can be changed later") had their one
+  standing entry in the flow the pipeline page replaced, and the menu is where the page keeps what is reached now and then.
+- **"Help" in the brand bar is a disclosure with no pressed ring and no `aria-keyshortcuts`:** it says `aria-expanded`, and the library's
+  button, which draws the pressed ring for a toggle only, takes no key shortcut; the panel shows it is open, and lists the key "?" itself.
+- **A prepare step whose newest run could not run says so, "Could not run last time",** under its typical time in the Gates panel, a
+  state no artboard draws: forge tells a step that could not run (no shell, no command, a signal) from one that failed, and it is never
+  red.
+- **An Apply forge refuses at once reads forge's own sentence, whole, in the failure box,** "Pipeline setup S1 was not applied:
+  `forge/constitution.md` already exists on the main line…", with no title of Gaia's over it (rule 4, decision 45); a commit forge
+  refused later reads "Not applied:" with its reason. The box stands under the facts it is about, not against the footer, and the facts
+  are the library's fact table, not SU6's bordered card.
 - **The setup's Constitution offers no "Ask first" | "Auto-apply":** forge refuses the agent beside a document while a setup is open, and
   the setup's agent writes its draft itself; the panel is the setup's.
 - **A comment is made on a selection in Preview and in Split's preview, not in Code,** and the setup's composer names it "Comment on line

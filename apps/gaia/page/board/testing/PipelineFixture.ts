@@ -854,8 +854,20 @@ export const DRAWN_GATE_FIGURES = [
 ] as const;
 
 /** Example Storefront with version 3 as the gates' screens draw it, the gates' statistics as given, and its draft of four changes. */
+/** The typical time of each prepare step after its runs, as the Gates panel draws `install`. */
+const DRAWN_PREPARE_TYPICAL_MILLISECONDS = 12_000;
+
+/** A board whose applied version is `definition` with the gates' `statistics`; a gate that ran gives each prepare step a typical time too. */
 export function gatesBoardStateOf(definition: BoardPipelineRecordDefinitionDocument, statistics: BoardGatesStatisticsDocument): BoardDocument {
   const version: BoardPipelineVersionDocument = { ...APPLIED_RECORD_VERSION, definition };
   const board = viewModeState(version, DRAWN_DRAFT_CHANGE_COUNT);
-  return { ...board, pipeline: { ...board.pipeline, record: { ...board.pipeline.record, gateStatistics: statistics } } };
+  const prepareStepsRan = statistics.gates.some((gate) => gate.source === 'runs');
+  const prepareStepStatistics = definition.prepareSteps.map(({ prepareStepId }) => (prepareStepsRan
+    ? {
+      prepareStepId, source: 'runs' as const, typicalMilliseconds: DRAWN_PREPARE_TYPICAL_MILLISECONDS, failedCount: 0, runsCounted: statistics.runsCountedAtMost,
+    }
+    : {
+      prepareStepId, source: 'none' as const, typicalMilliseconds: null, failedCount: 0, runsCounted: 0,
+    }));
+  return { ...board, pipeline: { ...board.pipeline, record: { ...board.pipeline.record, gateStatistics: statistics, prepareStepStatistics } } };
 }

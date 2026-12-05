@@ -4101,3 +4101,45 @@ here: the package, the question, the options, the reading built, and why.
 - **A record changed by hand in the ticket artifacts recording (9.E).** Built: the recording writes a record of format 2 with nothing
   in it, read as damaged. Why: 9.H raised `meta.json` to format 2, so the old text of format 1 now reads as an older format, not as a
   record changed by hand.
+
+## 9.D
+
+- **How "Help" in the brand bar reaches the help panel (9.D).** Options: the bar dispatches a window event the panel listens to; a
+  channel in `page/shared/` provided by `GaiaApp`, the board view asking through it and telling it whether the panel is open; the panel
+  state lifted into the shell. Built: the channel (`page/shared/HelpPanelChannel.ts`), with `GaiaShell` drawing "Help" from its route
+  (a forge's Pipeline tab, or a forge whose setup shows in place) and from a `helpPanel` prop `GaiaApp` hands it. Why: the board may not
+  reach the shell nor the shell the board, `GaiaShell` stays free of hooks for its unfolded specs, and `aria-expanded` needs the panel's
+  state back; a painted screen, which hands no `helpPanel`, draws "Help" closed.
+- **"Help" as a library button with no `aria-keyshortcuts` (9.D).** Options: add a key-shortcut prop to the library's `Button`; draw a
+  raw button of Gaia's own; the library's button without it. Built: the library's button, `aria-expanded` set, listed as a deviation;
+  the prop is a line for the library's next owner. Why: 9.D owns only the library's `Menu`, and a raw button would leave the library's look.
+- **How a menu leaves a dialog's scrolling body (9.D).** Options: a menu in a portal; `position: fixed` from the trigger's box; the top
+  layer through the popover API with a fixed place from the trigger's box. Built: the top layer (`overlays`), placed on open and on every
+  scroll and resize; the list control's, the Delivers expectation's and "Add a gate"'s menus overlay. Why: the dialog is itself in the top
+  layer and may carry a transform, which a fixed box inside it would follow; a popover after it stands over it. A server render shows no
+  top layer, so a painted screen draws such a menu where it sits in the flow, over the dialog's foot.
+- **The Ticket step's model and effort (9.D).** Options: send them from its step dialog; keep them as text. Built: kept as text, the
+  deviation "Opus · high" stands. Why: forge refuses `model` and `effort` on `save-agent-step` for `ticket`
+  (`PipelineDefinitionEditUtil.savedAgentStep`, `draft-edit-field-not-of-its-step`), and 6.G launches the Ticket agent with the stored pair.
+- **The small painted points of 4.G (9.D).** PD3's file-name help and "?" of Reads are drawn closed, as the specification draws PD3
+  ("'?' of Reads, closed"); "May change the code" shows no hint while off, as the specification words only the disabled and the on
+  state; the bound's stepper now stands at its own width with its unit beside it, "turns", "turns until it first delivers" (Spec, Ticket,
+  Plan), "minute" or "minutes".
+- **A prepare step that could not run (9.D).** Options: no word; the failed count beside the typical time; a line when its newest run
+  could not run. Built: "Typical time:" from `prepareStepStatistics` and the line "Could not run last time" when the newest step run's
+  ending is `cannot-run`. Why: the specification draws only "Typical time:", and a step that could not run is never red, so it reads as
+  its own line rather than as a count.
+- **The commit no version made in the Board artifacts panel (9.D).** Built: "committed outside a version by <author>", git's author
+  name; no time, as "applied by you with version 3" carries none. The earlier versions' menu of a board document's editor is 9.M's file;
+  its author and time go to 9.P as a line.
+- **An Apply refused at once (9.D).** Options: "Not applied: " before forge's sentence; forge's sentence alone. Built: forge's sentence
+  alone, which already says "was not applied"; a commit refused later keeps "Not applied:" before Gaia's words of its reason. SU6c is
+  painted from that sentence through the painted screen's `applyRefusal`.
+- **The one draft's change list (9.D).** Options: draw it; remove it. Built: removed `apply/ChangeListModel.ts` and its spec. Why: the
+  specification draws no change list (the footer counts the changes, PE7 and PV6 name the count), and nothing read the rows' names.
+- **A hook's "Work done by" in Details (9.D).** Built: kept "Script". Why: the specification's Words table and PV1 read "Script" in
+  Details, and decision 163 renamed only the runner cards; not a deviation.
+- **The profile log's follower (9.D).** Options: draw a benchmark's log in the Gates panel or a gate dialog; drop the follower. Built:
+  no screen draws it, as the specification asks for none; the follower's chain (the board's services, the shell's hand-over, the
+  view's prop and context, the stream client and Gaia's profile stream route) is left for removal in `lines/9-D-unowned.md`, since the
+  shell and the server are not 9.D's files.

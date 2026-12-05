@@ -887,7 +887,15 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   `BoardDocumentVersions.spec.ts` stays 9.I's file), `9-J-to-9-N.md` (item 3; 1 and 2 left in `lines/9-N-unowned.md`),
   `9-K-to-9-N.md` and `9-Q-to-9-N.md` (all).
 - 9.A Forge: the old record and the last retired values removed: open, after 9.E and 9.N.
-- 9.D The by-eye pass: the pipeline page and the setup: open, after 9.E and 9.F.
+- 9.D The by-eye pass: the pipeline page and the setup: built on `claude/forge-context-pipeline-eb2941-9-D`, cut after 9.E and 9.F. Every
+  Pipeline tab, setup and board document screen painted in both themes (evidence in the main checkout's `.claude/.evidence/stage-9-9D/`)
+  and compared with `pipeline.md` and `dark-mapping.md`. "Help" in Gaia's top bar opens the help panel through `page/shared/HelpPanelChannel.ts`;
+  the library's `Menu` opens above its trigger and overlays a dialog's scrolling body; the panel buttons stand at the head's right; each
+  bound shows its unit; a prepare step reads its typical time and when it could not run; a commit no version made names its author;
+  Apply reads "Becomes version N" from the served number and an Apply refused at once in forge's sentence (SU6c painted from it); the
+  unread change list is removed. The Ticket step's model and effort stay text, as forge refuses them. New deviations listed in
+  `pipeline.md`; took `lines/9-E-to-9-D.md`, `9-F-to-9-D.md` and `9-G-to-9-D.md`; readings in `run-readings.md`, "9.D"; lines in
+  `lines/9-D-to-9-P.md` and `9-D-unowned.md`. `bun run verify:gaia` green.
 - 9.M The by-eye pass: the ticket's screens, the shell and the fleet: open, after 9.E.
 - 9.C Versions, Gaia's recordings and the last rule lines: open, after 9.A, 9.B and 9.F.
 - 9.P The by-eye pass closed: the shared page files and the deviations: open, after 9.D and 9.M.
