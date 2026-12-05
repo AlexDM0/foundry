@@ -41,7 +41,8 @@ import type {
   BoardPipelineRecordDocument,
   BoardPipelineVersionDocument,
   BoardPipelineVersionReadingDocument,
-  BoardPipelineVersionsDocument
+  BoardPipelineVersionsDocument,
+  BoardSwitchableApprovalStepDocument
 } from '../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument } from '../../@types/board/BoardTicketDocuments.ts';
 import type {
@@ -887,15 +888,21 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
   const agentStep = (name: string, delivers: readonly BoardDeliversEntryDocument[] = []) => ({
     name, model: 'opus', effort: 'high', delivers
   } as const);
+  const approvalStep = (name: string, fileNames: readonly string[]): BoardSwitchableApprovalStepDocument => ({
+    name, enabled: true, mustSignOff: fileNames.map((fileName) => ({ kind: 'delivered-file', fileName })), alsoSee: [], showMe: 'what-changed-since-signed-off',
+  });
   return {
     ticketPhase: {
-      route:          'spec-then-plan',
-      spec:           agentStep('Spec', SPEC_DELIVERS),
-      specApproval:   { name: 'Approve the spec', enabled: true },
-      plan:           agentStep('Plan', PLAN_DELIVERS),
-      planApproval:   { name: 'Approve the plan and test criteria', enabled: true },
+      route:        'spec-then-plan',
+      spec:         agentStep('Spec', SPEC_DELIVERS),
+      specApproval: approvalStep('Approve the spec', ['spec.md']),
+      plan:         agentStep('Plan', PLAN_DELIVERS),
+      planApproval: {
+        ...approvalStep('Approve the plan and test criteria', ['plan.md', 'test-criteria.md', 'illustration-*.html']),
+        alsoSee: [{ kind: 'delivered-file', fileName: 'notes-*.md' }],
+      },
       ticket:         agentStep('Ticket'),
-      ticketApproval: { name: 'Approve the ticket', enabled: true },
+      ticketApproval: approvalStep('Approve the ticket', ['ticket.md']),
     },
     buildPhase:  { builder: agentStep('Builder'), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
     reviewPhase: {
@@ -906,7 +913,13 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
     },
     mergePhase: {
       codeApprover: 'you-approve-the-code',
-      codeApproval: { name: 'Approve the code' },
+      codeApproval: {
+        name:                               'Approve the code',
+        mustSignOff:                        [],
+        alsoSee:                            [{ kind: 'delivered-file', fileName: 'spec.md' }],
+        showMe:                             'what-changed-since-signed-off',
+        askedAgainAfterMergeThresholdLines: RECORD_THRESHOLD_LINES,
+      },
       airlockMerge: { name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-3', 'gate-4'], reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES },
     },
     hookPoints:   EXAMPLE_HOOK_POINTS,
@@ -1556,7 +1569,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
   'view-mode-review-off':    () => viewModeState({
     ...APPLIED_RECORD_VERSION,
     definition: exampleRecordDefinition({
-      ticketPhase: { ...exampleRecordDefinition().ticketPhase, specApproval: { name: 'Approve the spec', enabled: false } },
+      ticketPhase: { ...exampleRecordDefinition().ticketPhase, specApproval: { ...exampleRecordDefinition().ticketPhase.specApproval, enabled: false } },
       reviewPhase: { ...exampleRecordDefinition().reviewPhase, enabled: false },
       mergePhase:  { ...exampleRecordDefinition().mergePhase, codeApprover: 'airlock-only' },
     }),

@@ -90,8 +90,8 @@ export class TicketArtifactMoves {
   constructor(
     private readonly records: BoardRecords,
     private readonly hookPointListsOf: (ticketId: string, hookPointsBehind: readonly HookPointName[]) => TicketPipelineView['hookPoints'],
-    /** The hook is one of the hooks the ticket's present wait at a hook point entered with. */
-    private readonly hookIsOfTheWait: (ticketId: string, hookId: HookId) => boolean,
+    /** The hook is one of the hooks the ticket's present wait at a hook point entered with; a caller that reads no hook point has none. */
+    private readonly hookIsOfTheWait: (ticketId: string, hookId: HookId) => boolean = () => false,
   ) {}
 
   /**

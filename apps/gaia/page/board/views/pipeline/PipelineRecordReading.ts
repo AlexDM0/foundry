@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import type {
+  BoardApprovalStepKeyDocument,
   BoardHookIdDocument,
   BoardHookPointNameDocument,
   BoardPipelineDraftReadingDocument,
@@ -51,12 +52,14 @@ export interface PaintedPipelineScreen {
   readonly hookDialog?:
     | { readonly kind: 'edit'; readonly hookId: BoardHookIdDocument; readonly changesTheCode?: boolean }
     | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument; readonly workDoneBy?: 'agent' | 'script' | 'you' };
+  /** An approval's dialog is open, with the menu of one of its lists open where asked. */
+  readonly approvalDialog?: { readonly stepKey: BoardApprovalStepKeyDocument; readonly menuIsOpen?: 'mustSignOff' | 'alsoSee' };
   /** A hook is lifted, by the pointer or the keyboard, over the hook point it would land at. */
-  readonly hookMove?:      { readonly hookId: BoardHookIdDocument; readonly by: 'pointer' | 'keyboard'; readonly toHookPoint: BoardHookPointNameDocument };
+  readonly hookMove?:       { readonly hookId: BoardHookIdDocument; readonly by: 'pointer' | 'keyboard'; readonly toHookPoint: BoardHookPointNameDocument };
   /** The forge refused a move: the hook it returned to, where it was dropped and the forge's sentence. */
-  readonly refusedMove?:   { readonly hookId: BoardHookIdDocument; readonly toHookPoint: BoardHookPointNameDocument; readonly refusal: string };
+  readonly refusedMove?:    { readonly hookId: BoardHookIdDocument; readonly toHookPoint: BoardHookPointNameDocument; readonly refusal: string };
   /** The forge refused "Update pipeline" at a row. */
-  readonly updateRefusal?: { readonly refusal: string; readonly place: BoardPipelineDraftRefusalPlaceDocument };
+  readonly updateRefusal?:  { readonly refusal: string; readonly place: BoardPipelineDraftRefusalPlaceDocument };
 }
 
 export const PaintedPipelineScreenContext = createContext<PaintedPipelineScreen>({});

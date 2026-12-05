@@ -16,6 +16,9 @@ import type {
   PrepareStep,
   PrepareStepId,
   ScriptHook,
+  ShowMe,
+  SignOffHook,
+  StepApprovalEntry,
   StepKey,
   TicketRoute
 } from './Pipeline.ts';
@@ -35,7 +38,7 @@ export type GateFields = Omit<GateDefinition, 'gateId' | 'forgeOnly'>;
 export type PrepareStepFields = Omit<PrepareStep, 'prepareStepId'>;
 
 /** A hook's fields as its dialog shows them: the whole hook but the id forge issues. Saved, the work may pass from agent to script. */
-export type HookFields = Omit<AgentHook, 'hookId'> | Omit<ScriptHook, 'hookId'>;
+export type HookFields = Omit<AgentHook, 'hookId'> | Omit<ScriptHook, 'hookId'> | Omit<SignOffHook, 'hookId'>;
 
 /**
  * A saved agent step's dialog. The Ticket step carries no model or effort, which run nothing yet and keep their stored pair; Re-review alone
@@ -60,6 +63,20 @@ export interface SaveGateStepEdit {
   reReviewAfterConflictThresholdLines?: number;
 }
 
+/**
+ * A saved approval's dialog. Absent lists, "Show me" or threshold keep their stored values; Approve the code alone carries the threshold. An
+ * entry picked into one list that the other list held is moved there.
+ */
+export interface SaveApprovalStepEdit {
+  kind:                                'save-approval-step';
+  stepKey:                             ApprovalStepKey;
+  name:                                string;
+  mustSignOff?:                        StepApprovalEntry[];
+  alsoSee?:                            StepApprovalEntry[];
+  showMe?:                             ShowMe;
+  askedAgainAfterMergeThresholdLines?: number;
+}
+
 export type DraftEdit =
   | { kind: 'set-ticket-route'; route: TicketRoute }
   | { kind: 'set-review-phase'; enabled: boolean }
@@ -67,7 +84,7 @@ export type DraftEdit =
   | { kind: 'set-step-switch'; stepKey: SwitchableApprovalStepKey; enabled: boolean }
   | SaveAgentStepEdit
   | SaveGateStepEdit
-  | { kind: 'save-approval-step'; stepKey: ApprovalStepKey; name: string }
+  | SaveApprovalStepEdit
   /** A new gate, placed last in `placeInGateStep`, or nowhere; `forgeOnly` is sent only by `gate add --forge-only`. */
   | { kind: 'define-gate'; gate: GateFields; placeInGateStep: GateStepKey | null; forgeOnly?: boolean }
   /** `forgeOnly` absent keeps the stored mark, so a dialog's Save never clears it. */

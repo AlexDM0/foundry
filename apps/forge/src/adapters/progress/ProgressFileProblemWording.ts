@@ -14,7 +14,7 @@ import {
   JOB_NOT_LAUNCHED_CAUSES,
   JOB_OUTCOMES,
   JOB_ROLES,
-  JOB_STATES,
+  ENTERED_JOB_STATES,
   JOB_STOP_MODES
 }                                from '../../domain/tracker-model/constants/JobStates.ts';
 import { TASK_STATUSES }    from '../../domain/tracker-model/constants/Statuses.ts';
@@ -72,7 +72,7 @@ const PRESENT_VALUE_WORDS: Readonly<Record<ProgressPresentValueExpectation, stri
 const VOCABULARY_WORDS: Readonly<Record<ProgressVocabulary, readonly string[]>> = {
   'task-status':            TASK_STATUSES,
   'job-kind':               JOB_KINDS,
-  'job-state':              JOB_STATES,
+  'job-state':              ENTERED_JOB_STATES,
   'interruption-cause':     INTERRUPTION_CAUSES,
   'airlock-phase':          AIRLOCK_PHASES,
   'job-stop-mode':          JOB_STOP_MODES,
@@ -87,7 +87,7 @@ const VOCABULARY_WORDS: Readonly<Record<ProgressVocabulary, readonly string[]>> 
 };
 
 /** A kind or status an earlier release wrote is a row only that release reads, so its sentence says how to read it. */
-const VOCABULARIES_AN_EARLIER_RELEASE_WROTE: readonly ProgressVocabulary[] = ['task-status', 'job-kind', 'job-outcome', 'decision-kind'];
+const VOCABULARIES_AN_EARLIER_RELEASE_WROTE: readonly ProgressVocabulary[] = ['task-status', 'job-kind', 'job-state', 'job-outcome', 'decision-kind'];
 
 const UNIT_WORDS: Readonly<Record<ProgressWholeNumberUnit, string>> = { 'whole-number': 'a whole number', 'whole-round': 'a whole round' };
 

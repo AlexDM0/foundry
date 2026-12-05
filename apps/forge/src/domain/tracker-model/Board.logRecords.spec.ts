@@ -201,6 +201,13 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-set","epicKey":"shop","fields":{"trackKind":"proto"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merge-filed","epicKey":"shop","fields":{"ticketId":"011","trackMerge":"merge-to-main"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merged-to-main","epicKey":"shop","fields":{"commit":"e5f6071","ticketIds":["011","010"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"code-review-started","ticketId":"001","fields":{"review":1,"commit":"a1b2c3d","how":"as-it-is","commitsBehind":2}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"code-bring-up-asked","ticketId":"001","fields":{"review":1,"branchCommit":"a1b2c3d","commitsBehind":2,'
+    + '"mainLineCommit":"b2c3d4e"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"code-bring-up-abandoned","ticketId":"001","fields":{"review":1,"jobId":"J7","because":"cannot-resolve",'
+    + '"resetTo":"a1b2c3d","leftAt":"c3d4e5f","commitsTakenOff":1,"droppedPaths":[]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"code-asked-again","ticketId":"001","fields":{"review":2,"because":"agent-change-at-the-merge",'
+    + '"signedCommit":"a1b2c3d","putBeforeUser":"d4e5f6a","mergeCommit":"c3d4e5f","changedLines":240,"thresholdLines":200,"jobId":"J8"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"tracker-cleared","fields":{}}',
 ];
 

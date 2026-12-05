@@ -116,7 +116,7 @@ describe('the edits', () => {
 
   test('one direct action is one command carrying one edit and the revision it was made on', () => {
     const edit = { kind: 'set-review-phase', enabled: false } as const;
-    expect(EditModeModel.editCommandOf(4, edit)).toMatchObject({ kind: 'pipeline-edit', revision: 4, edits: [edit] });
+    expect(EditModeModel.editCommandOf(4, [edit])).toMatchObject({ kind: 'pipeline-edit', revision: 4, edits: [edit] });
     expect(EditModeModel.updateCommand).toMatchObject({ kind: 'pipeline-update' });
     expect(EditModeModel.discardCommand).toMatchObject({ kind: 'pipeline-discard' });
   });

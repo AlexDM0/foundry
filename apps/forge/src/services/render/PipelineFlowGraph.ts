@@ -43,28 +43,25 @@ export interface PipelineFlowGraphInput {
 export type PipelineFlowGraph = Pick<PipelineFlowFacts, 'nodes' | 'edges' | 'insertSlots' | 'gateRows'>;
 
 export const PIPELINE_FLOW_NODE_IDS = Object.freeze({
-  ticketCreation:                'ticket-creation',
-  humanTicketReview:             'human-ticket-review',
-  specWriting:                   'spec-writing',
-  humanSpecReview:               'human-spec-review',
-  planWriting:                   'plan-writing',
-  humanPlanReview:               'human-plan-review',
-  builder:                       'builder',
-  buildGates:                    'gates-build',
-  mergeBeforeReview:             'merge-before-review',
-  review:                        'review',
-  reviewGates:                   'gates-review',
-  reReview:                      're-review',
-  mergeBeforeHumanCodeReview:    'merge-before-human-code-review',
-  reReviewBeforeHumanCodeReview: 're-review-before-human-code-review',
-  gatesBeforeHumanCodeReview:    'gates-review-again',
-  humanCodeReview:               'human-code-review',
-  readyForAirlock:               'ready-for-airlock',
-  airlock:                       'airlock',
-  mergeInAirlock:                'merge-in-airlock',
-  reReviewInAirlock:             're-review-in-airlock',
-  mergeGates:                    'gates-merge',
-  fastForwardMain:               'fast-forward-main',
+  ticketCreation:    'ticket-creation',
+  humanTicketReview: 'human-ticket-review',
+  specWriting:       'spec-writing',
+  humanSpecReview:   'human-spec-review',
+  planWriting:       'plan-writing',
+  humanPlanReview:   'human-plan-review',
+  builder:           'builder',
+  buildGates:        'gates-build',
+  mergeBeforeReview: 'merge-before-review',
+  review:            'review',
+  reviewGates:       'gates-review',
+  reReview:          're-review',
+  humanCodeReview:   'human-code-review',
+  readyForAirlock:   'ready-for-airlock',
+  airlock:           'airlock',
+  mergeInAirlock:    'merge-in-airlock',
+  reReviewInAirlock: 're-review-in-airlock',
+  mergeGates:        'gates-merge',
+  fastForwardMain:   'fast-forward-main',
 });
 
 const PIPELINE_INSERT_SLOT_IDS = Object.freeze({
@@ -125,15 +122,14 @@ function ticketWritingPlacesOf(pipeline: Pipeline): NodePlace[] {
 }
 
 /**
- * The nodes of a pipeline in drawing order. The merge before review comes with the review step; the merge before User's code
- * review, its re-review and its gates come with the merge approval; a merge's worker is the builder when no review step exists.
+ * The nodes of a pipeline in drawing order. The merge before review comes with the review step; nothing merges before User's code review
+ * unasked; a merge's worker is the builder when no review step exists.
  */
 function nodePlacesOf(pipeline: Pipeline, phaseIsDrawn: (phase: GatePhase) => boolean): NodePlace[] {
   const { review }                 = pipeline;
   const airlockReReview            = pipeline.airlock?.reReview;
   const humanCodeReviewIsOn        = PipelineChangeUtil.approvalIsOn(pipeline, 'merge');
   const lastWorker                 = review === undefined ? 'builder' : 'last-worker';
-  const phaseBeforeHumanCodeReview = review === undefined ? 'build' : 'review';
   const gatesPlaceOf = (nodeId: string, phase: GatePhase): NodePlace[] => (phaseIsDrawn(phase) ? [placeOf(nodeId, 'gates', { phase })] : []);
   return [
     ...ticketWritingPlacesOf(pipeline),
@@ -147,13 +143,6 @@ function nodePlacesOf(pipeline: Pipeline, phaseIsDrawn: (phase: GatePhase) => bo
         placeOf(NODE_IDS.reReview, 're-review', { role: 'reReviewer', thresholdLines: review.reReview.thresholdLines }),
       ]),
     ]),
-    ...(humanCodeReviewIsOn ? [
-      placeOf(NODE_IDS.mergeBeforeHumanCodeReview, 'merge-main-into-tree', { mergePlacement: 'before-human-code-review', derivedFrom: lastWorker }),
-      ...(airlockReReview === undefined ? [] : [
-        placeOf(NODE_IDS.reReviewBeforeHumanCodeReview, 're-review', { role: 'conflictReReviewer', thresholdLines: airlockReReview.thresholdLines }),
-      ]),
-      ...gatesPlaceOf(NODE_IDS.gatesBeforeHumanCodeReview, phaseBeforeHumanCodeReview),
-    ] : []),
     ...(review === undefined && !humanCodeReviewIsOn ? [] : [placeOf(NODE_IDS.humanCodeReview, 'human-code-review')]),
     ...(review === undefined || humanCodeReviewIsOn ? [] : [placeOf(NODE_IDS.readyForAirlock, 'ready-for-airlock')]),
     placeOf(NODE_IDS.airlock, 'airlock'),

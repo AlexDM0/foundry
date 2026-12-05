@@ -6,6 +6,8 @@
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
 import type {
+  BoardApprovalListsDocument,
+  BoardApprovalStepDocument,
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
   BoardGateIdDocument,
@@ -16,16 +18,20 @@ import type {
   BoardPipelineDraftStandingDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineVersionSummaryDocument,
-  BoardPipelineVersionsDocument
+  BoardPipelineVersionsDocument,
+  BoardSignOffHookEntryDocument,
+  BoardWhenItSaysNoDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardAgentEffort, BoardAgentModel } from '../../../../@types/board/BoardVocabulary.ts';
-import type { BoardRoute }                        from '../../../../shared/BoardRouter.ts';
-import { MILLISECONDS_PER_MINUTE }                from '../../../../shared/constants/TimeUnits.ts';
-import { HookPointNameUtil }                      from '../../../utils/HookPointNameUtil.ts';
-import { TimeUtil, type TimestampSlices }         from '../../../utils/TimeUtil.ts';
-import { HookPointModel }                         from '../hooks/HookPointModel.ts';
-import type { PipelinePhase }                     from '../parts/PhaseArea.tsx';
-import type { PipelineRowKind }                   from '../parts/PipelineRow.tsx';
+import type { BoardAgentEffort, BoardAgentModel }                          from '../../../../@types/board/BoardVocabulary.ts';
+import type { BoardRoute }                                                 from '../../../../shared/BoardRouter.ts';
+import { MILLISECONDS_PER_MINUTE }                                         from '../../../../shared/constants/TimeUnits.ts';
+import { HookPointNameUtil }                                               from '../../../utils/HookPointNameUtil.ts';
+import { TimeUtil, type TimestampSlices }                                  from '../../../utils/TimeUtil.ts';
+import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES }                from '../constants/ArtifactFileNames.ts';
+import { HookPointModel }                                                  from '../hooks/HookPointModel.ts';
+import type { PipelinePhase }                                              from '../parts/PhaseArea.tsx';
+import type { PipelineRowKind }                                            from '../parts/PipelineRow.tsx';
+import { NOTES_OF_EARLIER_REVIEWS, SHOW_ME_WORDS, THE_CODE_OF_THE_TICKET } from '../parts/SignOffListsModel.ts';
 
 /**
  * A value of a row's Details: words, or machine values as mono chips with the words shown while there is none, a line of words before
@@ -178,11 +184,54 @@ function agentRow(rowKey: string, phase: PipelinePhase, step: AgentStepSettings)
   };
 }
 
+function signOffChipsOf(entries: readonly BoardSignOffHookEntryDocument[]): string[] {
+  return entries.flatMap((entry) => {
+    if (entry.kind === 'the-code') return [];
+    return [entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName];
+  });
+}
+
+/** A list of an approval or a hook done by User as chips, with the code, or Approve the code's fixed row, in words before them. */
+function signOffListDetail(label: string, entries: readonly BoardSignOffHookEntryDocument[], fixedRow: string | null): ViewRowDetail {
+  const namesTheCode = entries.some((entry) => entry.kind === 'the-code');
+  const lead = fixedRow ?? (namesTheCode ? THE_CODE_OF_THE_TICKET : null);
+  return {
+    label,
+    value: {
+      kind: 'chips', chips: signOffChipsOf(entries), emptyText: lead === null ? 'Nothing' : '', ...(lead === null ? {} : { lead })
+    },
+  };
+}
+
+/** The Details an approval and a hook done by User share: who does the work, both lists and "Show me". */
+function signOffDetailsOf(
+  lists: BoardApprovalListsDocument<BoardSignOffHookEntryDocument>,
+  fixedRows: { readonly mustSignOff: string; readonly alsoSee: string } | null,
+): ViewRowDetail[] {
+  return [
+    BY_YOU,
+    signOffListDetail('You must sign off', lists.mustSignOff, fixedRows?.mustSignOff ?? null),
+    signOffListDetail('You also see', lists.alsoSee, fixedRows?.alsoSee ?? null),
+    textDetail('Show me', SHOW_ME_WORDS[lists.showMe]),
+  ];
+}
+
 /** An approval that is off stays in its place, muted and marked "Off", with no Details. */
-function approvalRow(rowKey: string, phase: PipelinePhase, step: { readonly name: string; readonly enabled?: boolean }): PlacedRow {
+function approvalRow(rowKey: string, phase: PipelinePhase, step: BoardApprovalStepDocument & { readonly enabled?: boolean }): PlacedRow {
   const isOff = step.enabled === false;
   return {
-    rowKey, phase, name: step.name, kind: 'person', tag: isOff ? OFF_WORD : null, isOff, details: isOff ? [] : [BY_YOU],
+    rowKey, phase, name: step.name, kind: 'person', tag: isOff ? OFF_WORD : null, isOff, details: isOff ? [] : signOffDetailsOf(step, null),
+  };
+}
+
+/** Approve the code: its fixed rows lead its lists, and it says when the person is asked again after the merge. */
+function codeApprovalRow(definition: BoardPipelineRecordDefinitionDocument): PlacedRow {
+  const { codeApproval } = definition.mergePhase;
+  const fixedRows = { mustSignOff: THE_CODE_OF_THE_TICKET, alsoSee: NOTES_OF_EARLIER_REVIEWS };
+  const askedAgain = `When an agent's change at the merge is over ${String(codeApproval.askedAgainAfterMergeThresholdLines)} lines`;
+  return {
+    ...approvalRow('approve-the-code', 'merge', codeApproval),
+    details: [...signOffDetailsOf(codeApproval, fixedRows), textDetail('Asked again after the merge', askedAgain)],
   };
 }
 
@@ -253,7 +302,7 @@ function mergeRowsOf(definition: BoardPipelineRecordDefinitionDocument): PlacedR
   const reReviewText = reviewPhase.enabled
     ? `When the conflict fix is over ${String(airlockMerge.reReviewAfterConflictThresholdLines)} lines`
     : 'Review is off for this board';
-  const approval = mergePhase.codeApprover === 'you-approve-the-code' ? [approvalRow('approve-the-code', 'merge', mergePhase.codeApproval)] : [];
+  const approval = mergePhase.codeApprover === 'you-approve-the-code' ? [codeApprovalRow(definition)] : [];
   const doneOnMain: PlacedRow = {
     rowKey: 'done-on-main', phase: 'merge', name: 'Done on main', kind: null, tag: null, isOff: false, details: [],
   };
@@ -267,14 +316,17 @@ function viewRowOf(placedRow: PlacedRow, placedRows: readonly PlacedRow[]): View
   return { ...row, detailName: nameRepeats ? `${row.name}, ${PHASE_NAMES[phase]}` : row.name };
 }
 
-const SAYS_NO_TAGS: Readonly<Record<BoardHookDocument['whenItSaysNo']['kind'], string>> = {
+const SAYS_NO_TAGS: Readonly<Record<BoardWhenItSaysNoDocument['kind'], string>> = {
   'never-blocks':     'Never blocks',
   'returns-the-work': 'Returns the work',
   'halts-for-you':    'Halts for you',
 };
 
 function contextChipsOf(entries: readonly BoardContextEntryDocument[]): string[] {
-  return entries.map((entry) => (entry.kind === 'constitution' ? 'constitution.md' : entry.fileName));
+  return entries.map((entry) => {
+    if (entry.kind === 'kept-by-forge') return KEPT_BY_FORGE_FILE_NAMES[entry.file];
+    return entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName;
+  });
 }
 
 function deliversChipsOf(delivers: readonly BoardDeliversEntryDocument[]): string[] {
@@ -292,7 +344,7 @@ function networkDetailOf(network: BoardNetworkReachDocument): ViewRowDetail {
 }
 
 /** "Returns the work, at most 2 times". */
-function saysNoTextOf(whenItSaysNo: BoardHookDocument['whenItSaysNo']): string {
+function saysNoTextOf(whenItSaysNo: BoardWhenItSaysNoDocument): string {
   if (whenItSaysNo.kind !== 'returns-the-work') return SAYS_NO_TAGS[whenItSaysNo.kind];
   return `Returns the work, at most ${String(whenItSaysNo.atMostTimes)} ${whenItSaysNo.atMostTimes === 1 ? 'time' : 'times'}`;
 }
@@ -303,6 +355,7 @@ function unitsOf(count: number, unit: string): string {
 
 /** Every setting of a hook's dialog, read only, in the order of a row's Details. */
 function hookDetailsOf(hook: BoardHookDocument): ViewRowDetail[] {
+  if (hook.workDoneBy === 'you') return signOffDetailsOf(hook, null);
   const codeWords = hook.codeAccess === 'none' ? {} : { afterWords: hook.codeAccess === 'worktree' ? 'The ticket\'s worktree' : 'A snapshot of the code' };
   const delivers: ViewRowDetail = { label: 'Delivers', value: { kind: 'chips', chips: deliversChipsOf(hook.delivers), emptyText: 'Nothing' } };
   const saysNo = textDetail('When it says no', saysNoTextOf(hook.whenItSaysNo));
@@ -347,8 +400,8 @@ function hookRowOf(hook: BoardHookDocument): ViewHookRow {
     rowKey:     hook.hookId,
     name:       hook.name,
     detailName: hook.name,
-    kind:       hook.workDoneBy,
-    tag:        SAYS_NO_TAGS[hook.whenItSaysNo.kind],
+    kind:       hook.workDoneBy === 'you' ? 'person' : hook.workDoneBy,
+    tag:        hook.workDoneBy === 'you' ? null : SAYS_NO_TAGS[hook.whenItSaysNo.kind],
     isOff:      false,
     details:    hookDetailsOf(hook),
     hookId:     hook.hookId,

@@ -1691,3 +1691,207 @@ here: the package, the question, the options, the reading built, and why.
 - **The flow graph's node with 5.G.** Options: `PipelineFlowGraph.ts` with the contract's files, its node removed in
   5.N, as the handoff's line to 5.E says; with 5.G. Built: 5.G, then 5.N. Why: the node places itself
   `before-human-code-review`, a value of 5.G's `MergePlacement`, so the two go in one change.
+
+## 5.A
+
+- **Where a hook done by User lives in the types.** Options: `SignOffHook` in the union `Hook`, which every reader of a
+  hook's run (5.D's `HookRuns.ts`, `HookRunUtil.ts`, `HookPointMoves.ts`, `Board.ts`, `AgentHookSessions.ts`,
+  `ArtifactControls.ts`) would have to narrow while 5.D owns them; `Hook` kept as the hooks whose work runs as a job, and
+  `HookAtAHookPoint` (`Hook | SignOffHook`) what a hook point holds. Built: the second, with
+  `PipelineDefinitionUtil.placedHookOf` answering only a hook whose work runs and `placedHookAtAHookPointOf` any hook.
+  Why: "add beside": no file of a package running beside 5.A changes, and 5.B wires the hook done by User into the flow.
+- **A ticket at a hook done by User before 5.B.** Options: pass the hook, as nothing can sign it off yet; refuse to
+  apply a version that holds one; let the ticket wait. Built: the ticket waits: no job runs the hook, so it never passes
+  and nothing is launched; a person may move the ticket by hand. Why: fail closed; a sign-off asked for is never skipped,
+  and 5.B makes the wait a halt with its sign-off.
+- **Approve the code's fixed rows.** Options: store "The code of the ticket" and "Notes of earlier reviews" as entries
+  that cannot be removed; store neither and count the code's row in the refusals. Built: neither is stored; the code's
+  row counts for `nothing-to-sign-off` and is the first of Approve the code's `signsOff` in `RunPositionsUtil`. Why:
+  1.A section 3.2: a row that is always there needs no record, and none can remove what is not stored.
+- **`the-code` in an approval step's list.** Options: a refusal of its own; no such entry in an approval step's type.
+  Built: an approval step's entries are `delivered-file` and `constitution` only, so a stored or sent `the-code` there is
+  `not-one-of` at its `kind`; a hook done by User may name it, refused before the build as
+  `reads-the-code-before-it-exists`. Why: before the build no code exists, and on Approve the code the code is the fixed
+  row.
+- **Picking a file of the other list.** Options: refuse an edit that holds a file in both lists and leave the move to
+  Gaia's dialog; move it in forge. Built: forge moves it: an entry the edit puts into one list that the stored other list
+  held leaves that list; an entry new to both is refused `in-both-lists`, as a stored file with both is. Why: the "Done
+  when" asks that picking moves it, and the command line has no dialog.
+- **`delivery-still-read` against `reads-what-nothing-earlier-delivers`.** Options: one check at "Update pipeline" for
+  both; the edit that takes away a deliverer refused at once. Built: an edit (any kind) that leaves an approval's or a
+  hook done by User's file with no deliverer before it, where one delivered it before the edit, is refused
+  `delivery-still-read` at the approval's entry; an entry already undelivered is left to "Update pipeline", which
+  refuses it `reads-what-nothing-earlier-delivers`. Readers are matched by step key or hook id, not by place. Hook
+  readers of Context or Reads keep 4.A's check at "Update pipeline" alone. Why: [96] shows the refusal in the dialog of
+  the row whose Delivers loses the entry; widening it to hook readers changes 4.A's behaviour, which no decision asks.
+- **The reader in `reads-what-nothing-earlier-delivers`.** Options: keep `hookName` and put an approval's name in it;
+  rename it `readerName`. Built: `readerName`. Why: the reader is a hook or an approval; the problem is forge's own and
+  only its wording and frozen table read the key.
+- **A step's Context.** The handoff asks that `meta.json` and the notes stay refused in a step's Context; no step has a
+  Context before 6.B, and a step's or an approval's type has no `kept-by-forge` entry, so neither can be stored there.
+  6.B keeps it so when it adds the step's Context.
+- **The contract's mappers before 5.E.** Options: leave `PipelineRecordMappingUtil.ts` and `BoardCommandReadingUtil.ts`
+  untouched and red; narrow them for what the contract cannot carry yet. Built: narrowed, as 4.A did for hooks: the
+  record's mapping leaves the approvals' lists, hooks done by User and `kept-by-forge` entries out, and the command reader
+  refuses an edit that holds either of the last two. Why: every commit is green, 5.E is cut after 5.A so no package
+  owns those files now, and 5.E takes the narrowings out (`lines/5-A-to-5-E.md` item 3).
+- **The format numbers in specs of other owners.** `TrackerPipeline.spec.ts` (5.H's file's spec) and
+  `HephaestusRoutes.pipelineRecord.spec.ts` (the contract chain's) write a version of the definition's format; 5.A moved
+  their number from 8 to 9 and changed nothing else. Why: a version of format 8 is older now, and the specs would read a
+  verdict they do not mean.
+- **Approve the code's default lists.** Built: "You must sign off" empty (the fixed row signs off the code) and "You also
+  see" `spec.md` then `ticket.md`, each dormant on the route that does not deliver it [174]; the Ticket phase's approvals
+  sign off their step's own document. Why: the spec's PD21, PD22 and the table of "Approvals", with the pipeline forge
+  proposes delivering no builder's or reviewer's file.
+- **Where a hook done by User may stand** (review of 5.A). The cut puts it "at every hook point but after the ticket
+  [167]"; [167] lets a blocking hook after the ticket halt for User, which is what a hook done by User does, and refuses
+  only "Returns the work" there. [180] makes a hook done by User halt the ticket, and [23] refuses a blocking hook after
+  the merge. Options: offer it everywhere; leave out after the ticket, as the cut says; leave out after the merge.
+  Built: every hook point but after the merge, refused `blocks-after-the-merge` at `.workDoneBy`. Why: the decisions win
+  over the cut, and a sign-off after the merge would hold a ticket already on main, which [23] refuses of any hook.
+
+## 5.H
+
+- **When a record's kept refs are dropped.** Options: after the hold for every removed or refiled ticket, as the note's
+  section 5.2 says, with a `for-each-ref` at each; just before the record itself is removed, and only for a record that
+  names a commit or cannot be read. Built: the second, in `TicketArtifacts.performArtifactWrites` through the hold's
+  `dropKeptCommitsOf`. Why: every filing starts a record, so the first runs git at every filing and `clear`, in flows
+  whose recorded git 5.H does not own; dropping before the record goes leaves, after any crash, either the record
+  (whose next `clear` or refiling drops its refs) or neither, and a drop git refuses keeps the record as a leftover
+  the next filing of its number drops and removes, so no ref outlives its record. A refiled leftover's refs go before
+  the hold, as its record does (2.A); a drop refused there cannot keep the record, which the filing replaces.
+- **A commit that is no full object name, handed to `recordCommit`.** Options: refuse the change; write it as given;
+  write `null`. Built: `null`. Why: the ingestion refuses anything but 40 or 64 lower-case hex digits, so a written
+  `''` or short name would hold the ticket; a refusal would refuse the whole hold over a fact for later analysis; the
+  note writes `null` where there is no commit to read.
+- **A person's run and a sign-off of the code.** Options: the dedupe reads only `person` commit entries; it reads a
+  sign-off of the code at the row as an end too. Built: the second. Why: the note closes a person's run by its
+  sign-off (handoff 3.14), so after a review's sign-off the next review's start must be written, and an unsigned end
+  after a sign-off must not.
+- **A keep that fails.** Options: report every commit of the transaction as not kept; try each ref alone after a failed
+  transaction. Built: each alone. Why: `update-ref --stdin` is all or nothing, so one commit git lost would leave every
+  other commit of the hold, and of the sweep, without its ref until it was pruned too.
+- **Who logs a ref that was not made or not dropped.** Options: `writeTracker` logs it; it returns it. Built:
+  `TrackerWritten.commitRefProblems`, logged by 5.I with `recorded-commit-not-kept`. Why: the log's types are not 5.H's
+  in this stage, and the hold is already written when the keep runs.
+- **Where git runs for the refs.** Options: the tracker's folder; the repository root. Built: the root,
+  `projectLocationOf(workspace.rootDirectory).repositoryRoot`. Why: git runs at a toplevel only
+  (`architecture/GitRunsAtAToplevel.spec.ts`); the refs are one set for every folder of the repository.
+- **`keptByForge` optional.** Options: required in `FilesForRunRequest`; optional. Built: optional. Why: its callers
+  (`RunContextFiles.ts`, `ScriptHookReads.ts`) are 5.I's to fill from a run's Context or Reads, and absent asks for no
+  kept file, which is what they ask today.
+- **The call shapes of the kept refs.** Options: a file of their own; `src/testing/RecordedGit.ts`, which no row of the
+  cut names. Built: `RecordedGit.ts`, as part of the git recording 5.H owns first. Why: a step's `answeredAs` is typed by
+  `GIT_CALL_SHAPES`, and a second list would be a second reference for one recording; the file goes to the git
+  recording's next owners (`lines/5-H-unowned.md`).
+
+## 5.E
+
+- **Approve the code's fixed rows in the contract.** Options: a constant of the contract naming the two rows; a type with
+  their keys; none. Built: none; `CodeApprovalStepDocument` names them in its docblock, and its lists hold neither. Why:
+  forge keeps no value for them either, and their words are the page's own; a constant read by no client is noise.
+- **What a hook dialog's menu ends with.** Options: Gaia copies forge's rule (`meta.json` everywhere, the notes after
+  Approve the code); forge serves it. Built: `hookRules.offersAtHookPoint[<hook point>].keptByForgeFiles`, in menu order,
+  read from `KEPT_BY_FORGE_FILES` and `HOOK_POINTS_THAT_MAY_READ_THE_CODE_APPROVAL_NOTES`; beside it `doneByYou` and
+  `signsOffTheCode`, each a probe of `HookRulesUtil.placementProblemOf` on a new hook done by User, as 4.F probed the others.
+  Why: one reference of each rule, which reaches Gaia unchanged when it changes.
+- **The page files the widened unions break.** Options: keep the page types narrow and drop a hook done by User and a
+  `kept-by-forge` entry at the page's mapper, for 5.F to widen; widen the page types and make the views compile. Built: the
+  second, with the smallest change in each view (`lines/5-E-unowned.md` item 1). Why: the page types pass 5.E, then 5.J,
+  which may run beside 5.F, so 5.F could not widen them itself; every commit must be green.
+- **The registry entry and the route recording.** Built: no registry entry, since 6.4 adds no endpoint
+  (`ForgeCompatibilityRegistry.spec.ts` claims it); `cli__hephaestus__routes` not retaken, since its five generic answers
+  do not move. Gaia's forge recordings retaken at 6.4, the unversioned forge of `hephaestus-fetch-versions` from a scratch
+  clone of `202fd249b^`, as 0.E did.
+- **A refused hook update read at the update, not the edit.** A hook that reads the notes of the reviews of the code
+  before Approve the code is refused only by "Update pipeline", as forge's other reader checks are, and an update's
+  refusal carries no `place`; the route spec holds the update's refusal and its problem's path.
+- **The page's contract versions.** Built: `gaiaBoard`, `gaiaPipelineRecord` and `gaiaBoardCommand` unchanged. Why: the
+  keys only add, and the page and the server ship together, as 4.F read it.
+
+## 5.G
+
+- **Where the queue whatever the green is built.** Options: in `ReviewOutcome.ts` and `GateSettlement.ts`, as the cut
+  says; in the hook point's exit, `MergeQueueMarks.queueWhileGreen`. Built: the job ends and enters its hook point in
+  5.G's files, and the queue whatever the green is a line to 5.B (`lines/5-G-to-5-B.md` item 7). Why: the queue is the
+  exit of the hook point after the review or the build, in `MergeQueueMarks.ts`, which no package beside 5.G owns and
+  5.B owns first; a stamp of the current pipeline on a green the run did not earn would make the record untrue.
+- **A stored job in `merging-main`.** Options: read it, and leave it stuck; refuse it as an older format. Built:
+  refused (`ENTERED_JOB_STATES` in the progress file's check; `RETIRED_JOB_STATES` names `merging-main`). Why: before
+  1.0 an older format is refused and set up again, and no step moves a job out of that state any more.
+- **The nodes before User's code review.** Options: remove only `merge-before-human-code-review`; remove it with the
+  re-review and the gates drawn with it. Built: all three (`re-review-before-human-code-review`, `gates-review-again`).
+  Why: they drew the one merge that no longer happens; a bring-up is User's choice at the approval, not a step.
+- **The phase a bring-up gates in.** Options: whether the ticket runs a review, read in the hold; the job's role. Built:
+  the role, a builder's in the build's phase and a reviewer's in the review's (`BringUps.gatePhaseOf`); its launch
+  takes the last worker's role, or with none ended the reviewer where the ticket runs a review. Why: the observation
+  outside the lock reads job files, not tickets, and a gate run's manifest is read for one phase; a ticket at Approve
+  the code was last a reviewer's exactly while it runs a review, so the two agree, and the next gate step names the
+  same gates.
+- **The bring-up's checks.** Options: Customs as for a build; checks of its own. Built: its own, each a red handoff to
+  the same session (`BRING_UP_CHECKS`): the head holds the asked tip, the worktree is clean, and where the report
+  names resolved files the resolution is sound (`MergeRun.resolutionIsSound`). A report that is not the Airlock
+  agent's form ends `failed` (`no-report`), an agent that could not run. Why: Customs judges a builder's or reviewer's
+  report and work; the bring-up reports as an Airlock agent, and the note's checks are these three.
+- **What a bring-up merges with no ask logged.** Options: refuse the launch; the target's branch. Built: the target's
+  branch (`BringUps.mainLineTipToMergeOf`). Why: 5.B logs `code-bring-up-asked` before it launches one; a planted job
+  or an ask lost to a crash still merges the main line, and the check reads the same value.
+- **Where an abandoned bring-up's reset runs.** Options: in `DrivePass.ts`, as the note's line to 5.I says; after every
+  hold of the build job pass. Built: the second (`BringUps.resetAbandonedBringUps` from `runBuildJobEffects`), driven
+  by the log: the ticket's newest abandoned bring-up with no job launched since. The same code is the recovery after a
+  crash between the end and the reset; the hold opens one `setup-failed` incident (`worktree-repair`) where
+  uncommitted changes outside a merge stand in the way. Why: the files are 5.G's and the reset needs no wiring of the
+  flow; 5.I adds 5.H's end entry and ref before it.
+- **User's stop and a session past its budget.** Options: end as a build does; as the note says. Built: User's stop
+  abandons (`stopped-by-user`); a resumed session past its budget on a red handoff counts red again and abandons once
+  the resumes are spent; past its budget otherwise it ends `stopped` (`out-of-calls`), a stall. Why: reading 7 of the
+  note; a bring-up is never parked, since the approval that follows is User's own look at the code.
+- **The last worker after an ask again.** Options: count every Airlock agent; count one only where its slot was given up
+  keeping the branch. Built: the second, by the agent's ending cause `code-asked-again` (`CODE_ASKED_AGAIN_CAUSE`),
+  which 5.I's release writes. Why: a freed slot resets the branch, so that agent's work is gone with the merge.
+- **The standing's inputs.** Options: the Board reads the record and the log itself; pure values handed in. Built: pure
+  (`CodeApprovals.standingOf`): the records of this pass from the record that brought the ticket to Approve the code,
+  the approvals before and in this pass, a move by hand, the live bring-up and the branch reading. Why: the read face
+  holds no record (2.A section 6.2); `choosing` and `bringing-up` carry `null` where git could not tell or no job
+  launched yet, rather than an invented value.
+- **A stored `merge-conflict` red handoff.** Options: refuse it; word it as a red merge. Built: worded as "the merge of
+  …" in the plain red handoff message. Why: its prompt went with `merging-main`; the stored format is not 5.G's, and no
+  step writes one any more (`lines/5-G-unowned.md` item 3).
+- **A resumed session's gates.** Options: from the project's folder, as 4.E left the resuming line; from where the
+  session starts. Built: from where it starts, at its launch and at its later delivery
+  (`JobResumption.resumeLineOf` takes the place; `deliverResumeMessages` reads it as the launch does). Why:
+  `lines/4-E-unowned.md` item 5; on a folder tracker every gate's folder was wrong.
+- **A folder tracker's bring-up and its project's scope** (review 5.G-D3). Options: the three checks of the note alone;
+  the Airlock's scope checks too, on a tracker in a project folder. Built: the second (`BRING_UP_CHECKS.inProjectScope`,
+  `MergeRun.resolutionScopeVerdictOf` over the commits since the job's start), a refusal a red handoff to the same
+  session as the other checks. Why: a bring-up's commits pass no Customs, and the Airlock judges only the commits after
+  the branch tip it takes, so without it a folder tracker's bring-up could land a change under `forge/`, in a data
+  folder or outside the project's reach; `merging-main` sent a conflict to the job's own session, whose report went
+  through Customs, and the Airlock agent's resolution, which the bring-up reports as, is judged so.
+- **Whether a bring-up's agent may ask User** (review 5.G-D4). Options: the worker's profile, which may ask; no
+  question tool, as an Airlock agent. Built: no question tool (`LaunchProfile.ts`). Why: the bring-up reports as an
+  Airlock agent, its message says it cannot ask, and a question would add a wait on User inside the step User chose to
+  skip waiting for.
+
+## 5.F
+
+- **The constitution in an approval's menus.** Options: offer `constitution.md` in both lists, as the menu's table says, and
+  let the forge refuse it in "You must sign off" (`constitution-to-sign-off`); offer it only in "You also see". Built: the
+  second (`SignOffListsModel.menuOf`), listed as a deviation in `apps/gaia/docs/design/pipeline.md`. Why: a dialog offers no
+  choice the forge refuses, as the hook dialog does with the rules of each hook point.
+- **"The code of the ticket" in a hook done by User's menus.** Options: a fixed row, as at Approve the code; an entry of the
+  menu where `signsOffTheCode` holds. Built: an entry of both menus, in words, with the source "The ticket's branch", moved
+  between the lists as any file. Why: a hook done by User may sign off or only see the code, and only from the build on, so
+  it is a choice, not a fixed row; no artboard draws it, so its source line is the run's own.
+- **The switch "Ask for this approval" in the dialog.** Options: an immediate edit, as the row's switch; part of Save.
+  Built: part of Save, sent as `set-step-switch` after `save-approval-step` in the one command, only where it changed. Why:
+  Cancel undoes nothing that was sent, and one saved dialog is one change.
+- **"You" after the merge.** Options: offer the card and let the forge refuse it (`blocks-after-the-merge`); disable it where
+  `doneByYou` is false. Built: disabled, unless the hook already is one. Why: as above; a placed one keeps its card so its
+  refusal can still be read.
+- **What the Artifacts panel names at Approve the code.** Options: `spec.md` and the ticket's document by the old rule; what
+  "You also see" holds. Built: the lists alone, with `code-approval-notes-*.md` also available at Approve the code by its
+  fixed row "Notes of earlier reviews". Why: decision 120 names the lists; the fixed row always shows the notes.
+- **An approval's and a hook done by User's Details.** Options: "Work done by: You" alone, as 5.E left it; every setting of
+  the dialog. Built: the second ("You must sign off", "You also see", "Show me", and at Approve the code the fixed rows as the
+  lead and "Asked again after the merge"). Why: the spec's Details show every setting of a row's dialog.

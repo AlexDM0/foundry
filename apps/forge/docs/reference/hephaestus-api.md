@@ -644,7 +644,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `6.3` and `6.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `6.4` and `6.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -780,6 +780,15 @@ word `held since` and the action label `Open`, in the board document and the mon
 names no `approval`, since forge refuses one there. No endpoint changes its version, no new one is served, and `monitor` stays 6: the
 new kind and steps are closed values a client checks, which would raise `monitor`, the board's path version and the major; they do not,
 for the reason 6.1 gives.
+
+Forge 6.4 puts the approvals' lists in the pipeline record, and only adds: on every approval of a definition `mustSignOff`, `alsoSee`
+and `showMe`, and on Approve the code `askedAgainAfterMergeThresholdLines`; a hook done by User (`workDoneBy: 'you'`, with the
+approval's lists, whose entries may also be `{kind: 'the-code'}`); a file forge keeps, `{kind: 'kept-by-forge', file}` with `file`
+`meta.json` or `code-approval-notes`, among a hook's `context` or `reads`; a `save-approval-step`'s lists, "Show me" and threshold;
+and in `pipelineRecord.hookRules` the new hook done by User (`newSignOffHook`) and, at each hook point, `doneByYou`,
+`signsOffTheCode` and `keptByForgeFiles`. No endpoint changes its version and no new one is served, so the registry gains no entry. The
+new kind of work and entry kinds are closed values a client checks, which would raise the major; they do not, for the reason 6.1
+gives.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -1003,8 +1012,10 @@ From forge 6.0 the pipeline is kept as versions, each written once, and one draf
 `PipelineRecordDocuments`), mapped by `src/adapters/board-document/utils/PipelineRecordMappingUtil.ts`, which names every
 field. A definition holds the four phases with each step by its key, from forge 6.2 each hook point's hooks in run order
 (`hookPoints`, every one of the seven hook points, a dormant one's list kept; a hook by its `hookId`, done by an `agent` or
-a `script` with the fields of `HookDocument`), the gates defined once and placed by id, and the prepare steps in run
-order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
+a `script` with the fields of `HookDocument`, and from forge 6.4 by `you`), from forge 6.4 each approval's two lists, "You must sign
+off" (`mustSignOff`) and "You also see" (`alsoSee`), and `showMe`, with Approve the code's `askedAgainAfterMergeThresholdLines` (its
+fixed rows, the code of the ticket and the notes of earlier reviews, are in neither list), the gates defined once and placed by id, and
+the prepare steps in run order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
 names the version it copies) and through which channel (`command-line` or `api`, never a client's name). The applied
 version is the highest stored number.
 
@@ -1014,7 +1025,10 @@ version is the highest stored number.
   From forge 6.2 it also holds `hookRules`, so a hook dialog keeps no copy of forge's rules: `newAgentHook` and `newScriptHook`,
   a new hook's fields but its name; `returnCount`, the count "Returns the work" starts at; and `offersAtHookPoint`, for each hook point
   whether a new hook there may read the code, change it ("May change the code"), return the work or halt for User, judged by
-  forge's own placement rules.
+  forge's own placement rules. From forge 6.4 `newSignOffHook` is a new hook done by User, and each hook point's offers add
+  `doneByYou` (a hook done by User may stand there: not after the merge), `signsOffTheCode` (it may name the code) and
+  `keptByForgeFiles`, the files forge keeps that a hook there may read, in the order a menu ends with them: `meta.json` everywhere,
+  the notes of the reviews of the code once the code was approved.
 - `GET /api/pipeline/versions` lists every version without its definition, `GET /api/pipeline/versions/<n>` serves one
   with its definition, and `GET /api/pipeline/draft` the draft with its definition and its changes, each change one
   saved dialog or one direct action with its edit kinds and rows.
@@ -1035,8 +1049,12 @@ client shows it at the row or in the dialog. From forge 6.2 the edits `add-hook`
 `hook-<n>`), `save-hook` `{hookId, hook}` (the whole hook, `hook` every field but `hookId`; its kind of work may change), `move-hook`
 `{hookId, toHookPoint}` (placed last there) and `remove-hook` `{hookId}` (its instructions stay under `forge/agents/`) change the
 draft's hooks. An agent hook's shape has no `secrets`, so a secret sent to one is a malformed body. A refusal of a hook is at the
-hook's row, with its field (`secrets`, `codeAccess`, `whenItSaysNo`, `boundTurns`, `context[<n>]`, `reads[<n>]`, `delivers[<n>]`) or
-none; `names-no-hook` is at the row of the id it names. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
+hook's row, with its field (`secrets`, `codeAccess`, `whenItSaysNo`, `boundTurns`, `context[<n>]`, `reads[<n>]`, `delivers[<n>]`, and
+from forge 6.4 `workDoneBy`, `mustSignOff[<n>]` and `alsoSee[<n>]`) or none; `names-no-hook` is at the row of the id it names. From
+forge 6.4 `save-approval-step` `{stepKey, name, mustSignOff?, alsoSee?, showMe?, askedAgainAfterMergeThresholdLines?}` keeps each
+stored value it leaves out, and moves an entry picked into one list out of the other, so a dialog may send both lists as they stand;
+the threshold on another approval is refused `draft-edit-field-not-of-its-step` at that field. An approval's refusal is at its step's
+row, at `mustSignOff`, `mustSignOff[<n>]`, `alsoSee[<n>]` or `askedAgainAfterMergeThresholdLines`. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
 pass and is answered while launches are held.
 
 ## A ticket's documents

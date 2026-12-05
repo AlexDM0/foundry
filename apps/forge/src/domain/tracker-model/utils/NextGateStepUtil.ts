@@ -18,7 +18,7 @@ import { PipelineRunOrderUtil }       from './PipelineRunOrderUtil.ts';
 /**
  * A run whose agent may change the code. `builder` is also each round of work returned to it before the review; `reviewer` is a reviewer,
  * a re-reviewer, a reviewer that fixes its own findings and work returned after the review; a hook with "May change the code" is named by
- * its hook point.
+ * its hook point; `bring-up` merges the main line into the branch before User's code review.
  */
 export type CodeChangingRun =
   | 'builder'
@@ -27,7 +27,8 @@ export type CodeChangingRun =
   | 'merge-main-into-the-tree-in-review'
   | 'conflict-at-the-merge'
   | 'hook-after-the-build'
-  | 'hook-after-the-review';
+  | 'hook-after-the-review'
+  | 'bring-up';
 
 export interface NextGateStep {
   gateStep:    GateStepKey;
@@ -36,7 +37,7 @@ export interface NextGateStep {
   gates:       PipelineGate[];
 }
 
-const ROW_THE_COMMITS_ENTER: Readonly<Record<CodeChangingRun, RunOrderRow>> = Object.freeze({
+const ROW_THE_COMMITS_ENTER: Readonly<Record<Exclude<CodeChangingRun, 'bring-up'>, RunOrderRow>> = Object.freeze({
   'builder':                            { kind: 'step', stepKey: 'builder' },
   'builder-fixes-the-merge':            { kind: 'fixed-row', fixedRowKey: 'builder-fixes-the-merge' },
   // A reviewer's fix goes back through the gates of its own phase, which run before the reviewer.
@@ -60,9 +61,15 @@ function gateStepKeyOfRow(row: Readonly<RunOrderRow>): GateStepKey | null {
   return stepKey === 'build-gates' || stepKey === 'review-gates' || stepKey === 'airlock-merge' ? stepKey : null;
 }
 
+/** A bring-up's commits pass the gates of the phase its ticket ends in before Approve the code: the review's, or the build's with none. */
+function rowTheCommitsEnterOf(run: CodeChangingRun, ticketRunsAReview: boolean): RunOrderRow {
+  if (run !== 'bring-up') return ROW_THE_COMMITS_ENTER[run];
+  return { kind: 'step', stepKey: ticketRunsAReview ? 'review-gates' : 'build-gates' };
+}
+
 /** The first gate step at or after the row the run's commits enter. Every such row lies before Airlock merge, the last gate step. */
-function nextGateStepKeyOf(route: TicketRoute, run: CodeChangingRun): GateStepKey {
-  const row = ROW_THE_COMMITS_ENTER[run];
+function nextGateStepKeyOf(route: TicketRoute, run: CodeChangingRun, ticketRunsAReview: boolean): GateStepKey {
+  const row = rowTheCommitsEnterOf(run, ticketRunsAReview);
   const rowsFromTheRun = PipelineRunOrderUtil.runOrderOf(route).slice(PipelineRunOrderUtil.rowsBefore(route, row).length);
   for (const orderRow of rowsFromTheRun) {
     const gateStep = gateStepKeyOfRow(orderRow);
@@ -84,7 +91,7 @@ function runGatesOfStep(definition: Readonly<PipelineDefinition>, gateStep: Gate
 }
 
 function nextGateStepOf(definition: Readonly<PipelineDefinition>, run: CodeChangingRun, ticketRunsAReview: boolean): NextGateStep {
-  const gateStep = nextGateStepKeyOf(definition.ticketPhase.route, run);
+  const gateStep = nextGateStepKeyOf(definition.ticketPhase.route, run, ticketRunsAReview);
   const switchedOff = gateStepIsSwitchedOff(definition, gateStep, ticketRunsAReview);
   return { gateStep, switchedOff, gates: switchedOff ? [] : runGatesOfStep(definition, gateStep) };
 }

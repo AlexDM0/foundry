@@ -173,6 +173,13 @@ export const GIT_CALL_SHAPES = {
   COMMITS_OF_A_PATH_AT_NO_COMMIT:      'rev-list --count --end-of-options <commit> -- <path>, a commit the repository does not hold',
   COMMITS_OF_A_PATH_LISTED:            'rev-list --end-of-options <second tip> -- <path>, <second tip> and <first tip> changed <path>, newest first',
   COMMITS_OF_A_PATH_AT_A_MISSING_LINE: 'rev-list --end-of-options <branch> -- <path>, a branch the repository does not hold',
+  KEPT_REFS_MADE:                      'update-ref --stdin, an update line under <ref prefix> for <first tip> and for <second tip>, both held',
+  KEPT_REF_OF_A_MISSING_COMMIT:        'update-ref --stdin, an update line under <ref prefix> for <commit>, which the repository does not hold',
+  KEPT_REFS_MADE_OUTSIDE:              'update-ref --stdin, outside any repository',
+  KEPT_REFS_LISTED:                    'for-each-ref --format=%(refname)%00%(objectname) <ref prefix>, <first tip> and <second tip> kept',
+  KEPT_REFS_LISTED_NONE:               'for-each-ref --format=%(refname)%00%(objectname) <ref prefix>, nothing kept',
+  KEPT_REFS_LISTED_OUTSIDE:            'for-each-ref --format=%(refname)%00%(objectname) <ref prefix>, outside any repository',
+  KEPT_REFS_DROPPED:                   'update-ref --stdin, a delete line under <ref prefix> for <first tip> and for <second tip>',
 } as const;
 
 const LONG_CONFLICTED_PATH_COUNT = 300;
@@ -197,6 +204,7 @@ export const RECORDED_PLACEHOLDERS = {
   SECOND_TIP: '<second tip>',
   TREE:       '<tree>',
   BLOB:       '<blob>',
+  REF_PREFIX: '<ref prefix>',
 } as const;
 
 /**

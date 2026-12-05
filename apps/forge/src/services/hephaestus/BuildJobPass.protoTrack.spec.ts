@@ -29,8 +29,10 @@ import { EVERY_TALOS_IS_LIVE, talosChildReadingsWith }           from '../../tes
 import { testWhenGitIsRecorded }                                 from '../../testing/ToolGuard.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import type { BuildJobObservation }                              from './@types/BuildJobObservation.ts';
+import type { HoldContext }                                      from './@types/HoldContext.ts';
 import type { JobLaunchContext }                                 from './@types/JobLaunchContext.ts';
 import { BuildJobPass }                                          from './BuildJobPass.ts';
+import { GateSettlement }                                        from './GateSettlement.ts';
 import { jobFolderIn }                                           from './HephaestusFiles.ts';
 
 const PROTO_TRACK_KEY = 'example-proto';
@@ -122,10 +124,7 @@ interface ReviewScene {
   jobId: string;
 }
 
-/**
- * Ticket `001` on `epicKey` (none: the main line) green under the set its line runs, and its reviewer, whose review is recorded, gating
- * again after a resume: its settlement moves it on to `merging-main` without the git the review's own settlement asks.
- */
+/** Ticket `001` on `epicKey` (none: the main line) green under the set its line runs, and its reviewer gating. */
 function reviewSceneOn(epicKey: string | null, target: string): ReviewScene {
   const { board } = boardFixture({
     pipeline: PIPELINE,
@@ -141,18 +140,6 @@ function reviewSceneOn(epicKey: string | null, target: string): ReviewScene {
   }, SETTLED_AT);
   board.startReviewBar('001', { round: 1, owner: job.id }, SETTLED_AT);
   for (const state of ['preparing', 'running', 'in-customs', 'gating'] as const) board.moveJob(job.id, state, SETTLED_AT);
-  board.recordReview('001', {
-    verdict:                 'released',
-    reviewStartCommit:       START_COMMIT,
-    fixReworkedCodeLines:    0,
-    rebaseReworkedCodeLines: 0,
-    totalReworkedCodeLines:  0,
-    builderChangedFiles:     1,
-    builderInsertions:       1,
-    builderDeletions:        0,
-    claims:                  [],
-    findings:                [],
-  }, SETTLED_AT);
   return { board, jobId: job.id };
 }
 
@@ -162,23 +149,15 @@ const RAN_NOTHING: JudgedGate = {
   verdict: 'judged', treeId: EXAMPLE_TREE, outcome: 'passed', step: null, output: '', ran: false, manifest: null, cacheReports: [], stepRuns: []
 };
 
-/** The scene's reviewer settled on a judged run, by default one that ran no gate: it left the tree the build's gates passed. */
+/** The scene's reviewer's judged run settled as the hold settles it before the review's own settlement, by default one that ran no gate. */
 function settleAReviewThatRanNothing(scene: ReviewScene, gate: JudgedGate = RAN_NOTHING): void {
   const change = { board: scene.board, at: SETTLED_AT } as unknown as BoardTransaction;
-  BuildJobPass.applyBuildJobObservations(change, gatingScene().context, [{
-    jobId:            scene.jobId,
-    setup:            'installed',
-    installStepRuns:  [],
-    calls:            1,
-    report:           { headCommit: START_COMMIT },
-    agentEnd:         null,
-    gate,
-    sandboxRefusal:   null,
-    targetCatchUp:    { verdict: 'not-checked' },
-    lineMerge:        { verdict: 'not-started' },
-    mainMerge:        null,
-    conflictReReview: null,
-  }]);
+  const hold: HoldContext = {
+    change, context: gatingScene().context, pipelineStored: true, logged: []
+  };
+  const job = scene.board.jobById(scene.jobId);
+  if (job === undefined) throw new Error(`no job ${scene.jobId}`);
+  expect(GateSettlement.settleJudgedGate(hold, job, gate, GateSettlement.judgedRunStampOf(scene.board, gate, 'review'))).toBe(true);
 }
 
 describe('a review that ran no gate', () => {
@@ -189,7 +168,6 @@ describe('a review that ran no gate', () => {
 
     expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
-    expect(scene.board.jobById(scene.jobId)?.state).toBe('merging-main');
   });
 
   test('on a normal track keeps the board\'s review stamp', () => {

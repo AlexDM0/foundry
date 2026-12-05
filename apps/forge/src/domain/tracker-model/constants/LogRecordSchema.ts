@@ -92,7 +92,10 @@ export type LogFieldShape =
   | 'made-from'
   | 'hook-point'
   | 'hook-point-entry'
-  | 'hook-point-leaving';
+  | 'hook-point-leaving'
+  | 'code-review-start'
+  | 'bring-up-abandon-cause'
+  | 'code-asked-again-cause';
 
 export interface LogRecordKindSchema {
   subject: LogRecordSubject;
@@ -125,11 +128,52 @@ export const LOG_RECORD_SCHEMA = {
     },
   },
   // A passing review queued the ticket to land on `target`.
-  'merge-queued':                   { subject: 'ticket', fields: { target: 'text' } },
+  'merge-queued':         { subject: 'ticket', fields: { target: 'text' } },
   // With merge approval on: User accepted the ticket for its Airlock (`accepted`), or the Airlock or a lost review took it back (`cleared`).
-  'merge-acceptance-set':           { subject: 'ticket', fields: { state: 'text' } },
+  'merge-acceptance-set': { subject: 'ticket', fields: { state: 'text' } },
   // `merge update`: the target merged into the ticket's worktree (`merged`), or conflicted and was aborted (`conflicted`).
-  'merge-updated':                  { subject: 'ticket', fields: { target: 'text', outcome: 'text' } },
+  'merge-updated':        { subject: 'ticket', fields: { target: 'text', outcome: 'text' } },
+  // A review of the code `review` started on the branch's `commit`: at once, as it is, brought up to date, or after an abandoned bring-up.
+  'code-review-started':  {
+    subject: 'ticket',
+    fields:  {
+      review: 'count', commit: 'text', how: 'code-review-start', commitsBehind: 'optional-count'
+    },
+  },
+  // User asked for the branch to be brought up to date: its agent merges `mainLineCommit` into the branch at `branchCommit`.
+  'code-bring-up-asked': {
+    subject: 'ticket',
+    fields:  {
+      review: 'count', branchCommit: 'text', commitsBehind: 'optional-count', mainLineCommit: 'text'
+    },
+  },
+  // The branch goes back from `leftAt` to `resetTo`; the commits taken off are kept, and `droppedPaths` names the changes User let go.
+  'code-bring-up-abandoned': {
+    subject: 'ticket',
+    fields:  {
+      review:          'count',
+      jobId:           'text',
+      because:         'bring-up-abandon-cause',
+      resetTo:         'text',
+      leftAt:          'text',
+      commitsTakenOff: 'count',
+      droppedPaths:    'file-paths',
+    },
+  },
+  // The code `putBeforeUser` is asked again as review `review`; an agent's change at the merge names its lines and the threshold they passed.
+  'code-asked-again': {
+    subject: 'ticket',
+    fields:  {
+      review:         'count',
+      because:        'code-asked-again-cause',
+      signedCommit:   'text',
+      putBeforeUser:  'text',
+      mergeCommit:    'nullable-text',
+      changedLines:   'optional-count',
+      thresholdLines: 'optional-count',
+      jobId:          'nullable-text',
+    },
+  },
   'ticket-committed':               { subject: 'ticket', fields: NO_FIELDS },
   // The ticket waits for User's `ticket ready`: its filer closed it while ticket review is on, its finder was abandoned, or it is a v16 leftover.
   'ticket-submitted-for-review':    { subject: 'ticket', fields: NO_FIELDS },

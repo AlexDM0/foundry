@@ -1,6 +1,7 @@
 /** Whether one parsed log.jsonl line is a well-formed record of a known kind, and if not, the problem naming the offending field. */
-import { GATE_PHASES }        from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { LogRecordKind } from '../../domain/tracker-model/@types/LogRecord.ts';
+import { GATE_PHASES }                                                          from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { LogRecordKind }                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
+import { BRING_UP_ABANDON_CAUSES, CODE_ASKED_AGAIN_CAUSES, CODE_REVIEW_STARTS } from '../../domain/tracker-model/constants/CodeApprovalVocabulary.ts';
 import {
   DECISION_KINDS,
   INCIDENT_DEFAULT_CAUSES,
@@ -255,6 +256,9 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'hook-point':               (value, path) => vocabularyProblem(value, path, HOOK_POINT_NAMES),
   'hook-point-entry':         (value, path) => vocabularyProblem(value, path, HOOK_POINT_ENTRIES),
   'hook-point-leaving':       (value, path) => vocabularyProblem(value, path, HOOK_POINT_LEAVINGS),
+  'code-review-start':        (value, path) => vocabularyProblem(value, path, CODE_REVIEW_STARTS),
+  'bring-up-abandon-cause':   (value, path) => vocabularyProblem(value, path, BRING_UP_ABANDON_CAUSES),
+  'code-asked-again-cause':   (value, path) => vocabularyProblem(value, path, CODE_ASKED_AGAIN_CAUSES),
 };
 
 function kindIsKnown(kind: unknown): kind is LogRecordKind {

@@ -14,38 +14,31 @@ import type { Board }                                            from '../../dom
 import { AppliedPipelineUtil }                                   from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET, WIND_DOWN_GRACE_CALLS } from '../../shared/constants/HephaestusLimits.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
-import type {
-  BuildJobObservation,
-  GateProgress,
-  MainMergeStep,
-  TargetCatchUp
-} from './@types/BuildJobObservation.ts';
-import type { HoldContext }                            from './@types/HoldContext.ts';
-import type { JobLaunchContext }                       from './@types/JobLaunchContext.ts';
-import { BuildJobCustoms }                             from './BuildJobCustoms.ts';
-import { BuildJobHold }                                from './BuildJobHold.ts';
-import { type BuildJobFrameRequest, BuildJobSessions } from './BuildJobSessions.ts';
-import { GateSettlement }                              from './GateSettlement.ts';
-import { JobGateRuns }                                 from './JobGateRuns.ts';
-import { JobLines }                                    from './JobLines.ts';
-import { INSTALL_CHILD_FOLDER, JobPreparation }        from './JobPreparation.ts';
-import { JobSandbox }                                  from './JobSandbox.ts';
-import { LineMerge }                                   from './LineMerge.ts';
-import { MainMergeRounds }                             from './MainMergeRounds.ts';
-import { RedHandoff }                                  from './RedHandoff.ts';
-import { StoredFileUnreadable }                        from './StoredFileUnreadable.ts';
-import { TARGET_GATE_RUN, TargetCatchUps }             from './TargetCatchUps.ts';
-import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }    from './WorktreeJobs.ts';
-import { BUILD_JOB_CAUSES }                            from './constants/BuildJobCauses.ts';
-
-/** The main-merge verdicts only a child's end moves on. */
-const MAIN_MERGE_WAITS: readonly MainMergeStep['verdict'][] = ['merging', 'gating'];
+import type { BuildJobObservation, GateProgress, TargetCatchUp } from './@types/BuildJobObservation.ts';
+import type { HoldContext }                                      from './@types/HoldContext.ts';
+import type { GateRunPlace }                                     from './@types/JobGateRun.ts';
+import type { JobLaunchContext }                                 from './@types/JobLaunchContext.ts';
+import { BringUps }                                              from './BringUps.ts';
+import { BuildJobCustoms }                                       from './BuildJobCustoms.ts';
+import { BuildJobHold }                                          from './BuildJobHold.ts';
+import { type BuildJobFrameRequest, BuildJobSessions }           from './BuildJobSessions.ts';
+import { GateSettlement }                                        from './GateSettlement.ts';
+import { JobGateRuns }                                           from './JobGateRuns.ts';
+import { JobLines }                                              from './JobLines.ts';
+import { INSTALL_CHILD_FOLDER, JobPreparation }                  from './JobPreparation.ts';
+import { JobSandbox }                                            from './JobSandbox.ts';
+import { LineMerge }                                             from './LineMerge.ts';
+import { RedHandoff }                                            from './RedHandoff.ts';
+import { StoredFileUnreadable }                                  from './StoredFileUnreadable.ts';
+import { TARGET_GATE_RUN, TargetCatchUps }                       from './TargetCatchUps.ts';
+import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }              from './WorktreeJobs.ts';
+import { BUILD_JOB_CAUSES }                                      from './constants/BuildJobCauses.ts';
 
 /** The catch-up verdicts only a child's end moves on, so a pass that reads one waits for that end instead of asking for the next pass. */
 const TARGET_CATCH_UP_WAITS: readonly TargetCatchUp['verdict'][] = ['merging', 'gating'];
 
 /** Where a refused line or worker launch can stand: prepare and install lines while preparing, the worker while running, gates while gating. */
-const STATES_A_SANDBOX_REFUSAL_ENDS: ReadonlySet<JobState> = new Set<JobState>(['preparing', 'running', 'gating', 'merging-main']);
+const STATES_A_SANDBOX_REFUSAL_ENDS: ReadonlySet<JobState> = new Set<JobState>(['preparing', 'running', 'gating']);
 
 /** The states whose install or gate line a start may find lost, which then waits for User's resume. */
 const STATES_A_LINE_IS_LOST_IN: readonly JobState[] = ['preparing', 'gating'];
@@ -65,9 +58,18 @@ function lostLineOf(
     return JobGateRuns.gateRunStepReadsLost(context, job, TARGET_GATE_RUN, pipeline, targetCatchUp.stepIndex) ? 'gate' : null;
   }
   if (job.state === 'gating' && gate.verdict === 'running') {
-    return JobGateRuns.gateRunStepReadsLost(context, job, JobGateRuns.ownGateRunOf(job), pipeline, gate.stepIndex) ? 'gate' : null;
+    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(job), pipeline, gate.stepIndex) ? 'gate' : null;
   }
   return null;
+}
+
+/** A bring-up gates in the phase its role works in; every other worktree job in its own. */
+function gateRunOfJob(job: Readonly<Job>): GateRunPlace {
+  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job) : JobGateRuns.ownGateRunOf(job);
+}
+
+function gateProgressOfJob(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
+  return BringUps.isBringUp(job) ? BringUps.gateProgressOf(context, job, pipeline) : JobGateRuns.gateProgressOf(context, job, pipeline);
 }
 
 /** Read outside the lock, for every live build job. */
@@ -77,22 +79,20 @@ function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job
     const { setup, installStepRuns } = job.state === 'preparing'
       ? JobPreparation.setupReadingOf(context, job, AppliedPipelineUtil.prepareStepsOf(pipeline))
       : { setup: 'installed' as const, installStepRuns: [] };
-    const gate: GateProgress = job.state === 'gating' && pipeline !== null ? JobGateRuns.gateProgressOf(context, job, pipeline) : { verdict: 'pending' };
+    const gate: GateProgress = job.state === 'gating' && pipeline !== null ? gateProgressOfJob(context, job, pipeline) : { verdict: 'pending' };
     const targetCatchUp: TargetCatchUp = setup === 'installed' ? TargetCatchUps.targetCatchUpOf(context, job, pipeline) : { verdict: 'not-checked' };
     const lostLine = lostLineOf(context, job, pipeline, { setup, gate, targetCatchUp });
     const redHandoff = RedHandoff.redHandoffFactsOf(context.workspace.trackerDirectory, WorktreeJobs.jobFolderOf(context.workspace, job));
     return {
-      jobId:            job.id,
+      jobId:          job.id,
       setup,
       installStepRuns,
       ...BuildJobSessions.sessionReadingOf(context, job),
-      agentEnd:         liveness.verdict === 'ended' ? liveness.end : liveness.verdict === 'lost' ? 'lost' : null,
+      agentEnd:       liveness.verdict === 'ended' ? liveness.end : liveness.verdict === 'lost' ? 'lost' : null,
       gate,
-      sandboxRefusal:   JobSandbox.sandboxRefusalOf(context, job),
+      sandboxRefusal: JobSandbox.sandboxRefusalOf(context, job),
       targetCatchUp,
-      lineMerge:        job.kind === 'build' && job.state === 'preparing' ? LineMerge.lineMergeOf(context, job) : { verdict: 'not-started' },
-      mainMerge:        MainMergeRounds.mainMergeReadingOf(context, jobs, job, pipeline),
-      conflictReReview: MainMergeRounds.conflictReReviewReadingOf(context, jobs, job, pipeline),
+      lineMerge:      job.kind === 'build' && job.state === 'preparing' ? LineMerge.lineMergeOf(context, job) : { verdict: 'not-started' },
       ...(lostLine === null ? {} : { lostLine }),
       ...(StoredFileUnreadable.isUnreadableFile(redHandoff) ? { unreadableRedHandoff: redHandoff } : {}),
       ...(liveness.verdict === 'unlaunched' ? { childIsUnlaunched: true } as const : {}),
@@ -160,8 +160,7 @@ function recordLostLineOnce(hold: HoldContext, job: Readonly<Job>, lostLine: Los
 
 /**
  * The first job file the observation could not read where the job's state acts on it; the hold then takes none of the job's steps this
- * pass. A conflict re-reviewer is judged only in `merging-main`, and the red handoff only while a session runs or a stop no one asked for
- * settles it, so a stop never waits on either.
+ * pass. The red handoff is read only while a session runs or a stop no one asked for settles it, so a stop never waits on it.
  */
 function unreadableFileOfObservation(observation: BuildJobObservation, job: Readonly<Job> | undefined): StoredFileUnreadable | null {
   const state = job?.state;
@@ -171,8 +170,6 @@ function unreadableFileOfObservation(observation: BuildJobObservation, job: Read
     observation.gate,
     observation.targetCatchUp,
     state === 'preparing' ? observation.lineMerge : null,
-    observation.mainMerge?.step,
-    state === 'merging-main' ? observation.conflictReReview?.verdict : null,
     state !== undefined && STATES_A_SANDBOX_REFUSAL_ENDS.has(state) ? observation.sandboxRefusal : null,
   ];
   return readings.find(StoredFileUnreadable.isUnreadableFile) ?? null;
@@ -218,9 +215,8 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       return;
     }
     case 'stopping': {
-      const reReviewer = MainMergeRounds.conflictReReviewerOf(board.jobs(), job);
-      if (reReviewer !== undefined) {
-        MainMergeRounds.stopTheConflictReReviewer(hold, reReviewer, observation.conflictReReview);
+      if (BringUps.isBringUp(job)) {
+        BringUps.settleStopping(hold, job, observation);
         return;
       }
       // A stopping job never spawns, so a child never launched never ends: the job ends here.
@@ -234,13 +230,12 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       return;
     }
     case 'in-customs':
-      BuildJobCustoms.verifyAndRoute(hold, job, observation);
+      if (BringUps.isBringUp(job)) BringUps.settleReport(hold, job, observation);
+      else BuildJobCustoms.verifyAndRoute(hold, job, observation);
       return;
     case 'gating':
-      GateSettlement.settleGate(hold, job, observation);
-      return;
-    case 'merging-main':
-      MainMergeRounds.settleMainMerge(hold, job, observation);
+      if (BringUps.isBringUp(job)) BringUps.settleGate(hold, job, observation);
+      else GateSettlement.settleGate(hold, job, observation);
       return;
     default:
   }
@@ -252,6 +247,7 @@ function applyBuildJobObservations(change: BoardTransaction, context: JobLaunchC
     change, context, pipelineStored: change.board.appliedPipeline() !== null, logged: []
   };
   for (const observation of observations) applyObservation(hold, observation);
+  BringUps.openIncidentsOverUncommittedChanges(hold);
   return hold.logged;
 }
 
@@ -270,14 +266,6 @@ function someBuildJobAwaitsAPass(board: Board, observations: readonly BuildJobOb
       return observation.setup !== 'creating-worktree' && observation.setup !== 'installing' && !TARGET_CATCH_UP_WAITS.includes(observation.targetCatchUp.verdict)
         && !LineMerge.lineMergeWaitsOnItsLine(observation.lineMerge);
     }
-    if (state === 'merging-main') {
-      const job = board.jobById(observation.jobId);
-      // A re-reviewer the hold just ended, or launched, leaves the round where only the next pass moves it on, or its own child does.
-      if (job === undefined || MainMergeRounds.conflictReReviewerOf(board.jobs(), job) !== undefined) return false;
-      return observation.mainMerge !== null && !MAIN_MERGE_WAITS.includes(observation.mainMerge.step.verdict);
-    }
-    // A conflict re-reviewer that ended in this pass leaves its stopped job for the next one.
-    if (state === 'stopping' && observation.conflictReReview?.sessionEnded === true) return true;
     return state === 'gating' && observation.gate.verdict === 'judged';
   });
 }
@@ -317,11 +305,10 @@ async function runBuildJobEffects(context: JobLaunchContext, board: Board, obser
     }
     const observation = observations.find((candidate) => candidate.jobId === job.id);
     await BuildJobSessions.deliverBuildJobFrames(frameRequest, job, observation?.calls ?? 0);
-    if (job.state === 'gating' && linesMaySpawn) await JobGateRuns.spawnNextGateStep(context, job, pipeline);
-    if (job.state === 'merging-main' && pipeline !== null) await MainMergeRounds.runMainMergeEffects(context, board, job, pipeline);
-    const reReviewer = MainMergeRounds.conflictReReviewerOf(board.jobs(), job);
-    if (reReviewer !== undefined) await BuildJobSessions.deliverBuildJobFrames(frameRequest, reReviewer, observation?.conflictReReview?.calls ?? 0);
+    if (job.state === 'gating' && linesMaySpawn && BringUps.isBringUp(job)) await BringUps.spawnNextGateStep(context, job, pipeline);
+    if (job.state === 'gating' && linesMaySpawn && !BringUps.isBringUp(job)) await JobGateRuns.spawnNextGateStep(context, job, pipeline);
   }
+  BringUps.resetAbandonedBringUps(context, board);
 }
 
 export const BuildJobPass = Object.freeze({

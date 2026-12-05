@@ -1443,19 +1443,24 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **"Folder" stands beside "Name", before "Command"** in "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step", where
   decision 90 lists a gate as name, command, fix command, folder. The folder is where the command runs, so it is read first: go there,
   then run this. Name and folder are short and share a row; the command gets the full width.
-- **The Artifacts panel reads who gets a file from the order of the pipeline,** until the record holds each step's Context and each
-  approval's files: a file is used by every agent step after its deliverer, signed off at the approval right after its step in the Ticket
-  phase, and the ticket's own document is also available at Approve the code. A closed row shows its line cut short with its whole text
-  on hover; the open row shows every name.
+- **The Artifacts panel reads who uses a step's file from the order of the pipeline,** until the record holds each step's Context: a
+  step's file is used by every agent step after its deliverer. "Signed off at" and "Also available at" are read from the lists of each
+  approval that is on and each hook done by you, and `code-approval-notes-*.md` is also available at Approve the code, whose fixed row
+  shows the notes. A closed row shows its line cut short with its whole text on hover; the open row shows every name.
 - **A step's name in an open Artifacts row folds that step's Details open in edit mode too,** as in view mode: the step dialogs of the
-  new pipeline view are not built yet, so a step's name has no dialog to open. A hook's name opens its dialog.
+  new pipeline view are not built yet, so a step's name has no dialog to open. A hook's and an approval's name open their dialogs.
 - **The Artifacts panel reads who uses a hook's file from the hooks' Context and Reads alone,** so `test-criteria.md` reads "Signed off
   at Approve the plan and test criteria" until steps have Context lists; a step's file is still used by every later agent step as well.
 - **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`, with no "Open" and no "Write",** and a new hook
   "No instructions yet": the editor is not built. "Update pipeline" refuses an agent hook whose document is missing, at its row, in
   forge's words, with "Edit hook" in the box.
-- **"You" in "Work done by" draws PD25's frame only:** picked, the dialog holds no field yet and "Add hook" waits with "Choose at least
-  one file to sign off", until approvals hold a hook's lists.
+- **An approval's "You must sign off" never offers `constitution.md`,** where the menu's table offers it like any entry: the forge
+  refuses the constitution to be signed off, so only "You also see" offers it. A hook done by you after the build also offers "The code
+  of the ticket", in words with the source "The ticket's branch", in both lists.
+- **A hook done by you cannot be picked after the merge:** its card "You" is disabled there, as the forge refuses it, and a placed one is
+  never offered a drop line there.
+- **An approval's row and a hook done by you show their lists in Details** ("You must sign off", "You also see", "Show me"; Approve the
+  code with its fixed rows leading them and "Asked again after the merge"), as every row's Details show its dialog's settings.
 - **"A snapshot of the code" stays in every hook dialog but is disabled where no code exists yet,** with "No code exists before the
   build." (PD26 draws it enabled); "May change the code" is offered after the build and after the review only (decision 163), and a
   choice of "When it says no" the hook point does not offer is disabled with its line, "After the ticket, a no can only halt for you."

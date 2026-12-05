@@ -5,6 +5,7 @@
  */
 import type {
   BoardAgentHookFieldsDocument,
+  BoardApprovalEntryDocument,
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
   BoardDeliversExpectationDocument,
@@ -15,12 +16,15 @@ import type {
   BoardPipelineRecordCommandDocument,
   BoardPrepareStepFieldsDocument,
   BoardScriptHookFieldsDocument,
+  BoardSignOffHookEntryDocument,
+  BoardSignOffHookFieldsDocument,
   BoardWhenItSaysNoDocument,
 } from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type * as Page                                from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import { BOARD_AGENT_EFFORTS, type BoardAgentModel } from '../../../page/@types/board/BoardVocabulary.ts';
 import type { DocumentShape, FieldRule, ShapeOf }    from '../../lib/json-value/DocumentShapeUtil.ts';
 import type {
+  BoardApprovalEntry,
   BoardContextEntry,
   BoardDeliversEntry,
   BoardGateFields,
@@ -29,6 +33,8 @@ import type {
   BoardPipelineDraftEdit,
   BoardPipelineRecordCommand,
   BoardPrepareStepFields,
+  BoardSignOffHookEntry,
+  BoardSignOffHookFields,
   BoardWhenItSaysNo,
 } from '../../shared/@types/board/BoardPipelineRecord.ts';
 
@@ -63,6 +69,8 @@ const HOOK_POINT_NAMES = {
 } as const satisfies Record<Page.BoardHookPointNameDocument, true>;
 const AGENT_HOOK_CODE_ACCESSES = { none: true, snapshot: true, worktree: true } as const satisfies Record<Page.BoardAgentHookCodeAccessDocument, true>;
 const SCRIPT_HOOK_CODE_ACCESSES = { none: true, snapshot: true } as const satisfies Record<Page.BoardScriptHookCodeAccessDocument, true>;
+const SHOW_ME_CHOICES = { 'what-changed-since-signed-off': true, 'the-whole-artifact': true } as const satisfies Record<Page.BoardShowMeDocument, true>;
+const KEPT_BY_FORGE_FILES = { 'meta.json': true, 'code-approval-notes': true } as const satisfies Record<Page.BoardKeptByForgeFileDocument, true>;
 
 const GATE_ID = /^gate-[0-9]+$/;
 const PREPARE_STEP_ID = /^prepare-[0-9]+$/;
@@ -115,12 +123,25 @@ const PREPARE_STEP_FIELDS_SHAPE = {
 
 type ContextEntryOf<Kind extends BoardContextEntryDocument['kind']> = Extract<BoardContextEntryDocument, { readonly kind: Kind }>;
 
+const DELIVERED_FILE_ENTRY_SHAPE = { kind: { oneOf: ['delivered-file'] }, fileName: 'text' } as const satisfies ShapeOf<ContextEntryOf<'delivered-file'>>;
+
+const CONSTITUTION_ENTRY_SHAPE = { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ContextEntryOf<'constitution'>>;
+
 const CONTEXT_ENTRY_RULE: FieldRule = {
   anyShapeOf: [
-    { kind: { oneOf: ['delivered-file'] }, fileName: 'text' } as const satisfies ShapeOf<ContextEntryOf<'delivered-file'>>,
-    { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ContextEntryOf<'constitution'>>,
+    DELIVERED_FILE_ENTRY_SHAPE,
+    CONSTITUTION_ENTRY_SHAPE,
+    { kind: { oneOf: ['kept-by-forge'] }, file: oneOfRecord(KEPT_BY_FORGE_FILES) } as const satisfies ShapeOf<ContextEntryOf<'kept-by-forge'>>,
   ],
 };
+
+const APPROVAL_ENTRY_RULE: FieldRule = { anyShapeOf: [DELIVERED_FILE_ENTRY_SHAPE, CONSTITUTION_ENTRY_SHAPE] };
+
+type SignOffHookEntryOf<Kind extends BoardSignOffHookEntryDocument['kind']> = Extract<BoardSignOffHookEntryDocument, { readonly kind: Kind }>;
+
+const THE_CODE_ENTRY_SHAPE = { kind: { oneOf: ['the-code'] } } as const satisfies ShapeOf<SignOffHookEntryOf<'the-code'>>;
+
+const SIGN_OFF_HOOK_ENTRY_RULE: FieldRule = { anyShapeOf: [DELIVERED_FILE_ENTRY_SHAPE, CONSTITUTION_ENTRY_SHAPE, THE_CODE_ENTRY_SHAPE] };
 
 type WhenItSaysNoOf<Kind extends BoardWhenItSaysNoDocument['kind']> = Extract<BoardWhenItSaysNoDocument, { readonly kind: Kind }>;
 
@@ -158,6 +179,13 @@ const HOOK_FIELDS_RULE: FieldRule = {
       secrets:      'text-list',
       whenItSaysNo: WHEN_IT_SAYS_NO_RULE,
     } as const satisfies ShapeOf<BoardScriptHookFieldsDocument>,
+    {
+      name:        'text',
+      workDoneBy:  { oneOf: ['you'] },
+      mustSignOff: { eachOf: SIGN_OFF_HOOK_ENTRY_RULE },
+      alsoSee:     { eachOf: SIGN_OFF_HOOK_ENTRY_RULE },
+      showMe:      oneOfRecord(SHOW_ME_CHOICES),
+    } as const satisfies ShapeOf<BoardSignOffHookFieldsDocument>,
   ],
 };
 
@@ -186,7 +214,15 @@ const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
     placedGateIds:                       'text-list',
     reReviewAfterConflictThresholdLines: { nullable: 'whole-number' },
   } as const satisfies ShapeOf<EditDocumentOf<'save-gate-step'>>,
-  { kind: { oneOf: ['save-approval-step'] }, stepKey: oneOfRecord(APPROVAL_STEP_KEYS), name: 'text' } as const satisfies ShapeOf<EditDocumentOf<'save-approval-step'>>,
+  {
+    kind:                               { oneOf: ['save-approval-step'] },
+    stepKey:                            oneOfRecord(APPROVAL_STEP_KEYS),
+    name:                               'text',
+    mustSignOff:                        { nullable: { eachOf: APPROVAL_ENTRY_RULE } },
+    alsoSee:                            { nullable: { eachOf: APPROVAL_ENTRY_RULE } },
+    showMe:                             { nullable: oneOfRecord(SHOW_ME_CHOICES) },
+    askedAgainAfterMergeThresholdLines: { nullable: 'whole-number' },
+  } as const satisfies ShapeOf<EditDocumentOf<'save-approval-step'>>,
   {
     kind:            { oneOf: ['define-gate'] },
     gate:            { object: GATE_FIELDS_SHAPE },
@@ -276,7 +312,32 @@ function deliversEntryIn(entry: BoardDeliversEntryDocument): BoardDeliversEntry 
 }
 
 function contextEntryIn(entry: BoardContextEntryDocument): BoardContextEntry {
+  switch (entry.kind) {
+    case 'delivered-file':
+      return { kind: 'delivered-file', fileName: entry.fileName };
+    case 'constitution':
+      return { kind: 'constitution' };
+    case 'kept-by-forge':
+      return { kind: 'kept-by-forge', file: entry.file };
+  }
+}
+
+function approvalEntryIn(entry: BoardApprovalEntryDocument): BoardApprovalEntry {
   return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function signOffHookEntryIn(entry: BoardSignOffHookEntryDocument): BoardSignOffHookEntry {
+  return entry.kind === 'the-code' ? { kind: 'the-code' } : approvalEntryIn(entry);
+}
+
+function signOffHookFieldsIn(hook: BoardSignOffHookFieldsDocument): BoardSignOffHookFields {
+  return {
+    name:        hook.name,
+    workDoneBy:  'you',
+    mustSignOff: hook.mustSignOff.map(signOffHookEntryIn),
+    alsoSee:     hook.alsoSee.map(signOffHookEntryIn),
+    showMe:      hook.showMe,
+  };
 }
 
 function whenItSaysNoIn(whenItSaysNo: BoardWhenItSaysNoDocument): BoardWhenItSaysNo {
@@ -284,6 +345,7 @@ function whenItSaysNoIn(whenItSaysNo: BoardWhenItSaysNoDocument): BoardWhenItSay
 }
 
 function hookFieldsIn(hook: BoardHookFieldsDocument): BoardHookFields {
+  if (hook.workDoneBy === 'you') return signOffHookFieldsIn(hook);
   const shared = {
     name: hook.name, delivers: hook.delivers.map(deliversEntryIn), network: networkReachIn(hook.network), whenItSaysNo: whenItSaysNoIn(hook.whenItSaysNo),
   };
@@ -338,7 +400,15 @@ function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEd
         reReviewAfterConflictThresholdLines: edit.reReviewAfterConflictThresholdLines,
       };
     case 'save-approval-step':
-      return { kind: edit.kind, stepKey: edit.stepKey, name: edit.name };
+      return {
+        kind:                               edit.kind,
+        stepKey:                            edit.stepKey,
+        name:                               edit.name,
+        mustSignOff:                        edit.mustSignOff === null ? null : edit.mustSignOff.map(approvalEntryIn),
+        alsoSee:                            edit.alsoSee === null ? null : edit.alsoSee.map(approvalEntryIn),
+        showMe:                             edit.showMe,
+        askedAgainAfterMergeThresholdLines: edit.askedAgainAfterMergeThresholdLines,
+      };
     case 'define-gate':
       return {
         kind: edit.kind, gate: gateFieldsIn(edit.gate), placeInGateStep: edit.placeInGateStep, forgeOnly: edit.forgeOnly

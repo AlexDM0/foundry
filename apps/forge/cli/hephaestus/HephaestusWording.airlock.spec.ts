@@ -15,7 +15,6 @@ import { HephaestusWording }                 from './HephaestusWording.ts';
 const PROMPT_FILLS = fakeAgentAdapter().promptFills;
 
 const CONFLICT: AirlockFacts = {
-  mergePlacement:  'airlock',
   worktree:        '/example-agency/storefront/.example-worktrees/ticket-012',
   branchTip:       '1111111111111111111111111111111111111111',
   targetTip:       '2222222222222222222222222222222222222222',
@@ -47,17 +46,15 @@ const RED: AirlockFacts = {
 
 const TICKET_BODY = '## Acceptance\nA1. Example basket adds up.\n\n## Handoff\nExample handoff.\n\n## Review 1\nExample review.';
 
-/** The merge's gates run after a conflict resolved at the Airlock; the review's after one resolved before User's code review. */
-function gateStepOf(airlock: AirlockFacts): NextGateStep['gateStep'] {
-  return airlock.mergePlacement === 'airlock' ? 'airlock-merge' : 'review-gates';
-}
+/** The merge's gates run after a conflict resolved at the Airlock. */
+const AIRLOCK_GATE_STEP: NextGateStep['gateStep'] = 'airlock-merge';
 
 function messageOf(airlock: AirlockFacts, role: Job['role'] = 'reviewer', instructions = '', promptFills = PROMPT_FILLS): string {
   const facts = {
     tickets: [{
       id: '012', title: 'Example basket total', body: TICKET_BODY, branch: 'ticket-012'
     }],
-    nextGateStep:           { gateStep: gateStepOf(airlock), switchedOff: false, gates: [{ name: 'verify', run: 'bun run verify' }] },
+    nextGateStep:           { gateStep: AIRLOCK_GATE_STEP, switchedOff: false, gates: [{ name: 'verify', run: 'bun run verify' }] },
     earlierSessionReplaced: false,
     intake:                 null,
     airlock,
@@ -137,53 +134,6 @@ describe('a conflict re-reviewer in the Airlock', () => {
   test('is told it cannot ask User, proposes no waiver, and has the reviewer\'s budget', () => {
     expect(message).toContain('AskUserQuestion is not available. Do not propose a waiver.');
     expect(message).toContain(`You have ${DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET} calls`);
-  });
-});
-
-describe('a conflict re-reviewer before User\'s code review', () => {
-  const instructions = 'You review ticket #{{ticketId}}, round {{round}}, as job {{jobId}}, with {{callBudget}} calls.\n\n{{ticketBody}}';
-  const message = messageOf({
-    ...CONFLICT, mergePlacement: 'before-human-code-review', phase: 're-reviewing', resumesSession: false
-  }, 'conflict-re-reviewer', instructions);
-
-  test('reads its instruction files, then the re-review of the merge before User\'s code review, never the Airlock', () => {
-    expect(message.indexOf('Example basket adds up.')).toBeLessThan(message.indexOf('conflict re-reviewer of #012, job J9'));
-    expect(message).toContain('Before User reviews the code');
-    for (const fact of [CONFLICT.targetTip, CONFLICT.branchTip, CONFLICT.worktree, '- basket.ts', '- checkout.ts']) expect(message).toContain(fact);
-    expect(message).not.toContain('Airlock');
-    expect(message).not.toMatch(/\{\{\w+\}\}/);
-  });
-
-  test('is told it cannot ask User, proposes no waiver, and has the reviewer\'s budget', () => {
-    expect(message).toContain('AskUserQuestion is not available. Do not propose a waiver.');
-    expect(message).toContain(`You have ${DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET} calls`);
-  });
-});
-
-describe('a session resumed on a conflicted merge before User\'s code review', () => {
-  const message = HephaestusWording.redHandoffMessageOf({
-    kind:                'merge-conflict',
-    name:                'main',
-    command:             null,
-    fixCommand:          null,
-    commit:              CONFLICT.branchTip,
-    exitCode:            null,
-    gateFailureNotePath: '/example-agency/jobs/J8/gate-failure.md',
-    fullLogPath:         null,
-    resume:              1,
-    resumesAllowed:      2,
-    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
-    interruptedInstance: 1,
-    mergedTip:           CONFLICT.targetTip,
-  });
-
-  test('is told the tip to merge again, its branch tip, the restart and its resume, on one line', () => {
-    for (const fact of ['`main`', `Merge \`${CONFLICT.targetTip}\``, CONFLICT.branchTip, '/example-agency/jobs/J8/gate-failure.md', 'resume 1 of 2']) {
-      expect(message).toContain(fact);
-    }
-    expect(message).toContain(`${RED_HANDOFF_RESUME_CALL_BUDGET} tool calls`);
-    expect(message).not.toContain('\n');
-    expect(message).not.toMatch(/\{\{\w+\}\}/);
   });
 });
 

@@ -10,7 +10,7 @@ import { type CodeChangingRun, NextGateStepUtil }               from './NextGate
 import { PipelineDefinitionUtil }                               from './PipelineDefinitionUtil.ts';
 
 const CODE_CHANGING_RUNS: readonly CodeChangingRun[] = [
-  'builder', 'builder-fixes-the-merge', 'reviewer', 'merge-main-into-the-tree-in-review', 'conflict-at-the-merge', 'hook-after-the-build', 'hook-after-the-review',
+  'builder', 'builder-fixes-the-merge', 'reviewer', 'merge-main-into-the-tree-in-review', 'conflict-at-the-merge', 'hook-after-the-build', 'hook-after-the-review', 'bring-up',
 ];
 
 function gateOf(gateId: GateDefinition['gateId'], name: string, fields: Partial<GateDefinition> = {}): GateDefinition {
@@ -80,13 +80,22 @@ describe.each(['single-ticket', 'spec-then-plan'] as const)('the next gate step 
     expect(gateNamesOf(definition, 'hook-after-the-build', true)).toEqual(['test', 'lint', 'types']);
     expect(gateNamesOf(definition, 'hook-after-the-review', true)).toEqual(['lint', 'end-to-end', 'test']);
   });
+
+  test('after a bring-up is Review gates where the ticket runs a review, and Build gates where it runs none, never Airlock merge', () => {
+    expect(NextGateStepUtil.nextGateStepOf(definition, 'bring-up', true)).toMatchObject({ gateStep: 'review-gates', switchedOff: false });
+    expect(gateNamesOf(definition, 'bring-up', true)).toEqual(['lint', 'end-to-end', 'test']);
+    const reviewPhaseOff = placedDefinitionOf(route, false);
+    expect(NextGateStepUtil.nextGateStepOf(reviewPhaseOff, 'bring-up', false)).toMatchObject({ gateStep: 'build-gates', switchedOff: false });
+    expect(gateNamesOf(reviewPhaseOff, 'bring-up', false)).toEqual(['test', 'lint', 'types']);
+  });
 });
 
 describe('the key of the next gate step', () => {
   test('is the first gate step at or after the row the run\'s commits enter, a reviewer\'s going back to Review gates', () => {
-    expect(CODE_CHANGING_RUNS.map((run) => NextGateStepUtil.nextGateStepKeyOf('single-ticket', run))).toEqual([
-      'build-gates', 'build-gates', 'review-gates', 'review-gates', 'airlock-merge', 'build-gates', 'review-gates',
+    expect(CODE_CHANGING_RUNS.map((run) => NextGateStepUtil.nextGateStepKeyOf('single-ticket', run, true))).toEqual([
+      'build-gates', 'build-gates', 'review-gates', 'review-gates', 'airlock-merge', 'build-gates', 'review-gates', 'review-gates',
     ]);
+    expect(NextGateStepUtil.nextGateStepKeyOf('single-ticket', 'bring-up', false)).toBe('build-gates');
   });
 });
 

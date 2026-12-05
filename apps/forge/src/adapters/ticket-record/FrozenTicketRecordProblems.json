@@ -66,8 +66,8 @@
   },
   {
     "case": "an entry's kind is one this build does not know",
-    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
-    "sentence": "entries[0].entry is \"commit-recorded\", which is not one of artifact-version, artifact-withdrawn, sign-off, waiver-granted"
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"note-added\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].entry is \"note-added\", which is not one of artifact-version, artifact-withdrawn, sign-off, waiver-granted, commit-recorded"
   },
   {
     "case": "an entry holds a key its kind does not have",
@@ -108,6 +108,51 @@
     "case": "a waiver names Acceptance item zero",
     "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"waiver-granted\", \"acceptanceItem\": 0, \"reason\": \"Covered.\", \"userId\": \"USER\", \"reviewRound\": 1, \"at\": \"2026-12-02T09:00:00+01:00\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
     "sentence": "entries[0].acceptanceItem is not a whole number of at least 1"
+  },
+  {
+    "case": "a commit is not the full name of a commit",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"step\", \"rowId\": \"builder\", \"runIdentity\": \"run-1\", \"round\": 1, \"jobId\": \"J1\"}, \"commit\": \"a1b2c3d\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].commit is not the full name of a commit, 40 or 64 lower-case hexadecimal digits"
+  },
+  {
+    "case": "a commit's moment is neither a start nor an end",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"middle\", \"madeBy\": {\"kind\": \"step\", \"rowId\": \"builder\", \"runIdentity\": \"run-1\", \"round\": 1, \"jobId\": \"J1\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].moment is \"middle\", which is not one of start, end"
+  },
+  {
+    "case": "a commit's maker is of a kind this build does not know",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"robot\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].madeBy.kind is \"robot\", which is not one of step, hook, bring-up, airlock, person, by-hand"
+  },
+  {
+    "case": "a step that makes a commit is no step that changes the code",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"step\", \"rowId\": \"build-gates\", \"runIdentity\": \"run-1\", \"round\": 1, \"jobId\": \"J1\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].madeBy.rowId is \"build-gates\", which is not one of builder, merge-main-into-the-tree-in-build, builder-fixes-the-merge, merge-main-into-the-tree-in-review, reviewer, re-review"
+  },
+  {
+    "case": "a run's round is zero",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"step\", \"rowId\": \"builder\", \"runIdentity\": \"run-1\", \"round\": 0, \"jobId\": \"J1\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].madeBy.round is not a whole number of at least 1"
+  },
+  {
+    "case": "a part of the Airlock's merge is one this build does not know",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"airlock\", \"rowId\": \"airlock-merge\", \"part\": \"rebase\", \"runIdentity\": \"run-1\", \"round\": 1, \"jobId\": \"J1\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].madeBy.part is \"rebase\", which is not one of merge-main-in, agent-change, conflict-re-review, landing"
+  },
+  {
+    "case": "a person's review of the code is zero",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"person\", \"rowId\": \"approve-the-code\", \"review\": 0, \"userId\": \"USER\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].madeBy.review is not a whole number of at least 1"
+  },
+  {
+    "case": "a move by hand records a start",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"by-hand\", \"move\": \"abandoned\", \"userId\": \"USER\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": null, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].moment is \"start\", which is not one of end"
+  },
+  {
+    "case": "returned work names a source of a kind this build does not know",
+    "stored": "{\"formatVersion\": 1, \"ticketNumber\": \"003\", \"entries\": [{\"entry\": \"commit-recorded\", \"moment\": \"start\", \"madeBy\": {\"kind\": \"step\", \"rowId\": \"builder\", \"runIdentity\": \"run-1\", \"round\": 1, \"jobId\": \"J1\"}, \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"returnedBy\": {\"kind\": \"gate\"}, \"at\": \"2026-12-05T10:00:00.000Z\"}], \"seal\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}\n",
+    "sentence": "entries[0].returnedBy.kind is \"gate\", which is not one of row, customs"
   },
   {
     "case": "the seal is not 64 lower-case hexadecimal digits",

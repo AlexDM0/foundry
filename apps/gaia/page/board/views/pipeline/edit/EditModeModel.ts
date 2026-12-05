@@ -139,10 +139,10 @@ function approvalSwitchOf(rowKey: string): { readonly stepKey: BoardSwitchableAp
   return Object.hasOwn(APPROVAL_SWITCHES, rowKey) ? APPROVAL_SWITCHES[rowKey] ?? null : null;
 }
 
-/** One direct action is one command of one edit, so it counts as one change. */
-function editCommandOf(revision: number, edit: BoardPipelineDraftEditDocument): BoardCommandDocument {
+/** One direct action or one saved dialog is one command, so its edits count as one change. */
+function editCommandOf(revision: number, edits: readonly BoardPipelineDraftEditDocument[]): BoardCommandDocument {
   return {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-edit', revision, edits: [edit],
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-edit', revision, edits,
   };
 }
 

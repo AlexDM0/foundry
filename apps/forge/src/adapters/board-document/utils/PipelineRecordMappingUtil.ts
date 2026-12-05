@@ -1,11 +1,14 @@
 /**
- * The pipeline record mapped into the contract: a definition with its hooks, the applied versions, the one draft with its count of changes,
- * the board document's part of them with the rules of a new hook, and a draft command's result. A record forge cannot read maps to its
- * verdict, a malformed one with its sentence.
+ * The pipeline record mapped into the contract: a definition with its approvals' lists and its hooks, the applied versions, the one draft
+ * with its count of changes, the board document's part of them with the rules of a new hook, and a draft command's result. A record forge
+ * cannot read maps to its verdict, a malformed one with its sentence.
  */
 import type {
   AgentHookFieldsDocument,
   AgentStepDocument,
+  ApprovalEntryDocument,
+  ApprovalListsDocument,
+  ApprovalStepDocument,
   BoardPipelineRecordDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
@@ -30,29 +33,40 @@ import type {
   PrepareStepDefinitionDocument,
   RowReferenceDocument,
   ScriptHookFieldsDocument,
+  SignOffHookEntryDocument,
+  SignOffHookFieldsDocument,
+  SwitchableApprovalStepDocument,
   UnreadablePipelineRecordDocument,
   WhenItSaysNoDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
 import type { HookPointName } from '../../../domain/tracker-model/@types/HookPoint.ts';
-import type {
-  AgentHook,
-  AgentStep,
-  ContextEntry,
-  DeliversEntry,
-  DraftChange,
-  GateDefinition,
-  GateStep,
-  Hook,
-  HookPointLists,
-  NetworkReach,
-  PipelineDefinition,
-  PipelineDraftRecord,
-  PipelineVersionRecord,
-  PrepareStep,
-  RowReference,
-  ScriptHook,
-  WhenItSaysNo
+import {
+  type AgentHook,
+  type AgentStep,
+  type ApprovalEntry,
+  type ApprovalLists,
+  type ApprovalStep,
+  type ContextEntry,
+  type DeliversEntry,
+  type DraftChange,
+  type GateDefinition,
+  type GateStep,
+  type HookAtAHookPoint,
+  type HookPointLists,
+  KEPT_BY_FORGE_FILES,
+  type KeptByForgeFile,
+  type NetworkReach,
+  type PipelineDefinition,
+  type PipelineDraftRecord,
+  type PipelineVersionRecord,
+  type PrepareStep,
+  type RowReference,
+  type ScriptHook,
+  type SignOffHook,
+  type StepApprovalEntry,
+  type SwitchableApprovalStep,
+  type WhenItSaysNo
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineDraftSummaryFacts, PipelineRecordFacts, UnreadablePipelineRecordFacts } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
@@ -61,11 +75,11 @@ import type {
   PipelineVersionsReading,
   UnreadablePipelineRecordReading
 } from '../../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import { DEFAULT_HOOK_RETURN_COUNT } from '../../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { HookPointStateUtil }        from '../../../domain/tracker-model/utils/HookPointStateUtil.ts';
-import { HookRulesUtil }             from '../../../domain/tracker-model/utils/HookRulesUtil.ts';
-import { PipelineDefinitionUtil }    from '../../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { PipelineProblemWording }    from '../../pipeline/PipelineProblemWording.ts';
+import { DEFAULT_HOOK_RETURN_COUNT, HOOK_POINTS_THAT_MAY_READ_THE_CODE_APPROVAL_NOTES } from '../../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { HookPointStateUtil }                                                           from '../../../domain/tracker-model/utils/HookPointStateUtil.ts';
+import { HookRulesUtil }                                                                from '../../../domain/tracker-model/utils/HookRulesUtil.ts';
+import { PipelineDefinitionUtil }                                                       from '../../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { PipelineProblemWording }                                                       from '../../pipeline/PipelineProblemWording.ts';
 
 /** Whether a draft differs from its base, which only the Board can judge. */
 export type DraftDiffersOf = (draft: Readonly<PipelineDraftRecord>) => boolean;
@@ -114,7 +128,33 @@ function prepareStepOf(prepareStep: Readonly<PrepareStep>): PrepareStepDefinitio
 }
 
 function contextEntryOf(entry: Readonly<ContextEntry>): ContextEntryDocument {
+  switch (entry.kind) {
+    case 'delivered-file':
+      return { kind: 'delivered-file', fileName: entry.fileName };
+    case 'constitution':
+      return { kind: 'constitution' };
+    case 'kept-by-forge':
+      return { kind: 'kept-by-forge', file: entry.file };
+  }
+}
+
+function contextEntriesOf(entries: readonly ContextEntry[]): ContextEntryDocument[] {
+  return entries.map(contextEntryOf);
+}
+
+function stepApprovalEntryOf(entry: Readonly<StepApprovalEntry>): ApprovalEntryDocument {
   return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function signOffHookEntryOf(entry: Readonly<ApprovalEntry>): SignOffHookEntryDocument {
+  return entry.kind === 'the-code' ? { kind: 'the-code' } : stepApprovalEntryOf(entry);
+}
+
+function approvalListsOf<Entry extends ApprovalEntry, EntryDocument extends SignOffHookEntryDocument>(
+  lists: Readonly<ApprovalLists<Entry>>,
+  entryOf: (entry: Readonly<Entry>) => EntryDocument
+): ApprovalListsDocument<EntryDocument> {
+  return { mustSignOff: lists.mustSignOff.map(entryOf), alsoSee: lists.alsoSee.map(entryOf), showMe: lists.showMe };
 }
 
 function whenItSaysNoOf(whenItSaysNo: Readonly<WhenItSaysNo>): WhenItSaysNoDocument {
@@ -127,7 +167,7 @@ function agentHookFieldsOf(hook: Readonly<Omit<AgentHook, 'hookId'>>): AgentHook
     workDoneBy:   'agent',
     model:        hook.model,
     effort:       hook.effort,
-    context:      hook.context.map(contextEntryOf),
+    context:      contextEntriesOf(hook.context),
     codeAccess:   hook.codeAccess,
     delivers:     hook.delivers.map(deliversEntryOf),
     network:      networkOf(hook.network),
@@ -141,7 +181,7 @@ function scriptHookFieldsOf(hook: Readonly<Omit<ScriptHook, 'hookId'>>): ScriptH
     name:         hook.name,
     workDoneBy:   'script',
     command:      hook.command,
-    reads:        hook.reads.map(contextEntryOf),
+    reads:        contextEntriesOf(hook.reads),
     codeAccess:   hook.codeAccess,
     delivers:     hook.delivers.map(deliversEntryOf),
     network:      networkOf(hook.network),
@@ -151,12 +191,31 @@ function scriptHookFieldsOf(hook: Readonly<Omit<ScriptHook, 'hookId'>>): ScriptH
   };
 }
 
-function hookOf(hook: Readonly<Hook>): HookDocument {
-  return hook.workDoneBy === 'agent' ? { hookId: hook.hookId, ...agentHookFieldsOf(hook) } : { hookId: hook.hookId, ...scriptHookFieldsOf(hook) };
+function signOffHookFieldsOf(hook: Readonly<Omit<SignOffHook, 'hookId'>>): SignOffHookFieldsDocument {
+  return { name: hook.name, workDoneBy: 'you', ...approvalListsOf(hook, signOffHookEntryOf) };
+}
+
+function hookOf(hook: Readonly<HookAtAHookPoint>): HookDocument {
+  switch (hook.workDoneBy) {
+    case 'agent':
+      return { hookId: hook.hookId, ...agentHookFieldsOf(hook) };
+    case 'script':
+      return { hookId: hook.hookId, ...scriptHookFieldsOf(hook) };
+    case 'you':
+      return { hookId: hook.hookId, ...signOffHookFieldsOf(hook) };
+  }
 }
 
 function hookPointsOf(hookPoints: Readonly<HookPointLists>): HookPointListsDocument {
   return HookPointStateUtil.byHookPoint((hookPoint) => hookPoints[hookPoint].map(hookOf));
+}
+
+function approvalStepOf(step: Readonly<ApprovalStep>): ApprovalStepDocument {
+  return { name: step.name, ...approvalListsOf(step, stepApprovalEntryOf) };
+}
+
+function switchableApprovalStepOf(step: Readonly<SwitchableApprovalStep>): SwitchableApprovalStepDocument {
+  return { ...approvalStepOf(step), enabled: step.enabled };
 }
 
 function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordDefinitionDocument {
@@ -167,11 +226,11 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
     ticketPhase: {
       route:          ticketPhase.route,
       spec:           agentStepOf(ticketPhase.spec),
-      specApproval:   { name: ticketPhase.specApproval.name, enabled: ticketPhase.specApproval.enabled },
+      specApproval:   switchableApprovalStepOf(ticketPhase.specApproval),
       plan:           agentStepOf(ticketPhase.plan),
-      planApproval:   { name: ticketPhase.planApproval.name, enabled: ticketPhase.planApproval.enabled },
+      planApproval:   switchableApprovalStepOf(ticketPhase.planApproval),
       ticket:         agentStepOf(ticketPhase.ticket),
-      ticketApproval: { name: ticketPhase.ticketApproval.name, enabled: ticketPhase.ticketApproval.enabled },
+      ticketApproval: switchableApprovalStepOf(ticketPhase.ticketApproval),
     },
     buildPhase:  { builder: agentStepOf(buildPhase.builder), buildGates: gateStepOf(buildPhase.buildGates) },
     reviewPhase: {
@@ -182,7 +241,10 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
     },
     mergePhase: {
       codeApprover: mergePhase.codeApprover,
-      codeApproval: { name: mergePhase.codeApproval.name },
+      codeApproval: {
+        ...approvalStepOf(mergePhase.codeApproval),
+        askedAgainAfterMergeThresholdLines: mergePhase.codeApproval.askedAgainAfterMergeThresholdLines,
+      },
       airlockMerge: {
         ...gateStepOf(mergePhase.airlockMerge),
         reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
@@ -303,11 +365,15 @@ function unnamedOf<Fields extends HookFieldsDocument>(fields: Fields): Omit<Fiel
 
 /** A new agent hook as forge starts one, with no name: it allows every hook point, so a probe changes one choice at a time. */
 function newAgentHookOf(): Omit<AgentHook, 'hookId'> {
-  return PipelineDefinitionUtil.newHookFieldsOf('agent', '') as Omit<AgentHook, 'hookId'>;
+  return PipelineDefinitionUtil.newHookFieldsOf('agent', '');
 }
 
 function newScriptHookOf(): Omit<ScriptHook, 'hookId'> {
-  return PipelineDefinitionUtil.newHookFieldsOf('script', '') as Omit<ScriptHook, 'hookId'>;
+  return PipelineDefinitionUtil.newHookFieldsOf('script', '');
+}
+
+function newSignOffHookOf(): Omit<SignOffHook, 'hookId'> {
+  return PipelineDefinitionUtil.newHookFieldsOf('you', '');
 }
 
 /** Whether forge's own placement rules let a new agent hook with this one choice stand at the hook point. */
@@ -316,12 +382,26 @@ function placementIsAllowed(hookPoint: HookPointName, choice: Partial<Pick<Agent
   return HookRulesUtil.placementProblemOf(probe, hookPoint, 'hook') === null;
 }
 
+/** Whether forge's placement rules let a new hook done by User, with these lists, stand at the hook point. */
+function signOffIsAllowed(hookPoint: HookPointName, lists: Partial<Pick<SignOffHook, 'mustSignOff'>>): boolean {
+  const probe: SignOffHook = { ...newSignOffHookOf(), ...lists, hookId: 'hook-1' };
+  return HookRulesUtil.placementProblemOf(probe, hookPoint, 'hook') === null;
+}
+
+/** `meta.json` is there at every hook point; the notes of the reviews of the code only once the code was approved. */
+function keptByForgeFilesAt(hookPoint: HookPointName): KeptByForgeFile[] {
+  return KEPT_BY_FORGE_FILES.filter((file) => file === 'meta.json' || HOOK_POINTS_THAT_MAY_READ_THE_CODE_APPROVAL_NOTES.includes(hookPoint));
+}
+
 function offersAtOf(hookPoint: HookPointName): HookPointOffersDocument {
   return {
-    readsTheCode:   placementIsAllowed(hookPoint, { codeAccess: 'snapshot' }),
-    changesTheCode: placementIsAllowed(hookPoint, { codeAccess: 'worktree' }),
-    returnsTheWork: placementIsAllowed(hookPoint, { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: DEFAULT_HOOK_RETURN_COUNT } }),
-    haltsForYou:    placementIsAllowed(hookPoint, { whenItSaysNo: { kind: 'halts-for-you' } }),
+    readsTheCode:     placementIsAllowed(hookPoint, { codeAccess: 'snapshot' }),
+    changesTheCode:   placementIsAllowed(hookPoint, { codeAccess: 'worktree' }),
+    returnsTheWork:   placementIsAllowed(hookPoint, { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: DEFAULT_HOOK_RETURN_COUNT } }),
+    haltsForYou:      placementIsAllowed(hookPoint, { whenItSaysNo: { kind: 'halts-for-you' } }),
+    doneByYou:        signOffIsAllowed(hookPoint, {}),
+    signsOffTheCode:  signOffIsAllowed(hookPoint, { mustSignOff: [{ kind: 'the-code' }] }),
+    keptByForgeFiles: keptByForgeFilesAt(hookPoint),
   };
 }
 
@@ -329,6 +409,7 @@ function hookRulesOf(): HookRulesDocument {
   return {
     newAgentHook:      unnamedOf(agentHookFieldsOf(newAgentHookOf())),
     newScriptHook:     unnamedOf(scriptHookFieldsOf(newScriptHookOf())),
+    newSignOffHook:    unnamedOf(signOffHookFieldsOf(newSignOffHookOf())),
     returnCount:       DEFAULT_HOOK_RETURN_COUNT,
     offersAtHookPoint: HookPointStateUtil.byHookPoint(offersAtOf),
   };

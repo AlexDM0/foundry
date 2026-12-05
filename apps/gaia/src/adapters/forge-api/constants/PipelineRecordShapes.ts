@@ -1,14 +1,16 @@
 /**
- * The shapes Gaia checks a forge's pipeline record with: the board's part with the rules of a new hook, the versions, one version with its
- * hooks, the draft, a command's result and a refused edit's place, each typed against the forge's contract, so a key the contract adds or
- * drops is a compile error here. A document the forge answers as a union of reading verdicts is checked by the shape of the verdict it names.
+ * The shapes Gaia checks a forge's pipeline record with, each typed against the forge's contract, so a key the contract adds or drops is a
+ * compile error here: the board's part, the versions, one version, the draft, a command's result and a refused edit's place. A document
+ * the forge answers as a union of reading verdicts is checked by the shape of the verdict it names.
  */
 import type {
   AgentHookDocument,
   AgentStepDocument,
   AirlockMergeStepDocument,
+  ApprovalEntryDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  CodeApprovalStepDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
   DeliversExpectationDocument,
@@ -33,6 +35,8 @@ import type {
   ReReviewStepDocument,
   RowReferenceDocument,
   ScriptHookDocument,
+  SignOffHookDocument,
+  SignOffHookEntryDocument,
   SwitchableApprovalStepDocument,
   UnreadablePipelineRecordDocument,
   WhenItSaysNoDocument,
@@ -69,9 +73,30 @@ const AGENT_STEP_SHAPE = {
 
 const RE_REVIEW_STEP_SHAPE = { ...AGENT_STEP_SHAPE, thresholdLines: 'whole-number' } as const satisfies ShapeOf<ReReviewStepDocument>;
 
-const APPROVAL_STEP_SHAPE = { name: 'text' } as const satisfies ShapeOf<ApprovalStepDocument>;
+type ApprovalEntryOf<Kind extends SignOffHookEntryDocument['kind']> = Extract<SignOffHookEntryDocument, { kind: Kind }>;
 
-const SWITCHABLE_APPROVAL_STEP_SHAPE = { name: 'text', enabled: 'boolean' } as const satisfies ShapeOf<SwitchableApprovalStepDocument>;
+const DELIVERED_FILE_ENTRY_SHAPE = { kind: { oneOf: ['delivered-file'] }, fileName: 'text' } as const satisfies ShapeOf<ApprovalEntryOf<'delivered-file'>>;
+
+const CONSTITUTION_ENTRY_SHAPE = { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ApprovalEntryOf<'constitution'>>;
+
+const THE_CODE_ENTRY_SHAPE = { kind: { oneOf: ['the-code'] } } as const satisfies ShapeOf<ApprovalEntryOf<'the-code'>>;
+
+const APPROVAL_ENTRY_SHAPES = [DELIVERED_FILE_ENTRY_SHAPE, CONSTITUTION_ENTRY_SHAPE] as const satisfies readonly ShapeOf<ApprovalEntryDocument>[];
+
+const APPROVAL_ENTRY_RULE: FieldRule = { anyShapeOf: APPROVAL_ENTRY_SHAPES };
+
+const SIGN_OFF_HOOK_ENTRY_RULE: FieldRule = { anyShapeOf: [...APPROVAL_ENTRY_SHAPES, THE_CODE_ENTRY_SHAPE] };
+
+const APPROVAL_STEP_SHAPE = {
+  name:        'text',
+  mustSignOff: { eachOf: APPROVAL_ENTRY_RULE },
+  alsoSee:     { eachOf: APPROVAL_ENTRY_RULE },
+  showMe:      vocabularyRule('showMe'),
+} as const satisfies ShapeOf<ApprovalStepDocument>;
+
+const SWITCHABLE_APPROVAL_STEP_SHAPE = { ...APPROVAL_STEP_SHAPE, enabled: 'boolean' } as const satisfies ShapeOf<SwitchableApprovalStepDocument>;
+
+const CODE_APPROVAL_STEP_SHAPE = { ...APPROVAL_STEP_SHAPE, askedAgainAfterMergeThresholdLines: 'whole-number' } as const satisfies ShapeOf<CodeApprovalStepDocument>;
 
 const GATE_STEP_SHAPE = { name: 'text', placedGateIds: 'text-list' } as const satisfies ShapeOf<GateStepDocument>;
 
@@ -112,6 +137,7 @@ const CONTEXT_ENTRY_RULE: FieldRule = {
   anyShapeOf: [
     { kind: { oneOf: ['delivered-file'] }, fileName: 'text' } as const satisfies ShapeOf<ContextEntryOf<'delivered-file'>>,
     { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ContextEntryOf<'constitution'>>,
+    { kind: { oneOf: ['kept-by-forge'] }, file: vocabularyRule('keptByForgeFile') } as const satisfies ShapeOf<ContextEntryOf<'kept-by-forge'>>,
   ],
 };
 
@@ -150,10 +176,19 @@ const SCRIPT_HOOK_FIELDS_SHAPE = {
   whenItSaysNo: WHEN_IT_SAYS_NO_RULE,
 } as const satisfies ShapeOf<Omit<ScriptHookDocument, 'hookId'>>;
 
+const SIGN_OFF_HOOK_FIELDS_SHAPE = {
+  name:        'text',
+  workDoneBy:  { oneOf: ['you'] },
+  mustSignOff: { eachOf: SIGN_OFF_HOOK_ENTRY_RULE },
+  alsoSee:     { eachOf: SIGN_OFF_HOOK_ENTRY_RULE },
+  showMe:      vocabularyRule('showMe'),
+} as const satisfies ShapeOf<Omit<SignOffHookDocument, 'hookId'>>;
+
 export const HOOK_RULE: FieldRule = {
   anyShapeOf: [
     { ...AGENT_HOOK_FIELDS_SHAPE, hookId: 'text' } as const satisfies ShapeOf<AgentHookDocument>,
     { ...SCRIPT_HOOK_FIELDS_SHAPE, hookId: 'text' } as const satisfies ShapeOf<ScriptHookDocument>,
+    { ...SIGN_OFF_HOOK_FIELDS_SHAPE, hookId: 'text' } as const satisfies ShapeOf<SignOffHookDocument>,
   ],
 };
 
@@ -197,7 +232,7 @@ const DEFINITION_SHAPE = {
   mergePhase: {
     object: {
       codeApprover: vocabularyRule('codeApprover'),
-      codeApproval: { object: APPROVAL_STEP_SHAPE },
+      codeApproval: { object: CODE_APPROVAL_STEP_SHAPE },
       airlockMerge: { object: AIRLOCK_MERGE_STEP_SHAPE },
     } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['mergePhase']>,
   },
@@ -295,20 +330,25 @@ export const PIPELINE_DRAFT_READING_SHAPES = {
 } as const satisfies Record<PipelineDraftReadingDocument['readingVerdict'], DocumentShape>;
 
 const HOOK_POINT_OFFERS_SHAPE = {
-  readsTheCode:   'boolean',
-  changesTheCode: 'boolean',
-  returnsTheWork: 'boolean',
-  haltsForYou:    'boolean',
+  readsTheCode:     'boolean',
+  changesTheCode:   'boolean',
+  returnsTheWork:   'boolean',
+  haltsForYou:      'boolean',
+  doneByYou:        'boolean',
+  signsOffTheCode:  'boolean',
+  keptByForgeFiles: { eachOf: vocabularyRule('keptByForgeFile') },
 } as const satisfies ShapeOf<HookPointOffersDocument>;
 
 const HOOK_POINT_OFFERS_RULE: FieldRule = { object: HOOK_POINT_OFFERS_SHAPE };
 
 const { name: _agentHookName, ...NEW_AGENT_HOOK_SHAPE } = AGENT_HOOK_FIELDS_SHAPE;
 const { name: _scriptHookName, ...NEW_SCRIPT_HOOK_SHAPE } = SCRIPT_HOOK_FIELDS_SHAPE;
+const { name: _signOffHookName, ...NEW_SIGN_OFF_HOOK_SHAPE } = SIGN_OFF_HOOK_FIELDS_SHAPE;
 
 const HOOK_RULES_SHAPE = {
   newAgentHook:      { object: NEW_AGENT_HOOK_SHAPE },
   newScriptHook:     { object: NEW_SCRIPT_HOOK_SHAPE },
+  newSignOffHook:    { object: NEW_SIGN_OFF_HOOK_SHAPE },
   returnCount:       'whole-number',
   offersAtHookPoint: {
     object: {

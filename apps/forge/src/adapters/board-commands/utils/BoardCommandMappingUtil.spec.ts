@@ -69,6 +69,27 @@ describe('a board command', () => {
     expect<unknown>(mappedHook).toEqual(sentHook);
     expect(mappedHook?.hook.workDoneBy === 'script' && sentHook?.hook.workDoneBy === 'script' && mappedHook.hook.secrets !== sentHook.hook.secrets).toBe(true);
   });
+
+  test('an approval\'s save and a hook done by User map their lists, "Show me" and the threshold, each list copied, never shared', () => {
+    const command = BOARD_COMMAND_SAMPLES['pipeline-edit'];
+    const mapped = BoardCommandMappingUtil.controlCommandOf(command);
+    const mappedEdits = mapped.kind === 'pipeline-edit' ? mapped.edits : [];
+    const sentApproval = command.edits.find((edit) => edit.kind === 'save-approval-step' && edit.mustSignOff !== undefined);
+    const mappedApproval = mappedEdits.find((edit) => edit.kind === 'save-approval-step' && edit.mustSignOff !== undefined);
+    const sentSignOffHook = command.edits.find((edit) => edit.kind === 'add-hook' && edit.hook.workDoneBy === 'you');
+    const mappedSignOffHook = mappedEdits.find((edit) => edit.kind === 'add-hook' && edit.hook.workDoneBy === 'you');
+
+    expect<unknown>(mappedApproval).toEqual(sentApproval);
+    expect(mappedApproval?.kind === 'save-approval-step' && sentApproval?.kind === 'save-approval-step' && mappedApproval.mustSignOff !== sentApproval.mustSignOff).toBe(true);
+    expect<unknown>(mappedSignOffHook).toEqual(sentSignOffHook);
+  });
+
+  test('an approval\'s save that sends only its name keeps every list and the threshold absent', () => {
+    const nameOnly = { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' } as const;
+    const mapped = BoardCommandMappingUtil.controlCommandOf({ kind: 'pipeline-edit', revision: 1, edits: [nameOnly] });
+
+    expect(mapped.kind === 'pipeline-edit' ? mapped.edits : null).toEqual([nameOnly]);
+  });
 });
 
 describe('a typed draft edit', () => {

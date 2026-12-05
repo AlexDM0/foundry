@@ -100,18 +100,16 @@ function lineMergeScene(trackMerge = true): LineMergeScene {
   const current = (): Readonly<Job> => board.jobById(job.id) ?? job;
   const hold = (lineMerge: LineMergeStep, setup: SetupProgress = 'installed'): void => {
     const observation: BuildJobObservation = {
-      jobId:            job.id,
+      jobId:           job.id,
       setup,
-      installStepRuns:  [],
-      calls:            0,
-      report:           undefined,
-      agentEnd:         null,
-      gate:             { verdict: 'pending' },
-      sandboxRefusal:   null,
-      targetCatchUp:    { verdict: 'not-checked' },
+      installStepRuns: [],
+      calls:           0,
+      report:          undefined,
+      agentEnd:        null,
+      gate:            { verdict: 'pending' },
+      sandboxRefusal:  null,
+      targetCatchUp:   { verdict: 'not-checked' },
       lineMerge,
-      mainMerge:        null,
-      conflictReReview: null,
     };
     BuildJobPass.applyBuildJobObservations(change, context, [observation]);
   };

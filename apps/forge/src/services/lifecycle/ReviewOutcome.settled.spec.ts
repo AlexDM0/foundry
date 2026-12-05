@@ -152,7 +152,6 @@ function settle(jobId: string, reviewerReport: Record<string, unknown>) {
     jobFolder,
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: (_draft: DecisionDraft) => WORDING,
-    mainLine:          'main',
   };
   // As Hephaestus's hold does once the gate passed on the tree.
   board.recordPipelineJudgedBy('001', GATED_TREE, board.gateRunStampOf('review'), AT);
