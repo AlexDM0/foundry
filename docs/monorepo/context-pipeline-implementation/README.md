@@ -463,7 +463,21 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   [`run-readings.md`](run-readings.md), "5.J"; lines in [`lines/5-J-to-5-K.md`](lines/5-J-to-5-K.md),
   [`lines/5-J-to-5-L.md`](lines/5-J-to-5-L.md) and [`lines/5-J-unowned.md`](lines/5-J-unowned.md). Open: an edit session's
   first save of the spec opens no documents of a draft no intake filed (`lines/5-J-unowned.md` item 1).
-- 5.C Halts for you, the accept on a red, the move by hand: open; after 5.B.
+- 5.C Halts for you, the accept on a red, the move by hand: built on `claude/forge-context-pipeline-eb2941-5-C`, cut
+  after 5.B. A hook whose no halts for User waits with its findings, a script's the tail of its output; `ticket
+  accept-red` lets the flow past that no with a reason, logged as `hook-red-accepted` naming the run, holding for the
+  version the hook read, so a change of the work runs it again [12], [29], [32]; a no is no longer moved past. `ticket
+  move-past-approval` moves a ticket by hand past ticket review, a hook done by User or Approve the code with who and
+  why (`approval-moved-past`), entering the hook point after it; the move past Approve the code stands in for the
+  approval in the candidacy and the order and counts no review (`moved-by-hand`) [36], [130]; the approval of a spec or
+  a plan is passed only by its sign-off. Every move by hand reads back as `Board.movesByHandOf`; one list holds the
+  standings of User's moves at a hook (`STANDINGS_OF_MOVE`), and `Board.hookRunStandingsOf` the Board's own standings
+  for the view; an agent hook whose snapshot git cannot make reaches User as could not run (`stage-4-leftovers.md` items
+  8 and 9). The end to end gained the accept of a halting red and the move past a hook done by User; the frozen route
+  green. Took `lines/5-B-to-5-C.md` items 1 to 3 and 6; readings in [`run-readings.md`](run-readings.md), "5.C"; lines
+  in [`lines/5-C-to-5-I.md`](lines/5-C-to-5-I.md), [`lines/5-C-to-5-N.md`](lines/5-C-to-5-N.md) and
+  [`lines/5-C-unowned.md`](lines/5-C-unowned.md). Open: `lines/5-B-to-5-C.md` item 4 (to 5.I) and item 5 (a session of
+  any markdown file, `lines/5-C-unowned.md` item 4), and item 6's review count with an ask again (to 5.I).
 - 5.K Gaia, a ticket's artifact in the editor: open; after 5.F and 5.J.
 - 5.L Contract and Gaia's server, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-L`, cut after 5.B and
   5.J. A ticket of the board document carries `approval` while it waits at an approval or a hook done by User (each file with its current

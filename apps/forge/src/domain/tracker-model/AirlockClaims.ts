@@ -41,7 +41,7 @@ export interface MergeCandidate {
   priority:  TicketPriority;
   /**
    * Its readiness to land: the log position of the ticket's last `merge-queued` record. Under Approve the code, the position of its first
-   * approval of the code of this pass, so the order of approving is the order of merging.
+   * approval of the code of this pass, or of its move by hand past it, so the order of approving is the order of merging.
    */
   readiness: number;
 }
@@ -81,19 +81,23 @@ export class AirlockClaims {
   }
 
   /**
-   * A queued ticket is a candidate only while its green is current: Hephaestus gated its branch HEAD's tree green under the current
-   * pipeline. Where Approve the code holds the target, a candidate is one whose code User approved in this pass at its branch's current
-   * commit, whatever its green, and its readiness is the place of its first approval of this pass, so a later sign-off keeps it.
+   * A queued ticket is a candidate only while its green is current under the current pipeline. Where Approve the code holds the target, a
+   * candidate is one whose code User approved in this pass at its branch's current commit, or moved by hand past it in this pass, whatever
+   * its green; its readiness is the place of its first approval or of its move, so a later sign-off keeps it.
    */
   mergeCandidatesOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
     if (!this.mergeApprovalAppliesTo(target, targetOf)) return this.queuedGreenTicketsOf(target, targetOf, branchTreeOf, this.queuedPositionByTicketId());
     return this.queuedTicketsOf(target, targetOf).flatMap((ticket) => {
       const ticketId = ticket.frontmatter.id;
+      const priority = TicketDefaultsUtil.ticketPriorityOf(ticket.frontmatter);
+      // No code was signed off at a move by hand, so the branch is taken as it is when the claim is made.
+      const movedByHand = this.codeApprovalMoves.moveByHandOfThisPassOf(ticketId);
+      if (movedByHand !== null) return [{ ticketId, priority, readiness: movedByHand.position }];
       const approvals = this.codeApprovalMoves.approvalsOfThisPassOf(ticketId);
       const newest = approvals.at(-1);
       const first = approvals[0];
       if (newest === undefined || first === undefined || newest.commit !== branchCommitOf(ticketId)) return [];
-      return [{ ticketId, priority: TicketDefaultsUtil.ticketPriorityOf(ticket.frontmatter), readiness: first.position }];
+      return [{ ticketId, priority, readiness: first.position }];
     });
   }
 

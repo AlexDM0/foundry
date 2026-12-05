@@ -2101,3 +2101,42 @@ here: the package, the question, the options, the reading built, and why.
   approval, `hephaestus-fetch-supported-forge`, `hephaestus-fetch-ticket-documents`, and `hephaestus-fetch-versions` with the
   unversioned forge of a scratch clone of `202fd249b^`; the others hold no answer 7.1 changes. The route recording
   `cli__hephaestus__routes` is not retaken: its generic answers do not move.
+
+## 5.C
+
+- **A move past a hook that said no.** Options: keep `ticket move-past-hook` at a no beside the new accept; take a no
+  only by its accept. Built: the second: `move-past` is taken at `due` and `could-not-run`, `accept-red` at `said-no`,
+  in one list (`TicketHookPointViewUtil.STANDINGS_OF_MOVE`). Why: [32] records "who accepted which red"; a second way
+  past a no would let a red through with no run named. Gaia offers run again alone at a no until 5.N maps the accept
+  (`lines/5-C-to-5-N.md` item 2).
+- **Which red an accept names, and for how long it holds.** Built: `hook-red-accepted` names the run whose no it let
+  through (`jobId`) and the version of what the hook read (`readsVersion`); the hook passes at that version only. Why:
+  [32] "if the person changes the work first, the hook runs again on the new version", which [24]'s once per version
+  already does for a yes or a move past.
+- **What "shows its output" is for a script hook.** Options: the findings stay empty and Gaia reads the run's line; the
+  no carries the tail of what the script printed as its findings. Built: the second, the last twenty non-empty lines.
+  Why: an agent hook's no already carries its findings to the wait, the attention entry and the board document; a
+  script's output is its findings. A script that prints its secret now puts it in forge's log too, as in its own event
+  log (`stage-4-leftovers.md` item 13, 6.C's).
+- **A move by hand past Approve the spec or Approve the plan.** Options: pass it as an approval by the pipeline; record
+  the move in `meta.json` so the document reads approved; refuse it. Built: refused (`approval-move-not-offered`). Why:
+  the document's next step reads its approval from the record's sign-offs (`EditedDocumentUtil.approvalsOf`): a plan is
+  written for an approved spec and a ticket readies on both approvals, so a move with no record entry leaves the ticket
+  stuck, and a new entry kind is the record's format (5.H's, then 5.I's). User is the approver there and signs off.
+- **Where a move by hand past Approve the code is taken.** Built: in `choosing`, `in-review` and `bring-up-stalled`;
+  refused in `bringing-up` (`code-bring-up-running`) and where the code is signed off or moved past in this pass
+  (`no-approval-waits`). It enters the hook point after Approve the code with the entry `accepted` and the branch's
+  commit then, counts no review, and is a candidate in the order of its move (5.G reading 13). Why: a bring-up's agent
+  works on the branch; the hook point's entry names how the ticket reached it, and a new entry would change the log's
+  vocabulary for no reader.
+- **A move by hand past a hook done by User.** Built: `ticket move-past-hook` and `ticket move-past-approval` both pass
+  it with `hook-moved-past`; the hook passes on its sign-offs or on that move in its present wait
+  (`signOffHookWasMovedPastIn`). Why: [12] keeps a move by hand past every approval, and a hook done by User is one.
+- **An agent hook whose snapshot git cannot make** (`stage-4-leftovers.md` item 8). Options: retry it up to the hook's
+  count; end it at the first refusal. Built: as 4.D left it: the hold ends the run `could-not-run`
+  (`code-snapshot-unmade`, or `worktree-not-at-handed-over-code` for one that may change the code) at the first refusal,
+  and the ticket waits on User with that cause, run again or moved past by hand. Why: [29] "nothing runs the hook again
+  by itself", and the wait already reaches User (`AgentHookSessions.spec.ts`).
+- **The view's standings.** Built: `Board.hookRunStandingsOf` answers each hook as the Board's moves read it, and the
+  view reads it where given, else the forecast or the log as before. Why: `BoardDocumentAssembly.ts`, which builds the
+  view's facts, is 5.N's next; the switch is a line (`lines/5-C-to-5-N.md` item 5, `lines/5-C-to-5-I.md` item 7).

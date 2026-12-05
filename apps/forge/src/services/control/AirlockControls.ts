@@ -1,10 +1,11 @@
 /**
- * User's moves at Approve the code: approve the code at the branch's commit with the review's notes, review it as it is, bring the branch up
- * to date first, and go back from a stalled bring-up. Each reads git in the hold, at the repository root for the branch and in forge's
- * worktree of the ticket for its state. `merge accept` and `merge update` are gone, refused with the verb that does their work now.
+ * User's moves at Approve the code: approve the code at the branch's commit with the review's notes, review it as it is, bring the branch
+ * up to date first, go back from a stalled bring-up, and the commit a move by hand past it hands over. Each reads git in the hold, at the
+ * repository root for the branch and in the ticket's worktree for its state. `merge accept` and `merge update` are refused as replaced.
  */
 import type { Logged }                     from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { CodeBranchReading }          from '../../domain/tracker-model/@types/CodeApproval.ts';
+import type { CodeApprovalHandOver }       from '../../domain/tracker-model/CodeApprovalMoves.ts';
 import { GitProcess }                      from '../../lib/git/GitProcess.ts';
 import type { ControlCommandOf }           from '../../shared/@types/ControlCommand.ts';
 import { type BranchNames, branchNamesOf } from '../../shared/BranchNames.ts';
@@ -50,6 +51,13 @@ function treeOfCommit(repositoryRoot: string, commit: string): string | null {
 
 function branchReadingOf(subject: CodeApprovalSubject): CodeBranchReading {
   return CodeApprovalReadings.branchReadingOf(subject.repositoryRoot, subject.branchNames.ticketBranchOf(subject.ticketId), subject.target);
+}
+
+/** What a move by hand past Approve the code hands over: the branch's commit as forge's repository has it now; `null` where git cannot read it. */
+export function codeHandOverOf(change: BoardTransaction, ticketReference: string): CodeApprovalHandOver | null {
+  const subject = subjectOf(change, ticketReference);
+  const commit = CodeApprovalReadings.branchCommitOf(subject.repositoryRoot, subject.branchNames.ticketBranchOf(subject.ticketId));
+  return commit === null ? null : { commit, tree: treeOfCommit(subject.repositoryRoot, commit), target: subject.target };
 }
 
 /** The review's start, as its `code-review-started` record named it: the commit a commit taken must descend from. */

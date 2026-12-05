@@ -1,7 +1,7 @@
 /**
  * User's moves at Approve the code: the approval takes the branch's commit once the review started, whatever the green; uncommitted changes
- * ask a confirm; the choices start the review or ask for a bring-up; `merge accept` and `merge update` are refused with their replacement.
- * Git plays `src/testing/RecordedGit.ts`, so each case names the git calls its command makes.
+ * ask a confirm; the choices start the review or a bring-up, a stall is abandoned once its drop is confirmed, a move by hand takes the
+ * branch's commit, and the retired kinds are refused. Git plays `src/testing/RecordedGit.ts`, so each case names its git calls.
  */
 import { mkdirSync } from 'node:fs';
 import { join }      from 'node:path';
@@ -24,6 +24,7 @@ import {
   currentBranchRead,
   plantedCommitOf,
   plantedTreeOf,
+  revisionMissing,
   stepIn,
   treeRead
 } from '../../testing/RecordedAirlockGit.ts';
@@ -162,4 +163,60 @@ testWhenGitIsRecorded('merge accept and merge update are refused with the verb t
   expect(await refusalOf(apply({ kind: 'merge-accept', ticketReference: '1' }, []))).toEqual({ kind: 'command-replaced', commandKind: 'merge-accept', replacedBy: 'code approve' });
   expect(await refusalOf(apply({ kind: 'merge-update', ticketReference: '1' }, [])))
     .toEqual({ kind: 'command-replaced', commandKind: 'merge-update', replacedBy: 'code bring-up' });
+});
+
+/** A bring-up asked from the branch's tip whose agent could not run, so the ticket stands stalled at Approve the code. */
+function stalledBringUp(board: Board): void {
+  board.askCodeBringUp('001', { branchCommit: BRANCH_TIP, commitsBehind: 1 }, MAIN_TIP, AT);
+  const { job } = board.launchJob({
+    kind: 'bring-up', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
+  }, AT);
+  board.endJob(job.id, { outcome: 'failed', cause: 'no-report' }, AT);
+}
+
+testWhenGitIsRecorded('code bring-up-abandon at a stall: uncommitted paths ask a confirm naming them, then the bring-up is abandoned', async () => {
+  const { board, apply, root } = scenario();
+  stalledBringUp(board);
+  const noMergeInProgress = stepIn(worktreeOf(root), revisionMissing('MERGE_HEAD'));
+  const abandon: ControlCommand = { kind: 'code-bring-up-abandon', ticketReference: '1', confirmed: [] };
+  expect(await refusalOf(apply(abandon, [...BRANCH_READ, noMergeInProgress, modifiedStatusIn(root)])))
+    .toEqual({ kind: 'code-bring-up-abandon-needs-a-confirm', ticketId: '001', paths: ['base.ts'] });
+  const abandoned = await apply({ ...abandon, confirmed: ['drops-uncommitted-changes'] }, [
+    ...BRANCH_READ,
+    noMergeInProgress,
+    modifiedStatusIn(root),
+    stepIn(worktreeOf(root), commitResolved('HEAD', BRANCH_TIP)),
+    stepIn(worktreeOf(root), { gitArguments: ['rev-list', '--count', `${BRANCH_TIP}..${BRANCH_TIP}`], answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE }),
+  ]);
+  expect(abandoned).toMatchObject({
+    logged: [{
+      kind:   'code-bring-up-abandoned',
+      fields: {
+        because: 'review-as-it-was-before', resetTo: BRANCH_TIP, leftAt: BRANCH_TIP, commitsTakenOff: 0, droppedPaths: ['base.ts']
+      }
+    }]
+  });
+});
+
+testWhenGitIsRecorded('ticket move-past-approval at Approve the code takes the branch\'s commit as forge\'s repository has it, with who and why', async () => {
+  const { board, apply } = scenario();
+  const moved = await apply({ kind: 'ticket-approval-move-past', ticketReference: '1', reason: 'Reviewed with the example team' }, [
+    MAIN_LINE_READ, commitResolved(`refs/heads/${BRANCH}`, BRANCH_TIP), treeRead(BRANCH_TIP, plantedTreeOf(BRANCH)),
+  ]);
+  expect(moved).toMatchObject({
+    logged: [{
+      kind:     'approval-moved-past',
+      ticketId: '001',
+      fields:   {
+        approval: 'approve-the-code', by: 'USER', reason: 'Reviewed with the example team', commit: BRANCH_TIP
+      }
+    }]
+  });
+  expect(board.mergeCandidatesOf('main', () => 'main', () => null, () => MAIN_TIP).map((candidate) => candidate.ticketId)).toEqual(['001']);
+});
+
+testWhenGitIsRecorded('ticket move-past-approval asks git nothing where the ticket waits at no approval', async () => {
+  const { apply } = scenario(false);
+  expect(await refusalOf(apply({ kind: 'ticket-approval-move-past', ticketReference: '1', reason: 'Skip it' }, [])))
+    .toEqual({ reason: 'no-approval-waits', ticketId: '001' });
 });

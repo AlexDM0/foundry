@@ -79,10 +79,18 @@ function observe(context: Pick<ScriptHookRunsContext, 'lineContext'>, jobs: read
   return new Map(jobs.filter(isScriptHookJob).map((job) => [job.id, ScriptHookLines.lineStateOf(context.lineContext, job.id)]));
 }
 
-function endingOf(verdict: ScriptHookVerdict): JobEnding {
+/** The last lines of a script's output a no carries as its findings, which User reads where the hook halts the ticket. */
+const NO_OUTPUT_TAIL_LINES = 20;
+
+/** A no's findings are the tail of what the script printed, so a hook that halts for User shows its output. */
+function outputTailOf(output: string): string[] {
+  return output.split('\n').filter((line) => line.trim() !== '').slice(-NO_OUTPUT_TAIL_LINES);
+}
+
+function endingOf(verdict: ScriptHookVerdict, output: string): JobEnding {
   switch (verdict.verdict) {
     case 'yes':           return { outcome: 'said-yes' };
-    case 'no':            return { outcome: 'said-no', cause: `exit-status-${verdict.exitCode}` };
+    case 'no':            return { outcome: 'said-no', cause: `exit-status-${verdict.exitCode}`, findings: outputTailOf(output) };
     case 'could-not-run': return { outcome: 'could-not-run', cause: verdict.failure.cause };
   }
 }
@@ -120,7 +128,7 @@ function settle(change: BoardTransaction, context: Pick<ScriptHookRunsContext, '
     const shortfall = ScriptHookEnding.handsOverAt(line.end)
       ? board.hookRunShortfallOf(ticketId, hook.hookId, hook.delivers, JobArtifactFolder.tooLargeFileNamesIn(deliveriesFolder))
       : { missing: [], tooLarge: [] };
-    board.endJob(job.id, endingOf(ScriptHookEnding.verdictOf(line.end, shortfall)), at);
+    board.endJob(job.id, endingOf(ScriptHookEnding.verdictOf(line.end, shortfall), line.output), at);
     ended.push(job);
   }
   return ended;

@@ -1,7 +1,7 @@
 /**
  * The Airlock's claim on the board: the queue is re-derived inside the hold, so a higher priority is never jumped and a slot never claimed
- * twice; a green is current only under its recorded phase hash, else it fails closed. With merge
- * approval on, the order of User's approvals of the code alone sets the train, while the tickets still waiting keep their queued order.
+ * twice; a green is current only under its recorded phase hash, else it fails closed. With merge approval on, the order of User's
+ * approvals of the code and moves by hand past it alone sets the train, while the tickets still waiting keep their queued order.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -220,6 +220,17 @@ describe('the order of approving with merge approval on', () => {
     expect(waiting.map((candidate) => candidate.ticketId)).toEqual(['001', '003']);
     expect((waiting[0]?.readiness ?? -1)).toBeLessThan(waiting[1]?.readiness ?? -1);
     expect((waiting[0]?.readiness ?? -1)).toBeGreaterThanOrEqual(0);
+  });
+
+  test('a ticket moved by hand past Approve the code is a candidate in the order of its move, taken at its branch\'s commit when claimed', () => {
+    const board = acceptedInOrder(['003']);
+    board.moveTicketPastApproval('001', 'Reviewed with the example team', { commit: EXAMPLE_APPROVED_COMMIT, tree: null, target: 'main' }, () => [], AT);
+    approveTheCodeOf(board, '002', AT);
+    const movedSinceBranchOf: BranchCommitOf = (ticketId) => (ticketId === '001' ? OTHER_TREE : EXAMPLE_APPROVED_COMMIT);
+    const candidates = board.mergeCandidatesOf('main', targetOf, branchTreeOf, movedSinceBranchOf).toSorted((a, b) => a.readiness - b.readiness);
+    expect(candidates.map((candidate) => candidate.ticketId)).toEqual(['003', '001', '002']);
+    expect(board.codeApprovalStandingOf('001', { branchCommit: OTHER_TREE, commitsBehind: 1 })).toMatchObject({ stage: 'moved-by-hand', review: 0 });
+    expect(board.claimAirlock({ ...claimOf('001'), branchTip: OTHER_TREE }, targetOf, branchTreeOf, movedSinceBranchOf, AT).job).toMatchObject({ ticketIds: ['001'] });
   });
 
   test('with merge approval off, priority still refuses a claim past a higher candidate', () => {

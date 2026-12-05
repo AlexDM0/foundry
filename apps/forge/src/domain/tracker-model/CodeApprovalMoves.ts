@@ -1,7 +1,7 @@
 /**
- * The moves of a ticket at Approve the code: its review started, a bring-up asked and abandoned, and User's approval, which signs the code
- * off at the branch's commit with the notes of the review in one change and enters the hook point after Approve the code. Where the ticket
- * stands is `CodeApprovals.standingOf`, fed from the log of this pass; git readings come in as values.
+ * The moves of a ticket at Approve the code: its review started, a bring-up asked and abandoned, User's approval, which signs the code off
+ * at the branch's commit with the notes of the review in one change and enters the hook point after Approve the code, and User's move by
+ * hand past it. Where the ticket stands is `CodeApprovals.standingOf`, fed from the log of this pass; git readings come in as values.
  */
 import type { Logged } from './@types/BoardChanges.ts';
 import type {
@@ -44,6 +44,22 @@ export interface AbandonedBringUp {
   commitsTakenOff: number;
   droppedPaths:    readonly string[];
 }
+
+/** User's move by hand past Approve the code in this pass: its place in the log and its stamp, shown only. */
+export interface CodeMoveByHandOfThisPass {
+  position: number;
+  at:       string;
+}
+
+/** The code a move by hand past Approve the code hands over: the branch's commit as forge's repository has it then, its tree and target. */
+export interface CodeApprovalHandOver {
+  commit: string;
+  tree:   string | null;
+  target: string;
+}
+
+/** Who moves a ticket past an approval by hand: User, the one person of a board. */
+const MOVED_BY = 'USER';
 
 /** One approval of the code of this pass: the commit it signed off and its place in the log, which is its readiness to land. */
 export interface CodeApprovalOfThisPass {
@@ -89,7 +105,7 @@ export class CodeApprovalMoves {
       recordsOfThisPass:         logRecords.slice(Math.max(passStart, 0)),
       approvalsBeforeThisPass:   approvals.filter(({ position }) => position < passStart).length,
       approvedCommitsOfThisPass: approvals.filter(({ position }) => position > passStart).map(({ commit }) => commit),
-      movedByHandAt:             null,
+      movedByHandAt:             this.moveByHandOfThisPassOf(ticketId)?.at ?? null,
       liveBringUpJobId:          liveBringUp?.id ?? null,
       branchReading,
     });
@@ -100,6 +116,17 @@ export class CodeApprovalMoves {
     const logRecords = this.logRecordsSoFar();
     const passStart = this.passStartOf(logRecords, ticketId);
     return passStart === -1 ? [] : this.approvalRecordsOf(logRecords, ticketId).filter(({ position }) => position > passStart);
+  }
+
+  /** User's move by hand past Approve the code since the ticket last reached it, with its place in the log, its readiness to land; `null` for none. */
+  moveByHandOfThisPassOf(ticketId: string): CodeMoveByHandOfThisPass | null {
+    const logRecords = this.logRecordsSoFar();
+    const passStart = this.passStartOf(logRecords, ticketId);
+    if (passStart === -1) return null;
+    const position = logRecords.findLastIndex((record) => record.kind === 'approval-moved-past' && record.ticketId === ticketId
+      && record.fields.approval === APPROVE_THE_CODE_STEP_KEY);
+    const record = logRecords[position];
+    return position > passStart && record !== undefined ? { position, at: record.at } : null;
   }
 
   /** Where the ticket's newest bring-up started: the branch's commit User's ask named, which an abandon puts the branch back to. */
@@ -220,6 +247,28 @@ export class CodeApprovalMoves {
     const handedOver = { commit: approval.commit, tree: approval.tree, target: approval.target };
     const entered = this.hookPointMoves.enterHookPoint(ticketId, { hookPoint: 'after-approve-the-code', entry: 'accepted', handedOver }, at);
     return { logged: [signedOff, ...entered.logged], changed: true };
+  }
+
+  /**
+   * User's move by hand past Approve the code, with why: it stands in for the approval in the candidacy and the order, and the ticket enters
+   * the hook point after Approve the code with the branch's commit now. No review of the code is counted. Refused while a bring-up works on
+   * the branch, and where the code is already approved or moved past in this pass.
+   */
+  moveByHand(ticketId: string, handedOver: CodeApprovalHandOver, reason: string, at: string): Logged {
+    if (!this.ticketIsAtApproveTheCode(ticketId)) throw new BoardRefusal({ reason: 'no-approval-waits', ticketId });
+    if (reason.trim() === '') throw new BoardRefusal({ reason: 'approval-move-without-reason', ticketId, approval: APPROVE_THE_CODE_STEP_KEY });
+    const standing = this.standingOf(ticketId, { branchCommit: handedOver.commit, commitsBehind: null });
+    if (standing.stage === 'signed-off' || standing.stage === 'moved-by-hand') throw new BoardRefusal({ reason: 'no-approval-waits', ticketId });
+    if (standing.stage === 'bringing-up') throw new BoardRefusal({ reason: 'code-bring-up-running', ticketId });
+    const moved = this.records.logger.log({
+      kind:   'approval-moved-past',
+      ticketId,
+      fields: {
+        approval: APPROVE_THE_CODE_STEP_KEY, by: MOVED_BY, reason, commit: handedOver.commit
+      },
+    }, at);
+    const entered = this.hookPointMoves.enterHookPoint(ticketId, { hookPoint: 'after-approve-the-code', entry: 'accepted', handedOver }, at);
+    return { logged: [moved, ...entered.logged] };
   }
 
   private refuseOutside(

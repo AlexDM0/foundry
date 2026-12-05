@@ -1,10 +1,15 @@
-/** The by-hand ticket kinds: the settings and moves User sets on a ticket outside a job, as the `ticket` verbs did in place. */
+/**
+ * The by-hand ticket kinds: the settings and moves User sets on a ticket outside a job, as the `ticket` verbs did in place, and User's move by
+ * hand past the approval a ticket waits at.
+ */
+import { TicketAcceptanceUtil }                   from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
 import type { AgentAssignment, ReviewBarStarted } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { Ticket, TicketStatus }              from '../../domain/tracker-model/@types/Ticket.ts';
 import type { HookPointClearing }                 from '../../domain/tracker-model/HookPointMoves.ts';
 import { Playbook }                               from '../../domain/tracker-model/Playbook.ts';
 import type { ControlCommandOf as CommandOf }     from '../../shared/@types/ControlCommand.ts';
 import type { BoardTransaction }                  from '../tracker/BoardTransaction.ts';
+import { codeHandOverOf }                         from './AirlockControls.ts';
 import { ticketIdOfReference }                    from './ControlTicketLookup.ts';
 
 /**
@@ -66,6 +71,13 @@ function unreadyTicket(command: CommandOf<'ticket-unready'>, change: BoardTransa
   return { ...unreadied, logged: [...cleared, ...unreadied.logged] };
 }
 
+/** Git is read only where Approve the code holds the ticket, whose move by hand hands over the branch's commit. */
+function moveTicketPastApproval(command: CommandOf<'ticket-approval-move-past'>, change: BoardTransaction) {
+  const ticketId = ticketIdOfReference(change, command.ticketReference);
+  const codeHandOver = change.board.ticketIsAtApproveTheCode(ticketId) ? codeHandOverOf(change, command.ticketReference) : null;
+  return change.board.moveTicketPastApproval(ticketId, command.reason, codeHandOver, TicketAcceptanceUtil.readinessGapsOf, change.at);
+}
+
 export const TICKET_BY_HAND_CONTROLS = {
   'ticket-link': linkTicket,
   'ticket-size': (command: CommandOf<'ticket-size'>, change: BoardTransaction) => change.board.setTicketSize(
@@ -79,8 +91,9 @@ export const TICKET_BY_HAND_CONTROLS = {
     command.causeTicketId,
     change.at,
   ),
-  'ticket-rereview':   rereview,
-  'ticket-reopen':     (command: CommandOf<'ticket-reopen'>, change: BoardTransaction) => moveTicket(command, 'committed', true, change),
-  'ticket-status-set': (command: CommandOf<'ticket-status-set'>, change: BoardTransaction) => moveTicket(command, command.status, false, change),
-  'ticket-unready':    unreadyTicket,
+  'ticket-rereview':           rereview,
+  'ticket-reopen':             (command: CommandOf<'ticket-reopen'>, change: BoardTransaction) => moveTicket(command, 'committed', true, change),
+  'ticket-status-set':         (command: CommandOf<'ticket-status-set'>, change: BoardTransaction) => moveTicket(command, command.status, false, change),
+  'ticket-unready':            unreadyTicket,
+  'ticket-approval-move-past': moveTicketPastApproval,
 } as const;
