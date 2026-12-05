@@ -1,40 +1,30 @@
 /**
  * The gates' statistics the Gates panel shows: for each gate of the pipeline, its typical time and how often it was red over its last runs,
- * or before any run the time of its benchmark, the newest profile run of it that ended by itself.
+ * or before any run the time of its benchmark, the newest profile run of it that ended by itself; and each prepare step's typical time.
  */
-import type { GateProfileRun }             from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { LogRecord }                  from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { GateId, PipelineDefinition } from '../../domain/tracker-model/@types/Pipeline.ts';
-import { GATE_PROFILE_RUN_ID_PREFIX }      from '../../domain/tracker-model/constants/GateProfileVocabulary.ts';
-import { PipelineFromDefinitionUtil }      from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
+import type { GateProfileRun }                                  from '../../domain/tracker-model/@types/GateProfile.ts';
+import type { LogRecord }                                       from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { GateId, PipelineDefinition, PrepareStepId }       from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateStatisticsFacts, PrepareStepStatisticsFacts } from '../../domain/tracker-model/@types/PipelineFacts.ts';
+import { GATE_PROFILE_RUN_ID_PREFIX }                           from '../../domain/tracker-model/constants/GateProfileVocabulary.ts';
+import { PipelineFromDefinitionUtil }                           from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 
-/** How many of a gate's newest judged runs its typical time and red count are read from. */
+/** How many of a step's newest judged runs its typical time and its red or failed count are read from. */
 export const GATE_STATISTICS_RUNS_COUNTED = 30;
 
-/** `runs`: read from the gate's judged runs; `benchmark`: no run yet, read from its profile; `none`: neither yet. */
-export type GateStatisticsSource = 'runs' | 'benchmark' | 'none';
-
-export interface GateStatisticsOfGate {
-  gateId:              GateId;
-  source:              GateStatisticsSource;
-  /** The median run time of the runs counted, or the benchmark's time; `null` with neither. */
-  typicalMilliseconds: number | null;
-  /** The runs counted that were red; a run that could not run is never counted. */
-  redCount:            number;
-  runsCounted:         number;
-}
-
 export interface GateStatisticsInput {
-  /** The applied pipeline's definition, whose gates are listed in its order; `null` with none applied, which lists none. */
+  /** The applied pipeline's definition, whose steps are listed in its order; `null` with none applied, which lists none. */
   definition:  Readonly<PipelineDefinition> | null;
-  /** The log in its order; its `pipeline-step-ran` records of gates name each gate as the run executed it. */
+  /** The log in its order; its `pipeline-step-ran` records name each step as the run executed it, and a gate by its id where it was known. */
   logRecords:  readonly LogRecord[];
   profileRuns: readonly Readonly<GateProfileRun>[];
 }
 
-interface JudgedGateRun {
+type StepRanRecord = Extract<LogRecord, { kind: 'pipeline-step-ran' }>;
+
+interface JudgedStepRun {
   milliseconds: number;
-  red:          boolean;
+  notPassed:    boolean;
 }
 
 /** The profile states a benchmark's time is read from: a run that ended by itself on a verdict. */
@@ -47,6 +37,17 @@ function medianOf(values: readonly number[]): number {
   return sorted.length % 2 === 1 ? upper : Math.round(((sorted[middle - 1] ?? upper) + upper) / 2);
 }
 
+/** A run stopped at the run's own stop, or one that could not run, is no verdict: it counts for nothing. */
+function judgedRunOf(record: StepRanRecord): JudgedStepRun | null {
+  if (record.fields.ending === 'time-bound' || record.fields.ending === 'cannot-run') return null;
+  return { milliseconds: record.fields.runMilliseconds, notPassed: record.fields.ending === 'failed' };
+}
+
+function keepRun<Key>(runsByKey: Map<Key, JudgedStepRun[]>, key: Key | undefined, run: JudgedStepRun | null): void {
+  if (key === undefined || run === null) return;
+  runsByKey.set(key, [...(runsByKey.get(key) ?? []), run]);
+}
+
 /** A profile run's end, whose step run, when its line ran, is the next gate step run the same hold logs: a benchmark, never a run of the pipeline. */
 interface ProfiledInTheHold {
   gateName: string;
@@ -54,18 +55,22 @@ interface ProfiledInTheHold {
   at:       string;
 }
 
-function stepRunOfTheProfile(record: Extract<LogRecord, { kind: 'pipeline-step-ran' }>, profiled: ProfiledInTheHold | null): boolean {
+function stepRunOfTheProfile(record: StepRanRecord, profiled: ProfiledInTheHold | null): boolean {
   return profiled !== null && record.at === profiled.at && record.fields.stepName === profiled.gateName && record.fields.phase === profiled.phase;
 }
 
-/**
- * Each gate's judged runs in log order, the gate found by the name the run executed it under; a stop at the run's own stop is no verdict,
- * and a profile run's step run is its benchmark.
- */
-function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords: readonly LogRecord[]): Map<GateId, JudgedGateRun[]> {
+/** The gate a run names: by the id the log kept, so a renamed gate keeps its runs, else by the name the run executed it under. */
+function gateIdOfRun(record: StepRanRecord, gateIdOfRunName: ReadonlyMap<string, GateId>, gateIdOfStoredId: ReadonlyMap<string, GateId>): GateId | undefined {
+  const { gateId } = record.fields;
+  return gateId === undefined ? gateIdOfRunName.get(record.fields.stepName) : gateIdOfStoredId.get(gateId);
+}
+
+/** Each gate's judged runs in log order; a profile run's step run is its benchmark. */
+function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords: readonly LogRecord[]): Map<GateId, JudgedStepRun[]> {
   const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(definition);
   const gateIdOfRunName = new Map([...gateNameOfId].map(([gateId, runName]) => [runName, gateId] as const));
-  const runsByGate = new Map<GateId, JudgedGateRun[]>();
+  const gateIdOfStoredId = new Map<string, GateId>(definition.gates.map(({ gateId }) => [gateId, gateId]));
+  const runsByGate = new Map<GateId, JudgedStepRun[]>();
   let profiled: ProfiledInTheHold | null = null;
   for (const record of logRecords) {
     // The hold's time bounds the profile's window, not a fact: a profile that ran no line logs no step run, and the record names no profile.
@@ -78,14 +83,21 @@ function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords
     const isTheProfilesOwn = stepRunOfTheProfile(record, profiled);
     profiled = null;
     if (isTheProfilesOwn) continue;
-    if (record.fields.ending === 'time-bound' || record.fields.ending === 'cannot-run') continue;
-    const gateId = gateIdOfRunName.get(record.fields.stepName);
-    if (gateId === undefined) continue;
-    const runs = runsByGate.get(gateId) ?? [];
-    runs.push({ milliseconds: record.fields.runMilliseconds, red: record.fields.ending === 'failed' });
-    runsByGate.set(gateId, runs);
+    keepRun(runsByGate, gateIdOfRun(record, gateIdOfRunName, gateIdOfStoredId), judgedRunOf(record));
   }
   return runsByGate;
+}
+
+/** Each prepare step's judged runs in log order, a job's install included, found by the name the run executed it under. */
+function judgedRunsByPrepareStepOf(definition: Readonly<PipelineDefinition>, logRecords: readonly LogRecord[]): Map<PrepareStepId, JudgedStepRun[]> {
+  const { prepareStepNames } = PipelineFromDefinitionUtil.runNamesOf(definition);
+  const prepareStepIdOfRunName = new Map(definition.prepareSteps.map(({ prepareStepId, name }, index) => [prepareStepNames[index] ?? name, prepareStepId] as const));
+  const runsByPrepareStep = new Map<PrepareStepId, JudgedStepRun[]>();
+  for (const record of logRecords) {
+    if (record.kind !== 'pipeline-step-ran' || record.fields.stepKind !== 'prepare') continue;
+    keepRun(runsByPrepareStep, prepareStepIdOfRunName.get(record.fields.stepName), judgedRunOf(record));
+  }
+  return runsByPrepareStep;
 }
 
 function runNumberOf(profileRunId: string): number {
@@ -101,17 +113,17 @@ function benchmarkOf(gateId: GateId, profileRuns: readonly Readonly<GateProfileR
   );
 }
 
-function statisticsOf({ definition, logRecords, profileRuns }: GateStatisticsInput): GateStatisticsOfGate[] {
+function statisticsOf({ definition, logRecords, profileRuns }: GateStatisticsInput): GateStatisticsFacts[] {
   if (definition === null) return [];
   const runsByGate = judgedRunsByGateOf(definition, logRecords);
-  return definition.gates.map(({ gateId }): GateStatisticsOfGate => {
+  return definition.gates.map(({ gateId }): GateStatisticsFacts => {
     const counted = (runsByGate.get(gateId) ?? []).slice(-GATE_STATISTICS_RUNS_COUNTED);
     if (counted.length > 0) {
       return {
         gateId,
         source:              'runs',
         typicalMilliseconds: medianOf(counted.map((run) => run.milliseconds)),
-        redCount:            counted.filter((run) => run.red).length,
+        redCount:            counted.filter((run) => run.notPassed).length,
         runsCounted:         counted.length,
       };
     }
@@ -126,4 +138,20 @@ function statisticsOf({ definition, logRecords, profileRuns }: GateStatisticsInp
   });
 }
 
-export const GateStatistics = Object.freeze({ statisticsOf });
+/** Each prepare step of the definition in its order over its newest judged runs; none with no definition. */
+function prepareStepStatisticsOf({ definition, logRecords }: Omit<GateStatisticsInput, 'profileRuns'>): PrepareStepStatisticsFacts[] {
+  if (definition === null) return [];
+  const runsByPrepareStep = judgedRunsByPrepareStepOf(definition, logRecords);
+  return definition.prepareSteps.map(({ prepareStepId }): PrepareStepStatisticsFacts => {
+    const counted = (runsByPrepareStep.get(prepareStepId) ?? []).slice(-GATE_STATISTICS_RUNS_COUNTED);
+    return {
+      prepareStepId,
+      source:              counted.length === 0 ? 'none' : 'runs',
+      typicalMilliseconds: counted.length === 0 ? null : medianOf(counted.map((run) => run.milliseconds)),
+      failedCount:         counted.filter((run) => run.notPassed).length,
+      runsCounted:         counted.length,
+    };
+  });
+}
+
+export const GateStatistics = Object.freeze({ statisticsOf, prepareStepStatisticsOf });

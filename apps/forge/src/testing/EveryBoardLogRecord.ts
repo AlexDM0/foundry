@@ -337,6 +337,10 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   board.setPrepareStep({ name: 'install', run: 'bun install --frozen-lockfile' }, at);
   board.addGate({ name: 'checks', run: 'bun run example-checks' }, at);
   board.orderPhaseGates('merge', ['checks'], at);
+  // A gate's run while the gate is applied, so its record names the gate's id.
+  board.recordPipelineStepsRan([{
+    stepKind: 'gate', stepName: 'checks', runMilliseconds: 4200, ending: 'passed'
+  }], 'build', at);
   board.removeGate('checks', at);
   board.setNoGates(at);
   board.setApproval('tickets', false, at);
@@ -349,9 +353,6 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
   }, () => null, at);
   board.discardPipelineDraft(at);
   board.recordGateRan({ tree: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', outcome: 'passed', cached: true }, at);
-  board.recordPipelineStepsRan([{
-    stepKind: 'gate', stepName: 'tests', runMilliseconds: 4200, ending: 'passed'
-  }], 'build', at);
   board.moveTicket('001', 'in-review', { checksLegality: true }, at);
   board.startReviewBar('001', { round: 1 }, at);
   board.recordReview('001', {

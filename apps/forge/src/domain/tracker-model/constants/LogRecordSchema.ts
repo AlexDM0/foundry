@@ -453,11 +453,17 @@ export const LOG_RECORD_SCHEMA = {
     }
   },
   // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only, never compared or waited on.
-  // `phase` is absent for a job's install step.
+  // `gateId` names a gate by the id its run name had in a version, absent for a prepare step and in older logs; `phase` is absent for a job's
+  // install step.
   'pipeline-step-ran': {
     subject: 'board',
     fields:  {
-      stepKind: 'pipeline-step-kind', stepName: 'text', phase: 'optional-gate-phase', runMilliseconds: 'count', ending: 'pipeline-step-ending'
+      stepKind:        'pipeline-step-kind',
+      stepName:        'text',
+      gateId:          'optional-text',
+      phase:           'optional-gate-phase',
+      runMilliseconds: 'count',
+      ending:          'pipeline-step-ending'
     }
   },
   'tracker-cleared':    { subject: 'board', fields: NO_FIELDS },

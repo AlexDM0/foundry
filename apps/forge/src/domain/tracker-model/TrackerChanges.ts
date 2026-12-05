@@ -41,6 +41,7 @@ import type { DefinitionProblemOf, PipelineDraftMoves } from './PipelineDraftMov
 import { PENDING_APPLY_REQUEST_STATES }                 from './constants/PipelineSetupVocabulary.ts';
 import { PipelineDefinitionEditUtil }                   from './utils/PipelineDefinitionEditUtil.ts';
 import { PipelineDefinitionUtil }                       from './utils/PipelineDefinitionUtil.ts';
+import { PipelineFromDefinitionUtil }                   from './utils/PipelineFromDefinitionUtil.ts';
 import { TicketChartUtil }                              from './utils/TicketChartUtil.ts';
 
 const ACCEPTS_EVERY_DEFINITION: DefinitionProblemOf = () => null;
@@ -408,18 +409,39 @@ export class TrackerChanges {
     };
   }
 
-  /** Step lines that ran outside the hold, one record each in run order; `phase` is `null` for a job's install. Recorded and shown only. */
+  /**
+   * Step lines that ran outside the hold, one record each in run order; `phase` is `null` for a job's install. A gate is named by its id
+   * too, so its runs stay its own after a rename. Recorded and shown only.
+   */
   recordPipelineStepsRan(stepRuns: readonly PipelineStepRun[], phase: GatePhase | null, at: string): Logged {
+    const gateIdOfRunName = this.gateIdOfRunNameOfEveryVersion();
     return {
       logged: stepRuns.map(({
         stepKind, stepName, runMilliseconds, ending
-      }) => this.records.logger.log({
-        kind:   'pipeline-step-ran',
-        fields: {
-          stepKind, stepName, ...(phase === null ? {} : { phase }), runMilliseconds, ending
-        }
-      }, at))
+      }) => {
+        const gateId = stepKind === 'gate' ? gateIdOfRunName.get(stepName) : undefined;
+        return this.records.logger.log({
+          kind:   'pipeline-step-ran',
+          fields: {
+            stepKind, stepName, ...(gateId === undefined ? {} : { gateId }), ...(phase === null ? {} : { phase }), runMilliseconds, ending
+          }
+        }, at);
+      })
     };
+  }
+
+  /**
+   * The gate each run name names, read from the newest version that gave the name: a run carries its gate's name only, and a ticket filed
+   * under an older version runs that version's gates.
+   */
+  private gateIdOfRunNameOfEveryVersion(): ReadonlyMap<string, GateId> {
+    const gateIdOfRunName = new Map<string, GateId>();
+    for (const version of [...this.records.pipelineVersionsSoFar()].reverse()) {
+      for (const [gateId, runName] of PipelineFromDefinitionUtil.runNamesOf(version.definition).gateNameOfId) {
+        if (!gateIdOfRunName.has(runName)) gateIdOfRunName.set(runName, gateId);
+      }
+    }
+    return gateIdOfRunName;
   }
 
   private logHoldsGateCacheReports(): boolean {

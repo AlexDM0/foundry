@@ -1,7 +1,8 @@
 /**
  * The gates' statistics: with no run and no benchmark a gate has none, before any run its benchmark's time stands, and once it ran its
  * typical time and red count are read from its last 30 judged runs, a run that could not run counting for nothing. A renamed gate is found
- * by its id, and two gates of one name are kept apart.
+ * by the id its runs were logged with, an older run without one by its run name, and two gates of one name are kept apart. A prepare step's
+ * typical time and failures are read from its runs, a job's install included, as a gate's are.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -29,6 +30,26 @@ function gateRan(stepName: string, runMilliseconds: number, ending: PipelineStep
     at:     AT,
     fields: {
       stepKind: 'gate', stepName, phase: 'build', runMilliseconds, ending
+    }
+  };
+}
+
+function gateRanWithItsId(stepName: string, gateId: string, runMilliseconds: number): LogRecord {
+  return {
+    kind:   'pipeline-step-ran',
+    at:     AT,
+    fields: {
+      stepKind: 'gate', stepName, gateId, phase: 'build', runMilliseconds, ending: 'passed'
+    }
+  };
+}
+
+function prepareStepRan(stepName: string, runMilliseconds: number, ending: PipelineStepEnding = 'passed'): LogRecord {
+  return {
+    kind:   'pipeline-step-ran',
+    at:     AT,
+    fields: {
+      stepKind: 'prepare', stepName, runMilliseconds, ending
     }
   };
 }
@@ -95,6 +116,10 @@ describe('after runs', () => {
     expect(statisticsOfTests([gateRan('tests', 3_600_000, 'time-bound'), gateRan('tests', 2000)])).toMatchObject({ redCount: 0, runsCounted: 1 });
   });
 
+  test('a run that could not run counts as no run and no red', () => {
+    expect(statisticsOfTests([gateRan('tests', 5, 'cannot-run'), gateRan('tests', 2000)])).toMatchObject({ typicalMilliseconds: 2000, redCount: 0, runsCounted: 1 });
+  });
+
   test('each gate reads only its own runs, and a prepare step\'s run is no gate\'s', () => {
     const prepareRan: LogRecord = {
       kind:   'pipeline-step-ran',
@@ -150,11 +175,54 @@ describe('a gate\'s id', () => {
     expect(statistics[0]).toMatchObject({ gateId: 'gate-1', source: 'runs', typicalMilliseconds: 1200 });
   });
 
+  test('counts the runs a gate was logged with by its id under its earlier name, beside an older run found by its name', () => {
+    const renamed: PipelineDefinition = { ...DEFINITION, gates: DEFINITION.gates.map((gate) => (gate.gateId === 'gate-1' ? { ...gate, name: 'unit-tests' } : gate)) };
+    const logRecords = [
+      gateRanWithItsId('tests', 'gate-1', 1000), gateRanWithItsId('tests', 'gate-1', 3000), gateRan('unit-tests', 2000), gateRanWithItsId('lint', 'gate-9', 50),
+    ];
+
+    const statistics = GateStatistics.statisticsOf({ definition: renamed, logRecords, profileRuns: [] });
+
+    expect(statistics.map((gate) => [gate.gateId, gate.typicalMilliseconds, gate.runsCounted])).toEqual([['gate-1', 2000, 3], ['gate-2', null, 0]]);
+  });
+
   test('keeps two gates of one name apart by the names the run executes them under', () => {
     const twoNamedAlike: PipelineDefinition = { ...DEFINITION, gates: DEFINITION.gates.map((gate) => ({ ...gate, name: 'tests' })) };
 
     const statistics = GateStatistics.statisticsOf({ definition: twoNamedAlike, logRecords: [gateRan('tests', 100), gateRan('tests (gate-2)', 900)], profileRuns: [] });
 
     expect(statistics.map((gate) => gate.typicalMilliseconds)).toEqual([100, 900]);
+  });
+});
+
+describe('a prepare step', () => {
+  const PREPARE_STEPS = [{ name: 'install', run: 'bun install' }, { name: 'codegen', run: 'bun run codegen' }];
+  const WITH_PREPARE_STEPS: PipelineDefinition = appliedPipelineOf({ ...PIPELINE, prepare: PREPARE_STEPS }).definition;
+
+  test('has no statistics before a run, and none with no applied pipeline', () => {
+    expect(GateStatistics.prepareStepStatisticsOf({ definition: WITH_PREPARE_STEPS, logRecords: [] }).map((step) => step.source)).toEqual(['none', 'none']);
+    expect(GateStatistics.prepareStepStatisticsOf({ definition: null, logRecords: [] })).toEqual([]);
+  });
+
+  test('reads its typical time and its failures from its own runs, a job\'s install included, a gate of its name and a run that could not run counting for nothing', () => {
+    const installRuns = [prepareStepRan('install', 1000), prepareStepRan('install', 5000, 'failed'), prepareStepRan('install', 3000), prepareStepRan('install', 9, 'cannot-run')];
+    const logRecords = [...installRuns, prepareStepRan('install', 3_600_000, 'time-bound'), gateRan('install', 70_000)];
+
+    expect(GateStatistics.prepareStepStatisticsOf({ definition: WITH_PREPARE_STEPS, logRecords })).toEqual([
+      {
+        prepareStepId: 'prepare-1', source: 'runs', typicalMilliseconds: 3000, failedCount: 1, runsCounted: 3
+      },
+      {
+        prepareStepId: 'prepare-2', source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0
+      },
+    ]);
+  });
+
+  test('counts only its last 30 runs', () => {
+    const logRecords = [prepareStepRan('codegen', 90_000, 'failed'), ...Array.from({ length: GATE_STATISTICS_RUNS_COUNTED }, () => prepareStepRan('codegen', 400))];
+
+    const [, codegen] = GateStatistics.prepareStepStatisticsOf({ definition: WITH_PREPARE_STEPS, logRecords });
+
+    expect(codegen).toMatchObject({ typicalMilliseconds: 400, failedCount: 0, runsCounted: GATE_STATISTICS_RUNS_COUNTED });
   });
 });
