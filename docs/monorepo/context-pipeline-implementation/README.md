@@ -422,7 +422,25 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   done by User added. `bun run verify` green. Took `lines/5-A-to-5-E.md`, 5.H's menu line and `stage-4-leftovers.md` item 23;
   readings in [`run-readings.md`](run-readings.md), "5.E"; lines in [`lines/5-E-to-5-F.md`](lines/5-E-to-5-F.md) and
   [`lines/5-E-unowned.md`](lines/5-E-unowned.md).
-- 5.B Sign-offs in the flow, and the approval of the code's commands: open; after 5.A, 5.D and 5.G.
+- 5.B Sign-offs in the flow, and the approval of the code's commands: built on `claude/forge-context-pipeline-eb2941-5-B`,
+  cut after 5.A, 5.D and 5.G. A ticket at an approval or a hook done by User waits for each file of "You must sign off"
+  its record holds, read from its own version; `ticket sign-off` records each by file and version (`sign-off` in
+  `meta.json` and the log), a file changed after its sign-off is asked again, and the approval passes once all are signed
+  off at their current version, a document's approve, ticket review's ready and a hook done by User passing on them
+  [24], [68], [80], [176], [180], [182]. A hook done by User halts the ticket, launches nothing, holds no slot and is a
+  wait on User. The approval of the code: `code approve` (the branch's commit with the notes as
+  `code-approval-notes-N.md`, the confirms, whatever the green or a predicted conflict), `code review-as-it-is`, `code
+  bring-up`, `code bring-up-abandon`; the Playbook steps `start-code-review` and `launch-bring-up`; candidates by the
+  order of approving; a ticket under the approval queued whatever its green and never regated outside the Airlock;
+  `merge accept`, `merge update` and `mergeAccepted` gone, their kinds refused `command-replaced` until 9.A. The effect
+  reader's service, job kind, launch, prompt and role gone; `if-person-approved` offered by nothing. The end to end
+  `HephaestusDrivePass.approvals.spec.ts` with its twin; the frozen route amended (`5.B`) and green; the git recording,
+  the log's and the progress's frozen tables and the install table retaken; `INSTALL_VERSION` stays 56. Readings in
+  [`run-readings.md`](run-readings.md), "5.B"; lines in [`lines/5-B-to-5-C.md`](lines/5-B-to-5-C.md),
+  [`lines/5-B-to-5-L.md`](lines/5-B-to-5-L.md), [`lines/5-B-to-5-I.md`](lines/5-B-to-5-I.md) and
+  [`lines/5-B-unowned.md`](lines/5-B-unowned.md). Open: 5.D's line for the job's type of a session of any markdown file
+  and the Ticket step's agent's role, 5.G's case "the accept of a branch with a person's commit" in the end to end, and
+  a sessionless bring-up's stop (`lines/5-B-unowned.md` items 5 and 6).
 - 5.F Gaia, approvals in edit mode: built on `claude/forge-context-pipeline-eb2941-5-F`, cut after 5.E. "Edit approval"
   (PD10, PD11, PD21, PD22) from each approval's pencil and from the Artifacts panel, with both lists, "Show me", the switch,
   Approve the code's fixed rows and "Asked again after the merge", a refusal drawn at its list; a hook done by User with its

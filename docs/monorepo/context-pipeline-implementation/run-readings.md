@@ -1959,3 +1959,60 @@ here: the package, the question, the options, the reading built, and why.
 - **The effect reading's two control kinds.** Options: remove them; refuse them. Built: refused `effect-readings-gone`;
   the agent's kind is a retired kind with no verb (`RETIRED_CONTROL_KINDS`). Why: "Add beside, remove last": the
   contract's mapper and `Bouncer.ts` still name them.
+
+## 5.B
+
+- **Which approval a ticket waits at for a sign-off.** Options: a stored position; one computed from the ticket. Built:
+  computed (`ApprovalSignOffs.approvalOfTicket`): a hook done by User that is next at its hook point, Approve the code
+  while the ticket is queued under merge approval, ticket review while it is ready for review on the route "Single
+  ticket", and a document of the route "Spec, then plan" called ready and not approved. Why: every fact is stored
+  already, and nothing new can drift from it.
+- **What signs off the main file of an approval.** Options: only `ticket sign-off`; the approval's own move too. Built:
+  both: a document's approve signs off the document, `ticket ready` at ticket review signs off the ticket's own file,
+  and `ticket sign-off` signs off any file of the list, by itself or all open ones (`--all`, [80]). The approval passes
+  at whichever sign-off comes last, and makes its move then: the document is approved, the ticket readied. Why: [80]
+  lets each file be signed in any order, and the existing moves keep doing what they did where the list names one file.
+- **The code at Approve the code beside other files.** Options: any order; the code last. Built: the code last:
+  `code approve` is refused `code-approval-files-not-signed-off` while a file of the list is not signed off. Why: the
+  approval of the code carries the notes and enters the hook point after it in one change; a later file sign-off would
+  have to make that entry, splitting one approval into two moves.
+- **Which sign-offs count.** Options: every sign-off of the record; those of this pass. Built: at a Ticket phase
+  approval every sign-off the record holds at that approval, since a ticket meets it once; at a hook done by User those
+  logged since the ticket last entered a hook point; at Approve the code those since the ticket was last queued or asked
+  again. Why: [24], an approval is asked each time the flow reaches it.
+- **A list entry that matches no file of the record.** Built: it asks for nothing, as the code does where no commit was
+  handed over; a hook done by User whose ticket's record cannot be read never passes. Why: [174] for a dormant entry,
+  and fail closed for a held ticket [182].
+- **A ticket halted at a hook done by User in what waits on User.** Options: a new attention kind; the hook wait's kind.
+  Built: the kind `hook-wait`, worded "is done by User and waits for User's sign-off"; ticket review stays `review` and
+  Approve the code stays `merge-accept`, fed by the tickets waiting at it. Why: the attention kinds are the contract's;
+  new ones are 5.L's (`lines/5-B-to-5-L.md`).
+- **The board store's format.** Options: raise it, refusing a stored `mergeAccepted`; leave it. Built: left at 3: the
+  row's `mergeAccepted` is gone from the types and read by nothing, and a stored one is kept as an unknown key, as every
+  row keeps one; its frozen problem case is dropped. Why: nothing reads the key, so no stored file is misread, and a
+  raise would turn every board of today into one set up again for a key that does no harm.
+- **Where a review of the code starts.** Options: the hold that ends a bring-up; the next pass. Built: the Playbook step
+  `start-code-review` on the pass that reads the branch: not behind at once (`up-to-date`), after a bring-up ended
+  `brought-up-to-date`, and after an abandoned one once the branch is back at its start (`bring-up-abandoned`). Why: one
+  place reads the branch and starts the review; the pass after the hold is the next thing that runs.
+- **The bring-up's launch.** Built: the Playbook step `launch-bring-up`, never for a held ticket [182], acted on by
+  Hephaestus in the same hold (`BringUps.bringUpLaunchOf`, which needs the last worker), as a waiver answer is. The
+  branch is read only for a ticket at Approve the code that no job holds. Why: the domain cannot name the last worker,
+  and a ticket in its Airlock or its bring-up starts nothing.
+- **An abandoned bring-up's commits before 5.I.** Options: leave the step unlaunched until 5.I; launch it. Built:
+  launched; the hold that abandons logs `code-bring-up-abandoned` with `leftAt`, so the head is named in the log and
+  stays reachable by git's reflog until 5.I keeps it under its ref (`lines/5-B-to-5-I.md`). Why: the approval of the
+  code is not usable without the bring-up, and nothing is lost: the commit is named and still in the repository.
+- **Going back from a stall.** Built: the branch goes back to the commit User's ask named (`code-bring-up-asked`'s
+  `branchCommit`), the one the job started from, after `merge --abort` in the command; the reset after the hold drops
+  exactly the uncommitted paths User confirmed. Why: the control process cannot read the job's start file, which
+  Hephaestus keeps, and the ask names the same commit.
+- **The retired commands.** Built: `merge-accept` and `merge-update` stay control kinds while the contract maps them,
+  on `RETIRED_CONTROL_KINDS`, refused `command-replaced` naming `code approve` and `code bring-up`; their verbs are gone.
+- **The two variants `merge update` of the frozen route.** Options: rename them; keep their names and drive the new
+  path. Built: kept: each now approves the code of a branch behind the moved main line as it is, and the Airlock merges
+  the main line in, clean or into a conflict its agent takes; amended with their records, named `5.B`. Why: a
+  variant's name is part of the base taken once.
+- **The effect reading's type.** Built: the service, job kind, launch, prompt and role are gone; the type and
+  `ControlContext.effectReadings` stay, read by the contract's routes, which now get none. Why: the cut gives the type
+  to 5.L.
