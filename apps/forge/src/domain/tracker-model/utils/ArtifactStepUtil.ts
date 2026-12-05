@@ -5,6 +5,7 @@
  */
 import type { HookPointName } from '../@types/HookPoint.ts';
 import type {
+  AgentStep,
   BuildPhase,
   DeliversEntry,
   HookId,
@@ -66,6 +67,8 @@ const TICKET_PHASE_ROWS_OF_ROUTE: Readonly<Record<TicketRoute, readonly StepKey[
   'single-ticket':  ['ticket', 'approve-the-ticket'],
   'spec-then-plan': ['spec', 'approve-the-spec', 'plan', 'approve-the-plan-and-test-criteria'],
 });
+
+const TICKET_ROUTES: readonly TicketRoute[] = ['single-ticket', 'spec-then-plan'];
 
 const LATER_ROWS: readonly FlowRowKey[] = [
   'builder', 'build-gates', 'review-gates', 'reviewer', 're-review', 'approve-the-code', 'airlock-merge', 'done-on-main',
@@ -249,20 +252,50 @@ function standingOf(
   };
 }
 
+/** The agent step a row runs; `null` for a row no agent step runs. */
+function agentStepOfRow(view: Readonly<TicketPipelinePhases>, rowKey: FlowRowKey): Readonly<AgentStep> | null {
+  switch (rowKey) {
+    case 'spec':      return view.ticketPhase.spec;
+    case 'plan':      return view.ticketPhase.plan;
+    case 'ticket':    return view.ticketPhase.ticket;
+    case 'builder':   return view.buildPhase.builder;
+    case 'reviewer':  return view.reviewPhase.reviewer;
+    case 're-review': return view.reviewPhase.reReview;
+    default:          return null;
+  }
+}
+
+function deliveredNamesOf(view: Readonly<TicketPipelinePhases>, rows: readonly FlowRowKey[]): Set<string> {
+  return new Set(rows.flatMap((rowKey) => deliversOfRow(view, rowKey).map((entry) => entry.fileName)));
+}
+
 /**
- * The file names a run of the row reads: every Delivers entry of the rows before it in the ticket's flow, `*` kept as a pattern, until a
- * step's own Context list names them.
+ * The file names a run of the row reads: the delivered files its step's Context names, `*` kept as a pattern. An entry delivered only by the
+ * rows of the route the ticket did not take is dormant, and the run reads nothing from it; a Ticket phase row reads on its own route.
  */
 function namesReadByRowOf(view: Readonly<TicketPipelinePhases>, rowId: FlowRowKey): string[] {
-  const rows = flowRowsOf(view);
+  const step = agentStepOfRow(view, rowId);
+  if (step === null) return [];
+  const routeOfTheRow = TICKET_ROUTES.find((route) => TICKET_PHASE_ROWS_OF_ROUTE[route].includes(rowId as StepKey)) ?? view.ticketPhase.route;
+  const rows = [...TICKET_PHASE_ROWS_OF_ROUTE[routeOfTheRow], ...LATER_ROWS];
   const rowIndex = rows.indexOf(rowId);
-  const earlierRows = rowIndex === -1 ? [] : rows.slice(0, rowIndex);
-  return [...new Set(earlierRows.flatMap((rowKey) => deliversOfRow(view, rowKey).map((entry) => entry.fileName)))];
+  const deliveredBefore = deliveredNamesOf(view, rows.slice(0, Math.max(rowIndex, 0)));
+  const routeNotTaken: TicketRoute = routeOfTheRow === 'single-ticket' ? 'spec-then-plan' : 'single-ticket';
+  const deliveredOnTheRouteNotTaken = deliveredNamesOf(view, TICKET_PHASE_ROWS_OF_ROUTE[routeNotTaken]);
+  const named = step.context.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : []));
+  return [...new Set(named.filter((fileName) => deliveredBefore.has(fileName) || !deliveredOnTheRouteNotTaken.has(fileName)))];
+}
+
+/** Whether the row's step names the constitution in its Context; no row but an agent step's reads it. */
+function rowReadsTheConstitution(view: Readonly<TicketPipelinePhases>, rowId: FlowRowKey): boolean {
+  return agentStepOfRow(view, rowId)?.context.some((entry) => entry.kind === 'constitution') ?? false;
 }
 
 export const ArtifactStepUtil = Object.freeze({
   rowIsAHook,
+  agentStepOfRow,
   namesReadByRowOf,
+  rowReadsTheConstitution,
   currentEntryOf,
   currentVersionOf,
   deliversOfRow,

@@ -130,9 +130,13 @@ function instructionsAgentOf(job: Readonly<Pick<Job, 'kind' | 'role'>>): Instruc
   return job.kind === 'review' ? INSTRUCTIONS_AGENT_OF_JOB_ROLE.reviewer : null;
 }
 
-/** Every agent whose instructions read the constitution before it became data; the product owner, the Assistant and hooks get none. */
-function getsTheConstitution(agent: InstructionsAgent): boolean {
-  return agent.kind === 'step' || (agent.kind === 'fixed' && agent.agent === 'pipeline-agent');
+/**
+ * A step's agent gets the constitution where its step's Context names it, and the pipeline agent always; the product owner, the Assistant
+ * and a hook's agent, whose run reads its own Context, get none here.
+ */
+function getsTheConstitution(agent: InstructionsAgent, stepContextNamesTheConstitution: boolean): boolean {
+  if (agent.kind === 'step') return stepContextNamesTheConstitution;
+  return agent.kind === 'fixed' && agent.agent === 'pipeline-agent';
 }
 
 /** The board's constitution, which agents read from the main line once the board has one; else none, and the installed default is read. */
@@ -290,8 +294,8 @@ function constitutionReadingOf(
 
 /**
  * Read whole at each launch and resume, so a changed copy, default or constitution reaches the next one. The instructions are the role brief;
- * the constitution goes to the agents that read it in their instructions before, as data. A job no document speaks for, and a hook's agent,
- * whose run reads its own, read nothing here.
+ * the constitution goes as data to a step's agent whose Context names it, which the pipeline forge proposes does for every step, and to the
+ * pipeline agent. A job no document speaks for, and a hook's agent, whose run reads its own, read nothing here.
  */
 function launchReadingFor(
   projectDirectory: string,
@@ -299,6 +303,7 @@ function launchReadingFor(
   trackedConstitutionPath: string | null,
   job: Readonly<Job>,
   setup: Readonly<PipelineSetup> | null = null,
+  stepContextNamesTheConstitution = true,
 ): LaunchInstructionsReading {
   const agent = instructionsAgentOf(job);
   if (agent === null || agent.kind === 'hook') return {
@@ -307,7 +312,7 @@ function launchReadingFor(
   const instructions = instructionsReadingOf(projectDirectory, mainLine, agent);
   if (instructions.verdict !== 'read') return instructions;
   const instructionsFiles = instructions.source.kind === 'fixed' ? [] : [{ path: instructions.path, contentHash: instructions.contentHash }];
-  if (!getsTheConstitution(agent)) return {
+  if (!getsTheConstitution(agent, stepContextNamesTheConstitution)) return {
     verdict: 'read', instructions: instructions.markdown, constitution: null, files: instructionsFiles
   };
   const constitution = constitutionReadingOf(projectDirectory, mainLine, trackedConstitutionPath, job, setup);

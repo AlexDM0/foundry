@@ -1,9 +1,10 @@
 /**
  * The build prompt's gates section: each gate the builder runs with its command and fix in the pipeline's order, `forgeOnly` gates never listed,
- * and no gates said when none are set. Also the branch as the board names it and a folder tracker's project folder.
+ * and no gates said when none are set. Also the branch as the board names it, a folder tracker's project folder, and that no launch message
+ * states a budget of calls: a step's agent is bound in turns, and only the wind-down message says when it reached its bound.
  */
-import { readFileSync }           from 'node:fs';
-import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, test }    from 'bun:test';
 
 import type { Job }            from '../../src/domain/tracker-model/@types/Job.ts';
 import type { PipelineGate }   from '../../src/domain/tracker-model/@types/Pipeline.ts';
@@ -87,6 +88,21 @@ describe('the build prompt\'s gates', () => {
 });
 
 // A claim that a sandbox refuses a branch move holds only where the session runs confined.
+describe('the bound in turns', () => {
+  test('no launch message under resources/prompts states a budget of calls or leaves one to fill', () => {
+    const promptFolder = resourceFilePathOf('prompts');
+    for (const fileName of readdirSync(promptFolder)) {
+      const prompt = readFileSync(`${promptFolder}/${fileName}`, 'utf8');
+      expect(prompt).not.toContain('{{callBudget}}');
+      expect(prompt).not.toMatch(/\b\d+ (?:tool )?calls\b/);
+    }
+  });
+
+  test('the build prompt filled for a job names no number of calls', () => {
+    expect(buildMessageOf([...GATES])).not.toMatch(/\bcalls\b/);
+  });
+});
+
 describe('the build prompt\'s branch rule', () => {
   test('says the sandbox refuses a branch move in a confined session', () => {
     expect(buildMessageOf(GATES, 'confined')).toContain('move another branch: the sandbox refuses it, and verification\n  fails a rewritten history.');

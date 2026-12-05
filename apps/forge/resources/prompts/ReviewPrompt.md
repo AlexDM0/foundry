@@ -24,8 +24,7 @@ after your report, and nothing you say is taken as true until then.
   claims and findings, counts your rework, and decides the round, the merge queue and any waiver itself.
 - If your review does not hold, Hephaestus resumes this session with the items that do not hold and your findings.
   Then you fix them yourself.
-- You have {{callBudget}} calls. At the budget Hephaestus sends a wind-down message: then commit what is green and
-  report.
+- When Hephaestus sends a wind-down message, commit what is green and report.
 {{mergeApprovalStep}}
 
 ## When you may ask

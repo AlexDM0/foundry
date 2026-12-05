@@ -16,7 +16,6 @@ re-review.
   merge. Do not amend, rebase or reset.
 - Give each defect that you find in the resolution as a finding of your report.
 - You cannot ask User in the Airlock: {{askUserTool}} is not available. Do not propose a waiver.
-- You have {{callBudget}} calls.
 
 When the work is done, end with your report. Give one claim for each Acceptance item, with its result after your
 fixes. If an item does not hold and you cannot fix it, give `does-not-hold`: Hephaestus then refuses the merge.

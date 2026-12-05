@@ -11,6 +11,7 @@ import {
 import type { JsonSchema }                           from '../../adapters/reports/ReportValidation.ts';
 import type { Job, JobKind }                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                from '../../domain/tracker-model/Board.ts';
+import { JobAgentStepUtil }                          from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
 import type { AgentLaunchRequest }                   from '../../lib/agent-launch/AgentLaunchRequest.ts';
 import { AgentBillingUtil }                          from '../../lib/agent-launch/utils/AgentBillingUtil.ts';
 import { GitProcess }                                from '../../lib/git/GitProcess.ts';
@@ -49,6 +50,7 @@ import { LaunchSettings, type SessionLaunchSettings }                     from '
 import { PipelineAgentSessions }                                          from './PipelineAgentSessions.ts';
 import { RedHandoff }                                                     from './RedHandoff.ts';
 import { RunContextFiles }                                                from './RunContextFiles.ts';
+import { SessionBounds }                                                  from './SessionBounds.ts';
 import { SessionConfinement }                                             from './SessionConfinement.ts';
 import { SessionPlaces, type SessionPlace }                               from './SessionPlace.ts';
 import { StoredFileUnreadable }                                           from './StoredFileUnreadable.ts';
@@ -113,6 +115,13 @@ function agentSearchFoldersOf(request: DrivePassRequest, board: Board, job: Read
   return [...AgentTools.toolFoldersOf(launch.tools), dirname(programPath)];
 }
 
+/** Whether the job's step names the constitution in its Context, in the pipeline its ticket runs on; a job of no step is not asked. */
+function stepContextNamesTheConstitution(board: Board, job: Readonly<Job>): boolean {
+  const stepKey = JobAgentStepUtil.agentStepKeyOfRole(job.role);
+  const phases = board.ticketPipelineViewOfJob(job);
+  return stepKey === null || phases === null || JobAgentStepUtil.readsTheConstitution(phases, stepKey);
+}
+
 /** Logs the refused launch; a file read for the launch is the reading job's, unless its reading names the job it belongs to. */
 function unreadableJobFileRefusalOf(
   request: Pick<DrivePassRequest, 'log'>, job: Readonly<Job>, unreadable: UnreadableJobFile | StoredFileUnreadable
@@ -153,7 +162,9 @@ async function launchAgentChild(
   const hookDocuments = agentHookRun === null ? null : AgentHookSessions.documentsOf(workspace.rootDirectory, request.mainLine, agentHookRun);
   if (hookDocuments?.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: hookDocuments.path };
   const instructions = hookDocuments === null
-    ? InstructionFiles.launchReadingFor(workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup())
+    ? InstructionFiles.launchReadingFor(
+      workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup(), stepContextNamesTheConstitution(board, job),
+    )
     : {
       verdict: 'read' as const, instructions: hookDocuments.instructions, constitution: null, files: []
     };
@@ -270,6 +281,8 @@ async function launchAgentChild(
   if (launchRequest.profile.networkDomainGuard?.programPath === null) JobSandbox.logUnstartableGuard(jobLaunchContext, job);
   JobLaunch.recordInstructionsRead(jobFolder, job.childInstance, instructions.files);
   JobLaunch.recordLaunchSettings(jobFolder, launchSettings);
+  const boundTurns = SessionBounds.stepBoundTurnsOf(board, job);
+  if (boundTurns !== null) SessionBounds.recordSessionBound(jobFolder, boundTurns);
   const sessionLaunch = SessionConfinement.sessionLaunchOf(agentAdapter, request.platformPorts.gateConfinement, launchRequest);
   if (sessionLaunch.verdict === 'refused') return sessionConfinementRefusalOf(request, jobLaunchContext, job, sessionLaunch.refusal);
   const launched = await children.launchAgent({
@@ -305,7 +318,7 @@ function sessionLaunchSettingsOf(
   const lastWorkerJobId = JobResumption.lastWorkerJobIdOf(board.logRecordsSoFar(), job);
   const lastWorkers = lastWorkerJobId === null ? null : recordedOf(lastWorkerJobId);
   if (StoredFileUnreadable.isUnreadableFile(lastWorkers)) return lastWorkers;
-  return LaunchSettings.launchSettingsOf(board.appliedPipeline(), job, lastWorkers);
+  return LaunchSettings.launchSettingsOf(board.ticketPipelineViewOfJob(job), job, lastWorkers);
 }
 
 /**

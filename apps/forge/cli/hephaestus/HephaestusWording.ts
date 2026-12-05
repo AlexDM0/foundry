@@ -28,21 +28,20 @@ import type {
   ReviewFindingsFacts,
   TargetCatchUpFacts
 } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import type { AssistantFacts }                                        from '../../src/services/hephaestus/AssistantBoot.ts';
-import type { AssistantChatFacts }                                    from '../../src/services/hephaestus/AssistantSession.ts';
-import { filledTemplateOf, productNameTemplateValuesOf }              from '../../src/shared/FilledTemplate.ts';
-import { resourceFilePathOf }                                         from '../../src/shared/ResourceFilePath.ts';
-import { DISPATCH_PROTOCOL }                                          from '../../src/shared/constants/DispatchProtocol.ts';
-import { ASSISTANT_TURN_CALL_BUDGET, RED_HANDOFF_RESUME_CALL_BUDGET } from '../../src/shared/constants/HephaestusLimits.ts';
-import { PRODUCT_NAMES }                                              from '../../src/shared/constants/ProductNames.ts';
-import { LINE_GRAMMAR_WORDING }                                       from '../LineGrammarWording.ts';
-import { PipelineAgentWording }                                       from '../PipelineAgentWording.ts';
-import { constitutionSectionOf }                                      from './ConstitutionText.ts';
-import { deliveredFilesSentenceOf }                                   from './DeliveredFilesText.ts';
-import { documentLaunchTextOf }                                       from './DocumentLaunchText.ts';
-import { hookLaunchTextOf }                                           from './HookLaunchText.ts';
-import { type GateClaims, NextGatesText }                             from './NextGatesText.ts';
-import { runContextSectionOf }                                        from './RunContextText.ts';
+import type { AssistantFacts }                           from '../../src/services/hephaestus/AssistantBoot.ts';
+import type { AssistantChatFacts }                       from '../../src/services/hephaestus/AssistantSession.ts';
+import { filledTemplateOf, productNameTemplateValuesOf } from '../../src/shared/FilledTemplate.ts';
+import { resourceFilePathOf }                            from '../../src/shared/ResourceFilePath.ts';
+import { ASSISTANT_TURN_CALL_BUDGET }                    from '../../src/shared/constants/HephaestusLimits.ts';
+import { PRODUCT_NAMES }                                 from '../../src/shared/constants/ProductNames.ts';
+import { LINE_GRAMMAR_WORDING }                          from '../LineGrammarWording.ts';
+import { PipelineAgentWording }                          from '../PipelineAgentWording.ts';
+import { constitutionSectionOf }                         from './ConstitutionText.ts';
+import { deliveredFilesSentenceOf }                      from './DeliveredFilesText.ts';
+import { documentLaunchTextOf }                          from './DocumentLaunchText.ts';
+import { hookLaunchTextOf }                              from './HookLaunchText.ts';
+import { type GateClaims, NextGatesText }                from './NextGatesText.ts';
+import { runContextSectionOf }                           from './RunContextText.ts';
 
 function ticketsPhraseOf(ticketIds: readonly string[]): string {
   return ticketIds.length === 0 ? 'the board' : ticketIds.map((ticketId) => `#${ticketId}`).join(', ');
@@ -181,12 +180,6 @@ function productOwnerTextOf(job: Readonly<Job>, intake: NonNullable<JobLaunchFac
   return { firstMessage: [intake.firstLine, ...(takeover.length === 0 ? [] : ['', ...takeover])].join('\n'), roleBrief };
 }
 
-/** A fresh agent has its role's full budget; a resumed session the red handoff's short one. */
-function airlockCallBudgetOf(role: string, resumesSession: boolean): number {
-  if (resumesSession) return RED_HANDOFF_RESUME_CALL_BUDGET;
-  return role === 'builder' ? DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET : DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET;
-}
-
 type LaunchTicket = JobLaunchFacts['tickets'][number];
 
 function codeListOf(names: readonly string[]): string {
@@ -285,7 +278,6 @@ function builderJobMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: Jo
     attempt:        String(job.attempt),
     target:         job.target ?? '',
     nextGates:      NextGatesText.nextGatesSectionOf(facts.nextGateStep, gateClaimsOf(job)),
-    callBudget:     String(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET),
     program:        PRODUCT_NAMES.PROGRAM,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
     ...handOverFillsOf(facts),
@@ -306,7 +298,6 @@ function reviewerJobMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: J
     jobId:          job.id,
     round:          String(job.attempt),
     nextGates:      NextGatesText.nextGatesSectionOf(facts.nextGateStep, gateClaimsOf(job)),
-    callBudget:     String(DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET),
     program:        PRODUCT_NAMES.PROGRAM,
     mergeApprovalStep,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
@@ -333,7 +324,7 @@ function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
     : `You are in the Airlock of #${ticket.id} as its ${role}, job ${job.id}. Hephaestus merged the target tip ${airlock.targetTip} into `
       + `your branch in the worktree ${airlock.worktree}, and ran the gates on the merged tree. ${redHandoffMessageOf(airlock.redHandoff)}`;
   const reportTemplate = readFileSync(resourceFilePathOf('prompts', 'AirlockReportMessage.md'), 'utf8');
-  const report = filledTemplateOf(reportTemplate, { ...promptFills, callBudget: String(airlockCallBudgetOf(role, airlock.resumesSession)) }).trim();
+  const report = filledTemplateOf(reportTemplate, promptFills).trim();
   const takeoverLine = `The session of the earlier ${role} of #${ticket.id} could not be resumed, so you take over its work. Its ticket follows.`;
   if (airlock.resumesSession) return [`${task}${nextGatesLinesOf(job, facts.nextGateStep)}`, '', report].join('\n');
   const roleJob = (role === 'builder' ? builderJobMessageOf(job, ticket, facts, promptFills) : reviewerJobMessageOf(job, ticket, facts, '', promptFills)).trim();
@@ -350,7 +341,6 @@ function bringUpMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLa
     mainLineCommit: bringUp.mainLineCommit,
     branch:         bringUp.branch,
     worktree:       bringUp.worktree,
-    callBudget:     String(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET),
   }).trim();
   return task + nextGatesLinesOf(job, facts.nextGateStep);
 }
@@ -369,7 +359,6 @@ function conflictReReviewMessageOf(job: Readonly<Job>, ticket: LaunchTicket, fac
     branchTip:       airlock.branchTip,
     airlockWorktree: airlock.worktree,
     conflictedFiles: airlock.conflictedFiles.map((path) => `- ${path}`).join('\n'),
-    callBudget:      String(DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET),
   }).trim();
   return [instructions, '', task].join('\n');
 }
@@ -664,7 +653,6 @@ function redHandoffLinesOf(facts: Readonly<RedHandoffFacts>): string {
     gateFailureNotePath: facts.gateFailureNotePath,
     resume:              String(facts.resume),
     resumesAllowed:      String(facts.resumesAllowed),
-    callBudget:          String(facts.callBudget),
   }).trim().replaceAll('\n', ' ');
 }
 

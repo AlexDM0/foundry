@@ -18,7 +18,9 @@ import type { DocumentVersion, TicketDocumentKind }                             
 import type { Job }                                                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { FRESH_START_CAUSES }                                                             from '../../domain/tracker-model/TicketDocuments.ts';
+import { DEFAULT_TURNS_UNTIL_FIRST_DELIVERY }                                             from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                         from '../../domain/tracker-model/constants/Statuses.ts';
+import { DeliversMatchingUtil }                                                           from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { DocumentAgentJobUtil }                                                           from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
 import { EditedDocumentUtil }                                                             from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
 import { ExpectedArtifactsUtil }                                                          from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
@@ -44,6 +46,7 @@ import {
   type SnapshotContext,
   type TurnEndContext
 } from './PipelineAgentSessions.ts';
+import { SessionBounds }             from './SessionBounds.ts';
 import { UnreadableJobFileIncident } from './UnreadableJobFileIncident.ts';
 
 const SNAPSHOT_START_FILE = 'document-agent-start.json';
@@ -65,8 +68,6 @@ const UNREADABLE_LAUNCH_FILE_CAUSE = 'system-file-unreadable';
 
 const SHORT_OF_FILES_CAUSE = 'expected-artifact-missing';
 
-/** The top-level turns a spec, ticket or plan agent may take in one instance before its first delivery; after it, no bound holds. */
-export const DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY = 75;
 
 /** One line of the conversation a compacted agent's successor is given: who said it, and what. */
 export interface ConversationLine {
@@ -95,7 +96,10 @@ interface DocumentAgentSessionFacts {
   request:      'write' | 'read';
   /** For a file whose text the board does not hold, `text` is `null`. */
   head:         { versionNumber: number; text: string | null } | null;
-  /** For a plan: the spec version it is written for, the one approved at the spec's head; `null` for a spec or while none is. */
+  /**
+   * For a plan whose step's Context names the spec: the spec version it is written for, the one approved at the spec's head; `null` for a
+   * spec, a plan that does not read it, or while none is.
+   */
   approvedSpec: { versionNumber: number; text: string } | null;
   /** The conversation so far, in order, when User compacted the agent before this one; `null` after a Clear or any other start. */
   conversation: readonly ConversationLine[] | null;
@@ -202,7 +206,8 @@ function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFa
   const session  = board.artifactSessions().agentSessionOf(ticketId, fileName);
   const head     = headOf(board, job);
   const specFile = document === 'plan' ? board.ticketDocuments().documentOf(ticketId, 'spec')?.fileName ?? null : null;
-  const approvedSpecText = specFile === null ? null : board.artifactSessions().versionTextOf(ticketId, specFile, job.attempt);
+  const planReadsTheSpec = specFile !== null && board.namesReadByRowOf(ticketId, 'plan').some((name) => DeliversMatchingUtil.patternMatches(name, specFile));
+  const approvedSpecText = specFile === null || !planReadsTheSpec ? null : board.artifactSessions().versionTextOf(ticketId, specFile, job.attempt);
   return {
     ...(document === null ? { document, fileName } : { document }),
     ticket:       { id: ticketId, title: ticket?.frontmatter.title ?? '', body: ticket?.request ?? '' },
@@ -261,6 +266,14 @@ function documentWasDelivered(board: Board, job: Readonly<Job>): boolean {
   return board.logRecordsSoFar().some((record) => (
     record.kind === 'hook-point-entered' && record.ticketId === job.ticketIds[0] && record.fields.hookPoint === hookPoint && record.fields.entry === 'document-ready'
   ));
+}
+
+/**
+ * The top-level turns an instance of the agent may take before its file's first delivery, its step's own as its job's first launch
+ * recorded it; after the delivery no bound holds. The editing agent of a hook's file is no step's: its file is delivered already.
+ */
+function turnsUntilFirstDeliveryOf(jobFolder: string): number {
+  return SessionBounds.recordedBoundTurnsOf(jobFolder) ?? DEFAULT_TURNS_UNTIL_FIRST_DELIVERY;
 }
 
 /** Outside the lock: each running agent's turns so far in its current instance. */
@@ -400,7 +413,7 @@ function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[]
       continue;
     }
     const reading = readings.find((candidate) => candidate.jobId === job.id);
-    if ((reading?.turns ?? 0) > DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY && !documentWasDelivered(board, job)) {
+    if ((reading?.turns ?? 0) > turnsUntilFirstDeliveryOf(jobFolder) && !documentWasDelivered(board, job)) {
       board.moveJob(job.id, 'stopping', at);
       continue;
     }

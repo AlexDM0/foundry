@@ -21,8 +21,7 @@ Hephaestus has run the gates on your HEAD itself.
   has the target's tip. If it does not, Hephaestus merges the target in and runs the gates again; a conflict or a red
   gate sends the work back to you.
 - Never change the ticket. Nothing that you write goes into it.
-- You have {{callBudget}} calls. At the budget Hephaestus sends a wind-down message: then finish what is green, commit
-  and report `wound-down`.
+- When Hephaestus sends a wind-down message, finish what is green, commit and report `wound-down`.
 
 ## When you may ask
 
