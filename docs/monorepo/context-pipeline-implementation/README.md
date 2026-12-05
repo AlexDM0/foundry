@@ -11,14 +11,13 @@ before a package changes it.
 
 ## Next
 
-Stage 6 is closed on 5 December: its sixteen packages are merged on the run's branch in the order of the cut's graph,
-the last 6.O (`4ebbb84d7`); `bun run verify` is green, 19 of 19, and `verify:integration` green (889 pass, 1 skip) with no
-fix needed. What the stage left, each with its owner, is in [`stage-6-leftovers.md`](stage-6-leftovers.md). Stage 7 is
-not built in this run (decision 154). Stage 8, setting up a board, is cut into nine packages in
-[`cut-stage-8.md`](cut-stage-8.md), made final against stage 6's close with stage 6's items for it taken in. Next: 8.A
-and 8.H start at once; 8.C and 8.D after 8.A, 8.B after 8.A and 8.H; 8.E, 8.F and 8.G after 8.D; 8.I after those three.
-8.C owns the stage's two end to end specs, which must pass at the stage's end. The state, User's standing instructions
-and the review loop are in [`continuation.md`](continuation.md).
+Stage 8 is closed on 5 December: its nine packages are merged on the run's branch in the order of the cut's graph,
+the last 8.I (`0e289243c`); `bun run verify` is green, 19 of 19, and `verify:integration` green (892 pass, 1 skip) with no
+fix needed. What the stage left, each with its owner, is in [`stage-8-leftovers.md`](stage-8-leftovers.md); stage 6's
+is in [`stage-6-leftovers.md`](stage-6-leftovers.md). Stage 7 is not built in this run (decision 154). Next: stage 9,
+closing: 9.A removes what was replaced, 9.B the documents and rules, 9.C the versions and recordings, 9.D the by-eye
+pass, each taking its items from the stages' leftovers. The state, User's standing instructions and the review loop
+are in [`continuation.md`](continuation.md).
 
 ## Status
 
@@ -774,7 +773,7 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   group, failure and composer chip; the rail worded from the monitor's `pipeline`; SU0's start at Billing. Each with its spec; no class
   is new, the looks handed to 8.I. Coming back opens the step left once 8.I routes by `shownStep` (`lines/8-E-to-8-I.md` item 1). Readings in [`run-readings.md`](run-readings.md), "8.E"; lines in `lines/8-E-to-8-I.md` and
   `8-E-unowned.md`. Painted in both themes at S8-I.
-- 8.F Gaia, Pipeline and Apply: built on `claude/forge-context-pipeline-eb2941-8-F`, not yet merged. The Pipeline step as edit mode over
+- 8.F Gaia, Pipeline and Apply: built on `claude/forge-context-pipeline-eb2941-8-F`. The Pipeline step as edit mode over
   the setup's draft (`setup/PipelineStep*`, the draft editing shared with edit mode in `edit/DraftEditing.tsx`), with the tag "Proposed",
   the hold and "Continue to apply", a ring on a row a question is about, the side panels in the agent's place with "Pipeline agent"; the
   Apply step (`setup/ApplyStep*`) with its facts, "Change" of Stored in, applying and its refusals; the Gates panel in setup reading the
