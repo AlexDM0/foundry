@@ -29,7 +29,8 @@ export type JobKind =
 
 /**
  * A `merge-agent` job runs as its ticket's last worker (`builder`, `reviewer` or `re-reviewer`), resumed into the Airlock, or as a
- * `conflict-re-reviewer`, a fresh session. A review past its first round runs as a `re-reviewer`.
+ * `conflict-re-reviewer`, a fresh session. A review past its first round runs as a `re-reviewer`. A `document-agent` job runs as the agent
+ * of the file its session is on: the spec's, the plan's, the Ticket step's (`ticket-writer`), or the `editing-agent` of a hook's file.
  */
 export type JobRole =
   | 'builder'
@@ -41,7 +42,18 @@ export type JobRole =
   | 'pipeline-agent'
   | 'spec-agent'
   | 'plan-agent'
+  | 'ticket-writer'
+  | 'editing-agent'
   | 'hook-agent';
+
+/** The roles a document agent runs as: a ticket document's agent, the Ticket step's agent, or the editing agent of a hook's file. */
+export type DocumentAgentRole = Extract<JobRole, 'spec-agent' | 'plan-agent' | 'ticket-writer' | 'editing-agent'>;
+
+/** A ticket's file whose session starts turns of an agent, and the role that agent runs as. */
+export interface DocumentAgentFile {
+  fileName: string;
+  role:     DocumentAgentRole;
+}
 
 export type JobState =
   | 'launching'
@@ -220,6 +232,8 @@ export interface Job {
   notLaunched?:        JobNotLaunched;
   /** On an `agent-hook` or `script-hook` job only: the hook of its ticket's version that the job runs. */
   hookId?:             HookId;
+  /** On a `document-agent` job only: the ticket's file its session is on. A job launched before forge wrote it is named by its role. */
+  fileName?:           string;
 }
 
 export interface JobLaunch {
@@ -231,6 +245,7 @@ export interface JobLaunch {
   target:        string | null;
   intake?:       JobIntake;
   hookId?:       HookId;
+  fileName?:     string;
   /** On a hook's run that reads something: the version of what it reads, which its log record keeps so the hook runs once per version. */
   readsVersion?: string;
 }

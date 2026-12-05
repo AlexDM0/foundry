@@ -144,6 +144,7 @@ function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): P
     ['pendingOptionNotes', (value) => pendingOptionNotesProblem(value, `${path}.pendingOptionNotes`)],
     ['outcome', (value) => vocabularyProblem(value, `${path}.outcome`, 'job-outcome', JOB_OUTCOMES)],
     ['hookId', (value) => hookIdProblem(value, `${path}.hookId`)],
+    ['fileName', (value) => (typeof value === 'string' && value !== '' ? null : fieldIsNot(`${path}.fileName`, 'a-string'))],
   ];
   for (const [field, problemOf] of presentProblems) {
     const problem = job[field] === undefined ? null : problemOf(job[field]);

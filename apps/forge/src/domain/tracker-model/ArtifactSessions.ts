@@ -1,23 +1,27 @@
 /**
  * The edit session of any markdown file of a ticket, known by the ticket and the file name. The spec's and the plan's files go to their
  * documents' moves; every other file keeps its messages, proposals and mode in the ticket's session record, and its versions in the record.
- * A file and its session change only at the file's step.
+ * A file and its session change only at the file's step. The session of the spec, the plan, the ticket's own file and a hook's file has an
+ * agent, whose turns its queued messages start.
  */
 import type {
   ArtifactSessionOfFile,
   CommentAnchor,
   DocumentMessage,
+  DocumentMessageState,
   DocumentProposal,
+  FreshStart,
   OfferedVersion,
   ProposalMode
 } from './@types/ArtifactSession.ts';
-import { ARTIFACT_SESSION_FORMAT_VERSION }          from './@types/ArtifactSession.ts';
-import type { DocumentVersion, TicketDocumentKind } from './@types/EditedDocument.ts';
-import type { LogRecord }                           from './@types/LogRecord.ts';
-import type { ArtifactDeliverer }                   from './@types/TicketRecord.ts';
-import type { BoardRecords }                        from './BoardRecords.ts';
-import { BoardRefusal }                             from './BoardRefusal.ts';
-import type { ArtifactEdit, TicketArtifactMoves }   from './TicketArtifactMoves.ts';
+import { ARTIFACT_SESSION_FORMAT_VERSION }                                      from './@types/ArtifactSession.ts';
+import { TICKET_DOCUMENT_KINDS, type DocumentVersion, type TicketDocumentKind } from './@types/EditedDocument.ts';
+import type { DocumentAgentFile }                                               from './@types/Job.ts';
+import type { LogRecord }                                                       from './@types/LogRecord.ts';
+import type { ArtifactDeliverer }                                               from './@types/TicketRecord.ts';
+import type { BoardRecords }                                                    from './BoardRecords.ts';
+import { BoardRefusal }                                                         from './BoardRefusal.ts';
+import type { ArtifactEdit, TicketArtifactMoves }                               from './TicketArtifactMoves.ts';
 import type {
   DocumentMessageQueued,
   DocumentMoved,
@@ -28,6 +32,7 @@ import type {
 } from './TicketDocuments.ts';
 import { ArtifactStepUtil }     from './utils/ArtifactStepUtil.ts';
 import { DeliversMatchingUtil } from './utils/DeliversMatchingUtil.ts';
+import { DocumentAgentJobUtil } from './utils/DocumentAgentJobUtil.ts';
 import { EditedDocumentUtil }   from './utils/EditedDocumentUtil.ts';
 
 /** User's edit of one file through the Board, which also returns a ticket waiting at a hook point when the file is its text. */
@@ -57,10 +62,99 @@ export class ArtifactSessions {
     private readonly editTicketArtifact: EditTicketArtifact,
   ) {}
 
-  /** The spec or the plan the file is, by the ticket's own steps; `null` for every other file. */
+  /**
+   * The spec or the plan the file is, by the ticket's own steps in the spec-then-plan route: the first Delivers entry of its Spec or Plan step,
+   * whether or not its documents are opened yet. `null` for every other file.
+   */
   documentKindOf(ticketId: string, fileName: string): TicketDocumentKind | null {
-    const documents = this.records.editedDocumentsOf(ticketId)?.documents ?? [];
-    return documents.find((document) => DeliversMatchingUtil.namesAreOne(document.fileName, fileName))?.kind ?? null;
+    const ticketPhase = this.records.ticketPhaseOf(ticketId);
+    if (ticketPhase.route !== 'spec-then-plan') return null;
+    return TICKET_DOCUMENT_KINDS.find((kind) => {
+      const documentFileName = EditedDocumentUtil.documentFileNameOf(ticketPhase, kind);
+      return documentFileName !== null && DeliversMatchingUtil.namesAreOne(documentFileName, fileName);
+    }) ?? null;
+  }
+
+  /** The file the ticket's spec or plan is, by its own steps; `null` where that step names no file. */
+  documentFileNameOf(ticketId: string, document: TicketDocumentKind): string | null {
+    return EditedDocumentUtil.documentFileNameOf(this.records.ticketPhaseOf(ticketId), document);
+  }
+
+  /**
+   * The agent the file's session starts turns of: the spec's or the plan's, the Ticket step's on the ticket's own file in the route
+   * "Single ticket", and the editing agent of a markdown file a hook made. `null` for a file no agent works on.
+   */
+  agentFileOf(ticketId: string, fileName: string): DocumentAgentFile | null {
+    const document = this.documentKindOf(ticketId, fileName);
+    if (document !== null) return { fileName, role: DocumentAgentJobUtil.roleOf(document) };
+    if (!MARKDOWN_FILE_PATTERN.test(fileName)) return null;
+    const ownDocumentName = this.records.ownDocumentNameOf(ticketId);
+    const isTheTicketsFile = ownDocumentName !== null && DeliversMatchingUtil.namesAreOne(ownDocumentName, fileName);
+    if (isTheTicketsFile && this.records.ticketPhaseOf(ticketId).route === 'single-ticket') return { fileName, role: 'ticket-writer' };
+    const maker = this.makerOf(ticketId, fileName);
+    return maker !== null && ArtifactStepUtil.rowIsAHook(maker.rowId) ? { fileName, role: 'editing-agent' } : null;
+  }
+
+  /** Each file that is no spec or plan, of a ticket on the board, whose session holds a message queued for the file's agent. */
+  fileAgentsWithAQueuedMessage(): { ticketId: string; agent: DocumentAgentFile }[] {
+    return this.records.artifactSessionRecords.flatMap((sessionRecord) => {
+      const ticketId = sessionRecord.ticketNumber;
+      if (this.records.ticketRecordById(ticketId) === undefined) return [];
+      return Object.entries(sessionRecord.files).flatMap(([fileName, session]) => {
+        if (!session.messages.some((message) => message.state === 'queued') || this.documentKindOf(ticketId, fileName) !== null) return [];
+        const agent = this.agentFileOf(ticketId, fileName);
+        return agent === null ? [] : [{ ticketId, agent }];
+      });
+    });
+  }
+
+  /** The session the file's agent takes its messages from: a document's in its documents, any other file's in the session record. */
+  agentSessionOf(ticketId: string, fileName: string): Readonly<ArtifactSessionOfFile> | null {
+    const document = this.documentKindOf(ticketId, fileName);
+    if (document !== null) return this.ticketDocuments.documentOf(ticketId, document)?.session ?? null;
+    return this.sessionOf(ticketId, fileName);
+  }
+
+  /** The oldest message still queued for the file's agent; `null` when none waits. */
+  nextQueuedMessageOf(ticketId: string, fileName: string): Readonly<DocumentMessage> | null {
+    return this.agentSessionOf(ticketId, fileName)?.messages.find((message) => message.state === 'queued') ?? null;
+  }
+
+  /** Hephaestus wrote the queued message to the file's agent as its `deliveryNumber`th delivery, opening agent turn `agentTurn`. */
+  markMessageSent(ticketId: string, fileName: string, messageId: string, deliveryNumber: number, agentTurn: number): void {
+    const document = this.documentKindOf(ticketId, fileName);
+    if (document !== null) {
+      this.ticketDocuments.markMessageSent(ticketId, document, messageId, deliveryNumber, agentTurn);
+      return;
+    }
+    const message = this.requireMessage(this.requireSession(ticketId, fileName), messageId);
+    if (message.state !== 'queued') throw new BoardRefusal({
+      reason: 'artifact-session-message-not-queued', ticketId, fileName, messageId, state: message.state
+    });
+    message.state          = 'sent';
+    message.deliveryNumber = deliveryNumber;
+    message.agentTurn      = agentTurn;
+    this.records.markArtifactSessionChanged(ticketId);
+  }
+
+  /** User's Compact or Clear, kept on the file's session until its agent's session ended; `null` clears it once it did. */
+  markFreshStart(ticketId: string, fileName: string, freshStart: FreshStart | null): void {
+    const document = this.documentKindOf(ticketId, fileName);
+    if (document !== null) {
+      this.ticketDocuments.markFreshStart(ticketId, document, freshStart);
+      return;
+    }
+    const { session } = this.requireSession(ticketId, fileName);
+    if (freshStart === null) delete session.freshStart;
+    else session.freshStart = freshStart;
+    this.records.markArtifactSessionChanged(ticketId);
+  }
+
+  /** The text of the file's version of that number, where the board holds it; `null` for a version it does not hold. */
+  versionTextOf(ticketId: string, fileName: string, versionNumber: number): string | null {
+    const version = this.versionsOf(ticketId, fileName).find((candidate) => candidate.number === versionNumber);
+    const texts = this.records.documentTextsOf(ticketId);
+    return version === undefined || !Object.hasOwn(texts, version.contentHash) ? null : texts[version.contentHash] ?? null;
   }
 
   /** The file's session as the ticket's session record holds it; `null` while it holds none for the file. */
@@ -108,11 +202,7 @@ export class ArtifactSessions {
   withdrawComment(ticketId: string, fileName: string, messageId: string): DocumentSettingChanged {
     const kind = this.documentKindOf(ticketId, fileName);
     if (kind !== null) return this.ticketDocuments.withdrawComment(ticketId, kind, messageId);
-    const inHand  = this.requireSession(ticketId, fileName);
-    const message = inHand.session.messages.find((candidate) => candidate.messageId === messageId);
-    if (message === undefined) throw new BoardRefusal({
-      reason: 'artifact-session-unknown-message', ticketId, fileName, messageId
-    });
+    const message = this.requireMessage(this.requireSession(ticketId, fileName), messageId);
     if (message.state === 'withdrawn') return { changed: false, logged: [] };
     if (message.state !== 'queued') throw new BoardRefusal({
       reason: 'artifact-session-message-not-queued', ticketId, fileName, messageId, state: message.state
@@ -177,7 +267,8 @@ export class ArtifactSessions {
 
   /**
    * A hook made the pinned file anew from changed inputs: its version is offered on the person's current one, an earlier offer still open
-   * is discarded, and a board message asks the person again. Nothing changes the pinned version until the person applies the offer.
+   * is discarded, and a board message asks the person again. Nothing changes the pinned version until the person applies the offer. The
+   * message is addressed to User, so it is written as told: it starts no turn of the file's agent.
    */
   offerHookVersion(ticketId: string, fileName: string, hookOffer: HookOffer, at: string): readonly LogRecord[] {
     const inHand = this.requireSession(ticketId, fileName);
@@ -200,7 +291,7 @@ export class ArtifactSessions {
     inHand.session.proposals.push(proposal);
     this.records.markArtifactSessionChanged(ticketId);
     logged.push(this.records.logger.log({ kind: 'ticket-document-proposed', ticketId, fields: { document: fileName, proposalId: proposal.proposalId } }, at));
-    return [...logged, ...this.queueMessage(inHand, { text: hookOffer.notice, from: 'board' }, at).logged];
+    return [...logged, ...this.queueMessage(inHand, { text: hookOffer.notice, from: 'board' }, at, 'sent').logged];
   }
 
   /** A markdown file of a ticket whose record can be used, at the step that makes it. */
@@ -254,7 +345,22 @@ export class ArtifactSessions {
     return proposal;
   }
 
-  private queueMessage(inHand: ArtifactInHand, content: Pick<DocumentMessage, 'text' | 'from' | 'anchor' | 'placement'>, at: string): DocumentMessageQueued {
+  private requireMessage(inHand: ArtifactInHand, messageId: string): DocumentMessage {
+    const { ticketId, fileName } = inHand;
+    const message = inHand.session.messages.find((candidate) => candidate.messageId === messageId);
+    if (message === undefined) throw new BoardRefusal({
+      reason: 'artifact-session-unknown-message', ticketId, fileName, messageId
+    });
+    return message;
+  }
+
+  /** A message for the file's agent is `queued`; one addressed to User is written `sent` with no delivery, so no agent ever takes it. */
+  private queueMessage(
+    inHand: ArtifactInHand,
+    content: Pick<DocumentMessage, 'text' | 'from' | 'anchor' | 'placement'>,
+    at: string,
+    state: Extract<DocumentMessageState, 'queued' | 'sent'> = 'queued',
+  ): DocumentMessageQueued {
     const { session, ticketId, fileName } = inHand;
     const isComment = content.anchor !== undefined;
     const message: DocumentMessage = {
@@ -264,7 +370,7 @@ export class ArtifactSessions {
       ...(content.placement === undefined ? {} : { placement: content.placement }),
       text:      content.text,
       from:      content.from,
-      state:     'queued',
+      state,
       queuedAt:  at,
     };
     session.nextMessageNumber += 1;

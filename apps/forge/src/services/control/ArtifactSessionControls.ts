@@ -1,7 +1,7 @@
 /**
  * User's moves on the edit session of any markdown file of a ticket, each known by the ticket and the file name and applied to the Board a
- * `writeTracker` hold carries: the spec's and the plan's go to their documents' moves, and their agents' turn stop, Compact and Clear.
- * Findings go only to the agent of a ticket's document that made the file.
+ * `writeTracker` hold carries: the spec's and the plan's go to their documents' moves. The turn stop, Compact and Clear act on the agent of
+ * the file's session. Findings go only to the agent of a ticket's document that made the file.
  */
 import type { TicketDocumentKind }            from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { ArtifactDeliverer }             from '../../domain/tracker-model/@types/TicketRecord.ts';
@@ -29,7 +29,7 @@ function addressOf(change: BoardTransaction, command: { ticketReference: string;
   return { ticketId: ticketIdOfReference(change, command.ticketReference), fileName: command.fileName };
 }
 
-/** The file is the spec or the plan whose agent the move reaches; another file has no agent before its job's kind exists. */
+/** The spec or the plan the file is, whose documents' moves judge the save; any other file is judged as the spec's would be. */
 function documentOf(change: BoardTransaction, ticketId: string, fileName: string): TicketDocumentKind | null {
   return change.board.artifactSessions().documentKindOf(ticketId, fileName);
 }
@@ -69,9 +69,7 @@ function setProposalMode(command: CommandOf<'artifact-session-mode-set'>, change
 /** The running turn of the file's agent ends and its session is kept; a file with no running agent has nothing to stop. */
 function stopTurn(command: CommandOf<'artifact-session-turn-stop'>, change: BoardTransaction): { changed: boolean; jobId: string | null } {
   const { ticketId, fileName } = addressOf(change, command);
-  const document = documentOf(change, ticketId, fileName);
-  if (document === null) return { changed: false, jobId: null };
-  const agent = DocumentAgentJobUtil.liveAgentOf(change.board.jobs(), ticketId, document);
+  const agent = DocumentAgentJobUtil.liveAgentOfFile(change.board.jobs(), ticketId, fileName, documentOf(change, ticketId, fileName));
   if (agent?.state !== 'running') return { changed: false, jobId: agent?.id ?? null };
   change.board.moveJob(agent.id, 'stopping', change.at);
   return { changed: true, jobId: agent.id };
@@ -79,9 +77,7 @@ function stopTurn(command: CommandOf<'artifact-session-turn-stop'>, change: Boar
 
 function startAfresh(command: CommandOf<'artifact-session-compact' | 'artifact-session-clear'>, change: BoardTransaction) {
   const { ticketId, fileName } = addressOf(change, command);
-  const document = documentOf(change, ticketId, fileName);
-  if (document === null) return { changed: false, jobId: null, logged: [] };
-  return change.board.startDocumentAgentAfresh(ticketId, document, command.kind === 'artifact-session-compact' ? 'compact' : 'clear', change.at);
+  return change.board.startAgentOfFileAfresh(ticketId, fileName, command.kind === 'artifact-session-compact' ? 'compact' : 'clear', change.at);
 }
 
 /**

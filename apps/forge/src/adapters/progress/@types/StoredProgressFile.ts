@@ -95,6 +95,7 @@ export interface StoredJob {
   outcome?:            JobOutcome;
   notLaunched?:        JobNotLaunched;
   hookId?:             HookId;
+  fileName?:           string;
 }
 
 export interface StoredProgressFile {

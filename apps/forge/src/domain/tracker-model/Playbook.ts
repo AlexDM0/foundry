@@ -14,6 +14,7 @@ import type {
 import type { HookPointName } from './@types/HookPoint.ts';
 import type { Incident }      from './@types/Incident.ts';
 import type {
+  DocumentAgentFile,
   InterruptionCause,
   Job,
   JobKind,
@@ -110,6 +111,8 @@ export interface PlaybookFacts {
   reviewIsSet:                 boolean;
   /** The spec and plan of each ticket in the spec-then-plan route, as their agents' launches read them; absent reads as none. */
   ticketDocuments?:            readonly PlaybookTicketDocuments[];
+  /** Each ticket's file that is no spec or plan whose session holds a message queued for its agent; absent reads as none. */
+  fileAgentMessages?:          readonly PlaybookFileAgentMessage[];
   /** The tickets whose record cannot be used or reached; absent reads as none. */
   recordHeldTicketIds?:        readonly string[];
   observations:                PlaybookObservations;
@@ -129,6 +132,12 @@ export interface PlaybookTicketDocuments {
   plan:               PlaybookDocumentFacts;
   /** The spec version approved at its head; `null` while none is. */
   approvedSpecNumber: number | null;
+}
+
+/** A message waiting in the session of a ticket's file for the file's agent. */
+export interface PlaybookFileAgentMessage {
+  ticketId: string;
+  agent:    DocumentAgentFile;
 }
 
 /** The jobs whose spent red resumes park their ticket; an Airlock agent's Airlock parks its own, aborting the merge. */
@@ -762,11 +771,8 @@ function documentAgentIsDue(documents: PlaybookTicketDocuments, document: Ticket
  * agent replaces once the plan is due for the newer spec. A ticket whose record cannot be used starts no turn: its files cannot be judged.
  */
 function documentAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
-  const recordHeldTicketIds = facts.recordHeldTicketIds ?? [];
-  return (facts.ticketDocuments ?? []).flatMap((documents) => {
-    const status = facts.statusById.get(documents.ticketId);
-    if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return [];
-    if (facts.ticketById.get(documents.ticketId)?.waitsAt !== undefined || recordHeldTicketIds.includes(documents.ticketId)) return [];
+  const documentSteps = (facts.ticketDocuments ?? []).flatMap((documents) => {
+    if (!documentAgentMayStartFor(documents.ticketId, facts)) return [];
     return (['spec', 'plan'] as const).flatMap((document): PlaybookStep[] => {
       const agent = DocumentAgentJobUtil.liveAgentOf(facts.jobs, documents.ticketId, document);
       if (agent !== null && agent.state !== 'awaiting-answer') return [];
@@ -774,6 +780,26 @@ function documentAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] 
       const due = documents[document].messageWaits || ((agent === null || agentHoldsAnOlderSpec) && documentAgentIsDue(documents, document, facts));
       return due ? [{ kind: 'launch-document-agent', ticketId: documents.ticketId, document }] : [];
     });
+  });
+  return [...documentSteps, ...fileAgentCandidatesOf(facts)];
+}
+
+/** A document agent's turn starts only for a ticket no agent picked up, waiting at no hook point, whose record can be used. */
+function documentAgentMayStartFor(ticketId: string, facts: IndexedPlaybookFacts): boolean {
+  const status = facts.statusById.get(ticketId);
+  if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return false;
+  return facts.ticketById.get(ticketId)?.waitsAt === undefined && !(facts.recordHeldTicketIds ?? []).includes(ticketId);
+}
+
+/** A message queued in the session of a file that is no spec or plan starts its agent's turn: a fresh one, or the one waiting for it. */
+function fileAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
+  return (facts.fileAgentMessages ?? []).flatMap(({ ticketId, agent }): PlaybookStep[] => {
+    if (!documentAgentMayStartFor(ticketId, facts)) return [];
+    const live = DocumentAgentJobUtil.liveAgentOfFile(facts.jobs, ticketId, agent.fileName, null);
+    if (live !== null && live.state !== 'awaiting-answer') return [];
+    return [{
+      kind: 'launch-document-agent', ticketId, document: null, agent: { fileName: agent.fileName, role: agent.role }
+    }];
   });
 }
 

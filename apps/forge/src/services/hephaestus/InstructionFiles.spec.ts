@@ -78,6 +78,8 @@ const EVERY_JOB_ROLE: Readonly<Record<JobRole, true>> = {
   'pipeline-agent':       true,
   'spec-agent':           true,
   'plan-agent':           true,
+  'ticket-writer':        true,
+  'editing-agent':        true,
   'hook-agent':           true,
 };
 
@@ -144,10 +146,15 @@ afterEach(() => {
 });
 
 describe('whose instructions a job reads', () => {
-  test('every job role reads one document: a step\'s, a hook\'s own or a fixed agent\'s', () => {
+  test('every job role but the editing agent reads one document: a step\'s, a hook\'s own or a fixed agent\'s', () => {
     const agentKinds = (Object.keys(EVERY_JOB_ROLE) as JobRole[]).map((role) => [role, InstructionFiles.instructionsAgentOf(jobOf('review', role))?.kind ?? null]);
 
-    expect(agentKinds.filter(([, kind]) => kind === null)).toEqual([]);
+    expect(agentKinds.filter(([, kind]) => kind === null)).toEqual([['editing-agent', null]]);
+  });
+
+  test('the Ticket step\'s agent reads the ticket step\'s document, and the editing agent of a hook\'s file reads none', () => {
+    expect(InstructionFiles.instructionsAgentOf(jobOf('document-agent', 'ticket-writer'))).toEqual({ kind: 'step', agentStep: 'ticket' });
+    expect(InstructionFiles.instructionsAgentOf(jobOf('document-agent', 'editing-agent'))).toBeNull();
   });
 
   test('each job reads its step\'s document, a build and a review by their kind where no role is stored', () => {

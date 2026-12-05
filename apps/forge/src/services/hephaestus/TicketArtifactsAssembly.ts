@@ -44,10 +44,10 @@ function storageAdapterIdOf(ticket: Readonly<Ticket>, versionsReading: PipelineV
   return filedUnder?.definition.ticketArtifactStorage.adapterId ?? DEFAULT_TICKET_ARTIFACT_STORAGE_ID;
 }
 
-/** The live agent of the spec or the plan the file is; the agent of any other file is typed by its job only once it starts turns. */
+/** The live agent of the file's session, whichever file it is; `null` while none is on the board. */
 function agentJobIdOf(board: Board, ticketId: string, fileName: string): string | null {
   const document = board.artifactSessions().documentKindOf(ticketId, fileName);
-  return document === null ? null : DocumentAgentJobUtil.liveAgentOf(board.jobs(), ticketId, document)?.id ?? null;
+  return DocumentAgentJobUtil.liveAgentOfFile(board.jobs(), ticketId, fileName, document)?.id ?? null;
 }
 
 /** The session of a markdown file, with the text of each version its open proposals read, read through the port. */

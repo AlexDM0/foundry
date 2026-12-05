@@ -47,6 +47,8 @@ export const JOB_ROLES = [
   'pipeline-agent',
   'spec-agent',
   'plan-agent',
+  'ticket-writer',
+  'editing-agent',
   'hook-agent',
 ] as const satisfies readonly JobRole[];
 

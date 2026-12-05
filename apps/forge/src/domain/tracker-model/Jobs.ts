@@ -6,6 +6,7 @@
 import type { JobChanged, Logged } from './@types/BoardChanges.ts';
 import type { TicketDocumentKind } from './@types/EditedDocument.ts';
 import type {
+  DocumentAgentFile,
   LiveDocumentAgent,
   InterruptionCause,
   Job,
@@ -46,6 +47,7 @@ import {
   RETIRED_JOB_OUTCOMES
 }                                   from './constants/JobStates.ts';
 import { DocumentAgentJobUtil }      from './utils/DocumentAgentJobUtil.ts';
+import { EditedDocumentUtil }        from './utils/EditedDocumentUtil.ts';
 import { JobControlRuleUtil }        from './utils/JobControlRuleUtil.ts';
 import { OptionConsequencesUtil }    from './utils/OptionConsequencesUtil.ts';
 import { TicketDocumentVersionUtil } from './utils/TicketDocumentVersionUtil.ts';
@@ -145,6 +147,7 @@ export class Jobs {
       crashResumes:       0,
       ...(launch.intake === undefined ? {} : { intake: { ...launch.intake } }),
       ...(launch.hookId === undefined ? {} : { hookId: launch.hookId }),
+      ...(launch.fileName === undefined ? {} : { fileName: launch.fileName }),
     };
     this.liveJobRecords().push(job);
     const logged = this.records.logger.log({
@@ -280,10 +283,27 @@ export class Jobs {
     const waiting = DocumentAgentJobUtil.liveAgentOf(this.jobs(), ticketId, document);
     const closed  = waiting?.state === 'awaiting-answer' && waiting.attempt !== attempt ? this.endJob(waiting.id, { outcome: 'closed' }, at).logged : [];
     if (waiting?.state === 'awaiting-answer' && closed.length === 0) return this.moveJob(waiting.id, 'running', at);
+    const fileName = EditedDocumentUtil.documentFileNameOf(this.records.ticketPhaseOf(ticketId), document) ?? undefined;
     const launched = this.launchJob({
-      kind: 'document-agent', role: DocumentAgentJobUtil.roleOf(document), ticketIds: [ticketId], parentJobId: null, attempt, target: null
+      kind:        'document-agent',
+      role:        DocumentAgentJobUtil.roleOf(document),
+      ticketIds:   [ticketId],
+      parentJobId: null,
+      attempt,
+      target:      null,
+      ...(fileName === undefined ? {} : { fileName }),
     }, at);
     return { job: launched.job, logged: [...closed, ...launched.logged] };
+  }
+
+  /** The agent of a ticket's file that is no spec or plan: one waiting for its next message resumes; with none on the board a fresh one launches. */
+  launchOrResumeAgentOfFile(ticketId: string, agent: DocumentAgentFile, at: string): JobChanged {
+    this.hookPointMoves.refuseAtAHookPoint(ticketId, 'launch-job');
+    const waiting = DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, agent.fileName, null);
+    if (waiting?.state === 'awaiting-answer') return this.moveJob(waiting.id, 'running', at);
+    return this.launchJob({
+      kind: 'document-agent', role: agent.role, ticketIds: [ticketId], parentJobId: null, attempt: 1, target: null, fileName: agent.fileName,
+    }, at);
   }
 
   /**
