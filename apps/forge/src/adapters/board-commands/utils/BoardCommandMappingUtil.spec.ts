@@ -46,11 +46,11 @@ describe('a board command', () => {
       view: 'code', versionNumber: 5, lines: { from: 17, to: 23 }, sectionPath: ['3 Behaviour'], surroundingLines: { from: 15, to: 25 }
     } as const;
     const mapped = BoardCommandMappingUtil.controlCommandOf({
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor, text: 'Split this block.'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor, text: 'Split this block.'
     });
 
-    expect(mapped.kind === 'ticket-document-comment' ? mapped.anchor : null).toEqual({ ...anchor, sectionPath: ['3 Behaviour'] });
-    expect(Object.keys(mapped.kind === 'ticket-document-comment' ? mapped.anchor ?? {} : {})).toEqual(['view', 'versionNumber', 'lines', 'sectionPath', 'surroundingLines']);
+    expect(mapped.kind === 'artifact-session-comment' ? mapped.anchor : null).toEqual({ ...anchor, sectionPath: ['3 Behaviour'] });
+    expect(Object.keys(mapped.kind === 'artifact-session-comment' ? mapped.anchor ?? {} : {})).toEqual(['view', 'versionNumber', 'lines', 'sectionPath', 'surroundingLines']);
   });
 
   test('a list is copied, never shared', () => {

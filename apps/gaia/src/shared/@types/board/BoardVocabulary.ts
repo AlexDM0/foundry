@@ -312,16 +312,10 @@ export type BoardDocumentAuthor = 'person' | 'agent';
 
 export type BoardDocumentApprover = 'person' | 'pipeline';
 
-/** `board`: the forge itself told the agent, such as an effect reading's result or an edit that conflicted. */
+/** `board`: the forge itself told the agent, such as an edit that conflicted or a hook's version offered again. */
 export type BoardDocumentMessageSender = 'person' | 'board';
 
 export type BoardCommentView = 'preview' | 'code';
-
-export type BoardEffectChange = 'adds' | 'changes' | 'removes' | 'unresolved';
-
-export type BoardEffectReadingState = 'reading' | 'read' | 'failed';
-
-export type BoardEffectUnresolvedReason = 'ambiguous' | 'no-match';
 
 /** Where a hook of a ticket's wait stands: due, its run going on, passed, or stopped on a no that halts for User or a run that could not run. */
 export type BoardHookStanding = 'due' | 'running' | 'passed' | 'said-no' | 'could-not-run';

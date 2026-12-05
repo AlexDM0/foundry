@@ -1,7 +1,6 @@
 /**
- * A ticket's artifacts at the routes, read through the storage port of a filed ticket: its list, a file's bytes at a version, and the
- * installed storages with the board's choice. What matters: a file's bytes pass unchanged; a file not delivered and a version that is none
- * are 404; a ticket whose record was changed by hand is held, with forge's sentence; an unknown ticket is 404 worded.
+ * A ticket's artifacts at the routes: a file's bytes pass unchanged; a file not delivered and a version that is none are 404; a ticket whose
+ * record was changed by hand is held; an unknown ticket is 404 worded; a markdown file carries its session, and one past its step says so.
  */
 import { writeFileSync } from 'node:fs';
 import { join }          from 'node:path';
@@ -11,26 +10,27 @@ import {
   expect,
   test
 } from 'bun:test';
-import type { ForgeArtifactStoragesDocument, ForgeTicketArtifactsDocument } from 'forge-contracts/TicketArtifactsDocuments';
+import type { ForgeArtifactStoragesDocument, ForgeTicketArtifactsDocument, TicketArtifactDocument } from 'forge-contracts/TicketArtifactsDocuments';
 
-import { installedArtifactStoragesFor }           from '../../../src/services/artifact-storage/InstalledArtifactStorages.ts';
-import { createTicketArtifacts }                  from '../../../src/services/artifact-storage/TicketArtifacts.ts';
-import type { HephaestusRoutes }                  from '../../../src/services/hephaestus/HephaestusServer.ts';
-import { createUnreadableBoardFiles }             from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
-import type { BoardStore }                        from '../../../src/services/store/BoardStore.ts';
-import { requireWorkspace }                       from '../../../src/services/tracker/Workspace.ts';
-import { ArtifactVersionUtil }                    from '../../../src/shared/utils/ArtifactVersionUtil.ts';
-import { pipelineVersionFixture }                 from '../../../src/testing/BoardFixtures.ts';
-import { useRecordedGit }                         from '../../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../../src/testing/ScratchWorkspace.ts';
-import { writePipelineVersion }                   from '../../../src/testing/StoredPipelineRecords.ts';
-import { talosChildReadingsWith }                 from '../../../src/testing/TalosChildReadings.ts';
-import { describeWhenGitIsRecorded }              from '../../../src/testing/ToolGuard.ts';
-import { boardStoreIn }                           from '../../BoardStoreOf.ts';
-import { createArgumentParser }                   from '../../arguments/ArgumentParser.ts';
-import { createCapturedCommandContext }           from '../../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository } from '../../testing/InitializedScratchRepository.ts';
-import { hephaestusRoutesOf }                     from './HephaestusRoutes.ts';
+import { PipelineUtil }                            from '../../../src/domain/tracker-model/utils/PipelineUtil.ts';
+import { installedArtifactStoragesFor }            from '../../../src/services/artifact-storage/InstalledArtifactStorages.ts';
+import { createTicketArtifacts }                   from '../../../src/services/artifact-storage/TicketArtifacts.ts';
+import type { HephaestusRoutes }                   from '../../../src/services/hephaestus/HephaestusServer.ts';
+import { createUnreadableBoardFiles }              from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
+import type { BoardStore }                         from '../../../src/services/store/BoardStore.ts';
+import { requireWorkspace }                        from '../../../src/services/tracker/Workspace.ts';
+import { ArtifactVersionUtil }                     from '../../../src/shared/utils/ArtifactVersionUtil.ts';
+import { pipelineVersionFixture }                  from '../../../src/testing/BoardFixtures.ts';
+import { useRecordedGit }                          from '../../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                  from '../../../src/testing/ScratchWorkspace.ts';
+import { pipelineVersionOf, writePipelineVersion } from '../../../src/testing/StoredPipelineRecords.ts';
+import { talosChildReadingsWith }                  from '../../../src/testing/TalosChildReadings.ts';
+import { describeWhenGitIsRecorded }               from '../../../src/testing/ToolGuard.ts';
+import { boardStoreIn }                            from '../../BoardStoreOf.ts';
+import { createArgumentParser }                    from '../../arguments/ArgumentParser.ts';
+import { createCapturedCommandContext }            from '../../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }  from '../../testing/InitializedScratchRepository.ts';
+import { hephaestusRoutesOf }                      from './HephaestusRoutes.ts';
 
 const FROZEN_NOW = new Date('2026-12-02T10:00:00+01:00');
 
@@ -111,6 +111,14 @@ async function deliveredSummary(ticketNumber: string): Promise<string> {
   return version;
 }
 
+/** The listed file of that name; throws for a held ticket or a file not listed. */
+async function listedArtifactOf(routes: HephaestusRoutes, ticketReference: string, fileName: string): Promise<TicketArtifactDocument> {
+  const document = (await routes.ticketArtifacts(ticketReference)).body as ForgeTicketArtifactsDocument;
+  const artifact = document.listing.verdict === 'listed' ? document.listing.artifacts.find((candidate) => candidate.fileName === fileName) : undefined;
+  if (artifact === undefined) throw new Error(`${fileName} is not listed`);
+  return artifact;
+}
+
 async function bytesOf(routes: HephaestusRoutes, ticketReference: string, fileName: string, version: string | null): Promise<Uint8Array | unknown> {
   const answer = await routes.ticketArtifactFile(ticketReference, fileName, version);
   return answer.verdict === 'read' ? answer.content : answer.answer;
@@ -179,5 +187,60 @@ describeWhenGitIsRecorded('a ticket\'s artifacts at the routes', () => {
     writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionFixture());
 
     expect(((await routes.artifactStorages()).body as ForgeArtifactStoragesDocument).boardChoice).toEqual({ adapterId: 'files' });
+  });
+
+  test('a markdown file carries its edit session and its numbered versions, and a file that is no markdown none', async () => {
+    writePipelineVersion(requireWorkspace(repositoryDirectory), pipelineVersionOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' }));
+    const { routes, boardStore } = routesOf();
+    const ticketId = await filedTicket(routes, boardStore);
+    const save = await routes.command({
+      kind: 'artifact-session-save', ticketReference: ticketId, fileName: 'spec.md', baseVersion: null, markdown: '# Example spec\n\n## Outcome\n'
+    });
+    expect(save.status).toBe(200);
+    const comment = await routes.command({
+      kind: 'artifact-session-comment', ticketReference: ticketId, fileName: 'spec.md', anchor: null, text: 'Name the page.'
+    });
+    expect(comment.status).toBe(200);
+
+    const spec = await listedArtifactOf(routes, ticketId, 'spec.md');
+
+    expect(spec).toMatchObject({ stepStanding: 'at-its-step', currentVersion: { number: 1, deliveredBy: { kind: 'person' } } });
+    expect(spec.session).toEqual({
+      proposalMode:  'ask-first',
+      readyAtNumber: null,
+      freshStart:    null,
+      agentJobId:    null,
+      messages:      [{
+        messageId:      'M1',
+        commentNumber:  null,
+        decisionId:     null,
+        answer:         null,
+        anchor:         null,
+        placement:      null,
+        orphaned:       false,
+        text:           'Name the page.',
+        from:           'person',
+        state:          'queued',
+        queuedAt:       expect.any(String),
+        deliveryNumber: null,
+        agentTurn:      null,
+      }],
+      proposals: [],
+    });
+    expect((await listedArtifactOf(routes, ticketId, 'meta.json')).session).toBeNull();
+  });
+
+  test('a file past its step is served so, and its session refuses a save', async () => {
+    const { routes, boardStore } = routesOf();
+    const ticketId = await filedTicket(routes, boardStore);
+    await deliveredSummary(ticketId);
+
+    const summary = await listedArtifactOf(routes, ticketId, 'summary.md');
+    const save = await routes.command({
+      kind: 'artifact-session-save', ticketReference: ticketId, fileName: 'summary.md', baseVersion: 1, markdown: '# Summary\n'
+    });
+
+    expect([summary.stepStanding, summary.session?.messages]).toEqual(['past-its-step', []]);
+    expect(save).toMatchObject({ status: 409, body: { refusal: 'artifact-not-at-its-step', fields: { fileName: 'summary.md' } } });
   });
 });

@@ -134,34 +134,39 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
 
 export type BoardCommandDocumentKind = BoardCommandDocument['kind'];
 
-/** User's moves on a ticket's spec and plan, each under the forge's own kind name. */
+/**
+ * User's approval of a ticket's spec or plan, and User's moves in the edit session of a ticket's markdown file, known by its file name,
+ * each under the forge's own kind name: Compact and Clear end the file's agent, and findings go to the agent that made the file.
+ */
 export type BoardTicketDocumentCommandDocument = { readonly boardCommandVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } & (
+  | { readonly kind: 'ticket-document-approve'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly version: number }
   | {
-    readonly kind:        'ticket-document-save';
+    readonly kind:        'artifact-session-save';
     readonly ticketId:    string;
-    readonly document:    BoardTicketDocumentKind;
+    readonly fileName:    string;
     readonly baseVersion: number | null;
     readonly markdown:    string;
   }
   | {
-    readonly kind:     'ticket-document-comment';
+    readonly kind:     'artifact-session-comment';
     readonly ticketId: string;
-    readonly document: BoardTicketDocumentKind;
+    readonly fileName: string;
     readonly anchor:   BoardCommentAnchorDocument | null;
     readonly text:     string;
   }
-  | { readonly kind: 'ticket-document-comment-withdraw'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly messageId: string }
+  | { readonly kind: 'artifact-session-comment-withdraw'; readonly ticketId: string; readonly fileName: string; readonly messageId: string }
   | {
-    readonly kind:             'ticket-document-proposal-apply';
+    readonly kind:             'artifact-session-proposal-apply';
     readonly ticketId:         string;
-    readonly document:         BoardTicketDocumentKind;
+    readonly fileName:         string;
     readonly proposalId:       string;
     /** User's own replacement lines, one list per edit; `null` applies the agent's. */
     readonly replacementLines: readonly (readonly string[])[] | null;
   }
-  | { readonly kind: 'ticket-document-proposal-discard'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly proposalId: string }
-  | { readonly kind: 'ticket-document-mode-set'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly mode: BoardProposalMode }
-  | { readonly kind: 'ticket-document-approve'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly version: number }
-  | { readonly kind: 'ticket-document-effect-read'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly version: number }
-  | { readonly kind: 'ticket-document-turn-stop'; readonly ticketId: string; readonly document: BoardTicketDocumentKind }
+  | { readonly kind: 'artifact-session-proposal-discard'; readonly ticketId: string; readonly fileName: string; readonly proposalId: string }
+  | { readonly kind: 'artifact-session-mode-set'; readonly ticketId: string; readonly fileName: string; readonly mode: BoardProposalMode }
+  | { readonly kind: 'artifact-session-turn-stop'; readonly ticketId: string; readonly fileName: string }
+  | { readonly kind: 'artifact-session-compact'; readonly ticketId: string; readonly fileName: string }
+  | { readonly kind: 'artifact-session-clear'; readonly ticketId: string; readonly fileName: string }
+  | { readonly kind: 'artifact-findings-send'; readonly ticketId: string; readonly fileName: string; readonly text: string }
 );

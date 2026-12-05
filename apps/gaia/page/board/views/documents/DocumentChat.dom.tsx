@@ -44,7 +44,7 @@ import { ProposalModel }                                               from './P
 
 afterEach(cleanup);
 
-const PLACE = { ticketId: '004', document: 'spec' } as const;
+const PLACE = { ticketId: '004', document: 'spec', fileName: 'spec.md' } as const;
 
 interface ChatSurroundings {
   readonly view?:        DocumentViewMode;
@@ -66,7 +66,7 @@ function renderChat(
   const controls = fakeControls();
   controls.render(onBoard(
     <DocumentChat
-      place={{ ticketId: '004', document: shown }}
+      place={{ ticketId: '004', document: shown, fileName: `${shown}.md` }}
       chat={chat}
       strip={strip}
       view={view}
@@ -87,7 +87,7 @@ describe('while the agent works (artboard 5)', () => {
     expect(screen.queryByRole('group', { name: 'Agent edits' })).toBeNull();
     await clickSettled(screen.getByRole('button', { name: 'Stop' }));
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-turn-stop', ticketId: '004', document: 'spec'
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-turn-stop', ticketId: '004', fileName: 'spec.md'
     }]);
   });
 
@@ -97,7 +97,7 @@ describe('while the agent works (artboard 5)', () => {
     expect(screen.getByText('Sends when the agent finishes C3.')).toBeTruthy();
     await clickSettled(screen.getByRole('button', { name: 'Remove C4 from the queue' }));
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-comment-withdraw', ticketId: '004', document: 'spec', messageId: 'M5'
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-comment-withdraw', ticketId: '004', fileName: 'spec.md', messageId: 'M5'
     }]);
   });
 
@@ -111,7 +111,7 @@ describe('while the agent works (artboard 5)', () => {
       await Promise.resolve();
     });
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-comment', ticketId: '004', document: 'spec', anchor: null, text: 'Keep the open question short.',
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-comment', ticketId: '004', fileName: 'spec.md', anchor: null, text: 'Keep the open question short.',
     }]);
   });
 });
@@ -122,7 +122,7 @@ describe('while the agent idles with an edit proposed (artboard 4)', () => {
     expect(screen.getByRole('button', { name: 'Send ⌘↵' })).toBeTruthy();
     await clickSettled(within(screen.getByRole('group', { name: 'Agent edits' })).getByRole('button', { name: 'Auto-apply' }));
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-mode-set', ticketId: '004', document: 'spec', mode: 'auto-apply'
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-mode-set', ticketId: '004', fileName: 'spec.md', mode: 'auto-apply'
     }]);
   });
 
@@ -132,7 +132,7 @@ describe('while the agent idles with an edit proposed (artboard 4)', () => {
     expect([...card.querySelectorAll('.board-document-diff-number')].map((cell) => cell.textContent)).toEqual(['29', '29']);
     await clickSettled(within(card).getByRole('button', { name: 'Apply' }));
     await clickSettled(within(card).getByRole('button', { name: 'Discard' }));
-    expect<unknown[]>(controls.sent.map((command) => command.kind)).toEqual(['ticket-document-proposal-apply', 'ticket-document-proposal-discard']);
+    expect<unknown[]>(controls.sent.map((command) => command.kind)).toEqual(['artifact-session-proposal-apply', 'artifact-session-proposal-discard']);
   });
 });
 
@@ -219,9 +219,9 @@ describe('an edit inline', () => {
     await clickSettled(screen.getByRole('button', { name: 'Apply' }));
     expect<unknown[]>(controls.sent).toEqual([{
       ...SENT_COMMAND_VERSION,
-      kind:             'ticket-document-proposal-apply',
+      kind:             'artifact-session-proposal-apply',
       ticketId:         '004',
-      document:         'spec',
+      fileName:         'spec.md',
       proposalId:       'P3',
       replacementLines: [['- [ ] **A3** `bun run check:contrast` passes.']],
     }]);

@@ -1,6 +1,7 @@
 /**
  * The shapes Gaia checks a forge's ticket artifacts (`GET /api/v1/tickets/{ticketId}/artifacts`) and installed storages
- * (`GET /api/v1/artifact-storages`) with, each typed against the forge's contract, so a key the contract adds or drops is a compile error here.
+ * (`GET /api/v1/artifact-storages`) with, each typed against the forge's contract, so a key the contract adds or drops is a compile error here;
+ * a markdown file's edit session is `ArtifactSessionShapes.ts`'.
  */
 import type {
   ArtifactDelivererDocument,
@@ -16,6 +17,7 @@ import type {
 
 import type { FieldRule, ShapeOf }                                    from '../../../lib/json-value/DocumentShapeUtil.ts';
 import { TicketArtifactsMapUtil, type TicketArtifactsVocabularyName } from '../utils/TicketArtifactsMapUtil.ts';
+import { ARTIFACT_SESSION_SHAPE }                                     from './ArtifactSessionShapes.ts';
 import { DELIVERS_ENTRY_SHAPE }                                       from './PipelineRecordShapes.ts';
 
 function vocabularyRule(name: TicketArtifactsVocabularyName): FieldRule {
@@ -39,6 +41,7 @@ const DELIVERER_RULE: FieldRule = {
 };
 
 const VERSION_SHAPE = {
+  number:      'whole-number',
   version:     'text',
   byteCount:   'whole-number',
   at:          'text',
@@ -59,6 +62,7 @@ const ARTIFACT_SHAPE = {
   stepStanding:    { nullable: vocabularyRule('stepStanding') },
   keptByForge:     'boolean',
   lastWrittenAt:   TEXT_OR_NULL,
+  session:         { nullable: { object: ARTIFACT_SESSION_SHAPE } },
 } as const satisfies ShapeOf<TicketArtifactDocument>;
 
 type HeldRecordOf<Verdict extends HeldTicketRecordDocument['verdict']> = Extract<HeldTicketRecordDocument, { verdict: Verdict }>;

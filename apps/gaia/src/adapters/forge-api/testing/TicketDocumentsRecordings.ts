@@ -1,7 +1,7 @@
 /**
- * The ticket documents, the answer to the spec's save, the board in the spec-then-plan route and the board events up to the `documents` event
- * that the ingestion and route specs read, taken through the forge client from the `hephaestus-fetch-ticket-documents` recording of a scratch forge at the
- * supported forge version. Test-only.
+ * A ticket's artifacts with the spec's session, the answers to the spec's save and the session's moves, the board in the spec-then-plan route
+ * and the board events up to the `documents` event, taken through the forge client from the `hephaestus-fetch-ticket-documents` recording of a
+ * scratch forge at the supported forge version. Test-only.
  */
 import type { ForgeStreamEvent, HephaestusAccess }                                                  from '../../../lib/forge-client/@types/ForgeClientAnswer.ts';
 import { forgeClientOf, type ForgeClient }                                                          from '../../../lib/forge-client/ForgeClient.ts';
@@ -24,7 +24,14 @@ const RECORDED_TICKET_ID_OF_SITUATION: Readonly<Record<TicketDocumentsSituation,
   'ticket-documents-unknown-ticket':    RECORDED_TICKET_IDS.unknown,
   'ticket-documents-question-open':     RECORDED_TICKET_IDS.withDocuments,
   'ticket-documents-question-answered': RECORDED_TICKET_IDS.withDocuments,
+  'ticket-documents-commented':         RECORDED_TICKET_IDS.withDocuments,
+  'ticket-documents-compacted':         RECORDED_TICKET_IDS.withDocuments,
+  'ticket-documents-cleared':           RECORDED_TICKET_IDS.withDocuments,
+  'ticket-documents-session-refused':   RECORDED_TICKET_IDS.withDocuments,
 };
+
+/** The spec's file in the recorded ticket's route. */
+export const RECORDED_SPEC_FILE_NAME = 'spec.md';
 
 const EXAMPLE_ACCESS: HephaestusAccess = { hephaestusUrl: 'http://127.0.0.1:47100', bearerToken: 'example-token-0123456789abcdef' };
 
@@ -35,17 +42,19 @@ export function recordedTicketDocumentsClientOf(situation: TicketDocumentsSituat
   return forgeClientOf({ supportedForgeVersion: SUPPORTED_FORGE_VERSION, hephaestusFetch: recordedHephaestusFetch(recordedTicketDocumentsAnswersOf(situation)) });
 }
 
-/** The ticket's documents as the forge answered them in one situation: its status and its parsed body. */
-export async function recordedTicketDocumentsAnswerOf(situation: TicketDocumentsSituation): Promise<{ readonly status: number; readonly body: unknown }> {
-  const answer = await recordedTicketDocumentsClientOf(situation).ticketDocumentsOf(EXAMPLE_ACCESS, RECORDED_TICKET_ID_OF_SITUATION[situation]);
-  if (answer.verdict !== 'answered') throw new Error(`The ${situation} answers hold no documents answer: ${answer.verdict}.`);
+/** The ticket's artifacts as the forge answered them in one situation: its status and its parsed body. */
+export async function recordedTicketArtifactsAnswerOf(situation: TicketDocumentsSituation): Promise<{ readonly status: number; readonly body: unknown }> {
+  const answer = await recordedTicketDocumentsClientOf(situation).ticketArtifactsOf(EXAMPLE_ACCESS, RECORDED_TICKET_ID_OF_SITUATION[situation]);
+  if (answer.verdict !== 'answered') throw new Error(`The ${situation} answers hold no artifacts answer: ${answer.verdict}.`);
   return { status: answer.status, body: answer.body };
 }
 
-/** The answer to the spec's save that opened the ticket's documents: its status and its parsed body. */
-export async function recordedDocumentSaveAnswerOf(): Promise<{ readonly status: number; readonly body: unknown }> {
-  const answer = await recordedTicketDocumentsClientOf('ticket-documents-saved').sendBoardCommand(EXAMPLE_ACCESS, { kind: 'ticket-document-save' });
-  if (answer.verdict !== 'answered') throw new Error(`The saved documents' answers hold no command answer: ${answer.verdict}.`);
+/** The answer to the spec's save that opened the ticket's documents, or to a move of the session: its status and its parsed body. */
+export async function recordedSessionMoveAnswerOf(
+  situation: Exclude<TicketDocumentsSituation, 'ticket-documents-absent' | 'ticket-documents-unknown-ticket' | `ticket-documents-question-${string}`> = 'ticket-documents-saved',
+): Promise<{ readonly status: number; readonly body: unknown }> {
+  const answer = await recordedTicketDocumentsClientOf(situation).sendBoardCommand(EXAMPLE_ACCESS, { kind: 'artifact-session-save' });
+  if (answer.verdict !== 'answered') throw new Error(`The ${situation} answers hold no command answer: ${answer.verdict}.`);
   return { status: answer.status, body: answer.body };
 }
 

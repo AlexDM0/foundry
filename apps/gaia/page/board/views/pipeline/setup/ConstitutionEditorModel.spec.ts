@@ -52,7 +52,7 @@ describe('the save', () => {
   test('sends the whole markdown with the revision User saw', () => {
     const typed = MarkdownEditorModel.editorTextOf({ markdown: MARKDOWN, revision: 3 });
     expect(ConstitutionEditorModel.saveCommandOf('S1', { ...typed, text: `${MARKDOWN}\n- More.` })).toEqual({
-      boardCommandVersion: 4, kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 3, markdown: `${MARKDOWN}\n- More.`, draftedFrom: null,
+      boardCommandVersion: 5, kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 3, markdown: `${MARKDOWN}\n- More.`, draftedFrom: null,
     });
   });
 

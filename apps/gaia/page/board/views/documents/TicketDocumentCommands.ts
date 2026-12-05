@@ -1,5 +1,6 @@
 /**
- * The commands User's moves on a ticket's spec or plan send, each under the forge's kind name with the board command version.
+ * The commands User's moves on a ticket's spec or plan send, each under the forge's kind name with the board command version: the edit
+ * session's by the document's file name, the approval by the document.
  */
 import { PAGE_CONTRACT_VERSIONS }                          from '../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument }                       from '../../../@types/board/BoardCommandDocument.ts';
@@ -9,62 +10,58 @@ import type { BoardCommentAnchorDocument }                 from '../../../@types
 export interface DocumentPlace {
   readonly ticketId: string;
   readonly document: BoardTicketDocumentKind;
+  /** The document's file, by which the edit session's commands name it. */
+  readonly fileName: string;
 }
 
 const VERSION = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } as const;
 
-function saveOf({ ticketId, document }: DocumentPlace, baseVersion: number | null, markdown: string): BoardCommandDocument {
+function saveOf({ ticketId, fileName }: DocumentPlace, baseVersion: number | null, markdown: string): BoardCommandDocument {
   return {
-    ...VERSION, kind: 'ticket-document-save', ticketId, document, baseVersion, markdown,
+    ...VERSION, kind: 'artifact-session-save', ticketId, fileName, baseVersion, markdown,
   };
 }
 
-function commentOf({ ticketId, document }: DocumentPlace, anchor: BoardCommentAnchorDocument | null, text: string): BoardCommandDocument {
+function commentOf({ ticketId, fileName }: DocumentPlace, anchor: BoardCommentAnchorDocument | null, text: string): BoardCommandDocument {
   return {
-    ...VERSION, kind: 'ticket-document-comment', ticketId, document, anchor, text,
+    ...VERSION, kind: 'artifact-session-comment', ticketId, fileName, anchor, text,
   };
 }
 
-function withdrawOf({ ticketId, document }: DocumentPlace, messageId: string): BoardCommandDocument {
+function withdrawOf({ ticketId, fileName }: DocumentPlace, messageId: string): BoardCommandDocument {
   return {
-    ...VERSION, kind: 'ticket-document-comment-withdraw', ticketId, document, messageId,
+    ...VERSION, kind: 'artifact-session-comment-withdraw', ticketId, fileName, messageId,
   };
 }
 
 /** `replacementLines` is User's own text for each edit, `null` to apply the agent's. */
-function applyOf({ ticketId, document }: DocumentPlace, proposalId: string, replacementLines: readonly (readonly string[])[] | null): BoardCommandDocument {
+function applyOf({ ticketId, fileName }: DocumentPlace, proposalId: string, replacementLines: readonly (readonly string[])[] | null): BoardCommandDocument {
   return {
-    ...VERSION, kind: 'ticket-document-proposal-apply', ticketId, document, proposalId, replacementLines,
+    ...VERSION, kind: 'artifact-session-proposal-apply', ticketId, fileName, proposalId, replacementLines,
   };
 }
 
-function discardOf({ ticketId, document }: DocumentPlace, proposalId: string): BoardCommandDocument {
+function discardOf({ ticketId, fileName }: DocumentPlace, proposalId: string): BoardCommandDocument {
   return {
-    ...VERSION, kind: 'ticket-document-proposal-discard', ticketId, document, proposalId,
+    ...VERSION, kind: 'artifact-session-proposal-discard', ticketId, fileName, proposalId,
   };
 }
 
-function modeOf({ ticketId, document }: DocumentPlace, mode: BoardProposalMode): BoardCommandDocument {
+function modeOf({ ticketId, fileName }: DocumentPlace, mode: BoardProposalMode): BoardCommandDocument {
   return {
-    ...VERSION, kind: 'ticket-document-mode-set', ticketId, document, mode,
+    ...VERSION, kind: 'artifact-session-mode-set', ticketId, fileName, mode,
   };
 }
 
-function approveOf({ ticketId, document }: DocumentPlace, version: number): BoardCommandDocument {
+function approveOf({ ticketId, document }: Pick<DocumentPlace, 'ticketId' | 'document'>, version: number): BoardCommandDocument {
   return {
     ...VERSION, kind: 'ticket-document-approve', ticketId, document, version,
   };
 }
 
-function effectReadOf({ ticketId, document }: DocumentPlace, version: number): BoardCommandDocument {
+function turnStopOf({ ticketId, fileName }: DocumentPlace): BoardCommandDocument {
   return {
-    ...VERSION, kind: 'ticket-document-effect-read', ticketId, document, version,
-  };
-}
-
-function turnStopOf({ ticketId, document }: DocumentPlace): BoardCommandDocument {
-  return {
-    ...VERSION, kind: 'ticket-document-turn-stop', ticketId, document
+    ...VERSION, kind: 'artifact-session-turn-stop', ticketId, fileName
   };
 }
 
@@ -76,6 +73,5 @@ export const TicketDocumentCommands = Object.freeze({
   discardOf,
   modeOf,
   approveOf,
-  effectReadOf,
   turnStopOf,
 });

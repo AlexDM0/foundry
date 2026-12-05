@@ -127,28 +127,24 @@ function lines(from: number, to: number = from) {
   return { from, to };
 }
 
-function version(number: number, author: 'person' | 'agent', at: string, constitutionNumber: number | null = null): BoardDocumentVersionDocument {
+function version(number: number, author: 'person' | 'agent', at: string): BoardDocumentVersionDocument {
   return {
     number,
-    contentHash:        `hash-${author}-${number}`,
+    contentHash: `hash-${author}-${number}`,
     author,
-    jobId:              author === 'agent' ? SPEC_AGENT_JOB_ID : null,
+    jobId:       author === 'agent' ? SPEC_AGENT_JOB_ID : null,
     at,
-    constitutionCommit: constitutionNumber === null ? null : 'c0ffee1',
-    constitutionNumber,
   };
 }
 
 function approval(number: number, at: string, onSpecNumber: number | null = null): BoardDocumentApprovalDocument {
   return {
     number,
-    contentHash:        `hash-approved-${number}`,
-    by:                 'person',
+    contentHash:       `hash-approved-${number}`,
+    by:                'person',
     at,
-    constitutionCommit: 'c0ffee1',
-    constitutionNumber: 3,
     onSpecNumber,
-    onSpecContentHash:  onSpecNumber === null ? null : `hash-spec-${onSpecNumber}`,
+    onSpecContentHash: onSpecNumber === null ? null : `hash-spec-${onSpecNumber}`,
   };
 }
 
@@ -256,6 +252,7 @@ const CONTRAST_EDIT_PROPOSED = proposal({
 function specDocument(fields: Partial<BoardTicketDocumentDocument>): BoardTicketDocumentDocument {
   return {
     document:        'spec',
+    fileName:        'spec.md',
     standing:        'drafting',
     reviewer:        'person',
     holdsAcceptance: true,
@@ -276,6 +273,7 @@ function specDocument(fields: Partial<BoardTicketDocumentDocument>): BoardTicket
 function unwrittenPlan(fields: Partial<BoardTicketDocumentDocument> = {}): BoardTicketDocumentDocument {
   return {
     document:        'plan',
+    fileName:        'plan.md',
     standing:        'unwritten',
     reviewer:        'person',
     holdsAcceptance: false,
@@ -299,7 +297,7 @@ function documentsOf(
   effectReadings: readonly BoardEffectReadingDocument[] = [],
 ): GaiaTicketDocumentsDocument {
   return {
-    ticketDocumentsVersion: 1, ticketId: DOCUMENTS_TICKET_ID, documents: [spec, plan], effectReadings,
+    ticketDocumentsVersion: 2, ticketId: DOCUMENTS_TICKET_ID, documents: [spec, plan], effectReadings,
   };
 }
 
@@ -435,9 +433,9 @@ export const PLAN_TRANSCRIPT: readonly BoardTranscriptEntryDocument[] = [
 
 const PLAN_V2 = unwrittenPlan({
   standing:   'drafting',
-  head:       { ...version(2, 'agent', '2026-11-24T14:02:00', 3), jobId: PLAN_AGENT_JOB_ID },
+  head:       { ...version(2, 'agent', '2026-11-24T14:02:00'), jobId: PLAN_AGENT_JOB_ID },
   markdown:   PLAN_MARKDOWN,
-  versions:   [version(1, 'agent', '2026-11-24T13:55:00', 3), version(2, 'agent', '2026-11-24T14:02:00', 3)],
+  versions:   [version(1, 'agent', '2026-11-24T13:55:00'), version(2, 'agent', '2026-11-24T14:02:00')],
   messages:   [SHOW_EFFECT],
   agentJobId: PLAN_AGENT_JOB_ID,
 });
@@ -456,9 +454,9 @@ const STEP_TWO_LINE = lineOf(PLAN_MARKDOWN, PLAN_STEP_TWO);
 
 const PLAN_OUT_OF_DATE = unwrittenPlan({
   standing:   'out-of-date',
-  head:       { ...version(3, 'agent', '2026-11-24T14:20:00', 3), jobId: PLAN_AGENT_JOB_ID },
+  head:       { ...version(3, 'agent', '2026-11-24T14:20:00'), jobId: PLAN_AGENT_JOB_ID },
   markdown:   PLAN_MARKDOWN,
-  versions:   [1, 2, 3].map((number) => version(number, 'agent', '2026-11-24T14:20:00', 3)),
+  versions:   [1, 2, 3].map((number) => version(number, 'agent', '2026-11-24T14:20:00')),
   approvals:  [approval(3, '2026-11-24T14:30:00', 5)],
   messages:   [SPEC_MOVED_NOTE],
   agentJobId: PLAN_AGENT_JOB_ID,

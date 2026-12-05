@@ -69,7 +69,6 @@ import type {
   DraftStage,
   DraftState,
   DraftWait,
-  EffectChange,
   GatePhase,
   JobState,
   PipelineAgentRole,
@@ -420,10 +419,6 @@ const DOCUMENT_PROPOSAL_STATE = {
   proposed: 'proposed', applied: 'applied', discarded: 'discarded', conflicted: 'conflicted'
 } as const satisfies Record<DocumentProposalState, Gaia.BoardDocumentProposalState>;
 
-const EFFECT_CHANGE = {
-  adds: 'adds', changes: 'changes', removes: 'removes', unresolved: 'unresolved'
-} as const satisfies Record<EffectChange, Gaia.BoardEffectChange>;
-
 const BILLING_MODE = { subscription: 'subscription', api: 'api' } as const satisfies Record<PipelineBillingDocument['mode'], Gaia.BoardBillingMode>;
 
 const SETUP_STEP = {
@@ -682,7 +677,6 @@ const BOARD_VOCABULARIES = {
   draftWait:                DRAFT_WAIT,
   documentMessageState:     DOCUMENT_MESSAGE_STATE,
   documentProposalState:    DOCUMENT_PROPOSAL_STATE,
-  effectChange:             EFFECT_CHANGE,
   billingMode:              BILLING_MODE,
   setupStep:                SETUP_STEP,
   setupStepState:           SETUP_STEP_STATE,

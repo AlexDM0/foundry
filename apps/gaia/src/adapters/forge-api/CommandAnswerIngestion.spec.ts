@@ -5,10 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { CommandAnswerIngestion }                                        from './CommandAnswerIngestion.ts';
-import { recordedCommandAnswerOf }                                       from './testing/BoardDocuments.ts';
-import { recordedPipelineCommandAnswerOf }                               from './testing/PipelineRecordRecordings.ts';
-import { recordedDocumentSaveAnswerOf, recordedQuestionCommandAnswerOf } from './testing/TicketDocumentsRecordings.ts';
+import { CommandAnswerIngestion }                                       from './CommandAnswerIngestion.ts';
+import { recordedCommandAnswerOf }                                      from './testing/BoardDocuments.ts';
+import { recordedPipelineCommandAnswerOf }                              from './testing/PipelineRecordRecordings.ts';
+import { recordedQuestionCommandAnswerOf, recordedSessionMoveAnswerOf } from './testing/TicketDocumentsRecordings.ts';
 
 const INGESTION = new CommandAnswerIngestion();
 
@@ -36,11 +36,16 @@ describe('answerOf, on the recorded answers', () => {
     });
   });
 
-  test('names the version a ticket document\'s save left at the head', async () => {
-    const { status, body } = await recordedDocumentSaveAnswerOf();
+  test('names the version an edit session\'s save of the spec left at the head', async () => {
+    const { status, body } = await recordedSessionMoveAnswerOf();
     expect(INGESTION.answerOf(status, body)).toEqual({
       outcome: 'applied', applied: 'done', startedJobId: null, writtenVersionNumber: 1, pipelineRecordResult: null
     });
+  });
+
+  test('keeps the refusal of a session move on a file that is no markdown, its code and sentence unchanged', async () => {
+    const { status, body } = await recordedSessionMoveAnswerOf('ticket-documents-session-refused');
+    expect(INGESTION.answerOf(status, body)).toMatchObject({ outcome: 'refused', status: 409, refusal: { code: 'artifact-not-markdown' } });
   });
 
   test('keeps the refusal of the recorded ticket-hold: its code, its fields and the forge\'s sentence unchanged', async () => {

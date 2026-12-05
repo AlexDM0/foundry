@@ -331,32 +331,38 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'track-kind-switch-cancel': { ...VERSION, kind: 'track-kind-switch-cancel', epicKey: 'example-track' },
   'track-merge-to-main':      { ...VERSION, kind: 'track-merge-to-main', epicKey: 'example-track' },
   'tracker-clear':            { ...VERSION, kind: 'tracker-clear', scope: 'tasks-and-log' },
-  'ticket-document-save':     {
-    ...VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
-  },
-  'ticket-document-comment': {
-    ...VERSION, kind: 'ticket-document-comment', ticketId: '004', document: 'spec', anchor: EXAMPLE_COMMENT_ANCHOR, text: 'Name the theme tokens here.'
-  },
-  'ticket-document-comment-withdraw': {
-    ...VERSION, kind: 'ticket-document-comment-withdraw', ticketId: '004', document: 'spec', messageId: 'M3'
-  },
-  'ticket-document-proposal-apply': {
-    ...VERSION, kind: 'ticket-document-proposal-apply', ticketId: '004', document: 'plan', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []]
-  },
-  'ticket-document-proposal-discard': {
-    ...VERSION, kind: 'ticket-document-proposal-discard', ticketId: '004', document: 'plan', proposalId: 'P1'
-  },
-  'ticket-document-mode-set': {
-    ...VERSION, kind: 'ticket-document-mode-set', ticketId: '004', document: 'spec', mode: 'auto-apply'
-  },
-  'ticket-document-approve': {
+  'ticket-document-approve':  {
     ...VERSION, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 5
   },
-  'ticket-document-effect-read': {
-    ...VERSION, kind: 'ticket-document-effect-read', ticketId: '004', document: 'plan', version: 2
+  'artifact-session-save': {
+    ...VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
   },
-  'ticket-document-turn-stop': {
-    ...VERSION, kind: 'ticket-document-turn-stop', ticketId: '004', document: 'plan'
+  'artifact-session-comment': {
+    ...VERSION, kind: 'artifact-session-comment', ticketId: '004', fileName: 'spec.md', anchor: EXAMPLE_COMMENT_ANCHOR, text: 'Name the theme tokens here.'
+  },
+  'artifact-session-comment-withdraw': {
+    ...VERSION, kind: 'artifact-session-comment-withdraw', ticketId: '004', fileName: 'spec.md', messageId: 'M3'
+  },
+  'artifact-session-proposal-apply': {
+    ...VERSION, kind: 'artifact-session-proposal-apply', ticketId: '004', fileName: 'plan.md', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []]
+  },
+  'artifact-session-proposal-discard': {
+    ...VERSION, kind: 'artifact-session-proposal-discard', ticketId: '004', fileName: 'plan.md', proposalId: 'P1'
+  },
+  'artifact-session-mode-set': {
+    ...VERSION, kind: 'artifact-session-mode-set', ticketId: '004', fileName: 'notes-example.md', mode: 'auto-apply'
+  },
+  'artifact-session-turn-stop': {
+    ...VERSION, kind: 'artifact-session-turn-stop', ticketId: '004', fileName: 'plan.md'
+  },
+  'artifact-session-compact': {
+    ...VERSION, kind: 'artifact-session-compact', ticketId: '004', fileName: 'plan.md'
+  },
+  'artifact-session-clear': {
+    ...VERSION, kind: 'artifact-session-clear', ticketId: '004', fileName: 'ticket.md'
+  },
+  'artifact-findings-send': {
+    ...VERSION, kind: 'artifact-findings-send', ticketId: '004', fileName: 'plan.md', text: 'Name the page the plan adds.'
   },
 };
 

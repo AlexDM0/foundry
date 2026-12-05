@@ -1,10 +1,15 @@
 /**
- * The real-system spec of hephaestus-fetch against a ticket's documents, run only by `GAIA_RECORDING_FORGE_PROGRAM=<program> bun run record
- * hephaestus-fetch-ticket-documents`: it brings Example Bookshop through each of `TICKET_DOCUMENTS_SITUATIONS`, planting the spec agent's question
- * itself since the fake agent asks none.
+ * The real-system spec of hephaestus-fetch against a ticket's spec and plan, read from its artifacts, run only by
+ * `GAIA_RECORDING_FORGE_PROGRAM=<program> bun run record hephaestus-fetch-ticket-documents`: it brings Example Bookshop through each of
+ * `TICKET_DOCUMENTS_SITUATIONS`, planting the spec agent's question itself since the fake agent asks none.
  */
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { join }                                        from 'node:path';
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync
+} from 'node:fs';
+import { join } from 'node:path';
 import {
   afterAll,
   beforeAll,
@@ -50,11 +55,14 @@ const BOOKSHOP = {
 } as const;
 const PROGRESS_STORE_PATH = ['.forge', 'progress.json'] as const;
 const LOG_STORE_PATH = ['.forge', 'log.jsonl'] as const;
+const ARTIFACT_SESSIONS_STORE_PATH = ['.forge', 'artifact-sessions'] as const;
 const CONFLICT_STATUS = 409;
 /** The spec's line the agent's question changes, in the example spec's first version. */
 const QUESTION_LINE = 3;
 const QUESTION_NOTE = 'Keep the example search by title as it is.';
 const UNKNOWN_TICKET_REFERENCE = '999';
+const SPEC_FILE_NAME = 'spec.md';
+const NOT_MARKDOWN_FILE_NAME = 'search-index.json';
 /** A product owner's ticket in the spec-then-plan route: its Report and its Wanted. */
 const DRAFT_TICKET_BODY = '## Report\nA shopper cannot find an example book by its author.\n\n## Wanted\nSearch finds a book by its author.\n';
 const EXAMPLE_SPEC_MARKDOWN = [
@@ -219,6 +227,16 @@ function leaveTheSpecAgentsOpenQuestion(): void {
   }, null, 2)}\n`);
 }
 
+/**
+ * The spec draft's documents opened with an empty session record, as an intake's close opens a draft it files: an edit session's save
+ * opens no documents of a draft filed by `ticket add`.
+ */
+function openTheSpecDraftsDocuments(): void {
+  const sessionsFolder = join(repository, ...ARTIFACT_SESSIONS_STORE_PATH);
+  mkdirSync(sessionsFolder, { recursive: true });
+  writeFileSync(join(sessionsFolder, `${specTicketId}.json`), `${JSON.stringify({ formatVersion: 1, ticketNumber: specTicketId, files: {} }, null, 2)}\n`);
+}
+
 function followTheLiveHephaestus(): void {
   const hephaestus = scratchForge.registryEntryOf(trackerIdDrawn)?.['hephaestus'] as { url: string; processId: number; tokenPath: string } | undefined;
   if (hephaestus === undefined) throw new Error('the registry names no live Hephaestus');
@@ -243,6 +261,7 @@ beforeAll(async () => {
   await applyTheSpecThenPlanRoute();
   specTicketId = ticketIdOf(await addTicket('Example search by author'));
   ticketWithoutDocumentsId = ticketIdOf(await addTicket('Example wish list'));
+  openTheSpecDraftsDocuments();
   // A new board starts paused and launches nothing; the save sends no message, so no document agent is asked for either.
   await scratchForge.runForDocument(repository, ['start', '--json']);
   followTheLiveHephaestus();
@@ -275,7 +294,7 @@ describe('Example Bookshop\'s ticket documents, read as the relay reads them', (
     try {
       await readUntil(events, chunks, (eventNames) => eventNames.includes('board'));
       const save = {
-        kind: 'ticket-document-save', ticketReference: specTicketId, document: 'spec', baseVersion: null, markdown: EXAMPLE_SPEC_MARKDOWN
+        kind: 'artifact-session-save', ticketReference: specTicketId, fileName: SPEC_FILE_NAME, baseVersion: null, markdown: EXAMPLE_SPEC_MARKDOWN
       };
       const saved = await keptRequest('ticket-documents-saved', requestOf('POST', forgeEndpointPathOf('commands', SUPPORTED_FORGE_VERSION), JSON.stringify(save)));
       expect(saved).toMatchObject({ status: SUCCESS_STATUS });
@@ -284,10 +303,15 @@ describe('Example Bookshop\'s ticket documents, read as the relay reads them', (
       events.close();
     }
     keep('ticket-documents-saved', streamCallShapeOf(eventsRequest), { verdict: 'streaming', chunks, ending: 'stays-open' });
-    const documentsPath = forgeEndpointPathOf('ticketDocuments', SUPPORTED_FORGE_VERSION, { ticketId: specTicketId });
-    const documents = bodyOf(await keptRequest('ticket-documents-saved', requestOf('GET', documentsPath)));
-    const spec = listOf(documents['documents']).find((document) => document['document'] === 'spec');
-    expect(spec).toMatchObject({ markdown: EXAMPLE_SPEC_MARKDOWN, head: { number: 1, author: 'person' } });
+    const artifactsPath = forgeEndpointPathOf('ticketArtifacts', SUPPORTED_FORGE_VERSION, { ticketId: specTicketId });
+    const artifacts = bodyOf(await keptRequest('ticket-documents-saved', requestOf('GET', artifactsPath)));
+    const spec = listOf(recordOf(artifacts['listing'])['artifacts']).find((artifact) => artifact['fileName'] === SPEC_FILE_NAME);
+    expect(spec).toMatchObject({
+      deliveringRowId: 'spec', stepStanding: 'at-its-step', currentVersion: { number: 1, deliveredBy: { kind: 'person' } }, session: { messages: [] }
+    });
+    const specPath = forgeEndpointPathOf('ticketArtifactFile', SUPPORTED_FORGE_VERSION, { ticketId: specTicketId, fileName: SPEC_FILE_NAME });
+    const specBytes = await keptRequest('ticket-documents-saved', { ...requestOf('GET', specPath), answerAs: 'bytes' });
+    expect(specBytes).toMatchObject({ status: SUCCESS_STATUS, bodyBytes: new TextEncoder().encode(EXAMPLE_SPEC_MARKDOWN) });
     const board = bodyOf(await keptRequest('ticket-documents-saved', requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION))));
     expect(recordOf(recordOf(board['pipeline'])['pipeline'])['ticketWriting']).toBe('spec-then-plan');
     const ticketsWithDocuments = listOf(recordOf(board['page'])['tickets']).filter((ticket) => ticket['documents'] !== undefined);
@@ -314,10 +338,10 @@ describe('Example Bookshop\'s ticket documents, read as the relay reads them', (
     const answer = { kind: 'decision-answer', decisionId: 'E1', answer: { form: 'letters', choices: ['b'], note: QUESTION_NOTE } };
     const answered = await keptRequest('ticket-documents-question-answered', requestOf('POST', forgeEndpointPathOf('commands', SUPPORTED_FORGE_VERSION), JSON.stringify(answer)));
     expect(answered).toMatchObject({ status: SUCCESS_STATUS });
-    const documentsPath = forgeEndpointPathOf('ticketDocuments', SUPPORTED_FORGE_VERSION, { ticketId: specTicketId });
-    const documents = bodyOf(await keptRequest('ticket-documents-question-answered', requestOf('GET', documentsPath)));
-    const spec = listOf(documents['documents']).find((document) => document['document'] === 'spec');
-    expect(listOf(spec?.['messages'])).toEqual([expect.objectContaining({
+    const artifactsPath = forgeEndpointPathOf('ticketArtifacts', SUPPORTED_FORGE_VERSION, { ticketId: specTicketId });
+    const artifacts = bodyOf(await keptRequest('ticket-documents-question-answered', requestOf('GET', artifactsPath)));
+    const spec = listOf(recordOf(artifacts['listing'])['artifacts']).find((artifact) => artifact['fileName'] === SPEC_FILE_NAME);
+    expect(listOf(recordOf(spec?.['session'])['messages'])).toEqual([expect.objectContaining({
       decisionId: 'E1',
       answer:     { question: 'Does a search by author also match a part of the author\'s name?', choice: 'Any part of a name', note: QUESTION_NOTE },
       placement:  { from: QUESTION_LINE, to: QUESTION_LINE },
@@ -326,18 +350,40 @@ describe('Example Bookshop\'s ticket documents, read as the relay reads them', (
     expect(listOf(answeredBoard['decisions'])).toEqual([]);
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('refuses the documents of a ticket that has none, and of a reference that names no ticket, each with its code and sentence', async () => {
+  test('lists the spec of a ticket that has no documents as not delivered yet, and refuses a reference that names no ticket', async () => {
     const absent = await keptRequest('ticket-documents-absent', requestOf(
       'GET',
-      forgeEndpointPathOf('ticketDocuments', SUPPORTED_FORGE_VERSION, { ticketId: ticketWithoutDocumentsId }),
+      forgeEndpointPathOf('ticketArtifacts', SUPPORTED_FORGE_VERSION, { ticketId: ticketWithoutDocumentsId }),
     ));
-    expect(absent).toMatchObject({ status: NOT_FOUND_STATUS });
-    expect(bodyOf(absent)).toMatchObject({ refusal: 'ticket-has-no-documents', fields: expect.any(Object), text: expect.any(String) });
+    expect(absent).toMatchObject({ status: SUCCESS_STATUS });
+    const spec = listOf(recordOf(bodyOf(absent)['listing'])['artifacts']).find((artifact) => artifact['fileName'] === SPEC_FILE_NAME);
+    expect(spec).toMatchObject({ standing: 'not-delivered-yet', currentVersion: null });
     const unknown = await keptRequest('ticket-documents-unknown-ticket', requestOf(
       'GET',
-      forgeEndpointPathOf('ticketDocuments', SUPPORTED_FORGE_VERSION, { ticketId: UNKNOWN_TICKET_REFERENCE }),
+      forgeEndpointPathOf('ticketArtifacts', SUPPORTED_FORGE_VERSION, { ticketId: UNKNOWN_TICKET_REFERENCE }),
     ));
     expect(unknown).toMatchObject({ status: NOT_FOUND_STATUS });
     expect(bodyOf(unknown)).toMatchObject({ refusal: 'no-readable-ticket', fields: { reference: UNKNOWN_TICKET_REFERENCE }, text: expect.any(String) });
+  }, STEP_TIMEOUT_MILLISECONDS);
+
+  test('takes the edit session\'s moves on the spec, Compact and Clear among them, and refuses a file that is no markdown', async () => {
+    const commandsPath = forgeEndpointPathOf('commands', SUPPORTED_FORGE_VERSION);
+    const sessionMove = (situation: TicketDocumentsSituation, kind: string, extra: Record<string, unknown> = {}): Promise<HephaestusAnswer> => keptRequest(
+      situation,
+      requestOf('POST', commandsPath, JSON.stringify({
+        kind, ticketReference: specTicketId, fileName: SPEC_FILE_NAME, ...extra
+      })),
+    );
+    expect(await sessionMove('ticket-documents-commented', 'artifact-session-comment', { anchor: null, text: 'Name the index.' })).toMatchObject({ status: SUCCESS_STATUS });
+    expect(await sessionMove('ticket-documents-compacted', 'artifact-session-compact')).toMatchObject({ verdict: 'answered' });
+    expect(await sessionMove('ticket-documents-cleared', 'artifact-session-clear')).toMatchObject({ verdict: 'answered' });
+    const notMarkdown = await sessionMove('ticket-documents-session-refused', 'artifact-session-comment', { fileName: NOT_MARKDOWN_FILE_NAME, anchor: null, text: 'Why?' });
+    expect(notMarkdown).toMatchObject({ status: CONFLICT_STATUS });
+    const artifacts = bodyOf(await keptRequest('ticket-documents-commented', requestOf(
+      'GET',
+      forgeEndpointPathOf('ticketArtifacts', SUPPORTED_FORGE_VERSION, { ticketId: specTicketId }),
+    )));
+    const spec = listOf(recordOf(artifacts['listing'])['artifacts']).find((artifact) => artifact['fileName'] === SPEC_FILE_NAME);
+    expect(listOf(recordOf(spec?.['session'])['messages']).map((message) => message['text'])).toContain('Name the index.');
   }, STEP_TIMEOUT_MILLISECONDS);
 });

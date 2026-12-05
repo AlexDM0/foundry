@@ -86,8 +86,6 @@ export interface HephaestusRoutes {
   started:            () => boolean;
   /** A parsed `ControlCommand` body behind a valid token: 200, 409 worded, 400 or 423. */
   command:            (body: unknown) => Promise<RouteAnswer>;
-  /** `GET /api/tickets/<id>/documents`: 200 and the ticket's `ForgeTicketDocumentsDocument`, or 404 worded for a ticket with none. */
-  ticketDocuments:    (ticketId: string) => Promise<RouteAnswer>;
   /** `GET /api/pipeline/versions`, `/api/pipeline/versions/<n>` and `/api/pipeline/draft`: 200 and the document, or 404 worded for an unknown version. */
   pipelineRecord:     (request: PipelineRecordRequest) => RouteAnswer;
   /** `GET /api/tickets/<id>/artifacts`: 200 and the ticket's `ForgeTicketArtifactsDocument`, or 404 worded for a reference that names no ticket. */
@@ -169,7 +167,6 @@ const JOB_STREAM_PATH = /^\/api\/jobs\/([\w.-]+)\/stream$/;
 const JOB_FILE_PATH   = /^\/api\/jobs\/([\w.-]+)\/files\/([\w.-]+)$/;
 const PICTURE_PATH    = /^\/api\/pictures\/([0-9a-f]{64})$/;
 const PROFILE_STREAM_PATH = /^\/api\/profiles\/([\w.-]+)\/stream$/;
-const TICKET_DOCUMENTS_PATH = /^\/api\/tickets\/([\w.-]+)\/documents$/;
 const PIPELINE_VERSION_PATH = /^\/api\/pipeline\/versions\/([\w.-]+)$/;
 const PIPELINE_VERSIONS_PATH = '/api/pipeline/versions';
 const TICKET_ARTIFACTS_PATH = /^\/api\/tickets\/([\w.-]+)\/artifacts$/;
@@ -482,8 +479,6 @@ function dataRouteOf(request: Request, routes: HephaestusRoutes, eventStreams: E
   if (jobId !== undefined && fileName !== undefined) return () => jobFileResponse(routes, jobId, fileName);
   const pictureId = PICTURE_PATH.exec(pathname)?.[1];
   if (pictureId !== undefined) return () => pictureResponse(routes, pictureId);
-  const documentsTicketId = TICKET_DOCUMENTS_PATH.exec(pathname)?.[1];
-  if (documentsTicketId !== undefined) return async () => jsonResponse(await routes.ticketDocuments(documentsTicketId));
   if (pathname === PIPELINE_VERSIONS_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'versions' }));
   if (pathname === PIPELINE_DRAFT_PATH) return () => jsonResponse(routes.pipelineRecord({ kind: 'draft' }));
   const versionNumber = PIPELINE_VERSION_PATH.exec(pathname)?.[1];

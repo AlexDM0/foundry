@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { CommentView, DocumentMessageSender, FreshStartDocument } from 'forge-contracts/ArtifactSessionDocuments';
 import {
   AGENT_EFFORTS,
   GATE_PHASES,
@@ -25,7 +26,6 @@ import {
   type DocumentReadingRule,
   type DocumentStanding,
   type DraftState,
-  type EffectChange,
   type GatePhase,
   type JobState,
   type PipelineAgentRole,
@@ -38,27 +38,18 @@ import {
   type TicketType,
   type TicketWritingRoute
 } from 'forge-contracts/BoardVocabulary';
-import type {
-  CommentView,
-  DocumentApprover,
-  DocumentAuthor,
-  DocumentMessageSender,
-  EffectReadingState,
-  EffectUnresolvedReason
-} from 'forge-contracts/TicketDocumentsDocument';
 
 import type {
   CommentView as ModelCommentView,
   DocumentMessageSender as ModelDocumentMessageSender,
   DocumentMessageState as ModelDocumentMessageState,
   DocumentProposalState as ModelDocumentProposalState,
+  FreshStart as ModelFreshStart,
   ProposalMode as ModelProposalMode
 } from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DraftState as ModelDraftState }          from '../../domain/tracker-model/@types/Draft.ts';
 import {
   TICKET_DOCUMENT_KINDS as MODEL_TICKET_DOCUMENT_KINDS,
-  type DocumentApprover as ModelDocumentApprover,
-  type DocumentAuthor as ModelDocumentAuthor,
   type DocumentStanding as ModelDocumentStanding,
   type TicketDocumentKind as ModelTicketDocumentKind
 } from '../../domain/tracker-model/@types/EditedDocument.ts';
@@ -88,71 +79,58 @@ import {
   TICKET_SIZES as MODEL_TICKET_SIZES,
   TICKET_TYPES as MODEL_TICKET_TYPES
 } from '../../domain/tracker-model/constants/TicketFields.ts';
-import type {
-  EffectChange as ModelEffectChange,
-  EffectReadingState as ModelEffectReadingState,
-  EffectUnresolvedReason as ModelEffectUnresolvedReason
-} from '../../shared/@types/EffectReading.ts';
 
 /** `true` only when each union is assignable to the other; the brackets keep a union from being compared member by member. */
 type MutuallyAssignable<First, Second> = [First] extends [Second] ? ([Second] extends [First] ? true : false) : false;
 
 interface UnionAgreements {
-  readonly TicketStatus:           MutuallyAssignable<TicketStatus, ModelTicketStatus>;
-  readonly TaskStatus:             MutuallyAssignable<TaskStatus, ModelTaskStatus>;
-  readonly DisplayState:           MutuallyAssignable<DisplayState, ModelDisplayState>;
-  readonly TicketPriority:         MutuallyAssignable<TicketPriority, ModelTicketPriority>;
-  readonly TicketType:             MutuallyAssignable<TicketType, ModelTicketType>;
-  readonly TicketSize:             MutuallyAssignable<TicketSize, ModelTicketSize>;
-  readonly DraftState:             MutuallyAssignable<DraftState, ModelDraftState>;
-  readonly JobState:               MutuallyAssignable<JobState, ModelJobState>;
-  readonly GatePhase:              MutuallyAssignable<GatePhase, ModelGatePhase>;
-  readonly PipelineAgentRole:      MutuallyAssignable<PipelineAgentRole, ModelPipelineAgentRole>;
-  readonly AgentEffort:            MutuallyAssignable<AgentEffort, ModelAgentEffort>;
-  readonly AgentModel:             MutuallyAssignable<AgentModel, ModelAgentModel>;
-  readonly TicketWritingRoute:     MutuallyAssignable<TicketWritingRoute, ModelTicketWritingRoute>;
-  readonly TicketDocumentKind:     MutuallyAssignable<TicketDocumentKind, ModelTicketDocumentKind>;
-  readonly DocumentReadingRule:    MutuallyAssignable<DocumentReadingRule, ModelDocumentReadingRule>;
-  readonly ProposalMode:           MutuallyAssignable<ProposalMode, ModelProposalMode>;
-  readonly DocumentStanding:       MutuallyAssignable<DocumentStanding, ModelDocumentStanding>;
-  readonly DocumentMessageState:   MutuallyAssignable<DocumentMessageState, ModelDocumentMessageState>;
-  readonly DocumentProposalState:  MutuallyAssignable<DocumentProposalState, ModelDocumentProposalState>;
-  readonly EffectChange:           MutuallyAssignable<EffectChange, ModelEffectChange>;
-  readonly DocumentAuthor:         MutuallyAssignable<DocumentAuthor, ModelDocumentAuthor>;
-  readonly DocumentApprover:       MutuallyAssignable<DocumentApprover, ModelDocumentApprover>;
-  readonly DocumentMessageSender:  MutuallyAssignable<DocumentMessageSender, ModelDocumentMessageSender>;
-  readonly CommentView:            MutuallyAssignable<CommentView, ModelCommentView>;
-  readonly EffectReadingState:     MutuallyAssignable<EffectReadingState, ModelEffectReadingState>;
-  readonly EffectUnresolvedReason: MutuallyAssignable<EffectUnresolvedReason, ModelEffectUnresolvedReason>;
+  readonly TicketStatus:          MutuallyAssignable<TicketStatus, ModelTicketStatus>;
+  readonly TaskStatus:            MutuallyAssignable<TaskStatus, ModelTaskStatus>;
+  readonly DisplayState:          MutuallyAssignable<DisplayState, ModelDisplayState>;
+  readonly TicketPriority:        MutuallyAssignable<TicketPriority, ModelTicketPriority>;
+  readonly TicketType:            MutuallyAssignable<TicketType, ModelTicketType>;
+  readonly TicketSize:            MutuallyAssignable<TicketSize, ModelTicketSize>;
+  readonly DraftState:            MutuallyAssignable<DraftState, ModelDraftState>;
+  readonly JobState:              MutuallyAssignable<JobState, ModelJobState>;
+  readonly GatePhase:             MutuallyAssignable<GatePhase, ModelGatePhase>;
+  readonly PipelineAgentRole:     MutuallyAssignable<PipelineAgentRole, ModelPipelineAgentRole>;
+  readonly AgentEffort:           MutuallyAssignable<AgentEffort, ModelAgentEffort>;
+  readonly AgentModel:            MutuallyAssignable<AgentModel, ModelAgentModel>;
+  readonly TicketWritingRoute:    MutuallyAssignable<TicketWritingRoute, ModelTicketWritingRoute>;
+  readonly TicketDocumentKind:    MutuallyAssignable<TicketDocumentKind, ModelTicketDocumentKind>;
+  readonly DocumentReadingRule:   MutuallyAssignable<DocumentReadingRule, ModelDocumentReadingRule>;
+  readonly ProposalMode:          MutuallyAssignable<ProposalMode, ModelProposalMode>;
+  readonly DocumentStanding:      MutuallyAssignable<DocumentStanding, ModelDocumentStanding>;
+  readonly DocumentMessageState:  MutuallyAssignable<DocumentMessageState, ModelDocumentMessageState>;
+  readonly DocumentProposalState: MutuallyAssignable<DocumentProposalState, ModelDocumentProposalState>;
+  readonly DocumentMessageSender: MutuallyAssignable<DocumentMessageSender, ModelDocumentMessageSender>;
+  readonly CommentView:           MutuallyAssignable<CommentView, ModelCommentView>;
+  readonly FreshStart:            MutuallyAssignable<FreshStartDocument, ModelFreshStart>;
 }
 
 const UNION_AGREEMENTS: UnionAgreements = {
-  TicketStatus:           true,
-  TaskStatus:             true,
-  DisplayState:           true,
-  TicketPriority:         true,
-  TicketType:             true,
-  TicketSize:             true,
-  DraftState:             true,
-  JobState:               true,
-  GatePhase:              true,
-  PipelineAgentRole:      true,
-  AgentEffort:            true,
-  AgentModel:             true,
-  TicketWritingRoute:     true,
-  TicketDocumentKind:     true,
-  DocumentReadingRule:    true,
-  ProposalMode:           true,
-  DocumentStanding:       true,
-  DocumentMessageState:   true,
-  DocumentProposalState:  true,
-  EffectChange:           true,
-  DocumentAuthor:         true,
-  DocumentApprover:       true,
-  DocumentMessageSender:  true,
-  CommentView:            true,
-  EffectReadingState:     true,
-  EffectUnresolvedReason: true,
+  TicketStatus:          true,
+  TaskStatus:            true,
+  DisplayState:          true,
+  TicketPriority:        true,
+  TicketType:            true,
+  TicketSize:            true,
+  DraftState:            true,
+  JobState:              true,
+  GatePhase:             true,
+  PipelineAgentRole:     true,
+  AgentEffort:           true,
+  AgentModel:            true,
+  TicketWritingRoute:    true,
+  TicketDocumentKind:    true,
+  DocumentReadingRule:   true,
+  ProposalMode:          true,
+  DocumentStanding:      true,
+  DocumentMessageState:  true,
+  DocumentProposalState: true,
+  DocumentMessageSender: true,
+  CommentView:           true,
+  FreshStart:            true,
 };
 
 function valuesOf(list: readonly string[]): string[] {

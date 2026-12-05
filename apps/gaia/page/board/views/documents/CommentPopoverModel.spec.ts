@@ -20,7 +20,7 @@ const BLOCKS = MarkdownBlocks.blocksOf(SPEC_MARKDOWN);
 
 const LINE_COUNT = SPEC_MARKDOWN.split('\n').length;
 
-const PLACE = { ticketId: '004', document: 'spec' } as const;
+const PLACE = { ticketId: '004', document: 'spec', fileName: 'spec.md' } as const;
 
 describe('the comment popover', () => {
   test('numbers the next comment after the highest the document holds', () => {
@@ -57,9 +57,9 @@ describe('the comment popover', () => {
     expect(CommentPopoverModel.commandOf(PLACE, SPEC_ANCHOR_OF_C2, '  ')).toBeNull();
     expect(CommentPopoverModel.commandOf(PLACE, SPEC_ANCHOR_OF_C2, ' Name the check. ')).toEqual({
       ...SENT_COMMAND_VERSION,
-      kind:     'ticket-document-comment',
+      kind:     'artifact-session-comment',
       ticketId: '004',
-      document: 'spec',
+      fileName: 'spec.md',
       anchor:   SPEC_ANCHOR_OF_C2,
       text:     'Name the check.',
     });

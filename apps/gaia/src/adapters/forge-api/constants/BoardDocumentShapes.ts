@@ -151,8 +151,8 @@ import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument'
 
 import type { DocumentShape, FieldRule, ShapeOf }                       from '../../../lib/json-value/DocumentShapeUtil.ts';
 import { VocabularyMapUtil, type BoardVocabularyName }                  from '../utils/VocabularyMapUtil.ts';
+import { COMMENT_ANCHOR_SHAPE, LINE_RANGE_SHAPE }                       from './ArtifactSessionShapes.ts';
 import { BOARD_PIPELINE_RECORD_SHAPE, HOOK_POINT_NAME_RULE, HOOK_RULE } from './PipelineRecordShapes.ts';
-import { COMMENT_ANCHOR_SHAPE, LINE_RANGE_SHAPE }                       from './TicketDocumentsShapes.ts';
 
 const TEXT_OR_NULL = { nullable: 'text' } as const;
 const WHOLE_NUMBER_OR_NULL = { nullable: 'whole-number' } as const;
