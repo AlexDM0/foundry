@@ -572,7 +572,13 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   `6-B-to-6-C.md`. Open: nothing runs the new fields until 6.G and 6.C; the contract carries none until 6.E.
 - 6.H A gate line that hangs, prepare steps, and the gates' statistics: open; cut from C6, depends on nothing.
 - 6.D Board documents in the draft: open; depends on 6.B.
-- 6.E Contract and Gaia's server, steps and gate steps in the record: open; depends on 6.B.
+- 6.E Contract and Gaia's server, steps and gate steps in the record: built on `claude/forge-context-pipeline-eb2941-6-E`,
+  cut after 6.B. Forge 7.3 serves each agent step's Context and bounds, Plan's way, the reviewers' `readsTheCode`, each gate
+  step's `whenAGateFails`, its switch and Airlock merge's "Run merge gates"; `save-agent-step`, `save-gate-step` and
+  `set-step-switch` on a gate step take them; a refusal raised inside an edit and a refused `pipeline-update` carry their
+  place. Gaia 4.16 reads and relays them; contracts 7.3.0; every forge recording of Gaia retaken at 7.3. Readings in
+  [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
+  documents' keys reach the contract with 6.K.
 - 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.
 - 6.F Gaia, the steps: open; depends on 6.E.
 - 6.L Contract and Gaia's server, the gates' statistics: open; depends on 6.E and 6.H.

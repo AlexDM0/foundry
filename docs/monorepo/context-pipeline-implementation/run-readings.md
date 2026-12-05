@@ -2505,3 +2505,38 @@ here: the package, the question, the options, the reading built, and why.
 - **The order of the proposed Context (6.B).** Options: the constitution first; the delivered files first. Built: the
   files, then the constitution, as 1.A section 5.2 lists them: Plan `spec.md`, `constitution`; the builder and the
   reviewers `ticket.md`, `spec.md`, `plan.md`, `constitution`.
+
+## 6.E
+
+- **The contract's shapes of the steps (6.E).** Options: one agent step shape with every new field optional; a shape per kind of
+  step, as the record holds them. Built: the second: `DocumentAgentStepDocument`, `PlanAgentStepDocument`, `BuilderStepDocument`,
+  `ReviewerStepDocument`, `SwitchableGateStepDocument`, with `GateFailureActionDocument` and `StepContextEntryDocument`, each in
+  Gaia's model and the page's contract under the same names. Why: a client then reads only the fields a step holds, and the mapper
+  names each field once, as forge's record does.
+- **A step's Context entry beside an approval's (6.E).** Options: reuse `ApprovalEntryDocument`; a type of its own of the same
+  shape. Built: the second. Why: the two lists are different rules (an approval may gain the code, a hook the files forge keeps), so a
+  shared name would widen one with the other.
+- **A gate step's count left out of an edit (6.E).** Options: optional in the contract; required, with forge reading a countless
+  `returns-the-work` as 2. Built: the second. Why: the contract states what a client sends, and Gaia always sends the count; forge's
+  leniency on input stays forge's, stated in `hephaestus-api.md`.
+- **Where a gate step's count is refused (6.E).** Options: the field `whenAGateFails.atMostTimes`; `whenAGateFails`. Built: the
+  second, as a hook's count falls at `whenItSaysNo`. Why: the place names the dialog's control, and the problem keeps the full path.
+- **The base an edit's refusal is placed in (6.E).** Options: a new `Board` method for the working definition; the route reads the
+  open draft, else the applied version, else forge's default, with their counters, and folds the edits through
+  `PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`. Built: the second (`CommandRoute.editedDefinitionOf`). Why: `Board.ts`
+  is not 6.E's in this stage, and the route already reads each of the three.
+- **A refused Update's place (6.E).** Built: `pipeline-update` is answered as a refused edit is, placed in the stored draft it
+  judged; any other refusal of it carries no place. Why: its problem's path indexes into that draft, and a client shows it at the row.
+- **The versions (6.E).** Built: forge 7.3, minimum 7.0, contracts 7.3.0, Gaia 4.16; no endpoint and no page contract version
+  changes, so the registry gains no entry, and `HephaestusServer.ts` and `PageServer.ts` keep their routes (`lines/1-F-unowned.md`
+  and `lines/1-G-unowned.md` ask nothing of this addition). The definition's required keys grow, which would raise the major; it does
+  not, for the reason 6.1 gives. Why: as every contract package of the run.
+- **The board documents' keys of the draft and the version (6.E, 6.K).** Built: not mapped; `boardDocumentChanges`, `leftDialogs` and
+  `boardDocumentsCommit` reach the contract with 6.K, which serves the board documents (`lines/6-B-to-6-E.md` item 8).
+- **Page files to compile (6.E, 6.F, 6.O).** Built: the smallest changes that compile, given to their owners as lines:
+  `PipelineFixture.ts` and `ViewModeModel.spec.ts` to 6.F (`lines/6-E-to-6-F.md` item 5), `CodeApprovalModel.spec.ts` to 6.O
+  (`lines/6-E-to-6-O.md`). Why: a contract key every gate step carries breaks every literal of one, and each commit is green.
+- **Recordings (6.E).** Retaken from this repository's forge at 7.3: every forge recording of Gaia, `hephaestus-fetch-pipeline-draft`
+  with the steps' fields saved, a step refused at its field, a refusal raised inside an edit placed at its hook and Update refused at
+  a Context entry, and `hephaestus-fetch-versions` with the unversioned forge of a scratch clone of `202fd249b^`. The route recording
+  `cli__hephaestus__routes` is not retaken: its generic answers do not move.
