@@ -11,6 +11,7 @@ import type { Board }                                           from '../../doma
 import { PipelineDefinitionUtil }                               from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                  from '../../shared/@types/ControlContext.ts';
+import { OperationRefusal }                                     from '../../shared/OperationRefusal.ts';
 import { boardWithAppliedVersions }                             from '../../testing/AppliedPipelineBoard.ts';
 import { pipelineVersionFixture, refusalDetailOf }              from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
@@ -237,9 +238,16 @@ describe('`pipeline write`', () => {
   test('stamped with a job that is no pipeline agent is refused at its job', () => {
     const board = freshBoard();
 
-    expect(() => applied(board, {
-      kind: 'pipeline-board-document-write', jobId: 'J99', document: CONSTITUTION, markdown: EDITED_CONSTITUTION_TEXT
-    })).toThrow();
+    let thrown: unknown = null;
+    try {
+      applied(board, {
+        kind: 'pipeline-board-document-write', jobId: 'J99', document: CONSTITUTION, markdown: EDITED_CONSTITUTION_TEXT
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown instanceof OperationRefusal && thrown.detail).toEqual({ kind: 'malformed-setup-command', commandKind: 'pipeline-board-document-write', field: 'jobId' });
     expect(board.pipelineDraft()).toBeNull();
   });
 });
@@ -272,14 +280,17 @@ describe('"Write" in "Add a hook", left for the editor', () => {
     expect(draft?.boardDocumentChanges).toHaveLength(1);
   });
 
-  test('cancelled, drops the instructions written for the hook it never added; the reserved id stays used', () => {
+  test('cancelled, drops the instructions written for the hook it never added, and their change; the reserved id stays used', () => {
     const board = freshBoard();
     applied(board, leaveAddAHook);
     applied(board, written({ kind: 'hook-instructions', hookId: 'hook-1' }, '# Architecture check\n', 0));
+    expect(board.pipelineDraft()?.changes).toHaveLength(1);
 
     applied(board, { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-1' } } });
 
-    expect(board.pipelineDraft()).toMatchObject({ leftDialogs: [], boardDocumentChanges: [], identifiersIssued: { hooks: 1 } });
+    expect(board.pipelineDraft()).toMatchObject({
+      leftDialogs: [], boardDocumentChanges: [], changes: [], identifiersIssued: { hooks: 1 }
+    });
   });
 
   test('refuses a hook added under an id forge did not reserve', () => {

@@ -329,7 +329,8 @@ export class PipelineDraftMoves {
 
   /**
    * A dialog left for another keeps its unsaved values, replacing what the same dialog left before; "Add a hook" left the first time takes the
-   * next hook id, never issued again. Dropping "Add a hook" before its hook was added drops the instructions written for it too.
+   * next hook id, never issued again. Dropping "Add a hook" before its hook was added drops the instructions written for it too, and
+   * their change where the draft then no longer differs.
    */
   private movedLeftDialog(move: LeftDialogMove): PipelineDraftChanged {
     this.refuseBesideAnOpenSetup();
@@ -364,6 +365,7 @@ export class PipelineDraftMoves {
     const moved: PipelineDraftRecord = {
       ...draft, identifiersIssued, leftDialogs, boardDocumentChanges
     };
+    if (!this.draftDiffers(moved)) moved.changes = [];
     this.records.pipelineRecordWrites.draft = { write: 'written', draft: moved };
     return { logged: [], draft: moved };
   }

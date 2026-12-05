@@ -2758,7 +2758,7 @@ hands them over once.
 The one draft of the pipeline, while one is open: the whole definition being edited, the version it was made on
 (`baseVersionNumber`, `null` where none was applied), its `revision`, raised by every edit, its counters, and its
 `changes`, one per command (`changeNumber`, `by`, `through`, `editKinds`, `rows`, `at`), emptied whenever the draft no
-longer differs from its base or changes a board document. `boardDocumentChanges` holds each board document the draft
+longer differs from its base and changes no board document. `boardDocumentChanges` holds each board document the draft
 changes (`document`, `change`, and `mainBlobWhenStarted`, main's blob at its first save), and `leftDialogs` each dialog
 left for the editor with its unsaved values (`pipeline-dialog-leave` and `pipeline-dialog-drop`, a client's moves that
 count no change; "Add a hook" left the first time takes the next hook id as `reservedHookId`). `updateRequest` is

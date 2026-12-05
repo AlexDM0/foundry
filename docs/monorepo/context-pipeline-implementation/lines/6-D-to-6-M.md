@@ -19,3 +19,8 @@ Paths are from `apps/forge/`.
    old export (`stage-4-leftovers.md` item 6).
 5. **A copy only in the draft is the board's at "Update pipeline".** `PipelineDraftControls.draftDocumentsAreOnTheMainLine`
    counts only `write` changes as possibly on the main line; a `copy-from-default` change always waits for the commit.
+6. **`boardDocumentPathOf`'s home.** It maps a `BoardDocument` to its project path, pure and app-specific, and lives in
+   `src/services/control/BoardDocumentsOnTheMainLine.ts`, while `ConstitutionCommitAirlock.ts` and
+   `PipelineAgentSessions.ts` under `src/services/hephaestus/` read it too. With item 1's copy path, move it beside the
+   paths it maps to in `src/shared/constants/BoardDocuments.ts` (6.A's, then 6.M's), and point its three readers there
+   (conventions section 4: a second consumer hoists app-specific code to `shared/`).
