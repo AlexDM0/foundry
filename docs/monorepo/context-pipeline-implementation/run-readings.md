@@ -3723,3 +3723,24 @@ here: the package, the question, the options, the reading built, and why.
   <path> is missing, or git cannot read the main line that holds it". Why: the notice carries only the path, which names
   which document it is; the sentence names the three causes the launch refuses for.
 
+## 9.L
+
+- **The new key of the setting of reviews and code approvals (9.L).** Options: `reviews-and-approvals`;
+  `reviews-and-code-approvals`; `reviews-and-sign-offs`. Built: `reviews-and-code-approvals`, beside the label "Reviews and
+  approvals of the code". Why: the kind notifies a ticket ready for review and a ticket's code waiting for User's approval,
+  not a sign-off of a ticket's files, and the key reads as the label does.
+- **An older settings file (9.L).** Options: migrate version 1 by renaming its key; refuse it as unreadable with the
+  defaults and let the next change write version 2; write version 2 at once on reading it. Built: refused with the reason
+  `older-version`, Gaia on its defaults with the settings view's "could not be read" line, and set up again by the next
+  change, which the writer makes over an older file as over any unreadable one. Why: before 1.0 a stored file of an older
+  format is refused and set up again, not migrated (the root's "Stored formats before 1.0"), and a read never writes.
+- **The fleet's ticket of an entry that names none (9.L).** Options: a ticket id served on each entry, a contract change;
+  read the ticket from the entry's served place when it opens a ticket. Built: the served place, checked by building the
+  ticket's own route from the id and comparing. Why: forge serves a ticket's own entry with no `ticketIds`, the served place
+  is the mapped `target`, and the fleet document needs no change.
+- **The fleet's sign-off (9.L).** Options: leave it on the ticket's form; open the artifacts, as the board's inbox now
+  does. Built: the artifacts, in the decision tone. Why: the fleet opens what the board's inbox opens, and 9.K serves a
+  ticket at Approve the code as a `sign-off`, whose approval is on the artifacts page.
+- **The inbox's word for `merge-accept` while the kind is listed (9.L).** Options: keep "Accept"; "Approve", the fleet's
+  word; drop the entry. Built: "Approve". Why: the accept is gone since 5.I, the record of words is total over the kinds
+  until 9.E removes the kind, and the fleet already says "Approve".
