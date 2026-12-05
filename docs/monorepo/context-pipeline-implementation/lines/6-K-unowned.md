@@ -26,3 +26,7 @@ proposed owner reads it.
    `pipeline write` are served (`by: 'pipeline-agent'`). Needed: a control that launches it beside one board document of the draft,
    with that document's text as labelled data, and its command kind in the contract. Proposed owner: 6.C (the command and control
    files and `Board.ts` in this stage), then the contract's next owner, 6.N, with a line to 6.J.
+7. **A forge spec of an Update that waits, at the route**: `CommandRoute.outcomeOf` answers the draft for a `pipeline-update` whose
+   board documents differ from the main line; only Gaia's recording `hephaestus-fetch-board-documents` holds it, since a
+   `write-board-document` at `HephaestusRoutes.pipelineRecord.spec.ts` asks git `symbolic-ref` and `show` of the main line, which the
+   git recording does not answer. Proposed owner: 6.C, with the git recording, then a case in that spec.
