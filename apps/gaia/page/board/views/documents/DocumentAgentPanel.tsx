@@ -55,8 +55,6 @@ const WRITES_OPTIONS: readonly SegmentOption<BoardDocumentAgentWrites>[] = [
   { value: 'auto-apply', label: 'Auto-apply' },
 ];
 
-const STATE_WORDS = { waiting: 'waiting', answering: 'answering', applied: 'applied' } as const;
-
 function HeadState({ head }: { readonly head: DocumentAgentHead }) {
   const headText = DocumentAgentPanelModel.headTextOf(head);
   if (headText === null) return null;
@@ -125,7 +123,7 @@ function ConversationItemView({ item, onShowLine }: { readonly item: Conversatio
     <li className="board-document-agent-comment" data-state={item.state}>
       <Row centerY gap="six" wrap>
         <TextButton label={mark} onPress={() => onShowLine(item.comment.line)} />
-        <Text typeRole="small" muted>{STATE_WORDS[item.state]}</Text>
+        <Text typeRole="small" muted>{item.state}</Text>
       </Row>
       <Text muted><q>{item.comment.quote}</q></Text>
       <Text>{item.comment.text}</Text>
@@ -195,7 +193,9 @@ export function DocumentAgentPanel({
     onComments(JSON.parse(commentsKey) as CommentItem[]);
   }, [commentsKey, onComments]);
   const activityLine = besideThis === null ? null : DocumentAgentPanelModel.activityLineOf(entries);
-  const canStart = session.head === 'not-started' || session.head === 'stopped' || session.head === 'failed';
+  const draftReadFailure = draftReading.state === 'failed' ? draftReading.sentence : null;
+  // An unread draft may hold an agent beside this document, so no start is offered on it.
+  const canStart = draftReadFailure === null && (session.head === 'not-started' || session.head === 'stopped' || session.head === 'failed');
   const composerIsEnabled = DocumentAgentPanelModel.composerIsEnabled(session.head);
   const chip = selection === null
     ? null
@@ -223,6 +223,7 @@ export function DocumentAgentPanel({
           />
         </Row>
         {session.besideOther === null ? null : <Text muted>The pipeline agent works beside another document of the draft. It starts here once it ends there.</Text>}
+        {draftReadFailure === null ? null : <p className="board-refusal" role="status">{draftReadFailure}</p>}
         {session.head === 'failed' ? <p className="board-refusal" role="status">The pipeline agent could not start. What it wrote so far is kept in the draft.</p> : null}
         <ul className="board-document-agent-messages">
           {conversation.map((item) => <ConversationItemView key={item.key} item={item} onShowLine={onShowLine} />)}

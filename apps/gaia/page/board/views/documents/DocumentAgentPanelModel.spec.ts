@@ -89,12 +89,22 @@ describe('a comment', () => {
     expect(DocumentAgentPanelModel.lineOfQuote('Name every identifier in full words.', COMMENT)).toBe(1);
     expect(DocumentAgentPanelModel.lineOfQuote('nothing here', COMMENT)).toBeNull();
   });
+
+  test('is found on a line whose emphasis, code and links the preview drew without their marks', () => {
+    const quote = 'Name every identifier in full words, see the guide.';
+    expect(DocumentAgentPanelModel.lineOfQuote('# Rules\n- Name **every** `identifier` in full words, see [the guide](guide.md).', { ...COMMENT, quote })).toBe(2);
+  });
 });
 
 describe('a selection', () => {
   test('stands on the line of its first line, and an empty one is none', () => {
     expect(DocumentAgentPanelModel.selectionOf('# Title\n- First rule.\n- Second rule.', ' Second rule.\n- more')).toEqual({ line: 3, quote: 'Second rule.' });
     expect(DocumentAgentPanelModel.selectionOf('# Title', '   ')).toBeNull();
+  });
+
+  test('of text the preview drew from emphasis or code stands on the line that holds it', () => {
+    expect(DocumentAgentPanelModel.selectionOf('# Title\n- Use TypeScript in **strict** mode with `bun test`.', 'Use TypeScript in strict mode with bun test.'))
+      .toEqual({ line: 2, quote: 'Use TypeScript in strict mode with bun test.' });
   });
 });
 

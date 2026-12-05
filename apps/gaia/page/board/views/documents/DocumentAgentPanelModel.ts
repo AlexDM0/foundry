@@ -62,6 +62,10 @@ const HEAD_TEXTS: Readonly<Record<Exclude<DocumentAgentHead, 'idle'>, DocumentAg
 
 const COMMENT_PATTERN = /^Comment on line (\d+): "([^\n]*)"\n\n([\s\S]*)$/u;
 
+const MARKDOWN_LINK_PATTERN = /!?\[([^\]]*)\]\([^)]*\)/gu;
+
+const INLINE_MARK_PATTERN = /[*_`~]/gu;
+
 const WORKING_TEXT = 'Working…';
 
 function referencesAreEqual(first: BoardArtifactReferenceDocument, second: BoardArtifactReferenceDocument): boolean {
@@ -170,19 +174,28 @@ function commentMarkOf(number: number, line: number): string {
   return `C${String(number)} · line ${String(line)}`;
 }
 
+/** A text as the preview reads it: a link by its text, with no emphasis, code or strike marks, so a quote selected there is found. */
+function plainTextOf(text: string): string {
+  return text.replace(MARKDOWN_LINK_PATTERN, '$1').replace(INLINE_MARK_PATTERN, '');
+}
+
+function lineHoldsQuote(line: string | undefined, quote: string): boolean {
+  return line !== undefined && plainTextOf(line).includes(plainTextOf(quote));
+}
+
 /** The line a quote stands on in the text now, the one it was made on while it still holds it; `null` once the quote is gone. */
 function lineOfQuote(markdown: string, comment: DocumentComment): number | null {
   const lines = markdown.split('\n');
-  if (lines[comment.line - 1]?.includes(comment.quote) === true) return comment.line;
-  const found = lines.findIndex((line) => line.includes(comment.quote));
+  if (lineHoldsQuote(lines[comment.line - 1], comment.quote)) return comment.line;
+  const found = lines.findIndex((line) => lineHoldsQuote(line, comment.quote));
   return found === -1 ? null : found + 1;
 }
 
 /** The line a selection starts on: the first line of the text that holds the selection's first line. */
 function selectionOf(markdown: string, selectedText: string): DocumentSelection | null {
   const quote = selectedText.trim().split('\n')[0]?.trim() ?? '';
-  if (quote === '') return null;
-  const found = markdown.split('\n').findIndex((line) => line.includes(quote));
+  if (plainTextOf(quote) === '') return null;
+  const found = markdown.split('\n').findIndex((line) => lineHoldsQuote(line, quote));
   return found === -1 ? null : { line: found + 1, quote };
 }
 

@@ -250,14 +250,12 @@ interface SetupVariant {
   readonly followTranscript: TranscriptFollower;
 }
 
-const STATE_CHIP_WORDS = { waiting: 'waiting', answering: 'answering', applied: 'applied' } as const;
-
 function chipsOf(comments: readonly CommentItem[], markdown: string): CommentChip[] {
   return comments.flatMap((item) => {
     const line = DocumentAgentPanelModel.lineOfQuote(markdown, item.comment);
     if (line === null) return [];
     return [{
-      key: item.key, line, text: `C${String(item.number)} · ${STATE_CHIP_WORDS[item.state]}`, applied: item.state === 'applied', title: item.comment.text,
+      key: item.key, line, text: `C${String(item.number)} · ${item.state}`, applied: item.state === 'applied', title: item.comment.text,
     }];
   });
 }

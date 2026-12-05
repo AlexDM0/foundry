@@ -35,7 +35,7 @@ import { onAddressedBoard, onBoard }                                            
 import { pipelineBoardStateOf, pipelineDraftReadingOf }                           from '../../testing/PipelineFixture.ts';
 import { exampleTranscriptEntry }                                                 from '../../testing/TranscriptEntryFixture.ts';
 import { BoardDocumentReaderContext, BoardDocumentView, SetupConstitutionEditor } from './BoardDocumentView.tsx';
-import { DocumentDraftReaderContext }                                             from './DocumentAgentPanel.tsx';
+import { DocumentDraftReaderContext, type DocumentDraftReader }                   from './DocumentAgentPanel.tsx';
 import type { DocumentSelection }                                                 from './DocumentAgentPanelModel.ts';
 
 afterEach(() => {
@@ -86,20 +86,26 @@ interface Rendered {
   readonly transcripts: ReturnType<typeof fakeTranscripts>;
 }
 
-async function renderWithRelays(element: ReactElement, agent: BoardArtifactAgentDocument | null, artifacts?: BoardArtifactsReadingDocument): Promise<Rendered> {
+type DraftRead = Awaited<ReturnType<ReturnType<DocumentDraftReader>['readDraft']>>;
+
+async function renderWithRelays(element: ReactElement, draftRead: DraftRead, artifacts?: BoardArtifactsReadingDocument): Promise<ReturnType<typeof fakeControls>> {
   const controls = fakeControls();
   const client = fakeBoardArtifactsClient(artifacts);
-  const draftReader = () => ({ readDraft: () => Promise.resolve({ verdict: 'read' as const, reading: draftWith(agent) }) });
+  const draftReader = () => ({ readDraft: () => Promise.resolve(draftRead) });
   controls.render(createElement(BoardDocumentReaderContext, { value: () => client }, createElement(DocumentDraftReaderContext, { value: draftReader }, element)));
   await readsSettled();
-  return { controls, transcripts: fakeTranscripts() };
+  return controls;
 }
 
-async function renderEditor(agent: BoardArtifactAgentDocument | null, route: BoardRoute = routeOf({})): Promise<Rendered> {
+function draftReadWith(agent: BoardArtifactAgentDocument | null): DraftRead {
+  return { verdict: 'read', reading: draftWith(agent) };
+}
+
+async function renderEditor(agent: BoardArtifactAgentDocument | null | DraftRead, route: BoardRoute = routeOf({})): Promise<Rendered> {
   const transcripts = fakeTranscripts();
   const view = onAddressedBoard(route, (shown) => createElement(BoardDocumentView, { board: BOARD, route: shown, followTranscript: transcripts.follow }));
-  const rendered = await renderWithRelays(view, agent);
-  return { ...rendered, transcripts };
+  const draftRead = agent !== null && 'verdict' in agent ? agent : draftReadWith(agent);
+  return { controls: await renderWithRelays(view, draftRead), transcripts };
 }
 
 function panel(): HTMLElement {
@@ -138,6 +144,12 @@ describe('the pipeline agent not started', () => {
     await renderEditor(null, routeOf({ document: { kind: 'forge-default', agentStep: 'plan' }, origin: { kind: 'step', stepKey: 'plan' } }));
     expect(within(screen.getByRole('banner')).getByText('Forge\'s default')).toBeDefined();
     expect(screen.queryByRole('complementary', { name: 'Pipeline agent' })).toBeNull();
+  });
+
+  test('with a draft Gaia cannot read, says so and offers no start', async () => {
+    await renderEditor({ verdict: 'refused', refusal: 'The draft is unreadable.' });
+    expect(within(panel()).getByText('The draft is unreadable.')).toBeDefined();
+    expect(within(panel()).queryByRole('button', { name: 'Start the pipeline agent' })).toBeNull();
   });
 
   test('beside another document of the draft, says so and offers no start here', async () => {
@@ -258,7 +270,7 @@ describe('the setup\'s constitution', () => {
     const editor = createElement(SetupConstitutionEditor, {
       board: setupBoard, agentWrites, onSelectText, followTranscript: transcripts.follow,
     });
-    await renderWithRelays(onBoard(editor), null, artifacts);
+    await renderWithRelays(onBoard(editor), draftReadWith(null), artifacts);
     return transcripts;
   }
 
