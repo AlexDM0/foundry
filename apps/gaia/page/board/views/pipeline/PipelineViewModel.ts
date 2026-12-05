@@ -2,6 +2,8 @@
  * The Pipeline view's model, pure: which screen the facts and the route pick, the setup steps in order with their words, and each step's
  * route (`pipeline/setup/<step>`). The facts decide first.
  */
+import { PAGE_CONTRACT_VERSIONS }                                                                 from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument }                                                              from '../../../@types/board/BoardCommandDocument.ts';
 import type { BoardDocument }                                                                     from '../../../@types/board/BoardDocument.ts';
 import type { BoardAppliedPipelineDocument, BoardPipelineFlowDocument, BoardSetupRecordDocument } from '../../../@types/board/BoardPipelineDocuments.ts';
 import type {
@@ -25,6 +27,15 @@ export const SETUP_STEP_LABELS: Readonly<Record<BoardSetupStep, string>> = {
   research:     'Research',
   constitution: 'Constitution',
   pipeline:     'Pipeline design',
+  apply:        'Apply',
+};
+
+/** The steps' names as the setup's frame shows them: the step indicator, the welcome and the footer's primary. */
+export const SETUP_STEP_NAMES: Readonly<Record<BoardSetupStep, string>> = {
+  billing:      'Billing',
+  research:     'Research',
+  constitution: 'Constitution',
+  pipeline:     'Pipeline',
   apply:        'Apply',
 };
 
@@ -160,6 +171,13 @@ function setupStepRouteOf(step: BoardSetupStep): BoardRoute {
   return { tab: 'pipeline', item: `${SETUP_ITEM_PREFIX}${step}` };
 }
 
+/** A move of the setup's walk: `continue` finishes the current step, `open` shows a step already reached, as "Back" and a step's link do. */
+function setupStepMoveCommandOf(setupId: string, step: BoardSetupStep, move: 'continue' | 'open'): BoardCommandDocument {
+  return {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-setup-step', setupId, step, move,
+  };
+}
+
 /**
  * Where the forge's agent is chosen: the setup's agent step while a first setup is open, the setup landing, the agent step that starts a
  * setup, while the forge has neither a record nor a readable pipeline, since forge keeps no agent outside both, else the forge's settings.
@@ -280,6 +298,7 @@ export const PipelineViewModel = Object.freeze({
   stepPositionTextOf,
   setupStepStatusOf,
   setupStepRouteOf,
+  setupStepMoveCommandOf,
   backToCurrentStepLabelOf,
   constitutionRouteOf,
   agentChoiceRouteOf,
