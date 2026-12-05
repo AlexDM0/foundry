@@ -35,7 +35,7 @@ export interface ObservedRoutePoint {
 
 export type FrozenRouteVariants = Readonly<Record<string, readonly FrozenRoutePoint[]>>;
 
-export type FrozenRouteAmendmentEntry = 'git call' | 'record' | 'status' | 'point';
+export type FrozenRoutePointAmendmentEntry = 'git call' | 'record' | 'status' | 'point';
 
 /** A later package's change to what the table holds, by a decision; `before` absent adds the entry, `after` absent removes it. */
 export interface FrozenRoutePointAmendment {
@@ -44,7 +44,7 @@ export interface FrozenRoutePointAmendment {
   readonly reason:   string;
   readonly variants: readonly string[];
   readonly point:    { readonly number: number; readonly status: string };
-  readonly entry:    FrozenRouteAmendmentEntry;
+  readonly entry:    FrozenRoutePointAmendmentEntry;
   readonly before?:  unknown;
   readonly after?:   unknown;
 }

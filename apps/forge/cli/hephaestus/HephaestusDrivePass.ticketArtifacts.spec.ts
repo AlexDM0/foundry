@@ -3,7 +3,6 @@
  * and the ticket is delivered with every expected file; a run short of a file fails its pass. The Ticket step's agent proposes on `ticket.md`
  * from its own snapshot, and its edit waits for User. Only the sessions are fakes.
  */
-import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import {
   afterEach,
@@ -12,25 +11,22 @@ import {
   test
 } from 'bun:test';
 
-import { writeHatchRequest }                                   from '../../src/adapters/hatch/HatchFolder.ts';
-import { HatchFormatUtil }                                     from '../../src/adapters/hatch/utils/HatchFormatUtil.ts';
-import type { Board }                                          from '../../src/domain/tracker-model/Board.ts';
-import { installedArtifactStoragesFor }                        from '../../src/services/artifact-storage/InstalledArtifactStorages.ts';
-import { HatchInbox }                                          from '../../src/services/hephaestus/HatchInbox.ts';
-import { readingBoardWithTicketsOf }                           from '../../src/services/tracker/DocumentTextReads.ts';
-import { ticketArtifactsOfContents }                           from '../../src/services/tracker/TrackerPipeline.ts';
-import { requireTracker }                                      from '../../src/services/tracker/TrackerReader.ts';
-import { requireWorkspace }                                    from '../../src/services/tracker/Workspace.ts';
-import { type FakeAgentStep, fakeResultLine, fakeStartedLine } from '../../src/testing/FakeAgentAdapter.ts';
-import { nativePlatformPorts }                                 from '../../src/testing/NativePlatformPorts.ts';
-import { useRecordedGit }                                      from '../../src/testing/RecordedGit.ts';
-import { useRecordedTalosStages }                              from '../../src/testing/RecordedTalosStages.ts';
-import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }   from '../../src/testing/ToolGuard.ts';
-import { waitUntil }                                           from '../../src/testing/WaitUntil.ts';
-import { createBuildJobDrive, SPEC_CLOCK }                     from '../testing/BuildJobDrive.ts';
-import { postCommand }                                         from '../testing/ClosingWalk.ts';
-import { READY_TICKET_BODY_ARGUMENTS }                         from '../testing/ReadyTicketFiling.ts';
-import { storedTicketStateIn }                                 from '../testing/StoredTicketState.ts';
+import type { Board }                                           from '../../src/domain/tracker-model/Board.ts';
+import { installedArtifactStoragesFor }                         from '../../src/services/artifact-storage/InstalledArtifactStorages.ts';
+import { readingBoardWithTicketsOf }                            from '../../src/services/tracker/DocumentTextReads.ts';
+import { ticketArtifactsOfContents }                            from '../../src/services/tracker/TrackerPipeline.ts';
+import { requireTracker }                                       from '../../src/services/tracker/TrackerReader.ts';
+import { requireWorkspace }                                     from '../../src/services/tracker/Workspace.ts';
+import type { FakeAgentStep }                                   from '../../src/testing/FakeAgentAdapter.ts';
+import { nativePlatformPorts }                                  from '../../src/testing/NativePlatformPorts.ts';
+import { useRecordedGit }                                       from '../../src/testing/RecordedGit.ts';
+import { useRecordedTalosStages }                               from '../../src/testing/RecordedTalosStages.ts';
+import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }    from '../../src/testing/ToolGuard.ts';
+import { waitUntil }                                            from '../../src/testing/WaitUntil.ts';
+import { createBuildJobDrive, SPEC_CLOCK }                      from '../testing/BuildJobDrive.ts';
+import { postCommand, sessionTakingOneTurn, writeAgentRequest } from '../testing/DocumentSessionTurns.ts';
+import { READY_TICKET_BODY_ARGUMENTS }                          from '../testing/ReadyTicketFiling.ts';
+import { storedTicketStateIn }                                  from '../testing/StoredTicketState.ts';
 import {
   artifactFolderOfJob,
   builderDeliversEdits,
@@ -65,17 +61,6 @@ const TICKET_AGENT_PROPOSES = 'ticket agent proposes';
 
 const ACCEPTANCE_LINE_NUMBER = 7;
 
-const MESSAGES_A_SESSION_READS = 24;
-
-/** The Ticket step's agent's session: its turn on User's message proposes, and it answers each later line with a result, so it stays idle. */
-const TICKET_AGENT_SESSION: readonly FakeAgentStep[] = [
-  { kind: 'print', line: fakeStartedLine('fake-ticket-agent') },
-  { kind: 'shell', command: TICKET_AGENT_PROPOSES },
-  { kind: 'print', line: fakeResultLine(null) },
-  { kind: 'await-line' },
-  { kind: 'print', line: fakeResultLine(null) },
-  ...Array.from({ length: MESSAGES_A_SESSION_READS }, () => ({ kind: 'await-line' as const })),
-];
 
 /** The ticket as a Board reads it from its stored record and session through the storage port. */
 async function boardHoldingTheTicket(): Promise<Board> {
@@ -144,19 +129,19 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s artifacts end to 
     const acceptanceLine = TICKET_DOCUMENT_TEXT.split('\n')[ACCEPTANCE_LINE_NUMBER - 1] ?? '';
     world.scriptShell(TICKET_AGENT_PROPOSES, () => {
       const launched = drive.loggedEntries('job-launched').find((entry) => entry.fields['kind'] === 'document-agent');
-      writeHatchRequest(HatchInbox.hatchDirectoryOf(buildCase.repositoryDirectory, String(launched?.jobId)), HatchFormatUtil.requestOf(randomUUID(), {
+      writeAgentRequest(buildCase.repositoryDirectory, String(launched?.jobId), {
         kind:        'ticket-document-agent-propose',
         baseVersion: 1,
         edits:       [{
           fromLine: ACCEPTANCE_LINE_NUMBER, toLine: ACCEPTANCE_LINE_NUMBER, originalLines: [acceptanceLine], replacementLines: ['A1. The sheet holds a row for each role, named.']
         }],
         summary: 'Name the rows',
-      }));
+      });
     });
     await postCommand(buildCase.repositoryDirectory, {
       kind: 'artifact-session-comment', ticketReference: SCENARIO_TICKET_ID, fileName: 'ticket.md', anchor: null, text: 'Name the rows.'
     });
-    const drivePass = await drive.drivePassPlaying(TICKET_AGENT_SESSION);
+    const drivePass = await drive.drivePassPlaying(sessionTakingOneTurn('fake-ticket-agent', TICKET_AGENT_PROPOSES));
     const proposalsOf = async (): Promise<string[]> => ((await boardHoldingTheTicket()).artifactSessions().sessionOf(SCENARIO_TICKET_ID, 'ticket.md')?.proposals ?? [])
       .map((proposal) => `${proposal.proposalId} ${proposal.state}`);
     await waitUntil(async () => {

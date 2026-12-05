@@ -1,14 +1,10 @@
 /**
  * What the closing end to end and its twin share: the pipeline the setup's agent proposes beside its Build gates, the spec User saves on the
- * draft, the edit the spec's agent proposes on it, and a command posted as Gaia posts it to Hephaestus's API.
+ * draft, the edits its agents propose, and User's message to the spec's agent.
  */
-import type { DraftEdit }                   from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { createLocalFilesBoardStore }       from '../../src/services/store/LocalFilesBoardStore.ts';
-import { requireWorkspace }                 from '../../src/services/tracker/Workspace.ts';
-import type { ControlCommand }              from '../../src/shared/@types/ControlCommand.ts';
-import { fakeAgentAdapter }                 from '../../src/testing/FakeAgentAdapter.ts';
-import { LIVE_HOLDERS_LOCK_TAKER }          from '../../src/testing/LockTakers.ts';
-import { insideHephaestusControlContextOf } from '../CommandControlContext.ts';
+import type { DraftEdit }      from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { ControlCommand } from '../../src/shared/@types/ControlCommand.ts';
+import { postCommand }         from './DocumentSessionTurns.ts';
 
 /** The route "Spec, then plan", the review phase on, and the code approved by User. */
 export const CLOSING_PIPELINE_EDITS: readonly DraftEdit[] = [
@@ -43,15 +39,6 @@ export const CLOSING_PLAN_PROPOSAL: DocumentProposal = {
   }],
   summary: 'Plan the sheet',
 };
-
-const POSTED_AT = '2026-09-18T22:11:03+02:00';
-
-/** A command as Gaia posts it to Hephaestus's API: applied to the board under its lock, which the next pass reads. */
-export async function postCommand(repositoryDirectory: string, command: ControlCommand): Promise<void> {
-  const boardStore = createLocalFilesBoardStore({ workspace: requireWorkspace(repositoryDirectory), now: () => new Date(POSTED_AT), lockTaker: LIVE_HOLDERS_LOCK_TAKER });
-  const context = { ...insideHephaestusControlContextOf(fakeAgentAdapter()), commandChannel: 'api' as const };
-  await boardStore.commands.apply({ command, at: POSTED_AT, context });
-}
 
 /** User's message on the spec, its agent's proposals applied as they arrive, as the spec's session in Gaia sends them. */
 export async function askTheSpecAgent(repositoryDirectory: string): Promise<void> {
