@@ -599,11 +599,12 @@ describe('the choices, profile runs and history', () => {
     const gateProfilesReading: GateProfilesReading = {
       verdict:  'readable',
       profiles: {
-        formatVersion: 1,
+        formatVersion: 2,
         nextRunNumber: 2,
         runs:          [{
           profileRunId:        'P1',
-          setupId:             null,
+          gateId:              'gate-1',
+          fromDraft:           false,
           phase:               'build',
           gate:                { name: 'test', run: 'bun test' },
           gateHash:            'h',
@@ -647,11 +648,12 @@ describe('the choices, profile runs and history', () => {
       return {
         verdict:  'readable',
         profiles: {
-          formatVersion: 1,
+          formatVersion: 2,
           nextRunNumber: 2,
           runs:          [{
             profileRunId:        'P1',
-            setupId:             null,
+            gateId:              'gate-1',
+            fromDraft:           false,
             phase,
             gate:                { name: gateName, run: 'bun run verify' },
             gateHash:            'h',

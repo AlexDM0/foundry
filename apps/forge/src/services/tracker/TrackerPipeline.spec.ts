@@ -709,7 +709,7 @@ describe('the setup record a hold reads and writes', () => {
 
 describe('the gate profile runs a hold reads and writes', () => {
   const PROFILE_REQUEST = {
-    setupId: null, phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
+    setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
   } as const;
 
   test('a profile move writes gate-profiles.json before log.jsonl, and a later hold reads the run back', async () => {
@@ -727,7 +727,7 @@ describe('the gate profile runs a hold reads and writes', () => {
 
     expect(writtenPaths).toEqual([localStoreLayoutOf(workspace).gateProfilesRecordPath, localStoreLayoutOf(workspace).logRecordPath]);
     const { gateProfilesRecordPath } = localStoreLayoutOf(workspace);
-    expect(JSON.parse(readFileSync(gateProfilesRecordPath, 'utf8'))).toMatchObject({ formatVersion: 1, nextRunNumber: 2, runs: [{ profileRunId: 'P1' }] });
+    expect(JSON.parse(readFileSync(gateProfilesRecordPath, 'utf8'))).toMatchObject({ formatVersion: 2, nextRunNumber: 2, runs: [{ profileRunId: 'P1' }] });
     const written = await writeTracker({
       lockTaker: LIVE_HOLDERS_LOCK_TAKER,
       workspace,
@@ -740,7 +740,7 @@ describe('the gate profile runs a hold reads and writes', () => {
 
   test('a malformed file is a verdict: other writes go on, a profile move is refused, and the file stays byte for byte', async () => {
     writeReadableTracker(workspace);
-    writeFileSync(localStoreLayoutOf(workspace).gateProfilesRecordPath, '{ "formatVersion": 1 }\n');
+    writeFileSync(localStoreLayoutOf(workspace).gateProfilesRecordPath, '{ "formatVersion": 2 }\n');
 
     await writeTracker({
       lockTaker: LIVE_HOLDERS_LOCK_TAKER,
@@ -760,6 +760,6 @@ describe('the gate profile runs a hold reads and writes', () => {
     expect(readFileSync(localStoreLayoutOf(workspace).progressRecordPath, 'utf8')).toContain('Example rendered row');
     const boardRefusal = { reason: 'gate-profiles-unreadable', problem: { code: 'missing', field: 'nextRunNumber' } } as const;
     expect(refusalIsOperationRefusal(refusal) && refusal.detail).toEqual({ kind: 'board-refusal', boardRefusal });
-    expect(readFileSync(localStoreLayoutOf(workspace).gateProfilesRecordPath, 'utf8')).toBe('{ "formatVersion": 1 }\n');
+    expect(readFileSync(localStoreLayoutOf(workspace).gateProfilesRecordPath, 'utf8')).toBe('{ "formatVersion": 2 }\n');
   });
 });

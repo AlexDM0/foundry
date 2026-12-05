@@ -262,11 +262,12 @@ describe('the Hephaestus API on a scratch board', () => {
   test('a gate profile the board holds streams its output after the cursor; another run and a cursor that is no line number are 404', async () => {
     const dataFolder = join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER);
     writeFileSync(join(dataFolder, 'gate-profiles.json'), GateProfilesFile.contentsOf({
-      formatVersion: 1,
+      formatVersion: 2,
       nextRunNumber: 2,
       runs:          [{
         profileRunId:        'P1',
-        setupId:             null,
+        gateId:              'gate-1',
+        fromDraft:           false,
         phase:               'merge',
         gate:                { name: 'test', run: 'bun test' },
         gateHash:            'example-gate-hash',

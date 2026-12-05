@@ -121,9 +121,9 @@ function recordCachingFindings(
   board: Board, repositoryRoot: string, run: Readonly<GateProfileRun>, at: string, findingSentenceOf: GateProfilingContext['findingSentenceOf'],
 ): void {
   const setup = board.pipelineSetup();
-  if (setup === null || run.setupId !== setup.setupId) return;
+  if (setup === null || !run.fromDraft) return;
   const recordedTimes: RecordedGateTime[] = board.gateProfileRuns()
-    .filter((profiled) => profiled.setupId === setup.setupId && profiled.elapsedMilliseconds !== null)
+    .filter((profiled) => profiled.fromDraft && profiled.elapsedMilliseconds !== null)
     .map((profiled) => ({ name: profiled.gate.name, milliseconds: profiled.elapsedMilliseconds ?? 0 }));
   const gates = setup.draft?.gates ?? [];
   for (const suggestion of CachingChecks.cachingSuggestionsOf(repositoryRoot, gates, recordedTimes)) {
