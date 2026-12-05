@@ -126,6 +126,19 @@ describe('a profile run', () => {
     const laterRun = { ...gateRan('tests', 2000), at: '2026-12-05T10:05:00+01:00' };
     expect(statisticsOfTests([profiled, gateRan('tests', 4000), laterRun])).toMatchObject({ source: 'runs', typicalMilliseconds: 2000, runsCounted: 1 });
   });
+
+  test('that ran no line takes no later run of its gate, even one logged in the same second', () => {
+    const couldNotRun: LogRecord = {
+      kind:         'gate-profiled',
+      at:           AT,
+      profileRunId: 'P1',
+      fields:       {
+        gateName: 'tests', phase: 'build', state: 'cannot-run', elapsedMilliseconds: 0
+      }
+    };
+
+    expect(statisticsOfTests([couldNotRun, gateRan('lint', 1000), gateRan('tests', 2000)])).toMatchObject({ source: 'runs', typicalMilliseconds: 2000, runsCounted: 1 });
+  });
 });
 
 describe('a gate\'s id', () => {

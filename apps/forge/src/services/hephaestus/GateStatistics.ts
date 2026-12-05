@@ -47,7 +47,7 @@ function medianOf(values: readonly number[]): number {
   return sorted.length % 2 === 1 ? upper : Math.round(((sorted[middle - 1] ?? upper) + upper) / 2);
 }
 
-/** A profile run's end, whose step run the same hold logs next: a benchmark, never a run of the pipeline. */
+/** A profile run's end, whose step run, when its line ran, is the next gate step run the same hold logs: a benchmark, never a run of the pipeline. */
 interface ProfiledInTheHold {
   gateName: string;
   phase:    string;
@@ -68,16 +68,16 @@ function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords
   const runsByGate = new Map<GateId, JudgedGateRun[]>();
   let profiled: ProfiledInTheHold | null = null;
   for (const record of logRecords) {
+    // The hold's time bounds the profile's window, not a fact: a profile that ran no line logs no step run, and the record names no profile.
     if (profiled !== null && record.at !== profiled.at) profiled = null;
     if (record.kind === 'gate-profiled') {
       profiled = { gateName: record.fields.gateName, phase: record.fields.phase, at: record.at };
       continue;
     }
     if (record.kind !== 'pipeline-step-ran' || record.fields.stepKind !== 'gate') continue;
-    if (stepRunOfTheProfile(record, profiled)) {
-      profiled = null;
-      continue;
-    }
+    const isTheProfilesOwn = stepRunOfTheProfile(record, profiled);
+    profiled = null;
+    if (isTheProfilesOwn) continue;
     if (record.fields.ending === 'time-bound') continue;
     const gateId = gateIdOfRunName.get(record.fields.stepName);
     if (gateId === undefined) continue;

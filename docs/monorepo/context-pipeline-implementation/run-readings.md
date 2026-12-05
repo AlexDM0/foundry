@@ -2485,19 +2485,19 @@ here: the package, the question, the options, the reading built, and why.
   named, and the log keeps `setupId`. Why: the setup's draft stays in the setup record until 8.A, and Gaia's setup
   steps profile from it; a new gate gets the next id, which its Apply issues.
 - **The caching findings with `fromDraft` (6.H).** Options: keep each run's setup id; read every run from the draft.
-  Built: every run from the draft whose gate the open draft still holds with the same name and command feeds the open
+  Built: every run from the draft whose gate the open draft still holds with the same name, command and folder feeds the open
   setup's findings. Why: only the newest run of a gate and phase is kept, 1A section 8 drops the setup id from the run,
   and a time an earlier setup recorded of a gate since changed would judge a gate it never ran.
 - **The prepared mark after a merge (6.H).** Options: keep the mark of the last install whatever followed; let the gate
   run after a merge govern it. Built: a gate run that follows a merge of the main line (the review's catch-up, a
-  bring-up's) removes the mark until its prepare steps all passed and writes it then; a review whose catch-up merged
-  the target never keeps the mark from its own install. Why: a catch-up whose prepare step could not run or failed
+  bring-up's) removes the mark until its prepare steps all passed and writes it then; a bring-up, and a review whose
+  catch-up merged the target, never keep the mark from their own install. Why: a catch-up whose prepare step could not run or failed
   leaves the merged tree unprepared, and the next attempt finds the branch up to date, merges nothing and would run no
   prepare step at all.
 - **The statistics' runs (6.H).** Options: every gate step run; only judged runs. Built: the `pipeline-step-ran` records
   of gates that ended `passed` or `failed`, the newest 30 per gate, across phases; the typical time is their median; a
   run past the stop counts for nothing, and the step run a profile run logs in the hold that ends it is its benchmark, not
-  a run. The gate is found by the name the run executed it under, mapped to its id through
+  a run; that is the first gate step run after the profile's end in the same second, and a profile that ran no line takes none. The gate is found by the name the run executed it under, mapped to its id through
   the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
   of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
   [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).

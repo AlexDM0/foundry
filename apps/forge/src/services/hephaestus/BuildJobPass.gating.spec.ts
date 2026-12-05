@@ -402,6 +402,19 @@ describe('the prepare steps of a gate run', () => {
     expect([laterJobSetupOf(prepared), laterJobSetupOf(stopped)]).toEqual(['installed', 'installing']);
   });
 
+  testWhenGitIsRecorded('leave a bring-up\'s worktree unprepared after one could not run, though the bring-up\'s own install passed', async () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    endStepExited(scene, 'install', 0);
+    endStepExited(scene, 'install2', 0);
+    endStepLine(scene, 'gate-prepare', { reason: 'time-bound', exitCode: null, signal: 'SIGTERM' });
+    await gateAfterAMergeOf(scene, []);
+    const bringUp = { ...scene.jobOf('build'), kind: 'bring-up', state: 'gating' } as Job;
+    JobPreparation.markWorktreePrepared(scene.context, bringUp, appliedPipelineOf(TWO_PREPARE_STEPS));
+
+    expect(laterJobSetupOf(scene)).toBe('installing');
+  });
+
   testWhenGitIsRecorded('end as could not run, named by the step, at one Talos stopped at the run\'s own stop', async () => {
     const scene = gatingScene();
     endStepExited(scene, 'gate-prepare', 0);

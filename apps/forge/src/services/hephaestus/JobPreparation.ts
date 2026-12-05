@@ -166,15 +166,20 @@ function prepareWorktree(context: JobLaunchContext, board: Board, job: Readonly<
   return GitWorktrees.worktreeIsCheckoutOf(repositoryRoot, worktree);
 }
 
+/** A bring-up's agent merges the main line in after the job's install, and a review may merge its target in. */
+function jobMergesAfterItsInstall(jobFolder: string, job: Readonly<Job>): boolean {
+  return job.kind === 'bring-up' || existsSync(join(jobFolder, JOB_FILES.targetMerge));
+}
+
 /**
- * After the hold: a job whose own install passed every step marks its worktree prepared for those steps, once. A review that merged the
- * target in leaves the mark to the gate run after that merge.
+ * After the hold: a job whose own install passed every step marks its worktree prepared for those steps, once. A job that merges after its
+ * install leaves the mark to the gate run after that merge.
  */
 function markWorktreePrepared(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): void {
   const prepare = AppliedPipelineUtil.prepareStepsOf(pipeline);
   const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
-  if (prepare.length === 0 || existsSync(join(jobFolder, JOB_FILES.targetMerge)) || worktreeIsPreparedFor(worktree, prepare)) return;
+  if (prepare.length === 0 || jobMergesAfterItsInstall(jobFolder, job) || worktreeIsPreparedFor(worktree, prepare)) return;
   const everyStepPassed = prepare.every((_step, stepIndex) => {
     const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
     const end = JobLines.lineEndOf(context.boardChildren, join(jobFolder, folderName));

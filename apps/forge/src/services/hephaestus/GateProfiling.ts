@@ -125,7 +125,8 @@ function recordCachingFindings(
   if (setup === null || !run.fromDraft) return;
   const gates = setup.draft?.gates ?? [];
   // A time an earlier setup's draft recorded of a gate since changed would judge the gate the draft holds now.
-  const stillRunAsProfiled = (profiled: Readonly<GateProfileRun>): boolean => gates.some((gate) => gate.name === profiled.gate.name && gate.run === profiled.gate.run);
+  const stillRunAsProfiled = (profiled: Readonly<GateProfileRun>): boolean => gates.some((gate) => gate.name === profiled.gate.name
+    && gate.run === profiled.gate.run && (gate.in ?? null) === (profiled.gate.in ?? null));
   const recordedTimes: RecordedGateTime[] = board.gateProfileRuns()
     .filter((profiled) => profiled.fromDraft && profiled.elapsedMilliseconds !== null && stillRunAsProfiled(profiled))
     .map((profiled) => ({ name: profiled.gate.name, milliseconds: profiled.elapsedMilliseconds ?? 0 }));
