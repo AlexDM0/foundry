@@ -208,10 +208,11 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a gate profile running when i
         now,
         mutate:    (change) => mutate({ board: change.board, at: change.at })
       })).result,
-      wake:              () => undefined,
-      log:               () => undefined,
-      findingSentenceOf: TurboConfigurationProblemWording.sentenceOf,
-      runGateLines:      (request) => {
+      wake:                  () => undefined,
+      log:                   () => undefined,
+      findingSentenceOf:     TurboConfigurationProblemWording.sentenceOf,
+      setupMessageWordingOf: ECHOED_CONTROL_CONTEXT.setupMessageWordingOf,
+      runGateLines:          (request) => {
         lineRequests.push(request);
         return Promise.resolve({ failedStep: null, prepareOutput: '', gates: [] });
       },

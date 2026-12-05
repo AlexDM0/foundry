@@ -3953,6 +3953,75 @@ here: the package, the question, the options, the reading built, and why.
 - **`cannot-run` in the old pipeline document until 9.E.** Options: serve it as `failed`; as `time-bound`. Built: `time-bound` in
   `BoardPipelineMappingUtil.stepRunTimeOf`. Why: both end as "could not run" under [143] and neither is red; 9.E adds the value.
 
+## 9.N
+
+- **The Ticket step's agent in the closing walk.** The cut walks one ticket on the route "Spec, then plan" "through the Ticket
+  step's agent's turn and a proposal on `ticket.md`", but that route has no Ticket step: the agent of `ticket.md` is the Ticket
+  step's only on the route "Single ticket" (`ArtifactSessions.agentFileOf`). Options: a second ticket on "Single ticket" in the
+  closing spec, with its own snapshot place `document-agent/001-ticket` recorded; the spec's agent's turn and a proposal on
+  `spec.md` in its place. Built: the second. The spec's agent proposes on User's spec with the proposals applied as they arrive,
+  calls it ready, and User approves the spec where `ticket show` offers the move by hand past it; the plan's agent writes the plan
+  alone and hands over its illustration. Why: the route the cut names is the one with document agents, and their snapshots on the
+  main line that holds the constitution are new flow stages either way. The Ticket step's agent's own turn is a case of
+  `HephaestusDrivePass.ticketArtifacts.spec.ts` on a ticket of "Single ticket", on the recorded flow stage `ticket agent worktree
+  made` (its snapshot `document-agent/001-ticket.md`): it proposes on `ticket.md`, the edit waits in ask-first, and User's apply
+  makes the agent's version.
+- **What the closing walk stops short of.** The cut's walk adds an agent hook after the builder that says no and passes on the
+  next version, a reviewer that fixes its own findings, and Approve the code with a bring-up. Options: record every flow stage they
+  need on the landed constitution in this package; walk the part the recorded flow holds and leave the rest named. Built: the
+  second. The walk reaches the landing through the build, the Build gates, a review round that changed nothing and User's Approve
+  the code. Why: an agent hook's instructions are a board document, so a setup that proposes one commits a second file at Apply
+  and every stage after it differs, and its snapshot (`sessions/<job>/code`), the reviewer's own commit and the bring-up's merge
+  of a moved main line are each stages of their own on the landed constitution; the bring-up is held on the main line's first tip
+  by the frozen route's two `code bring-up` variants. Each is a line in `lines/9-N-unowned.md`.
+- **The closing twin.** Options: the whole walk on the real Talos; the part a real child can play. Built: the setup to version 1 on
+  the closing pipeline and the spec's agent live in its snapshot of the landed constitution. Why: the fake session on the real
+  Talos runs no forge verb under its job, so it cannot propose, call ready or hand over; as the board setup's twin stops at the
+  builder's launch.
+- **Renaming a frozen variant.** The two `merge update` variants are named for a retired verb. Options: edit the base; an
+  amendment entry of its own. Built: the entry `variant name` in `FrozenRouteTable.ts`, applied in order with the others, so the
+  base stays as taken and every amendment before it still names the old name. Why: the plan forbids editing the base; a rename
+  changes no point, call, status or record.
+- **A signed commit's author.** 9.I asked for the author of a signed commit read under `log.showSignature`. Options: sign a commit
+  in the recording, which needs a gpg key on the recording machine; record the call where the repository sets
+  `log.showSignature true` on an unsigned commit. Built: the second, in `RecordedGitAnswers.integration.spec.ts` and
+  `CommitAuthorship.integration.spec.ts`. Why: a recording no machine without a key can take is not one any machine retakes;
+  `--no-show-signature` is the argument under test either way. Replaced in 9.N's code review: see "The author of a signed commit
+  under `log.showSignature`" below.
+- **The cases of the cut's list no spec holds** (9.N's review). The cut asks each case of 9.N's list to be a spec or a recorded
+  reason why it cannot be. Options: record every flow they need in this package; record why each is left. Built: the second, each
+  case in `lines/9-N-unowned.md` with the flow it lacks. Why: each needs recorded flow stages on a repository state no recorded flow
+  holds, and no package after 9.N in the stage takes a recording (9.A takes none, 9.C retakes Gaia's and the install recording):
+  - an agent hook (said no, then passed on the next version; "May change the code"; the worktree hook; its environment): a setup or
+    update that commits `forge/agents/hook-1.md` on the main line, the snapshot `sessions/<job>/code` with its reset, clean and
+    Customs calls, and a fake session that reports a hook's verdict. Its logic is held by `HookRuns.spec.ts`,
+    `AgentHookSessions.spec.ts` and `HookCommitGates.spec.ts`;
+  - after-the-merge hooks on a track board: a track branch, which no recorded flow stage holds;
+  - the approval of the code's cases (a person's commit accepted, three reviews with one asked again, `resolvedFiles`, a
+    bring-up's launch in the crash matrix, 5.I's four crash tests, the landing after a new sign-off where the main line moved): a
+    commit by another author, further review rounds, a conflict resolved on the landed constitution, and the main line moved after
+    a sign-off, each a stage of its own; the frozen route's `code bring-up` variants hold the bring-up end to end on the main
+    line's first tip;
+  - a constitution changed between a launch and its resume, and a main line moved before or during Apply: a second commit of the
+    constitution, and the main line moved while the setup's Apply worktree stands; the Airlock's "moved main gets a fresh job" spec
+    and the unit specs of 6.G hold them;
+  - the [179] draft holding a model for a fixed agent: no draft reaches the launch of the product owner, the pipeline agent or the
+    Assistant (`stage-6-leftovers.md` item 22), so the case needs a stored record planted by hand and a launch read from it, not a
+    recorded flow;
+  - 9.J's second ticket under version 2 while the first builds: a second ticket branch beside the first; its crash case: a
+    `gating` ticket in `CrashMatrix.spec.ts` whose version 1 gates run on recorded Talos stages, held by 9.J's own specs.
+- **Recorded answers no spec plays** (9.N's review). `checkout --quiet --detach <commit>` was recorded though no code makes it, and the
+  scenarios `INSTRUCTION_EDIT_IN_THE_MERGE` (which lost its V11 case) and `COMMIT_WORKTREE_REMOVED` were recorded though no spec
+  enters them. Options: give each a case; drop them. Built: dropped, and the recording retaken. Why: no code asks the first, and the
+  Customs checks the two scenarios served read the same calls in `MAIN_INSTRUCTION_FILE_MERGED` and `COMMIT_WORKTREE_COMMITTED_IN`.
+  The authorship's two shapes and the code change's four are made by code (`CommitAuthorship.ts`, `CodeApprovalGitReads.ts`) but
+  played by no spec yet: their consumers' specs are not 9.N's (`lines/9-N-unowned.md` item 11).
+- **The author of a signed commit under `log.showSignature`** (9.N's code review). The recorded shape and the boundary case read an
+  unsigned commit, for which git prints no signature line with or without `--no-show-signature`, so neither held the flag. Options:
+  record a signed commit's answer; prove the flag in the boundary's own spec and drop the shape. Built: the second, with a commit
+  that carries a signature header and a planted `gpg.program` that prints one gpg line, and the git recording retaken. Why: the
+  flag makes the answer the same as the unsigned commit's, so a recorded answer of it adds nothing a playing spec could tell apart.
+
 ## 9.G
 
 - **The stored billing (9.G).** Options: keep reading the old applied `pipeline` for the forge settings' billing; drop the billing card;

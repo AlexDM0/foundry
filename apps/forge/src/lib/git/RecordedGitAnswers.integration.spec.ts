@@ -547,7 +547,6 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     writeFileSync(join(detachedWorktree, 'base.ts'), 'export const base = 2;\n');
     expect(recordedIn(GIT_CALL_SHAPES.STATUS_OF_TRACKED_FILES_MODIFIED, detachedWorktree, statusArguments).standardOutput).toBe(' M base.ts\n');
     writeFileSync(join(detachedWorktree, 'base.ts'), 'export const base = 1;\n');
-    expect(recordedIn(GIT_CALL_SHAPES.CHECKOUT_DETACHED, detachedWorktree, ['checkout', '--quiet', '--detach', commit]).exitCode).toBe(0);
     expect(recordedIn(GIT_CALL_SHAPES.BRANCH_OF_A_WORKTREE, trackWorktree, ['symbolic-ref', '--quiet', 'HEAD']).standardOutput).toBe('refs/heads/<branch>\n');
     expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, repositoryDirectory, ['worktree', 'remove', detachedWorktree]).exitCode).toBe(0);
     expect(existsSync(detachedWorktree)).toBe(false);
@@ -580,16 +579,40 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(recordedRun(GIT_CALL_SHAPES.UNMERGED_FILES_ONE, ticketWorktree, ['ls-files', '-u']).standardOutput).toContain('\tshared.txt\n');
   });
 
-  test('a constitution changed by two of three commits counts two up to the tip, and a commit the repository does not hold fails', () => {
+  /** The name the scratch repository's commits carry. */
+  const SCRATCH_AUTHOR_NAME = 'Alex Example';
+
+  test('a branch\'s code change since its target: the fork point, the commits, the files and the diff, and the author of a commit', () => {
     const repositoryDirectory = realpathSync(scratchRepository());
-    commitFile(repositoryDirectory, 'CONSTITUTION.md', '# Example Agency\n');
-    commitFile(repositoryDirectory, 'base.ts', 'export const base = 1;\n');
-    const tip = commitFile(repositoryDirectory, 'CONSTITUTION.md', '# Example Agency\n\nWrite tests first.\n').trim();
-    expect(recordedRun(GIT_CALL_SHAPES.COMMITS_OF_A_PATH_TWO, repositoryDirectory, ['rev-list', '--count', '--end-of-options', tip, '--', 'CONSTITUTION.md']).standardOutput)
-      .toBe('2\n');
+    const target = gitOutputIn(repositoryDirectory, ['symbolic-ref', '--quiet', '--short', 'HEAD']).trim();
+    const forkPoint = commitFile(repositoryDirectory, 'base.ts', 'export const base = 1;\n').trim();
+    gitOutputIn(repositoryDirectory, ['checkout', '-q', '-b', 'ticket-example']);
+    writeFileSync(join(repositoryDirectory, 'feature.ts'), 'export const feature = true;\n');
+    gitOutputIn(repositoryDirectory, ['add', 'feature.ts']);
+    const commit = commitFile(repositoryDirectory, 'base.ts', 'export const base = 2;\n').trim();
+    const recordedWithPlaceholders = (callShape: GitCallShape, gitArguments: readonly string[]): GitRun => {
+      const answer = GitProcess.run(repositoryDirectory, gitArguments);
+      if (answer === null) throw new Error(`git ${gitArguments.join(' ')} could not be started`);
+      const placeholdersOf = (text: string): string => text.replaceAll(commit, RECORDED_PLACEHOLDERS.COMMIT).replaceAll(forkPoint, RECORDED_PLACEHOLDERS.FIRST_TIP);
+      recordAnswer(callShape, { ...answer, standardOutput: placeholdersOf(answer.standardOutput), standardError: placeholdersOf(answer.standardError) });
+      return answer;
+    };
+    const range = `refs/heads/${target}...${commit}`;
+
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.FORK_POINT_OF_A_BRANCH, ['merge-base', '--end-of-options', `refs/heads/${target}`, commit]).standardOutput)
+      .toBe(`${forkPoint}\n`);
+    const commitsArguments = ['log', '-z', '--reverse', '--no-show-signature', '--format=%H%x00%an%x00%s', '--end-of-options', `${forkPoint}..${commit}`, '--'];
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.COMMITS_SINCE_THE_TARGET, commitsArguments).standardOutput).toStartWith(`${commit}\0`);
+    const filesArguments = ['diff', '--numstat', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', '--end-of-options', range, '--'];
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.FILES_SINCE_THE_TARGET, filesArguments).standardOutput).toBe('1\t1\tbase.ts\0' + '1\t0\tfeature.ts\0');
+    const diffArguments = ['diff', '--no-color', '--no-renames', '--no-ext-diff', '--no-textconv', '--end-of-options', range, '--'];
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.DIFF_SINCE_THE_TARGET, diffArguments).standardOutput).toContain('+export const feature = true;');
+
+    const authorshipOf = (revision: string): string[] => ['log', '-1', '--no-show-signature', '--format=%an%x00%ae%x00%cI', '--end-of-options', revision, '--'];
+    const [authorName] = recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_OF_A_COMMIT, authorshipOf(commit)).standardOutput.split('\0');
+    expect(authorName).toBe(SCRATCH_AUTHOR_NAME);
     const absentCommit = '0123456789abcdef0123456789abcdef01234567';
-    const absentCommitArguments = ['rev-list', '--count', '--end-of-options', absentCommit, '--', 'CONSTITUTION.md'];
-    expect(recordedRun(GIT_CALL_SHAPES.COMMITS_OF_A_PATH_AT_NO_COMMIT, repositoryDirectory, absentCommitArguments).exitCode).not.toBe(0);
+    expect(recordedWithPlaceholders(GIT_CALL_SHAPES.AUTHORSHIP_OF_AN_UNKNOWN_COMMIT, authorshipOf(absentCommit)).exitCode).toBe(128);
   });
 
   test('a board document changed by two of three commits lists both, newest first, and a main line the repository does not hold fails', () => {
@@ -665,7 +688,7 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(recordedWith(GIT_CALL_SHAPES.SHORT_STATUS_OF_A_NEW_FILE, shortStatus)).toBe('?? planted-file.txt\n');
   });
 
-  test('a ticket\'s flow, stage by stage: the tracker ready, the pipeline and document agent worktrees, the ticket worktree, the session\'s commit, the merge', () => {
+  test('a ticket\'s flow, stage by stage: the tracker ready, the pipeline, document and ticket agent worktrees, the ticket worktree, the session\'s commit, the merge', () => {
     const flow = flowRepository();
     recordFlowStage('tracker ready', flow);
     recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'pipeline agent worktree made'));
@@ -674,6 +697,9 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'document agent worktree made'));
     recordFlowStage('document agent worktree made', flow);
     recordFlowCall('document agent worktree made', flow, requireTransitionTo('document agent worktree made', 'tracker ready'));
+    recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'ticket agent worktree made'));
+    recordFlowStage('ticket agent worktree made', flow);
+    recordFlowCall('ticket agent worktree made', flow, requireTransitionTo('ticket agent worktree made', 'tracker ready'));
     recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'worktree made'));
     recordFlowStage('worktree made', flow);
     recordSessionCommit(flow);
@@ -724,8 +750,28 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('constitution landed', flow);
     recordFlowCall('constitution landed', flow, requireTransitionTo('constitution landed', 'setup applied'));
     recordFlowStage('setup applied', flow);
+    recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution spec agent worktree made'));
+    recordFlowStage('constitution spec agent worktree made', flow);
+    recordFlowCall('constitution spec agent worktree made', flow, requireTransitionTo('constitution spec agent worktree made', 'constitution plan agent worktree made'));
+    recordFlowStage('constitution plan agent worktree made', flow);
+    recordFlowCall('constitution plan agent worktree made', flow, requireTransitionTo('constitution plan agent worktree made', 'constitution spec agent worktree made'));
+    recordFlowCall('constitution spec agent worktree made', flow, requireTransitionTo('constitution spec agent worktree made', 'constitution plan agent worktree made'));
+    recordFlowCall('constitution plan agent worktree made', flow, requireTransitionTo('constitution plan agent worktree made', 'constitution plan agent alone'));
+    recordFlowStage('constitution plan agent alone', flow);
+    recordFlowCall('constitution plan agent alone', flow, requireTransitionTo('constitution plan agent alone', 'setup applied'));
+    recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution spec agent worktree made'));
+    recordFlowCall('constitution spec agent worktree made', flow, requireTransitionTo('constitution spec agent worktree made', 'setup applied'));
+    recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution plan agent alone'));
+    recordFlowCall('constitution plan agent alone', flow, requireTransitionTo('constitution plan agent alone', 'setup applied'));
     recordFlowCall('setup applied', flow, requireTransitionTo('setup applied', 'constitution worktree made'));
     recordFlowStage('constitution worktree made', flow);
+    commitInTheTicketWorktree(flow, 'constitution tree changed');
+    recordFlowStage('constitution tree changed', flow);
+    recordFlowCall('constitution tree changed', flow, requireTransitionTo('constitution tree changed', 'constitution review round committed'));
+    flow.values.set(RECORDED_FLOW_PLACEHOLDERS.REVIEWED_TIP, gitOutputIn(placeFolderOf(flow, RECORDED_FLOW_PLACES.TICKET_WORKTREE), ['rev-parse', 'HEAD']));
+    recordFlowStage('constitution review round committed', flow);
+    recordFlowCall('constitution review round committed', flow, requireTransitionTo('constitution review round committed', 'constitution reviewed branch landed'));
+    recordFlowStage('constitution reviewed branch landed', flow);
   });
 
   test('a main line holding a CRLF file under a text attribute: its reads, the worktree added on it, and that worktree changed straight after checkout', () => {

@@ -383,14 +383,14 @@ const ROUTE_VARIANTS: Readonly<Record<string, RouteVariant>> = {
       await capture.passUntilSettled(drivePass, ticketLanded, 'the landing');
     },
   },
-  'merge update': {
+  'code bring-up': {
     setUp: setUpMergeApproval,
     drive: async (capture) => {
       const drivePass = await approveTheWaitingTicketOnto(capture, 'main moved');
       await capture.passUntilSettled(drivePass, ticketLanded, 'the landing');
     },
   },
-  'merge update, conflicted': {
+  'code bring-up, conflicted': {
     setUp: setUpMergeApproval,
     drive: async (capture) => {
       const drivePass = await approveTheWaitingTicketOnto(capture, 'branch conflicting with main');
