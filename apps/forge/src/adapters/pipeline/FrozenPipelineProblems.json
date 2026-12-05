@@ -232,7 +232,7 @@
   {
     "case": "a documents rule is not known",
     "stored": "{\"version\":5,\"prepare\":[],\"gates\":[{\"name\":\"build\",\"run\":\"bun run build\"}],\"phases\":{\"build\":[\"build\"],\"review\":[],\"merge\":[]},\"agents\":{\"builder\":{\"documents\":{\"spec\":\"sometimes\"}}}}",
-    "sentence": "agents.builder.documents.spec is not one of always, if-person-approved, never"
+    "sentence": "agents.builder.documents.spec is not one of always, never"
   },
   {
     "case": "the reviewer is set not to always read the spec",

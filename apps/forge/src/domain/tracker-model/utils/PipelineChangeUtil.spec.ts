@@ -189,12 +189,12 @@ describe('the change list', () => {
 
   test('names the builder or the reviewer when the documents it reads change, and is empty when a default rule is written out', () => {
     expect(fieldsAndKindsOf(BASE, { ...BASE, agents: { builder: { model: 'opus', documents: { plan: 'never' } } } })).toEqual([['role:builder', 'changed']]);
-    expect(fieldsAndKindsOf(BASE, { ...BASE, agents: { ...BASE.agents, reviewer: { documents: { plan: 'always' } } } })).toEqual([['role:reviewer', 'changed']]);
+    expect(fieldsAndKindsOf(BASE, { ...BASE, agents: { ...BASE.agents, reviewer: { documents: { plan: 'never' } } } })).toEqual([['role:reviewer', 'changed']]);
     const defaultsWrittenOut: Pipeline = {
       ...BASE,
       agents: {
         builder:  { model: 'opus', documents: { spec: 'always', plan: 'always' } },
-        reviewer: { documents: { spec: 'always', plan: 'if-person-approved' } },
+        reviewer: { documents: { spec: 'always', plan: 'always' } },
       },
     };
     expect(PipelineChangeUtil.changesBetween(BASE, defaultsWrittenOut, false)).toEqual([]);

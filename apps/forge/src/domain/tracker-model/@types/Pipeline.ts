@@ -63,10 +63,7 @@ export type InstructionEntry =
   /** A tracked path, or a path under the data folder. */
   | { kind: 'file'; path: string };
 
-/**
- * Which version of a ticket document a role reads: `always` the approved head; `if-person-approved` the newest version a person approved,
- * only while it was approved on the spec version given; `never` none.
- */
+/** Which version of a ticket document a role reads: `always` the approved head; `never` none. A stored `if-person-approved` reads as `always`. */
 export type DocumentReadingRule = 'always' | 'if-person-approved' | 'never';
 
 export interface AgentStepSettings {
