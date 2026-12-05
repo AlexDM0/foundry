@@ -187,6 +187,17 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(others.filter((ticket) => Object.hasOwn(ticket, 'approval') || ticket.waivers.length > 0)).toEqual([]);
   });
 
+  test('serves a ticket at an approval step of the flow as waiting since its last change, as no hook point was entered', () => {
+    const ticket = source.state.page.tickets[0];
+    if (ticket === undefined) throw new Error('The board fixture holds a ticket.');
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      signOffWaitsOf: () => [],
+      approvalWaitOf: (candidate: string) => (candidate !== ticket.id ? null : { approvalRowId: 'approve-the-ticket', files: [] }),
+    });
+    const [first] = BoardDocumentAssembly.boardDocumentOf({ ...source, board }).page.tickets;
+    expect(first?.approval).toEqual({ approvalRowId: 'approve-the-ticket', waitingSince: ticket.updated, files: [] });
+  });
+
   test('lists a waiting ticket\'s hooks from the version it entered with, not from a version applied since', () => {
     const entered = versionWithBuildHooks(1, ['hook-1', 'hook-2']);
     const appliedSince = versionWithBuildHooks(2, ['hook-3']);
