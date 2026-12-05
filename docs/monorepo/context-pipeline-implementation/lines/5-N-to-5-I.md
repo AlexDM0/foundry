@@ -17,5 +17,9 @@ Paths are from `apps/forge/`. 5.N declared these in the contract and Gaia; the f
    9.A's; the docblock's reason is now the command line's `command-replaced` alone.
 4. **The git recording.** `src/services/hephaestus/CodeApprovalGitReads.ts` asks git `log -z --reverse --no-show-signature
    [--first-parent] --format=%H%x00%an%x00%s --end-of-options <range> --` and `diff --numstat -z --no-renames --no-ext-diff --no-textconv
-   --end-of-options refs/heads/<target>...<commit> --`, which no recording holds. Record both shapes (a range with two commits, one by a
+   --end-of-options refs/heads/<target>...<commit> --` and `merge-base --end-of-options refs/heads/<target> <commit>` (the change's fork
+   point), which no recording holds. Record the three shapes (a range with two commits, one by a
    person; a numstat with a binary file and a path with a space) with the git recording, and give the reader a spec on them.
+5. **The notes file's name.** `CodeApprovalAssembly.ts` names the notes of review N as `CodeApprovalMoves.ts` does, with a private copy
+   of its `notesFileNameOf`. Export the domain's function (or name it on the Board) and let the assembly call it, so the name has one
+   reference.
