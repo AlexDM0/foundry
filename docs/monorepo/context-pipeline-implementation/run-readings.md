@@ -2956,8 +2956,9 @@ here: the package, the question, the options, the reading built, and why.
   next round. Why: the flow has one fixer per review round, a review job, and a builder resumed in a review job would
   report as a reviewer; the second needs no new step of the Playbook, keeps [53]'s count through the handoff cycle, and
   a reviewer that never saw the code reviews the fix again anyway. A review of such a reviewer that settles ends with
-  the cause, and `JobResumption.lastWorkerOf` then counts none of the reviews since the last other worker, one that
-  ended at its bound or failed included, so it never names such a reviewer and it never gets a bring-up. The review
+  the cause, and `JobResumption.lastWorkerOf` then counts none of the reviews of its role (Reviewer or
+  Re-review) since the last other worker, one that ended at its bound or failed included, so it never names such a
+  reviewer and it never gets a bring-up, while a reviewer of the other step that had the code stays the last worker. The review
   record keeps no note of a claim, so the builder is told the items and the filed findings only.
 - **6.A's line 9, the plan's proposed Delivers.** Not applied: `illustration-*.html` and `notes-*.md` on the plan make
   stage 2's end to end spec refuse its draft, whose builder delivers `notes-*.md` too; 6.G owns neither the spec nor its

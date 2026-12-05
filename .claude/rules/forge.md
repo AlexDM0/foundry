@@ -557,8 +557,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   the ticket's worktree (`LaunchProfile.ts`), it makes no fix and is told no gates, and its review that does not hold
   sends the ticket back in progress, the builder resumed in its session with the review's items and findings. Its
   review ends with `REVIEWED_WITHOUT_THE_CODE_CAUSE`, after which `JobResumption.lastWorkerOf` counts none of the
-  reviews since the last other worker, one that ended at its bound included, so such a reviewer never counts as the
-  agent that last had the code and never gets a bring-up. Work a blocking hook's no returns goes to the builder
+  reviews of its role since the last other worker, one that ended at its bound included, so such a reviewer never
+  counts as the agent that last had the code and never gets a bring-up, while a reviewer of the other role that had the
+  code still does. Work a blocking hook's no returns goes to the builder
   before the review and to the reviewer after it, and, before the code, to the agent of the spec, the ticket or the
   plan, whose step opens again, each in its own session, a review that held included, told the hook and its findings
   (`LaunchFacts.returnedWorkOf`). Only a review whose branch could not be brought up to the target, and one of a

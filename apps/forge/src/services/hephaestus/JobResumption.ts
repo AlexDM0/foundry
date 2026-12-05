@@ -240,13 +240,13 @@ function isLastWorkerKind(kind: LoggedJobKind): kind is LastWorker['kind'] {
 
 /**
  * Read from history, never from the pipeline, so a review step removed since still gives the reviewer. An Airlock agent counts only when
- * its slot was given up keeping the branch, as a freed slot drops its fixes. A review ended as one without the code voids every review
- * since the last other worker, one ended at its bound included: those reviewers never had the code.
+ * its slot was given up keeping the branch, as a freed slot drops its fixes. A review ended as one without the code voids its role's reviews
+ * since the last other worker, one ended at its bound included: that reviewer never had the code, while a reviewer of another role may have.
  */
 function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastWorker | null {
   const launchedWorkers = new Map<string, Omit<LastWorker, 'jobId'>>();
-  let lastWorker: LastWorker | null = null;
-  let lastWorkerBeforeTheReviews: LastWorker | null = null;
+  let lastOtherWorker: LastWorker | null = null;
+  let reviewsSinceTheLastOtherWorker: LastWorker[] = [];
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId) && record.fields.role !== null) {
       const { kind, role, parentJobId } = record.fields;
@@ -255,14 +255,17 @@ function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastW
     if (record.kind !== 'job-ended') continue;
     const launched = launchedWorkers.get(record.jobId);
     if (launched === undefined) continue;
+    const worker: LastWorker = { jobId: record.jobId, ...launched };
     if (launched.kind === 'review' && record.fields.cause === REVIEWED_WITHOUT_THE_CODE_CAUSE) {
-      lastWorker = lastWorkerBeforeTheReviews;
-      continue;
+      reviewsSinceTheLastOtherWorker = reviewsSinceTheLastOtherWorker.filter((review) => review.role !== launched.role);
+    } else if (launched.kind === 'review') {
+      reviewsSinceTheLastOtherWorker.push(worker);
+    } else if (launched.kind !== 'merge-agent' || record.fields.cause === CODE_ASKED_AGAIN_CAUSE) {
+      lastOtherWorker = worker;
+      reviewsSinceTheLastOtherWorker = [];
     }
-    if (launched.kind !== 'merge-agent' || record.fields.cause === CODE_ASKED_AGAIN_CAUSE) lastWorker = { jobId: record.jobId, ...launched };
-    if (launched.kind !== 'review') lastWorkerBeforeTheReviews = lastWorker;
   }
-  return lastWorker;
+  return reviewsSinceTheLastOtherWorker.at(-1) ?? lastOtherWorker;
 }
 
 interface AirlockAgentPredecessors {

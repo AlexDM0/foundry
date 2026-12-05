@@ -329,6 +329,18 @@ describe('the last worker of a ticket', () => {
     expect(JobResumption.lastWorkerOf(records, '001')).toMatchObject({ jobId: 'J1', kind: 'build' });
   });
 
+  test('stays the reviewer that had the code when a re-reviewer without the code ends, at its bound and then as one without the code', () => {
+    const woundDown: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J3', fields: { outcome: 'wound-down', deniedPermissions: [] }
+    };
+    const reviewedWithoutTheCode: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J4', fields: { outcome: 'reviewed', cause: REVIEWED_WITHOUT_THE_CODE_CAUSE, deniedPermissions: [] }
+    };
+    const records = [builderLaunch('J1'), ended('J1'), launched('J2'), ended('J2'), reReviewerLaunch('J3'), woundDown, reReviewerLaunch('J4'), reviewedWithoutTheCode];
+
+    expect(JobResumption.lastWorkerOf(records, '001')).toMatchObject({ jobId: 'J2', kind: 'review', role: 'reviewer' });
+  });
+
   test('is none while the ticket\'s workers still run, and for another ticket', () => {
     expect(JobResumption.lastWorkerOf([builderLaunch('J1')], '001')).toBeNull();
     expect(JobResumption.lastWorkerOf([builderLaunch('J1'), ended('J1')], '002')).toBeNull();

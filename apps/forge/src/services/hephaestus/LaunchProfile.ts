@@ -115,4 +115,4 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
   return isAirlockAgent || job.kind === 'bring-up' ? { ...profile, askUser: false } : profile;
 }
 
-export const LaunchProfile = Object.freeze({ launchProfileOf, reviewerWithoutTheCodeProfileOf });
+export const LaunchProfile = Object.freeze({ launchProfileOf });
