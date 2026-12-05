@@ -167,7 +167,7 @@ Continue; the agent's moves never move a step.
 | --- | --- | --- |
 | Billing | You choose who pays: your subscription, or an API key with an optional cap per launch | `forge pipeline setup` itself: the setup opens at the research, billing done; `forge pipeline billing S1 …` changes it later |
 | Research | The agent records findings (stack, scripts, conventions, continuous integration) and asks questions with two to four options, one recommended | `forge pipeline answer S1 Q1 a`, then `forge pipeline continue S1 research` |
-| Constitution | The agent drafts the repository's rules as one markdown text, `forge/constitution.md` to be; you may change it | `forge pipeline write constitution --file <your text>`, then `forge pipeline continue S1 constitution` |
+| Constitution | The agent drafts the repository's rules as one markdown text, `forge/constitution.md` to be; you may change it | `forge pipeline write constitution --file <path>`, then `forge pipeline continue S1 constitution` |
 | Pipeline | The agent proposes its changes to forge's default pipeline: prepare steps, gates and their [phases](../glossary.md#gate-phase), the review and its re-review, hooks, each agent's model and effort | `forge pipeline edit`, `check`, `profile`, then `forge pipeline continue S1 pipeline` |
 | Apply | You apply the draft | `forge pipeline apply S1 --revision <n> --resume` |
 
