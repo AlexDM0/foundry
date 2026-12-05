@@ -22,6 +22,7 @@ import { ARCHITECTURE_CHECK_HOOK, CHANGELOG_NOTE_HOOK, POST_TO_STOREFRONT_HOOK }
 import { clickSettled }                                                          from '../../../testing/FakeControls.ts';
 import { EXAMPLE_HOOK_RULES }                                                    from '../../../testing/HookRulesFixture.ts';
 import { exampleRecordDefinition, PIPELINE_CHOICES_FIXTURE }                     from '../../../testing/PipelineFixture.ts';
+import { HOOK_POINTS_IN_RUN_ORDER }                                              from '../../../utils/HookPointNameUtil.ts';
 import { HookDialog, type HookDialogTarget, type HookEditAnswer }                from './HookDialog.tsx';
 
 afterEach(cleanup);
@@ -219,6 +220,24 @@ describe('a new hook', () => {
     expect(within(dialog()).getByText('Kept by forge')).toBeDefined();
     await clickSettled(primary('Add hook'));
     expect(sent[0]?.kind === 'add-hook' && sent[0].hook.workDoneBy === 'agent' && sent[0].hook.context).toEqual([{ kind: 'kept-by-forge', file: 'code-approval-notes' }]);
+  });
+
+  test('at each hook point, an agent\'s Context and a script\'s Reads end with the files the forge keeps there, and start with none', async () => {
+    for (const hookPoint of HOOK_POINTS_IN_RUN_ORDER) {
+      const keptNames = EXAMPLE_HOOK_RULES.offersAtHookPoint[hookPoint].keptByForgeFiles.map((file) => (file === 'meta.json' ? file : 'code-approval-notes-*.md'));
+      for (const work of ['Agent', 'Command'] as const) {
+        renderHookDialog({ kind: 'add', hookPoint });
+        await clickSettled(within(dialog()).getByRole('radio', { name: work }));
+        const list = within(dialog()).getByRole('group', { name: work === 'Agent' ? 'Context' : 'Reads' });
+        expect(within(list).queryByText('Kept by forge')).toBeNull();
+        await clickSettled(within(list).getByRole('button', { name: work === 'Agent' ? 'Add context' : 'Choose an artifact' }));
+        const earlier = screen.getByRole('group', { name: 'Delivered before this step' });
+        const names = within(earlier).getAllByRole('button').map((button) => button.textContent ?? '');
+        expect([hookPoint, work, names.slice(-keptNames.length)]).toEqual([hookPoint, work, keptNames.map((name) => `${name}Kept by forge`)]);
+        expect([hookPoint, work, names.slice(0, -keptNames.length).some((name) => name.endsWith('Kept by forge'))]).toEqual([hookPoint, work, false]);
+        cleanup();
+      }
+    }
   });
 });
 

@@ -11,6 +11,7 @@ import type {
   BoardPipelineRecordDefinitionDocument,
   BoardSwitchableApprovalStepKeyDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { HookPointNameUtil }                from '../../../utils/HookPointNameUtil.ts';
 import type { SignOffLists, SignOffOffers } from '../parts/SignOffListsModel.ts';
 import { HookDialogModel }                  from './HookDialogModel.ts';
 
@@ -31,12 +32,12 @@ export interface ApprovalFieldRefusal {
 
 export const APPROVE_THE_CODE = 'approve-the-code';
 
-/** The hook point each approval follows, whose hooks deliver before it. */
-const HOOK_POINT_BEFORE: Readonly<Record<BoardApprovalStepKeyDocument, BoardHookPointNameDocument>> = {
-  'approve-the-spec':                   'after-the-spec-or-ticket-step',
-  'approve-the-ticket':                 'after-the-spec-or-ticket-step',
-  'approve-the-plan-and-test-criteria': 'after-the-plan',
-  'approve-the-code':                   'after-the-review',
+/** The hook points each approval may follow, nearest first, whose hooks deliver before it; the first that is not dormant counts. */
+const HOOK_POINTS_BEFORE: Readonly<Record<BoardApprovalStepKeyDocument, readonly [BoardHookPointNameDocument, ...BoardHookPointNameDocument[]]>> = {
+  'approve-the-spec':                   ['after-the-spec-or-ticket-step'],
+  'approve-the-ticket':                 ['after-the-spec-or-ticket-step'],
+  'approve-the-plan-and-test-criteria': ['after-the-plan'],
+  'approve-the-code':                   ['after-the-review', 'after-the-build'],
 };
 
 const SUBTITLES: Readonly<Record<BoardApprovalStepKeyDocument, string>> = {
@@ -63,7 +64,7 @@ const REFUSED_FIELD_REASONS: Readonly<Record<ApprovalFormField, string>> = {
   approval:    'Change the approval to save',
 };
 
-const APPROVAL_STEP_KEYS: readonly string[] = Object.keys(HOOK_POINT_BEFORE);
+const APPROVAL_STEP_KEYS: readonly string[] = Object.keys(HOOK_POINTS_BEFORE);
 
 function isApprovalStepKey(rowKey: string): rowKey is BoardApprovalStepKeyDocument {
   return APPROVAL_STEP_KEYS.includes(rowKey);
@@ -129,9 +130,14 @@ function subtitleOf(stepKey: BoardApprovalStepKeyDocument): string {
   return SUBTITLES[stepKey];
 }
 
-/** The menus' files: those delivered on this route before the approval, and those after it, shown and not offered. */
+/**
+ * The menus' files: those delivered on this route before the approval, and those after it, shown and not offered. A dormant hook point's
+ * kept hooks deliver nothing, so the approval reads from the nearest hook point before it that runs.
+ */
 function offersOf(stepKey: BoardApprovalStepKeyDocument, definition: BoardPipelineRecordDefinitionDocument): SignOffOffers {
-  const listed = HookDialogModel.listedFilesOf(definition, HOOK_POINT_BEFORE[stepKey], null);
+  const candidates = HOOK_POINTS_BEFORE[stepKey];
+  const hookPoint = candidates.find((candidate) => !HookPointNameUtil.hookPointIsDormant(candidate, definition)) ?? candidates[0];
+  const listed = HookDialogModel.listedFilesOf(definition, hookPoint, null);
   return { before: listed.before, after: listed.after, offersTheCode: false };
 }
 

@@ -235,7 +235,12 @@ function ReadableEditMode({
     setRefusalIsInPlace(inPlace);
     return { verdict: 'refused', ...refusal };
   };
-  const approvalEditing = useApprovalEditing({ definition, draftCanChange, sendEdits: (sentEdits) => sendDraftEdits(sentEdits, true) });
+  const approvalEditing = useApprovalEditing({
+    definition,
+    draftCanChange,
+    sendEdits: (sentEdits) => sendDraftEdits(sentEdits, true),
+    onOpen:    () => hookEditing.onOtherAction(),
+  });
   const hookEditing = useHookEditing({
     definition,
     rules:        hookRules,

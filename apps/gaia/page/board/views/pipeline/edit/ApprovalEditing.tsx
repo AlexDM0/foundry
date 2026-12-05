@@ -22,6 +22,8 @@ export interface ApprovalEditingOptions {
   readonly draftCanChange: boolean;
   /** Sends the edits as one command; a refusal is drawn in the dialog, not in the footer. */
   readonly sendEdits:      (edits: readonly BoardPipelineDraftEditDocument[]) => Promise<DraftEditAnswer>;
+  /** Called as a dialog opens, which is the next action that takes a refused move's notice away. */
+  readonly onOpen:         () => void;
 }
 
 export interface ApprovalEditing {
@@ -39,13 +41,20 @@ function refusalFallsAtApproval(place: BoardPipelineDraftRefusalPlaceDocument | 
   return row === null || (row.kind === 'step' && row.stepKey === stepKey);
 }
 
-export function useApprovalEditing({ definition, draftCanChange, sendEdits }: ApprovalEditingOptions): ApprovalEditing {
+export function useApprovalEditing({
+  definition, draftCanChange, sendEdits, onOpen
+}: ApprovalEditingOptions): ApprovalEditing {
   const painted = usePaintedPipelineScreen();
   const [stepKey, setStepKey] = useState<BoardApprovalStepKeyDocument | null>(painted.approvalDialog?.stepKey ?? null);
 
+  const open = (rowKey: BoardApprovalStepKeyDocument): void => {
+    onOpen();
+    setStepKey(rowKey);
+  };
+
   const openApproval = (rowKey: string): boolean => {
     if (!draftCanChange || !ApprovalDialogModel.isApprovalStepKey(rowKey)) return false;
-    setStepKey(rowKey);
+    open(rowKey);
     return true;
   };
 
@@ -53,7 +62,7 @@ export function useApprovalEditing({ definition, draftCanChange, sendEdits }: Ap
     const { rowKey } = row;
     if (!draftCanChange || row.isOff || !ApprovalDialogModel.isApprovalStepKey(rowKey)) return parts;
     const isEdited = stepKey === rowKey;
-    return { ...parts, onEdit: () => setStepKey(rowKey), ...(isEdited ? { ring: 'editing' as const } : {}) };
+    return { ...parts, onEdit: () => open(rowKey), ...(isEdited ? { ring: 'editing' as const } : {}) };
   };
 
   const sendFromDialog = async (edits: readonly BoardPipelineDraftEditDocument[]): Promise<ApprovalEditAnswer> => {

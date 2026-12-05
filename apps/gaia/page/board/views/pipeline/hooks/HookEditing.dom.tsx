@@ -274,6 +274,17 @@ describe('moving a hook', () => {
     await clickSettled(screen.getByRole('button', { name: 'Add a hook after the merge' }));
     expect(within(hookPoint('after the ticket')).queryByRole('status')).toBeNull();
   });
+
+  test('a refused move leaves as an approval\'s dialog opens', async () => {
+    const { controls } = await renderEditMode();
+    controls.answerNextWith({ verdict: 'refused', refusal: MOVE_REFUSAL, draftRefusalPlace: { row: { kind: 'hook', hookId: 'hook-1' }, field: null } });
+    const handle = screen.getByRole('button', { name: 'Move Test criteria' });
+    await pressKey(handle, ' ');
+    await pressKey(handle, 'ArrowDown');
+    await pressKey(handle, 'Enter');
+    await clickSettled(screen.getByRole('button', { name: 'Edit Approve the spec' }));
+    expect(within(hookPoint('after the ticket')).queryByRole('status')).toBeNull();
+  });
 });
 
 describe('"Update pipeline" refused at a hook', () => {

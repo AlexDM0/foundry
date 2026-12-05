@@ -151,6 +151,28 @@ describe('edit mode', () => {
     expect(screen.queryByRole('dialog', { name: 'Edit approval' })).toBeNull();
   });
 
+  test('an approval\'s name in an open row of the Artifacts panel opens "Edit approval"', async () => {
+    await renderEditMode(pipelineBoardStateOf('view-mode'));
+    await clickSettled(screen.getByRole('button', { name: 'Artifacts' }));
+    const panel = screen.getByRole('complementary', { name: 'Artifacts' });
+    await clickSettled(within(panel).getByRole('button', { name: 'spec.md' }));
+    await clickSettled(within(within(panel).getByRole('region', { name: 'spec.md' })).getByRole('button', { name: 'Approve the spec' }));
+    expect(within(screen.getByRole('dialog', { name: 'Edit approval' })).getByText('Ticket phase, after the spec')).toBeDefined();
+  });
+
+  test('"Update pipeline" refused at an approval offers "Edit approval" in the box under its row', async () => {
+    const board = pipelineBoardStateOf('view-mode-with-draft');
+    const { controls } = await renderEditMode(board);
+    const refusal = 'Approve the spec signs off nothing.';
+    controls.answerNextWith({ verdict: 'refused', refusal, draftRefusalPlace: { row: { kind: 'step', stepKey: 'approve-the-spec' }, field: 'mustSignOff' } });
+    await clickSettled(footerButton('Update pipeline'));
+    const item = document.querySelector('[data-row-key="approve-the-spec"]');
+    if (!(item instanceof HTMLElement)) throw new Error('Approve the spec is drawn.');
+    expect(within(item).getByRole('status').textContent).toContain(refusal);
+    await clickSettled(within(item).getByRole('button', { name: 'Edit approval' }));
+    expect(screen.getByRole('dialog', { name: 'Edit approval' })).toBeDefined();
+  });
+
   test('an approval\'s switch sends one edit at revision 0, and the row shows Off once the forge left the draft so', async () => {
     const { controls } = await renderEditMode(pipelineBoardStateOf('view-mode'));
     const base = exampleRecordDefinition();
