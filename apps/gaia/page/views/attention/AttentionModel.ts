@@ -281,11 +281,28 @@ const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<Fl
 /** A ticket at Approve the code, asked again or not, waits for User's approval on its artifacts page. */
 const CODE_APPROVAL_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['merge-accept', 'code-asked-again']);
 
-/** A ticket's failure and its approval of the code open on its artifacts, as on the board; every other entry on its served place. */
+/** A ticket at an approval waits for User's sign-off of its files on its artifacts page. */
+const SIGN_OFF_KIND: FleetDocumentAttentionKind = 'sign-off';
+
+/** The ticket a served place opens, `null` for a place that is not a ticket's. */
+function ticketIdOfRoute(boardRoute: FleetDocumentBoardRoute | null): string | null {
+  const ticketId = boardRoute?.item?.split('/').at(-1);
+  if (boardRoute === null || ticketId === undefined) return null;
+  const ticketRoute = BoardRouter.routeOfTarget({ subject: 'ticket', id: ticketId });
+  return ticketRoute.tab === boardRoute.tab && ticketRoute.item === boardRoute.item ? ticketId : null;
+}
+
+/** The entry's ticket: the first it names, else the one its served place opens, since forge names none on a ticket's own entry. */
+function ticketIdOfItem(item: FleetDocumentAttentionItem): string | null {
+  const [firstTicketId] = item.ticketIds;
+  return firstTicketId ?? ticketIdOfRoute(item.boardRoute);
+}
+
+/** A ticket's failure, its sign-off and its approval of the code open on its artifacts, as on the board; every other entry on its served place. */
 function attentionItemHrefOf(trackerId: string, item: FleetDocumentAttentionItem): string {
-  const [ticketId] = item.ticketIds;
-  const opensOnArtifacts = TICKET_FAILURE_KINDS.has(item.kind) || CODE_APPROVAL_KINDS.has(item.kind);
-  if (!opensOnArtifacts || ticketId === undefined) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
+  const opensOnArtifacts = TICKET_FAILURE_KINDS.has(item.kind) || CODE_APPROVAL_KINDS.has(item.kind) || item.kind === SIGN_OFF_KIND;
+  const ticketId = opensOnArtifacts ? ticketIdOfItem(item) : null;
+  if (ticketId === null) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
   return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(ticketId));
 }
 

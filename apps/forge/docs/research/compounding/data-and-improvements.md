@@ -225,7 +225,7 @@ session appears there.
 | --- | --- | --- |
 | Gate runs and their outcome | `gate-ran`: `tree`, `outcome`, `cached`, and `cacheReports` once a gate reported. Shipping code always writes `cached: false`. | Recorded, with no job, no ticket and no gate name |
 | Each step that ran | `pipeline-step-ran`: `stepKind`, `stepName`, `phase`, `entity`, `runMilliseconds`, `ending` (`passed`, `failed`, `time-bound`). Written for a job's gate runs and installs, for an Airlock and for a gate profile. | Recorded since the rework, with no job, no ticket, no tree and no exit code |
-| Which gate went red, for which job | Job folder files: the manifest `gate-run[-n].json`, a verdict file per step, `gate.log`, `red-handoff.json` (`kind`: `gate`, `customs` or `merge-conflict`; `name`; the exit code; the resume count). A later run overwrites the last three. | Gap in the log: [G1](#g1-the-job-on-each-gate-step), [G2](#g2-the-reason-of-a-red-handoff) |
+| Which gate went red, for which job | Job folder files: the manifest `gate-run[-n].json`, a verdict file per step, `gate.log`, `red-handoff.json` (`kind`: `gate` or `customs`; `name`; the exit code; the resume count). A later run overwrites the last three. | Gap in the log: [G1](#g1-the-job-on-each-gate-step), [G2](#g2-the-reason-of-a-red-handoff) |
 | Red handoffs per job | `job-interrupted` with the cause `handoff-red` | Recorded, without what went red: G2 |
 | First-handoff pass rate per gate | | Gap: G1 |
 | Flaky gates | Two steps of one gate on one tree with different endings | Gap: G1, since a step names no tree |

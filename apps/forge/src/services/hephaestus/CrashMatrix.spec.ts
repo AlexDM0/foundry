@@ -1236,7 +1236,6 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'the session rows behind the T
       fullLogPath:         null,
       resume:              1,
       resumesAllowed:      2,
-      callBudget:          30,
       interruptedInstance: 0,
     }, 'expected 2, received 3');
     const { eventLogPath } = childFilesIn(sessionJobFolder(endedBuildJobId), 1);

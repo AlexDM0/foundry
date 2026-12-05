@@ -6,6 +6,7 @@
 import type {
   AgentInstructions,
   BoardArtifacts,
+  BoardDocumentApplier,
   BoardDocumentsServed,
   BoardDocumentState,
   BoardDocumentVersion,
@@ -34,6 +35,7 @@ import { HOOK_POINT_NAMES }                                                     
 import { BoardDocumentChangesUtil }                                              from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
 import { InstructionNamesUtil }                                                  from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
 import { PipelineRunOrderUtil }                                                  from '../../domain/tracker-model/utils/PipelineRunOrderUtil.ts';
+import type { CommitAuthorshipReading }                                          from '../../lib/git/CommitAuthorship.ts';
 import { boardDocumentPathOf, copiedFromPathOfStep }                             from '../../shared/constants/BoardDocuments.ts';
 import { BoardDocumentVersions, type BoardDocumentVersionsReading }              from './BoardDocumentVersions.ts';
 import { defaultInstructionsPathOf, InstructionFiles, type InstructionsReading } from './InstructionFiles.ts';
@@ -44,6 +46,8 @@ export interface BoardDocumentReads {
   commitsOf:          (path: string) => BoardDocumentVersionsReading;
   documentAt:         (commit: string, path: string) => MainConstitutionReading;
   defaultOf:          (agentStep: CopyableAgentStep) => InstructionsReading;
+  /** Who made a commit no version of the pipeline made, and when. */
+  authorshipOf:       (commit: string) => CommitAuthorshipReading;
 }
 
 export interface BoardDocumentsSource {
@@ -76,13 +80,19 @@ function commitsOf(reads: BoardDocumentReads, path: string): readonly string[] {
   return reading.commits;
 }
 
+function applierOf(reads: BoardDocumentReads, path: string, commits: readonly string[], versions: readonly PipelineVersionRecord[]): BoardDocumentApplier {
+  const reading = BoardDocumentVersions.applierOf(commits, versions, reads.authorshipOf);
+  if (reading.verdict === 'unreadable') throw new MainLineUnreadable(path);
+  return reading.applier;
+}
+
 function documentStateOf(source: BoardDocumentsSource, document: Readonly<BoardDocument>): BoardDocumentState {
   const path = boardDocumentPathOf(document);
   const mainLineText = mainLineTextOf(source.reads, path);
   const held = source.draft?.boardDocumentChanges.find((candidate) => BoardDocumentChangesUtil.documentsAreEqual(candidate.document, document));
   return {
     path,
-    onMainLine: mainLineText === null ? null : { text: mainLineText, applier: BoardDocumentVersions.applierOf(commitsOf(source.reads, path), source.versions) },
+    onMainLine: mainLineText === null ? null : { text: mainLineText, applier: applierOf(source.reads, path, commitsOf(source.reads, path), source.versions) },
     inDraft:    held === undefined ? null : { change: held.change.kind, text: held.change.kind === 'remove' ? null : textOf(held.change.markdown) },
   };
 }
@@ -239,11 +249,12 @@ function versionsOfDocument(reads: BoardDocumentReads, document: Readonly<BoardD
     const served = commitsOf(reads, path).map((commit): BoardDocumentVersion => {
       const reading = reads.documentAt(commit, path);
       if (reading.verdict === 'unreadable') throw new MainLineUnreadable(path);
-      const applier = BoardDocumentVersions.applierOf([commit], versions);
+      const applier = BoardDocumentVersions.applierOfCommit(commit, versions, reads.authorshipOf);
+      if (applier.verdict === 'unreadable') throw new MainLineUnreadable(path);
       return {
         commit,
         contentHash: reading.verdict === 'read' ? InstructionFiles.contentHashOf(reading.constitution.markdown) : null,
-        applier:     applier.by === 'none' ? { by: 'commit', commit } : applier,
+        applier:     applier.applier,
       };
     });
     return { verdict: 'read', path, versions: served };

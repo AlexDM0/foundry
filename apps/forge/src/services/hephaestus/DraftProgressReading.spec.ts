@@ -1,11 +1,13 @@
 /**
- * Where each ticket being written stands, as the Waiting on User list reads it. What matters: a draft its spec agent writes is not listed
- * until the agent asks User, a draft of the one-ticket route is listed as before, a ticket at its hook point offers no approval of what it
- * delivered, and a ticket that waits on User at a hook is listed as a hook's wait.
+ * Where each ticket being written stands, as the Waiting on User list reads it. What matters: a draft its agent writes is not listed until
+ * the agent asks User, a one-ticket draft is listed as before, a ticket at its hook point offers no approval and waits there as a hook's
+ * wait, and a ticket at Approve the code is listed by its standing, since its pass started or its bring-up stalled.
  */
 import { describe, expect, test } from 'bun:test';
 
+import type { CodeApprovalStanding }                        from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { Decision }                                    from '../../domain/tracker-model/@types/Decision.ts';
+import type { LogRecord }                                   from '../../domain/tracker-model/@types/LogRecord.ts';
 import { PipelineUtil }                                     from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { PageTicket }                                  from '../../shared/@types/PagePayload.ts';
 import { attentionEntriesOf }                               from '../../shared/monitor/AttentionEntries.ts';
@@ -37,8 +39,9 @@ const QUESTION: Decision = {
 function stateWith(decisions: readonly Decision[]): BoardState {
   return {
     decisions,
-    jobs: [documentAgentJobFixture('012', 'spec')],
-    page: { tickets: [DRAFT_TICKET], payload: { boardFacts: { drafts: [] } } },
+    mergeQueue: { queuedTicketIds: [], slots: [], targets: [] },
+    jobs:       [documentAgentJobFixture('012', 'spec')],
+    page:       { tickets: [DRAFT_TICKET], payload: { boardFacts: { drafts: [] } } },
   } as unknown as BoardState;
 }
 
@@ -90,5 +93,54 @@ describe('a ticket at its hook point', () => {
       ticketId: '012', hookPoint: 'after-the-spec-or-ticket-step', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: null, findings: [], since: ''
     }]);
     expect(attentionEntriesOf(DraftProgressReading.attentionBoardOf(state, board)).map((entry) => [entry.key, entry.kind])).toEqual([['hook-wait:012', 'hook-wait']]);
+  });
+});
+
+describe('a ticket at Approve the code', () => {
+  const REVIEWED = { ...DRAFT_TICKET, status: 'in-review' } as PageTicket;
+  const QUEUED_AT = '2026-11-25T10:00:00.000Z';
+  const ASKED_AGAIN_AT = '2026-11-25T11:00:00.000Z';
+  const STALLED_AT = '2026-11-25T12:00:00.000Z';
+
+  function waitingStateOf(): BoardState {
+    return {
+      ...stateWith([]),
+      page:       { tickets: [REVIEWED], payload: { boardFacts: { drafts: [] } } },
+      mergeQueue: { queuedTicketIds: ['012'], slots: [], targets: [{ target: 'main', waitingForMerge: [{ ticketId: '012' }] }] },
+    } as unknown as BoardState;
+  }
+
+  function boardAt(standing: CodeApprovalStanding, logRecords: readonly Partial<LogRecord>[]): AttentionReadingBoard {
+    return { ...boardOn('one-ticket'), codeApprovalStandingOf: () => standing, logRecordsSoFar: () => logRecords } as unknown as AttentionReadingBoard;
+  }
+
+  function listedOf(board: AttentionReadingBoard): [string, string, string][] {
+    return attentionEntriesOf(DraftProgressReading.attentionBoardOf(waitingStateOf(), board)).map((entry) => [entry.key, entry.kind, entry.stamp]);
+  }
+
+  const QUEUED = { kind: 'merge-queued', ticketId: '012', at: QUEUED_AT } as Partial<LogRecord>;
+  const ASKED_AGAIN = { kind: 'code-asked-again', ticketId: '012', at: ASKED_AGAIN_AT } as Partial<LogRecord>;
+
+  test('waits for User\'s approval of the code since it was queued', () => {
+    const board = boardAt({
+      stage: 'choosing', review: 1, commitsBehind: null, branchCommit: null
+    }, [QUEUED]);
+    expect(listedOf(board)).toEqual([['sign-off:012', 'sign-off', QUEUED_AT]]);
+  });
+
+  test('is its code asked again since the ask, while User reviews it again', () => {
+    const board = boardAt({
+      stage: 'in-review', review: 2, startedAt: ASKED_AGAIN_AT, startedHow: 'as-it-is', askedAgain: null
+    }, [QUEUED, ASKED_AGAIN]);
+    expect(listedOf(board)).toEqual([['code-asked-again:012', 'code-asked-again', ASKED_AGAIN_AT]]);
+  });
+
+  test('is its stalled bring-up since the bring-up\'s job ended, and nothing while the bring-up runs', () => {
+    const ended = { kind: 'job-ended', jobId: 'J7', at: STALLED_AT } as Partial<LogRecord>;
+    const stalled = boardAt({
+      stage: 'bring-up-stalled', review: 1, jobId: 'J7', ending: { outcome: 'failed', cause: 'out-of-calls' }
+    }, [QUEUED, ended]);
+    expect(listedOf(stalled)).toEqual([['bring-up-stalled:012', 'bring-up-stalled', STALLED_AT]]);
+    expect(listedOf(boardAt({ stage: 'bringing-up', review: 1, jobId: 'J7' }, [QUEUED]))).toEqual([]);
   });
 });

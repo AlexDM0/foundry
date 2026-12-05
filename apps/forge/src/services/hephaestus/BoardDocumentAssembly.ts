@@ -44,7 +44,7 @@ export interface BoardDocumentSource {
     Board,
     | 'ticketOffersOf' | 'jobOffersOf' | 'editedDocumentsOf' | 'pipelineOfTicket' | 'ticketDocuments' | 'ticketLineOf' | 'trackEpics' | 'trackCommandRefusalOf'
     | 'hookWaitsOf' | 'signOffWaitsOf' | 'hookOfRun' | 'pipelineVersions' | 'approvalWaitOf' | 'waiversOfTicket' | 'jobs' | 'hookRunStandingsOf'
-    | 'movesByHandOf' | 'ticketIsAtApproveTheCode' | 'codeApprovalStandingOf' | 'codeApprovalOffersOf'
+    | 'movesByHandOf' | 'ticketIsAtApproveTheCode' | 'codeApprovalStandingOf' | 'codeApprovalOffersOf' | 'logRecordsSoFar'
   >;
   logRecords:            readonly LogRecord[];
   /** What git tells of each track's branch, read outside the hold by the reader of the board state. */
