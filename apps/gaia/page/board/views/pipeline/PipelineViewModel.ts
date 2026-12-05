@@ -73,7 +73,7 @@ const SETUP_LANDING_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: n
 const SETUP_START_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: `${SETUP_ITEM_PREFIX}agent` });
 
 /** The facts the Pipeline view reads; its screens read the pipeline's, the jobs, the tickets in flight, the board's limit and its stamp slices. */
-export type PipelineViewFacts = Pick<BoardDocument, 'project' | 'jobs' | 'pipeline' | 'page' | 'concurrency' | 'limits' | 'agent'>;
+export type PipelineViewFacts = Pick<BoardDocument, 'project' | 'jobs' | 'endedJobs' | 'pipeline' | 'page' | 'concurrency' | 'limits' | 'agent'>;
 
 /** The Focus layout's title row: the page title and the sentence under it. */
 export interface FlowPageWords {
