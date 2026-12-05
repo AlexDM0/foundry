@@ -61,6 +61,13 @@ function written(document: BoardDocument, markdown: string, revision: number): C
   return { kind: 'pipeline-edit', revision, edits: [{ kind: 'write-board-document', document, markdown }] };
 }
 
+/** A version whose agent hook `hook-1` runs after the build, its instructions on the main line. */
+function versionWithAnAgentHook(): ReturnType<typeof pipelineVersionFixture> {
+  const version = pipelineVersionFixture({ identifiersIssued: { hooks: 1, gates: 2, prepareSteps: 1 } });
+  version.definition.hookPoints['after-the-build'] = [{ hookId: 'hook-1', ...ARCHITECTURE_CHECK }];
+  return version;
+}
+
 function freshBoard(): Board {
   return boardWithAppliedVersions([pipelineVersionFixture()]).board;
 }
@@ -191,6 +198,15 @@ describe('a `gate` verb', () => {
     expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-gate-remove', name: 'Example lint' }))).toEqual(holding);
   });
 
+  test('over an agent hook whose instructions only the draft writes is refused for the draft\'s documents, not for missing instructions', () => {
+    const board = freshBoard();
+    applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK }] });
+    applied(board, written({ kind: 'hook-instructions', hookId: 'hook-1' }, '# Architecture check\n', 1));
+
+    const holding = { reason: 'pipeline-draft-holds-board-documents' as const, documentCount: 1 };
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-gate-remove', name: 'Example lint' }))).toEqual(holding);
+  });
+
   test('refuses a draft that holds an agent hook with no instructions on the main line, at the hook\'s row', () => {
     const board = freshBoard();
     applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK }] });
@@ -277,5 +293,42 @@ describe('"Write" in "Add a hook", left for the editor', () => {
     };
 
     expect(refusalDetailOf(() => applied(board, addedUnderAnUnreservedId))).toEqual({ reason: 'hook-identifier-not-reserved', hookId: 'hook-3' });
+  });
+
+  test('refuses a hook added under a removed hook\'s id, which forge issued once and never gives again', () => {
+    const { board } = boardWithAppliedVersions([versionWithAnAgentHook()]);
+    applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'hook-1' }] });
+    const addedUnderTheRemovedId: ControlCommand = {
+      kind:     'pipeline-edit',
+      revision: 1,
+      edits:    [{
+        kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK, reservedHookId: 'hook-1'
+      }],
+    };
+
+    expect(refusalDetailOf(() => applied(board, addedUnderTheRemovedId))).toEqual({ reason: 'hook-identifier-not-reserved', hookId: 'hook-1' });
+  });
+
+  test('left again naming an id forge did not reserve for it is refused', () => {
+    const { board } = boardWithAppliedVersions([versionWithAnAgentHook()]);
+    applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'hook-1' }] });
+    const leftUnderTheRemovedId: ControlCommand = {
+      kind: 'pipeline-dialog-leave',
+      move: { kind: 'leave', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-1' }, unsavedEdit: { kind: 'add-hook' } },
+    };
+
+    expect(refusalDetailOf(() => applied(board, leftUnderTheRemovedId))).toEqual({ reason: 'hook-identifier-not-reserved', hookId: 'hook-1' });
+  });
+});
+
+describe('removing an agent hook', () => {
+  test('leaves its instructions: the draft changes no board document, and the update applies with no commit', () => {
+    const { board } = boardWithAppliedVersions([versionWithAnAgentHook()]);
+
+    applied(board, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'hook-1' }] });
+    expect(board.pipelineDraft()?.boardDocumentChanges).toEqual([]);
+
+    applied(board, { kind: 'pipeline-update' });
+    expect(board.pipelineRecordWrites().appliedVersion).toMatchObject({ versionNumber: 2, boardDocumentsCommit: null });
   });
 });

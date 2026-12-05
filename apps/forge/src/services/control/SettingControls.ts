@@ -2,8 +2,11 @@
 import { PipelineFile }                       from '../../adapters/pipeline/PipelineFile.ts';
 import type { DefinitionProblemOf }           from '../../domain/tracker-model/PipelineDraftMoves.ts';
 import { CONCURRENCY_LIMIT_CEILING_AGENTS }   from '../../domain/tracker-model/constants/ConcurrencyLimits.ts';
+import { ApprovalRulesUtil }                  from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
 import { BoardSettingsUtil }                  from '../../domain/tracker-model/utils/BoardSettingsUtil.ts';
 import { DeliveringRowsUtil }                 from '../../domain/tracker-model/utils/DeliveringRowsUtil.ts';
+import { HookRulesUtil }                      from '../../domain/tracker-model/utils/HookRulesUtil.ts';
+import { ReaderRulesUtil }                    from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
 import type { ControlCommandOf as CommandOf } from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                   from '../../shared/OperationRefusal.ts';
@@ -43,11 +46,15 @@ export const updateProblemOf: DefinitionProblemOf = (definition) => (
 );
 
 /**
- * A `gate` verb applies the whole draft as the next version, so beside the store's check it refuses an agent hook with no instructions on the
- * main line; a draft that changes board documents is refused before, since only "Update pipeline" commits them.
+ * A `gate` verb applies the whole draft as the next version, so it meets "Update pipeline"'s checks in their order, an agent hook with no
+ * instructions on the main line last; a draft that changes board documents is refused before, since only "Update pipeline" commits them.
  */
 export function gateVerbProblemOf(change: BoardTransaction, context: ControlContext): DefinitionProblemOf {
-  return (definition) => definitionProblemOf(definition) ?? hookInstructionsProblemOf(definition, [], change, context);
+  return (definition) => definitionProblemOf(definition)
+    ?? HookRulesUtil.updateProblemOf(definition)
+    ?? ApprovalRulesUtil.updateProblemOf(definition)
+    ?? ReaderRulesUtil.updateProblemOf(definition)
+    ?? hookInstructionsProblemOf(definition, [], change, context);
 }
 
 /** The `concurrency` verb checks its argument itself; a command posted to the API reaches the board only through this check. */

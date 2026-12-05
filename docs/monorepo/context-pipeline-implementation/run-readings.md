@@ -2683,3 +2683,11 @@ here: the package, the question, the options, the reading built, and why.
   through existing problem codes, and the update logs only its job's records, as Apply's commit does; so
   `FrozenPipelineProblems.json`, `FrozenLogProblems.json` and `FrozenHephaestusLogDetails.json` are not moved, and not
   retaken. A log kind of the update's wait would need the monitor's activity table (6.E's), a line to 6.K.
+- **A reserved hook id (6.D, review).** Options: `add-hook` takes any issued id no hook holds; it takes only an id a
+  left "Add a hook" of the draft was given, and "Add a hook" left again names only that id. Built: the second
+  (`hook-identifier-not-reserved`). Why: an issued id is never given again (1.A section 3.6); a removed hook's id would
+  otherwise come back on a new hook, with the removed hook's instructions under `forge/agents/` [177].
+- **A document's change before the contract names it (6.D, review).** Options: record `write-board-document` in the
+  change's `editKinds`; record none until the contract's vocabulary holds it. Built: none, the change counted with
+  `editKinds: []` and `rows: []`. Why: Gaia's server reads `editKinds` through a closed vocabulary, so an unknown kind
+  would refuse the whole draft; a line to 6.K adds the kind and the document's row with the contract.

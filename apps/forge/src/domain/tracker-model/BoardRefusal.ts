@@ -215,7 +215,7 @@ export type BoardRefusalDetail =
   /** The draft's board documents reach the main line only through "Update pipeline", which a `gate` verb is not. */
   | { reason: 'pipeline-draft-holds-board-documents'; documentCount: number }
   | { reason: 'no-pipeline-update-waiting' }
-  /** An added hook named an id that forge did not reserve for it, or that a hook holds already. */
+  /** An added or left "Add a hook" named an id no left "Add a hook" was given, or that a hook holds already. */
   | { reason: 'hook-identifier-not-reserved'; hookId: HookId }
   | { reason: 'unknown-pipeline-version'; versionNumber: number; versionNumbers: readonly number[] }
   | { reason: 'rollback-to-the-applied-version'; versionNumber: number }

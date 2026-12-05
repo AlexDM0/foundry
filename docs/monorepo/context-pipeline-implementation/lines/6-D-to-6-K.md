@@ -24,3 +24,9 @@ Paths are from `apps/forge/`.
 5. **A log kind of the update's wait.** None is logged: the job's `job-launched`, `merge-landed` and `job-ended` tell
    it. A kind such as `pipeline-update-held` needs the monitor's activity table (`MonitorSnapshotAssembly.ts`) beside the
    log's types.
+6. **A document's change names no kind and no row.** The change a first save of a board document makes is stored with
+   `editKinds: []` and `rows: []`, since the contract's `draftEditKind` vocabulary and `RowReference` hold neither
+   `write-board-document` nor a board document (1.A section 3.6 and section 8 name both). Once the contract carries
+   them, add `write-board-document` to `DRAFT_EDIT_KINDS`, record it in the change
+   (`PipelineDraftMoves.editedDraftOf`, which skips it today) with a row of the document, and serve both, so "Discard N
+   changes?" can say which document a change wrote.

@@ -9,6 +9,7 @@ import {
   type BoardSettingsRecord,
   type DraftChange,
   type DraftEditKind,
+  type HookId,
   type LeftDialog,
   type LeftDialogOrigin,
   PIPELINE_DEFINITION_FORMAT_VERSION,
@@ -63,6 +64,18 @@ function rowKeyOf(row: RowReference): string {
 
 function updateWaits(draft: Readonly<PipelineDraftRecord>): boolean {
   return draft.updateRequest !== undefined && draft.updateRequest.state !== 'refused';
+}
+
+function hookIdIsReservedByALeftDialog(draft: Readonly<PipelineDraftRecord>, hookId: HookId): boolean {
+  return draft.leftDialogs.some(({ dialog }) => dialog.kind === 'add-a-hook' && dialog.reservedHookId === hookId);
+}
+
+/** Only a left "Add a hook" reserves a hook id: an id issued before, such as a removed hook's, is never given again. */
+function refuseAHookIdNoLeftDialogReserved(draft: Readonly<PipelineDraftRecord>, edits: PipelineDraftEditRequest['edits']): void {
+  for (const edit of edits) {
+    if (edit.kind !== 'add-hook' || edit.reservedHookId === undefined || hookIdIsReservedByALeftDialog(draft, edit.reservedHookId)) continue;
+    throw new BoardRefusal({ reason: 'hook-identifier-not-reserved', hookId: edit.reservedHookId });
+  }
 }
 
 /** An edit or a new update clears a refused request: it said why the last update did not land. */
@@ -226,14 +239,13 @@ export class PipelineDraftMoves {
       by: 'user', through: 'command-line', revision: null, edits
     };
     const draftWasStored = this.draftIsStored();
+    this.refuseAGateVerbOverBoardDocuments();
     // A verb applies the whole draft, so its hooks and approvals meet what "Update pipeline" refuses of them.
     const updateProblemOf: DefinitionProblemOf = (definition) => problemOf(definition)
       ?? HookRulesUtil.updateProblemOf(definition)
       ?? ApprovalRulesUtil.updateProblemOf(definition)
       ?? ReaderRulesUtil.updateProblemOf(definition);
     const edited = this.editedDraftOf(request, updateProblemOf, at, { besideAnOpenSetup: true });
-    const documentCount = edited.draft.boardDocumentChanges.length;
-    if (documentCount > 0) throw new BoardRefusal({ reason: 'pipeline-draft-holds-board-documents', documentCount });
     const applied = this.appliedVersion();
     // A stale base is refused before the no-change shortcut, which compares with the base and would drop the draft for nothing.
     if (edited.draft.baseVersionNumber !== (applied?.versionNumber ?? null)) {
@@ -283,6 +295,16 @@ export class PipelineDraftMoves {
     if (draft.updateRequest !== undefined && updateWaits(draft)) throw new BoardRefusal({ reason: 'pipeline-update-waiting', state: draft.updateRequest.state });
   }
 
+  /** Before any check of the definition: a draft's documents reach the main line only with "Update pipeline", so no verb can apply it. */
+  private refuseAGateVerbOverBoardDocuments(): void {
+    this.refuseUnreadableVersions();
+    const draft = this.draft();
+    if (draft === null) return;
+    this.refuseWhileTheUpdateWaits(draft);
+    const documentCount = draft.boardDocumentChanges.length;
+    if (documentCount > 0) throw new BoardRefusal({ reason: 'pipeline-draft-holds-board-documents', documentCount });
+  }
+
   /**
    * "Update pipeline" of a draft whose board documents differ from the main line asks the Airlock for their commit, after the checks of an
    * update; the Airlock holds or refuses the wait, a move that finds no wait leaves the draft as it is.
@@ -324,7 +346,13 @@ export class PipelineDraftMoves {
         const issued = PipelineDefinitionUtil.nextIdentifierOf(identifiersIssued, 'hooks');
         ({ identifiersIssued } = issued);
         dialog = { kind: 'add-a-hook', hookPoint: move.dialog.hookPoint, reservedHookId: issued.identifier };
-      } else dialog = move.dialog as LeftDialogOrigin;
+      } else {
+        dialog = move.dialog as LeftDialogOrigin;
+        // "Add a hook" left again names the id forge reserved when it was first left, never one of its own choosing.
+        if (dialog.kind === 'add-a-hook' && !hookIdIsReservedByALeftDialog(draft, dialog.reservedHookId)) {
+          throw new BoardRefusal({ reason: 'hook-identifier-not-reserved', hookId: dialog.reservedHookId });
+        }
+      }
       leftDialogs = [...draft.leftDialogs.filter((left) => !sameDialog(left.dialog, dialog)), { dialog, unsavedEdit: structuredClone(move.unsavedEdit) }];
     } else {
       const dropped = move.dialog;
@@ -410,6 +438,7 @@ export class PipelineDraftMoves {
     if (request.revision !== null && request.revision !== draft.revision) {
       throw new BoardRefusal({ reason: 'pipeline-draft-revision-stale', revision: request.revision, currentRevision: draft.revision });
     }
+    refuseAHookIdNoLeftDialogReserved(draft, request.edits);
     let { definition, identifiersIssued } = draft;
     const rows = new Map<string, RowReference>();
     const editKinds: DraftEditKind[] = [];
