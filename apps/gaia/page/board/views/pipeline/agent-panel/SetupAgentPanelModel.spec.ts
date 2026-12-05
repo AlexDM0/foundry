@@ -70,6 +70,15 @@ describe('the head', () => {
       .toBe('It ended before it finished the research.');
   });
 
+  test('at Billing reopened as the walk\'s step the agent still owes its steps, so it reads working or stopped, never its proposal ready', () => {
+    const billingReopened = researchSetup({
+      currentStep: 'billing', shownStep: 'billing', questions: [], readyToContinue: []
+    });
+    expect(SetupAgentPanelModel.headStateOf(billingReopened, 'billing', RUNNING_JOBS)).toEqual({ kind: 'working' });
+    const closedJobs: SetupAgentJobs = { jobs: [], endedJobs: [{ id: 'J4', outcome: 'closed' }] };
+    expect(SetupAgentPanelModel.headStateOf({ ...billingReopened, agentJobState: null }, 'billing', closedJobs)).toEqual({ kind: 'stopped' });
+  });
+
   test('the composer is open only while the agent works', () => {
     const kinds = ['not-started', 'working', 'proposal-ready', 'stopped', 'failed'] as const;
     expect(kinds.map((kind) => SetupAgentPanelModel.composerIsOpen({ kind }))).toEqual([false, true, true, false, false]);

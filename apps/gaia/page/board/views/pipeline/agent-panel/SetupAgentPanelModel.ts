@@ -16,7 +16,7 @@ import type { PanelStatus }                            from '../PipelinePanel.ts
 import { AgentSessionModel, type SessionJob }          from './AgentSessionModel.ts';
 import type { SetupComposerChip }                      from './SetupComposerChip.ts';
 
-/** The head's state: what the agent does for the step shown, from forge's record and the board's jobs. */
+/** The head's state: what the agent does at the step shown, or at the walk's step past it, from forge's record and the board's jobs. */
 export type SetupAgentHeadState =
   | { readonly kind: 'not-started' }
   | { readonly kind: 'working' }
@@ -64,9 +64,11 @@ function endedJobFailed(agentJobId: string, endedJobs: SetupAgentJobs['endedJobs
   return ended !== undefined && !ENDINGS_THAT_ARE_NO_FAILURE.includes(ended.outcome);
 }
 
-/** The agent still owes a step its work: a step of the agent's that it has not said is done. */
+/** The agent still owes work at the step: at Billing, before its steps, all of them; at its own step until it says it is done; at Apply none. */
 function agentWorkIsDue(record: BoardPipelineSetupDocument['record'], step: BoardSetupStep): boolean {
-  return questionStepOf(step) !== null && !record.readyToContinue.includes(step);
+  const questionStep = questionStepOf(step);
+  if (questionStep === null) return step === 'billing';
+  return !record.readyToContinue.includes(questionStep);
 }
 
 /** The step whose work the head reads: the step shown, or the walk's step while the step shown is a finished one before it. */
