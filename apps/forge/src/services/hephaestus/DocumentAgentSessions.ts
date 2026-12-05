@@ -16,9 +16,10 @@ import { createSnapshotStartWriter }                                            
 import type { ArtifactSessionOfFile, DocumentMessage }                                    from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DocumentVersion, TicketDocumentKind }                                       from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                                                                       from '../../domain/tracker-model/@types/Job.ts';
+import type { HowThePlanIsMade }                                                          from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { FRESH_START_CAUSES }                                                             from '../../domain/tracker-model/TicketDocuments.ts';
-import { DEFAULT_TURNS_UNTIL_FIRST_DELIVERY }                                             from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { DEFAULT_HOW_THE_PLAN_IS_MADE, DEFAULT_TURNS_UNTIL_FIRST_DELIVERY }               from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP }                                         from '../../domain/tracker-model/constants/Statuses.ts';
 import { DeliversMatchingUtil }                                                           from '../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { DocumentAgentJobUtil }                                                           from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
@@ -91,18 +92,20 @@ export type DocumentAgentSubject = { document: TicketDocumentKind } | { document
 export type DocumentAgentFacts = DocumentAgentSubject & DocumentAgentSessionFacts;
 
 interface DocumentAgentSessionFacts {
-  ticket:       { id: string; title: string; body: string };
+  ticket:            { id: string; title: string; body: string };
   /** `write` a first version, `read` the head and wait for the messages after it. */
-  request:      'write' | 'read';
+  request:           'write' | 'read';
   /** For a file whose text the board does not hold, `text` is `null`. */
-  head:         { versionNumber: number; text: string | null } | null;
+  head:              { versionNumber: number; text: string | null } | null;
   /**
    * For a plan whose step's Context names the spec: the spec version it is written for, the one approved at the spec's head; `null` for a
    * spec, a plan that does not read it, or while none is.
    */
-  approvedSpec: { versionNumber: number; text: string } | null;
+  approvedSpec:      { versionNumber: number; text: string } | null;
   /** The conversation so far, in order, when User compacted the agent before this one; `null` after a Clear or any other start. */
-  conversation: readonly ConversationLine[] | null;
+  conversation:      readonly ConversationLine[] | null;
+  /** How the plan is made, as the pipeline the ticket runs on says; absent for any other file, whose step has no such choice. */
+  howThePlanIsMade?: HowThePlanIsMade;
 }
 
 function isDocumentAgentJob(job: Readonly<Job>): boolean {
@@ -215,6 +218,7 @@ function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFa
     head:         head === null ? null : { versionNumber: head.number, text: board.artifactSessions().versionTextOf(ticketId, fileName, head.number) },
     approvedSpec: approvedSpecText === null ? null : { versionNumber: job.attempt, text: approvedSpecText },
     conversation: previousAgentWasCompacted(board, job) && session !== null ? conversationOf(session) : null,
+    ...(document === 'plan' ? { howThePlanIsMade: board.ticketPipelineViewOfJob(job)?.ticketPhase.plan.howThePlanIsMade ?? DEFAULT_HOW_THE_PLAN_IS_MADE } : {}),
   };
 }
 
