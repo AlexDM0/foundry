@@ -127,7 +127,8 @@ function abandonBringUp(command: ControlCommandOf<'code-bring-up-abandon'>, chan
   if (paths.length > 0 && !command.confirmed.includes('drops-uncommitted-changes')) {
     throw new OperationRefusal('refused', { kind: 'code-bring-up-abandon-needs-a-confirm', ticketId, paths });
   }
-  const leftAt = MergeRun.headOf(worktree) ?? branchReading.branchCommit ?? '';
+  const leftAt = MergeRun.headOf(worktree) ?? branchReading.branchCommit;
+  if (leftAt === null) throw new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: { reason: 'code-branch-unreadable', ticketId } });
   const resetTo = change.board.bringUpStartOf(ticketId) ?? leftAt;
   return change.board.abandonStalledBringUp(ticketId, branchReading, {
     resetTo, leftAt, commitsTakenOff: CodeApprovalReadings.commitsBetweenOf(worktree, resetTo, leftAt) ?? 0, droppedPaths: paths,
