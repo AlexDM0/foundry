@@ -3690,3 +3690,18 @@ here: the package, the question, the options, the reading built, and why.
 - **A log record of a held or discarded proposal (the cut, 9.A).** Options: log `pipeline-draft-proposal-held` and
   `-discarded`; log nothing. Built: nothing. Why: the log records what changed the draft, and a held or discarded
   proposal changed nothing.
+- **How Gaia's interim documents route leaves its registry (9.O).** Options: delete the entry and keep the minimum
+  supported at 4.0; keep the entry with `lastNeededBy` and keep serving the route; date it last needed by 4.12 and raise
+  the minimum supported to 4.13 by `bun run versions:raise-minimum 4.13`, then remove the entry and the route. Built: the
+  last; the system version stays 4.20, since the guard asks no raise of it and 9.E raises it for the stage. Why: the page
+  of 4.12 was the last to read the route (5.K's editor reads a ticket's artifacts from 4.13), so a client of 4.13 on calls
+  nothing removed, and the registry then says honestly which clients are served.
+- **The interim route's recording (9.O).** Options: remove `hephaestus-fetch-ticket-documents` with its situations; keep
+  them. Built: kept, with the route spec's reader removed. Why: the cut removes them only if no other fetch reads them, and
+  the forge client's, the board mapper's, the command answer's and the event ingestion's specs read them.
+- **The edit session's types and mappers after the route (9.O).** Options: keep `TicketDocuments.ts` and
+  `TicketDocumentsDocumentMapUtil.ts` for the parts the editor reads; move them beside the ticket's artifacts. Built: the
+  page's message, proposal, anchor and line range types in `page/@types/board/TicketArtifactsDocuments.ts` as the cut
+  says, Gaia's model's in `src/shared/@types/board/TicketArtifacts.ts`, and their mappers in
+  `TicketArtifactsDocumentMapUtil.ts`. Why: a ticket's artifacts are their one carrier now, and the names of the old files
+  would point at a route that is gone.
