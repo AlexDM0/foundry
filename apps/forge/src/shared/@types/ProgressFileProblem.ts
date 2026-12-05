@@ -25,6 +25,7 @@ export type ProgressFieldExpectation =
   | 'a-request-id'
   | 'a-branch'
   | 'a-path'
+  | 'a-file-name'
   | 'a-whole-number-of-tokens'
   | 'the-key-of-the-claim-that-started-it'
   | 'the-id-of-the-ticket-it-reviews'

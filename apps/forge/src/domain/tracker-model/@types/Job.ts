@@ -29,8 +29,7 @@ export type JobKind =
 
 /**
  * A `merge-agent` job runs as its ticket's last worker (`builder`, `reviewer` or `re-reviewer`), resumed into the Airlock, or as a
- * `conflict-re-reviewer`, a fresh session. A review past its first round runs as a `re-reviewer`. A `document-agent` job runs as the agent
- * of the file its session is on: the spec's, the plan's, the Ticket step's (`ticket-writer`), or the `editing-agent` of a hook's file.
+ * `conflict-re-reviewer`, a fresh session. A review past its first round runs as a `re-reviewer`.
  */
 export type JobRole =
   | 'builder'

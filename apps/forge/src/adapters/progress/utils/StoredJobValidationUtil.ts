@@ -15,6 +15,7 @@ import {
   JOB_STOP_MODES,
   AIRLOCK_PHASES
 }                          from '../../../domain/tracker-model/constants/JobStates.ts';
+import { DeliversMatchingUtil }                                                   from '../../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { OptionConsequencesUtil }                                                 from '../../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
 import { JsonRecordUtil }                                                         from '../../../lib/json-record/JsonRecordUtil.ts';
 import type { ProgressFieldExpectation, ProgressFileProblem, ProgressVocabulary } from '../../../shared/@types/ProgressFileProblem.ts';
@@ -134,6 +135,11 @@ function notLaunchedProblem(value: unknown, path: string): Problem {
     ?? (nullableText(programPath) ? null : neitherNorNull(`${path}.programPath`, 'a-path'));
 }
 
+/** A file's own name, never a pattern: it names the document agent's snapshot folder, so nothing in it may leave that folder. */
+function fileNameIsConcrete(value: unknown): boolean {
+  return typeof value === 'string' && DeliversMatchingUtil.fileNameIsWellFormed(value) && !DeliversMatchingUtil.nameHoldsAWildcard(value);
+}
+
 function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): Problem {
   const presentProblems: readonly [string, (value: unknown) => Problem][] = [
     ['interruption', (value) => vocabularyProblem(value, `${path}.interruption`, 'interruption-cause', INTERRUPTION_CAUSES)],
@@ -144,7 +150,7 @@ function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): P
     ['pendingOptionNotes', (value) => pendingOptionNotesProblem(value, `${path}.pendingOptionNotes`)],
     ['outcome', (value) => vocabularyProblem(value, `${path}.outcome`, 'job-outcome', JOB_OUTCOMES)],
     ['hookId', (value) => hookIdProblem(value, `${path}.hookId`)],
-    ['fileName', (value) => (typeof value === 'string' && value !== '' ? null : fieldIsNot(`${path}.fileName`, 'a-string'))],
+    ['fileName', (value) => (fileNameIsConcrete(value) ? null : fieldIsNot(`${path}.fileName`, 'a-file-name'))],
   ];
   for (const [field, problemOf] of presentProblems) {
     const problem = job[field] === undefined ? null : problemOf(job[field]);

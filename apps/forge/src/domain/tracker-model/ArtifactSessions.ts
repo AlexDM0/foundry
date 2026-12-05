@@ -274,8 +274,8 @@ export class ArtifactSessions {
 
   /**
    * A hook made the pinned file anew from changed inputs: its version is offered on the person's current one, an earlier offer still open
-   * is discarded, and a board message asks the person again. Nothing changes the pinned version until the person applies the offer. The
-   * message is addressed to User, so it is written as told: it starts no turn of the file's agent.
+   * is discarded, and a board message, written as told to User, asks the person again and starts no turn of the file's agent. Nothing
+   * changes the pinned version until the person applies the offer.
    */
   offerHookVersion(ticketId: string, fileName: string, hookOffer: HookOffer, at: string): readonly LogRecord[] {
     const inHand = this.requireSession(ticketId, fileName);

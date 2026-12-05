@@ -250,7 +250,7 @@ function readingOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'eventsO
 
 /**
  * The document's agent has delivered it once: it called a version ready, a version stands approved, or a ready entered the document's hook
- * point, since a hook's return takes the ready away again. The agent of any other file works on a file already delivered.
+ * point, since a hook's return takes the ready away again. The agent of any other file counts as delivered once its file has a version.
  */
 function documentWasDelivered(board: Board, job: Readonly<Job>): boolean {
   const kind = DocumentAgentJobUtil.documentOf(job);
@@ -504,7 +504,7 @@ function isReadyRequest(request: PendingHatchRequest): boolean {
 /**
  * A turn whose snapshot is untouched applies its requests; a ready ends the agent's run, so Customs then judges the files of its step with
  * the turn's own hand-over applied: short of one, the ready is refused and the job ends as a failed run. A held ticket's record cannot be
- * judged, so its ready is refused as held and the job keeps running. Only a spec's or a plan's agent calls its file ready.
+ * judged, so its ready is refused as held and the job keeps running.
  */
 function applyVerifiedTurn(change: BoardTransaction, turn: VerifiedTurn, job: Readonly<Job>, requests: readonly PendingHatchRequest[]): HatchReplyToWrite[] {
   const document = DocumentAgentJobUtil.documentOf(job);
