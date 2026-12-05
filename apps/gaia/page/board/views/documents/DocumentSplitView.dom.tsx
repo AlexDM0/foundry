@@ -18,7 +18,7 @@ import {
 
 import { fakeControls }                     from '../../testing/FakeControls.ts';
 import { onBoard }                          from '../../testing/OnBoard.ts';
-import { DOCUMENT_STATES, SPEC_MARKDOWN }   from '../../testing/TicketDocumentsFixture.ts';
+import { EDITED_SPECS, SPEC_MARKDOWN }      from '../../testing/TicketDocumentsFixture.ts';
 import { DiagramFrameAddressContext }       from './DiagramFrame.tsx';
 import { DocumentSplitView, followCaretIn } from './DocumentSplitView.tsx';
 
@@ -27,14 +27,16 @@ afterEach(cleanup);
 describe('Split', () => {
   test('its Preview draws the unsaved text and its head names the caret\'s line', () => {
     const typed: string[] = [];
-    const [spec] = DOCUMENT_STATES.specWorking.documents;
+    const spec = EDITED_SPECS.specWorking.session;
     fakeControls().render(onBoard(
       <DiagramFrameAddressContext value={null}>
         <DocumentSplitView
-          place={{ ticketId: '004', document: 'spec', fileName: 'spec.md' }}
+          place={{
+            ticketId: '004', fileName: 'spec.md', document: 'spec', agentName: 'Spec agent'
+          }}
           markdown={SPEC_MARKDOWN}
           versionNumber={4}
-          messages={spec?.messages ?? []}
+          messages={spec.messages}
           readOnly={false}
           draft={null}
           onDraft={() => undefined}
@@ -42,7 +44,7 @@ describe('Split', () => {
         />
       </DiagramFrameAddressContext>,
     ));
-    const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Spec markdown' });
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' });
     const edited = SPEC_MARKDOWN.replace('(a later ticket)', '(ticket #011)');
     fireEvent.change(editor, { target: { value: edited } });
     const caret = edited.indexOf('#011');

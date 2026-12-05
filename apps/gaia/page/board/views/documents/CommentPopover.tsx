@@ -16,7 +16,6 @@ import type { BoardCommentAnchorDocument } from '../../../@types/board/TicketDoc
 import { Button }                          from '../../../lib/design-system/DesignSystemInterface.ts';
 import { useControlCommand }               from '../../shared/commands/ControlCommandSender.ts';
 import { CommentPopoverModel }             from './CommentPopoverModel.ts';
-import { AGENT_NAMES }                     from './ProposalModel.ts';
 import type { DocumentPlace }              from './TicketDocumentCommands.ts';
 
 export interface CommentDraft {
@@ -57,7 +56,7 @@ export function CommentPopover({
   useEffect(() => field.current?.focus(), []);
   const content = CommentPopoverModel.popoverContentOf(draft.commentNumber, draft.anchor, blocks);
   const sender = useControlCommand(CommentPopoverModel.commandOf(place, draft.anchor, text), { onApplied: onClose });
-  const agentName = AGENT_NAMES[place.document].toLowerCase();
+  const agentName = place.agentName.toLowerCase();
   return (
     <div className="board-document-popover" role="dialog" aria-label={`Comment for the ${agentName}`}>
       <div className="board-document-popover-head">

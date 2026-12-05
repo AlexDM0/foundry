@@ -12,7 +12,7 @@ import {
   FALLBACK_LINE,
   lineOf,
   SAVED_CHOICE_QUESTION,
-  SPEC_ASKS_DOCUMENTS,
+  SPEC_ASKS_EDITED,
   SPEC_MARKDOWN_ASKS
 } from '../../testing/TicketDocumentsFixture.ts';
 import { DocumentQuestionsModel, type DocumentQuestions } from './DocumentQuestionsModel.ts';
@@ -23,7 +23,7 @@ const IMAGES_LINE = lineOf(SPEC_MARKDOWN_ASKS, '**A4**');
 
 function questionsOf(decisions = [SAVED_CHOICE_QUESTION], document: 'spec' | 'plan' = 'spec'): DocumentQuestions {
   return DocumentQuestionsModel.documentQuestionsOf({
-    decisions, messages: SPEC_ASKS_DOCUMENTS.documents[0]?.messages ?? [], ticketId: DOCUMENTS_TICKET_ID, document, blocks: BLOCKS,
+    decisions, messages: SPEC_ASKS_EDITED.session.messages, ticketId: DOCUMENTS_TICKET_ID, document, blocks: BLOCKS,
   });
 }
 
@@ -71,7 +71,7 @@ describe('an answered question', () => {
   });
 
   test('an answer of free text is User\'s own words whole, its blank lines kept, with no note, and lists with one period', () => {
-    const [answerMessage] = (SPEC_ASKS_DOCUMENTS.documents[0]?.messages ?? []).filter((message) => message.decisionId !== null);
+    const [answerMessage] = SPEC_ASKS_EDITED.session.messages.filter((message) => message.decisionId !== null);
     if (answerMessage === undefined) throw new Error('The fixture has no answer.');
     const freeText = {
       ...answerMessage,
@@ -87,7 +87,7 @@ describe('an answered question', () => {
 });
 
 describe('an answer settles', () => {
-  const [answerMessage] = (SPEC_ASKS_DOCUMENTS.documents[0]?.messages ?? []).filter((message) => message.decisionId !== null);
+  const [answerMessage] = SPEC_ASKS_EDITED.session.messages.filter((message) => message.decisionId !== null);
   if (answerMessage === undefined) throw new Error('The fixture has no answer.');
   const editFor = (state: 'proposed' | 'discarded' | 'conflicted'): BoardDocumentProposalDocument => ({
     proposalId:       'P3',

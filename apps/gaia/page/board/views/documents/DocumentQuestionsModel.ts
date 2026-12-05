@@ -108,12 +108,12 @@ function anchorPartsOf(
 function openQuestionsOf(
   decisions: readonly BoardDecisionDocument[],
   ticketId: string,
-  document: BoardTicketDocumentKind,
+  document: BoardTicketDocumentKind | null,
   blocks: readonly MarkdownBlock[],
 ): OpenQuestionModel[] {
   return decisions.flatMap((decision): OpenQuestionModel[] => {
     const [asked] = decision.questions;
-    if (decision.document !== document || !decision.ticketIds.includes(ticketId) || decision.anchor === null || asked === undefined) return [];
+    if (document === null || decision.document !== document || !decision.ticketIds.includes(ticketId) || decision.anchor === null || asked === undefined) return [];
     const options = asked.options.map(optionOf);
     return [{
       decisionId:  decision.id,
@@ -171,7 +171,8 @@ export interface DocumentQuestionsReading {
   readonly proposals?:  readonly BoardDocumentProposalDocument[];
   readonly agentTurns?: AgentTurnProgress | null;
   readonly ticketId:    string;
-  readonly document:    BoardTicketDocumentKind;
+  /** The spec or the plan the agent's questions name; `null` for any other file, which they never name. */
+  readonly document:    BoardTicketDocumentKind | null;
   readonly blocks:      readonly MarkdownBlock[];
 }
 

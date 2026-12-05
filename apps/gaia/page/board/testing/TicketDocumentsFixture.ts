@@ -1,32 +1,33 @@
 /**
- * The spec and plan of the fixture's ticket `#004` in the states the document views draw: drafted, with an edit proposed, typed on in
- * Split, the plan with its effect reading and out of date, and the spec agent asking User. Each state is the documents Gaia's relay
- * serves, beside the agent's transcript. Test-only.
+ * The markdown artifacts of the fixture's ticket `#004` in the states the editor draws: the spec drafted, with an edit proposed, typed on
+ * in Split, and its agent asking User; read only past its step; and the hook Test criteria's file changed since it was signed off. Each
+ * state is the ticket's artifacts Gaia's relay serves with each version's text, beside the agent's transcript. Test-only.
  */
-import type { BoardDecisionDocument }        from '../../@types/board/BoardDecisionDocuments.ts';
-import type { BoardDocument }                from '../../@types/board/BoardDocument.ts';
-import type { BoardTicketDocument }          from '../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTranscriptEntryDocument } from '../../@types/board/ConversationDocument.ts';
+import type { BoardDecisionDocument }                 from '../../@types/board/BoardDecisionDocuments.ts';
+import type { BoardDocument }                         from '../../@types/board/BoardDocument.ts';
+import type { BoardPipelineRecordDefinitionDocument } from '../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketDocument }                   from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTranscriptEntryDocument }          from '../../@types/board/ConversationDocument.ts';
 import type {
-  BoardCommentAnchorDocument,
-  BoardDocumentApprovalDocument,
-  BoardDocumentMessageDocument,
-  BoardDocumentProposalDocument,
-  BoardDocumentVersionDocument,
-  BoardEffectReadingDocument,
-  BoardTicketDocumentDocument,
-  GaiaTicketDocumentsDocument
-} from '../../@types/board/TicketDocumentsDocument.ts';
-import { boardStateFixture, exampleTicket } from './BoardStateFixture.ts';
-import { exampleTranscriptEntry }           from './TranscriptEntryFixture.ts';
+  BoardArtifactDelivererDocument,
+  BoardArtifactSessionDocument,
+  BoardArtifactSignOffDocument,
+  BoardArtifactStepStandingDocument,
+  BoardArtifactVersionDocument,
+  BoardTicketArtifactDocument,
+  GaiaTicketArtifactsDocument
+} from '../../@types/board/TicketArtifactsDocuments.ts';
+import type { BoardCommentAnchorDocument, BoardDocumentMessageDocument, BoardDocumentProposalDocument } from '../../@types/board/TicketDocumentsDocument.ts';
+import { ArtifactEditorModel, type EditedArtifact }                                                     from '../views/documents/ArtifactEditorModel.ts';
+import { boardStateFixture, exampleTicket }                                                             from './BoardStateFixture.ts';
+import { exampleRecordDefinition, pipelineVersionReadingOf }                                            from './PipelineFixture.ts';
+import { exampleTranscriptEntry }                                                                       from './TranscriptEntryFixture.ts';
 
 export const DOCUMENTS_TICKET_ID = '004';
 
 export const DOCUMENTS_PROJECT = 'Example Storefront';
 
 export const SPEC_AGENT_JOB_ID = 'J31';
-
-export const PLAN_AGENT_JOB_ID = 'J34';
 
 const OPEN_QUESTION = '- Does the saved choice (dashed in the diagram) exist yet, or does this ticket add it?';
 
@@ -76,10 +77,6 @@ const A3_BEFORE = '- [ ] **A3** Every account page passes 4.5:1 contrast in both
 
 const A3_AFTER = '- [ ] **A3** `bun run check:contrast` reports no text pair under 4.5:1 on any `/account` page, in light and in dark.';
 
-const A2_BEFORE = '- [ ] **A2** Switching the system setting re-themes an open page within one frame.';
-
-const A2_AFTER = '- [ ] **A2** Switching the system setting re-themes an open page within 100 ms, without a reload.';
-
 export const SPEC_MARKDOWN_V6 = SPEC_MARKDOWN.replace(A3_BEFORE, A3_AFTER).replace('(a later ticket)', '(ticket #011)').replace('spec v4', 'spec v6');
 
 export const PLAN_MARKDOWN = [
@@ -114,10 +111,6 @@ export const PLAN_MARKDOWN = [
   '3. Remove the stylesheet last.',
 ].join('\n');
 
-const PLAN_STEP_TWO = '2. Resolver, then the pages; A1 and A2 can be checked after this step.';
-
-const PLAN_STEP_TWO_FOR_SPEC_SIX = '2. Resolver, then the pages. The resolver swaps `data-theme` in place on a `change`, so A2\'s 100 ms holds without a reload.';
-
 /** The line, from 1, that holds the text first. */
 export function lineOf(markdown: string, text: string): number {
   return markdown.split('\n').findIndex((line) => line.includes(text)) + 1;
@@ -125,27 +118,6 @@ export function lineOf(markdown: string, text: string): number {
 
 function lines(from: number, to: number = from) {
   return { from, to };
-}
-
-function version(number: number, author: 'person' | 'agent', at: string): BoardDocumentVersionDocument {
-  return {
-    number,
-    contentHash: `hash-${author}-${number}`,
-    author,
-    jobId:       author === 'agent' ? SPEC_AGENT_JOB_ID : null,
-    at,
-  };
-}
-
-function approval(number: number, at: string, onSpecNumber: number | null = null): BoardDocumentApprovalDocument {
-  return {
-    number,
-    contentHash:       `hash-approved-${number}`,
-    by:                'person',
-    at,
-    onSpecNumber,
-    onSpecContentHash: onSpecNumber === null ? null : `hash-spec-${onSpecNumber}`,
-  };
 }
 
 function previewAnchor(versionNumber: number, line: number, sectionPath: readonly string[], quote: string): BoardCommentAnchorDocument {
@@ -249,55 +221,114 @@ const CONTRAST_EDIT_PROPOSED = proposal({
   }],
 });
 
-function specDocument(fields: Partial<BoardTicketDocumentDocument>): BoardTicketDocumentDocument {
+/** A file of the ticket as the editor reads it: the ticket's artifacts, the file's name, and each version's text by its SHA-256. */
+export interface EditedFileFixture {
+  readonly artifacts: GaiaTicketArtifactsDocument;
+  readonly fileName:  string;
+  readonly texts:     Readonly<Record<string, string>>;
+}
+
+/** A SHA-256 in the list's form whose first four digits, the ones a view shows, are the given ones. */
+export function versionHashOf(digits: string): string {
+  return digits.padEnd(64, '0');
+}
+
+const SPEC_RUN = 'run-spec-1';
+
+function specDeliverer(by: 'agent' | 'person'): BoardArtifactDelivererDocument {
+  return by === 'agent' ? {
+    kind: 'agent', rowId: 'spec', runIdentity: SPEC_RUN, jobId: SPEC_AGENT_JOB_ID
+  } : { kind: 'person', rowId: 'spec' };
+}
+
+function artifactVersion(number: number, digits: string, at: string, deliveredBy: BoardArtifactDelivererDocument): BoardArtifactVersionDocument {
   return {
-    document:        'spec',
+    number, version: versionHashOf(digits), byteCount: 2048, at, deliveredBy
+  };
+}
+
+interface SpecFields {
+  readonly headNumber?:   number;
+  readonly headBy?:       'agent' | 'person';
+  readonly headAt?:       string;
+  readonly markdown?:     string;
+  readonly messages?:     readonly BoardDocumentMessageDocument[];
+  readonly proposals?:    readonly BoardDocumentProposalDocument[];
+  readonly signOffs?:     readonly BoardArtifactSignOffDocument[];
+  readonly stepStanding?: BoardArtifactStepStandingDocument;
+  readonly freshStart?:   BoardArtifactSessionDocument['freshStart'];
+}
+
+/** The spec's version `n` is shown as `5e0n`. */
+function specDigitsOf(number: number): string {
+  return `5e0${number}`;
+}
+
+const NOT_DELIVERED_PLAN: BoardTicketArtifactDocument = {
+  fileName:        'plan.md',
+  group:           'ticket',
+  deliveringRowId: 'plan',
+  deliversEntry:   { fileName: 'plan.md', expects: { kind: 'exactly-one' } },
+  standing:        'not-delivered-yet',
+  currentVersion:  null,
+  earlierVersions: [],
+  signOffs:        [],
+  stepStanding:    'before-its-step',
+  keptByForge:     false,
+  lastWrittenAt:   null,
+  session:         null,
+};
+
+function artifactsOf(artifacts: readonly BoardTicketArtifactDocument[]): GaiaTicketArtifactsDocument {
+  return {
+    ticketArtifactsVersion: 1, ticketId: DOCUMENTS_TICKET_ID, storageAdapterId: 'files', folder: null, listing: { verdict: 'listed', artifacts },
+  };
+}
+
+function specState({
+  headNumber = 4, headBy = 'agent', headAt = '2026-11-24T13:05:00', markdown = SPEC_MARKDOWN, messages = [REQUEST, C1, C2],
+  proposals = [FIRST_DRAFT, SAVED_CHOICE_EDIT], signOffs = [], stepStanding = 'at-its-step', freshStart = null
+}: SpecFields): EditedFileFixture {
+  const head = artifactVersion(headNumber, specDigitsOf(headNumber), headAt, specDeliverer(headBy));
+  const earlier = Array.from({ length: headNumber - 1 }, (_version, i) => artifactVersion(i + 1, specDigitsOf(i + 1), '2026-11-24T12:30:00', specDeliverer('agent')));
+  const spec: BoardTicketArtifactDocument = {
     fileName:        'spec.md',
-    standing:        'drafting',
-    reviewer:        'person',
-    holdsAcceptance: true,
-    editable:        true,
-    proposalMode:    'ask-first',
-    head:            version(4, 'agent', '2026-11-24T13:05:00'),
-    markdown:        SPEC_MARKDOWN,
-    versions:        [1, 2, 3, 4].map((number) => version(number, 'agent', '2026-11-24T13:05:00')),
-    approvals:       [],
-    messages:        [REQUEST, C1, C2],
-    proposals:       [FIRST_DRAFT, SAVED_CHOICE_EDIT],
-    agentJobId:      SPEC_AGENT_JOB_ID,
-    outOfDate:       null,
-    ...fields,
+    group:           'ticket',
+    deliveringRowId: 'spec',
+    deliversEntry:   { fileName: 'spec.md', expects: { kind: 'exactly-one' } },
+    standing:        'delivered',
+    currentVersion:  head,
+    earlierVersions: earlier,
+    signOffs,
+    stepStanding,
+    keptByForge:     false,
+    lastWrittenAt:   null,
+    session:         {
+      proposalMode:  'ask-first',
+      readyAtNumber: null,
+      freshStart,
+      agentJobId:    SPEC_AGENT_JOB_ID,
+      messages,
+      proposals:     proposals.map((proposal) => ({ ...proposal, offer: null })),
+    },
   };
+  return { artifacts: artifactsOf([spec, NOT_DELIVERED_PLAN]), fileName: 'spec.md', texts: { [head.version]: markdown } };
 }
 
-function unwrittenPlan(fields: Partial<BoardTicketDocumentDocument> = {}): BoardTicketDocumentDocument {
+/** The file as the editor holds it, under the example pipeline, and the text of its version signed off where it differs from the head. */
+export function editedFileOf(
+  fixture: EditedFileFixture,
+  definition: BoardPipelineRecordDefinitionDocument | null = exampleRecordDefinition(),
+): { readonly artifact: EditedArtifact; readonly signedOffText: string | null } {
+  const listed = fixture.artifacts.listing.verdict === 'listed' ? fixture.artifacts.listing.artifacts : [];
+  const artifact = listed.find((candidate) => candidate.fileName === fixture.fileName);
+  if (artifact?.currentVersion === undefined || artifact.currentVersion === null) throw new Error(`The fixture lists no ${fixture.fileName} with a version.`);
+  const signedOffVersion = artifact.signOffs.at(-1)?.version ?? null;
   return {
-    document:        'plan',
-    fileName:        'plan.md',
-    standing:        'unwritten',
-    reviewer:        'person',
-    holdsAcceptance: false,
-    editable:        true,
-    proposalMode:    'ask-first',
-    head:            null,
-    markdown:        '',
-    versions:        [],
-    approvals:       [],
-    messages:        [],
-    proposals:       [],
-    agentJobId:      null,
-    outOfDate:       null,
-    ...fields,
-  };
-}
-
-function documentsOf(
-  spec: BoardTicketDocumentDocument,
-  plan: BoardTicketDocumentDocument,
-  effectReadings: readonly BoardEffectReadingDocument[] = [],
-): GaiaTicketDocumentsDocument {
-  return {
-    ticketDocumentsVersion: 2, ticketId: DOCUMENTS_TICKET_ID, documents: [spec, plan], effectReadings,
+    artifact: ArtifactEditorModel.editedArtifactOf({
+      ticketId: DOCUMENTS_TICKET_ID, artifact, markdown: fixture.texts[artifact.currentVersion.version] ?? '', definition
+    }),
+    signedOffText: signedOffVersion === null || signedOffVersion === artifact.currentVersion.version ? null : fixture.texts[signedOffVersion] ?? null,
   };
 }
 
@@ -362,158 +393,37 @@ export const SPEC_TRANSCRIPT_SPLIT: readonly BoardTranscriptEntryDocument[] = [
   entry(13, 'tool-call', '{"file_path":"apps/storefront/server/render.ts"}', { toolName: 'Read', toolUseId: 'T2' }),
 ];
 
-const PLAN_REFERENCES = [
-  { reference: 1, text: 'ThemeResolver.ts' },
-  { reference: 2, text: 'utils/networkUtil.ts' },
-  { reference: 3, text: 'profile contract' },
-  { reference: 4, text: 'pages/account/' },
-  { reference: 5, text: 'light-only.css' },
-  { reference: 6, text: 'the settings page' },
-] as const;
-
-/** Every page under `pages/account/`, which reference 4 changes alike. */
-const ACCOUNT_PAGES = ['AccountPage.tsx', 'AddressesPage.tsx', 'BillingPage.tsx', 'NotificationsPage.tsx', 'OrdersPage.tsx', 'ProfilePage.tsx', 'SecurityPage.tsx'];
-
-export const PLAN_EFFECT_READING: BoardEffectReadingDocument = {
-  document:             'plan',
-  versionNumber:        2,
-  state:                'read',
-  durationMilliseconds: 1400,
-  references:           PLAN_REFERENCES.map(({ reference, text }) => ({ reference, lines: lines(lineOf(PLAN_MARKDOWN, text)), quote: text })),
-  entries:              [
-    {
-      reference: 1, path: 'apps/storefront/src/theme/ThemeResolver.ts', change: 'adds', detail: 'The theme resolver', unresolvedReason: null, candidates: [],
-    },
-    {
-      reference:        2,
-      path:             'utils/networkUtil.ts',
-      change:           'unresolved',
-      detail:           'Read and store the saved choice',
-      unresolvedReason: 'ambiguous',
-      candidates:       ['apps/storefront/src/utils/networkUtil.ts', 'packages/shared/utils/networkUtil.ts'],
-    },
-    {
-      reference: 3, path: 'packages/contracts/profile.ts', change: 'changes', detail: '→ v2', unresolvedReason: null, candidates: [],
-    },
-    ...ACCOUNT_PAGES.map((page) => ({
-      reference: 4, path: `apps/storefront/src/pages/account/${page}`, change: 'changes' as const, detail: 'Drops its hard-coded colours', unresolvedReason: null, candidates: [],
-    })),
-    {
-      reference: 5, path: 'apps/storefront/src/legacy/light-only.css', change: 'removes', detail: 'The light-only stylesheet', unresolvedReason: null, candidates: [],
-    },
-    {
-      reference: 6, path: 'the settings page', change: 'unresolved', detail: 'The theme switch', unresolvedReason: 'no-match', candidates: [],
-    },
-  ],
-};
-
-const APPROVED_SPEC_V5 = specDocument({
-  standing:   'approved',
-  head:       version(5, 'person', '2026-11-24T13:38:00'),
-  markdown:   SPEC_MARKDOWN.replace(A3_BEFORE, A3_AFTER).replace('spec v4', 'spec v5'),
-  approvals:  [approval(5, '2026-11-24T13:40:00')],
-  messages:   [REQUEST, C1, { ...C2, state: 'applied' }],
-  proposals:  [FIRST_DRAFT, SAVED_CHOICE_EDIT, { ...CONTRAST_EDIT_PROPOSED, state: 'applied', appliedNumber: 5 }],
-  agentJobId: null,
-});
-
-const SHOW_EFFECT = message({
-  messageId: 'M1', text: 'Show me what this touches.', agentTurn: 2, deliveryNumber: 2
-});
-
-/** The plan agent's two turns: plan v2, then the effect reading it called for User. */
-export const PLAN_TRANSCRIPT: readonly BoardTranscriptEntryDocument[] = [
-  entry(1, 'user', 'Write the plan.'),
-  entry(2, 'assistant', 'Plan v2 covers A1 to A4 in three steps. It changes one contract, so it goes first.'),
-  entry(3, 'turn-end', ''),
-  entry(4, 'user', 'Show me what this touches.'),
-  entry(5, 'assistant', 'Two sentences point nowhere precise. A builder reading this would have to guess too. Want me to fix the wording?'),
-  entry(6, 'turn-end', ''),
-];
-
-const PLAN_V2 = unwrittenPlan({
-  standing:   'drafting',
-  head:       { ...version(2, 'agent', '2026-11-24T14:02:00'), jobId: PLAN_AGENT_JOB_ID },
-  markdown:   PLAN_MARKDOWN,
-  versions:   [version(1, 'agent', '2026-11-24T13:55:00'), version(2, 'agent', '2026-11-24T14:02:00')],
-  messages:   [SHOW_EFFECT],
-  agentJobId: PLAN_AGENT_JOB_ID,
-});
-
-const SPEC_MOVED_NOTE = message({
-  messageId:      'M0',
-  from:           'board',
-  text:           'Spec went from v5 to v6 at 15:12. Plan v3 is marked out of date; your approval of it stays on record.',
-  agentTurn:      1,
-  deliveryNumber: 1,
-});
-
-const A2_LINE = lineOf(SPEC_MARKDOWN, '**A2**');
-
-const STEP_TWO_LINE = lineOf(PLAN_MARKDOWN, PLAN_STEP_TWO);
-
-const PLAN_OUT_OF_DATE = unwrittenPlan({
-  standing:   'out-of-date',
-  head:       { ...version(3, 'agent', '2026-11-24T14:20:00'), jobId: PLAN_AGENT_JOB_ID },
-  markdown:   PLAN_MARKDOWN,
-  versions:   [1, 2, 3].map((number) => version(number, 'agent', '2026-11-24T14:20:00')),
-  approvals:  [approval(3, '2026-11-24T14:30:00', 5)],
-  messages:   [SPEC_MOVED_NOTE],
-  agentJobId: PLAN_AGENT_JOB_ID,
-  outOfDate:  {
-    approvedOnSpecNumber: 5,
-    specNumber:           6,
-    specChanges:          [{
-      originalFromLine: A2_LINE, originalLines: [A2_BEFORE], replacementFromLine: A2_LINE, replacementLines: [A2_AFTER]
-    }],
-  },
-  proposals: [{
-    proposalId: 'P1',
-    jobId:      PLAN_AGENT_JOB_ID,
-    baseNumber: 3,
-    edits:      [{
-      fromLine: STEP_TWO_LINE, toLine: STEP_TWO_LINE, originalLines: [PLAN_STEP_TWO], replacementLines: [PLAN_STEP_TWO_FOR_SPEC_SIX]
-    }],
-    summary:          'Step 2 holds A2\'s 100 ms.',
-    answersMessageId: null,
-    forSpecNumber:    6,
-    state:            'proposed',
-    appliedNumber:    null,
-    at:               '2026-11-24T15:13:00',
-    headLines:        lines(STEP_TWO_LINE),
-  }],
-});
-
-/** Spec v6 moved `A2` under plan v3, which was approved on spec v5. */
-export const PLAN_OUT_OF_DATE_TRANSCRIPT: readonly BoardTranscriptEntryDocument[] = [
-  entry(1, 'user', 'The spec moved.'),
-  entry(2, 'assistant', 'Only A2 changed. Step 2 is the one place the plan depends on it, so I propose one edit there. The rest of the plan still holds on `v6`.'),
-  entry(3, 'turn-end', ''),
-];
-
 export const DOCUMENT_STATES = {
   /** The agent answers `C2`, reading `package.json`. */
-  specWorking:     documentsOf(specDocument({}), unwrittenPlan()),
+  specWorking:     specState({}),
   /** The agent idle after `C1`, before `C2`. */
-  specIdleAfterC1: documentsOf(specDocument({ messages: [REQUEST, C1] }), unwrittenPlan()),
+  specIdleAfterC1: specState({ messages: [REQUEST, C1] }),
   /** The agent waiting on User with its edit for `C2` proposed. */
-  specIdle:        documentsOf(specDocument({ proposals: [FIRST_DRAFT, SAVED_CHOICE_EDIT, CONTRAST_EDIT_PROPOSED] }), unwrittenPlan()),
+  specIdle:        specState({ proposals: [FIRST_DRAFT, SAVED_CHOICE_EDIT, CONTRAST_EDIT_PROPOSED] }),
   /** Spec v6 with `C2` applied, the agent on `C3` started on v5, `C4` queued. */
-  specSplit:       documentsOf(specDocument({
-    head:      version(6, 'person', '2026-11-24T15:01:00'),
-    markdown:  SPEC_MARKDOWN_V6,
-    messages:  [REQUEST, C1, { ...C2, state: 'applied', placement: lines(A3_LINE) }, C3_SPLIT, C4_QUEUED],
-    proposals: [FIRST_DRAFT, SAVED_CHOICE_EDIT, { ...CONTRAST_EDIT_PROPOSED, state: 'applied', appliedNumber: 5 }],
-  }), unwrittenPlan()),
-  /** Artboard 7: the spec approved at v5, plan v2 with its effect reading. */
-  plan:          documentsOf(APPROVED_SPEC_V5, PLAN_V2, [PLAN_EFFECT_READING]),
-  /** Artboard 8: spec v6 approved, plan v3 out of date with the plan agent's edit for v6. */
-  planOutOfDate: documentsOf({
-    ...APPROVED_SPEC_V5,
-    head:      version(6, 'person', '2026-11-24T15:12:00'),
-    markdown:  SPEC_MARKDOWN_V6.replace(A2_BEFORE, A2_AFTER),
-    approvals: [approval(5, '2026-11-24T13:40:00'), approval(6, '2026-11-24T15:12:00')],
-  }, PLAN_OUT_OF_DATE),
+  specSplit:       specState({
+    headNumber: 6,
+    headBy:     'person',
+    headAt:     '2026-11-24T15:01:00',
+    markdown:   SPEC_MARKDOWN_V6,
+    messages:   [REQUEST, C1, { ...C2, state: 'applied', placement: lines(A3_LINE) }, C3_SPLIT, C4_QUEUED],
+    proposals:  [FIRST_DRAFT, SAVED_CHOICE_EDIT, { ...CONTRAST_EDIT_PROPOSED, state: 'applied', appliedNumber: 5 }],
+  }),
+  /** The spec signed off at v4 and past its step: read only, with no comment and no agent. */
+  specPastItsStep: specState({
+    signOffs:     [{ version: versionHashOf(specDigitsOf(4)), approvalRowId: 'approve-the-spec', at: '2026-11-24T13:40:00' }],
+    stepStanding: 'past-its-step',
+  }),
+  /** The spec agent's context cleared by User: its next start reads the spec as it is now. */
+  specCleared: specState({ freshStart: 'clear' }),
+} as const;
+
+/** The same spec states as the editor holds them. */
+export const EDITED_SPECS = {
+  specWorking:     editedFileOf(DOCUMENT_STATES.specWorking).artifact,
+  specIdleAfterC1: editedFileOf(DOCUMENT_STATES.specIdleAfterC1).artifact,
+  specIdle:        editedFileOf(DOCUMENT_STATES.specIdle).artifact,
+  specSplit:       editedFileOf(DOCUMENT_STATES.specSplit).artifact,
 } as const;
 
 export const SPEC_ANCHOR_OF_C2 = C2_ANCHOR;
@@ -613,11 +523,99 @@ export const SPEC_TRANSCRIPT_ASKS: readonly BoardTranscriptEntryDocument[] = [
 ];
 
 /** Spec v4 with `E7` open and `E8` answered. */
-export const SPEC_ASKS_DOCUMENTS: GaiaTicketDocumentsDocument = documentsOf(specDocument({
-  markdown:  SPEC_MARKDOWN_ASKS,
-  messages:  [REQUEST, IMAGES_ANSWER],
-  proposals: [FIRST_DRAFT],
-}), unwrittenPlan());
+export const SPEC_ASKS_DOCUMENTS: EditedFileFixture = specState({ markdown: SPEC_MARKDOWN_ASKS, messages: [REQUEST, IMAGES_ANSWER], proposals: [FIRST_DRAFT] });
+
+export const SPEC_ASKS_EDITED = editedFileOf(SPEC_ASKS_DOCUMENTS).artifact;
+
+const TEST_CRITERIA_SIGNED_OFF = [
+  '# Test criteria',
+  '',
+  '1. A failed delivery is retried five times.',
+  '2. Each retry is logged with its attempt number.',
+  '3. A delivery that fails for an hour is given up.',
+  '',
+].join('\n');
+
+export const TEST_CRITERIA_MARKDOWN = [
+  '# Test criteria',
+  '',
+  '1. A failed delivery is retried three times, with a doubling wait.',
+  '2. Each retry is logged with its attempt number.',
+  '3. A delivery that fails for an hour is given up.',
+  '4. A given-up delivery alerts the webhook\'s owner.',
+  '5. The payload of a given-up delivery is kept for a week.',
+  '',
+].join('\n');
+
+const TEST_CRITERIA_RUN = 'run-hook-1-2';
+
+function testCriteriaState(session: Partial<BoardArtifactSessionDocument>): EditedFileFixture {
+  const signedOff = artifactVersion(1, '51ab', '2026-11-24T10:20:00', {
+    kind: 'agent', rowId: 'hook-1', runIdentity: 'run-hook-1-1', jobId: 'J40'
+  });
+  const head = artifactVersion(2, '7d02', '2026-11-24T10:27:00', {
+    kind: 'agent', rowId: 'hook-1', runIdentity: TEST_CRITERIA_RUN, jobId: 'J41'
+  });
+  const testCriteria: BoardTicketArtifactDocument = {
+    fileName:        'test-criteria.md',
+    group:           'ticket',
+    deliveringRowId: null,
+    deliversEntry:   { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } },
+    standing:        'delivered',
+    currentVersion:  head,
+    earlierVersions: [signedOff],
+    signOffs:        [{ version: signedOff.version, approvalRowId: 'approve-the-plan-and-test-criteria', at: '2026-11-24T10:25:00' }],
+    stepStanding:    'at-its-step',
+    keptByForge:     false,
+    lastWrittenAt:   null,
+    session:         {
+      proposalMode: 'ask-first', readyAtNumber: null, freshStart: null, agentJobId: null, messages: [], proposals: [], ...session
+    },
+  };
+  return {
+    artifacts: artifactsOf([testCriteria]),
+    fileName:  'test-criteria.md',
+    texts:     { [signedOff.version]: TEST_CRITERIA_SIGNED_OFF, [head.version]: TEST_CRITERIA_MARKDOWN },
+  };
+}
+
+const GIVE_UP_LINE = lineOf(TEST_CRITERIA_MARKDOWN, 'given up.');
+
+const GIVE_UP_COMMENT = message({
+  messageId:     'M1',
+  commentNumber: 1,
+  anchor:        previewAnchor(2, GIVE_UP_LINE, ['Test criteria'], 'A delivery that fails for an hour is given up.'),
+  placement:     lines(GIVE_UP_LINE),
+  text:          'An hour from the first try, or from the last?',
+});
+
+const RETRY_LINE = lineOf(TEST_CRITERIA_MARKDOWN, 'retried three times');
+
+/** The editing agent's edit of line 3, waiting on User. */
+const RETRY_EDIT: BoardDocumentProposalDocument = {
+  proposalId: 'P1',
+  jobId:      'J42',
+  baseNumber: 2,
+  edits:      [{
+    fromLine:         RETRY_LINE,
+    toLine:           RETRY_LINE,
+    originalLines:    ['1. A failed delivery is retried three times, with a doubling wait.'],
+    replacementLines: ['1. A failed delivery is retried three times, waiting 1, 2 and 4 minutes.'],
+  }],
+  summary:          'Names the waits.',
+  answersMessageId: null,
+  forSpecNumber:    null,
+  state:            'proposed',
+  appliedNumber:    null,
+  at:               '2026-11-24T10:31:00',
+  headLines:        lines(RETRY_LINE),
+};
+
+/** The hook Test criteria's file, changed since User signed it off: one comment open, then an edit of the editing agent waiting. */
+export const TEST_CRITERIA_STATES = {
+  changed:       testCriteriaState({ messages: [GIVE_UP_COMMENT] }),
+  proposalReady: testCriteriaState({ messages: [GIVE_UP_COMMENT], proposals: [{ ...RETRY_EDIT, offer: null }] }),
+} as const;
 
 export function documentsTicketOf(status: BoardTicketDocument['status'] = 'draft', buildHeld = false): BoardTicketDocument {
   return exampleTicket({
@@ -632,7 +630,13 @@ export function documentsTicketOf(status: BoardTicketDocument['status'] = 'draft
   });
 }
 
+/** The board with the ticket, under Example Storefront's applied pipeline, whose approvals ask User to sign off the spec and the test criteria. */
 export function documentsBoardOf(ticket: BoardTicketDocument = documentsTicketOf()): BoardDocument {
   const board = boardStateFixture({ project: DOCUMENTS_PROJECT });
-  return { ...board, page: { ...board.page, tickets: [...board.page.tickets, ticket] } };
+  const { pipeline } = board;
+  return {
+    ...board,
+    page:     { ...board.page, tickets: [...board.page.tickets, ticket] },
+    pipeline: { ...pipeline, record: { ...pipeline.record, appliedVersion: pipelineVersionReadingOf(3) } },
+  };
 }

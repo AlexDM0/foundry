@@ -26,7 +26,7 @@ export type BoardMenuEntry = typeof BOARD_MENU_ENTRIES[number];
 const PROGRESS_PLACE = 'progress';
 
 /**
- * A ticket's spec and plan, at `documents/ticket/<ticketId>/<spec|plan>[/line/<n>]`, and its artifacts, at
+ * A ticket's markdown artifact in the editor, at `documents/ticket/<ticketId>/<spec|plan|file/<fileName>>[/line/<n>]`, and its artifacts, at
  * `artifacts/ticket/<ticketId>[/file/<fileName>[/version/<version>]]`: never in the menu, never stored as the tab to open.
  */
 const ROUTE_ONLY_TABS: ReadonlySet<BoardTab> = new Set<BoardTab>(['documents', 'artifacts']);
@@ -203,26 +203,45 @@ function routeOfMenuEntry(entry: BoardMenuEntry, progressViewToOpen: ProgressVie
   return { tab: entry === 'progress' ? progressViewToOpen : entry, item: null };
 }
 
+/** The file the editor opens: the spec or the plan, by the step that delivers it, or any markdown artifact by its file name. */
+export type EditedFileRoute =
+  | { readonly form: 'document'; readonly document: BoardTicketDocumentKind }
+  | { readonly form: 'file'; readonly fileName: string };
+
+function editedFileSegmentsOf(file: EditedFileRoute): string[] {
+  return file.form === 'document' ? [file.document] : [ARTIFACT_FILE_FORM, file.fileName];
+}
+
 /**
- * The page of a ticket's document, opened at a line of its head and on an agent's question when they are named:
- * `documents/ticket/<id>/<spec|plan>[/line/<n>][/question/<E>]`.
+ * The editor of a ticket's markdown artifact, opened at a line of its head and on an agent's question when they are named:
+ * `documents/ticket/<id>/<spec|plan|file/<fileName>>[/line/<n>][/question/<E>]`.
  */
-function documentsRouteOf(ticketId: string, document: BoardTicketDocumentKind, line: number | null = null, questionId: string | null = null): BoardRoute {
+function editedFileRouteOf(ticketId: string, file: EditedFileRoute, line: number | null = null, questionId: string | null = null): BoardRoute {
   const lineSegments = line === null ? [] : [DOCUMENT_LINE_FORM, String(line)];
   const questionSegments = questionId === null ? [] : [DOCUMENT_QUESTION_FORM, questionId];
-  return { tab: 'documents', item: [DOCUMENTS_ITEM_FORM, ticketId, document, ...lineSegments, ...questionSegments].join(ITEM_SEGMENT_SEPARATOR) };
+  return { tab: 'documents', item: [DOCUMENTS_ITEM_FORM, ticketId, ...editedFileSegmentsOf(file), ...lineSegments, ...questionSegments].join(ITEM_SEGMENT_SEPARATOR) };
+}
+
+/** The editor of a ticket's spec or plan: `documents/ticket/<id>/<spec|plan>[/line/<n>][/question/<E>]`. */
+function documentsRouteOf(ticketId: string, document: BoardTicketDocumentKind, line: number | null = null, questionId: string | null = null): BoardRoute {
+  return editedFileRouteOf(ticketId, { form: 'document', document }, line, questionId);
+}
+
+/** The editor of any markdown artifact of a ticket by its file name: `documents/ticket/<id>/file/<fileName>`. */
+function artifactEditorRouteOf(ticketId: string, fileName: string): BoardRoute {
+  return editedFileRouteOf(ticketId, { form: 'file', fileName });
 }
 
 export interface DocumentRouteTarget {
   readonly ticketId:   string;
-  readonly document:   BoardTicketDocumentKind;
+  readonly file:       EditedFileRoute;
   /** The line of the head the page opens at, `null` for its top. */
   readonly line:       number | null;
   /** The agent's question the page unfolds, `null` for the one the line picks. */
   readonly questionId: string | null;
 }
 
-/** The line and the question the segments after the document name, each at most once and in that order; `null` for any other segments. */
+/** The line and the question the segments after the file name, each at most once and in that order; `null` for any other segments. */
 function placeOfSegments(segments: readonly string[]): Pick<DocumentRouteTarget, 'line' | 'questionId'> | null {
   let rest = segments;
   let line: number | null = null;
@@ -242,14 +261,22 @@ function placeOfSegments(segments: readonly string[]): Pick<DocumentRouteTarget,
   return rest.length === 0 ? { line, questionId } : null;
 }
 
-/** The ticket, document, line and question a documents route names, `null` for an item of another form. */
+/** The file the segments after the ticket name, with the segments left after it; `null` for segments that name no file. */
+function editedFileOfSegments(segments: readonly string[]): { readonly file: EditedFileRoute; readonly rest: readonly string[] } | null {
+  const [first, fileName, ...afterFileName] = segments;
+  if (first === ARTIFACT_FILE_FORM) return fileName === undefined || fileName === '' ? null : { file: { form: 'file', fileName }, rest: afterFileName };
+  const kind = DOCUMENT_KINDS.find((candidate) => candidate === first);
+  return kind === undefined ? null : { file: { form: 'document', document: kind }, rest: segments.slice(1) };
+}
+
+/** The ticket, file, line and question a documents route names, `null` for an item of another form. */
 function documentOfRoute(route: BoardRoute): DocumentRouteTarget | null {
   if (route.tab !== 'documents' || route.item === null) return null;
-  const [form, ticketId, document, ...rest] = route.item.split(ITEM_SEGMENT_SEPARATOR);
-  const kind = DOCUMENT_KINDS.find((candidate) => candidate === document);
-  const place = placeOfSegments(rest);
-  if (form !== DOCUMENTS_ITEM_FORM || ticketId === undefined || ticketId === '' || kind === undefined || place === null) return null;
-  return { ticketId, document: kind, ...place };
+  const [form, ticketId, ...afterTicket] = route.item.split(ITEM_SEGMENT_SEPARATOR);
+  const edited = editedFileOfSegments(afterTicket);
+  const place = edited === null ? null : placeOfSegments(edited.rest);
+  if (form !== DOCUMENTS_ITEM_FORM || ticketId === undefined || ticketId === '' || edited === null || place === null) return null;
+  return { ticketId, file: edited.file, ...place };
 }
 
 /** One file of a ticket's artifacts, at a version its list names, or the current one when `version` is `null`. */
@@ -312,6 +339,7 @@ export const BoardRouter = Object.freeze({
   routeOfMenuEntry,
   routeOfTarget,
   documentsRouteOf,
+  artifactEditorRouteOf,
   documentOfRoute,
   artifactsRouteOf,
   artifactsOfRoute,

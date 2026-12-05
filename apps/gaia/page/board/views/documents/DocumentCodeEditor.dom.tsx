@@ -22,13 +22,13 @@ import type { BoardDocumentMessageDocument }                   from '../../../@t
 import { BROWSER_BOARD_CLOCK, BoardClockContext }              from '../../shared/BoardClock.ts';
 import { clickSettled, fakeControls, SENT_COMMAND_VERSION }    from '../../testing/FakeControls.ts';
 import { onBoard }                                             from '../../testing/OnBoard.ts';
-import { DOCUMENT_STATES, SPEC_MARKDOWN }                      from '../../testing/TicketDocumentsFixture.ts';
+import { EDITED_SPECS, SPEC_MARKDOWN }                         from '../../testing/TicketDocumentsFixture.ts';
 import type { CommentDraft }                                   from './CommentPopover.tsx';
 import { DOCUMENT_SAVE_IDLE_MILLISECONDS, DocumentCodeEditor } from './DocumentCodeEditor.tsx';
 
 afterEach(cleanup);
 
-const [SPEC] = DOCUMENT_STATES.specWorking.documents;
+const SPEC = EDITED_SPECS.specWorking.session;
 
 interface DocumentHead {
   readonly markdown:      string;
@@ -49,7 +49,9 @@ function CodeHost({
   onHeadRead(setHead);
   return (
     <DocumentCodeEditor
-      place={{ ticketId: '004', document: 'spec', fileName: 'spec.md' }}
+      place={{
+        ticketId: '004', fileName: 'spec.md', document: 'spec', agentName: 'Spec agent'
+      }}
       markdown={head.markdown}
       versionNumber={head.versionNumber}
       messages={messages}
@@ -77,14 +79,14 @@ function renderCode(markdown = SPEC_MARKDOWN, versionNumber: number | null = 4) 
       <CodeHost
         markdown={markdown}
         versionNumber={versionNumber}
-        messages={SPEC?.messages ?? []}
+        messages={SPEC.messages}
         onHeadRead={(readHead) => {
           showHead = readHead;
         }}
       />
     </BoardClockContext>
   ));
-  const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Spec markdown' });
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' });
   /** A new head read from the forge, as the page hands it on. */
   const readHead = (headMarkdown: string, headNumber: number): void => {
     act(() => showHead({ markdown: headMarkdown, versionNumber: headNumber }));

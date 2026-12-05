@@ -151,7 +151,7 @@ describe('a ticket\'s documents page', () => {
 
   test('names the ticket and the document of its item, and nothing for an item of another form', () => {
     expect(BoardRouter.documentOfRoute({ tab: 'documents', item: 'ticket/004/spec' })).toEqual({
-      ticketId: '004', document: 'spec', line: null, questionId: null
+      ticketId: '004', file: { form: 'document', document: 'spec' }, line: null, questionId: null
     });
     const items = [
       'ticket/004/brief',
@@ -163,6 +163,8 @@ describe('a ticket\'s documents page', () => {
       'ticket/004/spec/line/3/4',
       'ticket/004/spec/question/C3',
       'ticket/004/spec/question/E7/line/3',
+      'ticket/004/file',
+      'ticket/004/file//line/3',
     ];
     expect(items.map((item) => BoardRouter.documentOfRoute({ tab: 'documents', item }))).toEqual(items.map(() => null));
   });
@@ -171,7 +173,7 @@ describe('a ticket\'s documents page', () => {
     const route = BoardRouter.documentsRouteOf('004', 'spec', 16);
     expect(route).toEqual({ tab: 'documents', item: 'ticket/004/spec/line/16' });
     expect(BoardRouter.documentOfRoute(route)).toEqual({
-      ticketId: '004', document: 'spec', line: 16, questionId: null
+      ticketId: '004', file: { form: 'document', document: 'spec' }, line: 16, questionId: null
     });
     expect(BoardRouter.fragmentOf('tracker-1', route)).toBe('#forge/tracker-1/documents/ticket/004/spec/line/16');
     expect(BoardRouter.documentOfRoute({ tab: 'kanban', item: 'ticket/004/spec' })).toBeNull();
@@ -181,10 +183,23 @@ describe('a ticket\'s documents page', () => {
     const route = BoardRouter.documentsRouteOf('004', 'spec', 14, 'E8');
     expect(route).toEqual({ tab: 'documents', item: 'ticket/004/spec/line/14/question/E8' });
     expect(BoardRouter.documentOfRoute(route)).toEqual({
-      ticketId: '004', document: 'spec', line: 14, questionId: 'E8'
+      ticketId: '004', file: { form: 'document', document: 'spec' }, line: 14, questionId: 'E8'
     });
     expect(BoardRouter.documentOfRoute(BoardRouter.documentsRouteOf('004', 'plan', null, 'E2'))).toEqual({
-      ticketId: '004', document: 'plan', line: null, questionId: 'E2'
+      ticketId: '004', file: { form: 'document', document: 'plan' }, line: null, questionId: 'E2'
+    });
+  });
+});
+
+describe('a ticket\'s markdown artifact in the editor', () => {
+  test('is reached by its file name, with or without a line', () => {
+    const route = BoardRouter.artifactEditorRouteOf('142', 'test-criteria.md');
+    expect(route).toEqual({ tab: 'documents', item: 'ticket/142/file/test-criteria.md' });
+    expect(BoardRouter.documentOfRoute(route)).toEqual({
+      ticketId: '142', file: { form: 'file', fileName: 'test-criteria.md' }, line: null, questionId: null
+    });
+    expect(BoardRouter.documentOfRoute({ tab: 'documents', item: 'ticket/142/file/test-criteria.md/line/3' })).toEqual({
+      ticketId: '142', file: { form: 'file', fileName: 'test-criteria.md' }, line: 3, questionId: null
     });
   });
 });

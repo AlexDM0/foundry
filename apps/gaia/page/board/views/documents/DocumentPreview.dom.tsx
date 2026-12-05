@@ -1,7 +1,7 @@
 /**
  * Preview in a happy-dom document: text drawn as elements, raw HTML staying text; selections and diagram nodes opening the comment
- * popover with their anchor; only the diagram's own frame heard; comment chips, reference marks and the context line placed; and an
- * agent's edit framed with the line it replaces, which alone is struck.
+ * popover with their anchor; only the diagram's own frame heard; comment chips, the changes since the version signed off and the
+ * context line placed; and an agent's edit framed with the line it replaces, which alone is struck.
  */
 import { readFileSync } from 'node:fs';
 import { join }         from 'node:path';
@@ -26,8 +26,7 @@ import { BROWSER_BOARD_CLOCK, BoardClockContext, type BoardClock } from '../../s
 import { clickSettled, fakeControls, SENT_COMMAND_VERSION }        from '../../testing/FakeControls.ts';
 import { onBoard }                                                 from '../../testing/OnBoard.ts';
 import {
-  DOCUMENT_STATES,
-  PLAN_EFFECT_READING,
+  EDITED_SPECS,
   PLAN_MARKDOWN,
   SPEC_MARKDOWN,
   lineOf
@@ -35,34 +34,39 @@ import {
 import type { CommentDraft }                     from './CommentPopover.tsx';
 import { DiagramFrameAddressContext }            from './DiagramFrame.tsx';
 import { DocumentPreview }                       from './DocumentPreview.tsx';
-import { EffectTreeModel }                       from './EffectTreeModel.ts';
 import { ProposalModel, type OpenProposalModel } from './ProposalModel.ts';
+import { LineChangesUtil, type LineChange }      from './utils/LineChangesUtil.ts';
 
 afterEach(() => {
   cleanup();
   window.getSelection()?.removeAllRanges();
 });
 
-const [SPEC] = DOCUMENT_STATES.specWorking.documents;
+const SPEC = EDITED_SPECS.specWorking.session;
 
-const [IDLE_SPEC] = DOCUMENT_STATES.specIdle.documents;
+const IDLE_SPEC = EDITED_SPECS.specIdle.session;
 
 interface PreviewHostProps {
   readonly markdown:   string;
   readonly document:   'spec' | 'plan';
   readonly proposals?: readonly OpenProposalModel[];
+  readonly changes?:   readonly LineChange[];
 }
 
-function PreviewHost({ markdown, document, proposals = [] }: PreviewHostProps) {
+function PreviewHost({
+  markdown, document, proposals = [], changes = []
+}: PreviewHostProps) {
   const [draft, setDraft] = useState<CommentDraft | null>(null);
   return (
     <DocumentPreview
-      place={{ ticketId: '004', document, fileName: `${document}.md` }}
+      place={{
+        ticketId: '004', fileName: `${document}.md`, document, agentName: document === 'spec' ? 'Spec agent' : 'Plan agent'
+      }}
       markdown={markdown}
       versionNumber={4}
-      messages={document === 'spec' ? SPEC?.messages ?? [] : []}
+      messages={document === 'spec' ? SPEC.messages : []}
       proposals={proposals}
-      referenceMarks={document === 'plan' ? EffectTreeModel.referenceMarksOf(PLAN_EFFECT_READING) : []}
+      changes={changes}
       draft={draft}
       onDraft={setDraft}
       settled={false}
@@ -159,7 +163,7 @@ const FRAME_HEAD = { protocol: DIAGRAM_FRAME_PROTOCOL, protocolVersion: PAGE_CON
 describe('Preview', () => {
   test('draws a character reference as the character it names', () => {
     renderPreview('R&amp;D &copy; 2026');
-    expect(screen.getByRole('article', { name: 'The spec' }).textContent).toBe('R&D © 2026');
+    expect(screen.getByRole('article', { name: 'spec.md' }).textContent).toBe('R&D © 2026');
   });
 
   test('draws raw HTML as text, never as an element', () => {
@@ -173,7 +177,7 @@ describe('Preview', () => {
     const controls = renderPreview();
     const quote = 'with no white flash on load.';
     select(quote);
-    fireEvent.mouseUp(screen.getByRole('article', { name: 'The spec' }));
+    fireEvent.mouseUp(screen.getByRole('article', { name: 'spec.md' }));
     const popover = screen.getByRole('dialog', { name: 'Comment for the spec agent' });
     expect(within(popover).getByText('C3 · § 2 Outcome · line 11 · Preview')).toBeTruthy();
     expect(within(popover).getByText('The agent gets the quote, its section and lines 9–13.')).toBeTruthy();
@@ -204,7 +208,7 @@ describe('Preview', () => {
   test('a selection inside a fenced code block opens the popover on its source line and columns', () => {
     renderPreview(['# Example', '', 'Intro.', '', '```ts', 'const theme = readTheme();', '```'].join('\n'));
     select('readTheme');
-    fireEvent.mouseUp(screen.getByRole('article', { name: 'The spec' }));
+    fireEvent.mouseUp(screen.getByRole('article', { name: 'spec.md' }));
     expect(popoverHeadOf()).toBe('C3 · line 6 · Preview');
   });
 
@@ -305,7 +309,7 @@ describe('Preview', () => {
     renderPreview();
     const quote = 'with no white flash on load.';
     select(quote);
-    fireEvent.mouseUp(screen.getByRole('article', { name: 'The spec' }));
+    fireEvent.mouseUp(screen.getByRole('article', { name: 'spec.md' }));
     expect([...document.querySelectorAll('.board-document-marked')].map((marked) => marked.textContent)).toEqual([quote]);
     const paragraph = document.querySelector(`[data-from-line="${lineOf(SPEC_MARKDOWN, quote)}"]`);
     expect(paragraph?.textContent).toBe('Every page under /account follows the visitor\'s system colour scheme, with no white flash on load.');
@@ -316,14 +320,14 @@ describe('Preview', () => {
   test('a selection that starts in marked text still reads its source columns', () => {
     renderPreview();
     select('with no white flash on load.');
-    fireEvent.mouseUp(screen.getByRole('article', { name: 'The spec' }));
+    fireEvent.mouseUp(screen.getByRole('article', { name: 'spec.md' }));
     select('white flash');
-    fireEvent.mouseUp(screen.getByRole('article', { name: 'The spec' }));
+    fireEvent.mouseUp(screen.getByRole('article', { name: 'spec.md' }));
     expect(within(screen.getByRole('dialog', { name: 'Comment for the spec agent' })).getByText('“white flash”')).toBeTruthy();
   });
 
   test('frames an agent\'s edit with the line it replaces, striking the old line and not the new one', () => {
-    const proposals = ProposalModel.openProposalsOf('spec', IDLE_SPEC?.proposals ?? []);
+    const proposals = ProposalModel.openProposalsOf('Spec agent', IDLE_SPEC.proposals);
     renderPreview(SPEC_MARKDOWN, 'spec', proposals);
     const replaced = document.querySelector<HTMLElement>('li[data-replaced]');
     const frame = replaced?.querySelector(':scope > .board-document-proposal-frame');
@@ -341,29 +345,30 @@ describe('Preview', () => {
     expect(chips).toEqual([['✓ C1', String(lineOf(SPEC_MARKDOWN, 'falls back to light'))], ['C2', String(lineOf(SPEC_MARKDOWN, '**A3**'))]]);
   });
 
-  test('follows the plan\'s sentences with their reference marks, the unresolved ones marked', () => {
-    renderPreview(PLAN_MARKDOWN, 'plan');
-    const marks = [...document.querySelectorAll('.board-document-reference')].map((mark) => `${mark.textContent}${mark.hasAttribute('data-unresolved') ? '?' : ''}`);
-    expect(marks).toEqual(['1', '2?', '3', '4', '5', '6?']);
-  });
-
-  test('glues each mark to the sentence it follows, before the code block its list item holds after the sentence', () => {
-    renderPreview(PLAN_MARKDOWN, 'plan');
-    const contractMark = [...document.querySelectorAll('.board-document-reference')].find((mark) => mark.textContent === '3');
-    expect(contractMark?.previousSibling?.textContent).toBe('\u2060');
-    expect(contractMark?.compareDocumentPosition(document.querySelector('.board-document-code') as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  test('draws each change since the version signed off after the lines it touched, with its sign and its old text struck', () => {
+    const signedOff = SPEC_MARKDOWN.replace('**A3** Every account page passes', '**A3** Each account page passes').replace('- Email templates.\n', '');
+    const changes = LineChangesUtil.changesOf(signedOff, SPEC_MARKDOWN);
+    fakeControls().render(onBoard(
+      <DiagramFrameAddressContext value={null}><PreviewHost markdown={SPEC_MARKDOWN} document="spec" changes={changes} /></DiagramFrameAddressContext>,
+    ));
+    const marks = [...document.querySelectorAll<HTMLElement>('.board-document-change-line')];
+    expect(marks.map((mark) => [mark.dataset['sign'], mark.querySelector('.board-document-change-sign')?.textContent])).toEqual([['changed', '~'], ['added', '+']]);
+    expect(marks[0]?.querySelector('del')?.textContent).toContain('Each account page passes');
+    const changedItem = marks[0]?.closest('[data-from-line]');
+    expect(changedItem?.getAttribute('data-from-line')).toBe(String(lineOf(SPEC_MARKDOWN, '**A3**')));
   });
 
   test('draws the lead under the document\'s title, and above a document that opens with none', () => {
     const renderWithLead = (markdown: string): void => {
       fakeControls().render(onBoard(
         <DocumentPreview
-          place={{ ticketId: '004', document: 'plan', fileName: 'plan.md' }}
+          place={{
+            ticketId: '004', fileName: 'plan.md', document: 'plan', agentName: 'Plan agent'
+          }}
           markdown={markdown}
           versionNumber={2}
           messages={[]}
           proposals={[]}
-          referenceMarks={[]}
           draft={null}
           onDraft={() => undefined}
           settled={false}
@@ -375,22 +380,6 @@ describe('Preview', () => {
     expect(screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent).toBe('On spec v5');
     cleanup();
     renderWithLead('## Approach\n\nNo title.');
-    expect(screen.getByRole('article', { name: 'The plan' }).firstElementChild?.textContent).toBe('On spec v5');
-  });
-
-  test('underlines the words of each unresolved place, each piece still on its source column', () => {
-    renderPreview(PLAN_MARKDOWN, 'plan');
-    const underlinedCode = [...document.querySelectorAll('.board-document-inline-code[data-unresolved]')].map((code) => code.textContent);
-    expect(underlinedCode).toEqual(['utils/networkUtil.ts']);
-    const places = [...document.querySelectorAll<HTMLElement>('.board-document-unresolved-place')];
-    expect(places.map((place) => place.textContent)).toEqual(['the settings page']);
-    const line = lineOf(PLAN_MARKDOWN, 'the settings page');
-    const column = (PLAN_MARKDOWN.split('\n')[line - 1] ?? '').indexOf('the settings page') + 1;
-    expect([places[0]?.dataset['sourceLine'], places[0]?.dataset['sourceColumn']]).toEqual([String(line), String(column)]);
-    expect(places[0]?.nextElementSibling?.textContent).toBe(', hidden until the toggle ticket ships.');
-    select('settings');
-    fireEvent.mouseUp(screen.getByRole('article', { name: 'The plan' }));
-    const popover = screen.getByRole('dialog', { name: 'Comment for the plan agent' });
-    expect(within(popover).getByText(/^C1 · /u).textContent).toContain(`line ${line}`);
+    expect(screen.getByRole('article', { name: 'plan.md' }).firstElementChild?.textContent).toBe('On spec v5');
   });
 });

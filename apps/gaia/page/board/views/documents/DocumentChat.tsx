@@ -1,7 +1,7 @@
 /**
- * The document agent's side of the page: its head, the chat (comments, turns, proposed edits, the effect reading and questions), opening on
- * its newest item, the notice that an edit lands on User's changes, Flint's strip and the composer. A message sent while the agent works
- * waits in the queue under the composer, where `×` withdraws it; Cmd/Ctrl+Enter sends.
+ * The side of the page of the file's agent: its head with Compact and Clear for the agents that make the ticket's documents, the chat
+ * (comments, turns, proposed edits and questions), opening on its newest item, the notice that an edit lands on User's changes, Flint's
+ * strip and the composer. A message sent while the agent works waits in the queue under the composer, where `×` withdraws it.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 
@@ -9,7 +9,6 @@ import { MarkdownBlocks }                                                       
 import type { BoardProposalMode }                                                           from '../../../@types/board/BoardVocabulary.ts';
 import type { BoardLineRangeDocument }                                                      from '../../../@types/board/TicketDocumentsDocument.ts';
 import { Button, SegmentedControl, type SegmentOption }                                     from '../../../lib/design-system/DesignSystemInterface.ts';
-import { CountTextUtil }                                                                    from '../../../shared/utils/CountTextUtil.ts';
 import { FLINT_SLOT_CUES }                                                                  from '../../flint/FlintSlotCues.ts';
 import { useControlCommand }                                                                from '../../shared/commands/ControlCommandSender.ts';
 import { sendKeyIsPressed }                                                                 from './CommentPopover.tsx';
@@ -33,11 +32,9 @@ const MODE_OPTIONS: readonly SegmentOption<BoardProposalMode>[] = [
   { value: 'auto-apply', label: 'Auto-apply' },
 ];
 
-const ASK_ABOUT = { spec: 'Ask about the whole spec', plan: 'Ask about the plan' } as const;
-
 /** Code takes a comment on lines, Preview and Split on text. */
-function placeholderOf(document: DocumentPlace['document'], view: DocumentViewMode): string {
-  return `${ASK_ABOUT[document]}, or select ${view === 'code' ? 'lines' : 'text in it'} to comment on one part`;
+function placeholderOf(place: DocumentPlace, view: DocumentViewMode): string {
+  return `Ask about the whole ${place.fileName}, or select ${view === 'code' ? 'lines' : 'text in it'} to comment on one part`;
 }
 
 /**
@@ -93,8 +90,8 @@ export interface DocumentChatProps {
   /** The document can no longer change: the chat is shown, the composer and the edits offer nothing. */
   readonly settled:             boolean;
   readonly onJumpToAnchor:      (lines: BoardLineRangeDocument) => void;
-  /** Opens the effect pane; `null` where the page offers no effect reading. */
-  readonly onOpenEffect:        (() => void) | null;
+  /** The agent's context is User's to compact or clear; how its next start begins once User did. */
+  readonly contextReset:        ContextResetModel | null;
   /** That the agent's edit lands on what User changed while it works; `null` while there is nothing to say. */
   readonly userEditNotice?:     string | null;
   /** The one open question whose card is unfolded; the others fold to a line. */
@@ -113,6 +110,30 @@ function ModeSwitch({ place, mode }: { readonly place: DocumentPlace; readonly m
       size="compact"
       onSelect={(chosen) => void (chosen === 'ask-first' ? askFirst.send() : autoApply.send())}
     />
+  );
+}
+
+/** Compact and Clear, and what the next start of the agent does once one was pressed. */
+export interface ContextResetModel {
+  readonly freshStart: 'compact' | 'clear' | null;
+}
+
+const FRESH_START_NOTES = {
+  compact: 'Compacted. The agent goes on with a shorter conversation.',
+  clear:   'Cleared. The agent starts again with the file as it is now.',
+} as const;
+
+function ContextResetControls({ place, reset }: { readonly place: DocumentPlace; readonly reset: ContextResetModel }) {
+  const compact = useControlCommand(reset.freshStart === 'compact' ? null : TicketDocumentCommands.compactOf(place));
+  const clear = useControlCommand(reset.freshStart === 'clear' ? null : TicketDocumentCommands.clearOf(place));
+  const refusal = compact.refusal ?? clear.refusal;
+  return (
+    <div className="board-document-context-reset">
+      <Button label="Compact" dense disabled={!compact.enabled} accessibleName="Compact the conversation" onPress={() => void compact.send()} />
+      <Button label="Clear" dense disabled={!clear.enabled} accessibleName="Clear the agent's context" onPress={() => void clear.send()} />
+      {reset.freshStart === null ? null : <span className="board-document-note" role="status">{FRESH_START_NOTES[reset.freshStart]}</span>}
+      {refusal === null ? null : <span className="board-refusal" role="status">{refusal}</span>}
+    </div>
   );
 }
 
@@ -254,19 +275,6 @@ function ChatItem({ item, props }: { readonly item: DocumentChatItem; readonly p
       return <AnsweredQuestionCard answered={item.answered} onJumpToAnchor={props.onJumpToAnchor} />;
     case 'proposal-note':
       return <ProposalNote text={item.text} editedNumbers={item.editedNumbers} />;
-    case 'effect-card': {
-      const { onOpenEffect } = props;
-      const facts = `${CountTextUtil.countedPhrase(item.placeCount, 'place', 'places')} · ${item.unresolvedCount} unresolved`;
-      return onOpenEffect === null
-        ? <p className="board-document-chat-note">{`What the plan names: ${facts}`}</p>
-        : (
-          <button type="button" className="board-document-effect-card" onClick={onOpenEffect}>
-            <span className="board-document-effect-card-title">What the plan names</span>
-            <span className="board-document-mono board-document-note">{facts}</span>
-            <span className="board-document-effect-card-open">Open</span>
-          </button>
-        );
-    }
   }
 }
 
@@ -295,9 +303,9 @@ function QueuedMessage({ place, item, answeringComment }: { readonly place: Docu
 }
 
 /** Where a comment lands while one is written; else the version the agent sees, said only while no edit of its waits for review. */
-function composerNoteOf(document: DocumentPlace['document'], headNumber: number | null, draftIsOpen: boolean, editWaits: boolean): string {
+function composerNoteOf(place: DocumentPlace, headNumber: number | null, draftIsOpen: boolean, editWaits: boolean): string {
   if (draftIsOpen) return 'A comment lands here as its own message';
-  return headNumber === null || editWaits ? '' : `Sees the whole ${document} at v${headNumber}`;
+  return headNumber === null || editWaits ? '' : `Sees the whole ${place.fileName} at v${headNumber}`;
 }
 
 /** What the working agent reads now, with the whole path the strip shortens; nothing where the strip names the path whole. */
@@ -315,14 +323,14 @@ function Activity({ chat }: { readonly chat: DocumentChatContent }) {
 
 function Composer({ props }: { readonly props: DocumentChatProps }) {
   const {
-    place, chat, headNumber, settled, onOpenEffect, view, draftIsOpen = false
+    place, chat, headNumber, settled, view, draftIsOpen = false
   } = props;
   const [text, setText] = useState('');
   const trimmed = text.trim();
   const message = settled || trimmed === '' ? null : TicketDocumentCommands.commentOf(place, null, trimmed);
   const sender = useControlCommand(message, { onApplied: () => setText((current) => (current === text ? '' : current)) });
   const agentName = props.strip.agentName.toLowerCase();
-  const fieldId = `${place.ticketId}-${place.document}-composer`;
+  const fieldId = `${place.ticketId}-${place.fileName}-composer`;
   const queues = chat.working;
   return (
     <form className="board-document-composer" onSubmit={(event) => event.preventDefault()}>
@@ -339,7 +347,7 @@ function Composer({ props }: { readonly props: DocumentChatProps }) {
         id={fieldId}
         className="board-textarea board-document-composer-input"
         rows={3}
-        placeholder={placeholderOf(place.document, view)}
+        placeholder={placeholderOf(place, view)}
         value={text}
         disabled={settled}
         onChange={(event) => setText(event.currentTarget.value)}
@@ -351,9 +359,7 @@ function Composer({ props }: { readonly props: DocumentChatProps }) {
       />
       {sender.refusal === null ? null : <span className="board-refusal" role="status">{sender.refusal}</span>}
       <div className="board-document-composer-foot">
-        {onOpenEffect === null
-          ? <span className="board-document-note">{composerNoteOf(place.document, headNumber, draftIsOpen, chat.items.some((item) => item.kind === 'proposal'))}</span>
-          : <Button label="Show effect in repo" dense onPress={onOpenEffect} />}
+        <span className="board-document-note">{composerNoteOf(place, headNumber, draftIsOpen, chat.items.some((item) => item.kind === 'proposal'))}</span>
         <Button label={queues ? 'Queue ⌘↵' : 'Send ⌘↵'} emphasis={queues ? 'quiet' : 'primary'} dense disabled={!sender.enabled} onPress={() => void sender.send()} />
       </div>
     </form>
@@ -362,7 +368,7 @@ function Composer({ props }: { readonly props: DocumentChatProps }) {
 
 export function DocumentChat(props: DocumentChatProps) {
   const {
-    place, chat, strip, proposalMode, settled, userEditNotice = null
+    place, chat, strip, proposalMode, settled, contextReset, userEditNotice = null
   } = props;
   const chatElement = useRef<HTMLDivElement>(null);
   const questionBroughtUp = useRef<string | null>(null);
@@ -396,6 +402,7 @@ export function DocumentChat(props: DocumentChatProps) {
           ? null
           : <div className="board-document-agent-head-control">{chat.working ? <StopButton place={place} /> : <ModeSwitch place={place} mode={proposalMode} />}</div>}
       </div>
+      {settled || contextReset === null ? null : <ContextResetControls place={place} reset={contextReset} />}
       <div className="board-document-chat" ref={chatElement} role="log" aria-label={`Chat with the ${strip.agentName.toLowerCase()}`}>
         <div className="board-document-chat-items">
           {chat.items.map((item) => <ChatItem key={item.key} item={item} props={props} />)}
@@ -403,7 +410,7 @@ export function DocumentChat(props: DocumentChatProps) {
           {userEditNotice === null ? null : <p className="board-document-edit-notice">{userEditNotice}</p>}
         </div>
       </div>
-      <DocumentAgentStrip document={place.document} strip={strip} />
+      <DocumentAgentStrip place={place} strip={strip} />
       <Composer props={props} />
     </aside>
   );
