@@ -1,7 +1,7 @@
 /**
  * The pipeline record mapped out to the page's contract, on the recorded record: every value of the board's part, the versions, one version,
- * the draft with a hook and each command's result reaches its page field, a board with an open draft reads where that draft stands, the
- * three answers carry the page's contract version, and a refused edit's place keeps its row and field.
+ * the draft with a hook and each command's result, a hook done by User's among them, reaches its page field, a board with an open draft
+ * reads where that draft stands, the three answers carry the page's contract version, and a refused edit's place keeps its row and field.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -78,8 +78,16 @@ describe('the pipeline record, out to the page', () => {
     expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
   });
 
-  test('carries every value of a command\'s draft or version', async () => {
-    for (const situation of ['pipeline-draft-edited', 'pipeline-draft-hook-added', 'pipeline-draft-updated', 'pipeline-draft-discarded'] as const) {
+  test('carries every value of a command\'s draft or version, an approval\'s lists, a hook done by User and a file the forge keeps among them', async () => {
+    const situations = [
+      'pipeline-draft-edited',
+      'pipeline-draft-hook-added',
+      'pipeline-draft-approval-saved',
+      'pipeline-draft-sign-off-hook-added',
+      'pipeline-draft-updated',
+      'pipeline-draft-discarded',
+    ] as const;
+    for (const situation of situations) {
       const result = await commandResultOf(recordedPipelineCommandAnswerOf(situation));
       expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.commandResultOut(result)))).toEqual(Object.fromEntries(modelLeavesOf(result)));
     }

@@ -308,8 +308,9 @@ export type RowReferenceDocument =
 
 /**
  * Where a refused edit of the draft falls, served as `fields.place`: the row a client shows it at and the field under that row (an entry
- * of a list as `delivers[<n>]` or `mustSignOff[<n>]`), or `null` for each that none names; the tickets' storage is the field
- * `ticketArtifactStorage` with no row. A refusal of no edit carries no place.
+ * of a list as `delivers[<n>]`), or `null` for each that none names. From forge 6.1 the tickets' storage is the field
+ * `ticketArtifactStorage` with no row; from forge 6.2 a hook's refusal is at its row by its id; from forge 6.4 an approval's or a hook done
+ * by User's may fall at one entry of a list, as `mustSignOff[<n>]`. A refusal of no edit carries no place.
  */
 export type PipelineDraftRefusalPlaceDocument = {
   readonly row:   RowReferenceDocument | null;
