@@ -2,8 +2,8 @@
 
 A forge's board is Gaia's own, drawn under `page/board/` and styled under `page/styles/board/`. This file holds the rules the
 board's code and specs are built to, where the rule is a table or a definition rather than a sentence in one component. Each
-section names the code that holds it. The views themselves are described by their code and specs; the artboards (A0 to A7 and
-the `Mono` artboards) are the owner's drawings, kept in the owner's Claude artifacts.
+section names the code that holds it. The views themselves are described by their code and specs; the artboards are the owner's
+drawings, kept in the owner's Claude artifacts, and the Pipeline tab's are listed in `pipeline.md`.
 
 ## Display states: tone and shape
 
@@ -138,59 +138,30 @@ own document.
 
 Built in: `page/board/sandboxed-html/SandboxedHtmlFrame.tsx`, `page/board/sandboxed-html/SandboxedHtmlDocument.ts`.
 Held by: `page/board/sandboxed-html/SandboxedHtmlDocument.dom.tsx`, `page/board/views/detail-panel/DetailPanel.dom.tsx`,
-`page/board/views/epics/EpicsView.dom.tsx`.
+`page/board/views/epics/EpicsView.dom.tsx`, `page/board/views/ticket-artifacts/TicketArtifactsView.dom.tsx`.
 
 | Placement | Where | Frame title |
 | --- | --- | --- |
 | A ticket's body | the ticket detail panel, a row's detail, the question panel's background column | "Description of <ticket title>" |
 | An epic's description | an epic card, inside a disclosure; the frame is built only once the disclosure opens, and a description that says no more than its summary offers no disclosure | "<epic title> description" |
-| The constitution's preview | the Constitution step | "Constitution preview" |
+| A ticket's markdown artifact, read only | the ticket's artifacts page and an approval's file | "<file name>" |
+
+An HTML artifact is not drawn in this frame: it carries its own scripts, which run in the artifact frame, a frame of its own that
+reaches nothing of Gaia, may load what it shows over https and makes no request of its own (decision 165; `docs/architecture.md`, "The
+artifact frame").
 
 ## The pipeline flow: what a node opens
 
-A double-click or Enter on a step of the pipeline flow opens what the forge serves as the node's `dialogTarget`. While a question
-that the node names is open, the node opens that question first, and its own dialog waits for the answer.
-
-Built in: `page/board/views/pipeline/flow/PipelineFlowModel.ts` (`openActionOf`), `page/board/views/pipeline/flow/StepCard.tsx`,
-`page/board/views/pipeline/gates/GateRow.tsx`, `page/board/views/pipeline/dialogs/PipelineDialogs.tsx`.
-Held by: `page/board/views/pipeline/flow/PipelineFlowModel.spec.ts`, `page/board/views/pipeline/dialogs/GateDialog.dom.tsx`.
-
-| Node or row | Opens | Its open label |
-| --- | --- | --- |
-| Ticket creation, Builder | the agent step dialog | "Open the <step> step" |
-| Review | the review step dialog | "Open the Review step" |
-| The re-review after the review gates | the review step dialog, at its re-review section | "Open the Re-review step" |
-| Merge main into the tree before review | nothing: nothing on it is set; its derived meter's tooltip names the Builder step | none |
-| Merge main into the tree before Human code review, and in the Airlock | the merge step dialog | "Open the Merge main into the tree step" |
-| The re-review after either of those merges | the merge step dialog, at its re-review section | "Open the Re-review step" |
-| A Gates step | that phase's gates table | "Show the <phase> gates" |
-| A switch (Human ticket review, Human code review), an outcome or the target | nothing | none |
-| A gate row of a gates table | the Gate dialog for that gate, in that table's phase | – |
-| A prepare row | the Gate dialog for that prepare step | – |
-
-A gate pill on a step card opens nothing. "Add <phase> gate" and "Add prepare step" open the Gate dialog empty.
+Withdrawn: the flow of steps and switches ("Human ticket review", "Human code review") is replaced by the rows of the Pipeline tab's
+edit mode, whose dialogs a row's pencil opens (`pipeline.md`, "A row of the pipeline" and "Edit mode").
 
 ## The pipeline artboards and their fixtures
 
-Each pipeline spec reads one whole board from `page/board/testing/PipelineFixture.ts`, by name; no view keeps fixtures of its own.
-A fixture named by an artboard's mark is that artboard's state, and a suffix names a variant of it (`A2-question-open`).
-
-| Mark | The state it draws |
-| --- | --- |
-| A0 | Setup: no pipeline yet |
-| A0b | Resuming a setup |
-| A1 | Research: the pipeline agent reads the repository |
-| A2 | Pipeline design: the proposal and its questions |
-| A3 | The agent step dialog |
-| A3b | The constitution |
-| A4 | The first Apply |
-| A5 | The flow goes live |
-| A6 | Editing a running board's pipeline |
-| A6b | Apply changes: the change list |
-| A7 | The minimal pipeline |
-
-The fixtures named `flow-…`, `profile-…` and `header-…` are states of the flow, of a gate profile and of the header that no
-artboard draws as a whole.
+The Pipeline tab and the setup are specified in `pipeline.md`, by the marks of its artboards (PV, PE, PD, ED, TK, SU); A0 to A7 and the
+`Mono` artboards are withdrawn with the flow. Each pipeline spec reads one whole board from `page/board/testing/PipelineFixture.ts`, by
+name; no view keeps fixtures of its own. The fixtures keep their names: one named by an old mark (`A0b-at-billing`, `A2-question-open`) is
+the board state that artboard drew, which the setup's and the old view's specs still read, and a suffix names a variant of it; the
+others (`view-mode-…`, `flow-…`, `profile-…`, `header-…`) name a state by what it shows.
 
 ## Flint on the board
 

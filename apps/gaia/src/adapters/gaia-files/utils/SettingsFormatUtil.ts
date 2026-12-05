@@ -1,4 +1,4 @@
-/** The steps of reading and writing `settings.json`: find its version, validate major 1, map it in to `GaiaSettings` and back out. */
+/** The steps of reading and writing `settings.json`: find its version, validate major 2, map it in to `GaiaSettings` and back out. */
 import { isAbsolute } from 'node:path';
 
 import { JsonValueUtil }                           from '../../../lib/json-value/JsonValueUtil.ts';
@@ -6,7 +6,7 @@ import type { GaiaSettings, NotificationKind }     from '../../../shared/@types/
 import { CONTRACT_VERSIONS }                       from '../../../shared/constants/ContractVersions.ts';
 import { SETTINGS_CHOICES }                        from '../../../shared/constants/SettingsChoices.ts';
 import { ContractVersionUtil, type FormatVersion } from '../../../shared/utils/ContractVersionUtil.ts';
-import type { StoredSettingsVersion1 }             from '../@types/StoredSettings.ts';
+import type { StoredSettingsVersion2 }             from '../@types/StoredSettings.ts';
 
 function isStringList(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
@@ -36,8 +36,8 @@ function versionOf(parsed: unknown): FormatVersion | null {
   return reading.verdict === 'versioned' ? reading.version : null;
 }
 
-/** Major 1, at any minor, with every key present and of its type; null otherwise. Keys the format does not name are left out. */
-function storedSettingsOf(parsed: unknown): StoredSettingsVersion1 | null {
+/** Major 2, at any minor, with every key present and of its type; null otherwise. Keys the format does not name are left out. */
+function storedSettingsOf(parsed: unknown): StoredSettingsVersion2 | null {
   const version = versionOf(parsed);
   if (!JsonValueUtil.isJsonObject(parsed) || version === null || version.major !== CONTRACT_VERSIONS.gaiaSettings.major) return null;
   const theme            = SETTINGS_CHOICES.themes.find((choice) => choice === JsonValueUtil.ownValueOf(parsed, 'theme'));
@@ -60,7 +60,7 @@ function storedSettingsOf(parsed: unknown): StoredSettingsVersion1 | null {
   };
 }
 
-function settingsOf(stored: StoredSettingsVersion1): GaiaSettings {
+function settingsOf(stored: StoredSettingsVersion2): GaiaSettings {
   return {
     theme:            stored.theme,
     hiddenTrackerIds: [...stored.hiddenTrackerIds],
@@ -69,7 +69,7 @@ function settingsOf(stored: StoredSettingsVersion1): GaiaSettings {
   };
 }
 
-function storedFormOf(settings: GaiaSettings): StoredSettingsVersion1 {
+function storedFormOf(settings: GaiaSettings): StoredSettingsVersion2 {
   return {
     version:          CONTRACT_VERSIONS.gaiaSettings.major,
     minor:            CONTRACT_VERSIONS.gaiaSettings.minor,

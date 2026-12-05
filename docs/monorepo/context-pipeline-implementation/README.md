@@ -803,14 +803,40 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
 
 The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-stage-9.md).
 
-- 9.B Forge's documents and the run's: open.
-- 9.F Gaia's documents: open.
+- 9.B Forge's documents and the run's: done. The glossary (the ticket and its state, the constitution
+  at `forge/constitution.md`, instructions under `<data>/agents/` and `forge/agents/`, gate steps and the retired checks
+  line, the job kinds, states and outcomes, the turn bound, hooks, the script hook's risks, the bring-up, the setup's
+  five steps), `getting-started.md`, `running-a-board.md`, `runbook.md`, `ticket-lifecycle.md` with `happy-path` and
+  `ways-back` redrawn (`ways-back.svg` new), the compounding research, `.claude/rules/skills.md`; `context-pipeline.md`
+  sections 1 and 3 to 11 rewritten against section 2, `hephaestus-talos.md` corrected, and `design.md`, `migration.md`,
+  `entities-move.md`, the entities strategy and `concept.html` marked as background. Lines to 9.C
+  (`lines/9-B-to-9-C.md`) and unowned (`lines/9-B-unowned.md`); readings in `run-readings.md`, "9.B".
+- 9.F Gaia's documents: done. `pipeline.md` says what built each part (code, specs, forge 6.0 to 7.7 and Gaia 4.8 to 4.20),
+  with no Entities step, five setup steps, nothing left open for the owner and the dark link an argued exception; `board.md`'s
+  flow and old artboards withdrawn and the HTML artifact's frame named; `screens.md` A1's pills, `tickets.md` and
+  `agent-questions.md` (the route by file name, "Sign off <file>") made true; the design README's row. Lines to 9.C (rules 7 and 10
+  checked true), 9.D and `lines/9-F-unowned.md`; readings in `run-readings.md`, "9.F".
 - 9.G Gaia: the old pipeline view and its documents removed: open.
 - 9.H Forge: the agents of any file, and the moves by hand: open.
-- 9.I Forge: board documents, instructions and their copies: open.
+- 9.I Forge: board documents, instructions and their copies: built. A commit no version made names its author and time
+  (`src/lib/git/CommitAuthorship.ts`, `BoardDocumentVersions.applierOf`); `instruction-file-changed` gone; `instructions-missing`
+  worded by its three causes; `InstructionsReadWriter.ts`'s docblock names the full SHA-256; a refused hook edit's
+  definition held by specs; the copy's main line reading, one name per fact and the copies' writes found built by 6.G and
+  6.M. Readings in [`run-readings.md`](run-readings.md), "9.I"; lines in `lines/9-I-to-9-E.md` and `9-I-to-9-N.md`.
 - 9.J Forge: gate steps by the ticket's version: open.
-- 9.K Forge: attention, red handoffs and retired internals: open.
-- 9.L Gaia: the inbox, the fleet and the settings: open.
+- 9.K Forge: attention, red handoffs and retired internals: built. A ticket at Approve the code is the `sign-off` of its approval,
+  `code-asked-again` where its pass started with an ask again, or `bring-up-stalled`, never `merge-accept`; the red handoff's message
+  ends by the job's kind (a build, a review or a merge parks, a hook's run could not run, a bring-up is abandoned); the `merge-conflict`
+  kind, the stored `callBudget`, `reReviewFailed`, `keepUnkeptCommits` and `QUESTIONS_SECTION_HEADING` are gone. Readings in
+  [`run-readings.md`](run-readings.md), "9.K"; lines in `lines/9-K-to-9-B.md`,
+  `lines/9-K-to-9-E.md`, `lines/9-K-to-9-N.md` and `lines/9-K-unowned.md`.
+- 9.L Gaia: the inbox, the fleet and the settings: built on `claude/forge-context-pipeline-eb2941-9-L`. A waiting `sign-off` in the
+  inbox and in the fleet opens the ticket's artifacts, the approval; the questions panel's Acceptance marks a waiver User granted; the
+  fleet's `hook-wait` and `ticket-held` open the artifacts of the ticket their served place names; the inbox says "Approve" for
+  `merge-accept`; the setting is `reviews-and-code-approvals` in Gaia's settings and the fleet document, Gaia's settings format 2.0, a
+  file of 1.0 refused and set up again by the next change; `reportsNoPipeline` removed. Readings in [`run-readings.md`](run-readings.md),
+  "9.L"; lines in `lines/9-L-to-9-E.md`, `9-L-to-9-F.md` and `9-L-to-9-M.md`. Open: the fleet document's version raise and the
+  `merge-accept` kind's removal, 9.E's; `screens.md`'s row, 9.F's.
 - 9.O Gaia: the interim documents route removed: open.
 - 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: built on `claude/forge-context-pipeline-eb2941-9-Q`; lines to 9.E, 9.J, 9.N, 9.C and 9.A.
 - 9.E Contract, forge's mappers and Gaia's server: open, after 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O and 9.Q.

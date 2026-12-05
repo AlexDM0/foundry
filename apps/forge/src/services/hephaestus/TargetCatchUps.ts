@@ -13,7 +13,6 @@ import type { AppliedPipeline }                                           from '
 import { PARKED_HOLD_PREFIX }                                             from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { FIRST_CHILD_INSTANCE }                                           from '../../domain/tracker-model/constants/JobStates.ts';
 import { writeFileAtomically }                                            from '../../lib/atomic-file/AtomicFile.ts';
-import { DISPATCH_PROTOCOL }                                              from '../../shared/constants/DispatchProtocol.ts';
 import { LIFECYCLE_LIMITS }                                               from '../../shared/constants/LifecycleLimits.ts';
 import { StepProblemFactsUtil }                                           from '../../shared/utils/StepProblemFactsUtil.ts';
 import { MergeRun }                                                       from '../lifecycle/MergeRun.ts';
@@ -113,7 +112,6 @@ function returnRedTargetGate(hold: HoldContext, job: Readonly<Job>, gate: Extrac
     fullLogPath:         join(jobFolder, GATE_LOG_FILE),
     resume:              0,
     resumesAllowed:      LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
-    callBudget:          DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET,
     interruptedInstance: job.childInstance,
   }, gate.output);
   returnToBuilder(hold, job, BUILD_JOB_CAUSES.targetGateRed);
