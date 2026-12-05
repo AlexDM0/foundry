@@ -682,8 +682,8 @@ instructions".
 
 | Step | Subtitle | Field before Model | Model, Effort | Instructions | Context | A snapshot of the code | Delivers | Bound |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Spec (PD17) | "Ticket phase, on the Spec, then plan route" | "How the spec is made" | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `spec.md`, Exactly one | 40 turns |
-| Ticket, on Single ticket (PD18) | "Ticket phase, on the Single ticket route" | "How the ticket is made" | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `ticket.md`, Exactly one | 40 turns |
+| Spec (PD17) | "Ticket phase, on the Spec, then plan route" | – | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `spec.md`, Exactly one | 40 turns |
+| Ticket, on Single ticket (PD18) | "Ticket phase, on the Single ticket route" | – | Opus, High | Forge's default | `constitution.md` (Added by default) | – | `ticket.md`, Exactly one | 40 turns |
 | Plan (PD4 to PD6) | "Ticket phase, on the Spec, then plan route" | "How the plan is made" | Opus, High | Forge's default | `spec.md` (Delivered by Spec), `constitution.md` (Added by default) | – | `plan.md`, Exactly one; `illustration-*.html`, At least one, at most 5; `notes-*.md`, Any number, no limit | 40 turns |
 | Builder (PD7) | "Build phase" | – | Opus, High | Your copy | `plan.md` (Delivered by Plan), `constitution.md` (Added by default) | – | Empty: the add row alone | 60 turns |
 | Reviewer (PD19) | "Review phase" | – | Opus, High | Your copy | `plan.md` (Delivered by Plan), `test-criteria.md` (Delivered by Test criteria), `constitution.md` (Added by default) | Checked | Empty: the add row alone | 40 turns |
@@ -697,10 +697,8 @@ instructions".
   constitution and the code, nothing the builder or the first reviewer delivered. It is a default, not a refusal: a file a board has
   the builder or the reviewer deliver, "Add context" offers like any file delivered before the step.
 - "How the plan is made" (decision 39), with "?": radio cards "The planner works alone" ("You read the plan when it is done") | "In a
-  conversation with you" ("You lead; the planner drafts"). Drawn: the second. Spec and Ticket have the same field, "How the spec is
-  made" and "How the ticket is made", with "?": "The agent works alone" ("You read the spec when it is done", "the ticket" on Ticket) |
-  "In a conversation with you" ("You lead; the agent drafts"); drawn: the second (PD17, PD18). Decision 39 names the plan only; that the
-  spec and the ticket get the choice too is the run's own, to confirm with the owner.
+  conversation with you" ("You lead; the planner drafts"). Drawn: the second. Spec and Ticket have no such field (decision 163, C1):
+  PD17 and PD18 draw "How the spec is made" and "How the ticket is made", which are not built.
 - "Runs when": the sentence "a fix is over" [750] "lines", a number field of at least 1; the threshold its row's tag shows (decision 53).
   Under 1: "Enter 1 or more."
 - Plan draws the instructions line "The instructions also name `risks.md`." with "Add it" (PD4) and the refusal "`spec.md` is already
@@ -1393,12 +1391,12 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 1. **A pipeline per app and package** is designed as its own round (decision 101), and with it "Add an entity". Until then a board has
    one pipeline; SU3's second choice is not designed.
 2. **The run's own, to confirm:** "May change the code" not offered to a hook after the merge (decision 116); the panel's name "Board artifacts", where the owner said "global
-   artifacts" (decision 118). Also that a rollback is recorded as a new version (decision 110), and that Spec and Ticket get "How the
-   spec is made" and "How the ticket is made", where decision 39 names the plan only.
+   artifacts" (decision 118). Also that a rollback is recorded as a new version (decision 110). Spec and Ticket get no "How it is
+   made": settled by decision 163 (C1).
 3. **"Script" on a hook's runner card** in "Work done by": whether it should read "CLI" or "Command".
-4. **"Add context"** offers only artifacts delivered before the step: whether it should also offer a markdown file from the repository.
-5. **The names in an open Artifacts row in view mode** are links (PV3), as in edit mode, but view mode has no dialogs: whether they
-   open the dialog read only, fold open that row's Details, or are plain text after all.
+4. **"Add context"** offers only artifacts delivered before the step: settled by decision 163 (A3), no markdown file from the repository.
+5. **The names in an open Artifacts row in view mode** fold that row's Details open: settled by decision 163 (A4); in edit mode they open
+   the row's dialog.
 6. **Four dark colour points** (`review-dark.md`, held for the owner):
    - E2: a selection ring in dark takes the full orange (`--signal`) on some controls and the softer orange (`--soft-signal`) on others;
      which one should every selection ring take?
@@ -1449,14 +1447,16 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **"Folder" stands beside "Name", before "Command"** in "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step", where
   decision 90 lists a gate as name, command, fix command, folder. The folder is where the command runs, so it is read first: go there,
   then run this. Name and folder are short and share a row; the command gets the full width.
-- **The Artifacts panel reads who uses a step's file from the order of the pipeline,** until the record holds each step's Context: a
-  step's file is used by every agent step after its deliverer. "Signed off at" and "Also available at" are read from the lists of each
-  approval that is on and each hook done by you, and `code-approval-notes-*.md` is also available at Approve the code, whose fixed row
-  shows the notes. A closed row shows its line cut short with its whole text on hover; the open row shows every name.
-- **A step's name in an open Artifacts row folds that step's Details open in edit mode too,** as in view mode: the step dialogs of the
-  new pipeline view are not built yet, so a step's name has no dialog to open. A hook's and an approval's name open their dialogs.
-- **The Artifacts panel reads who uses a hook's file from the hooks' Context and Reads alone,** so `test-criteria.md` reads "Signed off
-  at Approve the plan and test criteria" until steps have Context lists; a step's file is still used by every later agent step as well.
+- **"Signed off at" and "Also available at" are read from the lists of each approval that is on and each hook done by you,** and
+  `code-approval-notes-*.md` is also available at Approve the code, whose fixed row shows the notes. A closed row shows its line cut
+  short with its whole text on hover; the open row shows every name.
+- **A step's dialog shows no "Instructions" yet, and its Details neither:** the source of a step's instructions ("Forge's default",
+  "Your copy") is not served yet, so the row waits for the board's documents with "Open", "Copy and change" and "Back to forge's
+  default". The Ticket step's model and effort read as text, "Opus · high", since the forge keeps the pair it stores for that step.
+- **Removing a Delivers entry a later row reads is refused by the forge on Save,** in its words in the dialog, not in place under the
+  row before Save; the row is gone from the form until the dialog is closed or the entry added again.
+- **A Context entry whose only deliverer is on the route not taken reads "Delivered by nothing on this route",** kept and dormant
+  (decision 174), and Details read the bound of Spec, Ticket and Plan as "75 turns until it first delivers" (decision 170).
 - **A hook dialog's Instructions show the document's path, `forge/agents/<hookId>.md`, with no "Open" and no "Write",** and a new hook
   "No instructions yet": the editor is not built. "Update pipeline" refuses an agent hook whose document is missing, at its row, in
   forge's words, with "Edit hook" in the box.
