@@ -101,20 +101,21 @@ export function createAirlockLandings(context: AirlocksContext, slots: AirlockSl
     const signedCommit = await context.hold((hold) => (hold.board.codeApprovalAppliesTo(ticketId) ? hold.board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit : undefined));
     if (signedCommit === undefined) return false;
     const headTree = MergeRun.treeOf(worktree);
-    const judging = headTree === null ? 'unreadable' : await context.hold((hold) => {
+    const judging = headTree === null ? 'tree-unreadable' : await context.hold((hold) => {
       const records = hold.board.logRecordsSoFar();
       const slotStart = records.findIndex((record) => record.kind === 'job-launched' && record.jobId === job.id);
       const judgedInTheSlot = records.slice(Math.max(slotStart, 0))
         .some((record) => record.kind === 'gate-ran' && record.fields.tree === headTree && record.fields.outcome === 'passed');
       if (judgedInTheSlot || hold.board.greenIsCurrent(ticketId, headTree, 'merge')) return 'judged';
       const putBeforeUser = MergeRun.headOf(worktree);
-      if (putBeforeUser === null) return 'unreadable';
+      if (putBeforeUser === null) return 'head-unreadable';
       hold.board.askTheCodeAgain(ticketId, {
         because: 'changed-after-the-sign-off', signedCommit, putBeforeUser, mergeCommit: null, jobId: job.id
       }, hold.at);
       return 'asked-again';
     });
-    if (judging === 'unreadable') await refuseMerge(job, MERGE_REFUSED_CAUSES.gitFailed, 'The merged commit cannot be read.');
+    if (judging === 'tree-unreadable') await refuseMerge(job, MERGE_REFUSED_CAUSES.gitFailed, 'The merged tree cannot be read.');
+    if (judging === 'head-unreadable') await refuseMerge(job, MERGE_REFUSED_CAUSES.gitFailed, 'The merged commit cannot be read.');
     if (judging === 'asked-again') await releaseSlotKeepingTheBranch(job, () => undefined);
     return judging !== 'judged';
   }

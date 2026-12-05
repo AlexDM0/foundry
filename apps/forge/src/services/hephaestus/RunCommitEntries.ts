@@ -293,6 +293,26 @@ function queueEntriesOfTheChange(change: BoardTransaction, workspace: Workspace,
   });
 }
 
+/** Where Hephaestus's holds read the log from, as a count of records. */
+export interface UnreadLogStart {
+  firstUnreadIndexOf: (change: BoardTransaction) => number;
+  readThrough:        (logLength: number) => void;
+}
+
+/**
+ * Where the next hold reads the log from: where the last hold ended, so what a command's hold logged between them is read too; never
+ * past the stored count, and the stored count before the first hold.
+ */
+function createUnreadLogStart(): UnreadLogStart {
+  let logLengthAfterTheLastHold: number | null = null;
+  return {
+    firstUnreadIndexOf: (change) => Math.min(change.storedLogEntryCount, logLengthAfterTheLastHold ?? change.storedLogEntryCount),
+    readThrough:        (logLength) => {
+      logLengthAfterTheLastHold = logLength;
+    },
+  };
+}
+
 /** One part of the Airlock's take of a slot that forge runs itself, the merge-in or the landing: its start and end in one hold. */
 function recordAirlockPart(
   board: Pick<Board, 'recordCommitWhereUsable'>, mergeJob: { id: string; ticketIds: readonly string[] }, part: 'merge-main-in' | 'landing',
@@ -312,6 +332,7 @@ function recordAirlockPart(
 }
 
 export const RunCommitEntries = Object.freeze({
+  createUnreadLogStart,
   queueStartsOfRunningRounds,
   queueEntriesOfTheChange,
   recordAirlockPart,

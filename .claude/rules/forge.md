@@ -201,8 +201,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   files the run read, with their versions, and the commit it started from.
 - A ticket's `meta.json` records the commit at the start and the end of each round of a run that can change the code
   (`commit-recorded`, queued in the hold that settles the moment by `RunCommitEntries.ts` and the Airlock, and for a
-  job a command's hold ended by Hephaestus's next hold): the builder, the reviewers, a bring-up, a hook with "May
-  change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User. Each
+  job a command's hold ended while Hephaestus runs, by its next hold): the builder, the reviewers, a bring-up, a hook
+  with "May change the code", the Airlock's parts and User's own runs at Approve the code and at a hook done by User;
+  an Airlock agent's end is recorded in a hold before its slot's reset. Each
   recorded commit is kept under `refs/<program>/kept/<tracker id>/<ticket number>/<commit>`, made after the hold, never
   pushed and dropped with the record; a keep that fails is logged `recorded-commit-not-kept` and the sweep at
   Hephaestus's start and at the pass after keeps it. Customs never counts a kept ref, and a tracker still watches only

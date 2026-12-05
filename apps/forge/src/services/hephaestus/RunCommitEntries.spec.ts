@@ -1,12 +1,17 @@
 /**
  * The commit entries a hold logged, on a planted log: a ticket's runs (built, returned by its gates, reviewed twice, brought up, fixed at
  * the merge) come out in order with row, round and return; a rerun hold adds nothing; a hook's no returns only the run it sent work back
- * to; and a job a command's hold ended is ended by the next hold that reads from before it.
+ * to; a job a command's hold ended is ended by the next hold that reads from before it; and each hold reads from where the last one ended.
  */
 import { mkdirSync } from 'node:fs';
 import { join }      from 'node:path';
 
-import { afterEach, beforeEach, expect } from 'bun:test';
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  test
+} from 'bun:test';
 
 import { createJobStartWriter }                           from '../../adapters/job-start/JobStartWriter.ts';
 import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
@@ -188,4 +193,20 @@ testWhenGitIsRecorded('a job a command\'s hold ended gets its end only from a ho
     RunCommitEntries.queueEntriesOfTheChange(read.change, workspace, 0);
   });
   expect(entriesOf(read.board)).toEqual([['start', 'step', 'builder', 1, CUT_FROM_MAIN, null], ['end', 'step', 'builder', 1, null, null]]);
+});
+
+test('the first hold reads the log from its stored count, and each later hold from where the last hold ended', () => {
+  const unreadLogStart = RunCommitEntries.createUnreadLogStart();
+  const storingRecords = (count: number): BoardTransaction => ({ storedLogEntryCount: count }) as BoardTransaction;
+  expect(unreadLogStart.firstUnreadIndexOf(storingRecords(7))).toBe(7);
+
+  unreadLogStart.readThrough(9);
+  expect(unreadLogStart.firstUnreadIndexOf(storingRecords(12))).toBe(9);
+});
+
+test('a hold never reads the log from past its stored count, as after a cleared log', () => {
+  const unreadLogStart = RunCommitEntries.createUnreadLogStart();
+  unreadLogStart.readThrough(9);
+
+  expect(unreadLogStart.firstUnreadIndexOf({ storedLogEntryCount: 2 } as BoardTransaction)).toBe(2);
 });
