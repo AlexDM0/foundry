@@ -3691,6 +3691,26 @@ here: the package, the question, the options, the reading built, and why.
   `-discarded`; log nothing. Built: nothing. Why: the log records what changed the draft, and a held or discarded
   proposal changed nothing.
 
+## 9.F
+
+- **Where `pipeline.md` names what built each part.** Options: a "Built in" and "Held by" line under each section, as
+  `screens.md` has; one table after "Where the screens sit". Built: one table, "Where it is built", a row per part with its
+  code, its specs and the forge and Gaia versions that first served and relayed it (forge 6.0 to 7.7, Gaia 4.8 to 4.20,
+  from the version commits). Why: the specification's sections follow the screens, not the code, and several sections
+  share one folder; one table keeps each fact once.
+- **Cited sections of `board.md` the run withdraws.** Options: delete "The pipeline flow: what a node opens" and "The
+  pipeline artboards and their fixtures"; keep their headings. Built: the first kept as withdrawn with where its rows went,
+  the second rewritten to point at `pipeline.md`'s marks. Why: code still cites both headings (`PipelineFixture.ts`,
+  `PipelineFlowModel.spec.ts`), and the design reference's rule keeps a cited place standing, marked withdrawn.
+- **SU3's artboard row.** Options: delete the row; keep it as a drawing of the later round. Built: kept, worded as no step
+  of the setup (decision 139), with the Entities section, its help text and its state removed. Why: a mark never changes
+  once cited, and the drawing serves the monorepo round.
+- **"Open, for the owner" with every point answered.** Options: delete the section; keep it saying nothing is open and
+  by which decisions. Built: kept, one paragraph naming the answers. Why: a reader looking for the open points finds that
+  they are settled and where.
+- **`gaia.md` rules 7 and 10.** Options: rewrite them; check them. Built: checked, both true at C9, written as lines to
+  9.C with no change. Why: earlier stages already took the artifact frame and the dark button's exception into them.
+
 ## 9.I
 
 - **Items of the cut found built (9.I).** The cut, checked at `e800d4741`, lists a copy read from the main line, one name

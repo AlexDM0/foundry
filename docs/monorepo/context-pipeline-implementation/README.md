@@ -804,7 +804,11 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
 The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-stage-9.md).
 
 - 9.B Forge's documents and the run's: open.
-- 9.F Gaia's documents: open.
+- 9.F Gaia's documents: done. `pipeline.md` says what built each part (code, specs, forge 6.0 to 7.7 and Gaia 4.8 to 4.20),
+  with no Entities step, five setup steps, nothing left open for the owner and the dark link an argued exception; `board.md`'s
+  flow and old artboards withdrawn and the HTML artifact's frame named; `screens.md` A1's pills, `tickets.md` and
+  `agent-questions.md` (the route by file name, "Sign off <file>") made true; the design README's row. Lines to 9.C (rules 7 and 10
+  checked true), 9.D and `lines/9-F-unowned.md`; readings in `run-readings.md`, "9.F".
 - 9.G Gaia: the old pipeline view and its documents removed: open.
 - 9.H Forge: the agents of any file, and the moves by hand: open.
 - 9.I Forge: board documents, instructions and their copies: built. A commit no version made names its author and time
