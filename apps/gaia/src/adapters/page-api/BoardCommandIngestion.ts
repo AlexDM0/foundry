@@ -100,8 +100,12 @@ const KIND_KEY = 'kind';
 const EDITS_KEY = 'edits';
 const RESUME_TARGET_KEY = 'target';
 const RESUME_EVERYTHING_TARGET = 'all';
-/** The kinds that may carry a ticket document's text: a save, a proposal applied as User edited it, and a comment quoting a selection. */
-const DOCUMENT_SIZED_KINDS: ReadonlySet<BoardCommandDocumentKind> = new Set(['ticket-document-save', 'ticket-document-proposal-apply', 'ticket-document-comment']);
+/**
+ * The kinds that may carry a file's text: a save, a proposal applied as User edited it, a comment quoting a selection, and findings.
+ */
+const DOCUMENT_SIZED_KINDS: ReadonlySet<BoardCommandDocumentKind> = new Set([
+  'artifact-session-save', 'artifact-session-proposal-apply', 'artifact-session-comment', 'artifact-findings-send',
+]);
 
 /** Each union a command carries as a record of its values, so a value the union gains is a compile error here until the shapes take it. */
 const AGENT_MODELS = {
@@ -290,6 +294,8 @@ const COMMENT_ANCHOR_SHAPE = {
 
 const TICKET_DOCUMENT_HEAD = { ...PASSED_OVER_HEAD, ticketId: 'text', document: { oneOf: BOARD_TICKET_DOCUMENT_KINDS } } as const;
 
+const ARTIFACT_SESSION_HEAD = { ...PASSED_OVER_HEAD, ticketId: 'text', fileName: 'text' } as const;
+
 const COMMAND_SHAPES = {
   ...PipelineRecordCommandIngestionUtil.shapes,
   'agent-look-again':          { ...PASSED_OVER_HEAD },
@@ -401,19 +407,21 @@ const COMMAND_SHAPES = {
   'track-kind-switch-cancel': { ...PASSED_OVER_HEAD, epicKey: 'text' },
   'track-merge-to-main':      { ...PASSED_OVER_HEAD, epicKey: 'text' },
   'tracker-clear':            { ...PASSED_OVER_HEAD, scope: oneOfRecord(TRACKER_CLEAR_SCOPES) },
-  'ticket-document-save':     {
-    ...TICKET_DOCUMENT_HEAD,
+  'ticket-document-approve':  { ...TICKET_DOCUMENT_HEAD, version: 'whole-number' },
+  'artifact-session-save':    {
+    ...ARTIFACT_SESSION_HEAD,
     baseVersion: { nullable: 'whole-number' },
     markdown:    'text',
   },
-  'ticket-document-comment':          { ...TICKET_DOCUMENT_HEAD, anchor: { nullable: { object: COMMENT_ANCHOR_SHAPE } }, text: 'text' },
-  'ticket-document-comment-withdraw': { ...TICKET_DOCUMENT_HEAD, messageId: 'text' },
-  'ticket-document-proposal-apply':   { ...TICKET_DOCUMENT_HEAD, proposalId: 'text', replacementLines: { nullable: { eachOf: 'text-list' } } },
-  'ticket-document-proposal-discard': { ...TICKET_DOCUMENT_HEAD, proposalId: 'text' },
-  'ticket-document-mode-set':         { ...TICKET_DOCUMENT_HEAD, mode: oneOfRecord(PROPOSAL_MODES) },
-  'ticket-document-approve':          { ...TICKET_DOCUMENT_HEAD, version: 'whole-number' },
-  'ticket-document-effect-read':      { ...TICKET_DOCUMENT_HEAD, version: 'whole-number' },
-  'ticket-document-turn-stop':        { ...TICKET_DOCUMENT_HEAD },
+  'artifact-session-comment':          { ...ARTIFACT_SESSION_HEAD, anchor: { nullable: { object: COMMENT_ANCHOR_SHAPE } }, text: 'text' },
+  'artifact-session-comment-withdraw': { ...ARTIFACT_SESSION_HEAD, messageId: 'text' },
+  'artifact-session-proposal-apply':   { ...ARTIFACT_SESSION_HEAD, proposalId: 'text', replacementLines: { nullable: { eachOf: 'text-list' } } },
+  'artifact-session-proposal-discard': { ...ARTIFACT_SESSION_HEAD, proposalId: 'text' },
+  'artifact-session-mode-set':         { ...ARTIFACT_SESSION_HEAD, mode: oneOfRecord(PROPOSAL_MODES) },
+  'artifact-session-turn-stop':        { ...ARTIFACT_SESSION_HEAD },
+  'artifact-session-compact':          { ...ARTIFACT_SESSION_HEAD },
+  'artifact-session-clear':            { ...ARTIFACT_SESSION_HEAD },
+  'artifact-findings-send':            { ...ARTIFACT_SESSION_HEAD, text: 'text' },
 } as const satisfies { readonly [Kind in BoardCommandDocumentKind]: ShapeOf<CommandDocumentOf<Kind>> };
 
 function isCommandKind(kind: string): kind is BoardCommandDocumentKind {
@@ -740,49 +748,54 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
       };
     case 'tracker-clear':
       return { kind: document.kind, scope: document.scope };
-    case 'ticket-document-save':
-      return {
-        kind:        document.kind,
-        ticketId:    document.ticketId,
-        document:    document.document,
-        baseVersion: document.baseVersion,
-        markdown:    document.markdown,
-      };
-    case 'ticket-document-comment':
-      return {
-        kind:     document.kind,
-        ticketId: document.ticketId,
-        document: document.document,
-        anchor:   document.anchor === null ? null : commentAnchorIn(document.anchor),
-        text:     document.text,
-      };
-    case 'ticket-document-comment-withdraw':
-      return {
-        kind: document.kind, ticketId: document.ticketId, document: document.document, messageId: document.messageId
-      };
-    case 'ticket-document-proposal-apply':
-      return {
-        kind:             document.kind,
-        ticketId:         document.ticketId,
-        document:         document.document,
-        proposalId:       document.proposalId,
-        replacementLines: document.replacementLines,
-      };
-    case 'ticket-document-proposal-discard':
-      return {
-        kind: document.kind, ticketId: document.ticketId, document: document.document, proposalId: document.proposalId
-      };
-    case 'ticket-document-mode-set':
-      return {
-        kind: document.kind, ticketId: document.ticketId, document: document.document, mode: document.mode
-      };
     case 'ticket-document-approve':
-    case 'ticket-document-effect-read':
       return {
         kind: document.kind, ticketId: document.ticketId, document: document.document, version: document.version
       };
-    case 'ticket-document-turn-stop':
-      return { kind: document.kind, ticketId: document.ticketId, document: document.document };
+    case 'artifact-session-save':
+      return {
+        kind:        document.kind,
+        ticketId:    document.ticketId,
+        fileName:    document.fileName,
+        baseVersion: document.baseVersion,
+        markdown:    document.markdown,
+      };
+    case 'artifact-session-comment':
+      return {
+        kind:     document.kind,
+        ticketId: document.ticketId,
+        fileName: document.fileName,
+        anchor:   document.anchor === null ? null : commentAnchorIn(document.anchor),
+        text:     document.text,
+      };
+    case 'artifact-session-comment-withdraw':
+      return {
+        kind: document.kind, ticketId: document.ticketId, fileName: document.fileName, messageId: document.messageId
+      };
+    case 'artifact-session-proposal-apply':
+      return {
+        kind:             document.kind,
+        ticketId:         document.ticketId,
+        fileName:         document.fileName,
+        proposalId:       document.proposalId,
+        replacementLines: document.replacementLines,
+      };
+    case 'artifact-session-proposal-discard':
+      return {
+        kind: document.kind, ticketId: document.ticketId, fileName: document.fileName, proposalId: document.proposalId
+      };
+    case 'artifact-session-mode-set':
+      return {
+        kind: document.kind, ticketId: document.ticketId, fileName: document.fileName, mode: document.mode
+      };
+    case 'artifact-session-turn-stop':
+    case 'artifact-session-compact':
+    case 'artifact-session-clear':
+      return { kind: document.kind, ticketId: document.ticketId, fileName: document.fileName };
+    case 'artifact-findings-send':
+      return {
+        kind: document.kind, ticketId: document.ticketId, fileName: document.fileName, text: document.text
+      };
   }
 }
 

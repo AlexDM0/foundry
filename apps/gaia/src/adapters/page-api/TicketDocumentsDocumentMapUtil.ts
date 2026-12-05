@@ -1,16 +1,14 @@
 /**
  * Maps a ticket's spec and plan, as Gaia holds them, out to the page's `GaiaTicketDocumentsDocument`, key by key, so a key the model gains
- * reaches the page only when the contract names it. The Markdown leaves as its source text: the page parses it and draws it as text.
+ * reaches the page only when the contract names it; and the edit session's messages and proposals a ticket's artifacts carry too. The
+ * Markdown leaves as its source text: the page parses it and draws it as text.
  */
 import type {
   BoardCommentAnchorDocument,
   BoardDocumentApprovalDocument,
   BoardDocumentMessageDocument,
-  BoardDocumentOutOfDateDocument,
   BoardDocumentProposalDocument,
   BoardDocumentVersionDocument,
-  BoardEffectReadingDocument,
-  BoardLineChangeDocument,
   BoardLineRangeDocument,
   BoardTicketDocumentDocument,
   GaiaTicketDocumentsDocument,
@@ -19,11 +17,8 @@ import type {
   BoardCommentAnchor,
   BoardDocumentApproval,
   BoardDocumentMessage,
-  BoardDocumentOutOfDate,
   BoardDocumentProposal,
   BoardDocumentVersion,
-  BoardEffectReading,
-  BoardLineChange,
   BoardLineRange,
   BoardTicketDocument,
   BoardTicketDocuments,
@@ -40,26 +35,22 @@ function nullableLineRangeOut(range: BoardLineRange | null): BoardLineRangeDocum
 
 function versionOut(version: BoardDocumentVersion): BoardDocumentVersionDocument {
   return {
-    number:             version.number,
-    contentHash:        version.contentHash,
-    author:             version.author,
-    jobId:              version.jobId,
-    at:                 version.at,
-    constitutionCommit: version.constitutionCommit,
-    constitutionNumber: version.constitutionNumber,
+    number:      version.number,
+    contentHash: version.contentHash,
+    author:      version.author,
+    jobId:       version.jobId,
+    at:          version.at,
   };
 }
 
 function approvalOut(approval: BoardDocumentApproval): BoardDocumentApprovalDocument {
   return {
-    number:             approval.number,
-    contentHash:        approval.contentHash,
-    by:                 approval.by,
-    at:                 approval.at,
-    constitutionCommit: approval.constitutionCommit,
-    constitutionNumber: approval.constitutionNumber,
-    onSpecNumber:       approval.onSpecNumber,
-    onSpecContentHash:  approval.onSpecContentHash,
+    number:            approval.number,
+    contentHash:       approval.contentHash,
+    by:                approval.by,
+    at:                approval.at,
+    onSpecNumber:      approval.onSpecNumber,
+    onSpecContentHash: approval.onSpecContentHash,
   };
 }
 
@@ -120,27 +111,10 @@ function proposalOut(proposal: BoardDocumentProposal): BoardDocumentProposalDocu
   };
 }
 
-function lineChangeOut(change: BoardLineChange): BoardLineChangeDocument {
-  return {
-    originalFromLine:    change.originalFromLine,
-    originalLines:       change.originalLines,
-    replacementFromLine: change.replacementFromLine,
-    replacementLines:    change.replacementLines,
-  };
-}
-
-function outOfDateOut(outOfDate: BoardDocumentOutOfDate | null): BoardDocumentOutOfDateDocument | null {
-  if (outOfDate === null) return null;
-  return {
-    approvedOnSpecNumber: outOfDate.approvedOnSpecNumber,
-    specNumber:           outOfDate.specNumber,
-    specChanges:          outOfDate.specChanges.map(lineChangeOut),
-  };
-}
-
 function ticketDocumentOut(document: BoardTicketDocument): BoardTicketDocumentDocument {
   return {
     document:        document.document,
+    fileName:        document.fileName,
     standing:        document.standing,
     reviewer:        document.reviewer,
     holdsAcceptance: document.holdsAcceptance,
@@ -153,25 +127,7 @@ function ticketDocumentOut(document: BoardTicketDocument): BoardTicketDocumentDo
     messages:        document.messages.map(messageOut),
     proposals:       document.proposals.map(proposalOut),
     agentJobId:      document.agentJobId,
-    outOfDate:       outOfDateOut(document.outOfDate),
-  };
-}
-
-function effectReadingOut(reading: BoardEffectReading): BoardEffectReadingDocument {
-  return {
-    document:             reading.document,
-    versionNumber:        reading.versionNumber,
-    state:                reading.state,
-    durationMilliseconds: reading.durationMilliseconds,
-    references:           reading.references.map((reference) => ({ reference: reference.reference, lines: lineRangeOut(reference.lines), quote: reference.quote })),
-    entries:              reading.entries.map((entry) => ({
-      reference:        entry.reference,
-      path:             entry.path,
-      change:           entry.change,
-      detail:           entry.detail,
-      unresolvedReason: entry.unresolvedReason,
-      candidates:       entry.candidates,
-    })),
+    outOfDate:       null,
   };
 }
 
@@ -180,12 +136,14 @@ function ticketDocumentsDocumentOf(ticketDocuments: BoardTicketDocuments): GaiaT
     ticketDocumentsVersion: PAGE_CONTRACT_VERSIONS.gaiaTicketDocuments,
     ticketId:               ticketDocuments.ticketId,
     documents:              ticketDocuments.documents.map(ticketDocumentOut),
-    effectReadings:         ticketDocuments.effectReadings.map(effectReadingOut),
+    effectReadings:         [],
   };
 }
 
 export const TicketDocumentsDocumentMapUtil = {
   ticketDocumentsDocumentOf,
+  messageOut,
+  proposalOut,
   commentAnchorOut,
   lineRangeOut,
 } as const;

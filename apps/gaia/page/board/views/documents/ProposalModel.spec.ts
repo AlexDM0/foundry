@@ -9,7 +9,7 @@ import { SENT_COMMAND_VERSION } from '../../testing/FakeControls.ts';
 import { DOCUMENT_STATES }      from '../../testing/TicketDocumentsFixture.ts';
 import { ProposalModel }        from './ProposalModel.ts';
 
-const PLACE = { ticketId: '004', document: 'spec' } as const;
+const PLACE = { ticketId: '004', document: 'spec', fileName: 'spec.md' } as const;
 
 const [SPEC] = DOCUMENT_STATES.specIdle.documents;
 
@@ -51,14 +51,14 @@ describe('a settled proposal', () => {
 describe('Apply and Discard', () => {
   test('Apply sends the agent\'s lines, and after Edit first User\'s own, one list per edit', () => {
     expect(ProposalModel.applyCommandOf(PLACE, 'P3', null)).toEqual({
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-proposal-apply', ticketId: '004', document: 'spec', proposalId: 'P3', replacementLines: null,
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-proposal-apply', ticketId: '004', fileName: 'spec.md', proposalId: 'P3', replacementLines: null,
     });
     expect(ProposalModel.applyCommandOf(PLACE, 'P3', ['- [ ] **A3** One.\n- [ ] **A5** Two.'])).toMatchObject({ replacementLines: [['- [ ] **A3** One.', '- [ ] **A5** Two.']] });
   });
 
   test('Discard names the proposal', () => {
     expect(ProposalModel.discardCommandOf(PLACE, 'P3')).toEqual({
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-proposal-discard', ticketId: '004', document: 'spec', proposalId: 'P3',
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-proposal-discard', ticketId: '004', fileName: 'spec.md', proposalId: 'P3',
     });
   });
 });

@@ -1,6 +1,10 @@
-/** A ticket's artifacts and the installed storages, mapped into the contract key for key: every deliverer, every hold and both reachabilities. */
+/**
+ * A ticket's artifacts and the installed storages, mapped into the contract key for key: every deliverer, each version's number, a markdown
+ * file's session and none for any other file, every hold and both reachabilities.
+ */
 import { describe, expect, test } from 'bun:test';
 
+import type { ArtifactSessionOfFile }              from '../../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { ArtifactVersionEntry, SignOffEntry } from '../../../domain/tracker-model/@types/TicketRecord.ts';
 import { TicketArtifactsMappingUtil }              from './TicketArtifactsMappingUtil.ts';
 import type { TicketArtifactListingEntryFacts }    from './TicketArtifactsMappingUtil.ts';
@@ -47,6 +51,19 @@ const SIGN_OFF: SignOffEntry = {
   at:            '2026-12-01T09:25:00.000Z',
 };
 
+const SPEC_SESSION: ArtifactSessionOfFile = {
+  messages: [{
+    messageId: 'M1', text: 'Name the example page.', from: 'person', state: 'sent', queuedAt: '2026-12-01T09:31:00.000Z', deliveryNumber: 1, agentTurn: 1,
+  }],
+  proposals:          [],
+  proposalMode:       'auto-apply',
+  readyAtNumber:      4,
+  freshStart:         'compact',
+  nextMessageNumber:  2,
+  nextCommentNumber:  1,
+  nextProposalNumber: 1,
+};
+
 const DELIVERED_SPEC: TicketArtifactListingEntryFacts = {
   fileName:        'spec.md',
   group:           'ticket',
@@ -59,6 +76,9 @@ const DELIVERED_SPEC: TicketArtifactListingEntryFacts = {
   stepStanding:    'past-its-step',
   keptByForge:     false,
   lastWrittenAt:   '2026-12-01T09:30:00.000Z',
+  session:         {
+    session: SPEC_SESSION, agentJobId: 'J9', textOfVersion: () => null, currentNumber: 4
+  },
 };
 const KEPT_NOTES: TicketArtifactListingEntryFacts = {
   fileName:        'notes.txt',
@@ -72,10 +92,11 @@ const KEPT_NOTES: TicketArtifactListingEntryFacts = {
   stepStanding:    null,
   keptByForge:     true,
   lastWrittenAt:   null,
+  session:         null,
 };
 
 describe('a listed ticket', () => {
-  test('maps each entry with its versions by every deliverer, its sign-offs and its Delivers entry, key for key', () => {
+  test('maps each entry with its numbered versions by every deliverer, its sign-offs, its Delivers entry and its session, key for key', () => {
     const document = TicketArtifactsMappingUtil.ticketArtifactsOf({
       ticketId: '003', storageAdapterId: 'files', folder: '/example/tickets/003', listing: { verdict: 'listed', entries: [DELIVERED_SPEC, KEPT_NOTES] },
     });
@@ -93,10 +114,11 @@ describe('a listed ticket', () => {
             deliversEntry:   { fileName: 'spec.md', expects: { kind: 'at-least-one', atMost: 3 } },
             standing:        'delivered',
             currentVersion:  {
-              version: FOURTH_VERSION, byteCount: 120, at: '2026-12-01T09:30:00.000Z', deliveredBy: { kind: 'edit-session', rowId: 'spec', jobId: 'J9' },
+              number: 4, version: FOURTH_VERSION, byteCount: 120, at: '2026-12-01T09:30:00.000Z', deliveredBy: { kind: 'edit-session', rowId: 'spec', jobId: 'J9' },
             },
             earlierVersions: [
               {
+                number:      1,
                 version:     FIRST_VERSION,
                 byteCount:   120,
                 at:          '2026-12-01T09:00:00.000Z',
@@ -105,16 +127,38 @@ describe('a listed ticket', () => {
                 },
               },
               {
-                version: SECOND_VERSION, byteCount: 120, at: '2026-12-01T09:10:00.000Z', deliveredBy: { kind: 'script', rowId: 'spec', runIdentity: 'run-2' },
+                number: 2, version: SECOND_VERSION, byteCount: 120, at: '2026-12-01T09:10:00.000Z', deliveredBy: { kind: 'script', rowId: 'spec', runIdentity: 'run-2' },
               },
               {
-                version: THIRD_VERSION, byteCount: 120, at: '2026-12-01T09:20:00.000Z', deliveredBy: { kind: 'person', rowId: 'spec', userId: 'USER' },
+                number: 3, version: THIRD_VERSION, byteCount: 120, at: '2026-12-01T09:20:00.000Z', deliveredBy: { kind: 'person', rowId: 'spec', userId: 'USER' },
               },
             ],
             signOffs:      [{ version: THIRD_VERSION, approvalRowId: 'approve-the-spec', at: '2026-12-01T09:25:00.000Z' }],
             stepStanding:  'past-its-step',
             keptByForge:   false,
             lastWrittenAt: '2026-12-01T09:30:00.000Z',
+            session:       {
+              proposalMode:  'auto-apply',
+              readyAtNumber: 4,
+              freshStart:    'compact',
+              agentJobId:    'J9',
+              messages:      [{
+                messageId:      'M1',
+                commentNumber:  null,
+                decisionId:     null,
+                answer:         null,
+                anchor:         null,
+                placement:      null,
+                orphaned:       false,
+                text:           'Name the example page.',
+                from:           'person',
+                state:          'sent',
+                queuedAt:       '2026-12-01T09:31:00.000Z',
+                deliveryNumber: 1,
+                agentTurn:      1,
+              }],
+              proposals: [],
+            },
           },
           {
             fileName:        'notes.txt',
@@ -124,12 +168,13 @@ describe('a listed ticket', () => {
             standing:        'withdrawn',
             currentVersion:  null,
             earlierVersions: [{
-              version: FIFTH_VERSION, byteCount: 8, at: '2026-12-01T09:40:00.000Z', deliveredBy: { kind: 'kept-by-forge', rowId: 'build' },
+              number: 1, version: FIFTH_VERSION, byteCount: 8, at: '2026-12-01T09:40:00.000Z', deliveredBy: { kind: 'kept-by-forge', rowId: 'build' },
             }],
             signOffs:      [],
             stepStanding:  null,
             keptByForge:   true,
             lastWrittenAt: null,
+            session:       null,
           },
         ],
       },

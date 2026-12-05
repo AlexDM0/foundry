@@ -17,7 +17,7 @@ import type { LogRecord }                        from '../../../domain/tracker-m
 import type { PictureLimits }                    from '../../@types/BoardStateParts.ts';
 import { RefusalDocumentUtil }                   from '../../utils/RefusalDocumentUtil.ts';
 import { UnreadableFileProblemWordingUtil }      from '../../utils/UnreadableFileProblemWordingUtil.ts';
-import { TicketDocumentsMappingUtil }            from './TicketDocumentsMappingUtil.ts';
+import { ArtifactSessionMappingUtil }            from './ArtifactSessionMappingUtil.ts';
 
 const FIRST_OPTION_LETTER_CODE = 'a'.charCodeAt(0);
 
@@ -54,7 +54,7 @@ function decisionOf(decision: Decision, placementAtHead: LineRange | null): Boar
     openedAt: decision.openedAt,
     ...(decision.document === undefined || decision.anchor === undefined ? {} : {
       document:  decision.document,
-      anchor:    TicketDocumentsMappingUtil.anchorOf(decision.anchor),
+      anchor:    ArtifactSessionMappingUtil.anchorOf(decision.anchor),
       placement: placementAtHead === null ? null : { from: placementAtHead.from, to: placementAtHead.to },
     }),
   };

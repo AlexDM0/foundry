@@ -167,12 +167,12 @@ describe('contractCommandOf', () => {
   });
 });
 
-describe('contractCommandOf, on a ticket document\'s commands', () => {
-  test('names the ticket by its reference and keeps every key of a comment\'s anchor', () => {
-    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('ticket-document-comment'))).toEqual({
-      kind:            'ticket-document-comment',
+describe('contractCommandOf, on the edit session\'s commands', () => {
+  test('names the ticket by its reference, the file by its name, and keeps every key of a comment\'s anchor', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-comment'))).toEqual({
+      kind:            'artifact-session-comment',
       ticketReference: '004',
-      document:        'spec',
+      fileName:        'spec.md',
       anchor:          {
         view:             'preview',
         versionNumber:    4,
@@ -190,15 +190,15 @@ describe('contractCommandOf, on a ticket document\'s commands', () => {
   });
 
   test('leaves out an anchor\'s absent columns, quote and diagram, and keeps a comment with no anchor as null', () => {
-    const comment = exampleCommandOf('ticket-document-comment');
+    const comment = exampleCommandOf('artifact-session-comment');
     if (comment.anchor === null) throw new Error('The example comment has an anchor.');
     const bareAnchor = {
       ...comment.anchor, columns: null, quote: null, diagram: null
     };
     expect(BoardCommandMapUtil.contractCommandOf({ ...comment, anchor: bareAnchor })).toEqual({
-      kind:            'ticket-document-comment',
+      kind:            'artifact-session-comment',
       ticketReference: '004',
-      document:        'spec',
+      fileName:        'spec.md',
       anchor:          {
         view: 'preview', versionNumber: 4, lines: { from: 20, to: 20 }, sectionPath: ['Example spec', 'Behaviour'], surroundingLines: { from: 17, to: 23 },
       },
@@ -208,19 +208,32 @@ describe('contractCommandOf, on a ticket document\'s commands', () => {
   });
 
   test('sends User\'s own replacement lines, and none when the agent\'s apply', () => {
-    const apply = exampleCommandOf('ticket-document-proposal-apply');
+    const apply = exampleCommandOf('artifact-session-proposal-apply');
     expect(BoardCommandMapUtil.contractCommandOf(apply)).toEqual({
-      kind: 'ticket-document-proposal-apply', ticketReference: '004', document: 'plan', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []],
+      kind: 'artifact-session-proposal-apply', ticketReference: '004', fileName: 'plan.md', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []],
     });
     expect(BoardCommandMapUtil.contractCommandOf({ ...apply, replacementLines: null })).toEqual({
-      kind: 'ticket-document-proposal-apply', ticketReference: '004', document: 'plan', proposalId: 'P2',
+      kind: 'artifact-session-proposal-apply', ticketReference: '004', fileName: 'plan.md', proposalId: 'P2',
+    });
+  });
+
+  test('sends Compact, Clear and findings by the ticket and the file, and an approval by its document', () => {
+    const compact = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-compact'));
+    const clear = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-clear'));
+    expect(compact).toEqual({ kind: 'artifact-session-compact', ticketReference: '004', fileName: 'plan.md' });
+    expect(clear).toEqual({ kind: 'artifact-session-clear', ticketReference: '004', fileName: 'ticket.md' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-findings-send'))).toEqual({
+      kind: 'artifact-findings-send', ticketReference: '004', fileName: 'plan.md', text: 'Name the page the plan adds.'
+    });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('ticket-document-approve'))).toEqual({
+      kind: 'ticket-document-approve', ticketReference: '004', document: 'spec', version: 5
     });
   });
 
   test('keeps a first save\'s base version as null, which the contract names', () => {
-    const save = { ...exampleCommandOf('ticket-document-save'), baseVersion: null };
+    const save = { ...exampleCommandOf('artifact-session-save'), baseVersion: null };
     expect(BoardCommandMapUtil.contractCommandOf(save)).toEqual({
-      kind: 'ticket-document-save', ticketReference: '004', document: 'spec', baseVersion: null, markdown: '# Example spec\n\n## Outcome\n',
+      kind: 'artifact-session-save', ticketReference: '004', fileName: 'spec.md', baseVersion: null, markdown: '# Example spec\n\n## Outcome\n',
     });
   });
 });

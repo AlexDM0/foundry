@@ -1,14 +1,14 @@
 /**
- * One body of each board command kind of the contract, the ticket document kinds included, with every optional field it takes, and one
+ * One body of each board command kind of the contract, the ticket document and edit session kinds included, with every optional field it takes, and one
  * typed draft edit of each target: what the board commands' reading and mapping specs read and map.
  */
-import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
-import type { PipelineDraftEditDocument }                     from 'forge-contracts/BoardPipelineDocuments';
-import type { DraftEditDocument, ForgePipelineRecordCommand } from 'forge-contracts/PipelineRecordDocuments';
-import type { CommentAnchorDocument }                         from 'forge-contracts/TicketDocumentsDocument';
-import { BOARD_CONSTITUTION_PATH }                            from '../shared/constants/BoardDocuments.ts';
+import type { CommentAnchorDocument }                                                      from 'forge-contracts/ArtifactSessionDocuments';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
+import type { PipelineDraftEditDocument }                                                  from 'forge-contracts/BoardPipelineDocuments';
+import type { DraftEditDocument, ForgePipelineRecordCommand }                              from 'forge-contracts/PipelineRecordDocuments';
+import { BOARD_CONSTITUTION_PATH }                                                         from '../shared/constants/BoardDocuments.ts';
 
-type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
+type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand;
 
 type BoardCommandSamples = { readonly [Kind in BoardContractCommand['kind']]: Extract<BoardContractCommand, { kind: Kind }> };
 
@@ -284,29 +284,31 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'track-kind-switch-cancel': { kind: 'track-kind-switch-cancel', epicKey: 'checkout-redesign' },
   'track-merge-to-main':      { kind: 'track-merge-to-main', epicKey: 'checkout-redesign' },
   'tracker-clear':            { kind: 'tracker-clear', scope: 'tasks-and-log' },
-  'ticket-document-save':     {
-    kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
-  },
-  'ticket-document-comment': {
-    kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor: COMMENT_ANCHOR_SAMPLE, text: 'Name the example page.'
-  },
-  'ticket-document-comment-withdraw': {
-    kind: 'ticket-document-comment-withdraw', ticketReference: '7', document: 'spec', messageId: 'M3'
-  },
-  'ticket-document-proposal-apply': {
-    kind: 'ticket-document-proposal-apply', ticketReference: '7', document: 'plan', proposalId: 'P2', replacementLines: [['- Add the example page.'], []]
-  },
-  'ticket-document-proposal-discard': {
-    kind: 'ticket-document-proposal-discard', ticketReference: '7', document: 'plan', proposalId: 'P2'
-  },
-  'ticket-document-mode-set': {
-    kind: 'ticket-document-mode-set', ticketReference: '7', document: 'spec', mode: 'auto-apply'
-  },
-  'ticket-document-approve': {
+  'ticket-document-approve':  {
     kind: 'ticket-document-approve', ticketReference: '7', document: 'spec', version: 5
   },
-  'ticket-document-effect-read': {
-    kind: 'ticket-document-effect-read', ticketReference: '7', document: 'plan', version: 2
+  'artifact-session-save': {
+    kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
   },
-  'ticket-document-turn-stop': { kind: 'ticket-document-turn-stop', ticketReference: '7', document: 'spec' },
+  'artifact-session-comment': {
+    kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor: COMMENT_ANCHOR_SAMPLE, text: 'Name the example page.'
+  },
+  'artifact-session-comment-withdraw': {
+    kind: 'artifact-session-comment-withdraw', ticketReference: '7', fileName: 'spec.md', messageId: 'M3'
+  },
+  'artifact-session-proposal-apply': {
+    kind: 'artifact-session-proposal-apply', ticketReference: '7', fileName: 'plan.md', proposalId: 'P2', replacementLines: [['- Add the example page.'], []]
+  },
+  'artifact-session-proposal-discard': {
+    kind: 'artifact-session-proposal-discard', ticketReference: '7', fileName: 'plan.md', proposalId: 'P2'
+  },
+  'artifact-session-mode-set': {
+    kind: 'artifact-session-mode-set', ticketReference: '7', fileName: 'notes-example.md', mode: 'auto-apply'
+  },
+  'artifact-session-turn-stop': { kind: 'artifact-session-turn-stop', ticketReference: '7', fileName: 'spec.md' },
+  'artifact-session-compact':   { kind: 'artifact-session-compact', ticketReference: '7', fileName: 'plan.md' },
+  'artifact-session-clear':     { kind: 'artifact-session-clear', ticketReference: '7', fileName: 'ticket.md' },
+  'artifact-findings-send':     {
+    kind: 'artifact-findings-send', ticketReference: '7', fileName: 'plan.md', text: 'Name the page the plan adds.'
+  },
 };

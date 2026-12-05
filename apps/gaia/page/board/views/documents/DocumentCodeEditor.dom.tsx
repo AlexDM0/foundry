@@ -49,7 +49,7 @@ function CodeHost({
   onHeadRead(setHead);
   return (
     <DocumentCodeEditor
-      place={{ ticketId: '004', document: 'spec' }}
+      place={{ ticketId: '004', document: 'spec', fileName: 'spec.md' }}
       markdown={head.markdown}
       versionNumber={head.versionNumber}
       messages={messages}
@@ -102,7 +102,7 @@ function renderCode(markdown = SPEC_MARKDOWN, versionNumber: number | null = 4) 
 }
 
 const saveOf = (baseVersion: number | null, markdown: string) => ({
-  ...SENT_COMMAND_VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion, markdown,
+  ...SENT_COMMAND_VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion, markdown,
 });
 
 function selectLines(editor: HTMLTextAreaElement, from: number, to: number): void {
@@ -134,7 +134,7 @@ describe('Code', () => {
       await Promise.resolve();
     });
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion: 4, markdown: `${SPEC_MARKDOWN}\n- More.`,
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion: 4, markdown: `${SPEC_MARKDOWN}\n- More.`,
     }]);
   });
 
@@ -146,7 +146,7 @@ describe('Code', () => {
       await Promise.resolve();
     });
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion: null, markdown: '# First words'
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion: null, markdown: '# First words'
     }]);
   });
 
@@ -251,7 +251,7 @@ describe('Code', () => {
     fireEvent.change(within(popover).getByRole('textbox', { name: 'Your comment' }), { target: { value: 'Put the server path in the flow.' } });
     await clickSettled(within(popover).getByRole('button', { name: 'Send to agent ⌘↵' }));
     expect(controls.sent.at(-1)).toMatchObject({
-      kind:   'ticket-document-comment',
+      kind:   'artifact-session-comment',
       anchor: {
         view:             'code',
         versionNumber:    4,

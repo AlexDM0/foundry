@@ -27,10 +27,10 @@ names no client.
 | `forge-contracts/BoardMergeQueueDocument` | the board document's merge queue, per target |
 | `forge-contracts/BoardLimitsDocument` | the board document's `limits`: how a view cuts a stamp and lays out the progress chart, and the bounds and defaults forge's rules apply |
 | `forge-contracts/BoardReadingDocuments` | the board document's finished readings: what waits on the user and what it opens, worded notices and warnings, today's figures, each ticket's facts, each ticket's and job's offered commands and the hold each stop mode leaves |
-| `forge-contracts/TicketArtifactsDocuments` | from forge 6.1, `GET /api/v1/tickets/{ticketId}/artifacts` (a ticket's files with their versions and who delivers each, or the hold on a ticket whose record cannot be used), the bytes of `GET /api/v1/tickets/{ticketId}/artifacts/{fileName}` and `GET /api/v1/artifact-storages`, the storages installed on the machine with the board's choice |
-| `forge-contracts/TicketDocumentsDocument` | `GET /api/v1/tickets/{ticketId}/documents` from forge 4.2: a ticket's spec and plan with their versions, approvals, messages and proposals, and the newest effect reading of each |
+| `forge-contracts/TicketArtifactsDocuments` | from forge 6.1, `GET /api/v1/tickets/{ticketId}/artifacts` (a ticket's files with their versions and who delivers each, from forge 7.0 each markdown file's edit session, or the hold on a ticket whose record cannot be used), the bytes of `GET /api/v1/tickets/{ticketId}/artifacts/{fileName}` and `GET /api/v1/artifact-storages`, the storages installed on the machine with the board's choice |
+| `forge-contracts/ArtifactSessionDocuments` | from forge 7.0, the edit session of a markdown file of a ticket: the messages to its agent with their anchors, the agent's proposals and a hook's offer, the proposal mode |
 | `forge-contracts/BoardVocabulary` | the values of the board document's unions a view iterates or compares, each as a list in forge's order and its type |
-| `forge-contracts/BoardCommand` | `ForgeBoardCommand`, the board's command kinds of `POST /api/v3/commands` from forge 1.21, with their payloads (the setup record's typed draft edit is `BoardPipelineDocuments`', the one draft's commands, `ForgePipelineRecordCommand`, are `PipelineRecordDocuments`'); `ForgeTicketDocumentCommand`, the user's moves on a ticket's documents from forge 4.2; from forge 6.3 the user's run again and move past of a hook a ticket waits on |
+| `forge-contracts/BoardCommand` | `ForgeBoardCommand`, the board's command kinds of `POST /api/v3/commands` from forge 1.21, with their payloads (the setup record's typed draft edit is `BoardPipelineDocuments`', the one draft's commands, `ForgePipelineRecordCommand`, are `PipelineRecordDocuments`'); `ForgeTicketDocumentCommand`, the user's approval of a ticket's spec or plan from forge 4.2; `ForgeArtifactSessionCommand`, the user's moves in the edit session of a markdown file of a ticket by its file name, with Compact, Clear and findings, from forge 7.0; from forge 6.3 the user's run again and move past of a hook a ticket waits on |
 | `forge-contracts/BoardStreamHandshake` | the first event of `GET /api/v4/events`, `/api/v1/jobs/<jobId>/stream` and `/api/v1/profiles/<profileRunId>/stream` from forge 1.22, with the forge's system version and no id |
 | `forge-contracts/HephaestusContractVersions` | the integer version each document carries in its own key, which a reader checks before it maps the document |
 
@@ -54,7 +54,7 @@ its own.
   version beside the old. An answer carries no per-endpoint version. The message protocols (the monitor stream and the board's
   streams) carry the system version in their handshake, and the monitor stream in every message.
 - **The compatibility registry** has one entry per thing forge keeps for clients of its versions: each versioned endpoint, and each
-  compatibility path that is no endpoint (none since forge 2.0; the minimum supported is 4.0). Each names
+  compatibility path that is no endpoint (none since forge 2.0; the minimum supported is 7.0). Each names
   the forge version that introduced it and the last whose clients still need it. An entry forge has not shipped yet is marked `authored`.
   A client calls, of each endpoint, the version the registry serves the forge version it is built for.
 - **The package version** (`package.json`) is this package's own semantic version. It says which types a build compiles against, never

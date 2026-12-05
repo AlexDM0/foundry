@@ -1,9 +1,10 @@
 /**
- * The contract's board command, or its ticket document command, mapped into forge's own `ControlCommand` of the same kind, field by
- * field, each readonly array copied into the model's form. One branch per kind, so a kind the contract adds fails the typecheck until it
- * is mapped here.
+ * The contract's board command, its ticket document command or its edit session command, mapped into forge's own `ControlCommand` of the
+ * same kind, field by field, each readonly array copied into the model's form. One branch per kind, so a kind the contract adds fails the
+ * typecheck until it is mapped here.
  */
-import type { PipelineAgentDocument, PipelineToolRequestDocument } from 'forge-contracts/BoardAgentDocuments';
+import type { CommentAnchorDocument, DiagramAnchorDocument, LineRangeDocument } from 'forge-contracts/ArtifactSessionDocuments';
+import type { PipelineAgentDocument, PipelineToolRequestDocument }              from 'forge-contracts/BoardAgentDocuments';
 import type {
   BoardTicketLineChoiceDocument,
   ChartRangeRequest,
@@ -17,7 +18,6 @@ import type {
   PipelineGateDocument,
   PipelineStepsDraftEditDocument
 } from 'forge-contracts/BoardPipelineDocuments';
-import type { CommentAnchorDocument, DiagramAnchorDocument, LineRangeDocument } from 'forge-contracts/TicketDocumentsDocument';
 
 import type { CommentAnchor, DiagramAnchor, LineRange } from '../../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DecisionAnswerForm }                      from '../../../domain/tracker-model/@types/Decision.ts';
@@ -283,35 +283,37 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'track-kind-switch-cancel': (command) => ({ kind: 'track-kind-switch-cancel', epicKey: command.epicKey }),
   'track-merge-to-main':      (command) => ({ kind: 'track-merge-to-main', epicKey: command.epicKey }),
   'tracker-clear':            (command) => ({ kind: 'tracker-clear', scope: command.scope }),
-  'ticket-document-save':     (command) => ({
-    kind: 'ticket-document-save', ticketReference: command.ticketReference, document: command.document, baseVersion: command.baseVersion, markdown: command.markdown
+  'ticket-document-approve':  (command) => ({
+    kind: 'ticket-document-approve', ticketReference: command.ticketReference, document: command.document, version: command.version
   }),
-  'ticket-document-comment': (command) => ({
-    kind: 'ticket-document-comment', ticketReference: command.ticketReference, document: command.document, anchor: commentAnchorOf(command.anchor), text: command.text
+  'artifact-session-save': (command) => ({
+    kind: 'artifact-session-save', ticketReference: command.ticketReference, fileName: command.fileName, baseVersion: command.baseVersion, markdown: command.markdown
   }),
-  'ticket-document-comment-withdraw': (command) => ({
-    kind: 'ticket-document-comment-withdraw', ticketReference: command.ticketReference, document: command.document, messageId: command.messageId
+  'artifact-session-comment': (command) => ({
+    kind: 'artifact-session-comment', ticketReference: command.ticketReference, fileName: command.fileName, anchor: commentAnchorOf(command.anchor), text: command.text
   }),
-  'ticket-document-proposal-apply': (command) => ({
-    kind:            'ticket-document-proposal-apply',
+  'artifact-session-comment-withdraw': (command) => ({
+    kind: 'artifact-session-comment-withdraw', ticketReference: command.ticketReference, fileName: command.fileName, messageId: command.messageId
+  }),
+  'artifact-session-proposal-apply': (command) => ({
+    kind:            'artifact-session-proposal-apply',
     ticketReference: command.ticketReference,
-    document:        command.document,
+    fileName:        command.fileName,
     proposalId:      command.proposalId,
     ...optionalOf('replacementLines', command.replacementLines?.map((lines) => [...lines])),
   }),
-  'ticket-document-proposal-discard': (command) => ({
-    kind: 'ticket-document-proposal-discard', ticketReference: command.ticketReference, document: command.document, proposalId: command.proposalId
+  'artifact-session-proposal-discard': (command) => ({
+    kind: 'artifact-session-proposal-discard', ticketReference: command.ticketReference, fileName: command.fileName, proposalId: command.proposalId
   }),
-  'ticket-document-mode-set': (command) => ({
-    kind: 'ticket-document-mode-set', ticketReference: command.ticketReference, document: command.document, mode: command.mode
+  'artifact-session-mode-set': (command) => ({
+    kind: 'artifact-session-mode-set', ticketReference: command.ticketReference, fileName: command.fileName, mode: command.mode
   }),
-  'ticket-document-approve': (command) => ({
-    kind: 'ticket-document-approve', ticketReference: command.ticketReference, document: command.document, version: command.version
+  'artifact-session-turn-stop': (command) => ({ kind: 'artifact-session-turn-stop', ticketReference: command.ticketReference, fileName: command.fileName }),
+  'artifact-session-compact':   (command) => ({ kind: 'artifact-session-compact', ticketReference: command.ticketReference, fileName: command.fileName }),
+  'artifact-session-clear':     (command) => ({ kind: 'artifact-session-clear', ticketReference: command.ticketReference, fileName: command.fileName }),
+  'artifact-findings-send':     (command) => ({
+    kind: 'artifact-findings-send', ticketReference: command.ticketReference, fileName: command.fileName, text: command.text
   }),
-  'ticket-document-effect-read': (command) => ({
-    kind: 'ticket-document-effect-read', ticketReference: command.ticketReference, document: command.document, version: command.version
-  }),
-  'ticket-document-turn-stop': (command) => ({ kind: 'ticket-document-turn-stop', ticketReference: command.ticketReference, document: command.document }),
 };
 
 function mapperOf<Kind extends BoardContractCommand['kind']>(kind: Kind): (command: BoardCommandOf<Kind>) => ControlCommand {

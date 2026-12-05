@@ -1,7 +1,9 @@
 /**
  * A ticket's artifacts as forge serves them from forge 6.1: the list of its files with their versions and who delivers each, the storages
- * installed on the machine with the board's choice, and a file's bytes at a version. Values only: a view words every standing and group.
+ * installed on the machine with the board's choice, and a file's bytes at a version; from forge 7.0 each markdown file's edit session.
+ * Values only: a view words every standing and group.
  */
+import type { ArtifactSessionDocument }                from './ArtifactSessionDocuments.ts';
 import type { DeliversEntryDocument, StepKeyDocument } from './PipelineRecordDocuments.ts';
 
 /** A row of the ticket's flow: a step by its key, or the merge's landing on main. */
@@ -16,7 +18,7 @@ export type ArtifactGroupDocument = 'ticket' | 'build' | 'review' | 'merge' | 'a
  */
 export type ArtifactStandingDocument = 'not-delivered-yet' | 'delivered' | 'withdrawn' | 'damaged';
 
-/** Where a file stands against the step that makes it; only a file at its step may change. */
+/** Where a file stands against the step that makes it; only a file at its step may change, and one past it is read only. */
 export type ArtifactStepStandingDocument = 'before-its-step' | 'at-its-step' | 'past-its-step';
 
 /** Who made a version, and at which row's step; a file no Delivers entry names is kept by forge. */
@@ -29,6 +31,8 @@ export type ArtifactDelivererDocument =
 
 /** One version of a file: the hex SHA-256 of its bytes, of which a view shows the first four digits. */
 export interface ArtifactVersionDocument {
+  /** From forge 7.0: its place among the file's versions, oldest first from 1, which a session's anchors and proposals name. */
+  readonly number:      number;
   readonly version:     string;
   readonly byteCount:   number;
   readonly at:          string;
@@ -60,6 +64,8 @@ export interface TicketArtifactDocument {
   readonly keptByForge:     boolean;
   /** For `meta.json` only: the time of its last entry. */
   readonly lastWrittenAt:   string | null;
+  /** From forge 7.0: a markdown file's edit session; `null` for any other file and for a Delivers entry no file matched yet. */
+  readonly session:         ArtifactSessionDocument | null;
 }
 
 /**

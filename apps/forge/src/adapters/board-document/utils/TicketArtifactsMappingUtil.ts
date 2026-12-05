@@ -1,6 +1,7 @@
 /**
- * A ticket's list of artifacts and the installed storages mapped into the contract, field by field: a held ticket's record by its verdict,
- * a damaged one with forge's sentence as its reason.
+ * A ticket's list of artifacts and the installed storages mapped into the contract, field by field: each version numbered by its place among
+ * the file's versions, a markdown file with its edit session, and a held ticket's record by its verdict, a damaged one with forge's sentence
+ * as its reason.
  */
 import type {
   ArtifactDelivererDocument,
@@ -18,6 +19,7 @@ import type { ArtifactStepStandingKind, InstalledStorageReading, UnusableTicketR
 import type { ArtifactDeliverer, ArtifactVersionEntry, SignOffEntry }                          from '../../../domain/tracker-model/@types/TicketRecord.ts';
 import type { FlowRowKey }                                                                     from '../../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { TicketRecordProblemWording }                                                          from '../../ticket-record/TicketRecordProblemWording.ts';
+import { ArtifactSessionMappingUtil, type ArtifactSessionFacts }                               from './ArtifactSessionMappingUtil.ts';
 import { PipelineRecordMappingUtil }                                                           from './PipelineRecordMappingUtil.ts';
 
 /** One entry of the ticket's list as forge's side of the port lists it. */
@@ -33,6 +35,8 @@ export interface TicketArtifactListingEntryFacts {
   stepStanding:    ArtifactStepStandingKind | null;
   keptByForge:     boolean;
   lastWrittenAt:   string | null;
+  /** `null` for a file that is no markdown, and for a Delivers entry no file matched. */
+  session:         ArtifactSessionFacts | null;
 }
 
 export type TicketArtifactListingFacts =
@@ -56,9 +60,9 @@ function delivererOf(deliverer: Readonly<ArtifactDeliverer>): ArtifactDelivererD
   }
 }
 
-function versionOf(entry: Readonly<ArtifactVersionEntry>): ArtifactVersionDocument {
+function versionOf(entry: Readonly<ArtifactVersionEntry>, number: number): ArtifactVersionDocument {
   return {
-    version: entry.version, byteCount: entry.byteCount, at: entry.at, deliveredBy: delivererOf(entry.deliveredBy)
+    number, version: entry.version, byteCount: entry.byteCount, at: entry.at, deliveredBy: delivererOf(entry.deliveredBy)
   };
 }
 
@@ -73,12 +77,13 @@ function artifactOf(entry: Readonly<TicketArtifactListingEntryFacts>): TicketArt
     deliveringRowId: entry.deliveringRowId,
     deliversEntry:   entry.deliversEntry === null ? null : PipelineRecordMappingUtil.deliversEntryOf(entry.deliversEntry),
     standing:        entry.standing,
-    currentVersion:  entry.currentVersion === null ? null : versionOf(entry.currentVersion),
-    earlierVersions: entry.earlierVersions.map(versionOf),
+    currentVersion:  entry.currentVersion === null ? null : versionOf(entry.currentVersion, entry.earlierVersions.length + 1),
+    earlierVersions: entry.earlierVersions.map((version, index) => versionOf(version, index + 1)),
     signOffs:        entry.signOffs.map(signOffOf),
     stepStanding:    entry.stepStanding,
     keptByForge:     entry.keptByForge,
     lastWrittenAt:   entry.lastWrittenAt,
+    session:         entry.session === null ? null : ArtifactSessionMappingUtil.sessionOf(entry.session),
   };
 }
 

@@ -57,7 +57,7 @@ function PreviewHost({ markdown, document, proposals = [] }: PreviewHostProps) {
   const [draft, setDraft] = useState<CommentDraft | null>(null);
   return (
     <DocumentPreview
-      place={{ ticketId: '004', document }}
+      place={{ ticketId: '004', document, fileName: `${document}.md` }}
       markdown={markdown}
       versionNumber={4}
       messages={document === 'spec' ? SPEC?.messages ?? [] : []}
@@ -183,9 +183,9 @@ describe('Preview', () => {
     const column = (SPEC_MARKDOWN.split('\n')[line - 1] ?? '').indexOf(quote) + 1;
     expect<unknown[]>(controls.sent).toEqual([{
       ...SENT_COMMAND_VERSION,
-      kind:     'ticket-document-comment',
+      kind:     'artifact-session-comment',
       ticketId: '004',
-      document: 'spec',
+      fileName: 'spec.md',
       text:     'Measurable? Say how a reviewer sees a flash.',
       anchor:   {
         view:             'preview',
@@ -358,7 +358,7 @@ describe('Preview', () => {
     const renderWithLead = (markdown: string): void => {
       fakeControls().render(onBoard(
         <DocumentPreview
-          place={{ ticketId: '004', document: 'plan' }}
+          place={{ ticketId: '004', document: 'plan', fileName: 'plan.md' }}
           markdown={markdown}
           versionNumber={2}
           messages={[]}

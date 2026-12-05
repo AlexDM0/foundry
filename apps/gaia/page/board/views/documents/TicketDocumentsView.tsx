@@ -208,7 +208,7 @@ function DocumentsHead({
 }
 
 /**
- * "On spec v5, approved 13:40 · constitution v3": the spec approval the plan stands on, the one its own approval names once it has one,
+ * "On spec v5, approved 13:40": the spec approval the plan stands on, the one its own approval names once it has one,
  * else the spec's newest.
  */
 function planContextLineOf(documents: GaiaTicketDocumentsDocument): string | null {
@@ -218,11 +218,7 @@ function planContextLineOf(documents: GaiaTicketDocumentsDocument): string | nul
   const specApproval = spec?.approvals.findLast((approval) => onSpecNumber === null || approval.number === onSpecNumber) ?? null;
   if (specApproval === null) return null;
   const approvedAt = TimeUtil.epochMillisecondsOf(specApproval.at);
-  const constitution = plan?.head?.constitutionNumber ?? null;
-  return [
-    `On spec v${specApproval.number}${approvedAt === null ? '' : `, approved ${TimeUtil.clockOf(new Date(approvedAt))}`}`,
-    constitution === null ? null : `constitution v${constitution}`,
-  ].filter((part) => part !== null).join(' · ');
+  return `On spec v${specApproval.number}${approvedAt === null ? '' : `, approved ${TimeUtil.clockOf(new Date(approvedAt))}`}`;
 }
 
 /** Scrolls the innermost block that holds the lines' first to the middle of the container. */
@@ -288,7 +284,7 @@ export function TicketDocumentsPage({
   }, [jump]);
 
   if (document === null || chat === null) return <EmptyState text={`Ticket ${ticket.id} has no ${shown}.`} />;
-  const place: DocumentPlace = { ticketId: ticket.id, document: shown };
+  const place: DocumentPlace = { ticketId: ticket.id, document: shown, fileName: document.fileName };
   const strip = DocumentAgentStripModelUtil.stripOf({
     document, spec: shown === 'plan' ? spec : null, chat, effectReading, view, openQuestionCount: questions.open.length
   });
@@ -409,7 +405,7 @@ export function TicketDocumentsPage({
           headNumber={versionNumber}
           settled={settled}
           onJumpToAnchor={jumpTo}
-          onOpenEffect={shown === 'plan' ? () => setEffectIsOpen(true) : null}
+          onOpenEffect={null}
           userEditNotice={userEditNotice}
           expandedQuestionId={expandedQuestionId}
           onExpandQuestion={setChosenQuestionId}

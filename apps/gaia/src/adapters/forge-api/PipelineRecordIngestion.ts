@@ -10,7 +10,7 @@ import { JsonValueUtil }                                                        
 import type { BoardPipelineDraftReading, BoardPipelineVersionReading, BoardPipelineVersions }       from '../../shared/@types/board/BoardPipelineRecord.ts';
 import type { BoardRefusal }                                                                        from '../../shared/@types/board/BoardRefusal.ts';
 import { PIPELINE_DRAFT_READING_SHAPES, PIPELINE_VERSION_READING_SHAPES, PIPELINE_VERSIONS_SHAPES } from './constants/PipelineRecordShapes.ts';
-import { ROUTE_REFUSAL_SHAPE, type ForgeRouteRefusalAnswer }                                        from './constants/TicketDocumentsShapes.ts';
+import { ROUTE_REFUSAL_SHAPE, type ForgeRouteRefusalAnswer }                                        from './constants/RouteRefusalShape.ts';
 import { PipelineRecordMapUtil }                                                                    from './utils/PipelineRecordMapUtil.ts';
 
 export type PipelineRecordReading<Reading> =

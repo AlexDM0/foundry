@@ -2016,3 +2016,46 @@ here: the package, the question, the options, the reading built, and why.
 - **The effect reading's type.** Built: the service, job kind, launch, prompt and role are gone; the type and
   `ControlContext.effectReadings` stay, read by the contract's routes, which now get none. Why: the cut gives the type
   to 5.L.
+
+## 5.J
+
+- **Where the edit session is served.** Options: an endpoint of its own; a key of each artifact of
+  `tickets/{ticketId}/artifacts`. Built: the key: each markdown file the session may take (not one forge keeps, not an entry
+  with `*`) carries `session` (`ArtifactSessionDocuments`), and each version its `number`, its place among the file's
+  versions, which the session's anchors and proposals name. Why: the cut feeds the editor from the artifacts endpoint, and a
+  second route to the same file is a second contract to keep.
+- **Which step standing a file is served at.** Options: the listing's own (`ArtifactStepUtil.standingOf`); the one the
+  session's moves judge (`Board.standingOfTicketFile`). Built: the second, for every named file. Why: [127], [149]: the
+  page opens a file read only exactly where forge refuses its change, a hook's file and one an approval still signs off
+  included.
+- **The live agent of a file that is no spec or plan.** Built: `agentJobId` only for the spec and the plan, from their
+  document agent's job; `null` for any other file. Why: the job's own type for such a file is 5.B's (`lines/5-D-to-5-B.md`).
+- **An unreadable session record.** Built: its files are served with an empty session, as a file the session never
+  opened. Why: the board's warning already names the record, and the listing must still serve the files' versions.
+- **The version of the break.** Options: forge 6.5 keeping the endpoint for old clients; forge 7.0. Built: 7.0 with the
+  minimum 7.0, contracts 7.0.0, the endpoint's registry entry gone. Why: the endpoint and nine command kinds go, which no
+  client of forge 6 can do without, and the cut builds the endpoint as gone.
+- **`ticket-document-approve` in the contract.** Built: kept, `ForgeTicketDocumentCommand` now holding it alone; the other
+  `ticket-document-*` kinds leave the contract and its mapper, and stay in forge's `ControlCommand.ts` until 9.A. Why: the
+  sign-off kinds that replace the approval are 5.L's.
+- **The board document's summary of the documents.** Options: remove `TicketDocumentsAssembly.ts` and
+  `TicketDocumentsMappingUtil.ts` whole, as the cut says; keep what the board and the event stream read. Built:
+  `TicketDocumentsMappingUtil.ts` is gone and its summary is in `TicketDocumentsAssembly.ts`, which keeps only
+  `documentsSummaryOf` and `fingerprintsOf`. Why: `BoardDocumentAssembly.ts` (5.B's) and `HephaestusForeground.ts` read them,
+  and the `documents` event still tells a client when to read a ticket's artifacts again.
+- **The editor between 5.J and 5.K.** Options: the page's documents route gone, the editor broken until 5.K; the route
+  kept, read from the artifacts. Built: kept: Gaia's server reads the ticket's artifacts and the spec's and plan's current
+  text and builds the page's documents from them (`TicketDocumentsMapUtil.ts`): the first file the spec or plan step
+  delivers, its sign-offs as approvals by User, a standing from them and the version its agent called ready, editable at its
+  step only, no effect reading and no plan out of date. Why: every commit stays usable; the route and its composer go once
+  5.K's editor reads the artifacts (`lines/5-J-unowned.md`).
+- **The page's contract versions.** Built: `gaiaBoardCommand` 5 (kinds replaced), `gaiaTicketDocuments` 2 (`fileName` in,
+  the constitution fields out), `gaiaTicketArtifacts` 1 (keys only added), Gaia 4.13. Why: a page of an older Gaia reads its
+  version and is refused, never mismapped.
+- **The documents view, 5.K's, made to compile.** Built: the smallest change: `DocumentPlace` names the file, the commands
+  are the session's by file name, no effect reading is asked and the effect pane has no Refresh, the plan's context line
+  names no constitution. Why: the page types pass 5.J before 5.K, and every commit must be green.
+- **The recording's opened documents.** The edit session's save of `spec.md` on a draft filed by `ticket add` opens no
+  documents (`ArtifactSessions.documentKindOf` reads the opened documents, not the ticket's steps), so
+  `hephaestus-fetch-ticket-documents` plants the empty session record an intake's close writes. Why: the file is 5.B's;
+  the gap is a line (`lines/5-J-unowned.md` item 1).

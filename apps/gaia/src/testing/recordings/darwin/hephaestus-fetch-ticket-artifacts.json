@@ -6,7 +6,7 @@
     "operatingSystem": "darwin",
     "system": "forge",
     "source": "recorded",
-    "systemVersion": "install version 55, code 644be47526fe"
+    "systemVersion": "install version 56, code 7b8939c838d3"
   },
   "answers": [
     {
@@ -65,7 +65,7 @@
         "verdict": "answered",
         "status": 200,
         "contentType": "application/json;charset=utf-8",
-        "bodyText": "{\"ticketId\":\"001\",\"storageAdapterId\":\"files\",\"folder\":\"/Users/alexexample/development/example-atelier/.forge/tickets/001\",\"listing\":{\"verdict\":\"listed\",\"artifacts\":[{\"fileName\":\"ticket.md\",\"group\":\"ticket\",\"deliveringRowId\":\"ticket\",\"deliversEntry\":{\"fileName\":\"ticket.md\",\"expects\":{\"kind\":\"exactly-one\"}},\"standing\":\"delivered\",\"currentVersion\":{\"version\":\"07a1d70ddeb31a6f5cf096394f7e6a0d2701e6a42d5f94e5f2a883ff05b2745b\",\"byteCount\":12,\"at\":\"2026-11-30T09:20:00.000Z\",\"deliveredBy\":{\"kind\":\"person\",\"rowId\":\"ticket\",\"userId\":\"USER\"}},\"earlierVersions\":[{\"version\":\"d1d6d5fef553f524af12749d7eb00c8481f1c69cfa24aa3a9e66a8854e787c0a\",\"byteCount\":71,\"at\":\"2026-11-30T09:00:00.000Z\",\"deliveredBy\":{\"kind\":\"person\",\"rowId\":\"ticket\",\"userId\":\"USER\"}}],\"signOffs\":[],\"stepStanding\":\"at-its-step\",\"keptByForge\":false,\"lastWrittenAt\":null},{\"fileName\":\"meta.json\",\"group\":\"ticket\",\"deliveringRowId\":null,\"deliversEntry\":null,\"standing\":\"delivered\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":null,\"keptByForge\":true,\"lastWrittenAt\":\"2026-11-30T09:20:00.000Z\"}]}}",
+        "bodyText": "{\"ticketId\":\"001\",\"storageAdapterId\":\"files\",\"folder\":\"/Users/alexexample/development/example-atelier/.forge/tickets/001\",\"listing\":{\"verdict\":\"listed\",\"artifacts\":[{\"fileName\":\"ticket.md\",\"group\":\"ticket\",\"deliveringRowId\":\"ticket\",\"deliversEntry\":{\"fileName\":\"ticket.md\",\"expects\":{\"kind\":\"exactly-one\"}},\"standing\":\"delivered\",\"currentVersion\":{\"number\":2,\"version\":\"07a1d70ddeb31a6f5cf096394f7e6a0d2701e6a42d5f94e5f2a883ff05b2745b\",\"byteCount\":12,\"at\":\"2026-11-30T09:20:00.000Z\",\"deliveredBy\":{\"kind\":\"person\",\"rowId\":\"ticket\",\"userId\":\"USER\"}},\"earlierVersions\":[{\"number\":1,\"version\":\"d1d6d5fef553f524af12749d7eb00c8481f1c69cfa24aa3a9e66a8854e787c0a\",\"byteCount\":71,\"at\":\"2026-11-30T09:00:00.000Z\",\"deliveredBy\":{\"kind\":\"person\",\"rowId\":\"ticket\",\"userId\":\"USER\"}}],\"signOffs\":[],\"stepStanding\":\"at-its-step\",\"keptByForge\":false,\"lastWrittenAt\":null,\"session\":{\"proposalMode\":\"ask-first\",\"readyAtNumber\":null,\"freshStart\":null,\"agentJobId\":null,\"messages\":[],\"proposals\":[]}},{\"fileName\":\"meta.json\",\"group\":\"ticket\",\"deliveringRowId\":null,\"deliversEntry\":null,\"standing\":\"delivered\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":null,\"keptByForge\":true,\"lastWrittenAt\":\"2026-11-30T09:20:00.000Z\",\"session\":null}]}}",
         "bodyBytes": null
       }
     },
@@ -85,7 +85,7 @@
         "verdict": "answered",
         "status": 200,
         "contentType": "application/json;charset=utf-8",
-        "bodyText": "{\"ticketId\":\"001\",\"storageAdapterId\":\"files\",\"folder\":\"/Users/alexexample/development/example-atelier/.forge/tickets/001\",\"listing\":{\"verdict\":\"listed\",\"artifacts\":[{\"fileName\":\"ticket.md\",\"group\":\"ticket\",\"deliveringRowId\":\"ticket\",\"deliversEntry\":{\"fileName\":\"ticket.md\",\"expects\":{\"kind\":\"exactly-one\"}},\"standing\":\"not-delivered-yet\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":\"at-its-step\",\"keptByForge\":false,\"lastWrittenAt\":null},{\"fileName\":\"meta.json\",\"group\":\"ticket\",\"deliveringRowId\":null,\"deliversEntry\":null,\"standing\":\"delivered\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":null,\"keptByForge\":true,\"lastWrittenAt\":null}]}}",
+        "bodyText": "{\"ticketId\":\"001\",\"storageAdapterId\":\"files\",\"folder\":\"/Users/alexexample/development/example-atelier/.forge/tickets/001\",\"listing\":{\"verdict\":\"listed\",\"artifacts\":[{\"fileName\":\"ticket.md\",\"group\":\"ticket\",\"deliveringRowId\":\"ticket\",\"deliversEntry\":{\"fileName\":\"ticket.md\",\"expects\":{\"kind\":\"exactly-one\"}},\"standing\":\"not-delivered-yet\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":\"at-its-step\",\"keptByForge\":false,\"lastWrittenAt\":null,\"session\":{\"proposalMode\":\"ask-first\",\"readyAtNumber\":null,\"freshStart\":null,\"agentJobId\":null,\"messages\":[],\"proposals\":[]}},{\"fileName\":\"meta.json\",\"group\":\"ticket\",\"deliveringRowId\":null,\"deliversEntry\":null,\"standing\":\"delivered\",\"currentVersion\":null,\"earlierVersions\":[],\"signOffs\":[],\"stepStanding\":null,\"keptByForge\":true,\"lastWrittenAt\":null,\"session\":null}]}}",
         "bodyBytes": null
       }
     },

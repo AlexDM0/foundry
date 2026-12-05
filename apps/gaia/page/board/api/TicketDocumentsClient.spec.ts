@@ -13,7 +13,7 @@ describe('the ticket documents\' read client', () => {
   test('reads the relay\'s documents route with the session cookie and no Authorization header, and documents of this version are read', async () => {
     const relay = fakeRelayRequests();
     const documents = {
-      ticketDocumentsVersion: 1, ticketId: '004', documents: [], effectReadings: []
+      ticketDocumentsVersion: 2, ticketId: '004', documents: [], effectReadings: []
     };
     relay.answerWith(Response.json(documents));
     const read = await TicketDocumentsClient.create('example-tracker', relay.sendRequest).read('004');
@@ -25,7 +25,7 @@ describe('the ticket documents\' read client', () => {
 
   test('documents of another version are unreadable', async () => {
     const relay = fakeRelayRequests();
-    relay.answerWith(Response.json({ ticketDocumentsVersion: 2, ticketId: '004' }));
+    relay.answerWith(Response.json({ ticketDocumentsVersion: 1, ticketId: '004' }));
     expect(await TicketDocumentsClient.create('example-tracker', relay.sendRequest).read('004')).toEqual({ verdict: 'unreadable' });
   });
 

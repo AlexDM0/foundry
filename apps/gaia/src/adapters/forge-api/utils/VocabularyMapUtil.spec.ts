@@ -14,7 +14,6 @@ import {
   DRAFT_STAGES,
   DRAFT_STATES,
   DRAFT_WAITS,
-  EFFECT_CHANGES,
   GATE_PHASES,
   JOB_STATES,
   PIPELINE_AGENT_ROLES,
@@ -50,7 +49,7 @@ const CONTRACT_LISTS: Partial<Record<BoardVocabularyName, readonly string[]>> = 
   pipelineAgentRole:     PIPELINE_AGENT_ROLES,
   agentEffort:           AGENT_EFFORTS,
   interruptionCause:     MONITOR_INTERRUPTION_CAUSES,
-  offeredCommandKind:    FORGE_CONTROL_COMMAND_KINDS.slice(FORGE_CONTROL_COMMAND_KINDS.indexOf('agent-look-again'), FORGE_CONTROL_COMMAND_KINDS.indexOf('ticket-document-save')),
+  offeredCommandKind:    FORGE_CONTROL_COMMAND_KINDS.slice(FORGE_CONTROL_COMMAND_KINDS.indexOf('agent-look-again'), FORGE_CONTROL_COMMAND_KINDS.indexOf('ticket-document-approve')),
   ticketWritingRoute:    TICKET_WRITING_ROUTES,
   ticketDocumentKind:    TICKET_DOCUMENT_KINDS,
   documentReadingRule:   DOCUMENT_READING_RULES,
@@ -60,7 +59,6 @@ const CONTRACT_LISTS: Partial<Record<BoardVocabularyName, readonly string[]>> = 
   draftWait:             DRAFT_WAITS,
   documentMessageState:  DOCUMENT_MESSAGE_STATES,
   documentProposalState: DOCUMENT_PROPOSAL_STATES,
-  effectChange:          EFFECT_CHANGES,
 };
 
 describe('the vocabulary records', () => {

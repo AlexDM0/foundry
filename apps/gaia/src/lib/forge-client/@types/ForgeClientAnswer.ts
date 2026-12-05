@@ -51,9 +51,6 @@ export type ForgeBoardCommandAnswer =
 
 export type ForgePictureUploadAnswer = ForgeBoardCommandAnswer;
 
-/** A ticket's documents as the forge answered them: 200 the documents, 404 a ticket with no documents, each body unchecked. */
-export type ForgeTicketDocumentsAnswer = ForgeBoardCommandAnswer;
-
 /** A read of the pipeline's record: 200 its versions, one version or its draft, 404 the forge's refusal of a version it holds no file of. */
 export type ForgePipelineRecordAnswer = ForgeBoardCommandAnswer;
 

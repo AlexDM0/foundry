@@ -31,7 +31,7 @@ describe('Split', () => {
     fakeControls().render(onBoard(
       <DiagramFrameAddressContext value={null}>
         <DocumentSplitView
-          place={{ ticketId: '004', document: 'spec' }}
+          place={{ ticketId: '004', document: 'spec', fileName: 'spec.md' }}
           markdown={SPEC_MARKDOWN}
           versionNumber={4}
           messages={spec?.messages ?? []}
