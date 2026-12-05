@@ -432,7 +432,11 @@ const TICKET_APPROVAL_SHAPE = {
 
 const CODE_COMMIT_SHAPE = { commit: 'text', subject: 'text', authorName: 'text' } as const satisfies ShapeOf<BoardCodeCommitDocument>;
 
-const CODE_FILE_CHANGE_SHAPE = { path: 'text', linesAdded: WHOLE_NUMBER_OR_NULL, linesRemoved: WHOLE_NUMBER_OR_NULL } as const satisfies ShapeOf<BoardCodeFileChangeDocument>;
+export const CODE_FILE_CHANGE_SHAPE = {
+  path:         'text',
+  linesAdded:   WHOLE_NUMBER_OR_NULL,
+  linesRemoved: WHOLE_NUMBER_OR_NULL,
+} as const satisfies ShapeOf<BoardCodeFileChangeDocument>;
 
 const CODE_CHANGE_SHAPE = {
   fromCommit: 'text',

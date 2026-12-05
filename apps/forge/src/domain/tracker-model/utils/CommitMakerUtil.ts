@@ -1,6 +1,7 @@
 /**
  * Who in a ticket's runs made each commit of a change, read from the starts and ends its record holds. A run made the commits after its
- * start up to its end, in the change's order; a run still open, a person's review among them, made every commit after its start.
+ * start up to its end, in the change's order; a run still open, a person's review among them, made the commits after its start that no
+ * run started later made.
  */
 import type { CommitMaker, CommitRecordedEntry, TicketRecordEntry } from '../@types/TicketRecord.ts';
 
@@ -11,9 +12,6 @@ interface OpenRun {
   maker:         StartingMaker;
   startPosition: number;
 }
-
-/** The one review of the code a sign-off of the code at Approve the code ends. */
-const APPROVE_THE_CODE_ROW_ID = 'approve-the-code';
 
 /** One run's start and end: the same row, part, run identity and round, or for a person the same approval and review. */
 function isSameRun(first: Readonly<CommitMaker>, second: Readonly<CommitMaker>): boolean {
@@ -49,8 +47,9 @@ function makersOf(commits: readonly string[], fromCommit: string, entries: reado
     if (run !== undefined && endPosition !== null) attribute(run, endPosition);
   };
   for (const entry of entries) {
-    if (entry.entry === 'sign-off' && entry.subject.kind === 'code' && entry.approvalRowId === APPROVE_THE_CODE_ROW_ID) {
-      closeRun((run) => run.maker.kind === 'person' && run.maker.rowId === APPROVE_THE_CODE_ROW_ID, entry.version);
+    if (entry.entry === 'sign-off' && entry.subject.kind === 'code') {
+      const signedAtRowId = entry.approvalRowId;
+      closeRun((run) => run.maker.kind === 'person' && run.maker.rowId === signedAtRowId, entry.version);
     }
     if (entry.entry !== 'commit-recorded') continue;
     const recorded: Readonly<CommitRecordedEntry> = entry;
@@ -60,7 +59,9 @@ function makersOf(commits: readonly string[], fromCommit: string, entries: reado
     }
     if (recorded.moment === 'end') closeRun((run) => isSameRun(run.maker, madeBy), recorded.commit);
   }
-  for (const run of openRuns) attribute(run, commits.length - 1);
+  // A run whose end the record lacks, as one that ended while its ticket's record was held, never takes a later run's commits.
+  const newestStartFirst = openRuns.toReversed().toSorted((a, b) => b.startPosition - a.startPosition);
+  for (const run of newestStartFirst) attribute(run, commits.length - 1);
   return makers;
 }
 

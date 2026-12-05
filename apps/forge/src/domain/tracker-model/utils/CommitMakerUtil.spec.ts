@@ -1,7 +1,7 @@
 /**
  * Who made each commit of a change, from the record's starts and ends. What matters: every commit of a run between its start and its end is
  * its own, a bring-up's merge commit is the bring-up's, a person's commits in an open review are the person's, a review signed off ends at
- * its sign-off, and a commit no run covers is named by none.
+ * its sign-off, a run whose end the record lacks takes no later run's commits, and a commit no run covers is named by none.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -52,6 +52,16 @@ describe('who made each commit of a change', () => {
     ];
     const makers = CommitMakerUtil.makersOf(commits, FORK_POINT, entries);
     expect(commits.map((commit) => makers.get(commit) ?? null)).toEqual([PERSON_AT_REVIEW_ONE, PERSON_AT_REVIEW_ONE, null]);
+  });
+
+  test('gives a run whose end the record lacks only its own commits, never those of the person\'s review started after it', () => {
+    const commits = ['1', '2', '3'].map(commitOf);
+    const entries: TicketRecordEntry[] = [
+      recorded('start', BRING_UP, FORK_POINT),
+      recorded('start', PERSON_AT_REVIEW_ONE, commitOf('1')),
+    ];
+    const makers = CommitMakerUtil.makersOf(commits, FORK_POINT, entries);
+    expect(commits.map((commit) => makers.get(commit) ?? null)).toEqual([BRING_UP, PERSON_AT_REVIEW_ONE, PERSON_AT_REVIEW_ONE]);
   });
 
   test('pairs each end with its own run\'s start, so a later round of the same run gets only its own commits', () => {

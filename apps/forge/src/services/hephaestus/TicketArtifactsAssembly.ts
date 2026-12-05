@@ -167,6 +167,7 @@ function handOverLoggedTheVersion(record: Readonly<HandOverRecord>, entry: Reado
   const sameRun = deliveredBy.kind === 'agent' || deliveredBy.kind === 'script'
     ? record.fields.runIdentity === deliveredBy.runIdentity
     : deliveredBy.kind === 'edit-session' && record.fields.jobId === deliveredBy.jobId;
+  // A timestamp as identity: the hand-over names no version, and it and the version are written in one change stamped with its one `at`.
   return sameRun && record.at === entry.at && record.fields.stored.includes(entry.fileName);
 }
 

@@ -11,6 +11,7 @@ import type {
 
 import type { FieldRule, ShapeOf }                                      from '../../../lib/json-value/DocumentShapeUtil.ts';
 import { TicketCodeChangeMapUtil, type TicketCodeChangeVocabularyName } from '../utils/TicketCodeChangeMapUtil.ts';
+import { CODE_FILE_CHANGE_SHAPE }                                       from './BoardDocumentShapes.ts';
 
 function vocabularyRule(name: TicketCodeChangeVocabularyName): FieldRule {
   return { oneOf: TicketCodeChangeMapUtil.forgeValuesOf(name) };
@@ -32,8 +33,6 @@ const COMMIT_SHAPE = {
   commit: 'text', subject: 'text', authorName: 'text', madeBy: { nullable: COMMIT_MAKER_RULE }
 } as const satisfies ShapeOf<TicketCodeCommitDocument>;
 
-const FILE_CHANGE_SHAPE = { path: 'text', linesAdded: { nullable: 'whole-number' }, linesRemoved: { nullable: 'whole-number' } } as const;
-
 type ReadingOf<Verdict extends TicketCodeChangeReadingDocument['verdict']> = Extract<TicketCodeChangeReadingDocument, { verdict: Verdict }>;
 
 /** `GET /api/v1/tickets/{ticketId}/code-change`. */
@@ -48,7 +47,7 @@ export const TICKET_CODE_CHANGE_SHAPE = {
         fromCommit: 'text',
         toCommit:   'text',
         commits:    { listOf: COMMIT_SHAPE },
-        files:      { listOf: FILE_CHANGE_SHAPE },
+        files:      { listOf: CODE_FILE_CHANGE_SHAPE },
         diffText:   'text',
       } as const satisfies ShapeOf<ReadingOf<'read'>>,
       { verdict: { oneOf: ['no-branch'] } } as const satisfies ShapeOf<ReadingOf<'no-branch'>>,

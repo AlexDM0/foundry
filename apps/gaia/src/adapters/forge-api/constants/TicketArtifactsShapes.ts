@@ -48,8 +48,10 @@ const DELIVERER_RULE: FieldRule = {
   ],
 };
 
+const MADE_FROM_FILE_SHAPE = { fileName: 'text', version: 'text' } as const satisfies ShapeOf<ArtifactMadeFromDocument['files'][number]>;
+
 const MADE_FROM_SHAPE = {
-  files:      { listOf: { fileName: 'text', version: 'text' } },
+  files:      { listOf: MADE_FROM_FILE_SHAPE },
   mainCommit: TEXT_OR_NULL,
 } as const satisfies ShapeOf<ArtifactMadeFromDocument>;
 
