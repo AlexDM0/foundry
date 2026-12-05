@@ -1,8 +1,7 @@
 /**
  * The gates' statistics: with no run and no benchmark a gate has none, before any run its benchmark's time stands, and once it ran its
- * typical time and red count are read from its last 30 judged runs, a run that could not run counting for nothing. A renamed gate is found
- * by the id its runs were logged with, an older run without one by its run name, and two gates of one name are kept apart. A prepare step's
- * typical time and failures are read from its runs, a job's install included, as a gate's are.
+ * typical time and red count are read from its last 30 judged runs, a run that could not run counting for nothing. A renamed gate keeps
+ * the runs logged with its id, two gates of one name are kept apart, and a prepare step is counted from its runs as a gate is.
  */
 import { describe, expect, test } from 'bun:test';
 

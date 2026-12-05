@@ -1,8 +1,7 @@
 /**
  * Hephaestus's gate profiles: each queued run is one gate in one phase, run once in a fresh detached worktree of main on a gate run slot no
- * real gate wants. Its lines run under Talos outside the hold, taken only to record
- * `running` and the end, which the open setup's pipeline agent hears of. At a Hephaestus's start, the lines an earlier Hephaestus left are
- * stopped before their worktrees go.
+ * real gate wants. Its lines run under Talos outside the hold, taken only to record `running` and the end, which the open setup's agent
+ * hears of. At a Hephaestus's start, the lines an earlier Hephaestus left are stopped before their worktrees go.
  */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join }                               from 'node:path';

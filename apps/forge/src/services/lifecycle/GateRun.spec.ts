@@ -1,8 +1,7 @@
 /**
  * A gate pipeline over recorded gate lines and git: every line runs in its own step folder within the line time bound and streams its output;
  * a line Talos paused is never judged; a prepare step that changes a tracked file is a setup failure naming that step; and each step gets its
- * own report path, never an inherited one. A step's logged ending reads its exit as the gate's outcome does, so a line that could not run is
- * never logged red.
+ * own report path, never an inherited one. A line that could not run is never logged red.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { tmpdir }                    from 'node:os';

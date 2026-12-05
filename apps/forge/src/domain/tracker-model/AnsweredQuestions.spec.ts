@@ -1,8 +1,7 @@
 /**
  * A ticket's answered questions from the log: each question of an answered agent question lands on every ticket its opening named, oldest
- * answer first; a withdrawn decision, one still open and forge's own decisions answer nothing; the asking job's kind is read from its launch
- * in the log where the opening named the job, so it outlives the job, and for an older opening that named none only while the job is on the
- * board.
+ * answer first; withdrawn, open and forge's own decisions answer nothing; the asking job's kind outlives the job where the opening named it,
+ * and for an older opening only while the job is on the board.
  */
 import { describe, expect, test } from 'bun:test';
 
