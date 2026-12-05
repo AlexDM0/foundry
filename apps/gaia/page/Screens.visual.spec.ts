@@ -1052,7 +1052,7 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
     'You approved the code',
     'Asked again',
     'Kept as code-approval-notes-2.md when you approve, written or empty.'],
-  'TK8-said-no': ['Staging smoke · Merge phase', 'Staging smoke said no', 'The checkout page answered 502 on staging.', 'Run Staging smoke again', 'Move past Staging smoke'],
+  'TK8-said-no': ['Staging smoke · Merge phase', 'Staging smoke said no', 'The checkout page answered 502 on staging.', 'Run Staging smoke again', 'Accept the red'],
 };
 
 describe('the ticket\'s artifacts screens', () => {
