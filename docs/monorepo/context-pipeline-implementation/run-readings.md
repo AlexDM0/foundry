@@ -2384,5 +2384,8 @@ here: the package, the question, the options, the reading built, and why.
 - **Confirms answered in steps** (review). Built: each confirm User gives is kept until the approval is applied or cancelled, so an answer
   to forge's refusal sends every fact confirmed so far. Why: forge's refusal names only the facts still unconfirmed; sending only those
   would be refused again for the earlier fact, without end.
+- **Which confirms a press carries** (code review). Options: keep every confirm until the approval applies or is cancelled; carry
+  them only through answers to forge's refusals. Built: a fresh press of "Approve the code" starts with none, and only "Approve anyway"
+  carries the earlier ones. Why: a confirm kept across a refusal of another kind would approve facts User never saw [168].
 - **The Kanban's leading group while a branch is brought up to date** (review). Built: it leads only at the stages that wait on User:
   before the review, a stall and the review. Why: during the bring-up an agent works and the ticket waits on no one.
