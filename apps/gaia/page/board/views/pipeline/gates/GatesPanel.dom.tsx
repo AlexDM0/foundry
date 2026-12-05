@@ -42,7 +42,14 @@ const THIRTY_RUNS = gateStatisticsOfThirtyRunsOf(DEFINITION, [
 
 function sourcesOf(changes: Partial<GatesPanelSources> = {}): GatesPanelSources {
   return {
-    definition: DEFINITION, statistics: THIRTY_RUNS, prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN, profileRuns: [], stepRunTimes: [], inSetup: false, ...changes,
+    definition:            DEFINITION,
+    statistics:            THIRTY_RUNS,
+    prepareStepsRun:       EXAMPLE_PREPARE_STEPS_RUN,
+    prepareStepStatistics: [],
+    profileRuns:           [],
+    stepRunTimes:          [],
+    inSetup:               false,
+    ...changes,
   };
 }
 

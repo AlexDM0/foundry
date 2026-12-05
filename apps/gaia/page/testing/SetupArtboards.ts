@@ -396,16 +396,18 @@ function atApply(setupChanges: Partial<BoardPipelineSetupDocument> = {}): BoardD
 
 const APPLY_PAINTED: PaintedPipelineScreen = { ...PIPELINE_PAINTED, versions: { readingVerdict: 'absent' } };
 
-function applyStateOf(state: 'committing' | 'refused'): BoardApplyStateDocument {
-  return {
-    draftRevision:       SETUP_DRAFT_REVISION,
-    resumesBoard:        true,
-    state,
-    reason:              state === 'refused' ? 'target-file-held' : null,
-    blockingFiles:       state === 'refused' ? ['forge/constitution.md'] : [],
-    ticketIdHoldingMain: null,
-  };
-}
+/** Forge's sentence for an Apply it refuses at once: a board document the draft writes already stands on the main line. */
+const APPLY_REFUSED_AT_ONCE = 'Pipeline setup S1 was not applied: forge/constitution.md already exists on the main line, and forge did not write it. '
+  + 'Move or remove it on the main line, then apply again. Nothing was written.';
+
+const APPLY_COMMITTING: BoardApplyStateDocument = {
+  draftRevision:       SETUP_DRAFT_REVISION,
+  resumesBoard:        true,
+  state:               'committing',
+  reason:              null,
+  blockingFiles:       [],
+  ticketIdHoldingMain: null,
+};
 
 const APPLY_SCREENS: readonly SetupScreen[] = [
   {
@@ -424,15 +426,15 @@ const APPLY_SCREENS: readonly SetupScreen[] = [
     mark:       'SU6c',
     title:      'CPO · 7c · Apply refused',
     designFile: 'colour-PO-7c-ApplyRefused.dc.html',
-    board:      atApply({ applyState: applyStateOf('refused') }),
-    painted:    APPLY_PAINTED,
+    board:      atApply(),
+    painted:    { ...APPLY_PAINTED, applyRefusal: APPLY_REFUSED_AT_ONCE },
   },
   {
     ...NOTHING_PAINTED,
     mark:       'SU6d',
     title:      'CPB · Apply, applying',
     designFile: 'colour-PB-Applying.dc.html',
-    board:      atApply({ applyState: applyStateOf('committing') }),
+    board:      atApply({ applyState: APPLY_COMMITTING }),
     painted:    APPLY_PAINTED,
   },
 ];

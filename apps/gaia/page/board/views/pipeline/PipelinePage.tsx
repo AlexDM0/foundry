@@ -1,6 +1,6 @@
 /**
- * The Focus layout of every pipeline page, a setup step's and a stage's that draws the flow alike: the page's main column beside its
- * panel, at least 388px wide and widened by dragging its left edge, over its full-width footer bar. `ref` reaches the layout's root.
+ * The Focus layout of a setup step: the page's main column beside its panel, at least 388px wide and widened by dragging its left edge,
+ * over its full-width footer bar. `ref` reaches the layout's root.
  */
 import type { CSSProperties, ReactNode, Ref } from 'react';
 

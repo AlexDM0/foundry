@@ -123,6 +123,16 @@ describe('a new hook', () => {
     expect(within(dialog()).getByText('Not for a hook that gets the code.')).toBeDefined();
   });
 
+  test('the bound names its unit beside the stepper: turns for an agent, a minute or minutes for a command', async () => {
+    renderHookDialog({ kind: 'add', hookPoint: 'after-the-build', reservedHookId: null });
+    const unitBesideTheStepper = (name: string): string | null => within(dialog()).getByRole('group', { name }).nextElementSibling?.textContent ?? null;
+    expect(unitBesideTheStepper('Bound in turns')).toBe('turns');
+    await clickSettled(within(dialog()).getByRole('radio', { name: 'Command' }));
+    expect(unitBesideTheStepper('Bound in minutes')).toBe('minute');
+    await clickSettled(within(dialog()).getByRole('button', { name: 'More minutes' }));
+    expect(unitBesideTheStepper('Bound in minutes')).toBe('minutes');
+  });
+
   test('done by you, it draws an approval\'s lists and "Show me" and no field of work, and waits for a file to sign off', async () => {
     renderHookDialog({ kind: 'add', hookPoint: 'after-the-build', reservedHookId: null });
     await clickSettled(within(dialog()).getByRole('radio', { name: 'You' }));

@@ -73,6 +73,8 @@ export interface PaintedPipelineScreen {
   readonly boardArtifactsPanel?: { readonly openRowId: string | null };
   /** The board artifacts as read. */
   readonly boardArtifacts?:      BoardArtifactsReadingDocument;
+  /** The forge refused "Apply pipeline" at once, in its own sentence. */
+  readonly applyRefusal?:        string;
 }
 
 /** An agent step's dialog as a painted screen draws it at mount. */

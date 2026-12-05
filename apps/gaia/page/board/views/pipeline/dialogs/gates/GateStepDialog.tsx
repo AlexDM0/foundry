@@ -163,6 +163,7 @@ export function GateStepDialog({
             label="Add a gate"
             trigger="outlined"
             align="start"
+            overlays
             isOpen={menuIsOpen}
             onOpenChange={setMenuIsOpen}
             triggerContent={(
@@ -201,7 +202,7 @@ export function GateStepDialog({
           ? (
             <div className="board-pipeline-hook-dialog-field">
               <span className="board-pipeline-delivers-label">Re-review after a conflict</span>
-              <span className="board-pipeline-approval-threshold">
+              <span className="board-pipeline-stepper-line">
                 <Text>when the conflict fix is over</Text>
                 <NumberStepper
                   accessibleName="Re-review after a conflict, in lines"

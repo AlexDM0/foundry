@@ -60,10 +60,10 @@ export function usePipelineSidePanels(openAtMount: PipelineSidePanelName | null 
 /** The three buttons beside the page title, in their order; `disabled` while no pipeline stands for a panel to read. */
 export function PipelineSidePanelButtons({ panels, disabled = false }: { readonly panels: PipelineSidePanels; readonly disabled?: boolean }) {
   return (
-    <>
+    <span className="board-pipeline-panel-buttons">
       {PANEL_NAMES.map((name) => (
         <Button key={name} label={BUTTON_LABELS[name]} compact disabled={disabled} pressed={panels[name].state === 'open'} onPress={panels[name].toggle} />
       ))}
-    </>
+    </span>
   );
 }
