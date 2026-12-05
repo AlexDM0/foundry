@@ -3986,6 +3986,22 @@
       },
       "entry": "git call",
       "after": "<repository> git update-ref --stdin [hooks-off] <<< \"update refs/forge/kept/<tracker id>/001/3333333333333333333333333333333333333333 3333333333333333333333333333333333333333\\nupdate refs/forge/kept/<tracker id>/001/7777777777777777777777777777777777777777 7777777777777777777777777777777777777777\\n\""
+    },
+    {
+      "package": "9.N",
+      "decision": "[129], [161]",
+      "reason": "merge update is retired: User approves the code of a branch behind the moved main line, and the Airlock brings it up to the main line, cleanly or into a conflict its agent takes; the variant is named for the bring-up it drives, its points as the amendments before left them.",
+      "entry": "variant name",
+      "before": "merge update",
+      "after": "code bring-up"
+    },
+    {
+      "package": "9.N",
+      "decision": "[129], [161]",
+      "reason": "merge update is retired: User approves the code of a branch behind the moved main line, and the Airlock brings it up to the main line, cleanly or into a conflict its agent takes; the variant is named for the bring-up it drives, its points as the amendments before left them.",
+      "entry": "variant name",
+      "before": "merge update, conflicted",
+      "after": "code bring-up, conflicted"
     }
   ]
 }

@@ -1,6 +1,7 @@
 /**
  * The comparison of a frozen route against an observed one, by a planted case per claim: a lost, added or changed git call, point, status
- * or record fails; an added record or field passes; an amendment applies, a stale one fails, and a base changed after it was taken fails.
+ * or record fails; an added record or field passes; an amendment applies, a variant is renamed, a stale one fails, and a base changed after
+ * it was taken fails.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -188,6 +189,31 @@ describe('the table with its amendments', () => {
     } as const;
     expect(appliedFrozenRouteOf(tableOf([misplaced]), 'Example.json').failures)
       .toEqual(['amendment 1 (2.C, [75]) no longer applies: one ticket, point 0 (delivered) has no place for a point 0']);
+  });
+
+  test('renames a variant, so the amendments after it name it by its new name and the old name is no variant', () => {
+    const renaming = {
+      package: '9.N', decision: '[129]', reason: 'Example reason.', entry: 'variant name', before: VARIANT, after: 'one ticket, renamed'
+    } as const;
+    const amended = appliedFrozenRouteOf(tableOf([
+      renaming,
+      {
+        ...EXAMPLE_AMENDMENT, variants: ['one ticket, renamed'], point: { number: 3, status: 'in-review' }, entry: 'status', before: 'in-review', after: 'reviewed'
+      },
+    ]), 'Example.json');
+    expect(amended.failures).toEqual([]);
+    expect(Object.keys(amended.variants)).toEqual(['one ticket, renamed']);
+    expect(amended.variants['one ticket, renamed']?.map((point) => point.status)).toEqual(['committed', 'in-progress', 'reviewed']);
+  });
+
+  test('fails a renaming of a variant the table does not hold, and one onto a name it holds', () => {
+    const renamingOf = (before: string, after: string): FrozenRouteAmendment => ({
+      package: '9.N', decision: '[129]', reason: 'Example reason.', entry: 'variant name', before, after
+    });
+    expect(appliedFrozenRouteOf(tableOf([renamingOf('no such variant', 'example')]), 'Example.json').failures)
+      .toEqual(['amendment 1 (9.N, [129]) no longer applies: no such variant is no variant of the table']);
+    expect(appliedFrozenRouteOf(tableOf([renamingOf(VARIANT, VARIANT)]), 'Example.json').failures)
+      .toEqual(['amendment 1 (9.N, [129]) no longer applies: one ticket is a variant of the table already']);
   });
 
   test('fails a base changed after it was taken', () => {
