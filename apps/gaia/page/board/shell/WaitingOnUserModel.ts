@@ -56,7 +56,7 @@ export const ATTENTION_KIND_WORDING: Readonly<Record<BoardAttentionKind, Attenti
   'draft-ticket':       { text: 'Draft', state: 'draft', isFailure: false },
   'filing-draft':       { text: 'Draft', state: 'draft', isFailure: false },
   'review':             { text: 'Review', state: 'ready-for-review', isFailure: false },
-  'merge-accept':       { text: 'Accept', state: 'ready-for-review', isFailure: false },
+  'merge-accept':       { text: 'Approve', state: 'ready-for-review', isFailure: false },
   'ticket-held':        { text: 'Held', state: 'paused', isFailure: true },
   'hook-wait':          { text: 'Hook', state: 'paused', isFailure: true },
   'sign-off':           { text: 'Sign off', state: 'ready-for-review', isFailure: false },
@@ -76,13 +76,16 @@ const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set([
   'draft-ticket', 'filing-draft', 'review', 'ticket-held', 'hook-wait', 'sign-off', 'code-asked-again', 'bring-up-stalled',
 ]);
 
-/** A held ticket and one whose hook could not run open on its artifacts, where the alert says why and offers what to do. */
-const ARTIFACTS_ROUTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['ticket-held', 'hook-wait']);
+/**
+ * A held ticket and one whose hook could not run open on its artifacts, where the alert says why and offers what to do; a ticket at an
+ * approval opens there too, where User signs off its files.
+ */
+const ARTIFACTS_ROUTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['ticket-held', 'hook-wait', 'sign-off']);
 
-/** What waits on User in a Progress view: a merge to accept in the Kanban's Merge queue. */
+/** What waits on User in a Progress view: a ticket's code to approve in the Kanban's Merge queue. */
 const PROGRESS_COUNTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['merge-accept']);
 
-/** A ticket's failure opens on its artifacts; every other entry on its served target. */
+/** A ticket's failure and its approval open on its artifacts; every other entry on its served target. */
 function routeOfEntry(entry: BoardAttentionEntryDocument): BoardRoute {
   return ARTIFACTS_ROUTED_KINDS.has(entry.kind) ? BoardRouter.artifactsRouteOf(entry.target.id) : BoardRouter.routeOfTarget(entry.target);
 }

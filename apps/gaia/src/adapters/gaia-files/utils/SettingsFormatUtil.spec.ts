@@ -1,16 +1,16 @@
 /**
- * The pure steps of the settings format: a version is a whole number or nothing, version 1 is accepted only whole and typed, a forge
+ * The pure steps of the settings format: a version is a whole number or nothing, version 2 is accepted only whole and typed, a forge
  * program path only absolute, and the mapping in and back out keeps every key, so a stored file and the model never drift apart.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { GAIA_SETTINGS_DEFAULTS }      from '../../../shared/constants/GaiaSettingsDefaults.ts';
 import { SETTINGS_CHOICES }            from '../../../shared/constants/SettingsChoices.ts';
-import type { StoredSettingsVersion1 } from '../@types/StoredSettings.ts';
+import type { StoredSettingsVersion2 } from '../@types/StoredSettings.ts';
 import { SettingsFormatUtil }          from './SettingsFormatUtil.ts';
 
-const STORED_EXAMPLE: StoredSettingsVersion1 = {
-  version:          1,
+const STORED_EXAMPLE: StoredSettingsVersion2 = {
+  version:          2,
   minor:            0,
   theme:            'dark',
   hiddenTrackerIds: ['example-tracker-one', 'example-tracker-two'],
@@ -20,7 +20,7 @@ const STORED_EXAMPLE: StoredSettingsVersion1 = {
     kinds:   {
       'escalated-questions':        false,
       'questions':                  true,
-      'reviews-and-merge-accepts':  false,
+      'reviews-and-code-approvals': false,
       'forges-held-or-unreachable': true,
       'quiet-agents':               false,
       'machine-at-agent-limit':     true,
@@ -71,7 +71,7 @@ describe('versionOf', () => {
 });
 
 describe('storedSettingsOf', () => {
-  test('accepts a whole version 1 file as it is', () => {
+  test('accepts a whole version 2 file as it is', () => {
     expect(SettingsFormatUtil.storedSettingsOf(STORED_EXAMPLE)).toEqual(STORED_EXAMPLE);
   });
 
@@ -79,12 +79,13 @@ describe('storedSettingsOf', () => {
     expect(SettingsFormatUtil.storedSettingsOf(exampleWith('futureKey', 'kept nowhere'))).toEqual(STORED_EXAMPLE);
   });
 
-  test('refuses another version', () => {
-    expect(SettingsFormatUtil.storedSettingsOf(exampleWith('version', 2))).toBeNull();
+  test('refuses another version, older or newer', () => {
+    expect(SettingsFormatUtil.storedSettingsOf(exampleWith('version', 1))).toBeNull();
+    expect(SettingsFormatUtil.storedSettingsOf(exampleWith('version', 3))).toBeNull();
     expect(SettingsFormatUtil.storedSettingsOf(exampleWithout('version'))).toBeNull();
   });
 
-  test('refuses a file that misses any key of version 1 but its optional minor', () => {
+  test('refuses a file that misses any key of version 2 but its optional minor', () => {
     for (const key of Object.keys(STORED_EXAMPLE).filter((storedKey) => storedKey !== 'version' && storedKey !== 'minor')) {
       expect(SettingsFormatUtil.storedSettingsOf(exampleWithout(key))).toBeNull();
     }
@@ -138,9 +139,9 @@ describe('settingsOf and storedFormOf', () => {
     expect(SettingsFormatUtil.settingsOf(SettingsFormatUtil.storedFormOf(GAIA_SETTINGS_DEFAULTS))).toEqual(GAIA_SETTINGS_DEFAULTS);
   });
 
-  test('stamp the stored form with version 1 first', () => {
+  test('stamp the stored form with version 2 first', () => {
     expect(Object.keys(SettingsFormatUtil.storedFormOf(GAIA_SETTINGS_DEFAULTS))[0]).toBe('version');
-    expect(SettingsFormatUtil.storedFormOf(GAIA_SETTINGS_DEFAULTS).version).toBe(1);
+    expect(SettingsFormatUtil.storedFormOf(GAIA_SETTINGS_DEFAULTS).version).toBe(2);
   });
 
   test('hand out lists and records of their own, so a change to one never reaches the other', () => {

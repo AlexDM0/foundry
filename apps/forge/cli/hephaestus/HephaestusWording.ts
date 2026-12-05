@@ -9,7 +9,7 @@ import { UnreadableFileProblemWordingUtil }          from '../../src/adapters/ut
 import type { DecisionAnswer }                       from '../../src/domain/tracker-model/@types/Decision.ts';
 import type { DocumentApprover, TicketDocumentKind } from '../../src/domain/tracker-model/@types/EditedDocument.ts';
 import type { Incident }                             from '../../src/domain/tracker-model/@types/Incident.ts';
-import type { Job }                                  from '../../src/domain/tracker-model/@types/Job.ts';
+import type { Job, JobKind }                         from '../../src/domain/tracker-model/@types/Job.ts';
 import type { DraftChange, PipelineDraftRecord }     from '../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { ResearchFinding, SetupQuestion }       from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording }       from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
@@ -343,7 +343,7 @@ function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
       conflictedFiles: airlock.conflictedFiles.map((path) => `- ${path}`).join('\n'),
     }).trim()
     : `You are in the Airlock of #${ticket.id} as its ${role}, job ${job.id}. Hephaestus merged the target tip ${airlock.targetTip} into `
-      + `your branch in the worktree ${airlock.worktree}, and ran the gates on the merged tree. ${redHandoffMessageOf(airlock.redHandoff)}`;
+      + `your branch in the worktree ${airlock.worktree}, and ran the gates on the merged tree. ${redHandoffMessageOf(airlock.redHandoff, job.kind)}`;
   const reportTemplate = readFileSync(resourceFilePathOf('prompts', 'AirlockReportMessage.md'), 'utf8');
   const report = filledTemplateOf(reportTemplate, promptFills).trim();
   const takeoverLine = `The session of the earlier ${role} of #${ticket.id} could not be resumed, so you take over its work. Its ticket follows.`;
@@ -446,7 +446,7 @@ function targetCatchUpMessageOf(ticketId: string, facts: Readonly<TargetCatchUpF
   }
   if (handover?.kind === 'gate-red') {
     return `Before the review of #${ticketId}, Hephaestus merged the target's tip into your branch and ran the gates on the merged tree. `
-      + redHandoffMessageOf({ ...handover.redHandoff, resume: facts.resume, resumesAllowed: facts.resumesAllowed });
+      + redHandoffMessageOf({ ...handover.redHandoff, resume: facts.resume, resumesAllowed: facts.resumesAllowed }, 'build');
   }
   return `Your session on #${ticketId} is resumed (resume ${facts.resume} of ${facts.resumesAllowed}). Carry on with the work, commit, and end with your report again.`;
 }
@@ -674,21 +674,28 @@ function answerMessageOf(answer: Readonly<Record<string, string>>): string {
 }
 
 /**
- * The first line of a session resumed to fix its red gate or Customs check, which points it to the restart. A new job that resumes an ended
- * session names its folder.
+ * The first line of a session resumed to fix its red gate or Customs check, which points it to the restart and says what its job's last
+ * red handoff ends. A new job that resumes an ended session names its folder.
  */
-function redHandoffMessageOf(facts: Readonly<RedHandoffFacts>, handOver?: Readonly<HandOverFacts>): string {
-  return redHandoffLinesOf(facts) + resumedFolderLinesOf(handOver);
+function redHandoffMessageOf(facts: Readonly<RedHandoffFacts>, jobKind: JobKind, handOver?: Readonly<HandOverFacts>): string {
+  return redHandoffLinesOf(facts, jobKind) + resumedFolderLinesOf(handOver);
 }
 
-/** What went red, by the kind of the handoff; no step of forge writes a `merge-conflict` handoff any more, and one stored is worded as a red merge. */
 const RED_HANDOFF_SUBJECT_OF_KIND: Readonly<Record<RedHandoffFacts['kind'], (name: string) => string>> = {
-  'gate':           (name) => `the \`${name}\` gate`,
-  'customs':        (name) => `Customs check ${name}`,
-  'merge-conflict': (name) => `the merge of \`${name}\``,
+  gate:    (name) => `the \`${name}\` gate`,
+  customs: (name) => `Customs check ${name}`,
 };
 
-function redHandoffLinesOf(facts: Readonly<RedHandoffFacts>): string {
+const PARKED_AFTER_THE_LAST_RESUME = 'A red handoff after the last resume parks the ticket for User.';
+
+/** A build, a review or a merge parks the ticket; a hook's run and a bring-up end in their own way. */
+function afterTheLastResumeOf(jobKind: JobKind): string {
+  if (jobKind === 'agent-hook') return 'A red handoff after the last resume stops this hook run. Then the hook could not run, and the ticket waits at its hook point.';
+  if (jobKind === 'bring-up') return 'A red handoff after the last resume abandons the bring-up.';
+  return PARKED_AFTER_THE_LAST_RESUME;
+}
+
+function redHandoffLinesOf(facts: Readonly<RedHandoffFacts>, jobKind: JobKind): string {
   return filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'RedHandoffMessage.md'), 'utf8'), {
     what:                RED_HANDOFF_SUBJECT_OF_KIND[facts.kind](facts.name),
     commit:              facts.commit,
@@ -696,6 +703,7 @@ function redHandoffLinesOf(facts: Readonly<RedHandoffFacts>): string {
     gateFailureNotePath: facts.gateFailureNotePath,
     resume:              String(facts.resume),
     resumesAllowed:      String(facts.resumesAllowed),
+    afterTheLastResume:  afterTheLastResumeOf(jobKind),
   }).trim().replaceAll('\n', ' ');
 }
 
@@ -710,7 +718,7 @@ function launchTextWithEarlierSessionNoteOf(job: Readonly<Job>, facts: JobLaunch
   const text = { ...launchTextOf(job, facts, promptFills), labelledData: labelledDataSectionOf(facts) };
   if (!facts.earlierSessionReplaced) return text;
   const redHandoff = facts.redHandoff ?? null;
-  const opening = redHandoff === null ? EARLIER_SESSION_NOTE : `${EARLIER_SESSION_NOTE} ${redHandoffMessageOf(redHandoff)}`;
+  const opening = redHandoff === null ? EARLIER_SESSION_NOTE : `${EARLIER_SESSION_NOTE} ${redHandoffMessageOf(redHandoff, job.kind)}`;
   return { ...text, firstMessage: `${opening}\n\n${text.firstMessage}` };
 }
 

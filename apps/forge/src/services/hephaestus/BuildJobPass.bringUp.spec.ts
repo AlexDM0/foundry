@@ -189,7 +189,6 @@ function plantRedResumes(scene: BringUpScene, resume: number): void {
     fullLogPath:         null,
     resume,
     resumesAllowed:      LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
-    callBudget:          30,
     interruptedInstance: 1,
   }, 'Example lint error');
 }

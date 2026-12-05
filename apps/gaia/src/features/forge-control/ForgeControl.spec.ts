@@ -797,7 +797,7 @@ describe('forge-hide and forge-unhide, carried by Gaia\'s settings', () => {
   test('refuses with settings-newer-version and keeps a settings file newer than this Gaia', async () => {
     const settingsPath = settingsFilePathIn(scratchFolder);
     mkdirSync(dirname(settingsPath), { recursive: true });
-    writeFileSync(settingsPath, JSON.stringify({ version: 2 }));
+    writeFileSync(settingsPath, JSON.stringify({ version: CONTRACT_VERSIONS.gaiaSettings.major + 1 }));
     const settingsStore = settingsStoreInScratch();
     await settingsStore.load();
     expect(await controlOver({ settingsStore }).carry(HIDE)).toEqual({ verdict: 'refused', refusedBy: 'gaia', refusal: 'settings-newer-version' });

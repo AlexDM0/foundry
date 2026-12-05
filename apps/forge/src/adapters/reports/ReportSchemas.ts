@@ -1,5 +1,5 @@
 /**
- * The builder, reviewer, Airlock agent, effect reader and hook agent report schemas, each one draft-07 document: handed to the agent's
+ * The builder, reviewer, Airlock agent and hook agent report schemas, each one draft-07 document: handed to the agent's
  * command line as written and checked by `reportVerdictOf`, so the two never disagree. No report carries a round, a rework count or a
  * release, and only a hook's agent reports a verdict, which is the hook's own.
  */

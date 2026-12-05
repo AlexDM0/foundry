@@ -1,6 +1,6 @@
 /**
  * The gate failure note a red handoff leaves in its job's folder: every field the resumed session needs instead of rerunning the gate, a
- * long output cut to its first and last 40 lines and at most 8 KB, a diff or a conflicted merge's files where they apply, and facts that
+ * long output cut to its first and last 40 lines and at most 8 KB, a diff where it applies, and facts that
  * read back as written, unreadable ones the unreadable file, never none.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,7 +35,6 @@ function factsIn(jobFolder: string): RedHandoffFacts {
     fullLogPath:         join(jobFolder, 'gate.log'),
     resume:              1,
     resumesAllowed:      2,
-    callBudget:          30,
     interruptedInstance: 1,
   };
 }
@@ -100,18 +99,6 @@ describe('the gate failure note of a red handoff', () => {
 
     expect(gateFailureNote).toContain('Customs check: V4');
     expect(gateFailureNote).toContain('Gate: -');
-  });
-
-  test('names the target, the tip it merged and the branch tip for a conflicted merge, and lists each conflicted file', () => {
-    const facts: RedHandoffFacts = {
-      ...factsIn('/example/job'), kind: 'merge-conflict', name: 'main', command: null, fixCommand: null, exitCode: null, fullLogPath: null, mergedTip: 'f'.repeat(40)
-    };
-    const gateFailureNote = RedHandoff.gateFailureNoteTextOf(facts, 'basket.ts\ncheckout.ts\n');
-
-    expect(gateFailureNote).toContain('# The merge of `main` conflicts');
-    expect(gateFailureNote).toContain(`- Merged tip: ${'f'.repeat(40)}`);
-    expect(gateFailureNote).toContain(`- Branch tip: ${facts.commit}`);
-    expect(gateFailureNote).toContain('- basket.ts\n- checkout.ts\n');
   });
 });
 
