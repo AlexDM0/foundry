@@ -25,7 +25,7 @@ test.each<[SetupMessage, string]>([
     {
       kind: 'setup-draft-changed', setupId: 'S1', draftRevision: 6, editKinds: ['remove-gate'], rows: [{ kind: 'gate', gateId: 'gate-3' }], constitution: null
     },
-    'User changed the draft (revision 6): gate gate-3. Keep User\'s change when you propose a change.',
+    'User changed the draft. The draft is now at revision 6. User changed: gate gate-3. Do not undo the change of User in your next proposal.',
   ],
 ])('%o is worded for the agent', (message, wording) => {
   expect(PipelineAgentWording.setupMessageWordingOf(message, PROMPT_FILLS)).toBe(wording);
@@ -41,15 +41,15 @@ test('a change of the constitution carries its whole new text, fenced past any f
     constitution:  '## Rules\n\n- Example rule with ``` a fence.\n',
   }, PROMPT_FILLS);
   expect(wording).toBe([
-    'User changed the draft (revision 4): forge/constitution.md. Keep User\'s change when you propose a change.',
-    'The constitution\'s full text is now:',
+    'User changed the draft. The draft is now at revision 4. User changed: forge/constitution.md. Do not undo the change of User in your next proposal.',
+    'The full text of the constitution is now:',
     '````markdown\n## Rules\n\n- Example rule with ``` a fence.\n````',
   ].join('\n\n'));
 });
 
 test.each([
   ['research', 'constitution', '### Constitution'],
-  ['constitution', 'pipeline', '### Pipeline design'],
+  ['constitution', 'pipeline', '### Pipeline'],
 ] as const)('a Continue from %s carries the block of the %s step', (step, currentStep, heading) => {
   const wording = PipelineAgentWording.setupMessageWordingOf({
     kind: 'step-continued', setupId: 'S1', step, currentStep

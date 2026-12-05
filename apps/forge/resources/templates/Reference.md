@@ -200,28 +200,71 @@ file that matches the step's Delivers and ignores the other files. The answer na
 or too large; repair them and run the command again. A file that the step delivered before and that is not in the
 folder now is withdrawn. If the run ends and an expected file is missing or too large, the pass fails.
 
-The pipeline agent changes its setup record with five relayed commands. These commands are not in help. Under the
-job, do not name the setup record: Hephaestus adds it. Write the payload as JSON after `--`, or give it in a file or
-on standard input with `--file <path>` or `--file -`.
+The pipeline agent changes its setup record and the setup's draft with five relayed commands. These commands are not
+in help. Under the job, do not name the setup record: Hephaestus adds it. Write the payload as JSON after `--`, or give
+it in a file or on standard input with `--file <path>` or `--file -`.
 
 | Command | Payload |
 | --- | --- |
 | `{{program}} pipeline finding` | `{topic, label, value?, sourcePaths?, script?: {name, run, meaning, gateCandidate, needs?}}` |
 | `{{program}} pipeline ask` | `{step, subject?: {kind, reference}, question, context?, options, recommended, multiple?}` |
-| `{{program}} pipeline draft-constitution` | `{markdown, sources: [{lineText, occurrence, kind, path}]}` |
-| `{{program}} pipeline propose` | `{edits: [{field, value, summary}]}` |
-| `{{program}} pipeline ready <step>` | no payload; the step is `research`, `constitution` or `design` |
+| `{{program}} pipeline draft-constitution` | `{markdown}` |
+| `{{program}} pipeline propose` | `{edits: [<edit>]}` |
+| `{{program}} pipeline ready <step>` | no payload; the step is `research`, `constitution` or `pipeline` |
 
-- A question has two to four options. Recommend exactly one option, or one or more when `multiple` is true. Do not
-  give an "Other" option: User can always write a free answer.
-- Send the whole constitution each time. A source names one full line of the text, without its line ending, and
-  `occurrence` counts equal lines from 1. One line takes one source. A source path is relative to the repository.
-- A proposal edit names one field of the draft (`gate:<name>`, `phase-order:<phase>`, `prepare:<name>`,
-  `prepare-order`, `role:<role>`, `review`, `airlock`, `approval:<approval>`, `ticket-writing` or
-  `constitution`) and one summary sentence. The draft that the edits make must be a pipeline the board can store, so
-  send a gate and its phase order together.
+- A question's `step` is `research`, `constitution` or `pipeline`. A question has two to four options. Recommend
+  exactly one option, or one or more when `multiple` is true. Do not give an "Other" option: User can always write a
+  free answer. A subject's `kind` is `node`, `gate`, `rule` or `finding`.
+- Send the whole constitution each time. It becomes `forge/constitution.md` in the draft. It must not be empty or more
+  than 20,000 characters.
+- The edits of one proposal are one change of the draft, applied in their order. The draft that the edits make must
+  be a pipeline the board can run. Each edit is one of the kinds below. `{{program}} pipeline edit` takes these kinds
+  too. A field marked `?` can stay out: the draft keeps its value. Each new gate, prepare step and hook gets the next
+  id, `gate-<n>`, `prepare-<n>` or `hook-<n>`, in the order of the edits.
 - `pipeline ready` only tells User that the step can continue. It does not move a step.
-- The pipeline agent may also run `{{program}} question options`. It cannot run a ticket command.
+- The pipeline agent may also run `{{program}} question options` and `{{program}} pipeline write`. It cannot run a
+  ticket command, a gate profile or a pipeline check.
+
+| Edit `kind` | Its other fields |
+| --- | --- |
+| `set-ticket-route` | `route`: `single-ticket` or `spec-then-plan` |
+| `set-review-phase` | `enabled` |
+| `set-code-approver` | `codeApprover`: `airlock-only` or `you-approve-the-code` |
+| `set-step-switch` | `stepKey` (`approve-the-spec`, `approve-the-plan-and-test-criteria`, `approve-the-ticket`, `build-gates`, `review-gates` or `airlock-merge`), `enabled` |
+| `save-agent-step` | `stepKey` (`spec`, `plan`, `ticket`, `builder`, `reviewer` or `re-review`), `name`, `model?`, `effort?`, `thresholdLines?`, `context?`, `delivers?`, `turnsUntilFirstDelivery?`, `howThePlanIsMade?`, `boundTurns?`, `readsTheCode?` |
+| `save-gate-step` | `stepKey` (`build-gates`, `review-gates` or `airlock-merge`), `name`, `placedGateIds`, `reReviewAfterConflictThresholdLines?`, `whenAGateFails?` |
+| `save-approval-step` | `stepKey` (an approval's), `name`, `mustSignOff?`, `alsoSee?`, `showMe?`, `askedAgainAfterMergeThresholdLines?` |
+| `define-gate` | `gate`, `placeInGateStep` (a gate step's key, or `null`) |
+| `save-gate` | `gateId`, `gate` |
+| `remove-gate` | `gateId` |
+| `add-prepare-step` | `prepareStep` |
+| `save-prepare-step` | `prepareStepId`, `prepareStep` |
+| `remove-prepare-step` | `prepareStepId` |
+| `order-prepare-steps` | `prepareStepIds` |
+| `add-hook` | `hookPoint`, `hook` |
+| `save-hook` | `hookId`, `hook` |
+| `move-hook` | `hookId`, `toHookPoint` |
+| `remove-hook` | `hookId` |
+| `copy-instructions` | `agentStep` (`spec`, `ticket`, `plan`, `builder`, `reviewer` or `re-review`) |
+| `return-instructions-to-default` | `agentStep` |
+| `write-board-document` | `document`, `markdown` |
+
+- A `gate` is `{name, folder, command, fixCommand, network, writesOutsideWorktree, definedBy}`. `folder` is `null` for
+  the project's folder; a folder with a leading `/` is from the repository root. `network` is `{"kind":
+  "does-not-reach"}` or `{"kind": "reaches", "domains": [...]}`. A `prepareStep` is `{name, folder, command, network}`.
+- A Context entry is `{"kind": "delivered-file", "fileName": "<name>"}` or `{"kind": "constitution"}`. An approval's
+  `mustSignOff` and `alsoSee` take the same entries. A Delivers entry is `{fileName, expects}`, with `expects`
+  `{"kind": "exactly-one"}`, `{"kind": "at-least-one", "atMost": <n or null>}` or `{"kind": "any-number", "atMost":
+  <n or null>}`.
+- `whenAGateFails` is `{"kind": "returns-the-work", "atMostTimes": <n>}` or `{"kind": "halts-for-you"}`.
+- A `hook` has the fields of a hook in the draft but its `hookId`. A hook's `context` and `reads` also take `{"kind":
+  "kept-by-forge", "file": "meta.json"}`, or the same with the `file` `code-approval-notes`. When the `workDoneBy` of a
+  hook is `you`, its `mustSignOff` and `alsoSee` also take `{"kind": "the-code"}`. The hook points are
+  `after-the-spec-or-ticket-step`, `after-the-plan`, `after-the-ticket`, `after-the-build`, `after-the-review`,
+  `after-approve-the-code` and `after-the-merge`.
+- A `document` is `{"kind": "constitution"}`, `{"kind": "instructions-copy", "agentStep": "<step>"}` or `{"kind":
+  "hook-instructions", "hookId": "<hook id>"}`. `{{program}} pipeline write constitution|<step>|<hook id>` writes the
+  same documents with the text after `--`.
 
 ## Where a review bar is drawn
 
