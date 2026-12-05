@@ -17,8 +17,9 @@ import type { ControlContext }                                           from '.
 import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
 import { boardDocumentsOnTheMainLineOf }                                 from './BoardDocumentsOnTheMainLine.ts';
 import { hookInstructionsProblemOf }                                     from './HookInstructionsCheck.ts';
-import { messagedToTheSetupAgent, refuseMalformedSetupCommand }          from './PipelineSetupControls.ts';
+import { refuseMalformedSetupCommand }                                   from './PipelineSetupControls.ts';
 import { definitionProblemOf, requireReadablePipeline, updateProblemOf } from './SettingControls.ts';
+import { messagedToTheSetupAgentOf }                                     from './SetupAgentMessages.ts';
 
 interface SentCommand {
   kind: ControlCommandKind;
@@ -81,24 +82,6 @@ function requireReadablePipelineOutsideASetup(change: BoardTransaction): void {
   if (change.board.pipelineSetup() === null) requireReadablePipeline(change);
 }
 
-/** The setup's pipeline agent hears User's change of the setup's draft, in the same hold, as it hears every other move of User's. */
-function messagedToTheSetupAgentOf(changed: PipelineDraftChanged, change: BoardTransaction, context: ControlContext, edits: readonly DraftEdit[]): PipelineDraftChanged {
-  const setup = change.board.pipelineSetup();
-  const lastChange = changed.draft?.changes.at(-1);
-  if (setup === null || changed.draft?.purpose !== 'setup') return changed;
-  const constitution = edits.findLast((edit) => edit.kind === 'write-board-document' && edit.document.kind === 'constitution');
-  const text = context.setupMessageWordingOf({
-    kind:          'setup-draft-changed',
-    setupId:       setup.setupId,
-    draftRevision: changed.draft.revision,
-    editKinds:     lastChange?.editKinds ?? [],
-    rows:          lastChange?.rows ?? [],
-    constitution:  constitution?.kind === 'write-board-document' ? constitution.markdown : null,
-  });
-  const messaged = messagedToTheSetupAgent({ setup, logged: changed.logged }, change.board, text, change.at);
-  return { ...changed, logged: messaged.logged };
-}
-
 function editDraft(command: CommandOf<'pipeline-edit'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
   requireReadablePipelineOutsideASetup(change);
   const request = editRequestOf(command, change, context);
@@ -138,11 +121,9 @@ function heldDocumentAgentWriteOf(command: CommandOf<'pipeline-board-document-wr
 }
 
 /** A dialog kept or dropped in the draft, a client's move that counts no change; it opens the draft where none is open. */
-function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-dialog-drop'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
+function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-dialog-drop'>, change: BoardTransaction): PipelineDraftChanged {
   requireReadablePipelineOutsideASetup(change);
-  return change.board.editPipelineDraft({
-    by: 'user', through: commandChannelOf(context), revision: null, edits: [], leftDialogMove: command.move
-  }, definitionProblemOf, change.at);
+  return change.board.moveLeftDraftDialog(command.move);
 }
 
 /** Stores nothing and logs nothing: the draft as the edits would leave it, or the refusal they would meet. */
@@ -183,9 +164,7 @@ function updatePipeline(_command: CommandOf<'pipeline-update'>, change: BoardTra
       through, appliesUnchangedFirstDraft: false, problemOf, boardDocuments: { kind: 'held-by-the-main-line' }
     }, change.at);
   }
-  return change.board.editPipelineDraft({
-    by: 'user', through, revision: null, edits: [], updateWait: { kind: 'ask' }
-  }, problemOf, change.at);
+  return change.board.askPipelineUpdate(through, problemOf);
 }
 
 /** A draft that cannot be read is dropped too: it is its one way out. */

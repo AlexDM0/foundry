@@ -281,6 +281,29 @@ describe('the message to the pipeline agent', () => {
     ]);
   });
 
+  test('a `gate` verb during a setup edits the setup\'s draft and messages the live agent as an edit does', () => {
+    const fixture = boardAtPipeline();
+
+    apply(fixture, { kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test' } });
+
+    expect(messagesOf(fixture)).toEqual([{
+      jobId:   'J1',
+      message: {
+        kind:          'setup-draft-changed',
+        setupId:       'S1',
+        draftRevision: 1,
+        editKinds:     ['define-gate', 'save-gate-step'],
+        rows:          [
+          { kind: 'gate', gateId: 'gate-1' },
+          { kind: 'step', stepKey: 'build-gates' },
+          { kind: 'step', stepKey: 'review-gates' },
+          { kind: 'step', stepKey: 'airlock-merge' },
+        ],
+        constitution: null,
+      },
+    }]);
+  });
+
   test('an answer and the Continue each message the live agent', () => {
     const fixture = boardAtPipeline();
     fixture.board.askSetupQuestion('S1', {

@@ -12,7 +12,6 @@ import type {
   SetupAgentNotFound,
   SetupQuestionReply
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Board }                                             from '../../domain/tracker-model/Board.ts';
 import { PIPELINE_SETUP_STEPS }                                   from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { GitProcess }                                             from '../../lib/git/GitProcess.ts';
 import { commitCountAheadOf }                                     from '../../lib/git/MergeTree.ts';
@@ -23,6 +22,7 @@ import { OperationRefusal }                                       from '../../sh
 import { mainLineOf }                                             from '../lifecycle/MergeTargets.ts';
 import type { BoardTransaction }                                  from '../tracker/BoardTransaction.ts';
 import { requireReadablePipeline }                                from './SettingControls.ts';
+import { agentTakesAMessage, messagedToTheSetupAgent }            from './SetupAgentMessages.ts';
 
 interface SentCommand {
   kind: ControlCommandKind;
@@ -111,20 +111,6 @@ function replyFieldOf(command: SentCommand): SetupQuestionReply {
  */
 function messagedToTheAgent(changed: PipelineSetupChanged, change: BoardTransaction, context: ControlContext, message: SetupMessage): PipelineSetupChanged {
   return messagedToTheSetupAgent(changed, change.board, context.setupMessageWordingOf(message), change.at);
-}
-
-/** The same for Hephaestus, which words its own message; a record whose agent takes no message is returned as it was. */
-export function messagedToTheSetupAgent(changed: PipelineSetupChanged, board: Board, text: string, at: string): PipelineSetupChanged {
-  const { agentJobId } = changed.setup;
-  if (agentJobId === null || !agentTakesAMessage(board, agentJobId)) return changed;
-  const messaged = board.messageJobAsHephaestus(agentJobId, text, at);
-  return { setup: changed.setup, logged: [...changed.logged, ...messaged.logged] };
-}
-
-function agentTakesAMessage(board: Board, agentJobId: string): boolean {
-  const live = board.jobById(agentJobId);
-  if (live !== undefined) return live.state !== 'stopping';
-  return board.endedJobOutcomeOf(agentJobId)?.outcome === 'closed';
 }
 
 /** A new pipeline agent for the record: launched by User's command alone, never by the lifecycle. */

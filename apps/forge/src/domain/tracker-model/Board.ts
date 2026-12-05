@@ -114,6 +114,8 @@ import type {
 import type { QuestionOptionNotes } from './@types/OptionConsequences.ts';
 import {
   type AppliedPipeline,
+  type AppliedThrough,
+  type BoardDocumentsCommitReason,
   type BoardSettingsRecord,
   type DeliversEntry,
   type DocumentAgentWrites,
@@ -132,8 +134,8 @@ import {
   type StepKey,
   type TicketWritingRoute
 } from './@types/Pipeline.ts';
-import type { BoardDocumentOnTheMainLine, PipelineDraftEditRequest }              from './@types/PipelineDraftEdit.ts';
-import type { PipelineDraftReading, PipelineRecordWrites, StoredPipelineRecords } from './@types/PipelineRecordReadings.ts';
+import type { BoardDocumentOnTheMainLine, LeftDialogMove, PipelineDraftEditRequest } from './@types/PipelineDraftEdit.ts';
+import type { PipelineDraftReading, PipelineRecordWrites, StoredPipelineRecords }    from './@types/PipelineRecordReadings.ts';
 import type {
   ApplyFinishing,
   ApplyHolding,
@@ -265,27 +267,32 @@ import {
   type GrantedWaiver,
   TicketArtifactMoves
 } from './TicketArtifactMoves.ts';
-import { TicketClaims }                                                         from './TicketClaims.ts';
-import { type CommitRecordRequest, TicketCommits }                              from './TicketCommits.ts';
-import { TicketDependencies }                                                   from './TicketDependencies.ts';
-import { FRESH_START_CAUSES, TicketDocuments }                                  from './TicketDocuments.ts';
-import type { TicketEdit, TicketEdited }                                        from './TicketEdits.ts';
-import { TicketEdits }                                                          from './TicketEdits.ts';
-import { TicketForecasts }                                                      from './TicketForecasts.ts';
-import { TicketLinks }                                                          from './TicketLinks.ts';
-import { TicketMoves }                                                          from './TicketMoves.ts';
-import { TicketSettings }                                                       from './TicketSettings.ts';
-import { TokenCredits }                                                         from './TokenCredits.ts';
-import { TrackerChanges }                                                       from './TrackerChanges.ts';
-import { Tracks }                                                               from './Tracks.ts';
-import { AppliedPipelineUtil }                                                  from './utils/AppliedPipelineUtil.ts';
-import { ApprovalWaitUtil }                                                     from './utils/ApprovalWaitUtil.ts';
-import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } from './utils/ArtifactStepUtil.ts';
-import { DeliversMatchingUtil }                                                 from './utils/DeliversMatchingUtil.ts';
-import { DocumentAgentJobUtil }                                                 from './utils/DocumentAgentJobUtil.ts';
-import { ExpectedArtifactsUtil, type RunEndShortfall }                          from './utils/ExpectedArtifactsUtil.ts';
-import { OptionConsequencesUtil }                                               from './utils/OptionConsequencesUtil.ts';
-import { PipelineDefinitionUtil }                                               from './utils/PipelineDefinitionUtil.ts';
+import { TicketClaims }                            from './TicketClaims.ts';
+import { type CommitRecordRequest, TicketCommits } from './TicketCommits.ts';
+import { TicketDependencies }                      from './TicketDependencies.ts';
+import { FRESH_START_CAUSES, TicketDocuments }     from './TicketDocuments.ts';
+import type { TicketEdit, TicketEdited }           from './TicketEdits.ts';
+import { TicketEdits }                             from './TicketEdits.ts';
+import { TicketForecasts }                         from './TicketForecasts.ts';
+import { TicketLinks }                             from './TicketLinks.ts';
+import { TicketMoves }                             from './TicketMoves.ts';
+import { TicketSettings }                          from './TicketSettings.ts';
+import { TokenCredits }                            from './TokenCredits.ts';
+import { TrackerChanges }                          from './TrackerChanges.ts';
+import { Tracks }                                  from './Tracks.ts';
+import { AppliedPipelineUtil }                     from './utils/AppliedPipelineUtil.ts';
+import { ApprovalWaitUtil }                        from './utils/ApprovalWaitUtil.ts';
+import {
+  ArtifactStepUtil,
+  type ArtifactStepStanding,
+  type FlowPosition,
+  type TicketPipelineView
+} from './utils/ArtifactStepUtil.ts';
+import { DeliversMatchingUtil }                        from './utils/DeliversMatchingUtil.ts';
+import { DocumentAgentJobUtil }                        from './utils/DocumentAgentJobUtil.ts';
+import { ExpectedArtifactsUtil, type RunEndShortfall } from './utils/ExpectedArtifactsUtil.ts';
+import { OptionConsequencesUtil }                      from './utils/OptionConsequencesUtil.ts';
+import { PipelineDefinitionUtil }                      from './utils/PipelineDefinitionUtil.ts';
 
 export interface BoardInput {
   progress:                      TrackerProgress;
@@ -1845,9 +1852,34 @@ export class Board {
     return this.pipelineDraftMoves.discardDraft(at);
   }
 
+  /** "Update pipeline" of a draft whose board documents the main line lacks: the update waits for the Airlock's commit of them. */
+  askPipelineUpdate(through: AppliedThrough, problemOf: DefinitionProblemOf): PipelineDraftChanged {
+    return this.pipelineDraftMoves.askUpdate(through, problemOf);
+  }
+
+  /** The main checkout stops the landing of the update's commit; an update that no longer waits is left as it is. */
+  holdPipelineUpdate(reason: BoardDocumentsCommitReason, blockingFiles: readonly string[]): PipelineDraftChanged {
+    return this.pipelineDraftMoves.holdUpdate(reason, blockingFiles);
+  }
+
+  /** The update's commit cannot be made; an update that no longer waits is left as it is. */
+  refusePipelineUpdate(reason: BoardDocumentsCommitReason, gitFailure: string | null): PipelineDraftChanged {
+    return this.pipelineDraftMoves.refuseUpdate(reason, gitFailure);
+  }
+
+  /** A dialog left for another keeps its unsaved values in the draft, or a left dialog is dropped from it; neither is a change. */
+  moveLeftDraftDialog(move: LeftDialogMove): PipelineDraftChanged {
+    return this.pipelineDraftMoves.moveLeftDialog(move);
+  }
+
   /** Where one of the ticket's files stands against the step that delivers it. */
   standingOfTicketFile(ticketId: string, fileName: string): ArtifactStepStanding {
     return this.ticketArtifactMoves.standingOfFile(ticketId, fileName);
+  }
+
+  /** The row of its flow the ticket stands at: the hook point it waits at, or the row its status and record place it at. */
+  flowPositionOfTicket(ticketId: string): FlowPosition {
+    return this.ticketArtifactMoves.flowPositionOf(ticketId);
   }
 
   ticketPipelineViewOf(ticketId: string): TicketPipelineView {

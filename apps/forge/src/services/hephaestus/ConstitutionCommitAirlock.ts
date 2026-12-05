@@ -182,18 +182,6 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     }
   }
 
-  /** The update's wait held by the main checkout, or refused, as a move of the draft that counts no change. */
-  function moveTheUpdate(hold: AirlockHold, request: Readonly<UpdateCommitRequest>, move: 'hold' | 'refuse', reason: BoardDocumentsCommitReason, facts: {
-    blockingFiles?: readonly string[]; gitFailure?: string | null;
-  }): void {
-    const updateWait = move === 'hold'
-      ? { kind: 'hold' as const, reason, blockingFiles: facts.blockingFiles ?? [] }
-      : { kind: 'refuse' as const, reason, gitFailure: facts.gitFailure ?? null };
-    hold.board.editPipelineDraft({
-      by: 'user', through: request.through, revision: null, edits: [], updateWait
-    }, () => null, hold.at);
-  }
-
   /**
    * Ends a constitution commit job with its worktree removed. `requestMove` runs in the same hold, after the end, and only when the request
    * still named the job: a request that User cancelled and asked again is not this job's to hold or refuse.
@@ -233,7 +221,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     if (verdict.verdict === 'refused') {
       return endConstitutionCommit(job, { outcome: 'failed', cause: verdict.reason }, (hold, namingRequest) => {
         const gitFailure = verdict.problem === null ? null : context.applyRefusalSentenceOf(verdict.problem);
-        if (namingRequest.kind === 'update') moveTheUpdate(hold, namingRequest, 'refuse', verdict.reason, { gitFailure });
+        if (namingRequest.kind === 'update') hold.board.refusePipelineUpdate(verdict.reason, gitFailure);
         else hold.board.refuseApply(namingRequest.setupId, { reason: verdict.reason, gitFailure }, hold.at);
       });
     }
@@ -318,7 +306,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       target: mainLine, branch: AirlockReadings.currentBranchIn(context.repositoryRoot), blockingFiles, heldFiles
     }, commit);
     return endConstitutionCommit(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.targetHeld }, (hold, namingRequest) => {
-      if (namingRequest.kind === 'update') moveTheUpdate(hold, namingRequest, 'hold', heldReason, { blockingFiles: [...blockingFiles, ...heldFiles] });
+      if (namingRequest.kind === 'update') hold.board.holdPipelineUpdate(heldReason, [...blockingFiles, ...heldFiles]);
       else hold.board.holdApply(namingRequest.setupId, { reason: heldReason, blockingFiles: [...blockingFiles, ...heldFiles] }, hold.at);
     });
   }
