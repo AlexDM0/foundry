@@ -17,7 +17,8 @@ import type {
   Pipeline,
   PipelineAgentRole,
   PipelineDraftPurpose,
-  PipelineVersionRecord
+  PipelineVersionRecord,
+  PrepareStepId
 } from './Pipeline.ts';
 import type { PipelineProblem } from './PipelineProblem.ts';
 import type {
@@ -343,6 +344,19 @@ export interface GateStatisticsFacts {
   /** The median time of the runs counted, or the benchmark's time; `null` with neither. */
   typicalMilliseconds: number | null;
   redCount:            number;
+  runsCounted:         number;
+}
+
+/**
+ * One prepare step of the applied version over its newest runs, a job's install included; `none` before one. A prepare step has no benchmark,
+ * and a run of it that did not pass is a setup failure, never a red gate.
+ */
+export interface PrepareStepStatisticsFacts {
+  prepareStepId:       PrepareStepId;
+  source:              'runs' | 'none';
+  /** The median time of the runs counted; `null` with none. */
+  typicalMilliseconds: number | null;
+  failedCount:         number;
   runsCounted:         number;
 }
 

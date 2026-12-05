@@ -1,7 +1,7 @@
 /**
  * Hephaestus's gate profiles: each queued run is one gate in one phase, run once in a fresh detached worktree of main on a gate run slot no
- * real gate wants. Its lines run under Talos outside the hold, taken only to record
- * `running` and the end. At a Hephaestus's start, the lines an earlier Hephaestus left are stopped before their worktrees go.
+ * real gate wants. Its lines run under Talos outside the hold, taken only to record `running` and the end, which the open setup's agent
+ * hears of. At a Hephaestus's start, the lines an earlier Hephaestus left are stopped before their worktrees go.
  */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join }                               from 'node:path';
@@ -12,7 +12,7 @@ import { createGateProfileOutputWriter }                                        
 import type { TurboConfigurationProblem }                                                 from '../../adapters/turbo-configuration/@types/TurboConfigurationProblem.ts';
 import type { GateProfileRun, GateProfileRunEnd, GateProfileRunEnding }                   from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { GateOutcome, PipelineStepRun }                                              from '../../domain/tracker-model/@types/Job.ts';
-import { BOARD_SETTINGS_FORMAT_VERSION }                                                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import { BOARD_SETTINGS_FORMAT_VERSION, type GateId }                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { ResearchFindingRecording }                                                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
@@ -20,6 +20,8 @@ import { AppliedPipelineUtil }                                                  
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import type { PlatformPorts }                                                             from '../../lib/platform-ports/PlatformPortsFor.ts';
+import type { SetupMessage }                                                              from '../../shared/@types/ControlContext.ts';
+import { profileEndedToTheSetupAgent }                                                    from '../control/SetupAgentMessages.ts';
 import { CachingChecks, type CachingSuggestion, type RecordedGateTime }                   from '../lifecycle/CachingChecks.ts';
 import { type GateLineRun, type GateLineRefusal, type GateLinesRun }                      from '../lifecycle/GateLineRun.ts';
 import type { GateLineConfiner, LineRunner }                                              from '../lifecycle/GateRun.ts';
@@ -54,26 +56,28 @@ export interface GateProfileHold {
 }
 
 export interface GateProfilingContext {
-  workspace:          Workspace;
-  worktreesRoot:      string;
-  mainLine:           string;
-  platformPorts:      Pick<PlatformPorts, 'shellLine'>;
-  gateSlots:          Pick<GateRunSlots, 'tryAcquireAfterRealGates' | 'release'>;
+  workspace:              Workspace;
+  worktreesRoot:          string;
+  mainLine:               string;
+  platformPorts:          Pick<PlatformPorts, 'shellLine'>;
+  gateSlots:              Pick<GateRunSlots, 'tryAcquireAfterRealGates' | 'release'>;
   /** The environment a profile's lines run in, whose search path holds the tools its steps run. */
-  gateEnvironment:    (profiledSteps: Pick<GateProfileRun, 'prepare'> & { gates: GateProfileRun['gate'][] }) => Readonly<Record<string, string>>;
+  gateEnvironment:        (profiledSteps: Pick<GateProfileRun, 'prepare'> & { gates: GateProfileRun['gate'][] }) => Readonly<Record<string, string>>;
   /** Confines each line of the run in the profile's worktree, as a gate of Hephaestus's is confined. */
-  confinedLineIn:     (worktreePath: string, profileRunId: string) => GateLineConfiner;
-  hold:               <Result>(mutate: (hold: GateProfileHold) => Result) => Promise<Result>;
+  confinedLineIn:         (worktreePath: string, profileRunId: string) => GateLineConfiner;
+  hold:                   <Result>(mutate: (hold: GateProfileHold) => Result) => Promise<Result>;
   /** Asks for a pass, so the next queued run may take the freed slot. */
-  wake:               () => void;
-  log:                HephaestusLog;
-  runGateLines:       typeof GateLineRun.runOnce;
-  runLine:            LineRunner;
+  wake:                   () => void;
+  log:                    HephaestusLog;
+  runGateLines:           typeof GateLineRun.runOnce;
+  runLine:                LineRunner;
   /** Sends `stop` to every live line under the folder and waits, bounded, for their ends. */
-  stopLiveLinesUnder: (folder: string) => Promise<void>;
-  removalPrimitives?: WorktreeRemovalPrimitives;
+  stopLiveLinesUnder:     (folder: string) => Promise<void>;
+  removalPrimitives?:     WorktreeRemovalPrimitives;
   /** An unreadable turbo configuration as the stored value of its research finding names it. */
-  findingSentenceOf:  (problem: TurboConfigurationProblem) => string;
+  findingSentenceOf:      (problem: TurboConfigurationProblem) => string;
+  /** Words the end of a benchmark of the open setup's draft for its pipeline agent; absent tells the agent nothing. */
+  setupMessageWordingOf?: (message: SetupMessage) => string;
 }
 
 export interface GateProfiling {
@@ -159,10 +163,13 @@ function endingOf(run: GateLinesRun | GateLineRefusal | null): GateProfileRunEnd
   };
 }
 
-/** The profiled gate's line, with its run time, when it ran; a profile's prepare steps are not the pipeline's runs and record none. */
-function profiledStepRunsOf(run: GateLinesRun | GateLineRefusal | null): PipelineStepRun[] {
+/**
+ * The profiled gate's line, with its run time and the profiled gate's id, when it ran; a draft's gate may share its run name with another
+ * gate of a version. A profile's prepare steps are not the pipeline's runs and record none.
+ */
+function profiledStepRunsOf(run: GateLinesRun | GateLineRefusal | null, gateId: GateId): PipelineStepRun[] {
   const stepRun = run === null || 'verdict' in run ? null : run.gates[0]?.stepRun ?? null;
-  return stepRun === null ? [] : [stepRun];
+  return stepRun === null ? [] : [{ ...stepRun, gateId }];
 }
 
 function createGateProfiling(context: GateProfilingContext): GateProfiling {
@@ -222,7 +229,8 @@ function createGateProfiling(context: GateProfilingContext): GateProfiling {
         const ended = board.endGateProfile(run.profileRunId, end, at);
         if (ended.run.state === 'stopped') return;
         recordCachingFindings(board, repositoryRoot, ended.run, at, context.findingSentenceOf);
-        board.recordPipelineStepsRan(profiledStepRunsOf(lines), run.phase, at);
+        board.recordPipelineStepsRan(profiledStepRunsOf(lines, run.gateId), run.phase, at);
+        if (context.setupMessageWordingOf !== undefined) profileEndedToTheSetupAgent(board, ended.run, context.setupMessageWordingOf, at);
       });
     } catch (failure) {
       context.log({ kind: 'gate-profile-failed', profileRunId: run.profileRunId, thrownMessage: failure instanceof Error ? failure.message : String(failure) });

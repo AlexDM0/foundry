@@ -1,7 +1,7 @@
 /**
  * A gate pipeline over recorded gate lines and git: every line runs in its own step folder within the line time bound and streams its output;
  * a line Talos paused is never judged; a prepare step that changes a tracked file is a setup failure naming that step; and each step gets its
- * own report path, never an inherited one.
+ * own report path, never an inherited one. A line that could not run is never logged red.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { tmpdir }                    from 'node:os';
@@ -146,6 +146,54 @@ testWhenGitIsRecorded('a gate past the run\'s own stop could not run whatever it
   }));
 
   expect(verdict).toMatchObject({ outcome: 'cannot-run', gate: 'tests' });
+});
+
+/** A line runner whose line in `failingFolder` exits by itself with `exitCode`, and every other line passes. */
+function runnerExiting(failingFolder: string, exitCode: number): Parameters<typeof GateRun.runPipeline>[0]['runLine'] {
+  return (request) => Promise.resolve({
+    exitCode: request.childFolder === failingFolder ? exitCode : 0, signalCode: null, endReason: 'exited', output: '', runMilliseconds: 10
+  });
+}
+
+/** The shell's exit when the command it was given does not exist, which reads as a line that could not run. */
+const COMMAND_NOT_FOUND_EXIT_CODE = 127;
+
+testWhenGitIsRecorded('a gate whose exit says it could not run is logged as could not run, never as failed', async () => {
+  const { shellLine } = nativePlatformPorts();
+
+  const verdict = await recordedGit.playStage([TREE_UNCHANGED, TREE_UNCHANGED], () => GateRun.runPipeline({
+    shellLine,
+    prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+    directory:      checkoutDirectory,
+    environment:    environmentCopy(),
+    confinedLineOf: runsAsGiven,
+    runLine:        runnerExiting(join(RUN_FOLDER, 'gate-1'), COMMAND_NOT_FOUND_EXIT_CODE),
+    childFolder:    RUN_FOLDER,
+  }));
+
+  expect(verdict).toMatchObject({ outcome: 'cannot-run', gate: 'tests' });
+  expect(verdict.stepRuns.map((stepRun) => [stepRun.stepName, stepRun.ending])).toEqual([['install', 'passed'], ['tests', 'cannot-run']]);
+});
+
+test('a prepare step whose exit says it could not run is a setup failure logged as could not run, and one that exits 1 as failed', async () => {
+  const { shellLine } = nativePlatformPorts();
+  const endingOfThePrepareStep = async (exitCode: number) => {
+    const verdict = await GateRun.runPipeline({
+      shellLine,
+      prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
+      gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+      directory:      checkoutDirectory,
+      environment:    environmentCopy(),
+      confinedLineOf: runsAsGiven,
+      runLine:        runnerExiting(join(RUN_FOLDER, 'prepare-1'), exitCode),
+      childFolder:    RUN_FOLDER,
+    });
+    return [verdict.outcome, verdict.stepRuns.map((stepRun) => stepRun.ending)];
+  };
+
+  expect(await endingOfThePrepareStep(COMMAND_NOT_FOUND_EXIT_CODE)).toEqual(['setup-failed', ['cannot-run']]);
+  expect(await endingOfThePrepareStep(1)).toEqual(['setup-failed', ['failed']]);
 });
 
 testWhenGitIsRecorded('a prepare step that exits 0 but changes a tracked file is a setup failure naming it, and no gate runs', async () => {
