@@ -602,6 +602,15 @@ test.each<[LogRecordContent, string]>([
     },
     'Install step codegen was stopped at its time bound after 900000 ms',
   ],
+  [
+    {
+      kind:   'pipeline-step-ran',
+      fields: {
+        stepKind: 'gate', stepName: 'tests', phase: 'review', runMilliseconds: 40, ending: 'cannot-run'
+      }
+    },
+    'Gate tests in the review phase could not run after 40 ms',
+  ],
 ])('the pipeline step record %o names the step, its phase, its ending and its run time', (record, sentence) => {
   expect(sentenceOf(record)).toBe(sentence);
 });

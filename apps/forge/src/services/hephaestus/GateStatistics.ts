@@ -78,7 +78,7 @@ function judgedRunsByGateOf(definition: Readonly<PipelineDefinition>, logRecords
     const isTheProfilesOwn = stepRunOfTheProfile(record, profiled);
     profiled = null;
     if (isTheProfilesOwn) continue;
-    if (record.fields.ending === 'time-bound') continue;
+    if (record.fields.ending === 'time-bound' || record.fields.ending === 'cannot-run') continue;
     const gateId = gateIdOfRunName.get(record.fields.stepName);
     if (gateId === undefined) continue;
     const runs = runsByGate.get(gateId) ?? [];

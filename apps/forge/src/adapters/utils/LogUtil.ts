@@ -539,6 +539,7 @@ function startClassifiedTextOf(start: LogRecordFieldsOf<'start-classified'>): st
 const PIPELINE_STEP_ENDING_PHRASES: Readonly<Record<PipelineStepEnding, string>> = {
   'passed':     'passed',
   'failed':     'failed',
+  'cannot-run': 'could not run',
   'time-bound': 'was stopped at its time bound',
 };
 

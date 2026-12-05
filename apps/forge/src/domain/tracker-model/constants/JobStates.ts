@@ -155,7 +155,7 @@ export const PIPELINE_STEP_KINDS = ['prepare', 'gate'] as const satisfies readon
 
 export const LOST_LINE_KINDS = ['gate', 'install'] as const satisfies readonly LostLineKind[];
 
-export const PIPELINE_STEP_ENDINGS = ['passed', 'failed', 'time-bound'] as const satisfies readonly PipelineStepEnding[];
+export const PIPELINE_STEP_ENDINGS = ['passed', 'failed', 'cannot-run', 'time-bound'] as const satisfies readonly PipelineStepEnding[];
 
 export const JOB_ID_PREFIX = 'J';
 
