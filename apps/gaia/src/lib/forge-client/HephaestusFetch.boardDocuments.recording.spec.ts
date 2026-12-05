@@ -199,7 +199,7 @@ describe('Example Gallery\'s board documents, read as the relay reads them', () 
     expect(steps).toContainEqual(expect.objectContaining({ agentStep: 'builder', copy: copiedInTheDraft, origin: expect.objectContaining({ from: 'draft' }) }));
   });
 
-  test('refuse a second copy of the builder and a return of the reviewer\'s copy no draft holds as forge\'s default', async () => {
+  test('refuse a second copy of the builder and a return of the spec, which works by forge\'s default', async () => {
     const copiedAgain = await keptCommand('board-documents-copy-refused', { kind: 'pipeline-edit', revision, edits: [{ kind: 'copy-instructions', agentStep: 'builder' }] });
     expect(copiedAgain).toMatchObject({ status: CONFLICT_STATUS });
     expect(bodyOf(copiedAgain)).toMatchObject({ refusal: 'instructions-already-copied', fields: { agentStep: 'builder' } });

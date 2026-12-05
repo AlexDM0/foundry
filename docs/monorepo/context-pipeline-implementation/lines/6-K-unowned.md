@@ -20,3 +20,9 @@ proposed owner reads it.
 5. **A worded 404 for a board document's commit of no version**: forge answers `{ refusal: 'not-found' }`, which Gaia reads as its own
    `not-found`. A reason of its own (`unknown-board-document-version`) is `BoardRefusal.ts` and its wording, 6.C's files. Proposed
    owner: 6.C.
+6. **The pipeline agent beside a board document** ([112], [163] D11c): forge starts a `pipeline-agent` job only for a setup record
+   (`src/services/control/PipelineSetupControls.ts`, `startedAgentOf`, through `Board.startPipelineAgent`), so no command starts the
+   agent beside the constitution or a copy in edit mode, or sends it a message there, and the contract serves none. Its saves through
+   `pipeline write` are served (`by: 'pipeline-agent'`). Needed: a control that launches it beside one board document of the draft,
+   with that document's text as labelled data, and its command kind in the contract. Proposed owner: 6.C (the command and control
+   files and `Board.ts` in this stage), then the contract's next owner, 6.N, with a line to 6.J.

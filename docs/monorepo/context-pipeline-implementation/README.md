@@ -662,7 +662,8 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   `gaiaBoardArtifacts`, `BoardArtifactsClient.ts`); contracts 7.5.0; Gaia's forge recordings retaken at 7.5, with the new
   `hephaestus-fetch-board-documents`. Readings in [`run-readings.md`](run-readings.md), "6.K"; lines in `lines/6-K-to-6-J.md`
   and `lines/6-K-unowned.md`. Open: the author and time of a board document's commit no version made (the git recording, 6.C);
-  a board document's change names no edit kind and no row (`lines/6-D-to-6-K.md` item 6, unowned).
+  a board document's change names no edit kind and no row (`lines/6-D-to-6-K.md` item 6, unowned); nothing starts the pipeline
+  agent beside a board document (`lines/6-K-unowned.md` item 6).
 - 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
 - 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
 - 6.J Gaia, board documents, the editors and the Board artifacts panel: open; depends on 6.F, 6.I and 6.K.
