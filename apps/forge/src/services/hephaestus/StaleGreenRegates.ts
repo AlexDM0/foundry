@@ -20,7 +20,7 @@ import { AirlockReadings }                                            from './Ai
 import { createHookCommitGates }                                      from './HookCommitGates.ts';
 import { gateRanFieldsOf, MERGE_GATE_INCIDENT_KINDS, recordStepRuns } from './MergedTreeGating.ts';
 import { RED_HANDOFF_FILES, RedHandoff }                              from './RedHandoff.ts';
-import { RED_RESUMES_SPENT_CAUSE }                                    from './constants/AirlockCauses.ts';
+import { GATE_HALTS_FOR_YOU_CAUSE, RED_RESUMES_SPENT_CAUSE }          from './constants/AirlockCauses.ts';
 
 const STALE_GREEN_LOG_FILE = 'gate.log';
 
@@ -55,14 +55,14 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
    * The red handoff the next session of that agent's kind takes over, kept in the ended job's folder. It is one more resume of that job's own
    * ladder; past the resumes allowed, or on a ladder whose facts cannot be read, nothing is written, and the answer is false.
    */
-  function writeStaleGreenHandoff(board: Board, ticketId: string, red: StaleGreenRed): boolean {
+  function writeStaleGreenHandoff(board: Board, ticketId: string, red: StaleGreenRed, resumesAllowed: number): boolean {
     const jobId = newestAgentJobIdOf(board, ticketId);
     if (jobId === null) return true;
     const ended = RedHandoff.redHandoffReadingOf(context.jobFolderOfId(jobId));
     // No live job holds the facts, so no incident can: a ladder that cannot be counted fails closed as one spent, and the ticket parks.
     if (ended.verdict === 'unreadable') return false;
     const resume = (ended.verdict === 'readable' ? ended.facts.resume : 0) + 1;
-    if (resume > context.redHandoffResumes) return false;
+    if (resume > resumesAllowed) return false;
     const folder = join(context.jobFolderOfId(jobId), RED_HANDOFF_FILES.staleGreenFolder);
     const pipelineGate = AirlockReadings.redGateOf(board.appliedPipeline(), red.step);
     mkdirSync(folder, { recursive: true });
@@ -77,17 +77,22 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       gateFailureNotePath: RedHandoff.gateFailureNotePathOf(folder),
       fullLogPath:         join(folder, STALE_GREEN_LOG_FILE),
       resume,
-      resumesAllowed:      context.redHandoffResumes,
+      resumesAllowed,
       callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
       interruptedInstance: 0,
     }, red.output);
     return true;
   }
 
-  /** A stale green that turned red goes back to the agent that made it while its ladder has resumes left; past them the ticket parks. */
-  function returnStaleGreenRed(hold: AirlockHold, ticketId: string, red: StaleGreenRed): void {
-    if (!writeStaleGreenHandoff(hold.board, ticketId, red)) {
-      hold.board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}${RED_RESUMES_SPENT_CAUSE}`, hold.at);
+  /**
+   * A stale green that turned red goes back to the agent that made it while its ladder has the resumes of the phase's gate step left; past
+   * them, or at once where the step halts for User, the ticket parks.
+   */
+  function returnStaleGreenRed(hold: AirlockHold, ticketId: string, red: StaleGreenRed, phase: GatePhase): void {
+    const resumesAllowed = hold.board.redResumesAllowedOf(ticketId, phase);
+    if (!writeStaleGreenHandoff(hold.board, ticketId, red, resumesAllowed)) {
+      const cause = resumesAllowed === 0 ? GATE_HALTS_FOR_YOU_CAUSE : RED_RESUMES_SPENT_CAUSE;
+      hold.board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}${cause}`, hold.at);
       openDecision(hold, 'parked', [ticketId], AirlockReadings.tailOf(red.output, context.limits.CHECK_OUTPUT_TAIL_LINES));
       return;
     }
@@ -123,7 +128,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
         output: gate.output,
         commit: GitProcess.resolvedCommitOf(context.repositoryRoot, branchRef) ?? '',
       };
-      returnStaleGreenRed(hold, ticketId, red);
+      returnStaleGreenRed(hold, ticketId, red, gate.stamp?.phase ?? regatePhaseOf(hold.board, ticketId));
       return;
     }
     hold.board.openIncident({

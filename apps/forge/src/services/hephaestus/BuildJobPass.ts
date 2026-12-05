@@ -227,7 +227,7 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       if (observation.agentEnd === null && observation.childIsUnlaunched !== true) return;
       if (job.stopRequest === undefined && BuildJobHold.workingOffARedHandoff(hold.context, job)) {
         const output = `The resumed session passed its ${RED_HANDOFF_RESUME_CALL_BUDGET} calls and the ${WIND_DOWN_GRACE_CALLS}-call grace without a report.`;
-        BuildJobHold.interruptOnRedHandoff(hold, job, { ...BuildJobHold.redHandoffCauseOf(hold.context, job), output });
+        BuildJobHold.interruptOnRedHandoff(hold, job, { ...BuildJobHold.redHandoffCauseOf(hold.context, job), output }, BuildJobHold.keptResumesAllowedOf(hold.context, job));
         return;
       }
       BuildJobHold.endJob(hold, job, BuildJobHold.userStopEndingOf(job) ?? { outcome: 'stopped', cause: BUILD_JOB_CAUSES.outOfCalls });

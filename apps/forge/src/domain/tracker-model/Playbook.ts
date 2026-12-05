@@ -592,12 +592,16 @@ function waiverAnswerStepsOf(facts: PlaybookFacts): PlaybookStep[] {
     });
 }
 
-/** A red handoff resumes the same session while its cycle has resumes left; the next red ends it and parks its ticket for User. */
+/**
+ * A red handoff resumes the same session while its cycle has resumes left; the next red ends it and parks its ticket for User. A red that
+ * allows none is of a gate step that halts for User.
+ */
 function redHandoffStepsOf(job: Readonly<Job>, facts: IndexedPlaybookFacts, limits: LifecycleLimits, resumesAreHeld: boolean): PlaybookStep[] {
   const ticketId = job.ticketIds[0];
-  if (redHandoffResumesOf(job, facts) >= limits.RED_HANDOFF_RESUMES_BEFORE_PARKING && ticketId !== undefined && TICKET_WORK_JOB_KINDS.includes(job.kind)) {
+  const resumesAllowed = facts.observations.redResumesAllowedByJobId?.get(job.id) ?? limits.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+  if (redHandoffResumesOf(job, facts) >= resumesAllowed && ticketId !== undefined && TICKET_WORK_JOB_KINDS.includes(job.kind)) {
     return [{
-      kind: 'park', ticketId, cause: 'red-resumes-spent', jobId: job.id
+      kind: 'park', ticketId, cause: resumesAllowed === 0 ? 'gate-halts-for-you' : 'red-resumes-spent', jobId: job.id
     }];
   }
   return resumeStepsOf(job, facts, limits, resumesAreHeld || jobResumeIsHeld(job, facts) || jobAwaitsAnAnswer(job, facts));

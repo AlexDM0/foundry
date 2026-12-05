@@ -100,9 +100,12 @@ function bringUpLaunchOf(board: Pick<Board, 'logRecordsSoFar' | 'reviewIsSetFor'
   };
 }
 
-/** Whether the session already used every resume a red handoff allows: its next red abandons the bring-up rather than parks its ticket. */
-function redResumesAreSpent(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>): boolean {
-  return (BuildJobHold.ownRedHandoffInTheHoldOf(context, job)?.resume ?? 0) >= LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+/**
+ * Whether the session already used every resume its next red allows: that red abandons the bring-up rather than parks its ticket. A red gate
+ * allows the resumes of its phase's gate step, none where it halts for User; a failed check, the lifecycle's own.
+ */
+function redResumesAreSpent(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>, resumesAllowed: number): boolean {
+  return (BuildJobHold.ownRedHandoffInTheHoldOf(context, job)?.resume ?? 0) >= resumesAllowed;
 }
 
 /**
@@ -126,14 +129,16 @@ function abandon(hold: HoldContext, job: Readonly<Job>, because: BringUpAbandonC
 }
 
 /** A check that failed goes back to the same session as a red gate does, while its resumes last. */
-function sendBack(hold: HoldContext, job: Readonly<Job>, check: string, output: string): void {
-  if (redResumesAreSpent(hold.context, job)) {
+function sendBack(
+  hold: HoldContext, job: Readonly<Job>, check: string, output: string, resumesAllowed: number = LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING
+): void {
+  if (redResumesAreSpent(hold.context, job, resumesAllowed)) {
     abandon(hold, job, 'red-past-its-count');
     return;
   }
   BuildJobHold.interruptOnRedHandoff(hold, job, {
     kind: 'customs', name: check, command: null, fixCommand: null, exitCode: null, fullLogPath: null, output
-  });
+  }, resumesAllowed);
 }
 
 /**
@@ -206,11 +211,12 @@ function recordRedPastItsCount(hold: HoldContext, job: Readonly<Job>, gate: Extr
   abandon(hold, job, 'red-past-its-count');
 }
 
-/** Green, or no gate to run: the job ends brought up to date at its head. */
+/** Green, or no gate to run: the job ends brought up to date at its head. A red past its gate step's count abandons it. */
 function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { gate } = observation;
   if (gate.verdict !== 'judged' || !hold.pipelineStored) return;
-  if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job)) {
+  const resumesAllowed = hold.change.board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), gate.manifest?.phase ?? gatePhaseOf(job));
+  if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job, resumesAllowed)) {
     recordRedPastItsCount(hold, job, gate);
     return;
   }
@@ -230,7 +236,8 @@ function settleStopping(hold: HoldContext, job: Readonly<Job>, observation: Buil
     return;
   }
   if (job.stopRequest === undefined && BuildJobHold.workingOffARedHandoff(hold.context, job)) {
-    sendBack(hold, job, BuildJobHold.redHandoffCauseOf(hold.context, job).name, 'The resumed session passed its calls and their grace without a report.');
+    const output = 'The resumed session passed its calls and their grace without a report.';
+    sendBack(hold, job, BuildJobHold.redHandoffCauseOf(hold.context, job).name, output, BuildJobHold.keptResumesAllowedOf(hold.context, job));
     return;
   }
   BuildJobHold.endJob(hold, job, BuildJobHold.userStopEndingOf(job) ?? { outcome: 'stopped', cause: BUILD_JOB_CAUSES.outOfCalls });

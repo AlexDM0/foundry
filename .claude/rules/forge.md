@@ -174,8 +174,15 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`, `Board.ticketPipelineViewOfJob`):
   its model and effort, which its session's first launch records, its bound in turns, which its job's first launch
   records (`SessionBounds.ts`), so a pipeline edit changes neither for a running session, and its Context, read again
-  at each launch and resume. Nothing runs the gate steps' fields yet: every gate step runs and returns the work at
-  most twice.
+  at each launch and resume. A gate step runs its gates only with its switch on
+  (`PipelineDefinitionUtil.gateStepRunsItsGates`): one switched off runs none and its green hash counts none, and with
+  "Run merge gates" off a merged tree lands ungated, the agents' change at the merge still measured. A red gate returns
+  the work to the last agent that worked on the code at most its gate step's count (`Board.redResumesAllowedOf`, read
+  from the pipeline the ticket runs on), which the red handoff records and the Playbook, a bring-up, the Airlock, a
+  stale green and a hook's commits read; past it the ticket waits for User, and a step that halts for User makes it
+  wait at the first red (`gate-halts-for-you`), returning no work. A failed Customs or merge check, a review that does
+  not hold and a red of the review's catch-up keep the lifecycle's own count, the catch-up parking at once where Build
+  gates halt for User.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
