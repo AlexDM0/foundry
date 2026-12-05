@@ -587,7 +587,18 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   place. Gaia 4.16 reads and relays them; contracts 7.3.0; every forge recording of Gaia retaken at 7.3. Readings in
   [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
   documents' keys reach the contract with 6.K.
-- 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.
+- 6.P The Ticket step's agent and a session of any markdown file: built on `claude/forge-context-pipeline-eb2941-6-P`, cut
+  after 6.A and 6.H. A document agent's job is named by its file (`Job.fileName`, stored in `progress.json`) beside
+  `TicketDocumentKind`; the Playbook's `launch-document-agent` starts the agent of `ticket.md` in the route "Single
+  ticket" (`ticket-writer`, on the `ticket` step's instructions and the constitution, on the Spec agent's model and
+  effort) and the editing agent of a hook's markdown file (`editing-agent`, no document) for a message queued while the
+  file stands at its step; turn stop, Compact and Clear act on them; a hook's offer is written as told and starts no
+  turn; `agentJobId` is filled for any file; `documentKindOf` finds the spec and the plan by the ticket's own steps, so
+  the first save of `spec.md` on a draft filed by `ticket add` opens the documents. Readings in
+  [`run-readings.md`](run-readings.md), "6.P"; lines to 6.G, 6.N, 6.C and
+  [`lines/6-P-unowned.md`](lines/6-P-unowned.md). `bun run verify:forge` and `verify:gaia` green; the frozen route spec
+  held in twenty separate runs. Open: a file agent that is no spec's or plan's changes nothing of its file yet (unowned
+  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1).
 - 6.F Gaia, the steps: open; depends on 6.E.
 - 6.L Contract and Gaia's server, the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-L`, cut after 6.E
   and 6.H. Forge 7.4 serves, in the board's `pipelineRecord`, each applied gate's typical time and red count over its newest 30
