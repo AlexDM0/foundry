@@ -64,7 +64,6 @@ const {
   setReviewPhase,
   setAgentSettings,
   setAgentStepPairNow,
-  drivePassPlaying,
   passUntil,
   jobFolderOf,
   loggedEntries,
@@ -75,8 +74,27 @@ const {
   buildingSession,
   airlockAgentResolvingTheConflict,
   launchCapturingAdapterOf,
-  passUntilLanded
 } = drive;
+
+let ticketIsFiled = false;
+
+/** Filed once a case has set its pipeline up, as it first drives a pass, so the ticket's own version holds the case's gates. */
+async function fileTheTicketOnce(): Promise<void> {
+  if (ticketIsFiled) return;
+  ticketIsFiled = true;
+  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+}
+
+async function drivePassPlaying(...parameters: Parameters<typeof drive.drivePassPlaying>): ReturnType<typeof drive.drivePassPlaying> {
+  await fileTheTicketOnce();
+  return await drive.drivePassPlaying(...parameters);
+}
+
+async function passUntilLanded(gateVerb: readonly string[]): Promise<void> {
+  await run(gateVerb);
+  const drivePass = await drivePassPlaying(buildingSession());
+  await passUntil(drivePass, () => loggedEntries('job-ended').some((entry) => entry.fields['outcome'] === 'landed'), 'the landing');
+}
 
 const WORKTREES_FOLDER = '.forge-worktrees';
 const FROZEN_ROOT_TRACKER_GIT_CALLS_PATH = join(import.meta.dir, 'FrozenRootTrackerGitCalls.json');
@@ -104,7 +122,7 @@ function lineLaunchIn(lineFolder: string): ChildLaunch {
 beforeEach(async () => {
   await drive.reset();
   await run(['unpause']);
-  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+  ticketIsFiled = false;
 });
 
 afterEach(() => {
@@ -357,6 +375,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'Hatch folder watches', () => {
   test('each launch asks for a watch of the Hatch folder it made, the build job\'s included', async () => {
     await run(['gate', 'none']);
+    await fileTheTicketOnce();
     const watchedHatchFolders: string[] = [];
     const drivePass = createScratchDrivePass({
       platformPorts:        { ...buildCase.ports, gateConfinement: seatbeltThatApplies() },
@@ -391,6 +410,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a network guard that cannot s
   ];
   test.each(unstartableCases)('with %s launches the builder with no guard path and logs one line naming the job, the ticket and why', async (_name, commandOf, reason) => {
     await run(['gate', 'none']);
+    await fileTheTicketOnce();
     await run(['ticket', 'network', '001', 'registry.example.com']);
     const { trackerDirectory } = requireWorkspace(buildCase.repositoryDirectory);
     writeFileSync(join(trackerDirectory, 'example-entry.ts'), '');
@@ -418,6 +438,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a network guard that cannot s
 
   test('a startable guard logs nothing about the guard and runs the runtime with the entry script first', async () => {
     await run(['gate', 'none']);
+    await fileTheTicketOnce();
     await run(['ticket', 'network', '001', 'registry.example.com']);
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, builderLaunched, 'the build launch');
@@ -433,6 +454,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'unforced wakes', () => {
   // Steps a pass makes possible by itself change nothing a later observation sees, so only the pass itself can carry them on.
   test('with no install line and the Assistant quiet, unforced wakes carry a readied ticket\'s job from launching to running', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
+    await fileTheTicketOnce();
     await run(['ticket', 'hold', '001']);
     const drivePass = await drivePassPlaying([{ kind: 'print', line: fakeStartedLine('fake-session') }, { kind: 'await-line' }, { kind: 'await-line' }]);
     const assistantIsQuiet = (): boolean => storedProgressOf(buildCase.repositoryDirectory).jobs?.some((job) => job.kind === 'assistant' && job.eventCursor.sequence > 0) === true;

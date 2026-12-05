@@ -165,7 +165,8 @@ function stepVerdictOf(
       ...(cacheReport === null ? {} : { cacheReport }),
     };
   }
-  const [stepRun] = JobLines.stepRunsOfLine(step, end, judged.outcome === 'passed');
+  const stepRunOutcome = judged.outcome === 'setup-failed' ? GateRun.prepareOutcomeOf(shellLine, run, judged.output) : judged.outcome;
+  const [stepRun] = JobLines.stepRunsOfLineWithOutcome(step, end, stepRunOutcome);
   const verdict: StepVerdict = stepRun === undefined ? judged : { ...judged, stepRun };
   createStepVerdictWriter(verdictPath).write(verdict);
   if (verdict.outcome !== 'passed') writeFileAtomically(join(jobFolder, GATE_LOG_FILE), `${step.name}\n${verdict.output}`);
@@ -174,7 +175,7 @@ function stepVerdictOf(
 
 /**
  * A reviewer that committed nothing, or only commits back to the tree it was given, leaves the tree the build's gates passed. The hold
- * writes the regate marker when the row's green is not current on that tree, since the pipeline changed, so the gates run after all.
+ * writes the regate marker when the row's green is not current on that tree for its version's review gates, so the gates run after all.
  */
 function reviewLeftTheTreeAsItWas(context: JobLaunchContext, job: Readonly<Job>, treeId: string): boolean | StoredFileUnreadable {
   if (job.kind !== REVIEW_JOB_KIND || existsSync(join(WorktreeJobs.jobFolderOf(context.workspace, job), REGATE_MARKER_FILE))) return false;

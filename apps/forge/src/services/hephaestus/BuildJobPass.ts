@@ -31,6 +31,7 @@ import { LineMerge }                                             from './LineMer
 import { RedHandoff }                                            from './RedHandoff.ts';
 import { StoredFileUnreadable }                                  from './StoredFileUnreadable.ts';
 import { TARGET_GATE_RUN, TargetCatchUps }                       from './TargetCatchUps.ts';
+import { type JobGatePipelineOf, TicketGatePipelines }           from './TicketGatePipelines.ts';
 import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }              from './WorktreeJobs.ts';
 import { BUILD_JOB_CAUSES }                                      from './constants/BuildJobCauses.ts';
 
@@ -72,9 +73,10 @@ function gateProgressOfJob(context: JobLaunchContext, job: Readonly<Job>, pipeli
   return BringUps.isBringUp(job) ? BringUps.gateProgressOf(context, job, pipeline) : JobGateRuns.gateProgressOf(context, job, pipeline);
 }
 
-/** Read outside the lock, for every live build job. */
-function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipeline: Readonly<AppliedPipeline> | null): BuildJobObservation[] {
+/** Read outside the lock, for every live build job, each on the pipeline of its ticket's own version. */
+function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipelineOf: JobGatePipelineOf): BuildJobObservation[] {
   return jobs.filter(WorktreeJobs.isWorktreeJob).map((job) => {
+    const pipeline = pipelineOf(job);
     const liveness = context.boardChildren.livenessOf(WorktreeJobs.jobFolderOf(context.workspace, job), job.childInstance);
     const { setup, installStepRuns } = job.state === 'preparing'
       ? JobPreparation.setupReadingOf(context, job, AppliedPipelineUtil.prepareStepsOf(pipeline))
@@ -295,7 +297,7 @@ async function runBuildJobEffects(context: JobLaunchContext, board: Board, obser
     boardChildren: context.boardChildren, trackerDirectory: context.workspace.trackerDirectory, agentAdapter: context.agentAdapter, windDownMessage: context.windDownMessage,
   };
   for (const job of board.jobs().filter(WorktreeJobs.isWorktreeJob)) {
-    const pipeline = board.appliedPipeline();
+    const pipeline = TicketGatePipelines.pipelineOfJobOnBoard(board, job);
     const linesMaySpawn = pipeline !== null && !(STATES_A_LINE_IS_LOST_IN.includes(job.state) && board.lostLineAwaitsResume(job));
     if (pipeline !== null) JobPreparation.markWorktreePrepared(context, job, pipeline);
     if (job.state === 'preparing') {

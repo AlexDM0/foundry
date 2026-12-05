@@ -88,7 +88,7 @@ export class TicketForecasts {
   private stepsOf(ticket: Readonly<TicketFrontmatter>, line: TicketLine, reading: ForecastReading): ForecastSteps {
     if (line.kind === 'track' && ticket.status === 'reviewed') return { steps: [{ kind: 'await-merge-with-main', track: line.epicKey }], currentStepIndex: null };
     const launchNumbers = reading.launchNumbers.get(ticket.id) ?? { buildAttempt: 1, reviewRound: FIRST_REVIEW_ROUND };
-    const gateNames     = AppliedPipelineUtil.gatesOfPhase(reading.pipeline, 'build').map((gate) => gate.name);
+    const gateNames     = AppliedPipelineUtil.gatesOfPhase(this.records.pipelineOfTicket(ticket.id) ?? reading.pipeline, 'build').map((gate) => gate.name);
     const reviewIsSet   = AppliedPipelineUtil.ticketReviewOf(reading.pipeline, ticket.trackMerge) !== null;
     const target        = reading.targetOf === null ? null : reading.targetOf(line);
     const landsOnMain   = line.kind === 'main-line' || line.merge === 'merge-to-main';

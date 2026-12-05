@@ -81,7 +81,7 @@ function mergeJobFolderOf(current: AirlocksHarness): string {
 
 describe('Airlock merge with "Run merge gates" off', () => {
   test('lands the merged tree with no gate run, though a gate would have gone red', async () => {
-    harness = createRecordedAirlocksHarness([{ id: '001' }]);
+    harness = createRecordedAirlocksHarness([{ id: '001', pipelineVersion: 2 }]);
     applyEdits(harness, [{ kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false }]);
     harness.settings.gateOutcome = 'failed';
     recordedGit.answerFrom(AirlockAnswerSets.mainLineAnswersOf({ ticketId: '001', repository: harness.repository, worktree: harness.worktreeOf('001') }).beforeTheMergeIn);

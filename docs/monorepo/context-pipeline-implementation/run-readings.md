@@ -3816,6 +3816,46 @@ here: the package, the question, the options, the reading built, and why.
   red handoff writers and readers and the attention board's assembly; no other C9 package changes them but
   `StaleGreenRegates.ts`, 9.J's, of which 9.K drops one line.
 
+## 9.J
+
+- **What a later version does to a ticket filed earlier (9.J).** Options: a later version's gates reach every ticket's
+  next gate run, as before; they reach only tickets filed after it. Built: the second, with the cut's reading of two
+  versions placing different gates: the switch, the placements, their order, the definitions and the green's phase
+  hash are the ticket's version's (`TicketGatePipelines.ts`, `Board.pipelineOfTicket`). So a `gate` verb no longer
+  makes the greens of tickets filed before it stale, and the sweep gates none of them again; a green goes stale by its
+  tree, or by a stamp of another version's gates. Why: [176] reads a ticket's rows from the version it was filed under,
+  and a version is written once, so a green judged against it cannot be moved under the ticket. The specs that claimed
+  a board's gate edit stales an earlier ticket's green now claim the opposite, or file the ticket under the edited
+  version.
+- **A ticket filed before any version (9.J).** Built: it runs the lowest version, as its Ticket phase already does
+  (`BoardRecords.pipelineVersionOfTicket`). A board whose first `gate` verb made version 1 runs that verb's gates on a
+  ticket filed before it, and only those. Why: one rule for the ticket's version; the default specs that filed a
+  ticket before several gate verbs now file it after them.
+- **Whether a ticket runs a review (9.J).** Options: read it from the ticket's version in the gate readers; keep the
+  board's one reading, `Board.reviewIsSetFor`, which the cut leaves to 9.E. Built: the board's reading, unchanged, in
+  `JobNextGateSteps.ts` and `AirlockClaims.ts`. Why: the Playbook, the queue at the hook point's exit and the sweep must
+  agree on whether a ticket goes to review, or a ticket could wait for a review nobody launches; the move is one change
+  over every reader (`lines/9-J-to-9-E.md` item 2).
+- **The count and halt of a red (9.J).** Built: unchanged, `Board.redResumesAllowedOf`, read from the route's view of
+  6.G, in `Board.ts`, which 9.J does not change (`lines/9-J-to-9-E.md` item 1).
+- **Reading a ticket's version outside a hold (9.J).** Options: write the manifest only in a hold; read the ticket's
+  version from the store in the observation and in the merged tree's ask. Built: the store, through
+  `TicketGatePipelines.storedPipelineOfJobOf`, which reads the versions and lists the tickets once per observation or ask, and
+  only where more than one version exists. Why: the observation writes a run's manifest at its first read and the ask
+  reads its pipeline afresh at every ask; both keep their place, and a board with one version reads no ticket.
+- **A job of no ticket the board holds (9.J).** Built: the applied version. Why: `Board.pipelineOfTicket` refuses an
+  unknown ticket, and such a job's gates have no version of their own.
+- **The next gate step's board shape (9.J).** Built: `pipelineOfTicket` and `ticketByReference` optional on
+  `NextGateStepBoard`, a board without them reading the applied version. Why: "Add beside, remove last": the stub
+  boards of 9.K's `JobResumption.verdicts.spec.ts` read the type; 9.A removes the fallback (`lines/9-J-to-9-A.md`).
+- **Customs' gate catalogue (9.J).** Built: the applied version's, unchanged. Why: it guards the files that define the
+  board's gates, which the Airlock runs on every later ticket (`lines/9-J-unowned.md` item 5).
+- **Files no row gives 9.J, taken (9.J).** Options: hand lines and leave a reader of a ticket's gates on the applied
+  version; take the files the "Done when" needs. Built: taken, each named in `lines/9-J-unowned.md`. Why: the cut's row
+  missed the observation, the merged tree's ask and its callers, the track's and the forecast's readings, and a worker's
+  toolchain (`LaunchProfile.ts`, taken at the review: an agent told its version's gates must be let run them), and no
+  other stage 9 package owns them.
+
 ## 9.O
 
 - **How Gaia's interim documents route leaves its registry (9.O).** Options: delete the entry and keep the minimum
@@ -3912,4 +3952,3 @@ here: the package, the question, the options, the reading built, and why.
   User's and has no result.
 - **`cannot-run` in the old pipeline document until 9.E.** Options: serve it as `failed`; as `time-bound`. Built: `time-bound` in
   `BoardPipelineMappingUtil.stepRunTimeOf`. Why: both end as "could not run" under [143] and neither is red; 9.E adds the value.
-

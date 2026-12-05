@@ -16,6 +16,7 @@ import { AirlockReadings }                                               from '.
 import { BuildJobSessions }                                              from './BuildJobSessions.ts';
 import { RedHandoff }                                                    from './RedHandoff.ts';
 import { SessionBounds }                                                 from './SessionBounds.ts';
+import { TicketGatePipelines }                                           from './TicketGatePipelines.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES, RED_RESUMES_SPENT_CAUSE } from './constants/AirlockCauses.ts';
 
 function reportFieldOf(report: unknown, field: string): unknown {
@@ -76,7 +77,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
       RedHandoff.writeRedHandoff(folder, {
         kind:                'gate',
         name:                red.step,
-        command:             AirlockReadings.redGateOf(hold.board.appliedPipeline(), red.step)?.run ?? null,
+        command:             AirlockReadings.redGateOf(TicketGatePipelines.pipelineOfTicketOnBoard(hold.board, AirlockReadings.ticketIdOf(job)), red.step)?.run ?? null,
         fixCommand:          null,
         commit:              MergeRun.headOf(red.worktree) ?? '',
         exitCode:            null,

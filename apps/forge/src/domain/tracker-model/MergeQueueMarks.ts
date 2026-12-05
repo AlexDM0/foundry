@@ -1,6 +1,6 @@
 /**
- * The merge-queue mark on a ticket's row: set once its review passed on a tree Hephaestus gated green under the current pipeline, or, under
- * Approve the code, whatever its green, while it waits in review to land. Leaving in-review clears it.
+ * The merge-queue mark on a ticket's row: set once its review passed on a tree Hephaestus gated green under its own version's gates, or,
+ * under Approve the code, whatever its green, while it waits in review to land. Leaving in-review clears it.
  */
 import type { Logged }         from './@types/BoardChanges.ts';
 import type { GatePhase }      from './@types/GatePhase.ts';
@@ -66,14 +66,14 @@ export class MergeQueueMarks {
   }
 
   /**
-   * Whether Hephaestus gated exactly `headTree` under the gates `phase` runs now: `greenTree` and `pipelineHash` match. A row without
-   * `greenPhase`, or a `null` phase, is never current.
+   * Whether Hephaestus gated exactly `headTree` under the gates `phase` runs in the version the ticket was filed under: `greenTree` and
+   * `pipelineHash` match, so a later version's gates leave it current. A row without `greenPhase`, or a `null` phase, is never current.
    */
   greenIsCurrent(ticketId: string, headTree: string | null, phase: GatePhase | null): boolean {
     const row          = this.rowOf(ticketId);
-    const applied      = this.records.appliedPipeline();
-    return headTree !== null && phase !== null && applied !== null && row?.greenPhase !== undefined && row.greenTree === headTree
-      && row.pipelineHash === AppliedPipelineUtil.phaseHashOf(applied, phase);
+    const pipeline     = this.records.ticketRecordById(ticketId) === undefined ? null : this.records.pipelineOfTicket(ticketId);
+    return headTree !== null && phase !== null && pipeline !== null && row?.greenPhase !== undefined && row.greenTree === headTree
+      && row.pipelineHash === AppliedPipelineUtil.phaseHashOf(pipeline, phase);
   }
 
   /** The phase whose gates the row's `pipelineHash` hashes; `null` before its first gate run, and on a row stored without one. */

@@ -19,6 +19,7 @@ import { AirlockReadings }                                            from './Ai
 import { createHookCommitGates }                                      from './HookCommitGates.ts';
 import { gateRanFieldsOf, MERGE_GATE_INCIDENT_KINDS, recordStepRuns } from './MergedTreeGating.ts';
 import { RED_HANDOFF_FILES, RedHandoff }                              from './RedHandoff.ts';
+import { TicketGatePipelines }                                        from './TicketGatePipelines.ts';
 import { GATE_HALTS_FOR_YOU_CAUSE, RED_RESUMES_SPENT_CAUSE }          from './constants/AirlockCauses.ts';
 
 const STALE_GREEN_LOG_FILE = 'gate.log';
@@ -63,7 +64,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     const resume = (ended.verdict === 'readable' ? ended.facts.resume : 0) + 1;
     if (resume > resumesAllowed) return false;
     const folder = join(context.jobFolderOfId(jobId), RED_HANDOFF_FILES.staleGreenFolder);
-    const pipelineGate = AirlockReadings.redGateOf(board.appliedPipeline(), red.step);
+    const pipelineGate = AirlockReadings.redGateOf(TicketGatePipelines.pipelineOfTicketOnBoard(board, ticketId), red.step);
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, STALE_GREEN_LOG_FILE), `${red.step}\n${red.output}`);
     RedHandoff.writeRedHandoff(folder, {
@@ -201,7 +202,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       const treeId   = MergeRun.treeOf(worktree);
       const gate     = treeId === null || treeId !== branchTreeOf(ticketId)
         ? null
-        : context.mergedTreeGateOf(worktree, treeId, settled.phase, null);
+        : context.mergedTreeGateOf(worktree, treeId, settled.phase, null, ticketId);
       if (gate === 'running') continue;
       const unqueued = await context.hold((hold) => {
         const wasQueued = hold.board.ticketIsMergeQueued(ticketId);

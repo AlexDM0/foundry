@@ -92,6 +92,7 @@ import { RunCommitEntries }                                              from '.
 import { ScriptHookRuns, type ScriptHookRunsContext }                    from './ScriptHookRuns.ts';
 import { stopLiveLinesUnder as stopLiveLinesUnderAt }                    from './TalosLines.ts';
 import { thrownNamedOf }                                                 from './ThrownNaming.ts';
+import { TicketGatePipelines }                                           from './TicketGatePipelines.ts';
 import { TrackBranches }                                                 from './TrackBranches.ts';
 import { TrackWorktrees }                                                from './TrackWorktrees.ts';
 import { UnreadableJobFileIncident, type UnreadableJobFile }             from './UnreadableJobFileIncident.ts';
@@ -428,13 +429,14 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       return LineSandbox.refDeniesHoldUnder(platformPorts.gateConfinement);
     },
     hold:             holdTracker,
-    mergedTreeGateOf: (worktreePath, treeId, phase, ownerJobId) => {
-      // Read afresh at every ask, so a pipeline changed by hand or by a `gate` verb gates the next tree without a restart, and the stamp
-      // keys the run: a changed pipeline is another run, and its outcome names the gates it ran.
+    mergedTreeGateOf: (worktreePath, treeId, phase, ownerJobId, ticketId) => {
+      // Read afresh at every ask, so a ticket's version and the board settings changed meanwhile gate the next tree without a restart, and
+      // the stamp keys the run: another pipeline is another run, and its outcome names the gates it ran.
       const reading  = request.boardStore.reads.readAppliedPipeline();
       const unreadable = unreadablePipelineGateOf(reading);
       if (unreadable !== null) return unreadable;
-      const pipeline = reading.verdict === 'readable' ? reading.appliedPipeline : null;
+      const applied  = reading.verdict === 'readable' ? reading.appliedPipeline : null;
+      const pipeline = TicketGatePipelines.storedPipelineOfJobOf(request.boardStore.reads, applied)({ ticketIds: [ticketId] });
       return mergedTreeGateRuns.gateOf({
         worktreePath,
         treeId,
