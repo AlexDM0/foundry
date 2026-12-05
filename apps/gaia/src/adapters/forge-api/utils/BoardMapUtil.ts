@@ -624,7 +624,6 @@ function limitsOf(limits: BoardLimitsDocument): BoardLimits {
   };
 }
 
-/** The switch is the stored pipeline's `assistant` key, which the forge writes only while it is on. */
 /**
  * The board without its pipeline facts, which the caller maps with `PipelineMapUtil` and hands in, and with what each waiting job follows,
  * which the forge serves in its presence rather than its board.

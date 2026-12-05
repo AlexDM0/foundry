@@ -33,3 +33,7 @@ readings 9.E did not take. Readings are in `run-readings.md`, "9.E".
 8. **`PipelineSetupFacts.draftPipeline`** is gone; `@types/PipelineFacts.ts` keeps only what the board document serves.
 9. **`docs/cli.md` and `.claude/rules/forge.md`** name none of the removed kinds now but the history of the setup record's format;
    when 9.A removes the items above, rewrite each sentence that names them.
+10. **A removed kind in `HatchInbox.documentAgents.spec.ts`** (`src/services/hephaestus/`, 9.H's file, then 9.A's). The case "asks a
+    move outside its three" sends `ticket-document-turn-stop`, which 9.E removed from `ControlCommand.ts`; the Bouncer still refuses it
+    `command-not-allowed-for-role`, but only as a kind it does not know. Send a kind a client sends, such as
+    `{ kind: 'artifact-session-turn-stop', ticketReference: '4', fileName: 'spec.md' }`, so the case holds a real move outside the three.

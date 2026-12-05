@@ -503,7 +503,6 @@ const SETUP_STEP_STATE = {
   'needs-recheck': 'needs-recheck',
 } as const satisfies Record<PipelineSetupStepState, Gaia.BoardSetupStepState>;
 
-
 const FINDING_TOPIC = {
   'stack':                  'stack',
   'scripts':                'scripts',
@@ -539,7 +538,6 @@ const SETUP_QUESTION_SUBJECT_KIND = {
   rule:    'rule',
   finding: 'finding',
 } as const satisfies Record<SetupQuestionSubjectDocument['kind'], Gaia.BoardSetupQuestionSubjectKind>;
-
 
 const APPLY_REQUEST_STATE = { committing: 'committing', held: 'held', refused: 'refused' } as const satisfies Record<ApplyRequestState, Gaia.BoardApplyRequestState>;
 

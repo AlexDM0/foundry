@@ -2203,7 +2203,7 @@ the draft's texts, and a start that finds the job cut short leaves the update wa
 
 | what happens | what Hephaestus does | moves for User |
 | --- | --- | --- |
-| a listed document changed on main since the draft's change read it | the job ends `failed`; the request is `refused`, `constitution-moved`, and a new Apply names the file (`board-document-on-main`) | move or remove the file on main, then Apply again |
+| a listed document changed on main since the draft's change read it | the job ends `failed`; the request is `refused`, `constitution-moved` for the constitution and `board-document-on-main` for any other document, and a new Apply names the file (`board-document-on-main`) | move or remove the file on main, then Apply again |
 | git cannot make the commit where the repository sets `commit.gpgsign` (no agent, or a pinentry the detached Hephaestus cannot answer) | the job ends `failed`; the request is `refused`, `constitution-commit-unsigned`, with git's text in `pipeline-apply-refused`; no commit exists | commit the text as `forge/constitution.md` by hand, signed, then Apply again |
 | git cannot make the commit otherwise | the same, `git-failed` | Apply again |
 | the commit changes any other path | the job ends `failed` before landing; the request is `refused`, `constitution-commit-unexpected-paths` | Apply again |
@@ -2979,10 +2979,10 @@ start over removes it with its draft. This is format version 6, the billing step
   asked through, `command-line` or `api`, which the version records), `commitJobId` (the Airlock's commit
   job, or `null`), `state` (`committing`, `held` or `refused`) and `reason`, a stored code while `held` or `refused`:
   `not-on-target-branch`, `dirty-checkout`, `target-file-held`, `git-failed`, `constitution-commit-unsigned`,
-  `constitution-commit-unexpected-paths`, `constitution-moved`, `pipeline-moved` (a version applied while the commit
-  waited). A constitution commit job's claim sets `commitJobId` and `committing`, a held one too; its end without a
-  landing sets `commitJobId` back to `null`. A refused request leaves the record editable, and a new Apply replaces it.
-  Apply's stage 2 removes the file.
+  `constitution-commit-unexpected-paths`, `constitution-moved`, `board-document-on-main` (a board document other than
+  the constitution moved on main), `pipeline-moved` (a version applied while the commit waited). A constitution commit
+  job's claim sets `commitJobId` and `committing`, a held one too; its end without a landing sets `commitJobId` back to
+  `null`. A refused request leaves the record editable, and a new Apply replaces it. Apply's stage 2 removes the file.
 - `check` is absent until User first asks for a [check](#pipeline-checks), and then holds the newest one:
   `draftRevision`, `gateNames` (the gates the draft changes or adds against forge's default, in draft order), `state`
   (`queued`, `running`, `checked`, `cannot-run` or `stopped`), `result` and `reason`. `result` is set only once

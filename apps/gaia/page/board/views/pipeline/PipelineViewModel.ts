@@ -109,7 +109,7 @@ function setupStepMoveCommandOf(setupId: string, step: BoardSetupStep, move: 'co
 function agentChoiceRouteOf(facts: Pick<BoardDocument, 'pipeline'>): BoardRoute {
   const record = facts.pipeline.setup?.record ?? null;
   if (record !== null) return setupStepRouteOf('billing');
-  if (record === null && isInSetup(facts)) return SETUP_LANDING_ROUTE;
+  if (isInSetup(facts)) return SETUP_LANDING_ROUTE;
   return FORGE_SETTINGS_ROUTE;
 }
 
