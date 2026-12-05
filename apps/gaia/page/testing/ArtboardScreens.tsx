@@ -1197,7 +1197,7 @@ export type PipelineViewArtboard = 'PV1' | 'PV2' | 'PV3' | 'PV5' | 'PV6' | 'PV8'
 /** The marks of the pipeline's edit mode that the page builds. */
 export type PipelineEditArtboard =
   | 'PE1' | 'PE2' | 'PE3' | 'PE4' | 'PE5' | 'PE6' | 'PE7' | 'PE8' | 'PE10' | 'PE11'
-  | 'PD1' | 'PD2' | 'PD3' | 'PD15' | 'PD16' | 'PD25' | 'PD26' | 'PD27' | 'PD28' | 'PD29';
+  | 'PD1' | 'PD2' | 'PD3' | 'PD10' | 'PD11' | 'PD15' | 'PD16' | 'PD21' | 'PD22' | 'PD25' | 'PD26' | 'PD27' | 'PD28' | 'PD29';
 
 export interface PipelineViewScreen {
   readonly mark:       PipelineViewArtboard | PipelineEditArtboard;
@@ -1343,6 +1343,16 @@ const PIPELINE_HOOK_SCREENS: readonly PipelineViewScreen[] = [
   hookScreen('PD29', 'CPC · A hook that may change the code', 'colour-PC-HookMayChangeCode.dc.html', ARCHITECTURE_CHECK_CHANGING_THE_CODE),
 ];
 
+const CHOOSING_A_FILE_TO_SIGN_OFF: PaintedPipelineScreen = { approvalDialog: { stepKey: 'approve-the-plan-and-test-criteria', menuIsOpen: 'mustSignOff' } };
+
+/** Each approval's dialog in edit mode, one with the menu of "You must sign off" open. */
+const PIPELINE_APPROVAL_SCREENS: readonly PipelineViewScreen[] = [
+  hookScreen('PD10', 'CPG · Edit mode, editing an approval', 'colour-PG-SignoffEdit.dc.html', { approvalDialog: { stepKey: 'approve-the-plan-and-test-criteria' } }),
+  hookScreen('PD11', 'CPA · Approval, choosing an artifact to sign off', 'colour-PA-ApprovalChoose.dc.html', CHOOSING_A_FILE_TO_SIGN_OFF),
+  hookScreen('PD21', 'CPB · Edit mode, editing Approve the spec', 'colour-PB-ApprovalSpec.dc.html', { approvalDialog: { stepKey: 'approve-the-spec' } }),
+  hookScreen('PD22', 'CPB · Edit mode, editing Approve the code', 'colour-PB-ApprovalCode.dc.html', { approvalDialog: { stepKey: 'approve-the-code' } }),
+];
+
 /** Example Storefront's pipeline in edit mode, each screen at the state its artboard draws; every one is painted in both themes. */
 export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
   {
@@ -1412,6 +1422,7 @@ export const PIPELINE_EDIT_SCREENS: readonly PipelineViewScreen[] = [
     },
   },
   ...PIPELINE_HOOK_SCREENS,
+  ...PIPELINE_APPROVAL_SCREENS,
 ];
 
 /** Example Storefront in place at the screen's pipeline route, drawn from its board with the screen's state at mount. */
@@ -1439,7 +1450,8 @@ const SHOW_DIALOG_SCRIPT = '<script>for (const dialog of document.querySelectorA
 
 /** A whole page for a browser at the page's artboard size, in the screen's theme, with an open help panel in place. */
 export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: ScreenTheme): string {
-  const dialogScript = screen.painted.storageDialog === undefined && screen.painted.hookDialog === undefined ? '' : SHOW_DIALOG_SCRIPT;
+  const { storageDialog, hookDialog, approvalDialog } = screen.painted;
+  const dialogScript = storageDialog === undefined && hookDialog === undefined && approvalDialog === undefined ? '' : SHOW_DIALOG_SCRIPT;
   const bodyMarkup = `<div id="gaia-root">${pipelineViewScreenMarkupOf(screen, theme)}</div>\n${SHOW_HELP_PANEL_SCRIPT}${dialogScript}`;
   return documentAround(`Pipeline ${screen.mark} ${screen.title}, ${theme}`, theme, bodyMarkup);
 }

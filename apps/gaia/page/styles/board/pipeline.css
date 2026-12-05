@@ -1064,8 +1064,13 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
   width: max-content; max-width: 100%; padding: 0 var(--space-6); overflow-wrap: anywhere;
   font: var(--fs-small)/20px var(--font-mono); color: var(--ink); background: var(--wash); border: 1px solid var(--line); border-radius: var(--r-1);
 }
+.board-pipeline-list-control-words { font-size: var(--fs-small); color: var(--ink); }
 .board-pipeline-list-control-chevron { display: inline-flex; width: 12px; height: 12px; }
 .board-pipeline-list-control-empty { padding: var(--space-6) var(--space-10); font-size: var(--fs-small); color: var(--ink-muted); }
+
+/* The lists of an approval and of a hook done by User: "Show me" as two cards in a row, and Approve the code's threshold sentence. */
+.board-pipeline-sign-off-show-me { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.board-pipeline-approval-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); color: var(--ink); }
 
 .board-pipeline-delivers { display: flex; flex-direction: column; gap: var(--sp-2); }
 .board-pipeline-delivers-head { display: flex; align-items: center; gap: var(--space-6); }

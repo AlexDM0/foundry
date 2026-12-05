@@ -49,6 +49,7 @@ import {
   type ViewPhase,
   type ViewRow
 } from '../view/ViewModeModel.ts';
+import { useApprovalEditing } from './ApprovalEditing.tsx';
 import {
   CODE_APPROVER_OPTIONS,
   type DraftAnEditLeft,
@@ -218,13 +219,13 @@ function ReadableEditMode({
   const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending || edits.isSending);
   const draftCanChange = shown.state === 'shown' || shown.state === 'none';
   const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
-  const sendDraftEdit = async (edit: BoardPipelineDraftEditDocument, inPlace: boolean): Promise<DraftEditAnswer> => {
+  const sendDraftEdits = async (sentEdits: readonly BoardPipelineDraftEditDocument[], inPlace: boolean): Promise<DraftEditAnswer> => {
     if (!draftCanChange || !edits.canSend || update.isSending) return { verdict: 'not-sent' };
     setLastSent('edit');
     refusedHere.current = null;
     setRefusalIsInPlace(false);
     setUpdateRefusal(null);
-    const wasApplied = await edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), edit)]);
+    const wasApplied = await edits.sendCommands([EditModeModel.editCommandOf(EditModeModel.revisionOf(shown), sentEdits)]);
     if (wasApplied) return { verdict: 'applied' };
     // A refused edit drops the draft it was made on, so the board's standing is read again.
     setDraftAnEditLeft(null);
@@ -234,12 +235,20 @@ function ReadableEditMode({
     setRefusalIsInPlace(inPlace);
     return { verdict: 'refused', ...refusal };
   };
+  const approvalEditing = useApprovalEditing({ definition, draftCanChange, sendEdits: (sentEdits) => sendDraftEdits(sentEdits, true) });
   const hookEditing = useHookEditing({
-    definition, rules: hookRules, choices, draftCanChange, sendEdit: sendDraftEdit, updateRefusal,
+    definition,
+    rules:        hookRules,
+    choices,
+    draftCanChange,
+    sendEdit:     (edit, inPlace) => sendDraftEdits([edit], inPlace),
+    updateRefusal,
+    openApproval: approvalEditing.openApproval,
   });
+  const dialogIsOpen = hookEditing.dialogIsOpen || approvalEditing.dialogIsOpen;
   const sendEdit = (edit: BoardPipelineDraftEditDocument): void => {
     hookEditing.onOtherAction();
-    void sendDraftEdit(edit, false);
+    void sendDraftEdits([edit], false);
   };
   const sendUpdate = (): void => {
     setLastSent('update');
@@ -274,7 +283,7 @@ function ReadableEditMode({
               phases={ViewModeModel.phasesOf(definition)}
               headEndOf={draftCanChange ? (phase) => <PhaseSetting phase={phase} definition={definition} sendEdit={sendEdit} /> : settingTextOf}
               {...(draftCanChange ? { switchOf: (row: ViewRow) => approvalSwitchOf(row, sendEdit) } : {})}
-              rowPartsOf={hookEditing.rowPartsOf}
+              rowPartsOf={(row) => approvalEditing.rowPartsOf(row, hookEditing.rowPartsOf(row))}
               hookPointPartsOf={hookEditing.hookPointPartsOf}
               shownRow={shownRow}
             />
@@ -306,8 +315,8 @@ function ReadableEditMode({
                     />
                     <Button
                       label="Update pipeline"
-                      {...(hookEditing.dialogIsOpen ? {} : { emphasis: 'primary' as const })}
-                      disabled={!buttons.updateIsEnabled || !update.canSend || hookEditing.dialogIsOpen}
+                      {...(dialogIsOpen ? {} : { emphasis: 'primary' as const })}
+                      disabled={!buttons.updateIsEnabled || !update.canSend || dialogIsOpen}
                       busy={update.isSending}
                       onPress={sendUpdate}
                     />
@@ -319,6 +328,7 @@ function ReadableEditMode({
         {hookEditing.statusLine}
       </div>
       {hookEditing.dialog}
+      {approvalEditing.dialog}
       {artifactsPanel.state === 'closed'
         ? null
         : (
@@ -326,7 +336,7 @@ function ReadableEditMode({
             definition={definition}
             panel={artifactsPanel}
             onShowRow={(rowKey) => {
-              if (!hookEditing.openHook(rowKey)) setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 });
+              if (!hookEditing.openHook(rowKey) && !approvalEditing.openApproval(rowKey)) setShownRow({ rowKey, serial: (shownRow?.serial ?? 0) + 1 });
             }}
             {...(draftCanChange ? {
               onChangeStorage: () => {

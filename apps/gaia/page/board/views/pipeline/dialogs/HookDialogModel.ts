@@ -5,11 +5,15 @@
 import type {
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
+  BoardDeliversExpectationDocument,
   BoardHookDocument,
   BoardHookFieldsDocument,
   BoardHookPointNameDocument,
   BoardHookRulesDocument,
+  BoardKeptByForgeFileDocument,
   BoardPipelineRecordDefinitionDocument,
+  BoardShowMeDocument,
+  BoardSignOffHookEntryDocument,
   BoardWhenItSaysNoDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardAgentEffort, BoardAgentModel }      from '../../../../@types/board/BoardVocabulary.ts';
@@ -17,7 +21,7 @@ import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil } from '../../../utils/Hook
 import type { DeliveredFile }                          from '../parts/DeliversField.tsx';
 import type { SaysNoChoice }                           from '../parts/WhenItSaysNo.tsx';
 
-/** Who does a hook's work; a hook done by User is drawn and not saved until approvals hold its lists. */
+/** Who does a hook's work. */
 export type HookWork = 'agent' | 'script' | 'you';
 
 export interface HookForm {
@@ -40,10 +44,16 @@ export interface HookForm {
   readonly secrets:        readonly string[];
   readonly saysNo:         SaysNoChoice;
   readonly returnCount:    number;
+  /** A hook done by User's lists and "Show me", as an approval's. */
+  readonly mustSignOff:    readonly BoardSignOffHookEntryDocument[];
+  readonly alsoSee:        readonly BoardSignOffHookEntryDocument[];
+  readonly showMe:         BoardShowMeDocument;
 }
 
 /** The parts of the form a refusal falls under; `hook` is the hook as a whole. */
-export type HookFormField = 'name' | 'command' | 'context' | 'reads' | 'codeAccess' | 'delivers' | 'network' | 'bound' | 'secrets' | 'whenItSaysNo' | 'hook';
+export type HookFormField =
+  | 'name' | 'workDoneBy' | 'command' | 'context' | 'reads' | 'codeAccess' | 'delivers' | 'network' | 'bound' | 'secrets' | 'whenItSaysNo'
+  | 'mustSignOff' | 'alsoSee' | 'showMe' | 'hook';
 
 /** A refusal of the forge in the dialog: the field it falls under, the entry of a list, and the forge's sentence. */
 export interface HookFieldRefusal {
@@ -61,10 +71,11 @@ export interface HookLocalRefusals {
   readonly delivers: readonly (string | undefined)[];
 }
 
-/** A file the Context or Reads menu names, with who delivers it. */
+/** A file a hook's or an approval's menu names, with who delivers it and, for a Delivers entry, how many it expects. */
 export interface ListedFile {
   readonly fileName: string;
   readonly source:   string;
+  readonly expects?: BoardDeliversExpectationDocument['kind'];
 }
 
 export const CONSTITUTION_FILE_NAME = 'constitution.md';
@@ -72,6 +83,12 @@ export const CONSTITUTION_FILE_NAME = 'constitution.md';
 export const ADDED_BY_DEFAULT = 'Added by default';
 
 const KEPT_BY_FORGE = 'Kept by forge';
+
+/** The names a menu shows the files the forge keeps by: the notes are one file per review of the code. */
+const KEPT_BY_FORGE_FILE_NAMES: Readonly<Record<BoardKeptByForgeFileDocument, string>> = {
+  'meta.json':           'meta.json',
+  'code-approval-notes': 'code-approval-notes-*.md',
+};
 
 const FILE_NAME_PATTERN = /^[A-Za-z0-9._*-]+$/;
 
@@ -82,6 +99,10 @@ export const MANY_TURNS = 200;
 
 const FORGE_FIELDS: Readonly<Record<string, HookFormField>> = {
   name:         'name',
+  workDoneBy:   'workDoneBy',
+  mustSignOff:  'mustSignOff',
+  alsoSee:      'alsoSee',
+  showMe:       'showMe',
   command:      'command',
   context:      'context',
   reads:        'reads',
@@ -96,6 +117,10 @@ const FORGE_FIELDS: Readonly<Record<string, HookFormField>> = {
 
 const REFUSED_FIELD_REASONS: Readonly<Record<HookFormField, string>> = {
   name:         'Change the refused name to save',
+  workDoneBy:   'Change who does the work to save',
+  mustSignOff:  'Change the refused file to save',
+  alsoSee:      'Change the refused file to save',
+  showMe:       'Change the refused choice to save',
   command:      'Change the refused command to save',
   context:      'Change the refused context to save',
   reads:        'Change the refused file to save',
@@ -119,16 +144,17 @@ function deliversEntryOf(file: DeliveredFile): BoardDeliversEntryDocument {
   return { fileName: file.fileName, expects: { kind: file.expects, atMost: file.atMost ?? null } };
 }
 
-/** The form of a placed hook, or of a new one from the forge's rules, its name empty. Both kinds of work keep their own fields. */
+/** The form of a placed hook, or of a new one from the forge's rules, its name empty. Every kind of work keeps its own fields. */
 function formOf(hook: BoardHookFieldsDocument | null, rules: BoardHookRulesDocument): HookForm {
   const agent = hook?.workDoneBy === 'agent' ? hook : { ...rules.newAgentHook, name: hook?.name ?? '' };
   const script = hook?.workDoneBy === 'script' ? hook : { ...rules.newScriptHook, name: hook?.name ?? '' };
+  const signOff = hook?.workDoneBy === 'you' ? hook : rules.newSignOffHook;
   // A hook done by User has none of the fields of work, so its form starts them as a new agent hook does.
   const shared = hook === null || hook.workDoneBy === 'you' ? rules.newAgentHook : hook;
   const { whenItSaysNo, network } = shared;
   return {
     name:           hook?.name ?? '',
-    workDoneBy:     shared.workDoneBy,
+    workDoneBy:     hook?.workDoneBy ?? 'agent',
     model:          agent.model,
     effort:         agent.effort,
     context:        agent.context,
@@ -144,6 +170,9 @@ function formOf(hook: BoardHookFieldsDocument | null, rules: BoardHookRulesDocum
     secrets:        script.secrets,
     saysNo:         whenItSaysNo.kind,
     returnCount:    whenItSaysNo.kind === 'returns-the-work' ? whenItSaysNo.atMostTimes : rules.returnCount,
+    mustSignOff:    signOff.mustSignOff,
+    alsoSee:        signOff.alsoSee,
+    showMe:         signOff.showMe,
   };
 }
 
@@ -151,8 +180,8 @@ function whenItSaysNoOf(form: HookForm): BoardWhenItSaysNoDocument {
   return form.saysNo === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: form.returnCount } : { kind: form.saysNo };
 }
 
-/** The hook the form saves; `null` for a hook done by User, which the record cannot hold yet. */
-function fieldsOf(form: HookForm): BoardHookFieldsDocument | null {
+/** The hook the form saves, of the kind of work picked. */
+function fieldsOf(form: HookForm): BoardHookFieldsDocument {
   const network = form.reachesNetwork ? { kind: 'reaches', domains: form.domains } as const : { kind: 'does-not-reach' } as const;
   const delivers = form.delivers.map(deliversEntryOf);
   const name = form.name.trim();
@@ -185,7 +214,9 @@ function fieldsOf(form: HookForm): BoardHookFieldsDocument | null {
       whenItSaysNo: whenItSaysNoOf(form),
     };
   }
-  return null;
+  return {
+    name, workDoneBy: 'you', mustSignOff: form.mustSignOff, alsoSee: form.alsoSee, showMe: form.showMe,
+  };
 }
 
 /** Where a refusal of the forge falls: `delivers[2]` under the third Delivers entry, `null` or an unknown field at the hook itself. */
@@ -232,8 +263,12 @@ function localRefusalsOf(form: HookForm, definition: BoardPipelineRecordDefiniti
 
 /** Why the primary waits, in the words before "Cancel"; `undefined` while it may save. */
 function primaryReasonOf(form: HookForm, local: HookLocalRefusals, forgeRefusal: HookFieldRefusal | null): string | undefined {
-  if (form.workDoneBy === 'you') return 'Choose at least one file to sign off';
   const nameIsEmpty = form.name.trim() === '';
+  if (form.workDoneBy === 'you') {
+    if (form.mustSignOff.length === 0) return 'Choose at least one file to sign off';
+    if (nameIsEmpty) return 'Give it a name';
+    return forgeRefusal === null ? undefined : REFUSED_FIELD_REASONS[forgeRefusal.field];
+  }
   const commandIsEmpty = form.workDoneBy === 'script' && form.command.trim() === '';
   if (nameIsEmpty && commandIsEmpty) return 'Give it a name and a command';
   if (nameIsEmpty) return 'Give it a name';
@@ -262,7 +297,7 @@ function runOrderOf(definition: BoardPipelineRecordDefinitionDocument): readonly
 }
 
 /**
- * The files a hook's Context or Reads may add, delivered before it, with the constitution added by default, and those delivered after it,
+ * The files a hook's or an approval's lists may add, delivered before it, with the constitution added by default, and those delivered after it,
  * shown and not offered. A new hook is placed last at its hook point.
  */
 function listedFilesOf(
@@ -274,7 +309,7 @@ function listedFilesOf(
   const after: ListedFile[] = [];
   let isPast = false;
   const add = (deliverer: PlacedDeliverer) => {
-    for (const entry of deliverer.delivers) (isPast ? after : before).push({ fileName: entry.fileName, source: deliverer.name });
+    for (const entry of deliverer.delivers) (isPast ? after : before).push({ fileName: entry.fileName, source: deliverer.name, expects: entry.expects.kind });
   };
   for (const item of runOrderOf(definition)) {
     if (typeof item !== 'string') {
@@ -300,12 +335,20 @@ function sourceLineOf(entry: BoardContextEntryDocument, definition: BoardPipelin
   return deliverer === undefined ? 'Delivered by nothing on this route' : `Delivered by ${deliverer}`;
 }
 
-function contextEntryOf(fileName: string): BoardContextEntryDocument {
+/** The files the forge keeps that a hook's menu ends with at its hook point, by the names the menu shows them. */
+function keptByForgeFilesOf(keptByForgeFiles: readonly BoardKeptByForgeFileDocument[]): ListedFile[] {
+  return keptByForgeFiles.map((file) => ({ fileName: KEPT_BY_FORGE_FILE_NAMES[file], source: KEPT_BY_FORGE }));
+}
+
+/** The entry a picked name adds: a file the forge keeps where the hook point offers it, the constitution, or a delivered file. */
+function contextEntryOf(fileName: string, keptByForgeFiles: readonly BoardKeptByForgeFileDocument[] = []): BoardContextEntryDocument {
+  const keptFile = keptByForgeFiles.find((file) => KEPT_BY_FORGE_FILE_NAMES[file] === fileName);
+  if (keptFile !== undefined) return { kind: 'kept-by-forge', file: keptFile };
   return fileName === CONSTITUTION_FILE_NAME ? { kind: 'constitution' } : { kind: 'delivered-file', fileName };
 }
 
 function fileNameOfEntry(entry: BoardContextEntryDocument): string {
-  if (entry.kind === 'kept-by-forge') return entry.file;
+  if (entry.kind === 'kept-by-forge') return KEPT_BY_FORGE_FILE_NAMES[entry.file];
   return entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName;
 }
 
@@ -321,6 +364,7 @@ export const HookDialogModel = Object.freeze({
   localRefusalsOf,
   primaryReasonOf,
   listedFilesOf,
+  keptByForgeFilesOf,
   sourceLineOf,
   contextEntryOf,
   fileNameOfEntry,

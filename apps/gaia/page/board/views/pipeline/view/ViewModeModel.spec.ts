@@ -37,7 +37,27 @@ describe('the phases a definition draws', () => {
     const rows = ViewModeModel.phasesOf(exampleRecordDefinition()).flatMap((phase) => phase.rows);
     const rowNamed = (name: string) => rows.find((row) => row.name === name);
     expect(rowNamed('Plan')?.details).toEqual([{ label: 'Work done by', value: { kind: 'text', text: 'Agent · Opus · high' } }]);
-    expect(rowNamed('Approve the code')?.details).toEqual([{ label: 'Work done by', value: { kind: 'text', text: 'You' } }]);
+    expect(rowNamed('Approve the code')?.details).toEqual([
+      { label: 'Work done by', value: { kind: 'text', text: 'You' } },
+      {
+        label: 'You must sign off',
+        value: {
+          kind: 'chips', chips: [], emptyText: '', lead: 'The code of the ticket'
+        }
+      },
+      {
+        label: 'You also see',
+        value: {
+          kind: 'chips', chips: ['spec.md'], emptyText: '', lead: 'Notes of earlier reviews'
+        }
+      },
+      { label: 'Show me', value: { kind: 'text', text: 'What changed since the version you signed off' } },
+      { label: 'Asked again after the merge', value: { kind: 'text', text: 'When an agent\'s change at the merge is over 750 lines' } },
+    ]);
+    expect(rowNamed('Approve the plan and test criteria')?.details.slice(1, 3)).toEqual([
+      { label: 'You must sign off', value: { kind: 'chips', chips: ['plan.md', 'test-criteria.md', 'illustration-*.html'], emptyText: 'Nothing' } },
+      { label: 'You also see', value: { kind: 'chips', chips: ['notes-*.md'], emptyText: 'Nothing' } },
+    ]);
     expect(rowNamed('Build gates')?.details).toEqual([
       { label: 'Work done by', value: { kind: 'text', text: 'Hephaestus' } },
       { label: 'Gates', value: { kind: 'chips', chips: ['lint', 'typecheck', 'test'], emptyText: 'None placed' } },
