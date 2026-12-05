@@ -29,6 +29,7 @@ import {
   hookWaitArtifacts,
   hookWaitTicket,
   STAGING_SMOKE_FINDING,
+  STAGING_SMOKE_SAID_NO,
   STAGING_SMOKE_WAIT,
   TEST_CRITERIA_COULD_NOT_RUN,
   TEST_CRITERIA_WAIT
@@ -129,5 +130,21 @@ describe('a ticket whose hook said no and halts', () => {
     expect(within(screen.getByRole('list', { name: 'Findings of Staging smoke' })).getByText(STAGING_SMOKE_FINDING)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Run Staging smoke again' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Move past Staging smoke' })).toBeDefined();
+  });
+
+  test('"Accept the red", where forge offers it, sends the accept with why', async () => {
+    const controls = await renderWait({ ...STAGING_SMOKE_WAIT, hooks: [{ ...STAGING_SMOKE_SAID_NO, offers: ['ticket-hook-run-again', 'ticket-hook-red-accept'] }] });
+    expect(screen.queryByRole('button', { name: 'Move past Staging smoke' })).toBeNull();
+    await clickSettled(screen.getByRole('button', { name: 'Accept the red' }));
+    const group = screen.getByRole('group', { name: 'Accept the red' });
+    typeWhy(group, 'The 502 is staging\'s own outage.');
+    await clickSettled(within(group).getByRole('button', { name: 'Accept the red' }));
+    expect(controls.sent).toEqual([{
+      boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand,
+      kind:                'ticket-hook-red-accept',
+      ticketId:            ARTIFACTS_TICKET_ID,
+      hookId:              STAGING_SMOKE_SAID_NO.hook.hookId,
+      reason:              'The 502 is staging\'s own outage.',
+    }]);
   });
 });

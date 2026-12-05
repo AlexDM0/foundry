@@ -182,7 +182,7 @@ export interface ExampleDetailBoardFields {
   readonly log?:             readonly BoardLogEntryDocument[];
   readonly drafts?:          readonly BoardFilingDraftDocument[];
   readonly draftRequests?:   readonly BoardDraftRequestDocument[];
-  /** The tickets waiting for merge, each target with its prediction: a forge with merge approval on offers Accept on a clean one, and Update branch. */
+  /** The tickets waiting for merge, each target with git's prediction. */
   readonly mergeTargets?:    readonly ExampleMergeTarget[];
   /** The board's jobs; a ticket a job works on is not offered a delivery by hand. */
   readonly jobs?:            readonly BoardJobDocument[];
@@ -202,15 +202,10 @@ function exampleEpic(key: string, title: string, slot: number): BoardEpicDocumen
 
 const EXAMPLE_EPICS: readonly BoardEpicDocument[] = [exampleEpic('billing', 'Example billing', 4), exampleEpic('checkout', 'Example checkout', 2)];
 
-/** The merge kinds a forge adds for a ticket waiting for merge, and the delivery by hand it takes away while a job works on the ticket. */
-function ticketWithBoardOffers(ticket: BoardTicketDocument, mergeTargets: readonly ExampleMergeTarget[], jobs: readonly BoardJobDocument[]): BoardTicketDocument {
-  const waitingEntry = mergeTargets.flatMap((target) => target.waitingForMerge).find((entry) => entry.ticketId === ticket.id);
+/** The delivery by hand a forge takes away while a job works on the ticket. */
+function ticketWithBoardOffers(ticket: BoardTicketDocument, jobs: readonly BoardJobDocument[]): BoardTicketDocument {
   const jobWorksOnIt = jobs.some((job) => job.ticketIds.includes(ticket.id));
-  const mergeKinds: BoardOfferedCommandKind[] = waitingEntry === undefined ? [] : [
-    ...(waitingEntry.againstTarget === 'clean' ? ['merge-accept' as const] : []),
-    ...(jobWorksOnIt ? [] : ['merge-update' as const]),
-  ];
-  const kinds = [...ticket.offers.kinds.filter((kind) => !(jobWorksOnIt && kind === 'ticket-deliver-by-hand')), ...mergeKinds];
+  const kinds = ticket.offers.kinds.filter((kind) => !(jobWorksOnIt && kind === 'ticket-deliver-by-hand'));
   return { ...ticket, offers: { ...ticket.offers, kinds } };
 }
 
@@ -218,7 +213,7 @@ export function exampleDetailBoard(fields: ExampleDetailBoardFields): BoardDocum
   const rows = fields.rows ?? [];
   const jobs = fields.jobs ?? [];
   const mergeTargets = fields.mergeTargets ?? [];
-  const tickets = fields.tickets.map((ticket) => ticketWithBoardOffers(ticket, mergeTargets, jobs));
+  const tickets = fields.tickets.map((ticket) => ticketWithBoardOffers(ticket, jobs));
   const positionsOf = (matches: (row: BoardTaskDocument) => boolean): number[] => rows.flatMap((row, position) => (matches(row) ? [position] : []));
   const board = boardStateFixture();
   return boardStateFixture({

@@ -297,7 +297,7 @@ function HookWaitAlertBox({ ticketId, alert }: { readonly ticketId: string; read
             <Button
               key={move.kind}
               label={move.label}
-              emphasis={move.kind === 'ticket-hook-move-past' ? 'ghost' : 'quiet'}
+              emphasis={move.kind === 'ticket-hook-run-again' ? 'quiet' : 'ghost'}
               expanded={openMove === move.kind}
               onPress={() => setOpenMove(openMove === move.kind ? null : move.kind)}
             />

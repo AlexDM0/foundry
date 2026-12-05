@@ -338,7 +338,7 @@ describe('the row form\'s controls', () => {
   });
 });
 
-describe('the row form of a ticket waiting for merge (merge approval on)', () => {
+describe('the row form of a ticket waiting for merge', () => {
   const WAITING_BOARD: BoardDocument = exampleDetailBoard({
     tickets:      [exampleDetailTicket('020', { status: 'in-review' }), exampleDetailTicket('021', { status: 'in-review' })],
     mergeTargets: [{
@@ -354,43 +354,21 @@ describe('the row form of a ticket waiting for merge (merge approval on)', () =>
     }],
   });
 
-  function mergeApprovalButton(name: string): HTMLButtonElement {
-    return within(screen.getByRole('group', { name: 'Merge approval' })).getByRole<HTMLButtonElement>('button', { name });
-  }
-
-  test('a clean prediction shows, and Accept posts merge-accept and Update branch posts merge-update', async () => {
-    const panel = renderPanel({ form: 'ticket-row', ticketId: '020' }, { board: WAITING_BOARD });
+  test('a clean prediction shows, with no Accept and no Update branch', () => {
+    renderPanel({ form: 'ticket-row', ticketId: '020' }, { board: WAITING_BOARD });
     expect(screen.getByText('Waiting for merge: merges cleanly into main')).toBeTruthy();
-    await clicked(mergeApprovalButton('Accept'));
-    await clicked(mergeApprovalButton('Update branch'));
-    expect(panel.sent).toEqual([
-      { boardCommandVersion: 5, kind: 'merge-accept', ticketId: '020' },
-      { boardCommandVersion: 5, kind: 'merge-update', ticketId: '020' },
-    ]);
+    expect([screen.queryByRole('button', { name: 'Accept' }), screen.queryByRole('button', { name: 'Update branch' })]).toEqual([null, null]);
   });
 
-  test('a conflicting prediction shows its files, Accept the forge does not offer cannot be pressed, and Update branch still posts', async () => {
-    const panel = renderPanel({ form: 'ticket-row', ticketId: '021' }, { board: WAITING_BOARD });
+  test('a conflicting prediction shows its files', () => {
+    renderPanel({ form: 'ticket-row', ticketId: '021' }, { board: WAITING_BOARD });
     expect(screen.getByText('Waiting for merge: conflicts with main')).toBeTruthy();
     expect(within(screen.getByRole('list', { name: 'Conflicted files' })).getAllByRole('listitem').map((item) => item.textContent))
       .toEqual(['src/Example.ts', 'README.md']);
-    expect(mergeApprovalButton('Accept').disabled).toBe(true);
-    await clicked(mergeApprovalButton('Accept'));
-    expect(mergeApprovalButton('Update branch').disabled).toBe(false);
-    await clicked(mergeApprovalButton('Update branch'));
-    expect(panel.sent).toEqual([{ boardCommandVersion: 5, kind: 'merge-update', ticketId: '021' }]);
   });
 
-  test('a refused accept shows the forge\'s sentence beside the button', async () => {
-    const panel = renderPanel({ form: 'ticket-row', ticketId: '020' }, { board: WAITING_BOARD });
-    panel.answerWith({ verdict: 'refused', refusal: 'Ticket #020 was not accepted: its branch conflicts with main in src/Example.ts.' });
-    await clicked(mergeApprovalButton('Accept'));
-    const accept = mergeApprovalButton('Accept').closest('.board-control') as HTMLElement;
-    expect(within(accept).getByRole('status').textContent).toBe('Ticket #020 was not accepted: its branch conflicts with main in src/Example.ts.');
-  });
-
-  test('a ticket that does not wait shows no merge approval controls', () => {
+  test('a ticket that does not wait shows no merge prediction', () => {
     renderPanel({ form: 'ticket-row', ticketId: '014' });
-    expect(screen.queryByRole('group', { name: 'Merge approval' })).toBeNull();
+    expect(screen.queryByText(/^Waiting for merge/u)).toBeNull();
   });
 });

@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { BoardDocument }                                  from '../../../@types/board/BoardDocument.ts';
+import { codeApprovalTicketOf }                                from '../../testing/CodeApprovalFixture.ts';
 import { EXAMPLE_SURROUNDINGS_SHOWING_ALL_FINISHED }           from '../../testing/KanbanBoardFixture.ts';
 import { exampleBoard, exampleTicket }                         from '../../testing/KanbanBoardFixture.ts';
 import { KANBAN_LANES, KanbanModel, NO_EPIC_CHIP }             from './KanbanModel.ts';
@@ -106,15 +107,13 @@ describe('the lanes', () => {
     }
   });
 
-  test('the tickets waiting for User\'s merge accept lead the Merge queue under their own head', () => {
-    const board = exampleBoard({
-      tickets:                   [exampleTicket('110', { status: 'reviewed' }), exampleTicket('111', { status: 'reviewed' })],
-      waitingForAcceptTicketIds: ['111'],
-    });
+  test('the tickets waiting for User\'s approval of the code lead their lane under their own head', () => {
+    const atTheCode = { ...codeApprovalTicketOf('notes-written'), id: '111', status: 'reviewed' as const };
+    const board = exampleBoard({ tickets: [exampleTicket('110', { status: 'reviewed' }), exampleTicket('111', atTheCode)] });
     const mergeQueue = laneNamed(modelOf(board), 'merge-queue');
     expect(mergeQueue?.groups.map((group) => [group.kind, group.cards.map((card) => card.idText)])).toEqual([['leading', ['#111']], ['plain', ['#110']]]);
-    expect(mergeQueue?.groups[0]?.kind === 'leading' ? mergeQueue.groups[0].title : null).toBe('Waiting for User\'s accept');
-    expect(mergeQueue?.subtitle).toBe('1 for User\'s accept · by priority');
+    expect(mergeQueue?.groups[0]?.kind === 'leading' ? mergeQueue.groups[0].title : null).toBe('Waiting for User\'s approval of the code');
+    expect(mergeQueue?.subtitle).toBe('1 for User\'s approval of the code · by priority');
   });
 
   test('ready tickets keep the Board\'s order to take them, then the waiting ones by priority; closed lanes read newest first', () => {

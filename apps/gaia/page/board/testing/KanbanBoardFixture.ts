@@ -66,25 +66,25 @@ export type ExampleOwnRow = Partial<BoardTaskDocument> & { readonly countsAsRevi
 export type ExampleDecision = Pick<BoardDecisionDocument, 'id' | 'kind' | 'ticketIds'>;
 
 export interface ExampleBoardFields {
-  readonly tickets:                    readonly BoardTicketDocument[];
-  readonly readyTicketIds?:            readonly string[];
-  readonly queuedTicketIds?:           readonly string[];
-  /** The tickets waiting for User's merge accept, one target's `waitingForMerge`. */
-  readonly waitingForAcceptTicketIds?: readonly string[];
+  readonly tickets:                   readonly BoardTicketDocument[];
+  readonly readyTicketIds?:           readonly string[];
+  readonly queuedTicketIds?:          readonly string[];
+  /** The tickets waiting for merge, one target's `waitingForMerge`. */
+  readonly waitingForMergeTicketIds?: readonly string[];
   /** The board's open filing drafts; one waiting draft, `D7`, when not given. */
-  readonly filingDrafts?:              readonly BoardFilingDraftDocument[];
-  readonly waitingOn?:                 Readonly<Record<string, readonly string[]>>;
-  readonly tokensById?:                Readonly<Record<string, number>>;
+  readonly filingDrafts?:             readonly BoardFilingDraftDocument[];
+  readonly waitingOn?:                Readonly<Record<string, readonly string[]>>;
+  readonly tokensById?:               Readonly<Record<string, number>>;
   /** Rows beside the tokens' rows: a ticket named here gets an own row with these fields. */
-  readonly ownRowsById?:               Readonly<Record<string, ExampleOwnRow>>;
+  readonly ownRowsById?:              Readonly<Record<string, ExampleOwnRow>>;
   /** Review rows, each of the ticket it reviews, oldest first. */
-  readonly reviewRowsById?:            Readonly<Record<string, readonly Partial<BoardTaskDocument>[]>>;
+  readonly reviewRowsById?:           Readonly<Record<string, readonly Partial<BoardTaskDocument>[]>>;
   /** The display state the forge serves, where it differs from the ticket's status. */
-  readonly displayStateById?:          Readonly<Record<string, BoardDisplayState>>;
+  readonly displayStateById?:         Readonly<Record<string, BoardDisplayState>>;
   /** The open decisions; none when not given. */
-  readonly decisions?:                 readonly ExampleDecision[];
+  readonly decisions?:                readonly ExampleDecision[];
   /** The served answering order; the decisions' own order when not given. */
-  readonly openDecisionIds?:           readonly string[];
+  readonly openDecisionIds?:          readonly string[];
 }
 
 /** A waiting filing draft with two open questions. */
@@ -183,7 +183,7 @@ export function exampleBoard(fields: ExampleBoardFields): BoardDocument {
         target:          'main',
         holder:          null,
         order:           [],
-        waitingForMerge: (fields.waitingForAcceptTicketIds ?? []).map((ticketId) => ({
+        waitingForMerge: (fields.waitingForMergeTicketIds ?? []).map((ticketId) => ({
           ticketId, priority: 'normal', againstTarget: 'clean', conflictedFiles: [],
         })),
         pairwiseConflicts:      [],

@@ -1,7 +1,7 @@
 /**
  * The controls on a ticket. What matters: a control shows exactly when the forge's served offers hold its kind, whatever the ticket's
- * status says; the priority choices are the served ones without the priority the ticket runs at; and the merge wait carries git's prediction,
- * Accept and Update branch pressable only while the forge offers them.
+ * status says; the priority choices are the served ones without the priority the ticket runs at; and the merge wait carries git's prediction
+ * alone, since the approval of the code is on the ticket's page.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -76,15 +76,12 @@ describe('the merge wait', () => {
     }],
   };
 
-  test('carries the prediction, and Accept and Update branch as the forge offers them', () => {
-    const cleanTicket = exampleDetailTicket('020', { status: 'in-review', offers: { kinds: ['merge-accept', 'merge-update'], priorityChoices: [] } });
-    expect(DetailControlsModelUtil.controlsOf(cleanTicket, mergeQueue).mergeWait).toEqual({
-      target: 'main', predictionText: 'merges cleanly into main', conflictedFiles: [], accepts: true, updates: true
-    });
-    const unpredictedTicket = exampleDetailTicket('021', { status: 'in-review', offers: { kinds: ['merge-update'], priorityChoices: [] } });
-    expect(DetailControlsModelUtil.controlsOf(unpredictedTicket, mergeQueue).mergeWait).toEqual({
-      target: 'main', predictionText: 'git could not predict the merge into main', conflictedFiles: [], accepts: false, updates: true
-    });
+  test('carries git\'s prediction and its conflicted files, and no move', () => {
+    const cleanTicket = exampleDetailTicket('020', { status: 'in-review' });
+    expect(DetailControlsModelUtil.controlsOf(cleanTicket, mergeQueue).mergeWait).toEqual({ target: 'main', predictionText: 'merges cleanly into main', conflictedFiles: [] });
+    const unpredictedTicket = exampleDetailTicket('021', { status: 'in-review' });
+    const unpredicted = DetailControlsModelUtil.controlsOf(unpredictedTicket, mergeQueue).mergeWait;
+    expect(unpredicted).toEqual({ target: 'main', predictionText: 'git could not predict the merge into main', conflictedFiles: [] });
   });
 
   test('a ticket that does not wait carries no merge wait', () => {
