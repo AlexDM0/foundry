@@ -8,6 +8,7 @@ import type { LogRecordFieldsOf }                             from '../../domain
 import type { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { PARKED_HOLD_PREFIX }                                 from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { AppliedPipelineUtil }                                from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { PipelineDefinitionUtil }                             from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { CodeApprovalReadings }                               from '../lifecycle/CodeApprovalReadings.ts';
 import { MergeRun }                                           from '../lifecycle/MergeRun.ts';
 import type { AirlockAgents, AirlockSlots, MergedTreeGating } from './@types/AirlockParts.ts';
@@ -53,6 +54,18 @@ function gateSetChangedWhileItRan(board: Board, gate: MergedTreeGate): boolean {
   const pipeline = board.appliedPipeline();
   if (pipeline === null || gate.stamp === null) return false;
   return gate.stamp.phaseHash !== AppliedPipelineUtil.phaseHashOf(pipeline, 'merge');
+}
+
+/**
+ * With "Run merge gates" off the merged tree lands ungated, the board's choice: it passes with the stamp of the gates its phase runs, which
+ * are none, and no gate run is recorded.
+ */
+function ungatedMergedTreeOf(board: Board): MergedTreeGate | null {
+  const pipeline = board.appliedPipeline();
+  if (pipeline === null || PipelineDefinitionUtil.gateStepRunsItsGates(pipeline.definition, 'merge')) return null;
+  return {
+    outcome: 'passed', step: null, output: '', stamp: AppliedPipelineUtil.gateRunStampOf(pipeline, 'merge')
+  };
 }
 
 /** The parked hold a merged tree leaves when it is still red after the agent's resumes. */
@@ -104,13 +117,14 @@ export function createMergedTreeGating(context: AirlocksContext, slots: AirlockS
     }
     const isTheBranchTree = mergedTreeIsTheBranchTree(worktree, job, treeId);
     const landsOnTheMainLine = AirlockReadings.slotOf(job).target === mainLine;
-    const landsUngated = await context.hold((hold) => {
-      if (!mergedTreeWasLastPassed(hold.board, job, treeId, isTheBranchTree)) return false;
+    const { landsUngated, ungatedMergedTree } = await context.hold((hold) => {
+      if (!mergedTreeWasLastPassed(hold.board, job, treeId, isTheBranchTree)) return { landsUngated: false, ungatedMergedTree: ungatedMergedTreeOf(hold.board) };
       setPhase(hold, job, 'landing');
-      return true;
+      return { landsUngated: true, ungatedMergedTree: null };
     });
     if (landsUngated) return true;
-    const gate = context.mergedTreeGateOf(worktree, treeId, 'merge', job.id);
+    // The agents' change at the merge is measured all the same, as the passing gate below measures it.
+    const gate = ungatedMergedTree ?? context.mergedTreeGateOf(worktree, treeId, 'merge', job.id);
     // The job stays in `gating` and the sweep goes on with the next target; the run's end wakes the pass that settles it.
     if (gate === 'running') return false;
     const {
@@ -118,7 +132,8 @@ export function createMergedTreeGating(context: AirlocksContext, slots: AirlockS
     } = gate;
     const settled = await context.hold((hold): RedMergedTreeSettlement => {
       recordStepRuns(hold, gate);
-      if (outcome !== 'setup-failed' && outcome !== 'sandbox-unavailable') hold.board.recordGateRan(gateRanFieldsOf(treeId, outcome, cacheReports), hold.at);
+      const gateRan = ungatedMergedTree === null && outcome !== 'setup-failed' && outcome !== 'sandbox-unavailable';
+      if (gateRan) hold.board.recordGateRan(gateRanFieldsOf(treeId, outcome, cacheReports), hold.at);
       const agent = AirlockReadings.mergeAgentOf(hold.board, job);
       if (outcome === 'passed' && !landsOnTheMainLine && gateSetChangedWhileItRan(hold.board, gate)) return 'gate-set-changed';
       const askedAgain = outcome === 'passed' && landsOnTheMainLine ? codeAskedAgainAtTheMergeOf(hold.board, job, worktree) : null;
@@ -150,7 +165,7 @@ export function createMergedTreeGating(context: AirlocksContext, slots: AirlockS
       }, hold.at);
       return 'settled';
     });
-    context.mergedTreeGateSettled(worktree, treeId, 'merge', gate);
+    if (ungatedMergedTree === null) context.mergedTreeGateSettled(worktree, treeId, 'merge', gate);
     if (settled === 'asked-again') await releaseSlotKeepingTheBranch(job, () => undefined);
     if (settled === 'gate-set-changed') await freeSlot(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.gateSetChanged });
     if (settled === 'park') await abortAndPark(job, AirlockReadings.tailOf(output, context.limits.CHECK_OUTPUT_TAIL_LINES));

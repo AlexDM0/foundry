@@ -1,7 +1,9 @@
 /**
- * Maps a forge's ticket artifacts, each markdown file with its edit session, and installed storages, their shape already checked, into
- * Gaia's model. Each value list is one record typed both ways, so a value either side adds is a compile error here.
+ * Maps a forge's ticket artifacts, each markdown file with its edit session, the pipeline the ticket runs on with where it stands, and
+ * installed storages, their shape already checked, into Gaia's model. Each value list is one record typed both ways, so a value either side
+ * adds is a compile error here.
  */
+import type { HookIdDocument } from 'forge-contracts/PipelineRecordDocuments';
 import type {
   ArtifactDelivererDocument,
   ArtifactGroupDocument,
@@ -13,9 +15,14 @@ import type {
   ForgeTicketArtifactsDocument,
   HeldTicketRecordDocument,
   InstalledStorageDocument,
-  TicketArtifactDocument
+  TicketArtifactDocument,
+  TicketFlowPositionDocument,
+  TicketHookPointListDocument,
+  TicketHookPointStandingDocument,
+  TicketPipelineDocument
 } from 'forge-contracts/TicketArtifactsDocuments';
 
+import type { BoardHookId } from '../../../shared/@types/board/BoardPipelineRecord.ts';
 import type {
   BoardArtifactDeliverer,
   BoardArtifactGroup,
@@ -25,11 +32,16 @@ import type {
   BoardArtifactVersion,
   BoardFlowRowKey,
   BoardHeldTicketRecord,
+  BoardHookPointStanding,
   BoardInstalledStorage,
   BoardTicketArtifact,
   BoardTicketArtifacts,
+  BoardTicketFlowPosition,
+  BoardTicketHookPointList,
+  BoardTicketPipeline,
 } from '../../../shared/@types/board/TicketArtifacts.ts';
 import { ArtifactSessionMapUtil } from './ArtifactSessionMapUtil.ts';
+import { PipelineRecordMapUtil }  from './PipelineRecordMapUtil.ts';
 
 type BothWays<ForgeValue extends string, GaiaValue extends string> = Record<ForgeValue, GaiaValue> & Record<GaiaValue, ForgeValue>;
 
@@ -49,6 +61,23 @@ const FLOW_ROW_KEY = {
   'airlock-merge':                      'airlock-merge',
   'done-on-main':                       'done-on-main',
 } as const satisfies BothWays<FlowRowKeyDocument, BoardFlowRowKey>;
+
+const TICKET_FLOW_POSITION = {
+  ...FLOW_ROW_KEY,
+  'after-the-spec-or-ticket-step': 'after-the-spec-or-ticket-step',
+  'after-the-plan':                'after-the-plan',
+  'after-the-ticket':              'after-the-ticket',
+  'after-the-build':               'after-the-build',
+  'after-the-review':              'after-the-review',
+  'after-approve-the-code':        'after-approve-the-code',
+  'after-the-merge':               'after-the-merge',
+} as const satisfies BothWays<TicketFlowPositionDocument, BoardTicketFlowPosition>;
+
+const HOOK_POINT_STANDING = {
+  'passed':       'passed',
+  'waiting-here': 'waiting-here',
+  'ahead':        'ahead',
+} as const satisfies BothWays<TicketHookPointStandingDocument, BoardHookPointStanding>;
 
 const ARTIFACT_GROUP = {
   'ticket':          'ticket',
@@ -88,12 +117,14 @@ const HELD_RECORD_VERDICT = {
 
 /** Every value list of the documents, by the name a shape's `oneOf` reads it under. */
 const ARTIFACT_VOCABULARIES = {
-  flowRowKey:        FLOW_ROW_KEY,
-  artifactGroup:     ARTIFACT_GROUP,
-  artifactStanding:  ARTIFACT_STANDING,
-  stepStanding:      STEP_STANDING,
-  delivererKind:     DELIVERER_KIND,
-  heldRecordVerdict: HELD_RECORD_VERDICT,
+  flowRowKey:         FLOW_ROW_KEY,
+  ticketFlowPosition: TICKET_FLOW_POSITION,
+  hookPointStanding:  HOOK_POINT_STANDING,
+  artifactGroup:      ARTIFACT_GROUP,
+  artifactStanding:   ARTIFACT_STANDING,
+  stepStanding:       STEP_STANDING,
+  delivererKind:      DELIVERER_KIND,
+  heldRecordVerdict:  HELD_RECORD_VERDICT,
 } as const;
 
 export type TicketArtifactsVocabularyName = keyof typeof ARTIFACT_VOCABULARIES;
@@ -120,18 +151,51 @@ function delivererOf(deliverer: ArtifactDelivererDocument): BoardArtifactDeliver
 }
 
 function versionOf(version: ArtifactVersionDocument): BoardArtifactVersion {
+  const { madeFrom } = version;
   return {
-    number: version.number, version: version.version, byteCount: version.byteCount, at: version.at, deliveredBy: delivererOf(version.deliveredBy)
+    number:      version.number,
+    version:     version.version,
+    byteCount:   version.byteCount,
+    at:          version.at,
+    deliveredBy: delivererOf(version.deliveredBy),
+    madeFrom:    madeFrom === null ? null : { files: madeFrom.files.map((file) => ({ fileName: file.fileName, version: file.version })), mainCommit: madeFrom.mainCommit },
+  };
+}
+
+function isFlowRowKey(deliveringRowId: string): deliveringRowId is FlowRowKeyDocument {
+  return Object.hasOwn(FLOW_ROW_KEY, deliveringRowId);
+}
+
+/** A flow row by its key, read through an own-property check, or else a hook by its id, which the shape passed as any text. */
+function delivererIdsOf(deliveringRowId: FlowRowKeyDocument | HookIdDocument | null): { deliveringRowId: BoardFlowRowKey | null; deliveringHookId: BoardHookId | null } {
+  if (deliveringRowId === null) return { deliveringRowId: null, deliveringHookId: null };
+  return isFlowRowKey(deliveringRowId) ? { deliveringRowId: FLOW_ROW_KEY[deliveringRowId], deliveringHookId: null } : { deliveringRowId: null, deliveringHookId: deliveringRowId };
+}
+
+function hookPointListOf(list: TicketHookPointListDocument): BoardTicketHookPointList {
+  return {
+    hookPoint:       PipelineRecordMapUtil.hookPointNameOf(list.hookPoint),
+    standing:        HOOK_POINT_STANDING[list.standing],
+    pipelineVersion: list.pipelineVersion,
+    hooks:           list.hooks.map(PipelineRecordMapUtil.hookOf),
+  };
+}
+
+function ticketPipelineOf(pipeline: TicketPipelineDocument): BoardTicketPipeline {
+  return {
+    filedUnderVersion: pipeline.filedUnderVersion,
+    ...PipelineRecordMapUtil.phasesOf(pipeline),
+    hookPoints:        pipeline.hookPoints.map(hookPointListOf),
   };
 }
 
 function artifactOf(artifact: TicketArtifactDocument): BoardTicketArtifact {
   const { deliversEntry } = artifact;
   return {
-    fileName:        artifact.fileName,
-    group:           ARTIFACT_GROUP[artifact.group],
-    deliveringRowId: artifact.deliveringRowId === null ? null : FLOW_ROW_KEY[artifact.deliveringRowId],
-    deliversEntry:   deliversEntry === null ? null : {
+    fileName:      artifact.fileName,
+    group:         ARTIFACT_GROUP[artifact.group],
+    ...delivererIdsOf(artifact.deliveringRowId),
+    deliversEntry: deliversEntry === null ? null : {
       fileName: deliversEntry.fileName,
       expects:  deliversEntry.expects.kind === 'exactly-one'
         ? { kind: 'exactly-one' }
@@ -167,6 +231,8 @@ function ticketArtifactsOf(document: ForgeTicketArtifactsDocument): BoardTicketA
     ticketId:         document.ticketId,
     storageAdapterId: document.storageAdapterId,
     folder:           document.folder,
+    currentStep:      TICKET_FLOW_POSITION[document.currentStep],
+    pipeline:         ticketPipelineOf(document.pipeline),
     listing:          listing.verdict === 'listed'
       ? { verdict: 'listed', artifacts: listing.artifacts.map(artifactOf) }
       : { verdict: 'held', record: heldRecordOf(listing.record) },

@@ -17,3 +17,6 @@ export const REQUEUE_CAUSES = {
 } as const;
 
 export const RED_RESUMES_SPENT_CAUSE = 'red-resumes-spent';
+
+/** The first red of a gate step set to halt for User, which returns no work. */
+export const GATE_HALTS_FOR_YOU_CAUSE = 'gate-halts-for-you';

@@ -95,6 +95,7 @@ import type {
   BoardPipelineDraftStanding,
   BoardPipelineRecord,
   BoardPipelineRecordCommandResult,
+  BoardPipelinePhases,
   BoardPipelineRecordDefinition,
   BoardPipelineVersion,
   BoardPipelineVersionReading,
@@ -525,10 +526,11 @@ function hookRulesOf(rules: HookRulesDocument): BoardHookRules {
   };
 }
 
-function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipelineRecordDefinition {
+/** The four phases of a definition, and of the pipeline one ticket runs on. */
+function phasesOf(phases: Pick<PipelineRecordDefinitionDocument, 'ticketPhase' | 'buildPhase' | 'reviewPhase' | 'mergePhase'>): BoardPipelinePhases {
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
-  } = definition;
+  } = phases;
   return {
     ticketPhase: {
       route:          TICKET_ROUTE[ticketPhase.route],
@@ -555,6 +557,12 @@ function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipeli
         reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
       },
     },
+  };
+}
+
+function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipelineRecordDefinition {
+  return {
+    ...phasesOf(definition),
     hookPoints:            hookPointsOf(definition.hookPoints),
     gates:                 definition.gates.map(gateDefinitionOf),
     prepareSteps:          definition.prepareSteps.map(prepareStepDefinitionOf),
@@ -963,6 +971,7 @@ export const PipelineRecordMapUtil = {
   forgeValuesOf,
   hookOf,
   hookPointNameOf,
+  phasesOf,
   boardRecordOf,
   versionsOf,
   versionReadingOf,

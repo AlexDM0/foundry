@@ -1,6 +1,6 @@
 {
   "name": "forge-contracts",
-  "version": "7.5.0",
+  "version": "7.6.0",
   "description": "What a forge serves and reads, as types: its documents, its commands, its system versions and its compatibility registry",
   "type": "module",
   "engines": { "bun": "1.4.2" },
@@ -33,7 +33,8 @@
     "./BoardReadingDocuments": "./@types/BoardReadingDocuments.ts",
     "./TicketArtifactsDocuments": "./@types/TicketArtifactsDocuments.ts",
     "./ArtifactSessionDocuments": "./@types/ArtifactSessionDocuments.ts",
-    "./BoardDocumentsDocuments": "./@types/BoardDocumentsDocuments.ts"
+    "./BoardDocumentsDocuments": "./@types/BoardDocumentsDocuments.ts",
+    "./TicketCodeChangeDocuments": "./@types/TicketCodeChangeDocuments.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

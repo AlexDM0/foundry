@@ -1,7 +1,7 @@
 /**
- * A job's live facts from its Talos event log: top-level and per-subagent tool-call counts and last calls, the turns the budget is held
- * against, subagents the adapter rebuilt from transcripts after a crash, whether a turn is under way, the waiting messages, and a session's
- * last line and newest usage window.
+ * A job's live facts from its Talos event log: top-level and per-subagent tool-call counts and last calls, the turns the bound is held
+ * against with the bound its first launch recorded, subagents the adapter rebuilt from transcripts after a crash, whether a turn is under
+ * way, the waiting messages, and a session's last line and newest usage window.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -27,6 +27,7 @@ import { createScratchDirectory, removeScratchDirectory } from '../../testing/Sc
 import { childFilesIn, talosChildReadingsWith }           from '../../testing/TalosChildReadings.ts';
 import { jobFolderIn }                                    from './HephaestusFiles.ts';
 import { JobLiveFactsReader, type JobLiveFactsSource }    from './JobLiveFactsReader.ts';
+import { SessionBounds }                                  from './SessionBounds.ts';
 import { liveJobFixture }                                 from './testing/LiveJobFixture.ts';
 
 const scratchDirectories: string[] = [];
@@ -187,6 +188,15 @@ describe('JobLiveFactsReader', () => {
     expect(facts.calls).toBe(1);
     expect(facts.callBudget).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
     expect(facts.tokens).toBe(30);
+  });
+
+  test('the bound is the one the job\'s first launch recorded, and the step\'s default only where none is recorded', () => {
+    const trackerDirectory = scratchDirectoryFor('live-facts');
+    const jobFolder = writeEventLogs(trackerDirectory, EXAMPLE_JOB.id, [[assistantTurn('message-1', null)]]);
+    const source = liveFactsSourceOf(trackerDirectory);
+    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).callBudget).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
+    SessionBounds.recordSessionBound(jobFolder, 120);
+    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).callBudget).toBe(120);
   });
 
   test('a call whose result arrived reads not running, and a job that called no tool has no last call', () => {

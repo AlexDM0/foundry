@@ -38,6 +38,10 @@ function askedAgainOut(askedAgain: NonNullable<BoardTicketCodeApproval['askedAga
   };
 }
 
+function bringUpGatesOut(bringUpGates: BoardTicketCodeApproval['bringUpGates']): BoardTicketCodeApprovalDocument['bringUpGates'] {
+  return bringUpGates === null ? null : { phase: bringUpGates.phase, gates: bringUpGates.gates.map((gate) => ({ name: gate.name, standing: gate.standing })) };
+}
+
 function codeApprovalOut(approval: BoardTicketCodeApproval): BoardTicketCodeApprovalDocument {
   const { stall, reviewStart, abandonedBringUp } = approval;
   return {
@@ -45,6 +49,7 @@ function codeApprovalOut(approval: BoardTicketCodeApproval): BoardTicketCodeAppr
     review:           approval.review,
     bringUpJobId:     approval.bringUpJobId,
     stall:            stall === null ? null : { jobId: stall.jobId, outcome: stall.outcome, cause: stall.cause },
+    bringUpGates:     bringUpGatesOut(approval.bringUpGates),
     reviewStart:      reviewStart === null ? null : { how: reviewStart.how, commit: reviewStart.commit, startedAt: reviewStart.startedAt },
     askedAgain:       approval.askedAgain === null ? null : askedAgainOut(approval.askedAgain),
     abandonedBringUp: abandonedBringUp === null ? null : {

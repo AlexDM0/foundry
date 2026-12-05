@@ -9,8 +9,11 @@ import type { IncidentDefaultCause, IncidentDeliveryTurn, IncidentOpening } from
 import type { DocumentAgentFile }                                           from './Job.ts';
 import type { HookId }                                                      from './Pipeline.ts';
 
-/** `hook-returns-spent`: a hook's no past its count; the ticket is parked at its hook point and keeps it. */
-export type ParkCause = 'failed-passes' | 'red-resumes-spent' | 'hook-returns-spent';
+/**
+ * `hook-returns-spent`: a hook's no past its count; the ticket is parked at its hook point and keeps it. `gate-halts-for-you`: the first red
+ * of a gate step set to halt for User.
+ */
+export type ParkCause = 'failed-passes' | 'red-resumes-spent' | 'gate-halts-for-you' | 'hook-returns-spent';
 
 /** A decision code opens from the facts; its questions are worded by the caller, never by the policy. */
 export interface DecisionDraft {
@@ -84,4 +87,6 @@ export interface PlaybookObservations {
   machineAgentSlotsFree?:       number;
   /** The branch of each ticket at Approve the code as git reads it; a ticket with none starts no review and launches no bring-up. */
   codeBranchReadings?:          ReadonlyMap<string, CodeBranchReading>;
+  /** The resumes each job's red handoff allows, as its hold wrote them; a job with none written reads the lifecycle's own. */
+  redResumesAllowedByJobId?:    ReadonlyMap<string, number>;
 }

@@ -158,5 +158,9 @@ export type CodeApprovalConfirm = (typeof CODE_APPROVAL_CONFIRMS)[number];
 export const BRING_UP_ABANDON_CONFIRMS = ['drops-uncommitted-changes'] as const;
 export type BringUpAbandonConfirm = (typeof BRING_UP_ABANDON_CONFIRMS)[number];
 
+/** From forge 7.6, where one gate of a bring-up's run stands; a gate after a red one never runs and stays `waiting`. */
+export const BRING_UP_GATE_STANDINGS = ['waiting', 'running', 'passed', 'failed', 'cannot-run'] as const;
+export type BringUpGateStanding = (typeof BRING_UP_GATE_STANDINGS)[number];
+
 /** From forge 7.2, whether one commit holds another in its history; `unknown` where git cannot tell. */
 export type CommitDescentDocument = 'descends' | 'does-not-descend' | 'unknown';

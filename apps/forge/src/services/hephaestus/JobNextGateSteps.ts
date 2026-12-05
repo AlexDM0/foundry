@@ -2,10 +2,11 @@
 import type { HookPointName }                                        from '../../domain/tracker-model/@types/HookPoint.ts';
 import type { Job }                                                  from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                                                from '../../domain/tracker-model/Board.ts';
+import { JobAgentStepUtil }                                          from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
 import { type CodeChangingRun, type NextGateStep, NextGateStepUtil } from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
 import { REVIEW_JOB_KIND }                                           from './WorktreeJobs.ts';
 
-export type NextGateStepBoard = Pick<Board, 'appliedPipeline' | 'jobs' | 'reviewIsSetFor' | 'hookOfRun' | 'hookPointOfTicket'>;
+export type NextGateStepBoard = Pick<Board, 'appliedPipeline' | 'jobs' | 'reviewIsSetFor' | 'hookOfRun' | 'hookPointOfTicket' | 'ticketPipelineViewOfJob'>;
 
 /** The hook points where a hook may change the code, each with the run its commits make. */
 const HOOK_RUN_OF_HOOK_POINT: Readonly<Partial<Record<HookPointName, CodeChangingRun>>> = Object.freeze({
@@ -22,11 +23,14 @@ function hookRunOf(board: Pick<Board, 'hookOfRun' | 'hookPointOfTicket'>, job: R
 }
 
 /**
- * `null` for a job whose agent changes no code. `fixesAMerge` is a worker sent back to resolve a merge of the main line into its tree; every
- * Airlock agent works at the merge.
+ * `null` for a job whose agent changes no code, a reviewer without a snapshot of the code among them. `fixesAMerge` is a worker sent back
+ * to resolve a merge of the main line into its tree; every Airlock agent works at the merge.
  */
-function codeChangingRunOf(board: Pick<Board, 'hookOfRun' | 'hookPointOfTicket'>, job: Readonly<Job>, fixesAMerge = false): CodeChangingRun | null {
+function codeChangingRunOf(
+  board: Pick<Board, 'hookOfRun' | 'hookPointOfTicket' | 'ticketPipelineViewOfJob'>, job: Readonly<Job>, fixesAMerge = false
+): CodeChangingRun | null {
   if (job.kind === 'build') return fixesAMerge ? 'builder-fixes-the-merge' : 'builder';
+  if (job.kind === REVIEW_JOB_KIND && JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job)) return null;
   if (job.kind === REVIEW_JOB_KIND) return fixesAMerge ? 'merge-main-into-the-tree-in-review' : 'reviewer';
   if (job.kind === 'agent-hook') return hookRunOf(board, job);
   if (job.kind === 'bring-up') return 'bring-up';

@@ -62,6 +62,7 @@ import type {
   AgentEffort,
   AgentModel,
   BringUpAbandonCause,
+  BringUpGateStanding,
   CodeApprovalStage,
   CodeAskedAgainCause,
   CodeReviewStart,
@@ -274,6 +275,14 @@ const CODE_APPROVAL_STAGE = {
   'signed-off':       'signed-off',
   'moved-by-hand':    'moved-by-hand',
 } as const satisfies Record<CodeApprovalStage, Gaia.BoardCodeApprovalStage>;
+
+const BRING_UP_GATE_STANDING = {
+  'waiting':    'waiting',
+  'running':    'running',
+  'passed':     'passed',
+  'failed':     'failed',
+  'cannot-run': 'cannot-run',
+} as const satisfies Record<BringUpGateStanding, Gaia.BoardBringUpGateStanding>;
 
 const CODE_REVIEW_START = {
   'up-to-date':         'up-to-date',
@@ -712,6 +721,7 @@ const BOARD_VOCABULARIES = {
   codeApprovalStage:        CODE_APPROVAL_STAGE,
   codeReviewStart:          CODE_REVIEW_START,
   bringUpAbandonCause:      BRING_UP_ABANDON_CAUSE,
+  bringUpGateStanding:      BRING_UP_GATE_STANDING,
   codeAskedAgainCause:      CODE_ASKED_AGAIN_CAUSE,
   commitDescent:            COMMIT_DESCENT,
   codeApprovalOffer:        CODE_APPROVAL_OFFER,

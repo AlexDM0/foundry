@@ -21,6 +21,7 @@ import type { BoardCommentAnchorDocument, BoardDocumentMessageDocument, BoardDoc
 import { ArtifactEditorModel, type EditedArtifact }                                                     from '../views/documents/ArtifactEditorModel.ts';
 import { boardStateFixture, exampleTicket }                                                             from './BoardStateFixture.ts';
 import { exampleRecordDefinition, pipelineVersionReadingOf }                                            from './PipelineFixture.ts';
+import { exampleTicketPipeline }                                                                        from './TicketPipelineFixture.ts';
 import { exampleTranscriptEntry }                                                                       from './TranscriptEntryFixture.ts';
 
 export const DOCUMENTS_TICKET_ID = '004';
@@ -243,7 +244,7 @@ function specDeliverer(by: 'agent' | 'person'): BoardArtifactDelivererDocument {
 
 function artifactVersion(number: number, digits: string, at: string, deliveredBy: BoardArtifactDelivererDocument): BoardArtifactVersionDocument {
   return {
-    number, version: versionHashOf(digits), byteCount: 2048, at, deliveredBy
+    number, version: versionHashOf(digits), byteCount: 2048, at, deliveredBy, madeFrom: null
   };
 }
 
@@ -265,23 +266,30 @@ function specDigitsOf(number: number): string {
 }
 
 const NOT_DELIVERED_PLAN: BoardTicketArtifactDocument = {
-  fileName:        'plan.md',
-  group:           'ticket',
-  deliveringRowId: 'plan',
-  deliversEntry:   { fileName: 'plan.md', expects: { kind: 'exactly-one' } },
-  standing:        'not-delivered-yet',
-  currentVersion:  null,
-  earlierVersions: [],
-  signOffs:        [],
-  stepStanding:    'before-its-step',
-  keptByForge:     false,
-  lastWrittenAt:   null,
-  session:         null,
+  fileName:         'plan.md',
+  group:            'ticket',
+  deliveringRowId:  'plan',
+  deliveringHookId: null,
+  deliversEntry:    { fileName: 'plan.md', expects: { kind: 'exactly-one' } },
+  standing:         'not-delivered-yet',
+  currentVersion:   null,
+  earlierVersions:  [],
+  signOffs:         [],
+  stepStanding:     'before-its-step',
+  keptByForge:      false,
+  lastWrittenAt:    null,
+  session:          null,
 };
 
 function artifactsOf(artifacts: readonly BoardTicketArtifactDocument[]): GaiaTicketArtifactsDocument {
   return {
-    ticketArtifactsVersion: 1, ticketId: DOCUMENTS_TICKET_ID, storageAdapterId: 'files', folder: null, listing: { verdict: 'listed', artifacts },
+    ticketArtifactsVersion: 1,
+    ticketId:               DOCUMENTS_TICKET_ID,
+    storageAdapterId:       'files',
+    folder:                 null,
+    currentStep:            'spec',
+    pipeline:               exampleTicketPipeline(),
+    listing:                { verdict: 'listed', artifacts },
   };
 }
 
@@ -292,18 +300,19 @@ function specState({
   const head = artifactVersion(headNumber, specDigitsOf(headNumber), headAt, specDeliverer(headBy));
   const earlier = Array.from({ length: headNumber - 1 }, (_version, i) => artifactVersion(i + 1, specDigitsOf(i + 1), '2026-11-24T12:30:00', specDeliverer('agent')));
   const spec: BoardTicketArtifactDocument = {
-    fileName:        'spec.md',
-    group:           'ticket',
-    deliveringRowId: 'spec',
-    deliversEntry:   { fileName: 'spec.md', expects: { kind: 'exactly-one' } },
-    standing:        'delivered',
-    currentVersion:  head,
-    earlierVersions: earlier,
+    fileName:         'spec.md',
+    group:            'ticket',
+    deliveringRowId:  'spec',
+    deliveringHookId: null,
+    deliversEntry:    { fileName: 'spec.md', expects: { kind: 'exactly-one' } },
+    standing:         'delivered',
+    currentVersion:   head,
+    earlierVersions:  earlier,
     signOffs,
     stepStanding,
-    keptByForge:     false,
-    lastWrittenAt:   null,
-    session:         {
+    keptByForge:      false,
+    lastWrittenAt:    null,
+    session:          {
       proposalMode:  'ask-first',
       readyAtNumber: null,
       freshStart,
@@ -557,18 +566,19 @@ function testCriteriaState(session: Partial<BoardArtifactSessionDocument>): Edit
     kind: 'agent', rowId: 'hook-1', runIdentity: TEST_CRITERIA_RUN, jobId: 'J41'
   });
   const testCriteria: BoardTicketArtifactDocument = {
-    fileName:        'test-criteria.md',
-    group:           'ticket',
-    deliveringRowId: null,
-    deliversEntry:   { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } },
-    standing:        'delivered',
-    currentVersion:  head,
-    earlierVersions: [signedOff],
-    signOffs:        [{ version: signedOff.version, approvalRowId: 'approve-the-plan-and-test-criteria', at: '2026-11-24T10:25:00' }],
-    stepStanding:    'at-its-step',
-    keptByForge:     false,
-    lastWrittenAt:   null,
-    session:         {
+    fileName:         'test-criteria.md',
+    group:            'ticket',
+    deliveringRowId:  null,
+    deliveringHookId: 'hook-1',
+    deliversEntry:    { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } },
+    standing:         'delivered',
+    currentVersion:   head,
+    earlierVersions:  [signedOff],
+    signOffs:         [{ version: signedOff.version, approvalRowId: 'approve-the-plan-and-test-criteria', at: '2026-11-24T10:25:00' }],
+    stepStanding:     'at-its-step',
+    keptByForge:      false,
+    lastWrittenAt:    null,
+    session:          {
       proposalMode: 'ask-first', readyAtNumber: null, freshStart: null, agentJobId: null, messages: [], proposals: [], ...session
     },
   };

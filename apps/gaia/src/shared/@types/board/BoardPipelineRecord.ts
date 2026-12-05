@@ -308,6 +308,9 @@ export interface BoardPipelineRecordDefinition {
   readonly ticketArtifactStorage: { readonly adapterId: string };
 }
 
+/** The four phases of a definition, and of the pipeline one ticket runs on. */
+export type BoardPipelinePhases = Pick<BoardPipelineRecordDefinition, 'ticketPhase' | 'buildPhase' | 'reviewPhase' | 'mergePhase'>;
+
 export type BoardPipelineApplicationKind = 'apply-pipeline' | 'update-pipeline' | 'rollback';
 
 /** How a version or a change came, never a client's name. */

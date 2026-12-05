@@ -41,6 +41,7 @@ const IN_REVIEW_ASKED_AGAIN: CodeApprovalFacts = {
   reviewStart:      { how: 'up-to-date', commit: PUT_BEFORE_USER, startedAt: AT },
   askedAgain:       ASKED_AGAIN,
   abandonedBringUp: null,
+  bringUpGates:     null,
   greenPhase:       'merge',
   greenTree:        GREEN_TREE,
   summary:          {
@@ -65,6 +66,7 @@ describe('a ticket at Approve the code', () => {
       review:           2,
       bringUpJobId:     null,
       stall:            null,
+      bringUpGates:     null,
       reviewStart:      { how: 'up-to-date', commit: PUT_BEFORE_USER, startedAt: AT },
       askedAgain:       ASKED_AGAIN,
       abandonedBringUp: null,
@@ -81,18 +83,23 @@ describe('a ticket at Approve the code', () => {
     });
   });
 
-  test('at a stalled bring-up names its job and how it ended; with no git read, its gates are not known to be current', () => {
+  test('at a stalled bring-up names its job, how it ended and its gates; with no git read, its green is not known to be current', () => {
     const stalled = CodeApprovalMappingUtil.codeApprovalOf({
       ...IN_REVIEW_ASKED_AGAIN,
       standing: {
         stage: 'bring-up-stalled', review: 1, jobId: 'J4', ending: { outcome: 'failed', cause: 'the agent ended with no report' }
       },
-      reviewStart: null,
-      askedAgain:  null,
-      summary:     null,
+      reviewStart:  null,
+      askedAgain:   null,
+      summary:      null,
+      bringUpGates: { phase: 'review', gates: [{ name: 'Example lint', standing: 'passed' }, { name: 'Example tests', standing: 'failed' }] },
     });
-    expect([stalled.bringUpJobId, stalled.stall, stalled.gates, stalled.summary]).toEqual([
-      'J4', { jobId: 'J4', outcome: 'failed', cause: 'the agent ended with no report' }, { greenPhase: 'merge', greenIsCurrent: null }, null,
+    expect([stalled.bringUpJobId, stalled.stall, stalled.gates, stalled.summary, stalled.bringUpGates]).toEqual([
+      'J4',
+      { jobId: 'J4', outcome: 'failed', cause: 'the agent ended with no report' },
+      { greenPhase: 'merge', greenIsCurrent: null },
+      null,
+      { phase: 'review', gates: [{ name: 'Example lint', standing: 'passed' }, { name: 'Example tests', standing: 'failed' }] },
     ]);
   });
 

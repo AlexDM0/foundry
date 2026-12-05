@@ -676,8 +676,28 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   and `lines/6-K-unowned.md`. Open: the author and time of a board document's commit no version made (the git recording, 6.C);
   a board document's change names no edit kind and no row (`lines/6-D-to-6-K.md` item 6, unowned); nothing starts the pipeline
   agent beside a board document (`lines/6-K-unowned.md` item 6).
-- 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
-- 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
+- 6.C Gate steps in the flow, and the stage's end to end: built on `claude/forge-context-pipeline-eb2941-6-C`, cut after 6.G
+  and 6.M. Each gate step runs its gates only with its switch on (the phase hash counts what a run runs), "Run merge gates"
+  off lands the merged tree with no gate run, the agents' change still measured; a red gate returns the work at most its
+  gate step's count, read from the ticket's pipeline and written into the red handoff, which the Playbook, a bring-up,
+  the Airlock, a stale green, a hook's commits and the catch-up read; "halts for you" waits for User at the first red
+  (`gate-halts-for-you`); `NextGateStepUtil` tells none where the step is off or the reviewer has no code. Stage 5's
+  Airlock specs: the agents' change over and under Approve the code's threshold, the landing after a new sign-off, a head
+  git cannot read; a script hook's Reads of `meta.json`. The lines of 6.A, 6.B, 6.G, 6.H, 6.M and 6.P on the rule file,
+  the 60-minute bound in `docs/cli.md`, the plan's proposed Delivers, a file agent's `fileName` at its launch and a
+  removal's recorded staging. The stage's end to end, `HephaestusDrivePass.instructionsAndGates.spec.ts` with its twin;
+  the git recording retaken. Readings in [`run-readings.md`](run-readings.md), "6.C"; lines in
+  [`lines/6-C-unowned.md`](lines/6-C-unowned.md).
+- 6.N Contract and Gaia's server, a ticket's artifacts by its own version: built on `claude/forge-context-pipeline-eb2941-6-N`, cut
+  after 6.G and 6.K. Forge 7.6 serves on a ticket's artifacts its `currentStep` and the `pipeline` it runs on (the phases its runs read,
+  the version it was filed under, each hook point of its route passed, waited at or ahead with its version's hooks), a hook as a file's
+  deliverer with its undelivered files listed, and each version's `madeFrom`; Approve the code's `bringUpGates`, read from the
+  bring-up's job folder; and `GET /api/v1/tickets/{ticketId}/code-change` (each commit with who in the ticket's runs made it, the files
+  and the diff), one registry entry. The monitor's `callBudget` reads the recorded bound; each document agent stands on its own step.
+  Gaia 4.19 relays them (`forgeTicketCodeChange`, `gaiaTicketCodeChange`, the page's `deliveringHookId`); contracts 7.6.0; Gaia's forge
+  recordings retaken at 7.6. Readings in [`run-readings.md`](run-readings.md), "6.N"; lines in `lines/6-N-to-6-O.md`,
+  `6-N-to-6-C.md` and `6-N-unowned.md`. Open: the diff's git call shape in the git recording, and a Board method naming a ticket's
+  place (6.C); the page's use of it all (6.O).
 - 6.J Gaia, board documents, the editors and the Board artifacts panel: built on `claude/forge-context-pipeline-eb2941-6-J`, cut after
   6.F, 6.I and 6.K. The Board artifacts panel (`views/pipeline/panels/board-artifacts/`, PV7, PE14, PE15) with the constitution and each
   agent's instructions in use, their source, path, version and who applied it, "Open" or "Write", and its names opening the dialogs in

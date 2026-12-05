@@ -1,10 +1,16 @@
 /**
  * The git a board read asks of a ticket at Approve the code, at the repository root for a branch and in forge's worktree of the ticket for
- * its uncommitted paths; never in a tracker's folder. Every reading git cannot make is `null`, so the board is served all the same.
+ * its uncommitted paths; never in a tracker's folder. Every reading git cannot make is `null`, so the board is served all the same. Also the
+ * change of a ticket's branch with its diff, read when a client asks for it.
  */
 import { existsSync } from 'node:fs';
 
-import type { CodeApprovalGitReads, CodeChange }    from '../../adapters/@types/CodeApprovalParts.ts';
+import type {
+  CodeApprovalGitReads,
+  CodeChange,
+  CodeChangeWithDiffReading,
+  TicketCodeChangeGitReads
+} from '../../adapters/@types/CodeApprovalParts.ts';
 import type { CodeBranchReading }                   from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { TicketLine }                          from '../../domain/tracker-model/@types/Track.ts';
 import { readCommitsDiff, readMergeResolutionDiff } from '../../lib/git/BranchDiffs.ts';
@@ -40,6 +46,14 @@ function filesSinceTheTargetOf(repositoryRoot: string, target: string, commit: s
   return GitProcess.succeeded(run) ? CodeChangeOutputUtil.fileChangesOfNumstat(run.standardOutput) : null;
 }
 
+/** Git's text diff of the same range and with the same options as the files' counts, so the diff shows exactly the files listed. */
+function diffSinceTheTargetOf(repositoryRoot: string, target: string, commit: string): string | null {
+  const run = GitProcess.run(repositoryRoot, [
+    'diff', '--no-color', '--no-renames', '--no-ext-diff', '--no-textconv', '--end-of-options', `refs/heads/${target}...${commit}`, '--',
+  ]);
+  return GitProcess.succeeded(run) ? run.standardOutput : null;
+}
+
 function treeOfCommit(repositoryRoot: string, commit: string): string | null {
   const run = GitProcess.run(repositoryRoot, ['rev-parse', '--verify', '--quiet', `${commit}^{tree}`]);
   return GitProcess.succeeded(run) ? run.standardOutput.trim() : null;
@@ -72,6 +86,24 @@ function resolutionOf(repositoryRoot: string, signedCommit: string, mergeCommit:
     toCommit:   putBeforeUser,
     commits,
     files:      CodeChangeOutputUtil.fileChangesSummed(CodeChangeOutputUtil.fileChangesOfPatch(resolution.diffText), CodeChangeOutputUtil.fileChangesOfPatch(after.diffText)),
+  };
+}
+
+function changeWithDiffOf(repositoryRoot: string, branch: string, target: string): CodeChangeWithDiffReading {
+  const branchCommit = GitProcess.resolvedCommitOf(repositoryRoot, `refs/heads/${branch}`);
+  if (branchCommit === null) return { verdict: 'no-branch' };
+  const change = changeSinceTheTargetOf(repositoryRoot, target, branchCommit);
+  const diffText = change === null ? null : diffSinceTheTargetOf(repositoryRoot, target, branchCommit);
+  return change === null || diffText === null ? { verdict: 'unreadable' } : { verdict: 'read', change, diffText };
+}
+
+export function ticketCodeChangeGitReadsOf(subject: CodeApprovalGitSubject): TicketCodeChangeGitReads {
+  const { repositoryRoot, branchNames } = subject;
+  const targetOf = (ticketId: string): string => mergeTargetRuleOf(subject.mainLine, branchNames.trackBranchPrefix)(subject.ticketLineOf(ticketId));
+  return {
+    branchOf:         (ticketId) => branchNames.ticketBranchOf(ticketId),
+    targetOf,
+    changeWithDiffOf: (ticketId) => changeWithDiffOf(repositoryRoot, branchNames.ticketBranchOf(ticketId), targetOf(ticketId)),
   };
 }
 

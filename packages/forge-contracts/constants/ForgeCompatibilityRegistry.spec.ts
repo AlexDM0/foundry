@@ -1,7 +1,7 @@
 /**
- * Forge's compatibility registry against forge's versions: the guard holds today, every entry is a shipped endpoint still needed (7.0 keeps
- * nothing for a forge 6 client, and a ticket's documents are gone), each client is served the endpoint version its forge version introduced,
- * the pipeline record's endpoints from 6.0 and a ticket's artifacts from 6.1, and the guard names an entry kept below the minimum, planted here.
+ * Forge's compatibility registry against forge's versions: the guard holds, every entry is a shipped endpoint still needed (7.0 keeps
+ * nothing for a forge 6 client), each client is served the endpoint version its forge version introduced, the pipeline record's from 6.0,
+ * a ticket's artifacts from 6.1 and its code change from 7.6, and the guard names an entry kept below the minimum, planted here.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -23,7 +23,8 @@ const CODE_APPROVAL_FORGE: SystemVersion = { major: 7, minor: 2 };
 const STEPS_IN_THE_RECORD_FORGE: SystemVersion = { major: 7, minor: 3 };
 const GATE_STATISTICS_FORGE: SystemVersion = { major: 7, minor: 4 };
 const BOARD_DOCUMENTS_FORGE: SystemVersion = { major: 7, minor: 5 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 6 };
+const TICKET_CODE_CHANGE_FORGE: SystemVersion = { major: 7, minor: 6 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 7 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -71,7 +72,14 @@ const ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE: readonly (readonly [string, nu
   ...BOARD_DOCUMENTS_ENDPOINTS.map((endpoint) => [endpoint, 1] as const),
 ];
 
-const CURRENT_ENDPOINT_LABELS = ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE.map(([endpoint, version]) => `endpoint ${endpoint} at v${version}`);
+const TICKET_CODE_CHANGE_ENDPOINT = 'tickets/{ticketId}/code-change';
+
+const ENDPOINT_VERSIONS_OF_TICKET_CODE_CHANGE_FORGE: readonly (readonly [string, number])[] = [
+  ...ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE,
+  [TICKET_CODE_CHANGE_ENDPOINT, 1],
+];
+
+const CURRENT_ENDPOINT_LABELS = ENDPOINT_VERSIONS_OF_TICKET_CODE_CHANGE_FORGE.map(([endpoint, version]) => `endpoint ${endpoint} at v${version}`);
 
 function endpointVersionsAt(endpoints: readonly string[], clientVersion: SystemVersion): (number | null)[] {
   return endpoints.map((endpoint) => CompatibilityRegistryUtil.endpointVersionAt(FORGE_COMPATIBILITY_REGISTRY, endpoint, clientVersion));
@@ -82,8 +90,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 7.5 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: BOARD_DOCUMENTS_FORGE, minimumSupported: EDIT_SESSION_FORGE });
+  test('forge 7.6 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: TICKET_CODE_CHANGE_FORGE, minimumSupported: EDIT_SESSION_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -92,10 +100,16 @@ describe('forge\'s compatibility registry', () => {
     expect(FORGE_COMPATIBILITY_REGISTRY.filter((entry) => !isKeptEndpoint(entry))).toEqual([]);
   });
 
-  test('a client built for 7.5 calls each endpoint at the listed version, the pipeline record, a ticket\'s artifacts and the board documents included', () => {
-    const currentEndpoints = ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE.map(([endpoint]) => endpoint);
+  test('a client built for 7.6 calls each endpoint at the listed version, a ticket\'s artifacts, the board documents and a ticket\'s code change included', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_CODE_CHANGE_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, FORGE_SYSTEM_VERSIONS.current))
-      .toEqual(ENDPOINT_VERSIONS_OF_BOARD_DOCUMENTS_FORGE.map(([, version]) => version));
+      .toEqual(ENDPOINT_VERSIONS_OF_TICKET_CODE_CHANGE_FORGE.map(([, version]) => version));
+  });
+
+  test('a ticket\'s code change is dated 7.6, so a client built for 7.5 is served none of it', () => {
+    const entry = FORGE_COMPATIBILITY_REGISTRY.find((candidate) => candidate.kind === 'endpoint' && candidate.endpoint === TICKET_CODE_CHANGE_ENDPOINT);
+    expect(entry?.introducedIn).toEqual(TICKET_CODE_CHANGE_FORGE);
+    expect(endpointVersionsAt([TICKET_CODE_CHANGE_ENDPOINT], BOARD_DOCUMENTS_FORGE)).toEqual([null]);
   });
 
   test('the board documents\' endpoints are dated 7.5, so a client built for 7.4 is served none of them', () => {

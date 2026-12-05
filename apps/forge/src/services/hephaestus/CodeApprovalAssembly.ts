@@ -3,7 +3,12 @@
  * green run from its row and what git tells of its branch, gathered as facts for the board document's mapper. Also whether User may move a
  * ticket by hand past the approval it waits at, as the Board's move takes it.
  */
-import type { CodeApprovalFacts, CodeApprovalGitReads, CodeApprovalOffer } from '../../adapters/@types/CodeApprovalParts.ts';
+import type {
+  BringUpGatesOf,
+  CodeApprovalFacts,
+  CodeApprovalGitReads,
+  CodeApprovalOffer
+} from '../../adapters/@types/CodeApprovalParts.ts';
 import type { CodeApprovalStage, CodeApprovalStanding, CodeBranchReading } from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { LogRecord }                                                  from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Task }                                                       from '../../domain/tracker-model/@types/Task.ts';
@@ -72,10 +77,17 @@ function askedAgainOf(records: readonly LogRecord[], standing: Readonly<CodeAppr
   };
 }
 
-/** The facts of a ticket at Approve the code; `null` for any other ticket. Git is read only where `gitReads` is given. */
+/** What a board read may read beyond the Board and its log: git, and a bring-up's job folder; each absent reads as unknown. */
+export interface CodeApprovalReads {
+  gitReads:       CodeApprovalGitReads | null;
+  bringUpGatesOf: BringUpGatesOf | null;
+}
+
+/** The facts of a ticket at Approve the code; `null` for any other ticket. Git and a job folder are read only where their reads are given. */
 function codeApprovalFactsOf(
-  board: CodeApprovalBoard, logRecords: readonly LogRecord[], ticketId: string, ownRow: Readonly<Task> | undefined, gitReads: CodeApprovalGitReads | null,
+  board: CodeApprovalBoard, logRecords: readonly LogRecord[], ticketId: string, ownRow: Readonly<Task> | undefined, reads: Readonly<CodeApprovalReads>,
 ): CodeApprovalFacts | null {
+  const { gitReads, bringUpGatesOf } = reads;
   if (!board.ticketIsAtApproveTheCode(ticketId)) return null;
   const branchReading = gitReads?.branchReadingOf(ticketId) ?? UNREAD_BRANCH;
   const standing = board.codeApprovalStandingOf(ticketId, branchReading);
@@ -88,8 +100,10 @@ function codeApprovalFactsOf(
   ];
   return {
     standing,
-    reviewStart:      started === null ? null : { how: started.fields.how, commit: started.fields.commit, startedAt: started.at },
-    askedAgain:       askedAgainOf(records, standing, gitReads),
+    reviewStart:  started === null ? null : { how: started.fields.how, commit: started.fields.commit, startedAt: started.at },
+    askedAgain:   askedAgainOf(records, standing, gitReads),
+    bringUpGates: (standing.stage === 'bringing-up' || standing.stage === 'bring-up-stalled') && standing.jobId !== null && bringUpGatesOf !== null
+      ? bringUpGatesOf(standing.jobId) : null,
     abandonedBringUp: abandoned === null ? null : {
       because:         abandoned.fields.because,
       resetTo:         abandoned.fields.resetTo,

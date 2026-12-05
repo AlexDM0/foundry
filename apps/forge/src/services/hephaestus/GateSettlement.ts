@@ -66,6 +66,7 @@ function settleJudgedGate(hold: HoldContext, job: Readonly<Job>, gate: Extract<G
       kind: 'gate-red', jobId: job.id, ticketId: WorktreeJobs.ticketIdOf(job), gate: gate.step ?? '', treeId: gate.treeId, outputFile: GATE_LOG_FILE
     });
     const pipelineGate = gate.manifest?.gates.find((candidate) => candidate.name === gate.step);
+    const phase = gate.manifest?.phase ?? JobGateRuns.gatePhaseOfJob(job);
     BuildJobHold.interruptOnRedHandoff(hold, job, {
       kind:        'gate',
       name:        gate.step ?? '',
@@ -74,7 +75,7 @@ function settleJudgedGate(hold: HoldContext, job: Readonly<Job>, gate: Extract<G
       exitCode:    gate.exitCode ?? null,
       fullLogPath: join(WorktreeJobs.jobFolderOf(hold.context.workspace, job), GATE_LOG_FILE),
       output:      gate.output,
-    });
+    }, board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), phase));
     return false;
   }
   return true;

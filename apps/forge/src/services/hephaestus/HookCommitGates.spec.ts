@@ -37,6 +37,7 @@ const recordedGit = useRecordedGit();
 
 const HOOK_TREE = 'f'.repeat(40);
 
+/** The count of a gate step that returns the work, as the pipeline forge proposes sets it. */
 const RESUMES_ALLOWED = 2;
 
 const YES_REPORT = { verdict: 'yes', findings: [] };
@@ -105,7 +106,6 @@ function gatedHookAt(hookPoint: typeof HOOK_POINTS[number], world = waitingWorld
     mergedTreeGateSettled: (_worktreePath, treeId) => settled.push(treeId),
     worktreeOf:            () => worktree,
     jobFolderOf:           (run) => join(jobFolder, run.id),
-    redHandoffResumes:     RESUMES_ALLOWED,
     mergeAgentReadingOf:   () => ({ calls: 1, report: YES_REPORT }),
   };
   return {

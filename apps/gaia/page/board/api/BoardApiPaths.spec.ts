@@ -65,6 +65,7 @@ describe('the relay\'s addresses', () => {
       { endpointName: 'forgeTicketArtifacts', path: BoardApiPaths.ticketArtifactsPathOf(trackerId, '004'), itemId: '004' },
       { endpointName: 'forgeTicketArtifactFile', path: BoardApiPaths.ticketArtifactFilePathOf(trackerId, '004', 'notes-a.md', 'c'.repeat(64)), itemId: '004' },
       { endpointName: 'forgeArtifactStorages', path: BoardApiPaths.artifactStoragesPathOf(trackerId), itemId: null },
+      { endpointName: 'forgeTicketCodeChange', path: BoardApiPaths.ticketCodeChangePathOf(trackerId, '004'), itemId: '004' },
     ] as const;
     for (const { endpointName, path, itemId } of cases) {
       const values = BoardRelayEndpointUtil.valuesOf(endpointName, endpointOf(path));

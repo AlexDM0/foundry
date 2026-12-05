@@ -65,7 +65,8 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     hold: AirlockHold, job: Readonly<Job>, agent: Readonly<Job> | undefined, red: AirlockRed
   ): boolean {
     const { resumes } = AirlockAgentHistory.airlockAgentHistoryOf(hold.board, job);
-    if (resumes >= context.redHandoffResumes) {
+    const resumesAllowed = hold.board.redResumesAllowedOf(AirlockReadings.ticketIdOf(job), 'merge');
+    if (resumes >= resumesAllowed) {
       if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'failed', cause: RED_RESUMES_SPENT_CAUSE }, hold.at);
       return true;
     }
@@ -82,7 +83,7 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
         gateFailureNotePath: RedHandoff.gateFailureNotePathOf(folder),
         fullLogPath:         null,
         resume:              resumes + 1,
-        resumesAllowed:      context.redHandoffResumes,
+        resumesAllowed,
         callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
         interruptedInstance: agent?.childInstance ?? 0,
       }, red.output);

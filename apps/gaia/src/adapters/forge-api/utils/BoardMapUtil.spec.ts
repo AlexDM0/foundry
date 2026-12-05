@@ -382,6 +382,7 @@ describe('a ticket at Approve the code', () => {
     review:       2,
     bringUpJobId: null,
     stall:        null,
+    bringUpGates: null,
     reviewStart:  { how: 'up-to-date', commit: PUT_BEFORE_USER, startedAt: '2026-12-04T10:00:00+01:00' },
     askedAgain:   {
       because:        'agent-change-at-the-merge',

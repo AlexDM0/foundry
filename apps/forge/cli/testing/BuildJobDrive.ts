@@ -80,9 +80,13 @@ export interface BuildJobDriveSettings {
   readonly world:       RecordedTalosStages;
   /** Whether the board's Assistant is on; a new board has it off. */
   readonly assistant:   'on' | 'off';
+  /** The launch's texts as forge words them, for a spec that reads a role brief; the harness's example texts where absent. */
+  readonly wording?:    'forge';
 }
 
-export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobDriveSettings) {
+export function createBuildJobDrive({
+  recordedGit, world, assistant, wording
+}: BuildJobDriveSettings) {
   const buildCase: BuildJobCase = {
     repositoryDirectory:        '',
     ports:                      world.ports,
@@ -236,6 +240,7 @@ export function createBuildJobDrive({ recordedGit, world, assistant }: BuildJobD
       decisionWordingOf:    (draft) => HephaestusWording.decisionWordingOf(draft, fakeAgentAdapter()),
       redHandoffMessageOf:  HephaestusWording.redHandoffMessageOf,
       nextGatesLinesOf:     HephaestusWording.nextGatesLinesOf,
+      ...(wording === 'forge' ? { launchTextOf: (job, facts) => HephaestusWording.launchTextOf(job, facts, fakeAgentAdapter().promptFills) } : {}),
       log:                  detailsLoggerOf(buildCase.hephaestusLog),
       afterHoldPhase:       (phase, board) => {
         recordBuildStateChanges(phase, board);

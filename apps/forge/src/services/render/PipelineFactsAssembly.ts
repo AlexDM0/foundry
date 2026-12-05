@@ -370,6 +370,16 @@ function firstDrawnOf(context: OccupantContext, nodeIds: readonly string[]): str
   return nodeIds.find((nodeId) => context.drawnNodeIds.has(nodeId)) ?? null;
 }
 
+/** Each document agent stands on its own step; the editing agent of a hook's file has none, so its ticket stands where it waits. */
+function documentAgentNodesOf(job: Readonly<Job>): string[] {
+  switch (job.role) {
+    case 'spec-agent':    return [NODE_IDS.specWriting];
+    case 'plan-agent':    return [NODE_IDS.planWriting];
+    case 'ticket-writer': return [NODE_IDS.ticketCreation];
+    default:              return [];
+  }
+}
+
 /**
  * The nodes a job's tickets may stand on, most specific first. A review job still preparing catches up with main before its reviewer
  * starts, so it sits on the merge before review (`docs/glossary.md`, "merge before review"). An Airlock job stands where its phase is, and
@@ -396,7 +406,7 @@ function candidateNodesOf(job: Readonly<Job>): string[] {
           return [NODE_IDS.mergeInAirlock];
       }
     case 'document-agent':
-      return job.role === 'plan-agent' ? [NODE_IDS.planWriting] : [NODE_IDS.specWriting];
+      return documentAgentNodesOf(job);
     case 'bring-up':
       return [NODE_IDS.humanCodeReview];
     default:

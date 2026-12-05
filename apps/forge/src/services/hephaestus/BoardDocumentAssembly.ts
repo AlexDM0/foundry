@@ -8,7 +8,7 @@ import type { BoardTicketApprovalDocument, BoardTicketDraftDocument } from 'forg
 import type { ForgeBoardDocument }                                    from 'forge-contracts/ForgeBoardDocument';
 
 import type { TrackBranchFactsByEpicKey, TrackCommandRefusals }          from '../../adapters/@types/BoardStateParts.ts';
-import type { CodeApprovalGitReads }                                     from '../../adapters/@types/CodeApprovalParts.ts';
+import type { BringUpGatesOf, CodeApprovalGitReads }                     from '../../adapters/@types/CodeApprovalParts.ts';
 import { BoardAgentMappingUtil }                                         from '../../adapters/board-document/utils/BoardAgentMappingUtil.ts';
 import { BoardConversationMappingUtil }                                  from '../../adapters/board-document/utils/BoardConversationMappingUtil.ts';
 import { BoardJobMappingUtil }                                           from '../../adapters/board-document/utils/BoardJobMappingUtil.ts';
@@ -53,6 +53,8 @@ export interface BoardDocumentSource {
   now:                   Date;
   /** The git of a ticket at Approve the code; without it its branch reads as unknown and no summary is served. */
   codeApprovalGitReads?: CodeApprovalGitReads;
+  /** A bring-up's gates read from its job folder; without it none are served. */
+  bringUpGatesOf?:       BringUpGatesOf;
 }
 
 /** The log's kinds of a move User makes by hand on a ticket, so the Board is asked for the moves only of a ticket the log holds one for. */
@@ -127,7 +129,8 @@ function ticketReadingsOf(source: BoardDocumentSource): (ticket: PageTicket) => 
   return (ticket) => {
     const facts = boardFactsById.get(ticket.id);
     const ownRow = facts?.ownRowPosition === null || facts === undefined ? undefined : progress.tasks[facts.ownRowPosition];
-    const codeApproval = CodeApprovalAssembly.codeApprovalFactsOf(board, source.logRecords, ticket.id, ownRow, source.codeApprovalGitReads ?? null);
+    const reads = { gitReads: source.codeApprovalGitReads ?? null, bringUpGatesOf: source.bringUpGatesOf ?? null };
+    const codeApproval = CodeApprovalAssembly.codeApprovalFactsOf(board, source.logRecords, ticket.id, ownRow, reads);
     return {
       facts:             BoardReadingMappingUtil.ticketFactsOf(ticket, facts, ownRow, board.ticketLineOf(ticket.id)),
       offers:            BoardReadingMappingUtil.ticketOffersOf(board.ticketOffersOf(ticket.id)),

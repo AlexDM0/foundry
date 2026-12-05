@@ -24,6 +24,8 @@ const SINGLE_PIPELINE_FORGE: SystemVersion = { major: 6, minor: 0 };
 const TICKET_ARTIFACTS_FORGE: SystemVersion = { major: 6, minor: 1 };
 /** The forge that serves the board's documents: the constitution, the instructions and their copies, each one's versions and their text. */
 const BOARD_DOCUMENTS_FORGE: SystemVersion = { major: 7, minor: 5 };
+/** The forge that serves a ticket's code change with the diff and who in its runs made each commit. */
+const TICKET_CODE_CHANGE_FORGE: SystemVersion = { major: 7, minor: 6 };
 
 function endpointAddedIn(endpoint: string, version: number, introducedIn: SystemVersion): ForgeCompatibilityEntry {
   return {
@@ -63,4 +65,5 @@ export const FORGE_COMPATIBILITY_REGISTRY: readonly ForgeCompatibilityEntry[] = 
   endpointAddedIn('pipeline/board-documents', 1, BOARD_DOCUMENTS_FORGE),
   endpointAddedIn('pipeline/board-documents/{boardDocument}/versions', 1, BOARD_DOCUMENTS_FORGE),
   endpointAddedIn('pipeline/board-documents/{boardDocument}/versions/{commit}', 1, BOARD_DOCUMENTS_FORGE),
+  endpointAddedIn('tickets/{ticketId}/code-change', 1, TICKET_CODE_CHANGE_FORGE),
 ];
