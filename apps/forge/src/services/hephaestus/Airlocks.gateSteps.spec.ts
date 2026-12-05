@@ -1,7 +1,7 @@
 /**
  * Airlock merge's gate step in the merge train and a stale green's re-gate: "Run merge gates" off lands the merged tree with no gate run,
- * a red returns the work at most the gate step's count, and a step that halts for User parks the ticket at its first red with no agent.
- * Git answers from `src/services/hephaestus/testing/AirlockAnswerSets.ts`.
+ * a red returns the work at most the gate step's count, a step that halts for User parks the ticket at its first red with no agent, and
+ * "Re-review after a conflict" is off while the Review phase is off. Git answers from `testing/AirlockAnswerSets.ts`.
  */
 import { join } from 'node:path';
 
@@ -13,12 +13,14 @@ import {
 } from 'bun:test';
 
 import type { DraftEdit, SaveGateStepEdit }     from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { ancestryAsked }                        from '../../testing/RecordedAirlockGit.ts';
 import { useRecordedGit }                       from '../../testing/RecordedGit.ts';
 import { AirlockAnswerSets, MOVED_AIRLOCK_IDS } from './testing/AirlockAnswerSets.ts';
 import {
   createRecordedAirlocksHarness,
   finishMergeAgent,
   HARNESS_AT,
+  RECORDED_AIRLOCK_IDS,
   type AirlocksHarness
 } from './testing/AirlocksHarness.ts';
 import { keptRedHandoffOf } from './testing/KeptRedHandoff.ts';
@@ -26,6 +28,9 @@ import { keptRedHandoffOf } from './testing/KeptRedHandoff.ts';
 const recordedGit = useRecordedGit();
 
 const { MOVED_BRANCH_TIP, MOVED_BRANCH_TREE } = MOVED_AIRLOCK_IDS;
+const { MERGED_TIP } = RECORDED_AIRLOCK_IDS;
+
+const EXAMPLE_THRESHOLD_LINES = 800;
 
 const RESOLVED_REPORT = {
   outcome: 'resolved', resolvedFiles: [], notes: '', reportKind: null
@@ -150,5 +155,27 @@ describe('a stale green\'s re-gate that goes red', () => {
 
     expect(harness.board.tickets()[0]?.frontmatter.hold).toBeUndefined();
     expect(keptRedHandoffOf(join(harness.repository, '.example-tracker', 'jobs', reviewJobId, 'stale-green'))).toMatchObject({ resume: 1, resumesAllowed: 3 });
+  });
+});
+
+describe('"Re-review after a conflict" with the Review phase off', () => {
+  test('runs no conflict re-reviewer for a resolution above its threshold: the merged tree goes straight to the gates and lands', async () => {
+    harness = createRecordedAirlocksHarness([{ id: '001' }], {}, false, { reReview: { thresholdLines: EXAMPLE_THRESHOLD_LINES } });
+    const build = harness.board.launchJob({
+      kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
+    }, HARNESS_AT);
+    harness.board.endJob(build.job.id, { outcome: 'built' }, HARNESS_AT);
+    recordedGit.answerFrom(AirlockAnswerSets.conflictingMergeIn('001'));
+    await harness.slots.sweep();
+    harness.settings.resolutionLines = EXAMPLE_THRESHOLD_LINES + 1;
+    recordedGit.answerFrom([...AirlockAnswerSets.resolvedAndMerged(), ancestryAsked(MERGED_TIP, 'HEAD', true)]);
+
+    finishMergeAgent(harness, { ...RESOLVED_REPORT, resolvedFiles: ['shared.txt'] });
+    await harness.slots.sweep();
+
+    const launchedRoles = kindsLogged(harness, 'job-launched').filter((record) => record.fields?.['kind'] === 'merge-agent').map((record) => record.fields?.['role']);
+    expect(launchedRoles).toEqual(['builder']);
+    expect(harness.gatedPhases).toEqual(['merge']);
+    expect(harness.board.tickets()[0]?.frontmatter.status).toBe('delivered');
   });
 });
