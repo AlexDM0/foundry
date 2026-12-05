@@ -1,6 +1,6 @@
 /**
  * A track's kind: an immediate switch is refused while the track is landing, and a waiting switch fires only inside the landing hold of its
- * ticket. A proto-track's tickets run the board's gates, so their stamp and green are judged against the board's set.
+ * ticket. A proto-track's tickets run the gates of the version each was filed under, so their stamp and green are judged against that set.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -118,7 +118,7 @@ describe('a waiting kind switch', () => {
 });
 
 describe('the gate set a proto-track\'s ticket is judged by', () => {
-  test('is the board\'s: the stamp and the green follow the board\'s gates, and a change to them makes the green stale', () => {
+  test('is its own version\'s: a later version\'s gates leave its green current, and a green stamped with them is an earlier set', () => {
     const { board } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
 
@@ -127,6 +127,10 @@ describe('the gate set a proto-track\'s ticket is judged by', () => {
     expect(board.trackFactsOf(TRACK)?.ticketGateSets).toEqual([{ ticketId: '001', gateSet: 'current' }, { ticketId: '002', gateSet: 'none-yet' }]);
 
     board.addGate({ name: 'smoke', run: 'bun run smoke' }, CHANGED_AT, ['review']);
+    expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(true);
+    expect(board.trackFactsOf(TRACK)?.ticketGateSets[0]).toEqual({ ticketId: '001', gateSet: 'current' });
+
+    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review'), CHANGED_AT);
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(false);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets[0]).toEqual({ ticketId: '001', gateSet: 'an-earlier-set' });
   });

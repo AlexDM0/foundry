@@ -188,15 +188,16 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   the work to the last agent that worked on the code at most its gate step's count (`Board.redResumesAllowedOf`, read
   from the pipeline the ticket runs on), which the red handoff records and the Playbook, a bring-up, the Airlock, a
   stale green and a hook's commits read; past it the ticket waits for User, and a step that halts for User makes it
-  wait at the first red (`gate-halts-for-you`; at the Airlock `merge-gate-red`), returning no work. The switch and the
-  gates a run runs are the applied version's, as its green is. A failed Customs or merge check, a review that does
-  not hold and a red of the review's catch-up keep the lifecycle's own count, the catch-up parking at once where Build
-  gates halt for User. Every install, prepare and gate line stops at the run's own stop, 60 minutes of awake time
-  (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a line past it could not run
-  (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a whole has no limit. A
-  prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the steps it ran, and again
-  before the gates of a run that follows a merge of the main line: the review's catch-up and a bring-up's; a track
-  build's line merge installs again. A job's own gate run runs no prepare step.
+  wait at the first red (`gate-halts-for-you`; at the Airlock `merge-gate-red`), returning no work. The switch, the
+  gates a run runs and their order are those of the version the ticket was filed under (`TicketGatePipelines.ts`), as
+  its green's phase hash and its agents' next gate step are, so a later version leaves them as they were. A failed
+  Customs or merge check, a review that does not hold and a red of the review's catch-up keep the lifecycle's own
+  count, the catch-up parking at once where Build gates halt for User. Every install, prepare and gate line stops at the
+  run's own stop, 60 minutes of awake time (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a
+  line past it could not run (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a
+  whole has no limit. A prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the
+  steps it ran, and again before the gates of a run that follows a merge of the main line: the review's catch-up and a
+  bring-up's; a track build's line merge installs again. A job's own gate run runs no prepare step.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone

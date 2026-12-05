@@ -499,13 +499,13 @@ export class Tracks {
     return tickets.filter((ticket) => !TICKET_STATUSES_SETTLED_ON_A_TRACK.includes(ticket.frontmatter.status)).map((ticket) => ticket.frontmatter.id);
   }
 
-  /** Judged by the phase hash of the board's gates now, so a change that leaves the gates identical keeps the green current. */
+  /** Judged by the phase hash of the gates of the version the ticket was filed under, so a later version's gates keep its green current. */
   private ticketGateSetOf(ticket: Readonly<Ticket>): TicketGateSet {
     const row          = this.records.linkedTaskRecordOf(ticket);
     const phase        = row?.greenPhase;
-    const applied      = this.records.appliedPipeline();
-    if (row === undefined || phase === undefined || row.pipelineHash === undefined || applied === null || !GATE_PHASES_OF_A_GREEN.includes(phase)) return 'none-yet';
-    return row.pipelineHash === AppliedPipelineUtil.phaseHashOf(applied, phase) ? 'current' : 'an-earlier-set';
+    const pipeline     = this.records.pipelineOfTicket(ticket.frontmatter.id);
+    if (row === undefined || phase === undefined || row.pipelineHash === undefined || pipeline === null || !GATE_PHASES_OF_A_GREEN.includes(phase)) return 'none-yet';
+    return row.pipelineHash === AppliedPipelineUtil.phaseHashOf(pipeline, phase) ? 'current' : 'an-earlier-set';
   }
 
   /**

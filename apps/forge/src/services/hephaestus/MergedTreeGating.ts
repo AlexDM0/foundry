@@ -14,6 +14,7 @@ import { MergeRun }                                           from '../lifecycle
 import type { AirlockAgents, AirlockSlots, MergedTreeGating } from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                  from './@types/Airlocks.ts';
 import { AirlockReadings }                                    from './AirlockReadings.ts';
+import { TicketGatePipelines }                                from './TicketGatePipelines.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES }               from './constants/AirlockCauses.ts';
 
 /** A merged tree's gate run. */
@@ -49,19 +50,19 @@ function mergedTreeWasLastPassed(board: Board, job: Readonly<Job>, treeId: strin
     && board.greenIsCurrent(ticketId, treeId, 'merge');
 }
 
-/** A pass on a track judged by gates the board no longer runs: an Apply moved them while the run ran. */
-function gateSetChangedWhileItRan(board: Board, gate: MergedTreeGate): boolean {
-  const pipeline = board.appliedPipeline();
+/** A pass on a track judged by gates its ticket's version does not run: the run read another pipeline than the ticket runs now. */
+function gateSetChangedWhileItRan(board: Board, ticketId: string, gate: MergedTreeGate): boolean {
+  const pipeline = TicketGatePipelines.pipelineOfTicketOnBoard(board, ticketId);
   if (pipeline === null || gate.stamp === null) return false;
   return gate.stamp.phaseHash !== AppliedPipelineUtil.phaseHashOf(pipeline, 'merge');
 }
 
 /**
- * With "Run merge gates" off the merged tree lands ungated, the board's choice: it passes with the stamp of the gates its phase runs, which
- * are none, and no gate run is recorded.
+ * With "Run merge gates" off in the ticket's version the merged tree lands ungated: it passes with the stamp of the gates its phase runs,
+ * which are none, and no gate run is recorded.
  */
-function ungatedMergedTreeOf(board: Board): MergedTreeGate | null {
-  const pipeline = board.appliedPipeline();
+function ungatedMergedTreeOf(board: Board, ticketId: string): MergedTreeGate | null {
+  const pipeline = TicketGatePipelines.pipelineOfTicketOnBoard(board, ticketId);
   if (pipeline === null || PipelineDefinitionUtil.gateStepRunsItsGates(pipeline.definition, 'merge')) return null;
   return {
     outcome: 'passed', step: null, output: '', stamp: AppliedPipelineUtil.gateRunStampOf(pipeline, 'merge')
@@ -116,15 +117,16 @@ export function createMergedTreeGating(context: AirlocksContext, slots: AirlockS
       return true;
     }
     const isTheBranchTree = mergedTreeIsTheBranchTree(worktree, job, treeId);
+    const ticketId = AirlockReadings.ticketIdOf(job);
     const landsOnTheMainLine = AirlockReadings.slotOf(job).target === mainLine;
     const { landsUngated, ungatedMergedTree } = await context.hold((hold) => {
-      if (!mergedTreeWasLastPassed(hold.board, job, treeId, isTheBranchTree)) return { landsUngated: false, ungatedMergedTree: ungatedMergedTreeOf(hold.board) };
+      if (!mergedTreeWasLastPassed(hold.board, job, treeId, isTheBranchTree)) return { landsUngated: false, ungatedMergedTree: ungatedMergedTreeOf(hold.board, ticketId) };
       setPhase(hold, job, 'landing');
       return { landsUngated: true, ungatedMergedTree: null };
     });
     if (landsUngated) return true;
     // The agents' change at the merge is measured all the same, as the passing gate below measures it.
-    const gate = ungatedMergedTree ?? context.mergedTreeGateOf(worktree, treeId, 'merge', job.id);
+    const gate = ungatedMergedTree ?? context.mergedTreeGateOf(worktree, treeId, 'merge', job.id, ticketId);
     // The job stays in `gating` and the sweep goes on with the next target; the run's end wakes the pass that settles it.
     if (gate === 'running') return false;
     const {
@@ -135,7 +137,7 @@ export function createMergedTreeGating(context: AirlocksContext, slots: AirlockS
       const gateRan = ungatedMergedTree === null && outcome !== 'setup-failed' && outcome !== 'sandbox-unavailable';
       if (gateRan) hold.board.recordGateRan(gateRanFieldsOf(treeId, outcome, cacheReports), hold.at);
       const agent = AirlockReadings.mergeAgentOf(hold.board, job);
-      if (outcome === 'passed' && !landsOnTheMainLine && gateSetChangedWhileItRan(hold.board, gate)) return 'gate-set-changed';
+      if (outcome === 'passed' && !landsOnTheMainLine && gateSetChangedWhileItRan(hold.board, ticketId, gate)) return 'gate-set-changed';
       const askedAgain = outcome === 'passed' && landsOnTheMainLine ? codeAskedAgainAtTheMergeOf(hold.board, job, worktree) : null;
       if (askedAgain !== null) {
         // The merged tree stays on the branch, so its green is the row's, and the next take of the slot lands it with no gate run.

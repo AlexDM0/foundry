@@ -62,18 +62,20 @@ function recordAccountingReview(board: Board, ticketId: string): void {
 }
 
 export interface HarnessTicket {
-  id:          string;
-  priority?:   TicketPriority;
-  body?:       string;
+  id:               string;
+  priority?:        TicketPriority;
+  body?:            string;
   /** A track ticket's branch forks off `track-<track>`, whose worktree folder the harness makes; its epic is a normal track unless set. */
-  track?:      string;
-  trackMerge?: TrackMergeKind;
-  dependsOn?:  string[];
+  track?:           string;
+  trackMerge?:      TrackMergeKind;
+  dependsOn?:       string[];
   /**
    * `in-review` and queued unless set; a ticket landed on its track already is `reviewed`; a `committed` one is not built yet, and an
    * `in-progress` one is still in its build.
    */
-  status?:     'committed' | 'in-progress' | 'in-review' | 'reviewed';
+  status?:          'committed' | 'in-progress' | 'in-review' | 'reviewed';
+  /** The version it was filed under: the lowest until a case applies that version, whose gates it then runs. */
+  pipelineVersion?: number;
 }
 
 export interface AirlocksHarness {
@@ -207,6 +209,7 @@ export function createRecordedAirlocksHarness(
         ...(ticket.track === undefined ? {} : { epics: [ticket.track] }),
         ...(ticket.trackMerge === undefined ? {} : { trackMerge: ticket.trackMerge }),
         ...(ticket.dependsOn === undefined ? {} : { dependsOn: ticket.dependsOn }),
+        ...(ticket.pipelineVersion === undefined ? {} : { pipelineVersion: ticket.pipelineVersion }),
       }),
       request: ticket.body ?? ACCOUNTED_BODY,
     })),
@@ -262,11 +265,11 @@ export function createRecordedAirlocksHarness(
       if (phase !== undefined && phases.at(-1) !== phase) phases.push(phase);
       return Promise.resolve(result);
     },
-    mergedTreeGateOf: (worktreePath, treeId, phase) => {
+    mergedTreeGateOf: (worktreePath, treeId, phase, _ownerJobId, ticketId) => {
       gatedTrees.push(treeId);
       gatedPhases.push(phase);
       if (settings.gateIsRunningIn(worktreePath)) return 'running';
-      const pipeline = board.appliedPipeline();
+      const pipeline = board.pipelineOfTicket(ticketId);
       const stamp = pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
       settings.beforeGate();
       return {
