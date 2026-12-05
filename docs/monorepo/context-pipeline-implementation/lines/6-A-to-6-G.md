@@ -36,3 +36,9 @@ Paths are from `apps/forge/`.
 8. **The old instruction lists** (`InstructionEntry`, `DEFAULT_INSTRUCTIONS_OF_ROLE`, `PipelineUtil.resolvedInstructionsOf`)
    are read by no launch from S6-A. `InstructionFiles.instructionPathOf` maps an old `default-brief` entry to the
    document its role reads now, for the old Pipeline tab's facts (`BoardState.ts`), until 9.A removes them.
+9. **The plan's proposed Delivers.** The Planner's default names `plan.md`, `illustration-*.html` and `notes-*.md` under
+   "What you deliver", as the specification's Agent steps table proposes; `DEFAULT_DELIVERS_OF_STEP.plan` in
+   `src/domain/tracker-model/constants/PipelineDefaults.ts` still proposes `plan.md` alone, so the dialog would show "The
+   instructions also name `illustration-*.html`" on the pipeline forge proposes. Add the two entries (`illustration-*.html`
+   at least one, at most 5; `notes-*.md` any number) when 6.G changes the file, and change `InstructionFiles.spec.ts`'s
+   "agree with the Delivers of the pipeline forge proposes for every step but the plan" to expect no step to disagree.

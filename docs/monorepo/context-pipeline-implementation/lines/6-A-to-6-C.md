@@ -10,5 +10,6 @@ Paths are from `apps/forge/`.
    `forge/agents/builder.md` on the main line so the main checkout shows it, and add the three calls above to the flow
    stage of the builder's launch; the builder's role brief is then the copy as the main line holds it, and its first
    message holds no instructions.
-3. **`cli/hephaestus/NextGatesText.ts:72`**: the docblock of `instructionsNamingTheGatesOf` says "The instruction files";
-   it is now applied to the job prompts `BuildPrompt.md` and `ReviewPrompt.md` only. Reword it when 6.C changes the file.
+3. **`cli/hephaestus/NextGatesText.ts:9` and `:72`**: the docblocks of the placeholder and of
+   `instructionsNamingTheGatesOf` say "an instruction file" and "The instruction files"; both are now applied to the job
+   prompts `BuildPrompt.md` and `ReviewPrompt.md` only. Reword them "a launch message" when 6.C changes the file.

@@ -18,7 +18,7 @@ import {
   type SkillSourceFolderName
 } from './constants/AgentInstall.ts';
 
-/** Each installed file's text; a placeholder the product's names do not fill, such as the Assistant brief's job id, is left for its reader. */
+/** Each installed file's text; a placeholder neither the product's names nor the adapter's fill stays as written. */
 export type InstalledFileTexts = Readonly<Partial<Record<InstalledFileName, string>>>;
 
 function templateTextOf(file: InstalledFile): string {

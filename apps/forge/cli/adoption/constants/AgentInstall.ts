@@ -65,6 +65,7 @@ export const RETIRED_INSTALLED_FOLDERS: readonly { folder: string; parentFolder:
     'pipelineAgent.md',
     'assistant.md',
     'merger.md',
+    'onboarder.md',
   ],
 }];
 

@@ -19,8 +19,10 @@ proposes the owner of its next change.
    retakes the recordings.
 5. **`src/adapters/instructions-read/InstructionsReadWriter.ts`**: its docblock says "the first hex digits" of the
    SHA-256; a launch now records the full hash. Proposed owner: 9.B.
-6. **`src/shared/monitor/utils/NoticeWordingUtil.ts`** and its spec: `instructions-missing` is worded "the instruction
-   file <path> its pipeline names is missing", and the spec plants `briefs/defaults/builder.md`. A launch now refuses for
-   an instructions document, a constitution, or a main line git cannot read. Proposed owner: 9.B.
+6. **`src/shared/monitor/utils/NoticeWordingUtil.ts`** and its spec, with the same sentence in
+   `cli/HephaestusNoticeWording.ts:66` and the comment of `src/services/hephaestus/@types/HephaestusStateDocument.ts:23`:
+   `instructions-missing` is worded "the instruction file <path> its pipeline names is missing", and the spec plants
+   `briefs/defaults/builder.md`. A launch now refuses for an instructions document, a constitution, or a main line git
+   cannot read. Proposed owner: 9.B.
 7. **The documents**: `docs/glossary.md` (`:353`, `:1018`), `docs/research/compounding/data-and-improvements.md`
    (`:306`, `:641`) and the handoff's descriptions name `briefs/defaults/`. Proposed owner: 9.B.
