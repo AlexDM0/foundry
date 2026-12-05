@@ -2,8 +2,15 @@
  * The Pipeline view's model, pure: which screen the facts and the route pick, the setup steps in order with their words, and each step's
  * route (`pipeline/setup/<step>`). The facts decide first.
  */
-import type { BoardDocument }                                                                     from '../../../@types/board/BoardDocument.ts';
-import type { BoardAppliedPipelineDocument, BoardPipelineFlowDocument, BoardSetupRecordDocument } from '../../../@types/board/BoardPipelineDocuments.ts';
+import { PAGE_CONTRACT_VERSIONS }    from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument } from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardDocument }        from '../../../@types/board/BoardDocument.ts';
+import type {
+  BoardAppliedPipelineDocument,
+  BoardPipelineFlowDocument,
+  BoardPipelineSetupDocument,
+  BoardSetupRecordDocument
+} from '../../../@types/board/BoardPipelineDocuments.ts';
 import type {
   BoardAgentProgramRefusalCause,
   BoardFlowStage,
@@ -13,18 +20,28 @@ import type {
 import type { StepperStatus } from '../../../lib/design-system/DesignSystemInterface.ts';
 
 import type { BoardRoute }          from '../../../shared/BoardRouter.ts';
+import { SETUP_STEPS }              from '../../../shared/constants/SetupSteps.ts';
 import { AgentChoiceModel }         from './agent/AgentChoiceModel.ts';
 import { MinimalPipelineNoteModel } from './live/MinimalPipelineNoteModel.ts';
 import { ViewModeModel }            from './view/ViewModeModel.ts';
 
 /** The setup steps in their order. */
-export const PIPELINE_SETUP_STEPS: readonly BoardSetupStep[] = ['billing', 'research', 'constitution', 'pipeline', 'apply'];
+export const PIPELINE_SETUP_STEPS = SETUP_STEPS;
 
 export const SETUP_STEP_LABELS: Readonly<Record<BoardSetupStep, string>> = {
   billing:      'Billing',
   research:     'Research',
   constitution: 'Constitution',
   pipeline:     'Pipeline design',
+  apply:        'Apply',
+};
+
+/** The steps' names as the setup's frame shows them: the step indicator, the welcome and the footer's primary. */
+export const SETUP_STEP_NAMES: Readonly<Record<BoardSetupStep, string>> = {
+  billing:      'Billing',
+  research:     'Research',
+  constitution: 'Constitution',
+  pipeline:     'Pipeline',
   apply:        'Apply',
 };
 
@@ -61,7 +78,7 @@ const SETUP_LANDING_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: n
 const SETUP_START_ROUTE: BoardRoute = Object.freeze({ tab: 'pipeline', item: `${SETUP_ITEM_PREFIX}agent` });
 
 /** The facts the Pipeline view reads; its screens read the pipeline's, the jobs, the tickets in flight, the board's limit and its stamp slices. */
-export type PipelineViewFacts = Pick<BoardDocument, 'project' | 'jobs' | 'pipeline' | 'page' | 'concurrency' | 'limits' | 'agent'>;
+export type PipelineViewFacts = Pick<BoardDocument, 'project' | 'jobs' | 'endedJobs' | 'pipeline' | 'page' | 'concurrency' | 'limits' | 'agent'>;
 
 /** The Focus layout's title row: the page title and the sentence under it. */
 export interface FlowPageWords {
@@ -158,6 +175,18 @@ function backToCurrentStepLabelOf(record: BoardSetupRecordDocument): string {
 
 function setupStepRouteOf(step: BoardSetupStep): BoardRoute {
   return { tab: 'pipeline', item: `${SETUP_ITEM_PREFIX}${step}` };
+}
+
+/** An Apply that commits or waits to commit: the setup's steps then neither move nor open. */
+function setupApplyIsUnderWay(setup: Pick<BoardPipelineSetupDocument, 'applyState'>): boolean {
+  return setup.applyState !== null && setup.applyState.state !== 'refused';
+}
+
+/** A move of the setup's walk: `continue` finishes the current step, `open` shows a step already reached, as "Back" and a step's link do. */
+function setupStepMoveCommandOf(setupId: string, step: BoardSetupStep, move: 'continue' | 'open'): BoardCommandDocument {
+  return {
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-setup-step', setupId, step, move,
+  };
 }
 
 /**
@@ -280,6 +309,8 @@ export const PipelineViewModel = Object.freeze({
   stepPositionTextOf,
   setupStepStatusOf,
   setupStepRouteOf,
+  setupStepMoveCommandOf,
+  setupApplyIsUnderWay,
   backToCurrentStepLabelOf,
   constitutionRouteOf,
   agentChoiceRouteOf,

@@ -4,9 +4,14 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { CommandBody }                                                      from '../../@types/CommandDocument.ts';
-import type { FleetDocumentForge, FleetDocumentRunningVersions }                 from '../../@types/FleetDocument.ts';
-import { ConfirmStrip, Menu, type MenuItemProps }                                from '../../lib/design-system/DesignSystemInterface.ts';
+import type { CommandBody }                                      from '../../@types/CommandDocument.ts';
+import type { FleetDocumentForge, FleetDocumentRunningVersions } from '../../@types/FleetDocument.ts';
+import {
+  ConfirmStrip,
+  Menu,
+  MenuItem,
+  type MenuItemProps
+} from '../../lib/design-system/DesignSystemInterface.ts';
 import { PackageButtons }                                                        from '../../testing/PackageButtons.ts';
 import { type HostElement, ReactElementTree }                                    from '../../testing/ReactElementTree.ts';
 import { FLEET_FIVE_FORGES, FLEET_FIVE_FORGES_READINGS, FLEET_FIXTURES_READ_AT } from '../../testing/fixtures/fleet-five-forges.ts';
@@ -129,7 +134,7 @@ describe('the setup bar\'s one menu', () => {
   test('is one quiet trigger named for the forge, its popover wide enough for Stop\'s question', () => {
     const { menu } = menuOf();
     expect(['label', 'trigger', 'align', 'wide', 'triggerName', 'marked'].map((propName) => menu.props[propName]))
-      .toEqual(['Forge actions', 'icon', 'end', true, 'Forge actions of Example Storefront', false]);
+      .toEqual(['More for this forge', 'icon', 'end', true, 'More for this forge', false]);
   });
 
   test('offers Open in new tab, Pause, Stop, and the restarts described by whether each runs the installed version', () => {
@@ -158,6 +163,11 @@ describe('the setup bar\'s one menu', () => {
     expect(tree.onlyOfComponent(asking.unfolded, ConfirmStrip).props['label']).toBe('Stop Example Storefront');
     PackageButtons.press(PackageButtons.onlyLabelled(asking.unfolded, 'Stop'));
     expect(asking.sent).toEqual([{ kind: 'forge-stop', trackerId: STOREFRONT.trackerId, agents: 'keep' }]);
+  });
+
+  test('after the forge\'s items it holds the setup\'s own, which the board hands', () => {
+    const setupItems = <MenuItem label="Example setup item" closing="return-focus" onChoose={() => undefined} />;
+    expect(labelsIn(menuOf({ setupItems }).unfolded)).toEqual(['Open in new tab', 'Pause', 'Stop', 'Restart Hephaestus', 'Restart Talos', 'Example setup item']);
   });
 
   test('while a command to the forge is on its way only Open in new tab stays', () => {

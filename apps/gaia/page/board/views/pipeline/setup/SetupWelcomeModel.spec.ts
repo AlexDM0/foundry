@@ -35,7 +35,7 @@ describe('the agent line', () => {
   });
 
   test('says forge found none, and where it is chosen, while no program is there', () => {
-    const text = 'Forge found no Example Agent program yet. You choose it in the first step.';
+    const text = 'Forge found no Example Agent program yet. You choose it at Billing.';
     expect(SetupWelcomeModel.agentLineOf(nothingFoundBoardAgent())).toEqual({ programIsFound: false, text });
   });
 });

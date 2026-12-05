@@ -3451,6 +3451,66 @@ here: the package, the question, the options, the reading built, and why.
   repository's forge at 7.7, `hephaestus-fetch-versions` with the unversioned forge of a scratch clone of `202fd249b^`. The forge route
   recording `cli__hephaestus__routes` is not retaken: its generic answers do not move.
 
+## 8.E
+
+- **The paint (8.E).** Options: emit the frame's, the indicator's and the panel's classes now and leave `StyleContract.spec.ts` red until
+  8.I; emit only classes the board's stylesheets already style and name the new parts by `data-` attributes and roles. Built: the second,
+  the classes and looks handed to 8.I (`lines/8-E-to-8-I.md` item 5). Why: "Every commit is green", and `pipeline.css` is 8.I's, as 6.I
+  read it for 6.J.
+- **Which steps the indicator links (8.E).** Options: only a finished step, as the specification words it; every step the walk reached
+  but the one shown. Built: the second, a finished one with its check and "Done:". Why: after "Back" the walk's own step is reached and
+  not finished, and forge opens any reached step (`openSetupStep`); a step to check again is reached too. No step links while an Apply
+  commits or is held.
+- **Which step the indicator marks current (8.E).** Built: the step the record shows (`shownStep`), not the walk's step. Why: the
+  indicator says where User is; the rail's "step 3 of 5" counts the walk's step.
+- **When the resume line shows (8.E).** Options: on every mount of a step left before the mount; when the step shown was opened on an
+  earlier day than the viewer's today. Built: the second, the date read from `leftAt` as written. Why: a pure rule a spec can hold with no
+  clock of its own, and "You left off here on 28 November." reads wrong for a step opened in the same sitting; the stamp only selects what
+  is shown.
+- **The words of holds the specification does not word (8.E).** Built: `agent-not-started` "Start the agent to continue",
+  `billing-not-chosen` "Choose how agents are paid for to continue", `no-agent-program` "Install <agent> to continue" with the agent's
+  display name for SU1b's "Install Claude Code to continue". Why: forge serves these holds, and each follows the drawn words' form.
+- **Continue on a step shown before the walk's (8.E).** Built: on a finished step, `continue` of that step, which forge answers by showing
+  the next; on a reached step that is not finished, `open` of the next. Never held by forge's hold; a step's own form still holds it and
+  saves first, so a billing changed after "Back" is kept. Why: forge refuses `continue` of a step that is
+  neither the walk's nor finished, and the specification holds Continue only for the step being worked.
+- **A step's own form beside forge's hold (8.E).** Built: the frame takes `stepContinue` (commands sent before Continue, and a hold the
+  step words), which stands in for forge's hold. Why: forge judges the stored billing, and Billing's Continue saves a choice not yet
+  stored, so forge's `billing-not-chosen` would hold a valid choice.
+- **"Stop the setup" (8.E).** Options: a command of its own; stop the pipeline agent's job. Built: `job-stop` of the record's agent job
+  with `stop`, disabled once the job left the board. Why: forge has no stop of a setup record, the panel then shows "Stopped" with "Start
+  again" (SU5c), and the setup's draft stays.
+- **Stopped or Failed (8.E).** Built: a launch forge refused, or an ended job whose outcome is neither `closed` nor `stopped`, reads
+  "Failed". An agent that left the board otherwise reads as its work stands: the step's open questions, "Proposal ready", and only with
+  neither "Stopped". "Failed" and "Stopped" show the failure with "Start again" (`pipeline-setup-resume`) and close the composer. Why:
+  forge ends a pipeline agent `closed` both when it waits with nothing to do and when User stops it (`PipelineAgentSessions.ts`,
+  `JobControls.ts`), and a message opens a closed agent again (`SetupAgentMessages.ts`); SU5c says "Stopped" is the same as "Failed" with
+  its own word, which matches forge's `agent-stopped` hold, given only while the step's work is not done. On a finished step shown before
+  the walk's step (Billing after "Back"), which owes the agent no work, the head reads the walk's step, where the agent works. At Billing
+  as the walk's step, which an agent change reopens with the agent still attached, all of the agent's steps lie ahead or wait for a
+  recheck, so its work is due: "Working", or "Stopped" once it left; never "Proposal ready", since nothing is proposed there.
+- **The failure's words per step (8.E).** Built: "It ended before it finished the research." with "What it found so far is kept.", the
+  constitution's with "What it wrote so far is kept in the draft.", and SU5c's for the proposal. Why: only the Pipeline step's are drawn.
+- **The answered question's follow-up (8.E).** Built: the group holds the question and User's answer; the agent's follow-up is its next
+  message in the conversation. Why: forge stores no follow-up on the question, and the transcript ties none to it.
+- **The chip in the message (8.E).** Built: the chip's words lead the message, "About e2e: It also needs Redis.", and a sent message
+  clears the chip. Why: `job-message` carries text only, and the agent must read what the message is about.
+- **A question's subject (8.E).** Built: a finding by its label, any other subject by forge's reference, a link only where the step
+  hands `onOpenSubject`. Why: the setup record no longer holds a draft to name a gate by, and the row or panel it opens is the step's.
+- **The rail with no reading (8.E).** Built: a forge whose monitor carries no `pipeline` (one not read in full) is worded by its board
+  only while it is shown in place, and the monitor's reading wins over the board's report. Why: V16 makes the monitor the source; the
+  "no pipeline" question words nothing any more.
+- **SU0's start (8.E).** Built: the welcome's "Start with the agent" sends `pipeline-setup-start` with no agent and shows Billing, where
+  forge's found agent or its absence stands. Why: the agent is chosen behind Billing [86]; the setup's old agent step before a record is
+  not reached from the welcome any more.
+- **The step dialogs' question sender (8.E).** Built: `dialogs/PipelineAgentQuestionSender.ts` unchanged: with no agent session it still
+  sends `pipeline-agent-advise`, which forge refuses `setup-mode-retired` with its sentence. Why: only the old flow dialogs read it, whose
+  words name the advise session and which go with the old flow view (9.A).
+- **Coming back to the step left (8.E).** Options: route the bare `#pipeline` of an open record to `shownStep` in 8.E; leave it to the
+  router's package. Built: the second; 8.E records the step shown with each move and draws the resume line in the frame, and the bare
+  route still shows the old resume summary until 8.I. Why: the cut gives the router to 8.I, which routes the five steps by `shownStep`, and
+  routing one screen to the old steps first would change `BoardApp.dom.tsx` and the router's specs, files no 8.E row names.
+
 ## 8.F
 
 - **One draft editing for edit mode and the Pipeline step (8.F).** Options: a setup variant inside `PipelineEditMode.tsx`; the draft's

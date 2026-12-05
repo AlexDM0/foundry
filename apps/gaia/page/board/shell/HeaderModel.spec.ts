@@ -5,8 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardDocument }       from '../../@types/board/BoardDocument.ts';
-import type { BoardNoticeDocument } from '../../@types/board/BoardFactDocuments.ts';
+import type { BoardCommandDocument } from '../../@types/board/BoardCommandDocument.ts';
+import type { BoardDocument }        from '../../@types/board/BoardDocument.ts';
+import type { BoardNoticeDocument }  from '../../@types/board/BoardFactDocuments.ts';
+import type { BoardSetupStep }       from '../../@types/board/BoardVocabulary.ts';
 import {
   boardStateFixture,
   examplePageTicketFacts,
@@ -93,22 +95,38 @@ describe('the status details', () => {
 });
 
 describe('the header in setup', () => {
-  test('a board with no pipeline is in setup with Billing current and the rest upcoming', () => {
+  test('a board with no pipeline is in setup with Billing shown and reached, the rest not reached, and nothing opens', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live');
-    expect(model.setupSteps?.map(({ label, status }) => [label, status])).toEqual([
-      ['Billing', 'current'], ['Research', 'upcoming'], ['Constitution', 'upcoming'], ['Pipeline design', 'upcoming'], ['Apply', 'upcoming'],
+    expect(model.setupSteps?.map(({
+      label, isShown, reach, opening
+    }) => [label, isShown, reach, opening])).toEqual([
+      ['Billing', true, 'reached', null],
+      ['Research', false, 'later', null],
+      ['Constitution', false, 'later', null],
+      ['Pipeline', false, 'later', null],
+      ['Apply', false, 'later', null],
     ]);
   });
 
-  test('the stepper shows the record\'s statuses, and only a done or recheck step reopens at its route', () => {
+  test('the indicator shows the step the record shows, and every other reached step opens at its route with its move', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live');
-    expect(model.setupSteps?.map(({ key, status, reopensAt }) => [key, status, reopensAt])).toEqual([
-      ['billing', 'done', { tab: 'pipeline', item: 'setup/billing' }],
-      ['research', 'current', null],
-      ['constitution', 'recheck', { tab: 'pipeline', item: 'setup/constitution' }],
-      ['pipeline', 'recheck', { tab: 'pipeline', item: 'setup/pipeline' }],
-      ['apply', 'upcoming', null],
+    const openMove = (step: BoardSetupStep): BoardCommandDocument => ({
+      boardCommandVersion: 5, kind: 'pipeline-setup-step', setupId: 'S1', step, move: 'open'
+    });
+    expect(model.setupSteps?.map(({
+      key, isShown, reach, opening
+    }) => [key, isShown, reach, opening])).toEqual([
+      ['billing', false, 'done', { route: { tab: 'pipeline', item: 'setup/billing' }, command: openMove('billing') }],
+      ['research', true, 'reached', null],
+      ['constitution', false, 'reached', { route: { tab: 'pipeline', item: 'setup/constitution' }, command: openMove('constitution') }],
+      ['pipeline', false, 'reached', { route: { tab: 'pipeline', item: 'setup/pipeline' }, command: openMove('pipeline') }],
+      ['apply', false, 'later', null],
     ]);
+  });
+
+  test('while an Apply is under way no step opens', () => {
+    const model = headerModelOf(pipelineBoardStateOf('A0b-apply-pending'), FIXTURE_NOW, 'live');
+    expect(model.setupSteps?.map(({ opening }) => opening)).toEqual([null, null, null, null, null]);
   });
 
   test('the setup stands at the record\'s current step among the steps it walks, and has not started before a record opens', () => {

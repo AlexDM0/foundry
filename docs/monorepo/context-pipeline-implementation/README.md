@@ -767,7 +767,13 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   statistics. Gaia's model and page name the five steps alone, the router drawing the design step for `pipeline` until 8.I. Every forge
   recording of Gaia retaken. Readings in [`run-readings.md`](run-readings.md), "8.D"; lines in `lines/8-D-to-8-E.md`, `8-D-to-8-F.md`,
   `8-D-to-8-G.md`, `8-D-to-8-I.md` and `8-D-unowned.md`. Open: the version an Apply stores, not served (`lines/8-D-unowned.md` item 2).
-- 8.E Gaia, the setup's frame and the agent's panel: open; after 8.D.
+- 8.E Gaia, the setup's frame and the agent's panel: built on `claude/forge-context-pipeline-eb2941-8-E`. The step indicator, a `nav`
+  "Setting up the pipeline" whose reached steps open by `move: 'open'`; "More for this forge" with "Stop the setup" and "Start over"; the
+  frame (`setup/SetupFrame.tsx`) with the question as title and its "?", the resume line, and the footer's "Back", "Draft saved", forge's
+  hold in words and Continue; the agent's panel (`agent-panel/SetupAgentPanel.tsx`) in every head state, with its questions, answered
+  group, failure and composer chip; the rail worded from the monitor's `pipeline`; SU0's start at Billing. Each with its spec; no class
+  is new, the looks handed to 8.I. Coming back opens the step left once 8.I routes by `shownStep` (`lines/8-E-to-8-I.md` item 1). Readings in [`run-readings.md`](run-readings.md), "8.E"; lines in `lines/8-E-to-8-I.md` and
+  `8-E-unowned.md`. Painted in both themes at S8-I.
 - 8.F Gaia, Pipeline and Apply: built on `claude/forge-context-pipeline-eb2941-8-F`, not yet merged. The Pipeline step as edit mode over
   the setup's draft (`setup/PipelineStep*`, the draft editing shared with edit mode in `edit/DraftEditing.tsx`), with the tag "Proposed",
   the hold and "Continue to apply", a ring on a row a question is about, the side panels in the agent's place with "Pipeline agent"; the
