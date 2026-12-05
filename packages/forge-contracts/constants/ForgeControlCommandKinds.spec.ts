@@ -62,6 +62,7 @@ const EVERY_CLIENT_COMMAND_KIND = {
   'ticket-park':                       true,
   'ticket-priority':                   true,
   'ticket-ready':                      true,
+  'ticket-sign-off':                   true,
   'ticket-track-set':                  true,
   'ticket-unhold':                     true,
   'track-bring-main-in':               true,

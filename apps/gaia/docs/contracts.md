@@ -79,7 +79,7 @@ endpoint already had.
 | `health` | 1 | `GET /api/v1/health` | none |
 | `sessionCodes` | 1 | `POST /api/v1/session-codes` | none |
 | `session` | 1 | `POST /api/v1/session` | none |
-| `fleet` | 12 | `GET /api/v12/fleet` | monitor contract 2's warning kinds (2); a part since removed (3); a forge too old to talk to, fidelity `older-contract` (4); board routes in place of the fragments of the forge's own page (5); each forge's presence, crash, crash logs and waiting work, and the forge alerts in what waits (6); each forge's outage endings, their total, and the fleet's alert `agents-ended-on-outage`, an attention item of no one forge (7); each forge's `runningVersions`, the running and the newest Hephaestus and Talos (8); no forge's `embed` contract in `contracts` and `knownContracts` (9); in Gaia 2.0, no Flint's brain on a forge, no brain row among its agents, and no `kind` or `tokens` on an activity entry (10); in Gaia 3.0, a forge's serving process named Hephaestus in its keys, `hephaestusStartedAt`, `hephaestusRunning` and `hephaestusNewest`, and the component `hephaestus` (11); in Gaia 4.0, a restarting forge's condition `restarting` and the look of a failed restart `restart-failed` (12); in Gaia 4.9, under 12, the attention kind `ticket-held`; in Gaia 4.11, under 12, the attention kind `hook-wait` |
+| `fleet` | 12 | `GET /api/v12/fleet` | monitor contract 2's warning kinds (2); a part since removed (3); a forge too old to talk to, fidelity `older-contract` (4); board routes in place of the fragments of the forge's own page (5); each forge's presence, crash, crash logs and waiting work, and the forge alerts in what waits (6); each forge's outage endings, their total, and the fleet's alert `agents-ended-on-outage`, an attention item of no one forge (7); each forge's `runningVersions`, the running and the newest Hephaestus and Talos (8); no forge's `embed` contract in `contracts` and `knownContracts` (9); in Gaia 2.0, no Flint's brain on a forge, no brain row among its agents, and no `kind` or `tokens` on an activity entry (10); in Gaia 3.0, a forge's serving process named Hephaestus in its keys, `hephaestusStartedAt`, `hephaestusRunning` and `hephaestusNewest`, and the component `hephaestus` (11); in Gaia 4.0, a restarting forge's condition `restarting` and the look of a failed restart `restart-failed` (12); in Gaia 4.9, under 12, the attention kind `ticket-held`; in Gaia 4.11, under 12, the attention kind `hook-wait`; in Gaia 4.14, under 12, the attention kind `sign-off` and the stamp word `waiting since` |
 | `events` | 12 | `GET /api/v12/events` | as `fleet`, whose document each `fleet` event carries |
 | `commands` | 6 | `POST /api/v6/commands` | Gaia's own sentences for forge refusals (2); commands since removed (3); `forge-unpause` in place of `forge-resume`, and `forge-interrupted-work-resume` (4); `forge-talos-restart`, sent as the forge's `talos-restart` (a kind it only adds); no `forge-open-in-browser`, since no forge command opens a board (5); in Gaia 2.0, no command that starts or stops a brain of Flint (6) |
 | `forgeBoard` | 1 | `GET /api/v1/forges/<trackerId>/board` | none |
@@ -147,7 +147,13 @@ file's `session` (keys they only add). The board commands of a ticket's document
 (`artifact-session-save`, `-comment`, `-comment-withdraw`, `-proposal-apply`, `-proposal-discard`, `-mode-set`, `-turn-stop`, `-compact`,
 `-clear` and `artifact-findings-send`), `ticket-document-approve` stays, and no kind asks for an effect reading, so `gaiaBoardCommand` is
 5; the page's documents carry each document's `fileName` and no `constitutionCommit` or `constitutionNumber`, so `gaiaTicketDocuments` is
-2; no effect reading and no plan out of date reach the page.
+2; no effect reading and no plan out of date reach the page. Gaia 4.14 reads forge 7.1 and only adds: a ticket's `approval` (the
+approval or hook done by User it waits at, since when, and each file it asks for with its current and signed-off versions and its
+standing), its `waivers` and its `answeredQuestions`; what waits on User's kind `sign-off`, worded "Sign off", with the stamp word
+`waiting since`, counted on Tickets and opening the ticket; and the board command `ticket-sign-off` (`{ticketId, signOffs}`, `signOffs`
+each `{file, version}`, `null` for the code or for the version shown, or `null` for every open file), sent as the forge's
+`ticket-sign-off`. Forge 7.1 serves no `commit` on a ticket, so the page's `commit` reads `null` until the page drops it. No route and no
+page contract version changes.
 
 ## Versioned contracts
 
@@ -184,7 +190,7 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 7.0: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 7.1: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate
@@ -193,7 +199,7 @@ recommendation, escalated to User; an open incident and a defaulted one's notice
 leaves them, since the fake agent asks nothing; and an update setup whose agent's open question
 Apply refuses as `setup-question-open`), and refused
 another's token; the board's event stream from its start and from its first event's id; a board command applied,
-refused with its code, fields and sentence, of an unknown kind, and answered 423 while launches are held for an install change, with the
+refused with its code, fields and sentence, a sign-off refused at a ticket at no approval, of an unknown kind, and answered 423 while launches are held for an install change, with the
 board's notice in that hold; a picture accepted and read back, refused as too large and as no picture; a product owner job's stream (its handshake
 and an empty history, since the fake agent writes no conversation) and a gate profile run's output; the first setup record at its billing
 step, started with its agent, with no billing chosen; and an intake's product owner standing not launched once the program its agent was pinned to is gone, with the

@@ -6,6 +6,7 @@
 import type { BoardTicketHookPointDocument } from 'forge-contracts/BoardJobDocuments';
 import type { BoardLimitsDocument }          from 'forge-contracts/BoardLimitsDocument';
 import type {
+  BoardAnsweredQuestionDocument,
   BoardDraftQuestionDocument,
   BoardDraftSummaryDocument,
   BoardEpicRollupDocument,
@@ -16,9 +17,11 @@ import type {
   BoardReadyTicketDocument,
   BoardRowFactsDocument,
   BoardTaskDocument,
+  BoardTicketApprovalDocument,
   BoardTicketDocument,
   BoardTicketDocumentsSummaryDocument,
   BoardTicketDraftDocument,
+  BoardTicketWaiverDocument,
   BoardTrackDocument,
   BoardTrackOfferDocument
 } from 'forge-contracts/BoardPageDocuments';
@@ -31,6 +34,8 @@ import type { EpicRollup }                   from '../../../domain/tracker-model
 import type { Task }                         from '../../../domain/tracker-model/@types/Task.ts';
 import type { ReadyTicket }                  from '../../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackCommandKind, TrackFacts } from '../../../domain/tracker-model/@types/Track.ts';
+import type { AnsweredQuestion }             from '../../../domain/tracker-model/AnsweredQuestions.ts';
+import type { ApprovalWait }                 from '../../../domain/tracker-model/ApprovalSignOffs.ts';
 import { TicketLineUtil }                    from '../../../domain/tracker-model/utils/TicketLineUtil.ts';
 import type {
   PageBoardFacts,
@@ -56,15 +61,47 @@ import { OperationRefusalWordingUtil } from '../../utils/OperationRefusalWording
 import { BoardReadingMappingUtil }     from './BoardReadingMappingUtil.ts';
 
 /**
- * What forge reads of one ticket beyond its file: its facts, the commands it accepts now, where its documents stand, if it has any, and
- * where it stands while it is written or waits at a hook point.
+ * What forge reads of one ticket beyond its file: its facts, the commands it accepts now, where its documents stand, if it has any, where
+ * it stands while it is written, waits at a hook point or at an approval, the waivers its record keeps and the questions answered on it.
  */
 export interface TicketReadings {
-  readonly facts:     BoardTicketFactsDocument;
-  readonly offers:    BoardTicketOffersDocument;
-  readonly documents: BoardTicketDocumentsSummaryDocument | null;
-  readonly draft:     BoardTicketDraftDocument | null;
-  readonly hookPoint: BoardTicketHookPointDocument | null;
+  readonly facts:             BoardTicketFactsDocument;
+  readonly offers:            BoardTicketOffersDocument;
+  readonly documents:         BoardTicketDocumentsSummaryDocument | null;
+  readonly draft:             BoardTicketDraftDocument | null;
+  readonly hookPoint:         BoardTicketHookPointDocument | null;
+  readonly approval:          BoardTicketApprovalDocument | null;
+  readonly waivers:           readonly BoardTicketWaiverDocument[];
+  readonly answeredQuestions: readonly BoardAnsweredQuestionDocument[];
+}
+
+/** The approval a ticket waits at with each file it asks for; how long it waited is only ever shown. */
+function ticketApprovalOf(wait: Readonly<ApprovalWait>, waitingSince: string): BoardTicketApprovalDocument {
+  return {
+    approvalRowId: wait.approvalRowId,
+    waitingSince,
+    files:         wait.files.map((file) => ({
+      subject:        file.subject.kind === 'code' ? { kind: 'code' } : { kind: 'artifact', fileName: file.subject.fileName },
+      currentVersion: file.currentVersion,
+      signedVersion:  file.signedVersion,
+      standing:       file.standing,
+    })),
+  };
+}
+
+/** The record's waivers by Acceptance item, in the order it holds them. */
+function ticketWaiversOf(waivers: ReadonlyMap<number, string>): BoardTicketWaiverDocument[] {
+  return [...waivers].map(([acceptanceItem, reason]) => ({ acceptanceItem, reason }));
+}
+
+function answeredQuestionOf(answered: Readonly<AnsweredQuestion>): BoardAnsweredQuestionDocument {
+  return {
+    askedIn:        answered.askedIn,
+    question:       answered.question,
+    answer:         answered.answer,
+    askedByJobKind: answered.askedByJobKind,
+    answeredAt:     answered.answeredAt,
+  };
 }
 
 /** A draft's progress with its live agent's job, which the board names by its id; `agent` is `null` while the job is not on the board. */
@@ -112,27 +149,29 @@ function ticketOf(ticket: PageTicket, readings: TicketReadings, trackEpicKeys: R
     }),
     ...(ticket.dependsOn === undefined ? {} : { dependsOn: [...ticket.dependsOn] }),
     ...(ticket.branch === undefined ? {} : { branch: ticket.branch }),
-    ...(ticket.commit === undefined ? {} : { commit: ticket.commit }),
     ...(ticket.reason === undefined ? {} : { reason: ticket.reason }),
     ...(ticket.network === undefined ? {} : { network: [...ticket.network] }),
     ...(ticket.introducedBy === undefined ? {} : { introducedBy: ticket.introducedBy }),
     ...(ticket.foundInReview === undefined ? {} : { foundInReview: ticket.foundInReview }),
     ...(ticket.filedByJob === undefined ? {} : { filedByJob: ticket.filedByJob }),
-    task:            ticket.task,
-    filed:           ticket.filed,
-    updated:         ticket.updated,
-    started:         ticket.started,
-    finished:        ticket.finished,
-    delivered:       ticket.delivered,
-    abandonedAt:     ticket.abandonedAt,
-    bodyMarkdown:    ticket.bodyMarkdown,
-    sections:        ticket.sections.map((section) => ({ heading: section.heading, markdown: section.markdown })),
-    acceptanceItems: ticket.acceptanceItems.map((item) => ({ label: item.label, text: item.text, waived: item.waived })),
-    facts:           readings.facts,
-    offers:          readings.offers,
+    task:              ticket.task,
+    filed:             ticket.filed,
+    updated:           ticket.updated,
+    started:           ticket.started,
+    finished:          ticket.finished,
+    delivered:         ticket.delivered,
+    abandonedAt:       ticket.abandonedAt,
+    bodyMarkdown:      ticket.bodyMarkdown,
+    sections:          ticket.sections.map((section) => ({ heading: section.heading, markdown: section.markdown })),
+    acceptanceItems:   ticket.acceptanceItems.map((item) => ({ label: item.label, text: item.text, waived: item.waived })),
+    facts:             readings.facts,
+    offers:            readings.offers,
     ...(readings.documents === null ? {} : { documents: readings.documents }),
     ...(readings.draft === null ? {} : { draft: readings.draft }),
     ...(readings.hookPoint === null ? {} : { hookPoint: readings.hookPoint }),
+    ...(readings.approval === null ? {} : { approval: readings.approval }),
+    waivers:           [...readings.waivers],
+    answeredQuestions: [...readings.answeredQuestions],
   };
 }
 
@@ -357,6 +396,9 @@ function usageOf(usage: UsageFacts): BoardUsageDocument {
 export const BoardPageMappingUtil = Object.freeze({
   pageOf,
   draftOf,
+  ticketApprovalOf,
+  ticketWaiversOf,
+  answeredQuestionOf,
   limitsOf,
   concurrencyOf,
   hephaestusOf,

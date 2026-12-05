@@ -60,6 +60,7 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'ticket-park',
   'ticket-priority',
   'ticket-ready',
+  'ticket-sign-off',
   'ticket-track-set',
   'ticket-unhold',
   'track-bring-main-in',

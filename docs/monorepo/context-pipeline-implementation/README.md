@@ -479,7 +479,18 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   [`lines/5-C-unowned.md`](lines/5-C-unowned.md). Open: `lines/5-B-to-5-C.md` item 4 (to 5.I) and item 5 (a session of
   any markdown file, `lines/5-C-unowned.md` item 4), and item 6's review count with an ask again (to 5.I).
 - 5.K Gaia, a ticket's artifact in the editor: open; after 5.F and 5.J.
-- 5.L Contract and Gaia's server, a ticket at an approval: open; after 5.B and 5.J.
+- 5.L Contract and Gaia's server, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-L`, cut after 5.B and
+  5.J. A ticket of the board document carries `approval` while it waits at an approval or a hook done by User (each file with its current
+  and signed-off versions and its standing, and since when it waits), its `waivers` from `meta.json` and its `answeredQuestions` from the
+  log, and no `commit`; the attention kind `sign-off` with the stamp word `waiting since`; the board command `ticket-sign-off` (each file,
+  the code, or every open file), `ticket-document-approve` kept and signing off its file; `meta.json`'s bytes at the file route; the
+  branch's commit handed to the merge queue; forge's `EffectReading.ts` and `ControlContext.effectReadings` gone; `hephaestus-api.md`
+  with 5.G's sentences. Forge 7.1 with minimum 7.0, contracts 7.1.0; Gaia 4.14 reads and relays them, names the wait "Sign off" in its
+  inbox (V25); `hephaestus-fetch-board`, `-supported-forge`, `-ticket-documents` and `-versions` retaken at 7.1. `bun run verify` green.
+  Took `lines/5-B-to-5-L.md`, `lines/5-G-to-5-L.md`, `lines/5-H-to-5-L.md`, `lines/5-J-to-5-L.md` (item 2 kept for 9.A) and
+  `lines/2-F-unowned.md` item 5; readings in [`run-readings.md`](run-readings.md), "5.L"; lines in [`lines/5-L-to-5-M.md`](lines/5-L-to-5-M.md),
+  [`lines/5-L-to-5-I.md`](lines/5-L-to-5-I.md) and [`lines/5-L-unowned.md`](lines/5-L-unowned.md). Open: forge words a hook done by User
+  as `hook-wait` until 5.I emits `sign-off` (`lines/5-L-to-5-I.md` item 1).
 - 5.I The commits at every run, and the approval of the code at the Airlock: open; after 5.C and 5.H.
 - 5.M Gaia, a ticket at an approval: open; after 5.K and 5.L.
 - 5.N Contract and Gaia's server, the approval of the code, halts and moves by hand: open; after 5.C and 5.L.

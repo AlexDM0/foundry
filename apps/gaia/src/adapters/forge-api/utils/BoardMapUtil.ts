@@ -23,6 +23,7 @@ import type {
   BoardPageDocument,
   BoardPageTicketFactsDocument,
   BoardTaskDocument,
+  BoardTicketApprovalDocument,
   BoardTicketDocument,
   BoardTicketDraftDocument,
   BoardTicketTrackProposalDocument,
@@ -61,6 +62,7 @@ import type {
   BoardQuestionOption,
   BoardTask,
   BoardTicket,
+  BoardTicketApproval,
   BoardTicketDocumentSummary,
   BoardTrack,
   BoardTrackProposal,
@@ -165,6 +167,19 @@ function ticketHookPointOf(hookPoint: BoardTicketHookPointDocument): BoardTicket
   };
 }
 
+function ticketApprovalOf(approval: BoardTicketApprovalDocument): BoardTicketApproval {
+  return {
+    approvalRowId: approval.approvalRowId,
+    waitingSince:  approval.waitingSince,
+    files:         approval.files.map((file) => ({
+      subject:        file.subject.kind === 'code' ? { kind: 'code' } : { kind: 'artifact', fileName: file.subject.fileName },
+      currentVersion: file.currentVersion,
+      signedVersion:  file.signedVersion,
+      standing:       file.standing,
+    })),
+  };
+}
+
 function ticketOf(ticket: BoardTicketDocument): BoardTicket {
   return {
     id:              ticket.id,
@@ -180,7 +195,6 @@ function ticketOf(ticket: BoardTicketDocument): BoardTicket {
     trackProposal:   ticket.trackProposal === undefined ? null : trackProposalOf(ticket.trackProposal),
     dependsOn:       ticket.dependsOn ?? [],
     branch:          ticket.branch ?? null,
-    commit:          ticket.commit ?? null,
     reason:          ticket.reason ?? null,
     network:         ticket.network ?? [],
     introducedBy:    ticket.introducedBy ?? null,
@@ -212,6 +226,11 @@ function ticketOf(ticket: BoardTicketDocument): BoardTicket {
     ...ticketDocumentsSummaryOf(ticket),
     ...ticket.draft === undefined ? {} : { draft: ticketDraftOf(ticket.draft) },
     ...ticket.hookPoint === undefined ? {} : { hookPoint: ticketHookPointOf(ticket.hookPoint) },
+    ...ticket.approval === undefined ? {} : { approval: ticketApprovalOf(ticket.approval) },
+    waivers:           ticket.waivers.map((waiver) => ({ acceptanceItem: waiver.acceptanceItem, reason: waiver.reason })),
+    answeredQuestions: ticket.answeredQuestions.map((answered) => ({
+      askedIn: answered.askedIn, question: answered.question, answer: answered.answer, askedByJobKind: answered.askedByJobKind, answeredAt: answered.answeredAt
+    })),
   };
 }
 

@@ -542,6 +542,12 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     }
   });
 
+  test('refuses a sign-off of a ticket at no approval with the code, fields and sentence of no approval waiting', async () => {
+    const refused = await keepCommand('board-sign-off-refused', { kind: 'ticket-sign-off', ticketReference: committedTicketId, signOffs: 'every-open-file' });
+    expect(refused).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'no-approval-waits', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+  });
+
   test('accepts a picture, and refuses one too large and one that is no picture', async () => {
     const accepted = bodyOf(await uploaded('picture-accepted', { bytes: EXAMPLE_PICTURE, mediaType: 'image/png' }));
     expect(accepted).toMatchObject({ pictureId: expect.any(String), mediaType: 'image/png' });

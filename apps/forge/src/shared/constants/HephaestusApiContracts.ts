@@ -86,6 +86,7 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'ticket-park',
   'ticket-priority',
   'ticket-ready',
+  'ticket-sign-off',
   'ticket-unhold',
   'tracker-clear',
   'ticket-track-set',

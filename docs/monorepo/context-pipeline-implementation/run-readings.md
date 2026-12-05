@@ -2060,6 +2060,48 @@ here: the package, the question, the options, the reading built, and why.
   `hephaestus-fetch-ticket-documents` plants the empty session record an intake's close writes. Why: the file is 5.B's;
   the gap is a line (`lines/5-J-unowned.md` item 1).
 
+## 5.L
+
+- **Where a ticket at an approval is served.** Options: the board document's ticket; the ticket's artifacts. Built: the board
+  document's ticket, `approval` (the step key or hook id, `waitingSince`, each file with its current and signed-off versions and its
+  standing), read from `Board.approvalWaitOf` and, for a hook done by User, `Board.signOffWaitsOf`'s `since`. What changed since the
+  version signed off is not served as a difference: the page reads both versions' bytes from the artifacts route. Why: the wait, its
+  age and the attention entry are the board's facts and change with every pass; the artifacts route is read per ticket on demand, and a
+  difference of two versions is the editor's own view, which 5.K and 5.M draw.
+- **The attention kind and who words it.** Options: forge's `AttentionEntries.ts` in 5.L; the kind in the contract and Gaia, its
+  producer a line. Built: the second. The kind `sign-off`, the stamp word `waiting since` and the label `Open` are in
+  `BoardAttentionKind` and `MonitorAttentionKind`; Gaia words it "Sign off", counts it on Tickets and opens the ticket; forge still words
+  a hook done by User as `hook-wait` until 5.I takes `lines/5-L-to-5-I.md` item 1. Why: `AttentionEntries.ts` is the chain's (5.B, 5.C,
+  5.I), and 5.C held it while 5.L ran; a package that runs beside another never owns its file. Adding beside keeps every merge green.
+- **The versions.** Options: forge 8.0 for the removed `commit`; 7.1. Built: forge 7.1, minimum 7.0, contracts 7.1.0; `monitor` stays 6
+  and the board's path v6, and the registry gains no entry. Why: forge 7 is not released, so a change that would raise the major or a
+  contract number raises only the minor (`hephaestus-api.md`, "A major not yet released"), as 6.1 to 6.4 did; 9.C's raise of the run's
+  versions absorbs the removed key (`lines/5-H-to-5-L.md` item 2).
+- **`ticket-document-approve`.** Options: remove it from the contract as `lines/5-J-to-5-L.md` asks; keep it. Built: kept, documented as
+  signing off the document's file, which 5.B made it do. Why: Gaia's documents view, 5.K's while 5.L ran, still sends it, and removing the
+  kind would break that view or force a change in 5.K's files; add beside, remove last (`lines/5-L-unowned.md` item 1).
+- **The page's `commit`.** Options: remove it from the page types; keep it, served `null`. Built: kept, `null`. Why: the detail panel's
+  "commit" fact and `BoardStateFixture.ts` read it, and they are 5.M's and 5.K's; `lines/5-L-to-5-M.md` item 5.
+- **The page's waivers and answered questions optional.** Built: optional in the page type, always sent by the server. Why:
+  `BoardStateFixture.ts` builds every ticket of the page's specs and was 5.K's while 5.L ran; 5.M makes them required with it.
+- **The sign-off's page shape.** Built: `signOffs` a list of `{file, version}` with `null` for the code and for the version shown, or
+  `null` for every open file, sent as the contract's `every-open-file`. Why: Gaia's shape rules check a list or a value, not a list or a
+  word; the server maps it to the forge's shape in one place.
+- **The asking job of an answered question.** Options: a change to the log's `decision-opened`; read it from the board's jobs. Built: the
+  job kind from the job on the board whose answered requests hold the answer's request, else `null`. Why: the log's types are the chain's
+  (5.C, then 5.I); `lines/5-L-to-5-I.md` item 2 proposes logging the asking job.
+- **Waivers.** Built: `waivers` on the board document's ticket, from `Board.waiversOfTicket`, beside `acceptanceItems`, whose `waived`
+  still reads the ticket's text. Why: [150] keeps the waiver in `meta.json` and shows it on the ticket; the board already reads the record.
+- **`meta.json`'s bytes.** Built: `GET .../artifacts/meta.json` serves the record as stored, through `readFilesForRun` with
+  `keptByForge`, so a page shows the same bytes a run is handed; at a version it is `not-delivered`. Why: [138] lists it beside the
+  ticket's own document, and a listed file the page cannot open is a dead end.
+- **The branch's commit for the merge queue.** Built: `BoardStateReader.ts` hands `branchCommitOf` in, through
+  `GitProcess.resolvedCommitOf`, the call shape the git recording holds (`lines/5-B-to-5-L.md` item 5).
+- **Recordings.** Retaken from this repository's forge at 7.1: `hephaestus-fetch-board` with a sign-off refused at a ticket at no
+  approval, `hephaestus-fetch-supported-forge`, `hephaestus-fetch-ticket-documents`, and `hephaestus-fetch-versions` with the
+  unversioned forge of a scratch clone of `202fd249b^`; the others hold no answer 7.1 changes. The route recording
+  `cli__hephaestus__routes` is not retaken: its generic answers do not move.
+
 ## 5.C
 
 - **A move past a hook that said no.** Options: keep `ticket move-past-hook` at a no beside the new accept; take a no

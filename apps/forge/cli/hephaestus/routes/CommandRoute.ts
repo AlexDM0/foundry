@@ -30,7 +30,6 @@ import { registeredRepositoryRootsIn }                                        fr
 import type { Workspace }                                                     from '../../../src/services/tracker/Workspace.ts';
 import type { ControlCommand, ControlCommandOf }                              from '../../../src/shared/@types/ControlCommand.ts';
 import type { ControlContext }                                                from '../../../src/shared/@types/ControlContext.ts';
-import type { EffectReadingSource }                                           from '../../../src/shared/@types/EffectReading.ts';
 import type { MachineConfigUnwritableProblem }                                from '../../../src/shared/@types/MachineConfigProblem.ts';
 import { OperationRefusal }                                                   from '../../../src/shared/OperationRefusal.ts';
 import { SERVED_CONTRACT_VERSIONS }                                           from '../../../src/shared/constants/HephaestusApiContracts.ts';
@@ -62,17 +61,13 @@ export interface CommandRouteRequest {
   wake:                 (forced?: boolean) => void;
   /** The CPU count the machine agent limit is capped at; the runtime's when not given. */
   machineAgentCeiling?: number;
-  /** The serving pass's effect readings, `null` before it runs; absent, an effect read is refused and a ticket's documents carry none. */
-  effectReadings?:      () => EffectReadingSource | null;
   /** Hephaestus's newest run of each agent program, which a command's own run of a program updates. */
   agentProgramChecks?:  AgentProgramChecks;
 }
 
 /** A command a client posts came through the API, which a pipeline version and a draft change record. */
 function controlContextOf(request: CommandRouteRequest): ControlContext {
-  const effectReadings = request.effectReadings?.() ?? null;
-  const fromTheApi: ControlContext = { ...insideHephaestusControlContextOf(request.context.agentAdapter), commandChannel: 'api' };
-  return effectReadings === null ? fromTheApi : { ...fromTheApi, effectReadings };
+  return { ...insideHephaestusControlContextOf(request.context.agentAdapter), commandChannel: 'api' };
 }
 
 const PIPELINE_RECORD_COMMAND_KINDS: readonly PipelineRecordCommandOutcome['kind'][] = [

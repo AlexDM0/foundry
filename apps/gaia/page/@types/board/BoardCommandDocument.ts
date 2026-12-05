@@ -17,6 +17,12 @@ import type {
 } from './BoardVocabulary.ts';
 import type { BoardCommentAnchorDocument } from './TicketDocumentsDocument.ts';
 
+/** One file a sign-off names: its name, or `null` for the code, at the version User saw; `null` signs the current one. */
+export interface BoardTicketSignOffDocument {
+  readonly file:    string | null;
+  readonly version: string | null;
+}
+
 /** A chart axis: each bound a timestamp, `start`, `now` or a signed offset from now. */
 export type BoardChartRangeDocument =
   | { readonly kind: 'automatic' }
@@ -123,6 +129,8 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'ticket-park'; readonly ticketId: string; readonly reason: string; readonly incidentId: string | null }
   | { readonly kind: 'ticket-priority'; readonly ticketId: string; readonly priority: BoardTicketPriority }
   | { readonly kind: 'ticket-ready'; readonly ticketIds: readonly string[] }
+  /** User's sign-off of files at the approval the ticket waits at: each by its name, `null` for the code; `null` signs every file still open. */
+  | { readonly kind: 'ticket-sign-off'; readonly ticketId: string; readonly signOffs: readonly BoardTicketSignOffDocument[] | null }
   | { readonly kind: 'ticket-track-set'; readonly ticketIds: readonly string[]; readonly line: BoardTicketLineChoiceDocument }
   | { readonly kind: 'ticket-unhold'; readonly ticketId: string }
   | { readonly kind: 'track-bring-main-in'; readonly epicKey: string }

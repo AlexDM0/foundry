@@ -107,7 +107,8 @@ export function mergeForecastingIn(
       const treeRun = GitProcess.run(repositoryRoot, ['rev-parse', '--verify', '--quiet', `refs/heads/${ticketBranchOf(ticketId)}^{tree}`]);
       return GitProcess.succeeded(treeRun) ? treeRun.standardOutput.trim() : null;
     },
-    forecastsOf: (target, ticketIds) => {
+    branchCommitOf: (ticketId) => GitProcess.resolvedCommitOf(repositoryRoot, `refs/heads/${ticketBranchOf(ticketId)}`),
+    forecastsOf:    (target, ticketIds) => {
       const tipSet = cache === null ? null : tipSetOf(repositoryRoot, target, ticketIds, ticketBranchOf);
       if (cache === null || tipSet === null) return forecastsOf(target, ticketIds);
       return cache.forecastsOf(target, tipSet, () => forecastsOf(target, ticketIds));

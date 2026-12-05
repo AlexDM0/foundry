@@ -52,9 +52,9 @@ export const HEPHAESTUS_SITUATIONS = [
 export type HephaestusSituation = typeof HEPHAESTUS_SITUATIONS[number];
 
 /**
- * Example Storefront's board as the relay reads it, each situation one outcome of a call whose shape another shares: the board and its stream, a
- * refused token, board commands and pictures applied or refused, a hook's run again and move past refused at a ticket at no hook point, an intake
- * conversation, a gate profile run, the Assistant switched off and on, a first setup record, and a job not launched.
+ * Example Storefront's board as the relay reads it, each situation one outcome of a call whose shape another shares: the board and its stream,
+ * a refused token, commands and pictures applied or refused, a hook's moves refused at no hook point, a sign-off refused at no approval, an
+ * intake, a gate profile run, the Assistant switched off and on, a first setup record, and a job not launched.
  */
 export const BOARD_SITUATIONS = [
   'board-at-work',
@@ -64,6 +64,7 @@ export const BOARD_SITUATIONS = [
   'board-command-unknown-kind',
   'board-hook-run-again-refused',
   'board-hook-move-past-refused',
+  'board-sign-off-refused',
   'board-install-held',
   'picture-accepted',
   'picture-too-large',

@@ -228,7 +228,7 @@ const RUNNING_SUBAGENT_STATE = 'running';
 
 const QUIET_JOB_INCIDENT_KIND = 'quiet-job';
 
-/** Jobs the monitor contract has no kind for: a ticket document's agent and an effect reading, both of forge 4.2, and a hook's run. */
+/** Jobs the monitor contract has no kind for: a ticket document's agent, of forge 4.2, and a hook's run. */
 const JOB_KINDS_THE_MONITOR_LEAVES_OUT: readonly JobKind[] = ['document-agent', 'agent-hook', 'script-hook'];
 
 /** The subject a record is about: its decision, its job, its ticket, its draft or its incident, the first it names; `null` for the board's own. */

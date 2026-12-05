@@ -26,6 +26,7 @@ import type {
   BoardPageDocument,
   BoardProgressDocument,
   BoardTaskDocument,
+  BoardTicketApprovalDocument,
   BoardTicketDocument,
   BoardTicketDocumentSummaryDocument,
   BoardTicketDocumentsSummaryDocument,
@@ -59,6 +60,7 @@ import type {
   BoardProgress,
   BoardTask,
   BoardTicket,
+  BoardTicketApproval,
   BoardTicketDocumentSummary,
   BoardTicketDocumentsSummary,
   BoardTrack,
@@ -386,6 +388,19 @@ function ticketHookPointOut(hookPoint: BoardTicketHookPoint): BoardTicketHookPoi
   };
 }
 
+function ticketApprovalOut(approval: BoardTicketApproval): BoardTicketApprovalDocument {
+  return {
+    approvalRowId: approval.approvalRowId,
+    waitingSince:  approval.waitingSince,
+    files:         approval.files.map((file) => ({
+      subject:        file.subject.kind === 'code' ? { kind: 'code' } : { kind: 'artifact', fileName: file.subject.fileName },
+      currentVersion: file.currentVersion,
+      signedVersion:  file.signedVersion,
+      standing:       file.standing,
+    })),
+  };
+}
+
 function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): BoardTicketDocument {
   return {
     id:            ticket.id,
@@ -406,7 +421,7 @@ function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): Boar
     },
     dependsOn:       ticket.dependsOn,
     branch:          ticket.branch,
-    commit:          ticket.commit,
+    commit:          null,
     reason:          ticket.reason,
     network:         ticket.network,
     introducedBy:    ticket.introducedBy,
@@ -431,10 +446,15 @@ function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): Boar
       reviewRound:                     ticket.facts.reviewRound,
       isRepeatReview:                  ticket.facts.isRepeatReview,
     },
-    offers: { kinds: ticket.offers.kinds, priorityChoices: ticket.offers.priorityChoices },
+    offers:            { kinds: ticket.offers.kinds, priorityChoices: ticket.offers.priorityChoices },
     ...ticket.documents === undefined ? {} : { documents: ticketDocumentsSummaryOut(ticket.documents) },
     ...ticket.draft === undefined ? {} : { draft: ticketDraftOut(ticket.draft) },
     ...ticket.hookPoint === undefined ? {} : { hookPoint: ticketHookPointOut(ticket.hookPoint) },
+    ...ticket.approval === undefined ? {} : { approval: ticketApprovalOut(ticket.approval) },
+    waivers:           ticket.waivers.map((waiver) => ({ acceptanceItem: waiver.acceptanceItem, reason: waiver.reason })),
+    answeredQuestions: ticket.answeredQuestions.map((answered) => ({
+      askedIn: answered.askedIn, question: answered.question, answer: answered.answer, askedByJobKind: answered.askedByJobKind, answeredAt: answered.answeredAt
+    })),
   };
 }
 

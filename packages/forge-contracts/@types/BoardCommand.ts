@@ -40,7 +40,13 @@ export interface PictureReferenceDocument {
   readonly name:      string;
 }
 
-/** The user's approval of a ticket's spec or plan at a version, from forge 4.2. */
+/** One file a `ticket-sign-off` signs: its name, or `null` for the code, and the version the user saw. */
+export interface TicketSignOffDocument {
+  readonly file:     string | null;
+  readonly version?: string;
+}
+
+/** The user's approval of a ticket's spec or plan at a version, from forge 4.2; from forge 7.1 it signs off that document's file. */
 export type ForgeTicketDocumentCommand =
   { readonly kind: 'ticket-document-approve'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly version: number };
 
@@ -166,6 +172,11 @@ export type ForgeBoardCommand =
   | { readonly kind: 'ticket-park'; readonly ticketReference: string; readonly reason: string; readonly incidentId?: string }
   | { readonly kind: 'ticket-priority'; readonly ticketReference: string; readonly priority: TicketPriority }
   | { readonly kind: 'ticket-ready'; readonly ticketReferences: readonly string[] }
+  /**
+   * The user's sign-off of files at the approval, or the hook done by User, the ticket waits at, from forge 7.1: each file by its name, `null`
+   * for the code, at the version the user saw, or the current one where none is named; `every-open-file` signs each file not signed off.
+   */
+  | { readonly kind: 'ticket-sign-off'; readonly ticketReference: string; readonly signOffs: readonly TicketSignOffDocument[] | 'every-open-file' }
   | { readonly kind: 'ticket-track-set'; readonly ticketReferences: readonly string[]; readonly line: BoardTicketLineChoiceDocument }
   | { readonly kind: 'ticket-unhold'; readonly ticketReference: string }
   | { readonly kind: 'track-bring-main-in'; readonly epicKey: string }

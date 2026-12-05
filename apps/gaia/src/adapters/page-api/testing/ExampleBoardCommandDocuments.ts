@@ -296,6 +296,9 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'ticket-deliver-by-hand': {
     ...VERSION, kind: 'ticket-deliver-by-hand', ticketId: '002', branch: null, commit: '0123abc'
   },
+  'ticket-sign-off': {
+    ...VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'plan.md', version: 'a'.repeat(64) }, { file: null, version: null }]
+  },
   'ticket-hold': {
     ...VERSION, kind: 'ticket-hold', ticketId: '001', reason: 'Waits for the example provider.'
   },

@@ -74,9 +74,9 @@ export type BoardHephaestusState = 'serving' | 'held-by-install-change' | 'resta
 /** Where the user left the board: `paused` starts no new job until the user's go. */
 export type BoardHephaestusSetting = 'running' | 'paused';
 
-export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held' | 'hook-wait';
+export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held' | 'hook-wait' | 'sign-off';
 
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since';
 
 export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
 
@@ -155,6 +155,7 @@ export type BoardOfferedCommandKind =
   | 'ticket-park'
   | 'ticket-priority'
   | 'ticket-ready'
+  | 'ticket-sign-off'
   | 'ticket-track-set'
   | 'ticket-unhold'
   | 'track-bring-main-in'
@@ -338,7 +339,7 @@ export type BoardDocumentAuthor = 'person' | 'agent';
 
 export type BoardDocumentApprover = 'person' | 'pipeline';
 
-/** `board`: the forge itself told the agent, such as an effect reading's result or an edit that conflicted. */
+/** `board`: the forge itself told the agent, such as an edit that conflicted. */
 export type BoardDocumentMessageSender = 'person' | 'board';
 
 export type BoardCommentView = 'preview' | 'code';
