@@ -5,7 +5,7 @@
 import { PAGE_CONTRACT_VERSIONS }                          from '../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument }                       from '../../../@types/board/BoardCommandDocument.ts';
 import type { BoardProposalMode, BoardTicketDocumentKind } from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardCommentAnchorDocument }                 from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument }                 from '../../../@types/board/TicketArtifactsDocuments.ts';
 
 export interface DocumentPlace {
   readonly ticketId:  string;

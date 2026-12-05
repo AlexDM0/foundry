@@ -1,6 +1,6 @@
 /**
  * The question panel's model against synthetic boards: which decision shows against the fold, options and the served `recommended` mark, the
- * background and earlier answers, the steps, the queue, and no decision during setup.
+ * background with the Acceptance User waived and earlier answers, the steps, the queue, and no decision during setup.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -205,6 +205,19 @@ describe('QuestionPanelModel.questionPanelModelOf', () => {
     expect(ticket?.wantedText).toBe('The account pages follow the system colour scheme. An override is remembered per browser.');
     expect(ticket?.briefText).toBe('Work belongs in `src/account/**`.');
     expect(ticket?.acceptanceItems.map((item) => item.label)).toEqual(['A1', 'A2', 'A3']);
+  });
+
+  test('an Acceptance item is waived where the ticket\'s text marks it or where User granted its waiver', () => {
+    const waivedTicket = examplePanelTicket('004', {
+      acceptanceItems: [
+        { label: 'A1', text: 'Every account page follows the system colour scheme.', waived: false },
+        { label: 'A2', text: 'An override is remembered per browser.', waived: false },
+        { label: 'A3', text: 'No account component hard-codes a hex value.', waived: true },
+      ],
+      waivers: [{ acceptanceItem: 2, reason: 'The override waits for the settings page.' }],
+    });
+    const { ticket } = modelOf(exampleQuestionPanelBoard({ tickets: [waivedTicket] }), 'E7');
+    expect(ticket?.acceptanceItems.map((item) => [item.label, item.waived])).toEqual([['A1', false], ['A2', true], ['A3', true]]);
   });
 
   test('a section wrapped in its file reads as Markdown reads it: soft breaks join, while blocks, hard breaks and fences keep their lines', () => {

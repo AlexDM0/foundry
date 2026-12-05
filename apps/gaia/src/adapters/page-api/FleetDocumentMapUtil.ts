@@ -213,7 +213,7 @@ function settingsOut(settings: GaiaSettings): FleetDocumentSettings {
       kinds: {
         'escalated-questions':        kinds['escalated-questions'],
         'questions':                  kinds['questions'],
-        'reviews-and-merge-accepts':  kinds['reviews-and-merge-accepts'],
+        'reviews-and-code-approvals': kinds['reviews-and-code-approvals'],
         'forges-held-or-unreachable': kinds['forges-held-or-unreachable'],
         'quiet-agents':               kinds['quiet-agents'],
         'machine-at-agent-limit':     kinds['machine-at-agent-limit'],

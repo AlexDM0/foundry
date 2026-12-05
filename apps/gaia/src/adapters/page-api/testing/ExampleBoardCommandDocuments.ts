@@ -5,7 +5,7 @@
 import type { BoardCommandDocument, BoardCommandDocumentKind } from '../../../../page/@types/board/BoardCommandDocument.ts';
 import type { BoardDraftEditDocument }                         from '../../../../page/@types/board/BoardPipelineDocuments.ts';
 import type { BoardPipelineDraftEditDocument }                 from '../../../../page/@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardCommentAnchorDocument }                     from '../../../../page/@types/board/TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument }                     from '../../../../page/@types/board/TicketArtifactsDocuments.ts';
 import type { BoardCommand }                                   from '../../../shared/@types/board/BoardCommand.ts';
 import { PAGE_CONTRACT_VERSIONS }                              from '../../../shared/constants/PageContractVersions.ts';
 

@@ -136,18 +136,16 @@ function redHandoffResumeLineOf(board: StubBoard, job: Readonly<Job>, kind: RedH
     mkdirSync(jobFolder, { recursive: true });
     RedHandoff.writeRedHandoff(jobFolder, {
       kind,
-      name:                kind === 'merge-conflict' ? 'main' : 'unit-tests',
-      command:             kind === 'merge-conflict' ? null : 'bun run unit-tests',
+      name:                kind === 'customs' ? 'V4' : 'unit-tests',
+      command:             kind === 'customs' ? null : 'bun run unit-tests',
       fixCommand:          null,
       commit:              'example-commit',
-      exitCode:            kind === 'merge-conflict' ? null : 1,
+      exitCode:            kind === 'customs' ? null : 1,
       gateFailureNotePath: RedHandoff.gateFailureNotePathOf(jobFolder),
       fullLogPath:         null,
       resume:              1,
       resumesAllowed:      2,
-      callBudget:          30,
       interruptedInstance: 1,
-      ...kind === 'merge-conflict' ? { mergedTip: 'example-main-tip' } : {},
     }, 'expected 2, received 3');
     const line = JobResumption.resumeLineOf(trackerDirectory, board, { ...job, childInstance: 2, interruption: 'handoff-red' }, RESUME_MESSAGES, () => ROOT_PLACE);
     if (typeof line !== 'string') throw new Error('the red handoff could not be read');
@@ -183,8 +181,8 @@ describe('the builder', () => {
     expect(namedGatesOf(message)).toEqual(BUILD_GATES);
   });
 
-  test('resumed to fix a red gate, or a merge of the target that conflicted, is told Build gates after the handoff', () => {
-    for (const kind of ['gate', 'merge-conflict'] as const) {
+  test('resumed to fix a red gate or a refused Customs check is told Build gates after the handoff', () => {
+    for (const kind of ['gate', 'customs'] as const) {
       const line = redHandoffResumeLineOf(board, builder, kind);
       expect(line.startsWith('Example red handoff message')).toBe(true);
       expect(namedGatesOf(line)).toEqual(BUILD_GATES);

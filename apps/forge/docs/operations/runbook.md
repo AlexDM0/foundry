@@ -183,15 +183,15 @@ The costs the grid leaves out:
 
 **Confirm:** `forge incidents`.
 
-**Cause:** the session used its [call budget](../glossary.md#call-budget), got the wind-down message and ran past
+**Cause:** the session reached its [turn bound](../glossary.md#turn-bound), got the wind-down message and ran past
 `WIND_DOWN_GRACE_CALLS`, or reported `wound-down` itself.
 
 **Fix:** usually nothing. The first `out-of-calls` incident on a ticket takes its default, a fresh agent. The second
 parks the ticket. If it parks, the ticket is too large: split it, then run
 `forge ticket abandon 003 --reason "Split into smaller tickets"`, or `ticket unhold` it to try once more.
 
-**Avoid:** tickets a [builder](../glossary.md#builder) cannot finish within `BUILDER_API_CALL_BUDGET`; split them when
-filing.
+**Avoid:** tickets a [builder](../glossary.md#builder) cannot finish within the turn bound its step sets (150 by
+default); split them when filing.
 
 ## A gate keeps failing
 
@@ -200,7 +200,8 @@ are spent does anything reach you.
 
 ### A red gate
 
-**You see:** a job `interrupted` then running again, or a ticket held `parked:red-resumes-spent`.
+**You see:** a job `interrupted` then running again, or a ticket held `parked:red-resumes-spent` or
+`parked:gate-halts-for-you`.
 
 ```bash
 cat .forge/jobs/J7/gate-failure.md     # the gate, command, commit, exit code, output excerpt
@@ -211,7 +212,10 @@ forge gate list
 **Cause:** the code fails the gate, or the gate itself is flaky or depends on something the sandbox denies. A gate that
 exits 0 and changes a tracked file also counts as red. A [Customs](../glossary.md#customs) refusal a session can repair
 (no commit, a dirty worktree, stale gate claims) takes the same path: `gate-failure.md` then names the check, and no
-`gate.log` is written. `RED_HANDOFF_RESUMES_BEFORE_PARKING` bounds the resumes.
+`gate.log` is written. The gate step's "When a gate fails" bounds the resumes: a step that returns the work does so at
+most its count (2 by default), and the next red parks the ticket `parked:red-resumes-spent`; a step that halts for you
+parks it `parked:gate-halts-for-you` at its first red. At the Airlock the same holds for Airlock merge, and a merged tree
+still red parks it `parked:merge-gate-red`.
 
 **Fix:** while resumes remain, wait. Once parked, read `gate-failure.md`, correct what the gate needs (the ticket's
 [Brief](../glossary.md#brief), or the gate with `gate add`, which replaces a gate of the same name in place), then start
@@ -283,10 +287,11 @@ A hold stops launches whatever its text says. Parking adds a decision, but answe
 | The `held:` text | What happened | Do this first |
 | --- | --- | --- |
 | `parked:failed-passes` | `FAILED_PASSES_BEFORE_PARKING` [failed passes](../glossary.md#failed-pass) | `jq` the [log](../glossary.md#log) (see [Logs worth a line](#logs-worth-a-line)) for each `job-ended` cause. |
-| `parked:red-resumes-spent` | [Red handoffs](../glossary.md#red-handoff) or sent-back reviews ran out | Read `gate-failure.md`, or the newest `review-recorded` record of the ticket in the log. |
+| `parked:red-resumes-spent` | [Red handoffs](../glossary.md#red-handoff) past the gate step's count, or sent-back reviews, ran out | Read `gate-failure.md`, or the newest `review-recorded` record of the ticket in the log. |
+| `parked:gate-halts-for-you` | A gate of a step whose "When a gate fails" halts for you went red | Read `gate-failure.md`; fix the branch or the gate, then `ticket unhold`. |
 | `parked:job-lost` and other incident kinds | The incident defaulted or was parked | Read the incident's record in `log.jsonl`. |
 | `parked:user` | `ticket park` | Your own reason is in the decision. |
-| `parked:merge-gate-red` | A merge aborted: the merged tree stayed red after the agent's resumes | Fix what fails on the branch. |
+| `parked:merge-gate-red` | A merge aborted: the merged tree stayed red past Airlock merge's count, or at once where it halts for you | Fix what fails on the branch. |
 | `parked:target-moved` | The target moved under the merge too often | Stop commits landing outside Hephaestus. |
 | `landing-refused:<reason>` | The landing refused the ticket's [Acceptance](../glossary.md#acceptance) | Fix the `## Acceptance` section. |
 | `stopped by User (J<n>)`, `wound down by User (J<n>)` | You asked | Decide whether you still want it. |
@@ -536,7 +541,7 @@ Damage is rare, because every store write is an atomic rename. There are no back
 | --- | --- | --- |
 | `progress.json` | `cannot be read: <reason>`, exit 2, from every command that reads it, `status` included | Open it, repair the field the reason names. This is the one case for editing it by hand. |
 | `log.jsonl` | `The log cannot be read: <reason>`, exit 2. `decisions`, `incidents` and `status` still read. | Find the line with the command below, then repair it, or delete it if it holds nothing you need. Every bound is counted from this file, so a deleted line can change a count. |
-| A ticket | `ticket list` reports it malformed; it is skipped. | Repair the frontmatter in an editor. A file name and `id` that disagree, or a duplicate `id`, count as malformed. |
+| A ticket's state | `ticket list` reports it unreadable, with its problem and file; it is skipped. | Repair `<data>/ticket-states/<number>.json` in an editor: a key the board does not know, a value outside its vocabulary or a number that is not the file's makes it unreadable. A ticket's files are under `<data>/tickets/<number>/` with `meta.json`. |
 | An epic | `epic list` reports it; refused `unreadable-file-in-the-way` when in the way | Repair or delete `<data>/epics/<key>.md`. |
 | A pipeline version | `gate` verbs refuse `malformed-pipeline`; the board reads no pipeline, so launches stop and `checks-not-set` opens | A version is written once: set the pipeline up again with `pipeline setup --replace-unreadable`, whose Apply replaces every version file. Unknown keys are malformed. |
 | `pipeline-draft.json` | the draft's moves refuse `pipeline-draft-unreadable` | `pipeline discard` drops it. |
@@ -652,8 +657,11 @@ git init -b main && git commit --allow-empty -m "First commit"
 forge init --project "Example Storefront" --no-hooks
 git add .gitignore && git commit -m "Ignore the tracker"
 forge gate none
-forge ticket add "Double-click a role to edit it" --type ticket
-forge ticket edit 001 --append --body "## Brief
+forge ticket add "Double-click a role to edit it" --type ticket --body "## Acceptance
+
+A1. Double-clicking a role opens its editor.
+
+## Brief
 
 Try a recipe on this ticket."
 forge ticket ready 001
@@ -661,7 +669,7 @@ FORGE_FAKE_AGENT=1 forge start
 forge unpause
 ```
 
-`ticket ready` refuses a ticket with no Brief, so the `ticket edit` line adds one. `FORGE_FAKE_AGENT=1`
+`ticket ready` refuses a ticket with no numbered Acceptance or no Brief, so `--body` gives both. `FORGE_FAKE_AGENT=1`
 launches a scripted agent that spends no subscription. It ends without a valid [report](../glossary.md#report), so
 `ticket show 001` soon reads `parked:failed-passes`.
 

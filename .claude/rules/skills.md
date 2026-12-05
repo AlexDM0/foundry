@@ -51,8 +51,9 @@ paths:
   record (the builder 150, the reviewers 75, Spec, Ticket and Plan only until their first delivery), and only the
   wind-down message tells it that it reached the bound. The Assistant is no step, so its brief keeps its own limit of
   calls in one turn (`ASSISTANT_TURN_CALL_BUDGET`).
-  The rework threshold is the pipeline's `review.reReview.thresholdLines`; with no re-review, no round is granted. Only
-  with no pipeline, `DISPATCH_PROTOCOL` gives the default through `LIFECYCLE_LIMITS`. No installed file states it.
+  The rework threshold is the applied version's Re-review step's `thresholdLines`; with the review phase off, no round
+  is granted. Only with no pipeline, `DISPATCH_PROTOCOL` gives the default through `LIFECYCLE_LIMITS`. No installed
+  file states it.
   No skill nor the installed guidance names a by-hand lifecycle verb but `ticket deliver --by-hand`, held by
   `cli/HelpText.spec.ts`.
 - `init` and `update` copy both, never globally, into the git-ignored folder the agent adapter's installer names

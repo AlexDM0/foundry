@@ -74,7 +74,7 @@ import { CodeApprovalDocumentMapUtil }    from './CodeApprovalDocumentMapUtil.ts
 import { ForgeSentenceUtil }              from './ForgeSentenceUtil.ts';
 import { PipelineDocumentMapUtil }        from './PipelineDocumentMapUtil.ts';
 import { PipelineRecordDocumentMapUtil }  from './PipelineRecordDocumentMapUtil.ts';
-import { TicketDocumentsDocumentMapUtil } from './TicketDocumentsDocumentMapUtil.ts';
+import { TicketArtifactsDocumentMapUtil } from './TicketArtifactsDocumentMapUtil.ts';
 
 const BOARD_VERSION = { boardVersion: PAGE_CONTRACT_VERSIONS.gaiaBoard } as const;
 
@@ -191,8 +191,8 @@ function decisionOut(decision: BoardDecision): BoardDecisionDocument {
     context:   decision.context,
     openedAt:  decision.openedAt,
     document:  decision.document,
-    anchor:    decision.anchor === null ? null : TicketDocumentsDocumentMapUtil.commentAnchorOut(decision.anchor),
-    placement: decision.placement === null ? null : TicketDocumentsDocumentMapUtil.lineRangeOut(decision.placement),
+    anchor:    decision.anchor === null ? null : TicketArtifactsDocumentMapUtil.commentAnchorOut(decision.anchor),
+    placement: decision.placement === null ? null : TicketArtifactsDocumentMapUtil.lineRangeOut(decision.placement),
   };
 }
 

@@ -84,7 +84,6 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
         fullLogPath:         null,
         resume:              resumes + 1,
         resumesAllowed,
-        callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
         interruptedInstance: agent?.childInstance ?? 0,
       }, red.output);
     }
