@@ -3345,6 +3345,28 @@ here: the package, the question, the options, the reading built, and why.
   `FrozenConstitutionSourcesProblems.json` is removed with the file it describes. Why: the setup record's format moved
   once, and a stored log keeps the steps of earlier setups.
 
+## 8.B
+
+- **The benchmark in the pipeline step (8.B).** Options: the pipeline agent starts a gate profile itself; User starts
+  every benchmark and the agent asks about a gate User tells it the benchmark stopped. Built: the second. Why: the
+  Bouncer refuses `gate-profile-start` to the pipeline agent and `docs/cli.md` has only User's press start a profile,
+  which are not 8.B's files; the skill tells the agent it cannot start one, and asks SU5's `e2e` question with the gate
+  as subject once User names a gate that did not finish. A message to the agent when a profile of the setup's draft ends
+  is a line to the unowned file (`lines/8-B-unowned.md` item 1).
+- **The pipeline agent beside a board document has its own prompt (8.B).** Options: today's setup prompt with the
+  research block; a prompt of its own. Built: `resources/prompts/PipelineAgentDocumentPrompt.md` in place of
+  `PipelineAgentPrompt.md` whenever the facts carry `besideDocument`, still after the skill's line, whose section
+  "Beside a board document" it names. Why: no setup record names that job, so the setup's facts and step block would
+  have it start a research step that `pipeline finding` then refuses (`job-serves-no-setup`).
+- **The next ids in the agent's facts (8.B).** Options: the agent finds the ids of its new gates from a later message;
+  the facts name the next id of each counter. Built: the second, one sentence under "Draft pipeline". Why: a proposal
+  that defines a gate and places it in a second gate step must name its id in the same edits, and the draft's JSON shows
+  no counter.
+- **Where the edit kinds' shapes are written (8.B).** Options: the skill; the installed `reference.md`. Built:
+  `Reference.md`, one table of the kinds and their fields, with the shapes of a gate, a prepare step, an entry and a
+  document; the skill names the kinds only by what it proposes. Why: `.claude/rules/skills.md` keeps payloads out of the
+  skill but for the five relayed verbs, and help prints no payload of `pipeline edit`.
+
 ## 8.D
 
 - **The step states of the contract (8.D).** Options: the record's step states keyed by the five steps only, `agent` and `design`
