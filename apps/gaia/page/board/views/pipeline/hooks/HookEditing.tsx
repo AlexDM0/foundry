@@ -24,6 +24,7 @@ import { Button, Icon, IconButton }                                             
 import { HookPointNameUtil }                                                     from '../../../utils/HookPointNameUtil.ts';
 import { type PipelineHookPointParts, type PipelineRowParts, ROW_KEY_ATTRIBUTE } from '../PipelinePhases.tsx';
 import { usePaintedPipelineScreen }                                              from '../PipelineRecordReading.ts';
+import { ApprovalDialogModel }                                                   from '../dialogs/ApprovalDialogModel.ts';
 import { HookDialog, type HookDialogTarget, type HookEditAnswer }                from '../dialogs/HookDialog.tsx';
 import type { ViewHookPoint, ViewHookRow, ViewRow }                              from '../view/ViewModeModel.ts';
 import { HookMoveModel, type LiftedHook }                                        from './HookMoveModel.ts';
@@ -66,6 +67,8 @@ export interface HookEditingOptions {
   /** Sends one edit; `inPlace` says the refusal is drawn where it falls, not in the footer. */
   readonly sendEdit:       (edit: BoardPipelineDraftEditDocument, inPlace: boolean) => Promise<DraftEditAnswer>;
   readonly updateRefusal:  UpdateRefusalAtRow | null;
+  /** Opens an approval's dialog, from "Edit approval" in the box of a refused update under its row. */
+  readonly openApproval?:  (rowKey: string) => boolean;
 }
 
 export interface HookEditing {
@@ -120,7 +123,7 @@ function FailureBox({ title, sentence, action }: { readonly title?: string; read
 }
 
 export function useHookEditing({
-  definition, rules, choices, draftCanChange, sendEdit, updateRefusal
+  definition, rules, choices, draftCanChange, sendEdit, updateRefusal, openApproval
 }: HookEditingOptions): HookEditing {
   const painted = usePaintedPipelineScreen();
   const [dialog, setDialog] = useState<HookDialogTarget | null>(() => {
@@ -249,7 +252,12 @@ export function useHookEditing({
 
   const updateBoxUnder = (row: ViewRow) => {
     if (updateRefusal === null || !rowIsAt(row, updateRefusal.place)) return undefined;
-    const action = isHookRow(row) && draftCanChange ? <Button label="Edit hook" compact onPress={() => openHook(row.hookId)} /> : undefined;
+    const opensApproval = openApproval !== undefined && ApprovalDialogModel.isApprovalStepKey(row.rowKey);
+    const action = !draftCanChange
+      ? undefined
+      : isHookRow(row)
+        ? <Button label="Edit hook" compact onPress={() => openHook(row.hookId)} />
+        : (opensApproval ? <Button label="Edit approval" compact onPress={() => openApproval(row.rowKey)} /> : undefined);
     return <FailureBox sentence={updateRefusal.refusal} {...(action === undefined ? {} : { action })} />;
   };
 

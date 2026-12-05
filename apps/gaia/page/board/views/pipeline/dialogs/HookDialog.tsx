@@ -32,6 +32,7 @@ import { ArtifactListControl } from '../parts/ArtifactListControl.tsx';
 import { DeliversField }       from '../parts/DeliversField.tsx';
 import { NetworkControl }      from '../parts/NetworkControl.tsx';
 import { PipelineDialogFrame } from '../parts/PipelineDialogFrame.tsx';
+import { SignOffLists }        from '../parts/SignOffLists.tsx';
 import { WhenItSaysNo }        from '../parts/WhenItSaysNo.tsx';
 import {
   type HookFieldRefusal,
@@ -71,6 +72,8 @@ const WORK_CARDS: readonly { readonly work: HookWork; readonly label: string; re
   { work: 'you', label: 'You', icon: 'person' },
 ];
 
+const SIGN_OFF_FIELDS: readonly HookFormField[] = ['mustSignOff', 'alsoSee', 'showMe'];
+
 const ABOUT_FILE_NAMES = 'The file it writes; * matches any characters, as in notes-*.md.';
 
 const ABOUT_SAYING_NO = [
@@ -99,7 +102,14 @@ function Field({ label, children }: { readonly label: string; readonly children:
   );
 }
 
-function WorkDoneBy({ work, onChoose }: { readonly work: HookWork; readonly onChoose: (work: HookWork) => void }) {
+interface WorkDoneByProps {
+  readonly work:         HookWork;
+  /** A hook done by User may not stand at this hook point. */
+  readonly youAreBarred: boolean;
+  readonly onChoose:     (work: HookWork) => void;
+}
+
+function WorkDoneBy({ work, youAreBarred, onChoose }: WorkDoneByProps) {
   const groupName = useId();
   return (
     <div className="board-pipeline-hook-dialog-work" role="radiogroup" aria-label="Work done by">
@@ -111,7 +121,16 @@ function WorkDoneBy({ work, onChoose }: { readonly work: HookWork; readonly onCh
           variant="card"
           chosenLook="filled"
           marks={<span className="board-pipeline-hook-dialog-work-icon"><Icon name={card.icon} label={null} /></span>}
-          input={<ChoiceInput type="radio" name={groupName} checked={card.work === work} accessibleName={card.label} onChange={() => onChoose(card.work)} />}
+          input={(
+            <ChoiceInput
+              type="radio"
+              name={groupName}
+              checked={card.work === work}
+              accessibleName={card.label}
+              disabled={card.work === 'you' && youAreBarred && work !== 'you'}
+              onChange={() => onChoose(card.work)}
+            />
+          )}
         />
       ))}
     </div>
@@ -150,7 +169,7 @@ export function HookDialog({
   const fields = HookDialogModel.fieldsOf(form);
   const reason = isSending ? 'Saving' : HookDialogModel.primaryReasonOf(form, local, forgeRefusal);
   const save = (): void => {
-    if (fields === null || reason !== undefined) return;
+    if (reason !== undefined) return;
     setIsSending(true);
     void onSend(HookDialogModel.saveEditOf(fields, target.hookPoint, placed)).then((answer) => {
       setIsSending(false);
@@ -165,6 +184,8 @@ export function HookDialog({
     });
   };
   const listed = HookDialogModel.listedFilesOf(definition, target.hookPoint, placed?.hookId ?? null);
+  // An agent's Context and a script's Reads end with the files the forge keeps; neither ever starts with them.
+  const offeredFiles = [...listed.before, ...HookDialogModel.keptByForgeFilesOf(offers.keptByForgeFiles)];
   const listOf = (field: 'context' | 'reads') => {
     const entries = form[field];
     const fileNames = entries.map(HookDialogModel.fileNameOfEntry);
@@ -175,11 +196,11 @@ export function HookDialog({
           entries={entries.map((entry) => ({ fileName: HookDialogModel.fileNameOfEntry(entry), deliveredBy: '', sourceLine: HookDialogModel.sourceLineOf(entry, definition), }))}
           onRemove={(fileName) => change(field, { [field]: entries.filter((entry) => HookDialogModel.fileNameOfEntry(entry) !== fileName) })}
           menuLabel={field === 'context' ? 'Add context' : 'Choose an artifact'}
-          before={listed.before.map((file) => ({ ...file, state: fileNames.includes(file.fileName) ? 'added' : 'add' }))}
+          before={offeredFiles.map((file) => ({ fileName: file.fileName, source: file.source, state: fileNames.includes(file.fileName) ? 'added' : 'add' }))}
           after={listed.after}
           onPick={(fileName) => {
-            if (fileNames.includes(fileName) || !listed.before.some((file) => file.fileName === fileName)) return;
-            change(field, { [field]: [...entries, HookDialogModel.contextEntryOf(fileName)] });
+            if (fileNames.includes(fileName) || !offeredFiles.some((file) => file.fileName === fileName)) return;
+            change(field, { [field]: [...entries, HookDialogModel.contextEntryOf(fileName, offers.keptByForgeFiles)] });
           }}
           emptyLine="Nothing earlier left to add"
         />
@@ -223,8 +244,19 @@ export function HookDialog({
     ...(offers.returnsTheWork || form.saysNo === 'returns-the-work' ? [] : ['returns-the-work' as const]),
     ...(offers.haltsForYou || form.saysNo === 'halts-for-you' ? [] : ['halts-for-you' as const]),
   ];
+  const signOffRefusals = forgeRefusal !== null && SIGN_OFF_FIELDS.includes(forgeRefusal.field) ? { [forgeRefusal.field]: forgeRefusal.text } : {};
   const workFields = form.workDoneBy === 'you'
-    ? null
+    ? (
+      <SignOffLists
+        lists={form}
+        offers={{ before: listed.before, after: listed.after, offersTheCode: offers.signsOffTheCode }}
+        onChange={(lists) => {
+          change('mustSignOff', lists);
+          if (forgeRefusal !== null && SIGN_OFF_FIELDS.includes(forgeRefusal.field)) setForgeRefusal(null);
+        }}
+        refusals={signOffRefusals}
+      />
+    )
     : (
       <>
         {form.workDoneBy === 'agent'
@@ -380,12 +412,14 @@ export function HookDialog({
         <Field label="Work done by">
           <WorkDoneBy
             work={form.workDoneBy}
+            youAreBarred={!offers.doneByYou}
             onChoose={(workDoneBy) => {
               change('hook', { workDoneBy });
               // Another kind of work draws other fields, so a refusal at a field of the old one would stand where nothing shows it.
               setForgeRefusal(null);
             }}
           />
+          <FieldRefusal refusal={refusalAt('workDoneBy')} />
         </Field>
         {workFields}
         {forgeRefusal?.field === 'hook'

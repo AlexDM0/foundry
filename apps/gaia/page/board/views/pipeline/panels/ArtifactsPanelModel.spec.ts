@@ -1,6 +1,7 @@
 /**
  * The Artifacts panel's groups: the files forge keeps, then every step and hook that delivers in run order. A hook's own Context or Reads
- * says who uses a file; a step's file is used by every later agent step as well, until steps have Context lists.
+ * says who uses a file; a step's file is used by every later agent step as well, until steps have Context lists. "Signed off at" and "Also
+ * available at" are read from the lists of each approval and hook done by User, never from where they stand.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -16,7 +17,10 @@ function linesOf(definition = DEFINITION): (readonly [string, readonly (readonly
 describe('the Artifacts panel', () => {
   test('lists the files forge keeps first, then each deliverer in the pipeline\'s order, one row per Delivers entry with who gets it', () => {
     expect(linesOf()).toEqual([
-      ['With the ticket', [['meta.json', 'Kept by forge', 'Used by nobody yet'], ['code-approval-notes-*.md', 'Kept by forge', 'Used by nobody yet']]],
+      ['With the ticket', [
+        ['meta.json', 'Kept by forge', 'Used by nobody yet'],
+        ['code-approval-notes-*.md', 'Kept by forge', 'Also available at Approve the code'],
+      ]],
       ['Delivered by Spec', [[
         'spec.md',
         'Exactly one',
@@ -25,7 +29,7 @@ describe('the Artifacts panel', () => {
       ['Delivered by Plan', [
         ['plan.md', 'Exactly one', 'Used by Test criteria, Builder, Architecture check, Reviewer, Re-review · signed off at Approve the plan and test criteria'],
         ['illustration-*.html', 'Any number', 'Used by Builder, Reviewer, Re-review · signed off at Approve the plan and test criteria'],
-        ['notes-*.md', 'At least one, at most 5', 'Used by Builder, Reviewer, Re-review · signed off at Approve the plan and test criteria'],
+        ['notes-*.md', 'At least one, at most 5', 'Used by Builder, Reviewer, Re-review · also available at Approve the plan and test criteria'],
       ]],
       ['Delivered by Test criteria', [['test-criteria.md', 'Exactly one', 'Signed off at Approve the plan and test criteria']]],
       ['Delivered by Architecture check', [['architecture-report.md', 'Exactly one', 'Used by nobody yet']]],
@@ -64,11 +68,39 @@ describe('a hook in the Artifacts panel', () => {
     expect(headings).toContain('Delivered by Changelog note');
   });
 
-  test('meta.json names the hooks whose Reads hold it', () => {
+  test('meta.json names the hooks whose Reads hold it as a file the forge keeps', () => {
     const [stagingSmoke] = DEFINITION.hookPoints['after-approve-the-code'];
     if (stagingSmoke?.workDoneBy !== 'script') throw new Error('Staging smoke is a script hook.');
-    const readingMeta = { ...stagingSmoke, reads: [{ kind: 'delivered-file', fileName: 'meta.json' }] } as const;
+    const readingMeta = { ...stagingSmoke, reads: [{ kind: 'kept-by-forge', file: 'meta.json' }] } as const;
     const reading = exampleRecordDefinition({ hookPoints: { ...DEFINITION.hookPoints, 'after-approve-the-code': [readingMeta] } });
     expect(ArtifactsPanelModel.groupsOf(reading)[0]?.rows[0]?.line).toBe('Used by Staging smoke');
+  });
+});
+
+describe('sign-offs in the Artifacts panel', () => {
+  test('a file is signed off where an approval\'s "You must sign off" names it, wherever that approval stands', () => {
+    const { planApproval, specApproval } = DEFINITION.ticketPhase;
+    const moved = exampleRecordDefinition({
+      ticketPhase: {
+        ...DEFINITION.ticketPhase,
+        specApproval: { ...specApproval, mustSignOff: [{ kind: 'delivered-file', fileName: 'spec.md' }], alsoSee: [] },
+        planApproval: { ...planApproval, mustSignOff: [...planApproval.mustSignOff, { kind: 'delivered-file', fileName: 'spec.md' }] },
+      },
+    });
+    expect(ArtifactsPanelModel.groupsOf(moved)[1]?.rows[0]?.signedOffAt.map((name) => name.rowKey)).toEqual(['approve-the-spec', 'approve-the-plan-and-test-criteria']);
+  });
+
+  test('a hook done by User signs off what its list names, under its hook\'s id', () => {
+    const signOffHook = {
+      hookId:      'hook-9',
+      name:        'Look at the report',
+      workDoneBy:  'you',
+      mustSignOff: [{ kind: 'delivered-file', fileName: 'architecture-report.md' }],
+      alsoSee:     [],
+      showMe:      'the-whole-artifact',
+    } as const;
+    const withHook = exampleRecordDefinition({ hookPoints: { ...DEFINITION.hookPoints, 'after-the-review': [signOffHook] } });
+    const report = ArtifactsPanelModel.groupsOf(withHook).find((group) => group.heading === 'Delivered by Architecture check')?.rows[0];
+    expect([report?.line, report?.signedOffAt.map((name) => name.rowKey)]).toEqual(['Signed off at Look at the report', ['hook-9']]);
   });
 });

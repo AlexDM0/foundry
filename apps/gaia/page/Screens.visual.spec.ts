@@ -647,11 +647,38 @@ const PIPELINE_EDIT_SCREEN_STATES: Readonly<Record<string, readonly string[]>> =
   PD1:  ['Edit hook', 'Runs after the build, before review', 'forge/agents/hook-2.md', 'Delivered by Plan', 'Delivers', 'Returns the work', 'Remove hook', 'Save'],
   PD2:  ['Add a hook', 'Runs after the build, before review', 'No instructions yet', 'Give it the code first', 'Give it a name', 'Add hook'],
   PD3:  ['Edit hook', 'Runs after Approve the code, before the merge', 'Reads', 'staging.example.com', 'Not for a hook that gets the code.', 'Halts for you'],
-  PD25: ['Add a hook', 'Agent', 'Command', 'You', 'Choose at least one file to sign off'],
+  PD25: ['Add a hook', 'Agent', 'Command', 'You', 'You must sign off', 'You also see', 'Show me', 'Choose at least one file to sign off'],
   PD26: ['Runs after the plan, before your approval', 'Delivered by Spec', 'Delivered by Plan', 'No code exists before the build.'],
   PD27: ['Runs after the merge, once the ticket is on main', 'Delivered by Spec', 'The ticket is on main; nothing after the merge holds it.'],
   PD28: ['Runs after the build, before review', 'hooks.slack.com', 'SLACK_WEBHOOK_URL', 'Add a secret'],
   PD29: ['worktree', 'May change the code', 'Its commits pass the gates again.'],
+  PD10: [
+    'Edit approval',
+    'Ticket phase, after the plan',
+    'Ask for this approval',
+    'You must sign off',
+    'plan.md',
+    'test-criteria.md',
+    'Delivered by Test criteria',
+    'illustration-*.html',
+    'Delivered by Plan · any number',
+    'You also see',
+    'notes-*.md',
+    'What changed since the version you signed off',
+    'The whole artifact',
+  ],
+  PD11: ['Choose an artifact', 'Delivered before this step', 'spec.md', 'In You also see', 'Moves it here', 'Delivered after this step', 'architecture-report.md'],
+  PD21: ['Edit approval', 'Ticket phase, after the spec', 'spec.md', 'Delivered by Spec', 'You also see'],
+  PD22: [
+    'Edit approval',
+    'Merge phase',
+    'The code of the ticket',
+    'Always',
+    'Notes of earlier reviews',
+    'Asked again after the merge',
+    'when an agent\'s change at the merge is over',
+    'For the artifacts only',
+  ],
 };
 
 describe('the pipeline view screens', () => {
@@ -699,7 +726,7 @@ describe('the pipeline view screens', () => {
 });
 
 describe('the pipeline edit screens', () => {
-  test('PE1 to PE8, PE10, PE11, PD1 to PD3, PD15, PD16 and PD25 to PD29 are each painted once, from their own artboard source', () => {
+  test('PE1 to PE8, PE10, PE11, PD1 to PD3, PD10, PD11, PD15, PD16, PD21, PD22 and PD25 to PD29 are each painted once, from their own artboard source', () => {
     expect(PIPELINE_EDIT_SCREENS.map((screen) => [screen.mark, screen.designFile])).toEqual([
       ['PE1', 'colour-PG-LeftBarEdit.dc.html'],
       ['PE2', 'colour-PA-PipelineEmpty.dc.html'],
@@ -721,6 +748,10 @@ describe('the pipeline edit screens', () => {
       ['PD27', 'colour-PB-HookChangelog.dc.html'],
       ['PD28', 'colour-PB-HookPost.dc.html'],
       ['PD29', 'colour-PC-HookMayChangeCode.dc.html'],
+      ['PD10', 'colour-PG-SignoffEdit.dc.html'],
+      ['PD11', 'colour-PA-ApprovalChoose.dc.html'],
+      ['PD21', 'colour-PB-ApprovalSpec.dc.html'],
+      ['PD22', 'colour-PB-ApprovalCode.dc.html'],
     ]);
   });
 
