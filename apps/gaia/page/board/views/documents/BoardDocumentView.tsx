@@ -515,7 +515,8 @@ export interface SetupConstitutionEditorProps {
 export function SetupConstitutionEditor({
   board, agentWrites, onSelectText, followTranscript
 }: SetupConstitutionEditorProps) {
-  return <BoardDocumentOfTarget board={board} target={SETUP_CONSTITUTION_TARGET} variant={{
+  const variant: SetupVariant = {
     kind: 'setup', drafting: agentWrites, onSelectText, followTranscript
-  }} />;
+  };
+  return <BoardDocumentOfTarget board={board} target={SETUP_CONSTITUTION_TARGET} variant={variant} />;
 }
