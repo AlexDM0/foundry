@@ -3,9 +3,9 @@
 Paths are from `apps/forge/`.
 
 1. **The author's `log`, a new git call shape.** `src/lib/git/CommitAuthorship.ts` `readCommitAuthorship` runs
-   `git log -1 --format=%an%x00%ae%x00%cI <commit> --` at the repository's root. Record it in
+   `git log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --` at the repository's root. Record it in
    `src/lib/git/RecordedGitAnswers.integration.spec.ts` (a commit by a known author, and a commit git does not know, which
-   exits 128), add its `GIT_CALL_SHAPES` entries, and add a real-system spec `src/lib/git/CommitAuthorship.integration.spec.ts`
+   exits 128, and a signed commit read under `-c log.showSignature=true`, whose answer holds no gpg line), add its `GIT_CALL_SHAPES` entries, and add a real-system spec `src/lib/git/CommitAuthorship.integration.spec.ts`
    under the git boundary in `src/testing/BoundarySpecs.ts`. Then `BoardDocumentVersions.spec.ts` can play the recorded
    answer through `BoardDocumentVersions.authorshipOf` beside its `rev-list` cases; today its applier cases give the
    reading by hand.

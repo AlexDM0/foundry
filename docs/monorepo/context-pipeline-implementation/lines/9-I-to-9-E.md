@@ -4,7 +4,7 @@ Paths are from `apps/forge/` unless they start at the root or at `apps/gaia/`.
 
 1. **The author and time of a commit no version made, in the contract.** `BoardDocumentApplier`
    (`src/domain/tracker-model/@types/BoardDocumentsView.ts`) now reads `{ by: 'commit'; commit; author: { name, email };
-   at }`, `at` the commit's committer time in strict ISO 8601, read by `git log -1 --format=%an%x00%ae%x00%cI <commit> --`
+   at }`, `at` the commit's committer time in strict ISO 8601, read by `git log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --`
    (`src/lib/git/CommitAuthorship.ts`, through `BoardDocumentVersions.authorshipOf`). A commit whose author git cannot tell
    makes the reading `main-line-unreadable` with the document's path, as an unreadable main line does. Add `author` and `at`
    to `BoardDocumentApplierDocument`'s `commit` variant in `packages/forge-contracts/@types/BoardDocumentsDocuments.ts`

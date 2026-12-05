@@ -3709,7 +3709,8 @@ here: the package, the question, the options, the reading built, and why.
   `uncheckedDefinitionAfterEdits`; `PipelineDefinitionEditUtil.hooks.spec.ts` now holds a save and a move refused
   `delivery-still-read` inside a hook, and the route case is a line to 9.E.
 - **The author of a commit no version made (9.I).** Options: read the authors in the `rev-list` call; one `log -1` per
-  commit no version made. Built: `log -1 --format=%an%x00%ae%x00%cI <commit> --` in a git module of its own
+  commit no version made. Built: `log -1 --no-show-signature --format=%an%x00%ae%x00%cI --end-of-options <commit> --` in a git
+  module of its own
   (`src/lib/git/CommitAuthorship.ts`), asked only for such a commit; the applier is `{by: 'commit', commit, author:
   {name, email}, at}`, `at` the committer's time. Why: the cut's call shape; a changed `rev-list` would move every recorded
   answer of the documents' route. A commit whose author git cannot tell reads as an unreadable main line, never as an

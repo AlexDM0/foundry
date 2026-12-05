@@ -16,9 +16,12 @@ const AUTHORSHIP_FORMAT = '--format=%an%x00%ae%x00%cI';
 
 const AUTHORSHIP_FIELD_COUNT = 3;
 
-/** A commit git cannot show, or an answer not of three fields, is `unreadable`, never an author left empty. */
+/**
+ * A commit git cannot show, or an answer not of three fields, is `unreadable`, never an author left empty. `--no-show-signature`, as a
+ * `log.showSignature` setting would print gpg's lines into the author's name.
+ */
 export function readCommitAuthorship(directory: string, commit: string): CommitAuthorshipReading {
-  const logArguments = ['log', '-1', AUTHORSHIP_FORMAT, commit, '--'];
+  const logArguments = ['log', '-1', '--no-show-signature', AUTHORSHIP_FORMAT, '--end-of-options', commit, '--'];
   const run = GitProcess.run(directory, logArguments);
   if (!GitProcess.succeeded(run)) return { verdict: 'unreadable', problem: GitProcess.failureOf(run, logArguments) };
   const fields = run.standardOutput.replace(/\n$/u, '').split('\0');
