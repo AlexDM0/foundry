@@ -123,7 +123,7 @@ export class ApprovalSignOffs {
     const asked = requested === 'every-open-file'
       ? files.filter((file) => file.standing !== 'signed-off').map((file) => ({ subject: file.subject, version: file.currentVersion }))
       : requested;
-    const toSign = asked.flatMap((signOff) => {
+    const toSign = new Set(asked.flatMap((signOff) => {
       const file = files.find((candidate) => ApprovalWaitUtil.subjectsAreOne(candidate.subject, signOff.subject));
       const loggedFile = ApprovalWaitUtil.loggedFileOf(signOff.subject);
       if (file === undefined) throw new BoardRefusal({
@@ -135,9 +135,9 @@ export class ApprovalSignOffs {
         });
       }
       return file.standing === 'signed-off' ? [] : [file];
-    }).filter((file, position, files) => files.findIndex((earlier) => ApprovalWaitUtil.subjectsAreOne(earlier.subject, file.subject)) === position);
-    const logged = toSign.map((file) => this.recordSignOff(ticketId, approvalRowId, file.subject, file.currentVersion, at));
-    return { approvalRowId, passed: toSign.length > 0 && this.approvalHasPassed(ticketId, approvalRowId), logged };
+    }));
+    const logged = [...toSign].map((file) => this.recordSignOff(ticketId, approvalRowId, file.subject, file.currentVersion, at));
+    return { approvalRowId, passed: toSign.size > 0 && this.approvalHasPassed(ticketId, approvalRowId), logged };
   }
 
   /** One sign-off: the record's entry and the log's record, written together. */
@@ -200,10 +200,7 @@ export class ApprovalSignOffs {
     }
     const logRecords = [...this.records.storedLogRecords, ...this.records.loggedRecords];
     if (ArtifactStepUtil.rowIsAHook(approvalRowId)) return signOffsOfTheWaitOf(logRecords, ticketId, approvalRowId);
-    const passStart = logRecords.findLastIndex((record) => (record.kind === 'merge-queued' || record.kind === 'code-asked-again') && record.ticketId === ticketId);
-    return logRecords.slice(passStart + 1).flatMap((record) => (record.kind === 'sign-off' && record.ticketId === ticketId && record.fields.approval === approvalRowId
-      ? [{ subject: ApprovalWaitUtil.subjectOfLoggedFile(record.fields.file), version: record.fields.version }]
-      : []));
+    return ApprovalWaitUtil.signOffsOfThisMergePassOf(logRecords, ticketId, approvalRowId);
   }
 
 }

@@ -822,11 +822,11 @@ version; a file a hook, a script, forge or a worker of the code makes is refused
   its step (`artifact-not-at-its-step`): nothing of the hand-over is then stored.
 - A hook's file is at its step while the ticket waits at that hook's hook point, and until a switched-on Ticket phase
   approval the ticket has not passed, or Approve the code where it holds the ticket's landing, whose "You must sign off"
-  names the file, signed its current version. User's
-  version of it pins it: the
-  hook's later hand-over neither stores nor withdraws it. A hand-over from a run that read other versions than the run
-  whose file User edited stores its bytes, offers them in the file's session as a proposal, and asks User again with a
-  board message; User's Apply makes the hook's version current, stamped by its run, which ends the pin.
+  names the file, signed its current version; Approve the code counts only its sign-offs since the ticket was last
+  queued or asked again. User's version of it pins it: the hook's later hand-over neither stores nor withdraws it. A
+  hand-over from a run that read other versions than the run whose file User edited stores its bytes, offers them in the
+  file's session as a proposal, and asks User again with a board message; User's Apply makes the hook's version
+  current, stamped by its run, which ends the pin.
 - An edit of the ticket's own text while the ticket waits at a hook point is a return that enters the hook point
   again: the wait is left `returned`, naming no hook, and entered anew, so every hook runs on the new version.
 - The answer names what is stored, unchanged, withdrawn, missing (an entry that holds fewer files than it expects),
@@ -1682,7 +1682,7 @@ Hephaestus restarted.
 | `code approve <id> [--notes <text> \| --notes-file <path>] [--confirm uncommitted-changes\|not-descending]... [--json]` | User's approval of the code of a ticket at Approve the code whose review started ([Merge approval](#merge-approval)): the branch's commit signed off, the notes kept exactly as given (none stores an empty file), and the ticket enters the hook point after Approve the code. Refused at exit 1 `code-approval-off`, `code-review-not-started`, `code-approval-files-not-signed-off`, `code-branch-unreadable`, `code-approval-needs-a-confirm`, and at a held ticket `ticket-record-unusable`. No agent may relay it. |
 | `code review-as-it-is <id> [--json]` | While User chooses: the review of the code starts on the branch as it is (`code-review-started`, `how: as-it-is`). Refused at exit 1 `code-bring-up-not-offered` at any other stage. |
 | `code bring-up <id> [--json]` | While User chooses, or at a stalled bring-up: the branch is brought up to date first (`code-bring-up-asked`); the next pass launches the `bring-up` job. Refused at exit 1 `code-bring-up-with-uncommitted-changes` and `code-bring-up-not-offered`. |
-| `code bring-up-abandon <id> [--confirm drops-uncommitted-changes] [--json]` | At a stalled bring-up: the bring-up is abandoned (`code-bring-up-abandoned`, `because: review-as-it-was-before`) and the branch goes back to where it started after the hold, dropping only the changes confirmed. Refused at exit 1 `code-bring-up-abandon-needs-a-confirm` and `code-bring-up-not-offered`. `merge accept` and `merge update` are gone: a client's `merge-accept` and `merge-update` are refused `command-replaced`, naming `code approve` and `code bring-up`. |
+| `code bring-up-abandon <id> [--confirm drops-uncommitted-changes] [--json]` | At a stalled bring-up: the bring-up is abandoned (`code-bring-up-abandoned`, `because: review-as-it-was-before`) and the branch goes back to where it started after the hold, dropping only the changes confirmed. Refused at exit 1 `code-bring-up-abandon-needs-a-confirm`, `code-bring-up-not-offered`, and `code-branch-unreadable` where neither the worktree nor the branch can be read. `merge accept` and `merge update` are gone: a client's `merge-accept` and `merge-update` are refused `command-replaced`, naming `code approve` and `code bring-up`. |
 | `worktree repair <id> --step prune\|reinstall\|recreate\|unlock [--incident <I>] [--json]` | A code-implemented repair of the ticket's worktree `<worktrees>/ticket-<id>/`, run inside the hold that records it (`worktree-repaired {step, patchPath}`). [Each step](#worktree-repair) is below. |
 
 

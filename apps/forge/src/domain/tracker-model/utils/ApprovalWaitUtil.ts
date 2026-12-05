@@ -2,6 +2,7 @@
  * What a ticket at an approval or at a hook done by User waits for: each file of "You must sign off" its record holds, and the code where the
  * list names it, with its current version and the version signed off at it in this pass. Pure, so the flow and a view read the same.
  */
+import type { LogRecord }                    from '../@types/LogRecord.ts';
 import type { ApprovalEntry }                from '../@types/Pipeline.ts';
 import type { SignOffSubject, TicketRecord } from '../@types/TicketRecord.ts';
 import { ArtifactStepUtil }                  from './ArtifactStepUtil.ts';
@@ -95,10 +96,19 @@ function subjectOfLoggedFile(file: string | null): SignOffSubject {
   return file === null ? { kind: 'code' } : { kind: 'artifact', fileName: file };
 }
 
+/** The sign-offs at an approval of the merge since the ticket's newest queue or ask again, which starts its pass; all of them before a queue. */
+function signOffsOfThisMergePassOf(logRecords: readonly LogRecord[], ticketId: string, approvalRowId: string): SignOffOfThisPass[] {
+  const passStart = logRecords.findLastIndex((record) => (record.kind === 'merge-queued' || record.kind === 'code-asked-again') && record.ticketId === ticketId);
+  return logRecords.slice(passStart + 1).flatMap((record) => (record.kind === 'sign-off' && record.ticketId === ticketId && record.fields.approval === approvalRowId
+    ? [{ subject: subjectOfLoggedFile(record.fields.file), version: record.fields.version }]
+    : []));
+}
+
 export const ApprovalWaitUtil = Object.freeze({
   filesOf,
   hasPassed,
   subjectsAreOne,
   loggedFileOf,
   subjectOfLoggedFile,
+  signOffsOfThisMergePassOf,
 });
