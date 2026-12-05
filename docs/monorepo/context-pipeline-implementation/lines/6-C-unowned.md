@@ -23,3 +23,13 @@ proposes the owner of its next change.
 6. **An approved ticket's landing after a new sign-off where the main line moved** (`lines/5-I-unowned.md` item 7): merged
    and gated again needs an answer set of a merge-in over the merged tip (`testing/AirlockAnswerSets.ts`). Proposed
    owner: 9.C.
+7. **`docs/operations/runbook.md`** says `RED_HANDOFF_RESUMES_BEFORE_PARKING` bounds a red gate's resumes, and its table
+   of holds lacks `parked:gate-halts-for-you`. A red gate now returns the work at most its gate step's count, and a step
+   that halts for User parks the ticket `parked:gate-halts-for-you` at its first red (at the Airlock
+   `parked:merge-gate-red` after Airlock merge's count, or at once where it halts). Proposed owner: 9.B, with the docs.
+8. **A ticket's gate steps from its own version** ([176]; the cut's 6.C entry). 6.C reads only the count and the halt
+   from the pipeline the ticket runs on (`Board.redResumesAllowedOf`); the switch and the gates a run runs, the green's
+   phase hash and the next gate step are the applied version's (`run-readings.md`, "6.C"). Reading them per ticket
+   needs the phase hash, `greenIsCurrent`, the run's manifest and `NextGateStepUtil` to take the ticket's version, so a
+   green of a ticket filed under another version is not judged stale every sweep. Proposed owner: 9.A, which decides it
+   with the owner where the two versions place different gates.

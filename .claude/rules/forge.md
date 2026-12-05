@@ -180,7 +180,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   the work to the last agent that worked on the code at most its gate step's count (`Board.redResumesAllowedOf`, read
   from the pipeline the ticket runs on), which the red handoff records and the Playbook, a bring-up, the Airlock, a
   stale green and a hook's commits read; past it the ticket waits for User, and a step that halts for User makes it
-  wait at the first red (`gate-halts-for-you`), returning no work. A failed Customs or merge check, a review that does
+  wait at the first red (`gate-halts-for-you`; at the Airlock `merge-gate-red`), returning no work. The switch and the
+  gates a run runs are the applied version's, as its green is. A failed Customs or merge check, a review that does
   not hold and a red of the review's catch-up keep the lifecycle's own count, the catch-up parking at once where Build
   gates halt for User. Every install, prepare and gate line stops at the run's own stop, 60 minutes of awake time
   (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a line past it could not run
@@ -588,8 +589,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   every gate.
 - Nothing merges the main line into a reviewed or gated branch unasked: a passing review and a gated build end their
   job; User's "Bring up to date first" (`code bring-up`) launches a `bring-up` job, the ticket's last worker resumed in
-  its session, which merges, then its gates run; a red past its count, `cannot-resolve` or User's stop abandon it, and
-  its branch goes back to where the job started, never over uncommitted changes.
+  its session, which merges, then the gates of the phase the ticket ends in run, Review gates wherever the pipeline
+  runs a review (`BringUps.gatePhaseOf`), whichever worker it resumed; a red past its count, `cannot-resolve` or User's
+  stop abandon it, and its branch goes back to where the job started, never over uncommitted changes.
 - Under merge approval a ticket that lands on the main line is queued whatever its green and waits at Approve the code;
   where it stands there is computed from the log since it was queued (`CodeApprovals.standingOf`), never stored. User's
   `code approve` signs the branch's commit off with the review's notes as `code-approval-notes-N.md` in one change, and
