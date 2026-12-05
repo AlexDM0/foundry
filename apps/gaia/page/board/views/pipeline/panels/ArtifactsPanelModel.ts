@@ -13,7 +13,7 @@ import type {
   BoardStepKeyDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import { HookPointNameUtil }        from '../../../utils/HookPointNameUtil.ts';
-import { KEPT_BY_FORGE_FILE_NAMES } from '../parts/ArtifactFileNames.ts';
+import { KEPT_BY_FORGE_FILE_NAMES } from '../constants/ArtifactFileNames.ts';
 
 /** A step or hook the panel names, by its row in the pipeline, which a name's link shows. */
 export interface ArtifactsPanelName {

@@ -27,8 +27,8 @@ import type { BoardRoute }                                                 from 
 import { MILLISECONDS_PER_MINUTE }                                         from '../../../../shared/constants/TimeUnits.ts';
 import { HookPointNameUtil }                                               from '../../../utils/HookPointNameUtil.ts';
 import { TimeUtil, type TimestampSlices }                                  from '../../../utils/TimeUtil.ts';
+import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES }                from '../constants/ArtifactFileNames.ts';
 import { HookPointModel }                                                  from '../hooks/HookPointModel.ts';
-import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES }                from '../parts/ArtifactFileNames.ts';
 import type { PipelinePhase }                                              from '../parts/PhaseArea.tsx';
 import type { PipelineRowKind }                                            from '../parts/PipelineRow.tsx';
 import { NOTES_OF_EARLIER_REVIEWS, SHOW_ME_WORDS, THE_CODE_OF_THE_TICKET } from '../parts/SignOffListsModel.ts';

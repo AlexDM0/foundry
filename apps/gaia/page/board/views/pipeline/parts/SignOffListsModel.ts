@@ -3,7 +3,7 @@
  * file of the other list marked to move here, and the lists after a pick or a removal. A file is in one list or the other, never both.
  */
 import type { BoardDeliversExpectationDocument, BoardShowMeDocument, BoardSignOffHookEntryDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { CONSTITUTION_FILE_NAME }                                                                    from './ArtifactFileNames.ts';
+import { CONSTITUTION_FILE_NAME }                                                                    from '../constants/ArtifactFileNames.ts';
 import type { EarlierArtifact, ListedArtifact }                                                      from './ArtifactListControl.tsx';
 
 export type SignOffListName = 'mustSignOff' | 'alsoSee';

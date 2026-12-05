@@ -18,7 +18,7 @@ import type {
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardAgentEffort, BoardAgentModel }           from '../../../../@types/board/BoardVocabulary.ts';
 import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }      from '../../../utils/HookPointNameUtil.ts';
-import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES } from '../parts/ArtifactFileNames.ts';
+import { CONSTITUTION_FILE_NAME, KEPT_BY_FORGE_FILE_NAMES } from '../constants/ArtifactFileNames.ts';
 import type { DeliveredFile }                               from '../parts/DeliversField.tsx';
 import type { SaysNoChoice }                                from '../parts/WhenItSaysNo.tsx';
 
