@@ -1,4 +1,7 @@
-/** The board settings kinds of the control contract: the concurrency limit and the gate pipeline the `gate` verbs write. */
+/**
+ * The board settings kinds of the control contract: the concurrency limit and the gate pipeline the `gate` verbs write; and the checks of
+ * "Update pipeline" with the channel a version records, which the pipeline's and the setup's controls share.
+ */
 import { PipelineFile }                             from '../../adapters/pipeline/PipelineFile.ts';
 import type { Logged }                              from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { AppliedThrough, BoardDocumentChange } from '../../domain/tracker-model/@types/Pipeline.ts';
