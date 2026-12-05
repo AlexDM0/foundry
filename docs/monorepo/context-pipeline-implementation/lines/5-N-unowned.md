@@ -14,3 +14,8 @@ Paths are from `apps/gaia/` unless they start at `apps/forge/` or `packages/`.
    (`packages/forge-contracts/@types/BoardPipelineDocuments.ts`, `BoardReadingDocuments.ts`, `MonitorSnapshotDocument.ts`, Gaia's
    mirrored unions): neither is mapped from any forge value once 5.I words a ticket at Approve the code as `sign-off`. Proposed owner:
    9.A, with the mirrored values (`cut-stage-5.md`, 5.N).
+5. **A board recording of what 5.N serves, with values** (`apps/gaia/src/lib/forge-client/HephaestusFetch.board.recording.spec.ts`,
+   `hephaestus-fetch-board`): the recordings hold each new command's refusal, but no board document with a ticket at Approve the code
+   (`codeApproval`), a move by hand in `movesByHand`, a red's accept in a hook's `redsAccepted`, or a refusal `code-approval-needs-a-confirm`;
+   a scratch forge reaches Approve the code only through a build and a review. Proposed owner: 9.C, which retakes every recording at the run's
+   end on a board driven that far.

@@ -164,6 +164,16 @@ describe('a board command the forge answers', () => {
     },
     { situation: 'board-code-bring-up-refused', document: EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-bring-up'], sent: { kind: 'code-bring-up', ticketReference: '002' } },
     {
+      situation: 'board-code-bring-up-refused',
+      document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-review-as-it-is'],
+      sent:      { kind: 'code-review-as-it-is', ticketReference: '002' },
+    },
+    {
+      situation: 'board-code-bring-up-refused',
+      document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-bring-up-abandon'],
+      sent:      { kind: 'code-bring-up-abandon', ticketReference: '002', confirmed: ['drops-uncommitted-changes'] },
+    },
+    {
       situation: 'board-red-accept-refused',
       document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-hook-red-accept'],
       sent:      {
