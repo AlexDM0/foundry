@@ -146,7 +146,13 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-reach-set':        { kind: 'pipeline-reach-set', paths: ['/packages/shared'] },
   'merge-accept':              { kind: 'merge-accept', ticketReference: '1' },
   'merge-update':              { kind: 'merge-update', ticketReference: '1' },
-  'pipeline-setup-start':      {
+  'code-approve':              {
+    kind: 'code-approve', ticketReference: '1', notes: '', confirmed: []
+  },
+  'code-bring-up':         { kind: 'code-bring-up', ticketReference: '1' },
+  'code-review-as-it-is':  { kind: 'code-review-as-it-is', ticketReference: '1' },
+  'code-bring-up-abandon': { kind: 'code-bring-up-abandon', ticketReference: '1', confirmed: [] },
+  'pipeline-setup-start':  {
     kind: 'pipeline-setup-start', billing: { mode: 'api', maxBudgetUsd: 20 }, replacesUnreadablePipeline: false, agent: { vendor: 'example-agent', program: { follows: 'machine' } }
   },
   'pipeline-setup-billing': { kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' } },

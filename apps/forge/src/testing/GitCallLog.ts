@@ -27,11 +27,15 @@ function resolvedCommitArgumentsOf(revision: string): string[] {
   return ['rev-parse', '--verify', '--quiet', '--end-of-options', `${revision}^{commit}`];
 }
 
-/** `placeholderOfFolder` maps a scratch folder a spec made to its placeholder, such as `<repository>`; each is matched resolved and as named. */
-export function startGitCallLog(placeholderOfFolder: Readonly<Record<string, string>>): GitCallLog {
-  const replacements = Object.entries(placeholderOfFolder)
-    .flatMap(([folder, placeholder]) => [[realpathSync(folder), placeholder], [folder, placeholder]] as const)
-    .sort(([a], [b]) => b.length - a.length);
+/**
+ * `placeholderOfFolder` maps a scratch folder a spec made to its placeholder, such as `<repository>`; each is matched resolved and as named.
+ * `placeholderOfText` maps any other text a run makes anew, such as a tracker id, to its placeholder.
+ */
+export function startGitCallLog(placeholderOfFolder: Readonly<Record<string, string>>, placeholderOfText: Readonly<Record<string, string>> = {}): GitCallLog {
+  const replacements = [
+    ...Object.entries(placeholderOfFolder).flatMap(([folder, placeholder]) => [[realpathSync(folder), placeholder], [folder, placeholder]] as const),
+    ...Object.entries(placeholderOfText),
+  ].sort(([a], [b]) => b.length - a.length);
   const withPlaceholders = (text: string): string => replacements.reduce((replaced, [folder, placeholder]) => replaced.replaceAll(folder, placeholder), text);
   const calls = new Map<string, LoggedGitCall>();
   const callsSinceLastTake = new Map<string, LoggedGitCall>();

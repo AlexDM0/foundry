@@ -51,8 +51,9 @@ import type {
   TrackerCleared,
   HephaestusStateSet
 }                                                           from './@types/BoardChanges.ts';
-import type { Concurrency, DispatchCapacity }                 from './@types/Concurrency.ts';
-import type { Decision, DecisionAnswerForm, DecisionOpening } from './@types/Decision.ts';
+import type { CodeApprovalStanding, CodeBranchReading, CodeReviewStart } from './@types/CodeApproval.ts';
+import type { Concurrency, DispatchCapacity }                            from './@types/Concurrency.ts';
+import type { Decision, DecisionAnswerForm, DecisionOpening }            from './@types/Decision.ts';
 import type {
   Draft,
   DraftNoteAddition,
@@ -184,6 +185,7 @@ import {
   type MergeLanding,
   AirlockClaims,
   type AirlockClaim,
+  type BranchCommitOf,
   type BranchTreeOf,
   type ConstitutionCommitSlotClaim,
   type MergeTargetOf,
@@ -198,14 +200,20 @@ import {
 import { ArtifactSessions }                      from './ArtifactSessions.ts';
 import { BoardRecords, noStoredPipelineRecords } from './BoardRecords.ts';
 import { type BoardRefusalDetail }               from './BoardRefusal.ts';
-import { Decisions }                             from './Decisions.ts';
-import { DispatchQueries }                       from './DispatchQueries.ts';
-import { DisplayQueries }                        from './DisplayQueries.ts';
-import { DraftContents }                         from './DraftContents.ts';
-import { Drafts }                                from './Drafts.ts';
-import { Epics }                                 from './Epics.ts';
-import { Findings }                              from './Findings.ts';
-import { GateProfiles }                          from './GateProfiles.ts';
+import {
+  CodeApprovalMoves,
+  type AbandonedBringUp,
+  type CodeApproval,
+  type CodeApprovalOfThisPass
+} from './CodeApprovalMoves.ts';
+import { Decisions }         from './Decisions.ts';
+import { DispatchQueries }   from './DispatchQueries.ts';
+import { DisplayQueries }    from './DisplayQueries.ts';
+import { DraftContents }     from './DraftContents.ts';
+import { Drafts }            from './Drafts.ts';
+import { Epics }             from './Epics.ts';
+import { Findings }          from './Findings.ts';
+import { GateProfiles }      from './GateProfiles.ts';
 import {
   type HookPointArrival,
   type HookPointClearing,
@@ -224,7 +232,12 @@ import type { JobMoveOptions, SteppedJobState }                from './Jobs.ts';
 import { Jobs }                                                from './Jobs.ts';
 import type { Logger }                                         from './Logger.ts';
 import { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
-import { MoveOffers, type JobOffers, type TicketOffers }       from './MoveOffers.ts';
+import {
+  MoveOffers,
+  type CodeApprovalOfferKind,
+  type JobOffers,
+  type TicketOffers
+} from './MoveOffers.ts';
 import {
   type DefinitionProblemOf,
   type DraftApplication,
@@ -267,7 +280,6 @@ import { ArtifactStepUtil, type ArtifactStepStanding, type TicketPipelineView } 
 import { DeliversMatchingUtil }                                                 from './utils/DeliversMatchingUtil.ts';
 import { DocumentAgentJobUtil }                                                 from './utils/DocumentAgentJobUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall }                          from './utils/ExpectedArtifactsUtil.ts';
-import type { MergeForecast }                                                   from './utils/MergeQueueUtil.ts';
 import { OptionConsequencesUtil }                                               from './utils/OptionConsequencesUtil.ts';
 
 export interface BoardInput {
@@ -394,6 +406,8 @@ export class Board {
 
   private readonly approvalSignOffs: ApprovalSignOffs;
 
+  private readonly codeApprovalMoves: CodeApprovalMoves;
+
   constructor(input: BoardInput) {
     this.records            = new BoardRecords(input.progress, input.tickets, input.epics, input.drafts ?? [], input.logger, input.storedLogRecords ?? [],
       input.pipelineSetup ?? { verdict: 'absent' }, input.gateProfiles ?? { verdict: 'absent' }, input.constitutionSources ?? { verdict: 'absent' },
@@ -450,7 +464,8 @@ export class Board {
     this.jobRules           = new Jobs(this.records, this.ticketDocumentRules, this.hookPointMoves);
     this.mergeQueueMarks    = new MergeQueueMarks(this.records, this.hookPointMoves);
     this.decisionRules      = new Decisions(this.records);
-    this.airlockClaims    = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks);
+    this.codeApprovalMoves  = new CodeApprovalMoves(this.records, this.jobRules, this.hookPointMoves, this.approvalSignOffs);
+    this.airlockClaims      = new AirlockClaims(this.records, this.jobRules, this.mergeQueueMarks, this.codeApprovalMoves);
     this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
     this.setupConstitutions = new PipelineSetupConstitutions(this.records, this.setupRecord);
     this.setupDraftEdits    = new PipelineSetupDraftEdits(this.records, this.setupRecord);
@@ -460,8 +475,8 @@ export class Board {
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
     this.setupApplies       = new PipelineSetupApplies(this.records, this.setupRecord, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls);
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves, this.hookPointMoves);
-    this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.mergeQueueMarks, this.hookPointMoves);
-    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.mergeQueueMarks);
+    this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.codeApprovalMoves, this.hookPointMoves);
+    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules);
     this.incidentMoves      = new IncidentMoves({
       records:        this.records,
       incidentRules:  this.incidentRules,
@@ -475,9 +490,8 @@ export class Board {
     });
     this.hookRuns           = new HookRuns(this.records, this.hookPointMoves, this.jobRules, {
       leaveTheQueue: (ticketId, at) => {
-        const cleared = this.mergeQueueMarks.setTicketMergeAccepted(ticketId, false, at).logged;
         this.mergeQueueMarks.setTicketMergeQueued(ticketId, false, at);
-        return cleared;
+        return [];
       },
       moveBackToTheBuilder:   (ticketId, at) => this.ticketMoves.moveTicket(ticketId, 'in-progress', { checksLegality: true }, at).logged,
       documentFileNameBefore: (ticketId, hookPoint) => (hookPoint === 'after-the-plan'
@@ -492,19 +506,20 @@ export class Board {
     });
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
-      records:         this.records,
-      jobRules:        this.jobRules,
-      jobControls:     this.jobControls,
-      decisionRules:   this.decisionRules,
-      incidentRules:   this.incidentRules,
-      incidentMoves:   this.incidentMoves,
-      dispatchQueries: this.dispatchQueries,
-      mergeQueueMarks: this.mergeQueueMarks,
-      ticketSettings:  this.ticketSettings,
-      trackerChanges:  this.trackerChanges,
-      hookPointMoves:  this.hookPointMoves,
-      hookRuns:        this.hookRuns,
-      endJob:          (jobId, ending, at) => this.endJob(jobId, ending, at),
+      records:           this.records,
+      jobRules:          this.jobRules,
+      jobControls:       this.jobControls,
+      decisionRules:     this.decisionRules,
+      incidentRules:     this.incidentRules,
+      incidentMoves:     this.incidentMoves,
+      dispatchQueries:   this.dispatchQueries,
+      mergeQueueMarks:   this.mergeQueueMarks,
+      codeApprovalMoves: this.codeApprovalMoves,
+      ticketSettings:    this.ticketSettings,
+      trackerChanges:    this.trackerChanges,
+      hookPointMoves:    this.hookPointMoves,
+      hookRuns:          this.hookRuns,
+      endJob:            (jobId, ending, at) => this.endJob(jobId, ending, at),
     });
   }
 
@@ -774,16 +789,58 @@ export class Board {
     return this.tracks.deliverTrack(epicKey, mergeTicketId, landing, at);
   }
 
-  setTicketMergeAccepted(ticketId: string, accepted: boolean, at: string): Logged & { changed?: false } {
-    return this.mergeQueueMarks.setTicketMergeAccepted(ticketId, accepted, at);
+  /** Approve the code holds the ticket's landing: merge approval is on and it lands on the main line. */
+  codeApprovalAppliesTo(ticketId: string): boolean {
+    return this.codeApprovalMoves.appliesTo(ticketId);
   }
 
-  ticketIsMergeAccepted(ticketId: string): boolean {
-    return this.mergeQueueMarks.ticketIsMergeAccepted(ticketId);
+  /** The ticket is queued under Approve the code and waits at no hook point. */
+  ticketIsAtApproveTheCode(ticketId: string): boolean {
+    return this.codeApprovalMoves.ticketIsAtApproveTheCode(ticketId);
   }
 
-  recordMergeUpdated(ticketId: string, target: string, outcome: 'merged' | 'conflicted', at: string): Logged {
-    return this.mergeQueueMarks.recordMergeUpdated(ticketId, target, outcome, at);
+  /** Where the ticket stands at Approve the code, from the log of this pass and the branch's readings handed in. */
+  codeApprovalStandingOf(ticketId: string, branchReading: CodeBranchReading): CodeApprovalStanding {
+    return this.codeApprovalMoves.standingOf(ticketId, branchReading);
+  }
+
+  /** The approvals of the code since the ticket last reached Approve the code, oldest first, each with its place in the log. */
+  codeApprovalsOfThisPassOf(ticketId: string): CodeApprovalOfThisPass[] {
+    return this.codeApprovalMoves.approvalsOfThisPassOf(ticketId);
+  }
+
+  /** User approves the code at the branch's commit with the review's notes; the ticket enters the hook point after Approve the code. */
+  approveTheCode(ticketId: string, approval: CodeApproval, at: string): Logged & { changed: boolean } {
+    return this.codeApprovalMoves.approve(ticketId, approval, at);
+  }
+
+  startCodeReview(ticketId: string, how: CodeReviewStart, branchReading: CodeBranchReading, at: string): Logged {
+    return this.codeApprovalMoves.startReview(ticketId, how, branchReading, at);
+  }
+
+  reviewCodeAsItIs(ticketId: string, branchReading: CodeBranchReading, at: string): Logged {
+    return this.codeApprovalMoves.reviewAsItIs(ticketId, branchReading, at);
+  }
+
+  askCodeBringUp(ticketId: string, branchReading: CodeBranchReading, mainLineCommit: string, at: string): Logged {
+    return this.codeApprovalMoves.askBringUp(ticketId, branchReading, mainLineCommit, at);
+  }
+
+  abandonStalledBringUp(ticketId: string, branchReading: CodeBranchReading, abandoned: Omit<AbandonedBringUp, 'jobId' | 'because'>, at: string): Logged {
+    return this.codeApprovalMoves.abandonStalledBringUp(ticketId, branchReading, abandoned, at);
+  }
+
+  bringUpStartOf(ticketId: string): string | null {
+    return this.codeApprovalMoves.bringUpStartOf(ticketId);
+  }
+
+  recordBringUpAbandoned(ticketId: string, abandoned: AbandonedBringUp, at: string): Logged {
+    return this.codeApprovalMoves.recordBringUpAbandoned(ticketId, abandoned, at);
+  }
+
+  /** User's moves of a ticket at Approve the code by where it stands; none for a ticket not there. */
+  codeApprovalOffersOf(standing: Readonly<CodeApprovalStanding> | null): CodeApprovalOfferKind[] {
+    return this.moveOffers.codeApprovalOffersOf(standing);
   }
 
   mergeApprovalIsOn(): boolean {
@@ -800,25 +857,9 @@ export class Board {
     return this.moveOffers.liveJobOfTicket(ticketId);
   }
 
-  mergeUpdateIsOpenTo(ticketId: string): boolean {
-    return this.moveOffers.mergeUpdateIsOpenTo(ticketId);
-  }
-
-  refuseAMergeMoveWithApprovalOff(ticketId: string): void {
-    this.mergeQueueMarks.refuseAMergeMoveWithApprovalOff(ticketId);
-  }
-
-  refuseAMergeAcceptOfATicketNotWaiting(ticketId: string, target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): void {
-    this.airlockClaims.refuseAMergeAcceptOfATicketNotWaiting(ticketId, target, targetOf, branchTreeOf);
-  }
-
-  refuseAMergeUpdateOfATicketNotWaiting(ticketId: string): void {
-    this.moveOffers.refuseAMergeUpdateOfATicketNotWaiting(ticketId);
-  }
-
-  /** User's moves the ticket accepts now; `mergeWait` is git's prediction while it waits for merge, as the merge queue read it. */
-  ticketOffersOf(ticketId: string, mergeWait: MergeForecast | null): TicketOffers {
-    return this.moveOffers.ticketOffersOf(ticketId, mergeWait);
+  /** User's moves the ticket accepts now. */
+  ticketOffersOf(ticketId: string): TicketOffers {
+    return this.moveOffers.ticketOffersOf(ticketId);
   }
 
   jobOffersOf(jobId: string): JobOffers {
@@ -829,20 +870,21 @@ export class Board {
     return this.airlockClaims.slotHolderOf(target);
   }
 
-  mergeCandidatesOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): MergeCandidate[] {
-    return this.airlockClaims.mergeCandidatesOf(target, targetOf, branchTreeOf);
+  mergeCandidatesOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
+    return this.airlockClaims.mergeCandidatesOf(target, targetOf, branchTreeOf, branchCommitOf);
   }
 
-  ticketsWaitingForMergeOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): MergeCandidate[] {
-    return this.airlockClaims.ticketsWaitingForMergeOf(target, targetOf, branchTreeOf);
+  /** The queued tickets waiting at Approve the code, not candidates yet. */
+  ticketsAtApproveTheCodeOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
+    return this.airlockClaims.ticketsAtApproveTheCodeOf(target, targetOf, branchTreeOf, branchCommitOf);
   }
 
   ticketsAwaitingGreenOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): TicketAwaitingGreen[] {
     return this.airlockClaims.ticketsAwaitingGreenOf(target, targetOf, branchTreeOf);
   }
 
-  claimAirlock(claim: AirlockClaim, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, at: string): JobChanged {
-    return this.airlockClaims.claimAirlock(claim, targetOf, branchTreeOf, at);
+  claimAirlock(claim: AirlockClaim, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf, at: string): JobChanged {
+    return this.airlockClaims.claimAirlock(claim, targetOf, branchTreeOf, branchCommitOf, at);
   }
 
   /**

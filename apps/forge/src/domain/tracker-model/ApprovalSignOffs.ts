@@ -9,7 +9,7 @@ import type { ApprovalEntry, HookId, PipelineDefinition }              from './@
 import type { SignOffEntry, SignOffSubject }                           from './@types/TicketRecord.ts';
 import type { BoardRecords }                                           from './BoardRecords.ts';
 import { BoardRefusal }                                                from './BoardRefusal.ts';
-import { APPROVE_THE_CODE_STEP_KEY }                                   from './CodeApprovals.ts';
+import { APPROVE_THE_CODE_STEP_KEY, CodeApprovals }                    from './CodeApprovals.ts';
 import { signOffsOfTheWaitOf, type HookPointMoves }                    from './HookPointMoves.ts';
 import type { TicketArtifactMoves }                                    from './TicketArtifactMoves.ts';
 import { ApprovalWaitUtil, type ApprovalFile, type SignOffOfThisPass } from './utils/ApprovalWaitUtil.ts';
@@ -166,8 +166,7 @@ export class ApprovalSignOffs {
 
   /** Approve the code holds the landings on the main line while merge approval is on: a ticket of the main line, or a track's merge to main. */
   codeApprovalAppliesTo(ticketId: string): boolean {
-    const line = this.records.lineOfTicket(this.records.requireTicket(ticketId));
-    return this.records.mergeApprovalIsOn() && (line.kind === 'main-line' || line.merge === 'merge-to-main');
+    return CodeApprovals.approvalAppliesToLine(this.records.mergeApprovalIsOn(), this.records.lineOfTicket(this.records.requireTicket(ticketId)));
   }
 
   private signOffHookOfTheWait(ticketId: string): HookId | null {

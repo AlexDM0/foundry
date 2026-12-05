@@ -124,7 +124,7 @@ describe('the claim of a ticket', () => {
 });
 
 describe('User\'s merge moves on a waiting ticket', () => {
-  test('offer no ready, accept or update, and refuse the update in the domain', () => {
+  test('offer no move of Approve the code while the ticket waits at the hook point after it', () => {
     const { board } = hookPointWorldOf({
       tickets: [ticketIn('in-review', 'after-approve-the-code')],
       tasks:   [taskFixture({
@@ -132,14 +132,13 @@ describe('User\'s merge moves on a waiting ticket', () => {
       })],
       mergeApprovalIsOn: true,
     });
-    expect(board.ticketOffersOf('001', 'clean').kinds).not.toContain('merge-accept');
-    expect(board.ticketOffersOf('001', 'clean').kinds).not.toContain('merge-update');
-    expect(refusalDetailOf(() => board.refuseAMergeUpdateOfATicketNotWaiting('001'))).toEqual(refusalOfAWaitingTicket('merge-update', 'after-approve-the-code'));
+    expect(board.codeApprovalOffersOf(board.ticketIsAtApproveTheCode('001') ? board.codeApprovalStandingOf('001', { branchCommit: null, commitsBehind: null }) : null))
+      .toEqual([]);
   });
 
   test('offer no ready of a draft waiting after its ticket step, and offer it to a draft between hook points', () => {
-    expect(worldWith('draft', 'after-the-spec-or-ticket-step').board.ticketOffersOf('001', null).kinds).not.toContain('ticket-ready');
-    expect(worldWith('draft', null).board.ticketOffersOf('001', null).kinds).toContain('ticket-ready');
+    expect(worldWith('draft', 'after-the-spec-or-ticket-step').board.ticketOffersOf('001').kinds).not.toContain('ticket-ready');
+    expect(worldWith('draft', null).board.ticketOffersOf('001').kinds).toContain('ticket-ready');
   });
 });
 

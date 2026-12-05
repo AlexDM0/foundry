@@ -164,7 +164,6 @@ const KNOWN_TASK_KEYS = {
   greenPhase:     true,
   greenTree:      true,
   mergeQueued:    true,
-  mergeAccepted:  true,
 } as const satisfies Record<keyof Task | keyof StoredTask, true>;
 
 const KNOWN_TASK_PHASE_KEYS = { status: true, at: true } as const satisfies Record<keyof TaskPhase | keyof StoredTaskPhase, true>;
@@ -229,7 +228,6 @@ function taskOf(stored: StoredTask): Task {
     ...(stored.greenPhase === undefined ? {} : { greenPhase: stored.greenPhase }),
     ...(stored.greenTree === undefined ? {} : { greenTree: stored.greenTree }),
     ...(stored.mergeQueued === undefined ? {} : { mergeQueued: stored.mergeQueued }),
-    ...(stored.mergeAccepted === undefined ? {} : { mergeAccepted: stored.mergeAccepted }),
   });
 }
 
@@ -366,7 +364,6 @@ function storedTaskOf(task: Task): StoredTask {
     ...(task.greenPhase === undefined ? {} : { greenPhase: task.greenPhase }),
     ...(task.greenTree === undefined ? {} : { greenTree: task.greenTree }),
     ...(task.mergeQueued === undefined ? {} : { mergeQueued: task.mergeQueued }),
-    ...(task.mergeAccepted === undefined ? {} : { mergeAccepted: task.mergeAccepted }),
   });
 }
 

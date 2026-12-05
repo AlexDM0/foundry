@@ -640,7 +640,8 @@ never carries it.
                               ticket ready; off, it becomes committed at once. One log line.
                               Refused at exit 1 while no pipeline is stored: set the gates first.
                               Merge approval, approvals.merge, is off without the key; on, a
-                              reviewed ticket waits for merge until User's merge accept. Spec
+                              reviewed ticket waits at Approve the code until User's code
+                              approve. Spec
                               and plan review, approvals.spec and approvals.plan, are on
                               without the key; off, the pipeline approves that document at its
                               agent's ready.
@@ -769,18 +770,33 @@ never carries it.
                               targetTip, branchTip}, then each queued ticket {ticketId, target,
                               priority, queuedAt} by priority, then queue order. Read-only,
                               no lock.
-  merge accept <id> [--json]  With merge approval on: accept a ticket waiting for merge, so its
-                              Airlock may land it (mergeAccepted). git merge-tree predicts its
-                              merge into its target's tip in the hold; refused at exit 1
-                              merge-accept-would-conflict or merge-accept-prediction-failed
-                              unless clean, merge-approval-off, or merge-accept-of-a-ticket-
-                              not-waiting. One log line.
-  merge update <id> [--json]  With merge approval on: merge the ticket's target into its worktree,
-                              with no Airlock. Clean, its gates run again on the next pass; a
-                              conflict is aborted and takes its review done away, so its
-                              reviewer takes it back (merge-updated). Refused at exit 1
-                              merge-approval-off, merge-update-of-a-ticket-not-waiting or
-                              merge-update-failed.
+  code approve <id> [--notes <text> | --notes-file <path>]
+      [--confirm uncommitted-changes|not-descending]... [--json]
+                              Approve the code of a ticket at Approve the code whose review
+                              started: the commit of the ticket's branch in the repository is
+                              signed off (sign-off), the notes are kept exactly as given as
+                              code-approval-notes-N.md (empty without notes), and the ticket
+                              enters the hook point after Approve the code. Neither a stale
+                              green nor a predicted conflict refuses it. Uncommitted changes in
+                              the ticket's worktree and a commit that does not descend from the
+                              review's start each ask one --confirm. Refused at exit 1
+                              code-approval-off, code-review-not-started,
+                              code-approval-files-not-signed-off, code-branch-unreadable or
+                              code-approval-needs-a-confirm.
+  code review-as-it-is <id> [--json]
+                              While User chooses (the branch behind its target): start the review
+                              of the code on the branch as it is (code-review-started).
+  code bring-up <id> [--json] While User chooses, or at a stalled bring-up: bring the branch up to
+                              date first. The next pass resumes the ticket's last worker in a
+                              bring-up job, which merges the target's tip, then its gates run
+                              (code-bring-up-asked). Refused at exit 1 with uncommitted changes
+                              in the ticket's worktree (code-bring-up-with-uncommitted-changes)
+                              and code-bring-up-not-offered.
+  code bring-up-abandon <id> [--confirm drops-uncommitted-changes] [--json]
+                              At a stalled bring-up: review the code as it was before. The
+                              bring-up is abandoned and the branch goes back to where it started,
+                              the commits taken off kept (code-bring-up-abandoned). Uncommitted
+                              changes ask the confirm (code-bring-up-abandon-needs-a-confirm).
 
   worktree repair <id> --step <step> [--incident <I>] [--json]
                               Repair the ticket's worktree in the hold (worktree-repaired), the

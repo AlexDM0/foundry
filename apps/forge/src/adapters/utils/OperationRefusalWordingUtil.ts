@@ -25,7 +25,6 @@ import { AgentProgramWordingUtil }                           from '../../shared/
 import { ConfinementRefusalWording }                         from '../ConfinementRefusalWording.ts';
 import { ExecutableRefusalWording }                          from '../ExecutableRefusalWording.ts';
 import { GitProblemWording }                                 from '../GitProblemWording.ts';
-import { MergeUpdateProblemWording }                         from '../MergeUpdateProblemWording.ts';
 import { UnreadableRecordProblemWording }                    from '../UnreadableRecordProblemWording.ts';
 import { OLDER_FORMAT_ADVICE }                               from '../constants/OlderFormatAdvice.ts';
 import { HoldJournalProblemWording }                         from '../hold-journal/HoldJournalProblemWording.ts';
@@ -717,12 +716,17 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'merge-queue-without-a-current-green':
       return `Ticket #${detail.ticketId} was not queued to merge: Hephaestus's last green gate run was not on its HEAD tree `
         + `${detail.headTree ?? '(unreadable)'} under the current pipeline. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-approval-off':
-      return `Merge approval is off, so ticket #${detail.ticketId} needs no accept: switch it on`
-        + `${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate approval merge on\``, ' in the pipeline')}. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-accept-of-a-ticket-not-waiting':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge: only a ticket `
-        + `in review whose review passed on a green tree, with no job on it, does. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-off':
+      return `Ticket #${detail.ticketId} is not at Approve the code: merge approval is off, the ticket does not land on the main line, `
+        + `or it is not queued to merge. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-review-not-started':
+      return `The review of the code of #${detail.ticketId} has not started (${detail.stage}), so its code was not approved. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-files-not-signed-off':
+      return `The code of #${detail.ticketId} is signed off last: sign off ${detail.fileNames.join(', ')} first. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-not-offered':
+      return `Ticket #${detail.ticketId} stands at ${detail.stage} at Approve the code, where ${detail.move} is not offered. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-branch-unreadable':
+      return `Git cannot read the commit of the branch of #${detail.ticketId}, so nothing of its approval moved. ${NOTHING_WAS_WRITTEN}`;
     case 'ticket-at-a-hook-point':
       return `Ticket #${detail.ticketId} waits at its hook point ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}, so `
         + `${HookPointPhraseUtil.guardedMoveTextOf(detail.move)}: it moves on once its hooks have passed. ${NOTHING_WAS_WRITTEN}`;
@@ -739,9 +743,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
         NOTHING_WAS_WRITTEN,
       );
-    case 'merge-update-of-a-ticket-not-waiting':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge, so its branch `
-        + `was not updated. ${NOTHING_WAS_WRITTEN}`;
     case 'airlock-held':
       return `Job ${detail.jobId} holds the ${detail.target} Airlock, and a target merges one ticket at a time. ${NOTHING_WAS_WRITTEN}`;
     case 'merge-candidate-not-queued':
@@ -1126,15 +1127,22 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       if (detail.number === null) return 'This board has no crash log: no crash was logged since its crash logs were last removed.';
       return `This board has no crash log ${detail.number}; `
         + adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} crash-log\` with no number prints the newest.`, 'ask for none to read the newest.');
-    case 'merge-accept-would-conflict':
-      return `Ticket #${detail.ticketId} was not accepted: its branch conflicts with ${detail.target} in ${detail.conflictedFiles.join(', ')}. `
-        + `Bring it up to date${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} merge update ${detail.ticketId}\``, '')} first. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-accept-prediction-failed':
-      return `Ticket #${detail.ticketId} was not accepted: git could not predict its merge into ${detail.target} (${GitProblemWording.sentenceOf(detail.problem)}). `
-        + `${NOTHING_WAS_WRITTEN}`;
-    case 'merge-update-failed':
-      return `The merge of ${detail.target} into ticket #${detail.ticketId}'s worktree failed: `
-        + `${MergeUpdateProblemWording.sentenceOf(detail.problem, detail.target)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'command-replaced':
+      return `${detail.commandKind} is gone: ${detail.replacedBy} does its work now. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-needs-a-confirm': {
+      const facts = [
+        ...(detail.uncommittedPaths.length === 0 ? [] : [`${detail.uncommittedPaths.length} uncommitted paths in ${detail.worktree} are not part of what is signed off`]),
+        ...(detail.reviewStart === null ? [] : [`${detail.commit} does not descend from ${detail.reviewStart}, where the review started`]),
+      ];
+      return `The code of #${detail.ticketId} was not approved: ${facts.join('; ')}. `
+        + `${adviceFor(channel, 'Confirm each with --confirm uncommitted-changes and --confirm not-descending.', 'Confirm each fact and send it again.')} ${NOTHING_WAS_WRITTEN}`;
+    }
+    case 'code-bring-up-with-uncommitted-changes':
+      return `The worktree of #${detail.ticketId} holds uncommitted changes (${detail.paths.join(', ')}), so it was not brought up to date: `
+        + `commit or drop them first. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-abandon-needs-a-confirm':
+      return `The worktree of #${detail.ticketId} holds uncommitted changes (${detail.paths.join(', ')}), which going back drops: `
+        + `${adviceFor(channel, 'confirm with --confirm drops-uncommitted-changes.', 'confirm and send it again.')} ${NOTHING_WAS_WRITTEN}`;
     case 'no-open-incident':
       return `${detail.subject} has no open incident that allows ${detail.move}; it is legal only as an incident's move. ${NOTHING_WAS_WRITTEN}`;
     case 'several-open-incidents':

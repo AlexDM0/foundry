@@ -42,7 +42,7 @@ function slotLeftIn(phase: 'merge-in' | 'landing'): AirlocksHarness {
   const current = createRecordedAirlocksHarness([{ id: '001' }]);
   current.board.claimAirlock({
     ticketId: '001', target: 'main', targetTip: MAIN_TIP, branchTip: TICKET_TIP, predictedConflictFiles: ['shared.txt']
-  }, () => 'main', current.branchTreeOf, HARNESS_AT);
+  }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT);
   const job = current.mergeJob();
   if (job?.airlock === undefined) throw new Error('no slot was claimed');
   current.board.setJobSlot(job.id, { ...job.airlock, phase });

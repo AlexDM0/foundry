@@ -133,9 +133,12 @@ describe('a hook done by User', () => {
   test('refuses a file it does not ask for, and a ticket that waits at no approval', () => {
     const world = haltedWorld([{ kind: 'delivered-file', fileName: 'report.md' }]);
     expect(refusalReasonOf(() => signOff(world, 'checklist.md'))).toBe('not-a-file-to-sign-off');
-    signOff(world, 'report.md');
-    world.follow();
-    expect(refusalReasonOf(() => signOff(world, 'report.md'))).toBe('no-approval-waits');
+    const built = hookRunWorldOf({
+      version:              versionWithHooks({}),
+      ticket:               { status: 'in-progress', branch: 'forge/001' },
+      ticketRecordReadings: new Map([['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries: [] } }]]),
+    });
+    expect(refusalReasonOf(() => built.board.signOffAtApproval('001', 'every-open-file', NO_BODY_GAPS, AT))).toBe('no-approval-waits');
   });
 
   test('refuses the sign-off of a held ticket, whose record cannot be used', () => {

@@ -35,16 +35,15 @@ interface MergesReport {
   queue: QueuedMerge[];
 }
 
-/** Each accepted ticket's place in the log's newest accept, the Airlock's press order; a ticket waiting for its accept has none. */
-function acceptPositionsOf(board: Board, storedLog: readonly LogRecord[]): Map<string, number> {
-  const acceptPositionById = new Map<string, number>();
-  storedLog.forEach((record, position) => {
-    if (record.kind === 'merge-acceptance-set' && record.fields.state === 'accepted') acceptPositionById.set(record.ticketId, position);
-  });
-  return new Map([...acceptPositionById].filter(([ticketId]) => board.ticketIsMergeAccepted(ticketId)));
+/** Each approved ticket's place: its first approval of the code of this pass, the Airlock's order; a ticket waiting at Approve the code has none. */
+function acceptPositionsOf(board: Board, queuedTicketIds: readonly string[]): Map<string, number> {
+  return new Map(queuedTicketIds.flatMap((ticketId) => {
+    const first = board.codeApprovalsOfThisPassOf(ticketId)[0];
+    return first === undefined ? [] : [[ticketId, first.position] as const];
+  }));
 }
 
-/** With merge approval on: the accepted tickets in press order, the earliest accept first, then the ones waiting for an accept in queue order. */
+/** Under Approve the code: the approved tickets in the order of approving, the earliest first, then the ones waiting at it in queue order. */
 function pressOrderOf(acceptPositionById: ReadonlyMap<string, number>): (a: QueuedMerge, b: QueuedMerge) => number {
   const waitingRankOf    = (queued: QueuedMerge): number => (acceptPositionById.has(queued.ticketId) ? 0 : 1);
   const acceptPositionOf = (queued: QueuedMerge): number => acceptPositionById.get(queued.ticketId) ?? 0;
@@ -61,7 +60,7 @@ function mergesReportOf(board: Board, storedLog: readonly LogRecord[]): MergesRe
   storedLog.forEach((record, position) => {
     if (record.kind === 'merge-queued') queuedById.set(record.ticketId, { target: record.fields.target, position });
   });
-  const orderWithinTarget = board.mergeApprovalIsOn() ? pressOrderOf(acceptPositionsOf(board, storedLog)) : priorityOrderOf;
+  const orderWithinTarget = board.mergeApprovalIsOn() ? pressOrderOf(acceptPositionsOf(board, [...queuedById.keys()])) : priorityOrderOf;
   const queue = board.tickets()
     .filter(({ frontmatter }) => frontmatter.status === 'in-review' && board.ticketIsMergeQueued(frontmatter.id))
     .filter(({ frontmatter }) => !board.jobs().some((job) => job.airlock !== undefined && job.ticketIds.includes(frontmatter.id)))

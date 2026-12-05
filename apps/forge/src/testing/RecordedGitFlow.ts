@@ -432,6 +432,19 @@ const REVIEWED_FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ git
 
 const COMMITTED_STAGE_CALLS = [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS];
 
+/** What User's approval of the code and a pass at Approve the code read: how far the branch is behind, its worktree, its tree, its kept ref. */
+function codeApprovalReadsOf(tip: string): RecordedFlowCall[] {
+  return [
+    ...callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+      ['rev-list', '--count', `${tip}..refs/heads/${RECORDED_FLOW_MAIN_LINE}`],
+      ['merge-base', '--is-ancestor', tip, tip],
+      ['rev-parse', '--verify', '--quiet', `${tip}^{tree}`],
+      ['update-ref', '--stdin'],
+    ]),
+    ...callsIn(RECORDED_FLOW_PLACES.TICKET_WORKTREE, [['status', '--porcelain=v1', '-z', '--untracked-files=all']]),
+  ];
+}
+
 function callKeyOf(call: RecordedFlowCall): string {
   return `${call.place}\0${JSON.stringify(call.gitArguments)}`;
 }
@@ -698,17 +711,17 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
     ...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING, ...DOCUMENT_AGENT_WORKTREE_READS, ...DOCUMENT_AGENT_WORKTREE_REMOVE,
   ],
   'worktree made':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...RECORDED_FLOW_SESSION_COMMIT],
-  'tree changed':                 [...COMMITTED_STAGE_CALLS, ...LANDING_READS, ...FAST_FORWARD, ...REVIEW_ROUND_COMMIT],
+  'tree changed':                 [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS, ...FAST_FORWARD, ...REVIEW_ROUND_COMMIT],
   'tree changed with trailer':    COMMITTED_STAGE_CALLS,
   'agent config changed':         COMMITTED_STAGE_CALLS,
   'branch merged':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...TICKET_COMMIT_READS],
-  'review round committed':       [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS, ...REVIEWED_LANDING_READS, ...REVIEWED_FAST_FORWARD],
+  'review round committed':       [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS, ...codeApprovalReadsOf(REVIEWED_TIP), ...REVIEWED_LANDING_READS, ...REVIEWED_FAST_FORWARD],
   'reviewed branch landed':       [...COMMITTED_STAGE_CALLS, ...REVIEWED_COMMIT_READS],
   'builder file committed':       withCallsReplaced(WORKTREE_STANDING, BUILDER_FILE_SHOWN),
-  'main moved':                   [...COMMITTED_STAGE_CALLS, ...MOVED_MAIN_PREDICTION, ...MOVED_MAIN_MERGE_IN],
+  'main moved':                   [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...MOVED_MAIN_PREDICTION, ...MOVED_MAIN_MERGE_IN],
   'main merged in':               [...COMMITTED_STAGE_CALLS, ...MERGED_IN_READS, ...MERGED_FAST_FORWARD],
   'merged branch landed':         [...COMMITTED_STAGE_CALLS, ...MERGED_IN_READS],
-  'branch conflicting with main': [...COMMITTED_STAGE_CALLS, ...SESSION_FOLDER_CONFLICT_ADD, ...CONFLICT_PREDICTION, ...CONFLICTED_MERGE_IN],
+  'branch conflicting with main': [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...SESSION_FOLDER_CONFLICT_ADD, ...CONFLICT_PREDICTION, ...CONFLICTED_MERGE_IN],
   'merge conflicted':             [
     ...withCallsReplaced(COMMITTED_STAGE_CALLS, CONFLICTED_WORKTREE_READS),
     ...SESSION_FOLDER_CONFLICT_ADD,

@@ -68,8 +68,6 @@ const ACTIVITY_CATEGORY_OF_KIND: Readonly<Record<LogRecordKind, ActivityCategory
   'note':                             'forge',
   'ticket-filed':                     'needs-user',
   'merge-queued':                     'forge',
-  'merge-acceptance-set':             null,
-  'merge-updated':                    null,
   'sign-off':                         'forge',
   'code-review-started':              'needs-user',
   'code-bring-up-asked':              'forge',

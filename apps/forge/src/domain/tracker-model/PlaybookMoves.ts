@@ -11,6 +11,7 @@ import type {
 } from './@types/PlaybookStep.ts';
 import type { Ticket }                                                     from './@types/Ticket.ts';
 import type { BoardRecords }                                               from './BoardRecords.ts';
+import type { CodeApprovalMoves }                                          from './CodeApprovalMoves.ts';
 import type { Decisions }                                                  from './Decisions.ts';
 import { DOCUMENTS_HOLD_REASON, RECORD_HOLD_REASON, type DispatchQueries } from './DispatchQueries.ts';
 import type { HookPointMoves }                                             from './HookPointMoves.ts';
@@ -20,27 +21,33 @@ import type { Incidents }                                                  from 
 import type { JobControls }                                                from './JobControls.ts';
 import type { Jobs }                                                       from './Jobs.ts';
 import type { MergeQueueMarks }                                            from './MergeQueueMarks.ts';
-import { Playbook, type PlaybookFacts, type PlaybookTicket }               from './Playbook.ts';
-import type { TicketSettings }                                             from './TicketSettings.ts';
-import type { TrackerChanges }                                             from './TrackerChanges.ts';
-import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON }                     from './constants/DecisionAndIncidentVocabulary.ts';
-import { AppliedPipelineUtil }                                             from './utils/AppliedPipelineUtil.ts';
+import {
+  Playbook,
+  type PlaybookCodeApproval,
+  type PlaybookFacts,
+  type PlaybookTicket
+} from './Playbook.ts';
+import type { TicketSettings }                         from './TicketSettings.ts';
+import type { TrackerChanges }                         from './TrackerChanges.ts';
+import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON } from './constants/DecisionAndIncidentVocabulary.ts';
+import { AppliedPipelineUtil }                         from './utils/AppliedPipelineUtil.ts';
 
 export interface PlaybookMovesInput {
-  records:         BoardRecords;
-  jobRules:        Jobs;
-  jobControls:     JobControls;
-  decisionRules:   Decisions;
-  incidentRules:   Incidents;
-  incidentMoves:   IncidentMoves;
-  dispatchQueries: DispatchQueries;
-  mergeQueueMarks: MergeQueueMarks;
-  ticketSettings:  TicketSettings;
-  trackerChanges:  TrackerChanges;
-  hookPointMoves:  HookPointMoves;
-  hookRuns:        HookRuns;
+  records:           BoardRecords;
+  jobRules:          Jobs;
+  jobControls:       JobControls;
+  decisionRules:     Decisions;
+  incidentRules:     Incidents;
+  incidentMoves:     IncidentMoves;
+  dispatchQueries:   DispatchQueries;
+  mergeQueueMarks:   MergeQueueMarks;
+  codeApprovalMoves: CodeApprovalMoves;
+  ticketSettings:    TicketSettings;
+  trackerChanges:    TrackerChanges;
+  hookPointMoves:    HookPointMoves;
+  hookRuns:          HookRuns;
   /** The Board's end of a job, which also rebinds the job's open questions to its ticket. */
-  endJob:          (jobId: string, ending: JobEnding, at: string) => Logged;
+  endJob:            (jobId: string, ending: JobEnding, at: string) => Logged;
 }
 
 /** The words a pass gives the steps it applies, since the Board words nothing. */
@@ -90,7 +97,7 @@ export class PlaybookMoves {
 
   private playbookFactsOf(observations: PlaybookObservations): PlaybookFacts {
     return {
-      tickets:                     this.input.records.ticketRecords.map((ticket) => this.playbookTicketOf(ticket)),
+      tickets:                     this.input.records.ticketRecords.map((ticket) => this.playbookTicketOf(ticket, observations)),
       jobs:                        this.input.jobRules.jobs(),
       decisions:                   this.input.decisionRules.decisions(),
       incidents:                   this.input.incidentRules.incidents(),
@@ -117,7 +124,7 @@ export class PlaybookMoves {
   }
 
   /** The ticket as the Playbook reads it: its frontmatter, whether it is queued to land, and the hook point it waits at. */
-  private playbookTicketOf(ticket: Readonly<Ticket>): PlaybookTicket {
+  private playbookTicketOf(ticket: Readonly<Ticket>, observations: PlaybookObservations): PlaybookTicket {
     const derivedHold = ticket.frontmatter.hold === undefined ? this.derivedHoldOf(ticket) : {};
     const { hookPoint, ...frontmatter } = ticket.frontmatter;
     const nextHook = hookPoint === undefined ? null : this.input.hookRuns.nextHookOf(frontmatter.id);
@@ -134,7 +141,14 @@ export class PlaybookMoves {
       ...derivedHold,
       mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(frontmatter.id),
       ...waitsAt,
+      ...this.codeApprovalFactsOf(frontmatter.id, observations),
     };
+  }
+
+  private codeApprovalFactsOf(ticketId: string, observations: PlaybookObservations): { codeApproval?: PlaybookCodeApproval } {
+    const reading = observations.codeBranchReadings?.get(ticketId);
+    if (reading === undefined || !this.input.codeApprovalMoves.ticketIsAtApproveTheCode(ticketId)) return {};
+    return { codeApproval: this.input.codeApprovalMoves.playbookFactsOf(ticketId, reading) };
   }
 
   private applyPlaybookStep(step: PlaybookStep, wording: PlaybookWording, at: string): readonly LogRecord[] {
@@ -196,6 +210,11 @@ export class PlaybookMoves {
         return this.input.hookRuns.returnTheWork(step.ticketId, step.hookId, wording.returnedWorkMessageOf, at).logged;
       // Hephaestus acts on it in the same hold: the stored proposals and the worktree's tree are outside the board.
       case 'act-on-waiver-answer':
+        return [];
+      case 'start-code-review':
+        return this.input.codeApprovalMoves.startReview(step.ticketId, step.how, { branchCommit: step.commit, commitsBehind: step.commitsBehind }, at).logged;
+      // Hephaestus launches it in the same hold: the bring-up resumes the ticket's last worker, which the board's jobs alone do not name.
+      case 'launch-bring-up':
         return [];
     }
   }

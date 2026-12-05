@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, epicFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { approveTheCodeOf }                         from '../../testing/CodeApprovalQueue.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }  from '../../testing/GreenQueue.ts';
 import type { JobLaunch }                           from './@types/Job.ts';
 import type { Pipeline }                            from './@types/Pipeline.ts';
@@ -152,7 +153,7 @@ describe('the step under way', () => {
     queueOnCurrentGreen(board, '001', 'main', AT);
     board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: 'a'.repeat(40), branchTip: 'b'.repeat(40), predictedConflictFiles: []
-    }, targetOf, () => EXAMPLE_GREEN_TREE, AT);
+    }, targetOf, () => EXAMPLE_GREEN_TREE, () => null, AT);
     expect(forecastOf(board, '001')).toMatchObject({ steps: [{ kind: 'land', target: 'main' }], currentStepIndex: 0 });
   });
 });
@@ -163,13 +164,13 @@ describe('what the pipeline and the targets add', () => {
     expect(forecastOf(board, '001')?.steps.map((step) => step.kind)).toEqual(['build', 'customs-and-gates', 'land']);
   });
 
-  test('merge approval adds User\'s accept into the target before the landing, until User accepted', () => {
+  test('merge approval adds User\'s approval of the code before the landing, until User approved it in this pass', () => {
     const board = boardOf([ticketFixture({ id: '001', status: 'committed' }), ticketFixture({ id: '002', status: 'in-review' })]);
     board.setApproval('merge', true, AT);
     queueOnCurrentGreen(board, '002', 'main', AT);
     expect(forecastOf(board, '001')?.steps.slice(-2)).toEqual([{ kind: 'merge-approval', target: 'main' }, { kind: 'land', target: 'main' }]);
     expect(forecastOf(board, '002')?.steps).toEqual([{ kind: 'merge-approval', target: 'main' }, { kind: 'land', target: 'main' }]);
-    board.setTicketMergeAccepted('002', true, AT);
+    approveTheCodeOf(board, '002', AT);
     expect(forecastOf(board, '002')?.steps).toEqual([{ kind: 'land', target: 'main' }]);
   });
 

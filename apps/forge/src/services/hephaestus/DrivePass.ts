@@ -7,6 +7,7 @@ import { basename, dirname, join } from 'node:path';
 
 import { unreadablePipelineGateOf }         from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
 import { HookReturnWordingUtil }            from '../../adapters/utils/HookReturnWordingUtil.ts';
+import type { CodeBranchReading }           from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { Job }                         from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                       from '../../domain/tracker-model/Board.ts';
 import { FORCED_STOP_REFUSED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
@@ -23,9 +24,11 @@ import {
 } from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                              from '../../shared/constants/LifecycleLimits.ts';
 import { AgentTools }                                                    from '../control/AgentTools.ts';
+import { CodeApprovalReadings }                                          from '../lifecycle/CodeApprovalReadings.ts';
 import type { ConfinedGateLine, GateConfinement }                        from '../lifecycle/GateRun.ts';
 import { Landing }                                                       from '../lifecycle/Landing.ts';
 import { MergeRun }                                                      from '../lifecycle/MergeRun.ts';
+import { mergeTargetRuleOf }                                             from '../lifecycle/MergeTargets.ts';
 import { ReviewOutcome }                                                 from '../lifecycle/ReviewOutcome.ts';
 import { lockTakerOf }                                                   from '../tracker/LockHolders.ts';
 import { projectLocationOf }                                             from '../tracker/ProjectLocation.ts';
@@ -49,6 +52,7 @@ import { ApiBillingStops }                                               from '.
 import { AssistantBoot }                                                 from './AssistantBoot.ts';
 import { AssistantSession }                                              from './AssistantSession.ts';
 import type { ChildLiveness }                                            from './BoardChildren.ts';
+import { BringUps }                                                      from './BringUps.ts';
 import { BuildJobCustoms }                                               from './BuildJobCustoms.ts';
 import { BuildJobPass }                                                  from './BuildJobPass.ts';
 import { BuildJobSessions }                                              from './BuildJobSessions.ts';
@@ -357,6 +361,24 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
   const hatchFolderOfLaunchedJob = new Map<string, string>();
 
 
+  /** Where a ticket at Approve the code lands. */
+  function codeApprovalTargetOf(board: Board, ticketId: string): string {
+    return mergeTargetRuleOf(request.mainLine, request.branchNames.trackBranchPrefix)(board.ticketLineOf(ticketId));
+  }
+
+  /**
+   * The branch of each ticket at Approve the code that no job works on, against its target, read in the repository root; git is asked for
+   * none other, since a ticket a job holds starts no review and launches no bring-up.
+   */
+  function codeBranchReadingsOf(board: Board): ReadonlyMap<string, CodeBranchReading> {
+    const ticketIdsOfJobs = new Set(board.jobs().flatMap((job) => job.ticketIds));
+    const ticketIds = board.tickets().map((ticket) => ticket.frontmatter.id)
+      .filter((ticketId) => !ticketIdsOfJobs.has(ticketId) && board.ticketIsAtApproveTheCode(ticketId));
+    return new Map(ticketIds.map((ticketId) => [ticketId, CodeApprovalReadings.branchReadingOf(
+      projectLocation.repositoryRoot, request.branchNames.ticketBranchOf(ticketId), codeApprovalTargetOf(board, ticketId),
+    )]));
+  }
+
   /** Talos is asked to stop the session, after the grace the session has to end by itself. */
   async function stopSession(jobId: string, childInstance: number): Promise<void> {
     await request.boardChildren.stop(request.boardChildren.jobFolderOf(jobId), childInstance, sessionStopGraceMilliseconds);
@@ -586,6 +608,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           ticketIdsTouchingAgentConfig: agentConfigHold.held,
           ...AssistantSession.turnObservationsOf(change.board, assistantReadings),
           assistantBootRetryDue,
+          codeBranchReadings:           codeBranchReadingsOf(change.board),
         };
         const jobIdsBeforeTheLifecycle = new Set(change.board.jobs().map((job) => job.id));
         const agentSlots = agentSlotsOfThisPass();
@@ -607,6 +630,10 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           throw thrown;
         }
         const waiverAnswersAwaitAPass = WaiverAnswers.actOnWaiverAnswers(change, steps, observation.answeredWaiverTrees, request.workspace.trackerDirectory);
+        for (const step of steps) {
+          if (step.kind !== 'launch-bring-up') continue;
+          change.board.launchJob(BringUps.bringUpLaunchOf(change.board, step.ticketId, codeApprovalTargetOf(change.board, step.ticketId)), change.at);
+        }
         const slotJobIdsAfter = LaunchSlotUtil.slotJobIdsOf(change.board.jobs());
         agentSlots.assignReservations(observation.trackerId, slotJobIdsAfter.filter((jobId) => !slotJobIdsBefore.includes(jobId)));
         agentSlots.keepOnly(observation.trackerId, slotJobIdsAfter);

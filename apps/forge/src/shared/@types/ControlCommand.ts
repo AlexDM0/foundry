@@ -90,6 +90,9 @@ export interface FilingAdmission {
  */
 export type ResumeTarget = { jobId: string } | { ticketReference: string } | 'all' | 'network-outage';
 
+/** A fact the approval of the code asks User to confirm before the commit is taken. */
+export type CodeApprovalConfirm = 'uncommitted-changes' | 'not-descending-from-the-review-start';
+
 /** One file User signs off, `null` for the code, at the version User saw; with none, at its current version. */
 export interface TicketSignOffRequest {
   file:     string | null;
@@ -299,10 +302,18 @@ export type ControlCommand =
   | { kind: 'pipeline-draft-propose'; jobId?: string; setupId?: string; edits: ProposedFieldEdit[] }
   /** The agent's suggestion that User may continue the step; it never moves a step. */
   | { kind: 'pipeline-step-ready'; jobId?: string; setupId?: string; step: SetupQuestionStep }
-  /** With merge approval on: User's accept of a ticket waiting for merge, refused unless git predicts a clean merge into its target. */
+  /** Retired: refused with the verb that replaced it, kept while the contract's mapper names it. */
   | { kind: 'merge-accept'; ticketReference: string }
-  /** With merge approval on: the target merged into the ticket's worktree in the hold, with no Airlock; a conflict is aborted. */
+  /** Retired: refused with the verb that replaced it, kept while the contract's mapper names it. */
   | { kind: 'merge-update'; ticketReference: string }
+  /** User's approval of the code at the branch's commit, with the review's notes as written; `confirmed` names each fact User confirmed. */
+  | { kind: 'code-approve'; ticketReference: string; notes: string; confirmed: readonly CodeApprovalConfirm[] }
+  /** "Bring up to date first" while User chooses, and "Run again" at a stalled bring-up. */
+  | { kind: 'code-bring-up'; ticketReference: string }
+  /** "Review it as it is" while User chooses. */
+  | { kind: 'code-review-as-it-is'; ticketReference: string }
+  /** "Review it as it was before" at a stalled bring-up: the bring-up is abandoned and the branch goes back. */
+  | { kind: 'code-bring-up-abandon'; ticketReference: string; confirmed: readonly 'drops-uncommitted-changes'[] }
   /** The board's default chart axis, as `range` stores it. Only User's own surfaces send it: it is never relayed from a job. */
   | { kind: 'chart-range-set'; range: ChartRangeRequest }
   /** `clear`, refused while a job other than the Assistant is live. Only User's own surfaces send it: it is never relayed from a job. */

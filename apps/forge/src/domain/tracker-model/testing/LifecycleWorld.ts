@@ -15,7 +15,7 @@ import type { PlaybookStep, DecisionWording }               from '../@types/Play
 import type { Ticket, TicketFrontmatter }                   from '../@types/Ticket.ts';
 import type { TicketForecast }                              from '../@types/TicketForecast.ts';
 import type { TrackerProgress }                             from '../@types/TrackerProgress.ts';
-import type { BranchTreeOf, MergeTargetOf }                 from '../AirlockClaims.ts';
+import type { BranchCommitOf, BranchTreeOf, MergeTargetOf } from '../AirlockClaims.ts';
 import { Board }                                            from '../Board.ts';
 import { BoardRefusal }                                     from '../BoardRefusal.ts';
 import { createLogger }                                     from '../Logger.ts';
@@ -60,6 +60,8 @@ const worldMergeTargetOf: MergeTargetOf = (line) => TicketLineUtil.targetBranchO
 
 /** The world's branches never move after a review, so each ticket's HEAD tree is fixed. */
 const worldBranchTreeOf: BranchTreeOf = (ticketId) => `tree-${ticketId}`;
+
+const worldBranchCommitOf: BranchCommitOf = (ticketId) => `branch-${ticketId}`;
 
 const WORLD_WORDING: DecisionWording = {
   questions: [{
@@ -330,11 +332,11 @@ export class LifecycleWorld {
     const tip = `tip-${this.logRecords.length}`;
     try {
       this.pressMergeToMainOnceTheTrackSettled();
-      const candidate = this.pick(this.board.mergeCandidatesOf(target, worldMergeTargetOf, worldBranchTreeOf));
+      const candidate = this.pick(this.board.mergeCandidatesOf(target, worldMergeTargetOf, worldBranchTreeOf, worldBranchCommitOf));
       if (candidate === undefined) return;
       this.board.claimAirlock({
         ticketId: candidate.ticketId, target, targetTip: tip, branchTip: `branch-${candidate.ticketId}`, predictedConflictFiles: []
-      }, worldMergeTargetOf, worldBranchTreeOf, FIXTURE_AT);
+      }, worldMergeTargetOf, worldBranchTreeOf, worldBranchCommitOf, FIXTURE_AT);
     } catch (refusal) {
       if (!(refusal instanceof BoardRefusal)) throw refusal;
     }
