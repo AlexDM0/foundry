@@ -52,6 +52,7 @@ import { RedHandoff }                                                     from '
 import { RunContextFiles }                                                from './RunContextFiles.ts';
 import { SessionBounds }                                                  from './SessionBounds.ts';
 import { SessionConfinement }                                             from './SessionConfinement.ts';
+import { SessionLabelledData }                                            from './SessionLabelledData.ts';
 import { SessionPlaces, type SessionPlace }                               from './SessionPlace.ts';
 import { StoredFileUnreadable }                                           from './StoredFileUnreadable.ts';
 import { UnreadableJobFileIncident, type UnreadableJobFile }              from './UnreadableJobFileIncident.ts';
@@ -242,9 +243,15 @@ async function launchAgentChild(
   if (StoredFileUnreadable.isUnreadableFile(launchSettings)) return unreadableJobFileRefusalOf(request, job, launchSettings);
   JobResumption.recordStaleGreenSessionOwner(workspace.trackerDirectory, job, staleGreenSessionOwner);
   // A resumed stale-green session is told its red handoff as a resume of its own ladder, never its task again.
-  const firstMessage     = staleGreenSessionOwner === null || redHandoffTakenOver === null
+  const taskMessage      = staleGreenSessionOwner === null || redHandoffTakenOver === null
     ? text.firstMessage
     : request.redHandoffMessageOf(redHandoffTakenOver, launchFacts.handOver) + request.nextGatesLinesOf(job, launchFacts.nextGateStep);
+  // A resumed session is given its labelled data again only once it changed since the session was last given it.
+  const labelledData     = text.labelledData ?? '';
+  const sessionOwnerFolder = children.jobFolderOf(sessionOwnerJobId);
+  const givesDataAgain   = resumesASession && SessionLabelledData.changedSinceGiven(sessionOwnerFolder, labelledData);
+  if (givesDataAgain && JobResumption.isResumedInstance(job)) SessionLabelledData.storeResumeNotice(jobFolder, job.childInstance, labelledData);
+  const firstMessage     = givesDataAgain && !JobResumption.isResumedInstance(job) ? taskMessage + labelledData : taskMessage;
   const launchParts      = JobResumption.launchPartsOf(job, firstMessage, resumeLine);
   if (!launchParts.resume && redHandoffTakenOver !== null) RedHandoff.adoptRedHandoff(jobFolder, redHandoffTakenOver);
   if (WorktreeJobs.isWorktreeJob(job)) JobLaunch.recordJobStart(jobLaunchContext, board, job);
@@ -301,6 +308,7 @@ async function launchAgentChild(
     return { talosDidNotLaunch: job.id };
   }
   request.log({ kind: 'child-instance-launched', ...launchedChild });
+  if (!resumesASession || givesDataAgain) SessionLabelledData.recordGiven(sessionOwnerFolder, labelledData);
   return null;
 }
 

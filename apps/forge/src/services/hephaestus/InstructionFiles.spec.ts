@@ -333,7 +333,7 @@ describe('the fixed agents', () => {
 });
 
 describe('the constitution a launch carries as data', () => {
-  test('goes to the agents that read it in their instructions before, and to none of the product owner and the Assistant', () => {
+  test('goes to every step\'s agent whose Context names it, as forge proposes, and the pipeline agent, and to none of the product owner and the Assistant', () => {
     const constitutionOf = (job: Readonly<Job>) => {
       const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job);
       return reading.verdict === 'read' ? reading.constitution : reading.verdict;
@@ -349,6 +349,19 @@ describe('the constitution a launch carries as data', () => {
       jobOf('pipeline-agent', 'pipeline-agent'),
     ].map(constitutionOf)).toEqual(Array.from({ length: 7 }, () => 'constitution default\n'));
     expect([jobOf('product-owner', 'product-owner'), jobOf('assistant', 'assistant')].map(constitutionOf)).toEqual([null, null]);
+  });
+
+  test('goes to no step\'s agent whose Context does not name it, a reviewer with the constitution taken out among them, and the launch records no file for it', () => {
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('review', 'reviewer'), null, false);
+
+    expect(reading).toMatchObject({ verdict: 'read', instructions: 'reviewer default\n', constitution: null });
+    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : reading).not.toContain(CONSTITUTION_DEFAULT_PATH);
+  });
+
+  test('goes to the pipeline agent whatever a step\'s Context names', () => {
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('pipeline-agent', 'pipeline-agent'), null, false);
+
+    expect(reading).toMatchObject({ verdict: 'read', constitution: 'constitution default\n' });
   });
 
   test('is never part of the instructions', () => {

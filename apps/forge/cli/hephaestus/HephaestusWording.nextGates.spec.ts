@@ -18,6 +18,7 @@ import { jobFolderIn }                                    from '../../src/servic
 import { JobNextGateSteps, type NextGateStepBoard }       from '../../src/services/hephaestus/JobNextGateSteps.ts';
 import { JobResumption }                                  from '../../src/services/hephaestus/JobResumption.ts';
 import { RedHandoff }                                     from '../../src/services/hephaestus/RedHandoff.ts';
+import { SessionLabelledData }                            from '../../src/services/hephaestus/SessionLabelledData.ts';
 import type { SessionPlace }                              from '../../src/services/hephaestus/SessionPlace.ts';
 import { resourceFilePathOf }                             from '../../src/shared/ResourceFilePath.ts';
 import { fakeAgentAdapter }                               from '../../src/testing/FakeAgentAdapter.ts';
@@ -374,5 +375,25 @@ describe('the prompts and templates under resources', () => {
 
     expect(namingTheirOwn).toEqual([]);
     expect(namingThePlaceholder.sort()).toEqual(['prompts/BuildPrompt.md', 'prompts/ReviewPrompt.md']);
+  });
+});
+
+describe('the constitution in a resuming message', () => {
+  test('follows the gates of a resumed instance whose launch found it changed, and nothing follows them when it did not', () => {
+    const trackerDirectory = createScratchDirectory('next-gates-constitution-resume');
+    try {
+      const job = jobOf({});
+      const board = boardOf([job]);
+      const resumed = { ...job, childInstance: 2, interruption: 'talos-lost' } as unknown as Readonly<Job>;
+      const lineOf = (): unknown => JobResumption.resumeLineOf(trackerDirectory, board, resumed, RESUME_MESSAGES, () => ROOT_PLACE);
+      expect(lineOf()).not.toContain('Example rule');
+
+      SessionLabelledData.storeResumeNotice(jobFolderIn(trackerDirectory, job.id), 2, '\n\n## The constitution of the board\n\nExample rule.\n');
+
+      expect(String(lineOf()).endsWith('\n\n## The constitution of the board\n\nExample rule.\n')).toBe(true);
+      expect(namedGatesOf(String(lineOf()))).toEqual(BUILD_GATES);
+    } finally {
+      removeScratchDirectory(trackerDirectory);
+    }
   });
 });

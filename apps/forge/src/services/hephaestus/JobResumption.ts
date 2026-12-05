@@ -38,6 +38,7 @@ import { jobFileInDataFolderOf, jobFolderIn }       from './HephaestusFiles.ts';
 import { IntakeSessions }                           from './IntakeSessions.ts';
 import { JobNextGateSteps, type NextGateStepBoard } from './JobNextGateSteps.ts';
 import { RED_HANDOFF_FILES, RedHandoff }            from './RedHandoff.ts';
+import { SessionLabelledData }                      from './SessionLabelledData.ts';
 import { SessionPlaces, type SessionPlace }         from './SessionPlace.ts';
 import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
 import type { UnreadableJobFile }                   from './UnreadableJobFileIncident.ts';
@@ -384,7 +385,8 @@ function nextGateStepFromStartOf(nextGateStep: NextGateStep | null, place: Sessi
 
 /**
  * The message a resumed instance opens with: User's reopening text, the red handoff it was resumed to fix, or the plain resume message; a
- * session that changes the code is told the gates of its next gate step, each folder from where `placeOf` starts it, read only then.
+ * session that changes the code is told the gates of its next gate step, each folder from where `placeOf` starts it, read only then, and
+ * the labelled data its launch found changed follows.
  */
 function resumeLineOf(
   trackerDirectory: string, board: Pick<Board, 'logRecordsSoFar'> & NextGateStepBoard, job: Readonly<Job>, messages: Omit<ResumeMessages, 'workspace'>,
@@ -396,7 +398,8 @@ function resumeLineOf(
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
   const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff);
   const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job, redHandoff?.kind === 'merge-conflict');
-  return message + (messages.nextGatesLinesOf(job, nextGateStep === null ? null : nextGateStepFromStartOf(nextGateStep, placeOf())));
+  const gatesLines = messages.nextGatesLinesOf(job, nextGateStep === null ? null : nextGateStepFromStartOf(nextGateStep, placeOf()));
+  return message + gatesLines + SessionLabelledData.resumeNoticeOf(jobFolderIn(trackerDirectory, job.id), job.childInstance);
 }
 
 /**

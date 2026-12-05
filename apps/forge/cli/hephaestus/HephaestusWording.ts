@@ -28,20 +28,20 @@ import type {
   ReviewFindingsFacts,
   TargetCatchUpFacts
 } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import type { AssistantFacts }                           from '../../src/services/hephaestus/AssistantBoot.ts';
-import type { AssistantChatFacts }                       from '../../src/services/hephaestus/AssistantSession.ts';
-import { filledTemplateOf, productNameTemplateValuesOf } from '../../src/shared/FilledTemplate.ts';
-import { resourceFilePathOf }                            from '../../src/shared/ResourceFilePath.ts';
-import { ASSISTANT_TURN_CALL_BUDGET }                    from '../../src/shared/constants/HephaestusLimits.ts';
-import { PRODUCT_NAMES }                                 from '../../src/shared/constants/ProductNames.ts';
-import { LINE_GRAMMAR_WORDING }                          from '../LineGrammarWording.ts';
-import { PipelineAgentWording }                          from '../PipelineAgentWording.ts';
-import { constitutionSectionOf }                         from './ConstitutionText.ts';
-import { deliveredFilesSentenceOf }                      from './DeliveredFilesText.ts';
-import { documentLaunchTextOf }                          from './DocumentLaunchText.ts';
-import { hookLaunchTextOf }                              from './HookLaunchText.ts';
-import { type GateClaims, NextGatesText }                from './NextGatesText.ts';
-import { runContextSectionOf }                           from './RunContextText.ts';
+import type { AssistantFacts }                                                             from '../../src/services/hephaestus/AssistantBoot.ts';
+import type { AssistantChatFacts }                                                         from '../../src/services/hephaestus/AssistantSession.ts';
+import { filledTemplateOf, productNameTemplateValuesOf }                                   from '../../src/shared/FilledTemplate.ts';
+import { resourceFilePathOf }                                                              from '../../src/shared/ResourceFilePath.ts';
+import { ASSISTANT_TURN_CALL_BUDGET }                                                      from '../../src/shared/constants/HephaestusLimits.ts';
+import { PRODUCT_NAMES }                                                                   from '../../src/shared/constants/ProductNames.ts';
+import { LINE_GRAMMAR_WORDING }                                                            from '../LineGrammarWording.ts';
+import { PipelineAgentWording }                                                            from '../PipelineAgentWording.ts';
+import { boardDocumentsInTheDraftSectionOf, constitutionSectionOf, labelledDataSectionOf } from './ConstitutionText.ts';
+import { deliveredFilesSentenceOf }                                                        from './DeliveredFilesText.ts';
+import { documentLaunchTextOf }                                                            from './DocumentLaunchText.ts';
+import { hookLaunchTextOf }                                                                from './HookLaunchText.ts';
+import { type GateClaims, NextGatesText }                                                  from './NextGatesText.ts';
+import { runContextSectionOf }                                                             from './RunContextText.ts';
 
 function ticketsPhraseOf(ticketIds: readonly string[]): string {
   return ticketIds.length === 0 ? 'the board' : ticketIds.map((ticketId) => `#${ticketId}`).join(', ');
@@ -564,7 +564,8 @@ function pipelineAgentTextOf(
     setupFacts:          setupFactsTextOf(facts),
     stepInstructions:    PipelineAgentWording.stepInstructionsOf(facts.mode, facts.setup?.currentStep ?? 'research', promptFills),
   });
-  return { firstMessage: `${facts.firstLine}\n\n${procedure}${constitutionSectionOf(constitutionFacts)}`, roleBrief: filledTemplateOf(instructions, fills) };
+  const labelledData = constitutionSectionOf(constitutionFacts) + boardDocumentsInTheDraftSectionOf({ pipelineAgent: facts });
+  return { firstMessage: `${facts.firstLine}\n\n${procedure}${labelledData}`, roleBrief: filledTemplateOf(instructions, fills) };
 }
 
 /**
@@ -664,7 +665,7 @@ const EARLIER_SESSION_NOTE = 'An earlier session was interrupted; uncommitted ch
  */
 /** `promptFills` are the agent adapter's names of its tools and files, which the prompts a session reads at launch are filled with. */
 function launchTextWithEarlierSessionNoteOf(job: Readonly<Job>, facts: JobLaunchFacts, promptFills: PromptFills): JobLaunchText {
-  const text = launchTextOf(job, facts, promptFills);
+  const text = { ...launchTextOf(job, facts, promptFills), labelledData: labelledDataSectionOf(facts) };
   if (!facts.earlierSessionReplaced) return text;
   const redHandoff = facts.redHandoff ?? null;
   const opening = redHandoff === null ? EARLIER_SESSION_NOTE : `${EARLIER_SESSION_NOTE} ${redHandoffMessageOf(redHandoff)}`;

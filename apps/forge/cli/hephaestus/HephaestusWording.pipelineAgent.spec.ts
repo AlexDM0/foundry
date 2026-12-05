@@ -249,3 +249,28 @@ test('a fresh session in place of a replaced one gets the same first message, af
 
   expect(replaced.endsWith(`\n\n${firstMessageOf(facts)}`)).toBe(true);
 });
+
+describe('the board documents the edit draft changes', () => {
+  const documents = [
+    { path: 'forge/constitution.md', markdown: '# Example constitution\n\nKeep specs beside modules.\n' },
+    { path: 'forge/agents/hook-3.md', markdown: '# Example hook\n\nRead the plan.\n' },
+  ];
+
+  test('each reaches the first message as labelled data by its path, with the verb that writes one, after the constitution', () => {
+    const facts = { ...factsWith({ boardDocumentsInTheDraft: documents }), constitution: '# Example board rules\n' };
+    const message = firstMessageOf(facts);
+
+    for (const document of documents) expect(message).toContain(`### ${document.path}\n\n${document.markdown.trim()}`);
+    expect(message).toContain(`\`${PRODUCT_NAMES.PROGRAM} pipeline write constitution -- <text>\``);
+    expect(message.indexOf('# Example board rules')).toBeLessThan(message.indexOf('### forge/constitution.md'));
+  });
+
+  test('are the labelled data a resume gives again once they changed, as the constitution is; none with no draft documents', () => {
+    const facts = { ...factsWith({ boardDocumentsInTheDraft: documents }), constitution: '# Example board rules\n' };
+    const labelledData = HephaestusWording.launchTextOf(PIPELINE_AGENT_JOB, facts, PROMPT_FILLS).labelledData ?? '';
+
+    expect(labelledData).toContain('# Example board rules');
+    expect(labelledData).toContain('### forge/agents/hook-3.md');
+    expect(HephaestusWording.launchTextOf(PIPELINE_AGENT_JOB, factsWith({}), PROMPT_FILLS).labelledData).toBe('');
+  });
+});

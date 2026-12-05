@@ -17,8 +17,13 @@ import type { TargetCatchUpHandover } from './BuildJobObservation.ts';
 
 /** What a session is told at launch; worded by the command line, since services hold no words. */
 export interface JobLaunchText {
-  firstMessage: string;
-  roleBrief:    string;
+  firstMessage:  string;
+  roleBrief:     string;
+  /**
+   * The labelled data a fresh session's first message carries beside its task, the constitution among it, which a resume carries again once
+   * it changed; absent or empty for a session given none.
+   */
+  labelledData?: string;
 }
 
 /** What the launch text is filled from: the job's tickets as stored, and the gates its work is gated by next. */
