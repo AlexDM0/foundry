@@ -134,6 +134,7 @@ export function StepDialog({
     return later === undefined ? 'Delivered by nothing on this route' : `Delivered by ${later.source}, after this step`;
   };
   const contextRefusal = refusalAt('context');
+  const nameRefusal = local.name ?? refusalAt('name');
   return (
     <PipelineDialogFrame
       title="Edit step"
@@ -148,9 +149,9 @@ export function StepDialog({
           label="Name"
           value={form.name}
           onChange={(name) => change('name', { name })}
-          {...(local.name === undefined ? {} : { invalid: true, describedBy: nameRefusalId })}
+          {...(nameRefusal === undefined ? {} : { invalid: true, describedBy: nameRefusalId })}
         />
-        <FieldRefusal refusal={local.name ?? refusalAt('name')} elementId={nameRefusalId} />
+        <FieldRefusal refusal={nameRefusal} elementId={nameRefusalId} />
         <Field label="Work done by"><Text>Agent</Text></Field>
         {shape.asksHowThePlanIsMade
           ? (

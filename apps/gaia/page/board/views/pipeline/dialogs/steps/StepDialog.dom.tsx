@@ -75,6 +75,16 @@ describe('an agent step\'s dialog', () => {
     expect(save().disabled).toBe(false);
   });
 
+  test('Plan sends the plan\'s way and the model chosen, with its bound until the first delivery', async () => {
+    const { sent } = renderStepDialog('plan');
+    fireEvent.click(within(dialog()).getByRole('radio', { name: 'The planner works alone' }));
+    fireEvent.change(within(dialog()).getByRole('combobox', { name: 'Model' }), { target: { value: 'sonnet' } });
+    await clickSettled(save());
+    expect(sent).toEqual([expect.objectContaining({
+      stepKey: 'plan', howThePlanIsMade: 'the-planner-works-alone', model: 'sonnet', turnsUntilFirstDelivery: 75, boundTurns: null,
+    })]);
+  });
+
   test('Spec and Ticket have no "How it is made"; the Ticket step shows its model and effort and offers no choice of them', () => {
     renderStepDialog('spec');
     expect(within(dialog()).queryByRole('radiogroup', { name: /How the/ })).toBeNull();
@@ -136,5 +146,13 @@ describe('an agent step\'s dialog', () => {
     expect(within(dialog()).getByText('Change the refused context to save')).toBeDefined();
     fireEvent.click(within(context()).getByRole('button', { name: 'Remove plan.md' }));
     expect(save().disabled).toBe(false);
+  });
+
+  test('a refusal of the forge at the name outlines the name field and is read with it', async () => {
+    renderStepDialog('builder', { verdict: 'refused', refusal: 'A name is needed.', field: 'name' });
+    await clickSettled(save());
+    const nameField = within(dialog()).getByRole('textbox', { name: 'Name' });
+    expect(nameField.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(nameField.getAttribute('aria-describedby') ?? '')?.textContent).toBe('A name is needed.');
   });
 });

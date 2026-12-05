@@ -1,7 +1,7 @@
 /**
  * Split in a happy-dom document: the Preview beside Code draws the text User types before it is saved, the head names the caret's line and
  * the Preview marks its block alone and brings it to its middle once it is out of view. The changes since the version signed off stand as
- * signs in Code's gutter and as Preview's marks beside it, and leave the preview while User's text differs from the saved one.
+ * signs in Code's gutter and as Preview's marks beside it, and leave both while User's text differs from the saved one.
  */
 import {
   cleanup,
@@ -55,10 +55,11 @@ describe('Split', () => {
     expect(within(source).getByText('Changed, was: - A theme toggle in the account menu (no ticket yet).')).toBeTruthy();
   });
 
-  test('the preview drops the changes while User\'s text differs from the saved one', () => {
+  test('the preview and Code\'s gutter drop the changes while User\'s text differs from the saved one', () => {
     renderSplitWithChanges();
-    fireEvent.change(screen.getByRole('textbox', { name: 'spec.md markdown' }), { target: { value: `${SPEC_MARKDOWN}\nMore.` } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'spec.md markdown' }), { target: { value: `More.\n${SPEC_MARKDOWN}` } });
     expect(within(screen.getByRole('region', { name: 'Live preview' })).queryByRole('list', { name: /^Changes at line / })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Markdown source' })).queryByText(/^Changed, was: /)).toBeNull();
   });
 
   test('its Preview draws the unsaved text and its head names the caret\'s line', () => {

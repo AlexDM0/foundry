@@ -3,7 +3,7 @@
  * comment popover as Preview, anchored on the head's lines, so only while the text is the head's; an unsaved edit is saved first. The
  * text saves with the version User saw on a typing pause and on blur; the forge merges it onto a newer head.
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { MarkdownBlocks }                    from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
@@ -68,7 +68,13 @@ export function saveCommandOf(place: DocumentPlace, editorText: EditorText) {
 export function DocumentCodeEditor({
   place, markdown, versionNumber, messages, readOnly, draft, onDraft, onTextChange, onCaretLine, headLine, draftText, changes = NO_CHANGES
 }: DocumentCodeEditorProps) {
-  const signsByLine = useMemo(() => ChangedLineSignsModel.signsByLineOf(changes), [changes]);
+  const [editedText, setEditedText] = useState(markdown);
+  // The changes are numbered on the saved text, so the gutter drops their signs while User's text differs from it.
+  const signsByLine = useMemo(() => ChangedLineSignsModel.signsByLineOf(editedText === markdown ? changes : NO_CHANGES), [changes, editedText, markdown]);
+  const followText = useCallback((text: string): void => {
+    setEditedText(text);
+    onTextChange?.(text);
+  }, [onTextChange]);
   const blocks = useMemo(() => MarkdownBlocks.blocksOf(markdown), [markdown]);
   const markersByLine = useMemo(() => markersByLineOf(messages), [messages]);
   const markerOf = useCallback((line: EditorLine) => markersByLine.get(line.number) ?? null, [markersByLine]);
@@ -95,7 +101,7 @@ export function DocumentCodeEditor({
         idleSaveMilliseconds={DOCUMENT_SAVE_IDLE_MILLISECONDS}
         readOnly={readOnly}
         heldLines={codeDraft?.anchor.lines ?? null}
-        {...(onTextChange === undefined ? {} : { onTextChange })}
+        onTextChange={followText}
         {...(onCaretLine === undefined ? {} : { onCaretLine })}
       />
       {codeDraft === null
