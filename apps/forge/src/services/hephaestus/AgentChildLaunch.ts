@@ -67,6 +67,7 @@ const REPORT_SCHEMA_OF_JOB_KIND: Partial<Record<JobKind, JsonSchema>> = {
   'review':         REVIEWER_REPORT_SCHEMA,
   'merge-agent':    AIRLOCK_AGENT_REPORT_SCHEMA,
   'agent-hook':     HOOK_AGENT_REPORT_SCHEMA,
+  'bring-up':       AIRLOCK_AGENT_REPORT_SCHEMA,
 };
 
 /** A conflict re-reviewer reports as a reviewer while it re-reviews; resumed for a red merged tree, it reports as any Airlock agent. */
@@ -216,8 +217,6 @@ async function launchAgentChild(
   const agentHook = agentHookRun === null ? null : AgentHookSessions.factsOf(board, job, agentHookRun, hookLaunch);
   const launchFacts      = { ...factsRead, effectReading, agentHook };
   const text             = request.launchTextOf(job, launchFacts);
-  const resumeLine       = JobResumption.resumeLineOf(workspace.trackerDirectory, board, job, request);
-  if (StoredFileUnreadable.isUnreadableFile(resumeLine)) return unreadableJobFileRefusalOf(request, job, resumeLine);
   const redHandoffTakenOver = launchFacts.redHandoff ?? null;
   // A resumed instance reads the owner its first instance recorded, though the handoff it took over may read otherwise by now.
   const staleGreenSessionOwnerAnswer = redHandoffTakenOver === null && !JobResumption.isResumedInstance(job)
@@ -226,6 +225,10 @@ async function launchAgentChild(
   if (staleGreenSessionOwnerAnswer?.verdict === 'unreadable') return unreadableJobFileRefusalOf(request, job, staleGreenSessionOwnerAnswer.unreadableFile);
   const staleGreenSessionOwner = staleGreenSessionOwnerAnswer?.sessionOwnerJobId ?? null;
   const sessionOwnerJobId = staleGreenSessionOwner ?? JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job);
+  const resumesASession   = JobResumption.isResumedInstance(job) || sessionOwnerJobId !== job.id;
+  const startPlace        = resumesASession ? SessionPlaces.resumedSessionPlaceOf(place, children.jobFolderOf(sessionOwnerJobId), request.agentAdapter.capabilities) : place;
+  const resumeLine        = JobResumption.resumeLineOf(workspace.trackerDirectory, board, job, request, startPlace);
+  if (StoredFileUnreadable.isUnreadableFile(resumeLine)) return unreadableJobFileRefusalOf(request, job, resumeLine);
   // Read before the launch writes anything, so a pair that cannot be read leaves the job as it was.
   const launchSettings    = sessionLaunchSettingsOf(workspace.trackerDirectory, board, job, sessionOwnerJobId, agentHookRun);
   if (StoredFileUnreadable.isUnreadableFile(launchSettings)) return unreadableJobFileRefusalOf(request, job, launchSettings);
@@ -238,10 +241,7 @@ async function launchAgentChild(
   if (!launchParts.resume && redHandoffTakenOver !== null) RedHandoff.adoptRedHandoff(jobFolder, redHandoffTakenOver);
   if (WorktreeJobs.isWorktreeJob(job)) JobLaunch.recordJobStart(jobLaunchContext, board, job);
   if (!launchParts.resume) JobResumption.storeFirstMessage(jobFolder, job.childInstance, launchParts.firstMessage);
-  const resumesASession   = launchParts.resume || sessionOwnerJobId !== job.id;
-  const { workingDirectory } = resumesASession
-    ? SessionPlaces.resumedSessionPlaceOf(place, children.jobFolderOf(sessionOwnerJobId), request.agentAdapter.capabilities)
-    : place;
+  const { workingDirectory } = startPlace;
   const { launchEnvironment } = request.platformPorts;
   const launchRequest: AgentLaunchRequest = {
     programPath:   program.programPath,

@@ -23,6 +23,7 @@ import { sentActLinesOf }                                 from '../../testing/Se
 import { jobFolderIn }                                    from './HephaestusFiles.ts';
 import { JobResumption }                                  from './JobResumption.ts';
 import { RedHandoff }                                     from './RedHandoff.ts';
+import type { SessionPlace }                              from './SessionPlace.ts';
 
 const AT = '2026-09-18T22:11:03+02:00';
 
@@ -259,6 +260,11 @@ describe('the earlier-session note', () => {
   });
 });
 
+/** A session that starts in the project's folder, which reads every gate's folder as stored. */
+const ROOT_PLACE: SessionPlace = {
+  checkout: '/example-agency/storefront', workingDirectory: '/example-agency/storefront', holdsRepository: true, projectFolderFromStart: ''
+};
+
 describe('a red handoff\'s resume', () => {
   let trackerDirectory = '';
   const messages = {
@@ -306,8 +312,8 @@ describe('a red handoff\'s resume', () => {
       logRecordsSoFar: () => [], appliedPipeline: () => null, jobs: () => [], reviewIsSetFor: () => false, hookOfRun: () => null, hookPointOfTicket: () => null,
     };
 
-    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'handoff-red' }), messages)).toBe('Red tests, resume 1');
-    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'talos-lost' }), messages)).toBe('Example resume message');
+    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'handoff-red' }), messages, ROOT_PLACE)).toBe('Red tests, resume 1');
+    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'talos-lost' }), messages, ROOT_PLACE)).toBe('Example resume message');
   });
 
   test('hands a fresh session taking over an unresumable red handoff the same facts, its calls counted from its own first instance', () => {

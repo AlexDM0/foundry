@@ -16,7 +16,9 @@ import { RED_HANDOFF_RESUME_CALL_BUDGET, WIND_DOWN_GRACE_CALLS } from '../../sha
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import type { BuildJobObservation, GateProgress, TargetCatchUp } from './@types/BuildJobObservation.ts';
 import type { HoldContext }                                      from './@types/HoldContext.ts';
+import type { GateRunPlace }                                     from './@types/JobGateRun.ts';
 import type { JobLaunchContext }                                 from './@types/JobLaunchContext.ts';
+import { BringUps }                                              from './BringUps.ts';
 import { BuildJobCustoms }                                       from './BuildJobCustoms.ts';
 import { BuildJobHold }                                          from './BuildJobHold.ts';
 import { type BuildJobFrameRequest, BuildJobSessions }           from './BuildJobSessions.ts';
@@ -56,9 +58,18 @@ function lostLineOf(
     return JobGateRuns.gateRunStepReadsLost(context, job, TARGET_GATE_RUN, pipeline, targetCatchUp.stepIndex) ? 'gate' : null;
   }
   if (job.state === 'gating' && gate.verdict === 'running') {
-    return JobGateRuns.gateRunStepReadsLost(context, job, JobGateRuns.ownGateRunOf(job), pipeline, gate.stepIndex) ? 'gate' : null;
+    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(job), pipeline, gate.stepIndex) ? 'gate' : null;
   }
   return null;
+}
+
+/** A bring-up gates in the phase its role works in; every other worktree job in its own. */
+function gateRunOfJob(job: Readonly<Job>): GateRunPlace {
+  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job) : JobGateRuns.ownGateRunOf(job);
+}
+
+function gateProgressOfJob(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
+  return BringUps.isBringUp(job) ? BringUps.gateProgressOf(context, job, pipeline) : JobGateRuns.gateProgressOf(context, job, pipeline);
 }
 
 /** Read outside the lock, for every live build job. */
@@ -68,7 +79,7 @@ function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job
     const { setup, installStepRuns } = job.state === 'preparing'
       ? JobPreparation.setupReadingOf(context, job, AppliedPipelineUtil.prepareStepsOf(pipeline))
       : { setup: 'installed' as const, installStepRuns: [] };
-    const gate: GateProgress = job.state === 'gating' && pipeline !== null ? JobGateRuns.gateProgressOf(context, job, pipeline) : { verdict: 'pending' };
+    const gate: GateProgress = job.state === 'gating' && pipeline !== null ? gateProgressOfJob(context, job, pipeline) : { verdict: 'pending' };
     const targetCatchUp: TargetCatchUp = setup === 'installed' ? TargetCatchUps.targetCatchUpOf(context, job, pipeline) : { verdict: 'not-checked' };
     const lostLine = lostLineOf(context, job, pipeline, { setup, gate, targetCatchUp });
     const redHandoff = RedHandoff.redHandoffFactsOf(context.workspace.trackerDirectory, WorktreeJobs.jobFolderOf(context.workspace, job));
@@ -204,6 +215,10 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       return;
     }
     case 'stopping': {
+      if (BringUps.isBringUp(job)) {
+        BringUps.settleStopping(hold, job, observation);
+        return;
+      }
       // A stopping job never spawns, so a child never launched never ends: the job ends here.
       if (observation.agentEnd === null && observation.childIsUnlaunched !== true) return;
       if (job.stopRequest === undefined && BuildJobHold.workingOffARedHandoff(hold.context, job)) {
@@ -215,10 +230,12 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       return;
     }
     case 'in-customs':
-      BuildJobCustoms.verifyAndRoute(hold, job, observation);
+      if (BringUps.isBringUp(job)) BringUps.settleReport(hold, job, observation);
+      else BuildJobCustoms.verifyAndRoute(hold, job, observation);
       return;
     case 'gating':
-      GateSettlement.settleGate(hold, job, observation);
+      if (BringUps.isBringUp(job)) BringUps.settleGate(hold, job, observation);
+      else GateSettlement.settleGate(hold, job, observation);
       return;
     default:
   }
@@ -230,6 +247,7 @@ function applyBuildJobObservations(change: BoardTransaction, context: JobLaunchC
     change, context, pipelineStored: change.board.appliedPipeline() !== null, logged: []
   };
   for (const observation of observations) applyObservation(hold, observation);
+  BringUps.openIncidentsOverUncommittedChanges(hold);
   return hold.logged;
 }
 
@@ -287,8 +305,10 @@ async function runBuildJobEffects(context: JobLaunchContext, board: Board, obser
     }
     const observation = observations.find((candidate) => candidate.jobId === job.id);
     await BuildJobSessions.deliverBuildJobFrames(frameRequest, job, observation?.calls ?? 0);
-    if (job.state === 'gating' && linesMaySpawn) await JobGateRuns.spawnNextGateStep(context, job, pipeline);
+    if (job.state === 'gating' && linesMaySpawn && BringUps.isBringUp(job)) await BringUps.spawnNextGateStep(context, job, pipeline);
+    if (job.state === 'gating' && linesMaySpawn && !BringUps.isBringUp(job)) await JobGateRuns.spawnNextGateStep(context, job, pipeline);
   }
+  BringUps.resetAbandonedBringUps(context, board);
 }
 
 export const BuildJobPass = Object.freeze({

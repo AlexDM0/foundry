@@ -33,7 +33,7 @@ const INTERRUPTION_CAUSE_OF_TALOS_END: Readonly<Partial<Record<ChildEnd['reason'
 const SESSION_JOB_KINDS: readonly JobKind[] = ['assistant', 'product-owner', 'pipeline-agent', 'document-agent'];
 
 /** The jobs whose session owes a closing report: one that exits cleanly without it ends `failed`, cause `no-report`. */
-const REPORTING_JOB_KINDS: readonly JobKind[] = ['build', 'review'];
+const REPORTING_JOB_KINDS: readonly JobKind[] = ['build', 'review', 'bring-up'];
 
 function lostChildCauseOf(childObservation: ChildObservation): InterruptionCause {
   if (childObservation.lostCause !== null) return childObservation.lostCause;

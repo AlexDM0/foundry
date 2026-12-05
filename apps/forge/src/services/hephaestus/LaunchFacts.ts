@@ -8,13 +8,13 @@ import type { Board }                    from '../../domain/tracker-model/Board.
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
 import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import type { NextGateStep }             from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
 import { PipelineDefinitionUtil }        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
 import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
 import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
 import type {
   AirlockFacts,
+  BringUpFacts,
   HandOverFacts,
   JobLaunchFacts,
   LineMergeConflictFacts,
@@ -24,6 +24,7 @@ import type {
 } from './@types/JobLaunchFacts.ts';
 import { AirlockFactsFile, type AirlockAgentPhase } from './AirlockFactsFile.ts';
 import { AssistantBoot }                            from './AssistantBoot.ts';
+import { BringUps }                                 from './BringUps.ts';
 import { DocumentAgentSessions }                    from './DocumentAgentSessions.ts';
 import { HatchInbox }                               from './HatchInbox.ts';
 import { jobFolderIn }                              from './HephaestusFiles.ts';
@@ -37,7 +38,7 @@ import { PipelineAgentSessions }                    from './PipelineAgentSession
 import { RedHandoff }                               from './RedHandoff.ts';
 import { RunContextFiles, type RunContextFacts }    from './RunContextFiles.ts';
 import { SessionConfinement }                       from './SessionConfinement.ts';
-import { SessionPlaces, type SessionPlace }         from './SessionPlace.ts';
+import type { SessionPlace }                        from './SessionPlace.ts';
 import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
 import { TargetCatchUps }                           from './TargetCatchUps.ts';
 
@@ -186,9 +187,6 @@ function outlivedAnswersOf(logRecords: readonly LogRecord[], job: Readonly<Job>)
 }
 
 /** The gates of the next gate step as the session reads them, each folder from where it starts. */
-function nextGateStepFromStartOf(nextGateStep: NextGateStep | null, place: SessionPlace): NextGateStep | null {
-  return nextGateStep === null ? null : { ...nextGateStep, gates: [...SessionPlaces.gatesFromStartOf(place, nextGateStep.gates)] };
-}
 
 type LaunchFactsSource = Pick<DrivePassRequest, 'workspace' | 'platformPorts' | 'branchNames' | 'mainLine' | 'agentAdapter' | 'boardChildren'>;
 
@@ -203,6 +201,14 @@ function lineMergeConflictOf(board: Board, request: LaunchFactsSource, job: Read
   if (step.verdict !== 'conflicted') return null;
   return {
     mainLine: request.mainLine, mainTip: step.mainTip, trackBranch: request.branchNames.trackBranchOf(line.epicKey), conflictedFiles: step.conflictedFiles
+  };
+}
+
+function bringUpFactsOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>, place: SessionPlace): BringUpFacts {
+  return {
+    mainLineCommit: BringUps.mainLineTipToMergeOf(board.logRecordsSoFar(), job, request.mainLine),
+    branch:         request.branchNames.ticketBranchOf(job.ticketIds[0] ?? ''),
+    worktree:       place.checkout,
   };
 }
 
@@ -240,7 +246,7 @@ function launchFactsOf(
           ...(documents.length === 0 ? {} : { documents }),
         };
       }),
-    nextGateStep:           nextGateStepFromStartOf(JobNextGateSteps.nextGateStepOfJob(board, job, fixesAMerge), place),
+    nextGateStep:           JobResumption.nextGateStepFromStartOf(JobNextGateSteps.nextGateStepOfJob(board, job, fixesAMerge), place),
     ...place.projectFolderFromStart === '' ? {} : { projectFolder: place.projectFolderFromStart },
     mergeApprovalIsOn:      board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine),
     earlierSessionReplaced: JobResumption.earlierSessionWasReplaced(board.logRecordsSoFar(), job),
@@ -248,6 +254,7 @@ function launchFactsOf(
     reviewFindings:         reviewFindingsOf(board, job),
     targetCatchUp,
     returnedWork:           returnedWorkOf(board, job),
+    ...(BringUps.isBringUp(job) ? { bringUp: bringUpFactsOf(board, request, job, place) } : {}),
     ...(outlivedAnswers.length === 0 ? {} : { outlivedAnswers }),
     ...(lineMergeConflict === null ? {} : { lineMergeConflict }),
     intake:                 IntakeSessions.intakeFactsOf(board, job, request.agentAdapter),

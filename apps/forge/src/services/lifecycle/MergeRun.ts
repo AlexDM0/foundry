@@ -48,8 +48,13 @@ function mergeInOnce(worktreePath: string, sides: Readonly<MergeSides>): MergeOu
 }
 
 /** An unfinished merge is aborted first, then the worktree is reset to the tip the slot recorded, so the next attempt holds one merge-in. */
-function restoreBranchTip(worktreePath: string, branchTip: string): TipRestoreOutcome {
+/** Stops a merge in progress, leaving the worktree as it was before the merge started, but for changes made beside it. */
+function abortMerge(worktreePath: string): void {
   if (mergeIsInProgress(worktreePath)) GitProcess.run(worktreePath, ['merge', '--abort'], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktreePath));
+}
+
+function restoreBranchTip(worktreePath: string, branchTip: string): TipRestoreOutcome {
+  abortMerge(worktreePath);
   return resetTo(worktreePath, branchTip);
 }
 
@@ -166,6 +171,7 @@ function resolutionLinesOf(worktreePath: string, mergeCommit = 'HEAD'): number |
 }
 
 export const MergeRun = Object.freeze({
+  abortMerge,
   headHoldsCommit,
   headOf,
   mergeInOnce,

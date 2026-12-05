@@ -29,6 +29,7 @@ function codeChangingRunOf(board: Pick<Board, 'hookOfRun' | 'hookPointOfTicket'>
   if (job.kind === 'build') return fixesAMerge ? 'builder-fixes-the-merge' : 'builder';
   if (job.kind === REVIEW_JOB_KIND) return fixesAMerge ? 'merge-main-into-the-tree-in-review' : 'reviewer';
   if (job.kind === 'agent-hook') return hookRunOf(board, job);
+  if (job.kind === 'bring-up') return 'bring-up';
   return job.kind === 'merge-agent' ? 'conflict-at-the-merge' : null;
 }
 
