@@ -179,11 +179,18 @@ function constitutionCommitAnswersOf(walk: ConstitutionCommitWalk): RecordedGitS
   const singleSubject = mainBlob === null ? 'Add the repository constitution' : UPDATE_SUBJECT;
   const keepsTheRepositorySubject = constitutionPaths.length === 1 && walk.constitutionPaths === undefined;
   const commitArguments = ['commit', '--no-verify', '-q', '-m', keepsTheRepositorySubject ? singleSubject : SEVERAL_FILES_SUBJECT];
+  const committedBlobReadOf = (path: string): RecordedGitStep => (removedPaths.includes(path)
+    ? { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${committedTip}:${path}`], answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_REMOVED_PATH }
+    : blobRead(committedTip, committedBlobOf(path), path));
+  const stagesOnlyRemovals = changedPaths.length > 0 && changedPaths.every((path) => removedPaths.includes(path));
   const sharedSteps: RecordedGitStep[] = [
     ...constitutionPaths.map((path) => blobRead(mainTip, mainBlobOf(path), path)),
-    ...constitutionPaths.map((path) => blobRead(committedTip, committedBlobOf(path), path)),
+    ...constitutionPaths.map(committedBlobReadOf),
     stepIn(repository, { gitArguments: ['worktree', 'add', '--quiet', '--detach', worktree, mainTip], answeredAs: GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, leavesFolder: worktree }),
-    stepIn(worktree, { gitArguments: ['add', '--', ...changedPaths], answeredAs: GIT_CALL_SHAPES.STAGE_OF_A_CHANGED_PATH }),
+    stepIn(worktree, {
+      gitArguments: ['add', '--', ...changedPaths],
+      answeredAs:   stagesOnlyRemovals ? GIT_CALL_SHAPES.STAGE_OF_A_REMOVED_PATH : GIT_CALL_SHAPES.STAGE_OF_A_CHANGED_PATH,
+    }),
     stepIn(worktree, settled.commit === 'unsigned'
       ? { gitArguments: commitArguments, answeredAs: GIT_CALL_SHAPES.COMMIT_UNSIGNED_BY_A_FAILING_SIGNER }
       : { gitArguments: commitArguments, answeredAs: GIT_CALL_SHAPES.COMMIT_OF_A_STAGED_PATH }),

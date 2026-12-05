@@ -664,7 +664,18 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   `lines/6-I-to-6-J.md`. Open: nothing draws them until 6.J wires and paints them (PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33, PV4,
   PE9, PE13 in both themes at S6-J); a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
 - 6.K Contract and Gaia's server, instructions and board documents: open; depends on 6.L and 6.M.
-- 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
+- 6.C Gate steps in the flow, and the stage's end to end: built on `claude/forge-context-pipeline-eb2941-6-C`, cut after 6.G
+  and 6.M. Each gate step runs its gates only with its switch on (the phase hash counts what a run runs), "Run merge gates"
+  off lands the merged tree with no gate run, the agents' change still measured; a red gate returns the work at most its
+  gate step's count, read from the ticket's pipeline and written into the red handoff, which the Playbook, a bring-up,
+  the Airlock, a stale green, a hook's commits and the catch-up read; "halts for you" waits for User at the first red
+  (`gate-halts-for-you`); `NextGateStepUtil` tells none where the step is off or the reviewer has no code. Stage 5's
+  Airlock specs: the agents' change over and under Approve the code's threshold, the landing after a new sign-off, a head
+  git cannot read; a script hook's Reads of `meta.json`. The lines of 6.A, 6.B, 6.G, 6.H, 6.M and 6.P on the rule file,
+  the 60-minute bound in `docs/cli.md`, the plan's proposed Delivers, a file agent's `fileName` at its launch and a
+  removal's recorded staging. The stage's end to end, `HephaestusDrivePass.instructionsAndGates.spec.ts` with its twin;
+  the git recording retaken. Readings in [`run-readings.md`](run-readings.md), "6.C"; lines in
+  [`lines/6-C-unowned.md`](lines/6-C-unowned.md).
 - 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.
 - 6.J Gaia, board documents, the editors and the Board artifacts panel: open; depends on 6.F, 6.I and 6.K.
 - 6.O Gaia, a ticket's artifacts by its own version: open; depends on 6.J and 6.N.

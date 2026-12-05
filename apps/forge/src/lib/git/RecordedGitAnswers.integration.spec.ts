@@ -9,6 +9,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -23,6 +24,7 @@ import {
   recordedLongConflictedPaths
 } from '../../testing/RecordedGit.ts';
 import {
+  RECORDED_FLOW_BUILDER_COPY,
   RECORDED_FLOW_BUILDER_FILE,
   RECORDED_FLOW_COMMITS,
   RECORDED_FLOW_CONFLICT,
@@ -59,10 +61,11 @@ import {
   removeScratchDirectory,
   SCRATCH_COMMIT_IDENTITY_ARGUMENTS
 } from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsPresent }         from '../../testing/ToolGuard.ts';
-import { GitProcess, type GitRun }          from './GitProcess.ts';
-import { GIT_PATHSPEC_ARGUMENT_CHARACTERS } from './constants/GitConventions.ts';
-import { GitArgumentsUtil }                 from './utils/GitArgumentsUtil.ts';
+import { describeWhenGitIsPresent }              from '../../testing/ToolGuard.ts';
+import { DIFF_OPTIONS, readMergeResolutionDiff } from './BranchDiffs.ts';
+import { GitProcess, type GitRun }               from './GitProcess.ts';
+import { GIT_PATHSPEC_ARGUMENT_CHARACTERS }      from './constants/GitConventions.ts';
+import { GitArgumentsUtil }                      from './utils/GitArgumentsUtil.ts';
 
 /** The board's constitution as a board names it, written out: lib reads no shared constant. */
 const BOARD_CONSTITUTION_FILE = 'forge/constitution.md';
@@ -251,11 +254,12 @@ function conflictingFlowRepository(): { flow: FlowRepository; worktree: string }
 }
 
 interface ConflictedMerge {
-  branchTip:   string;
-  targetTip:   string;
-  mergeCommit: string;
+  repositoryDirectory: string;
+  branchTip:           string;
+  targetTip:           string;
+  mergeCommit:         string;
   /** Runs the call in the repository and records its answer with the three commits as placeholders. */
-  recordedRun: (callShape: GitCallShape, gitArguments: readonly string[]) => GitRun;
+  recordedRun:         (callShape: GitCallShape, gitArguments: readonly string[]) => GitRun;
 }
 
 /** Each path changed on both sides from one base, merged with conflicts, and committed with `resolutionOf` as each file's content. */
@@ -282,6 +286,7 @@ function conflictedMergeIn(repositoryDirectory: string, paths: readonly string[]
   const placeholdersOf = (text: string): string => text.replaceAll(mergeCommit, RECORDED_PLACEHOLDERS.COMMIT)
     .replaceAll(branchTip, RECORDED_PLACEHOLDERS.FIRST_TIP).replaceAll(targetTip, RECORDED_PLACEHOLDERS.SECOND_TIP);
   return {
+    repositoryDirectory,
     branchTip,
     targetTip,
     mergeCommit,
@@ -690,6 +695,15 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowStage('builder file committed', flow);
   });
 
+  test('a main line holding a board\'s copy of the builder\'s instructions: its reads, and the worktree added on it', () => {
+    const flow = flowRepository();
+    mkdirSync(join(flow.directory, dirname(RECORDED_FLOW_BUILDER_COPY.path)), { recursive: true });
+    commitOnTheMainLine(flow, RECORDED_FLOW_BUILDER_COPY.path, RECORDED_FLOW_BUILDER_COPY.text);
+    recordFlowStage('builder copy committed', flow);
+    recordFlowCall('builder copy committed', flow, requireTransitionTo('builder copy committed', 'builder copy worktree made'));
+    recordFlowStage('builder copy worktree made', flow);
+  });
+
   test('a main line holding a CRLF file under a text attribute: its reads, the worktree added on it, and that worktree changed straight after checkout', () => {
     const flow = flowRepository();
     gitOutputIn(flow.directory, ['config', 'core.autocrlf', 'false']);
@@ -890,6 +904,27 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(parents.standardOutput).toBe('<commit> <first tip> <second tip>\n');
   });
 
+  test('a merge with a conflict resolved to both sides answers what the agents\' change at the merge measures, with no commit after it', () => {
+    const conflicted = conflictedMergeIn(scratchRepository(), ['example.txt'], '\n', () => 'branch line\ntarget line\n');
+    expect(conflicted.recordedRun(GIT_CALL_SHAPES.PARENTS_OF_THE_MEASURED_MERGE, ['rev-list', '--parents', '--max-count=1', conflicted.mergeCommit]).standardOutput)
+      .toBe('<commit> <first tip> <second tip>\n');
+    const automaticArguments = ['-c', 'merge.conflictStyle=merge', 'merge-tree', '--write-tree', '--no-messages', '--name-only', conflicted.branchTip, conflicted.targetTip];
+    const automatic = GitProcess.run(conflicted.repositoryDirectory, automaticArguments);
+    const [automaticTree = ''] = (automatic?.standardOutput ?? '').split('\n');
+    expect(automatic?.exitCode).toBe(1);
+    const automaticOutput = (automatic?.standardOutput ?? '').replace(automaticTree, RECORDED_PLACEHOLDERS.TREE);
+    recordAnswer(GIT_CALL_SHAPES.AUTOMATIC_MERGE_OF_THE_PARENTS, { exitCode: automatic?.exitCode ?? 0, standardOutput: automaticOutput, standardError: '' });
+    const resolution = readMergeResolutionDiff(conflicted.repositoryDirectory, conflicted.mergeCommit);
+    expect(resolution.verdict === 'read' ? resolution.diffText.split('\n').filter((line) => /^-[<=>]{7}/.test(line)) : []).toHaveLength(3);
+    const resolutionArguments = ['diff', ...DIFF_OPTIONS, automaticTree, conflicted.mergeCommit];
+    expect(conflicted.recordedRun(GIT_CALL_SHAPES.RESOLUTION_AGAINST_THE_AUTOMATIC, resolutionArguments).standardOutput).toContain('-=======');
+    const range = `${conflicted.mergeCommit}..HEAD`;
+    expect(conflicted.recordedRun(GIT_CALL_SHAPES.MERGES_OF_AN_EMPTY_RANGE, ['rev-list', '--merges', range]).standardOutput).toBe('');
+    expect(conflicted.recordedRun(GIT_CALL_SHAPES.COMMITS_OF_AN_EMPTY_RANGE, ['rev-list', '--reverse', range]).standardOutput).toBe('');
+    const patchArguments = ['log', '--patch', '--format=', '--no-show-signature', ...DIFF_OPTIONS, range];
+    expect(conflicted.recordedRun(GIT_CALL_SHAPES.PATCH_OF_AN_EMPTY_RANGE, patchArguments).standardOutput).toBe('');
+  });
+
   test('a repository whose core.whitespace allows a trailing space answers its rule, and the check under it passes a trailing space before the CRLF', () => {
     const repositoryDirectory = scratchRepository();
     gitOutputIn(repositoryDirectory, ['config', 'core.whitespace', '-blank-at-eol']);
@@ -1015,6 +1050,15 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(unsigned.standardError).toContain('gpg failed to sign');
     expect(gitOutputIn(commitWorktree, ['rev-parse', 'HEAD']).trim()).toBe(widerCommit);
     gitOutputIn(commitWorktree, ['reset', '--hard', '--quiet']);
+    gitOutputIn(repositoryDirectory, ['config', 'commit.gpgsign', 'false']);
+
+    rmSync(join(commitWorktree, BOARD_CONSTITUTION_FILE));
+    expect(recordedIn(GIT_CALL_SHAPES.STAGE_OF_A_REMOVED_PATH, commitWorktree, ['add', '--', BOARD_CONSTITUTION_FILE])).toEqual(quietSuccess);
+    gitOutputIn(commitWorktree, ['commit', '--no-verify', '-q', '-m', subject]);
+    const removingCommit = gitOutputIn(commitWorktree, ['rev-parse', 'HEAD']).trim();
+    const removedBlobArguments = ['rev-parse', '--verify', '--quiet', '--end-of-options', `${removingCommit}:${BOARD_CONSTITUTION_FILE}`];
+    const removedBlob = recordedIn(GIT_CALL_SHAPES.BLOB_OF_A_REMOVED_PATH, commitWorktree, removedBlobArguments, { [removingCommit]: COMMIT, [BOARD_CONSTITUTION_FILE]: PATH });
+    expect(removedBlob.exitCode).not.toBe(0);
 
     expect(recordedIn(GIT_CALL_SHAPES.FORCED_REMOVE_OF_A_CLEAN_WORKTREE, repositoryDirectory, ['worktree', 'remove', '--force', commitWorktree])).toEqual(quietSuccess);
     expect(existsSync(commitWorktree)).toBe(false);

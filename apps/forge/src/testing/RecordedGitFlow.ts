@@ -5,10 +5,10 @@
  */
 import { join } from 'node:path';
 
-import { branchNamesOf }                     from '../shared/BranchNames.ts';
-import { BOARD_CONSTITUTION_PATH }           from '../shared/constants/BoardDocuments.ts';
-import { PRODUCT_NAMES }                     from '../shared/constants/ProductNames.ts';
-import { SCRATCH_COMMIT_IDENTITY_ARGUMENTS } from './ScratchWorkspace.ts';
+import { branchNamesOf }                            from '../shared/BranchNames.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf } from '../shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }                            from '../shared/constants/ProductNames.ts';
+import { SCRATCH_COMMIT_IDENTITY_ARGUMENTS }        from './ScratchWorkspace.ts';
 
 export const RECORDED_FLOW_MAIN_LINE = 'master';
 export const RECORDED_FLOW_TICKET_BRANCH = 'ticket-001';
@@ -111,6 +111,8 @@ export type RecordedFlowStageName =
   | 'builder file committed'
   | 'line endings normalised'
   | 'unnormalised worktree made'
+  | 'builder copy committed'
+  | 'builder copy worktree made'
   | 'ticket branch checked out elsewhere'
   | 'main moved'
   | 'main merged in'
@@ -145,6 +147,9 @@ export const RECORDED_FLOW_MOVED_MAIN_FILE = { path: 'moved-main.txt', text: 'so
  * made, and the main line it forks off holding the file.
  */
 export const RECORDED_FLOW_BUILDER_FILE = { path: 'example-builder.md', text: 'Build ticket #{{ticketId}}.\n' } as const;
+
+/** A board's copy of the builder's instructions, on the main line from the stage "builder copy committed" on. */
+export const RECORDED_FLOW_BUILDER_COPY = { path: boardCopyPathOf('builder'), text: '# Example Agency builder\n\nBuild in small, tested steps.\n' } as const;
 
 /** A file stored with CRLF line endings, which `* text` in `.gitattributes` converts at checkout. */
 export const RECORDED_FLOW_UNNORMALISED_FILE = { path: 'example.txt', text: 'first line\r\nsecond line\r\n', attributes: '* text\n' } as const;
@@ -459,6 +464,12 @@ function withCallsReplaced(calls: readonly RecordedFlowCall[], replacements: rea
 
 const BUILDER_FILE_SHOWN = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [['show', `${RECORDED_FLOW_MAIN_LINE}:${RECORDED_FLOW_BUILDER_FILE.path}`]]);
 const MAIN_LINE_STANDING = [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING];
+
+/** A launch reads the board's copy at the main line's tip once the main checkout shows it: its blob, then its text. */
+const BUILDER_COPY_READS = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
+  ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${RECORDED_FLOW_BUILDER_COPY.path}`],
+  ['show', `${MAIN_TIP}:${RECORDED_FLOW_BUILDER_COPY.path}`],
+]);
 const WORKTREE_STANDING = [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS];
 
 /** The branch exists, so Hephaestus adds the worktree on it, which git refuses while another worktree holds the branch. */
@@ -735,6 +746,8 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   'resolved branch landed':              [...COMMITTED_STAGE_CALLS, ...SESSION_FOLDER_CONFLICT_ADD, ...MERGED_IN_READS, ...RESOLUTION_READS],
   'line endings normalised':             [...MAIN_LINE_STANDING, ...ticketWorktreeAddTo('unnormalised worktree made')],
   'unnormalised worktree made':          WORKTREE_STANDING,
+  'builder copy committed':              [...MAIN_LINE_STANDING, ...MAIN_CONSTITUTION_READ, ...BUILDER_COPY_READS, ...ticketWorktreeAddTo('builder copy worktree made')],
+  'builder copy worktree made':          [...WORKTREE_STANDING, ...BUILDER_COPY_READS],
   'ticket branch checked out elsewhere': [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...WORKTREE_ADD_REFUSED],
   ...FOLDER_FLOW_STAGES,
 };
