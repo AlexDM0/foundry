@@ -191,11 +191,13 @@ export class CodeApprovalMoves {
 
   /**
    * User approves the code at the branch's commit, the notes of the review beside it, in one change, and the ticket enters the hook point
-   * after Approve the code. Refused where the approval does not hold the ticket, before its review started, and while another file of the
-   * approval's list is not signed off; a second approval at the same commit changes nothing.
+   * after Approve the code. Refused where the approval does not hold the ticket, for a held ticket, before its review started, and while
+   * another file of the approval's list is not signed off; a second approval at the same commit changes nothing.
    */
   approve(ticketId: string, approval: CodeApproval, at: string): Logged & { changed: boolean } {
     if (!this.appliesTo(ticketId)) throw new BoardRefusal({ reason: 'code-approval-off', ticketId });
+    const reading = this.records.ticketRecordReadings.get(ticketId);
+    if (reading !== undefined && reading.verdict !== 'read') throw new BoardRefusal({ reason: 'ticket-record-unusable', ticketId, verdict: reading.verdict });
     const standing = this.standingOf(ticketId, { branchCommit: approval.commit, commitsBehind: null });
     if (standing.stage === 'signed-off' && standing.signedCommit === approval.commit) return { logged: [], changed: false };
     if (standing.stage !== 'in-review') throw new BoardRefusal({ reason: 'code-review-not-started', ticketId, stage: standing.stage });
