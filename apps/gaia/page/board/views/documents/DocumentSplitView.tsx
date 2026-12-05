@@ -11,7 +11,7 @@ import {
 } from 'react';
 
 import { MarkdownBlocks }                    from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import type { LineChange }                   from '../../utils/LineChangesUtil.ts';
 import type { CommentDraft }                 from './CommentPopover.tsx';
 import { DocumentBlocks }                    from './DocumentBlocks.tsx';

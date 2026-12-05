@@ -18,7 +18,7 @@ import type {
   BoardTicketPriority,
   BoardTrackKind,
 } from './BoardVocabulary.ts';
-import type { BoardCommentAnchorDocument } from './TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument } from './TicketArtifactsDocuments.ts';
 
 /** One file a sign-off names: its name, or `null` for the code, at the version User saw; `null` signs the current one. */
 export interface BoardTicketSignOffDocument {

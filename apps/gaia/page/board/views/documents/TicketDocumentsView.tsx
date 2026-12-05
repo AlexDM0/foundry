@@ -12,14 +12,13 @@ import {
   useState
 } from 'react';
 
-import { MarkdownBlocks }                             from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { BoardDecisionDocument }                 from '../../../@types/board/BoardDecisionDocuments.ts';
-import type { BoardDocument }                         from '../../../@types/board/BoardDocument.ts';
-import type { BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketDocument }                   from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTranscriptEntryDocument }          from '../../../@types/board/ConversationDocument.ts';
-import type { GaiaTicketArtifactsDocument }           from '../../../@types/board/TicketArtifactsDocuments.ts';
-import type { BoardLineRangeDocument }                from '../../../@types/board/TicketDocumentsDocument.ts';
+import { MarkdownBlocks }                                           from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
+import type { BoardDecisionDocument }                               from '../../../@types/board/BoardDecisionDocuments.ts';
+import type { BoardDocument }                                       from '../../../@types/board/BoardDocument.ts';
+import type { BoardPipelineRecordDefinitionDocument }               from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketDocument }                                 from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTranscriptEntryDocument }                        from '../../../@types/board/ConversationDocument.ts';
+import type { BoardLineRangeDocument, GaiaTicketArtifactsDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import {
   Button,
   EmptyState,
