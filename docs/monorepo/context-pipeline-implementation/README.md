@@ -578,7 +578,7 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   definition it made, so a refusal inside a hook's move or save is placed at its row. Readings in
   [`run-readings.md`](run-readings.md), "6.B"; lines in `lines/6-B-to-6-D.md`, `6-B-to-6-E.md`, `6-B-to-6-G.md` and
   `6-B-to-6-C.md`. Open: nothing runs the new fields until 6.G and 6.C; the contract carries none until 6.E.
-- 6.H A gate line that hangs, prepare steps, and the gates' statistics: open; cut from C6, depends on nothing.
+- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
 - 6.D Board documents in the draft: open; depends on 6.B.
 - 6.E Contract and Gaia's server, steps and gate steps in the record: open; depends on 6.B.
 - 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.

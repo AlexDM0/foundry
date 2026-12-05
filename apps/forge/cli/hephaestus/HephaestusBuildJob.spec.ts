@@ -200,7 +200,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     const recordedWorktree = join(RECORDED_FLOW_PLACEHOLDERS.REPOSITORY, WORKTREES_FOLDER, RECORDED_FLOW_TICKET_BRANCH);
     expect(recordedGit.flowCalls()).toContainEqual(['worktree', 'add', '-b', RECORDED_FLOW_TICKET_BRANCH, recordedWorktree, RECORDED_FLOW_MAIN_LINE]);
     const jobFolder = jobFolderOf(firstBuildJobId());
-    for (const [folder, networkDenied] of [['install', false], ['gate-prepare', false], ['gate-1', true]] as const) {
+    for (const [folder, networkDenied] of [['install', false], ['gate-1', true]] as const) {
       const launch = lineLaunchIn(join(jobFolder, folder));
       expect(launch.kind).toBe('line');
       expect(launch.timeBoundMilliseconds).toBe(LINE_TIME_BOUND_MILLISECONDS);
@@ -212,7 +212,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     expect(existsSync(join(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, 'gates'))).toBe(false);
   });
 
-  test('installs and gates each prepare step as a process of its own, in list order, never as one joined line', async () => {
+  test('installs each prepare step once as a process of its own, in list order, never as one joined line, and gates with none again', async () => {
     world.scriptLine('echo first-step', { exitCode: 0 });
     world.scriptLine('echo second-step', { exitCode: 0 });
     await run(['gate', 'add', 'checks', '--', 'true']);
@@ -223,10 +223,11 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
 
     expect(buildJobEnding()).toMatchObject({ outcome: 'built' });
     const jobFolder = jobFolderOf(firstBuildJobId());
-    for (const folder of ['install', 'install2', 'gate-prepare', 'gate-prepare2']) {
+    for (const folder of ['install', 'install2']) {
       expect(childReadings().livenessOf(join(jobFolder, folder), 1)).toMatchObject({ verdict: 'ended', end: { reason: 'exited', exitCode: 0 } });
     }
-    expect(world.linesRun().filter((line) => line.endsWith('-step'))).toEqual(['echo first-step', 'echo second-step', 'echo first-step', 'echo second-step']);
+    expect(childReadings().livenessOf(join(jobFolder, 'gate-prepare'), 1)).toMatchObject({ verdict: 'unlaunched' });
+    expect(world.linesRun().filter((line) => line.endsWith('-step'))).toEqual(['echo first-step', 'echo second-step']);
   });
 
   test('runs the gates in order, the first red one stopping the rest, each in its in folder with its own network and writes', async () => {

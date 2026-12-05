@@ -41,6 +41,7 @@ function startGateProfile(command: GateProfileStartCommand, change: BoardTransac
   const source   = change.board.gateToProfileOf(setupId, gateName);
   return change.board.queueGateProfile({
     setupId,
+    gateId:  source.gateId,
     phase,
     gate:    profiledGateOf(source.gate),
     prepare: [...source.prepare],

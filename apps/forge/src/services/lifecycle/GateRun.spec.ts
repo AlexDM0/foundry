@@ -96,6 +96,58 @@ test('a gate Talos stopped at its bound cannot run and says so; one no Talos too
   expect(runOf('paused')).rejects.toBeInstanceOf(LinePausedError);
 });
 
+test('the run\'s own stop is 60 minutes of awake time', () => {
+  expect(LINE_TIME_BOUND_MILLISECONDS).toBe(60 * 60 * 1000);
+});
+
+/** A line runner that stops the line in `stoppedFolder` at the run's own stop with `exitCode`, and passes every other line. */
+function runnerStopping(stoppedFolder: string, exitCode: number | null): Parameters<typeof GateRun.runPipeline>[0]['runLine'] {
+  return (request) => Promise.resolve(request.childFolder === stoppedFolder
+    ? {
+      exitCode, signalCode: null, endReason: 'time-bound', output: 'example output\n', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS
+    }
+    : {
+      exitCode: 0, signalCode: null, endReason: 'exited', output: '', runMilliseconds: 10
+    });
+}
+
+test('a prepare step past the run\'s own stop could not run, never a setup failure, and no gate runs after it', async () => {
+  const { shellLine } = nativePlatformPorts();
+
+  const verdict = await GateRun.runPipeline({
+    shellLine,
+    prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+    directory:      checkoutDirectory,
+    environment:    environmentCopy(),
+    confinedLineOf: runsAsGiven,
+    runLine:        runnerStopping(join(RUN_FOLDER, 'prepare-1'), null),
+    childFolder:    RUN_FOLDER,
+  });
+
+  expect(verdict).toMatchObject({ outcome: 'cannot-run', gate: 'install', gatesRun: [] });
+  expect(verdict.stepRuns).toEqual([{
+    stepKind: 'prepare', stepName: 'install', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS, ending: 'time-bound'
+  }]);
+});
+
+testWhenGitIsRecorded('a gate past the run\'s own stop could not run whatever its exit reads, never red', async () => {
+  const { shellLine } = nativePlatformPorts();
+
+  const verdict = await recordedGit.playStage([TREE_UNCHANGED, TREE_UNCHANGED], () => GateRun.runPipeline({
+    shellLine,
+    prepare:        [{ name: 'install', run: RECORDED_GATE_LINES.GREEN }],
+    gates:          [{ name: 'tests', run: RECORDED_GATE_LINES.GREEN }],
+    directory:      checkoutDirectory,
+    environment:    environmentCopy(),
+    confinedLineOf: runsAsGiven,
+    runLine:        runnerStopping(join(RUN_FOLDER, 'gate-1'), 1),
+    childFolder:    RUN_FOLDER,
+  }));
+
+  expect(verdict).toMatchObject({ outcome: 'cannot-run', gate: 'tests' });
+});
+
 testWhenGitIsRecorded('a prepare step that exits 0 but changes a tracked file is a setup failure naming it, and no gate runs', async () => {
   const { shellLine } = nativePlatformPorts();
 

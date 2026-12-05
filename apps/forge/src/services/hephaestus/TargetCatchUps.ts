@@ -38,8 +38,10 @@ const TARGET_GATE_FOLDER_PREFIX = 'target-';
 /** The causes a review job ends `does-not-hold` with when its branch could not be brought up to the target before the reviewer. */
 const TARGET_CATCH_UP_CAUSES: readonly string[] = [BUILD_JOB_CAUSES.targetConflict, BUILD_JOB_CAUSES.targetGateRed];
 
-/** The merge before review gates the merged tree in the build phase, since what it finds goes back to the builder. */
-export const TARGET_GATE_RUN: GateRunPlace = { phase: 'build', childInstance: FIRST_CHILD_INSTANCE, folderPrefix: TARGET_GATE_FOLDER_PREFIX };
+/** The merge before review gates the merged tree in the build phase, since what it finds goes back to the builder, and prepares it first. */
+export const TARGET_GATE_RUN: GateRunPlace = {
+  phase: 'build', childInstance: FIRST_CHILD_INSTANCE, folderPrefix: TARGET_GATE_FOLDER_PREFIX, preparesFirst: true
+};
 
 /** Read from the job folder and the worktree alone, so a restart reads the same step again. */
 function targetCatchUpOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): TargetCatchUp {

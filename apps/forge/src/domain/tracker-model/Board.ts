@@ -473,7 +473,7 @@ export class Board {
     this.draftRules         = new Drafts(this.records);
     this.draftContents      = new DraftContents(this.records, this.draftRules);
     this.setupRecord        = new PipelineSetupRecord(this.records);
-    this.gateProfiles       = new GateProfiles(this.records, this.setupRecord);
+    this.gateProfiles       = new GateProfiles(this.records, this.setupRecord, () => this.pipelineDraftMoves.appliedVersion());
     this.jobRules           = new Jobs(this.records, this.ticketDocumentRules, this.hookPointMoves);
     this.mergeQueueMarks    = new MergeQueueMarks(this.records, this.hookPointMoves);
     this.decisionRules      = new Decisions(this.records);

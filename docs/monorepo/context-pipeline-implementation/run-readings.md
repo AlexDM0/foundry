@@ -2543,3 +2543,43 @@ here: the package, the question, the options, the reading built, and why.
 - **The order of the proposed Context (6.B).** Options: the constitution first; the delivered files first. Built: the
   files, then the constitution, as 1.A section 5.2 lists them: Plan `spec.md`, `constitution`; the builder and the
   reviewers `ticket.md`, `spec.md`, `plan.md`, `constitution`.
+
+## 6.H
+
+- **A prepare step past the stop inside a job's install (6.H).** Options: keep it a failed install (`setup-failed`,
+  `worktree-repair`); end it as could not run. Built: a new setup verdict `install-cannot-run`, which opens
+  `gate-cannot-run` on the step (`step: install`, `gate: <step>`) with `gate-retry` and ends the job `stopped`. Why:
+  [143] says a prepare step past the stop could not run, never a failure; `stopped` is no failed pass.
+- **Where "prepared" is kept (6.H).** Options: a file in the board's data per ticket; a file in the worktree; a file in
+  the worktree's own git folder. Built: `forge-prepared-steps` in the git folder the worktree's `.git` file names,
+  holding the hash of the prepare steps the last install ran. Why: git removes that folder with the worktree, so a
+  worktree made again (also by a repair's `recreate`) is not prepared, nothing appears in the worktree's status, and
+  changed prepare steps prepare again. A folder that is no linked worktree is never prepared and installs per job as
+  before, which keeps every recorded flow as it was.
+- **Which gate runs prepare first (6.H).** Options: every gate run, as before; only those after a merge. Built: a job's
+  own gate run (the build's, the review's) runs no prepare step; the review's catch-up run and every bring-up run
+  prepare first; a track build's line merge makes its install run again, unless the branch already held the main tip
+  and the merge merged nothing. Why: [108], [163] (D12); a bring-up's agent
+  merges the main line in each round it is resumed for, so each of its runs follows a merge.
+- **The profile's key with the setup's draft (6.H).** Options: read the gate from the board's one draft; keep the setup's
+  draft and give its gate the id its Apply would give it. Built: the second
+  (`PipelineDefinitionOfPipelineUtil.definitionOf` over the applied version), `fromDraft` true whenever a setup is
+  named, and the log keeps `setupId`. Why: the setup's draft stays in the setup record until 8.A, and Gaia's setup
+  steps profile from it; a new gate gets the next id, which its Apply issues.
+- **The caching findings with `fromDraft` (6.H).** Options: keep each run's setup id; read every run from the draft.
+  Built: every run from the draft whose gate the open draft still holds with the same name, command and folder feeds the open
+  setup's findings. Why: only the newest run of a gate and phase is kept, 1A section 8 drops the setup id from the run,
+  and a time an earlier setup recorded of a gate since changed would judge a gate it never ran.
+- **The prepared mark after a merge (6.H).** Options: keep the mark of the last install whatever followed; let the gate
+  run after a merge govern it. Built: a gate run that follows a merge of the main line (the review's catch-up, a
+  bring-up's) removes the mark until its prepare steps all passed and writes it then; a bring-up, and a review whose
+  catch-up merged the target, never keep the mark from their own install. Why: a catch-up whose prepare step could not run or failed
+  leaves the merged tree unprepared, and the next attempt finds the branch up to date, merges nothing and would run no
+  prepare step at all.
+- **The statistics' runs (6.H).** Options: every gate step run; only judged runs. Built: the `pipeline-step-ran` records
+  of gates that ended `passed` or `failed`, the newest 30 per gate, across phases; the typical time is their median; a
+  run past the stop counts for nothing, and the step run a profile run logs in the hold that ends it is its benchmark, not
+  a run; that is the first gate step run after the profile's end in the same second, and a profile that ran no line takes none. The gate is found by the name the run executed it under, mapped to its id through
+  the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
+  of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
+  [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).

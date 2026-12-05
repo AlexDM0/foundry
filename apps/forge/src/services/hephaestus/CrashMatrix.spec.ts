@@ -228,7 +228,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a gate profile running when i
       now,
       mutate:    (change) => {
         change.board.queueGateProfile({
-          setupId: null, phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
+          setupId: null, gateId: 'gate-1', phase: 'build', gate: { name: 'tests', run: 'bun test' }, prepare: []
         }, change.at);
         change.board.markGateProfileRunning('P1');
       },
