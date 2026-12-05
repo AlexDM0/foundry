@@ -638,8 +638,8 @@ naming its status), or when any is incomplete (`incomplete-tickets`, naming each
 - `brief-missing` when it has no `## Brief` holding a non-blank line.
 
 A ticket with [documents](#ticket-documents) is judged by them instead: `acceptance-unnumbered` when the spec's head
-holds no numbered Acceptance item, `spec-unapproved` and `plan-unapproved` while a document is not approved at its
-head, and `plan-out-of-date` when the plan was approved on an older spec. Its body's Brief is not judged.
+holds no numbered Acceptance item, and `spec-unapproved` and `plan-unapproved` while a document is not approved at its
+head; nothing judges `plan-out-of-date` any more. Its body's Brief is not judged.
 
 Only `ticket unready` returns a ticket to `draft`, and a draft ticket moves on only through `ticket ready`,
 `ticket submit`, `intake close` or `ticket abandon`. It also readies a ticket in `ready-for-review`: that is User's
@@ -756,13 +756,26 @@ documents is judged by them ever after, whatever the route becomes. User moves t
   decision; the agent then proposes the edit.
 - The approval that leaves both documents approved readies a draft ticket in the same write, as `ticket ready` would,
   its refusals included.
-- A plan its agent wrote for another spec version than the spec's approved head is out of date. A committed ticket whose
-  spec, or a document its builder reads, is not approved at its head, or whose plan is out of date, is held
+- No plan is out of date: an approved spec is past its step, so the spec a plan was written for stays the one approved.
+  A committed ticket whose spec, or a document its builder reads, is not approved at its head, is held
   (`documents-not-in-order`): it is not ready, `concurrency.heldTicketIds` lists it, and its frontmatter `hold` stays as
   it was.
-- Edits, messages and approvals are refused once an agent picked the ticket up (`document-not-editable`).
-- A builder reads the spec and the plan at their approved heads; a reviewer the spec and, by default, the plan only
-  once a person approved it on the spec given (`agents.<builder|reviewer>.documents`). Both are added after the brief.
+- Edits, messages and approvals are refused once an agent picked the ticket up (`document-not-editable`), and a save, a
+  comment, a proposal, an Apply, a Discard and a mode change are refused once the document is past its step
+  (`artifact-not-at-its-step`): signed off, or with its approval off once it left its hook point.
+- A save of a document while the ticket waits at the document's hook point leaves the hook point `returned`, naming no
+  hook; the document's next ready enters it again, so every hook runs on the new version.
+- A spec or plan agent is bound to `DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY` (75) top-level turns until it first
+  delivers its document, a version it called ready or one approved; past it the agent stops and waits for the next
+  message. After its first delivery no bound holds. A held ticket starts no turn of its documents' agents.
+- Compact and Clear (`artifact-session-compact`, `artifact-session-clear`) end the document's agent, a running one once
+  its session ended, as `replaced` with the cause `compacted by User` or `cleared by User`. Its next turn starts a fresh
+  agent with the document at its current version; after a Compact its first message also carries the conversation so
+  far, User's and the board's messages and the agent's proposal summaries in order.
+- A blocking hook's no after the spec, the ticket step or the plan returns the work to the agent of that document: the
+  document is no longer ready, so its step opens again, and the hook's findings reach the agent as the board's message.
+- A builder and a reviewer read the spec and the plan at their approved heads; a stored reading rule
+  `if-person-approved` reads as `always` (`agents.<builder|reviewer>.documents`). Both are added after the brief.
   Customs V8 reads the Acceptance from the approved spec, and a landing accounts for the spec's items from the ticket's
   newest review record.
 
@@ -777,6 +790,15 @@ approval that signs it off has signed; before or past its step every change is r
 |---|---|
 | `artifact edit <ticket> <file name> (--file <path\|-> \| --text <text>) [--json]` | Store User's new text of one of a ticket's files as its next version, stamped as User's at the step that delivers it, from `--file` (`-` reads standard input) or `--text`. The text of the current version stores nothing and exits 0. Refused at exit 1 with nothing written: a file before or past its step, or one the ticket's pipeline names nowhere (`artifact-not-at-its-step`), and a ticket whose record cannot be used (`ticket-record-unusable`). Never relayed from a job. |
 | `artifact hand-over [--json]` | A builder's, reviewer's or document agent's session hands over every file its job folder holds; [the rules](#artifact-hand-over) are below. Under `--json` the answer follows the `done` line as JSON. Outside a job it is refused at exit 1 (`hand-over-without-job`). |
+
+User's moves on the edit session of any markdown file of a ticket are control commands a client sends, known by the
+ticket and the file name: `artifact-session-save`, `-comment`, `-comment-withdraw`, `-proposal-apply`,
+`-proposal-discard`, `-mode-set`, `-turn-stop`, `-compact` and `-clear`. The spec's and the plan's files take the moves
+of [the ticket documents](#ticket-documents); another file takes a save or an anchored comment on its current version
+only (`artifact-version-moved`), a markdown file only (`artifact-not-markdown`), at its step only
+(`artifact-not-at-its-step`), and its session opens no document. `artifact-findings-send` sends User's findings on a
+file as a message to the agent of the spec, the ticket or the plan that made it; a file a person, a hook, a script or a
+worker of the code made is refused (`findings-without-their-agent`).
 
 #### `artifact hand-over`
 
@@ -796,6 +818,12 @@ approval that signs it off has signed; before or past its step every change is r
 - A file the step delivered before and the folder no longer holds is withdrawn, on record; its versions stay readable.
   A name another step of the ticket delivered is refused (`artifact-delivered-by-another-row`), and so is a file not at
   its step (`artifact-not-at-its-step`): nothing of the hand-over is then stored.
+- A hook's file is at its step while the ticket waits at that hook's hook point. User's version of it pins it: the
+  hook's later hand-over neither stores nor withdraws it. A hand-over from a run that read other versions than the run
+  whose file User edited stores its bytes, offers them in the file's session as a proposal, and asks User again with a
+  board message; User's Apply makes the hook's version current, stamped by its run, which ends the pin.
+- An edit of the ticket's own text while the ticket waits at a hook point is a return that enters the hook point
+  again: the wait is left `returned`, naming no hook, and entered anew, so every hook runs on the new version.
 - The answer names what is stored, unchanged, withdrawn, missing (an entry that holds fewer files than it expects),
   empty, too large (more than 64 MiB, never read), more than an entry takes, unreadable and ignored, so the session can
   still repair it and hand over again. A reply rebuilt after a lost one carries no answer: hand over again to read it.
@@ -2352,10 +2380,13 @@ offset of the machine that wrote them and are displayed as written, never re-par
 
 ### `<data>/artifact-sessions/003.json`
 
-A ticket's edit session, one record per ticket whose spec and plan are opened, in the board store. The spec and the
-plan themselves are files of their steps on the storage port: each version an `artifact-version` entry of the ticket's
-`meta.json`, each of User's approvals a `sign-off` entry. The record holds `formatVersion` (1), `ticketNumber` and
-`files`, keyed by file name, each with its `messages`, `proposals`, `proposalMode`, optional `readyAtNumber` and its
+A ticket's edit session, one record per ticket whose spec and plan are opened or whose markdown file has a session,
+in the board store. The files themselves are files of their steps on the storage port: each version an
+`artifact-version` entry of the ticket's `meta.json`, each of User's approvals a `sign-off` entry. The record holds
+`formatVersion` (1), `ticketNumber`, `documentsOpened` (written `false` only while the record holds the sessions of
+files that are no spec or plan, so it opens no document) and `files`, keyed by file name, each with its `messages`,
+`proposals` (a hook's offer with its `offer`: `version`, `byteCount` and `deliveredBy`), `proposalMode`, optional
+`readyAtNumber`, optional `freshStart` (`compact` or `clear`, while the agent User compacted or cleared ends) and its
 next message, comment and proposal numbers. A version is named by its number, its place among the file's version
 entries. An optional key is written only once set. A record that cannot be read, or that names another ticket than
 its file name, is listed as unreadable and never overwritten: `status` and every write report it on standard error, its

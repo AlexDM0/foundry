@@ -235,13 +235,13 @@ A client sends these as board commands and reads them in a 409, or in the docume
 reads its own through the Hatch.
 
 <details open>
-<summary>15 sentences</summary>
+<summary>24 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
 | `has no spec or plan: only a ticket written as a spec, then a plan, has them` | `ticket-has-no-documents` | A document command, or the documents endpoint, on a ticket with no edit session record: outside the spec-then-plan route, or a draft whose documents never opened. | Set the route, then write or comment on the draft's spec. | [cli.md](../cli.md#ticket-documents) |
 | `cannot be changed: the ticket is` | `document-not-editable` | A save, comment, Apply or Discard once an agent picked the ticket up, or a save, Apply or Discard on a document whose review is off. | Talk to the agent; with the review off it writes the document. | [cli.md](../cli.md#ticket-documents) |
-| `read it again first` | `document-version-moved` | A save, approval or effect reading named a version that is no longer the head or that the document never held, or a comment's lines that its version does not hold. | Read the document again and act on its head. | [cli.md](../cli.md#ticket-documents) |
+| `read it again first` | `document-version-moved` | A save or approval named a version that is no longer the head or that the document never held, or a comment's lines that its version does not hold. | Read the document again and act on its head. | [cli.md](../cli.md#ticket-documents) |
 | `overlaps a later change` | `document-merge-conflict` | A save made on an older version changed lines another save of User changed since. | Read it again and make the change there. | [cli.md](../cli.md#ticket-documents) |
 | `characters, more than the` | `document-too-long` | A save or an agent's proposal past `TICKET_DOCUMENT_CHARACTER_LIMIT` characters. | Shorten the document. | |
 | `has no message` | `document-unknown-message` | A withdraw named a message the document does not hold. | Read the document again. | |
@@ -256,6 +256,13 @@ reads its own through the Hatch.
 | `is not the live agent of the` | `document-agent-not-live` | A `document` verb from a job that is not the one agent of that ticket document, or one Hephaestus did not stamp. | Never printed to User: a defect or a stale agent. | [cli.md](../cli.md#document-verbs) |
 | `changed its read-only snapshot` | `document-snapshot-touched` | A spec or plan agent's turn changed its snapshot, so Customs refused every request of that turn and ended the job. | Comment again: a fresh agent starts on a clean snapshot. | [cli.md](../cli.md#document-verbs) |
 | `called it ready without the files its step expects` | `document-run-short-of-files` | A spec or plan agent sent `document ready` while a file its step delivers beside its document was missing or too large, so Customs V21 refused the ready and ended the job as a failed run. | Comment again: a fresh agent starts, hands its files over and calls the document ready again. | [cli.md](../cli.md#document-verbs) |
+| `has no edit session: only a markdown file has one` | `artifact-not-markdown` | An `artifact-session-*` move on a file whose name does not end in `.md`. | Edit the file with `artifact edit`. | [cli.md](../cli.md#artifacts) |
+| `Read it again and repeat the change` | `artifact-version-moved` | A save or an anchored comment on a file that is no spec or plan, made on another version than its current one. | Read the file again and repeat the change. | [cli.md](../cli.md#artifacts) |
+| `The session of` … `has no message` | `artifact-session-unknown-message` | A withdraw named a message the file's session does not hold. | Read the session again. | |
+| `so it can no longer be withdrawn` | `artifact-session-message-not-queued` | A withdraw of a message already sent. | Nothing: it was sent. | |
+| `The session of` … `has no proposal` | `artifact-session-unknown-proposal` | An Apply or Discard named a proposal the file's session does not hold. | Read the session again. | |
+| `so it can no longer be applied or discarded` | `artifact-session-proposal-not-open` | An Apply or Discard of a proposal already settled, or an Apply of a proposal that is no hook's offer on a file that is no spec or plan. | Read the session again. | |
+| `findings go only to the agent of a ticket's document that made it` | `findings-without-their-agent` | Findings on a file that User, a hook, a script or a worker of the code made. | Edit the file, or ask the hook to run again. | [cli.md](../cli.md#artifacts) |
 
 </details>
 
