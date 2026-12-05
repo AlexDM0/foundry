@@ -11,15 +11,12 @@ before a package changes it.
 
 ## Next
 
-Stage 4 is closed on 5 December: its ten packages are merged on the run's branch in the order of the cut's graph, the
-last 4.J (`689782ed0`); `bun run verify` is green, 19 of 19, and `verify:integration` green (872 pass, 1 skip) after one
-fix of the crash matrix's twin on 4.H's branch. What the stage left, each with its owner, is in
-[`stage-4-leftovers.md`](stage-4-leftovers.md). Stage 5, approvals and sign-offs, is cut into fifteen packages as a
-dependency graph in [`cut-stage-5.md`](cut-stage-5.md), made final from the draft of the previous stage: 5.A, 5.D, 5.G
-and 5.H start at once from the run's branch at the cut's commit, and each later package starts as soon as the packages
-it depends on are merged. 5.G and 5.H build their reviewed notes and write none first; no package of the stage is
-design only. 5.I owns the stage's "End to end" spec at the stage's end. The state, User's standing instructions and the
-review loop are in [`continuation.md`](continuation.md).
+Stage 5 is closed on 5 December: its fifteen packages are merged on the run's branch in the order of the cut's graph,
+the last 5.O (`6c6bac961`); `bun run verify` is green, 19 of 19, and `verify:integration` green (884 pass, 1 skip) with no
+fix needed. What the stage left, each with its owner, is in [`stage-5-leftovers.md`](stage-5-leftovers.md). Stage 6,
+forge's own steps, instructions and gates, is next: it is cut into packages as a dependency graph in `cut-stage-6.md`,
+written first, and each package starts as soon as the packages it depends on are merged. The state, User's standing
+instructions and the review loop are in [`continuation.md`](continuation.md).
 
 ## Status
 
