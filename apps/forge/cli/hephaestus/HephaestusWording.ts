@@ -14,6 +14,7 @@ import type { DraftChange, PipelineDraftRecord }     from '../../src/domain/trac
 import type { ResearchFinding, SetupQuestion }       from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { DecisionDraft, DecisionWording }       from '../../src/domain/tracker-model/@types/PlaybookStep.ts';
 import type { NextGateStep }                         from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
+import { PipelineDefinitionUtil }                    from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import type { AgentAdapter }                         from '../../src/lib/agent-launch/AgentAdapter.ts';
 import { AgentBillingUtil }                          from '../../src/lib/agent-launch/utils/AgentBillingUtil.ts';
 import { ALLOWED_MOVES_BY_INCIDENT_KIND }            from '../../src/services/control/constants/AllowedMovesByIncidentKind.ts';
@@ -545,6 +546,15 @@ function definitionBlockOf(draft: Readonly<PipelineDraftRecord>): string {
   return PipelineAgentWording.fencedBlockOf(JSON.stringify(draft.definition, null, 2), 'json');
 }
 
+/** The ids forge gives the next new gate, prepare step and hook, which a proposal may name in the same edits. */
+function nextIdentifiersSentenceOf(draft: Readonly<PipelineDraftRecord>): string {
+  const { identifiersIssued } = draft;
+  const nextGate        = PipelineDefinitionUtil.nextIdentifierOf(identifiersIssued, 'gates').identifier;
+  const nextPrepareStep = PipelineDefinitionUtil.nextIdentifierOf(identifiersIssued, 'prepareSteps').identifier;
+  const nextHook        = PipelineDefinitionUtil.nextIdentifierOf(identifiersIssued, 'hooks').identifier;
+  return `The next new gate gets the id \`${nextGate}\`, the next prepare step \`${nextPrepareStep}\` and the next hook \`${nextHook}\`.`;
+}
+
 function changeLineOf(change: Readonly<DraftChange>): string {
   return `- Change ${change.changeNumber} by ${change.by}: ${change.editKinds.join(', ')}`;
 }
@@ -559,7 +569,7 @@ function setupFactsTextOf(facts: PipelineAgentFacts): string {
     `### Findings\n\n${setup.findings.length === 0 ? 'None yet.' : setup.findings.map(findingLineOf).join('\n')}`,
     `### Questions\n\n${setup.questions.length === 0 ? 'None yet.' : setup.questions.flatMap(questionLinesOf).join('\n')}`,
     `### Constitution\n\n${constitutionLinesOf(setupDraft).join('\n\n')}`,
-    `### Draft pipeline\n\n${setupDraft === null ? 'No draft.' : `Revision ${setupDraft.revision}.\n\n${definitionBlockOf(setupDraft)}`}`,
+    `### Draft pipeline\n\n${setupDraft === null ? 'No draft.' : `Revision ${setupDraft.revision}. ${nextIdentifiersSentenceOf(setupDraft)}\n\n${definitionBlockOf(setupDraft)}`}`,
     `### Changes\n\n${setupDraft === null || setupDraft.changes.length === 0 ? 'None yet.' : setupDraft.changes.map(changeLineOf).join('\n')}`,
   ];
   if (facts.installedConstitution !== null) {
@@ -570,7 +580,7 @@ function setupFactsTextOf(facts: PipelineAgentFacts): string {
 
 /**
  * The first line runs the pipeline setup skill, which holds the procedure; the current step's block and the record's facts follow, and with
- * no record a first setup reads the research block.
+ * no record a first setup reads the research block. Beside a board document the agent does no setup step, so it reads its own prompt.
  */
 function pipelineAgentTextOf(
   job: Readonly<Job>,
@@ -581,14 +591,15 @@ function pipelineAgentTextOf(
   constitutionFacts: Readonly<Pick<JobLaunchFacts, 'constitution'>>,
 ): JobLaunchText {
   const fills = { jobId: job.id, program: PRODUCT_NAMES.PROGRAM };
-  const procedure = filledTemplateOf(promptOf('PipelineAgentPrompt.md'), {
-    ...fills,
-    skill:               PRODUCT_NAMES.PIPELINE_SETUP_SKILL,
-    pipelineAgentLimits: CONFINEMENT_WORDING[confinement].pipelineAgentLimits,
-    lineGrammar:         LINE_GRAMMAR_WORDING[facts.lineGrammar],
-    setupFacts:          setupFactsTextOf(facts),
-    stepInstructions:    PipelineAgentWording.stepInstructionsOf(facts.setup?.currentStep ?? 'research', promptFills),
-  });
+  const sharedFills = { ...fills, skill: PRODUCT_NAMES.PIPELINE_SETUP_SKILL, pipelineAgentLimits: CONFINEMENT_WORDING[confinement].pipelineAgentLimits };
+  const procedure = facts.besideDocument === undefined
+    ? filledTemplateOf(promptOf('PipelineAgentPrompt.md'), {
+      ...sharedFills,
+      lineGrammar:      LINE_GRAMMAR_WORDING[facts.lineGrammar],
+      setupFacts:       setupFactsTextOf(facts),
+      stepInstructions: PipelineAgentWording.stepInstructionsOf(facts.setup?.currentStep ?? 'research', promptFills),
+    })
+    : filledTemplateOf(promptOf('PipelineAgentDocumentPrompt.md'), sharedFills);
   const labelledData = constitutionSectionOf(constitutionFacts) + boardDocumentsInTheDraftSectionOf({ pipelineAgent: facts })
     + documentBesideTheAgentSectionOf({ pipelineAgent: facts });
   return { firstMessage: `${facts.firstLine}\n\n${procedure}${labelledData}`, roleBrief: filledTemplateOf(instructions, fills) };

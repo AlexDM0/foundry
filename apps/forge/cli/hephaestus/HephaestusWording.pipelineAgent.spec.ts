@@ -173,8 +173,8 @@ describe('the current step\'s block', () => {
     ['billing', '### Research'],
     ['research', '### Research'],
     ['constitution', '### Constitution'],
-    ['pipeline', '### Pipeline design'],
-    ['apply', '### Pipeline design'],
+    ['pipeline', '### Pipeline'],
+    ['apply', '### Pipeline'],
   ] as const)('at the %s step it is %s', (currentStep, heading) => {
     const message = firstMessageOf(factsWith({ setup: setupAt(currentStep) }));
 
@@ -193,24 +193,53 @@ describe('the current step\'s block', () => {
   });
 
   test('each step block names its step of the skill only', () => {
-    const stepNames = [['research', 'research'], ['constitution', 'constitution'], ['pipeline', 'pipeline design']] as const;
+    const stepNames = [['research', 'research'], ['constitution', 'constitution'], ['pipeline', 'pipeline']] as const;
     for (const [currentStep, stepName] of stepNames) {
       expect(firstMessageOf(factsWith({ setup: setupAt(currentStep) }))).toContain(`Do the ${stepName} step of the \`${PRODUCT_NAMES.PIPELINE_SETUP_SKILL}\` skill.`);
     }
   });
 
-  test('the skill\'s constitution step asks for one whole document, its sources only in the sources list', () => {
+  test('the skill\'s constitution step asks for one whole document as forge/constitution.md, and names no source', () => {
     expect(SKILL_TEXT).toContain('Write one whole document.');
     expect(SKILL_TEXT).toContain('Send the whole document each time');
     expect(SKILL_TEXT).toContain('Do not write a source into the text');
-    expect(SKILL_TEXT).toContain('Name the source of a line only in the `sources` list');
+    expect(SKILL_TEXT).toContain('as `forge/constitution.md`');
+    expect(SKILL_TEXT).toContain('`{markdown}`');
+    for (const outdated of ['sources', 'SOURCES', 'CONSTITUTION.md']) expect(SKILL_TEXT).not.toContain(outdated);
+  });
+
+  test('the skill walks the five steps, readies the pipeline step, and names no design, Entities or agent step, nor a track\'s level', () => {
+    expect(SKILL_TEXT).toContain('The setup has five steps: billing, research, constitution, pipeline and apply.');
+    expect(SKILL_TEXT).toContain(`\`${PRODUCT_NAMES.PROGRAM} pipeline ready pipeline\``);
+    expect(SKILL_TEXT).toContain('### Pipeline\n');
+    for (const outdated of ['`design`', 'ready design', 'ntities', 'level', 'role:<role>', 'approval:<approval>']) expect(SKILL_TEXT).not.toContain(outdated);
+  });
+
+  test('the skill proposes the approvals as lists of files, and the draft\'s edit kinds', () => {
+    expect(SKILL_TEXT).toContain('An approval has two lists of files');
+    for (const editKind of ['set-review-phase', 'set-ticket-route', 'define-gate', 'save-gate-step', 'add-prepare-step', 'add-hook', 'save-approval-step', 'copy-instructions']) {
+      expect(SKILL_TEXT).toContain(`\`${editKind}\``);
+    }
+  });
+
+  test('the skill keeps out of a proposal what the default holds out, unless User asks, and test criteria come with their hook', () => {
+    expect(SKILL_TEXT).toContain('Do not propose these items. Propose one only when the user asks for it:');
+    expect(SKILL_TEXT).toContain('- A file that the builder, the reviewer or the re-review delivers.');
+    expect(SKILL_TEXT).toContain('- A file in the Context of the reviewer or the re-review that the builder or an earlier reviewer delivers.');
+    expect(SKILL_TEXT).toContain('a hook that delivers\n  `test-criteria.md`');
+    expect(SKILL_TEXT).toContain('Tell the user in the conversation why you copied');
+  });
+
+  test('the skill names pipeline write for a board document of the draft', () => {
+    expect(SKILL_TEXT).toContain(`\`${PRODUCT_NAMES.PROGRAM} pipeline write <document> -- <text>\``);
+    expect(SKILL_TEXT).toContain('A write is a save\n  of the pipeline\'s draft.');
   });
 
   test('the skill names the setup record under a job and outside one, and no board page', () => {
     expect(SKILL_TEXT).toContain('Under a pipeline agent job, the verbs name no setup record');
     expect(SKILL_TEXT).toContain('Outside a job, the first word after the verb names the record');
     expect(SKILL_TEXT).toContain(`\`${PRODUCT_NAMES.PROGRAM} pipeline setup --agent machine\``);
-    expect(SKILL_TEXT).toContain(`\`${PRODUCT_NAMES.PROGRAM} advise\``);
+    expect(SKILL_TEXT).not.toContain('advise');
     expect(SKILL_TEXT).not.toContain('board page');
     expect(SKILL_TEXT).not.toContain('{{');
   });
@@ -223,7 +252,7 @@ test('carries the record\'s facts and its draft\'s: findings, questions with ans
   expect(message).toContain('- F1 scripts, Unit tests; script `test` runs `bun test`: Runs the unit tests (gate) [package.json] Needs a recheck.');
   expect(message).toContain('- Q1 (research, finding F1): May the tests reach the network?\n  a) No (recommended)\n  b) Yes, the registry only\n  Answer: b');
   expect(message).toContain(`\`\`\`\`markdown\n${CONSTITUTION_MARKDOWN}\`\`\`\``);
-  expect(message).toContain('Revision 3.');
+  expect(message).toContain('Revision 3. The next new gate gets the id `gate-1`, the next prepare step `prepare-2` and the next hook `hook-1`.');
   expect(message).toContain('"name": "install"');
   expect(message).toContain('- Change 1 by pipeline-agent: add-prepare-step');
   expect(message).toContain('# Installed default');
@@ -283,8 +312,28 @@ describe('the board document User started the agent beside', () => {
       .toContain('The document has no text yet.');
   });
 
+  test('runs no setup step: its own prompt holds no setup record and no step, and names the one document it may change', () => {
+    const message = firstMessageOf(factsWith({ besideDocument }));
+
+    expect(message.startsWith(`${SKILL_LINE}\n\n`)).toBe(true);
+    expect(message).toContain('follow its\nsection "Beside a board document"');
+    expect(message).toContain('You can change only this document');
+    expect(message).toContain('A write is a save of the pipeline\'s draft.');
+    expect(message).not.toContain('## Your step');
+    expect(message).not.toContain('## The setup record');
+    expect(message).not.toContain('{{');
+  });
+
   test('is labelled data a resume gives again once it changed', () => {
     const labelledData = HephaestusWording.launchTextOf(PIPELINE_AGENT_JOB, factsWith({ besideDocument }), PROMPT_FILLS).labelledData ?? '';
     expect(labelledData).toContain('### forge/agents/builder.md');
   });
+});
+
+test('the role brief names the three setup steps and pipeline write beside a board document', () => {
+  const brief = readFileSync(join(import.meta.dir, '..', '..', 'resources', 'templates', 'PipelineAgentBrief.md'), 'utf8');
+
+  expect(brief).toContain('research, constitution and pipeline');
+  expect(brief).toContain('`{{program}} pipeline write`');
+  expect(brief).not.toContain('design');
 });
