@@ -64,7 +64,7 @@ export type SessionOwnerAnswer<SessionOwner> =
 export interface ResumeMessages {
   workspace:           Workspace;
   resumeMessage:       string;
-  redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>) => string;
+  redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>, jobKind: JobKind) => string;
   nextGatesLinesOf:    (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
 }
 
@@ -406,8 +406,8 @@ function resumeLineOf(
   if (reopenText !== null) return reopenText;
   const redHandoff = job.interruption === HANDOFF_RED_INTERRUPTION ? RedHandoff.redHandoffFactsOf(trackerDirectory, jobFolderIn(trackerDirectory, job.id)) : null;
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
-  const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff);
-  const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job, redHandoff?.kind === 'merge-conflict');
+  const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff, job.kind);
+  const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job);
   const gatesLines = messages.nextGatesLinesOf(job, nextGateStep === null ? null : nextGateStepFromStartOf(nextGateStep, placeOf()));
   return message + gatesLines + SessionLabelledData.resumeNoticeOf(jobFolderIn(trackerDirectory, job.id), job.childInstance);
 }

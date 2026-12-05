@@ -205,10 +205,14 @@ const HEPHAESTUS: MonitorHephaestusFacts = {
 };
 
 const BOARD = {
-  pipelineOfTicket:    () => null,
-  editedDocumentsOf:   () => null,
-  signOffWaitsOf:      () => [],
-  hookWaitsOf:         () => [],
+  pipelineOfTicket:       () => null,
+  editedDocumentsOf:      () => null,
+  signOffWaitsOf:         () => [],
+  hookWaitsOf:            () => [],
+  codeApprovalStandingOf: () => ({
+    stage: 'choosing', review: 1, commitsBehind: null, branchCommit: null
+  }),
+  logRecordsSoFar:     () => [{ kind: 'merge-queued', ticketId: '005', at: '2026-11-12T08:30:00+01:00' }],
   concurrency:         () => ({ limit: 3, agentsInFlight: 2, freeSlots: 1 }),
   readyTicketEntries:  () => [{ id: '003' }, { id: '004' }],
   ticketCountByStatus: () => ({
@@ -236,7 +240,7 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
 
   test('the attention list holds every kind once', () => {
     expect(MonitorSnapshotAssembly.monitorSnapshotOf(SOURCE).attention.map((entry) => entry.kind).toSorted()).toEqual([
-      'draft-ticket', 'escalated-question', 'filing-draft', 'merge-accept', 'question', 'review',
+      'draft-ticket', 'escalated-question', 'filing-draft', 'question', 'review', 'sign-off',
     ]);
   });
 
@@ -244,7 +248,7 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
     const { attention, jobs, activity } = MonitorSnapshotAssembly.monitorSnapshotOf(SOURCE);
     expect(attention.map((entry) => [entry.key, entry.target])).toEqual([
       ['decision:E1', { subject: 'decision', id: 'E1' }],
-      ['merge-accept:005', { subject: 'ticket', id: '005' }],
+      ['sign-off:005', { subject: 'ticket', id: '005' }],
       ['ticket:009', { subject: 'ticket', id: '009' }],
       ['decision:E2', { subject: 'decision', id: 'E2' }],
       ['ticket:006', { subject: 'ticket', id: '006' }],

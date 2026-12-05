@@ -12,7 +12,6 @@ import type { Board }                                                 from '../.
 import { PARKED_HOLD_PREFIX }                                         from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { HookPointStateUtil }                                         from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { GitProcess }                                                 from '../../lib/git/GitProcess.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }                             from '../../shared/constants/HephaestusLimits.ts';
 import { MergeRun }                                                   from '../lifecycle/MergeRun.ts';
 import type { AirlockSlots, StaleGreenRed, StaleGreenRegates }        from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                          from './@types/Airlocks.ts';
@@ -79,7 +78,6 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       fullLogPath:         join(folder, STALE_GREEN_LOG_FILE),
       resume,
       resumesAllowed,
-      callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
       interruptedInstance: 0,
     }, red.output);
     return true;

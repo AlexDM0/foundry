@@ -31,7 +31,7 @@ export const FLEET_EMPTY: FleetDocument = {
       kinds:   {
         'escalated-questions':        true,
         'questions':                  true,
-        'reviews-and-merge-accepts':  true,
+        'reviews-and-code-approvals': true,
         'forges-held-or-unreachable': true,
         'quiet-agents':               true,
         'machine-at-agent-limit':     false,

@@ -10,13 +10,19 @@ import type {
   UserId
 } from './Pipeline.ts';
 
+/** A commit's author as git records it; no person's identity beyond what the commit holds. */
+export interface CommitAuthor {
+  name:  string;
+  email: string;
+}
+
 /**
  * Who applied a board document as the main line holds it: the version whose "Update pipeline" commit last changed its file, or, for a
- * change no version made (a pull, a merge, a commit by hand), that commit, whose author is the only record left. `none`: never held.
+ * change no version made (a pull, a merge, a commit by hand), that commit with its author and the time it was committed. `none`: never held.
  */
 export type BoardDocumentApplier =
   | { by: 'version'; versionNumber: number; appliedBy: UserId; appliedAt: string; commit: string }
-  | { by: 'commit'; commit: string }
+  | { by: 'commit'; commit: string; author: CommitAuthor; at: string }
   | { by: 'none' };
 
 export interface DocumentText {

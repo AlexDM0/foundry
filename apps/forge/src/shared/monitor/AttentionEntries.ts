@@ -1,8 +1,9 @@
 /**
  * What waits on User, pure, from the board's facts: open decisions, drafts but one an agent writes, filing drafts waiting on an answer,
- * reviews, merge accepts, held tickets and tickets that wait on a hook. The board document and the monitor share this one list, ordered by
+ * reviews, tickets at Approve the code, held tickets and tickets that wait on a hook. The board document and the monitor share this one list, ordered by
  * the stamp strings one writer wrote, so no clock decides the order; ages are only shown.
  */
+import type { CodeApprovalStage }                   from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { DraftState }                          from '../../domain/tracker-model/@types/Draft.ts';
 import type { MonitorAttentionEntry }               from './@types/MonitorSnapshot.ts';
 import { DraftWordingUtil }                         from './utils/DraftWordingUtil.ts';
@@ -57,6 +58,17 @@ interface AttentionHookWait {
   readonly since:    string;
 }
 
+/** A ticket at Approve the code, as its standing reads; `since` is when its pass started, or when its bring-up stalled. */
+interface AttentionCodeApproval {
+  readonly ticketId:   string;
+  readonly target:     string;
+  readonly stage:      CodeApprovalStage;
+  /** Set while the pass started with the code put before User again. */
+  readonly askedAgain: boolean;
+  readonly stallCause: string | null;
+  readonly since:      string;
+}
+
 /** The board fields the list reads; Hephaestus's state and the served board document both fit unchanged. */
 export interface AttentionBoard {
   readonly decisions:        readonly AttentionDecision[];
@@ -65,11 +77,9 @@ export interface AttentionBoard {
     readonly tickets: readonly AttentionTicket[];
     readonly payload: { readonly boardFacts: { readonly drafts?: readonly AttentionDraft[] } };
   };
-  readonly mergeQueue?:      {
-    readonly targets: readonly { readonly target: string; readonly waitingForMerge?: readonly { readonly ticketId: string }[] }[];
-  };
-  readonly heldTickets?: readonly AttentionHeldTicket[];
-  readonly hookWaits?:   readonly AttentionHookWait[];
+  readonly heldTickets?:   readonly AttentionHeldTicket[];
+  readonly hookWaits?:     readonly AttentionHookWait[];
+  readonly codeApprovals?: readonly AttentionCodeApproval[];
 }
 
 /** Why a held ticket's runs wait, by its record's verdict; an unknown verdict reads as a record that cannot be used. */
@@ -161,21 +171,6 @@ function filingDraftEntryOf(draft: AttentionDraft): AttentionEntry {
   };
 }
 
-function mergeAcceptEntryOf(ticketId: string, target: string, ticket: AttentionTicket | undefined): AttentionEntry {
-  return {
-    ...emptyEntryFields(),
-    key:         `merge-accept:${ticketId}`,
-    kind:        'merge-accept',
-    idText:      `#${ticketId}`,
-    subject:     ticket?.title ?? `#${ticketId}`,
-    metaText:    `reviewed, waits for User's accept on ${target}`,
-    stamp:       ticket?.updated ?? '',
-    stampWord:   'reviewed',
-    actionLabel: 'Accept',
-    target:      { subject: 'ticket', id: ticketId },
-  };
-}
-
 function heldTicketEntryOf(held: AttentionHeldTicket, ticket: AttentionTicket | undefined): AttentionEntry {
   return {
     ...emptyEntryFields(),
@@ -218,6 +213,48 @@ function hookWaitEntryOf(wait: AttentionHookWait, ticket: AttentionTicket | unde
   };
 }
 
+/** The stages at which a ticket at Approve the code waits on User: to choose and review the code, or to bring up a stalled bring-up. */
+const CODE_APPROVAL_STAGES_WAITING_ON_USER: readonly CodeApprovalStage[] = ['choosing', 'in-review', 'bring-up-stalled'];
+
+/**
+ * A ticket at Approve the code is the sign-off of the approval it waits for, or the code put before User again, or its stalled bring-up;
+ * each opens the ticket, where User approves the code, brings it up again or abandons the bring-up.
+ */
+function codeApprovalEntryOf(approval: AttentionCodeApproval, ticket: AttentionTicket | undefined): AttentionEntry {
+  const fields: Omit<AttentionEntry, 'key' | 'kind' | 'metaText'> = {
+    ...emptyEntryFields(),
+    idText:      `#${approval.ticketId}`,
+    subject:     ticket?.title ?? `#${approval.ticketId}`,
+    stamp:       approval.since,
+    stampWord:   'waiting since',
+    actionLabel: 'Open',
+    target:      { subject: 'ticket', id: approval.ticketId },
+  };
+  if (approval.stage === 'bring-up-stalled') {
+    const cause = approval.stallCause === null ? '' : ` (${approval.stallCause})`;
+    return {
+      ...fields,
+      key:      `bring-up-stalled:${approval.ticketId}`,
+      kind:     'bring-up-stalled',
+      metaText: `its bring-up to ${approval.target} stalled${cause}, so it waits until User brings it up again or abandons the bring-up`,
+    };
+  }
+  if (approval.askedAgain) {
+    return {
+      ...fields,
+      key:      `code-asked-again:${approval.ticketId}`,
+      kind:     'code-asked-again',
+      metaText: `its code is put before User again and waits for User's approval of the code on ${approval.target}`,
+    };
+  }
+  return {
+    ...fields,
+    key:      `sign-off:${approval.ticketId}`,
+    kind:     'sign-off',
+    metaText: `waits for User's approval of the code on ${approval.target}`,
+  };
+}
+
 /** A spec-then-plan draft waits on User only while its stage names a wait; until then its agent writes it. */
 function draftWaitsOnUser(ticket: AttentionTicket): boolean {
   return ticket.status === DRAFT_STATUS && ticket.waitsAtAHookPoint !== true && (ticket.draft === undefined || ticket.draft === null || ticket.draft.waitsOnUser !== null);
@@ -237,10 +274,10 @@ export function attentionEntriesOf(board: AttentionBoard): AttentionEntry[] {
   const draftTickets = tickets.filter(draftWaitsOnUser).map(draftTicketEntryOf);
   const filingDrafts = (board.page?.payload.boardFacts.drafts ?? []).filter((draft) => draft.state === WAITING_DRAFT_STATE).map(filingDraftEntryOf);
   const reviews = tickets.filter((ticket) => ticket.status === READY_FOR_REVIEW_STATUS && ticket.waitsAtAHookPoint !== true).map(reviewEntryOf);
-  const mergeAccepts = (board.mergeQueue?.targets ?? []).flatMap((target) => (target.waitingForMerge ?? [])
-    .map((entry) => mergeAcceptEntryOf(entry.ticketId, target.target, ticketById.get(entry.ticketId))));
+  const codeApprovals = (board.codeApprovals ?? []).filter((approval) => CODE_APPROVAL_STAGES_WAITING_ON_USER.includes(approval.stage))
+    .map((approval) => codeApprovalEntryOf(approval, ticketById.get(approval.ticketId)));
   const heldTickets = (board.heldTickets ?? []).filter((held) => ticketById.has(held.ticketId)).map((held) => heldTicketEntryOf(held, ticketById.get(held.ticketId)));
   const hookWaits = (board.hookWaits ?? []).filter((wait) => ticketById.has(wait.ticketId)).map((wait) => hookWaitEntryOf(wait, ticketById.get(wait.ticketId)));
-  const entries = [...decisions, ...draftTickets, ...filingDrafts, ...reviews, ...mergeAccepts, ...heldTickets, ...hookWaits].toSorted(oldestFirst);
+  const entries = [...decisions, ...draftTickets, ...filingDrafts, ...reviews, ...codeApprovals, ...heldTickets, ...hookWaits].toSorted(oldestFirst);
   return [...entries.filter((entry) => entry.kind === 'escalated-question'), ...entries.filter((entry) => entry.kind !== 'escalated-question')];
 }

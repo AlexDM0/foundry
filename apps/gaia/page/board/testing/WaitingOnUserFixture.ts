@@ -1,6 +1,6 @@
 /**
  * A synthetic board where every kind of thing waits on User: questions with and without a job, drafts, filing drafts, a ticket for review
- * and one for the merge accept, and an open incident, with the attention entries the forge serves. Built on `boardStateFixture`, whose
+ * and one whose code waits for approval, and an open incident, with the attention entries the forge serves. Built on `boardStateFixture`, whose
  * default stays untouched. Test-only.
  */
 import type { BoardDecisionDocument, BoardQuestionHistoryEntryDocument } from '../../@types/board/BoardDecisionDocuments.ts';

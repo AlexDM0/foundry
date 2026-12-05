@@ -11,7 +11,6 @@ import type { HookPointName }                from '../../domain/tracker-model/@t
 import type { Job }                          from '../../domain/tracker-model/@types/Job.ts';
 import type { Board }                        from '../../domain/tracker-model/Board.ts';
 import { HANDOFF_RED_INTERRUPTION }          from '../../domain/tracker-model/constants/JobStates.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }    from '../../shared/constants/HephaestusLimits.ts';
 import { MergeRun }                          from '../lifecycle/MergeRun.ts';
 import type { AirlockHold, AirlocksContext } from './@types/Airlocks.ts';
 import { AgentHookSessions }                 from './AgentHookSessions.ts';
@@ -74,7 +73,6 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
       fullLogPath:         null,
       resume:              resumes + 1,
       resumesAllowed,
-      callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
       interruptedInstance: job.childInstance,
     }, gate.output);
     hold.board.interruptJob(job.id, HANDOFF_RED_INTERRUPTION, hold.at);

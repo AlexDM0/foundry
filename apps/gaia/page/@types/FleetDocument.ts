@@ -323,7 +323,7 @@ export type FleetDocumentThemeChoice = 'auto' | 'light' | 'dark';
 export type FleetDocumentNotificationKind =
   | 'escalated-questions'
   | 'questions'
-  | 'reviews-and-merge-accepts'
+  | 'reviews-and-code-approvals'
   | 'forges-held-or-unreachable'
   | 'quiet-agents'
   | 'machine-at-agent-limit'
