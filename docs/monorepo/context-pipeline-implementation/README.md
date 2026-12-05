@@ -13,11 +13,11 @@ before a package changes it.
 
 Stage 8 is closed on 5 December: its nine packages are merged on the run's branch in the order of the cut's graph,
 the last 8.I (`0e289243c`); `bun run verify` is green, 19 of 19, and `verify:integration` green (892 pass, 1 skip) with no
-fix needed. What the stage left, each with its owner, is in [`stage-8-leftovers.md`](stage-8-leftovers.md); stage 6's
-is in [`stage-6-leftovers.md`](stage-6-leftovers.md). Stage 7 is not built in this run (decision 154). Next: stage 9,
-closing: 9.A removes what was replaced, 9.B the documents and rules, 9.C the versions and recordings, 9.D the by-eye
-pass, each taking its items from the stages' leftovers. The state, User's standing instructions and the review loop
-are in [`continuation.md`](continuation.md).
+fix needed. What the stage left, each with its owner, is in [`stage-8-leftovers.md`](stage-8-leftovers.md). Stage 7 is
+not built in this run (decision 154). Next: stage 9, closing, cut into seventeen packages in
+[`cut-stage-9.md`](cut-stage-9.md): ten start at once (9.B, 9.F, 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O, 9.Q); then 9.E, the
+contract, beside 9.N, forge's recordings and the stage's end to end; then 9.A, 9.D and 9.M; then 9.C and 9.P. The
+state, User's standing instructions and the review loop are in [`continuation.md`](continuation.md).
 
 ## Status
 
@@ -801,7 +801,22 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
 
 ### Stage 9. Closing
 
-- 9.A Remove what was replaced: open.
-- 9.B Documents and rules: open.
-- 9.C Versions and recordings: open.
-- 9.D The by-eye pass: open.
+The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-stage-9.md).
+
+- 9.B Forge's documents and the run's: open.
+- 9.F Gaia's documents: open.
+- 9.G Gaia: the old pipeline view and its documents removed: open.
+- 9.H Forge: the agents of any file, and the moves by hand: open.
+- 9.I Forge: board documents, instructions and their copies: open.
+- 9.J Forge: gate steps by the ticket's version: open.
+- 9.K Forge: attention, red handoffs and retired internals: open.
+- 9.L Gaia: the inbox, the fleet and the settings: open.
+- 9.O Gaia: the interim documents route removed: open.
+- 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: open.
+- 9.E Contract, forge's mappers and Gaia's server: open, after 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O and 9.Q.
+- 9.N Forge's recordings and the end to end: open, after 9.H, 9.I, 9.J, 9.K and 9.Q.
+- 9.A Forge: the old record and the last retired values removed: open, after 9.E and 9.N.
+- 9.D The by-eye pass: the pipeline page and the setup: open, after 9.E and 9.F.
+- 9.M The by-eye pass: the ticket's screens, the shell and the fleet: open, after 9.E.
+- 9.C Versions, Gaia's recordings and the last rule lines: open, after 9.A, 9.B and 9.F.
+- 9.P The by-eye pass closed: the shared page files and the deviations: open, after 9.D and 9.M.

@@ -3635,3 +3635,58 @@ here: the package, the question, the options, the reading built, and why.
   draws. Built: "Not started" a dashed graphite ring, "Working" a pulsing graphite dot, a question the still signal dot that sends out a
   ring with its words in the link colour, "Proposal ready" no mark, "Stopped" and "Failed" the crimson diamond with crimson words, for
   every panel built on `PipelinePanel`. Why: the design's table of the agent's panel.
+
+## The cut of stage 9
+
+- **Seventeen packages, not four in a row (the cut).** Options: the handoff's 9.A to 9.D one after the other; cut by
+  files. Built: cut by files, ten at C9. Why: User asked for as much in parallel as the files allow; the handoff's "one
+  after the other" served one session, not the workflow.
+- **The removal by layer, with Gaia's reading of the old documents in 9.G (9.G, 9.E, 9.A).** Options: one removal
+  package; Gaia's page, then the contract, then forge's record, with Gaia's mapping of the old documents in the contract
+  package; the same, with Gaia's mapping in the page's package. Built: by layer, Gaia's mapping and page types of the
+  old documents in 9.G. Why: "Add beside, remove last" orders the removal by reader; Gaia can stop reading a field
+  forge still serves, so that half runs at C9 and leaves the contract package, which is on the longest chain.
+- **The contract's retired values and stage 8's contract items in 9.E (9.E).** Options: 9.C, as `cut-stage-8.md` and
+  `stage-8-leftovers.md` name; the contract's owner. Built: 9.E, raising the minor. Why: a removed value or an added
+  fact is a contract change made with its mapper; forge 7 is a major not yet released.
+- **The minimum supported version (9.E).** Options: keep the minimum at 7.0; raise it to the stage's version. Built:
+  raised, with no registry entry for a retired document or kind. Why: no released client reads forge 7 (the major is
+  not released), so no older client of it is kept (`hephaestus-api.md`, "A major not yet released").
+- **The kind of a ticket's attention entry at Approve the code (9.K).** Options: keep `merge-accept` worded "Approve";
+  the `sign-off` kind of 5.L; a kind of its own. Built: `sign-off`, the waiting approval's kind, with the label "Open"
+  and the meta text "waits for User's approval of the code on <target>". Why: Approve the code is an approval like the
+  others since 5.I, Gaia already words and routes `sign-off`, and a new kind would be a contract change for one wording.
+- **A sessionless bring-up's ticket when User stops it (9.H).** Options: held; not held. Built: not held; the ticket
+  stays at Approve the code with the bring-up abandoned, as a bring-up that ran out of resumes. Why: User's stop is
+  User's choice, and an abandoned bring-up leaves the code as it was signed off.
+- **Two versions placing different gates (9.J).** Options: the ticket's version for everything; the applied version's
+  gate definitions with the ticket's placements. Built: the ticket's version for the switch, the placements, the order
+  and the definitions, as [176] gives a ticket its route. Why: [176] reads a ticket's rows from the version it was
+  filed under, and a gate step is a row.
+- **The track board's after-the-merge hooks as a DrivePass case (9.N).** Options: a frozen variant; a DrivePass case.
+  Built: a DrivePass case. Why: the frozen table is never retaken; an amendment changes a route that changed.
+- **The shared page files split for the by-eye pass, closed by 9.P (9.G, 9.D, 9.M, 9.P).** Options: 9.M after 9.D;
+  side by side with 9.M's lines for the shared files left to the stage's close; side by side on split files with a
+  closing package. Built: 9.G moves the pipeline's artboards and visual cases into `PipelineArtboards.tsx` and
+  `PipelineScreens.visual.spec.ts`, as the setup's and the track's already are; 9.D and 9.M run side by side on
+  disjoint files, and 9.P applies their lines for each other and 9.M's deviations. Why: User asked for parallel work,
+  and stage 9 is the last, so no line may be left to a later stage.
+- **The rule files with no owner at C9 (the cut).** Options: give `forge.md` and `gaia.md` to one C9 package and make
+  9.E wait for the documents packages; no owner at C9, each C9 package rewriting only the sentence its own change makes
+  untrue. Built: no owner at C9; new sentences as lines to 9.E; the documents packages' corrections as lines to 9.C. Why:
+  a change that makes a rule untrue updates the rule in the same change, and the edge to 9.E would buy nothing else.
+- **The authored recording (9.C).** Options: the handoff's "no recording is stamped authored" for every recording; for
+  every forge recording. Built: every forge recording; `path-chooser` stays authored with its warning. Why: a person
+  answers its dialog (`.claude/rules/gaia.md`, "Boundaries"), and no package may stand in for that.
+- **The dark link (9.F).** Options: [141]'s `#ff7a2e`; the built `#ff914c` as a third argued exception. Built: the
+  built value, listed as an argued exception beside [171]. Why: at `#ff7a2e` a link on a hovered row reads under 4.5:1;
+  [163] takes Claude's recommendation for a point that is not essential, so the point leaves "Open, for the owner".
+- **The research documents (9.B).** Options: rewrite them; mark them as background. Built: marked where they contradict
+  section 2. Why: they are the record of how the decisions were reached (`lines/0-E-unowned.md` item 2).
+- **An ended benchmark told to the pipeline agent (9.Q).** Options: nothing, the agent learns it from User; a
+  `profile-ended` message of the open setup; the agent starting benchmarks itself. Built: the message; the start stays
+  User's. Why: [90] shows the benchmark to the agent's questions, and the message needs no new admission, while letting
+  the agent start a run would undo the Bouncer's "only User starts a run" that 8.B's reading kept.
+- **A log record of a held or discarded proposal (the cut, 9.A).** Options: log `pipeline-draft-proposal-held` and
+  `-discarded`; log nothing. Built: nothing. Why: the log records what changed the draft, and a held or discarded
+  proposal changed nothing.
