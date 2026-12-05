@@ -3484,6 +3484,9 @@ here: the package, the question, the options, the reading built, and why.
   Built: the description forge serves for the installed storage ("On this machine, in .forge/tickets/"), its name under "Stored in".
   Why: the words of a storage are its adapter's, and Gaia knows no storage's place. "Commits" names `main` as every setup screen does; the
   main line's name is not served. With no file to commit it reads "Nothing: no board artifact changes".
+  Where the storage's words cannot be had, "Tickets" says why: "Reading where they are kept…" while the storages are read, the
+  reading's sentence once it failed, "Not installed on this machine" for a storage the machine lacks, and "Not chosen yet" with no
+  readable setup draft (8.F review).
 - **The version Apply stores (8.F).** Options: wait for a served key; read the versions. Built: one above the highest stored version, 1
   with none; "Becomes the next version" where the versions cannot be read. Why: `lines/8-D-to-8-F.md` item 2; over an unreadable pipeline
   forge numbers the version above every one it removed, which Gaia cannot see (`lines/8-D-unowned.md` item 2).

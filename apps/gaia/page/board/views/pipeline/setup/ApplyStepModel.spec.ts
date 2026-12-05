@@ -34,9 +34,14 @@ describe('the Apply step\'s facts', () => {
     expect(ApplyStepModel.versionTextOf({ readingVerdict: 'malformed', reason: 'versions/2.json is cut short' })).toBe('Becomes the next version');
   });
 
-  test('say where tickets are kept in the storage\'s own words, and its id before the storages are read', () => {
-    expect(ApplyStepModel.storageFactsOf('files', ARTIFACT_STORAGES_FIXTURE)).toEqual({ name: 'Files', description: 'On this machine, in .forge/tickets/' });
-    expect(ApplyStepModel.storageFactsOf('files', null)).toEqual({ name: 'files', description: null });
+  test('say where tickets are kept in the storage\'s own words, and else why they cannot say it', () => {
+    const storagesRead = { state: 'read', storages: ARTIFACT_STORAGES_FIXTURE } as const;
+    expect(ApplyStepModel.storageFactsOf('files', storagesRead)).toEqual({ name: 'Files', description: 'On this machine, in .forge/tickets/' });
+    expect(ApplyStepModel.storageFactsOf('files', { state: 'reading' })).toEqual({ name: 'files', description: 'Reading where they are kept…' });
+    expect(ApplyStepModel.storageFactsOf('files', { state: 'failed', sentence: 'The storages could not be read.' }))
+      .toEqual({ name: 'files', description: 'The storages could not be read.' });
+    expect(ApplyStepModel.storageFactsOf('example-cloud', storagesRead)).toEqual({ name: 'example-cloud', description: 'Not installed on this machine' });
+    expect(ApplyStepModel.storageFactsOf(null, storagesRead)).toEqual({ name: 'Not chosen yet', description: 'Not chosen yet' });
   });
 });
 

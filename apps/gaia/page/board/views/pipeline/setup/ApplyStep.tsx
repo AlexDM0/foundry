@@ -62,16 +62,16 @@ export function ApplyStep({ setup, ticketCount }: ApplyStepProps) {
   const refusalText = isApplying ? null : ApplyStepModel.refusalTextOf(setup, apply.refusal);
   const heldLine = ApplyStepModel.heldLineOf(setup);
   const { storageAdapterId, committedPaths } = setup.apply;
-  const storage = storageAdapterId === null ? null : ApplyStepModel.storageFactsOf(storageAdapterId, storages.state === 'read' ? storages.storages : null);
+  const storage = ApplyStepModel.storageFactsOf(storageAdapterId, storages);
   const facts: Fact[] = [
     { label: 'Commits', value: <CommittedFiles committedPaths={committedPaths} /> },
     { label: 'Pipeline', value: ApplyStepModel.versionTextOf(versions.state === 'read' ? versions.reading : null) },
-    { label: 'Tickets', value: storage?.description ?? 'Reading where they are kept…' },
+    { label: 'Tickets', value: storage.description },
     {
       label: 'Stored in',
       value: (
         <span className="board-pipeline-artifacts-foot">
-          <span>{storage?.name ?? 'Not chosen yet'}</span>
+          <span>{storage.name}</span>
           <Button
             label="Change"
             accessibleName="Change where artifacts are stored"

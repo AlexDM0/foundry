@@ -6,9 +6,9 @@ import { PAGE_CONTRACT_VERSIONS }             from '../../../../../src/shared/co
 import type { BoardCommandDocument }          from '../../../../@types/board/BoardCommandDocument.ts';
 import type { BoardPipelineSetupDocument }    from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardPipelineVersionsDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { GaiaArtifactStoragesDocument }  from '../../../../@types/board/TicketArtifactsDocuments.ts';
 import { ApplyPendingStateModel }             from '../apply/ApplyPendingStateModel.ts';
 import { EditModeModel }                      from '../edit/EditModeModel.ts';
+import type { StoragesReading }               from '../storage/StorageReading.ts';
 
 export const APPLY_STEP_TITLE = 'Apply this pipeline?';
 
@@ -36,10 +36,19 @@ function versionTextOf(versions: BoardPipelineVersionsDocument | null): string {
   return `Becomes version ${String(highest + 1)}`;
 }
 
-/** The storage's own words of where it keeps tickets' artifacts, and its name; its id while the installed storages are not read. */
-function storageFactsOf(adapterId: string, storages: GaiaArtifactStoragesDocument | null): { readonly name: string; readonly description: string | null } {
-  const storage = storages?.storages.find((candidate) => candidate.adapterId === adapterId);
-  return storage === undefined ? { name: adapterId, description: null } : { name: storage.adapterName, description: storage.description };
+/** "Stored in" with no storage, while no setup's draft can be read. */
+const NO_STORAGE_CHOSEN = 'Not chosen yet';
+
+/**
+ * The storage's name and its own words of where it keeps tickets' artifacts: its id while the installed storages are read, why they could
+ * not be read, or that it is not installed on this machine.
+ */
+function storageFactsOf(adapterId: string | null, storages: StoragesReading): { readonly name: string; readonly description: string } {
+  if (adapterId === null) return { name: NO_STORAGE_CHOSEN, description: NO_STORAGE_CHOSEN };
+  if (storages.state === 'reading') return { name: adapterId, description: 'Reading where they are kept…' };
+  if (storages.state === 'failed') return { name: adapterId, description: storages.sentence };
+  const storage = storages.storages.storages.find((candidate) => candidate.adapterId === adapterId);
+  return storage === undefined ? { name: adapterId, description: 'Not installed on this machine' } : { name: storage.adapterName, description: storage.description };
 }
 
 /** A pipeline is being applied from the press until forge closes the setup: while the command is on its way, and while its commit waits. */
