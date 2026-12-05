@@ -3032,9 +3032,10 @@ here: the package, the question, the options, the reading built, and why.
   was made from, which is the run's; the version the ticket was filed under is a fact of its own the page also shows.
 - **Where the ticket's current step and its pipeline are served (6.N).** Options: the board document; the ticket's artifacts. Built:
   the artifacts' `currentStep` and `pipeline`. Why: a draft's step is read from its record's sign-offs, and the board route reads no
-  ticket's record (it is synchronous and serves every ticket); the ticket's page reads its artifacts anyway. The step is the place
-  `Board.standingOfTicketFile` judges a file from (`positionRowId`), since `Board.ts` is 6.C's this stage
-  (`lines/6-N-to-6-C.md` item 3).
+  ticket's record (it is synchronous and serves every ticket); the ticket's page reads its artifacts anyway. The step is the approval
+  the ticket waits at (`Board.approvalWaitOf`), Airlock merge while it is queued after its review, else the place
+  `Board.standingOfTicketFile` judges a file from (`positionRowId`), which names neither; each hook point's standing is read against
+  that step, and one passed without waiting lists none. `Board.ts` is 6.C's this stage (`lines/6-N-to-6-C.md` item 3).
 - **A passed hook point's list and the ticket's own version for the page (6.N, 6.G's line 2).** Built: the artifacts serve the phases
   the ticket's runs read (`TicketPipelineView`) and each hook point of its route, `passed`, `waiting-here` or `ahead`, with its list's
   version and that version's hooks in full; a hook point passed without waiting lists none. "Also available", "Used by", the steps'

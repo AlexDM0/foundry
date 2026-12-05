@@ -114,10 +114,10 @@ import { HookRulesUtil }                                                        
 import { PipelineDefinitionUtil }                                                       from '../../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { PipelineProblemWording }                                                       from '../../pipeline/PipelineProblemWording.ts';
 
-/** Whether a draft differs from its base, which only the Board can judge. */
 /** The four phases of the pipeline record's definition. */
 export type PipelinePhasesDocument = Pick<PipelineRecordDefinitionDocument, 'ticketPhase' | 'buildPhase' | 'reviewPhase' | 'mergePhase'>;
 
+/** Whether a draft differs from its base, which only the Board can judge. */
 export type DraftDiffersOf = (draft: Readonly<PipelineDraftRecord>) => boolean;
 
 function deliversEntryOf(entry: Readonly<DeliversEntry>): DeliversEntryDocument {

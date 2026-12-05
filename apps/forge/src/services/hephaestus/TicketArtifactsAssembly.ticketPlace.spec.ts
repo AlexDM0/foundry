@@ -1,7 +1,8 @@
 /**
  * Where a ticket stands and the pipeline it runs on, as its artifacts serve them, on an in-memory Board. What matters: the current step at
- * each phase, an approval and the merge queue among them, which the files' standings do not name; and a hook point the ticket passed keeps
- * the hooks of the version it passed with, though a later version changed them.
+ * each phase, an approval and the merge queue among them, which the files' standings do not name; an approval of a ticket filed under an
+ * earlier version reads that version's lists; and a hook point the ticket passed keeps the hooks of the version it passed with, though a
+ * later version changed them.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -90,6 +91,17 @@ describe('the ticket\'s current step', () => {
 
   test('is done on main once delivered', () => {
     expect(placeOf([version], ticketIn('delivered')).currentStep).toBe('done-on-main');
+  });
+});
+
+describe('an approval of a ticket filed under an earlier version', () => {
+  test('reads the lists of the version the ticket was filed under, not those of the applied one', () => {
+    const later = versionOf(2, 'Example audit');
+    later.definition.ticketPhase.ticketApproval.alsoSee = [{ kind: 'delivered-file', fileName: 'notes.md' }];
+    const place = placeOf([versionOf(1, 'Example scan'), later], ticketIn('ready-for-review'));
+    expect(place.currentStep).toBe('approve-the-ticket');
+    expect(place.pipeline.filedUnderVersion).toBe(1);
+    expect(place.pipeline.phases.ticketPhase.ticketApproval.alsoSee).toEqual([]);
   });
 });
 

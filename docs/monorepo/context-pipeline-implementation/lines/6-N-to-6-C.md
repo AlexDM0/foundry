@@ -10,6 +10,7 @@ Paths are from `apps/forge/`.
    asked already, and `rev-parse --verify --quiet --end-of-options refs/heads/<branch>^{commit}` through `GitProcess.resolvedCommitOf`.
    No spec reaches real git for it (the route's specs plant the git reads); record the diff form with the next retake of the git
    recording.
-3. **`src/domain/tracker-model/Board.ts`.** The ticket's current step is read as `standingOfTicketFile(ticketId, 'meta.json')
-   .positionRowId` in `TicketArtifactsAssembly.ts`. A Board method naming the ticket's place in the flow (`TicketArtifactMoves`'s
-   `positionOfTicket`, which 6.N could make public) would say it plainly; the assembly then calls it.
+3. **`src/domain/tracker-model/Board.ts`.** The ticket's current step is read in `TicketArtifactsAssembly.ts` (`currentStepOf`) as
+   the approval it waits at (`approvalWaitOf`), Airlock merge while it is queued after its review (`ticketIsMergeQueued`), else
+   `standingOfTicketFile(ticketId, 'meta.json').positionRowId`, which names neither. A Board method naming the ticket's step in the flow
+   would say it plainly; the assembly then calls it.
