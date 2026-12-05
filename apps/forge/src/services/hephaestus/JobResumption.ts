@@ -240,12 +240,13 @@ function isLastWorkerKind(kind: LoggedJobKind): kind is LastWorker['kind'] {
 
 /**
  * Read from history, never from the pipeline, so a review step removed since still gives the reviewer. An Airlock agent counts only when
- * its slot was given up keeping the branch; a freed slot puts the branch back at its own tip, so its fixes are gone with the merge. A
- * reviewer that had no snapshot of the code never had it, so it never counts.
+ * its slot was given up keeping the branch, as a freed slot drops its fixes. A review ended as one without the code voids every review
+ * since the last other worker, one ended at its bound included: those reviewers never had the code.
  */
 function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastWorker | null {
   const launchedWorkers = new Map<string, Omit<LastWorker, 'jobId'>>();
   let lastWorker: LastWorker | null = null;
+  let lastWorkerBeforeTheReviews: LastWorker | null = null;
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId) && record.fields.role !== null) {
       const { kind, role, parentJobId } = record.fields;
@@ -254,8 +255,12 @@ function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastW
     if (record.kind !== 'job-ended') continue;
     const launched = launchedWorkers.get(record.jobId);
     if (launched === undefined) continue;
-    if (launched.kind === 'review' && record.fields.cause === REVIEWED_WITHOUT_THE_CODE_CAUSE) continue;
+    if (launched.kind === 'review' && record.fields.cause === REVIEWED_WITHOUT_THE_CODE_CAUSE) {
+      lastWorker = lastWorkerBeforeTheReviews;
+      continue;
+    }
     if (launched.kind !== 'merge-agent' || record.fields.cause === CODE_ASKED_AGAIN_CAUSE) lastWorker = { jobId: record.jobId, ...launched };
+    if (launched.kind !== 'review') lastWorkerBeforeTheReviews = lastWorker;
   }
   return lastWorker;
 }
@@ -485,8 +490,18 @@ async function deliverResumeMessages(
     // Its launch refused on red handoff facts that cannot be read, so no session waits for this line.
     if (StoredFileUnreadable.isUnreadableFile(resumeLine)) continue;
     const line = adapter.chatLineOf(resumeLine, pictures);
-    if (await children.sendInput(jobFolder, job.childInstance, { act: 'write-line', line })) writeFileSync(marker, '');
+    if (!await children.sendInput(jobFolder, job.childInstance, { act: 'write-line', line })) continue;
+    writeFileSync(marker, '');
+    recordNoticeGiven(children, trackerDirectory, board, job, adapter);
   }
+}
+
+/** The labelled data a resumed instance's line carried counts as given only once the line went out: an answer in its place gives none. */
+function recordNoticeGiven(children: BoardChildren, trackerDirectory: string, board: Board, job: Readonly<Job>, adapter: AgentAdapter): void {
+  const notice = SessionLabelledData.resumeNoticeOf(children.jobFolderOf(job.id), job.childInstance);
+  if (notice === '') return;
+  const owner = launchSessionOwnerJobIdOf(children, trackerDirectory, board.logRecordsSoFar(), job, adapter);
+  if (owner.verdict === 'answered') SessionLabelledData.recordGiven(children.jobFolderOf(owner.sessionOwnerJobId), notice);
 }
 
 export const JobResumption = Object.freeze({

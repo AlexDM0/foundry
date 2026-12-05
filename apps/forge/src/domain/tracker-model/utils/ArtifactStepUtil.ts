@@ -293,7 +293,6 @@ function rowReadsTheConstitution(view: Readonly<TicketPipelinePhases>, rowId: Fl
 
 export const ArtifactStepUtil = Object.freeze({
   rowIsAHook,
-  agentStepOfRow,
   namesReadByRowOf,
   rowReadsTheConstitution,
   currentEntryOf,

@@ -172,9 +172,10 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   refused in the draft (`delivery-still-read`); an edit's refusal of what it made comes beside the definition it made,
   so the refusal names its row there (`PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`). A step's agent
   launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`, `Board.ticketPipelineViewOfJob`):
-  its model and effort, its Context and its bound in turns, which its job's first launch records (`SessionBounds.ts`),
-  so a pipeline edit never changes a running session. Nothing runs the gate steps' fields yet: every gate step runs
-  and returns the work at most twice.
+  its model and effort, which its session's first launch records, its bound in turns, which its job's first launch
+  records (`SessionBounds.ts`), so a pipeline edit changes neither for a running session, and its Context, read again
+  at each launch and resume. Nothing runs the gate steps' fields yet: every gate step runs and returns the work at
+  most twice.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
@@ -552,11 +553,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   a spec or a plan is passed only by its sign-off (`approval-move-not-offered`).
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. The exception is a reviewer
-  whose step has "A snapshot of the code" off (`readsTheCode`): it works in a folder of its own with no code, makes no
-  fix and is told no gates, and its review that does not hold sends the ticket back in progress, the builder resumed
-  in its session with the review's items and findings; every review of such a reviewer ends with
-  `REVIEWED_WITHOUT_THE_CODE_CAUSE`, so it never counts as the agent that last had the code
-  (`JobResumption.lastWorkerOf`) and never gets a bring-up. Work a blocking hook's no returns goes to the builder
+  whose step has "A snapshot of the code" off (`readsTheCode`): it works in a folder of its own, its sandbox denies it
+  the ticket's worktree (`LaunchProfile.ts`), it makes no fix and is told no gates, and its review that does not hold
+  sends the ticket back in progress, the builder resumed in its session with the review's items and findings. Its
+  review ends with `REVIEWED_WITHOUT_THE_CODE_CAUSE`, after which `JobResumption.lastWorkerOf` counts none of the
+  reviews since the last other worker, one that ended at its bound included, so such a reviewer never counts as the
+  agent that last had the code and never gets a bring-up. Work a blocking hook's no returns goes to the builder
   before the review and to the reviewer after it, and, before the code, to the agent of the spec, the ticket or the
   plan, whose step opens again, each in its own session, a review that held included, told the hook and its findings
   (`LaunchFacts.returnedWorkOf`). Only a review whose branch could not be brought up to the target, and one of a

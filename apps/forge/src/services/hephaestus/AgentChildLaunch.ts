@@ -316,7 +316,8 @@ async function launchAgentChild(
     return { talosDidNotLaunch: job.id };
   }
   request.log({ kind: 'child-instance-launched', ...launchedChild });
-  if (!resumesASession || givesDataAgain) SessionLabelledData.recordGiven(sessionOwnerFolder, labelledData);
+  // A resumed instance's data counts as given once its resume line goes out, which an answer may take the place of.
+  if (!resumesASession || (givesDataAgain && !JobResumption.isResumedInstance(job))) SessionLabelledData.recordGiven(sessionOwnerFolder, labelledData);
   return null;
 }
 

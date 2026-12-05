@@ -62,16 +62,10 @@ function readsTheConstitution(phases: Readonly<TicketPipelinePhases>, stepKey: A
   return ArtifactStepUtil.rowReadsTheConstitution(phases, stepKey);
 }
 
-/** The ticket's files the step's Context names that a row before it delivers on the ticket's route, or that no route leaves dormant. */
-function contextFileNamesOf(phases: Readonly<TicketPipelinePhases>, stepKey: AgentStepKey): string[] {
-  return ArtifactStepUtil.namesReadByRowOf(phases, stepKey);
-}
-
 export const JobAgentStepUtil = Object.freeze({
   agentStepKeyOfRole,
   agentStepOf,
   boundTurnsOf,
-  contextFileNamesOf,
   readsTheCode,
   readsTheConstitution,
   reviewIsWithoutTheCode,

@@ -2947,16 +2947,18 @@ here: the package, the question, the options, the reading built, and why.
   needs a refusal code, the command files' (6.C's).
 - **A reviewer without the code ([175]).** Options for its place: the ticket's worktree; a folder of its own. Built: a
   folder of its own with no checkout, told the commit it reviews (its report's `headCommit`), no gates, and that it
-  makes no fix (`ReviewWithoutTheCodePrompt.md`); its sandbox is still the worker's. Options for its review that does
-  not hold: resume the builder as the fixer of the review round (its fix then passes the Review gates and the
-  threshold); send the ticket back in progress, the builder resumed as after a failed target catch-up. Built: the
-  second: the review ends `does-not-hold` with `REVIEWED_WITHOUT_THE_CODE_CAUSE`, the builder is resumed in its session
-  with the items that do not hold and the filed findings, and its fix passes the Build gates, the hooks after the build
-  and a review of the next round. Why: the flow has one fixer per review round, a review job, and a builder resumed in a
-  review job would report as a reviewer; the second needs no new step of the Playbook, keeps [53]'s count through the
-  handoff cycle, and a reviewer that never saw the code reviews the fix again anyway. Every review of such a reviewer
-  ends with the cause, so `JobResumption.lastWorkerOf` never names it and it never gets a bring-up. The review record
-  keeps no note of a claim, so the builder is told the items and the filed findings only.
+  makes no fix (`ReviewWithoutTheCodePrompt.md`); its sandbox is a hook agent's with no code, which denies it the
+  ticket's worktree, and it may still ask User (`LaunchProfile.ts`). Options for its review that does not hold: resume
+  the builder as the fixer of the review round (its fix then passes the Review gates and the threshold); send the ticket
+  back in progress, the builder resumed as after a failed target catch-up. Built: the second: the review ends
+  `does-not-hold` with `REVIEWED_WITHOUT_THE_CODE_CAUSE`, the builder is resumed in its session with the items that do
+  not hold and the filed findings, and its fix passes the Build gates, the hooks after the build and a review of the
+  next round. Why: the flow has one fixer per review round, a review job, and a builder resumed in a review job would
+  report as a reviewer; the second needs no new step of the Playbook, keeps [53]'s count through the handoff cycle, and
+  a reviewer that never saw the code reviews the fix again anyway. A review of such a reviewer that settles ends with
+  the cause, and `JobResumption.lastWorkerOf` then counts none of the reviews since the last other worker, one that
+  ended at its bound or failed included, so it never names such a reviewer and it never gets a bring-up. The review
+  record keeps no note of a claim, so the builder is told the items and the filed findings only.
 - **6.A's line 9, the plan's proposed Delivers.** Not applied: `illustration-*.html` and `notes-*.md` on the plan make
   stage 2's end to end spec refuse its draft, whose builder delivers `notes-*.md` too; 6.G owns neither the spec nor its
   harness. Handed to 6.C (`lines/6-G-to-6-C.md` item 3).
