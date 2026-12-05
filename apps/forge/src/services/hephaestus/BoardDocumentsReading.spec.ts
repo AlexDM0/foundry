@@ -1,8 +1,7 @@
 /**
- * The board's documents as a client is shown them: each agent reads its copy, else forge's default, in run order, the other route last;
- * the draft side reads the draft's text; a copy only in the draft learns the default changed; a hook with no instructions has no version;
- * an unreadable main line names the path; versions name a removal and who applied each, a commit no version made by its author and time,
- * and a commit git cannot tell the author of reads as an unreadable main line. Git and the install answer fixed readings.
+ * The board's documents as shown: each agent reads its copy, else forge's default, in run order; the draft side reads the draft's text; a
+ * copy only in the draft learns the default changed; a hook with no instructions has no version; a main line, or an author, git cannot read
+ * names the path; versions name a removal and who applied each, a commit by its author and time. Git and the install answer fixed readings.
  */
 import { describe, expect, test } from 'bun:test';
 

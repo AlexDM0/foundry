@@ -1,8 +1,7 @@
 /**
- * The draft's edits of a hook: an added hook gets the next id forge issues, which no later hook takes again, at the end of its hook point;
- * a save keeps its id and place; a move places it last at any hook point, a dormant one too, unless it would pass the sign-off of what it
- * delivers; a remove takes it out; a save or a move that leaves a later hook's file undelivered is refused beside the definition it made, so
- * the refusal is placed in it; and an edit of an id the definition does not hold is refused.
+ * A hook's edits: an added hook gets the next id, never reused, last at its hook point; a save keeps id and place; a move goes last at any
+ * hook point unless it passes the sign-off of what it delivers; one that leaves a later hook's file undelivered is refused beside the
+ * definition it made; a remove takes it out; and an edit of an id the definition does not hold is refused.
  */
 import { describe, expect, test } from 'bun:test';
 

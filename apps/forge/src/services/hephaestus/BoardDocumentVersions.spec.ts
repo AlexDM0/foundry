@@ -1,8 +1,7 @@
 /**
- * A board document's versions are the commits of its file on the main line, as `git rev-list` lists them, newest first, whoever made each;
- * who applied it is the version whose commit is the newest, else that commit with its author and time, the one case git is asked for them.
- * A copy's origin is the draft's while the draft makes the copy, so a copy that lives only in the draft still learns that forge's default
- * changed. Git answers from `src/testing/RecordedGit.ts`; the author's reading is given, as its call shape is not recorded yet.
+ * A document's versions are its file's commits on the main line, newest first; who applied it is the version whose commit is the newest,
+ * else that commit with its author and time, the one case git is asked for them; a copy's origin is the draft's while the draft makes the
+ * copy. Git answers from `src/testing/RecordedGit.ts`; the author's reading is given, as its call shape is not recorded yet.
  */
 import {
   afterEach,
