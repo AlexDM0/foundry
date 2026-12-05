@@ -230,15 +230,15 @@ import {
   type HookWait,
   type ReturnedWorkMessageOf
 } from './HookRuns.ts';
-import { IncidentMoves }                        from './IncidentMoves.ts';
-import type { IncidentEscalation }              from './Incidents.ts';
-import { Incidents }                            from './Incidents.ts';
-import { IntakeCloses }                         from './IntakeCloses.ts';
-import { JobControls }                          from './JobControls.ts';
-import type { JobMoveOptions, SteppedJobState } from './Jobs.ts';
-import { Jobs }                                 from './Jobs.ts';
-import type { Logger }                          from './Logger.ts';
-import { MergeQueueMarks }                      from './MergeQueueMarks.ts';
+import { IncidentMoves }                                       from './IncidentMoves.ts';
+import type { IncidentEscalation }                             from './Incidents.ts';
+import { Incidents }                                           from './Incidents.ts';
+import { IntakeCloses }                                        from './IntakeCloses.ts';
+import { JobControls }                                         from './JobControls.ts';
+import type { JobMoveOptions, LiveFileAgent, SteppedJobState } from './Jobs.ts';
+import { Jobs }                                                from './Jobs.ts';
+import type { Logger }                                         from './Logger.ts';
+import { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
 import {
   approvalMovePastIsOffered,
   MoveOffers,
@@ -485,7 +485,7 @@ export class Board {
     this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
     this.setupChecks        = new PipelineSetupChecks(this.records, this.setupRecord, this.pipelineDraftMoves);
     this.incidentRules      = new Incidents(this.records, this.decisionRules);
-    this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketDocumentRules);
+    this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketDocumentRules, this.artifactSessionRules);
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
     this.setupApplies       = new PipelineSetupApplies(
       this.records, this.setupRecord, this.pipelineDraftMoves, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls,
@@ -2315,6 +2315,10 @@ export class Board {
 
   liveDocumentAgentOf(jobId: string | undefined): LiveDocumentAgent {
     return this.jobRules.liveDocumentAgentOf(jobId);
+  }
+
+  liveFileAgentOf(jobId: string | undefined): LiveFileAgent {
+    return this.jobRules.liveFileAgentOf(jobId);
   }
 
   /** The ticket's spec and plan with the texts held of their versions; `null` for a ticket whose documents are not opened. */

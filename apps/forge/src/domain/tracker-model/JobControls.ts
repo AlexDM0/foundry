@@ -313,14 +313,18 @@ export class JobControls {
   }
 
   /**
-   * A document agent takes its lines only from its document's queue, which counts them against its turns, and stops only its running turn:
-   * a job message or stop would write a line or end the session outside that count.
+   * The agent of a ticket's file takes its lines only from its file's queue, which counts them against its turns, and stops only its running
+   * turn: a job message or stop would write a line or end the session outside that count.
    */
   private refuseADocumentAgent(job: Readonly<Job>): void {
+    if (!DocumentAgentJobUtil.isDocumentAgent(job)) return;
+    const ticketId = job.ticketIds[0] ?? '';
     const document = DocumentAgentJobUtil.documentOf(job);
-    if (document === null) return;
+    if (document !== null) throw new BoardRefusal({
+      reason: 'job-is-document-agent', jobId: job.id, ticketId, document
+    });
     throw new BoardRefusal({
-      reason: 'job-is-document-agent', jobId: job.id, ticketId: job.ticketIds[0] ?? '', document
+      reason: 'job-is-file-agent', jobId: job.id, ticketId, fileName: job.fileName ?? ''
     });
   }
 

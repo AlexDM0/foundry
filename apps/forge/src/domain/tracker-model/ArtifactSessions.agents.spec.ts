@@ -1,10 +1,12 @@
 /**
- * The agent of a file's session: the Ticket step's on ticket.md, the editing agent on a hook's markdown file, none on another file. A queued
- * message starts its turn, also at a hook's point; a hook's offer and a file past its step start none; Compact and Clear act on it. The
- * spec and the plan are found by the ticket's own steps, so a draft's first save of its spec opens its documents.
+ * The agent of a file's session: the Ticket step's on ticket.md, the editing agent on a hook's markdown file. A queued message starts its
+ * turn at the file's step only; it proposes edits of its file, calls it ready and asks User, with no job-level move; Compact and Clear act
+ * on it. The spec and the plan are found by the ticket's own steps, so a draft's first save of its spec opens its documents.
  */
 import { describe, expect, test } from 'bun:test';
 
+import { refusalDetailOf }         from '../../testing/BoardFixtures.ts';
+import type { Job }                from './@types/Job.ts';
 import type { DeliversEntry }      from './@types/Pipeline.ts';
 import type { PlaybookStep }       from './@types/PlaybookStep.ts';
 import type { TicketRecordEntry }  from './@types/TicketRecord.ts';
@@ -183,5 +185,125 @@ describe('the spec and the plan', () => {
     expect(world.board.startAgentOfFileAfresh('001', 'spec.md', 'compact', HOOK_RUN_AT)).toEqual({ changed: false, jobId: null, logged: [] });
     expect(world.board.startAgentOfFileAfresh('001', 'plan.md', 'clear', HOOK_RUN_AT)).toEqual({ changed: false, jobId: null, logged: [] });
     expect(world.board.editedDocumentsOf('001')).toBeNull();
+  });
+});
+
+const TICKET_TEXT = '# Example basket\n\nShow the total.';
+
+const HOOK_FILE_TEXT = '# Review notes\n\nNo owner yet.';
+
+/** The world's file with its text held and a message to its agent, which the next pass launches; answers the world and the agent's job. */
+function agentAtWork(world: HookRunWorld, fileName: string, version: string, text: string): Readonly<Job> {
+  world.board.holdDocumentTexts([{ ticketId: '001', version, text }]);
+  world.board.artifactSessions().comment('001', fileName, null, 'Name the owner.', HOOK_RUN_AT);
+  world.follow();
+  const agent = world.jobs().find((job) => job.kind === 'document-agent');
+  if (agent === undefined) throw new Error('the message launched no agent of the file');
+  return agent;
+}
+
+describe('the moves of the agent of a file that is no spec or plan', () => {
+  test('its edit waits for User\'s Apply in ask-first, which stores a version stamped by its edit session at the file\'s row', () => {
+    const world = ticketFileWorld();
+    const agent = agentAtWork(world, 'ticket.md', 'ticket one', TICKET_TEXT);
+    const sessions = world.board.artifactSessions();
+    expect(world.board.liveFileAgentOf(agent.id)).toMatchObject({ ticketId: '001', fileName: 'ticket.md' });
+
+    const { proposal } = sessions.proposeOfAgent('001', 'ticket.md', agent.id, {
+      baseNumber: 1,
+      edits:      [{
+        fromLine: 3, toLine: 3, originalLines: ['Show the total.'], replacementLines: ['Show the total in euro.']
+      }],
+      summary: 'Name the currency'
+    }, JUDGES, HOOK_RUN_AT);
+    expect([proposal.state, sessions.versionsOf('001', 'ticket.md').length]).toEqual(['proposed', 1]);
+
+    sessions.applyProposal('001', 'ticket.md', proposal.proposalId, null, JUDGES, HOOK_RUN_AT);
+    expect(world.board.queuedArtifactWrites().tickets[0]?.entries.at(-1)).toMatchObject({
+      entry:       'artifact-version',
+      fileName:    'ticket.md',
+      version:     'version of # Example basket\n\nShow the total in euro.',
+      deliveredBy: { kind: 'edit-session', rowId: 'ticket', jobId: agent.id },
+    });
+    expect(sessions.agentSessionOf('001', 'ticket.md')?.proposals[0]).toMatchObject({ state: 'applied', appliedNumber: 2 });
+  });
+
+  test('its edit of a hook\'s file applies at once in auto-apply, at the hook\'s own row, and its ready names the version', () => {
+    const world = hookFileWorld();
+    const agent = agentAtWork(world, HOOK_FILE, 'hook one', HOOK_FILE_TEXT);
+    const sessions = world.board.artifactSessions();
+    sessions.setProposalMode('001', HOOK_FILE, 'auto-apply', HOOK_RUN_AT);
+
+    sessions.proposeOfAgent('001', HOOK_FILE, agent.id, {
+      baseNumber: 1,
+      edits:      [{
+        fromLine: 3, toLine: 3, originalLines: ['No owner yet.'], replacementLines: ['Alex Example owns it.']
+      }],
+      summary: 'Name the owner'
+    }, JUDGES, HOOK_RUN_AT);
+    sessions.markReadyOfAgent('001', HOOK_FILE);
+
+    expect(world.board.queuedArtifactWrites().tickets[0]?.entries.at(-1)).toMatchObject({ deliveredBy: { kind: 'edit-session', rowId: 'hook-1', jobId: agent.id } });
+    expect(sessions.agentSessionOf('001', HOOK_FILE)?.readyAtNumber).toBe(2);
+  });
+
+  test('an edit whose lines no longer stand is conflicted, and the board tells the agent', () => {
+    const world = ticketFileWorld();
+    const agent = agentAtWork(world, 'ticket.md', 'ticket one', TICKET_TEXT);
+    const sessions = world.board.artifactSessions();
+    sessions.setProposalMode('001', 'ticket.md', 'auto-apply', HOOK_RUN_AT);
+
+    const { proposal } = sessions.proposeOfAgent('001', 'ticket.md', agent.id, {
+      baseNumber: 1,
+      edits:      [{
+        fromLine: 3, toLine: 3, originalLines: ['Show the price.'], replacementLines: ['Show the price in euro.']
+      }],
+      summary: 'Name the currency'
+    }, JUDGES, HOOK_RUN_AT);
+
+    expect(proposal.state).toBe('conflicted');
+    expect(sessions.versionsOf('001', 'ticket.md')).toHaveLength(1);
+    expect(sessions.agentSessionOf('001', 'ticket.md')?.messages.at(-1)).toMatchObject({ from: 'board', text: 'Example notice', state: 'queued' });
+  });
+
+  test('its question\'s answer comes back as its file\'s next message, with the option User chose', () => {
+    const world = ticketFileWorld();
+    const agent = agentAtWork(world, 'ticket.md', 'ticket one', TICKET_TEXT);
+    const { decision } = world.board.openDecision({
+      kind:      'agent-question',
+      ticketIds: ['001'],
+      jobId:     agent.id,
+      askedBy:   'ticket-writer',
+      requestId: null,
+      questions: [{
+        question:    'Which currency?',
+        header:      'ticket.md',
+        multiSelect: false,
+        options:     [{ label: 'Euro', description: '', isRecommended: true }, { label: 'Dollar', description: '', isRecommended: false }],
+      }],
+      context: '',
+    }, HOOK_RUN_AT);
+    if (decision === null) throw new Error('the question opened no decision');
+
+    world.board.answerDecision(decision.id, ['Euro'], HOOK_RUN_AT);
+
+    expect(world.board.artifactSessions().agentSessionOf('001', 'ticket.md')?.messages.at(-1)).toMatchObject({
+      from: 'person', state: 'queued', decisionId: decision.id, answer: { question: 'Which currency?', choice: 'Euro', note: null }
+    });
+  });
+
+  test('it is offered no job-level stop or message, each refused naming its file, and another job is not its live agent', () => {
+    const world = hookFileWorld();
+    const agent = agentAtWork(world, HOOK_FILE, 'hook one', HOOK_FILE_TEXT);
+    const refusal = {
+      reason: 'job-is-file-agent' as const, jobId: agent.id, ticketId: '001', fileName: HOOK_FILE
+    };
+
+    expect(world.board.jobOffersOf(agent.id)).toEqual({ stopModes: [], takesFresh: false, takesMessage: false });
+    expect(refusalDetailOf(() => world.board.requestJobStop(agent.id, 'stop', HOOK_RUN_AT))).toEqual(refusal);
+    expect(refusalDetailOf(() => world.board.messageJob(agent.id, 'Hurry', [], HOOK_RUN_AT))).toEqual(refusal);
+    expect(refusalDetailOf(() => world.board.liveFileAgentOf('J99'))).toEqual({
+      reason: 'file-agent-not-live', ticketId: '', fileName: '', jobId: 'J99'
+    });
   });
 });

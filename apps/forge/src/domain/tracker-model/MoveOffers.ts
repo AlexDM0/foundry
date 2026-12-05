@@ -107,10 +107,10 @@ export class MoveOffers {
     return CODE_APPROVAL_OFFER_KINDS.filter((kind) => STAGES_OF_CODE_APPROVAL_OFFER[kind].includes(standing.stage));
   }
 
-  /** A document agent is offered none: it takes its messages and its stop through its document. */
+  /** The agent of any file of a ticket is offered none: it takes its messages and its stop through its file's session. */
   jobOffersOf(jobId: string): JobOffers {
     const job = this.jobRules.requireJob(jobId);
-    if (DocumentAgentJobUtil.documentOf(job) !== null) return { stopModes: [], takesFresh: false, takesMessage: false };
+    if (DocumentAgentJobUtil.isDocumentAgent(job)) return { stopModes: [], takesFresh: false, takesMessage: false };
     return {
       stopModes:    [...STOP_MODES_OF_A_LIVE_JOB],
       takesFresh:   JobControlRuleUtil.freshAgentIsOpenTo(job),

@@ -279,7 +279,10 @@ export class BoardRecords {
     });
   }
 
-  /** Every version of each opened ticket's documents, and the current version of each open ticket's own document, for read records. */
+  /**
+   * Every version of each opened ticket's documents and of each other file its session record holds, so a file's agent edits on any of
+   * them, and the current version of each open ticket's own document, for read records.
+   */
   documentTextsToRead(): { ticketId: string; fileName: string; version: string }[] {
     const wanted: { ticketId: string; fileName: string; version: string }[] = [];
     const want = (ticketId: string, fileName: string, version: string): void => {
@@ -292,6 +295,9 @@ export class BoardRecords {
       if (current !== null) want(ticketId, current.fileName, current.version);
       for (const document of this.editedDocumentsOf(ticketId)?.documents ?? []) {
         for (const version of document.versions) want(ticketId, document.fileName, version.contentHash);
+      }
+      for (const fileName of Object.keys(this.artifactSessionRecordOf(ticketId)?.files ?? {})) {
+        for (const version of EditedDocumentUtil.versionsOfFile(reading.record, fileName)) want(ticketId, fileName, version.contentHash);
       }
     }
     return wanted;

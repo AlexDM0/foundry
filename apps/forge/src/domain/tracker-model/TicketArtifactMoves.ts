@@ -73,9 +73,11 @@ export interface ArtifactHandOverRecorded {
 }
 
 export interface ArtifactEdit {
-  ticketId: string;
-  fileName: string;
-  file:     Omit<HandedOverArtifact, 'fileName'>;
+  ticketId:            string;
+  fileName:            string;
+  file:                Omit<HandedOverArtifact, 'fileName'>;
+  /** The job of the file's agent whose proposal made the edit in the file's session; absent for User's own edit. */
+  madeInTheSessionBy?: string;
 }
 
 export interface GrantedWaiver {
@@ -175,10 +177,11 @@ export class TicketArtifactMoves {
     return first !== undefined && ArtifactStepUtil.rowIsAHook(first.deliveredBy.rowId) ? first.deliveredBy.rowId : null;
   }
 
-  /** The file's current version, a person's at the hook's own row: the hook's later hand-over keeps it. */
+  /** The file's current version, a person's or one its edit session made at the hook's own row: the hook's later hand-over keeps it. */
   private pinOf(record: Readonly<TicketRecord>, fileName: string, hookId: HookId): ArtifactVersionEntry | null {
     const current = ArtifactStepUtil.currentVersionOf(record, fileName);
-    return current?.deliveredBy.kind === 'person' && current.deliveredBy.rowId === hookId ? current : null;
+    const madeOutsideTheHook = current?.deliveredBy.kind === 'person' || current?.deliveredBy.kind === 'edit-session';
+    return madeOutsideTheHook && current?.deliveredBy.rowId === hookId ? current : null;
   }
 
   /**
@@ -338,8 +341,8 @@ export class TicketArtifactMoves {
   }
 
   /**
-   * User's edit of one file, at its step only: a new version stamped by the person at the file's delivering row, or at the hook's own row for
-   * a file a hook made, which pins it.
+   * An edit of one file, at its step only: a new version stamped by the person, or by the edit session of the agent whose proposal made it,
+   * at the file's delivering row, or at the hook's own row for a file a hook made, which pins it.
    */
   editArtifact(edit: ArtifactEdit, at: string): { stored: boolean } {
     const record = this.requireUsableRecord(edit.ticketId);
@@ -352,7 +355,9 @@ export class TicketArtifactMoves {
       version:     edit.file.version,
       byteCount:   edit.file.byteCount,
       at,
-      deliveredBy: { kind: 'person', rowId: deliveringRowId, userId: 'USER' },
+      deliveredBy: edit.madeInTheSessionBy === undefined
+        ? { kind: 'person', rowId: deliveringRowId, userId: 'USER' }
+        : { kind: 'edit-session', rowId: deliveringRowId, jobId: edit.madeInTheSessionBy },
     }]);
     return { stored: true };
   }

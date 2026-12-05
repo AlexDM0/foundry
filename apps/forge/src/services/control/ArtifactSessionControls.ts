@@ -29,14 +29,14 @@ function addressOf(change: BoardTransaction, command: { ticketReference: string;
   return { ticketId: ticketIdOfReference(change, command.ticketReference), fileName: command.fileName };
 }
 
-/** The spec or the plan the file is, whose documents' moves judge the save; any other file is judged as the spec's would be. */
+/** The spec or the plan the file is, whose documents' moves judge the save; any other file is judged by its name. */
 function documentOf(change: BoardTransaction, ticketId: string, fileName: string): TicketDocumentKind | null {
   return change.board.artifactSessions().documentKindOf(ticketId, fileName);
 }
 
 function save(command: CommandOf<'artifact-session-save'>, change: BoardTransaction) {
   const { ticketId, fileName } = addressOf(change, command);
-  const judges = ticketDocumentMoveJudgesOf(documentOf(change, ticketId, fileName) ?? 'spec');
+  const judges = ticketDocumentMoveJudgesOf(documentOf(change, ticketId, fileName) ?? fileName);
   return change.board.artifactSessions().save(ticketId, fileName, command.baseVersion, command.markdown, judges, change.at);
 }
 
@@ -52,7 +52,7 @@ function withdrawComment(command: CommandOf<'artifact-session-comment-withdraw'>
 
 function applyProposal(command: CommandOf<'artifact-session-proposal-apply'>, change: BoardTransaction) {
   const { ticketId, fileName } = addressOf(change, command);
-  const judges = ticketDocumentMoveJudgesOf(documentOf(change, ticketId, fileName) ?? 'spec');
+  const judges = ticketDocumentMoveJudgesOf(documentOf(change, ticketId, fileName) ?? fileName);
   return change.board.artifactSessions().applyProposal(ticketId, fileName, command.proposalId, command.replacementLines ?? null, judges, change.at);
 }
 

@@ -117,6 +117,13 @@ function isCrash(cause: InterruptionCause): boolean {
   return (CRASH_INTERRUPTION_CAUSES as readonly InterruptionCause[]).includes(cause);
 }
 
+/** The agent of a ticket's file that is no spec or plan, as its own moves name it. */
+export interface LiveFileAgent {
+  job:      Readonly<Job>;
+  ticketId: string;
+  fileName: string;
+}
+
 export class Jobs {
   constructor(
     private readonly records: BoardRecords,
@@ -507,6 +514,19 @@ export class Jobs {
       });
     }
     return { job, ticketId, document };
+  }
+
+  /** The job the Bouncer stamped, while it is the one agent on the board of its ticket's file that is no spec or plan; else `file-agent-not-live`. */
+  liveFileAgentOf(jobId: string | undefined): LiveFileAgent {
+    const job      = jobId === undefined ? undefined : this.jobById(jobId);
+    const ticketId = job?.ticketIds[0];
+    const fileName = job?.fileName;
+    const isTheFilesLiveAgent = job !== undefined && ticketId !== undefined && fileName !== undefined && DocumentAgentJobUtil.documentOf(job) === null
+      && DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, fileName, null)?.id === job.id;
+    if (!isTheFilesLiveAgent) throw new BoardRefusal({
+      reason: 'file-agent-not-live', ticketId: ticketId ?? '', fileName: fileName ?? '', jobId: jobId ?? ''
+    });
+    return { job, ticketId, fileName };
   }
 
   private logRecordsSoFar(): LogRecord[] {
