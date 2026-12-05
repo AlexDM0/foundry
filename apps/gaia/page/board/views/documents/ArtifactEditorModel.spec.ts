@@ -71,7 +71,7 @@ describe('the bar', () => {
     expect(bar.signOff).toEqual({
       label:   'Sign off spec.md',
       command: {
-        ...SENT_COMMAND_VERSION, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 4
+        ...SENT_COMMAND_VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'spec.md', version: EDITED_SPECS.specWorking.head?.version ?? null }],
       },
       lockReason:        null,
       openQuestionsText: null,

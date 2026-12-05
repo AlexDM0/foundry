@@ -247,10 +247,7 @@ function stateOf(reading: ArtifactBarReading): ArtifactStateModel {
 
 /** The command that signs the file off at its head: the spec's and the plan's approval, and any other file's sign-off at its approval. */
 function signOffCommandOf(artifact: EditedArtifact, head: EditedVersion): BoardCommandDocument {
-  const { place } = artifact;
-  return place.document === null
-    ? TicketDocumentCommands.signOffOf(place, head.version)
-    : TicketDocumentCommands.approveOf({ ticketId: place.ticketId, document: place.document }, head.number);
+  return TicketDocumentCommands.signOffOf(artifact.place, head.version);
 }
 
 function lockReasonOf(reading: ArtifactBarReading): string | null {

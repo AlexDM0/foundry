@@ -56,12 +56,6 @@ function modeOf({ ticketId, fileName }: DocumentPlace, mode: BoardProposalMode):
   };
 }
 
-function approveOf({ ticketId, document }: { readonly ticketId: string; readonly document: BoardTicketDocumentKind }, version: number): BoardCommandDocument {
-  return {
-    ...VERSION, kind: 'ticket-document-approve', ticketId, document, version,
-  };
-}
-
 /** Signs the file off at the approval the ticket waits at, at the version User saw. */
 function signOffOf({ ticketId, fileName }: DocumentPlace, version: string): BoardCommandDocument {
   return {
@@ -96,7 +90,6 @@ export const TicketDocumentCommands = Object.freeze({
   applyOf,
   discardOf,
   modeOf,
-  approveOf,
   signOffOf,
   turnStopOf,
   compactOf,
