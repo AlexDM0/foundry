@@ -127,6 +127,14 @@ describe('an update waiting for its board artifacts\' commit', () => {
     expect(EditModeModel.primaryButtonsOf(shownWith({ ...waiting, state: 'refused', reason: 'git-failed' }), false).updateIsEnabled).toBe(true);
   });
 
+  test('keeps the version it waits on until a draft shows no waiting update, so a later applied version means it landed', () => {
+    const shownWith = (updateRequest: BoardPipelineDraftDocument['updateRequest']) => ({ state: 'shown', draft: { ...draftAt(4, 4), updateRequest } } as const);
+    expect(EditModeModel.versionAnUpdateWaitsOnOf(shownWith(waiting), 3, null)).toBe(3);
+    expect(EditModeModel.versionAnUpdateWaitsOnOf({ state: 'none' }, 4, 3)).toBe(3);
+    expect(EditModeModel.versionAnUpdateWaitsOnOf(shownWith({ ...waiting, state: 'refused', reason: 'git-failed' }), 3, 3)).toBeNull();
+    expect(EditModeModel.versionAnUpdateWaitsOnOf({ state: 'none' }, 3, null)).toBeNull();
+  });
+
   test('says in the footer why it waits, with the files that hold it, and git\'s own text of a refusal', () => {
     expect(EditModeModel.updateRequestLineOf(null)).toBeNull();
     expect(EditModeModel.updateRequestLineOf(waiting)).toBe('The update is on its way: the main line commits the board artifacts first.');

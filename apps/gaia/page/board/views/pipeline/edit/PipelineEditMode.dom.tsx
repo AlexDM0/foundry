@@ -242,7 +242,7 @@ describe('edit mode', () => {
 
   test('"Update pipeline" whose board artifacts wait for the main line keeps edit mode, says so and holds the button', async () => {
     const board = pipelineBoardStateOf('view-mode-with-draft');
-    const { controls } = await renderEditMode(board);
+    const { controls, showBoard } = await renderEditMode(board);
     window.location.hash = '#forge/example-tracker/pipeline/edit';
     const waitingDraft: BoardPipelineDraftDocument = {
       ...draftAfterOneChange(exampleRecordDefinition()),
@@ -258,6 +258,17 @@ describe('edit mode', () => {
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline/edit');
     expect(within(footer()).getByText('The update is on its way: the main line commits the board artifacts first.')).toBeDefined();
     expect(footerButton('Update pipeline').disabled).toBe(true);
+    expect(screen.queryAllByRole('switch')).toEqual([]);
+    const { appliedVersion } = board.pipeline.record;
+    if (appliedVersion.readingVerdict !== 'readable') throw new Error('The board has an applied version.');
+    await showBoard(withPipelineFacts(board, {
+      record: {
+        ...board.pipeline.record,
+        appliedVersion: { readingVerdict: 'readable', version: { ...appliedVersion.version, versionNumber: 4 } },
+        draft:          { readingVerdict: 'absent' },
+      },
+    }));
+    expect(window.location.hash).toBe('#forge/example-tracker/pipeline');
   });
 
   test('an approval\'s switch sends one edit at revision 0, and the row shows Off once the forge left the draft so', async () => {

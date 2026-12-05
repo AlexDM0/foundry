@@ -72,8 +72,8 @@ describe('the document a route opens', () => {
     };
     const newHook = targetOf({ document: { kind: 'hook-instructions', hookId: 'hook-9' }, origin: { kind: 'hook', hookId: 'hook-9' } });
     expect(BoardDocumentModel.openedDocumentOf(withNewHook, newHook, DEFINITION)).toMatchObject({ document: { fileText: 'Security check instructions' } });
-    expect(BoardDocumentModel.hookNameOf('hook-9', withNewHook, 'edit', DEFINITION)).toBe('Security check');
-    expect(BoardDocumentModel.hookNameOf('hook-9', withNewHook, 'view', DEFINITION)).toBe('hook-9');
+    expect(BoardDocumentModel.crumbsOf(newHook, withNewHook, DEFINITION)[1]?.label).toBe('Security check');
+    expect(BoardDocumentModel.crumbsOf({ ...newHook, mode: 'view' }, withNewHook, DEFINITION)[1]?.label).toBe('hook-9');
   });
 });
 

@@ -126,10 +126,23 @@ function primaryButtonsOf(shown: ShownDraft, commandIsOnItsWay: boolean): Primar
   }
   const differs = shown.state === 'shown' && shown.draft.differs;
   const changeCount = shown.state === 'shown' && differs ? shown.draft.changeCount : 0;
-  const updateIsOnItsWay = shown.state === 'shown' && shown.draft.updateRequest !== null && shown.draft.updateRequest.state !== 'refused';
   return {
-    updateIsEnabled: differs && !commandIsOnItsWay && !updateIsOnItsWay, discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
+    updateIsEnabled: differs && !commandIsOnItsWay && !updateWaitsOf(shown), discardIsEnabled: differs, changeCount, nothingChanged: shown.state !== 'to-read' && !differs,
   };
+}
+
+/** Whether "Update pipeline" waits for the main line's commit of its board artifacts or is held there; the forge refuses every edit meanwhile. */
+function updateWaitsOf(shown: ShownDraft): boolean {
+  return shown.state === 'shown' && shown.draft.updateRequest !== null && shown.draft.updateRequest.state !== 'refused';
+}
+
+/**
+ * The applied version an update waits on, so edit mode turns to view mode once a later one is applied: the applied one while the shown draft's
+ * update waits, none once a draft shows no waiting update, else the one it waited on, as a landed update removes its draft.
+ */
+function versionAnUpdateWaitsOnOf(shown: ShownDraft, appliedVersionNumber: number, waitedOn: number | null): number | null {
+  if (updateWaitsOf(shown)) return appliedVersionNumber;
+  return shown.state === 'shown' ? null : waitedOn;
 }
 
 const COMMIT_REASON_WORDS: Readonly<Record<BoardArtifactsCommitReasonDocument, string>> = {
@@ -217,6 +230,8 @@ export const EditModeModel = Object.freeze({
   revisionOf,
   draftTagOf,
   primaryButtonsOf,
+  updateWaitsOf,
+  versionAnUpdateWaitsOnOf,
   updateRequestLineOf,
   discardQuestionOf,
   approvalSwitchOf,

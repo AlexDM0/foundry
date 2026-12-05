@@ -3064,7 +3064,9 @@ here: the package, the question, the options, the reading built, and why.
 - **An update on its way (6.J).** Built: a `pipeline-update` answered with the draft keeps edit mode; while the draft's `updateRequest`
   waits or is held, "Update pipeline" is disabled and the footer says so in muted words ("The update is on its way: the main line
   commits the board artifacts first.", "The update waits: <reason> (<files>)."); a refused one reads as a failure with git's own text,
-  and "Update pipeline" acts again. Why: the specification disables Update "while the update is on its way" and draws no words for it;
+  and "Update pipeline" acts again. While it waits or is held the draft reads as it does when it cannot change (no switch, pencil or
+  dialog), as the forge refuses every edit then, and once a later version is applied edit mode turns to view mode at it, as an update
+  that lands at once does. Why: the specification disables Update "while the update is on its way" and draws no words for it;
   the reasons are forge's codes, worded in Gaia as the board's other codes are (6.K's line 5).
 - **Who applied a board document's version (6.J, review).** Options: in the editor bar beside the version; in the Board artifacts panel's
   open row. Built: the open row's "Version" reads "`9b3e` · applied by you with version 3", "committed outside a version" for a commit

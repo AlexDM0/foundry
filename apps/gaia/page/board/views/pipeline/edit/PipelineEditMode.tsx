@@ -240,7 +240,15 @@ function ReadableEditMode({
     onRefusedHere: (refusal, place) => setUpdateRefusal(updateRefusalAtRowOf(refusal, place)),
   });
   const buttons = EditModeModel.primaryButtonsOf(shown, update.isSending || edits.isSending);
-  const draftCanChange = shown.state === 'shown' || shown.state === 'none';
+  const updateWaits = EditModeModel.updateWaitsOf(shown);
+  const [versionAnUpdateWaitsOn, setVersionAnUpdateWaitsOn] = useState<number | null>(null);
+  const versionWaitedOn = EditModeModel.versionAnUpdateWaitsOnOf(shown, applied.versionNumber, versionAnUpdateWaitsOn);
+  if (versionWaitedOn !== versionAnUpdateWaitsOn) setVersionAnUpdateWaitsOn(versionWaitedOn);
+  const waitedUpdateLanded = versionWaitedOn !== null && applied.versionNumber > versionWaitedOn;
+  useEffect(() => {
+    if (waitedUpdateLanded) navigateTo(PipelineViewModel.liveRoute);
+  }, [waitedUpdateLanded, navigateTo]);
+  const draftCanChange = (shown.state === 'shown' || shown.state === 'none') && !updateWaits;
   const definition = shown.state === 'shown' ? shown.draft.definition : applied.definition;
   const sendDraftEdits = async (sentEdits: readonly BoardPipelineDraftEditDocument[], inPlace: boolean): Promise<DraftEditAnswer> => {
     if (!draftCanChange || !edits.canSend || update.isSending) return { verdict: 'not-sent' };

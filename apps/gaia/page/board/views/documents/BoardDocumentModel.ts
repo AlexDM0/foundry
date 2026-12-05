@@ -269,8 +269,6 @@ function comparisonNoticeOf(changes: readonly LineChange[]): string {
 
 export const BoardDocumentModel = Object.freeze({
   digitsOf,
-  hookNameOf,
-  stepNameOf,
   openedDocumentOf,
   crumbsOf,
   originRouteOf,
