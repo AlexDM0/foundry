@@ -361,7 +361,19 @@ The cut of stage 5 into packages, with their worktrees, files, lines and depende
 owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answered in
 [`owner-questions.md`](owner-questions.md), and the notes of 5.G and 5.H are written and reviewed.
 
-- 5.A Approvals in the record: open; starts at the cut.
+- 5.A Approvals in the record: built on `claude/forge-context-pipeline-eb2941-5-A`, cut from C5. Each approval's
+  "You must sign off", "You also see" and "Show me" in the definition and the draft, Approve the code's fixed rows (stored
+  by no list, counting as a file to sign off) and its threshold for asking again after the merge, starting at Airlock
+  merge's [130], [163]; a hook done by User (`SignOffHook`) at every hook point but after the merge, with its lists [23], [51], [180]; `kept-by-forge`
+  entries in a hook's Context or Reads, `meta.json` everywhere and the notes after Approve the code and after the merge
+  [131], [137] (5.H's line); `save-approval-step` with the lists and the threshold, picking an entry of the other list
+  moving it; the refusals `nothing-to-sign-off`, `in-both-lists`, `constitution-to-sign-off`, `delivery-still-read` and
+  the readers of [23], [67] at approvals [96], [102], [153], [174]; the move check of [57] on each approval's own list
+  (`stage-4-leftovers.md` items 12 and 18). The definition's format is 9, with the rule file; `FrozenPipelineProblems.json`
+  and the version's and draft's specs retaken; `bun run verify:forge` green. Readings in
+  [`run-readings.md`](run-readings.md), "5.A"; lines in [`lines/5-A-to-5-B.md`](lines/5-A-to-5-B.md) and
+  [`lines/5-A-to-5-E.md`](lines/5-A-to-5-E.md). Open: a ticket waits at a hook done by User until 5.B makes it halt with
+  its sign-off; the contract carries none of the new fields until 5.E.
 - 5.D The edit session, pins and findings: open; starts at the cut.
 - 5.G The bring-up, and `merging-main` gone: built on `claude/forge-context-pipeline-eb2941-5-G`, on
   [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md). A passing review and a gated build end their job and merge

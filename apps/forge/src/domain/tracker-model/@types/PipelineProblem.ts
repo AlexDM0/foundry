@@ -1,6 +1,6 @@
-import type { HookPointName }       from './HookPoint.ts';
-import type { InstructionEntry }    from './Pipeline.ts';
-import type { StoredRecordProblem } from './StoredRecordProblem.ts';
+import type { HookPointName }                   from './HookPoint.ts';
+import type { ApprovalEntry, InstructionEntry } from './Pipeline.ts';
+import type { StoredRecordProblem }             from './StoredRecordProblem.ts';
 
 type FieldProblem<Code extends string> = { readonly code: Code; readonly field: string };
 
@@ -66,14 +66,22 @@ export type PipelineProblem =
   | FieldProblem<'returns-the-work-after-the-ticket'>
   | { readonly code: 'changes-code-at-this-hook-point'; readonly field: string; readonly hookPoint: HookPointName }
   | { readonly code: 'reads-the-code-before-it-exists'; readonly field: string; readonly hookPoint: HookPointName }
-  | { readonly code: 'reads-what-nothing-earlier-delivers'; readonly field: string; readonly hookName: string; readonly fileName: string }
+  /** The reader is a hook or an approval, named as its row is. */
+  | { readonly code: 'reads-what-nothing-earlier-delivers'; readonly field: string; readonly readerName: string; readonly fileName: string }
+  /** An approval, or a hook done by User, with nothing in "You must sign off"; Approve the code's fixed row, the code, counts. */
+  | FieldProblem<'nothing-to-sign-off'>
+  | FieldProblem<'constitution-to-sign-off'>
+  | { readonly code: 'in-both-lists'; readonly field: string; readonly entry: ApprovalEntry }
+  /** An edit that drops the only deliverer of a file an approval or a hook done by User names. */
+  | { readonly code: 'delivery-still-read'; readonly field: string; readonly fileName: string; readonly readerName: string }
   /** A hook that returns the work reads nothing the rows of its phase before it deliver or change, so the work returned changes nothing it reads. */
   | { readonly code: 'returns-what-its-phase-cannot-change'; readonly field: string; readonly hookName: string }
   | {
     readonly code:         'moved-after-its-sign-off';
     readonly field:        string;
     readonly hookName:     string;
-    readonly fileName:     string;
+    /** What the hook changes of what is signed off: the Delivers entry that could name the file, or the code. */
+    readonly changedEntry: ApprovalEntry;
     readonly approvalName: string;
   }
   | { readonly code: 'names-no-hook'; readonly field: string; readonly hookId: string; readonly hookIds: readonly string[] }
