@@ -144,10 +144,11 @@ stays where it was.
 **A job** is one agent session Hephaestus launched, kept on the board while it lives: a `build` or `review` job on a
 ticket, a `merge` job holding a target's Airlock (with a `merge-agent` job: the last worker of the ticket, resumed for a
 conflict or a red merged tree, or a conflict re-reviewer of a large resolution), a `product-owner` job running an
-intake, and the one `assistant` job, the Assistant. A conflict re-reviewer can also run under a `build` or `review` job
-in `merging-main`, when merge approval is on. `{{program}} jobs` lists them with their state (`launching`, `preparing`,
-`running`, `in-customs`, `gating`, `waiting-for-answer`, `stopping`, …); `job show` and `job attach` read one. A job is
-verified by code before anything it reports counts: its report, its commits and the gates run on its tree.
+intake, and the one `assistant` job, the Assistant. With merge approval on, a `bring-up` job resumes the ticket's last
+worker to merge the main line in before User reviews the code, when User asks for it. `{{program}} jobs` lists them with
+their state (`launching`, `preparing`, `running`, `in-customs`, `gating`, `waiting-for-answer`, `stopping`, …); `job
+show` and `job attach` read one. A job is verified by code before anything it reports counts: its report, its commits
+and the gates run on its tree.
 
 **A decision** is a question for User, kept on the board until answered: an agent's own question (`agent-question`),
 a parked ticket, a proposed waiver, a refused landing or merge, and the other kinds
