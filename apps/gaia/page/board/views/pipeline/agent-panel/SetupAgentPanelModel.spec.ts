@@ -66,6 +66,8 @@ describe('the head', () => {
     expect(SetupAgentPanelModel.headStateOf(backAtBilling, 'billing', closedJobs)).toEqual({ kind: 'questions', count: 1 });
     const runningAtResearch = researchSetup({ shownStep: 'billing', questions: [], readyToContinue: [] });
     expect(SetupAgentPanelModel.headStateOf(runningAtResearch, 'billing', RUNNING_JOBS)).toEqual({ kind: 'working' });
+    expect(SetupAgentPanelModel.failureWordsOf(SetupAgentPanelModel.workStepOf(backAtBilling.record, 'billing')).happened)
+      .toBe('It ended before it finished the research.');
   });
 
   test('the composer is open only while the agent works', () => {

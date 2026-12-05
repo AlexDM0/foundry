@@ -88,7 +88,7 @@ export function SetupAgentPanel({
         {record.agentJobId === null ? null : (
           <Conversation agentJobId={record.agentJobId} followTranscript={followTranscript} todayCalendarDate={todayCalendarDate} headState={headState} />
         )}
-        {SetupAgentPanelModel.agentHasEnded(headState) ? <AgentFailure setupId={record.setupId} step={step} /> : null}
+        {SetupAgentPanelModel.agentHasEnded(headState) ? <AgentFailure setupId={record.setupId} step={SetupAgentPanelModel.workStepOf(record, step)} /> : null}
       </PipelinePanelBody>
       <PipelinePanelFoot>
         <SetupAgentComposer agentJobId={record.agentJobId} isOpen={SetupAgentPanelModel.composerIsOpen(headState)} />

@@ -69,10 +69,14 @@ function agentWorkIsDue(record: BoardPipelineSetupDocument['record'], step: Boar
   return questionStepOf(step) !== null && !record.readyToContinue.includes(step);
 }
 
+/** The step whose work the head reads: the step shown, or the walk's step while the step shown is a finished one before it. */
+function workStepOf(record: BoardPipelineSetupDocument['record'], step: BoardSetupStep): BoardSetupStep {
+  return step !== record.currentStep && record.stepStates[step] === 'done' ? record.currentStep : step;
+}
+
 /**
  * No agent job is not started; a launch forge refused, or a job forge ended as failed, failed; then the open questions and the agent's
- * word that the work is done, also from an agent that closed; else it works, or stopped once it left the board. A finished step shown
- * before the walk's step reads the walk's step, where the agent works.
+ * word that the work is done, also from an agent that closed; else it works, or stopped once it left the board.
  */
 function headStateOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJobState'>, step: BoardSetupStep, boardJobs: SetupAgentJobs): SetupAgentHeadState {
   const { record } = setup;
@@ -80,7 +84,7 @@ function headStateOf(setup: Pick<BoardPipelineSetupDocument, 'record' | 'agentJo
   const sessionState = AgentSessionModel.setupSessionStateOf(setup, boardJobs.jobs);
   const hasLeftTheBoard = sessionState === 'stopped';
   if (sessionState === 'not-launched' || (hasLeftTheBoard && endedJobFailed(record.agentJobId, boardJobs.endedJobs))) return { kind: 'failed' };
-  const workStep = step !== record.currentStep && record.stepStates[step] === 'done' ? record.currentStep : step;
+  const workStep = workStepOf(record, step);
   const count = openQuestionCountOf(record.questions, workStep);
   if (count > 0) return { kind: 'questions', count };
   if (!agentWorkIsDue(record, workStep)) return { kind: 'proposal-ready' };
@@ -173,6 +177,7 @@ export const SetupAgentPanelModel = Object.freeze({
   composerPlaceholder: COMPOSER_PLACEHOLDER,
   notStartedLine:      NOT_STARTED_LINE,
   questionStepOf,
+  workStepOf,
   headStateOf,
   headWordsOf,
   panelStatusOf,
