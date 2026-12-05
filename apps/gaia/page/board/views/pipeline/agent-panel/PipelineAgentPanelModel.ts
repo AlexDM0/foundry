@@ -22,8 +22,6 @@ const PIPELINE_AGENT_TURN_STATE: BoardDisplayState = 'in-progress';
 /** Said while a turn runs and its newest entry holds no line of prose and no tool call. */
 const WORKING_TEXT = 'Working…';
 
-export const OTHER_OPTION_LABEL = 'Other';
-
 const LETTER_CODE_OF_A = 'a'.charCodeAt(0);
 
 /** One lettered option of a setup question card. */

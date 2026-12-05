@@ -29,11 +29,6 @@ export interface BoardPipelineAgentDocument {
   readonly program: BoardAgentProgramChoiceDocument;
 }
 
-export interface BoardPipelineToolDocument {
-  readonly name: string;
-  readonly path: string;
-}
-
 /** A tool as a command names it: `null` for a path forge finds. */
 export interface BoardToolRequestDocument {
   readonly name: string;

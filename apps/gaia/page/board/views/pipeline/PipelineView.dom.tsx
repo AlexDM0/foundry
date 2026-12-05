@@ -26,7 +26,7 @@ describe('the Pipeline view', () => {
     expect(document.querySelector('.design-system-banner')).toBeNull();
   });
 
-  test('an unreadable pipeline.json lands on setup with a banner naming the reason', () => {
+  test('an applied version that cannot be read lands on setup with a banner naming the reason', () => {
     renderOnBoard(<PipelineView facts={pipelineBoardStateOf('A0-unreadable')} route={{ tab: 'pipeline', item: null }} {...pipelineViewServicesOf()} />);
     expect(screen.getByRole('status').textContent).toContain('gates[1] has no run line');
   });
