@@ -1,8 +1,7 @@
 /**
- * A planted bring-up, driven as the build job pass drives a build. What matters: a merge that holds the main line on a clean worktree is
- * gated and ends `brought-up-to-date`; a folder tracker's commits outside its scope, like a red within its count, go back to the session;
- * a red past its count abandons, as do `cannot-resolve` and User's stop; an agent that could not run ends `failed`; an abandoned branch goes
- * back to its start, never over uncommitted changes.
+ * A planted bring-up, as the build job pass drives it. What matters: a merge holding the main line on a clean worktree is gated and ends
+ * `brought-up-to-date`; a folder tracker's commits outside its scope, like a red within its count, go back to the session; past its count,
+ * `cannot-resolve` and User's stop abandon; an agent that could not run ends `failed`; an abandoned branch goes back to its start.
  */
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join }                    from 'node:path';
