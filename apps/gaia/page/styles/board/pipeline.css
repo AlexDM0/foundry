@@ -505,109 +505,32 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
 
 .board-pipeline-minimal-note-step > .board-pipeline-glyph { margin-top: 4px; color: var(--ink); }
 
-/* The research step (A1Reading), as FlowResearch draws it: the status line under the title row, the finding cards two by two and the
-   scripts table on the surface with the board's strong line, each card's head after a green check. Hover changes only the shadow. */
-.board-pipeline-research { display: flex; flex-direction: column; min-width: 0; }
-
-.board-pipeline-research-status {
-  display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-bottom: 4px; font-size: var(--fs-tab); color: var(--ink-muted);
-}
-
-.board-pipeline-research-status-dot { flex: none; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--line-strong); }
-
-.board-pipeline-research-status:not([data-state="stopped"]):not([data-state="not-launched"]) .board-pipeline-research-status-dot { background: var(--signal); }
-
-.board-pipeline-research-lines { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-research-line {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 28px; padding: 4px 0; box-sizing: border-box;
-  border-top: 1px solid var(--line);
-}
-
-.board-pipeline-research-label { min-width: 0; overflow-wrap: anywhere; font-weight: 500; color: var(--ink); }
-
-.board-pipeline-research-value { min-width: 0; overflow-wrap: anywhere; color: var(--ink-muted); }
-
-.board-pipeline-scripts { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-script {
-  display: grid; grid-template-columns: 120px 200px minmax(0, 1fr) auto; gap: var(--sp-4); align-items: center;
-  min-height: 36px; border-top: 1px solid var(--line);
-}
-
-.board-pipeline-script[data-head] { min-height: 28px; font-size: var(--fs-small); color: var(--ink-4); border-top: 0; }
-
-.board-pipeline-script-name { min-width: 0; overflow-wrap: anywhere; font-weight: 500; color: var(--ink); }
-
-.board-pipeline-script-run {
-  min-width: 0; overflow: hidden; font: var(--fs-small)/1.4 var(--font-mono); color: var(--ink-muted); white-space: nowrap; text-overflow: ellipsis;
-}
-
-.board-pipeline-script-meaning { color: var(--ink-muted); }
-
-.board-pipeline-script-meaning[data-not-a-gate] { color: var(--ink-4); }
-
-.board-pipeline-script-needs { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--link); }
-
-.board-pipeline-script-needs-dot { flex: none; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--signal); }
-
-/* The research layers: one card, one row per layer in research order, each collapsed to its marker, name and progress until opened. A
-   dashed ring waits, the orange dot is the layer being read, the check a layer found, a solid ring a layer that found nothing. */
+/* Research: "What the agent found" as one card of folds, a fold per layer with its count and summary, its findings as rows over a
+   hairline, a finding's end its "Not right" or "Rechecking". */
 .board-pipeline-research-layers {
-  display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: 12px 16px;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-3);
 }
 
-.board-pipeline-research-layers > li + li { border-top: 1px solid var(--line); }
-
-.board-pipeline-research-layer { min-width: 0; }
+.board-pipeline-research-layer { min-width: 0; border-top: 1px solid var(--line); }
 
 .board-pipeline-research-layer-head {
-  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; box-sizing: border-box; list-style: none;
+  display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; list-style: none; cursor: pointer;
 }
 
-summary.board-pipeline-research-layer-head { cursor: pointer; }
+.board-pipeline-research-layer-head::-webkit-details-marker { display: none; }
 
-summary.board-pipeline-research-layer-head::-webkit-details-marker { display: none; }
-
-summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; border-radius: var(--r-3); }
-
-.board-pipeline-research-layer-marker { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--tone-success); }
-
-.board-pipeline-research-layer-mark { width: 9px; height: 9px; box-sizing: border-box; border-radius: var(--r-pill); border: 1.5px solid var(--line-strong); }
-
-[data-progress="waiting"] .board-pipeline-research-layer-mark { border-style: dashed; }
-
-[data-progress="reading"] .board-pipeline-research-layer-mark { background: var(--signal); border-color: var(--signal); }
-
-.board-pipeline-research-layer-title { margin: 0; font: 600 14px/20px var(--font-ui); color: var(--ink); }
-
-[data-progress="waiting"] .board-pipeline-research-layer-title,
-[data-progress="none-found"] .board-pipeline-research-layer-title { font-weight: 500; color: var(--ink-muted); }
-
-.board-pipeline-research-layer-progress { margin-left: auto; font-size: var(--fs-tab); color: var(--ink-4); }
-
-[data-progress="reading"] .board-pipeline-research-layer-progress { color: var(--link); }
+.board-pipeline-research-layer-head:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; border-radius: var(--r-2); }
 
 .board-pipeline-research-layer-chevron { display: inline-flex; flex: none; color: var(--ink-4); }
 
-.board-pipeline-research-layer-fold[open] .board-pipeline-research-layer-chevron { transform: rotate(90deg); }
+.board-pipeline-research-layer[open] .board-pipeline-research-layer-chevron { transform: rotate(90deg); }
 
-.board-pipeline-research-layer-body { padding: 0 16px 12px 42px; }
+.board-pipeline-research-findings { display: flex; flex-direction: column; margin: 0; padding: 0 0 12px 26px; list-style: none; }
 
-@media (max-width: 900px) {
-  .board-pipeline-research-layer-body { padding-left: 16px; }
+.board-pipeline-research-finding { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
 
-  .board-pipeline-script { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 6px 0; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .board-pipeline-research-status:not([data-state="stopped"]):not([data-state="not-launched"]) .board-pipeline-research-status-dot {
-    animation: board-pulse var(--pulse-status) ease-in-out infinite;
-  }
-
-  [data-progress="reading"] .board-pipeline-research-layer-mark { animation: board-pulse var(--pulse-status) ease-in-out infinite; }
-}
+.board-pipeline-research-finding-end { margin-left: auto; }
 
 .board-pipeline-agent-strip { display: flex; flex: none; align-items: center; gap: 10px; box-sizing: border-box; padding: 6px 16px 0 10px; }
 
@@ -906,8 +829,6 @@ summary.board-pipeline-research-layer-head:focus-visible { outline: 2px solid va
 @keyframes board-caret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
 @keyframes board-mark { from { background-size: 0 100%; } to { background-size: 100% 100%; } }
-
-.board-pipeline-research-status[data-state="not-launched"] .board-pipeline-research-status-dot { background: var(--err-ink); }
 
 /* The agent step, the forge's settings and the agent's tools. */
 .board-agent-vendors { display: flex; flex-direction: column; gap: var(--sp-2); }

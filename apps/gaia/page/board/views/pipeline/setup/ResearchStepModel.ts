@@ -1,24 +1,23 @@
 /**
- * The research step's model, pure. The research runs nothing: no finding offers to run a script. Continue is always offered; the agent's
- * `readyToContinue` only draws attention to it.
+ * The research step's model, pure: what the agent found as layers of rows, each finding's verdict and needs, and the corrections User sent
+ * that wait for the agent to record the finding again. The research runs nothing: no finding offers to run a script.
  */
 import { PAGE_CONTRACT_VERSIONS }                                        from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardJobNotLaunchedDocument }                              from '../../../../@types/board/BoardAgentDocuments.ts';
 import type { BoardCommandDocument }                                     from '../../../../@types/board/BoardCommandDocument.ts';
 import type { BoardJobDocument }                                         from '../../../../@types/board/BoardJobDocuments.ts';
 import type { BoardPipelineSetupDocument, BoardResearchFindingDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import type { BoardFindingTopic, BoardSetupStep }                        from '../../../../@types/board/BoardVocabulary.ts';
-import { ElapsedTimeUtil }                                               from '../../../utils/ElapsedTimeUtil.ts';
+import type { BoardFindingTopic, BoardGateCandidacy, BoardSetupStep }    from '../../../../@types/board/BoardVocabulary.ts';
 import type { PanelStatus }                                              from '../PipelinePanel.tsx';
 import { NOT_LAUNCHED_PANEL_STATUS, type AgentSessionState }             from '../agent-panel/AgentSessionModel.ts';
 
-/** Every topic is a layer of the research. */
-export type LayerTopic = BoardFindingTopic;
+/** The step's question, the page title of Research. */
+export const RESEARCH_QUESTION = 'Did the agent read your repository right?';
 
-/** The layers in the order the research builds them up, drawn from the start so the approach shows before anything is found. */
-const LAYER_TOPICS: readonly LayerTopic[] = ['stack', 'scripts', 'conventions', 'continuous-integration', 'note'];
+/** The layers in the order the list folds them, the scripts first open; forge records no layout until its apps and packages have a step. */
+const LAYER_TOPICS: readonly BoardFindingTopic[] = ['stack', 'scripts', 'conventions', 'continuous-integration', 'note'];
 
-const LAYER_TITLES: Readonly<Record<LayerTopic, string>> = {
+const LAYER_TITLES: Readonly<Record<BoardFindingTopic, string>> = {
   'stack':                  'Stack',
   'scripts':                'Scripts',
   'conventions':            'Conventions',
@@ -26,145 +25,106 @@ const LAYER_TITLES: Readonly<Record<LayerTopic, string>> = {
   'note':                   'Notes',
 };
 
-/** The agent marks no layer done, so the layer it reads is the one its newest finding is in, and only while it researches. */
-export type LayerProgress = 'waiting' | 'reading' | 'found' | 'none-found';
+const VERDICT_TEXTS: Readonly<Record<BoardGateCandidacy, string>> = {
+  'gate':       'Can be a gate',
+  'not-a-gate': 'Not a gate',
+  'unsure':     'Unsure',
+};
 
-const SHORT_COMMIT_LENGTH = 7;
+/** How many of a layer's names its one-line summary names before "and N more". */
+const SUMMARY_NAME_COUNT = 3;
 
 export type ResearchState = 'researching' | 'ready' | 'not-launched' | 'stopped';
 
-export interface FindingItem {
-  readonly findingId:   string;
-  readonly label:       string;
-  readonly value:       string | null;
-  readonly sourcePaths: readonly string[];
-  readonly recheck:     boolean;
+/** One finding as its row: its name and meaning, where it came from, a script's verdict and needs, and whether a correction waits on it. */
+export interface FindingRow {
+  readonly findingId:  string;
+  readonly name:       string;
+  readonly meaning:    string | null;
+  readonly command:    string | null;
+  readonly file:       string | null;
+  readonly verdict:    string | null;
+  readonly needs:      readonly string[];
+  readonly rechecking: boolean;
 }
 
 export interface ResearchLayer {
-  readonly topic:        LayerTopic;
-  readonly title:        string;
-  readonly progress:     LayerProgress;
-  readonly progressText: string;
-  /** Every source path of the layer's findings, once each, in the order found. */
-  readonly sourcePaths:  readonly string[];
-  /** The layer's findings as lines; empty for the scripts, which are rows of their own. */
-  readonly items:        readonly FindingItem[];
+  readonly topic:   BoardFindingTopic;
+  readonly title:   string;
+  readonly count:   number;
+  readonly summary: string;
+  readonly rows:    readonly FindingRow[];
 }
 
-export interface ScriptRow {
+/** What a correction is about: the finding, and the chip the composer shows. */
+export interface FindingSubject {
   readonly findingId: string;
   readonly name:      string;
-  readonly run:       string;
-  readonly meaning:   string;
-  /** "Needs network and Postgres" for a script that needs more than the tree; `null` for one that needs nothing else. */
-  readonly needsNote: string | null;
-  readonly notAGate:  boolean;
-  readonly recheck:   boolean;
-}
-
-export interface ResearchFacts {
-  readonly setup:           BoardPipelineSetupDocument;
-  readonly sessionState:    AgentSessionState;
-  /** The stamp of the agent job's newest launch, only shown; `null` when the board does not carry it. */
-  readonly agentLaunchedAt: string | null;
-}
-
-function uniqueSourcePathsOf(findings: readonly BoardResearchFindingDocument[]): string[] {
-  return [...new Set(findings.flatMap((finding) => finding.sourcePaths))];
+  readonly chipText:  string;
 }
 
 /** A script is a row of the scripts layer whatever topic it was filed under. */
-function layerTopicOf(finding: BoardResearchFindingDocument): LayerTopic {
+function layerTopicOf(finding: BoardResearchFindingDocument): BoardFindingTopic {
   return finding.script === null ? finding.topic : 'scripts';
 }
 
-function layerProgressOf(topic: LayerTopic, count: number, newestTopic: LayerTopic | null, researching: boolean): LayerProgress {
-  if (researching && topic === newestTopic) return 'reading';
-  if (count > 0) return 'found';
-  return researching ? 'waiting' : 'none-found';
+function rowOf(finding: BoardResearchFindingDocument, recheckingFindingIds: ReadonlySet<string>): FindingRow {
+  const { script } = finding;
+  return {
+    findingId:  finding.findingId,
+    name:       script?.name ?? finding.label,
+    meaning:    script?.meaning ?? finding.value,
+    command:    script?.run ?? null,
+    file:       finding.sourcePaths[0] ?? null,
+    verdict:    script === null ? null : VERDICT_TEXTS[script.gateCandidate],
+    needs:      (script?.needs ?? []).map((need) => `Needs ${need}`),
+    rechecking: finding.needsRecheck || recheckingFindingIds.has(finding.findingId),
+  };
 }
 
-const PROGRESS_TEXTS: Readonly<Record<LayerProgress, (count: number) => string>> = {
-  'waiting':    () => 'Not reached yet',
-  'reading':    (count) => `${count} found · reading`,
-  'found':      (count) => `${count} found`,
-  'none-found': () => 'None found',
-};
-
-/** Every layer in research order with its findings and its progress; `researching` while the session's agent still researches. */
-function layersOf(findings: readonly BoardResearchFindingDocument[], researching: boolean): ResearchLayer[] {
-  const newestTopic = findings.map(layerTopicOf).at(-1) ?? null;
-  return LAYER_TOPICS.map((topic) => {
-    const ofLayer = findings.filter((finding) => layerTopicOf(finding) === topic);
-    const progress = layerProgressOf(topic, ofLayer.length, newestTopic, researching);
-    return {
-      topic,
-      title:        LAYER_TITLES[topic],
-      progress,
-      progressText: PROGRESS_TEXTS[progress](ofLayer.length),
-      sourcePaths:  uniqueSourcePathsOf(ofLayer),
-      items:        topic === 'scripts' ? [] : ofLayer.map((finding) => ({
-        findingId: finding.findingId, label: finding.label, value: finding.value, sourcePaths: finding.sourcePaths, recheck: finding.needsRecheck,
-      })),
-    };
-  });
+/** "TypeScript, Bun and React", "a, b, c and 2 more", or "None found". */
+function summaryOf(rows: readonly FindingRow[]): string {
+  if (rows.length === 0) return 'None found';
+  const names = rows.map((row) => row.name);
+  if (names.length > SUMMARY_NAME_COUNT) return `${names.slice(0, SUMMARY_NAME_COUNT).join(', ')} and ${String(names.length - SUMMARY_NAME_COUNT)} more`;
+  if (names.length === 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
 }
 
-function scriptFindingsOf(findings: readonly BoardResearchFindingDocument[]): BoardResearchFindingDocument[] {
-  return findings.filter((finding) => finding.script !== null);
-}
-
-function needsNoteOf(needs: readonly string[]): string | null {
-  if (needs.length === 0) return null;
-  const last = needs.at(-1) ?? '';
-  return needs.length === 1 ? `Needs ${last}` : `Needs ${needs.slice(0, -1).join(', ')} and ${last}`;
-}
-
-function scriptRowsOf(findings: readonly BoardResearchFindingDocument[]): ScriptRow[] {
-  return scriptFindingsOf(findings).flatMap((finding) => {
-    const { script } = finding;
-    if (script === null) return [];
+/**
+ * Every layer in order with its rows; while the agent still reads, only the layers it found something in, so the list grows as it reads.
+ * A finding a correction was sent about is rechecked until forge records it again.
+ */
+function layersOf(findings: readonly BoardResearchFindingDocument[], recheckingFindingIds: ReadonlySet<string>, researching: boolean): ResearchLayer[] {
+  return LAYER_TOPICS.flatMap((topic) => {
+    const rows = findings.filter((finding) => layerTopicOf(finding) === topic).map((finding) => rowOf(finding, recheckingFindingIds));
+    if (researching && rows.length === 0) return [];
     return [{
-      findingId: finding.findingId,
-      name:      script.name,
-      run:       script.run,
-      meaning:   script.meaning,
-      needsNote: needsNoteOf(script.needs),
-      notAGate:  script.gateCandidate === 'not-a-gate',
-      recheck:   finding.needsRecheck,
+      topic, title: LAYER_TITLES[topic], count: rows.length, summary: summaryOf(rows), rows,
     }];
   });
+}
+
+/** "About e2e": the chip "Not right" puts in the composer. */
+function subjectOf(row: Pick<FindingRow, 'findingId' | 'name'>): FindingSubject {
+  return { findingId: row.findingId, name: row.name, chipText: `About ${row.name}` };
+}
+
+/** A finding's content as recorded, so a correction ends once forge records the finding again. */
+function findingContentOf(finding: BoardResearchFindingDocument): string {
+  return JSON.stringify([finding.label, finding.value, finding.sourcePaths, finding.script]);
+}
+
+/** The corrections still waiting: each sent about a finding whose content is what it was when the correction was sent. */
+function correctionsStillOpenOf(sentContents: ReadonlyMap<string, string>, findings: readonly BoardResearchFindingDocument[]): ReadonlySet<string> {
+  return new Set(findings
+    .filter((finding) => sentContents.get(finding.findingId) === findingContentOf(finding))
+    .map((finding) => finding.findingId));
 }
 
 function researchStateOf(setup: BoardPipelineSetupDocument, sessionState: AgentSessionState): ResearchState {
   if (sessionState === 'stopped' || sessionState === 'not-launched') return sessionState;
   return setup.record.readyToContinue.includes('research') ? 'ready' : 'researching';
-}
-
-/** Whether the research's agent is under way, so the time since its launch counts. */
-function researchIsUnderWay(state: ResearchState): boolean {
-  return state === 'researching' || state === 'ready';
-}
-
-const STATE_WORDS: Readonly<Record<ResearchState, string>> = {
-  'researching':  'researching',
-  'ready':        'research done',
-  'not-launched': 'not launched',
-  'stopped':      'stopped',
-};
-
-/**
- * The status line: the pipeline agent's job, its state, the snapshot of main and its time, or "not launched" while forge refused its launch;
- * the time only while the agent runs and its launch is known.
- */
-function statusLineOf(facts: ResearchFacts, now: Date): string {
-  const { record } = facts.setup;
-  const state = researchStateOf(facts.setup, facts.sessionState);
-  const agent = record.agentJobId === null ? 'Pipeline agent' : `Pipeline agent ${record.agentJobId}`;
-  const snapshot = record.snapshotCommit === null ? [] : [`snapshot of main at ${record.snapshotCommit.slice(0, SHORT_COMMIT_LENGTH)}`];
-  const elapsed = researchIsUnderWay(state) ? ElapsedTimeUtil.elapsedSinceText(facts.agentLaunchedAt, now) : null;
-  return [agent, STATE_WORDS[state], ...snapshot, ...(elapsed === null ? [] : [elapsed])].join(' · ');
 }
 
 /** The step Continue opens. */
@@ -187,12 +147,9 @@ function panelStatusOf(state: ResearchState): PanelStatus {
   return PANEL_STATUSES[state];
 }
 
-function headingOf(project: string): string {
-  return project === '' ? 'What the repository is made of' : `What ${project} is made of`;
-}
-
-/** Offered at every moment of the research: User moves on when ready, and the step marks itself done. */
-function continueCommandOf(setup: BoardPipelineSetupDocument): BoardCommandDocument {
+/** `null` while forge holds Continue: the agent still reads, a question is open, or the agent stopped. */
+function continueCommandOf(setup: BoardPipelineSetupDocument): BoardCommandDocument | null {
+  if (setup.continueHold !== null) return null;
   return {
     boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-setup-step', setupId: setup.record.setupId, step: 'research', move: 'continue'
   };
@@ -213,14 +170,13 @@ function stopCommandOf(setup: BoardPipelineSetupDocument): BoardCommandDocument 
 
 export const ResearchStepModel = Object.freeze({
   layersOf,
-  scriptRowsOf,
+  subjectOf,
+  findingContentOf,
+  correctionsStillOpenOf,
   researchStateOf,
-  statusLineOf,
   CONTINUE_STEP,
   panelStatusOf,
-  researchIsUnderWay,
   notLaunchedOf,
-  headingOf,
   continueCommandOf,
   continueHasAttention,
   stopCommandOf,
