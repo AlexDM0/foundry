@@ -70,9 +70,10 @@ A `/api/versions` answer that is no versions document, as another program on the
 
 Each route of Gaia's server at its endpoint version, from `GAIA_ENDPOINT_VERSIONS` (`src/shared/constants/GaiaSystemVersions.ts`), with its
 lifetime in `GAIA_COMPATIBILITY_REGISTRY`, served at `/api/v<n>/<endpoint>` alone, behind the Host, Origin, CSP and session guards
-(`src/features/page-server/PageServer.ts`). Gaia answers no route at `/api/<endpoint>` since 2.0, and its minimum supported is 4.0: only a page
-or a launcher of Gaia 1 called those paths, and no caller in this repository does. A version above 1 names the breaking changes the
-endpoint already had.
+(`src/features/page-server/PageServer.ts`). Gaia answers no route at `/api/<endpoint>` since 2.0: only a page or a launcher of Gaia 1
+called those paths, and no caller in this repository does. Its minimum supported is 4.13: the page of 4.12 was the last to read a ticket's
+spec and plan from a route of their own, which Gaia no longer serves. A version above 1 names the breaking changes the endpoint already
+had.
 
 | Key in `GAIA_ENDPOINT_VERSIONS` | Version | Path | Breaking changes |
 | --- | --- | --- | --- |
@@ -90,7 +91,6 @@ endpoint already had.
 | `forgePicture` | 1 | `GET /api/v1/forges/<trackerId>/pictures/<pictureId>` | none |
 | `forgeCommands` | 1 | `POST /api/v1/forges/<trackerId>/commands` | none |
 | `forgeCrashLog` | 1 | `GET /api/v1/forges/<trackerId>/crash-logs/<number>` | none |
-| `forgeTicketDocuments` | 1 | `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/documents` | none |
 | `forgePipelineVersions` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/versions` | none |
 | `forgePipelineVersion` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/versions/<versionNumber>` | none |
 | `forgePipelineDraft` | 1 | `GET /api/v1/forges/<trackerId>/pipeline/draft` | none |
@@ -108,7 +108,7 @@ fleet document and the commands and dates `commands` at 2.0; Gaia 3.0 named a fo
 Gaia 4.0 names a restarting forge's condition and the look of a failed restart in it, dates `fleet` and `events` at 4.0, and raised its
 minimum supported to 4.0; Gaia 4.1 only adds the forge's agent to the board (its keys `agent` and a job's `notLaunched`, the setup step
 `agent`, the record's `agent` and `tools`) and the agent's board commands; Gaia 4.2 only adds a ticket's documents, their route
-`forgeTicketDocuments`, the board's spec-then-plan route and the pipeline defaults the forge serves in the board's `limits`; Gaia 4.3
+(no longer served), the board's spec-then-plan route and the pipeline defaults the forge serves in the board's `limits`; Gaia 4.3
 takes the agent before the billing in the board's page contracts, which page and server ship together: a setup starts with its agent,
 the record's billing may be `null`, and each vendor names how it bills; every route reads a body of at most 65,536 bytes, the picture
 upload one of at
@@ -221,7 +221,7 @@ version, major.minor.
 | `gaiaBoardStream` | 2 | `boardStreamVersion` | the `handshake` that opens every relayed board stream, with Gaia's and the forge's system versions, written with no id; the part `documents` (2) | serves; the page reads | `page/@types/board/BoardRelayDocuments.ts`, mapped out by `src/adapters/page-api/BoardRelayAnswerMapUtil.ts` | Gaia, at `forgeBoardEvents`, `forgeJobStream` and `forgeProfileStream` |
 | `gaiaBoardCommandAnswer` | 1 | `boardCommandAnswerVersion` | the answer to a board command: applied, with the job it started and `writtenVersionNumber`, the version a ticket document's save left at the head (a key it only adds), from Gaia 4.8 `pipelineRecordResult`, the draft or version a command of the pipeline's draft left, and `draftRefusalPlace`, the row and field a refused edit of that draft falls at (keys it only adds), refused with the forge's sentence or Gaia's own, held for an install change, unreachable or of unknown outcome | serves; the page reads | `page/@types/board/BoardRelayDocuments.ts`, mapped out by `src/adapters/page-api/BoardRelayAnswerMapUtil.ts` | Gaia, at `forgeCommands` |
 | `gaiaPictureUploadAnswer` | 1 | `pictureUploadAnswerVersion` | the answer to a picture the page uploads for one forge | serves; the page reads | `page/@types/board/BoardRelayDocuments.ts`, mapped out by `src/adapters/page-api/BoardRelayAnswerMapUtil.ts` | Gaia, at `forgePictureUpload` |
-| `gaiaTicketDocuments` | 2 | `ticketDocumentsVersion` | one ticket's spec and plan as the page reads them, each with its Markdown as source text, and the newest effect reading of each, from Gaia 4.4 each message's `decisionId` and `answer` (keys it only adds); from Gaia 4.13 each document's `fileName`, no `constitutionCommit` or `constitutionNumber`, and no effect reading or plan out of date (2); a forge's refusal answers as the forge's sentence, and one of Gaia's as its code with Gaia's sentence | serves; the page reads | `page/@types/board/TicketDocumentsDocument.ts`, mapped out by `src/adapters/page-api/TicketDocumentsDocumentMapUtil.ts` | Gaia, at `forgeTicketDocuments` |
+| `gaiaTicketDocuments` | 2 | `ticketDocumentsVersion` | one ticket's spec and plan as the page reads them, each with its Markdown as source text, and the newest effect reading of each, from Gaia 4.4 each message's `decisionId` and `answer` (keys it only adds); from Gaia 4.13 each document's `fileName`, no `constitutionCommit` or `constitutionNumber`, and no effect reading or plan out of date (2); a forge's refusal answers as the forge's sentence, and one of Gaia's as its code with Gaia's sentence | serves; the page reads | `page/@types/board/TicketDocumentsDocument.ts`, mapped out by `src/adapters/page-api/TicketDocumentsDocumentMapUtil.ts` | none: its route is no longer served |
 | `gaiaDiagramFrame` | 1 | `protocolVersion` | each message between the page and a diagram frame, both ways, under the protocol name `gaia-diagram-frame` | the page and the frame send and read | `page/shared/@types/DiagramFrameMessages.ts`, answered by `page/diagram-frame/DiagramFrameScript.ts` | Gaia, in the frame served at `/diagram-frame/` |
 | `gaiaArtifactFrame` | 1 | `protocolVersion` | each message between the page and an HTML artifact's frame, both ways, under the protocol name `gaia-artifact-frame`: the frame says it is ready, and the page sends the artifact's HTML once | the page and the frame send and read | `page/shared/@types/ArtifactFrameMessages.ts`, answered by `page/artifact-frame/ArtifactFrameScript.ts` | Gaia, in the frame served at `/artifact-frame/` |
 | `gaiaPipelineRecord` | 1 | `pipelineRecordVersion` | the pipeline's record as the page reads it from Gaia 4.8: its versions, one version with its definition, and its one draft with its changes; a forge's refusal, such as a version it holds no file of, answers as the forge's sentence, and one of Gaia's as its code with Gaia's sentence | serves; the page reads | `page/@types/board/BoardPipelineRecordDocuments.ts`, mapped out by `src/adapters/page-api/PipelineRecordDocumentMapUtil.ts` | Gaia, at `forgePipelineVersions`, `forgePipelineVersion` and `forgePipelineDraft` |

@@ -49,7 +49,7 @@ import type {
   BoardCommentAnchorDocument,
   BoardDiagramAnchorDocument,
   BoardLineRangeDocument,
-} from '../../../page/@types/board/TicketDocumentsDocument.ts';
+} from '../../../page/@types/board/TicketArtifactsDocuments.ts';
 import {
   DocumentShapeUtil,
   type DocumentShape,
@@ -77,7 +77,7 @@ import type {
   BoardPipelineStep,
   BoardStepsDraftEdit,
 } from '../../shared/@types/board/BoardPipeline.ts';
-import type { BoardCommentAnchor }            from '../../shared/@types/board/TicketDocuments.ts';
+import type { BoardCommentAnchor }            from '../../shared/@types/board/TicketArtifacts.ts';
 import { BOARD_COMMAND_BODY_BOUND_BYTES }     from '../../shared/constants/Limits.ts';
 import { PAGE_CONTRACT_VERSIONS }             from '../../shared/constants/PageContractVersions.ts';
 import { ContractVersionUtil }                from '../../shared/utils/ContractVersionUtil.ts';

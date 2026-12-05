@@ -4,7 +4,7 @@
  * comment older than User's latest change, a notice says its edit lands on User's text.
  */
 import type { BoardTranscriptEntryDocument }                                                        from '../../../@types/board/ConversationDocument.ts';
-import type { BoardDocumentMessageDocument, BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentMessageDocument, BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { ChatThreadModelUtil, type ToolCall }                                                       from '../../conversation/ChatThreadModel.ts';
 import type { EditedArtifact }                                                                      from './ArtifactEditorModel.ts';
 import { CommentPopoverModel, type AnchorLineParts }                                                from './CommentPopoverModel.ts';

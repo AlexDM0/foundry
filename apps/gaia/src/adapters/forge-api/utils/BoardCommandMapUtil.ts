@@ -65,7 +65,7 @@ import type {
 } from '../../../shared/@types/board/BoardPipeline.ts';
 import type { BoardTrackKind }                     from '../../../shared/@types/board/BoardTicket.ts';
 import type * as Gaia                              from '../../../shared/@types/board/BoardVocabulary.ts';
-import type { BoardCommentAnchor, BoardLineRange } from '../../../shared/@types/board/TicketDocuments.ts';
+import type { BoardCommentAnchor, BoardLineRange } from '../../../shared/@types/board/TicketArtifacts.ts';
 import { BoardAgentMapUtil }                       from './BoardAgentMapUtil.ts';
 import { PipelineRecordMapUtil }                   from './PipelineRecordMapUtil.ts';
 

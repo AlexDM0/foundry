@@ -7,8 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { MarkdownBlocks }                                                                   from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardProposalMode }                                                           from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardArtifactSessionDocument }                                                from '../../../@types/board/TicketArtifactsDocuments.ts';
-import type { BoardLineRangeDocument }                                                      from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardArtifactSessionDocument, BoardLineRangeDocument }                        from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { Button, SegmentedControl, type SegmentOption }                                     from '../../../lib/design-system/DesignSystemInterface.ts';
 import { FLINT_SLOT_CUES }                                                                  from '../../flint/FlintSlotCues.ts';
 import { useControlCommand }                                                                from '../../shared/commands/ControlCommandSender.ts';
