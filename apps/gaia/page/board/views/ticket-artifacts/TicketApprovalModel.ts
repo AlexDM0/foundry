@@ -93,7 +93,7 @@ export interface ApprovalPageModel {
   readonly mustSignOff:     readonly ApprovalEntryModel[];
   readonly alsoAvailable:   readonly ApprovalEntryModel[];
   readonly history:         readonly ApprovalHistoryEntryModel[];
-  /** Every file still open at the version shown; `null` once every file is signed off. */
+  /** Every file still open at the version shown, but one that changed while the screen stood open; `null` when none is left. */
   readonly signOffAll:      readonly BoardTicketSignOffDocument[] | null;
   readonly findings:        ApprovalFindingsModel | null;
   readonly showMe:          BoardShowMeDocument;
@@ -485,7 +485,8 @@ function approvalModelOf(approval: BoardTicketApprovalDocument, surroundings: Ap
   const everyFileSigned = signedCount === approval.files.length;
   const nextStop = nextStopOf(approvalRowId, hookPoint, definition);
   const age = ElapsedTimeUtil.ageSinceText(approval.waitingSince, surroundings.now);
-  const openSignOffs = mustRows.flatMap((row) => row.signOff ?? []);
+  // A file that changed while the screen stood open waits for its own "Sign off", once User looked at the new version.
+  const openSignOffs = mustRows.flatMap((row) => (row.changedWhileOpen ? [] : row.signOff ?? []));
   return {
     approvalName:    TicketArtifactsModel.rowNameIn(approvalRowId, definition),
     phaseName:       phaseNameOf(approvalRowId, hookPoint),

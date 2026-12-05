@@ -120,6 +120,11 @@ describe('a file whose version changed while the screen stood open', () => {
     ]);
   });
 
+  test('is left out of "Sign off all", which signs only the files User saw as they are', () => {
+    const model = shownModelOf('changed-while-open', { 'test-criteria.md': TICKET_APPROVAL_VERSIONS.criteriaAgain });
+    expect(model.signOffAll?.map((signOff) => signOff.file)).toEqual(['illustration-1.html', 'illustration-2.html']);
+  });
+
   test('says nothing of a version first shown as it is', () => {
     const criteria = rowOf(shownModelOf('changed-while-open', { 'test-criteria.md': TICKET_APPROVAL_VERSIONS.criteriaChangedWhileOpen }), 'test-criteria.md');
     expect(criteria.changedWhileOpen).toBe(false);

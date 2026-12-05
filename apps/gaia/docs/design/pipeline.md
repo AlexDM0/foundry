@@ -1496,7 +1496,8 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **"Made from: ticket version … · main at …" is not shown:** the board serves neither the ticket's version nor the main line's commit
   an approval was made from.
 - **"Sign off all" names each open file at the version on screen,** not every open file at whatever version is current, so a file
-  that changed while the screen stood open is refused as "Sign off" refuses it, and is shown as changed.
+  that changed before the board brought it is refused as "Sign off" refuses it, and one the page already shows as changed is left out:
+  it waits for its own "Sign off" once you looked at the new version.
 - **The tag's age is the inbox's, "Waiting on you · 2h 0m",** in its two largest units, not "2h".
 - **The findings go to the agent that made the first file the approval signs off:** "Send findings to the planner" for the plan, "the spec
   writer" for the spec and "the ticket writer" for a ticket; an approval of files no agent step made has no findings control.

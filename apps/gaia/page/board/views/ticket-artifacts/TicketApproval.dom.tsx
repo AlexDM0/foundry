@@ -138,6 +138,13 @@ describe('a ticket at an approval', () => {
     ]);
   });
 
+  test('a refused "Sign off all" shows forge\'s sentence beside it', async () => {
+    const { controls } = await renderApproval('waiting');
+    controls.answerWith({ verdict: 'refused', refusal: OLDER_VERSION_REFUSAL });
+    await clickSettled(screen.getByRole('button', { name: 'Sign off all' }));
+    expect(screen.getByText(OLDER_VERSION_REFUSAL)).toBeDefined();
+  });
+
   test('Preview unfolds the file in place and Close folds it; the changes fold shows what changed since signed off', async () => {
     await renderApproval('waiting');
     expect(screen.getByRole('button', { name: 'Changes since 51ab: +2, ~1' }).getAttribute('aria-expanded')).toBe('true');
@@ -181,6 +188,15 @@ describe('a file whose version changed while the page stood open', () => {
     expect(fileRowOf('test-criteria.md').textContent).toContain('Version e4a7');
     await clickSettled(signOff);
     expect(controls.sent).toEqual([signOffCommandOf('test-criteria.md', TICKET_APPROVAL_VERSIONS.criteriaChangedWhileOpen)]);
+  });
+
+  test('"Sign off all" leaves it to its own sign-off', async () => {
+    const { controls, showBoard } = await renderApproval('waiting');
+    await showBoard('changed-while-open');
+    await clickSettled(screen.getByRole('button', { name: 'Sign off all' }));
+    expect(controls.sent.map((command) => (command.kind === 'ticket-sign-off' ? command.signOffs?.map((signOff) => signOff.file) : null))).toEqual([
+      ['illustration-1.html', 'illustration-2.html'],
+    ]);
   });
 });
 
