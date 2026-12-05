@@ -1,12 +1,13 @@
 /**
  * User's approval of the code on the board: the notes of review N are kept as `code-approval-notes-N.md` exactly as written, an empty file
- * where none were given, beside the code's sign-off; a held ticket's approval is refused before anything is written.
+ * where none were given, beside the code's sign-off; a held ticket's approval is refused before anything is written. A ticket the approval
+ * holds is queued whatever its green, since the merge's gates check it at the Airlock.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_APPROVED_COMMIT }                      from '../../testing/CodeApprovalQueue.ts';
-import { queueOnCurrentGreen }                          from '../../testing/GreenQueue.ts';
+import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }      from '../../testing/GreenQueue.ts';
 import type { TicketRecordReading }                     from './@types/TicketRecord.ts';
 import type { Board }                                   from './Board.ts';
 
@@ -72,5 +73,21 @@ describe('the approval of the code', () => {
     const board = boardInReview({ verdict: 'unreachable', reason: 'the storage is not installed' });
     expect(refusalDetailOf(() => approve(board, 'Looks right.\n'))).toMatchObject({ reason: 'ticket-record-unusable', verdict: 'unreachable' });
     expect(notesWrittenOf(board)).toEqual([]);
+  });
+});
+
+describe('the queue under Approve the code', () => {
+  test('takes a reviewed ticket whose gate run read a changed pipeline all the same, and refuses it where merge approval is off', () => {
+    const queueAfterAPipelineChange = (mergeApprovalIsOn: boolean): Board => {
+      const { board } = boardFixture({ tickets: [ticketFixture({ id: TICKET_ID, status: 'in-review' })] });
+      board.setNoGates(AT);
+      board.recordPipelineJudgedBy(TICKET_ID, EXAMPLE_GREEN_TREE, board.gateRunStampOf('review'), AT);
+      board.addGate({ name: 'tests', run: 'bun test' }, AT);
+      board.setApproval('merge', mergeApprovalIsOn, AT);
+      board.queueTicketForMerge(TICKET_ID, 'main', EXAMPLE_GREEN_TREE, AT);
+      return board;
+    };
+    expect(queueAfterAPipelineChange(true).ticketIsAtApproveTheCode(TICKET_ID)).toBe(true);
+    expect(refusalDetailOf(() => queueAfterAPipelineChange(false))).toMatchObject({ reason: 'merge-queue-without-a-current-green' });
   });
 });
