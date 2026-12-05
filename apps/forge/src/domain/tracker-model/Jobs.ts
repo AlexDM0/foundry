@@ -169,6 +169,7 @@ export class Jobs {
         ...(job.intake?.pictures === undefined ? {} : { intakePictures: picturesCopyOf(job.intake.pictures) }),
         ...(job.hookId === undefined ? {} : { hookId: job.hookId }),
         ...(launch.readsVersion === undefined ? {} : { readsVersion: launch.readsVersion }),
+        ...(job.fileName === undefined ? {} : { fileName: job.fileName }),
       },
     }, at);
     return { job, logged: [logged] };

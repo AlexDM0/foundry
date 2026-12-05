@@ -349,7 +349,7 @@ describe('the prepare steps of a gate run', () => {
   } as unknown as Job;
 
   test('run before the first gate after each kind of merge of the main line: the review\'s catch-up and a bring-up\'s', () => {
-    expect([stepKindsOf(TARGET_GATE_RUN), stepKindsOf(BringUps.gateRunOf(bringUp))]).toEqual([
+    expect([stepKindsOf(TARGET_GATE_RUN), stepKindsOf(BringUps.gateRunOf(bringUp, appliedPipelineOf(TWO_PREPARE_STEPS)))]).toEqual([
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
     ]);

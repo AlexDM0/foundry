@@ -70,8 +70,9 @@ function prepareStepsOf(applied: Readonly<AppliedPipeline> | null): PipelineStep
   return applied.definition.prepareSteps.map((step, index) => PipelineFromDefinitionUtil.prepareStepOf(step, prepareStepNames[index] ?? step.name));
 }
 
-/** The gates a phase places, in its order, as a run executes them. */
+/** The gates a run of the phase runs, in its order, as it executes them: none while the phase's gate step is switched off. */
 function gatesOfPhase(applied: Readonly<AppliedPipeline>, phase: GatePhase): PipelineGate[] {
+  if (!PipelineDefinitionUtil.gateStepRunsItsGates(applied.definition, phase)) return [];
   const { placedGateIds } = PipelineDefinitionUtil.gateStepOfPhase(applied.definition, phase);
   const runGates = runGatesOf(applied);
   return placedGateIds.flatMap((gateId) => {

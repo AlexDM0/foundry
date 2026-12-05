@@ -85,8 +85,6 @@ export interface AirlocksContext {
   jobFolderOf:             (job: Readonly<Job>) => string;
   /** An ended job's folder, where a stale green turned red is written for the next session of its kind. */
   jobFolderOfId:           (jobId: string) => string;
-  /** How often a fixer whose fix left the merged tree red is resumed before the merge parks. */
-  redHandoffResumes:       number;
   /** `pause` opens no new slot; a slot already open finishes. */
   dispatchIsStopped:       () => boolean;
   /** A removal git declined after a track's Merge to main: Hephaestus logs it and shows it as a notice while the leftover stands. */

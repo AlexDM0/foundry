@@ -1,6 +1,6 @@
 /**
  * A ticket's artifacts end to end, behind the Talos boundary: User's `ticket.md` at the Ticket step, and a builder that hands its job
- * folder over twice, first with `risks.md` missing, then without `notes-a.md`, which is withdrawn. The run ends with every expected file
+ * folder over twice, first with `risks.md` missing, then without `build-notes-a.md`, which is withdrawn. The run ends with every expected file
  * there and the ticket delivered; a run that ends short of a file fails its pass. Only the sessions are fakes.
  */
 import { existsSync } from 'node:fs';
@@ -83,17 +83,17 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket\'s artifacts end to 
     const folder = artifactFolderOfJob(buildCase.repositoryDirectory, jobId);
     await drive.passUntil(drivePass, () => existsSync(folder), 'the job folder made at launch');
 
-    leaveInFolder(folder, { 'summary.md': HANDED_OVER_TEXTS.summary, 'notes-a.md': HANDED_OVER_TEXTS.notes, 'scratch.txt': HANDED_OVER_TEXTS.scratch });
+    leaveInFolder(folder, { 'summary.md': HANDED_OVER_TEXTS.summary, 'build-notes-a.md': HANDED_OVER_TEXTS.notes, 'scratch.txt': HANDED_OVER_TEXTS.scratch });
     const firstAnswer = await handOverWhilePassing(drivePass, jobId);
-    expect(firstAnswer).toContain('Stored: notes-a.md, summary.md.');
+    expect(firstAnswer).toContain('Stored: build-notes-a.md, summary.md.');
     expect(firstAnswer).toContain('Missing: risks.md.');
     expect(firstAnswer).toContain('Ignored, the step delivers no such file: scratch.txt.');
 
-    leaveInFolder(folder, { 'risks.md': HANDED_OVER_TEXTS.risks }, ['notes-a.md']);
+    leaveInFolder(folder, { 'risks.md': HANDED_OVER_TEXTS.risks }, ['build-notes-a.md']);
     const secondAnswer = await handOverWhilePassing(drivePass, jobId);
     expect(secondAnswer).toContain('Stored: risks.md.');
     expect(secondAnswer).toContain('Unchanged, already stored: summary.md.');
-    expect(secondAnswer).toContain('Withdrawn, no longer in the folder: notes-a.md');
+    expect(secondAnswer).toContain('Withdrawn, no longer in the folder: build-notes-a.md');
     expect(secondAnswer).not.toContain('Missing');
 
     await run(['job', 'message', jobId, '--', 'Report now.']);

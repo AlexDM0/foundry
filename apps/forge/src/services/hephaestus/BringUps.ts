@@ -11,6 +11,7 @@ import type { Job, JobKind, JobRole }             from '../../domain/tracker-mod
 import type { LogRecord }                         from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { AppliedPipeline }                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                             from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { WorktreesFolder }                        from '../../shared/WorktreesFolder.ts';
 import { LIFECYCLE_LIMITS }                       from '../../shared/constants/LifecycleLimits.ts';
 import { CodeApprovalReadings }                   from '../lifecycle/CodeApprovalReadings.ts';
@@ -48,29 +49,32 @@ function isBringUp(job: Readonly<Pick<Job, 'kind'>>): boolean {
   return job.kind === BRING_UP_JOB_KIND;
 }
 
-/** A builder's bring-up runs the build's gates and a reviewer's the review's: a ticket that runs a review was last a reviewer's. */
-function gatePhaseOf(job: Readonly<Job>): GatePhase {
-  return JobGateRuns.gatePhaseOfJob(job);
+/**
+ * The review's gates where the pipeline runs a review, the build's where it runs none, whichever worker the bring-up resumes: a builder
+ * resumes for a review without the code too.
+ */
+function gatePhaseOf(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): GatePhase {
+  return job.role !== 'builder' || AppliedPipelineUtil.reviewOf(pipeline) !== null ? 'review' : 'build';
 }
 
 /**
  * One gate run per child instance, so a session resumed on a red gate gates its fix in folders of its own. Each follows the agent's merge
  * of the main line, so each prepares the worktree first.
  */
-function gateRunOf(job: Readonly<Job>): GateRunPlace {
+function gateRunOf(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): GateRunPlace {
   return {
-    phase: gatePhaseOf(job), childInstance: job.childInstance, folderPrefix: '', preparesFirst: true
+    phase: gatePhaseOf(job, pipeline), childInstance: job.childInstance, folderPrefix: '', preparesFirst: true
   };
 }
 
 function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
   const treeId = WorktreeJobs.treeOf(WorktreeJobs.worktreeOf(context.workspace, job));
-  return treeId === null ? { verdict: 'pending' } : JobGateRuns.gateRunProgressOf(context, job, treeId, gateRunOf(job), pipeline);
+  return treeId === null ? { verdict: 'pending' } : JobGateRuns.gateRunProgressOf(context, job, treeId, gateRunOf(job, pipeline), pipeline);
 }
 
 async function spawnNextGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   const progress = gateProgressOf(context, job, pipeline);
-  if (progress.verdict === 'running') await JobGateRuns.spawnGateRunStep(context, job, { place: gateRunOf(job), pipeline, stepIndex: progress.stepIndex });
+  if (progress.verdict === 'running') await JobGateRuns.spawnGateRunStep(context, job, { place: gateRunOf(job, pipeline), pipeline, stepIndex: progress.stepIndex });
 }
 
 /** The main line's tip User's ask named for the ticket's newest bring-up; `null` before any ask. */
@@ -100,9 +104,12 @@ function bringUpLaunchOf(board: Pick<Board, 'logRecordsSoFar' | 'reviewIsSetFor'
   };
 }
 
-/** Whether the session already used every resume a red handoff allows: its next red abandons the bring-up rather than parks its ticket. */
-function redResumesAreSpent(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>): boolean {
-  return (BuildJobHold.ownRedHandoffInTheHoldOf(context, job)?.resume ?? 0) >= LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+/**
+ * Whether the session already used every resume its next red allows: that red abandons the bring-up rather than parks its ticket. A red gate
+ * allows the resumes of its phase's gate step, none where it halts for User; a failed check, the lifecycle's own.
+ */
+function redResumesAreSpent(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>, resumesAllowed: number): boolean {
+  return (BuildJobHold.ownRedHandoffInTheHoldOf(context, job)?.resume ?? 0) >= resumesAllowed;
 }
 
 /**
@@ -126,14 +133,16 @@ function abandon(hold: HoldContext, job: Readonly<Job>, because: BringUpAbandonC
 }
 
 /** A check that failed goes back to the same session as a red gate does, while its resumes last. */
-function sendBack(hold: HoldContext, job: Readonly<Job>, check: string, output: string): void {
-  if (redResumesAreSpent(hold.context, job)) {
+function sendBack(
+  hold: HoldContext, job: Readonly<Job>, check: string, output: string, resumesAllowed: number = LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING
+): void {
+  if (redResumesAreSpent(hold.context, job, resumesAllowed)) {
     abandon(hold, job, 'red-past-its-count');
     return;
   }
   BuildJobHold.interruptOnRedHandoff(hold, job, {
     kind: 'customs', name: check, command: null, fixCommand: null, exitCode: null, fullLogPath: null, output
-  });
+  }, resumesAllowed);
 }
 
 /**
@@ -206,11 +215,13 @@ function recordRedPastItsCount(hold: HoldContext, job: Readonly<Job>, gate: Extr
   abandon(hold, job, 'red-past-its-count');
 }
 
-/** Green, or no gate to run: the job ends brought up to date at its head. */
+/** Green, or no gate to run: the job ends brought up to date at its head. A red past its gate step's count abandons it. */
 function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { gate } = observation;
   if (gate.verdict !== 'judged' || !hold.pipelineStored) return;
-  if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job)) {
+  const { board } = hold.change;
+  const resumesAllowed = board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), gate.manifest?.phase ?? gatePhaseOf(job, board.appliedPipeline()));
+  if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job, resumesAllowed)) {
     recordRedPastItsCount(hold, job, gate);
     return;
   }
@@ -230,7 +241,8 @@ function settleStopping(hold: HoldContext, job: Readonly<Job>, observation: Buil
     return;
   }
   if (job.stopRequest === undefined && BuildJobHold.workingOffARedHandoff(hold.context, job)) {
-    sendBack(hold, job, BuildJobHold.redHandoffCauseOf(hold.context, job).name, 'The resumed session passed its calls and their grace without a report.');
+    const output = 'The resumed session passed its calls and their grace without a report.';
+    sendBack(hold, job, BuildJobHold.redHandoffCauseOf(hold.context, job).name, output, BuildJobHold.keptResumesAllowedOf(hold.context, job));
     return;
   }
   BuildJobHold.endJob(hold, job, BuildJobHold.userStopEndingOf(job) ?? { outcome: 'stopped', cause: BUILD_JOB_CAUSES.outOfCalls });

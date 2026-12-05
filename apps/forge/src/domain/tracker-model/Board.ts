@@ -289,6 +289,7 @@ import { DeliversMatchingUtil }                                                 
 import { DocumentAgentJobUtil }                                                 from './utils/DocumentAgentJobUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall }                          from './utils/ExpectedArtifactsUtil.ts';
 import { OptionConsequencesUtil }                                               from './utils/OptionConsequencesUtil.ts';
+import { PipelineDefinitionUtil }                                               from './utils/PipelineDefinitionUtil.ts';
 
 export interface BoardInput {
   progress:                      TrackerProgress;
@@ -1888,6 +1889,15 @@ export class Board {
     const [ticketId] = job.ticketIds;
     if (ticketId === undefined || !this.tickets().some((ticket) => ticket.frontmatter.id === ticketId)) return null;
     return this.ticketArtifactMoves.ticketPipelineViewOf(ticketId);
+  }
+
+  /**
+   * The times a red of the ticket's gate step in `phase` returns the work before the ticket waits for User, read from the pipeline the ticket
+   * runs on: none where the step halts for you.
+   */
+  redResumesAllowedOf(ticketId: string, phase: GatePhase): number {
+    const phases = this.ticketPipelineViewOfJob({ ticketIds: [ticketId] }) ?? PipelineDefinitionUtil.defaultDefinitionOf();
+    return PipelineDefinitionUtil.redResumesAllowedOf(PipelineDefinitionUtil.gateStepOfPhase(phases, phase).whenAGateFails);
   }
 
   /** The name of the ticket's own document in the version it was filed under; `null` when its first step delivers nothing. */

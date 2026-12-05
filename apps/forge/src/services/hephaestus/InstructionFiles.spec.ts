@@ -448,13 +448,13 @@ describe('forge\'s six defaults', () => {
     expect(InstructionNamesUtil.namesItsDeliveries(templateOf(agentStep))).toBe(SPECIFIED_DELIVERS_OF_STEP[agentStep].length > 0);
   });
 
-  test('agree with the Delivers of the pipeline forge proposes for every step but the plan, which names only `plan.md` so far', () => {
+  test('agree with the Delivers of the pipeline forge proposes for every step', () => {
     const disagreeing = COPYABLE_AGENT_STEPS.filter((agentStep) => {
       const proposed = DEFAULT_DELIVERS_OF_STEP[agentStep].map((entry) => entry.fileName);
       return JSON.stringify(proposed) !== JSON.stringify(InstructionNamesUtil.deliveredNamesOf(templateOf(agentStep)));
     });
 
-    expect(disagreeing).toEqual(['plan']);
+    expect(disagreeing).toEqual([]);
   });
 
   test.each([...COPYABLE_AGENT_STEPS])('%s names no hand-over, no review file, no budget of calls and no placeholder of a job', (agentStep) => {

@@ -78,8 +78,12 @@ function nextGateStepKeyOf(route: TicketRoute, run: CodeChangingRun, ticketRunsA
   return 'airlock-merge';
 }
 
-/** `ticketRunsAReview` stands for the review phase, since a track-merge ticket runs its merge review while the phase is off. */
+/**
+ * Off with its phase, or with its own switch: "Run build gates", "Run review gates" or "Run merge gates". `ticketRunsAReview` stands for the
+ * review phase, since a track-merge ticket runs its merge review while the phase is off.
+ */
 function gateStepIsSwitchedOff(definition: Readonly<PipelineDefinition>, gateStep: GateStepKey, ticketRunsAReview: boolean): boolean {
+  if (!PipelineDefinitionUtil.gateStepRunsItsGates(definition, GATE_PHASE_OF_GATE_STEP[gateStep])) return true;
   if (gateStep === 'review-gates') return !ticketRunsAReview;
   return PipelineRunOrderUtil.stepIsDormant(definition, gateStep);
 }

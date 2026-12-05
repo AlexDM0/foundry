@@ -221,12 +221,12 @@ function documentAgentFactsOf(board: Board, job: Readonly<Job>): DocumentAgentFa
   };
 }
 
-/** The newest agent of the same role on the ticket before this job ended as User's Compact ends it. */
+/** The newest agent of the same role and file on the ticket before this job ended as User's Compact ends it. */
 function previousAgentWasCompacted(board: Board, job: Readonly<Job>): boolean {
   const records = board.logRecordsSoFar();
   const earlierAgentIds = new Set(records.flatMap((record) => (
     record.kind === 'job-launched' && record.jobId !== job.id && record.fields.kind === job.kind && record.fields.role === job.role
-      && record.fields.ticketIds[0] === job.ticketIds[0] ? [record.jobId] : []
+      && record.fields.ticketIds[0] === job.ticketIds[0] && record.fields.fileName === job.fileName ? [record.jobId] : []
   )));
   const newestEnd = records.findLast((record) => record.kind === 'job-ended' && earlierAgentIds.has(record.jobId));
   return newestEnd?.kind === 'job-ended' && newestEnd.fields.cause === FRESH_START_CAUSES.compact;

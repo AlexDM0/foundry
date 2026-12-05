@@ -3022,6 +3022,65 @@ here: the package, the question, the options, the reading built, and why.
   every recorded flow's calls, which are 6.C's this stage. 6.M's lines 1 and 3 are applied: the copies' file names are
   `INSTRUCTIONS_FILE_NAMES_OF_STEPS` alone, and `CopyableAgentStep` is `Pipeline.ts`'s alone.
 
+## 6.C
+
+- **Where a gate step's switch acts (6.C).** Options: skip the gate run of a switched-off step at each caller; empty the
+  gates a run of the phase runs. Built: `PipelineDefinitionUtil.gatesRunInPhaseOf` and `AppliedPipelineUtil.gatesOfPhase`
+  give none for a step switched off, and the phase hash counts what a run runs, so a run of such a step passes at once
+  and prepares nothing, and a switch turned on stales every green judged without its gates. Why: one place serves the
+  build's, the review's, a bring-up's, a catch-up's, a stale green's and the merged tree's runs; a switched-on step
+  hashes as before, so no stored green and no frozen table moves.
+- **"Run merge gates" off (6.C).** Built: `MergedTreeGating.runGate` asks for no gate run, records no `gate-ran`, and
+  settles the merged tree as passed with the stamp of the gates its phase runs, so the agents' change at the merge is
+  measured as at a pass. Why: [159] and 5.G section 9; a run of no gate would still log a passed run of nothing.
+- **Which version a ticket's gate steps come from (6.C).** Options: the ticket's own pipeline for the count, the switch
+  and the gates; the applied version for all; the ticket's pipeline for the count and halt, the applied version for the
+  switch and the gates. Built: the last. `Board.redResumesAllowedOf` reads the gate step's `whenAGateFails` from
+  `ticketPipelineViewOfJob` ([176]); the switch and the gates a run runs come from the applied version, as the green's
+  currency does. Why: a green is judged against the applied version's phase hash (`greenIsCurrent`); a switch read per
+  ticket while the hash is the applied version's would leave a ticket filed under another route regated every sweep.
+  The two differ only for a ticket whose route the board switched since it was filed.
+- **How the Playbook learns a red's count (6.C).** Options: hand the Playbook each ticket's gate steps; read the count the
+  hold wrote into the red handoff. Built: the hold writes the gate step's count as `resumesAllowed`, and the pass hands
+  the Playbook `PlaybookObservations.redResumesAllowedByJobId`, read from each red-interrupted job's handoff; absent
+  reads the lifecycle's own. Why: only the hold knows whether the red was a gate's or a Customs check's; a red past a
+  resumed session's grace keeps the count it had (`BuildJobHold.keptResumesAllowedOf`).
+- **What keeps `RED_HANDOFF_RESUMES_BEFORE_PARKING` (6.C).** Built: a failed Customs check, a bring-up's failed merge
+  check, a review that does not hold and the review's catch-up red returned to the builder keep the lifecycle's count;
+  a catch-up red parks at once where Build gates halt for User. Why: none of them is a gate step's red, but the
+  catch-up's, whose return counts in the build cycle with the reviews' returns; counting that cycle by two limits was
+  weighed and left, the halt alone being the step's own choice that returning would break.
+- **The park of a halt (6.C).** Options: park as `red-resumes-spent`; a cause of its own. Built: `gate-halts-for-you`
+  (`ParkCause`, the hold `parked:gate-halts-for-you`, the job's end cause), recognised as a red handoff allowing no
+  resume. At the Airlock a halt parks as any red past its count, `merge-gate-red`. Why: User sees why the ticket waits;
+  the gate's output stays in the job folder's `gate.log` and the parked decision, as for any red. A halt needs no new
+  attention kind, so no line goes to 8.D.
+- **A bring-up's phase (6.C).** Options: the role it works in (`JobGateRuns.gatePhaseOfJob`); the applied pipeline's review
+  phase. Built: the review's gates where the applied pipeline runs a review, the build's where it runs none
+  (`BringUps.gatePhaseOf`), whichever worker it resumes, so a reviewer's bring-up and a builder's bring-up of a ticket
+  whose reviewer has no snapshot of the code both run Review gates and read their switch and count. Why: [163] (D25f)
+  and 5.G section 9 give the review's gates wherever the Review phase is on, and the next gate step the bring-up is told
+  names them; since [175] the builder is the last worker of such a ticket, so the role alone ran Build gates. A Review
+  phase switched while a builder's bring-up gates leaves its manifest of the other phase unreadable, an incident User
+  sees; folding the phase into `gatePhaseOfJob` stays `lines/5-G-unowned.md` item 6's.
+- **A reviewer without the code (6.C, `lines/6-G-to-6-C.md` item 1).** Built: `JobNextGateSteps.codeChangingRunOf`
+  answers no run for it, so neither its first nor its resuming message names gates.
+- **Lines not taken (6.C).** `lines/6-P-to-6-C.md` item 1 (a turn of the Ticket step's agent through the DrivePass, with
+  the snapshot's recorded shapes), `lines/6-G-to-6-C.md` item 5 (a DrivePass case of a constitution changed before a
+  resume) and `lines/6-D-to-6-C.md` item 2 (who applied a commit no version made, with `log -1 --format=%an%x00%ae`) each
+  need a recorded flow place or a reader no gate step needs; they go to `lines/6-C-unowned.md`. `lines/6-H-to-6-C.md`
+  item 7 (`cannot-run` as a step ending) changes `PipelineStepEnding`, which the pipeline facts serve through the
+  contract; it goes there too. `lines/6-H-to-6-C.md` items 4, 5 and 8 are choices for the log's owner, left as they
+  are: a renamed gate's earlier runs and a profile run's mark stay uncounted and unmarked. `lines/6-D-to-6-C.md` item 1
+  (named methods on `Board.ts` for the update's wait and the left dialogs) changes no behaviour; left to 8.A, the file's
+  next owner. `lines/5-I-unowned.md` item 7's landing after a new sign-off where the main line moved needs an answer set
+  of a merge-in over a merged tip; only the case where it did not move is pinned.
+- **Files beside the entry (6.C).** `AppliedPipelineUtil.ts` and `PipelineDefinitionUtil.ts` (the switch, the hash and the
+  count), `HookCommitGates.ts`, `@types/Airlocks.ts` and `testing/AirlocksHarness.ts` (the fixed count gone from the
+  Airlocks' context), `src/lib/git/BranchDiffs.ts` (its diff options exported for the recorded measurement),
+  `RecordedGitAnswers.integration.spec.ts` and `src/testing/RecordedGit.ts` (the recorded shapes) have no owner in
+  stage 6 after 6.M, 6.H and 6.G; 6.C is forge's last package of the stage and took them.
+
 ## 6.N
 
 - **"Made from" (6.N).** Options: the ticket's own pipeline version and a main line commit per approval; what the run that made each

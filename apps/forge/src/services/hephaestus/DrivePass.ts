@@ -5,17 +5,17 @@
 import { mkdirSync }               from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { unreadablePipelineGateOf }         from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
-import { HookReturnWordingUtil }            from '../../adapters/utils/HookReturnWordingUtil.ts';
-import type { CodeBranchReading }           from '../../domain/tracker-model/@types/CodeApproval.ts';
-import type { Job }                         from '../../domain/tracker-model/@types/Job.ts';
-import type { Board }                       from '../../domain/tracker-model/Board.ts';
-import { FORCED_STOP_REFUSED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
-import { LaunchSlotUtil }                   from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
-import { confinedLineOf }                   from '../../lib/gate-confinement/ConfinedLine.ts';
-import { GitProcess }                       from '../../lib/git/GitProcess.ts';
-import { WorktreesFolder }                  from '../../shared/WorktreesFolder.ts';
-import { AIRLOCK_LIMITS }                   from '../../shared/constants/AirlockLimits.ts';
+import { unreadablePipelineGateOf }                                   from '../../adapters/gate-outcome/UnreadablePipelineGate.ts';
+import { HookReturnWordingUtil }                                      from '../../adapters/utils/HookReturnWordingUtil.ts';
+import type { CodeBranchReading }                                     from '../../domain/tracker-model/@types/CodeApproval.ts';
+import type { Job }                                                   from '../../domain/tracker-model/@types/Job.ts';
+import type { Board }                                                 from '../../domain/tracker-model/Board.ts';
+import { FORCED_STOP_REFUSED_INTERRUPTION, HANDOFF_RED_INTERRUPTION } from '../../domain/tracker-model/constants/JobStates.ts';
+import { LaunchSlotUtil }                                             from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
+import { confinedLineOf }                                             from '../../lib/gate-confinement/ConfinedLine.ts';
+import { GitProcess }                                                 from '../../lib/git/GitProcess.ts';
+import { WorktreesFolder }                                            from '../../shared/WorktreesFolder.ts';
+import { AIRLOCK_LIMITS }                                             from '../../shared/constants/AirlockLimits.ts';
 import {
   GATE_RUNS_AT_ONCE,
   GATE_SLOT_RETRY_MILLISECONDS,
@@ -54,6 +54,7 @@ import { AssistantSession }                                              from '.
 import type { ChildLiveness }                                            from './BoardChildren.ts';
 import { BringUps }                                                      from './BringUps.ts';
 import { BuildJobCustoms }                                               from './BuildJobCustoms.ts';
+import { BuildJobHold }                                                  from './BuildJobHold.ts';
 import { BuildJobPass }                                                  from './BuildJobPass.ts';
 import { BuildJobSessions }                                              from './BuildJobSessions.ts';
 import { ChildEvents }                                                   from './ChildEvents.ts';
@@ -389,6 +390,16 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     )]));
   }
 
+  /** The resumes each job interrupted on a red handoff allows, as its hold wrote them; one whose handoff cannot be read is left out. */
+  function redResumesAllowedByJobIdOf(board: Board): ReadonlyMap<string, number> {
+    return new Map(board.jobs()
+      .filter((job) => job.state === 'interrupted' && job.interruption === HANDOFF_RED_INTERRUPTION)
+      .flatMap((job) => {
+        const redHandoff = BuildJobHold.ownRedHandoffInTheHoldOf(jobLaunchContext, job);
+        return redHandoff === null ? [] : [[job.id, redHandoff.resumesAllowed] as const];
+      }));
+  }
+
   /** Talos is asked to stop the session, after the grace the session has to end by itself. */
   async function stopSession(jobId: string, childInstance: number): Promise<void> {
     await request.boardChildren.stop(request.boardChildren.jobFolderOf(jobId), childInstance, sessionStopGraceMilliseconds);
@@ -466,7 +477,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     keepAirlockFacts:        (mergeJob, facts) => AirlockFactsFile.keep(request.boardChildren.jobFolderOf(mergeJob.id), facts),
     jobFolderOf:             (job) => request.boardChildren.jobFolderOf(job.id),
     jobFolderOfId:           (jobId) => request.boardChildren.jobFolderOf(jobId),
-    redHandoffResumes:       LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
     dispatchIsStopped:       () => request.boardStore.reads.requireProgress().hephaestusState === 'paused',
     reportDeclinedCleanup:   (declined) => {
       request.log({
@@ -620,6 +630,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           ...AssistantSession.turnObservationsOf(change.board, assistantReadings),
           assistantBootRetryDue,
           codeBranchReadings:           codeBranchReadingsOf(change.board),
+          redResumesAllowedByJobId:     redResumesAllowedByJobIdOf(change.board),
         };
         const jobIdsBeforeTheLifecycle = new Set(change.board.jobs().map((job) => job.id));
         const agentSlots = agentSlotsOfThisPass();
