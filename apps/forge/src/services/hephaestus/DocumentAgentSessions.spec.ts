@@ -455,7 +455,7 @@ describe('a turn end whose snapshot start cannot be read', () => {
 });
 
 describe('a stopping agent whose session ended', () => {
-  testWhenGitIsRecorded('settles only after its last turn\'s requests applied: a proposal on its approved spec keeps it waiting', () => {
+  testWhenGitIsRecorded('settles only after its last turn\'s requests applied: a proposal on its approved spec, past its step, is refused and it ends', () => {
     const job     = documentAgentJobFixture('004', 'spec', { state: 'stopping' });
     const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], approvals: [1] }]), [job]);
     untouchedSnapshotFor(fixture);
@@ -472,9 +472,9 @@ describe('a stopping agent whose session ended', () => {
     const replies = DocumentAgentSessions.verifyTurnEnds(transactionOf(fixture), turnEndContextOf(fixture, fixture.rootDirectory), ['J9'], [request], ECHOED_CONTROL_CONTEXT);
     DocumentAgentSessions.settleEndedSessions(fixture.board, fixture.trackerDirectory, ['J9'], AT);
 
-    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['done']);
-    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.proposals.map((open) => open.state)).toEqual(['proposed']);
-    expect(fixture.board.jobById('J9')?.state).toBe('awaiting-answer');
+    expect(replies.map((reply) => reply.reply.outcome)).toEqual(['refused']);
+    expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.proposals).toEqual([]);
+    expect(fixture.board.jobById('J9')).toBeUndefined();
   });
 });
 

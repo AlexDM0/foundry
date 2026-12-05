@@ -85,6 +85,16 @@ export type BoardRefusalDetail =
   | { reason: 'content-of-a-committed-ticket'; ticketId: string; status: TicketStatus }
   | { reason: 'artifact-not-at-its-step'; ticketId: string; fileName: string; standing: 'before-its-step' | 'past-its-step' }
   | { reason: 'artifact-delivered-by-another-row'; ticketId: string; fileName: string; deliveringRowId: string }
+  /** The edit session holds markdown files only. */
+  | { reason: 'artifact-not-markdown'; ticketId: string; fileName: string }
+  /** `version` is what the command named, `currentNumber` the file's current version; either is `null` for no version. */
+  | { reason: 'artifact-version-moved'; ticketId: string; fileName: string; version: number | null; currentNumber: number | null }
+  | { reason: 'artifact-session-unknown-message'; ticketId: string; fileName: string; messageId: string }
+  | { reason: 'artifact-session-message-not-queued'; ticketId: string; fileName: string; messageId: string; state: DocumentMessageState }
+  | { reason: 'artifact-session-unknown-proposal'; ticketId: string; fileName: string; proposalId: string }
+  | { reason: 'artifact-session-proposal-not-open'; ticketId: string; fileName: string; proposalId: string; state: DocumentProposalState }
+  /** Findings go only to the agent that made the file: `madeBy` names who made its current version, a person, a hook or a step's worker. */
+  | { reason: 'findings-without-their-agent'; ticketId: string; fileName: string; madeBy: string }
   | { reason: 'ticket-record-unusable'; ticketId: string; verdict: 'absent' | 'damaged' | 'older-format' | 'unreachable' }
   | { reason: 'network-of-a-ticket-past-committed'; ticketId: string; status: TicketStatus }
   | { reason: 'network-domain-not-public'; ticketId: string; domains: readonly string[] }

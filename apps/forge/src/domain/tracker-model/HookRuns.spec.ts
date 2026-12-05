@@ -157,12 +157,14 @@ describe('a blocking no returns the work to the agent of its hook point', () => 
     return world;
   }
 
-  test('before any code, after the spec, the ticket goes back to draft for User', () => {
+  test('before any code, after the ticket step, the ticket goes back to draft and the ticket\'s agent gets the findings in its file\'s session', () => {
     const world = saidNoAt('after-the-spec-or-ticket-step', 'submitted', 'draft');
     expect(stepKindsOf(world.follow())).toEqual(['return-hook-work']);
     expect(world.board.hookPointOfTicket('001')).toBeNull();
     expect(world.tickets[0]?.frontmatter.status).toBe('draft');
-    expect(world.records.at(-1)).toMatchObject({ kind: 'hook-point-left', fields: { how: 'returned', hookId: 'hook-1' } });
+    expect(world.records.at(-2)).toMatchObject({ kind: 'hook-point-left', fields: { how: 'returned', hookId: 'hook-1' } });
+    expect(world.records.at(-1)).toMatchObject({ kind: 'ticket-document-message-queued', fields: { document: 'ticket.md', messageId: 'M1' } });
+    expect(world.board.artifactSessions().sessionOf('001', 'ticket.md')?.messages.map((message) => message.from)).toEqual(['board']);
   });
 
   test('after the plan the planner takes the work back: a message names the hook and its findings, and its agent is launched next', () => {

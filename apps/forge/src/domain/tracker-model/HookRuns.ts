@@ -18,13 +18,14 @@ import { HookRunUtil }                           from './utils/HookRunUtil.ts';
 /** Who moves a ticket by hand at a hook: User, the one person of a board, as the ticket's record names User. */
 const MOVED_BY = 'USER';
 
-/** What the agent a returned work goes back to is told: the hook that said no and its findings. */
+/** What the agent a returned work goes back to is told: the hook that said no, its findings, and the file the agent makes, when it makes one. */
 export interface ReturnedHookWork {
   ticketId:  string;
   hookId:    HookId;
   hookName:  string;
   hookPoint: HookPointName;
   findings:  readonly string[];
+  fileName:  string | null;
 }
 
 /** The words of a returned work's message, which the caller gives, since the Board words nothing. */
@@ -47,11 +48,14 @@ export interface HookWait {
 /** The moves a return makes through the parts of the Board that own them. */
 export interface HookReturnHands {
   /** Takes the ticket out of the merge queue with its acceptance. */
-  leaveTheQueue:        (ticketId: string, at: string) => readonly LogRecord[];
+  leaveTheQueue:            (ticketId: string, at: string) => readonly LogRecord[];
   /** A ticket in review with no review phase goes back in progress to its builder. */
-  moveBackToTheBuilder: (ticketId: string, at: string) => readonly LogRecord[];
-  queuePlannerMessage:  (ticketId: string, text: string, at: string) => readonly LogRecord[];
-  reviewIsSetFor:       (ticketId: string) => boolean;
+  moveBackToTheBuilder:     (ticketId: string, at: string) => readonly LogRecord[];
+  /** The file of the Ticket phase step before the hook point: the spec, the ticket or the plan; `null` where its step names none. */
+  documentFileNameBefore:   (ticketId: string, hookPoint: HookPointName) => string | null;
+  /** The work goes back to the agent of the ticket's document, which makes the file at its step again; the message tells it why. */
+  returnToTheDocumentAgent: (ticketId: string, fileName: string, text: string, at: string) => readonly LogRecord[];
+  reviewIsSetFor:           (ticketId: string) => boolean;
 }
 
 export class HookRuns {
@@ -105,8 +109,8 @@ export class HookRuns {
   }
 
   /**
-   * A blocking no returns the work to the agent with the newest knowledge of what the hook judged: before the code, the draft for User or
-   * the planner's queued message; from the build on, the builder or reviewer the Playbook launches next, out of the queue with its
+   * A blocking no returns the work to the agent that made what the hook judged: before the code, the agent of the spec, the ticket or the
+   * plan, as a queued message, for User to read too; from the build on, the builder or reviewer the Playbook launches next, out of the queue with its
    * acceptance after Approve the code. Returned work passes every later hook point again.
    */
   returnTheWork(ticketId: string, hookId: HookId, messageOf: ReturnedWorkMessageOf, at: string): Logged {
@@ -118,7 +122,7 @@ export class HookRuns {
     const { state, logged } = this.hookPointMoves.leaveReturningTheWork(ticketId, hookId, at);
     if (state === null) return { logged };
     const returned: ReturnedHookWork = {
-      ticketId, hookId, hookName: hook.name, hookPoint: state.hookPoint, findings
+      ticketId, hookId, hookName: hook.name, hookPoint: state.hookPoint, findings, fileName: this.hands.documentFileNameBefore(ticketId, state.hookPoint),
     };
     return { logged: [...logged, ...this.giveTheWorkBack(returned, messageOf, at)] };
   }
@@ -163,14 +167,14 @@ export class HookRuns {
   private giveTheWorkBack(returned: ReturnedHookWork, messageOf: ReturnedWorkMessageOf, at: string): readonly LogRecord[] {
     const { ticketId } = returned;
     switch (returned.hookPoint) {
-      case 'after-the-spec-or-ticket-step':
       case 'after-the-ticket':
       case 'after-the-merge':
         return [];
+      case 'after-the-spec-or-ticket-step':
       case 'after-the-plan':
       {
         const message = messageOf(returned);
-        return message === '' ? [] : this.hands.queuePlannerMessage(ticketId, message, at);
+        return message === '' || returned.fileName === null ? [] : this.hands.returnToTheDocumentAgent(ticketId, returned.fileName, message, at);
       }
       case 'after-approve-the-code':
         return [...this.hands.leaveTheQueue(ticketId, at), ...this.toTheBuilderWithNoReview(ticketId, at)];

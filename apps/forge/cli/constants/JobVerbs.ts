@@ -97,8 +97,8 @@ export type ByHandControlCommandKind = keyof typeof BY_HAND_VERB_OF_CONTROL_KIND
 export const BY_HAND_COMMAND_KINDS = Object.freeze(Object.keys(BY_HAND_VERB_OF_CONTROL_KIND)) as readonly ByHandControlCommandKind[];
 
 /**
- * Kinds only a client sends, which no verb builds: User's moves on a ticket's documents, a dialog's check of a draft edit, and the update
- * record's draft, whose verbs the one draft took over. Never relayed from a job.
+ * Kinds only a client sends, which no verb builds: User's moves on a ticket's documents and on any markdown file's edit session, a dialog's
+ * check of a draft edit, and the update record's draft, whose verbs the one draft took over. Never relayed from a job.
  */
 export const CLIENT_ONLY_CONTROL_KINDS = [
   'pipeline-edit-check',
@@ -115,6 +115,16 @@ export const CLIENT_ONLY_CONTROL_KINDS = [
   'ticket-document-approve',
   'ticket-document-effect-read',
   'ticket-document-turn-stop',
+  'artifact-session-save',
+  'artifact-session-comment',
+  'artifact-session-comment-withdraw',
+  'artifact-session-proposal-apply',
+  'artifact-session-proposal-discard',
+  'artifact-session-mode-set',
+  'artifact-session-turn-stop',
+  'artifact-session-compact',
+  'artifact-session-clear',
+  'artifact-findings-send',
 ] as const satisfies readonly ControlCommandKind[];
 
 export type ClientOnlyControlCommandKind = (typeof CLIENT_ONLY_CONTROL_KINDS)[number];

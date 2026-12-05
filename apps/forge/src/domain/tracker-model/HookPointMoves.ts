@@ -152,6 +152,28 @@ export class HookPointMoves {
   }
 
   /**
+   * A person's edit of the ticket's text while it waits is a return that enters again: the wait is left `returned`, naming no hook, so no
+   * hook's count of returns grows, and entered anew by the same path, so every hook of it runs on the new version.
+   */
+  enterAgainAfterAnEdit(ticketId: string, at: string): Logged {
+    const state = this.hookPointOfTicket(ticketId);
+    if (state === null) return { logged: [] };
+    const left = this.leaveAfterAnEdit(ticketId, at);
+    const entered = this.enterHookPoint(ticketId, { hookPoint: state.hookPoint, entry: state.entry, handedOver: state.handedOver }, at);
+    return { logged: [...left.logged, ...entered.logged] };
+  }
+
+  /** A person's edit of a document while it waits at its hook point leaves the wait `returned`; the document's next ready enters again. */
+  leaveAfterAnEdit(ticketId: string, at: string): Logged {
+    const ticket = this.records.requireTicket(ticketId);
+    const state = ticket.frontmatter.hookPoint;
+    if (state === undefined) return { logged: [] };
+    delete ticket.frontmatter.hookPoint;
+    this.records.markChanged(ticket);
+    return { logged: [this.logLeft(ticketId, state.hookPoint, { how: 'returned' }, at)] };
+  }
+
+  /**
    * Where the step before the hook point ends. With hooks to run the ticket waits, keeping its status; with none it leaves in this change,
    * its pair of records written only where an earlier pass of the hook point wrote one, so the newest names the newest version.
    */

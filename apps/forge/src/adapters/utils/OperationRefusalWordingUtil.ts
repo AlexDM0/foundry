@@ -629,6 +629,23 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'artifact-not-at-its-step':
       return `Ticket #${detail.ticketId}'s ${detail.fileName} was not changed: it is ${detail.standing === 'before-its-step' ? 'before' : 'past'} its step, `
         + `and a file changes only at the step that delivers it. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-not-markdown':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} has no edit session: only a markdown file has one. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-version-moved':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} was not changed: the change names ${detail.version === null ? 'no version' : `version ${detail.version}`}, `
+        + `and the file is at ${detail.currentNumber === null ? 'no version' : `version ${detail.currentNumber}`}. Read it again and repeat the change. `
+        + NOTHING_WAS_WRITTEN;
+    case 'artifact-session-unknown-message':
+      return `The session of #${detail.ticketId}'s ${detail.fileName} has no message ${detail.messageId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-session-message-not-queued':
+      return `Message ${detail.messageId} on #${detail.ticketId}'s ${detail.fileName} is ${detail.state}, so it can no longer be withdrawn. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-session-unknown-proposal':
+      return `The session of #${detail.ticketId}'s ${detail.fileName} has no proposal ${detail.proposalId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-session-proposal-not-open':
+      return `Proposal ${detail.proposalId} on #${detail.ticketId}'s ${detail.fileName} is ${detail.state}, so it can no longer be applied or discarded. ${NOTHING_WAS_WRITTEN}`;
+    case 'findings-without-their-agent':
+      return `No findings were sent: ticket #${detail.ticketId}'s ${detail.fileName} was made by ${detail.madeBy}, and findings go only to the agent of a `
+        + `ticket's document that made it. ${NOTHING_WAS_WRITTEN}`;
     case 'artifact-delivered-by-another-row':
       return `Ticket #${detail.ticketId}'s ${detail.fileName} was not stored: the step ${detail.deliveringRowId} already delivered a file of that name, `
         + `and a name is delivered by one step only. ${NOTHING_WAS_WRITTEN}`;

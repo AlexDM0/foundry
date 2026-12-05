@@ -8,6 +8,7 @@ import type { BoardTransaction }                                     from '../tr
 import { AGENT_CONTROLS }                                            from './AgentControls.ts';
 import { AIRLOCK_CONTROLS }                                          from './AirlockControls.ts';
 import { ARTIFACT_CONTROLS }                                         from './ArtifactControls.ts';
+import { ARTIFACT_SESSION_CONTROLS }                                 from './ArtifactSessionControls.ts';
 import { BOARD_LIFETIME_CONTROLS }                                   from './BoardLifetimeControls.ts';
 import { BY_HAND_BOARD_CONTROLS }                                    from './ByHandBoardControls.ts';
 import { DECISION_CONTROLS }                                         from './DecisionControls.ts';
@@ -53,6 +54,7 @@ const CONTROL_APPLIERS = {
   ...BOARD_LIFETIME_CONTROLS,
   ...TASK_CONTROLS,
   ...TICKET_DOCUMENT_CONTROLS,
+  ...ARTIFACT_SESSION_CONTROLS,
   ...DOCUMENT_AGENT_CONTROLS,
   ...BY_HAND_BOARD_CONTROLS,
   ...TICKET_BY_HAND_CONTROLS,

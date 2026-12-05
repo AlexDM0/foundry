@@ -40,7 +40,7 @@ function documentsBoard(jobs: Job[], records: TicketDocumentsFixture[] = [specAn
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' }), ticketFixture({ id: '005', status: 'draft' })],
     ticketDocuments: records,
-    ...(reviewIsOn ? {} : { pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } } }),
+    pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', ...(reviewIsOn ? {} : { approvals: { spec: false, plan: false } }) },
   });
   fixture.progress.jobs = jobs;
   return fixture;

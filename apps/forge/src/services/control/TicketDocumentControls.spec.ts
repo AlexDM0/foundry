@@ -159,3 +159,27 @@ describe('the document moves', () => {
     expect(board.ticketByReference('004')?.frontmatter.status).toBe('committed');
   });
 });
+
+describe('a document past its step', () => {
+  test('once User signed the spec off, its save, its edit and its session\'s comment are each refused', () => {
+    const board = routeBoard();
+    apply(board, {
+      kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: null, markdown: SPEC
+    });
+    apply(board, {
+      kind: 'ticket-document-approve', ticketReference: '4', document: 'spec', version: 1
+    });
+    const pastItsStep = {
+      reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'spec.md', standing: 'past-its-step'
+    } as const;
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'ticket-document-save', ticketReference: '4', document: 'spec', baseVersion: 1, markdown: `${SPEC}A2. The total shows.\n`
+    }))).toEqual(pastItsStep);
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'artifact-edit', ticketReference: '4', fileName: 'spec.md', text: `${SPEC}A2. The total shows.\n`
+    }))).toEqual(pastItsStep);
+    expect(refusalDetailOf(() => apply(board, {
+      kind: 'artifact-session-comment', ticketReference: '4', fileName: 'spec.md', anchor: null, text: 'Add the total.'
+    }))).toEqual(pastItsStep);
+  });
+});

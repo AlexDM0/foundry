@@ -1,8 +1,9 @@
 /**
- * The changes to a ticket's artifacts that the Board judges: a hand-over of a row's files, a person's edit of one file, a granted waiver,
- * and the start and removal of a ticket's record. Each is judged against the pipeline the ticket runs on and its record, and queued; the
- * tracker pipeline writes the queue after the change, so a refusal writes nothing.
+ * The changes to a ticket's artifacts that the Board judges: a row's hand-over, a person's edit (which pins a file a hook made), a granted
+ * waiver, and the start and removal of a ticket's record. Each is judged against the ticket's pipeline and record, and queued; the tracker
+ * pipeline writes the queue after the change, so a refusal writes nothing.
  */
+import type { OfferedVersion } from './@types/ArtifactSession.ts';
 import type { EditedDocument } from './@types/EditedDocument.ts';
 import type { HookPointName }  from './@types/HookPoint.ts';
 import type {
@@ -63,6 +64,8 @@ export interface ArtifactHandOverRecorded {
   /** The files stored as a new version; a file whose bytes are its current version adds none. */
   stored:    readonly string[];
   withdrawn: readonly string[];
+  /** A hook's files a person's version pins, kept as they are; each one the hook made from changed inputs carries its offer. */
+  pinned:    readonly { fileName: string; offer: OfferedVersion | null }[];
 }
 
 export interface ArtifactEdit {
@@ -87,6 +90,8 @@ export class TicketArtifactMoves {
   constructor(
     private readonly records: BoardRecords,
     private readonly hookPointListsOf: (ticketId: string, hookPointsBehind: readonly HookPointName[]) => TicketPipelineView['hookPoints'],
+    /** The hook is one of the hooks the ticket's present wait at a hook point entered with. */
+    private readonly hookIsOfTheWait: (ticketId: string, hookId: HookId) => boolean,
   ) {}
 
   /**
@@ -99,10 +104,54 @@ export class TicketArtifactMoves {
     return { ...phases, hookPoints: this.hookPointListsOf(ticketId, hookPointsBehind) };
   }
 
-  /** Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. */
+  /**
+   * Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. A file a hook made is at
+   * its step while the ticket waits at that hook's hook point, and past it after.
+   */
   standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
     const phases = this.pipelinePhasesOf(ticketId);
-    return ArtifactStepUtil.standingOf(phases, this.positionOfTicket(ticketId, phases), this.records.ticketRecordOf(ticketId), fileName);
+    const position = this.positionOfTicket(ticketId, phases);
+    const record = this.records.ticketRecordOf(ticketId);
+    const hookId = this.makingHookOf(record, fileName);
+    if (hookId === null) return ArtifactStepUtil.standingOf(phases, position, record, fileName);
+    return {
+      fileName,
+      standing:      this.hookIsOfTheWait(ticketId, hookId) ? 'at-its-step' : 'past-its-step',
+      span:          { fileName, deliveringRowId: 'kept-by-forge', closingApprovalRowId: null },
+      positionRowId: position,
+    };
+  }
+
+  /** The hook whose run delivered the file's first version, which makes it; `null` for a file a step makes or none has made. */
+  private makingHookOf(record: Readonly<TicketRecord> | null, fileName: string): HookId | null {
+    const first = record?.entries.find((entry): entry is ArtifactVersionEntry => entry.entry === 'artifact-version' && DeliversMatchingUtil.namesAreOne(entry.fileName, fileName));
+    return first !== undefined && ArtifactStepUtil.rowIsAHook(first.deliveredBy.rowId) ? first.deliveredBy.rowId : null;
+  }
+
+  /** The file's current version, a person's at the hook's own row: the hook's later hand-over keeps it. */
+  private pinOf(record: Readonly<TicketRecord>, fileName: string, hookId: HookId): ArtifactVersionEntry | null {
+    const current = ArtifactStepUtil.currentVersionOf(record, fileName);
+    return current?.deliveredBy.kind === 'person' && current.deliveredBy.rowId === hookId ? current : null;
+  }
+
+  /**
+   * Whether the run that hands over read other versions than the hook's run whose file the person edited: the `readsVersion` each run's
+   * launch logged. A run with no launch record, or one before the pin with none, reads as changed, so the person is asked.
+   */
+  private inputsChangedSincePin(record: Readonly<TicketRecord>, fileName: string, pin: Readonly<ArtifactVersionEntry>, runIdentity: string): boolean {
+    const entries = record.entries.filter((entry): entry is ArtifactVersionEntry => (
+      entry.entry === 'artifact-version' && DeliversMatchingUtil.namesAreOne(entry.fileName, fileName)
+    ));
+    const madeBeforePin = entries.slice(0, entries.indexOf(pin)).findLast((entry) => entry.deliveredBy.kind === 'agent' || entry.deliveredBy.kind === 'script');
+    const pinnedRun = madeBeforePin?.deliveredBy.kind === 'agent' || madeBeforePin?.deliveredBy.kind === 'script' ? madeBeforePin.deliveredBy.runIdentity : null;
+    const readsVersionOf = (identity: string | null): string | null => {
+      if (identity === null) return null;
+      const jobId = identity.split('/')[0] ?? identity;
+      const launch = [...this.records.storedLogRecords, ...this.records.loggedRecords].findLast((logged) => logged.kind === 'job-launched' && logged.jobId === jobId);
+      return launch?.kind === 'job-launched' ? launch.fields.readsVersion ?? null : null;
+    };
+    const before = readsVersionOf(pinnedRun);
+    return before === null || before !== readsVersionOf(runIdentity);
   }
 
   private pipelinePhasesOf(ticketId: string): TicketPipelinePhases {
@@ -186,9 +235,20 @@ export class TicketArtifactMoves {
     const matching = DeliversMatchingUtil.handOverMatchingOf(delivers, handOver.files.filter((file) => !keptBySession(file.fileName)));
     const versions: QueuedArtifactVersion[] = [];
     const entries: TicketRecordEntry[] = [];
+    const pinned: { fileName: string; offer: OfferedVersion | null }[] = [];
+    const pinOfFile = (fileName: string): ArtifactVersionEntry | null => (ArtifactStepUtil.rowIsAHook(rowId) ? this.pinOf(record, fileName, rowId) : null);
     for (const matched of matching.matched) {
       const file = handOver.files.find((candidate) => candidate.fileName === matched.fileName);
       if (file === undefined) continue;
+      const pin = pinOfFile(file.fileName);
+      if (pin !== null) {
+        const { deliverer } = handOver;
+        const offeredBy = deliverer.kind === 'agent' || deliverer.kind === 'script' ? deliverer : null;
+        const offersAnew = offeredBy !== null && pin.version !== file.version && this.inputsChangedSincePin(record, file.fileName, pin, handOver.runIdentity);
+        if (offersAnew) versions.push({ fileName: file.fileName, version: file.version, content: file.content });
+        pinned.push({ fileName: file.fileName, offer: offersAnew ? { version: file.version, byteCount: file.byteCount, deliveredBy: offeredBy } : null });
+        continue;
+      }
       const deliveredBefore = record.entries.find((entry): entry is ArtifactVersionEntry => (
         entry.entry === 'artifact-version' && DeliversMatchingUtil.namesAreOne(entry.fileName, file.fileName) && entry.deliveredBy.rowId !== rowId
       ));
@@ -206,7 +266,7 @@ export class TicketArtifactMoves {
     }
     const handedOverNames = matching.matched.map((file) => file.fileName);
     const handsOver = (fileName: string): boolean => handedOverNames.some((name) => DeliversMatchingUtil.namesAreOne(name, fileName));
-    const withdrawn = ExpectedArtifactsUtil.currentFilesOfRow(record, rowId).filter((fileName) => !handsOver(fileName) && !keptBySession(fileName));
+    const withdrawn = ExpectedArtifactsUtil.currentFilesOfRow(record, rowId).filter((fileName) => !handsOver(fileName) && !keptBySession(fileName) && pinOfFile(fileName) === null);
     for (const fileName of withdrawn) {
       this.records.recordStandingWhenQueued(ticketId, fileName, this.standingOfFile(ticketId, fileName).standing);
       const withdrawal: ArtifactWithdrawalEntry = {
@@ -215,15 +275,30 @@ export class TicketArtifactMoves {
       entries.push(withdrawal);
     }
     this.records.queueArtifactWrites(ticketId, versions, entries);
-    return { matching, stored: versions.map((version) => version.fileName), withdrawn };
+    const offeredNames = pinned.map((file) => file.fileName);
+    return {
+      matching, stored: versions.map((version) => version.fileName).filter((fileName) => !offeredNames.includes(fileName)), withdrawn, pinned
+    };
   }
 
-  /** User's edit of one file, at its step only: a new version stamped by the person at the file's delivering row. */
+  /** The person's Apply of a hook's offer: the version the hook made becomes current, stamped by the hook's run, at the file's step only. */
+  recordOfferedVersion(ticketId: string, fileName: string, offer: Readonly<OfferedVersion>, at: string): void {
+    this.requireUsableRecord(ticketId);
+    this.requireAtItsStep(ticketId, fileName);
+    this.records.queueArtifactWrites(ticketId, [], [{
+      entry: 'artifact-version', fileName, version: offer.version, byteCount: offer.byteCount, at, deliveredBy: { ...offer.deliveredBy },
+    }]);
+  }
+
+  /**
+   * User's edit of one file, at its step only: a new version stamped by the person at the file's delivering row, or at the hook's own row for
+   * a file a hook made, which pins it.
+   */
   editArtifact(edit: ArtifactEdit, at: string): { stored: boolean } {
     const record = this.requireUsableRecord(edit.ticketId);
     const standing = this.requireAtItsStep(edit.ticketId, edit.fileName);
     if (ArtifactStepUtil.currentVersionOf(record, edit.fileName)?.version === edit.file.version) return { stored: false };
-    const { deliveringRowId } = standing.span;
+    const deliveringRowId = this.makingHookOf(record, edit.fileName) ?? standing.span.deliveringRowId;
     this.records.queueArtifactWrites(edit.ticketId, [{ fileName: edit.fileName, version: edit.file.version, content: edit.file.content }], [{
       entry:       'artifact-version',
       fileName:    edit.fileName,

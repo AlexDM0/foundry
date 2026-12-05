@@ -1,8 +1,7 @@
 /**
- * When the Playbook starts a ticket document's agent: the spec agent once the record opens, the plan agent once the spec is approved, a
- * queued message's agent, and an interrupted agent with its question open at once; nothing for a plan written for an older spec, while an
- * agent works the document, after pickup, after a failure or while the ticket's record is held; and a document agent's turn is first in
- * line for a slot.
+ * When the Playbook starts a ticket document's agent: the spec's, the plan's once the spec is approved, a queued message's, an interrupted
+ * one with its question open; none for a plan written for an older spec, while an agent works, after pickup or failure, or on a held
+ * ticket; and its turn is first in line for a slot.
  */
 import { describe, expect, test } from 'bun:test';
 
