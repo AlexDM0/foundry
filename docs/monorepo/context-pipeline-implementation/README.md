@@ -484,7 +484,7 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   its toggle and notice (ED3, ED7, painted in both themes), opens a file past its step read only, offers Compact and Clear to the
   Spec, Ticket and Plan agents, and has no effect pane (`EffectPane`, `EffectTreeModel`, `OutOfDateNotice` gone). Took
   `lines/5-F-to-5-K.md` and `lines/5-J-to-5-K.md`; readings in [`run-readings.md`](run-readings.md), "5.K"; lines in
-  [`lines/5-K-to-5-M.md`](lines/5-K-to-5-M.md), [`lines/5-K-to-5-L.md`](lines/5-K-to-5-L.md) and
+  [`lines/5-K-to-5-M.md`](lines/5-K-to-5-M.md) and
   [`lines/5-K-unowned.md`](lines/5-K-unowned.md). `bun run verify:gaia` green. Open: the sign-off of a file that is no spec or
   plan, with 5.L's `ticket-sign-off`, is 5.M's (`lines/5-K-to-5-M.md` item 2).
 - 5.L Contract and Gaia's server, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-L`, cut after 5.B and
