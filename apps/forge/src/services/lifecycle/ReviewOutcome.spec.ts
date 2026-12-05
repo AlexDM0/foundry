@@ -1,7 +1,7 @@
 /**
  * The commit a review pass that changed nothing writes, against a mocked git: it runs with the worktree's parent as its ceiling, so it never lands
  * on the main checkout's branch; a pass whose pipeline changed since its gate run queues nothing, its green not current; and with merge approval on,
- * a passing review waits unqueued in `merging-main` for the merge of the target.
+ * a passing review merges nothing unasked: it ends, and the hook point after the review queues it.
  */
 import {
   afterEach,
@@ -109,7 +109,6 @@ test('a pass that changed nothing commits, and reads the commit back, with the w
     jobFolder:         '/example-agency/.agent-progress/jobs/example',
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: () => WORDING,
-    mainLine:          'main',
   });
   const commit = recordedRuns.find((call) => call.gitArguments[0] === 'commit');
   expect(commit).toMatchObject({ gitArguments: expect.arrayContaining(['--allow-empty']), ceilingDirectory: GitWorktrees.ceilingOf(WORKTREE_PATH) });
@@ -138,14 +137,13 @@ test('a pass whose gate run read a pipeline changed since ends reviewed and wait
     jobFolder:         '/example-agency/.agent-progress/jobs/example',
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: () => WORDING,
-    mainLine:          'main',
   });
   expect(outcome.move).toBe('merge-queued');
   expect(outcome.logged).toContainEqual(expect.objectContaining({ kind: 'job-ended', jobId: launched.job.id, fields: expect.objectContaining({ outcome: 'reviewed' }) }));
   expect(board.ticketIsMergeQueued('001')).toBe(false);
 });
 
-test('with merge approval on, a passing review records its review and waits in merging-main, neither ended nor queued', () => {
+test('with merge approval on, a passing review merges nothing unasked: it ends reviewed and its green queues it', () => {
   const board = newBoard();
   board.setApproval('merge', true, AT);
   const launched = board.launchJob({
@@ -167,11 +165,11 @@ test('with merge approval on, a passing review records its review and waits in m
     jobFolder:         '/example-agency/.agent-progress/jobs/example',
     limits:            LIFECYCLE_LIMITS,
     decisionWordingOf: () => WORDING,
-    mainLine:          'main',
   });
   expect(outcome.move).toBe('merge-queued');
-  expect(board.jobById(launched.job.id)?.state).toBe('merging-main');
-  expect(outcome.logged.some((record) => record.kind === 'job-ended')).toBe(false);
+  expect(board.jobById(launched.job.id)).toBeUndefined();
+  expect(outcome.logged).toContainEqual(expect.objectContaining({ kind: 'job-ended', jobId: launched.job.id, fields: expect.objectContaining({ outcome: 'reviewed' }) }));
   expect(outcome.logged).toContainEqual(expect.objectContaining({ kind: 'review-recorded', ticketId: '001' }));
-  expect(board.ticketIsMergeQueued('001')).toBe(false);
+  expect(recordedRuns.some((call) => call.gitArguments[0] === 'merge')).toBe(false);
+  expect(board.ticketIsMergeQueued('001')).toBe(true);
 });

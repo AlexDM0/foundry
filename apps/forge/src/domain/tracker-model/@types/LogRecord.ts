@@ -8,11 +8,12 @@ import type {
   LOG_RECORD_SCHEMA,
   LOG_RECORD_SUBJECT_IDS
 } from '../constants/LogRecordSchema.ts';
-import type { DecisionAnswer, DecisionKind }                     from './Decision.ts';
-import type { GatePhase }                                        from './GatePhase.ts';
-import type { GateProfileRunEnding }                             from './GateProfile.ts';
-import type { HookPointEntry, HookPointLeaving, HookPointName }  from './HookPoint.ts';
-import type { IncidentDefaultCause, IncidentKind, IncidentMove } from './Incident.ts';
+import type { BringUpAbandonCause, CodeAskedAgainCause, CodeReviewStart } from './CodeApproval.ts';
+import type { DecisionAnswer, DecisionKind }                              from './Decision.ts';
+import type { GatePhase }                                                 from './GatePhase.ts';
+import type { GateProfileRunEnding }                                      from './GateProfile.ts';
+import type { HookPointEntry, HookPointLeaving, HookPointName }           from './HookPoint.ts';
+import type { IncidentDefaultCause, IncidentKind, IncidentMove }          from './Incident.ts';
 import type {
   GateOutcome,
   GateRunCacheReports,
@@ -128,6 +129,9 @@ interface ValueOfFieldShape {
   'optional-track-kind':      TrackKind;
   'track-merge-kind':         TrackMergeKind;
   'track-kind-pending-cause': TrackKindPendingCause;
+  'code-review-start':        CodeReviewStart;
+  'bring-up-abandon-cause':   BringUpAbandonCause;
+  'code-asked-again-cause':   CodeAskedAgainCause;
 }
 
 type Schema = typeof LOG_RECORD_SCHEMA;

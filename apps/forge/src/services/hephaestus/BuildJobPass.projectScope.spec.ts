@@ -122,13 +122,11 @@ function verifiedBuildOf(place: TrackerPlace, pipeline?: Pipeline): string {
       blockedReason:     null,
       cannotBuildReason: null,
     },
-    agentEnd:         null,
-    gate:             { verdict: 'pending' },
-    sandboxRefusal:   null,
-    targetCatchUp:    { verdict: 'not-checked' },
-    lineMerge:        { verdict: 'not-started' },
-    mainMerge:        null,
-    conflictReReview: null
+    agentEnd:       null,
+    gate:           { verdict: 'pending' },
+    sandboxRefusal: null,
+    targetCatchUp:  { verdict: 'not-checked' },
+    lineMerge:      { verdict: 'not-started' },
   }]);
   return whereTheJobWent(board, job.id, jobFolder);
 }

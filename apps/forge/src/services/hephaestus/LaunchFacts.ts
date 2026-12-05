@@ -8,13 +8,13 @@ import type { Board }                    from '../../domain/tracker-model/Board.
 import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
 import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
 import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import type { NextGateStep }             from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
 import { PipelineDefinitionUtil }        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
 import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
 import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
 import type {
   AirlockFacts,
+  BringUpFacts,
   HandOverFacts,
   JobLaunchFacts,
   LineMergeConflictFacts,
@@ -24,6 +24,7 @@ import type {
 } from './@types/JobLaunchFacts.ts';
 import { AirlockFactsFile, type AirlockAgentPhase } from './AirlockFactsFile.ts';
 import { AssistantBoot }                            from './AssistantBoot.ts';
+import { BringUps }                                 from './BringUps.ts';
 import { DocumentAgentSessions }                    from './DocumentAgentSessions.ts';
 import { HatchInbox }                               from './HatchInbox.ts';
 import { jobFolderIn }                              from './HephaestusFiles.ts';
@@ -33,22 +34,17 @@ import { JobNextGateSteps }                         from './JobNextGateSteps.ts'
 import { JobResumption }                            from './JobResumption.ts';
 import { JobTicketDocuments }                       from './JobTicketDocuments.ts';
 import { LineMerge }                                from './LineMerge.ts';
-import { MainMergeRounds }                          from './MainMergeRounds.ts';
 import { PipelineAgentSessions }                    from './PipelineAgentSessions.ts';
 import { RedHandoff }                               from './RedHandoff.ts';
 import { RunContextFiles, type RunContextFacts }    from './RunContextFiles.ts';
 import { SessionConfinement }                       from './SessionConfinement.ts';
-import { SessionPlaces, type SessionPlace }         from './SessionPlace.ts';
+import type { SessionPlace }                        from './SessionPlace.ts';
 import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
 import { TargetCatchUps }                           from './TargetCatchUps.ts';
 
-/**
- * The Airlock phase an agent is launched or resumed in, read from its merge job's slot. Under a build or review job in `merging-main`, the
- * agent is the conflict re-reviewer of the merge before User's code review.
- */
+/** The Airlock phase an agent is launched or resumed in, read from its merge job's slot. */
 function airlockAgentPhaseOf(board: Board, job: Readonly<Job>): AirlockAgentPhase {
   const parent = board.jobs().find((candidate) => candidate.id === job.parentJobId);
-  if (parent?.state === 'merging-main') return 're-reviewing';
   const phase = parent?.airlock?.phase;
   return phase === 'fixing' || phase === 're-reviewing' ? phase : 'resolving';
 }
@@ -63,20 +59,6 @@ function airlockFactsOf(
   if (job.kind !== 'merge-agent' || job.parentJobId === null) return null;
   const mergeJob       = board.jobs().find((candidate) => candidate.id === job.parentJobId);
   const resumesSession = JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job) !== job.id;
-  if (mergeJob?.state === 'merging-main') {
-    const conflict = MainMergeRounds.mainMergeConflictOf(trackerDirectory, mergeJob);
-    if (StoredFileUnreadable.isUnreadableFile(conflict)) return { unreadableJobFile: StoredFileUnreadable.unreadableJobFileOn(mergeJob.id, conflict) };
-    return {
-      mergePlacement:  'before-human-code-review',
-      worktree:        checkout,
-      branchTip:       conflict?.branchTip ?? '',
-      targetTip:       conflict?.targetTip ?? '',
-      phase:           're-reviewing',
-      conflictedFiles: conflict?.conflictedFiles ?? [],
-      redHandoff:      null,
-      resumesSession,
-    };
-  }
   const mergeJobFolder = jobFolderIn(trackerDirectory, job.parentJobId);
   const phase          = airlockAgentPhaseOf(board, job);
   const kept           = AirlockFactsFile.keptFactsOf(mergeJobFolder, job.parentJobId);
@@ -87,7 +69,6 @@ function airlockFactsOf(
   const redHandoff = RedHandoff.redHandoffFactsOf(trackerDirectory, mergeJobFolder);
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return { unreadableJobFile: StoredFileUnreadable.unreadableJobFileOn(job.parentJobId, redHandoff) };
   return {
-    mergePlacement:  'airlock',
     worktree:        checkout,
     branchTip:       mergeJob?.airlock?.branchTip ?? '',
     targetTip:       mergeJob?.airlock?.targetTip ?? '',
@@ -205,11 +186,6 @@ function outlivedAnswersOf(logRecords: readonly LogRecord[], job: Readonly<Job>)
   return answers;
 }
 
-/** The gates of the next gate step as the session reads them, each folder from where it starts. */
-function nextGateStepFromStartOf(nextGateStep: NextGateStep | null, place: SessionPlace): NextGateStep | null {
-  return nextGateStep === null ? null : { ...nextGateStep, gates: [...SessionPlaces.gatesFromStartOf(place, nextGateStep.gates)] };
-}
-
 type LaunchFactsSource = Pick<DrivePassRequest, 'workspace' | 'platformPorts' | 'branchNames' | 'mainLine' | 'agentAdapter' | 'boardChildren'>;
 
 /** The conflict a track-merge ticket's build left its builder to resolve; `null` for every other job and a line merge that went clean. */
@@ -223,6 +199,14 @@ function lineMergeConflictOf(board: Board, request: LaunchFactsSource, job: Read
   if (step.verdict !== 'conflicted') return null;
   return {
     mainLine: request.mainLine, mainTip: step.mainTip, trackBranch: request.branchNames.trackBranchOf(line.epicKey), conflictedFiles: step.conflictedFiles
+  };
+}
+
+function bringUpFactsOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>, place: SessionPlace): BringUpFacts {
+  return {
+    mainLineCommit: BringUps.mainLineTipToMergeOf(board.logRecordsSoFar(), job, request.mainLine),
+    branch:         request.branchNames.ticketBranchOf(job.ticketIds[0] ?? ''),
+    worktree:       place.checkout,
   };
 }
 
@@ -260,7 +244,7 @@ function launchFactsOf(
           ...(documents.length === 0 ? {} : { documents }),
         };
       }),
-    nextGateStep:           nextGateStepFromStartOf(JobNextGateSteps.nextGateStepOfJob(board, job, fixesAMerge), place),
+    nextGateStep:           JobResumption.nextGateStepFromStartOf(JobNextGateSteps.nextGateStepOfJob(board, job, fixesAMerge), place),
     ...place.projectFolderFromStart === '' ? {} : { projectFolder: place.projectFolderFromStart },
     mergeApprovalIsOn:      board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine),
     earlierSessionReplaced: JobResumption.earlierSessionWasReplaced(board.logRecordsSoFar(), job),
@@ -268,6 +252,7 @@ function launchFactsOf(
     reviewFindings:         reviewFindingsOf(board, job),
     targetCatchUp,
     returnedWork:           returnedWorkOf(board, job),
+    ...(BringUps.isBringUp(job) ? { bringUp: bringUpFactsOf(board, request, job, place) } : {}),
     ...(outlivedAnswers.length === 0 ? {} : { outlivedAnswers }),
     ...(lineMergeConflict === null ? {} : { lineMergeConflict }),
     intake:                 IntakeSessions.intakeFactsOf(board, job, request.agentAdapter),

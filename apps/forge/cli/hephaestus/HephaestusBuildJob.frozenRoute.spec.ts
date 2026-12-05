@@ -74,6 +74,9 @@ const CLOSED_FIELD_SHAPES: ReadonlySet<LogFieldShape> = new Set<LogFieldShape>([
   'hook-point',
   'hook-point-entry',
   'hook-point-leaving',
+  'code-review-start',
+  'bring-up-abandon-cause',
+  'code-asked-again-cause',
 ]);
 
 /** The `text` fields whose values have a closed meaning, by `<kind>.<field>`. */

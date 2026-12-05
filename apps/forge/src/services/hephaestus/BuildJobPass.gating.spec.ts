@@ -420,11 +420,9 @@ describe('the gate run\'s settlement', () => {
       gate:            {
         verdict: 'judged', treeId: EXAMPLE_TREE, outcome: 'passed', step: null, output: '', ran: true, manifest, cacheReports: [], stepRuns: []
       },
-      sandboxRefusal:   null,
-      targetCatchUp:    { verdict: 'not-checked' },
-      lineMerge:        { verdict: 'not-started' },
-      mainMerge:        null,
-      conflictReReview: null,
+      sandboxRefusal: null,
+      targetCatchUp:  { verdict: 'not-checked' },
+      lineMerge:      { verdict: 'not-started' },
     }]);
 
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'build', pipelineHash: manifest.phaseHash, greenTree: EXAMPLE_TREE });
@@ -517,11 +515,9 @@ describe('a gate\'s cache report', () => {
       gate:            {
         verdict: 'judged', treeId: EXAMPLE_TREE, outcome: 'passed', step: null, output: '', ran: true, manifest, cacheReports, stepRuns: []
       },
-      sandboxRefusal:   null,
-      targetCatchUp:    { verdict: 'not-checked' },
-      lineMerge:        { verdict: 'not-started' },
-      mainMerge:        null,
-      conflictReReview: null,
+      sandboxRefusal: null,
+      targetCatchUp:  { verdict: 'not-checked' },
+      lineMerge:      { verdict: 'not-started' },
     }]);
 
     expect(records.find((record) => record.kind === 'gate-ran')?.fields).toEqual({

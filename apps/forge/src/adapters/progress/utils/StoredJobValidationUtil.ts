@@ -11,7 +11,7 @@ import {
   JOB_NOT_LAUNCHED_CAUSES,
   JOB_OUTCOMES,
   JOB_ROLES,
-  JOB_STATES,
+  ENTERED_JOB_STATES,
   JOB_STOP_MODES,
   AIRLOCK_PHASES
 }                          from '../../../domain/tracker-model/constants/JobStates.ts';
@@ -167,7 +167,7 @@ function jobProblem(value: unknown, index: number): Problem {
   if (!nullableText(value['parentJobId'])) return neitherNorNull(`${path}.parentJobId`, 'a-job-id');
   if (!StoredValueUtil.wholeNumberIsAtLeast(value['attempt'], FIRST_ATTEMPT)) return notAtLeast(`${path}.attempt`, FIRST_ATTEMPT);
   if (!nullableText(value['target'])) return neitherNorNull(`${path}.target`, 'a-branch');
-  const stateProblem = vocabularyProblem(value['state'], `${path}.state`, 'job-state', JOB_STATES);
+  const stateProblem = vocabularyProblem(value['state'], `${path}.state`, 'job-state', ENTERED_JOB_STATES);
   if (stateProblem !== null) return stateProblem;
   if (!StoredValueUtil.wholeNumberIsAtLeast(value['childInstance'], FIRST_CHILD_INSTANCE)) return notAtLeast(`${path}.childInstance`, FIRST_CHILD_INSTANCE);
   const cursorProblem = eventCursorProblem(value['eventCursor'], `${path}.eventCursor`);
