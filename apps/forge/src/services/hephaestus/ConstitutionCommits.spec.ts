@@ -182,6 +182,22 @@ describe('a commit', () => {
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
   });
 
+  test('of a copy taken back to the default where main holds no origin stages the copy\'s removal alone, as git refuses a path it never knew', () => {
+    const request = plantedRequest({
+      boardDocuments: [
+        { path: BUILDER_INSTRUCTIONS_PATH, baseBlob: MAIN_BLOB, markdown: null },
+        {
+          path: BUILDER_ORIGIN_PATH, baseBlob: null, markdown: null, baseIsCompared: false
+        },
+      ],
+    });
+    const paths = [BUILDER_INSTRUCTIONS_PATH, BUILDER_ORIGIN_PATH];
+    answering(request, { constitutionPaths: paths, removedPaths: [BUILDER_INSTRUCTIONS_PATH], pathsMainLacks: [BUILDER_ORIGIN_PATH] });
+
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'committed', commit: COMMITTED_TIP });
+    expect(recordedGit.flowCalls().filter((asked) => asked[0] === 'add')).toEqual([['add', '--', BUILDER_INSTRUCTIONS_PATH]]);
+  });
+
   test('the worktree it leaves is removed', () => {
     const request = plantedRequest();
     answering(request);

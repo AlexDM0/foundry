@@ -46,6 +46,7 @@ import type {
 import { AGENT_EFFORTS, AGENT_MODELS }                                             from '../../domain/tracker-model/constants/AgentSettings.ts';
 import { HOOK_POINT_NAMES }                                                        from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
 import { type AgentStepKey, DEFAULT_GATE_RETURN_COUNT, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { BoardDocumentChangesUtil }                                                from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
 import { JsonRecordUtil }                                                          from '../../lib/json-record/JsonRecordUtil.ts';
 
 export type DraftEditPayloadReading<Edit extends DraftEdit = DraftEdit> =
@@ -502,8 +503,7 @@ function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadRead
   const reading = anyDraftEditReadingOf(value, index);
   if (reading.verdict === 'malformed') return reading;
   const { value: edit } = reading;
-  const editsABoardDocument = edit.kind === 'write-board-document' || edit.kind === 'copy-instructions' || edit.kind === 'return-instructions-to-default';
-  return editsABoardDocument ? { verdict: 'malformed', field: `edits[${index}].kind` } : { verdict: 'read', value: edit };
+  return BoardDocumentChangesUtil.isBoardDocumentEdit(edit) ? { verdict: 'malformed', field: `edits[${index}].kind` } : { verdict: 'read', value: edit };
 }
 
 export const DraftEditPayloadSchemas = Object.freeze({ DRAFT_EDIT_KINDS, anyDraftEditReadingOf, draftEditReadingOf });
