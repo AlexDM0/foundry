@@ -587,14 +587,14 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   and a bar's name only to order a ticket's bars.
 - Every agent's instructions are one document, its role brief, read whole at each launch and resume: a board's copy
   `forge/agents/<file>.md` at the main line's tip, else forge's default `<data>/agents/<file>.md`; a hook's own
-  `forge/agents/<hookId>.md`; the product owner's, the pipeline agent's and the Assistant's the program's own text. Git
-  is asked for a copy only where the main checkout shows one; a main line git cannot read refuses the launch
-  `instructions-missing`, naming the copy. Forge fills nothing in an instructions document; the job's facts are in the
-  launch message. The constitution is no part of any instructions: it reaches a step's agent whose Context names it,
-  and the pipeline agent, as data in its first message (`ConstitutionSection.md`), and again in the message that resumes
-  it once it changed since the session was given it (`SessionLabelledData.ts`); the pipeline agent gets the board
-  documents the edit draft changes the same way. Customs reads no list of instruction files: V20's guard of `forge/`
-  refuses a change to a board document.
+  `forge/agents/<hookId>.md`; the product owner's, the pipeline agent's and the Assistant's the program's own text.
+  Git is asked for a copy only where the main checkout shows one or a version committed the board's documents; a main
+  line git cannot read refuses the launch `instructions-missing`, naming the copy. Forge fills nothing in an
+  instructions document; the job's facts are in the launch message. The constitution is no part of any instructions:
+  it reaches a step's agent whose Context names it, and the pipeline agent, as data in its first message
+  (`ConstitutionSection.md`), and again in the message that resumes it once it changed since the session was given it
+  (`SessionLabelledData.ts`); the pipeline agent gets the board documents the edit draft changes the same way. Customs
+  reads no list of instruction files: V20's guard of `forge/` refuses a change to a board document.
 - The board's documents live in `forge/` at the tracker's own folder (`BOARD_DOCUMENTS_FOLDER` in
   `src/shared/constants/BoardDocuments.ts`, the program's name), the constitution as `forge/constitution.md`. Only forge
   writes them: any set of changed board documents is one commit, made by an Airlock job of kind `constitution-commit`

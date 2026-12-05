@@ -650,7 +650,8 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   once they changed; the plan is made alone or in a conversation; a reviewer without the code works in a folder of its
   own and its review that does not hold returns the work to the builder [175]; the product owner, the pipeline agent,
   the Assistant and the editing agent of a hook's file run on forge's pair [179]; the pipeline agent's
-  `pipeline write` is admitted. Both rule files updated, the [183] sentence reworded. Readings in
+  `pipeline write` is admitted; 6.M's lines applied (one list of the copies' names, a copy read once a version committed
+  the board's documents). Both rule files updated, the [183] sentence reworded. Readings in
   [`run-readings.md`](run-readings.md), "6.G"; lines in `lines/6-G-to-6-C.md` and `6-G-to-6-N.md`. Open: 6.A's line 9
   (the plan's illustrations and notes, item 3 to 6.C); the next gate step of a reviewer without the code (item 1 to
   6.C); 6.D's line 4 (`HatchInbox.ts`, unowned).

@@ -2,11 +2,7 @@
  * Which document is an agent's instructions: one of six steps whose default a board may copy, a hook's own document, or one of the three
  * agents on forge's fixed instructions, which no board changes or sees.
  */
-import type { HookId } from './Pipeline.ts';
-
-export type CopyableAgentStep = 'spec' | 'ticket' | 'plan' | 'builder' | 'reviewer' | 're-review';
-
-export const COPYABLE_AGENT_STEPS: readonly CopyableAgentStep[] = Object.freeze(['spec', 'ticket', 'plan', 'builder', 'reviewer', 're-review']);
+import type { CopyableAgentStep, HookId } from './Pipeline.ts';
 
 export type FixedAgent = 'product-owner' | 'pipeline-agent' | 'assistant';
 

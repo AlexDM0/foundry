@@ -2962,3 +2962,9 @@ here: the package, the question, the options, the reading built, and why.
   harness. Handed to 6.C (`lines/6-G-to-6-C.md` item 3).
 - **6.D's line 4, the relayed command's main line reading.** Not applied: `HatchInbox.ts` has no owner in the cut, and
   `lines/6-D-unowned.md` holds it.
+- **When a launch asks git for a copy** (6.M's line 2). Options: at each launch; where the main checkout shows the copy
+  or a version committed the board's documents. Built: the second (`LaunchReadingOptions.boardDocumentsWereCommitted`,
+  any version's `boardDocumentsCommit`), so a copy "Update pipeline" committed while the main checkout is on another
+  branch is read, and a board that never committed one asks git nothing new. Why: a git call at each launch would change
+  every recorded flow's calls, which are 6.C's this stage. 6.M's lines 1 and 3 are applied: the copies' file names are
+  `INSTRUCTIONS_FILE_NAMES_OF_STEPS` alone, and `CopyableAgentStep` is `Pipeline.ts`'s alone.

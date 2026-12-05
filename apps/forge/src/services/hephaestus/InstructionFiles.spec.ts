@@ -19,20 +19,20 @@ import {
   test
 } from 'bun:test';
 
-import { COPYABLE_AGENT_STEPS, type CopyableAgentStep, FIXED_AGENTS } from '../../domain/tracker-model/@types/AgentInstructions.ts';
-import type { Job, JobRole }                                          from '../../domain/tracker-model/@types/Job.ts';
-import type { PipelineSetup }                                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import { DEFAULT_DELIVERS_OF_STEP }                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { InstructionNamesUtil }                                       from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
-import { PipelineUtil }                                               from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { resourceFilePathOf }                                         from '../../shared/ResourceFilePath.ts';
-import { BOARD_CONSTITUTION_PATH, boardCopyPathOf }                   from '../../shared/constants/BoardDocuments.ts';
-import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }     from '../../testing/RecordedGit.ts';
-import type { RecordedGitStep }                                       from '../../testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory }             from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';
+import { FIXED_AGENTS }                                                               from '../../domain/tracker-model/@types/AgentInstructions.ts';
+import type { Job, JobRole }                                                          from '../../domain/tracker-model/@types/Job.ts';
+import { COPYABLE_AGENT_STEPS, type CopyableAgentStep }                               from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                                                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import { DEFAULT_DELIVERS_OF_STEP }                                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { InstructionNamesUtil }                                                       from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
+import { PipelineUtil }                                                               from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import { resourceFilePathOf }                                                         from '../../shared/ResourceFilePath.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf, INSTRUCTIONS_FILE_NAMES_OF_STEPS } from '../../shared/constants/BoardDocuments.ts';
+import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                     from '../../testing/RecordedGit.ts';
+import type { RecordedGitStep }                                                       from '../../testing/RecordedGit.ts';
+import { createScratchDirectory, removeScratchDirectory }                             from '../../testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                                                  from '../../testing/ToolGuard.ts';
 import {
-  AGENT_INSTRUCTION_FILES,
   CONSTITUTION_DEFAULT_PATH,
   INSTALLED_AGENTS_FOLDER,
   InstructionFiles,
@@ -197,7 +197,7 @@ describe('whose instructions a job reads', () => {
   test('the product owner, the pipeline agent and the Assistant read forge\'s fixed text, and no file of theirs is installed', () => {
     expect([jobOf('product-owner', 'product-owner'), jobOf('pipeline-agent', 'pipeline-agent'), jobOf('assistant', 'assistant')]
       .map((job) => InstructionFiles.instructionsAgentOf(job))).toEqual(FIXED_AGENTS.map((agent) => ({ kind: 'fixed', agent })));
-    expect(Object.values(AGENT_INSTRUCTION_FILES)).toEqual(['spec-writer', 'ticket-writer', 'planner', 'builder', 'reviewer', 're-reviewer']);
+    expect(Object.values(INSTRUCTIONS_FILE_NAMES_OF_STEPS)).toEqual(['spec-writer', 'ticket-writer', 'planner', 'builder', 'reviewer', 're-reviewer']);
   });
 });
 
@@ -252,7 +252,7 @@ describe('the default a step reads while the main checkout shows no copy', () =>
 
 describeWhenGitIsRecorded('a board\'s copy, read from the main line', () => {
   test.each([...COPYABLE_AGENT_STEPS])('%s reads the copy the main line\'s tip holds, never the checkout\'s text', async (agentStep) => {
-    const copyPath = boardCopyPathOf(AGENT_INSTRUCTION_FILES[agentStep]);
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
     writeRepositoryFile(copyPath, 'The checkout\'s text, never read.\n');
     const reading = await recordedGit.playStage(
       mainLineHolding(copyPath, `The board's ${agentStep}.`),
@@ -264,8 +264,18 @@ describeWhenGitIsRecorded('a board\'s copy, read from the main line', () => {
     });
   });
 
+  test('a copy the main checkout does not show is read from the main line once a version committed the board\'s documents', async () => {
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS.builder);
+    const reading = await recordedGit.playStage(
+      mainLineHolding(copyPath, 'The board\'s builder.'),
+      async () => InstructionFiles.instructionsReadingOf(repositoryDirectory, MAIN_LINE, { kind: 'step', agentStep: 'builder' }, true),
+    );
+
+    expect(reading).toMatchObject({ verdict: 'read', source: { kind: 'board-copy', agentStep: 'builder' }, markdown: 'The board\'s builder.\n' });
+  });
+
   test.each([...COPYABLE_AGENT_STEPS])('%s reads the default again where git confirms the main line holds no copy', async (agentStep) => {
-    const copyPath = boardCopyPathOf(AGENT_INSTRUCTION_FILES[agentStep]);
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
     writeRepositoryFile(copyPath, 'A copy on a branch only.\n');
     const reading = await recordedGit.playStage(
       mainLineWithout(copyPath),
@@ -276,7 +286,7 @@ describeWhenGitIsRecorded('a board\'s copy, read from the main line', () => {
   });
 
   test.each([...COPYABLE_AGENT_STEPS])('%s is refused, naming the copy, where git cannot read the main line', async (agentStep) => {
-    const copyPath = boardCopyPathOf(AGENT_INSTRUCTION_FILES[agentStep]);
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
     writeRepositoryFile(copyPath, 'A copy.\n');
     const reading = await recordedGit.playStage(
       UNREADABLE_MAIN_LINE,
@@ -326,7 +336,7 @@ describe('the fixed agents', () => {
     const draftInstructions = { instructions: [{ kind: 'file', path: 'docs/example.md' }] };
     const draftAgents = { productOwner: draftInstructions, pipelineAgent: draftInstructions, assistant: draftInstructions };
     const setup = { agentJobId: 'J7', constitution: { markdown: '# Draft' }, draft: { agents: draftAgents } };
-    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf(agent, agent), setup as unknown as Readonly<PipelineSetup>);
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf(agent, agent), { setup: setup as unknown as Readonly<PipelineSetup> });
 
     expect(reading).toMatchObject({ verdict: 'read', instructions: readFileSync(fixedInstructionsPathOf(agent), 'utf8') });
   });
@@ -352,14 +362,14 @@ describe('the constitution a launch carries as data', () => {
   });
 
   test('goes to no step\'s agent whose Context does not name it, a reviewer with the constitution taken out among them, and the launch records no file for it', () => {
-    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('review', 'reviewer'), null, false);
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('review', 'reviewer'), { stepContextNamesTheConstitution: false });
 
     expect(reading).toMatchObject({ verdict: 'read', instructions: 'reviewer default\n', constitution: null });
     expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : reading).not.toContain(CONSTITUTION_DEFAULT_PATH);
   });
 
   test('goes to the pipeline agent whatever a step\'s Context names', () => {
-    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('pipeline-agent', 'pipeline-agent'), null, false);
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('pipeline-agent', 'pipeline-agent'), { stepContextNamesTheConstitution: false });
 
     expect(reading).toMatchObject({ verdict: 'read', constitution: 'constitution default\n' });
   });
@@ -412,7 +422,7 @@ describe('a pipeline agent\'s constitution', () => {
   }
 
   function constitutionOf(job: Readonly<Job>, setup: Readonly<PipelineSetup> | null): string | null {
-    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job, setup);
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job, { setup });
     if (reading.verdict !== 'read') throw new Error(`the reading was ${reading.verdict} of ${reading.path}`);
     return reading.constitution;
   }

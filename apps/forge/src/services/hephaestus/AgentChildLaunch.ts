@@ -168,7 +168,11 @@ async function launchAgentChild(
   if (hookDocuments?.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: hookDocuments.path };
   const instructions = hookDocuments === null
     ? InstructionFiles.launchReadingFor(
-      workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup(), stepContextNamesTheConstitution(board, job),
+      workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, {
+        setup:                           board.pipelineSetup(),
+        stepContextNamesTheConstitution: stepContextNamesTheConstitution(board, job),
+        boardDocumentsWereCommitted:     board.pipelineVersions().some((version) => version.boardDocumentsCommit !== null),
+      },
     )
     : {
       verdict: 'read' as const, instructions: hookDocuments.instructions, constitution: null, files: []
