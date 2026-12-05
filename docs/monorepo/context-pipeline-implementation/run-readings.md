@@ -2461,3 +2461,41 @@ here: the package, the question, the options, the reading built, and why.
 - **6.O not split (6.O).** Options: a package for the approval of the code's diff, gates and commits beside 6.O; one
   package. Built: one. Why: both paint `views/ticket-artifacts/` through `artifacts.css`, the fixtures and the one
   artboard file; beside each other, one would hand its paint to the other, which then depends on it.
+
+## 6.A
+
+- **When a launch asks git for a board's copy.** Options: at every launch of a step agent; only where the main checkout
+  shows `forge/agents/<file>.md`, as the constitution is asked only where the board may have one
+  (`Board.constitutionIsTracked`). Built: the second; the content is always read from the main line's tip. Why: the
+  same rule as the constitution's, and a launch with no copy then makes no git call, so the recorded flows of stages 1
+  to 5 (6.C's) hold; a copy a version commits while the main checkout is on another branch is 6.M's to add to the
+  condition (`lines/6-A-to-6-M.md` item 3).
+- **A main line git cannot read.** Options: a new launch refusal `main-line-unreadable`; today's `instructions-missing`
+  naming the file. Built: `InstructionsReading` says `main-line-unreadable`, and the launch refuses it as
+  `instructions-missing` naming the copy, as it already did for the constitution. Why: a new refusal kind is a new
+  notice and a contract value; the person's move is the same, and the file is named.
+- **What the six defaults hold.** Options: today's briefs with the job's placeholders; the craft only. Built: the craft
+  only, in ASD-STE100, with no placeholder at all; the job prompts keep the ticket, gates, commits' rules, the questions,
+  the hand-over, filing, the report and the budget. What a builder or a reviewer files is craft ("file it, do not fix
+  it"); how to file is the job. Why: 6A reading 2; a copy cannot drop the gates or the report.
+- **The plan's "What you deliver".** Options: `plan.md` only, as the pipeline forge proposes holds it in the code
+  (`DEFAULT_DELIVERS_OF_STEP.plan`, 1.A section 5.1); `plan.md`, `illustration-*.html`, `notes-*.md`, as the
+  specification's Agent steps table and 6A section 4 have it. Built: the three. Why: the specification is above the
+  note and the code; the dialog then shows "The instructions also name `illustration-*.html`" until the proposed
+  Delivers follow. A spec holds every other step's default equal to the code's proposed Delivers, and the plan's the
+  only difference; whether forge proposes the three is 6.G's, the next owner of `PipelineDefaults.ts`.
+- **The constitution as data.** Options: in the run context's section of the ticket's files; a section of its own.
+  Built: a section of its own, `ConstitutionSection.md`, labelled `constitution.md`, after the job prompt and before the
+  ticket's documents. Why: it is no file of the ticket, and its wording must say the work agrees with it while it
+  changes no instruction [19].
+- **The fixed agents' read files.** Options: record the program's text in the launch's record of files read; record
+  none. Built: none, as the built-in briefs before. Why: the program's version names the text; the record names the
+  board's and the installed files a run read.
+- **The content hash.** Options: the first 16 hex digits, as the launch recorded them; the full SHA-256. Built: the full
+  SHA-256 (6A section 3), the screens' four digits taken from it.
+- **The move of the data folder.** Options: in `update` only; in every refresh, `init` on an existing tracker
+  included. Built: every refresh, with a `retired:` report line only where the earlier folder was found. Why: a fresh
+  `init` finds none and writes only the new layout; an `init` that refreshes an old install moves it as `update` does.
+- **The specs that wrote `briefs/defaults/`.** Options: leave them red for their owners; move them. Built: moved, with
+  `AgentHookSessions.ts`'s one Customs line (`lines/6-A-unowned.md` items 1 and 2). Why: no package of the stage owns
+  them before 6.A's merge, and `verify:forge` must be green at it.

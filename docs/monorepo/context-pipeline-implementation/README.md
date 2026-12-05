@@ -556,8 +556,16 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
 The cut of stage 6 into packages, with their worktrees, files, lines and dependencies, is
 [`cut-stage-6.md`](cut-stage-6.md). B5, A3, D20 and D12 are settled by decision 163.
 
-- 6.A Instructions: open; cut from C6, depends on nothing; builds its reviewed note
-  [`6A-instructions.md`](6A-instructions.md).
+- 6.A Instructions: built on `claude/forge-context-pipeline-eb2941-6-A`, cut from C6, on its reviewed note
+  [`6A-instructions.md`](6A-instructions.md). Every agent's instructions are one document, its role brief: a board's
+  copy `forge/agents/<file>.md` at the main line's tip, else forge's default `<data>/agents/<file>.md` (`spec-writer`,
+  `ticket-writer`, `planner`, `builder`, `reviewer`, `re-reviewer`), the fixed three on the program's text; the craft
+  out of `BuildPrompt.md` and `ReviewPrompt.md`, the briefs removed; the constitution as data for a fixed list of
+  agents; `InstructionNamesUtil.deliveredNamesOf`; `update` moves `<data>/briefs/defaults/`, `INSTALL_VERSION` 57 with
+  both frozen tables and the install recording; Customs reads no list of instruction files; `BoardDocuments.ts` paths
+  beside the old. Readings in [`run-readings.md`](run-readings.md), "6.A"; lines to 6.G, 6.P, 6.M, 6.K, 6.C and
+  [`lines/6-A-unowned.md`](lines/6-A-unowned.md). `bun run verify:forge` green; the frozen route spec held in twenty
+  separate runs.
 - 6.B Steps and gate steps in the record and the draft: open; cut from C6, depends on nothing.
 - 6.H A gate line that hangs, prepare steps, and the gates' statistics: open; cut from C6, depends on nothing.
 - 6.D Board documents in the draft: open; depends on 6.B.
