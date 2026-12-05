@@ -6,7 +6,7 @@
 import type { MarkdownBlock }                                                                       from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardDecisionDocument, BoardDecisionOptionDocument }                                  from '../../../@types/board/BoardDecisionDocuments.ts';
 import type { BoardTicketDocumentKind }                                                             from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardDocumentMessageDocument, BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentMessageDocument, BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { CountTextUtil }                                                                            from '../../../shared/utils/CountTextUtil.ts';
 import type { DecisionOptionView }                                                                  from '../../conversation/DecisionAnswerUtil.ts';
 import { OptionConsequencesUtil }                                                                   from '../../conversation/OptionConsequencesUtil.ts';

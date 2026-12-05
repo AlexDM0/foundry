@@ -3855,3 +3855,59 @@ here: the package, the question, the options, the reading built, and why.
   missed the observation, the merged tree's ask and its callers, the track's and the forecast's readings, and a worker's
   toolchain (`LaunchProfile.ts`, taken at the review: an agent told its version's gates must be let run them), and no
   other stage 9 package owns them.
+
+## 9.O
+
+- **How Gaia's interim documents route leaves its registry (9.O).** Options: delete the entry and keep the minimum
+  supported at 4.0; keep the entry with `lastNeededBy` and keep serving the route; date it last needed by 4.15 and raise
+  the minimum supported to 4.16 by `bun run versions:raise-minimum 4.16`, then remove the entry and the route. Built: the
+  last; the system version stays 4.20, since the guard asks no raise of it and 9.E raises it for the stage. Why: the page
+  of 4.15 was the last to read the route (5.K's editor, which reads a ticket's artifacts, was merged while Gaia was 4.15,
+  and the first 4.16 already held it; 4.13 to 4.15 pages before that merge still read the route), so a client of 4.16 on
+  calls nothing removed, and the registry then says honestly which clients are served. The review corrected a first
+  reading of 4.13.
+- **The interim route's recording (9.O).** Options: remove `hephaestus-fetch-ticket-documents` with its situations; keep
+  them. Built: kept, with the route spec's reader removed. Why: the cut removes them only if no other fetch reads them, and
+  the forge client's, the board mapper's, the command answer's and the event ingestion's specs read them.
+- **The edit session's types and mappers after the route (9.O).** Options: keep `TicketDocuments.ts` and
+  `TicketDocumentsDocumentMapUtil.ts` for the parts the editor reads; move them beside the ticket's artifacts. Built: the
+  page's message, proposal, anchor and line range types in `page/@types/board/TicketArtifactsDocuments.ts` as the cut
+  says, Gaia's model's in `src/shared/@types/board/TicketArtifacts.ts`, and their mappers in
+  `TicketArtifactsDocumentMapUtil.ts`. Why: a ticket's artifacts are their one carrier now, and the names of the old files
+  would point at a route that is gone.
+- **Forge's `documents` event after the interim route (9.O).** Options: remove the event with its fingerprints, as the
+  cut's 9.E entry says; keep them as the editor's signal. Built: kept, and the line to 9.E says so. Why: the page's editor
+  reads a ticket's artifacts again on the stream part `documents`, and without the fingerprints forge publishes nothing
+  when only an edit session moves, so the open editor would go stale.
+
+## 9.Q
+
+- **Where a gate's id in `pipeline-step-ran` comes from.** Options: carry the id through the run (`PipelineGate` and `GateStep`,
+  owned by 9.A and 9.J at C9); name it when the record is logged, from the run name. Built: at the log, by the newest applied
+  version that gave the run name (`TrackerChanges.recordPipelineStepsRan`). Why: the run names are unique within a version, so
+  the id is exact unless a newer version gave a gate's run name to another gate (a rename and an add, or a swap) while a ticket
+  of the older version still runs it; the record is shown only, carrying it would change two other packages' files at C9, and
+  `lines/9-Q-to-9-J.md` item 4 asks for the id from the ticket's version. An older record without an id is still found by its run name in the applied version. A benchmark knows its gate, and a draft's gate may share its run name with a version's gate, so a
+  benchmark's step run carries its id (`PipelineStepRun.gateId`), which the log takes before the run name.
+- **A prepare step that could not run.** Options: log `cannot-run` for gates only; for every step. Built: every step, from the
+  exit as a gate's exit is read; the step's verdict stays a setup failure. Why: [143] keeps a line that could not run out of
+  every count, and a prepare step's statistics now count failures.
+- **A job's gate steps until 9.J takes its line.** Options: change `stepRunsOf` in place with its callers in 9.J's files; add
+  beside. Built: `stepRunsWithOutcome` and `stepRunsOfLineWithOutcome` beside the old ones, used by every caller 9.Q owns or
+  took; `JobGateRuns.ts` and `JobPreparation.ts` move with `lines/9-Q-to-9-J.md`. Why: "Add beside, remove last"; until then a
+  job's step that could not run is still logged `failed`, as before.
+- **The log's format "raised once" (the cut).** Options: add a format version to `log.jsonl`; add the fields and the value. Built:
+  added, no version. Why: the log has no version field (the reading of 1.x), and an optional field and a new value read every
+  older log as before; the frozen tables were retaken for the new value's sentence and the new fields' stored order.
+- **What `decision-opened` and `incident-opened` name.** Options: the asking job only for a question; the job the decision or
+  incident was opened for, whatever its kind. Built: the second, as `jobId`, absent where it names none. Why: it is the stored
+  record's own field, and the answered questions read it only for questions, where it is the asker. The kind is read from the
+  job's `job-launched` record, so it outlives the job.
+- **A prepare step's statistics.** Options: the gates' shape with a benchmark; a shape of its own. Built: `typicalMilliseconds`,
+  `failedCount` and `runsCounted` over the last 30 runs, a job's install included, with no benchmark. Why: a profile runs a gate,
+  never a prepare step, and a prepare step that does not pass is a setup failure, never red.
+- **Which ended benchmark the setup's agent hears.** Options: every end; an end by itself. Built: a run of a gate of the open
+  setup's draft that ended by itself (`passed`, `red`, `cannot-run`, `timed-out`); a stopped run tells nothing. Why: a stop is
+  User's and has no result.
+- **`cannot-run` in the old pipeline document until 9.E.** Options: serve it as `failed`; as `time-bound`. Built: `time-bound` in
+  `BoardPipelineMappingUtil.stepRunTimeOf`. Why: both end as "could not run" under [143] and neither is red; 9.E adds the value.

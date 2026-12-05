@@ -12,8 +12,8 @@ describe('a relay endpoint', () => {
     expect(BoardRelayEndpointUtil.valuesOf('forgeJobStream', 'forges/example-storefront-7c41/jobs/J4/stream'))
       .toEqual({ trackerId: 'example-storefront-7c41', itemId: 'J4', fileName: null });
     expect(BoardRelayEndpointUtil.valuesOf('forgePicture', `forges/example/pictures/${'a'.repeat(64)}`)).toEqual({ trackerId: 'example', itemId: 'a'.repeat(64), fileName: null });
-    expect(BoardRelayEndpointUtil.valuesOf('forgeTicketDocuments', 'forges/example/tickets/001/documents')).toEqual({ trackerId: 'example', itemId: '001', fileName: null });
-    expect(BoardRelayEndpointUtil.valuesOf('forgeTicketDocuments', 'forges/example/tickets/..%2F001/documents')).toBeNull();
+    expect(BoardRelayEndpointUtil.valuesOf('forgeTicketArtifacts', 'forges/example/tickets/001/artifacts')).toEqual({ trackerId: 'example', itemId: '001', fileName: null });
+    expect(BoardRelayEndpointUtil.valuesOf('forgeTicketArtifacts', 'forges/example/tickets/..%2F001/artifacts')).toBeNull();
   });
 
   test('a ticket\'s file names its ticket and its file, and a file that would move the path up a folder names nothing', () => {

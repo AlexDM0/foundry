@@ -3,10 +3,13 @@
  * of main's `forge/constitution.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board, which only the caller's
  * process can judge.
  */
+import type { GatePhase }            from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { GateProfileRunEnding } from '../../domain/tracker-model/@types/GateProfile.ts';
 import type {
   AppliedThrough,
   CopyableAgentStep,
   DraftEditKind,
+  GateId,
   RowReference
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DefaultInstructions } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
@@ -22,7 +25,7 @@ import type { HandedOverFolder }        from './ArtifactHandOver.ts';
 import type { TrackMergeTicketWording } from './TrackMergeTicketWording.ts';
 
 /**
- * A User move on the setup record or its draft that the pipeline agent must hear about, or the end of User's check, as values. The agent
+ * A User move on the setup record or its draft that the pipeline agent must hear about, or the end of User's check or benchmark, as values. The agent
  * has no read of the record, so a change of the draft carries the kinds and rows it changed, and the constitution's text where it changed.
  */
 export type SetupMessage =
@@ -40,7 +43,17 @@ export type SetupMessage =
   | { kind: 'setup-resumed'; setupId: string; mainMovedByCommits: number; changedPaths: readonly string[] }
   | { kind: 'check-requested'; setupId: string; draftRevision: number; gateNames: readonly string[] }
   /** Hephaestus's, once the check ended `checked` or `cannot-run`. */
-  | { kind: 'check-ended'; setupId: string; check: Readonly<PipelineCheck> };
+  | { kind: 'check-ended'; setupId: string; check: Readonly<PipelineCheck> }
+  /** Hephaestus's, once a benchmark of a gate of the setup's draft ended by itself; User started it, and the agent may ask about it. */
+  | {
+    kind:                'profile-ended';
+    setupId:             string;
+    gateId:              GateId;
+    gateName:            string;
+    phase:               GatePhase;
+    ending:              GateProfileRunEnding;
+    elapsedMilliseconds: number;
+  };
 
 /** The live Hephaestus a by-hand delivery is refused for: where it serves, and the Hephaestus lock that names it. */
 export interface LiveHephaestus {

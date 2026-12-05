@@ -4,7 +4,7 @@
  */
 import type { JsonValue }                          from '../../../lib/json-value/JsonValueUtil.ts';
 import type { BoardTicketDocumentKind }            from './BoardVocabulary.ts';
-import type { BoardCommentAnchor, BoardLineRange } from './TicketDocuments.ts';
+import type { BoardCommentAnchor, BoardLineRange } from './TicketArtifacts.ts';
 
 /** An option as asked: its label carries no mark of the recommendation, which `recommended` carries. */
 export interface BoardDecisionOption {
