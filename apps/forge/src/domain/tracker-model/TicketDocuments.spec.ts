@@ -1,16 +1,22 @@
 /**
  * A ticket's spec and plan moves: queued messages, saves that merge with the agent's newer version or refuse an overlap, proposals and
  * comments that move with the lines, approval of the head only (by the pipeline when review is off), readiness once both are approved, a
- * plan left out of date by a newer spec, and no edit after pickup.
+ * plan left out of date by a newer spec, no edit after pickup, and a plan the planner makes alone taking its edits as they come.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardFixture }                             from '../../testing/BoardFixtures.ts';
-import { boardFixture, refusalDetailOf, ticketFixture }  from '../../testing/BoardFixtures.ts';
+import { boardWithAppliedVersions } from '../../testing/AppliedPipelineBoard.ts';
+import type { BoardFixture }        from '../../testing/BoardFixtures.ts';
+import {
+  boardFixture,
+  pipelineVersionFixture,
+  refusalDetailOf,
+  ticketFixture
+} from '../../testing/BoardFixtures.ts';
 import { ticketDocumentsFixture, versionOfTextFixture }  from '../../testing/TicketDocumentFixtures.ts';
 import type { CommentAnchor, DocumentMessage, LineEdit } from './@types/ArtifactSession.ts';
 import type { TicketDocumentKind }                       from './@types/EditedDocument.ts';
-import type { Pipeline }                                 from './@types/Pipeline.ts';
+import type { HowThePlanIsMade, Pipeline }               from './@types/Pipeline.ts';
 import type { TicketStatus }                             from './@types/Ticket.ts';
 import type { TicketRecordReading }                      from './@types/TicketRecord.ts';
 import type { Board }                                    from './Board.ts';
@@ -545,5 +551,41 @@ describe('approvals', () => {
     expect(queued?.versions.map((version) => [version.fileName, version.version])).toEqual([['spec.md', versionOfTextFixture(NUMBERED_SPEC)]]);
     expect(queued?.entries.map((entry) => entry.entry)).toEqual(['artifact-version', 'sign-off']);
     expect(queued?.entries[1]).toMatchObject({ subject: { kind: 'artifact', fileName: 'spec.md' }, approvalRowId: 'approve-the-spec', userId: 'USER' });
+  });
+});
+
+describe('how the plan is made', () => {
+  /** Draft `004` on the spec-then-plan route of a version whose planner works as given, its spec approved and its plan's first write in. */
+  function boardWhereThePlanIsMade(howThePlanIsMade: HowThePlanIsMade): Board {
+    const version = pipelineVersionFixture();
+    version.definition.ticketPhase.route = 'spec-then-plan';
+    version.definition.ticketPhase.plan.howThePlanIsMade = howThePlanIsMade;
+    const ticket = ticketFixture({ id: '004', status: 'draft', pipelineVersion: 1 });
+    ticket.request = '## Report\n\nThe basket is empty.\n\n## Wanted\n\nThe basket shows its items.\n';
+    const { board } = boardWithAppliedVersions([version], { tickets: [ticket], ticketRecordReadings: new Map([['004', EMPTY_RECORD]]) });
+    const documents = board.ticketDocuments();
+    documents.open('004', AT);
+    documents.save('004', 'spec', null, NUMBERED_SPEC, judgesWith(), AT);
+    documents.approve('004', 'spec', 1, judgesWith(), AT);
+    documents.propose('004', 'plan', 'J5', planFirstWrite(1), judgesWith(), AT);
+    return board;
+  }
+
+  const planEdit: ProposalSubmission = { baseNumber: 1, edits: [planLineEdit('apps/web/src/Total.ts')], summary: 'Plan edit' };
+
+  test('a plan the planner makes alone takes each edit of the planner as it comes, as nobody waits to Apply it', () => {
+    const board = boardWhereThePlanIsMade('the-planner-works-alone');
+
+    board.ticketDocuments().propose('004', 'plan', 'J5', planEdit, judgesWith(), AT);
+
+    expect(textOfHead(board, 'plan')).toContain('Work belongs in: apps/web/src/Total.ts');
+  });
+
+  test('a plan made in a conversation with User keeps an edit of the planner for User\'s Apply', () => {
+    const board = boardWhereThePlanIsMade('in-a-conversation-with-you');
+
+    board.ticketDocuments().propose('004', 'plan', 'J5', planEdit, judgesWith(), AT);
+
+    expect(textOfHead(board, 'plan')).toBe(PLAN_TEXT);
   });
 });

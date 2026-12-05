@@ -27,6 +27,7 @@ import type { Job }                                                         from
 import type { LogRecord }                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { TicketStatus }                                                from '../../domain/tracker-model/@types/Ticket.ts';
 import type { BoardRefusalDetail }                                          from '../../domain/tracker-model/BoardRefusal.ts';
+import { DEFAULT_TURNS_UNTIL_FIRST_DELIVERY }                               from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import type { WorkerProfile }                                               from '../../lib/agent-launch/WorkerProfile.ts';
 import { REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import { boardWithAppliedVersions }                                         from '../../testing/AppliedPipelineBoard.ts';
@@ -51,14 +52,15 @@ import {
   ticketDocumentsFixture,
   type TicketDocumentsFixture
 } from '../../testing/TicketDocumentFixtures.ts';
-import { testWhenGitIsRecorded }                                             from '../../testing/ToolGuard.ts';
-import { launchSnapshotOf }                                                  from '../lifecycle/CustomsLaunchSnapshot.ts';
-import type { BoardTransaction }                                             from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }                                                 from '../tracker/Workspace.ts';
-import type { BoardChildren }                                                from './BoardChildren.ts';
-import { DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY, DocumentAgentSessions } from './DocumentAgentSessions.ts';
-import { jobFolderIn }                                                       from './HephaestusFiles.ts';
-import { DOCUMENT_AGENT_SNAPSHOT_FOLDER }                                    from './PipelineAgentSessions.ts';
+import { testWhenGitIsRecorded }          from '../../testing/ToolGuard.ts';
+import { launchSnapshotOf }               from '../lifecycle/CustomsLaunchSnapshot.ts';
+import type { BoardTransaction }          from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }              from '../tracker/Workspace.ts';
+import type { BoardChildren }             from './BoardChildren.ts';
+import { DocumentAgentSessions }          from './DocumentAgentSessions.ts';
+import { jobFolderIn }                    from './HephaestusFiles.ts';
+import { DOCUMENT_AGENT_SNAPSHOT_FOLDER } from './PipelineAgentSessions.ts';
+import { SessionBounds }                  from './SessionBounds.ts';
 
 const AT = '2026-11-24T12:00:00.000Z';
 
@@ -592,7 +594,7 @@ describe('the bound in turns', () => {
   test('stops an agent past its turns before its first delivery, and bounds none once it called a version ready', () => {
     const undelivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [documentAgentJobFixture('004', 'spec')]);
     const pastTheBound = {
-      jobId: 'J9', instance: 1, results: 0, turns: DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY + 1
+      jobId: 'J9', instance: 1, results: 0, turns: DEFAULT_TURNS_UNTIL_FIRST_DELIVERY + 1
     };
     DocumentAgentSessions.deliverWhenIdle(undelivered.board, [pastTheBound], undelivered.trackerDirectory, [], AT);
     expect(undelivered.board.jobById('J9')?.state).toBe('stopping');
@@ -600,6 +602,16 @@ describe('the bound in turns', () => {
     const delivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }]), [documentAgentJobFixture('004', 'spec')]);
     DocumentAgentSessions.deliverWhenIdle(delivered.board, [pastTheBound], delivered.trackerDirectory, [], AT);
     expect(delivered.board.jobById('J9')?.state).toBe('running');
+  });
+
+  test('stops an agent past its own step\'s turns, as its job\'s first launch recorded them, not the default', () => {
+    const undelivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [documentAgentJobFixture('004', 'spec')]);
+    SessionBounds.recordSessionBound(jobFolderIn(undelivered.trackerDirectory, 'J9'), 5);
+    const withinTheDefault = {
+      jobId: 'J9', instance: 1, results: 0, turns: 6
+    };
+    DocumentAgentSessions.deliverWhenIdle(undelivered.board, [withinTheDefault], undelivered.trackerDirectory, [], AT);
+    expect(undelivered.board.jobById('J9')?.state).toBe('stopping');
   });
 
   test('bounds none once a ready entered the document\'s hook point, also after a hook\'s return took that ready away', () => {
@@ -615,7 +627,7 @@ describe('the bound in turns', () => {
     const rootDirectory = createScratchDirectory('document-agent-sessions');
     scratchFolders.push(rootDirectory);
     const pastTheBound = {
-      jobId: 'J9', instance: 1, results: 0, turns: DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY + 1
+      jobId: 'J9', instance: 1, results: 0, turns: DEFAULT_TURNS_UNTIL_FIRST_DELIVERY + 1
     };
     DocumentAgentSessions.deliverWhenIdle(returned.board, [pastTheBound], workspacePathsFor(rootDirectory).trackerDirectory, [], AT);
     expect(returned.board.jobById('J9')?.state).toBe('running');

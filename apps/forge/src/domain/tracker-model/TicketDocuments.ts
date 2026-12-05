@@ -391,9 +391,9 @@ export class TicketDocuments {
   }
 
   /**
-   * The agent's edits, made on the version it read. The first write, with no version yet, applies at once; in auto-apply, and while the
-   * document's review is off, so that nobody would be left to apply it, so does every other, carried onto the head. An edit whose original
-   * lines no longer stand there makes the proposal conflicted, and the agent is told.
+   * The agent's edits, made on the version it read. The first write applies at once; in auto-apply, with the review off, and for a plan the
+   * planner makes alone, nobody is left to apply the others, so each does, carried onto the head. An edit whose original lines no longer
+   * stand there makes the proposal conflicted, and the agent is told.
    */
   propose(
     ticketId: string,
@@ -408,10 +408,15 @@ export class TicketDocuments {
     const proposed = this.addProposal(inHand, { ...submission, jobId }, at);
     const { proposal } = proposed;
     const isFirstWrite = submission.baseNumber === null && inHand.document.versions.length === 0;
-    const waitsForUser = inHand.document.session.proposalMode === 'ask-first' && inHand.document.reviewIsOn;
+    const waitsForUser = inHand.document.session.proposalMode === 'ask-first' && inHand.document.reviewIsOn && !this.planIsMadeAlone(ticketId, document);
     if (!isFirstWrite && waitsForUser) return proposed;
     const settled = this.settleByApplying(inHand, proposal, proposal.edits, { author: 'agent', jobId }, judges, at);
     return { proposal, logged: [...proposed.logged, ...settled] };
+  }
+
+  /** The pipeline the ticket runs on has the planner make the plan alone; the spec has no such choice. */
+  private planIsMadeAlone(ticketId: string, document: TicketDocumentKind): boolean {
+    return document === 'plan' && this.artifactMoves.ticketPipelineViewOf(ticketId).ticketPhase.plan.howThePlanIsMade === 'the-planner-works-alone';
   }
 
   /** User's Apply of an open proposal; with `replacementLines`, one list per edit, User's own lines take the agent's place (Edit first). */

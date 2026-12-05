@@ -1,13 +1,12 @@
 /**
  * The first message of a ticket's last worker resumed into its Airlock, and of a conflict re-reviewer: the conflict or red tree it must fix, that
- * it cannot ask, its call budget, and for a fresh agent its role's job and the ticket. Its instructions are its role brief, never in a message.
+ * it cannot ask, no budget of calls, and for a fresh agent its role's job and the ticket. Its instructions are its role brief, never in a message.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { Job }                                         from '../../src/domain/tracker-model/@types/Job.ts';
 import type { NextGateStep }                                from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
 import type { AirlockFacts, JobLaunchFacts, JobLaunchText } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import { DISPATCH_PROTOCOL }                                from '../../src/shared/constants/DispatchProtocol.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET }                   from '../../src/shared/constants/HephaestusLimits.ts';
 import { fakeAgentAdapter }                                 from '../../src/testing/FakeAgentAdapter.ts';
 import { HephaestusWording }                                from './HephaestusWording.ts';
@@ -80,9 +79,9 @@ describe('a resumed agent on a conflict', () => {
     expect(message).not.toMatch(/\{\{\w+\}\}/);
   });
 
-  test('is told it cannot ask User and has the red handoff call budget', () => {
+  test('is told it cannot ask User and no budget of calls', () => {
     expect(message).toContain('AskUserQuestion is not available');
-    expect(message).toContain(`You have ${RED_HANDOFF_RESUME_CALL_BUDGET} calls`);
+    expect(message).not.toMatch(/\bcalls\b/);
     expect(message).not.toContain('Example handoff.');
   });
 });
@@ -97,26 +96,23 @@ describe('a resumed agent on a red merged tree', () => {
 });
 
 describe('a fresh agent in place of a session that could not resume', () => {
-  test.each([['builder', DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET], ['reviewer', DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET]] as const)(
-    'as %s is given the ticket with its Handoff and Review, and its role\'s budget of %d calls',
-    (role, callBudget) => {
-      const message = messageOf({ ...CONFLICT, resumesSession: false }, role);
-      for (const part of ['Example handoff.', 'Example review.', `You have ${callBudget} calls`]) expect(message).toContain(part);
-    },
-  );
+  test.each(['builder', 'reviewer'] as const)('as %s is given the ticket with its Handoff and Review, and no budget of calls', (role) => {
+    const message = messageOf({ ...CONFLICT, resumesSession: false }, role);
+    for (const part of ['Example handoff.', 'Example review.']) expect(message).toContain(part);
+    expect(message).not.toMatch(/\bcalls\b/);
+  });
 });
 
 describe('the role an Airlock agent stands in for', () => {
   const instructions = '# Example instructions\n\nWork on #{{ticketId}} with care.\n';
 
   test.each([
-    ['builder', 'You build ticket #012', DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET],
-    ['reviewer', 'You review ticket #012', DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET],
-  ] as const)('a fresh agent as %s reads its role\'s job first, filled with its budget, and its instructions as its role brief', (role, opening, callBudget) => {
+    ['builder', 'You build ticket #012'],
+    ['reviewer', 'You review ticket #012'],
+  ] as const)('a fresh agent as %s reads its role\'s job first, and its instructions as its role brief', (role, opening) => {
     const text = launchTextOf({ ...CONFLICT, resumesSession: false }, role, instructions);
 
     expect(text.firstMessage.startsWith(opening)).toBe(true);
-    expect(text.firstMessage).toContain(`You have ${callBudget} calls`);
     expect(text.firstMessage).not.toContain('Example instructions');
     expect(text.firstMessage).not.toMatch(/\{\{\w+\}\}/);
     expect(text.roleBrief).toBe(instructions);
@@ -145,9 +141,9 @@ describe('a conflict re-reviewer in the Airlock', () => {
     expect(message).toContain('Examine only the merge commit at HEAD and the lines that the resolution changed.');
   });
 
-  test('is told it cannot ask User, proposes no waiver, and has the reviewer\'s budget', () => {
+  test('is told it cannot ask User, proposes no waiver, and no budget of calls', () => {
     expect(message).toContain('AskUserQuestion is not available. Do not propose a waiver.');
-    expect(message).toContain(`You have ${DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET} calls`);
+    expect(message).not.toMatch(/\bcalls\b/);
   });
 });
 

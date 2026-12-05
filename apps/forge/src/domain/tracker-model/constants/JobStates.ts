@@ -164,3 +164,9 @@ export const FIRST_JOB_NUMBER = 1;
 
 /** The child instance a job's first launch spawns; a resume spawns the next one. */
 export const FIRST_CHILD_INSTANCE = 1;
+
+/**
+ * The cause every review whose reviewer had no snapshot of the code ends with: such a reviewer never had the code, so it is never the agent
+ * that last had it, and its review that does not hold returns the work to the builder.
+ */
+export const REVIEWED_WITHOUT_THE_CODE_CAUSE = 'reviewed-without-the-code';

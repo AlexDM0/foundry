@@ -9,40 +9,34 @@ import { join }                     from 'node:path';
 
 import {
   FIXED_AGENTS,
-  type CopyableAgentStep,
   type FixedAgent,
   type InstructionsAgent,
   type InstructionsSource
 } from '../../domain/tracker-model/@types/AgentInstructions.ts';
-import type { Job, JobRole }                                  from '../../domain/tracker-model/@types/Job.ts';
-import type { InstructionEntry, Pipeline, PipelineAgentRole } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { MainConstitutionReading, PipelineSetup }        from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Board }                                         from '../../domain/tracker-model/Board.ts';
-import { readCurrentBranch }                                  from '../../lib/git/BranchIntegration.ts';
-import { GitProcess }                                         from '../../lib/git/GitProcess.ts';
-import { resourceFilePathOf }                                 from '../../shared/ResourceFilePath.ts';
-import { BOARD_CONSTITUTION_PATH, boardCopyPathOf }           from '../../shared/constants/BoardDocuments.ts';
-import { PRODUCT_NAMES }                                      from '../../shared/constants/ProductNames.ts';
-import { PathNestingUtil }                                    from '../../shared/utils/PathNestingUtil.ts';
-import { ProjectPathsUtil }                                   from '../../shared/utils/ProjectPathsUtil.ts';
-import { projectLocationOf }                                  from '../tracker/ProjectLocation.ts';
-import { AssistantBoot }                                      from './AssistantBoot.ts';
+import type { Job, JobRole } from '../../domain/tracker-model/@types/Job.ts';
+import type {
+  CopyableAgentStep,
+  InstructionEntry,
+  Pipeline,
+  PipelineAgentRole
+} from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { MainConstitutionReading, PipelineSetup }                                from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }                                                                 from '../../domain/tracker-model/Board.ts';
+import { readCurrentBranch }                                                          from '../../lib/git/BranchIntegration.ts';
+import { GitProcess }                                                                 from '../../lib/git/GitProcess.ts';
+import { resourceFilePathOf }                                                         from '../../shared/ResourceFilePath.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf, INSTRUCTIONS_FILE_NAMES_OF_STEPS } from '../../shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }                                                              from '../../shared/constants/ProductNames.ts';
+import { PathNestingUtil }                                                            from '../../shared/utils/PathNestingUtil.ts';
+import { ProjectPathsUtil }                                                           from '../../shared/utils/ProjectPathsUtil.ts';
+import { projectLocationOf }                                                          from '../tracker/ProjectLocation.ts';
+import { AssistantBoot }                                                              from './AssistantBoot.ts';
 
 /** Forge's six defaults, installed and replaced at each update; no board writes them. */
 export const INSTALLED_AGENTS_FOLDER = `${PRODUCT_NAMES.DATA_FOLDER}/agents`;
 
 /** The constitution an agent gets where git confirms the main line holds no `forge/constitution.md`. */
 export const CONSTITUTION_DEFAULT_PATH = `${PRODUCT_NAMES.DATA_FOLDER}/default-constitution.md`;
-
-/** Each copyable step's file name without its extension, under `<data>/agents/` and, for a board's copy, under `forge/agents/`. */
-export const AGENT_INSTRUCTION_FILES: Readonly<Record<CopyableAgentStep, string>> = Object.freeze({
-  'spec':      'spec-writer',
-  'ticket':    'ticket-writer',
-  'plan':      'planner',
-  'builder':   'builder',
-  'reviewer':  'reviewer',
-  're-review': 're-reviewer',
-});
 
 /** An agent whose document forge reads at launch: a hook's own is read by its run, which knows the hook. */
 type ReadAgent = Exclude<InstructionsAgent, { kind: 'hook' }>;
@@ -111,11 +105,11 @@ export type LaunchInstructionsReading =
   | InstructionsRefusal;
 
 export function defaultInstructionsPathOf(agentStep: CopyableAgentStep): string {
-  return `${INSTALLED_AGENTS_FOLDER}/${AGENT_INSTRUCTION_FILES[agentStep]}.md`;
+  return `${INSTALLED_AGENTS_FOLDER}/${INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]}.md`;
 }
 
 export function boardCopyPathOfStep(agentStep: CopyableAgentStep): string {
-  return boardCopyPathOf(AGENT_INSTRUCTION_FILES[agentStep]);
+  return boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
 }
 
 export function fixedInstructionsPathOf(agent: FixedAgent): string {
@@ -130,9 +124,13 @@ function instructionsAgentOf(job: Readonly<Pick<Job, 'kind' | 'role'>>): Instruc
   return job.kind === 'review' ? INSTRUCTIONS_AGENT_OF_JOB_ROLE.reviewer : null;
 }
 
-/** Every agent whose instructions read the constitution before it became data; the product owner, the Assistant and hooks get none. */
-function getsTheConstitution(agent: InstructionsAgent): boolean {
-  return agent.kind === 'step' || (agent.kind === 'fixed' && agent.agent === 'pipeline-agent');
+/**
+ * A step's agent gets the constitution where its step's Context names it, and the pipeline agent always; the product owner, the Assistant
+ * and a hook's agent, whose run reads its own Context, get none here.
+ */
+function getsTheConstitution(agent: InstructionsAgent, stepContextNamesTheConstitution: boolean): boolean {
+  if (agent.kind === 'step') return stepContextNamesTheConstitution;
+  return agent.kind === 'fixed' && agent.agent === 'pipeline-agent';
 }
 
 /** The board's constitution, which agents read from the main line once the board has one; else none, and the installed default is read. */
@@ -211,12 +209,13 @@ function defaultInstructionsReadingOf(projectDirectory: string, agentStep: Copya
 }
 
 /**
- * A step's copy where the main line's tip holds one, else forge's default; git is asked only where the main checkout shows a copy, as the
- * constitution is asked only where the board may have one. A main line git cannot read refuses, never falling back to the default.
+ * A step's copy where the main line's tip holds one, else forge's default; git is asked only where the main checkout shows a copy or a
+ * version committed the board's documents, as the constitution is asked only where the board may have one. A main line git cannot read
+ * refuses, never falling back to the default.
  */
-function stepInstructionsReadingOf(projectDirectory: string, mainLine: string, agentStep: CopyableAgentStep): InstructionsReading {
+function stepInstructionsReadingOf(projectDirectory: string, mainLine: string, agentStep: CopyableAgentStep, boardDocumentsWereCommitted: boolean): InstructionsReading {
   const copyPath = boardCopyPathOfStep(agentStep);
-  if (existsSync(join(projectDirectory, copyPath))) {
+  if (boardDocumentsWereCommitted || existsSync(join(projectDirectory, copyPath))) {
     const onMain = mainConstitutionOf(projectDirectory, mainLine, copyPath);
     if (onMain.verdict === 'unreadable') return { verdict: 'main-line-unreadable', path: copyPath };
     if (onMain.verdict === 'read') {
@@ -242,9 +241,19 @@ function fixedInstructionsReadingOf(agent: FixedAgent): InstructionsReading {
   }
 }
 
-/** The one document that is the agent's instructions. */
-function instructionsReadingOf(projectDirectory: string, mainLine: string, agent: ReadAgent): InstructionsReading {
-  return agent.kind === 'step' ? stepInstructionsReadingOf(projectDirectory, mainLine, agent.agentStep) : fixedInstructionsReadingOf(agent.agent);
+/** The one document that is the agent's instructions; `boardDocumentsWereCommitted`: a version of the pipeline committed the board's documents. */
+function instructionsReadingOf(projectDirectory: string, mainLine: string, agent: ReadAgent, boardDocumentsWereCommitted = false): InstructionsReading {
+  if (agent.kind === 'fixed') return fixedInstructionsReadingOf(agent.agent);
+  return stepInstructionsReadingOf(projectDirectory, mainLine, agent.agentStep, boardDocumentsWereCommitted);
+}
+
+/** What a launch knows of the board beside the job: the setup record a pipeline agent serves, and what the step's Context and the versions say. */
+export interface LaunchReadingOptions {
+  setup?:                           Readonly<PipelineSetup> | null;
+  /** A step's Context names the constitution; the pipeline forge proposes does for every step. */
+  stepContextNamesTheConstitution?: boolean;
+  /** A version committed the board's documents, so a copy may stand on the main line before the main checkout shows it. */
+  boardDocumentsWereCommitted?:     boolean;
 }
 
 /** A setup record's draft constitution, which a pipeline agent the record serves reads in place of any file; `null`: none drafted yet. */
@@ -290,24 +299,25 @@ function constitutionReadingOf(
 
 /**
  * Read whole at each launch and resume, so a changed copy, default or constitution reaches the next one. The instructions are the role brief;
- * the constitution goes to the agents that read it in their instructions before, as data. A job no document speaks for, and a hook's agent,
- * whose run reads its own, read nothing here.
+ * the constitution goes as data to a step's agent whose Context names it, which the pipeline forge proposes does for every step, and to the
+ * pipeline agent. A job no document speaks for, and a hook's agent, whose run reads its own, read nothing here.
  */
 function launchReadingFor(
   projectDirectory: string,
   mainLine: string,
   trackedConstitutionPath: string | null,
   job: Readonly<Job>,
-  setup: Readonly<PipelineSetup> | null = null,
+  options: LaunchReadingOptions = {},
 ): LaunchInstructionsReading {
+  const { setup = null, stepContextNamesTheConstitution = true, boardDocumentsWereCommitted = false } = options;
   const agent = instructionsAgentOf(job);
   if (agent === null || agent.kind === 'hook') return {
     verdict: 'read', instructions: '', constitution: null, files: []
   };
-  const instructions = instructionsReadingOf(projectDirectory, mainLine, agent);
+  const instructions = instructionsReadingOf(projectDirectory, mainLine, agent, boardDocumentsWereCommitted);
   if (instructions.verdict !== 'read') return instructions;
   const instructionsFiles = instructions.source.kind === 'fixed' ? [] : [{ path: instructions.path, contentHash: instructions.contentHash }];
-  if (!getsTheConstitution(agent)) return {
+  if (!getsTheConstitution(agent, stepContextNamesTheConstitution)) return {
     verdict: 'read', instructions: instructions.markdown, constitution: null, files: instructionsFiles
   };
   const constitution = constitutionReadingOf(projectDirectory, mainLine, trackedConstitutionPath, job, setup);

@@ -13,7 +13,9 @@ import type { AirlockAgents, AirlockRed, AirlockSlots }                  from '.
 import type { AirlockHold, AirlocksContext }                             from './@types/Airlocks.ts';
 import { AirlockAgentHistory }                                           from './AirlockAgentHistory.ts';
 import { AirlockReadings }                                               from './AirlockReadings.ts';
+import { BuildJobSessions }                                              from './BuildJobSessions.ts';
 import { RedHandoff }                                                    from './RedHandoff.ts';
+import { SessionBounds }                                                 from './SessionBounds.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES, RED_RESUMES_SPENT_CAUSE } from './constants/AirlockCauses.ts';
 
 function reportFieldOf(report: unknown, field: string): unknown {
@@ -228,11 +230,14 @@ export function createAirlockAgents(context: AirlocksContext, slots: AirlockSlot
     return true;
   }
 
-  /** A resumed session has the red handoff's short budget; a fresh agent has its role's full budget until its own first resume. */
+  /**
+   * A resumed session has the red handoff's short budget; a fresh agent has its step's bound in turns, as its launch recorded it, until its
+   * own first resume.
+   */
   function airlockAgentBudgetOf(board: Board, agent: Readonly<Job>, history: AirlockAgentHistory): number {
     const isFreshAndUnresumed = history.freshAgentIds.has(agent.id) && AirlockAgentHistory.redResumesOf(board, agent) === 0;
     if (!isFreshAndUnresumed) return RED_HANDOFF_RESUME_CALL_BUDGET;
-    return agent.role === 'builder' ? context.limits.FRESH_BUILDER_API_CALL_BUDGET : context.limits.FRESH_REVIEWER_API_CALL_BUDGET;
+    return SessionBounds.recordedBoundTurnsOf(context.jobFolderOf(agent)) ?? BuildJobSessions.callBudgetOf(agent);
   }
 
   return { launchAirlockAgent, resumeOrSpendTheAgent, runAirlockAgent };

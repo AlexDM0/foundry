@@ -175,6 +175,10 @@ const USER_ONLY_DRAFT_FIELD = 'tools';
 
 function pipelineAgentVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);
+  // The write edits the pipeline's one draft in edit mode, no setup record, so it is stamped with the job alone.
+  if (command.kind === 'pipeline-board-document-write') {
+    return Object.hasOwn(command, 'jobId') ? refused('hatch-identity-mismatch') : { verdict: 'admitted', command: { ...command, jobId: job.id } };
+  }
   if (!PIPELINE_AGENT_KINDS.has(command.kind)) return refused('command-not-allowed-for-role');
   if (command.kind === 'pipeline-draft-propose' && command.edits.some((edit) => edit.field === USER_ONLY_DRAFT_FIELD)) return refused('tools-set-by-user-only');
   if (Object.hasOwn(command, 'setupId')) return refused('hatch-identity-mismatch');

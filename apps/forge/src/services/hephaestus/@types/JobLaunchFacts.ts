@@ -17,8 +17,13 @@ import type { TargetCatchUpHandover } from './BuildJobObservation.ts';
 
 /** What a session is told at launch; worded by the command line, since services hold no words. */
 export interface JobLaunchText {
-  firstMessage: string;
-  roleBrief:    string;
+  firstMessage:  string;
+  roleBrief:     string;
+  /**
+   * The labelled data a fresh session's first message carries beside its task, the constitution among it, which a resume carries again once
+   * it changed; absent or empty for a session given none.
+   */
+  labelledData?: string;
 }
 
 /** What the launch text is filled from: the job's tickets as stored, and the gates its work is gated by next. */
@@ -47,6 +52,10 @@ export interface JobLaunchFacts {
   reviewFindings?:        ReviewFindingsFacts | null;
   /** What a builder is resumed with when its branch could not be brought up to the target before its review; `null` for every other job. */
   targetCatchUp?:         TargetCatchUpFacts | null;
+  /** The review that did not hold, by a reviewer without the code, which a builder is resumed with to fix; absent or `null` for every other job. */
+  returnedReview?:        ReviewFindingsFacts | null;
+  /** The commit a reviewer without the code reviews, which its report names; absent for every other job. */
+  reviewWithoutTheCode?:  ReviewWithoutTheCodeFacts;
   /** The hook whose no returned the work to a builder or reviewer, resumed in its session; absent or `null` for every other launch. */
   returnedWork?:          ReturnedWorkFacts | null;
   /** What a bring-up's agent merges, and where; absent for every other job. */
@@ -94,7 +103,7 @@ export interface LineMergeConflictFacts {
   conflictedFiles: readonly string[];
 }
 
-/** The review that did not hold, from its record: the items that do not hold and its findings, and which resume of the reviewer's cycle this is. */
+/** The review that did not hold, from its record: the items that do not hold and its findings, and which resume of the fixer's cycle this is. */
 export interface ReviewFindingsFacts {
   round:           number;
   itemsNotHolding: readonly string[];
@@ -116,6 +125,11 @@ export interface TargetCatchUpFacts {
   handover:       TargetCatchUpHandover | null;
   resume:         number;
   resumesAllowed: number;
+}
+
+/** A reviewer without the code is told no worktree: only the commit the builder handed over, which its report names. */
+export interface ReviewWithoutTheCodeFacts {
+  headCommit: string;
 }
 
 /** The main line's tip a bring-up's agent merges into the ticket's branch, in the ticket's worktree. */

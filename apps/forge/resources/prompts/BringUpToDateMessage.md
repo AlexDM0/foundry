@@ -9,7 +9,6 @@ User reviews the code. You had the code last, so this work is yours.
 - If the merge breaks the code, fix it. Commit each fix in this worktree.
 - Do not rebase. Do not reset the branch. Do not change a commit that you made before.
 - You cannot ask User during this work: {{askUserTool}} is not available.
-- You have {{callBudget}} calls.
 
 When the work is done, end with your report: `outcome` `resolved`, and the files you changed in `resolvedFiles`. If
 you cannot do the work, give `outcome` `cannot-resolve` and the reason in `notes`. Hephaestus then examines the merge

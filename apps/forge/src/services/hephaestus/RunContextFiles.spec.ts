@@ -51,13 +51,20 @@ function versionEntryOf(fileName: string, content: Uint8Array): TicketRecordEntr
   };
 }
 
-/** The ticket step delivers its text, notes, a picture and a summary no one delivered; the storage holds the first three. */
+/**
+ * The ticket step delivers its text, notes, a picture and a summary no one delivered; the storage holds the first three. The builder's
+ * Context names all four unless a case gives its own, and the reviewer's all four.
+ */
 type StoredBytesOf = (fileName: string, content: Uint8Array) => Uint8Array;
 
+const EVERY_TICKET_FILE = ['ticket.md', 'notes.md', 'sketch.png', 'summary.md'];
+
 async function worldOf(
-  storedBytesOf: StoredBytesOf = (_fileName, content) => content, liveJobs: readonly Job[] = [],
+  storedBytesOf: StoredBytesOf = (_fileName, content) => content, liveJobs: readonly Job[] = [], builderContext: readonly string[] = EVERY_TICKET_FILE,
 ): Promise<{ board: Board; ticketArtifacts: TicketArtifacts }> {
   const version = pipelineVersionFixture();
+  version.definition.buildPhase.builder.context = builderContext.map((fileName) => ({ kind: 'delivered-file', fileName }));
+  version.definition.reviewPhase.reviewer.context = EVERY_TICKET_FILE.map((fileName) => ({ kind: 'delivered-file', fileName }));
   version.definition.ticketPhase.ticket.delivers = [
     { fileName: 'ticket.md', expects: { kind: 'exactly-one' } },
     { fileName: 'notes.md', expects: { kind: 'exactly-one' } },
@@ -103,6 +110,28 @@ describe('a builder\'s context', () => {
     expect(copy?.path.startsWith(join(trackerDataFolder, 'tickets', 'read-copies', TICKET_ID, 'J4-2'))).toBe(true);
     expect(statSync(copy?.path ?? '').mode & 0o222).toBe(0);
     expect([context.damaged, context.unmatched, context.notCopied]).toEqual([[], ['summary.md'], []]);
+  });
+
+  test('reads only the files its step\'s Context names, and names no file it does not name as matching nothing', async () => {
+    const { board, ticketArtifacts } = await worldOf(undefined, [], ['ticket.md', 'notes.md']);
+
+    const context = await RunContextFiles.runContextOf({
+      board, job: BUILDER_JOB, ticketArtifacts, trackerDataFolder: scratchFolder()
+    });
+
+    if (context === 'ticket-held') throw new Error('the ticket is not held');
+    expect(context.textFiles.map((file) => file.fileName)).toEqual(['notes.md']);
+    expect([context.readCopies, context.unmatched]).toEqual([[], []]);
+  });
+
+  test('reads nothing of a Context entry only the route not taken delivers', async () => {
+    const { board, ticketArtifacts } = await worldOf(undefined, [], ['ticket.md', 'spec.md', 'plan.md']);
+
+    const context = await RunContextFiles.runContextOf({
+      board, job: BUILDER_JOB, ticketArtifacts, trackerDataFolder: scratchFolder()
+    });
+
+    expect(context).toEqual(NO_RUN_CONTEXT);
   });
 
   test('removes the copies an ended run of the ticket left, and keeps its own', async () => {

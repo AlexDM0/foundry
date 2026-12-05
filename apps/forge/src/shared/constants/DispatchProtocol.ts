@@ -1,6 +1,7 @@
 /**
- * The call budgets and rework threshold Hephaestus's job prompts state, the brief paths, and the agent type the retired worker
- * definition was named for, which `update` removes by that name. It imports only the product names.
+ * The old call budgets, which no launch reads and a stored red handoff still records, the rework threshold with no pipeline, the brief
+ * paths, and the agent type the retired worker definition was named for, which `update` removes by that name. It imports only the product
+ * names.
  */
 import { PRODUCT_NAMES } from './ProductNames.ts';
 
