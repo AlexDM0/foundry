@@ -7,21 +7,22 @@ import { DraftEditPayloadSchemas }                                   from '../..
 import type { Logged, PipelineDraftChanged, PipelineVersionApplied } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type {
   AppliedThrough,
+  BoardDocumentChange,
   HookId,
-  PipelineDefinition,
   PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { DraftEdit, PipelineDraftEditRequest }                      from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import type { PipelineProblem }                                          from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import type { DefinitionProblemOf }                                      from '../../domain/tracker-model/PipelineDraftMoves.ts';
 import { ApprovalRulesUtil }                                             from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
+import { BoardDocumentChangesUtil }                                      from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
 import { HookRulesUtil }                                                 from '../../domain/tracker-model/utils/HookRulesUtil.ts';
-import { PipelineDefinitionUtil }                                        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { ReaderRulesUtil }                                               from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
 import type { ControlCommandKind, ControlCommandOf as CommandOf }        from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
-import { BOARD_DOCUMENTS_FOLDER }                                        from '../../shared/constants/BoardDocuments.ts';
+import { hookInstructionsPathOf as hookInstructionsPathOfTheBoard }      from '../../shared/constants/BoardDocuments.ts';
 import type { BoardTransaction }                                         from '../tracker/BoardTransaction.ts';
+import { boardDocumentsOnTheMainLineOf }                                 from './BoardDocumentsOnTheMainLine.ts';
+import { hookInstructionsProblemOf }                                     from './HookInstructionsCheck.ts';
 import { refuseMalformedSetupCommand }                                   from './PipelineSetupControls.ts';
 import { definitionProblemOf, requireReadablePipeline, updateProblemOf } from './SettingControls.ts';
 
@@ -43,7 +44,7 @@ function editsFieldOf(command: SentCommand): DraftEdit[] {
   const edits = fieldOf(command, 'edits');
   if (!Array.isArray(edits) || edits.length === 0) refuseMalformedSetupCommand(command.kind, 'edits');
   return edits.map((edit: unknown, index) => {
-    const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
+    const reading = DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, index);
     if (reading.verdict === 'malformed') refuseMalformedSetupCommand(command.kind, reading.field);
     return reading.value;
   });
@@ -54,52 +55,100 @@ export function commandChannelOf(context: ControlContext): AppliedThrough {
   return context.commandChannel ?? 'command-line';
 }
 
-function editRequestOf(command: CommandOf<'pipeline-edit' | 'pipeline-edit-check'>, context: ControlContext): PipelineDraftEditRequest {
+/** Every document the edits write is read on the main line before the Board, which asks git nothing. */
+function editRequestOf(
+  command: CommandOf<'pipeline-edit' | 'pipeline-edit-check'>,
+  change: BoardTransaction,
+  context: ControlContext,
+): PipelineDraftEditRequest {
+  const edits = editsFieldOf(command);
+  const writtenDocuments = edits.flatMap((edit) => (edit.kind === 'write-board-document' ? [edit.document] : []));
   return {
-    by: 'user', through: commandChannelOf(context), revision: wholeNumberFieldOf(command, 'revision', 0), edits: editsFieldOf(command)
+    by:                          'user',
+    through:                     commandChannelOf(context),
+    revision:                    wholeNumberFieldOf(command, 'revision', 0),
+    edits,
+    boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf(writtenDocuments, change, context),
   };
 }
 
 function editDraft(command: CommandOf<'pipeline-edit'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
-  const request = editRequestOf(command, context);
   requireReadablePipeline(change);
-  return change.board.editPipelineDraft(request, definitionProblemOf, change.at);
+  return change.board.editPipelineDraft(editRequestOf(command, change, context), definitionProblemOf, change.at);
+}
+
+/**
+ * A board document's text through its own command: by the pipeline agent where the role policy stamped its job, else by User. It is the same
+ * edit as `pipeline-edit`'s, made on whatever revision the draft is at, so an agent's save never races a form.
+ */
+function writeBoardDocument(command: CommandOf<'pipeline-board-document-write'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
+  requireReadablePipeline(change);
+  const stampedJob = command.jobId === undefined ? undefined : change.board.jobById(command.jobId);
+  if (command.jobId !== undefined && stampedJob?.kind !== 'pipeline-agent') refuseMalformedSetupCommand(command.kind, 'jobId');
+  const edits: DraftEdit[] = [{ kind: 'write-board-document', document: command.document, markdown: command.markdown }];
+  return change.board.editPipelineDraft({
+    by:                          stampedJob === undefined ? 'user' : 'pipeline-agent',
+    through:                     commandChannelOf(context),
+    revision:                    null,
+    edits,
+    boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf([command.document], change, context),
+  }, definitionProblemOf, change.at);
+}
+
+/** A dialog kept or dropped in the draft, a client's move that counts no change; it opens the draft where none is open. */
+function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-dialog-drop'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
+  requireReadablePipeline(change);
+  return change.board.editPipelineDraft({
+    by: 'user', through: commandChannelOf(context), revision: null, edits: [], leftDialogMove: command.move
+  }, definitionProblemOf, change.at);
 }
 
 /** Stores nothing and logs nothing: the draft as the edits would leave it, or the refusal they would meet. */
 function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: BoardTransaction, context: ControlContext): Logged & { draft: PipelineDraftRecord } {
-  const request = editRequestOf(command, context);
   requireReadablePipeline(change);
-  return { logged: [], draft: change.board.pipelineDraftAfterEdits(request, definitionProblemOf, change.at) };
+  return { logged: [], draft: change.board.pipelineDraftAfterEdits(editRequestOf(command, change, context), definitionProblemOf, change.at) };
 }
 
 /** An agent hook's own instructions: the board's document named by the hook's id, so a rename keeps them. */
 export function hookInstructionsPathOf(hookId: HookId): string {
-  return `${BOARD_DOCUMENTS_FOLDER}/agents/${hookId}.md`;
+  return hookInstructionsPathOfTheBoard(hookId);
 }
 
-/** Each agent hook's instructions must be on the main line; a main line that cannot be read refuses, as nothing is known of them. */
-function instructionsProblemOf(definition: Readonly<PipelineDefinition>, change: BoardTransaction, context: ControlContext): PipelineProblem | null {
-  for (const placed of PipelineDefinitionUtil.placedHooksOf(definition)) {
-    if (placed.hook.workDoneBy !== 'agent') continue;
-    const documentPath = hookInstructionsPathOf(placed.hook.hookId);
-    const reading = context.mainBoardDocumentOf?.(change.workspace.rootDirectory, documentPath) ?? null;
-    if (reading?.verdict === 'read') continue;
-    return {
-      code: reading?.verdict === 'absent' ? 'has-no-instructions' : 'instructions-unreadable', field: placed.field, hookName: placed.hook.name, documentPath,
-    };
-  }
-  return null;
-}
-
-function updatePipeline(_command: CommandOf<'pipeline-update'>, change: BoardTransaction, context: ControlContext): PipelineVersionApplied {
-  requireReadablePipeline(change);
-  const problemOf: DefinitionProblemOf = (definition) => updateProblemOf(definition)
+/** The update's checks, the hooks', the approvals', the steps' Context, then each agent hook's instructions, in the draft or on the main line. */
+function updateChecksOf(boardDocumentChanges: readonly BoardDocumentChange[], change: BoardTransaction, context: ControlContext): DefinitionProblemOf {
+  return (definition) => updateProblemOf(definition)
     ?? HookRulesUtil.updateProblemOf(definition)
     ?? ApprovalRulesUtil.updateProblemOf(definition)
     ?? ReaderRulesUtil.updateProblemOf(definition)
-    ?? instructionsProblemOf(definition, change, context);
-  return change.board.updatePipeline({ through: commandChannelOf(context), appliesUnchangedFirstDraft: false, problemOf }, change.at);
+    ?? hookInstructionsProblemOf(definition, boardDocumentChanges, change, context);
+}
+
+/** Every board document the draft changes holds the main line's text already, so no commit is due. */
+function draftDocumentsAreOnTheMainLine(boardDocumentChanges: readonly BoardDocumentChange[], change: BoardTransaction, context: ControlContext): boolean {
+  const readings = boardDocumentsOnTheMainLineOf(boardDocumentChanges.map((held) => held.document), change, context);
+  return boardDocumentChanges.every((held, index) => (
+    held.change.kind === 'write' && BoardDocumentChangesUtil.textIsTheMainLines(held.change.markdown, readings[index]?.onMainLine ?? null)
+  ));
+}
+
+/**
+ * Applies the draft as the next version where it changes no board document, or none the main line lacks; otherwise the update waits for the
+ * main line's Airlock to commit the documents, and the version is written in the hold that lands that commit.
+ */
+function updatePipeline(_command: CommandOf<'pipeline-update'>, change: BoardTransaction, context: ControlContext): PipelineVersionApplied | PipelineDraftChanged {
+  requireReadablePipeline(change);
+  const boardDocumentChanges = change.board.pipelineDraft()?.boardDocumentChanges ?? [];
+  const through = commandChannelOf(context);
+  const problemOf = updateChecksOf(boardDocumentChanges, change, context);
+  if (boardDocumentChanges.length === 0) return change.board.updatePipeline({ through, appliesUnchangedFirstDraft: false, problemOf }, change.at);
+  if (draftDocumentsAreOnTheMainLine(boardDocumentChanges, change, context)) {
+    return change.board.updatePipeline({
+      through, appliesUnchangedFirstDraft: false, problemOf, boardDocuments: { kind: 'held-by-the-main-line' }
+    }, change.at);
+  }
+  return change.board.editPipelineDraft({
+    by: 'user', through, revision: null, edits: [], updateWait: { kind: 'ask' }
+  }, problemOf, change.at);
 }
 
 /** A draft that cannot be read is dropped too: it is its one way out. */
@@ -116,11 +165,14 @@ function rollBack(command: CommandOf<'pipeline-rollback'>, change: BoardTransact
 }
 
 export const PIPELINE_DRAFT_CONTROLS = {
-  'pipeline-edit':       editDraft,
-  'pipeline-edit-check': checkDraftEdits,
-  'pipeline-update':     updatePipeline,
-  'pipeline-discard':    discardDraft,
-  'pipeline-rollback':   rollBack,
+  'pipeline-edit':                 editDraft,
+  'pipeline-edit-check':           checkDraftEdits,
+  'pipeline-update':               updatePipeline,
+  'pipeline-board-document-write': writeBoardDocument,
+  'pipeline-dialog-leave':         moveLeftDialog,
+  'pipeline-dialog-drop':          moveLeftDialog,
+  'pipeline-discard':              discardDraft,
+  'pipeline-rollback':             rollBack,
 } as const;
 
 export type PipelineDraftCommandKind = keyof typeof PIPELINE_DRAFT_CONTROLS;

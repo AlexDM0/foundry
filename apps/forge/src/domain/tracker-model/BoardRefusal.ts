@@ -11,7 +11,13 @@ import type {
   JobState,
   RetiredJobKind
 } from './@types/Job.ts';
-import type { StepKey }                                                    from './@types/Pipeline.ts';
+import type {
+  BoardDocument,
+  CopyableAgentStep,
+  HookId,
+  PipelineUpdateRequestState,
+  StepKey
+} from './@types/Pipeline.ts';
 import type { PipelineProblem }                                            from './@types/PipelineProblem.ts';
 import type { PipelineSetupMode, PipelineSetupStep, SourceAnnotationKind } from './@types/PipelineSetup.ts';
 import type { PipelineSetupProblem }                                       from './@types/PipelineSetupProblem.ts';
@@ -199,6 +205,18 @@ export type BoardRefusalDetail =
   | { reason: 'pipeline-draft-unchanged' }
   | { reason: 'pipeline-draft-base-stale'; baseVersionNumber: number | null; appliedVersionNumber: number | null }
   | { reason: 'pipeline-draft-refused'; problem: PipelineProblem }
+  /** Forge's default is read only: its copy is written only once the draft holds one. */
+  | { reason: 'instructions-of-forge-default'; agentStep: CopyableAgentStep }
+  | { reason: 'board-document-of-no-agent-hook'; hookId: HookId }
+  /** The caller read no main line text of a document an edit writes, so its first save would have no base. */
+  | { reason: 'board-document-unread-on-the-main-line'; document: BoardDocument }
+  /** "Update pipeline" waits for the board documents' commit: the draft takes no edit, no other update and no `gate` verb meanwhile. */
+  | { reason: 'pipeline-update-waiting'; state: PipelineUpdateRequestState }
+  /** The draft's board documents reach the main line only through "Update pipeline", which a `gate` verb is not. */
+  | { reason: 'pipeline-draft-holds-board-documents'; documentCount: number }
+  | { reason: 'no-pipeline-update-waiting' }
+  /** An added or left "Add a hook" named an id no left "Add a hook" was given, or that a hook holds already. */
+  | { reason: 'hook-identifier-not-reserved'; hookId: HookId }
   | { reason: 'unknown-pipeline-version'; versionNumber: number; versionNumbers: readonly number[] }
   | { reason: 'rollback-to-the-applied-version'; versionNumber: number }
   | { reason: 'names-more-than-one-gate'; name: string; gateIds: readonly string[] }

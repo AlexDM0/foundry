@@ -1,15 +1,20 @@
 /**
- * The constitution commit job in the main line's Airlock: Apply's request waiting for its commit is allocated before any ticket, its
- * board documents are committed once, and the commit lands by the same compare-and-swap with Apply's stage 2 in the same hold.
+ * The constitution commit job in the main line's Airlock: Apply's request, or an update of the pipeline's draft, waiting for the commit of
+ * its board documents is allocated before any ticket, the documents are committed once, and the commit lands by the same compare-and-swap
+ * as Apply's stage 2, or as the update's next version, in the same hold.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join }                     from 'node:path';
 
 import type { Job, JobEnding }                                         from '../../domain/tracker-model/@types/Job.ts';
+import type { AppliedThrough, BoardDocumentsCommitReason }             from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { ApplyMainReading, ApplyRequestReason, MainConstitution } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                  from '../../domain/tracker-model/Board.ts';
+import { BoardRefusal }                                                from '../../domain/tracker-model/BoardRefusal.ts';
 import { INTERRUPTED_APPLY_REASON, PENDING_APPLY_REQUEST_STATES }      from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { GitProcess }                                                  from '../../lib/git/GitProcess.ts';
 import { BOARD_CONSTITUTION_PATH }                                     from '../../shared/constants/BoardDocuments.ts';
+import { boardDocumentPathOf }                                         from '../control/BoardDocumentsOnTheMainLine.ts';
 import { LANDING_OUTCOME_OF_REFUSAL, Landing }                         from '../lifecycle/Landing.ts';
 import { MergeRun }                                                    from '../lifecycle/MergeRun.ts';
 import type { AirlockSlots, ConstitutionCommitAirlock }                from './@types/AirlockParts.ts';
@@ -20,32 +25,79 @@ import { InstructionFiles }                                            from './I
 import { REQUEUE_CAUSES }                                              from './constants/AirlockCauses.ts';
 
 /** The landing refusals that hold the main line: the constitution commit waits for them, and is never refused for them. */
-const HELD_APPLY_REASONS = ['not-on-target-branch', 'dirty-checkout', 'target-file-held', 'git-failed'] as const satisfies readonly ApplyRequestReason[];
+type HeldCommitReason = ApplyRequestReason & BoardDocumentsCommitReason;
 
-/** A constitution commit job whose Apply request no longer names it: User cancelled the Apply. */
+const HELD_APPLY_REASONS = ['not-on-target-branch', 'dirty-checkout', 'target-file-held', 'git-failed'] as const satisfies readonly HeldCommitReason[];
+
+/** A constitution commit job whose request no longer names it: User cancelled the Apply, or dropped the update's draft. */
 const APPLY_CANCELLED_CAUSE = 'apply-cancelled';
 
 /** What a constitution commit job commits and lands: the open record's Apply request that names it, with the record's constitution. */
-interface ConstitutionCommitRequest {
+interface ApplyCommitRequest {
+  kind:           'apply';
   setupId:        string;
   draftRevision:  number;
   resumesBoard:   boolean;
   boardDocuments: readonly BoardDocumentCommit[];
 }
 
+/**
+ * The pipeline draft's update that waits for its board documents, each with the text the draft holds. No record names the job: a board has
+ * one draft, so the job serves whichever update waits, and the landing checks the commit holds that update's texts.
+ */
+interface UpdateCommitRequest {
+  kind:           'update';
+  through:        AppliedThrough;
+  boardDocuments: readonly BoardDocumentCommit[];
+}
+
+type ConstitutionCommitRequest = ApplyCommitRequest | UpdateCommitRequest;
+
 /** The open record's Apply request while it waits for its commit; with `commitJobId`, only while it names that job. */
-function pendingApplyOf(board: Board, commitJobId?: string): ConstitutionCommitRequest | null {
+function pendingApplyOf(board: Board, commitJobId?: string): ApplyCommitRequest | null {
   const setup   = board.pipelineSetup();
   const request = setup?.applyRequest ?? null;
   const pendingStates: readonly string[] = PENDING_APPLY_REQUEST_STATES;
   if (setup === null || request === null || !pendingStates.includes(request.state)) return null;
   if (commitJobId !== undefined && request.commitJobId !== commitJobId) return null;
   return {
+    kind:           'apply',
     setupId:        setup.setupId,
     draftRevision:  request.draftRevision,
     resumesBoard:   request.resumesBoard,
     boardDocuments: [{ path: BOARD_CONSTITUTION_PATH, markdown: setup.constitution?.markdown ?? '', baseBlob: setup.constitution?.baseBlob ?? null }],
   };
+}
+
+/** A draft that cannot be read waits for no commit: its one way out is a discard. */
+function draftOf(board: Board): ReturnType<Board['pipelineDraft']> {
+  try {
+    return board.pipelineDraft();
+  } catch (refusal) {
+    if (refusal instanceof BoardRefusal) return null;
+    throw refusal;
+  }
+}
+
+/**
+ * The draft's update while it waits or is held; a document whose change has no text or no path of its own is listed under no board path, so
+ * the commit refuses it rather than leaving it out.
+ */
+function waitingUpdateOf(board: Board): UpdateCommitRequest | null {
+  const draft = draftOf(board);
+  const request = draft?.updateRequest;
+  if (draft === null || request === undefined || request.state === 'refused') return null;
+  const boardDocuments = draft.boardDocumentChanges.map(({ document, change, mainBlobWhenStarted }): BoardDocumentCommit => {
+    const markdown = change.kind === 'remove' ? null : change.markdown;
+    return { path: markdown === null ? '' : boardDocumentPathOf(document) ?? '', baseBlob: mainBlobWhenStarted, markdown: markdown ?? '' };
+  });
+  return { kind: 'update', through: request.through, boardDocuments };
+}
+
+/** With `commitJobId`, Apply's request only while it names that job; the draft's update is any constitution commit job's while it waits. */
+function pendingRequestOf(board: Board, commitJobId?: string): ConstitutionCommitRequest | null {
+  const applyRequestExists = (board.pipelineSetup()?.applyRequest ?? null) !== null;
+  return pendingApplyOf(board, commitJobId) ?? (applyRequestExists ? null : waitingUpdateOf(board));
 }
 
 /** What main holds for the request as the Board reads it: the board's constitution, by its path in `readingOfPath`. */
@@ -77,6 +129,29 @@ function committedBlobsOf(commit: string, request: Readonly<ConstitutionCommitRe
   return blobs;
 }
 
+/** The job's worktree holds each text the update waits with: a job that committed for an earlier wait, since dropped, holds another. */
+function worktreeHoldsTheTexts(worktree: string, request: Readonly<UpdateCommitRequest>, projectDirectory: string): boolean {
+  return request.boardDocuments.every((document) => {
+    try {
+      return readFileSync(join(worktree, InstructionFiles.projectFileOf(projectDirectory, document.path).repositoryPath), 'utf8') === document.markdown;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** The job of an update's commit, launched on main's tip and holding the main line's slot from its first phase; it merges nothing. */
+function claimUpdateCommitSlot(board: Board, claim: { target: string; targetTip: string }, at: string): void {
+  const attempts = board.logRecordsSoFar().filter((record) => record.kind === 'job-launched' && record.fields.kind === 'constitution-commit').length;
+  const launched = board.launchJob({
+    kind: 'constitution-commit', role: null, ticketIds: [], parentJobId: null, attempt: attempts + 1, target: claim.target,
+  }, at);
+  board.moveJob(launched.job.id, 'merging', at);
+  board.setJobSlot(launched.job.id, {
+    target: claim.target, targetTip: claim.targetTip, branchTip: claim.targetTip, phase: 'committing'
+  });
+}
+
 export function createConstitutionCommitAirlock(context: AirlocksContext, slots: AirlockSlots): ConstitutionCommitAirlock {
   const { mainLine } = context;
   const {
@@ -90,6 +165,18 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     }
   }
 
+  /** The update's wait held by the main checkout, or refused, as a move of the draft that counts no change. */
+  function moveTheUpdate(hold: AirlockHold, request: Readonly<UpdateCommitRequest>, move: 'hold' | 'refuse', reason: BoardDocumentsCommitReason, facts: {
+    blockingFiles?: readonly string[]; gitFailure?: string | null;
+  }): void {
+    const updateWait = move === 'hold'
+      ? { kind: 'hold' as const, reason, blockingFiles: facts.blockingFiles ?? [] }
+      : { kind: 'refuse' as const, reason, gitFailure: facts.gitFailure ?? null };
+    hold.board.editPipelineDraft({
+      by: 'user', through: request.through, revision: null, edits: [], updateWait
+    }, () => null, hold.at);
+  }
+
   /**
    * Ends a constitution commit job with its worktree removed. `requestMove` runs in the same hold, after the end, and only when the request
    * still named the job: a request that User cancelled and asked again is not this job's to hold or refuse.
@@ -97,13 +184,13 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
   async function endConstitutionCommit(
     job: Readonly<Job>,
     ending: JobEnding,
-    requestMove: (hold: AirlockHold, setupId: string) => void = () => undefined
+    requestMove: (hold: AirlockHold, request: ConstitutionCommitRequest) => void = () => undefined
   ): Promise<boolean> {
     removeConstitutionCommitWorktree(job);
     await context.hold((hold) => {
-      const namingRequest = pendingApplyOf(hold.board, job.id);
+      const namingRequest = pendingRequestOf(hold.board, job.id);
       hold.board.endConstitutionCommitJob(job.id, ending, hold.at);
-      if (namingRequest !== null) requestMove(hold, namingRequest.setupId);
+      if (namingRequest !== null) requestMove(hold, namingRequest);
     });
     return true;
   }
@@ -116,7 +203,7 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     if (existsSync(ConstitutionCommits.commitWorktreeOf(context.worktreesRoot, job.id))) {
       return endConstitutionCommit(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.orphaned });
     }
-    const request = await context.hold((hold) => pendingApplyOf(hold.board, job.id));
+    const request = await context.hold((hold) => pendingRequestOf(hold.board, job.id));
     if (request === null) return endConstitutionCommit(job, { outcome: 'stopped', cause: APPLY_CANCELLED_CAUSE });
     const verdict = ConstitutionCommits.commitBoardDocuments({
       repositoryRoot: context.repositoryRoot,
@@ -127,23 +214,32 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       signsCommits:   context.repositorySignsCommits(),
     });
     if (verdict.verdict === 'refused') {
-      return endConstitutionCommit(job, { outcome: 'failed', cause: verdict.reason }, (hold, setupId) => {
+      return endConstitutionCommit(job, { outcome: 'failed', cause: verdict.reason }, (hold, namingRequest) => {
         const gitFailure = verdict.problem === null ? null : context.applyRefusalSentenceOf(verdict.problem);
-        hold.board.refuseApply(setupId, { reason: verdict.reason, gitFailure }, hold.at);
+        if (namingRequest.kind === 'update') moveTheUpdate(hold, namingRequest, 'refuse', verdict.reason, { gitFailure });
+        else hold.board.refuseApply(namingRequest.setupId, { reason: verdict.reason, gitFailure }, hold.at);
       });
     }
     const stillNamed = await context.hold((hold) => {
-      if (pendingApplyOf(hold.board, job.id) === null) return false;
+      if (pendingRequestOf(hold.board, job.id) === null) return false;
       setPhase(hold, job, 'landing');
       return true;
     });
     return stillNamed || endConstitutionCommit(job, { outcome: 'stopped', cause: APPLY_CANCELLED_CAUSE });
   }
 
+  /** The update's next version, recording the commit that brought its documents, once the draft still waits on the applied version. */
+  function landedUpdateRefusal(hold: AirlockHold, request: Readonly<UpdateCommitRequest>, worktree: string): 'orphaned' | null {
+    const draft = hold.board.pipelineDraft();
+    const appliedVersionNumber = hold.board.appliedPipelineVersion()?.versionNumber ?? null;
+    if (draft === null || draft.baseVersionNumber !== appliedVersionNumber) return 'orphaned';
+    return worktreeHoldsTheTexts(worktree, request, context.repositoryRoot) ? null : 'orphaned';
+  }
+
   /**
    * The `landing` phase, with no gate: the commit lands by the same compare-and-swap fast-forward a ticket's landing uses, and the hold that
-   * records the landing runs Apply's stage 2. A moved main line ends the job for a fresh one on the new tip; a main checkout that stops the
-   * fast-forward holds the target and the request, which is never refused for it.
+   * records the landing runs Apply's stage 2, or applies the update's version. A moved main line ends the job for a fresh one on the new tip;
+   * a main checkout that stops the fast-forward holds the target and the request, which is never refused for it.
    */
   async function runConstitutionLanding(job: Readonly<Job>): Promise<boolean> {
     const slot     = AirlockReadings.slotOf(job);
@@ -153,14 +249,15 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       return endConstitutionCommit(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.orphaned });
     }
     const landed = await context.hold((hold) => {
-      const request = pendingApplyOf(hold.board, job.id);
+      const request = pendingRequestOf(hold.board, job.id);
       if (request === null) return { verdict: 'cancelled' } as const;
       const committedBlobs = committedBlobsOf(commit, request, context.repositoryRoot);
       if (committedBlobs === null) return { verdict: 'orphaned' } as const;
       const mainReading = committedReadingOf(commit, request, committedBlobs);
       if (mainReading === null) return { verdict: 'orphaned' } as const;
-      const stageTwoRefusal = stageTwoRefusalOf(hold, request.setupId, mainReading);
-      if (stageTwoRefusal !== null) {
+      if (request.kind === 'update' && landedUpdateRefusal(hold, request, worktree) !== null) return { verdict: 'orphaned' } as const;
+      const stageTwoRefusal = request.kind === 'apply' ? stageTwoRefusalOf(hold, request.setupId, mainReading) : null;
+      if (request.kind === 'apply' && stageTwoRefusal !== null) {
         hold.board.endConstitutionCommitJob(job.id, { outcome: 'failed', cause: stageTwoRefusal }, hold.at);
         hold.board.refuseApply(request.setupId, { reason: stageTwoRefusal, gitFailure: null }, hold.at);
         return { verdict: 'stage-two-refused' } as const;
@@ -176,9 +273,14 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
       if (verdict.verdict === 'refused') return { verdict: 'refused', refusal: verdict } as const;
       hold.board.recordMergeLanded(job.id, { target: mainLine, commit: verdict.commit, kind: 'landed' }, hold.at);
       hold.board.endConstitutionCommitJob(job.id, { outcome: 'committed', commit: verdict.commit }, hold.at);
-      hold.board.finishApply(request.setupId, {
-        ...mainReading, draftRevision: request.draftRevision, resumesBoard: request.resumesBoard, constitutionCommit: verdict.commit
-      }, hold.at);
+      if (request.kind === 'update') {
+        const boardDocuments = { kind: 'landed-for-the-waiting-update' as const, commit: verdict.commit };
+        hold.board.updatePipeline({ through: request.through, appliesUnchangedFirstDraft: false, boardDocuments }, hold.at);
+      } else {
+        hold.board.finishApply(request.setupId, {
+          ...mainReading, draftRevision: request.draftRevision, resumesBoard: request.resumesBoard, constitutionCommit: verdict.commit
+        }, hold.at);
+      }
       return { verdict: 'landed' } as const;
     });
     if (landed.verdict === 'cancelled') return endConstitutionCommit(job, { outcome: 'stopped', cause: APPLY_CANCELLED_CAUSE });
@@ -198,8 +300,9 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     holdTarget({
       target: mainLine, branch: AirlockReadings.currentBranchIn(context.repositoryRoot), blockingFiles, heldFiles
     }, commit);
-    return endConstitutionCommit(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.targetHeld }, (hold, setupId) => {
-      hold.board.holdApply(setupId, { reason: heldReason, blockingFiles: [...blockingFiles, ...heldFiles] }, hold.at);
+    return endConstitutionCommit(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.targetHeld }, (hold, namingRequest) => {
+      if (namingRequest.kind === 'update') moveTheUpdate(hold, namingRequest, 'hold', heldReason, { blockingFiles: [...blockingFiles, ...heldFiles] });
+      else hold.board.holdApply(namingRequest.setupId, { reason: heldReason, blockingFiles: [...blockingFiles, ...heldFiles] }, hold.at);
     });
   }
 
@@ -232,8 +335,15 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     return hold.board.storedPipelineMovedSince(setupId, mainReading) ? 'pipeline-moved' : null;
   }
 
-  /** Stage 2 at once, with no commit, when main already holds every draft's text: the commit landed, or User committed it by hand. */
+  /**
+   * At once, with no commit, when main already holds every draft's text: the commit landed, or User committed it by hand. Apply runs its
+   * stage 2; the update applies its version, which records no commit.
+   */
   function finishWithoutACommit(hold: AirlockHold, request: ConstitutionCommitRequest, mainReading: ApplyMainReading): void {
+    if (request.kind === 'update') {
+      hold.board.updatePipeline({ through: request.through, appliesUnchangedFirstDraft: false, boardDocuments: { kind: 'landed-for-the-waiting-update', commit: null } }, hold.at);
+      return;
+    }
     const stageTwoRefusal = stageTwoRefusalOf(hold, request.setupId, mainReading);
     if (stageTwoRefusal !== null) {
       hold.board.refuseApply(request.setupId, { reason: stageTwoRefusal, gitFailure: null }, hold.at);
@@ -244,16 +354,34 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     }, hold.at);
   }
 
+  /** The same request is still the one waiting: Apply's by its record, the update's by its draft's texts. */
+  function stillWaits(board: Board, request: Readonly<ConstitutionCommitRequest>): boolean {
+    const now = pendingRequestOf(board);
+    if (now === null || now.kind !== request.kind) return false;
+    if (now.kind === 'apply' && request.kind === 'apply') return now.setupId === request.setupId;
+    return JSON.stringify(now.boardDocuments) === JSON.stringify(request.boardDocuments);
+  }
+
+  /** Apply's job is named by its record; the update's is the one constitution commit job the main line's slot holds. */
+  function claimCommitSlot(hold: AirlockHold, request: Readonly<ConstitutionCommitRequest>, targetTip: string): void {
+    if (request.kind === 'apply') {
+      hold.board.claimConstitutionCommitSlot({ setupId: request.setupId, target: mainLine, targetTip }, hold.at);
+      return;
+    }
+    if (hold.board.airlockHolderOf(mainLine) !== undefined) return;
+    claimUpdateCommitSlot(hold.board, { target: mainLine, targetTip }, hold.at);
+  }
+
   /**
-   * An Apply waiting for its commit goes before any ticket candidate of the main line, also while the board is paused, since a first Apply
+   * A request waiting for its commit goes before any ticket candidate of the main line, also while the board is paused, since a first Apply
    * resumes the board only in stage 2. `none`: no request waits, so the tickets go; `waits`: the request waits, and so does every ticket,
-   * also while a start holds it `interrupted` until User's `resume --all`.
+   * also while a start holds an Apply `interrupted` until User's `resume --all`.
    */
   async function allocateConstitutionCommit(): Promise<'none' | 'waits' | 'allocated'> {
     const waiting = await context.hold((hold) => {
-      const request = pendingApplyOf(hold.board);
+      const request = pendingRequestOf(hold.board);
       if (request === null) return null;
-      const waitsForResume = hold.board.pipelineSetup()?.applyRequest?.reason === INTERRUPTED_APPLY_REASON;
+      const waitsForResume = request.kind === 'apply' && hold.board.pipelineSetup()?.applyRequest?.reason === INTERRUPTED_APPLY_REASON;
       return { request, mustWait: waitsForResume || hold.board.airlockHolderOf(mainLine) !== undefined };
     });
     if (waiting === null) return 'none';
@@ -261,15 +389,16 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     const { request } = waiting;
     const readings = new Map<string, MainConstitution | null>();
     for (const path of pathsReadOf(request)) {
+      if (path === '') continue;
       const reading = context.mainConstitutionOf(path);
       if (reading.verdict === 'unreadable') return 'waits';
       readings.set(path, reading.verdict === 'read' ? reading.constitution : null);
     }
-    const mainHoldsEveryText = request.boardDocuments.every((document) => mainHoldsTheText(readings.get(document.path) ?? null, document.markdown));
+    const mainHoldsEveryText = request.boardDocuments.every((document) => document.path !== '' && mainHoldsTheText(readings.get(document.path) ?? null, document.markdown));
     if (mainHoldsEveryText) {
       const mainReading = applyMainReadingOf((path) => readings.get(path) ?? null);
       await context.hold((hold) => {
-        if (pendingApplyOf(hold.board)?.setupId === request.setupId) finishWithoutACommit(hold, request, mainReading);
+        if (stillWaits(hold.board, request)) finishWithoutACommit(hold, request, mainReading);
       });
       return 'allocated';
     }
@@ -278,12 +407,19 @@ export function createConstitutionCommitAirlock(context: AirlocksContext, slots:
     if (targetTip === null) return 'waits';
     const claimedNow = await context.hold((hold) => {
       if (GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${mainLine}`) !== targetTip) return true;
-      return AirlockReadings.claimed(() => hold.board.claimConstitutionCommitSlot({ setupId: request.setupId, target: mainLine, targetTip }, hold.at));
+      return AirlockReadings.claimed(() => claimCommitSlot(hold, request, targetTip));
     });
     return claimedNow ? 'allocated' : 'waits';
   }
 
+  /** The Airlocks' own ending, of an orphan at a start: it moves Apply's request only; an update simply waits for the next job. */
+  function endConstitutionCommitOfApply(job: Readonly<Job>, ending: JobEnding, applyMove?: (hold: AirlockHold, setupId: string) => void): Promise<boolean> {
+    return endConstitutionCommit(job, ending, (hold, request) => {
+      if (request.kind === 'apply') applyMove?.(hold, request.setupId);
+    });
+  }
+
   return {
-    runConstitutionCommit, runConstitutionLanding, endConstitutionCommit, allocateConstitutionCommit
+    runConstitutionCommit, runConstitutionLanding, endConstitutionCommit: endConstitutionCommitOfApply, allocateConstitutionCommit
   };
 }

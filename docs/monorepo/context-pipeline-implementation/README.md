@@ -579,7 +579,20 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`run-readings.md`](run-readings.md), "6.B"; lines in `lines/6-B-to-6-D.md`, `6-B-to-6-E.md`, `6-B-to-6-G.md` and
   `6-B-to-6-C.md`. Open: nothing runs the new fields until 6.G and 6.C; the contract carries none until 6.E.
 - 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
-- 6.D Board documents in the draft: open; depends on 6.B.
+- 6.D Board documents in the draft: built on `claude/forge-context-pipeline-eb2941-6-D`, cut from S6-B; took
+  `lines/6-B-to-6-D.md`, `stage-4-leftovers.md` item 5 with `lines/4-A-unowned.md` items 3 and 6 and
+  `lines/4-H-unowned.md` item 2. The constitution and an agent hook's own instructions are written in the draft
+  (`write-board-document`, `pipeline write`), by User or by the pipeline agent, a document's first save its one change
+  and a save of the main line's text dropping it; forge's default is read only. "Update pipeline" over documents the
+  main line lacks waits (`updateRequest`) for one `constitution-commit` job of the main line's Airlock, which lands the
+  commit and writes the version with it as `boardDocumentsCommit` in the same hold; a dirty main checkout holds it, a
+  moved document refuses it. [178] reads the draft's file and the main line, in "Update pipeline" and every `gate`
+  verb (`HookInstructionsCheck.ts`); a `gate` verb refuses a draft that changes a document. Who applied a document
+  (`BoardDocumentVersions.applierOf`); left dialogs with a reserved hook id. The rule file, `docs/cli.md` and
+  `refusals.md` with it; no frozen table moved. Readings in [`run-readings.md`](run-readings.md), "6.D"; lines in
+  `lines/6-D-to-6-M.md`, `6-D-to-6-G.md`, `6-D-to-6-K.md`, `6-D-to-6-C.md` and `6-D-unowned.md`. Open: the role
+  policy's admission of the pipeline agent's write and its wording (6.G); the contract (6.K); a copy's path and removal
+  (6.M); the author of a commit no version made needs the git recording (6.C).
 - 6.E Contract and Gaia's server, steps and gate steps in the record: built on `claude/forge-context-pipeline-eb2941-6-E`,
   cut after 6.B. Forge 7.3 serves each agent step's Context and bounds, Plan's way, the reviewers' `readsTheCode`, each gate
   step's `whenAGateFails`, its switch and Airlock merge's "Run merge gates"; `save-agent-step`, `save-gate-step` and

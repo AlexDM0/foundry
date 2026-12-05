@@ -1,7 +1,7 @@
 /**
- * The one commit of a set of changed board documents, an Apply's constitution its one caller yet, made by Hephaestus in a detached worktree
- * of the main line's tip: main's blob of each file must still be the one the change read, each text is written byte for byte, and the
- * commit, hooks off and signed as the repository signs, changes only the listed paths. A refusal is a wordless verdict with git's message.
+ * The one commit of a set of changed board documents, of an Apply or of an update of the pipeline's draft, made by Hephaestus in a detached
+ * worktree of the main line's tip: main's blob of each file must still be the one the change read, each text is written byte for byte, and
+ * the commit, hooks off and signed as the repository signs, changes only the listed paths. A refusal is a wordless verdict with git's message.
  */
 import { mkdirSync }     from 'node:fs';
 import { dirname, join } from 'node:path';

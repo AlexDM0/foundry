@@ -6,6 +6,9 @@ import {
   AGENT_HOOK_CODE_ACCESSES,
   APPROVAL_ENTRY_KINDS,
   type ApprovalEntry,
+  BOARD_DOCUMENT_KINDS,
+  type BoardDocument,
+  COPYABLE_AGENT_STEPS,
   CODE_APPROVERS,
   CONTEXT_ENTRY_KINDS,
   type ContextEntry,
@@ -32,6 +35,7 @@ import {
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   ApprovalStepKey,
+  DefinitionDraftEdit,
   DraftEdit,
   GateFields,
   GateStepKey,
@@ -44,8 +48,8 @@ import { HOOK_POINT_NAMES }                                                     
 import { type AgentStepKey, DEFAULT_GATE_RETURN_COUNT, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { JsonRecordUtil }                                                          from '../../lib/json-record/JsonRecordUtil.ts';
 
-export type DraftEditPayloadReading =
-  | { verdict: 'read'; value: DraftEdit }
+export type DraftEditPayloadReading<Edit extends DraftEdit = DraftEdit> =
+  | { verdict: 'read'; value: Edit }
   | { verdict: 'malformed'; field: string };
 
 type PayloadRecord = Record<string, unknown>;
@@ -78,10 +82,11 @@ const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Obj
   'remove-prepare-step':         ['prepareStepId'],
   'order-prepare-steps':         ['prepareStepIds'],
   'set-ticket-artifact-storage': ['adapterId'],
-  'add-hook':                    ['hookPoint', 'hook'],
+  'add-hook':                    ['hookPoint', 'hook', 'reservedHookId'],
   'save-hook':                   ['hookId', 'hook'],
   'move-hook':                   ['hookId', 'toHookPoint'],
   'remove-hook':                 ['hookId'],
+  'write-board-document':        ['document', 'markdown'],
 });
 
 /** A hook's keys by its kind of work: an agent hook has no Secrets, so a secret sent to one is a key outside its shape. */
@@ -356,6 +361,20 @@ function optionalForgeOnlyOf(record: PayloadRecord, path: string): { forgeOnly?:
   return valueAt(record, 'forgeOnly') === undefined ? {} : { forgeOnly: flagAt(record, path, 'forgeOnly') };
 }
 
+function boardDocumentAt(value: unknown, path: string): BoardDocument {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
+  const kind = oneOf(BOARD_DOCUMENT_KINDS, value, path, 'kind');
+  switch (kind) {
+    case 'constitution':
+      closedRecordAt(value, path, ['kind']);
+      return { kind };
+    case 'instructions-copy':
+      return { kind, agentStep: oneOf(COPYABLE_AGENT_STEPS, closedRecordAt(value, path, ['kind', 'agentStep']), path, 'agentStep') };
+    case 'hook-instructions':
+      return { kind, hookId: identifierAt<HookId>(closedRecordAt(value, path, ['kind', 'hookId']), path, 'hookId', 'hook-') };
+  }
+}
+
 function draftEditAt(value: unknown, path: string): DraftEdit {
   if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
   const kind = oneOf(DRAFT_EDIT_KINDS, value, path, 'kind');
@@ -444,18 +463,27 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
     case 'remove-prepare-step': return { kind, prepareStepId: identifierAt<PrepareStepId>(record, path, 'prepareStepId', 'prepare-') };
     case 'order-prepare-steps': return { kind, prepareStepIds: identifierListAt<PrepareStepId>(record, path, 'prepareStepIds', 'prepare-') };
     case 'set-ticket-artifact-storage': return { kind, adapterId: textAt(record, path, 'adapterId') };
-    case 'add-hook':
-      return { kind, hookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'hookPoint'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
+    case 'add-hook': {
+      const reservedHookId = valueAt(record, 'reservedHookId') === undefined ? undefined : identifierAt<HookId>(record, path, 'reservedHookId', 'hook-');
+      return {
+        kind,
+        hookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'hookPoint'),
+        hook:      hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')),
+        ...(reservedHookId === undefined ? {} : { reservedHookId }),
+      };
+    }
     case 'save-hook':
       return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
     case 'move-hook':
       return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-'), toHookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'toHookPoint') };
     case 'remove-hook': return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-') };
+    case 'write-board-document':
+      return { kind, document: boardDocumentAt(valueAt(record, 'document'), fieldPathOf(path, 'document')), markdown: textAt(record, path, 'markdown') };
   }
 }
 
 /** The edit at `edits[index]`, or the first field of it that is not of its kind's closed shape. */
-function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadReading {
+function anyDraftEditReadingOf(value: unknown, index: number): DraftEditPayloadReading {
   try {
     return { verdict: 'read', value: draftEditAt(value, `edits[${index}]`) };
   } catch (thrown) {
@@ -464,4 +492,11 @@ function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadRead
   }
 }
 
-export const DraftEditPayloadSchemas = Object.freeze({ DRAFT_EDIT_KINDS, draftEditReadingOf });
+/** As `anyDraftEditReadingOf`, of the definition's edits alone: a write of a board document is refused at its `kind`. */
+function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadReading<DefinitionDraftEdit> {
+  const reading = anyDraftEditReadingOf(value, index);
+  if (reading.verdict === 'malformed') return reading;
+  return reading.value.kind === 'write-board-document' ? { verdict: 'malformed', field: `edits[${index}].kind` } : { verdict: 'read', value: reading.value };
+}
+
+export const DraftEditPayloadSchemas = Object.freeze({ DRAFT_EDIT_KINDS, anyDraftEditReadingOf, draftEditReadingOf });

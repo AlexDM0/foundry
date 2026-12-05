@@ -62,6 +62,10 @@ const EXAMPLE_LEFT_DIALOG: LeftDialog = {
   unsavedEdit: { kind: 'save-agent-step', stepKey: 'builder', name: 'Example builder' },
 };
 
+const WAITING_UPDATE = {
+  through: 'api', state: 'waiting', reason: null, blockingFiles: [], gitFailure: null
+};
+
 const STORED_DRAFT = JSON.parse(JSON.stringify(pipelineDraftFixture({ revision: 3, changes: [EXAMPLE_CHANGE] }))) as Record<string, unknown>;
 
 function storedText(overrides: Record<string, unknown>): string {
@@ -87,6 +91,21 @@ describe('a readable draft', () => {
       { dialog: { kind: 'add-a-prepare-step' }, unsavedEdit: { kind: 'add-prepare-step' } },
     ];
     expect(readingOfText(storedText({ boardDocumentChanges, leftDialogs }))).toMatchObject({ verdict: 'readable', draft: { boardDocumentChanges, leftDialogs } });
+  });
+
+  test.each([
+    ['waiting', {
+      through: 'api', state: 'waiting', reason: null, blockingFiles: [], gitFailure: null
+    }],
+    ['held', {
+      through: 'command-line', state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'], gitFailure: null
+    }],
+    ['refused', {
+      through: 'api', state: 'refused', reason: 'constitution-commit-unsigned', blockingFiles: [], gitFailure: 'error: gpg failed to sign the data'
+    }],
+  ])('an update %s for the board documents\' commit reads back as stored, and none is no key at all', (_state, updateRequest) => {
+    expect(readingOfText(storedText({ updateRequest }))).toMatchObject({ verdict: 'readable', draft: { updateRequest } });
+    expect(readingOfText(storedText({}))).toEqual({ verdict: 'readable', draft: expect.not.objectContaining({ updateRequest: expect.anything() }) });
   });
 
   test('a draft of a board with no version reads with no base', () => {
@@ -144,6 +163,9 @@ describe('a malformed draft', () => {
     ['a main blob that is no git name', documentChangeWith({ mainBlobWhenStarted: 'HEAD' }), NOT_A_GIT_NAME_PROBLEM],
     ['a left dialog of an unknown kind of edit', leftDialogWith({ unsavedEdit: { kind: 'add-entity' } }), problemAt('leftDialogs[0].unsavedEdit.kind')],
     ['a left dialog of a new gate placed in no gate step', leftDialogWith({ dialog: NEW_GATE_IN_NO_GATE_STEP }), problemAt('leftDialogs[0].dialog.placeInGateStep')],
+    ['an update in an unknown state', { updateRequest: { ...WAITING_UPDATE, state: 'landing' } }, { code: 'not-one-of', field: 'updateRequest.state' }],
+    ['a held update with no reason', { updateRequest: { ...WAITING_UPDATE, state: 'held' } }, { code: 'not-one-of', field: 'updateRequest.reason' }],
+    ['an update with a key of its own', { updateRequest: { ...WAITING_UPDATE, commitJobId: 'J1' } }, { code: 'unknown-pipeline-key', field: 'updateRequest', key: 'commitJobId' }],
     ['an unknown purpose', { purpose: 'review' }, { code: 'not-one-of', field: 'purpose' }],
     ['a base under one', { baseVersionNumber: 0 }, { code: 'not-a-whole-number-of-at-least', field: 'baseVersionNumber', lowest: 1 }],
     ['a negative revision', { revision: -1 }, { code: 'not-a-whole-number-of-at-least', field: 'revision', lowest: 0 }],

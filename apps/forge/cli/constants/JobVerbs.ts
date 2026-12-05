@@ -108,6 +108,8 @@ export const BY_HAND_COMMAND_KINDS = Object.freeze(Object.keys(BY_HAND_VERB_OF_C
  */
 export const CLIENT_ONLY_CONTROL_KINDS = [
   'pipeline-edit-check',
+  'pipeline-dialog-leave',
+  'pipeline-dialog-drop',
   'pipeline-update-start',
   'pipeline-draft-edit',
   'pipeline-draft-undo',
@@ -215,6 +217,7 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'pipeline-constitution-draft':   'pipeline draft-constitution',
   'pipeline-draft-propose':        'pipeline propose',
   'pipeline-step-ready':           'pipeline ready',
+  'pipeline-board-document-write': 'pipeline write',
   'ticket-document-agent-propose': 'document propose',
   'ticket-document-agent-ready':   'document ready',
   'ticket-document-agent-ask':     'document ask',

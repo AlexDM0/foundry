@@ -20,6 +20,7 @@ export const PIPELINE_USAGE = {
   update:         `${PROGRAM} pipeline update [--json]`,
   discard:        `${PROGRAM} pipeline discard [--json]`,
   rollback:       `${PROGRAM} pipeline rollback <version> [--json]`,
+  write:          `${PROGRAM} pipeline write constitution|<hook id> (-- <text> | --file <path>|-) [--json]`,
   check:          `${PROGRAM} pipeline check <S> [--json]`,
   profile:        `${PROGRAM} pipeline profile <gate> build|review|merge [<S>] [--json]`,
   'profile-stop': `${PROGRAM} pipeline profile-stop <P> [--json]`,
