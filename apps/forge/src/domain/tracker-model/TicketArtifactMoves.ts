@@ -106,7 +106,8 @@ export class TicketArtifactMoves {
 
   /**
    * Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. A file a hook made is at
-   * its step while the ticket waits at that hook's hook point, and past it after.
+   * its step while the ticket waits at that hook's hook point, and until a Ticket phase approval that must sign it off signed its current
+   * version, as a step's file is; past it after.
    */
   standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
     const phases = this.pipelinePhasesOf(ticketId);
@@ -114,12 +115,38 @@ export class TicketArtifactMoves {
     const record = this.records.ticketRecordOf(ticketId);
     const hookId = this.makingHookOf(record, fileName);
     if (hookId === null) return ArtifactStepUtil.standingOf(phases, position, record, fileName);
+    const signingApprovalRowId = this.approvalStillToSignOf(phases, position, record, fileName);
     return {
       fileName,
-      standing:      this.hookIsOfTheWait(ticketId, hookId) ? 'at-its-step' : 'past-its-step',
-      span:          { fileName, deliveringRowId: 'kept-by-forge', closingApprovalRowId: null },
+      standing:      this.hookIsOfTheWait(ticketId, hookId) || signingApprovalRowId !== null ? 'at-its-step' : 'past-its-step',
+      span:          { fileName, deliveringRowId: 'kept-by-forge', closingApprovalRowId: signingApprovalRowId },
       positionRowId: position,
     };
+  }
+
+  /** The switched-on Ticket phase approval the ticket has not passed whose "You must sign off" names the file and has not signed its current version. */
+  private approvalStillToSignOf(
+    phases: Readonly<TicketPipelinePhases>, position: FlowPosition, record: Readonly<TicketRecord> | null, fileName: string,
+  ): StepKey | null {
+    const { ticketPhase } = phases;
+    const approvals = [
+      { rowKey: 'approve-the-spec', approval: ticketPhase.specApproval },
+      { rowKey: 'approve-the-plan-and-test-criteria', approval: ticketPhase.planApproval },
+      { rowKey: 'approve-the-ticket', approval: ticketPhase.ticketApproval },
+    ] as const;
+    const positions = ArtifactStepUtil.positionsOf(phases);
+    const positionIndex = positions.indexOf(position);
+    const currentVersion = record === null ? null : ArtifactStepUtil.currentVersionOf(record, fileName)?.version ?? null;
+    const signedAt = (rowKey: StepKey): boolean => (record?.entries ?? []).some((entry) => (
+      entry.entry === 'sign-off' && entry.approvalRowId === rowKey && entry.subject.kind === 'artifact'
+      && DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName) && entry.version === currentVersion
+    ));
+    const signing = approvals.find(({ rowKey, approval }) => {
+      const approvalIndex = positions.indexOf(rowKey);
+      const mustSignItOff = approval.mustSignOff.some((entry) => entry.kind === 'delivered-file' && DeliversMatchingUtil.patternMatches(entry.fileName, fileName));
+      return approval.enabled && approvalIndex !== -1 && positionIndex !== -1 && positionIndex <= approvalIndex && mustSignItOff && !signedAt(rowKey);
+    });
+    return signing?.rowKey ?? null;
   }
 
   /** The hook whose run delivered the file's first version, which makes it; `null` for a file a step makes or none has made. */

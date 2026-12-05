@@ -93,7 +93,7 @@ export type BoardRefusalDetail =
   | { reason: 'artifact-session-message-not-queued'; ticketId: string; fileName: string; messageId: string; state: DocumentMessageState }
   | { reason: 'artifact-session-unknown-proposal'; ticketId: string; fileName: string; proposalId: string }
   | { reason: 'artifact-session-proposal-not-open'; ticketId: string; fileName: string; proposalId: string; state: DocumentProposalState }
-  /** Findings go only to the agent that made the file: `madeBy` names who made its current version, a person, a hook or a step's worker. */
+  /** Findings go only to the agent of a ticket's document: `madeBy` names who makes the file instead, forge, a hook or a step's worker. */
   | { reason: 'findings-without-their-agent'; ticketId: string; fileName: string; madeBy: string }
   | { reason: 'ticket-record-unusable'; ticketId: string; verdict: 'absent' | 'damaged' | 'older-format' | 'unreachable' }
   | { reason: 'network-of-a-ticket-past-committed'; ticketId: string; status: TicketStatus }

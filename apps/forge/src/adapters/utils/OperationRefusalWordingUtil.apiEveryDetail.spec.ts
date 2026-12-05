@@ -133,7 +133,7 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
     reason: 'artifact-session-proposal-not-open', ticketId: '004', fileName: 'review-notes.md', proposalId: 'P1', state: 'applied'
   },
   'findings-without-their-agent': {
-    reason: 'findings-without-their-agent', ticketId: '004', fileName: 'review-notes.md', madeBy: 'User'
+    reason: 'findings-without-their-agent', ticketId: '004', fileName: 'review-notes.md', madeBy: 'the hook hook-1'
   },
   'artifact-not-at-its-step': {
     reason: 'artifact-not-at-its-step', ticketId: '004', fileName: 'plan.md', standing: 'past-its-step'

@@ -64,7 +64,7 @@ const UNREADABLE_LAUNCH_FILE_CAUSE = 'system-file-unreadable';
 
 const SHORT_OF_FILES_CAUSE = 'expected-artifact-missing';
 
-/** The top-level turns a spec, ticket or plan agent may take before its first delivery; after it, User manages its context and no bound holds. */
+/** The top-level turns a spec, ticket or plan agent may take in one instance before its first delivery; after it, no bound holds. */
 export const DOCUMENT_AGENT_BOUND_TURNS_BEFORE_DELIVERY = 75;
 
 /** One line of the conversation a compacted agent's successor is given: who said it, and what. */
@@ -78,7 +78,7 @@ export interface DocumentAgentReading {
   jobId:    string;
   instance: number;
   results:  number;
-  /** Top-level turns over every instance of the job, which the bound before the first delivery counts. */
+  /** Top-level turns of its current instance, which the bound before the first delivery counts, so User's next message starts it anew. */
   turns:    number;
 }
 
@@ -218,16 +218,13 @@ function conversationOf(document: Readonly<EditedDocument>): ConversationLine[] 
 }
 
 function readingOf(children: BoardChildren, adapter: Pick<AgentAdapter, 'eventsOf'>, job: Readonly<Job>): DocumentAgentReading {
-  const jobFolder = children.jobFolderOf(job.id);
+  const entries = children.eventsAfter(children.jobFolderOf(job.id), job.childInstance, 0);
   let results = 0;
   const topLevelTurnIds = new Set<string>();
-  for (let instance = 1; instance <= job.childInstance; instance += 1) {
-    const entries = children.eventsAfter(jobFolder, instance, 0);
-    for (const entry of entries === 'malformed' ? [] : entries.filter((logged) => logged.origin === 'agent')) {
-      for (const event of adapter.eventsOf(entry.line)) {
-        if (event.kind === 'result' && instance === job.childInstance) results += 1;
-        if (event.kind === 'assistant-turn' && event.parentToolUseId === null) topLevelTurnIds.add(event.messageId);
-      }
+  for (const entry of entries === 'malformed' ? [] : entries.filter((logged) => logged.origin === 'agent')) {
+    for (const event of adapter.eventsOf(entry.line)) {
+      if (event.kind === 'result') results += 1;
+      if (event.kind === 'assistant-turn' && event.parentToolUseId === null) topLevelTurnIds.add(event.messageId);
     }
   }
   return {

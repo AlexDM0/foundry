@@ -356,8 +356,8 @@ never carries it.
                               Acceptance item, \`brief-missing\` with no \`## Brief\` holding a
                               non-blank line, each ticket named. A ticket with a spec and a plan
                               is judged by them: \`acceptance-unnumbered\` read from the spec,
-                              then \`spec-unapproved\`, \`plan-unapproved\` or \`plan-out-of-date\`,
-                              and no \`brief-missing\`. \`ticket add\` files every ticket
+                              then \`spec-unapproved\` or \`plan-unapproved\`, and no
+                              \`brief-missing\`. \`ticket add\` files every ticket
                               as a draft ticket, with no row; only \`ticket unready\` returns a
                               committed one there.
                               It also readies a ticket in ready-for-review; only User does that.

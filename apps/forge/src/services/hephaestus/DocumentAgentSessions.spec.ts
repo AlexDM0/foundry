@@ -22,6 +22,7 @@ import type { HephaestusLog, HephaestusLogRecord }                          from
 import { HatchFormatUtil }                                                  from '../../adapters/hatch/utils/HatchFormatUtil.ts';
 import { createSnapshotStartWriter }                                        from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import type { ChildInput }                                                  from '../../domain/talos/@types/TalosFrame.ts';
+import type { EventLogEntry }                                               from '../../domain/talos/EventLog.ts';
 import type { Job }                                                         from '../../domain/tracker-model/@types/Job.ts';
 import type { TicketStatus }                                                from '../../domain/tracker-model/@types/Ticket.ts';
 import type { BoardRefusalDetail }                                          from '../../domain/tracker-model/BoardRefusal.ts';
@@ -35,7 +36,7 @@ import {
   type BoardFixture
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
-import { fakeAgentAdapter }                                     from '../../testing/FakeAgentAdapter.ts';
+import { fakeAgentAdapter, fakeAssistantTurnLine }              from '../../testing/FakeAgentAdapter.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
 import { detailsLoggerOf }                                      from '../../testing/LoggedDetails.ts';
 import { useRecordedGit }                                       from '../../testing/RecordedGit.ts';
@@ -598,6 +599,17 @@ describe('the bound in turns', () => {
     const delivered = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT], readyAtNumber: 1 }]), [documentAgentJobFixture('004', 'spec')]);
     DocumentAgentSessions.deliverWhenIdle(delivered.board, [pastTheBound], delivered.trackerDirectory, [], AT);
     expect(delivered.board.jobById('J9')?.state).toBe('running');
+  });
+
+  test('counts the top-level turns of the current instance only, so an agent stopped at its bound takes User\'s next message afresh', () => {
+    const entriesOf = (instance: number): EventLogEntry[] => (instance === 1
+      ? [{ sequence: 1, origin: 'agent', line: fakeAssistantTurnLine('m1') }, { sequence: 2, origin: 'agent', line: fakeAssistantTurnLine('m2') }]
+      : [{ sequence: 1, origin: 'agent', line: fakeAssistantTurnLine('m3') }]);
+    const children = { jobFolderOf: (jobId: string) => `/example/jobs/${jobId}`, eventsAfter: (_folder: string, instance: number) => entriesOf(instance) };
+    const resumed = documentAgentJobFixture('004', 'spec', { childInstance: 2 });
+    expect(DocumentAgentSessions.readingsOf(children as unknown as BoardChildren, fakeAgentAdapter(), [resumed])).toEqual([{
+      jobId: 'J9', instance: 2, results: 0, turns: 1
+    }]);
   });
 });
 

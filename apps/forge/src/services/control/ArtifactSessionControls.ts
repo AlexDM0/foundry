@@ -17,16 +17,12 @@ import { ticketDocumentMoveJudgesOf }         from './TicketDocumentMoveJudges.t
 /** The rows whose agent makes a ticket's document, which alone takes findings: the spec, the ticket and the plan. */
 const DOCUMENT_ROWS: readonly string[] = ['spec', 'ticket', 'plan'];
 
-/** What a file's agent is called in a refusal where it is no document's agent. */
+/** Who makes a file that is no document of a ticket, as a refusal names it: forge, a hook, or the worker of a step. */
 function makerOf(deliverer: Readonly<ArtifactDeliverer> | null): string {
   if (deliverer === null) return 'nobody yet';
-  switch (deliverer.kind) {
-    case 'person':        return 'User';
-    case 'script':        return `the script hook ${deliverer.rowId}`;
-    case 'kept-by-forge': return PRODUCT_NAMES.PROGRAM;
-    case 'agent':
-    case 'edit-session':  return ArtifactStepUtil.rowIsAHook(deliverer.rowId) ? `the hook ${deliverer.rowId}` : `the agent of the step ${deliverer.rowId}`;
-  }
+  if (deliverer.kind === 'kept-by-forge') return PRODUCT_NAMES.PROGRAM;
+  if (deliverer.kind === 'script') return `the script hook ${deliverer.rowId}`;
+  return ArtifactStepUtil.rowIsAHook(deliverer.rowId) ? `the hook ${deliverer.rowId}` : `the agent of the step ${deliverer.rowId}`;
 }
 
 function addressOf(change: BoardTransaction, command: { ticketReference: string; fileName: string }): { ticketId: string; fileName: string } {
@@ -89,15 +85,15 @@ function startAfresh(command: CommandOf<'artifact-session-compact' | 'artifact-s
 }
 
 /**
- * User's findings on a file go to the agent that made it, as a message in the file's session: the agent of the spec, the ticket or the plan.
- * A file a person, a hook, a script or a worker of the code made is refused: nothing is sent to a hook, and nothing reaches the builder from
- * an approval.
+ * User's findings on a file go to the agent that makes it, as a message in the file's session: the agent of the spec, the ticket or the plan,
+ * also where User wrote the current version at that step. A file a hook, a script, forge or a worker of the code makes is refused: nothing is
+ * sent to a hook, and nothing reaches the builder from an approval.
  */
 function sendFindings(command: CommandOf<'artifact-findings-send'>, change: BoardTransaction) {
   const { ticketId, fileName } = addressOf(change, command);
   const madeBy = change.board.artifactSessions().makerOf(ticketId, fileName);
-  const madeByADocumentAgent = (madeBy?.kind === 'agent' || madeBy?.kind === 'edit-session') && DOCUMENT_ROWS.includes(madeBy.rowId);
-  if (!madeByADocumentAgent) throw new BoardRefusal({
+  const madeAtADocumentStep = madeBy !== null && madeBy.kind !== 'script' && madeBy.kind !== 'kept-by-forge' && DOCUMENT_ROWS.includes(madeBy.rowId);
+  if (!madeAtADocumentStep) throw new BoardRefusal({
     reason: 'findings-without-their-agent', ticketId, fileName, madeBy: makerOf(madeBy)
   });
   return change.board.artifactSessions().comment(ticketId, fileName, null, command.text, change.at);

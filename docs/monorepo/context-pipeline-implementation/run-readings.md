@@ -1908,8 +1908,10 @@ here: the package, the question, the options, the reading built, and why.
   decision asks for.
 - **Where a hook's file is at its step.** Options: never, as the step rows read it today; while its ticket waits at that
   hook's hook point. Built: the second (`TicketArtifactMoves.standingOfFile`, by the hook whose run made the first
-  version). Why: [95] lets User edit what a hook delivered, and [127] keeps every change at the file's step; the hook's
-  step is its hook point.
+  version), and, after review, also until a switched-on Ticket phase approval the ticket has not passed, whose "You must
+  sign off" names the file, signed its current version. Why: [95] lets User edit what a hook delivered, and [127] keeps
+  every change at the file's step, which for a file an approval signs off lasts until it signed; TK1 opens such a file
+  to edit while its approval waits. Approve the code's lists are 5.B's: the flow places no ticket at that approval yet.
 - **When a pinned file's hook asks the person again.** Options: at every later hand-over; only at one from changed
   inputs. Built: the second: the hand-over's run read another `readsVersion` than the run that made the version the
   person edited (the `job-launched` records); one with no such record reads as changed. Why: [27] asks again when the
@@ -1920,9 +1922,10 @@ here: the package, the question, the options, the reading built, and why.
   Why: no new log kind (the log's types are 5.G's), no decision kind (the progress file's), and the session is where a
   person already applies or discards an agent's change.
 - **What ends the turn bound of a document agent.** Options: its first version; its first ready or an approval. Built:
-  the second (`documentWasDelivered`), counted in top-level turns over every instance, as a hook's bound. Why: [170]
-  binds the agent until it first delivers its document, and a document is delivered at its ready; a version alone is
-  still a draft.
+  the second (`documentWasDelivered`), counted in top-level turns of the agent's current instance (reviewed: counted
+  over every instance, as a hook's bound, an agent once past it was stopped in the turn of each later message). Why:
+  [170] binds the agent until it first delivers its document, and a document is delivered at its ready; a version alone
+  is still a draft.
 - **What an agent past its bound does.** Options: fail as a hook could not run; stop and wait for User. Built: stop and
   wait for the next message. Why: the agent works with User; failing would start no agent again but for a message
   anyway, and keeps nothing User may want.

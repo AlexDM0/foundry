@@ -1,7 +1,7 @@
 /**
- * The session of a file that is no spec or plan: a hook's file and `ticket.md` change at their step only and open no document; a person's
- * version of a hook's file pins it over the hook's next hand-over, and one from changed inputs is offered; an edit of the ticket's text at
- * its hook point enters it again.
+ * The session of a file that is no spec or plan: a hook's file and `ticket.md` change at their step only, a hook's file until the approval
+ * that must sign it off signed it, and open no document; a person's version of a hook's file pins it over the hook's next hand-over, one
+ * from changed inputs is offered; an edit of the ticket's text at its hook point enters it again.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -104,6 +104,34 @@ describe('a hook\'s markdown file', () => {
     } as const;
     expect(refusalDetailOf(() => sessions.comment('001', HOOK_FILE, null, 'Example', HOOK_RUN_AT))).toEqual(pastItsStep);
     expect(refusalDetailOf(() => sessions.save('001', HOOK_FILE, 1, '# Notes\n', JUDGES, HOOK_RUN_AT))).toEqual(pastItsStep);
+  });
+});
+
+describe('a hook\'s file signed off by a Ticket phase approval', () => {
+  /** A draft whose hook after the ticket step made `review-notes.md`, which the ticket's approval must sign off; the hook point is left. */
+  function approvalWorld(signedOff: boolean): HookRunWorld {
+    const version = versionWithHooks({ 'after-the-spec-or-ticket-step': [agentHookOf('hook-1', { delivers: [...HOOK_DELIVERS] })] });
+    version.definition.ticketPhase.route = 'single-ticket';
+    version.definition.ticketPhase.ticketApproval.enabled = true;
+    version.definition.ticketPhase.ticketApproval.mustSignOff = [{ kind: 'delivered-file', fileName: HOOK_FILE }];
+    const signOff: TicketRecordEntry = {
+      entry: 'sign-off', approvalRowId: 'approve-the-ticket', subject: { kind: 'artifact', fileName: HOOK_FILE }, version: 'hook one', userId: 'USER', at: HOOK_RUN_AT,
+    };
+    const entries = [hookVersionEntry('hook one', 'J7'), ...(signedOff ? [signOff] : [])];
+    return hookRunWorldOf({
+      version,
+      ticket:               { status: 'draft' },
+      ticketRecordReadings: new Map([['001', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '001', entries } }]]),
+    });
+  }
+
+  test('stays at its step while the approval waits, so User edits it there, and is past its step once the approval signed it', () => {
+    const waiting = approvalWorld(false);
+    expect(waiting.board.artifactSessions().save('001', HOOK_FILE, 1, '# Notes by User\n', JUDGES, HOOK_RUN_AT)).toMatchObject({ changed: true, versionNumber: 2 });
+    const signed = approvalWorld(true);
+    expect(refusalDetailOf(() => signed.board.artifactSessions().save('001', HOOK_FILE, 1, '# Notes by User\n', JUDGES, HOOK_RUN_AT))).toEqual({
+      reason: 'artifact-not-at-its-step', ticketId: '001', fileName: HOOK_FILE, standing: 'past-its-step'
+    });
   });
 });
 
