@@ -170,9 +170,9 @@ Do not propose these items. Propose one only when the user asks for it:
   `test-criteria.md`, the file in the list of Approve the plan and test criteria, and the file in the Context of the
   reviewer and the re-review.
 
-Forge gives the ids. A new gate gets the next `gate-<n>`, a new prepare step the next `prepare-<n>` and a new hook the
-next `hook-<n>`, in the order of the edits. Your job's message names the next id of each. Send a new gate and the gate
-steps that name it in the same proposal.
+You do not choose the ids. A new gate gets the next `gate-<n>`, a new prepare step the next `prepare-<n>` and a new
+hook the next `hook-<n>`, in the order of the edits. Your job's message names the next id of each. Send a new gate and
+the gate steps that name it in the same proposal.
 
 After each proposal, tell the user in one or two sentences what you proposed. When the user writes to you, change the
 draft with edits. Then tell the user in one sentence what you changed. When only the user can decide, ask with the

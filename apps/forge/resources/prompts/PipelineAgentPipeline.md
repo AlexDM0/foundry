@@ -2,5 +2,5 @@
 
 Do the pipeline step of the `{{pipelineSetupSkill}}` skill.
 
-Propose the route with `set-ticket-route`: `single-ticket` or `spec-then-plan`. Keep `single-ticket` unless User wants
-a spec and a plan for each ticket.
+Keep the route `single-ticket`. Propose `spec-then-plan` with `set-ticket-route` only when User wants a spec and a
+plan for each ticket.

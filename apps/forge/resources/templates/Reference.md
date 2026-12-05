@@ -218,9 +218,9 @@ it in a file or on standard input with `--file <path>` or `--file -`.
 - Send the whole constitution each time. It becomes `forge/constitution.md` in the draft. It must not be empty or more
   than 20,000 characters.
 - The edits of one proposal are one change of the draft, applied in their order. The draft that the edits make must
-  be a pipeline the board can run. Each edit is one of the kinds below, the same kinds as `{{program}} pipeline edit`
-  takes. A field marked `?` can stay out: the draft keeps its value. Forge gives the ids `gate-<n>`, `prepare-<n>` and
-  `hook-<n>` in order.
+  be a pipeline the board can run. Each edit is one of the kinds below. `{{program}} pipeline edit` takes these kinds
+  too. A field marked `?` can stay out: the draft keeps its value. Each new gate, prepare step and hook gets the next
+  id, `gate-<n>`, `prepare-<n>` or `hook-<n>`, in the order of the edits.
 - `pipeline ready` only tells User that the step can continue. It does not move a step.
 - The pipeline agent may also run `{{program}} question options` and `{{program}} pipeline write`. It cannot run a
   ticket command, a gate profile or a pipeline check.
@@ -257,9 +257,11 @@ it in a file or on standard input with `--file <path>` or `--file -`.
   `{"kind": "exactly-one"}`, `{"kind": "at-least-one", "atMost": <n or null>}` or `{"kind": "any-number", "atMost":
   <n or null>}`.
 - `whenAGateFails` is `{"kind": "returns-the-work", "atMostTimes": <n>}` or `{"kind": "halts-for-you"}`.
-- A `hook` has the fields of a hook in the draft but its `hookId`. The hook points are `after-the-spec-or-ticket-step`,
-  `after-the-plan`, `after-the-ticket`, `after-the-build`, `after-the-review`, `after-approve-the-code` and
-  `after-the-merge`.
+- A `hook` has the fields of a hook in the draft but its `hookId`. A hook's `context` and `reads` also take `{"kind":
+  "kept-by-forge", "file": "meta.json"}`, or the same with the `file` `code-approval-notes`. When the `workDoneBy` of a
+  hook is `you`, its `mustSignOff` and `alsoSee` also take `{"kind": "the-code"}`. The hook points are
+  `after-the-spec-or-ticket-step`, `after-the-plan`, `after-the-ticket`, `after-the-build`, `after-the-review`,
+  `after-approve-the-code` and `after-the-merge`.
 - A `document` is `{"kind": "constitution"}`, `{"kind": "instructions-copy", "agentStep": "<step>"}` or `{"kind":
   "hook-instructions", "hookId": "<hook id>"}`. `{{program}} pipeline write constitution|<step>|<hook id>` writes the
   same documents with the text after `--`.
