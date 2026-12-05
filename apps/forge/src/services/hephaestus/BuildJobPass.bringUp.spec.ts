@@ -1,7 +1,8 @@
 /**
  * A planted bring-up, as the build job pass drives it. What matters: a merge holding the main line on a clean worktree is gated and ends
- * `brought-up-to-date`; a folder tracker's commits outside its scope, like a red within its count, go back to the session; past its count,
- * `cannot-resolve` and User's stop abandon; an agent that could not run ends `failed`; an abandoned branch goes back to its start.
+ * `brought-up-to-date`; a folder tracker's commits outside its scope, like a red within its gate step's count, go back to the session; past
+ * that count, at the first red of a step that halts for User, `cannot-resolve` and User's stop abandon; an agent that could not run ends
+ * `failed`; an abandoned branch goes back to its start.
  */
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join }                    from 'node:path';
@@ -16,6 +17,7 @@ import {
 import { createJobStartWriter }                           from '../../adapters/job-start/JobStartWriter.ts';
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { GateFailureAction }                         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import { Board }                                          from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                   from '../../domain/tracker-model/Logger.ts';
@@ -276,6 +278,49 @@ describeWhenGitIsRecorded('a bring-up', () => {
     });
     expect(scene.board.logRecordsSoFar().some((record) => record.kind === 'gate-ran' && record.fields.outcome === 'failed')).toBe(true);
     expect(scene.board.ticketByReference('001')?.frontmatter.hold).toBeUndefined();
+  });
+
+  /** Review gates, which a reviewer's bring-up runs, set to do `whenAGateFails` at a red. */
+  function reviewGatesFailing(scene: BringUpScene, whenAGateFails: GateFailureAction): void {
+    const placedGateIds = scene.board.appliedPipeline()?.definition.reviewPhase.reviewGates.placedGateIds ?? [];
+    scene.board.editPipelineDraft({
+      by:       'user',
+      through:  'api',
+      revision: null,
+      edits:    [{
+        kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds, whenAGateFails
+      }]
+    }, () => null, AT);
+    scene.board.updatePipeline({ through: 'api', appliesUnchangedFirstDraft: false }, AT);
+  }
+
+  test('with a red gate of Review gates set to halt for User is abandoned at its first red', async () => {
+    const scene = bringUpScene('gating');
+    reviewGatesFailing(scene, { kind: 'halts-for-you' });
+    await recordedGit.playStage(ABANDONED_AT_THE_MERGE, () => {
+      scene.apply({ gate: gateJudged('failed') });
+      return Promise.resolve();
+    });
+    expect(endingOf(scene)).toMatchObject({ outcome: 'bring-up-abandoned', cause: 'red-past-its-count' });
+  });
+
+  test('with Review gates\' count of 1 goes back to the session once, its red handoff allowing one resume, and the next red abandons it', async () => {
+    const scene = bringUpScene('gating');
+    reviewGatesFailing(scene, { kind: 'returns-the-work', atMostTimes: 1 });
+    await recordedGit.playStage([HEAD_AT_THE_MERGE], () => {
+      scene.apply({ gate: gateJudged('failed') });
+      return Promise.resolve();
+    });
+    expect(keptRedHandoffOf(scene.jobFolder())).toMatchObject({ resume: 1, resumesAllowed: 1 });
+
+    const resumedOnce = bringUpScene('gating');
+    reviewGatesFailing(resumedOnce, { kind: 'returns-the-work', atMostTimes: 1 });
+    plantRedResumes(resumedOnce, 1);
+    await recordedGit.playStage(ABANDONED_AT_THE_MERGE, () => {
+      resumedOnce.apply({ gate: gateJudged('failed') });
+      return Promise.resolve();
+    });
+    expect(endingOf(resumedOnce)).toMatchObject({ outcome: 'bring-up-abandoned', cause: 'red-past-its-count' });
   });
 
   test('reporting cannot-resolve is abandoned at its head', async () => {
