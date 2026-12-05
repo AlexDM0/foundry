@@ -30,13 +30,14 @@ import type {
 } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import type { AssistantFacts }                                        from '../../src/services/hephaestus/AssistantBoot.ts';
 import type { AssistantChatFacts }                                    from '../../src/services/hephaestus/AssistantSession.ts';
-import { filledTemplateOf }                                           from '../../src/shared/FilledTemplate.ts';
+import { filledTemplateOf, productNameTemplateValuesOf }              from '../../src/shared/FilledTemplate.ts';
 import { resourceFilePathOf }                                         from '../../src/shared/ResourceFilePath.ts';
 import { DISPATCH_PROTOCOL }                                          from '../../src/shared/constants/DispatchProtocol.ts';
 import { ASSISTANT_TURN_CALL_BUDGET, RED_HANDOFF_RESUME_CALL_BUDGET } from '../../src/shared/constants/HephaestusLimits.ts';
 import { PRODUCT_NAMES }                                              from '../../src/shared/constants/ProductNames.ts';
 import { LINE_GRAMMAR_WORDING }                                       from '../LineGrammarWording.ts';
 import { PipelineAgentWording }                                       from '../PipelineAgentWording.ts';
+import { constitutionSectionOf }                                      from './ConstitutionText.ts';
 import { deliveredFilesSentenceOf }                                   from './DeliveredFilesText.ts';
 import { documentLaunchTextOf }                                       from './DocumentLaunchText.ts';
 import { hookLaunchTextOf }                                           from './HookLaunchText.ts';
@@ -254,9 +255,28 @@ function handOverFillsOf(facts: JobLaunchFacts): Record<string, string> {
   return { deliveredFiles: workerDeliveredFilesSentenceOf(facts.handOver), artifactFolder: facts.handOver?.artifactFolder ?? '' };
 }
 
-/** A builder's instruction files, filled for its ticket and attempt, then the ticket's documents it reads. */
-function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts): string {
-  return lineMergeConflictLinesOf(ticket.id, facts) + projectFolderLinesOf(facts) + filledTemplateOf(NextGatesText.instructionsNamingTheGatesOf(facts.instructions), {
+/** A program's prompt with the product's names and the adapter's names of its tools and files, before the job's own fills. */
+function programPromptOf(fileName: string, promptFills: PromptFills): string {
+  return filledTemplateOf(promptOf(fileName), { ...productNameTemplateValuesOf(PRODUCT_NAMES), ...promptFills });
+}
+
+/**
+ * A fixed agent's instructions, the program's own text, take the same names; a board's copy, a default or a hook's own is never filled, so a
+ * placeholder written there reaches the agent as written.
+ */
+function fixedInstructionsOf(instructions: string, promptFills: PromptFills): string {
+  return filledTemplateOf(instructions, { ...productNameTemplateValuesOf(PRODUCT_NAMES), ...promptFills });
+}
+
+/** The agent's instructions document is its role brief; a job no document speaks for is told its role in one line. */
+function roleBriefOf(job: Readonly<Job>, facts: JobLaunchFacts): string {
+  return facts.instructions.trim() === '' ? `You are the ${job.role ?? job.kind} of job ${job.id}.` : facts.instructions;
+}
+
+/** A builder's job: the build prompt filled for its ticket and attempt, then the constitution and the ticket's documents and files it reads. */
+function builderJobMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, promptFills: PromptFills): string {
+  const buildPrompt = NextGatesText.instructionsNamingTheGatesOf(programPromptOf('BuildPrompt.md', promptFills));
+  return lineMergeConflictLinesOf(ticket.id, facts) + projectFolderLinesOf(facts) + filledTemplateOf(buildPrompt, {
     ticketId:       ticket.id,
     ticketBranch:   ticket.branch,
     ticketTitle:    ticket.title,
@@ -269,15 +289,16 @@ function builderInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
     program:        PRODUCT_NAMES.PROGRAM,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
     ...handOverFillsOf(facts),
-  }) + ticketDocumentsSectionOf(ticket) + runContextSectionOf(facts);
+  }) + constitutionSectionOf(facts) + ticketDocumentsSectionOf(ticket) + runContextSectionOf(facts);
 }
 
 /**
- * A reviewer's instruction files, filled for its ticket and round, then the ticket's documents it reads; `mergeApprovalStep` is empty where
- * no approval step applies.
+ * A reviewer's job: the review prompt filled for its ticket and round, then the constitution and the ticket's documents and files it reads;
+ * `mergeApprovalStep` is empty where no approval step applies.
  */
-function reviewerInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, mergeApprovalStep: string): string {
-  return projectFolderLinesOf(facts) + filledTemplateOf(NextGatesText.instructionsNamingTheGatesOf(facts.instructions), {
+function reviewerJobMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, mergeApprovalStep: string, promptFills: PromptFills): string {
+  const reviewPrompt = NextGatesText.instructionsNamingTheGatesOf(programPromptOf('ReviewPrompt.md', promptFills));
+  return projectFolderLinesOf(facts) + filledTemplateOf(reviewPrompt, {
     ticketId:       ticket.id,
     ticketBranch:   ticket.branch,
     ticketTitle:    ticket.title,
@@ -290,12 +311,12 @@ function reviewerInstructionsOf(job: Readonly<Job>, ticket: LaunchTicket, facts:
     mergeApprovalStep,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
     ...handOverFillsOf(facts),
-  }) + ticketDocumentsSectionOf(ticket) + runContextSectionOf(facts);
+  }) + constitutionSectionOf(facts) + ticketDocumentsSectionOf(ticket) + runContextSectionOf(facts);
 }
 
 /**
  * The ticket's builder or reviewer resumed into the Airlock is told the conflict or the red gate on the merged tree. A fresh agent in place of a
- * session that could not resume first reads its role's instruction files and the ticket; a resumed session read them at its own launch.
+ * session that could not resume first reads its role's job and the ticket; a resumed session read them at its own launch.
  */
 function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, airlock: AirlockFacts, promptFills: PromptFills): string {
   const role = job.role ?? job.kind;
@@ -315,8 +336,8 @@ function airlockAgentMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: 
   const report = filledTemplateOf(reportTemplate, { ...promptFills, callBudget: String(airlockCallBudgetOf(role, airlock.resumesSession)) }).trim();
   const takeoverLine = `The session of the earlier ${role} of #${ticket.id} could not be resumed, so you take over its work. Its ticket follows.`;
   if (airlock.resumesSession) return [`${task}${nextGatesLinesOf(job, facts.nextGateStep)}`, '', report].join('\n');
-  const instructions = (role === 'builder' ? builderInstructionsOf(job, ticket, facts) : reviewerInstructionsOf(job, ticket, facts, '')).trim();
-  return [...(instructions === '' ? [] : [instructions, '']), takeoverLine, '', ticket.body.trim(), '', task, '', report].join('\n');
+  const roleJob = (role === 'builder' ? builderJobMessageOf(job, ticket, facts, promptFills) : reviewerJobMessageOf(job, ticket, facts, '', promptFills)).trim();
+  return [roleJob, '', takeoverLine, '', ticket.body.trim(), '', task, '', report].join('\n');
 }
 
 /** The agent that last had the code, resumed in its session to merge the main line into the branch and clear up what that breaks. */
@@ -335,11 +356,11 @@ function bringUpMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLa
 }
 
 /**
- * A conflict re-reviewer reads its role's instruction files, the reviewer's brief among them, filled as a first review round's, and then
- * what the Airlock asks of it: the merge it re-reviews, with no question to User.
+ * A conflict re-reviewer reads the reviewer's job, filled as a first review round's, and then what the Airlock asks of it: the merge it
+ * re-reviews, with no question to User. Re-review's instructions are its role brief.
  */
 function conflictReReviewMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, airlock: AirlockFacts, promptFills: PromptFills): string {
-  const instructions = reviewerInstructionsOf(job, ticket, facts, '').trim();
+  const instructions = reviewerJobMessageOf(job, ticket, facts, '', promptFills).trim();
   const task = filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'AirlockReReviewMessage.md'), 'utf8'), {
     ...promptFills,
     ticketId:        ticket.id,
@@ -543,6 +564,7 @@ function pipelineAgentTextOf(
   instructions: string,
   confinement: SessionConfinement,
   promptFills: PromptFills,
+  constitutionFacts: Readonly<Pick<JobLaunchFacts, 'constitution'>>,
 ): JobLaunchText {
   const fills = { jobId: job.id, program: PRODUCT_NAMES.PROGRAM };
   const procedure = filledTemplateOf(promptOf('PipelineAgentPrompt.md'), {
@@ -553,23 +575,24 @@ function pipelineAgentTextOf(
     setupFacts:          setupFactsTextOf(facts),
     stepInstructions:    PipelineAgentWording.stepInstructionsOf(facts.mode, facts.setup?.currentStep ?? 'research', promptFills),
   });
-  return { firstMessage: `${facts.firstLine}\n\n${procedure}`, roleBrief: filledTemplateOf(instructions, fills) };
+  return { firstMessage: `${facts.firstLine}\n\n${procedure}${constitutionSectionOf(constitutionFacts)}`, roleBrief: filledTemplateOf(instructions, fills) };
 }
 
 /**
- * A builder's and a reviewer's first message is its role's instruction files, the constitution first, filled with its ticket and the gates
- * of its next gate step; an airlock role's instruction files are its role brief, beside the first message its merge prompt gives it. The
- * instruction files take the adapter's names of its tools and files before the job's own fills, so a ticket's text is never filled in turn.
+ * Every agent's instructions document is its role brief, and no first message holds it. A builder's and a reviewer's first message is the
+ * program's job prompt with its ticket, the gates of its next gate step and the constitution as data; an Airlock agent's is its merge prompt.
+ * The job prompts take the adapter's names before the job's own fills, so a ticket's text is never filled in turn.
  */
-function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptFills: PromptFills): JobLaunchText {
-  const facts = { ...unfilledFacts, instructions: filledTemplateOf(unfilledFacts.instructions, promptFills) };
-  if (facts.intake !== null) return productOwnerTextOf(job, facts.intake, facts.instructions, facts.confinement);
-  if (facts.pipelineAgent !== undefined && facts.pipelineAgent !== null) return pipelineAgentTextOf(job, facts.pipelineAgent, facts.instructions, facts.confinement, promptFills);
+function launchTextOf(job: Readonly<Job>, facts: JobLaunchFacts, promptFills: PromptFills): JobLaunchText {
+  if (facts.intake !== null) return productOwnerTextOf(job, facts.intake, fixedInstructionsOf(facts.instructions, promptFills), facts.confinement);
+  if (facts.pipelineAgent !== undefined && facts.pipelineAgent !== null) {
+    return pipelineAgentTextOf(job, facts.pipelineAgent, fixedInstructionsOf(facts.instructions, promptFills), facts.confinement, promptFills, facts);
+  }
   const documentLaunchText = documentLaunchTextOf(job, facts) ?? hookLaunchTextOf(job, facts);
   if (documentLaunchText !== null) return documentLaunchText;
-  if (facts.assistant !== null) return assistantTextOf(job, facts.assistant, facts.instructions, facts.confinement);
+  if (facts.assistant !== null) return assistantTextOf(job, facts.assistant, fixedInstructionsOf(facts.instructions, promptFills), facts.confinement);
   const subject = ticketsPhraseOf(job.ticketIds);
-  const roleBrief = `You are the ${job.role ?? job.kind} of job ${job.id}.`;
+  const roleBrief = roleBriefOf(job, facts);
   const [ticket] = facts.tickets;
   if (job.kind === 'merge-agent' && ticket !== undefined && facts.airlock?.phase === 're-reviewing') {
     return { firstMessage: conflictReReviewMessageOf(job, ticket, facts, facts.airlock, promptFills), roleBrief };
@@ -593,7 +616,7 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
       return { firstMessage: reviewFixMessageOf(ticket.id, reviewFindings) + gates + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
     }
     const mergeApprovalStep = facts.mergeApprovalIsOn === true && job.target !== null ? mergeApprovalStepOf(job.target, ticket.branch) : '';
-    return { firstMessage: reviewerInstructionsOf(job, ticket, facts, mergeApprovalStep) + answers, roleBrief };
+    return { firstMessage: reviewerJobMessageOf(job, ticket, facts, mergeApprovalStep, promptFills) + answers, roleBrief };
   }
   if (job.kind !== 'build' || ticket === undefined) return { firstMessage: `Job ${job.id}: work as the ${job.role ?? job.kind} on ${subject}, attempt ${job.attempt}.`, roleBrief };
   const targetCatchUp = facts.targetCatchUp ?? null;
@@ -601,7 +624,7 @@ function launchTextOf(job: Readonly<Job>, unfilledFacts: JobLaunchFacts, promptF
     const gates = nextGatesLinesOf(job, facts.nextGateStep);
     return { firstMessage: targetCatchUpMessageOf(ticket.id, targetCatchUp) + gates + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
   }
-  return { firstMessage: builderInstructionsOf(job, ticket, facts) + answers, roleBrief };
+  return { firstMessage: builderJobMessageOf(job, ticket, facts, promptFills) + answers, roleBrief };
 }
 
 function windDownMessage(): string {

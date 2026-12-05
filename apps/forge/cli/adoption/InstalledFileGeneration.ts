@@ -22,7 +22,7 @@ import {
 export type InstalledFileTexts = Readonly<Partial<Record<InstalledFileName, string>>>;
 
 function templateTextOf(file: InstalledFile): string {
-  return readFileSync(resourceFilePathOf(file.resourceFolder ?? 'templates', file.templateFileName), 'utf8');
+  return readFileSync(resourceFilePathOf('templates', file.templateFileName), 'utf8');
 }
 
 /** Each installed skill's files under its installed name, keyed by their path inside the skill folder written with `/`, in path order. */
