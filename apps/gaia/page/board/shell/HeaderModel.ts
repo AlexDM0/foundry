@@ -140,14 +140,15 @@ function setupStepReachOf(setup: BoardPipelineSetupDocument, step: BoardSetupSte
 
 /**
  * The step the record shows is the one shown; every other step the setup reached opens with its move, but while an Apply is under way;
- * with no record Billing is shown and nothing opens.
+ * with no record Billing is shown, reached, and nothing opens.
  */
 function setupStepsOf(setup: BoardPipelineSetupDocument | null): SetupStepView[] {
   return PIPELINE_SETUP_STEPS.map((step) => {
     const label = SETUP_STEP_NAMES[step];
     if (setup === null) {
+      const isShown = step === PIPELINE_SETUP_STEPS[0];
       return {
-        key: step, label, isShown: step === PIPELINE_SETUP_STEPS[0], reach: 'later', opening: null,
+        key: step, label, isShown, reach: isShown ? 'reached' : 'later', opening: null,
       };
     }
     const { record } = setup;

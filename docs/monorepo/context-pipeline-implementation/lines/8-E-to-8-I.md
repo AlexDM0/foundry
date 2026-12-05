@@ -10,6 +10,9 @@ and paints.
    the step's answer area as `children` and the agent's `panel` (`null` on Apply). The router chooses the step by `record.shownStep`
    (`lines/8-D-to-8-E.md` item 2), and the frame's "Back", Continue and the indicator's links already send `pipeline-setup-step` with
    `move: 'open'` or `continue` and then go to the step's route, so they work under today's routes and under `shownStep`.
+   Coming back to an unfinished setup opens the step left only once the router does this: today the bare `#pipeline` of an open record
+   draws the old resume summary (`PipelineViewModel.screenOf`'s `setup-resume`), which should give way to the frame at `record.shownStep`
+   with its resume line, as [117] and the cut's 8.E "Done when" ask.
 2. **The panel beside steps one to four.** `board/views/pipeline/agent-panel/SetupAgentPanel.tsx` takes the setup, the step shown,
    `boardJobs: { jobs: facts.jobs, endedJobs: facts.endedJobs }` (`PipelineViewFacts` now picks `endedJobs`), the transcript follower,
    today's calendar date and an optional `onOpenSubject`. Once every step draws it, the old `PipelineAgentPanel.tsx`, `AgentStrip.tsx`,
@@ -20,8 +23,8 @@ and paints.
    - The chip: a step calls `useSetupComposerChip().setChip({ subjectName })` (`agent-panel/SetupComposerChip.ts`), as Research's "Not
      right" does with "About e2e" (8.G); the frame holds it, the composer shows it with "Remove About e2e" and sends "About e2e: " before
      the message, and a sent message clears it.
-   - Billing's own form: `stepContinue={{ commandsBefore, holdText }}` saves an unsaved billing choice before Continue and stands in for
-     forge's hold while the step judges its own form (SU1b to SU1d) (8.G).
+   - Billing's own form: `stepContinue={{ commandsBefore, holdText }}` saves an unsaved billing choice before Continue, also on a Billing
+     opened by "Back", and stands in for forge's hold while the step judges its own form (SU1b to SU1d) (8.G).
    - The Pipeline step: `titleTag` ("Proposed") and `titleEnd` ("Artifacts", "Board artifacts", "Gates") (8.F).
    - Apply: `panel={null}`, `primary` ("Apply pipeline" and its applying state) and `aboveFooter` (the refusal, SU6c) (8.F). "Back" is held
      by the frame while `applyState` commits or is held.

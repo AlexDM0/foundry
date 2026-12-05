@@ -3471,7 +3471,8 @@ here: the package, the question, the options, the reading built, and why.
   `billing-not-chosen` "Choose how agents are paid for to continue", `no-agent-program` "Install <agent> to continue" with the agent's
   display name for SU1b's "Install Claude Code to continue". Why: forge serves these holds, and each follows the drawn words' form.
 - **Continue on a step shown before the walk's (8.E).** Built: on a finished step, `continue` of that step, which forge answers by showing
-  the next; on a reached step that is not finished, `open` of the next. Never held. Why: forge refuses `continue` of a step that is
+  the next; on a reached step that is not finished, `open` of the next. Never held by forge's hold; a step's own form still holds it and
+  saves first, so a billing changed after "Back" is kept. Why: forge refuses `continue` of a step that is
   neither the walk's nor finished, and the specification holds Continue only for the step being worked.
 - **A step's own form beside forge's hold (8.E).** Built: the frame takes `stepContinue` (commands sent before Continue, and a hold the
   step words), which stands in for forge's hold. Why: forge judges the stored billing, and Billing's Continue saves a choice not yet
@@ -3499,3 +3500,7 @@ here: the package, the question, the options, the reading built, and why.
 - **The step dialogs' question sender (8.E).** Built: `dialogs/PipelineAgentQuestionSender.ts` unchanged: with no agent session it still
   sends `pipeline-agent-advise`, which forge refuses `setup-mode-retired` with its sentence. Why: only the old flow dialogs read it, whose
   words name the advise session and which go with the old flow view (9.A).
+- **Coming back to the step left (8.E).** Options: route the bare `#pipeline` of an open record to `shownStep` in 8.E; leave it to the
+  router's package. Built: the second; 8.E records the step shown with each move and draws the resume line in the frame, and the bare
+  route still shows the old resume summary until 8.I. Why: the cut gives the router to 8.I, which routes the five steps by `shownStep`, and
+  routing one screen to the old steps first would change `BoardApp.dom.tsx` and the router's specs, files no 8.E row names.

@@ -11,3 +11,9 @@ Paths are from `apps/gaia/page/`.
    so the test now gives the forge `pipeline: { readingVerdict: 'absent', setup: null }` and no question. Nothing else in the file changed.
 3. **`shared/utils/FleetDocumentUtil.ts`, `reportsNoPipeline`** (proposed owner: 9.A). No page code reads it once the rail words the
    setup from the monitor; the "no pipeline" question still counts nowhere through `attentionWaitingOnUserOf`, which stays.
+4. **`apps/gaia/docs/design/screens.md`, B1 "In setup" and the rail's row "A forge in setup"** (proposed owner: 8.I, which paints the
+   setup and owns the design's deviations). Both now say what 8.E replaced: the bar's "compact stepper, its current step marked by a dot",
+   "the agent step that starts a setup marks Agent current", the menu "Forge actions of <project>", and a forge in setup "known by its open
+   'no pipeline' question (`checks-not-set`)" with "Setting up · step 3 of 6". They should point to `pipeline.md`, "The setup's frame": the
+   `nav` "Setting up the pipeline", "More for this forge" with the setup's items, and the rail worded from the monitor's `pipeline` reading,
+   "step 3 of 5".

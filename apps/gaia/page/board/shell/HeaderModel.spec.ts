@@ -95,12 +95,12 @@ describe('the status details', () => {
 });
 
 describe('the header in setup', () => {
-  test('a board with no pipeline is in setup with Billing shown, the rest not reached, and nothing opens', () => {
+  test('a board with no pipeline is in setup with Billing shown and reached, the rest not reached, and nothing opens', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live');
     expect(model.setupSteps?.map(({
       label, isShown, reach, opening
     }) => [label, isShown, reach, opening])).toEqual([
-      ['Billing', true, 'later', null],
+      ['Billing', true, 'reached', null],
       ['Research', false, 'later', null],
       ['Constitution', false, 'later', null],
       ['Pipeline', false, 'later', null],

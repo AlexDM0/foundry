@@ -157,9 +157,9 @@ function continueLabelOf(nextStep: BoardSetupStep): string {
 }
 
 /**
- * Continue on the step the walk stands at is held while forge says so, and finishes the step after the step's own commands; on a finished
- * step shown before it, Continue shows the next step and holds nothing; on a reached step that is neither, it opens the next. Apply has no
- * Continue: its primary is the step's own.
+ * Continue on the step the walk stands at is held while forge says so; on a finished step shown before it, Continue shows the next step and
+ * forge holds nothing; on a reached step that is neither, it opens the next. A step's own form holds it on any step, and its commands go
+ * first, so a choice changed after "Back" is kept. Apply has no Continue: its primary is the step's own.
  */
 function continuePrimaryOf(
   setup: BoardPipelineSetupDocument,
@@ -172,15 +172,14 @@ function continuePrimaryOf(
   const { record } = setup;
   const label = continueLabelOf(nextStep);
   const route = PipelineViewModel.setupStepRouteOf(nextStep);
-  if (shownStep === record.currentStep) {
-    const holdText = stepContinue === null ? forgeHoldTextOf(setup, agentDisplayName) : stepContinue.holdText;
-    if (holdText !== null) return { label, move: null, holdText };
-    const continueCommand = PipelineViewModel.setupStepMoveCommandOf(record.setupId, shownStep, 'continue');
-    return { label, move: { route, commands: [...stepContinue?.commandsBefore ?? [], continueCommand] }, holdText: null };
-  }
-  const move = record.stepStates[shownStep] === 'done' ? 'continue' : 'open';
+  const stepIsTheWalks = shownStep === record.currentStep;
+  const forgeHoldText = stepIsTheWalks ? forgeHoldTextOf(setup, agentDisplayName) : null;
+  const holdText = stepContinue === null ? forgeHoldText : stepContinue.holdText;
+  if (holdText !== null) return { label, move: null, holdText };
+  const move = stepIsTheWalks || record.stepStates[shownStep] === 'done' ? 'continue' : 'open';
   const movedStep = move === 'continue' ? shownStep : nextStep;
-  return { label, move: { route, commands: [PipelineViewModel.setupStepMoveCommandOf(record.setupId, movedStep, move)] }, holdText: null };
+  const moveCommand = PipelineViewModel.setupStepMoveCommandOf(record.setupId, movedStep, move);
+  return { label, move: { route, commands: [...stepContinue?.commandsBefore ?? [], moveCommand] }, holdText: null };
 }
 
 export const SetupFrameModel = Object.freeze({

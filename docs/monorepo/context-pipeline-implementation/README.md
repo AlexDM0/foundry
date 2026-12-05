@@ -772,7 +772,7 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   frame (`setup/SetupFrame.tsx`) with the question as title and its "?", the resume line, and the footer's "Back", "Draft saved", forge's
   hold in words and Continue; the agent's panel (`agent-panel/SetupAgentPanel.tsx`) in every head state, with its questions, answered
   group, failure and composer chip; the rail worded from the monitor's `pipeline`; SU0's start at Billing. Each with its spec; no class
-  is new, the looks handed to 8.I. Readings in [`run-readings.md`](run-readings.md), "8.E"; lines in `lines/8-E-to-8-I.md` and
+  is new, the looks handed to 8.I. Coming back opens the step left once 8.I routes by `shownStep` (`lines/8-E-to-8-I.md` item 1). Readings in [`run-readings.md`](run-readings.md), "8.E"; lines in `lines/8-E-to-8-I.md` and
   `8-E-unowned.md`. Painted in both themes at S8-I.
 - 8.F Gaia, Pipeline and Apply: open; after 8.D.
 - 8.G Gaia, Billing, Research and Constitution, and the agent beside a board document: open; after 8.D.

@@ -1,7 +1,7 @@
 /**
  * The setup frame's model. What matters: each step's question and help; the resume line only for a day before today; words for every hold;
- * Continue held by forge or the step's own form, showing the next from a finished step shown before the walk's, none on Apply; "Back" to
- * the step before, none on Billing, held while an Apply is under way.
+ * Continue held by forge or the step's own form, whose commands go first on any step, showing the next from a finished step shown before
+ * the walk's, none on Apply; "Back" to the step before, none on Billing, held while an Apply is under way.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -112,6 +112,17 @@ describe('Continue', () => {
     const route = { tab: 'pipeline', item: 'setup/research' } as const;
     expect(SetupFrameModel.continuePrimaryOf(backAtBilling, 'billing', 'Example Agent'))
       .toEqual({ label: 'Continue to research', move: { route, commands: [continueMove('billing')] }, holdText: null });
+  });
+
+  test('on a finished step shown before the walk\'s step, the step\'s own form still saves first and holds while it is invalid', () => {
+    const backAtBilling = researchSetup({ shownStep: 'billing' });
+    const billingSave: BoardCommandDocument = {
+      ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' }
+    };
+    expect(SetupFrameModel.continuePrimaryOf(backAtBilling, 'billing', 'Example Agent', { commandsBefore: [billingSave], holdText: null })?.move?.commands)
+      .toEqual([billingSave, continueMove('billing')]);
+    expect(SetupFrameModel.continuePrimaryOf(backAtBilling, 'billing', 'Example Agent', { commandsBefore: [], holdText: 'Fix the cap to continue' }))
+      .toEqual({ label: 'Continue to research', move: null, holdText: 'Fix the cap to continue' });
   });
 
   test('Apply has no Continue', () => {

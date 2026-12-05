@@ -1,7 +1,7 @@
 /**
  * The setup's step indicator. What matters: a `nav` "Setting up the pipeline" of the five names with no numbers, the step the record shows
  * `aria-current="step"`, a finished step's check read "Done:"; a reached step but the one shown links to its route and sends `move: 'open'`;
- * a later step, and every step while an Apply is under way, is plain text.
+ * a later step, and every step while an Apply is under way, is plain text; at each step of the walk.
  */
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, expect, test } from 'bun:test';
@@ -11,6 +11,7 @@ import { boardHrefOf, boardRouteSurroundings }              from '../testing/Boa
 import { FIXTURE_NOW }                                      from '../testing/BoardStateFixture.ts';
 import { clickSettled, fakeControls, SENT_COMMAND_VERSION } from '../testing/FakeControls.ts';
 import { pipelineBoardStateOf }                             from '../testing/PipelineFixture.ts';
+import { SETUP_STEP_NAMES }                                 from '../views/pipeline/PipelineViewModel.ts';
 import { headerModelOf }                                    from './HeaderModel.ts';
 import { SetupStepBar }                                     from './SetupStepBar.tsx';
 
@@ -59,6 +60,26 @@ test('the step the record shows is current, also when the walk stands further on
   expect(within(indicator).queryByRole('link', { name: 'Done: Billing' })).toBeNull();
 });
 
+test('at each step the walk stands at, that step is current and every step before it a finished link', () => {
+  const board = pipelineBoardStateOf('A0b-recheck');
+  const { setup } = board.pipeline;
+  if (setup === null) throw new Error('The fixture has no setup.');
+  const steps = ['billing', 'research', 'constitution', 'pipeline', 'apply'] as const;
+  for (const [index, currentStep] of steps.entries()) {
+    const stepStates = Object.fromEntries(steps.map((step, stepIndex) => {
+      if (stepIndex < index) return [step, 'done'];
+      return [step, stepIndex === index ? 'in-progress' : 'not-started'];
+    })) as Record<(typeof steps)[number], 'done' | 'in-progress' | 'not-started'>;
+    const record = {
+      ...setup.record, currentStep, shownStep: currentStep, stepStates
+    };
+    const { indicator } = renderedIndicator({ ...board, pipeline: { ...board.pipeline, setup: { ...setup, record } } });
+    expect(stepItemsOf(indicator).map((item) => item.getAttribute('aria-current'))).toEqual(steps.map((step) => (step === currentStep ? 'step' : null)));
+    expect(within(indicator).queryAllByRole('link').map((link) => link.textContent)).toEqual(steps.slice(0, index).map((step) => `Done: ${SETUP_STEP_NAMES[step]}`));
+    cleanup();
+  }
+});
+
 test('while an Apply is under way every step is plain text', () => {
   const { indicator } = renderedIndicator(pipelineBoardStateOf('A0b-apply-pending'));
   expect(within(indicator).queryAllByRole('link')).toEqual([]);
@@ -66,6 +87,8 @@ test('while an Apply is under way every step is plain text', () => {
 
 test('before a record opens Billing is current and nothing links', () => {
   const { indicator } = renderedIndicator(pipelineBoardStateOf('A0'));
-  expect(stepItemsOf(indicator).map((item) => item.getAttribute('aria-current'))).toEqual(['step', null, null, null, null]);
+  const items = stepItemsOf(indicator);
+  expect(items.map((item) => item.getAttribute('aria-current'))).toEqual(['step', null, null, null, null]);
+  expect(items.map((item) => item.getAttribute('data-setup-step-reach'))).toEqual(['reached', 'later', 'later', 'later', 'later']);
   expect(within(indicator).queryAllByRole('link')).toEqual([]);
 });
