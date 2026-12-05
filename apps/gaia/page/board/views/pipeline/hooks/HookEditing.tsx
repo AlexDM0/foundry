@@ -86,9 +86,11 @@ export interface HookEditingOptions {
 export interface HookInstructionsSurroundings {
   readonly boardArtifacts: BoardArtifactsReading;
   readonly leftDialogs:    readonly BoardLeftDialogDocument[];
-  /** The hook whose dialog the route opens again; `null` for none. */
+  /** The hook whose dialog the route opens again, or the id a left "Add a hook" reserved; `null` for none, and while the draft is read. */
   readonly reopenedHook:   BoardHookIdDocument | null;
   readonly sendCommand:    (command: BoardCommandDocument) => Promise<boolean>;
+  /** Leaves a dialog for the editor; the draft's left dialogs once the forge applied it, `null` otherwise. */
+  readonly leaveDialog:    (command: BoardCommandDocument) => Promise<readonly BoardLeftDialogDocument[] | null>;
   readonly openDocument:   (document: BoardDocumentTarget, hookId: BoardHookIdDocument) => void;
 }
 
@@ -98,6 +100,26 @@ function hookOriginOf(hookId: BoardHookIdDocument): BoardLeftDialogOriginDocumen
 
 function leftHookDialogOf(leftDialogs: readonly BoardLeftDialogDocument[], hookId: string): BoardLeftDialogDocument | null {
   return leftDialogs.find(({ dialog }) => dialog.kind === 'row' && dialog.row.kind === 'hook' && dialog.row.hookId === hookId) ?? null;
+}
+
+/** A left "Add a hook" at the hook point: the one that reserved the id, or before an id is known the newest there. */
+function leftAddDialogOf(
+  leftDialogs: readonly BoardLeftDialogDocument[],
+  hookPoint: BoardHookPointNameDocument,
+  reservedHookId: BoardHookIdDocument | null,
+): BoardLeftDialogDocument | null {
+  const atTheHookPoint = leftDialogs.filter(({ dialog }) => dialog.kind === 'add-a-hook' && dialog.hookPoint === hookPoint);
+  if (reservedHookId === null) return atTheHookPoint.at(-1) ?? null;
+  return atTheHookPoint.find(({ dialog }) => dialog.kind === 'add-a-hook' && dialog.reservedHookId === reservedHookId) ?? null;
+}
+
+function reservedHookIdOf(left: BoardLeftDialogDocument | null): BoardHookIdDocument | null {
+  return left?.dialog.kind === 'add-a-hook' ? left.dialog.reservedHookId : null;
+}
+
+/** The dialog's identity, so a dialog for another hook, or for a new hook under another reserved id, mounts afresh. */
+function dialogKeyOf(target: HookDialogTarget): string {
+  return target.kind === 'edit' ? target.hook.hookId : `${target.hookPoint}:${target.reservedHookId ?? 'new'}`;
 }
 
 export interface HookEditing {
@@ -155,15 +177,27 @@ export function useHookEditing({
   definition, rules, choices, draftCanChange, sendEdit, updateRefusal, openApproval, instructions
 }: HookEditingOptions): HookEditing {
   const painted = usePaintedPipelineScreen();
-  const [dialog, setDialog] = useState<HookDialogTarget | null>(() => {
-    const reopenedHook = instructions?.reopenedHook ?? null;
-    const paintedDialog = painted.hookDialog ?? (reopenedHook === null ? undefined : { kind: 'edit', hookId: reopenedHook });
-    if (paintedDialog === undefined) return null;
-    if (paintedDialog.kind === 'add') return { kind: 'add', hookPoint: paintedDialog.hookPoint };
-    const hook = HookPointNameUtil.hookOf(paintedDialog.hookId, definition);
-    const hookPoint = HookPointModel.hookPointOfHook(paintedDialog.hookId, definition);
+  const placedTargetOf = (hookId: BoardHookIdDocument): HookDialogTarget | null => {
+    const hook = HookPointNameUtil.hookOf(hookId, definition);
+    const hookPoint = HookPointModel.hookPointOfHook(hookId, definition);
     return hook === null || hookPoint === null ? null : { kind: 'edit', hook, hookPoint };
+  };
+  const [dialog, setDialog] = useState<HookDialogTarget | null>(() => {
+    const paintedDialog = painted.hookDialog;
+    if (paintedDialog === undefined) return null;
+    if (paintedDialog.kind === 'add') return { kind: 'add', hookPoint: paintedDialog.hookPoint, reservedHookId: null };
+    return placedTargetOf(paintedDialog.hookId);
   });
+  const [reopenIsHandled, setReopenIsHandled] = useState(painted.hookDialog !== undefined);
+  const reopenedHook = instructions?.reopenedHook ?? null;
+  // The route names the hook once the draft is read: a placed hook opens its dialog, a reserved id the "Add a hook" that was left for its instructions.
+  if (!reopenIsHandled && reopenedHook !== null) {
+    setReopenIsHandled(true);
+    const leftAdd = instructions?.leftDialogs.find(({ dialog: left }) => left.kind === 'add-a-hook' && left.reservedHookId === reopenedHook);
+    const reopened = placedTargetOf(reopenedHook)
+      ?? (leftAdd?.dialog.kind === 'add-a-hook' ? { kind: 'add' as const, hookPoint: leftAdd.dialog.hookPoint, reservedHookId: reopenedHook } : null);
+    if (reopened !== null) setDialog(reopened);
+  }
   const [lifted, setLifted] = useState<LiftedHook | null>(() => {
     const paintedMove = painted.hookMove;
     const hook = paintedMove === undefined ? null : HookPointNameUtil.hookOf(paintedMove.hookId, definition);
@@ -364,7 +398,7 @@ export function useHookEditing({
             emphasis="ghost"
             compact
             leading={<Icon name="plus" label={null} />}
-            onPress={() => openDialog({ kind: 'add', hookPoint: hookPoint.hookPoint })}
+            onPress={() => openDialog({ kind: 'add', hookPoint: hookPoint.hookPoint, reservedHookId: null })}
           />
         </span>
       )
@@ -397,42 +431,64 @@ export function useHookEditing({
     : painted.hookDialog.kind === 'add'
       ? (painted.hookDialog.workDoneBy === undefined ? undefined : { workDoneBy: painted.hookDialog.workDoneBy })
       : (painted.hookDialog.changesTheCode === true ? { getsTheCode: true, changesTheCode: true } : undefined);
-  const placedHookId = dialog?.kind === 'edit' ? dialog.hook.hookId : null;
-  const leftDialog = placedHookId === null || instructions === undefined ? null : leftHookDialogOf(instructions.leftDialogs, placedHookId);
+  const leftDialogsNow = instructions?.leftDialogs ?? [];
+  const leftDialog = dialog === null
+    ? null
+    : (dialog.kind === 'edit' ? leftHookDialogOf(leftDialogsNow, dialog.hook.hookId) : leftAddDialogOf(leftDialogsNow, dialog.hookPoint, dialog.reservedHookId));
+  // A new "Add a hook" where one was left at its hook point is that one again, under the id forge reserved for its instructions.
+  const shownDialog = dialog?.kind === 'add' && dialog.reservedHookId === null && leftDialog !== null
+    ? { ...dialog, reservedHookId: reservedHookIdOf(leftDialog) }
+    : dialog;
   const closeDialog = (): void => {
     if (leftDialog !== null) void instructions?.sendCommand(EditModeModel.dialogDropCommandOf(leftDialog.dialog));
     setDialog(null);
   };
-  const instructionsActionsOf = (hookId: BoardHookIdDocument, surroundings: HookInstructionsSurroundings) => {
-    const { boardArtifacts } = surroundings;
-    const entry = boardArtifacts.state === 'read' && boardArtifacts.reading.readingVerdict === 'readable'
+  const instructionsEntryOf = (hookId: BoardHookIdDocument | null, { boardArtifacts }: HookInstructionsSurroundings) => (
+    hookId !== null && boardArtifacts.state === 'read' && boardArtifacts.reading.readingVerdict === 'readable'
       ? BoardArtifactsPanelModel.hookInstructionsOf(boardArtifacts.reading.artifacts, 'edit', hookId)
-      : null;
+      : null
+  );
+  const instructionsActionsOf = (target: HookDialogTarget, surroundings: HookInstructionsSurroundings) => {
+    const hookId = target.kind === 'edit' ? target.hook.hookId : target.reservedHookId;
+    const entry = instructionsEntryOf(hookId, surroundings);
     return {
       hasText:        entry !== null && entry.contentHash !== null,
       deliveredNames: entry?.deliveredNames ?? null,
       onOpen:         (unsavedEdit: BoardPipelineDraftEditDocument) => {
-        void surroundings.sendCommand(EditModeModel.dialogLeaveCommandOf(hookOriginOf(hookId), unsavedEdit)).then((wasLeft) => {
-          if (wasLeft) surroundings.openDocument({ kind: 'hook-instructions', hookId }, hookId);
+        if (target.kind === 'edit') {
+          void surroundings.sendCommand(EditModeModel.dialogLeaveCommandOf(hookOriginOf(target.hook.hookId), unsavedEdit)).then((wasLeft) => {
+            if (wasLeft) surroundings.openDocument({ kind: 'hook-instructions', hookId: target.hook.hookId }, target.hook.hookId);
+          });
+          return;
+        }
+        const origin = { kind: 'add-a-hook', hookPoint: target.hookPoint, reservedHookId: target.reservedHookId } as const;
+        void surroundings.leaveDialog(EditModeModel.dialogLeaveCommandOf(origin, unsavedEdit)).then((left) => {
+          // The forge reserves the new hook's id the first time "Add a hook" is left, so its instructions are written under it.
+          const reservedHookId = reservedHookIdOf(left === null ? null : leftAddDialogOf(left, target.hookPoint, target.reservedHookId));
+          if (reservedHookId !== null) surroundings.openDocument({ kind: 'hook-instructions', hookId: reservedHookId }, reservedHookId);
         });
       },
     };
   };
-  const leftHook = leftDialog === null || placedHookId === null ? null : LeftDialogEditUtil.hookFieldsOf(leftDialog.unsavedEdit, placedHookId, rules);
+  const leftHook = leftDialog === null || shownDialog === null
+    ? null
+    : (shownDialog.kind === 'edit'
+      ? LeftDialogEditUtil.hookFieldsOf(leftDialog.unsavedEdit, shownDialog.hook.hookId, rules)
+      : LeftDialogEditUtil.addedHookFieldsOf(leftDialog.unsavedEdit, shownDialog.hookPoint, rules));
   const formAtMount = leftHook === null ? undefined : HookDialogModel.formOf(leftHook, rules);
-  const dialogElement = dialog === null
+  const dialogElement = shownDialog === null
     ? null
     : (
       <HookDialog
-        key={`${dialog.kind === 'edit' ? dialog.hook.hookId : dialog.hookPoint}:${formAtMount === undefined ? 'as-placed' : 'as-left'}`}
-        target={dialog}
+        key={`${dialogKeyOf(shownDialog)}:${formAtMount === undefined ? 'as-placed' : 'as-left'}`}
+        target={shownDialog}
         definition={definition}
         rules={rules}
         choices={choices}
         onSend={sendFromDialog}
         onClose={closeDialog}
         {...(paintedForm === undefined ? {} : { paintedForm })}
-        {...(placedHookId === null || instructions === undefined ? {} : { instructions: instructionsActionsOf(placedHookId, instructions) })}
+        {...(instructions === undefined ? {} : { instructions: instructionsActionsOf(shownDialog, instructions) })}
         {...(formAtMount === undefined ? {} : { formAtMount })}
       />
     );

@@ -8,6 +8,7 @@ import { useId, useState, type ReactNode } from 'react';
 import type { BoardPipelineChoicesDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type {
   BoardHookDocument,
+  BoardHookIdDocument,
   BoardHookPointNameDocument,
   BoardHookRulesDocument,
   BoardPipelineDraftEditDocument,
@@ -54,10 +55,11 @@ export type HookEditAnswer =
   | { readonly verdict: 'not-sent' };
 
 export type HookDialogTarget =
-  | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument }
+  /** A new hook; the id a left "Add a hook" reserved once its instructions were written, `null` before. */
+  | { readonly kind: 'add'; readonly hookPoint: BoardHookPointNameDocument; readonly reservedHookId: BoardHookIdDocument | null }
   | { readonly kind: 'edit'; readonly hookPoint: BoardHookPointNameDocument; readonly hook: BoardHookDocument };
 
-/** A placed agent hook's own instructions: the names they deliver, and "Open" or "Write", which leaves the dialog with the edit Save would send. */
+/** An agent hook's own instructions: the names they deliver, and "Open" or "Write", which leaves the dialog with the edit its primary would send. */
 export interface HookInstructionsActions {
   readonly hasText:        boolean;
   readonly deliveredNames: readonly string[] | null;
@@ -73,7 +75,7 @@ export interface HookDialogProps {
   readonly onClose:       () => void;
   /** The form as a painted screen draws it at mount: its work picked, or "May change the code" switched on. */
   readonly paintedForm?:  Partial<Pick<HookForm, 'workDoneBy' | 'changesTheCode' | 'getsTheCode'>>;
-  /** Absent for a hook not added yet, whose instructions are written once it is. */
+  /** Absent where the dialog cannot leave for the editor of the hook's instructions. */
   readonly instructions?: HookInstructionsActions;
   /** The form a dialog left for the editor held, as it opens again; else the hook as placed. */
   readonly formAtMount?:  HookForm;
@@ -157,7 +159,7 @@ interface InstructionsRowProps {
   readonly editOf:  () => BoardPipelineDraftEditDocument;
 }
 
-/** The agent hook's instructions: its own document by its path, opened or written in the editor; a hook not added yet has none. */
+/** The agent hook's instructions: its own document by its path, opened or written in the editor, a new hook's under the id its first "Write" reserves. */
 function InstructionsRow({
   name, hookId, actions, editOf
 }: InstructionsRowProps) {
@@ -169,7 +171,7 @@ function InstructionsRow({
       <Tag tone="neutral" text="This board's" />
       {hookId === null || !hasText ? <Text typeRole="small" muted>No instructions yet</Text> : null}
       {hookId === null ? null : <code className="board-pipeline-view-chip">{`forge/agents/${hookId}.md`}</code>}
-      {hookId === null || actions === undefined
+      {actions === undefined
         ? null
         : (
           <Button
@@ -188,6 +190,7 @@ export function HookDialog({
   target, definition, rules, choices, onSend, onClose, paintedForm, instructions, formAtMount
 }: HookDialogProps) {
   const placed = target.kind === 'edit' ? target.hook : null;
+  const reservedHookId = target.kind === 'add' ? target.reservedHookId : null;
   const [form, setForm] = useState<HookForm>(() => ({ ...(formAtMount ?? HookDialogModel.formOf(placed, rules)), ...paintedForm }));
   const [forgeRefusal, setForgeRefusal] = useState<HookFieldRefusal | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -205,7 +208,7 @@ export function HookDialog({
   const save = (): void => {
     if (reason !== undefined) return;
     setIsSending(true);
-    void onSend(HookDialogModel.saveEditOf(fields, target.hookPoint, placed)).then((answer) => {
+    void onSend(HookDialogModel.saveEditOf(fields, target.hookPoint, placed, reservedHookId)).then((answer) => {
       setIsSending(false);
       if (answer.verdict === 'applied') onClose();
       if (answer.verdict === 'refused') setForgeRefusal(HookDialogModel.fieldRefusalOf(answer.refusal, answer.field));
@@ -311,9 +314,9 @@ export function HookDialog({
               <Field label="Instructions">
                 <InstructionsRow
                   name={form.name}
-                  hookId={placed?.hookId ?? null}
+                  hookId={placed?.hookId ?? reservedHookId}
                   actions={instructions}
-                  editOf={() => HookDialogModel.saveEditOf(fields, target.hookPoint, placed)}
+                  editOf={() => HookDialogModel.saveEditOf(fields, target.hookPoint, placed, reservedHookId)}
                 />
               </Field>
               <Field label="Context">{listOf('context')}</Field>

@@ -1,7 +1,7 @@
 /**
  * The Gates panel in a happy-dom document: "Gates" opens and closes it; a gate placed in three steps shows its figure in each column and the
  * lone "–" where it does not run; before any run the head reads "No runs yet"; an open row ends with its edit only in edit mode, and in
- * setup the head has no × and leads back to the pipeline agent.
+ * setup the head has no × and leads back to the pipeline agent, each draft gate read from the statistics by its id.
  */
 import {
   cleanup,
@@ -17,6 +17,7 @@ import {
   test
 } from 'bun:test';
 
+import type { BoardGatesStatisticsDocument }                                                     from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import { EXAMPLE_PREPARE_STEPS_RUN, gateStatisticsBeforeAnyRunOf, gateStatisticsOfThirtyRunsOf } from '../../../testing/GateStatisticsFixture.ts';
 import { exampleRecordDefinition }                                                               from '../../../testing/PipelineFixture.ts';
 import {
@@ -149,5 +150,24 @@ describe('the Gates panel in setup', () => {
     fireEvent.click(within(panel()).getByRole('button', { name: 'e2e' }));
     fireEvent.click(within(panel()).getByRole('button', { name: 'see the question' }));
     expect(pressed).toEqual(['back', 'question gate-4']);
+  });
+
+  test('reads each gate of the setup\'s draft from the statistics by its id: a benchmark, a benchmark the limit stopped, and none yet', () => {
+    const benchmarkOfLint = { gateId: 'gate-1', source: 'benchmark', typicalMilliseconds: 9_000 } as const;
+    const statistics: BoardGatesStatisticsDocument = {
+      runsCountedAtMost: 30,
+      gates:             DEFINITION.gates.map(({ gateId }) => ({
+        gateId, source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0, ...(gateId === benchmarkOfLint.gateId ? benchmarkOfLint : {}),
+      })),
+    };
+    const profileRuns = [{
+      profileRunId: 'P1', gateId: 'gate-4', gateName: 'a gate of the same name', phase: 'merge', state: 'timed-out', elapsedMilliseconds: 120_000, cacheReport: null,
+    } as const];
+    const setup: GatesPanelSetup = { backAction: { label: 'Pipeline agent', state: 'Proposal ready', onPress: () => undefined } };
+    render(<Harness sources={sourcesOf({ statistics, profileRuns, inSetup: true })} setup={setup} />);
+    expect(within(panel()).getByText('No runs yet', { selector: 'p' })).toBeDefined();
+    expect(within(panel()).getAllByText('Build, benchmark: 9 s').length).toBeGreaterThan(0);
+    expect(within(panel()).getAllByText('Merge: stopped at 120 s').length).toBeGreaterThan(0);
+    expect(within(panel()).getAllByText('Runs in Build; no runs yet').length).toBeGreaterThan(0);
   });
 });

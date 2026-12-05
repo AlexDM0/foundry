@@ -3450,3 +3450,56 @@ here: the package, the question, the options, the reading built, and why.
   before any setup (`not-set-up`) and at work with its setup at its research step. Every forge recording of Gaia retaken from this
   repository's forge at 7.7, `hephaestus-fetch-versions` with the unversioned forge of a scratch clone of `202fd249b^`. The forge route
   recording `cli__hephaestus__routes` is not retaken: its generic answers do not move.
+
+## 8.F
+
+- **One draft editing for edit mode and the Pipeline step (8.F).** Options: a setup variant inside `PipelineEditMode.tsx`; the draft's
+  reading and its editing hoisted into one file both screens compose. Built: `edit/DraftEditing.tsx`, `useShownDraft` (the draft shown
+  over the board's standing) and `useDraftEditing` (the phases, dialogs and side panels over a definition), each screen drawing its own
+  title row and footer. Why: the step is "edit mode with its dialogs" [82], so the dialogs, moves and refusals stay one code path, and the
+  footers differ entirely (no "Update pipeline", "Discard changes" or menu in setup).
+- **The Pipeline step while the agent proposes (8.F).** Options: show "Reading the draft…" on each new revision, as edit mode does; keep
+  the rows last read until the next revision is read. Built: the second; before the first draft is read the step says "The agent is still
+  proposing". Why: the agent changes the draft many times as it proposes ("rows appear as the agent proposes them"); a flash of the
+  reading line on each change would close an open dialog and lose the reader's place.
+- **The agent's state words in the Pipeline step (8.F).** Options: tell "Failed" from "Stopped" by the record; word every ended session
+  one way. Built: open questions first ("2 questions for you"), then "Proposal ready", then "Failed" for a session forge could not start
+  or one that ended before the proposal, "Stopped" while it stops, "Not started" with no job, else "Working". Why: nothing the board
+  serves tells an ended session from one "Stop the setup" ended; SU5c's "Failed" is the drawn case. 8.E's panel head may replace it
+  (`lines/8-F-to-8-I.md` item 2).
+- **The ring of a row a question is about (8.F).** Options: a new ring value; the selection ring. Built: the row takes `data-ring`
+  `selected`, the `--signal` ring, unless another ring says more (a refused update, a lifted hook). Why: the design asks the `--signal`
+  ring, which the selection ring is, and `parts/PipelineRow.tsx` is no file of 8.F's.
+- **The Gates panel in setup (8.F).** Options: keep reading a draft gate's benchmark from `profileRuns` by its name; read it from the
+  gates' statistics by its id. Built: the statistics by id, as 8.D serves the setup draft's gates there; a benchmark the limit stopped is
+  still told from its profile run, by the gate's id. Why: `lines/8-D-to-8-F.md` item 3; a name repeats (decision 103), an id does not.
+- **"Write" from an unsaved "Add a hook" (8.F).** Options: add the hook first, then write; leave the dialog under a reserved id. Built:
+  `pipeline-dialog-leave` with `{kind: 'add-a-hook', hookPoint, reservedHookId: null}` the first time, the reserved id read from the
+  answer's `leftDialogs`, the editor opened on `hook-instructions` of that id with the origin `hook`; the route back
+  `pipeline/edit/hook/<reserved id>` opens "Add a hook" at its hook point with the form as left, its primary sending `add-hook` with
+  `reservedHookId`, and Cancel dropping the left dialog. Why: no change reaches the draft before "Add hook" (6.K's contract), and the
+  route back needs no new form of `BoardDocumentRoute`. The route reopens a dialog only once the draft is read, so a hook the draft adds is
+  found.
+- **Apply's facts (8.F).** Options: compose "Kept on this machine in `.forge/tickets/`, not in git"; show the storage's own description.
+  Built: the description forge serves for the installed storage ("On this machine, in .forge/tickets/"), its name under "Stored in".
+  Why: the words of a storage are its adapter's, and Gaia knows no storage's place. "Commits" names `main` as every setup screen does; the
+  main line's name is not served. With no file to commit it reads "Nothing: no board artifact changes".
+  Where the storage's words cannot be had, "Tickets" says why: "Reading where they are kept…" while the storages are read, the
+  reading's sentence once it failed, "Not installed on this machine" for a storage the machine lacks, and "Not chosen yet" with no
+  readable setup draft (8.F review).
+- **The version Apply stores (8.F).** Options: wait for a served key; read the versions. Built: one above the highest stored version, 1
+  with none; "Becomes the next version" where the versions cannot be read. Why: `lines/8-D-to-8-F.md` item 2; over an unreadable pipeline
+  forge numbers the version above every one it removed, which Gaia cannot see (`lines/8-D-unowned.md` item 2).
+- **Applying and a refused Apply (8.F).** Options: applying only while the command is on its way; until forge closes the setup. Built:
+  from the press while the command is on its way, and while `applyState` is `committing` or `held`, a held commit adding its reason under
+  the facts; a refusal is forge's sentence of the press, else the refused commit's reason, after "Not applied: ". Why: SU6d holds the
+  step until SU7, and a held commit runs on by itself once the main checkout is clean. "Apply pipeline" sends `resumesBoard: true`: a
+  first setup has no tickets to hold, and the spec offers no choice.
+- **What holds Continue on the Pipeline step (8.F).** Built: every hold kind worded in `PipelineStepModel.holdTextOf`, the billing ones
+  without the vendor's name ("Install the agent's program to continue"). Why: forge serves the current step's hold; going back to a
+  finished step shows the hold of the step the walk stands at, which may be a billing hold, and no Gaia file outside the allowlist names
+  a vendor.
+- **Edit mode's hook editing, `views/pipeline/hooks/` (8.F review).** Options: hand "Write" from an unsaved "Add a hook" to the folder's
+  owner as a line; take the folder. Built: 8.F takes `hooks/HookEditing.tsx` and `hooks/HookInstructions.dom.tsx`. Why: no package of
+  stage 8 names `hooks/` (6.F's in stage 6), the cut gives 8.F that "Write" and edit mode's dialogs, and the dialog's leaving and
+  reopening live there; no other branch of the stage changes the folder.
