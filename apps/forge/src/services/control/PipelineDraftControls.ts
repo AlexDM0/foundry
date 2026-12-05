@@ -76,6 +76,32 @@ function editDraft(command: CommandOf<'pipeline-edit'>, change: BoardTransaction
   return change.board.editPipelineDraft(editRequestOf(command, change, context), definitionProblemOf, change.at);
 }
 
+/**
+ * A board document's text through its own command: by the pipeline agent where the role policy stamped its job, else by User. It is the same
+ * edit as `pipeline-edit`'s, made on whatever revision the draft is at, so an agent's save never races a form.
+ */
+function writeBoardDocument(command: CommandOf<'pipeline-board-document-write'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
+  requireReadablePipeline(change);
+  const stampedJob = command.jobId === undefined ? undefined : change.board.jobById(command.jobId);
+  if (command.jobId !== undefined && stampedJob?.kind !== 'pipeline-agent') refuseMalformedSetupCommand(command.kind, 'jobId');
+  const edits: DraftEdit[] = [{ kind: 'write-board-document', document: command.document, markdown: command.markdown }];
+  return change.board.editPipelineDraft({
+    by:                          stampedJob === undefined ? 'user' : 'pipeline-agent',
+    through:                     commandChannelOf(context),
+    revision:                    null,
+    edits,
+    boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf([command.document], change, context),
+  }, definitionProblemOf, change.at);
+}
+
+/** A dialog kept or dropped in the draft, a client's move that counts no change; it opens the draft where none is open. */
+function moveLeftDialog(command: CommandOf<'pipeline-dialog-leave' | 'pipeline-dialog-drop'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
+  requireReadablePipeline(change);
+  return change.board.editPipelineDraft({
+    by: 'user', through: commandChannelOf(context), revision: null, edits: [], leftDialogMove: command.move
+  }, definitionProblemOf, change.at);
+}
+
 /** Stores nothing and logs nothing: the draft as the edits would leave it, or the refusal they would meet. */
 function checkDraftEdits(command: CommandOf<'pipeline-edit-check'>, change: BoardTransaction, context: ControlContext): Logged & { draft: PipelineDraftRecord } {
   requireReadablePipeline(change);
@@ -138,11 +164,14 @@ function rollBack(command: CommandOf<'pipeline-rollback'>, change: BoardTransact
 }
 
 export const PIPELINE_DRAFT_CONTROLS = {
-  'pipeline-edit':       editDraft,
-  'pipeline-edit-check': checkDraftEdits,
-  'pipeline-update':     updatePipeline,
-  'pipeline-discard':    discardDraft,
-  'pipeline-rollback':   rollBack,
+  'pipeline-edit':                 editDraft,
+  'pipeline-edit-check':           checkDraftEdits,
+  'pipeline-update':               updatePipeline,
+  'pipeline-board-document-write': writeBoardDocument,
+  'pipeline-dialog-leave':         moveLeftDialog,
+  'pipeline-dialog-drop':          moveLeftDialog,
+  'pipeline-discard':              discardDraft,
+  'pipeline-rollback':             rollBack,
 } as const;
 
 export type PipelineDraftCommandKind = keyof typeof PIPELINE_DRAFT_CONTROLS;

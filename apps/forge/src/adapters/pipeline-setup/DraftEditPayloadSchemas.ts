@@ -82,7 +82,7 @@ const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Obj
   'remove-prepare-step':         ['prepareStepId'],
   'order-prepare-steps':         ['prepareStepIds'],
   'set-ticket-artifact-storage': ['adapterId'],
-  'add-hook':                    ['hookPoint', 'hook'],
+  'add-hook':                    ['hookPoint', 'hook', 'reservedHookId'],
   'save-hook':                   ['hookId', 'hook'],
   'move-hook':                   ['hookId', 'toHookPoint'],
   'remove-hook':                 ['hookId'],
@@ -463,8 +463,15 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
     case 'remove-prepare-step': return { kind, prepareStepId: identifierAt<PrepareStepId>(record, path, 'prepareStepId', 'prepare-') };
     case 'order-prepare-steps': return { kind, prepareStepIds: identifierListAt<PrepareStepId>(record, path, 'prepareStepIds', 'prepare-') };
     case 'set-ticket-artifact-storage': return { kind, adapterId: textAt(record, path, 'adapterId') };
-    case 'add-hook':
-      return { kind, hookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'hookPoint'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
+    case 'add-hook': {
+      const reservedHookId = valueAt(record, 'reservedHookId') === undefined ? undefined : identifierAt<HookId>(record, path, 'reservedHookId', 'hook-');
+      return {
+        kind,
+        hookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'hookPoint'),
+        hook:      hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')),
+        ...(reservedHookId === undefined ? {} : { reservedHookId }),
+      };
+    }
     case 'save-hook':
       return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
     case 'move-hook':

@@ -204,3 +204,78 @@ describe('a `gate` verb', () => {
     expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
   });
 });
+
+describe('`pipeline write`', () => {
+  test('stamped with the pipeline agent\'s job joins the draft as the agent\'s own, and a later save by User counts no change', () => {
+    const board = freshBoard();
+    const agentJobId = board.startPipelineAgent(CHANGED_AT).job.id;
+
+    applied(board, {
+      kind: 'pipeline-board-document-write', jobId: agentJobId, document: CONSTITUTION, markdown: EDITED_CONSTITUTION_TEXT
+    });
+    applied(board, { kind: 'pipeline-board-document-write', document: CONSTITUTION, markdown: `${EDITED_CONSTITUTION_TEXT}- Test the checkout.\n` });
+
+    expect(board.pipelineDraft()?.changes).toMatchObject([{ changeNumber: 1, by: 'pipeline-agent' }]);
+  });
+
+  test('stamped with a job that is no pipeline agent is refused at its job', () => {
+    const board = freshBoard();
+
+    expect(() => applied(board, {
+      kind: 'pipeline-board-document-write', jobId: 'J99', document: CONSTITUTION, markdown: EDITED_CONSTITUTION_TEXT
+    })).toThrow();
+    expect(board.pipelineDraft()).toBeNull();
+  });
+});
+
+describe('"Write" in "Add a hook", left for the editor', () => {
+  const firstLeft = { kind: 'add-a-hook' as const, hookPoint: 'after-the-build' as const };
+  const leaveAddAHook: ControlCommand = { kind: 'pipeline-dialog-leave', move: { kind: 'leave', dialog: firstLeft, unsavedEdit: { kind: 'add-hook' } } };
+
+  test('reserves the next hook id, whose instructions are written and then taken by the hook added under it, counting no change itself', () => {
+    const board = freshBoard();
+    applied(board, leaveAddAHook);
+    const reserved = { kind: 'add-a-hook' as const, hookPoint: 'after-the-build' as const, reservedHookId: 'hook-1' as const };
+    expect(board.pipelineDraft()).toMatchObject({
+      leftDialogs: [{ dialog: reserved }], changes: [], revision: 0, identifiersIssued: { hooks: 1 }
+    });
+
+    applied(board, written({ kind: 'hook-instructions', hookId: 'hook-1' }, '# Architecture check\n', 0));
+    applied(board, {
+      kind:     'pipeline-edit',
+      revision: 1,
+      edits:    [{
+        kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK, reservedHookId: 'hook-1'
+      }]
+    });
+    applied(board, { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: reserved } });
+
+    const draft = board.pipelineDraft();
+    expect(draft?.definition.hookPoints['after-the-build']).toEqual([{ hookId: 'hook-1', ...ARCHITECTURE_CHECK }]);
+    expect(draft?.leftDialogs).toEqual([]);
+    expect(draft?.boardDocumentChanges).toHaveLength(1);
+  });
+
+  test('cancelled, drops the instructions written for the hook it never added; the reserved id stays used', () => {
+    const board = freshBoard();
+    applied(board, leaveAddAHook);
+    applied(board, written({ kind: 'hook-instructions', hookId: 'hook-1' }, '# Architecture check\n', 0));
+
+    applied(board, { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-1' } } });
+
+    expect(board.pipelineDraft()).toMatchObject({ leftDialogs: [], boardDocumentChanges: [], identifiersIssued: { hooks: 1 } });
+  });
+
+  test('refuses a hook added under an id forge did not reserve', () => {
+    const board = freshBoard();
+    const addedUnderAnUnreservedId: ControlCommand = {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK, reservedHookId: 'hook-3'
+      }],
+    };
+
+    expect(refusalDetailOf(() => applied(board, addedUnderAnUnreservedId))).toEqual({ reason: 'hook-identifier-not-reserved', hookId: 'hook-3' });
+  });
+});

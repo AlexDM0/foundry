@@ -17,6 +17,7 @@ import type { GatePhase }                                       from '../../doma
 import type { JobStopMode, PictureReference }                   from '../../domain/tracker-model/@types/Job.ts';
 import type { OptionNote }                                      from '../../domain/tracker-model/@types/OptionConsequences.ts';
 import type {
+  BoardDocument,
   PipelineAgent,
   PipelineApproval,
   PipelineBilling,
@@ -24,7 +25,7 @@ import type {
   PipelineStep,
   PipelineTool
 } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { DraftEdit } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import type { DraftEdit, LeftDialogMove } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
   ConstitutionSources,
   PipelineDraftEdit,
@@ -260,6 +261,15 @@ export type ControlCommand =
   | { kind: 'pipeline-edit-check'; revision: number; edits: readonly DraftEdit[] }
   /** Applies the draft as the next version. */
   | { kind: 'pipeline-update' }
+  /**
+   * The whole text of a board document written into the pipeline's draft, by User outside a job or by the pipeline agent beside the editor;
+   * relayed without `jobId`, which the role policy stamps.
+   */
+  | { kind: 'pipeline-board-document-write'; jobId?: string; document: BoardDocument; markdown: string }
+  /** A dialog left for another, with its unsaved values; "Add a hook" left the first time is given its reserved hook id. No change. */
+  | { kind: 'pipeline-dialog-leave'; move: Extract<LeftDialogMove, { kind: 'leave' }> }
+  /** A left dialog saved, cancelled or closed. No change. */
+  | { kind: 'pipeline-dialog-drop'; move: Extract<LeftDialogMove, { kind: 'drop' }> }
   /** Drops the draft and its changes. */
   | { kind: 'pipeline-discard' }
   /**

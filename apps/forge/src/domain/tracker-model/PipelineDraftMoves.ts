@@ -9,6 +9,8 @@ import {
   type BoardSettingsRecord,
   type DraftChange,
   type DraftEditKind,
+  type LeftDialog,
+  type LeftDialogOrigin,
   PIPELINE_DEFINITION_FORMAT_VERSION,
   PIPELINE_DRAFT_FORMAT_VERSION,
   type PipelineDefinition,
@@ -16,17 +18,17 @@ import {
   type PipelineVersionRecord,
   type RowReference
 } from './@types/Pipeline.ts';
-import type { PipelineDraftEditRequest, UpdateWaitMove } from './@types/PipelineDraftEdit.ts';
-import type { PipelineProblem }                          from './@types/PipelineProblem.ts';
-import type { BoardRecords }                             from './BoardRecords.ts';
-import { BoardRefusal }                                  from './BoardRefusal.ts';
-import { NO_IDENTIFIERS_ISSUED }                         from './constants/PipelineDefaults.ts';
-import { ApprovalRulesUtil }                             from './utils/ApprovalRulesUtil.ts';
-import { BoardDocumentChangesUtil }                      from './utils/BoardDocumentChangesUtil.ts';
-import { HookRulesUtil }                                 from './utils/HookRulesUtil.ts';
-import { PipelineDefinitionEditUtil }                    from './utils/PipelineDefinitionEditUtil.ts';
-import { PipelineDefinitionUtil }                        from './utils/PipelineDefinitionUtil.ts';
-import { ReaderRulesUtil }                               from './utils/ReaderRulesUtil.ts';
+import type { LeftDialogMove, PipelineDraftEditRequest, UpdateWaitMove } from './@types/PipelineDraftEdit.ts';
+import type { PipelineProblem }                                          from './@types/PipelineProblem.ts';
+import type { BoardRecords }                                             from './BoardRecords.ts';
+import { BoardRefusal }                                                  from './BoardRefusal.ts';
+import { NO_IDENTIFIERS_ISSUED }                                         from './constants/PipelineDefaults.ts';
+import { ApprovalRulesUtil }                                             from './utils/ApprovalRulesUtil.ts';
+import { BoardDocumentChangesUtil }                                      from './utils/BoardDocumentChangesUtil.ts';
+import { HookRulesUtil }                                                 from './utils/HookRulesUtil.ts';
+import { PipelineDefinitionEditUtil }                                    from './utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionUtil }                                        from './utils/PipelineDefinitionUtil.ts';
+import { ReaderRulesUtil }                                               from './utils/ReaderRulesUtil.ts';
 
 /** Why a definition is not one forge can run, `null` when it is: the store's own validation, handed in so the Board does no I/O. */
 export type DefinitionProblemOf = (definition: Readonly<PipelineDefinition>) => PipelineProblem | null;
@@ -130,6 +132,7 @@ export class PipelineDraftMoves {
    */
   editDraft(request: PipelineDraftEditRequest, problemOf: DefinitionProblemOf, at: string): PipelineDraftChanged {
     if (request.updateWait !== undefined) return this.movedUpdateWait(request.updateWait, request.through, problemOf);
+    if (request.leftDialogMove !== undefined) return this.movedLeftDialog(request.leftDialogMove);
     const { draft } = this.editedDraftOf(request, problemOf, at);
     this.records.pipelineRecordWrites.draft = { write: 'written', draft };
     const fields = {
@@ -297,6 +300,41 @@ export class PipelineDraftMoves {
         : {
           through: draft.updateRequest?.through ?? through, state: 'refused', reason: move.reason, blockingFiles: [], gitFailure: move.gitFailure
         },
+    };
+    this.records.pipelineRecordWrites.draft = { write: 'written', draft: moved };
+    return { logged: [], draft: moved };
+  }
+
+  /**
+   * A dialog left for another keeps its unsaved values, replacing what the same dialog left before; "Add a hook" left the first time takes the
+   * next hook id, never issued again. Dropping "Add a hook" before its hook was added drops the instructions written for it too.
+   */
+  private movedLeftDialog(move: LeftDialogMove): PipelineDraftChanged {
+    this.refuseBesideAnOpenSetup();
+    this.refuseUnreadableVersions();
+    const draft = this.draft() ?? this.openedDraft();
+    if (draft.purpose === 'setup') throw new BoardRefusal({ reason: 'pipeline-draft-of-a-setup' });
+    this.refuseWhileTheUpdateWaits(draft);
+    const sameDialog = (first: unknown, second: unknown): boolean => JSON.stringify(first) === JSON.stringify(second);
+    let { identifiersIssued, boardDocumentChanges } = draft;
+    let leftDialogs: LeftDialog[];
+    if (move.kind === 'leave') {
+      let dialog: LeftDialogOrigin;
+      if (move.dialog.kind === 'add-a-hook' && !('reservedHookId' in move.dialog)) {
+        const issued = PipelineDefinitionUtil.nextIdentifierOf(identifiersIssued, 'hooks');
+        ({ identifiersIssued } = issued);
+        dialog = { kind: 'add-a-hook', hookPoint: move.dialog.hookPoint, reservedHookId: issued.identifier };
+      } else dialog = move.dialog as LeftDialogOrigin;
+      leftDialogs = [...draft.leftDialogs.filter((left) => !sameDialog(left.dialog, dialog)), { dialog, unsavedEdit: structuredClone(move.unsavedEdit) }];
+    } else {
+      const dropped = move.dialog;
+      leftDialogs = draft.leftDialogs.filter((left) => !sameDialog(left.dialog, dropped));
+      if (dropped.kind === 'add-a-hook' && PipelineDefinitionUtil.placedHookAtAHookPointOf(draft.definition, dropped.reservedHookId) === null) {
+        boardDocumentChanges = boardDocumentChanges.filter(({ document }) => document.kind !== 'hook-instructions' || document.hookId !== dropped.reservedHookId);
+      }
+    }
+    const moved: PipelineDraftRecord = {
+      ...draft, identifiersIssued, leftDialogs, boardDocumentChanges
     };
     this.records.pipelineRecordWrites.draft = { write: 'written', draft: moved };
     return { logged: [], draft: moved };

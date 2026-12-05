@@ -16,6 +16,7 @@ import type {
   GateFailureAction,
   GateId,
   HookId,
+  LeftDialogOrigin,
   HowThePlanIsMade,
   PrepareStep,
   PrepareStepId,
@@ -114,8 +115,11 @@ export type DefinitionDraftEdit =
   | { kind: 'order-prepare-steps'; prepareStepIds: PrepareStepId[] }
   /** "Stored in": tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
   | { kind: 'set-ticket-artifact-storage'; adapterId: string }
-  /** A new hook, appended to the hook point's list under the next id forge issues. */
-  | { kind: 'add-hook'; hookPoint: HookPointName; hook: HookFields }
+  /**
+   * A new hook, appended to the hook point's list under the next id forge issues, or under the id its left "Add a hook" reserved, so the
+   * instructions written for it on the way belong to it.
+   */
+  | { kind: 'add-hook'; hookPoint: HookPointName; hook: HookFields; reservedHookId?: HookId }
   | { kind: 'save-hook'; hookId: HookId; hook: HookFields }
   /** Placed at the end of the hook point's list, its own hook point too. */
   | { kind: 'move-hook'; hookId: HookId; toHookPoint: HookPointName }
@@ -141,6 +145,14 @@ export interface BoardDocumentOnTheMainLine {
 }
 
 /**
+ * A dialog left for another, as its primary would send it: "Add a hook" names its reserved id once forge issued it, and none the first time
+ * it is left.
+ */
+export type LeftDialogMove =
+  | { kind: 'leave'; dialog: LeftDialogOrigin | { kind: 'add-a-hook'; hookPoint: HookPointName }; unsavedEdit: Readonly<Record<string, unknown>> }
+  | { kind: 'drop'; dialog: LeftDialogOrigin };
+
+/**
  * Forge's own moves of an update that waits for its board documents' commit, never a client's and never a change: "Update pipeline" asks
  * for it, and the main line's Airlock holds or refuses it.
  */
@@ -159,4 +171,6 @@ export interface PipelineDraftEditRequest {
   boardDocumentsOnTheMainLine?: readonly BoardDocumentOnTheMainLine[];
   /** In place of edits, which it leaves empty: a move of the update's wait for its board documents' commit. */
   updateWait?:                  UpdateWaitMove;
+  /** In place of edits, which it leaves empty: a dialog kept or dropped, which is no change and raises no revision. */
+  leftDialogMove?:              LeftDialogMove;
 }

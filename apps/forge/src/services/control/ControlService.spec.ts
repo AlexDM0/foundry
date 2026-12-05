@@ -180,14 +180,17 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-draft-edit':   {
     kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: [{ target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } }]
   },
-  'pipeline-draft-undo':    { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1' },
-  'pipeline-draft-discard': { kind: 'pipeline-draft-discard', setupId: 'S1' },
-  'pipeline-edit':          { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
-  'pipeline-edit-check':    { kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
-  'pipeline-update':        { kind: 'pipeline-update' },
-  'pipeline-discard':       { kind: 'pipeline-discard' },
-  'pipeline-rollback':      { kind: 'pipeline-rollback', versionNumber: 1 },
-  'gate-profile-start':     {
+  'pipeline-draft-undo':           { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1' },
+  'pipeline-draft-discard':        { kind: 'pipeline-draft-discard', setupId: 'S1' },
+  'pipeline-edit':                 { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
+  'pipeline-edit-check':           { kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
+  'pipeline-update':               { kind: 'pipeline-update' },
+  'pipeline-board-document-write': { kind: 'pipeline-board-document-write', document: { kind: 'constitution' }, markdown: '# Example Agency\n' },
+  'pipeline-dialog-leave':         { kind: 'pipeline-dialog-leave', move: { kind: 'leave', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build' }, unsavedEdit: {} } },
+  'pipeline-dialog-drop':          { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'add-a-prepare-step' } } },
+  'pipeline-discard':              { kind: 'pipeline-discard' },
+  'pipeline-rollback':             { kind: 'pipeline-rollback', versionNumber: 1 },
+  'gate-profile-start':            {
     kind: 'gate-profile-start', setupId: 'S1', gateName: 'test', phase: 'merge'
   },
   'gate-profile-stop': { kind: 'gate-profile-stop', profileRunId: 'P1' },

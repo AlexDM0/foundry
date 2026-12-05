@@ -635,6 +635,8 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + adviceFor(channel, ` Run \`${PRODUCT_NAMES.PROGRAM} pipeline update\` first.`, ' Update the pipeline first.');
     case 'no-pipeline-update-waiting':
       return `No update of the pipeline waits for the commit of its board documents. ${NOTHING_WAS_WRITTEN}`;
+    case 'hook-identifier-not-reserved':
+      return `${detail.hookId} is no hook id the draft reserved for a new hook, or a hook holds it already. ${NOTHING_WAS_WRITTEN}`;
     case 'unknown-pipeline-version':
       return `There is no pipeline version ${detail.versionNumber}: `
         + `${detail.versionNumbers.length === 0 ? 'none is applied' : `the versions are ${detail.versionNumbers.join(', ')}`}. ${NOTHING_WAS_WRITTEN}`;

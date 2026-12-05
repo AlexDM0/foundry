@@ -352,6 +352,7 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'pipeline-update-waiting':                { reason: 'pipeline-update-waiting', state: 'held' },
   'pipeline-draft-holds-board-documents':   { reason: 'pipeline-draft-holds-board-documents', documentCount: 2 },
   'no-pipeline-update-waiting':             { reason: 'no-pipeline-update-waiting' },
+  'hook-identifier-not-reserved':           { reason: 'hook-identifier-not-reserved', hookId: 'hook-4' },
   'unknown-pipeline-version':               { reason: 'unknown-pipeline-version', versionNumber: 7, versionNumbers: [1, 2] },
   'rollback-to-the-applied-version':        { reason: 'rollback-to-the-applied-version', versionNumber: 2 },
   'names-more-than-one-gate':               { reason: 'names-more-than-one-gate', name: 'Lint', gateIds: ['gate-1', 'gate-3'] },
