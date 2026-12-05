@@ -3,7 +3,8 @@
  * of main's `forge/constitution.md`, which Hephaestus's instruction files own, and the live Hephaestus of a board, which only the caller's
  * process can judge.
  */
-import type { AppliedThrough } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AppliedThrough, CopyableAgentStep } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DefaultInstructions }               from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
   ConstitutionSources,
   MainConstitutionReading,
@@ -62,6 +63,8 @@ export interface ControlContext {
   mainConstitutionOf:       (rootDirectory: string) => MainConstitutionReading;
   /** A board document on the main line, by its project path; absent where no update of the pipeline applies, which then reads none. */
   mainBoardDocumentOf?:     (rootDirectory: string, documentPath: string) => MainConstitutionReading;
+  /** Forge's installed default of a step, which "Copy and change" copies; `null` where it is not installed, or no copy applies. */
+  defaultInstructionsOf?:   (rootDirectory: string, agentStep: CopyableAgentStep) => DefaultInstructions | null;
   /**
    * The live Hephaestus that owns the lifecycle of the board in this data folder; `null` where the applier runs inside it, which applies its
    * own commands in its own hold.

@@ -626,7 +626,21 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   Gaia's forge recordings retaken at 7.4, the board's with a benchmark in the statistics. Readings in
   [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Open: no prepare step's
   typical time is served (a line to 6.C).
-- 6.M Copies of instructions in the draft: open; depends on 6.A and 6.D.
+- 6.M Copies of instructions in the draft: built on `claude/forge-context-pipeline-eb2941-6-M`, cut after 6.A and 6.D.
+  `copy-instructions` and `return-instructions-to-default`, edits of `pipeline-edit` for the six `CopyableAgentStep`s
+  only (any other step malformed at the command), each one change: a copy holds today's installed default and its
+  origin (`copiedFromDefaultMarkdown` beside `copiedFromDefaultHash`), which later writes keep; a return drops a copy
+  only the draft holds and removes one the main line holds. "Update pipeline" commits `forge/agents/<file>.md` and
+  `forge/agents/copied-from/<file>.md` in the one commit, and removes both on a return (`ConstitutionCommits.ts`,
+  `ConstitutionCommitAirlock.ts`). A copy on the main line is the board's to write. `BoardDocumentVersions.copyOriginOf`
+  and `defaultChangedSinceCopied` for the origin and the notice. `boardDocumentPathOf` and a hook's path read from
+  `BoardDocuments.ts`; `PipelineDraftControls.hookInstructionsPathOf` and `AgentHookSessions.instructionsPathOf` gone.
+  Refusals `instructions-already-copied` and `default-instructions-unread`; `docs/cli.md` with the new installed layout
+  (`lines/6-A-to-6-M.md` item 5) and `refusals.md`; no frozen table and no install table moved. Readings in
+  [`run-readings.md`](run-readings.md), "6.M"; lines in `lines/6-M-to-6-K.md`, `6-M-to-6-C.md`, `6-M-to-6-G.md` and
+  `6-M-unowned.md`. Open: the launch's reading of a copy committed while the main checkout is elsewhere, and one list
+  of the copies' file names (6.G); the contract and Gaia (6.K); the rule file's sentences and the recording of a
+  removal (6.C); `docs/glossary.md` (unowned).
 - 6.G Agent steps at launch: built on `claude/forge-context-pipeline-eb2941-6-G`, cut after 6.D and 6.P. Each step's agent,
   the Ticket step's included, launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`): its model
   and effort, its Context (the files and the constitution it names, an entry only the route not taken delivers dormant)
@@ -640,7 +654,14 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`run-readings.md`](run-readings.md), "6.G"; lines in `lines/6-G-to-6-C.md` and `6-G-to-6-N.md`. Open: 6.A's line 9
   (the plan's illustrations and notes, item 3 to 6.C); the next gate step of a reviewer without the code (item 1 to
   6.C); 6.D's line 4 (`HatchInbox.ts`, unowned).
-- 6.I Gaia, the gates: open; depends on 6.L.
+- 6.I Gaia, the gates: built on `claude/forge-context-pipeline-eb2941-6-I`, cut after 6.L. "Edit step" of Build gates, Review gates and
+  Airlock merge (`dialogs/gates/`): "Run <phase> gates", a gate defined once and placed in each step in its own order with its typical
+  time here, "Add a gate" and "Define a new gate", returns the work at most a count or halts for you, Airlock merge's re-review off with
+  its reason while Review is off; "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step" with their refusals in place; the
+  Gates panel (`views/pipeline/gates/`) with each gate's figure over its last 30 runs, the benchmark before any run, "Stopped", the
+  totals and the prepare steps' line. Readings in [`run-readings.md`](run-readings.md), "6.I"; the wiring and the paint in
+  `lines/6-I-to-6-J.md`. Open: nothing draws them until 6.J wires and paints them (PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33, PV4,
+  PE9, PE13 in both themes at S6-J); a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
 - 6.K Contract and Gaia's server, instructions and board documents: open; depends on 6.L and 6.M.
 - 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
 - 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.

@@ -644,10 +644,13 @@ export type BoardDocumentKind = BoardDocument['kind'];
 
 export const BOARD_DOCUMENT_KINDS: readonly BoardDocumentKind[] = Object.freeze(['constitution', 'instructions-copy', 'hook-instructions']);
 
-/** What the draft does to a board document: its text written, a copy of forge's default with the hash it was copied from, or its removal. */
+/**
+ * What the draft does to a board document: its text written, a copy of forge's default with the default's text and hash it was copied from,
+ * or its removal.
+ */
 export type BoardDocumentChangeOfText =
   | { kind: 'write'; markdown: string }
-  | { kind: 'copy-from-default'; markdown: string; copiedFromDefaultHash: string }
+  | { kind: 'copy-from-default'; markdown: string; copiedFromDefaultMarkdown: string; copiedFromDefaultHash: string }
   | { kind: 'remove' };
 
 export type BoardDocumentChangeOfTextKind = BoardDocumentChangeOfText['kind'];

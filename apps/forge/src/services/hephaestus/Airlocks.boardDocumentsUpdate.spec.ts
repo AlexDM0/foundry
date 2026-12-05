@@ -1,7 +1,7 @@
 /**
- * "Update pipeline" over board documents through the main line's Airlock. What matters: the documents the draft changes are one
- * `constitution-commit` job's one commit, landed with no gate, and the next version is written in the hold that lands it, recording that
- * commit; a dirty main checkout holds the update, a constitution moved on main refuses it, and neither writes a version.
+ * "Update pipeline" over board documents through the main line's Airlock. What matters: the draft's documents are one job's one commit,
+ * landed ungated, and the next version records it in the landing's hold; a dirty main checkout holds the update and a moved constitution
+ * refuses it, neither writing a version. A copy commits its origin beside it, and its return removes both.
  */
 import { existsSync } from 'node:fs';
 
@@ -127,5 +127,56 @@ describe('a main line that stops the update\'s commit', () => {
     expect(fieldsOf(current, 'job-ended')).toEqual([expect.objectContaining({ outcome: 'failed', cause: 'constitution-moved' })]);
     expect(current.board.pipelineDraft()?.updateRequest).toMatchObject({ state: 'refused', reason: 'constitution-moved' });
     expect(current.board.pipelineDraft()?.boardDocumentChanges).toHaveLength(2);
+  });
+});
+
+describe('an update of a step\'s copy', () => {
+  const BUILDER_COPY: BoardDocument = { kind: 'instructions-copy', agentStep: 'builder' };
+  const COPY_PATHS = ['forge/agents/builder.md', 'forge/agents/copied-from/builder.md'];
+  const DEFAULT_TEXT = '# Builder\n\n- Compose before you add a part.\n';
+  const BOARD_TEXT = `${DEFAULT_TEXT}- Name things in full.\n`;
+
+  function harnessWithACopy(mainHoldsTheCopy: boolean, edits: Parameters<AirlocksHarness['board']['editPipelineDraft']>[0]['edits']): AirlocksHarness {
+    const current = createRecordedAirlocksHarness([]);
+    harness = current;
+    current.board.addGate({ name: PLANTED_MERGE_GATE, run: 'bun test' }, HARNESS_AT, ['merge']);
+    const onMainLine = mainHoldsTheCopy ? { markdown: BOARD_TEXT, blob: CONSTITUTION_COMMIT_IDS.MAIN_BLOB } : null;
+    current.board.editPipelineDraft({
+      by:                          'user',
+      through:                     'api',
+      revision:                    null,
+      edits,
+      boardDocumentsOnTheMainLine: [{ document: BUILDER_COPY, onMainLine }],
+      defaultInstructions:         [{ agentStep: 'builder', markdown: DEFAULT_TEXT, contentHash: 'c4d9'.repeat(16) }],
+    }, () => null, HARNESS_AT);
+    current.board.editPipelineDraft({
+      by: 'user', through: 'api', revision: null, edits: [], updateWait: { kind: 'ask' }
+    }, () => null, HARNESS_AT);
+    return current;
+  }
+
+  test('commits the copy and its origin in the one commit', async () => {
+    const current = harnessWithACopy(false, [
+      { kind: 'copy-instructions', agentStep: 'builder' },
+      { kind: 'write-board-document', document: BUILDER_COPY, markdown: BOARD_TEXT },
+    ]);
+    recordedGit.answerFrom(walkOf(current, { constitutionPaths: COPY_PATHS }));
+
+    await current.slots.sweep();
+
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', ...COPY_PATHS]);
+    expect(current.board.pipelineRecordWrites().appliedVersion).toMatchObject({ boardDocumentsCommit: COMMITTED_TIP });
+  });
+
+  test('taken back to the default removes the copy and its origin in the one commit', async () => {
+    const current = harnessWithACopy(true, [{ kind: 'return-instructions-to-default', agentStep: 'builder' }]);
+    current.settings.mainConstitution = { verdict: 'read', constitution: { path: COPY_PATHS[0] ?? '', markdown: BOARD_TEXT, blob: CONSTITUTION_COMMIT_IDS.MAIN_BLOB } };
+    recordedGit.answerFrom(walkOf(current, { constitutionPaths: COPY_PATHS, mainBlob: CONSTITUTION_COMMIT_IDS.MAIN_BLOB, removedPaths: COPY_PATHS }));
+
+    await current.slots.sweep();
+
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', ...COPY_PATHS]);
+    expect(fieldsOf(current, 'job-ended')).toEqual([expect.objectContaining({ outcome: 'committed', commit: COMMITTED_TIP })]);
+    expect(current.board.pipelineRecordWrites().appliedVersion).toMatchObject({ boardDocumentsCommit: COMMITTED_TIP });
   });
 });

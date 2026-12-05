@@ -22,7 +22,7 @@ import type { WorktreeRemovalProblem }                                          
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import { WorktreesFolder }                                                                from '../../shared/WorktreesFolder.ts';
-import { BOARD_CONSTITUTION_PATH, BOARD_DOCUMENTS_FOLDER }                                from '../../shared/constants/BoardDocuments.ts';
+import { BOARD_CONSTITUTION_PATH, hookInstructionsPathOf }                                from '../../shared/constants/BoardDocuments.ts';
 import type { CustomsSubject }                                                            from '../lifecycle/@types/CustomsSubject.ts';
 import type { CustomsVerdict }                                                            from '../lifecycle/@types/CustomsVerdict.ts';
 import type { RefMovesAllowed }                                                           from '../lifecycle/@types/RefMoves.ts';
@@ -54,15 +54,10 @@ const SNAPSHOT_START_FILE = 'hook-agent-start.json';
 
 const FIRST_CHILD_INSTANCE = 1;
 
-/** The board's agents' instructions: `forge/agents/<name>.md` on the main line, never a ticket's branch. */
-const AGENT_INSTRUCTIONS_FOLDER = `${BOARD_DOCUMENTS_FOLDER}/agents`;
-
 /** What an agent hook's run launches with, read from the hook of its ticket's version: no secret, since an agent hook never gets one. */
 export interface AgentHookRun {
   hookId:            HookId;
   name:              string;
-  /** Its instructions' name under `forge/agents/`, without `.md`. */
-  instructionsName:  string;
   model:             AgentModel;
   effort:            AgentEffort;
   /** Its bound in turns: the top-level turns its session may take; once it starts one more, it is stopped as could not run. */
@@ -93,7 +88,6 @@ export const RECORDED_AGENT_HOOK_RUNS: AgentHookRunOf = (board, job) => {
   return {
     hookId:            hook.hookId,
     name:              hook.name,
-    instructionsName:  hook.hookId,
     model:             hook.model,
     effort:            hook.effort,
     turnBound:         hook.boundTurns,
@@ -160,19 +154,15 @@ function codeSnapshotOf(worktreesRoot: string, jobId: string): string {
   return join(sessionFolderOf(worktreesRoot, jobId), CODE_SNAPSHOT_FOLDER);
 }
 
-/** The instructions' project path: forge reads it at the main line, so a ticket or a branch can never rewrite it. */
-function instructionsPathOf(run: Pick<AgentHookRun, 'instructionsName'>): string {
-  return `${AGENT_INSTRUCTIONS_FOLDER}/${run.instructionsName}.md`;
-}
-
 /** The documents a run reads at the main line, or the one it cannot: its instructions, and the board's constitution when its Context names it. */
 export type AgentHookDocuments =
   | { verdict: 'read'; instructions: string; constitution: string | null }
   | { verdict: 'instructions-missing'; path: string };
 
 /** A main line git cannot read refuses the launch as a missing document does, naming the file, so no run starts on a guess. */
-function documentsOf(projectDirectory: string, mainLine: string, run: Pick<AgentHookRun, 'instructionsName' | 'readsConstitution'>): AgentHookDocuments {
-  const instructionsPath = instructionsPathOf(run);
+function documentsOf(projectDirectory: string, mainLine: string, run: Pick<AgentHookRun, 'hookId' | 'readsConstitution'>): AgentHookDocuments {
+  // Read at the main line, so a ticket or a branch can never rewrite a hook's own instructions.
+  const instructionsPath = hookInstructionsPathOf(run.hookId);
   const instructions = InstructionFiles.fileTextReadingOf(projectDirectory, mainLine, instructionsPath);
   if (instructions.verdict !== 'read') return { verdict: 'instructions-missing', path: instructionsPath };
   if (!run.readsConstitution) return { verdict: 'read', instructions: instructions.text, constitution: null };
@@ -558,7 +548,6 @@ export const AgentHookSessions = Object.freeze({
   noCodeCauseOf,
   sessionFolderOf,
   codeSnapshotOf,
-  instructionsPathOf,
   documentsOf,
   placeOf,
   hookAgentProfileOf,

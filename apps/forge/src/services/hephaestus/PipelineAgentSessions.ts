@@ -29,8 +29,8 @@ import { GitProcess }                                                           
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import type { ShellLineGrammar }                                                          from '../../lib/shell-line/ShellLine.ts';
 import type { BranchNames }                                                               from '../../shared/BranchNames.ts';
+import { boardDocumentPathOf }                                                            from '../../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                                                                  from '../../shared/constants/ProductNames.ts';
-import { boardDocumentPathOf }                                                            from '../control/BoardDocumentsOnTheMainLine.ts';
 import type { AgentNaming }                                                               from '../lifecycle/@types/CustomsSubject.ts';
 import type { CustomsVerdict }                                                            from '../lifecycle/@types/CustomsVerdict.ts';
 import type { RefMovesAllowed }                                                           from '../lifecycle/@types/RefMoves.ts';
@@ -265,8 +265,7 @@ function boardDocumentsInTheDraftOf(board: Board): BoardDocumentInTheDraft[] {
   }
   if (draft === null || draft.purpose !== 'edit') return [];
   return draft.boardDocumentChanges.flatMap(({ document, change }) => {
-    const path = boardDocumentPathOf(document);
-    return path === null || change.kind === 'remove' ? [] : [{ path, markdown: change.markdown }];
+    return change.kind === 'remove' ? [] : [{ path: boardDocumentPathOf(document), markdown: change.markdown }];
   });
 }
 

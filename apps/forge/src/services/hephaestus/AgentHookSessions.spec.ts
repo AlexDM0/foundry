@@ -40,7 +40,6 @@ const TICKET_ID = '001';
 const NO_CODE_RUN: AgentHookRun = {
   hookId:            'hook-1',
   name:              'Example copy check',
-  instructionsName:  'copy-check',
   model:             'sonnet',
   effort:            'medium',
   turnBound:         20,
@@ -183,10 +182,6 @@ describe('where a hook\'s agent works', () => {
     const workspace = workspacePathsFor(scratchRoot());
     const { board } = worldWith([hookJob({ state: 'launching' })], null);
     expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'launching' }), { readsCode: true })).toEqual({ verdict: 'no-code-handed-over' });
-  });
-
-  test('reads its instructions from the board\'s agents folder, which the main line holds', () => {
-    expect(AgentHookSessions.instructionsPathOf(NO_CODE_RUN)).toBe('forge/agents/copy-check.md');
   });
 
   test('keeps its code in the code folder of its own', () => {

@@ -621,6 +621,12 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The pipeline's draft would not be a pipeline the board can run: ${PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
     case 'instructions-of-forge-default':
       return `The instructions of ${detail.agentStep} are ${PRODUCT_NAMES.PROGRAM}'s default, which is read only: copy them into the draft first. ${NOTHING_WAS_WRITTEN}`;
+    case 'instructions-already-copied':
+      return `The board holds a copy of the instructions of ${detail.agentStep} already: change that copy, or take it back to ${PRODUCT_NAMES.PROGRAM}'s default first. `
+        + NOTHING_WAS_WRITTEN;
+    case 'default-instructions-unread':
+      return `${PRODUCT_NAMES.PROGRAM}'s installed default of the instructions of ${detail.agentStep} was not read, so a copy would have no text and no origin: `
+        + `${adviceFor(channel, `run \`${PRODUCT_NAMES.PROGRAM} update\``, 'update the board')} to install it. ${NOTHING_WAS_WRITTEN}`;
     case 'board-document-of-no-agent-hook':
       return `${detail.hookId} is no agent hook of the pipeline's draft, so it has no instructions of its own to write. ${NOTHING_WAS_WRITTEN}`;
     case 'board-document-unread-on-the-main-line':

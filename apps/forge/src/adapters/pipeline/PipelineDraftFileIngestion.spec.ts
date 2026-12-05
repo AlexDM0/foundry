@@ -52,8 +52,10 @@ const EXAMPLE_DOCUMENT_CHANGE: BoardDocumentChange = {
 };
 
 const EXAMPLE_COPY: BoardDocumentChange = {
-  document:            { kind: 'instructions-copy', agentStep: 'builder' },
-  change:              { kind: 'copy-from-default', markdown: '# Builder\n', copiedFromDefaultHash: 'a1b2c3d4' },
+  document: { kind: 'instructions-copy', agentStep: 'builder' },
+  change:   {
+    kind: 'copy-from-default', markdown: '# Builder\n', copiedFromDefaultMarkdown: '# Builder\n', copiedFromDefaultHash: 'a1b2c3d4'
+  },
   mainBlobWhenStarted: '0123456789abcdef0123456789abcdef01234567',
 };
 

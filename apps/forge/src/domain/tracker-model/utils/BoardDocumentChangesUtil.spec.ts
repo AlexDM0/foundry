@@ -1,15 +1,15 @@
 /**
- * The draft's board document changes after writes. What matters: the first save keeps the main line's blob and is counted, a later save
- * keeps it and its place, a copy keeps its origin, a write of the main line's text drops the change, and only a document of the board may be
- * written: a copy the draft holds, an agent hook the draft holds or a dialog reserved, and the constitution.
+ * The draft's board document changes after edits. What matters: a first save keeps the main line's blob and counts, a later one keeps its
+ * place, a copy keeps its origin, the main line's text drops the change, and only the board's documents are written. A copy takes today's
+ * default as text and origin and never replaces a copy; its return drops a draft's copy and removes the main line's.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { refusalDetailOf }                         from '../../../testing/BoardFixtures.ts';
-import type { BoardDocument, PipelineDraftRecord } from '../@types/Pipeline.ts';
-import type { BoardDocumentOnTheMainLine }         from '../@types/PipelineDraftEdit.ts';
-import { BoardDocumentChangesUtil }                from './BoardDocumentChangesUtil.ts';
-import { PipelineDefinitionUtil }                  from './PipelineDefinitionUtil.ts';
+import { refusalDetailOf }                                      from '../../../testing/BoardFixtures.ts';
+import type { BoardDocument, PipelineDraftRecord }              from '../@types/Pipeline.ts';
+import type { BoardDocumentOnTheMainLine, DefaultInstructions } from '../@types/PipelineDraftEdit.ts';
+import { BoardDocumentChangesUtil }                             from './BoardDocumentChangesUtil.ts';
+import { PipelineDefinitionUtil }                               from './PipelineDefinitionUtil.ts';
 
 const CONSTITUTION: BoardDocument = { kind: 'constitution' };
 
@@ -35,10 +35,10 @@ function draftOf(changes: Partial<PipelineDraftRecord> = {}): PipelineDraftRecor
   };
 }
 
-type WrittenChanges = ReturnType<typeof BoardDocumentChangesUtil.changesAfterWrites>;
+type WrittenChanges = ReturnType<typeof BoardDocumentChangesUtil.changesAfterEdits>;
 
 function writesOf(draft: PipelineDraftRecord, document: BoardDocument, markdown: string, readings: readonly BoardDocumentOnTheMainLine[] = [ON_MAIN]): WrittenChanges {
-  return BoardDocumentChangesUtil.changesAfterWrites(draft, draft.definition, [{ kind: 'write-board-document', document, markdown }], readings);
+  return BoardDocumentChangesUtil.changesAfterEdits(draft, draft.definition, [{ kind: 'write-board-document', document, markdown }], readings);
 }
 
 describe('a write of the constitution', () => {
@@ -81,7 +81,9 @@ describe('a write of the constitution', () => {
 
 describe('a write of a copy', () => {
   test('keeps the origin of a copy the draft made', () => {
-    const change = { kind: 'copy-from-default' as const, markdown: 'default', copiedFromDefaultHash: 'c4d9' };
+    const change = {
+      kind: 'copy-from-default' as const, markdown: 'default', copiedFromDefaultMarkdown: 'default', copiedFromDefaultHash: 'c4d9'
+    };
     const copied = draftOf({ boardDocumentChanges: [{ document: BUILDER_COPY, change, mainBlobWhenStarted: null }] });
 
     const written = writesOf(copied, BUILDER_COPY, 'changed', [{ document: BUILDER_COPY, onMainLine: null }]);
@@ -89,7 +91,8 @@ describe('a write of a copy', () => {
   });
 
   test('of forge\'s default is refused', () => {
-    expect(refusalDetailOf(() => writesOf(draftOf(), BUILDER_COPY, 'changed'))).toEqual({ reason: 'instructions-of-forge-default', agentStep: 'builder' });
+    const noCopyOnMain = [{ document: BUILDER_COPY, onMainLine: null }];
+    expect(refusalDetailOf(() => writesOf(draftOf(), BUILDER_COPY, 'changed', noCopyOnMain))).toEqual({ reason: 'instructions-of-forge-default', agentStep: 'builder' });
   });
 });
 
@@ -105,5 +108,87 @@ describe('a write of a hook\'s own instructions', () => {
     const reserved = draftOf({ leftDialogs: [{ dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-2' }, unsavedEdit: { kind: 'add-hook' } }] });
 
     expect(writesOf(reserved, hookDocument, '# Check\n', readings).firstWriteCount).toBe(1);
+  });
+});
+
+describe('a copy of forge\'s default', () => {
+  const DEFAULT: DefaultInstructions = { agentStep: 'builder', markdown: '# Builder\n', contentHash: 'c4d9'.repeat(16) };
+  const NO_COPY_ON_MAIN: BoardDocumentOnTheMainLine[] = [{ document: BUILDER_COPY, onMainLine: null }];
+  const COPY_ON_MAIN: BoardDocumentOnTheMainLine[] = [{ document: BUILDER_COPY, onMainLine: { markdown: '# Board builder\n', blob: MAIN_BLOB } }];
+
+  function copiedFrom(draft: PipelineDraftRecord, readings: readonly BoardDocumentOnTheMainLine[], defaults: readonly DefaultInstructions[] = [DEFAULT]): WrittenChanges {
+    return BoardDocumentChangesUtil.changesAfterEdits(draft, draft.definition, [{ kind: 'copy-instructions', agentStep: 'builder' }], readings, defaults);
+  }
+
+  function returnedFrom(draft: PipelineDraftRecord, readings: readonly BoardDocumentOnTheMainLine[]): WrittenChanges {
+    return BoardDocumentChangesUtil.changesAfterEdits(draft, draft.definition, [{ kind: 'return-instructions-to-default', agentStep: 'builder' }], readings);
+  }
+
+  test('holds today\'s default as the copy and as its origin, and counts no write', () => {
+    expect(copiedFrom(draftOf(), NO_COPY_ON_MAIN)).toEqual({
+      boardDocumentChanges: [{
+        document: BUILDER_COPY,
+        change:   {
+          kind: 'copy-from-default', markdown: DEFAULT.markdown, copiedFromDefaultMarkdown: DEFAULT.markdown, copiedFromDefaultHash: DEFAULT.contentHash
+        },
+        mainBlobWhenStarted: null,
+      }],
+      firstWriteCount: 0,
+    });
+  });
+
+  test('keeps its origin through later writes, also a write of the default\'s own text', () => {
+    const copied = draftOf({ boardDocumentChanges: copiedFrom(draftOf(), NO_COPY_ON_MAIN).boardDocumentChanges });
+    const changed = draftOf({ boardDocumentChanges: writesOf(copied, BUILDER_COPY, 'changed', NO_COPY_ON_MAIN).boardDocumentChanges });
+
+    expect(writesOf(changed, BUILDER_COPY, DEFAULT.markdown, NO_COPY_ON_MAIN).boardDocumentChanges[0]?.change).toEqual({
+      kind: 'copy-from-default', markdown: DEFAULT.markdown, copiedFromDefaultMarkdown: DEFAULT.markdown, copiedFromDefaultHash: DEFAULT.contentHash
+    });
+  });
+
+  test('is refused where the draft or the main line holds a copy already', () => {
+    const copied = draftOf({ boardDocumentChanges: copiedFrom(draftOf(), NO_COPY_ON_MAIN).boardDocumentChanges });
+
+    expect(refusalDetailOf(() => copiedFrom(copied, NO_COPY_ON_MAIN))).toEqual({ reason: 'instructions-already-copied', agentStep: 'builder' });
+    expect(refusalDetailOf(() => copiedFrom(draftOf(), COPY_ON_MAIN))).toEqual({ reason: 'instructions-already-copied', agentStep: 'builder' });
+  });
+
+  test('is refused where the caller read no default', () => {
+    expect(refusalDetailOf(() => copiedFrom(draftOf(), NO_COPY_ON_MAIN, []))).toEqual({ reason: 'default-instructions-unread', agentStep: 'builder' });
+  });
+
+  test('taken back to the default leaves the draft where only the draft made it', () => {
+    const copied = draftOf({ boardDocumentChanges: copiedFrom(draftOf(), NO_COPY_ON_MAIN).boardDocumentChanges });
+
+    expect(returnedFrom(copied, NO_COPY_ON_MAIN).boardDocumentChanges).toEqual([]);
+  });
+
+  test('taken back to the default is the removal of a copy the main line holds, with its blob, and a copy again replaces the removal', () => {
+    const returned = returnedFrom(draftOf(), COPY_ON_MAIN).boardDocumentChanges;
+    expect(returned).toEqual([{ document: BUILDER_COPY, change: { kind: 'remove' }, mainBlobWhenStarted: MAIN_BLOB }]);
+
+    const copiedAgain = copiedFrom(draftOf({ boardDocumentChanges: returned }), COPY_ON_MAIN).boardDocumentChanges;
+    expect(copiedAgain).toEqual([{
+      document: BUILDER_COPY,
+      change:   {
+        kind: 'copy-from-default', markdown: DEFAULT.markdown, copiedFromDefaultMarkdown: DEFAULT.markdown, copiedFromDefaultHash: DEFAULT.contentHash
+      },
+      mainBlobWhenStarted: MAIN_BLOB,
+    }]);
+  });
+
+  test('taken back to the default is refused for a step on the default already, and a write of a removed copy is too', () => {
+    const returned = draftOf({ boardDocumentChanges: returnedFrom(draftOf(), COPY_ON_MAIN).boardDocumentChanges });
+
+    expect(refusalDetailOf(() => returnedFrom(draftOf(), NO_COPY_ON_MAIN))).toEqual({ reason: 'instructions-of-forge-default', agentStep: 'builder' });
+    expect(refusalDetailOf(() => returnedFrom(returned, COPY_ON_MAIN))).toEqual({ reason: 'instructions-of-forge-default', agentStep: 'builder' });
+    expect(refusalDetailOf(() => writesOf(returned, BUILDER_COPY, 'changed', COPY_ON_MAIN))).toEqual({ reason: 'instructions-of-forge-default', agentStep: 'builder' });
+  });
+
+  test('on the main line is the board\'s: a write of it is counted and keeps the main line\'s blob', () => {
+    expect(writesOf(draftOf(), BUILDER_COPY, 'changed', COPY_ON_MAIN)).toEqual({
+      boardDocumentChanges: [{ document: BUILDER_COPY, change: { kind: 'write', markdown: 'changed' }, mainBlobWhenStarted: MAIN_BLOB }],
+      firstWriteCount:      1,
+    });
   });
 });
