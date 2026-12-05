@@ -339,9 +339,8 @@ export class PipelineSetupApplies {
   }
 
   /**
-   * Each document the draft changes must be on main as the change found it, unless main already holds the draft's text, as after a hand
-   * commit of it; a move of anything else on main is applied over. A document the caller did not read is judged by the commit alone. A draft
-   * with no constitution cannot remove the one main holds.
+   * Each document the draft changes must be on main as the change found it, unless main holds the draft's text already; one the caller did
+   * not read is judged by the commit alone. A draft with no constitution cannot remove the one main holds.
    */
   private refuseDocumentsMovedOnMain(setup: Readonly<PipelineSetup>, draft: Readonly<PipelineDraftRecord>, reading: ApplyMainReading): void {
     for (const held of draft.boardDocumentChanges) {

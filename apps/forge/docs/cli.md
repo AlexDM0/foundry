@@ -38,7 +38,7 @@ Look a command up by its first word, or a stored file by its name.
 | `<data>/pipeline.json` | [The gate pipeline as its readers read it](#datapipelinejson) |
 | `<data>/pipeline-setup.json` | [The pipeline setup record](#datapipeline-setupjson) |
 | `<data>/gate-profiles.json`, `<data>/gate-profile-runs/` | [The gate profile runs](#datagate-profilesjson) |
-| `<data>/constitution-sources.json` | [No longer read or written](#dataconstitution-sourcesjson) |
+| `<data>/constitution-sources.json` | [No longer read; an Apply removes it](#dataconstitution-sourcesjson) |
 | `<data>/log.jsonl` | [The log and its kinds](#datalogjsonl) |
 | `<data>/pictures/` | [The pictures](#datapictures) |
 | `<data>/hold-journal.json` | [The hold journal](#datahold-journaljson) |
@@ -1360,7 +1360,8 @@ applied meanwhile. The pipeline agent has no part in Apply.
 Stage 1 is the `pipeline apply` hold. It refuses, in this order: an older or malformed `pipeline.json`, unless the
 record was opened with `--replace-unreadable` (`older-pipeline`, `malformed-pipeline`); a main whose constitution
 git cannot read (`main-constitution-unreadable`, exit 2), since it reads that file and its blob id next (a main line
-with no commit yet holds none, so it is not refused); another revision while an earlier request waits
+with no commit yet holds none, so it is not refused), or any other board document the draft changes
+(`board-document-unread-on-the-main-line`); another revision while an earlier request waits
 (`pipeline-apply-pending`); a revision other than the draft's (`pipeline-draft-stale`); an open setup question
 (`setup-question-open`, naming the questions); a step before Apply that needs a recheck (`setup-step-needs-recheck`); a
 snapshot a turn end found touched (`setup-snapshot-touched`); the checks of `pipeline update` on the
@@ -3031,7 +3032,8 @@ version 1.
 ### `<data>/constitution-sources.json`
 
 An earlier release kept the pipeline agent's sources of the constitution here. Forge no longer reads or writes it: the
-constitution is a board document of the draft, with no sources. A file left in the data folder is ignored.
+constitution is a board document of the draft, with no sources. A file left in the data folder is ignored until an
+[Apply](#apply) removes it, in the hold of its stage 2.
 
 ### `<data>/log.jsonl`
 
