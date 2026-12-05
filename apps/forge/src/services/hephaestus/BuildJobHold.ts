@@ -46,9 +46,11 @@ function endJob(hold: HoldContext, job: Readonly<Job>, ending: Parameters<Board[
 
 /**
  * A red gate or Customs check never ends the job: the restart is written in its folder and the job interrupted `handoff-red`, which the
- * lifecycle resumes in the same session while its cycle has resumes left and parks after.
+ * lifecycle resumes in the same session while its cycle has resumes left and parks after. A red gate allows the resumes of its gate step.
  */
-function interruptOnRedHandoff(hold: HoldContext, job: Readonly<Job>, cause: RedHandoffCause): void {
+function interruptOnRedHandoff(
+  hold: HoldContext, job: Readonly<Job>, cause: RedHandoffCause, resumesAllowed: number = LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING
+): void {
   const jobFolder = WorktreeJobs.jobFolderOf(hold.context.workspace, job);
   const earlier = ownRedHandoffInTheHoldOf(hold.context, job);
   const { output, ...named } = cause;
@@ -60,7 +62,7 @@ function interruptOnRedHandoff(hold: HoldContext, job: Readonly<Job>, cause: Red
     ) ?? '',
     gateFailureNotePath: RedHandoff.gateFailureNotePathOf(jobFolder),
     resume:              (earlier?.resume ?? 0) + 1,
-    resumesAllowed:      LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
+    resumesAllowed,
     callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
     interruptedInstance: job.childInstance,
   }, output);
@@ -84,6 +86,11 @@ function redHandoffCauseOf(context: Pick<JobLaunchContext, 'workspace'>, job: Re
   };
 }
 
+/** The resumes the last red handoff allowed, which a red of the same cause keeps; the lifecycle's own where none was written. */
+function keptResumesAllowedOf(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>): number {
+  return ownRedHandoffInTheHoldOf(context, job)?.resumesAllowed ?? LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+}
+
 /** A job User stopped ends `stopped`; one User freshened ends `replaced`, so the next attempt starts on the same worktree. */
 function userStopEndingOf(job: Readonly<Job>): Parameters<Board['endJob']>[1] | null {
   if (job.stopRequest === 'fresh') return { outcome: 'replaced', cause: FRESH_AGENT_CAUSE };
@@ -98,5 +105,6 @@ export const BuildJobHold = Object.freeze({
   interruptOnRedHandoff,
   workingOffARedHandoff,
   redHandoffCauseOf,
+  keptResumesAllowedOf,
   userStopEndingOf,
 });

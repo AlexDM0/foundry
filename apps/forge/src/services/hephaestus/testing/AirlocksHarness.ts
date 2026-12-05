@@ -299,7 +299,6 @@ export function createRecordedAirlocksHarness(
     keepAirlockFacts:       (mergeJob, facts) => keptAirlockFacts.set(mergeJob.id, facts),
     jobFolderOf:            (job) => join(repository, '.example-tracker', 'jobs', job.id),
     jobFolderOfId:          (jobId) => join(repository, '.example-tracker', 'jobs', jobId),
-    redHandoffResumes:      2,
     dispatchIsStopped:      () => settings.dispatchIsStopped,
     reportDeclinedCleanup:  (declined) => declinedCleanups.push(declined),
     mainConstitutionOf:     () => settings.mainConstitution,

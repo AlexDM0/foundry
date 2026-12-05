@@ -1,7 +1,7 @@
 /**
  * What a pipeline definition means beside its fields: the default a new board starts from, the gate step and gates of each gate phase,
- * the hash that says whether a green still holds, whether two definitions are the same pipeline, the next identifier forge issues, a new
- * hook's fields, and where each hook of a definition stands.
+ * whether a gate step runs its gates and how often its red returns the work, the hash that says whether a green still holds, whether two
+ * definitions are the same pipeline, the next identifier forge issues, a new hook's fields, and where each hook of a definition stands.
  */
 import type { GatePhase, GateRunStamp } from '../@types/GatePhase.ts';
 import type { HookPointName }           from '../@types/HookPoint.ts';
@@ -246,7 +246,7 @@ function placedHookOf(definition: Readonly<PipelineDefinition>, hookId: HookId):
 }
 
 /** Build gates, Review gates and Airlock merge run the gates of the build, review and merge phase. */
-function gateStepOfPhase(definition: Readonly<PipelineDefinition>, phase: GatePhase): Readonly<GateStep> {
+function gateStepOfPhase(definition: Readonly<Pick<PipelineDefinition, 'buildPhase' | 'reviewPhase' | 'mergePhase'>>, phase: GatePhase): Readonly<GateStep> {
   if (phase === 'build') return definition.buildPhase.buildGates;
   return phase === 'review' ? definition.reviewPhase.reviewGates : definition.mergePhase.airlockMerge;
 }
@@ -254,6 +254,22 @@ function gateStepOfPhase(definition: Readonly<PipelineDefinition>, phase: GatePh
 /** The gates a phase places, in its order; an id with no definition is left out, which a readable definition never holds. */
 function gatesOfPhase(definition: Readonly<PipelineDefinition>, phase: GatePhase): GateDefinition[] {
   return gateStepOfPhase(definition, phase).placedGateIds.flatMap((gateId) => definition.gates.filter((gate) => gate.gateId === gateId));
+}
+
+/** "Run build gates", "Run review gates" and "Run merge gates": Airlock merge itself is never off, only its gates. */
+function gateStepRunsItsGates(definition: Readonly<PipelineDefinition>, phase: GatePhase): boolean {
+  if (phase === 'build') return definition.buildPhase.buildGates.enabled;
+  return phase === 'review' ? definition.reviewPhase.reviewGates.enabled : definition.mergePhase.airlockMerge.runMergeGates;
+}
+
+/** The gates a run of the phase runs: those it places, none while its gate step is switched off. */
+function gatesRunInPhaseOf(definition: Readonly<PipelineDefinition>, phase: GatePhase): GateDefinition[] {
+  return gateStepRunsItsGates(definition, phase) ? gatesOfPhase(definition, phase) : [];
+}
+
+/** How many times a red of the step returns the work before the ticket waits for User: none where the step halts for you. */
+function redResumesAllowedOf(whenAGateFails: Readonly<GateFailureAction>): number {
+  return whenAGateFails.kind === 'returns-the-work' ? whenAGateFails.atMostTimes : 0;
 }
 
 function networkDomainsOf(network: Readonly<NetworkReach>): string[] {
@@ -284,14 +300,13 @@ function canonicalGateOf(gate: Readonly<GateDefinition>): object {
 }
 
 /**
- * The green hash of a phase: the prepare steps and the phase's gates in run order, by their content and never their ids, so a gate defined
- * again unchanged stales no green. It equals the hash today's `Pipeline` gives the same gates while their names are unique and no prepare
- * step reaches the network; otherwise a green stamped through `PipelineFromDefinitionUtil` goes stale once, when its reader moves here.
+ * The green hash of a phase: the prepare steps and the gates a run of the phase runs, by content and never by id, so a gate defined again
+ * unchanged stales no green, and a switch that turns a step's gates on stales every green judged without them.
  */
 function phaseHashOf(definition: Readonly<PipelineDefinition>, phase: GatePhase): string {
   const canonical = {
     prepare: definition.prepareSteps.map(canonicalPrepareStepOf),
-    gates:   gatesOfPhase(definition, phase).map(canonicalGateOf),
+    gates:   gatesRunInPhaseOf(definition, phase).map(canonicalGateOf),
   };
   return TicketBodyHashUtil.bodyHashOf(JSON.stringify(canonical));
 }
@@ -463,7 +478,9 @@ export const PipelineDefinitionUtil = Object.freeze({
   definitionsAreEqual,
   gateRunStampOf,
   gateStepOfPhase,
+  gateStepRunsItsGates,
   gatesOfPhase,
+  gatesRunInPhaseOf,
   identifierFormOf,
   newHookFieldsOf,
   nextIdentifierOf,
@@ -472,4 +489,5 @@ export const PipelineDefinitionUtil = Object.freeze({
   placedHookAtAHookPointOf,
   placedHookOf,
   placedHooksOf,
+  redResumesAllowedOf,
 });

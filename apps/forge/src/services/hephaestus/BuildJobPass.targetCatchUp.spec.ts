@@ -1,6 +1,6 @@
 /**
  * A review job brings its branch up to the target's tip before its reviewer starts: a merge under Talos with every hook off, gated by the
- * build phase's gates, and a red gate or conflict sent back to the builder.
+ * build phase's gates, and a red gate or conflict sent back to the builder, or the ticket parked at a red where Build gates halt for User.
  * Git answers from recorded answer sets, one for each state of the worktree, and the launcher is fake.
  */
 import {
@@ -17,7 +17,8 @@ import { afterEach, expect } from 'bun:test';
 
 import type { Job }                                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateFailureAction, Pipeline }              from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftEdit }                                from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                  from '../../domain/tracker-model/Logger.ts';
 import { Playbook }                                      from '../../domain/tracker-model/Playbook.ts';
@@ -80,8 +81,24 @@ interface CatchUpScene {
   jobFolder:      () => string;
 }
 
-/** The builder of #001 built on `ticket-001`, ended `built`, and its review job stands installed in `preparing`, its reviewer not started. */
-function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
+/** Build gates saved with their placed gates kept and `whenAGateFails` as given, applied as the next version. */
+function setBuildGatesFailing(board: Board, whenAGateFails: GateFailureAction): void {
+  const buildGates = board.appliedPipeline()?.definition.buildPhase.buildGates;
+  if (buildGates === undefined) throw new Error('No version is applied to edit.');
+  const edit: DraftEdit = {
+    kind: 'save-gate-step', stepKey: 'build-gates', name: buildGates.name, placedGateIds: [...buildGates.placedGateIds], whenAGateFails
+  };
+  board.editPipelineDraft({
+    by: 'user', through: 'api', revision: null, edits: [edit]
+  }, () => null, AT);
+  board.updatePipeline({ through: 'api', appliesUnchangedFirstDraft: false }, AT);
+}
+
+/**
+ * The builder of #001 built on `ticket-001`, ended `built`, and its review job stands installed in `preparing`, its reviewer not started.
+ * Build gates fail as `whenBuildGatesFail` says where given.
+ */
+function catchUpScene(pipeline: Pipeline = PIPELINE, whenBuildGatesFail?: GateFailureAction): CatchUpScene {
   const repository = realpathSync(createScratchDirectory('catch-up'));
   const monitorFolder = createScratchDirectory('m');
   folders.push(repository, monitorFolder);
@@ -95,6 +112,7 @@ function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
   const board = new Board({
     progress, tickets, epics: [], logger: createLogger((record) => logRecords.push(record)), pipelineRecords: pipelineRecordsOf(pipeline)
   });
+  if (whenBuildGatesFail !== undefined) setBuildGatesFailing(board, whenBuildGatesFail);
   const build = board.launchJob({
     kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: TARGET
   }, AT);
@@ -203,8 +221,8 @@ function handoffCycleResumes(scene: CatchUpScene): number {
 }
 
 /** The branch behind the target, its merge launched and ended clean, and the passes that follow up to the gate. */
-async function cleanlyMergedScene(pipeline: Pipeline = PIPELINE): Promise<CatchUpScene> {
-  const scene = catchUpScene(pipeline);
+async function cleanlyMergedScene(pipeline: Pipeline = PIPELINE, whenBuildGatesFail?: GateFailureAction): Promise<CatchUpScene> {
+  const scene = catchUpScene(pipeline, whenBuildGatesFail);
   recordedGit.answerFrom(branchBeforeTheMerge(scene, false));
   await scene.pass();
   endMergeLine(scene, CLEAN_EXIT_CODE);
@@ -265,6 +283,23 @@ testWhenGitIsRecorded('a red gate on the merged tree sends the builder the red h
   writeFileSync(join(scene.jobFolder(), 'red-handoff.json'), '{"kind": ');
   const handover = TargetCatchUps.targetCatchUpHandoverOf(scene.context.workspace.trackerDirectory, scene.board.logRecordsSoFar(), '001');
   expect(handover).toMatchObject({ verdict: 'unreadable-file', file: `jobs/${scene.reviewJobId}/red-handoff.json` });
+});
+
+testWhenGitIsRecorded('a red gate on the merged tree parks the ticket at once where Build gates halt for User, returning no work', async () => {
+  const scene = await cleanlyMergedScene(PIPELINE, { kind: 'halts-for-you' });
+
+  endLine(join(scene.jobFolder(), 'target-gate-1'), 1);
+  await scene.pass();
+
+  const [ticket] = scene.board.tickets();
+  expect(scene.reviewJob()).toBeUndefined();
+  expect(ticket?.frontmatter.status).toBe('in-review');
+  expect(ticket?.frontmatter.hold).toBe('parked:gate-halts-for-you');
+  expect(scene.board.decisions().map((decision) => decision.kind)).toEqual(['parked']);
+  expect(handoffCycleResumes(scene)).toBe(0);
+  expect(existsSync(join(scene.jobFolder(), 'red-handoff.json'))).toBe(false);
+  expect(readFileSync(join(scene.jobFolder(), 'gate.log'), 'utf8')).toStartWith('tests\n');
+  expect(TargetCatchUps.targetCatchUpHandoverOf(scene.context.workspace.trackerDirectory, scene.board.logRecordsSoFar(), '001')).toBeNull();
 });
 
 testWhenGitIsRecorded('a conflict aborts the merge, resets the worktree to the branch tip and sends the builder the conflicted files', async () => {

@@ -174,8 +174,21 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   launches on its step in the pipeline its ticket runs on (`JobAgentStepUtil.ts`, `Board.ticketPipelineViewOfJob`):
   its model and effort, which its session's first launch records, its bound in turns, which its job's first launch
   records (`SessionBounds.ts`), so a pipeline edit changes neither for a running session, and its Context, read again
-  at each launch and resume. Nothing runs the gate steps' fields yet: every gate step runs and returns the work at
-  most twice.
+  at each launch and resume. A gate step runs its gates only with its switch on
+  (`PipelineDefinitionUtil.gateStepRunsItsGates`): one switched off runs none and its green hash counts none, and with
+  "Run merge gates" off a merged tree lands ungated, the agents' change at the merge still measured. A red gate returns
+  the work to the last agent that worked on the code at most its gate step's count (`Board.redResumesAllowedOf`, read
+  from the pipeline the ticket runs on), which the red handoff records and the Playbook, a bring-up, the Airlock, a
+  stale green and a hook's commits read; past it the ticket waits for User, and a step that halts for User makes it
+  wait at the first red (`gate-halts-for-you`; at the Airlock `merge-gate-red`), returning no work. The switch and the
+  gates a run runs are the applied version's, as its green is. A failed Customs or merge check, a review that does
+  not hold and a red of the review's catch-up keep the lifecycle's own count, the catch-up parking at once where Build
+  gates halt for User. Every install, prepare and gate line stops at the run's own stop, 60 minutes of awake time
+  (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a line past it could not run
+  (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a whole has no limit. A
+  prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the steps it ran, and again
+  before the gates of a run that follows a merge of the main line: the review's catch-up and a bring-up's; a track
+  build's line merge installs again. A job's own gate run runs no prepare step.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
@@ -576,8 +589,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   every gate.
 - Nothing merges the main line into a reviewed or gated branch unasked: a passing review and a gated build end their
   job; User's "Bring up to date first" (`code bring-up`) launches a `bring-up` job, the ticket's last worker resumed in
-  its session, which merges, then its gates run; a red past its count, `cannot-resolve` or User's stop abandon it, and
-  its branch goes back to where the job started, never over uncommitted changes.
+  its session, which merges, then the gates of the phase the ticket ends in run, Review gates wherever the pipeline
+  runs a review (`BringUps.gatePhaseOf`), whichever worker it resumed; a red past its count, `cannot-resolve` or User's
+  stop abandon it, and its branch goes back to where the job started, never over uncommitted changes.
 - Under merge approval a ticket that lands on the main line is queued whatever its green and waits at Approve the code;
   where it stands there is computed from the log since it was queued (`CodeApprovals.standingOf`), never stored. User's
   `code approve` signs the branch's commit off with the review's notes as `code-approval-notes-N.md` in one change, and
@@ -605,7 +619,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   instructions change only in the pipeline's draft (`write-board-document`, by User or by the pipeline agent beside the
   editor, a document's first save its one change), and an update whose documents differ from the main line waits for
   that commit, its version written with the commit as `boardDocumentsCommit` in the hold that lands it
-  (`ConstitutionCommitAirlock.ts`). Forge's default instructions are read only; a rollback changes no document; who
+  (`ConstitutionCommitAirlock.ts`). A step's copy of its instructions is made in the draft by `copy-instructions` from
+  forge's installed default, with its origin; "Update pipeline" commits `forge/agents/<file>.md` and
+  `forge/agents/copied-from/<file>.md` in the one commit, and `return-instructions-to-default` removes both there. The
+  origin's blob on the main line is not compared; the copy's own blob guards the pair (`ConstitutionCommits.ts`,
+  `baseIsCompared: false`). Forge's default instructions are read only; a rollback changes no document; who
   applied a document is the version whose commit last changed it, else that commit (`BoardDocumentVersions.ts`). It is
   the one tracked write of the product to a tracked
   repository's main line outside a ticket's landing. The commit runs no gates, because it changes only those documents,

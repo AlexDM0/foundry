@@ -35,7 +35,7 @@ interface HookCommitsAwaitingGates {
 
 /** What the gating of a hook's commits reads of the Airlocks' context: the holds, the gate run outside a slot, and where a red is written. */
 export type HookCommitGatesContext = Pick<
-  AirlocksContext, 'hold' | 'mergedTreeGateOf' | 'mergedTreeGateSettled' | 'worktreeOf' | 'jobFolderOf' | 'redHandoffResumes' | 'mergeAgentReadingOf'
+  AirlocksContext, 'hold' | 'mergedTreeGateOf' | 'mergedTreeGateSettled' | 'worktreeOf' | 'jobFolderOf' | 'mergeAgentReadingOf'
 >;
 
 export interface HookCommitGates {
@@ -49,10 +49,14 @@ function redHandoffResumesOf(board: Board, jobId: string): number {
 }
 
 export function createHookCommitGates(context: HookCommitGatesContext): HookCommitGates {
-  /** The run's red goes back to its agent as a red handoff while its resumes last; past them its run could not run. */
-  function returnTheRed(hold: AirlockHold, job: Readonly<Job>, gate: MergedTreeGate, headCommit: string): void {
+  /**
+   * The run's red goes back to its agent as a red handoff while the resumes of its phase's gate step last; past them, or at once where the
+   * step halts for User, its run could not run.
+   */
+  function returnTheRed(hold: AirlockHold, waiting: HookCommitsAwaitingGates, job: Readonly<Job>, gate: MergedTreeGate, headCommit: string): void {
     const resumes = redHandoffResumesOf(hold.board, job.id);
-    if (resumes >= context.redHandoffResumes) {
+    const resumesAllowed = hold.board.redResumesAllowedOf(waiting.ticketId, gate.stamp?.phase ?? waiting.phase ?? 'build');
+    if (resumes >= resumesAllowed) {
       hold.board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.gatesRed }, hold.at);
       return;
     }
@@ -68,7 +72,7 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
       gateFailureNotePath: RedHandoff.gateFailureNotePathOf(jobFolder),
       fullLogPath:         null,
       resume:              resumes + 1,
-      resumesAllowed:      context.redHandoffResumes,
+      resumesAllowed,
       callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
       interruptedInstance: job.childInstance,
     }, gate.output);
@@ -85,7 +89,7 @@ export function createHookCommitGates(context: HookCommitGatesContext): HookComm
     recordStepRuns(hold, gate);
     if (gate.outcome !== 'setup-failed' && gate.outcome !== 'sandbox-unavailable') hold.board.recordGateRan(gateRanFieldsOf(code.tree, gate.outcome, gate.cacheReports), hold.at);
     if (gate.outcome === 'failed') {
-      returnTheRed(hold, job, gate, code.commit);
+      returnTheRed(hold, waiting, job, gate, code.commit);
       return;
     }
     if (gate.outcome !== 'passed') {

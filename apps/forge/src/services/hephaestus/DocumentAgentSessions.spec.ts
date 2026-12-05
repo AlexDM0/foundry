@@ -674,4 +674,18 @@ describe('Compact and Clear', () => {
     expect(conversationAfter('clear')).toBeNull();
     expect(conversationAfter('compact')).toEqual([{ from: 'person', text: 'Example comment M2' }]);
   });
+
+  test('a Compact of one file\'s agent gives the next agent of another file of the same role no conversation', () => {
+    const record = structuredClone(SPEC_WITH_MESSAGES);
+    const sent = record.sessionRecord.files['spec.md']?.messages[1];
+    if (sent !== undefined) sent.state = 'sent';
+    const fixture = sessionFixture(record, []);
+    fixture.board.launchJob({
+      kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null, fileName: 'spec.md'
+    }, AT);
+    fixture.board.startDocumentAgentAfresh('004', 'spec', 'compact', AT);
+    const otherFile = documentAgentJobFixture('004', 'spec', { id: 'J10', fileName: 'notes-example.md' });
+    expect(fixture.records.findLast((record) => record.kind === 'job-launched')).toMatchObject({ fields: { fileName: 'spec.md' } });
+    expect(DocumentAgentSessions.documentAgentFactsOf(fixture.board, otherFile)?.conversation ?? null).toBeNull();
+  });
 });
