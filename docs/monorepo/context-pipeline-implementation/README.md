@@ -807,7 +807,11 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
 - 9.F Gaia's documents: open.
 - 9.G Gaia: the old pipeline view and its documents removed: open.
 - 9.H Forge: the agents of any file, and the moves by hand: open.
-- 9.I Forge: board documents, instructions and their copies: open.
+- 9.I Forge: board documents, instructions and their copies: built. A commit no version made names its author and time
+  (`src/lib/git/CommitAuthorship.ts`, `BoardDocumentVersions.applierOf`); `instruction-file-changed` gone; `instructions-missing`
+  worded by its three causes; `InstructionsReadWriter.ts`'s docblock names the full SHA-256; a refused hook edit's
+  definition held by specs; the copy's main line reading, one name per fact and the copies' writes found built by 6.G and
+  6.M. Readings in [`run-readings.md`](run-readings.md), "9.I"; lines in `lines/9-I-to-9-E.md` and `9-I-to-9-N.md`.
 - 9.J Forge: gate steps by the ticket's version: open.
 - 9.K Forge: attention, red handoffs and retired internals: open.
 - 9.L Gaia: the inbox, the fleet and the settings: open.
