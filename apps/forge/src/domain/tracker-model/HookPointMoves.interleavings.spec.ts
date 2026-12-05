@@ -230,13 +230,9 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
     ];
     expect(refusals.every((reason) => reason !== null)).toBe(true);
     expect(refusals.filter((reason) => reason === 'ticket-at-a-hook-point').length).toBeGreaterThanOrEqual(8);
-    expect(board.launchJob({
-      kind: 'effect-reading', role: 'effect-reader', ticketIds: ['001'], parentJobId: null, attempt: 1, target: null
-    }, AT).job.kind).toBe('effect-reading');
     expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf)).toEqual([]);
     expect(board.ticketsAwaitingGreenOf('main', targetOf, branchTreeOf)).toEqual([]);
     expect(board.ticketOffersOf('001', 'clean').kinds.filter((kind) => kind === 'ticket-ready' || kind === 'merge-accept' || kind === 'merge-update')).toEqual([]);
-    board.endJob(board.jobs().find((job) => job.kind === 'effect-reading')?.id ?? '', { outcome: 'committed' }, AT);
     expect(stepsNamingTheTicket(followPlaybookOnce(board))).toEqual(['launch-hook-run']);
     expect(world.tickets[0]?.frontmatter.status).toBe(statusBefore);
     expect(board.hookPointOfTicket('001')?.hookPoint).toBe(waitingCase.hookPoint);

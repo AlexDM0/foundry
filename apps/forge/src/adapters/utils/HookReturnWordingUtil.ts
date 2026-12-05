@@ -19,6 +19,4 @@ function documentAgentMessageOf(returned: ReturnedHookWork): string {
 export const HookReturnWordingUtil = Object.freeze({
   findingsTextOf,
   documentAgentMessageOf,
-  /** The name the Hephaestus pass still calls it by, until it calls `documentAgentMessageOf`. */
-  plannerMessageOf: documentAgentMessageOf,
 });

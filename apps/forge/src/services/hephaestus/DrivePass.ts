@@ -13,7 +13,6 @@ import { FORCED_STOP_REFUSED_INTERRUPTION } from '../../domain/tracker-model/con
 import { LaunchSlotUtil }                   from '../../domain/tracker-model/utils/LaunchSlotUtil.ts';
 import { confinedLineOf }                   from '../../lib/gate-confinement/ConfinedLine.ts';
 import { GitProcess }                       from '../../lib/git/GitProcess.ts';
-import type { EffectReadingSource }         from '../../shared/@types/EffectReading.ts';
 import { WorktreesFolder }                  from '../../shared/WorktreesFolder.ts';
 import { AIRLOCK_LIMITS }                   from '../../shared/constants/AirlockLimits.ts';
 import {
@@ -55,7 +54,6 @@ import { BuildJobPass }                                                  from '.
 import { BuildJobSessions }                                              from './BuildJobSessions.ts';
 import { ChildEvents }                                                   from './ChildEvents.ts';
 import { DocumentAgentSessions }                                         from './DocumentAgentSessions.ts';
-import { EffectReadings }                                                from './EffectReadings.ts';
 import { EndedJobTokens }                                                from './EndedJobTokens.ts';
 import { GateProfiling }                                                 from './GateProfiling.ts';
 import { GateRunSlots }                                                  from './GateRunSlots.ts';
@@ -112,8 +110,6 @@ export interface DrivePass {
   /** The number of the pass running now, counted from 1 over this DrivePass's life; `null` between passes. */
   passInFlight:   () => number | null;
   state:          () => HephaestusStateDocument;
-  /** The effect readings this Hephaestus runs and keeps in memory, which User's effect read asks for and a client reads. */
-  effectReadings: EffectReadingSource;
   /** No pass starts after it; resolves once the one running, a landing in it included, has finished, and each gate profile run has ended. */
   stop:           () => Promise<void>;
 }
@@ -360,8 +356,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
 
   const hatchFolderOfLaunchedJob = new Map<string, string>();
 
-  const effectReadings = EffectReadings.createEffectReadings({ wake: () => wake(true), nowMilliseconds: () => request.now().getTime() });
-  const relayedControlContext = HatchInbox.relayedContextWith(effectReadings);
 
   /** Talos is asked to stop the session, after the grace the session has to end by itself. */
   async function stopSession(jobId: string, childInstance: number): Promise<void> {
@@ -545,7 +539,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const billing = change.board.appliedPipeline()?.boardSettings.billing;
         const childEventFacts = { apiBilling: billing?.mode === 'api' ? billing : null, decisionWordingOf: request.decisionWordingOf };
         const {
-          usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds, effectReadingResults, effectReadingEnds
+          usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds
         } = ChildEvents.applyChildEvents(
           change,
           request.agentAdapter,
@@ -573,10 +567,8 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const endedScriptHookRuns = ScriptHookRuns.settle(change, scriptHookRunsContext, scriptHookLines);
         PipelineAgentSessions.verifyTurnEnds(change, turnEndContext, pipelineAgentTurnEnds);
         PipelineAgentSessions.pinSnapshotCommit(change, request.mainLine);
-        replies.push(...DocumentAgentSessions.verifyTurnEnds(change, turnEndContext, documentAgentTurnEnds, observation.pendingRequests, relayedControlContext));
+        replies.push(...DocumentAgentSessions.verifyTurnEnds(change, turnEndContext, documentAgentTurnEnds, observation.pendingRequests, HatchInbox.RELAYED_COMMAND_CONTEXT));
         DocumentAgentSessions.settleEndedSessions(change.board, request.workspace.trackerDirectory, documentAgentSessionEnds, change.at);
-        for (const { jobId, report } of effectReadingResults) effectReadings.settle(change.board, jobId, report, change.at);
-        const failedEffectReaders = effectReadings.failOverdue(change.board, effectReadingEnds, change.at);
         request.afterHoldPhase?.('child-events', change.board);
         IncidentRouter.openQuietJobIncidents(change.board, quietJobIdsDue.splice(0), QUIET_JOB_SWEEPS, change.at);
         const { assistantReadings } = observation;
@@ -607,7 +599,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         let steps: ReturnType<Board['followPlaybook']>['steps'];
         try {
           ({ steps } = change.board.followPlaybook(
-            { ...LIFECYCLE_LIMITS, now: at, usageResetsAt }, { ...observations, machineAgentSlotsFree }, request.decisionWordingOf, HookReturnWordingUtil.plannerMessageOf,
+            { ...LIFECYCLE_LIMITS, now: at, usageResetsAt }, { ...observations, machineAgentSlotsFree }, request.decisionWordingOf, HookReturnWordingUtil.documentAgentMessageOf,
           ));
         } catch (thrown) {
           // A refused hold writes no job, so its reservations would only keep other boards' tickets waiting until this board's next pass.
@@ -623,7 +615,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
         const resumedFromWaitingJobIds = waitingDocumentAgentIds.filter((jobId) => change.board.jobById(jobId)?.state === 'running');
         DocumentAgentSessions.deliverWhenIdle(change.board, observation.documentAgentReadings, request.workspace.trackerDirectory, resumedFromWaitingJobIds, change.at);
         PipelineAgentSessions.closeInputWhenIdle(change.board, observation.pipelineAgentReadings, request.workspace.trackerDirectory, change.at);
-        effectReadings.launchDue(change.board, change.at);
         if (usageResetsAt === null) AssistantSession.deliverIncidentsWhenIdle(change.board, assistantReadings, request.workspace.trackerDirectory);
         request.afterHoldPhase?.('lifecycle', change.board);
         // Also credits every job this hold ended, since its `job-ended` record is already in the log the scan reads.
@@ -641,7 +632,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
           nonConvergingTicketIds:       ReviewOutcome.nonConvergingTicketIdsOf(change.board.logRecordsSoFar(), change.board.appliedPipeline(), LIFECYCLE_LIMITS),
           ticketsWaitingForMachineSlot: steps.filter((step) => step.kind === 'await-machine-slot').length,
           waiverAnswersAwaitAPass,
-          failedEffectReaders,
           endedScriptHookRuns,
         };
       },
@@ -658,7 +648,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     await stopLimitedJobs(written.board, observation.trackerId, written.result.usageLimitHits);
     UsageLimits.recordWindowObservations(request.monitorFolder, written.result.usageWindowObservations);
     for (const stoppedSession of written.result.stoppedSessions) await stopSession(stoppedSession.jobId, stoppedSession.childInstance);
-    for (const jobId of written.result.failedEffectReaders) await stopSession(jobId, observation.childObservations.find((child) => child.jobId === jobId)?.instance ?? 1);
     scheduleThePassAtTheReset(written.result.usageResetsAt);
     gateSlots.startRound();
     await BuildJobPass.runBuildJobEffects(jobLaunchContext, written.board, observation.buildJobs);
@@ -709,7 +698,7 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       : AgentChildLaunch.jobsNeedingAChild(request.boardChildren, written.board, spawnedInstances, written.result.agentConfigHeldTicketIds);
     for (const job of jobsToLaunch) {
       hatchFolderOfLaunchedJob.set(job.id, HatchInbox.hatchDirectoryOf(request.workspace.rootDirectory, job.id));
-      const refusal = await AgentChildLaunch.launchAgentChild(request, jobLaunchContext, written.board, observation.trackerId, job, effectReadings);
+      const refusal = await AgentChildLaunch.launchAgentChild(request, jobLaunchContext, written.board, observation.trackerId, job);
       if (refusal === null) spawnedInstances.add(`${job.id}:${job.childInstance}`);
       else if ('apiBillingKeyMissingFor' in refusal) apiBillingKeyIsMissing = true;
       else if ('airlockConflictsUnknownFor' in refusal || 'talosDidNotLaunch' in refusal || 'sessionConfinementRefusedFor' in refusal) continue;
@@ -944,7 +933,6 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
     passInFlight:   () => passInFlight,
     // An abandoned pass ends before the pass's own notices are derived, so its notice joins them here.
     state:          () => ({ ...state, notices: [...state.notices, ...passesAbandonedNotices()] }),
-    effectReadings,
     stop,
   };
 }

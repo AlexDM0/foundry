@@ -349,7 +349,6 @@ export type ControlCommand =
     answers?:            string;
   }
   | { kind: 'ticket-document-agent-ready'; jobId?: string; constitutionCommit?: string }
-  | { kind: 'ticket-document-agent-effect-read'; jobId?: string; version: number }
   /** A document agent's question to User, on lines of the version it read, with two to four options. */
   | {
     kind:     'ticket-document-agent-ask';
@@ -400,5 +399,5 @@ export type ControlCommandOf<Kind extends ControlCommandKind> = Extract<ControlC
 
 /** A document agent's moves through its Hatch: they act on the ticket document its job writes. */
 export type DocumentAgentHatchCommand = ControlCommandOf<
-  'ticket-document-agent-propose' | 'ticket-document-agent-ready' | 'ticket-document-agent-effect-read' | 'ticket-document-agent-ask'
+  'ticket-document-agent-propose' | 'ticket-document-agent-ready' | 'ticket-document-agent-ask'
 >;

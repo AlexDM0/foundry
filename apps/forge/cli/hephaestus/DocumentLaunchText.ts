@@ -1,7 +1,6 @@
 /**
- * What a spec or plan agent and an effect reader are told at launch: the document agent's prompt with its ticket, its documents numbered
- * by line, its job folder and its task now, and the effect reader's prompt with the version and the main line's paths. Its role's instruction files are
- * the agent's role brief; the effect reader has none.
+ * What a document agent is told at launch: the document agent's prompt with its ticket, its documents numbered by line, its job folder and
+ * its task now. Its role's instruction files are the agent's role brief.
  */
 import { readFileSync } from 'node:fs';
 
@@ -9,7 +8,6 @@ import type { Job }                           from '../../src/domain/tracker-mod
 import type { JobLaunchFacts, JobLaunchText } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import type { DocumentAgentFacts }            from '../../src/services/hephaestus/DocumentAgentSessions.ts';
 import { DocumentAgentWording }               from '../../src/services/hephaestus/DocumentAgentWording.ts';
-import type { EffectReadingFacts }            from '../../src/services/hephaestus/EffectReadings.ts';
 import { filledTemplateOf }                   from '../../src/shared/FilledTemplate.ts';
 import { resourceFilePathOf }                 from '../../src/shared/ResourceFilePath.ts';
 import { PRODUCT_NAMES }                      from '../../src/shared/constants/ProductNames.ts';
@@ -76,22 +74,8 @@ function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, laun
   return { firstMessage, roleBrief: filledTemplateOf(instructions, fills) };
 }
 
-function effectReaderTextOf(job: Readonly<Job>, facts: EffectReadingFacts): JobLaunchText {
-  const firstMessage = filledTemplateOf(promptOf('EffectReadingPrompt.md'), {
-    jobId:         job.id,
-    ticketId:      facts.ticketId,
-    document:      facts.document,
-    versionNumber: String(facts.versionNumber),
-    versionText:   DocumentAgentWording.numberedTextOf(facts.versionText),
-    pathsNote:     facts.pathsCut ? `The list holds the first ${facts.paths.length} paths of the tree.` : `The list holds all ${facts.paths.length} paths of the tree.`,
-    paths:         facts.paths.join('\n'),
-  });
-  return { firstMessage, roleBrief: `You are the effect reader of job ${job.id}.` };
-}
-
-/** `null` for a job that is neither, which the other launch texts word. */
+/** `null` for a job that is no document agent, which the other launch texts word. */
 export function documentLaunchTextOf(job: Readonly<Job>, facts: JobLaunchFacts): JobLaunchText | null {
   if (facts.documentAgent !== undefined && facts.documentAgent !== null) return documentAgentTextOf(job, facts.documentAgent, facts);
-  if (facts.effectReading !== undefined && facts.effectReading !== null) return effectReaderTextOf(job, facts.effectReading);
   return null;
 }

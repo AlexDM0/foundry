@@ -87,7 +87,6 @@ const PIPELINE_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
 const DOCUMENT_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'ticket-document-agent-propose',
   'ticket-document-agent-ready',
-  'ticket-document-agent-effect-read',
   'ticket-document-agent-ask',
   'artifact-hand-over',
 ]);

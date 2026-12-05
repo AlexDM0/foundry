@@ -130,7 +130,7 @@ export const CLIENT_ONLY_CONTROL_KINDS = [
 export type ClientOnlyControlCommandKind = (typeof CLIENT_ONLY_CONTROL_KINDS)[number];
 
 /** Kinds whose verb is gone, kept while the contract's mappers name them: the service refuses each, and no verb builds it. */
-export const RETIRED_CONTROL_KINDS = ['ticket-document-agent-effect-read'] as const satisfies readonly ControlCommandKind[];
+export const RETIRED_CONTROL_KINDS = [] as const satisfies readonly ControlCommandKind[];
 
 export type RetiredControlCommandKind = (typeof RETIRED_CONTROL_KINDS)[number];
 

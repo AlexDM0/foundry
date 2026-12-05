@@ -113,7 +113,6 @@ describe('spec and plan agents', () => {
       kind: 'ticket-document-agent-propose', baseVersion: 2, edits: [], summary: 'Name the basket total'
     },
     { kind: 'ticket-document-agent-ready' },
-    { kind: 'ticket-document-agent-effect-read', version: 2 },
   ];
 
   test.each(['spec-agent', 'plan-agent'] as const)('a %s\'s document moves are admitted, stamped with its own job', (role) => {
@@ -128,7 +127,7 @@ describe('spec and plan agents', () => {
     expect(Bouncer.verdictOf(jobOf('plan-agent'), EDIT_OF_TICKET_7)).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
   });
 
-  test.each(['builder', 'reviewer', 'product-owner', 'assistant', 'pipeline-agent', 'effect-reader'] as const)('a %s is refused every document move', (role) => {
+  test.each(['builder', 'reviewer', 'product-owner', 'assistant', 'pipeline-agent'] as const)('a %s is refused every document move', (role) => {
     for (const command of DOCUMENT_AGENT_COMMANDS) expect(Bouncer.verdictOf(jobOf(role, { setupId: 'S1' }), command).verdict, command.kind).toBe('refused');
   });
 

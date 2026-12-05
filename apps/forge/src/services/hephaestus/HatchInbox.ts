@@ -20,7 +20,6 @@ import { writeFileAtomically }                           from '../../lib/atomic-
 import type { HandedOverFolder, HandOverAnswer }         from '../../shared/@types/ArtifactHandOver.ts';
 import type { ControlCommand }                           from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext, SetupMessage }             from '../../shared/@types/ControlContext.ts';
-import type { EffectReadingSource }                      from '../../shared/@types/EffectReading.ts';
 import { OperationRefusal, type OperationRefusalDetail } from '../../shared/OperationRefusal.ts';
 import { WorktreesFolder }                               from '../../shared/WorktreesFolder.ts';
 import { Bouncer, type RelayingJob }                     from '../control/Bouncer.ts';
@@ -66,11 +65,6 @@ const RELAYED_COMMAND_CONTEXT: ControlContext = Object.freeze({
     throw new OperationRefusal('unrepaired', { kind: 'relayed-command-judged-billing', vendor });
   },
 });
-
-/** The relayed context with the live Hephaestus's effect readings, which a document agent's turn-end requests may ask for. */
-function relayedContextWith(effectReadings: EffectReadingSource): ControlContext {
-  return Object.freeze({ ...RELAYED_COMMAND_CONTEXT, effectReadings });
-}
 
 const REQUEST_FILE_PATTERN = /^(.+)\.json$/;
 
@@ -322,5 +316,5 @@ function writeReplies(replies: readonly HatchReplyToWrite[]): void {
 }
 
 export const HatchInbox = Object.freeze({
-  hatchDirectoryOf, relayedContextWith, pendingRequestsOf, applyPendingRequests, applyTurnEndRequests, refuseRequests, writeReplies
+  RELAYED_COMMAND_CONTEXT, hatchDirectoryOf, pendingRequestsOf, applyPendingRequests, applyTurnEndRequests, refuseRequests, writeReplies
 });

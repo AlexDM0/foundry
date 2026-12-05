@@ -51,14 +51,6 @@ describe('the launch of a job of the ticket', () => {
       .toEqual(refusalOfAWaitingTicket('launch-job', 'after-the-ticket'));
     expect(worldWith('committed', null).board.launchJob(launch, AT).job.kind).toBe('build');
   });
-
-  test('lets an effect reading through, which reads a document for User and moves nothing of the ticket', () => {
-    const { board } = worldWith('in-review', 'after-the-review');
-    const launched = board.launchJob({
-      kind: 'effect-reading', role: 'effect-reader', ticketIds: ['001'], parentJobId: null, attempt: 1, target: null
-    }, AT);
-    expect(launched.job.kind).toBe('effect-reading');
-  });
 });
 
 describe('a job of the ticket moved to running', () => {
