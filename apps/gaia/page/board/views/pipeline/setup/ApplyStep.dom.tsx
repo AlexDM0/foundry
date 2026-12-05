@@ -1,7 +1,7 @@
 /**
- * The setup's Apply step in a happy-dom document: its facts open with one file and with three, "Change" of Stored in opening the storage
- * dialog over the step, the primary reading "Applying" with "Back" and "Change" disabled while a pipeline is applied, and each refusal above
- * the footer with forge's sentence and "Apply pipeline" enabled again.
+ * The setup's Apply step in the setup's frame, in a happy-dom document: its facts open with one file and with three, "Change" of Stored in
+ * opening the storage dialog over the step, the primary reading "Applying" with "Back" and "Change" disabled while a pipeline is applied,
+ * and each refusal above the footer with forge's sentence and "Apply pipeline" enabled again.
  */
 import { cleanup, screen, within } from '@testing-library/react';
 import {
@@ -12,14 +12,20 @@ import {
 } from 'bun:test';
 import { createElement } from 'react';
 
-import type { BoardApplyStateDocument, BoardPipelineSetupDocument }           from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { clickSettled, fakeControls, SENT_COMMAND_VERSION }                   from '../../../testing/FakeControls.ts';
-import { onBoard }                                                            from '../../../testing/OnBoard.ts';
-import { fakePipelineRecordClient, pipelineBoardStateOf, recordReadsSettled } from '../../../testing/PipelineFixture.ts';
-import { ARTIFACT_STORAGES_FIXTURE }                                          from '../../../testing/TicketArtifactsFixture.ts';
-import { PipelineRecordReaderContext }                                        from '../PipelineRecordReading.ts';
-import { ArtifactStoragesReaderContext }                                      from '../storage/StorageReading.ts';
-import { ApplyStep }                                                          from './ApplyStep.tsx';
+import type { BoardApplyStateDocument, BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import { clickSettled, fakeControls, SENT_COMMAND_VERSION }         from '../../../testing/FakeControls.ts';
+import { onBoard }                                                  from '../../../testing/OnBoard.ts';
+import {
+  fakePipelineRecordClient,
+  pipelineBoardStateOf,
+  pipelineViewServicesOf,
+  recordReadsSettled
+} from '../../../testing/PipelineFixture.ts';
+import { ARTIFACT_STORAGES_FIXTURE }     from '../../../testing/TicketArtifactsFixture.ts';
+import { TimeUtil }                      from '../../../utils/TimeUtil.ts';
+import { PipelineRecordReaderContext }   from '../PipelineRecordReading.ts';
+import { ArtifactStoragesReaderContext } from '../storage/StorageReading.ts';
+import { ApplyStep }                     from './ApplyStep.tsx';
 
 afterEach(cleanup);
 
@@ -49,7 +55,8 @@ async function renderApplyStep(setup: BoardPipelineSetupDocument) {
   const controls = fakeControls();
   const storagesReader = () => ({ readStorages: () => Promise.resolve({ verdict: 'read' as const, reading: ARTIFACT_STORAGES_FIXTURE }) });
   const client = fakePipelineRecordClient({ readingVerdict: 'absent' });
-  const step = createElement(ApplyStep, { setup, ticketCount: 0 });
+  const frame = { agentDisplayName: 'Example Agent', clock: pipelineViewServicesOf().clock, timestampSlices: TimeUtil.timestampSlicesOf(pipelineBoardStateOf('A2')) };
+  const step = createElement(ApplyStep, { setup, frame, ticketCount: 0 });
   controls.render(onBoard(createElement(PipelineRecordReaderContext, { value: () => client }, createElement(ArtifactStoragesReaderContext, { value: storagesReader }, step))));
   await recordReadsSettled();
   return controls;
@@ -61,7 +68,7 @@ function factOf(label: string): string {
 }
 
 function footer(): HTMLElement {
-  return screen.getByRole('region', { name: 'The setup\'s step' });
+  return screen.getByRole('region', { name: 'Setup actions' });
 }
 
 describe('the Apply step', () => {

@@ -21,7 +21,7 @@ export interface SetupStepBarProps {
 function DoneMark() {
   return (
     <>
-      <Icon name="check" label={null} />
+      <span data-setup-step-part="check"><Icon name="check" label={null} /></span>
       <span className="board-visually-hidden">Done: </span>
     </>
   );

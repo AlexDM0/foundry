@@ -175,7 +175,7 @@ describe('an agent forge closed while it waited', () => {
 
 describe('the composer', () => {
   test('names what the message is about in its chip, sends it first, and lets User remove it', async () => {
-    const { controls, chipChanges } = renderPanel(researchSetup({ questions: [], readyToContinue: [] }), { chip: { subjectName: 'e2e' } });
+    const { controls, chipChanges } = renderPanel(researchSetup({ questions: [], readyToContinue: [] }), { chip: { kind: 'subject', subjectName: 'e2e', findingId: null } });
     expect(screen.getByText('About e2e')).toBeDefined();
     fireEvent.change(messageBox(), { target: { value: 'It also needs Redis.' } });
     await clickSettled(screen.getByRole('button', { name: 'Send' }));

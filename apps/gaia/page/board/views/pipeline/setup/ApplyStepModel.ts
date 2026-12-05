@@ -10,10 +10,6 @@ import { ApplyPendingStateModel }             from '../apply/ApplyPendingStateMo
 import { EditModeModel }                      from '../edit/EditModeModel.ts';
 import type { StoragesReading }               from '../storage/StorageReading.ts';
 
-export const APPLY_STEP_TITLE = 'Apply this pipeline?';
-
-export const ABOUT_APPLYING = 'Applying commits the files above to main as one commit and saves the pipeline as version 1. The pipeline agent stops.';
-
 export const CHANGE_TAKES_EFFECT_AT_APPLY = 'The change takes effect with Apply pipeline.';
 
 /** The main line's name as the setup's screens say it. */

@@ -1,6 +1,6 @@
 /**
- * The pipeline agent beside a board document, pure: its head from the draft's agent and its job, a comment's round trip through a message,
- * each comment's state as the agent answers it, where a quote stands after the text moved, a selection's line, and the activity line.
+ * The pipeline agent beside a board document, pure: its head from the draft's agent and its job, each comment's state as the agent answers
+ * it, where a quote stands after the text moved, a selection's line, and the activity line.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -8,6 +8,7 @@ import type { BoardArtifactAgentDocument } from '../../../@types/board/BoardPipe
 import { EXAMPLE_NOT_LAUNCHED }            from '../../testing/AgentFixture.ts';
 import { exampleAgentJob }                 from '../../testing/BoardStateFixture.ts';
 import { exampleTranscriptEntry }          from '../../testing/TranscriptEntryFixture.ts';
+import { DocumentCommentUtil }             from '../../utils/DocumentCommentUtil.ts';
 import { DocumentAgentPanelModel }         from './DocumentAgentPanelModel.ts';
 
 const AGENT: BoardArtifactAgentDocument = {
@@ -46,15 +47,8 @@ describe('the head', () => {
 });
 
 describe('a comment', () => {
-  test('travels as a message naming its line and quoting its text, and is read back from it', () => {
-    const message = DocumentAgentPanelModel.commentMessageOf(COMMENT);
-    expect(message).toBe('Comment on line 5: "Name every identifier in full words."\n\nAlso for files.');
-    expect(DocumentAgentPanelModel.commentOf(message)).toEqual(COMMENT);
-    expect(DocumentAgentPanelModel.commentOf('Add a rule on commits.')).toBeNull();
-  });
-
   test('waits until the agent answers, is answered while the agent works on the newest one, and is applied once the turn after it ended', () => {
-    const commentEntry = userEntry('1.1', DocumentAgentPanelModel.commentMessageOf(COMMENT));
+    const commentEntry = userEntry('1.1', DocumentCommentUtil.messageOf(COMMENT));
     const stateOf = (entries: readonly ReturnType<typeof userEntry>[], head: 'working' | 'idle') => (
       DocumentAgentPanelModel.conversationOf(entries, head).flatMap((item) => (item.kind === 'comment' ? [item.state] : []))
     );
@@ -67,8 +61,8 @@ describe('a comment', () => {
   test('numbers the comments in order, and keeps a plain message as the user\'s', () => {
     const items = DocumentAgentPanelModel.conversationOf([
       userEntry('1.1', 'Hello.'),
-      userEntry('1.2', DocumentAgentPanelModel.commentMessageOf(COMMENT)),
-      userEntry('1.3', DocumentAgentPanelModel.commentMessageOf({ ...COMMENT, line: 8, quote: 'Put each spec beside its module.' })),
+      userEntry('1.2', DocumentCommentUtil.messageOf(COMMENT)),
+      userEntry('1.3', DocumentCommentUtil.messageOf({ ...COMMENT, line: 8, quote: 'Put each spec beside its module.' })),
     ], 'idle');
     expect(items.map((item) => (item.kind === 'comment' ? DocumentAgentPanelModel.commentMarkOf(item.number, item.comment.line) : item.kind))).toEqual([
       'user', 'C1 · line 5', 'C2 · line 8',
@@ -76,7 +70,7 @@ describe('a comment', () => {
   });
 
   test('read from a transcript alone, a comment is answering while the agent\'s newest turn works, and only comments are kept', () => {
-    const entries = [userEntry('1.1', 'Hello.'), userEntry('1.2', DocumentAgentPanelModel.commentMessageOf(COMMENT))];
+    const entries = [userEntry('1.1', 'Hello.'), userEntry('1.2', DocumentCommentUtil.messageOf(COMMENT))];
     const working = [...entries, exampleTranscriptEntry({ cursor: '1.3', role: 'assistant', text: 'On it.' })];
     expect(DocumentAgentPanelModel.commentsOf(entries).map((item) => item.state)).toEqual(['waiting']);
     expect(DocumentAgentPanelModel.commentsOf(working).map((item) => item.state)).toEqual(['answering']);

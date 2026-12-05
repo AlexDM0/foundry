@@ -1,22 +1,16 @@
 /**
  * The research step's model: the findings as layers of rows with their verdicts and needs, the summaries, the corrections that wait on a
- * finding until forge records it again, the panel head, Continue and Stop.
+ * finding until forge records it again.
  */
 import { describe, expect, test }                                        from 'bun:test';
 import type { BoardPipelineSetupDocument, BoardResearchFindingDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
-import { EXAMPLE_NOT_LAUNCHED }                                          from '../../../testing/AgentFixture.ts';
 import { pipelineBoardStateOf }                                          from '../../../testing/PipelineFixture.ts';
-import { AgentSessionModel }                                             from '../agent-panel/AgentSessionModel.ts';
 import { ResearchStepModel }                                             from './ResearchStepModel.ts';
 
 function researchSetup(): BoardPipelineSetupDocument {
   const { setup } = pipelineBoardStateOf('A1').pipeline;
   if (setup === null || setup === undefined) throw new Error('the fixture A1 has no setup');
   return setup;
-}
-
-function withRecord(setup: BoardPipelineSetupDocument, changes: Partial<BoardPipelineSetupDocument['record']>): BoardPipelineSetupDocument {
-  return { ...setup, record: { ...setup.record, ...changes } };
 }
 
 function finding(findingId: string, changes: Partial<BoardResearchFindingDocument> = {}): BoardResearchFindingDocument {
@@ -91,43 +85,5 @@ describe('a correction', () => {
     expect([...ResearchStepModel.correctionsStillOpenOf(sentContents, [sent])]).toEqual(['F1']);
     expect([...ResearchStepModel.correctionsStillOpenOf(sentContents, [{ ...sent, value: 'Bun and Redis' }])]).toEqual([]);
     expect([...ResearchStepModel.correctionsStillOpenOf(sentContents, [])]).toEqual([]);
-  });
-});
-
-describe('the panel and the actions', () => {
-  test('the panel head says whether the agent researches, is done or stopped', () => {
-    const statusOf = (setup: BoardPipelineSetupDocument) => ResearchStepModel.panelStatusOf(
-      ResearchStepModel.researchStateOf(setup, AgentSessionModel.setupSessionStateOf(setup, [])),
-    );
-    expect(statusOf(withRecord(researchSetup(), { readyToContinue: [] }))).toEqual({ tone: 'working', text: 'Researching' });
-    expect(statusOf(researchSetup())).toEqual({ tone: 'ready', text: 'Research done' });
-    expect(statusOf({ ...researchSetup(), agentJobState: null })).toEqual({ tone: 'idle', text: 'Stopped' });
-  });
-
-  test('a job forge did not launch reads not launched, never researching', () => {
-    const setup = withRecord(researchSetup(), { readyToContinue: [] });
-    const sessionState = AgentSessionModel.setupSessionStateOf(setup, [{ id: 'J4', notLaunched: EXAMPLE_NOT_LAUNCHED }]);
-    expect(sessionState).toBe('not-launched');
-    expect(ResearchStepModel.panelStatusOf(ResearchStepModel.researchStateOf(setup, sessionState))).toEqual({ tone: 'failed', text: 'Not launched' });
-  });
-
-});
-
-describe('the commands', () => {
-  test('Continue is a command while forge holds nothing, with attention only once the agent marked the research ready', () => {
-    const researching = withRecord(researchSetup(), { readyToContinue: [] });
-    expect(ResearchStepModel.continueCommandOf(researching)).toEqual({
-      boardCommandVersion: 5, kind: 'pipeline-setup-step', setupId: 'S1', step: 'research', move: 'continue'
-    });
-    expect(ResearchStepModel.continueCommandOf({ ...researching, continueHold: { kind: 'agent-reading' } })).toBeNull();
-    expect(ResearchStepModel.continueHasAttention(researching)).toBe(false);
-    expect(ResearchStepModel.continueHasAttention(researchSetup())).toBe(true);
-  });
-
-  test('Stop stops the agent job, and has nothing to stop once it stopped', () => {
-    expect(ResearchStepModel.stopCommandOf(researchSetup())).toEqual({
-      boardCommandVersion: 5, kind: 'job-stop', jobId: 'J4', mode: 'stop'
-    });
-    expect(ResearchStepModel.stopCommandOf({ ...researchSetup(), agentJobState: null })).toBeNull();
   });
 });

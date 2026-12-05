@@ -20,16 +20,23 @@ import { PIPELINE_AGENT_SPEAKER, PipelineAgentPanelModel }                     f
 import { SetupAgentComposer }                                                  from './SetupAgentComposer.tsx';
 import { SetupAgentPanelModel, type SetupAgentHeadState, type SetupAgentJobs } from './SetupAgentPanelModel.ts';
 import { SetupAgentQuestion }                                                  from './SetupAgentQuestion.tsx';
+import type { SetupComposerChip }                                              from './SetupComposerChip.ts';
 
 export interface SetupAgentPanelProps {
-  readonly setup:             BoardPipelineSetupDocument;
+  readonly setup:              BoardPipelineSetupDocument;
   /** The step shown, whose questions the panel asks. */
-  readonly step:              BoardSetupStep;
-  readonly boardJobs:         SetupAgentJobs;
-  readonly followTranscript:  TranscriptFollower;
-  readonly todayCalendarDate: string;
+  readonly step:               BoardSetupStep;
+  readonly boardJobs:          SetupAgentJobs;
+  readonly followTranscript:   TranscriptFollower;
+  readonly todayCalendarDate:  string;
   /** Opens a question's subject where the step shows it. */
-  readonly onOpenSubject?:    (subject: BoardSetupQuestionSubjectDocument) => void;
+  readonly onOpenSubject?:     (subject: BoardSetupQuestionSubjectDocument) => void;
+  /** The question the step asked to bring into view; `null` for none. */
+  readonly focusedQuestionId?: string | null;
+  /** Told of a message sent with its chip. */
+  readonly onChipSent?:        (chip: SetupComposerChip) => void;
+  /** A subject's name as the step shows it; `null` falls back to the panel's own naming. */
+  readonly subjectNameOf?:     (subject: BoardSetupQuestionSubjectDocument) => string | null;
 }
 
 function AgentFailure({ setupId, step }: { readonly setupId: string; readonly step: BoardSetupStep }) {
@@ -67,7 +74,7 @@ function Conversation({
 }
 
 export function SetupAgentPanel({
-  setup, step, boardJobs, followTranscript, todayCalendarDate, onOpenSubject
+  setup, step, boardJobs, followTranscript, todayCalendarDate, onOpenSubject, focusedQuestionId = null, onChipSent, subjectNameOf
 }: SetupAgentPanelProps) {
   const { record } = setup;
   const headState = SetupAgentPanelModel.headStateOf(setup, step, boardJobs);
@@ -82,7 +89,9 @@ export function SetupAgentPanel({
             setupId={record.setupId}
             question={question}
             findings={record.findings}
+            isFocused={question.questionId === focusedQuestionId}
             {...(onOpenSubject === undefined ? {} : { onOpenSubject })}
+            {...(subjectNameOf === undefined ? {} : { subjectNameOf })}
           />
         ))}
         {record.agentJobId === null ? null : (
@@ -91,7 +100,11 @@ export function SetupAgentPanel({
         {SetupAgentPanelModel.agentHasEnded(headState) ? <AgentFailure setupId={record.setupId} step={SetupAgentPanelModel.workStepOf(record, step)} /> : null}
       </PipelinePanelBody>
       <PipelinePanelFoot>
-        <SetupAgentComposer agentJobId={record.agentJobId} isOpen={SetupAgentPanelModel.composerIsOpen(headState)} />
+        <SetupAgentComposer
+          agentJobId={record.agentJobId}
+          isOpen={SetupAgentPanelModel.composerIsOpen(headState)}
+          {...(onChipSent === undefined ? {} : { onChipSent })}
+        />
       </PipelinePanelFoot>
     </PipelinePanel>
   );

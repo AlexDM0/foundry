@@ -12,6 +12,7 @@ import type {
   BoardSetupQuestionSubjectDocument
 } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardSetupQuestionStep, BoardSetupStep } from '../../../../@types/board/BoardVocabulary.ts';
+import { DocumentCommentUtil }                         from '../../../utils/DocumentCommentUtil.ts';
 import type { PanelStatus }                            from '../PipelinePanel.tsx';
 import { AgentSessionModel, type SessionJob }          from './AgentSessionModel.ts';
 import type { SetupComposerChip }                      from './SetupComposerChip.ts';
@@ -113,7 +114,7 @@ function headWordsOf(state: SetupAgentHeadState): string {
 const HEAD_TONES: Readonly<Record<SetupAgentHeadState['kind'], PanelStatus['tone']>> = {
   'not-started':    'idle',
   'working':        'working',
-  'questions':      'working',
+  'questions':      'question',
   'proposal-ready': 'ready',
   'stopped':        'failed',
   'failed':         'failed',
@@ -156,17 +157,24 @@ function answerTextOf(question: BoardSetupQuestionDocument): string | null {
     .join(', ');
 }
 
+/** "About e2e" of a subject, "Comment on line 9" of a selection. */
 function chipTextOf(chip: SetupComposerChip): string {
-  return `About ${chip.subjectName}`;
+  return chip.kind === 'subject' ? `About ${chip.subjectName}` : `Comment on line ${String(chip.line)}`;
 }
 
-/** A message carries its chip's words before its text, so the agent reads what it is about; blanks alone send nothing. */
+/** The message as the agent reads it: a subject's words before the text, a comment as the editor's comments travel. */
+function messageTextOf(chip: SetupComposerChip | null, text: string): string {
+  if (chip === null) return text;
+  if (chip.kind === 'subject') return `${chipTextOf(chip)}: ${text}`;
+  return DocumentCommentUtil.messageOf({ line: chip.line, quote: chip.quote, text });
+}
+
+/** A message carries what its chip names, so the agent reads what it is about; blanks alone send nothing. */
 function messageCommandOf(agentJobId: string | null, chip: SetupComposerChip | null, text: string): BoardCommandDocument | null {
   const message = text.trim();
   if (agentJobId === null || message === '') return null;
-  const aboutText = chip === null ? '' : `${chipTextOf(chip)}: `;
   return {
-    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'job-message', jobId: agentJobId, text: `${aboutText}${message}`, pictures: [], incidentId: null
+    boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'job-message', jobId: agentJobId, text: messageTextOf(chip, message), pictures: [], incidentId: null
   };
 }
 

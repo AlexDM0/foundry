@@ -1,6 +1,6 @@
 /**
- * The Pipeline view in a happy-dom document: the screen the facts and the route pick, the Focus layout with its footers and dialogs (one
- * modal at a time) and the gates' cache marks.
+ * The Pipeline view in a happy-dom document: the screen the facts and the route pick, an open setup's step in its frame by the step its
+ * record shows whatever the route, the Focus layout with its footers and dialogs (one modal at a time) and the gates' cache marks.
  */
 import {
   act,
@@ -45,10 +45,21 @@ describe('the Pipeline view', () => {
     expect(screen.getByRole('status').textContent).toContain('gates[1] has no run line');
   });
 
-  test('a routed setup step shows that step, and a readable pipeline the live flow', () => {
-    const { unmount } = renderOnBoard(<PipelineView facts={pipelineBoardStateOf('A1')} route={{ tab: 'pipeline', item: 'setup/research' }} {...pipelineViewServicesOf()} />);
-    expect(screen.getByRole('region', { name: 'Research' }).getAttribute('data-screen')).toBe('setup-step');
-    unmount();
+  test('an open setup shows the step its record shows in the setup\'s frame, on the bare route, after a reload and under another step\'s route', () => {
+    const board = pipelineBoardStateOf('A1');
+    const { setup } = board.pipeline;
+    if (setup === null) throw new Error('the fixture A1 has a setup');
+    for (const shownStep of ['billing', 'research', 'constitution', 'apply'] as const) {
+      for (const item of [null, 'setup/research']) {
+        const shown = withPipelineFacts(board, { setup: { ...setup, record: { ...setup.record, shownStep } } });
+        const { unmount } = renderOnBoard(<PipelineView facts={shown} route={{ tab: 'pipeline', item }} {...pipelineViewServicesOf()} />);
+        expect([shownStep, item, document.querySelector('[data-setup-frame-step]')?.getAttribute('data-setup-frame-step')]).toEqual([shownStep, item, shownStep]);
+        unmount();
+      }
+    }
+  });
+
+  test('a readable pipeline shows the live flow', () => {
     renderOnBoard(<PipelineView facts={pipelineBoardStateOf('A5')} route={{ tab: 'pipeline', item: null }} {...pipelineViewServicesOf()} />);
     expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('flow');
   });
@@ -234,34 +245,6 @@ describe('one modal dialog at a time', () => {
 });
 
 describe('the toast after an Apply', () => {
-  async function applyFirstPipeline(resumesBoard: boolean) {
-    const host = renderHost(pipelineBoardStateOf('A4'), { tab: 'pipeline', item: 'setup/pipeline' });
-    await clickSettled(within(screen.getByRole('region', { name: 'Pipeline design actions' })).getByRole('button', { name: 'Apply pipeline' }));
-    const dialog = screen.getByRole('dialog', { name: 'Apply the pipeline?' });
-    if (!resumesBoard) fireEvent.click(within(dialog).getByRole('checkbox'));
-    await clickSettled(within(dialog).getByRole('button', { name: 'Apply' }));
-    return host;
-  }
-
-  test('says "Board resumed" when the first Apply resumed the board, once the facts show it applied', async () => {
-    const { show } = await applyFirstPipeline(true);
-    expect(document.querySelector('.design-system-toast')).toBeNull();
-    show(pipelineBoardStateOf('A5'));
-    expect(document.querySelector('.design-system-toast')?.textContent).toBe('Pipeline appliedBoard resumed · Version 2 is live.');
-  });
-
-  test('says nothing of the board when the Apply left it as it was, and leaves when its bar ran down', async () => {
-    const { show } = await applyFirstPipeline(false);
-    show(pipelineBoardStateOf('A5'));
-    expect(document.querySelector('.design-system-toast')?.textContent).toBe('Pipeline appliedVersion 2 is live.');
-    const timer = document.querySelector('.design-system-toast-timer');
-    if (timer === null) throw new Error('no toast timer');
-    act(() => {
-      timer.dispatchEvent(new Event('animationend', { bubbles: true }));
-    });
-    expect(document.querySelector('.design-system-toast')).toBeNull();
-  });
-
   test('Apply N changes never resumes the board: its toast names the new version only', async () => {
     const { show } = renderHost(pipelineBoardStateOf('A6b'), { tab: 'pipeline', item: null });
     await clickSettled(within(screen.getByRole('region', { name: 'Pipeline changes' })).getByRole('button', { name: 'Apply 4 changes' }));
@@ -279,6 +262,9 @@ describe('the toast after an Apply', () => {
   });
 });
 
+/** The old flow being edited, with the running benchmark of browser-tests: its gate dialog is where a profile's log is shown. */
+const EDITED_FLOW_WITH_A_PROFILE = withPipelineFacts(pipelineBoardStateOf('A6'), { profileRuns: pipelineBoardStateOf('profile-running').pipeline.profileRuns });
+
 describe('the profile log', () => {
   test('a gate dialog opened from a gates table follows the running profile through the view\'s follower and shows its lines', async () => {
     const followed: string[] = [];
@@ -291,7 +277,7 @@ describe('the profile log', () => {
         return () => undefined;
       },
     };
-    fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('profile-running')} route={{ tab: 'pipeline', item: 'setup/pipeline' }} {...services} />));
+    fakeControls().render(onBoard(<PipelineView facts={EDITED_FLOW_WITH_A_PROFILE} route={{ tab: 'pipeline', item: null }} {...services} />));
     await clickSettled(within(screen.getByRole('group', { name: 'Pipeline phases' })).getByRole('button', { name: /^Merge/ }));
     fireEvent.doubleClick(screen.getByRole('group', { name: /^Open the browser-tests / }));
     expect(followed).toEqual(['P1']);
@@ -307,7 +293,7 @@ describe('the profile log', () => {
         ProfileStreamClient.follow(FIXTURE_TRACKER_ID, profileRunId, { onLines }, relay.surroundings).close
       ),
     };
-    fakeControls().render(onBoard(<PipelineView facts={pipelineBoardStateOf('profile-running')} route={{ tab: 'pipeline', item: 'setup/pipeline' }} {...services} />));
+    fakeControls().render(onBoard(<PipelineView facts={EDITED_FLOW_WITH_A_PROFILE} route={{ tab: 'pipeline', item: null }} {...services} />));
     await clickSettled(within(screen.getByRole('group', { name: 'Pipeline phases' })).getByRole('button', { name: /^Merge/ }));
     fireEvent.doubleClick(screen.getByRole('group', { name: /^Open the browser-tests / }));
     const profileLineOf = (text: string): unknown => ({ boardVersion: 5, kind: 'line', line: { text } });

@@ -14,6 +14,7 @@ import type { FleetDocument }                                              from 
 import type { BoardDecisionDocument }                                      from '../@types/board/BoardDecisionDocuments.ts';
 import type { BoardDocument }                                              from '../@types/board/BoardDocument.ts';
 import type { BoardTicketHookPointDocument }                               from '../@types/board/BoardJobDocuments.ts';
+import type { BoardPipelineDraftReadingDocument }                          from '../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument }                                        from '../@types/board/BoardTicketDocuments.ts';
 import type { BoardTranscriptEntryDocument }                               from '../@types/board/ConversationDocument.ts';
 import type { GaiaTicketArtifactsDocument }                                from '../@types/board/TicketArtifactsDocuments.ts';
@@ -24,6 +25,7 @@ import { ControlSurroundingsContext, type ControlSurroundings }            from 
 import { BoardDocumentRoute, type BoardDocumentRouteTarget }               from '../board/shared/routing/BoardDocumentRoute.ts';
 import { BoardGoToContext, BoardTrackerContext }                           from '../board/shared/routing/BoardRouteLinks.ts';
 import { EDITED_BOARD_ARTIFACTS_READING, EXAMPLE_BOARD_ARTIFACTS_READING } from '../board/testing/BoardArtifactsFixture.ts';
+import { exampleAgentJob }                                                 from '../board/testing/BoardStateFixture.ts';
 import {
   AIRLOCK_FIX_ENDED_JOB,
   BRING_UP_JOB,
@@ -79,44 +81,44 @@ import {
   TEST_CRITERIA_STATES,
   type EditedFileFixture
 } from '../board/testing/TicketDocumentsFixture.ts';
-import { exampleTicketPipelineAt }                                                                    from '../board/testing/TicketPipelineFixture.ts';
-import { BoardDocumentView, PaintedBoardDocumentContext, type PaintedBoardDocument }                  from '../board/views/documents/BoardDocumentView.tsx';
-import type { CommentDraft }                                                                          from '../board/views/documents/CommentPopover.tsx';
-import type { DocumentViewMode }                                                                      from '../board/views/documents/DocumentAgentStripModel.ts';
-import { bringOpenQuestionToChatTop, letChatTopFallBetweenItems }                                     from '../board/views/documents/DocumentChat.tsx';
-import { DocumentSelectionModel }                                                                     from '../board/views/documents/DocumentSelectionModel.ts';
-import { followCaretIn }                                                                              from '../board/views/documents/DocumentSplitView.tsx';
-import { scrollToLines, TicketDocumentsPage, type PageStateAtMount }                                  from '../board/views/documents/TicketDocumentsView.tsx';
-import { PaintedPipelineScreenContext, type PaintedPipelineScreen }                                   from '../board/views/pipeline/PipelineRecordReading.ts';
-import { FirstOpenPhaseContext }                                                                      from '../board/views/pipeline/flow/FlowSelection.ts';
-import type { PipelinePhase }                                                                         from '../board/views/pipeline/flow/PipelinePhaseModel.ts';
-import { PaintedTicketArtifactsContext, type PaintedTicketArtifacts }                                 from '../board/views/ticket-artifacts/TicketArtifactsReads.ts';
-import type { SetupProgress }                                                                         from '../shared/@types/SetupProgress.ts';
-import { BoardRouter, type BoardRoute }                                                               from '../shared/BoardRouter.ts';
-import { HashRouter }                                                                                 from '../shared/HashRouter.ts';
-import { GaiaShell, viewPartsOf }                                                                     from '../shell/GaiaApp.tsx';
-import type { OpenForgeSetup }                                                                        from '../shell/RailModel.ts';
-import { ForgesLayout }                                                                               from '../views/forges/ForgesLayout.tsx';
-import { ForgesModel, type StopDialogState }                                                          from '../views/forges/ForgesModel.ts';
-import { GaiaPanelModel }                                                                             from '../views/forges/GaiaPanelModel.ts';
-import { WhatNotifiesDialog }                                                                         from '../views/forges/WhatNotifiesDialog.tsx';
-import { DesignSystemStylesheet }                                                                     from './DesignSystemStylesheet.ts';
-import { PackageStylesheet }                                                                          from './PackageStylesheet.ts';
-import { type PipelineDocumentArtboard, pipelineDocumentDialogMarkupOf, type PipelineDocumentScreen } from './PipelineDocumentArtboards.tsx';
-import { forgeViewSurroundingsAt, silentBoardServicesOf }                                             from './ShellSurroundingsAt.ts';
-import type { TrackScreen }                                                                           from './TrackArtboards.tsx';
-import { FLEET_AT_LIMIT }                                                                             from './fixtures/fleet-at-limit.ts';
-import { FLEET_DEGRADED }                                                                             from './fixtures/fleet-degraded.ts';
-import { FLEET_EMPTY }                                                                                from './fixtures/fleet-empty.ts';
-import {
-  FLEET_FIVE_FORGES,
-  FLEET_FIVE_FORGES_READINGS,
-  FLEET_FIVE_FORGES_TRACKER_IDS,
-  FLEET_FIXTURES_READ_AT
-} from './fixtures/fleet-five-forges.ts';
+import { exampleTicketPipelineAt }                                                                from '../board/testing/TicketPipelineFixture.ts';
+import { exampleTranscriptEntry }                                                                 from '../board/testing/TranscriptEntryFixture.ts';
+import { DocumentCommentUtil }                                                                    from '../board/utils/DocumentCommentUtil.ts';
+import { BoardDocumentView, PaintedBoardDocumentContext, type PaintedBoardDocument }              from '../board/views/documents/BoardDocumentView.tsx';
+import type { CommentDraft }                                                                      from '../board/views/documents/CommentPopover.tsx';
+import { PaintedDocumentDraftContext }                                                            from '../board/views/documents/DocumentAgentPanel.tsx';
+import type { DocumentViewMode }                                                                  from '../board/views/documents/DocumentAgentStripModel.ts';
+import { bringOpenQuestionToChatTop, letChatTopFallBetweenItems }                                 from '../board/views/documents/DocumentChat.tsx';
+import { DocumentSelectionModel }                                                                 from '../board/views/documents/DocumentSelectionModel.ts';
+import { followCaretIn }                                                                          from '../board/views/documents/DocumentSplitView.tsx';
+import { scrollToLines, TicketDocumentsPage, type PageStateAtMount }                              from '../board/views/documents/TicketDocumentsView.tsx';
+import { PaintedPipelineScreenContext, type PaintedPipelineScreen }                               from '../board/views/pipeline/PipelineRecordReading.ts';
+import { PaintedSetupComposerChipContext, type SetupComposerChip }                                from '../board/views/pipeline/agent-panel/SetupComposerChip.ts';
+import { FirstOpenPhaseContext }                                                                  from '../board/views/pipeline/flow/FlowSelection.ts';
+import type { PipelinePhase }                                                                     from '../board/views/pipeline/flow/PipelinePhaseModel.ts';
+import { PaintedTicketArtifactsContext, type PaintedTicketArtifacts }                             from '../board/views/ticket-artifacts/TicketArtifactsReads.ts';
+import type { SetupProgress }                                                                     from '../shared/@types/SetupProgress.ts';
+import { BoardRouter, type BoardRoute }                                                           from '../shared/BoardRouter.ts';
+import { HashRouter }                                                                             from '../shared/HashRouter.ts';
+import { SETUP_STEPS }                                                                            from '../shared/constants/SetupSteps.ts';
+import { GaiaShell, viewPartsOf }                                                                 from '../shell/GaiaApp.tsx';
+import type { OpenForgeSetup }                                                                    from '../shell/RailModel.ts';
+import { ForgesLayout }                                                                           from '../views/forges/ForgesLayout.tsx';
+import { ForgesModel, type StopDialogState }                                                      from '../views/forges/ForgesModel.ts';
+import { GaiaPanelModel }                                                                         from '../views/forges/GaiaPanelModel.ts';
+import { WhatNotifiesDialog }                                                                     from '../views/forges/WhatNotifiesDialog.tsx';
+import { DesignSystemStylesheet }                                                                 from './DesignSystemStylesheet.ts';
+import { PackageStylesheet }                                                                      from './PackageStylesheet.ts';
+import type { SetupScreen }                                                                       from './SetupArtboards.ts';
+import { forgeViewSurroundingsAt, silentBoardServicesOf }                                         from './ShellSurroundingsAt.ts';
+import type { TrackScreen }                                                                       from './TrackArtboards.tsx';
+import { FLEET_AT_LIMIT }                                                                         from './fixtures/fleet-at-limit.ts';
+import { FLEET_DEGRADED }                                                                         from './fixtures/fleet-degraded.ts';
+import { FLEET_EMPTY }                                                                            from './fixtures/fleet-empty.ts';
+import { FLEET_FIVE_FORGES, FLEET_FIVE_FORGES_TRACKER_IDS, FLEET_FIXTURES_READ_AT }               from './fixtures/fleet-five-forges.ts';
 import { FLEET_OUTAGE_ENDINGS }                                                                   from './fixtures/fleet-outage-endings.ts';
 import { FLEET_STOREFRONT_CRASHED, FLEET_STOREFRONT_STARTED_AFTER_A_CRASH, STOREFRONT_CRASH_LOG } from './fixtures/fleet-storefront-crashed.ts';
-import { FLEET_STOREFRONT_IN_SETUP }                                                              from './fixtures/fleet-storefront-in-setup.ts';
+import { fleetStorefrontInSetupAt }                                                               from './fixtures/fleet-storefront-in-setup.ts';
 import { FLEET_VERSIONS, FLEET_VERSIONS_TRACKER_IDS }                                             from './fixtures/fleet-versions.ts';
 import { storefrontBoardOf }                                                                      from './fixtures/storefront-board.ts';
 import { STOREFRONT_ONE_TICKET_BOARD, STOREFRONT_TICKETS_BOARD }                                  from './fixtures/storefront-tickets-board.ts';
@@ -637,6 +639,12 @@ function screenBoardServicesOf(fleetDocument: FleetDocument, storefrontBoard: Bo
   };
 }
 
+/** What a setup screen paints beyond the pipeline's record: the composer's chip and the board's documents the constitution's editor reads. */
+interface PaintedSetupSurroundings {
+  readonly composerChip?:  SetupComposerChip | null;
+  readonly boardDocument?: PaintedBoardDocument;
+}
+
 /**
  * The shell as the page paints it for the screen: the brand bar, the rail, the page title and the view, with every control live. A
  * screen that draws a board of its own gives it as Example Storefront's, and the transcripts its chats show by job id.
@@ -650,6 +658,7 @@ export function screenMarkupOf(
   openForgeSetup: OpenForgeSetup | null = null,
   paintedPipelineScreen: PaintedPipelineScreen = {},
   paintedTicketArtifacts: PaintedTicketArtifacts = {},
+  paintedSetup: PaintedSetupSurroundings = {},
 ): string {
   const fleetDocument = fleetDocumentInTheme(screen.fleetDocument, theme);
   const route = HashRouter.routeOf(screen.fragment);
@@ -671,15 +680,19 @@ export function screenMarkupOf(
         <PaintedTranscriptsContext value={paintedTranscripts}>
           <PaintedPipelineScreenContext value={paintedPipelineScreen}>
             <PaintedTicketArtifactsContext value={paintedTicketArtifacts}>
-              <GaiaShell
-                fleetDocument={fleetDocument}
-                streamState="live"
-                route={route}
-                view={view}
-                themeChoice={theme}
-                onThemeChoice={doNothing}
-                openForgeSetup={openForgeSetup}
-              />
+              <PaintedBoardDocumentContext value={paintedSetup.boardDocument ?? {}}>
+                <PaintedSetupComposerChipContext value={paintedSetup.composerChip ?? null}>
+                  <GaiaShell
+                    fleetDocument={fleetDocument}
+                    streamState="live"
+                    route={route}
+                    view={view}
+                    themeChoice={theme}
+                    onThemeChoice={doNothing}
+                    openForgeSetup={openForgeSetup}
+                  />
+                </PaintedSetupComposerChipContext>
+              </PaintedBoardDocumentContext>
             </PaintedTicketArtifactsContext>
           </PaintedPipelineScreenContext>
         </PaintedTranscriptsContext>
@@ -1037,19 +1050,69 @@ export const BOARD_DOCUMENT_SCREENS: readonly BoardDocumentScreen[] = [
   },
 ];
 
+/** The pipeline agent's job beside a board document that can change. */
+const DOCUMENT_AGENT_JOB_ID = 'J9';
+
+/** ED8's conversation: a comment the agent applied, and the newest one it is answering while it reads. */
+const APPLIED_COMMENT = DocumentCommentUtil.messageOf({ line: 9, quote: 'Put each spec beside its module.', text: 'Also the DOM specs.' });
+
+const ANSWERED_COMMENT = DocumentCommentUtil.messageOf({ line: 4, quote: 'Use TypeScript in strict mode.', text: 'Is the admin app strict too?' });
+
+const CONSTITUTION_AGENT_TRANSCRIPT: readonly BoardTranscriptEntryDocument[] = [
+  exampleTranscriptEntry({
+    cursor: '1.1', role: 'user', clientAct: 'chat', sentBy: 'user', text: APPLIED_COMMENT,
+  }),
+  exampleTranscriptEntry({ cursor: '1.2', role: 'assistant', text: 'Added: a DOM spec sits beside its module too.' }),
+  exampleTranscriptEntry({ cursor: '1.3', role: 'turn-end', text: '' }),
+  exampleTranscriptEntry({
+    cursor: '2.1', role: 'user', clientAct: 'chat', sentBy: 'user', text: ANSWERED_COMMENT,
+  }),
+  exampleTranscriptEntry({ cursor: '2.2', role: 'assistant', text: 'Reading apps/admin for this comment.' }),
+];
+
+/** The draft as the editor's agent panel reads it: the pipeline agent beside the screen's document, asking first, its job on the board. */
+function documentAgentDraftOf(board: BoardDocument, screen: BoardDocumentScreen): BoardPipelineDraftReadingDocument | undefined {
+  const { document } = screen.target;
+  if (document.kind !== 'constitution' && document.kind !== 'instructions-copy') return undefined;
+  const reading = pipelineDraftReadingOf(board);
+  if (reading.readingVerdict !== 'readable') return undefined;
+  const artifact = document.kind === 'constitution' ? { kind: 'constitution' } as const : { kind: 'instructions-copy', agentStep: document.agentStep } as const;
+  return {
+    ...reading,
+    draft: {
+      ...reading.draft,
+      artifactAgent: {
+        jobId: DOCUMENT_AGENT_JOB_ID, artifact, writes: 'ask-first', proposedEdit: null,
+      },
+    },
+  };
+}
+
 /** The board document's editor as the board's panel holds it, with every control live, painted from the example's board artifacts. */
 export function boardDocumentScreenMarkupOf(screen: BoardDocumentScreen): string {
   const painted: PaintedBoardDocument = { artifacts: EDITED_BOARD_ARTIFACTS_READING, view: screen.view };
+  const viewModeBoard = pipelineBoardStateOf('view-mode-with-draft');
+  const board = {
+    ...viewModeBoard,
+    jobs: [...viewModeBoard.jobs, exampleAgentJob({
+      id: DOCUMENT_AGENT_JOB_ID, kind: 'pipeline-agent', role: 'pipeline-agent', ticketIds: []
+    })]
+  };
+  const transcripts = new Map(screen.artboard === 'ED8' ? [[DOCUMENT_AGENT_JOB_ID, CONSTITUTION_AGENT_TRANSCRIPT]] : []);
   return renderToStaticMarkup(
     <BoardTrackerContext value={TRACKER_IDS.exampleStorefront}>
       <BoardGoToContext value={doNothing}>
         <ControlSurroundingsContext value={PAINTED_CONTROLS}>
           <PaintedBoardDocumentContext value={painted}>
-            <div className="board-shell" style={{ height: `${TICKET_DOCUMENT_ARTBOARD_SIZE_PIXELS.height}px` }}>
-              <main className="board-panel" data-tab="documents">
-                <BoardDocumentView board={pipelineBoardStateOf('view-mode-with-draft')} route={BoardDocumentRoute.editorRouteOf(screen.target)} />
-              </main>
-            </div>
+            <PaintedDocumentDraftContext value={documentAgentDraftOf(board, screen)}>
+              <PaintedTranscriptsContext value={transcripts}>
+                <div className="board-shell" style={{ height: `${TICKET_DOCUMENT_ARTBOARD_SIZE_PIXELS.height}px` }}>
+                  <main className="board-panel" data-tab="documents">
+                    <BoardDocumentView board={board} route={BoardDocumentRoute.editorRouteOf(screen.target)} />
+                  </main>
+                </div>
+              </PaintedTranscriptsContext>
+            </PaintedDocumentDraftContext>
           </PaintedBoardDocumentContext>
         </ControlSurroundingsContext>
       </BoardGoToContext>
@@ -1108,43 +1171,8 @@ function documentScrollScriptOf(screen: TicketDocumentScreen): string {
   return '';
 }
 
-/** The phase each artboard draws open: 9 the Ticket phase it changes, 10 the Review phase its dialog edits a step of. */
-const OPEN_PHASE_OF_PIPELINE_DOCUMENT_ARTBOARD: Readonly<Record<PipelineDocumentArtboard, PipelinePhase>> = { 9: 'ticket', 10: 'review' };
-
-/** Example Storefront in place at the artboard's board route and phase, drawn from the artboard's board, with the dialog it draws over it. */
-export function pipelineDocumentScreenMarkupOf(screen: PipelineDocumentScreen, theme: ScreenTheme): string {
-  const storefrontInPlace: ArtboardScreen = {
-    artboard:      'B1',
-    title:         screen.title,
-    designFile:    screen.designFile,
-    fleetDocument: FLEET_FIVE_FORGES,
-    fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: screen.boardRoute }),
-    viewState:     'as-routed',
-  };
-  const agentJobId = screen.board.pipeline.setup?.record.agentJobId ?? null;
-  const paintedTranscripts = new Map(agentJobId === null ? [] : [[agentJobId, screen.agentTranscript]]);
-  const boardMarkup = screenMarkupOf(storefrontInPlace, theme, screen.board, OPEN_PHASE_OF_PIPELINE_DOCUMENT_ARTBOARD[screen.artboard], paintedTranscripts);
-  return boardMarkup + pipelineDocumentDialogMarkupOf(screen, TRACKER_IDS.exampleStorefront);
-}
-
 /** The page opens the pipeline agent's chat at its end, which a server render cannot, so the document scrolls it there once loaded. */
 const OPEN_CHATS_AT_THEIR_END_SCRIPT = '<script>for (const body of document.querySelectorAll(\'.board-pipeline-panel-body\')) body.scrollTop = body.scrollHeight;</script>';
-
-/**
- * The page opens a step's dialog on a double-click, after which the browser rings no control; a script's `showModal()` rings the first
- * one, so the screen lets that focus go.
- */
-const SHOW_DIALOGS_OPENED_BY_POINTER_SCRIPT = '<script>for (const dialog of document.querySelectorAll(\'dialog\')) dialog.showModal(); document.activeElement?.blur();</script>';
-
-/**
- * A whole page for a browser at the page's artboard size, in the screen's theme, with the agent's chat at its end and the artboard's dialog
- * shown as a modal.
- */
-export function pipelineDocumentScreenDocumentOf(screen: PipelineDocumentScreen, theme: ScreenTheme): string {
-  const dialogScript = screen.openRequest === null ? '' : `\n${SHOW_DIALOGS_OPENED_BY_POINTER_SCRIPT}`;
-  const bodyMarkup = `<div id="gaia-root">${pipelineDocumentScreenMarkupOf(screen, theme)}</div>\n${OPEN_CHATS_AT_THEIR_END_SCRIPT}${dialogScript}`;
-  return documentAround(`Documents ${screen.artboard} ${screen.title}, ${theme}`, theme, bodyMarkup);
-}
 
 /** The Tickets artboard, 0 of the spec and plan design, drawn at this size. */
 export const TICKETS_ARTBOARD_SIZE_PIXELS = { width: 1680, height: 1180 } as const;
@@ -1192,64 +1220,41 @@ export function ticketsScreenDocumentOf(screen: TicketsScreen, theme: ScreenThem
   return documentAround(`Tickets ${screen.artboard} ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${ticketsScreenMarkupOf(screen, theme)}</div>`);
 }
 
-/** The onboarding's screens, drawn at the page's artboard size. */
-export interface SetupScreen {
-  readonly title:         string;
-  /** The artboard's name among the owner's onboarding drawings. */
-  readonly designFile:    'onboarding/Main.dc.html' | 'onboarding/AgentStep.dc.html' | 'onboarding/ResearchStep.dc.html';
-  readonly board:         BoardDocument;
-  readonly boardRoute:    BoardRoute;
-  /** Where the setup stands as the board tells the page once it shows, which a server render runs no effect to learn. */
-  readonly setupProgress: SetupProgress;
+/** The open setup's step, as the board's route names it; the welcome before a setup opens. */
+function setupRouteOf(board: BoardDocument): BoardRoute {
+  const record = board.pipeline.setup?.record ?? null;
+  return { tab: 'pipeline', item: record === null ? null : `setup/${record.shownStep}` };
 }
 
-/** The setup's board as Example Storefront's, named as the fleet names it; its open decisions stay, which the onboarding never shows. */
-function boardInSetupOf(board: BoardDocument): BoardDocument {
-  return { ...board, project: FLEET_FIVE_FORGES_READINGS.exampleStorefront.project };
+/** Where the setup stands as the board tells the page once it shows, which a server render runs no effect to learn. */
+function setupProgressOf(board: BoardDocument): SetupProgress {
+  const record = board.pipeline.setup?.record ?? null;
+  return record === null ? { stage: 'not-started' } : { stage: 'setting-up', stepNumber: SETUP_STEPS.indexOf(record.currentStep) + 1, stepCount: SETUP_STEPS.length };
 }
 
-/** Example Storefront with no pipeline yet: the welcome, the agent step that starts its setup, and the research step of an open setup. */
-export const SETUP_SCREENS: readonly SetupScreen[] = [
-  {
-    title:         'Welcome to a new forge',
-    designFile:    'onboarding/Main.dc.html',
-    board:         boardInSetupOf(pipelineBoardStateOf('landing-found')),
-    boardRoute:    { tab: 'pipeline', item: null },
-    setupProgress: { stage: 'not-started' },
-  },
-  {
-    title:         'Setup step 1, Agent',
-    designFile:    'onboarding/AgentStep.dc.html',
-    board:         boardInSetupOf(pipelineBoardStateOf('landing-found')),
-    boardRoute:    { tab: 'pipeline', item: 'setup/agent' },
-    setupProgress: { stage: 'setting-up', stepNumber: 1, stepCount: 5 },
-  },
-  {
-    title:         'Setup step 3, Research',
-    designFile:    'onboarding/ResearchStep.dc.html',
-    board:         boardInSetupOf(pipelineBoardStateOf('A1')),
-    boardRoute:    { tab: 'pipeline', item: 'setup/research' },
-    setupProgress: { stage: 'setting-up', stepNumber: 2, stepCount: 5 },
-  },
-];
-
-/** Example Storefront in place at the screen's setup route, drawn from the screen's board, its rail row saying where the setup stands. */
+/** Example Storefront in place at its setup's step, drawn from the screen's board with the agent's conversation and the screen's state at mount. */
 export function setupScreenMarkupOf(screen: SetupScreen, theme: ScreenTheme): string {
+  const record = screen.board.pipeline.setup?.record ?? null;
   const storefrontInSetup: ArtboardScreen = {
     artboard:      'B1',
     title:         screen.title,
-    designFile:    screen.designFile,
-    fleetDocument: FLEET_STOREFRONT_IN_SETUP,
-    fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: screen.boardRoute }),
+    designFile:    screen.designFile ?? '',
+    fleetDocument: fleetStorefrontInSetupAt(record?.currentStep ?? null),
+    fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: setupRouteOf(screen.board) }),
     viewState:     'as-routed',
   };
-  const openForgeSetup: OpenForgeSetup = { trackerId: TRACKER_IDS.exampleStorefront, progress: screen.setupProgress };
-  return screenMarkupOf(storefrontInSetup, theme, screen.board, 'build', new Map(), openForgeSetup);
+  const openForgeSetup: OpenForgeSetup = { trackerId: TRACKER_IDS.exampleStorefront, progress: setupProgressOf(screen.board) };
+  const agentJobId = record?.agentJobId ?? null;
+  const transcripts = new Map(agentJobId === null ? [] : [[agentJobId, screen.agentTranscript]]);
+  const surroundings: PaintedSetupSurroundings = { composerChip: screen.composerChip, boardDocument: screen.boardDocument };
+  return screenMarkupOf(storefrontInSetup, theme, screen.board, 'build', transcripts, openForgeSetup, screen.painted, {}, surroundings);
 }
 
-/** A whole page for a browser at the page's artboard size, in the screen's theme. */
+/** A whole page for a browser at the page's artboard size, in the screen's theme, with the agent's chat at its end and a dialog shown. */
 export function setupScreenDocumentOf(screen: SetupScreen, theme: ScreenTheme): string {
-  return documentAround(`Onboarding ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${setupScreenMarkupOf(screen, theme)}</div>`);
+  const dialogScript = screen.painted.storageDialog === undefined ? '' : SHOW_DIALOG_SCRIPT;
+  const bodyMarkup = `<div id="gaia-root">${setupScreenMarkupOf(screen, theme)}</div>\n${OPEN_CHATS_AT_THEIR_END_SCRIPT}${SHOW_HELP_PANEL_SCRIPT}${dialogScript}`;
+  return documentAround(`Setup ${screen.mark} ${screen.title}, ${theme}`, theme, bodyMarkup);
 }
 
 /** Example Storefront in place at the track screen's board route, drawn from its board with its chats. */

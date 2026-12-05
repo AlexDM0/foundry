@@ -159,6 +159,7 @@ function PageHeadOverTheBoard() {
     <div role="banner" aria-label="Page head">
       {progress.stage === 'setting-up' ? `Step ${progress.stepNumber} of ${progress.stepCount}` : 'Not started'}
       {setupHead.stepBar}
+      {setupHead.menuItems === undefined ? null : <div role="menu" aria-label="More for this forge">{setupHead.menuItems}</div>}
     </div>
   );
 }
@@ -434,7 +435,16 @@ describe('the pipeline', () => {
     expect(within(within(pageHead()).getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((step) => step.textContent))
       .toEqual(expect.arrayContaining([expect.stringContaining('Research')]));
     expect(screen.queryByRole('link', { name: 'Agents' })).toBeNull();
-    expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-resume');
+    expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-step');
+    expect(document.querySelector('[data-setup-frame-step]')?.getAttribute('data-setup-frame-step')).toBe('research');
+  });
+
+  test('while a setup walks its steps the page\'s head is handed the setup\'s items of "More for this forge"', async () => {
+    const fake = fakeBoardOf();
+    renderedBoard(fake, null, BOARD_TAB_VIEWS);
+    await fake.answerReads(pipelineBoardStateOf('A0b-recheck'));
+    const menu = within(pageHead()).getByRole('menu', { name: 'More for this forge' });
+    expect(within(menu).getAllByRole('button').map((item) => item.textContent)).toEqual(['Stop the setup', 'Start over']);
   });
 
   test('before a setup record opens the page\'s head is told the setup has not started, and holds no step bar', async () => {
@@ -442,16 +452,7 @@ describe('the pipeline', () => {
     renderedBoard(fake, null, BOARD_TAB_VIEWS);
     await fake.answerReads(pipelineBoardStateOf('A0'));
     expect([pageHead().textContent, within(pageHead()).queryByRole('list', { name: 'Setup steps' })]).toEqual(['Not started', null]);
-  });
-
-  test('on the agent step that starts a setup, before a record opens, the page\'s head holds the setup steps with Agent current', async () => {
-    const fake = fakeBoardOf();
-    renderedBoard(fake, { tab: 'pipeline', item: 'setup/agent' }, BOARD_TAB_VIEWS);
-    await fake.answerReads(pipelineBoardStateOf('A0'));
-    expect(pageHead().textContent).toStartWith('Step 1 of 5');
-    const steps = within(within(pageHead()).getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem');
-    expect(steps.findIndex((step) => step.getAttribute('aria-current') === 'step' || step.querySelector('[aria-current="step"]') !== null)).toBe(0);
-    expect(document.querySelector('.board-pipeline')?.getAttribute('data-screen')).toBe('setup-start');
+    expect(within(pageHead()).queryByRole('menu')).toBeNull();
   });
 
   test('out of setup the page\'s head heads the board, told nothing of a setup, over the board\'s own header', async () => {

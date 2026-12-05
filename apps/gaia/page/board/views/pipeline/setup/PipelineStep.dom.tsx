@@ -1,7 +1,7 @@
 /**
- * The setup's Pipeline step in a happy-dom document: edit mode over the setup's draft with the title, the tag "Proposed" and no version
- * tag, a footer of "Back", "Draft saved", the hold and "Continue to apply" with none of edit mode's own buttons, a ring on a row a question
- * is about, a side panel in the agent's place that leads back to it, and the Gates panel reading the setup draft's gates by their id.
+ * The setup's Pipeline step in a happy-dom document: the frame's title with "Proposed" and no version tag, its footer with none of edit
+ * mode's own buttons, a ring on a row a question is about, the panel naming and opening a question's subject, a side panel in the agent's
+ * place that leads back to it, and the Gates panel reading the setup draft's gates by their id.
  */
 import {
   act,
@@ -33,11 +33,12 @@ import {
   recordReadsSettled,
   withPipelineFacts
 } from '../../../testing/PipelineFixture.ts';
-import { ARTIFACT_STORAGES_FIXTURE }                    from '../../../testing/TicketArtifactsFixture.ts';
-import { PipelineRecordReaderContext }                  from '../PipelineRecordReading.ts';
-import { BoardArtifactsReaderContext }                  from '../panels/board-artifacts/BoardArtifactsReading.ts';
-import { ArtifactStoragesReaderContext }                from '../storage/StorageReading.ts';
-import { PipelineStep, type PipelineAgentPanelTargets } from './PipelineStep.tsx';
+import { ARTIFACT_STORAGES_FIXTURE }     from '../../../testing/TicketArtifactsFixture.ts';
+import { TimeUtil }                      from '../../../utils/TimeUtil.ts';
+import { PipelineRecordReaderContext }   from '../PipelineRecordReading.ts';
+import { BoardArtifactsReaderContext }   from '../panels/board-artifacts/BoardArtifactsReading.ts';
+import { ArtifactStoragesReaderContext } from '../storage/StorageReading.ts';
+import { PipelineStep }                  from './PipelineStep.tsx';
 
 afterEach(() => {
   cleanup();
@@ -107,20 +108,14 @@ const SETUP_DRAFT_READING: BoardPipelineDraftReadingDocument = {
   },
 };
 
-/** The step on `board`, the agent's panel a stand-in that shows a question's subject and says which question it brings into view. */
+/** The step on `board`, with the pipeline agent's own panel beside it. */
 async function renderPipelineStep(board: BoardDocument) {
   const controls = fakeControls();
   const setup = board.pipeline.setup as BoardPipelineSetupDocument;
-  const agentPanel = (targets: PipelineAgentPanelTargets) => createElement(
-    'aside',
-    { 'aria-label': 'Pipeline agent' },
-    createElement('p', null, `Brought into view: ${targets.focusedQuestionId ?? 'none'}`),
-    createElement('button', { type: 'button', onClick: () => targets.showSubject({ kind: 'node', reference: 'hook-2' }) }, 'About Architecture check'),
-    createElement('button', { type: 'button', onClick: () => targets.showSubject({ kind: 'gate', reference: 'gate-4' }) }, 'About e2e'),
-  );
   const { clock, followTranscript } = pipelineViewServicesOf();
+  const frame = { agentDisplayName: 'Example Agent', clock, timestampSlices: TimeUtil.timestampSlicesOf(board) };
   const step = createElement(PipelineStep, {
-    facts: board, setup, followTranscript, clock, pipelineReturn: null, agentPanel,
+    facts: board, setup, frame, followTranscript, pipelineReturn: null,
   });
   const storagesReader = () => ({ readStorages: () => Promise.resolve({ verdict: 'read' as const, reading: ARTIFACT_STORAGES_FIXTURE }) });
   const client = fakePipelineRecordClient(undefined, SETUP_DRAFT_READING);
@@ -135,7 +130,12 @@ async function renderPipelineStep(board: BoardDocument) {
 }
 
 function footer(): HTMLElement {
-  return screen.getByRole('region', { name: 'The setup\'s step' });
+  return screen.getByRole('region', { name: 'Setup actions' });
+}
+
+/** A question's subject link in the agent's panel, by the subject's name. */
+function subjectLink(name: string): HTMLElement {
+  return within(screen.getByRole('complementary', { name: 'Pipeline agent' })).getByRole('button', { name });
 }
 
 describe('the Pipeline step', () => {
@@ -197,7 +197,7 @@ describe('the Pipeline step', () => {
     await renderPipelineStep(boardAtThePipelineStep());
     const ringed = [...document.querySelectorAll('.board-pipeline-row[data-ring]')].map((row) => row.querySelector('.board-pipeline-row-name')?.textContent);
     expect(ringed).toEqual(['Architecture check']);
-    await clickSettled(screen.getByRole('button', { name: 'About Architecture check' }));
+    await clickSettled(subjectLink('Architecture check'));
     expect(screen.getByRole('button', { name: 'Details of Architecture check' }).getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -230,7 +230,7 @@ describe('a side panel in setup', () => {
 
   test('the Gates panel reads the setup draft\'s gates by their id, and a gate question\'s subject opens it at that gate', async () => {
     await renderPipelineStep(boardAtThePipelineStep());
-    await clickSettled(screen.getByRole('button', { name: 'About e2e' }));
+    await clickSettled(subjectLink('e2e'));
     const gates = screen.getByRole('complementary', { name: 'Gates' });
     expect(within(gates).getAllByText('Build, benchmark: 9 s').length).toBeGreaterThan(0);
     expect(within(gates).getByText('No runs yet', { selector: 'p' })).toBeDefined();
@@ -242,13 +242,14 @@ describe('a side panel in setup', () => {
       profileRunId: 'P1', gateId: 'gate-4', gateName: 'e2e', phase: 'merge', state: 'timed-out', elapsedMilliseconds: 120_000, cacheReport: null,
     } as const;
     await renderPipelineStep(withPipelineFacts(boardAtThePipelineStep(), { profileRuns: [stoppedBenchmark] }));
-    await clickSettled(screen.getByRole('button', { name: 'About e2e' }));
+    await clickSettled(subjectLink('e2e'));
     const gates = screen.getByRole('complementary', { name: 'Gates' });
     await act(async () => {
       fireEvent.click(within(gates).getByRole('button', { name: 'see the question' }));
       fireEvent.animationEnd(gates);
       await Promise.resolve();
     });
-    expect(screen.getByText('Brought into view: Q5')).toBeDefined();
+    const focused = [...document.querySelectorAll('section[aria-label="Question from the pipeline agent"][data-focused]')];
+    expect(focused.map((card) => within(card as HTMLElement).getByRole('button', { name: 'e2e' }) !== null)).toEqual([true]);
   });
 });

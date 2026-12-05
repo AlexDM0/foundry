@@ -29,11 +29,15 @@ export function useFindingCorrections(findings: readonly BoardResearchFindingDoc
 export interface ResearchAnswerProps {
   readonly setup:                BoardPipelineSetupDocument;
   readonly recheckingFindingIds: ReadonlySet<string>;
+  /** The finding a question's subject opened: its layer opens and the row comes into view; `null` for none. */
+  readonly shownFindingId?:      string | null;
   readonly onNotRight:           (subject: FindingSubject) => void;
 }
 
-export function ResearchAnswer({ setup, recheckingFindingIds, onNotRight }: ResearchAnswerProps) {
+export function ResearchAnswer({
+  setup, recheckingFindingIds, shownFindingId = null, onNotRight
+}: ResearchAnswerProps) {
   const stillReading = setup.continueHold?.kind === 'agent-reading';
   const layers = ResearchStepModel.layersOf(setup.record.findings, recheckingFindingIds, stillReading);
-  return <ResearchLayers layers={layers} stillReading={stillReading} onNotRight={onNotRight} />;
+  return <ResearchLayers layers={layers} stillReading={stillReading} shownFindingId={shownFindingId} onNotRight={onNotRight} />;
 }

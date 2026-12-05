@@ -1,35 +1,27 @@
 /**
- * The setup's Apply step: "Apply this pipeline?" with its facts open, what the one commit holds, the version, where tickets are kept and
- * "Stored in" with "Change", which opens the storage dialog over the step. While a pipeline is applied the primary reads "Applying" and
- * "Back" and "Change" wait; a refusal stands above the footer with forge's sentence, and the step stays as it was. No agent panel.
+ * The setup's Apply step in its frame, with no agent panel: the facts open, the one commit's files, the version, where tickets are kept and
+ * "Stored in" with "Change", which opens the storage dialog. While a pipeline is applied the primary reads "Applying" and "Back" and
+ * "Change" wait; a refusal stands above the footer with forge's sentence.
  */
 import { useState } from 'react';
 
 import type { BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import {
-  ActionBar,
   BusyIndicator,
   Button,
   FactList,
-  Text,
-  Toggletip,
   type Fact
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { useControlCommand, useControlCommandSequence } from '../../../shared/commands/ControlCommandSender.ts';
-import { useVersionsReading }                           from '../PipelineRecordReading.ts';
-import { StorageDialog }                                from '../storage/StorageDialog.tsx';
-import { useArtifactStorages }                          from '../storage/StorageReading.ts';
-import {
-  ABOUT_APPLYING,
-  APPLY_STEP_TITLE,
-  ApplyStepModel,
-  CHANGE_TAKES_EFFECT_AT_APPLY,
-  MAIN_LINE_NAME
-} from './ApplyStepModel.ts';
-import { PipelineStepModel } from './PipelineStepModel.ts';
+import { useControlCommandSequence }                                    from '../../../shared/commands/ControlCommandSender.ts';
+import { usePaintedPipelineScreen, useVersionsReading }                 from '../PipelineRecordReading.ts';
+import { StorageDialog }                                                from '../storage/StorageDialog.tsx';
+import { useArtifactStorages }                                          from '../storage/StorageReading.ts';
+import { ApplyStepModel, CHANGE_TAKES_EFFECT_AT_APPLY, MAIN_LINE_NAME } from './ApplyStepModel.ts';
+import { SetupFrame, type SetupFrameSurroundings }                      from './SetupFrame.tsx';
 
 export interface ApplyStepProps {
   readonly setup:       BoardPipelineSetupDocument;
+  readonly frame:       SetupFrameSurroundings;
   /** How many tickets the board has: a board that has any asks once before another storage goes into the draft. */
   readonly ticketCount: number;
 }
@@ -50,14 +42,24 @@ function CommittedFiles({ committedPaths }: { readonly committedPaths: readonly 
   );
 }
 
-export function ApplyStep({ setup, ticketCount }: ApplyStepProps) {
+function RefusalBox({ refusalText }: { readonly refusalText: string }) {
+  return (
+    <div className="board-pipeline-failure-box" role="alert">
+      <span className="board-pipeline-failure-box-words">
+        <span className="board-pipeline-failure-box-title">{refusalText}</span>
+      </span>
+    </div>
+  );
+}
+
+export function ApplyStep({ setup, frame, ticketCount }: ApplyStepProps) {
   const { setupId } = setup.record;
   const versions = useVersionsReading(`setup:${setupId}`);
   const storages = useArtifactStorages();
-  const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(false);
+  const storageDialogIsPainted = usePaintedPipelineScreen().storageDialog !== undefined;
+  const [storageDialogIsOpen, setStorageDialogIsOpen] = useState(storageDialogIsPainted);
   const apply = useControlCommandSequence();
   const storageChange = useControlCommandSequence();
-  const back = useControlCommand(PipelineStepModel.openStepCommandOf(setupId, 'pipeline'));
   const isApplying = ApplyStepModel.isApplyingOf(setup, apply.isSending);
   const refusalText = isApplying ? null : ApplyStepModel.refusalTextOf(setup, apply.refusal);
   const heldLine = ApplyStepModel.heldLineOf(setup);
@@ -83,47 +85,29 @@ export function ApplyStep({ setup, ticketCount }: ApplyStepProps) {
       ),
     },
   ];
+  const primary = isApplying
+    ? <Button label="Applying" leading={<BusyIndicator shape="spinner" accessibleName="Applying" />} emphasis="primary" busy />
+    : (
+      <Button
+        label="Apply pipeline"
+        emphasis="primary"
+        disabled={!apply.canSend}
+        onPress={() => void apply.sendCommands([ApplyStepModel.applyCommandOf(setup)])}
+      />
+    );
   return (
-    <div className="board-pipeline-view" data-setup-step="apply">
-      <div className="board-pipeline-view-main">
-        <div className="board-pipeline-edit-head">
-          <Text typeRole="display" element="h2">{APPLY_STEP_TITLE}</Text>
-          <Toggletip label="About applying">{ABOUT_APPLYING}</Toggletip>
-        </div>
-        <FactList layout="table" facts={facts} />
-        {heldLine === null ? null : <p className="board-pipeline-edit-waiting" role="status">{heldLine}</p>}
-        {storageChange.refusal === null ? null : <p className="board-pipeline-edit-failure" role="status">{`Not changed: ${storageChange.refusal}`}</p>}
-      </div>
-      <div className="board-pipeline-view-footer">
-        {refusalText === null
-          ? null
-          : (
-            <div className="board-pipeline-failure-box" role="alert">
-              <span className="board-pipeline-failure-box-words">
-                <span className="board-pipeline-failure-box-title">{refusalText}</span>
-              </span>
-            </div>
-          )}
-        <ActionBar
-          label="The setup's step"
-          start={(
-            <>
-              <Button label="Back" disabled={isApplying || !back.enabled} busy={back.isSending} onPress={() => void back.send()} />
-              {back.refusal === null ? null : <span className="board-pipeline-edit-failure" role="status">{back.refusal}</span>}
-            </>
-          )}
-          end={isApplying
-            ? <Button label="Applying" leading={<BusyIndicator shape="spinner" accessibleName="Applying" />} emphasis="primary" busy />
-            : (
-              <Button
-                label="Apply pipeline"
-                emphasis="primary"
-                disabled={!apply.canSend}
-                onPress={() => void apply.sendCommands([ApplyStepModel.applyCommandOf(setup)])}
-              />
-            )}
-        />
-      </div>
+    <SetupFrame
+      {...frame}
+      setup={setup}
+      step="apply"
+      panel={null}
+      primary={primary}
+      backIsHeld={isApplying}
+      aboveFooter={refusalText === null ? null : <RefusalBox refusalText={refusalText} />}
+    >
+      <FactList layout="table" facts={facts} />
+      {heldLine === null ? null : <p className="board-pipeline-edit-waiting" role="status">{heldLine}</p>}
+      {storageChange.refusal === null ? null : <p className="board-pipeline-edit-failure" role="status">{`Not changed: ${storageChange.refusal}`}</p>}
       {storageDialogIsOpen && storageAdapterId !== null
         ? (
           <StorageDialog
@@ -138,6 +122,6 @@ export function ApplyStep({ setup, ticketCount }: ApplyStepProps) {
           />
         )
         : null}
-    </div>
+    </SetupFrame>
   );
 }

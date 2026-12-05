@@ -119,7 +119,7 @@ shown, and a choice made in the window stands through a document that still carr
 | Activity | no count | as Views |
 | Forges count | The forges not hidden, plain | as Views |
 | Forges group | Micro-caps "Forges", then one row per forge not hidden, in registry order: its `ConditionDot`, the project name (ellipsis), its waiting count. The row's title is the condition word, and for a forge at another version what that version means ("Older than this Gaia · update the forge"), and the agents a network outage stopped. With no forge registered the group says "No forge is registered" and lists none; before the first document the group is absent | A row goes to `#forge/<trackerId>` when the forge can open in place (read in full, or unreachable as last reported), else to `#forges?forge=<trackerId>`, its Forges row in view |
-| A forge in setup | A forge with no pipeline, known by its open "no pipeline" question (`checks-not-set`): a second line under the name, "Not set up yet", and the dashed warn tag "Set up" in place of its count while nothing else of it waits and Gaia reads it in full and talks to it (an unreachable forge, or one at a version Gaia cannot talk to, keeps the line and offers no Set up). The forge shown in place says where its setup stands as its board tells the page: "Setting up · step 3 of 6", with no Set up tag. That question waits on nobody: no count holds it (the forge's, Attention's, the window title's, a forge bar's) and the Attention view does not list it | as the row |
+| A forge in setup | A forge with no pipeline, worded from its monitor's `pipeline` reading (`pipeline.md`, "The setup's frame"): a second line under the name, "Not set up yet", and the dashed warn tag "Set up" in place of its count while nothing else of it waits and Gaia reads it in full and talks to it (an unreachable forge, or one at a version Gaia cannot talk to, keeps the line and offers no Set up). A forge whose first setup is open says where it stands: "Setting up · step 3 of 5", with no Set up tag; a forge read too thinly to carry the reading says so only while it is shown in place, as its board tells the page. Its "no pipeline" question (`checks-not-set`) waits on nobody: no count holds it (the forge's, Attention's, the window title's, a forge bar's) and the Attention view does not list it | as the row |
 | A forge's count | Read in full: its attention entries plus its agents a network outage stopped, in the warn tone. Counts only: the count it reports. Unreachable: the count it last reported, plain, marked `?` ("2?", titled "as last reported"). Absent when none | as the row |
 | This machine | At the bottom: micro-caps "This machine"; the figure in mono, "10 / 12", and "agents"; a `SlotMeter` of the limit in orange (used filled, free open); the limit line "limit 12 of 12 CPUs". With no limit known the figure is the agents alone, the meter has one slot per CPU, and the line reads "no limit known · 12 CPUs" | One link to `#forges` |
 
@@ -601,16 +601,18 @@ disabled and keeps Open in new tab.
 - At a version this Gaia cannot talk to (newer or older): the bar and the notice of the versions document, U3.
 - No such forge: no bar but the tracker id, and "The registry names no forge with this id."
 - A refusal: under the bar until dismissed.
-- In setup, while the forge's board has no readable pipeline and Gaia talks to the forge (the onboarding's artboards: the welcome, the
-  agent step and the research step, `SETUP_SCREENS`): the forge is shown as its onboarding alone, whatever its condition. The bar is the
-  mark, the name, then the setup's compact stepper, its current step marked by a dot and done steps checked and linked, or, on the welcome
-  before a setup record opens, the repository's path in mono; the agent step that starts a setup marks Agent current. While the forge is
-  not live (paused, held, restarting, not answering) its condition's dot and word follow, the whole reading in their tooltip. At its right
-  one quiet "⋯" menu, "Forge actions of <project>": Open in new tab, Pause or Unpause, Stop with its question in place, and Restart
-  Hephaestus and Restart Talos with the running versions as their descriptions, a newer installed version marking the trigger and its
-  item; a control that cannot act now is left out. No status line, no Pause button, no running versions line, no board header, no question
-  panel, and no banner or agent notice for a job not launched only for want of an agent, which the setup chooses. Which step it is and that
-  it is saved the step's own page says, not the bar. A program path of this machine reads from `~`, the whole path in its tooltip.
+- In setup, while the forge's board has no readable pipeline and Gaia talks to the forge (the setup's artboards, SU0 to SU6d,
+  `SETUP_SCREENS` in `page/testing/SetupArtboards.ts`): the forge is shown as its setup alone, whatever its condition. The bar is the mark,
+  the name, then the setup's step indicator, as `pipeline.md`, "The setup's frame", draws it: the `nav` "Setting up the pipeline" with the
+  five step names, a finished step a link with its check, the step shown marked current; or, on the welcome before a setup record opens,
+  the repository's path in mono. While the forge is not live (paused, held, restarting, not answering) its condition's dot and word
+  follow, the whole reading in their tooltip. At its right one quiet "⋯" menu, "More for this forge": Open in new tab, Pause or Unpause,
+  Stop with its question in place, and Restart Hephaestus and Restart Talos with the running versions as their descriptions, a newer
+  installed version marking the trigger and its item, and while a setup record walks its steps "Stop the setup" and "Start over", which
+  asks in the danger strip; a control that cannot act now is left out. No status line, no Pause button, no running versions line, no board
+  header, no question panel, and no banner or agent notice for a job not launched only for want of an agent, which the setup chooses.
+  Which step it is and that it is saved the step's own page says, not the bar. A program path of this machine reads from `~`, the whole
+  path in its tooltip.
 - The brand bar has no theme button on this route, so B1 paints the very same markup in both themes.
 
 **Acceptance.**

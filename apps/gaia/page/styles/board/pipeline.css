@@ -22,24 +22,50 @@
   padding-bottom: 0;
 }
 
+/* The head's state: a mark beside its words. Not started is a dashed graphite ring, working a pulsing graphite dot, a question for User
+   the still signal dot that sends out a ring with its words in the link colour, a proposal ready no mark, a failure the crimson diamond. */
+.board-pipeline-panel-status { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-tab); color: var(--ink-muted); }
+
 .board-pipeline-panel-status-dot {
   flex: none;
   width: 7px;
   height: 7px;
+  box-sizing: border-box;
   border-radius: var(--r-pill);
-  background: var(--line-strong);
+  background: var(--ink-muted);
 }
 
-.board-pipeline-panel-status-dot[data-tone="working"] {
+.board-pipeline-panel-status-dot[data-tone="idle"] {
+  width: 9px;
+  height: 9px;
+  background: var(--see-through);
+  border: 1.5px dashed var(--ink-muted);
+}
+
+.board-pipeline-panel-status-dot[data-tone="question"] {
   background: var(--signal);
 }
 
 .board-pipeline-panel-status-dot[data-tone="ready"] {
-  background: var(--tone-success);
+  display: none;
 }
 
 .board-pipeline-panel-status-dot[data-tone="failed"] {
-  background: var(--err-ink);
+  border-radius: 1px;
+  background: var(--err-fill);
+  transform: rotate(45deg);
+}
+
+.board-pipeline-panel-status:is([data-tone="question"], [data-tone="failed"]) .board-pipeline-panel-status-words {
+  font-weight: 600;
+}
+
+.board-pipeline-panel-status[data-tone="question"] .board-pipeline-panel-status-words {
+  color: var(--link);
+}
+
+.board-pipeline-panel-status[data-tone="failed"] .board-pipeline-panel-status-words {
+  color: var(--err-ink);
 }
 
 .board-pipeline-panel-content {
@@ -76,7 +102,13 @@
   .board-pipeline-panel-status-dot[data-tone="working"] {
     animation: board-pulse var(--pulse-status) ease-in-out infinite;
   }
+
+  .board-pipeline-panel-status-dot[data-tone="question"] {
+    animation: board-signal-ring var(--pulse-status) ease-out infinite;
+  }
 }
+
+@keyframes board-signal-ring { from { box-shadow: 0 0 0 0 var(--signal); } to { box-shadow: 0 0 0 6px var(--see-through); } }
 
 /* The pipeline view's screens: setup, the flow and its phases, the gates, the dialogs, Apply, editing and the live pipeline. */
 
@@ -86,18 +118,10 @@
 
 .board-pipeline-title { margin: 0; font: 600 var(--fs-page)/1.2 var(--font-ui); color: var(--ink); }
 
-/* The setup pages. Billing's ways to bill are one column of cards, muted while no agent program is found. The pipeline agent's
-   panel lists what Flint does, numbered, over the quiet note. The resume summary is one centred 760 px column. */
+/* The setup pages. Billing's ways to bill are one column of cards, muted while no agent program is found. */
 .board-pipeline-billing { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 720px; }
 
 .board-pipeline-billing[data-muted] { opacity: 0.6; }
-
-.board-pipeline-setup-card-head {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); padding: 16px 22px 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.board-pipeline-setup-step-dot { flex: none; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--signal); }
 
 .board-pipeline-billing-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); padding: 16px 22px 18px; }
 
@@ -114,36 +138,8 @@
 
 .board-pipeline-billing-cap-input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
-.board-pipeline-setup-agent-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-
-.board-pipeline-setup-agent-step { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
-
-.board-pipeline-setup-agent-step:last-child { border-bottom: 1px solid var(--line); }
-
-.board-pipeline-setup-agent-step-number { display: flex; flex: none; width: 14px; }
-
-.board-pipeline-setup-agent-note {
-  display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding: 12px 14px; background: var(--wash); border-radius: var(--r-2);
-}
-
-.board-pipeline-resume { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
-
-.board-pipeline-resume-column {
-  display: flex; flex: 1 1 auto; flex-direction: column; gap: 20px; width: 100%; max-width: 760px; margin: 0 auto; padding: 40px 0 20px;
-}
-
-.board-pipeline-resume-recheck { margin-right: 6px; font-weight: 600; color: var(--link); }
-
 @media (max-width: 900px) {
   .board-pipeline-billing-cards { grid-template-columns: minmax(0, 1fr); }
-
-  .board-pipeline-setup-card-head { flex-direction: column; align-items: flex-start; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .board-pipeline-resume-steps {
-    animation: board-rise var(--motion-rise) var(--ease-out) both;
-  }
 }
 
 /* The welcome of a forge with no pipeline (Main): one centred column of the kicker in the orange ink, the title row, the steps as numbered
@@ -177,9 +173,6 @@
 .board-pipeline-welcome-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) 20px; }
 
 .board-pipeline-welcome-agent { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
-
-/* A setup step without a panel, the agent step (AgentStep): one centred column, as the artboard draws it. */
-.board-pipeline-setup-column { display: flex; flex-direction: column; gap: var(--sp-5); width: 100%; max-width: 820px; margin: 0 auto; padding-top: var(--sp-5); }
 
 /* The Focus layout of every stage that draws the flow: the main column (the title row, the phase stepper, the open phase) beside the
    stage's panel column, at least 388 px and widened from its left edge, over the stage's full-width footer. The column holds the panel slot, a wrapper of the board's own sized
@@ -226,23 +219,22 @@
 
 /* The footer bar runs edge to edge, as the Flow boards draw it; its own padding keeps the page gutter. */
 .board-pipeline-focus-footer,
-.board-pipeline-resume-footer,
 .board-pipeline-view-footer { flex: none; margin: 0 calc(-1 * var(--page-gutter)); }
 
 /* Every pipeline page is one viewport tall, as the Flow boards draw it: the main column and the panel's body scroll inside it and the
    footer bar stays at the bottom; a viewport shorter than the floor scrolls the page instead. Flint's home corner stands above the
    footer, so it never covers the footer's actions. */
-body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) { height: 100dvh; }
+body:has(:is(.board-pipeline-focus, .board-pipeline-view)) { height: 100dvh; }
 
-body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) .board-shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
+body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
 
-body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) .board-flint-home { bottom: 72px; }
+body:has(:is(.board-pipeline-focus, .board-pipeline-view)) .board-flint-home { bottom: 72px; }
 
-.board-panel[data-tab="pipeline"]:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) {
+.board-panel[data-tab="pipeline"]:has(:is(.board-pipeline-focus, .board-pipeline-view)) {
   display: flex; flex: 1 1 auto; flex-direction: column; min-height: 560px; padding-bottom: 0;
 }
 
-.board-pipeline:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) { flex: 1 1 auto; min-height: 0; }
+.board-pipeline:has(:is(.board-pipeline-focus, .board-pipeline-view)) { flex: 1 1 auto; min-height: 0; }
 
 .board-pipeline-glyph {
   flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
@@ -387,9 +379,9 @@ body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view
 .board-pipeline-readiness-line { display: flex; align-items: center; gap: 10px; }
 
 @media (max-width: 1100px) {
-  body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) { height: auto; }
+  body:has(:is(.board-pipeline-focus, .board-pipeline-view)) { height: auto; }
 
-  body:has(:is(.board-pipeline-focus, .board-pipeline-resume, .board-pipeline-view)) :is(#board-root, .board-shell) { height: auto; }
+  body:has(:is(.board-pipeline-focus, .board-pipeline-view)) :is(#board-root, .board-shell) { height: auto; }
 
   .board-pipeline-focus-body { flex-direction: column; align-items: stretch; }
 
@@ -660,41 +652,11 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
 
 .board-pipeline-profile-result-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
 
-/* The design step (A2Proposal), as ForgeLight draws it: the agent's newest change under its chat, framed under its muted label, with its
- * underlined link to the flow and its quiet Undo at the end of one line, the change list's cards, and the footer's hint that Apply waits on a question (in the link
- * colour after a pulsing signal dot) or that all are answered (in the passed ink after a check, popping in). */
-.board-pipeline-design { display: flex; flex-direction: column; width: 100%; min-width: 0; }
-
-.board-pipeline-design-latest-change {
-  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-3);
-}
-
-.board-pipeline-design-latest-change-label { font-size: var(--fs-small); color: var(--ink-muted); }
-
-.board-pipeline-design-latest-change-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-
-.board-pipeline-design-hint { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; }
-
-.board-pipeline-design-hint[data-tone="question-open"] { color: var(--link); }
-
-.board-pipeline-design-hint[data-tone="answered"] { font-weight: 400; color: var(--ink-muted); }
-
-.board-pipeline-design-hint-dot { flex: none; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--signal); }
-
-.board-pipeline-design-apply { display: inline-flex; }
-
 .board-pipeline-change-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
 
 .board-pipeline-change-list-item { display: block; animation: board-rise var(--motion-rise) var(--ease-out) both; }
 
 .board-pipeline-change-list-empty { margin: 0; color: var(--ink-muted); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .board-pipeline-design-hint-dot { animation: board-pulse var(--pulse-status) ease-in-out infinite; }
-
-  .board-pipeline-design-hint[data-tone="answered"],
-.board-pipeline-design-latest-change { animation: board-pop var(--motion-pop) var(--ease-out) both; }
-}
 
 /* The live flow's panel (A5Live): the "Now" rows and the "Earlier" records with their clocks; the toast after an Apply, laid over the
  * flow without moving it. The Now rows, like the Changes tab's cards, rise one --rise-step after another, as FlowLive and FlowEditing
@@ -726,19 +688,8 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
   display: flex; justify-content: center; padding: 0 var(--sp-4); pointer-events: none;
 }
 
-/* The apply dialogs (A4Confirm, A6bApplyChanges), as FlowApply and FlowApplyChanges draw them: the "Resume the board" checkbox as an
- * outlined row, the change rows (a removed one struck through), the in-flight note's live dot and ticket chips, and the pending Apply's
- * state, in the orange tint while held and the error tint once refused. */
-.board-pipeline-apply-resume {
-  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-2); cursor: pointer;
-  transition: var(--feedback-transition);
-}
-
-.board-pipeline-apply-resume:hover { box-shadow: 0 0 0 2px var(--shadow-card-lift); }
-
-.board-pipeline-apply-resume > input { margin: 3px 0 0; accent-color: var(--link); }
-
+/* The apply changes dialog (A6bApplyChanges), as FlowApplyChanges draws it: the change rows (a removed one struck through), the in-flight
+ * note's live dot and ticket chips, and the pending Apply's state, in the orange tint while held and the error tint once refused. */
 .board-pipeline-apply-changes-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
 .board-pipeline-apply-changes-row { display: block; }
@@ -765,8 +716,6 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
 .board-pipeline-apply-pending-next { margin: 0; }
 
 .board-pipeline-apply-pending-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-
-.board-pipeline-apply-ticket-links { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 
 @keyframes board-caret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
@@ -1106,3 +1055,50 @@ button.board-pipeline-gate-time:hover { filter: brightness(0.94); }
 
 /* "Update pipeline" waiting for the main line's commit of its board artifacts, in the footer where a refusal's line stands. */
 .board-pipeline-edit-waiting { font-size: var(--fs-small); color: var(--ink-muted); }
+
+/* --------------------------------------------------------- the setup's frame -- */
+/* The forge bar's step indicator: the step names with no numbers, a finished step a link with the green check, the step shown in ink,
+   weight 600, over the signal underline, a later step muted. */
+.board-setup-step-bar > [data-setup-step-part="steps"] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; margin: 0; padding: 0; list-style: none; }
+
+.board-setup-step-bar [data-setup-step-part="step"] {
+  display: inline-flex; align-items: center; padding: 6px 0 4px; white-space: nowrap; color: var(--ink-muted); border-bottom: 2px solid var(--see-through);
+}
+
+.board-setup-step-bar [data-setup-step-part="step"][data-setup-step-shown] { font-weight: 600; color: var(--ink); border-bottom-color: var(--signal); }
+
+.board-setup-step-bar :is([data-setup-step-part="link"], [data-setup-step-part="name"]) { display: inline-flex; align-items: center; gap: 6px; }
+
+.board-setup-step-bar [data-setup-step-part="link"] { color: inherit; text-decoration: none; border-radius: var(--r-1); }
+
+.board-setup-step-bar [data-setup-step-part="link"]:hover { color: var(--ink); text-decoration: underline; }
+
+.board-setup-step-bar [data-setup-step-part="link"]:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.board-setup-step-bar [data-setup-step-part="check"] { display: inline-flex; color: var(--tone-success); --icon-size: 12px; --icon-stroke-width: 2; }
+
+/* The frame of a step: its main column at a readable measure, and the agent's questions in its panel: an answered one a quiet group on
+   the wash, the one a step asked to see ringed in the signal colour. */
+[data-setup-frame-step] { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+
+[data-setup-frame-step] .board-pipeline-focus-main > * { max-width: 960px; }
+
+[data-setup-question="answered"] { padding: 10px 12px; background: var(--wash); border-radius: var(--r-2); }
+
+[data-setup-question][data-focused] { border-radius: var(--r-3); outline: 2px solid var(--selection-ring); outline-offset: 4px; }
+
+/* A finding a question's subject opened carries the selection ring. */
+.board-pipeline-research-finding[data-ring="selected"] { border-radius: var(--r-2); box-shadow: 0 0 0 2px var(--selection-ring); }
+
+
+/* The Pipeline step is edit mode in the frame: the phases beside the agent's 380 px panel, full height, over the footer bar; a side panel
+   opened takes the panel's place. */
+.board-pipeline-view[data-setup-step="pipeline"] {
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr) 380px; column-gap: var(--sp-5);
+}
+
+.board-pipeline-view[data-setup-step="pipeline"] > .board-pipeline-view-main { grid-row: 1; grid-column: 1; }
+
+.board-pipeline-view[data-setup-step="pipeline"] > .board-pipeline-view-footer { grid-row: 2; grid-column: 1 / -1; }
+
+.board-pipeline-view[data-setup-step="pipeline"] > aside { grid-row: 1; grid-column: 2; min-height: 0; margin: var(--sp-2) 0 20px; }

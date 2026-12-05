@@ -46,6 +46,11 @@ function changeListEditingOf(facts: PipelineViewFacts): ChangeListEditing | null
   };
 }
 
+/** "Changes, 10 changes": what the tab's count means. */
+function changesTabNameOf(changeCount: number): string {
+  return `Changes, ${CountTextUtil.countedPhrase(changeCount, 'change', 'changes')}`;
+}
+
 function checkCommandOf(setupId: string): BoardCommandDocument {
   return { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-check', setupId };
 }
@@ -60,6 +65,7 @@ export const PipelineEditingModel = Object.freeze({
   agentStatusOf,
   boardNoteOf,
   changeListEditingOf,
+  changesTabNameOf,
   checkCommandOf,
   discardCommandOf,
 });

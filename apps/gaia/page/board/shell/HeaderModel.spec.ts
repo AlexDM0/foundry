@@ -17,8 +17,8 @@ import {
   FIXTURE_ASSISTANT_JOB,
   FIXTURE_NOW
 } from '../testing/BoardStateFixture.ts';
-import { pipelineBoardStateOf }                         from '../testing/PipelineFixture.ts';
-import { headerModelOf, setupProgressOnStartingStepOf } from './HeaderModel.ts';
+import { pipelineBoardStateOf } from '../testing/PipelineFixture.ts';
+import { headerModelOf }        from './HeaderModel.ts';
 
 /** The fixture board with a readable pipeline, so the header is out of setup, and the changes given. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
@@ -133,11 +133,6 @@ describe('the header in setup', () => {
     expect(headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 2, stepCount: 5 });
     expect(headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'not-started' });
     expect(headerModelOf(pipelineBoardStateOf('A5'), FIXTURE_NOW, 'live').setupProgress).toBeNull();
-  });
-
-  test('on the agent step that starts a setup, before a record opens, the setup stands at its first step', () => {
-    const setupSteps = headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupSteps ?? [];
-    expect(setupProgressOnStartingStepOf(setupSteps)).toEqual({ stage: 'setting-up', stepNumber: 1, stepCount: 5 });
   });
 
   test('a job not launched for want of an agent is no notice in setup; new code and every other notice are listed', () => {
