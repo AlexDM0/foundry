@@ -598,7 +598,14 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   typical time is served (a line to 6.C).
 - 6.M Copies of instructions in the draft: open; depends on 6.A and 6.D.
 - 6.G Agent steps at launch: open; depends on 6.D and 6.P.
-- 6.I Gaia, the gates: open; depends on 6.L.
+- 6.I Gaia, the gates: built on `claude/forge-context-pipeline-eb2941-6-I`, cut after 6.L. "Edit step" of Build gates, Review gates and
+  Airlock merge (`dialogs/gates/`): "Run <phase> gates", a gate defined once and placed in each step in its own order with its typical
+  time here, "Add a gate" and "Define a new gate", returns the work at most a count or halts for you, Airlock merge's re-review off with
+  its reason while Review is off; "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step" with their refusals in place; the
+  Gates panel (`views/pipeline/gates/`) with each gate's figure over its last 30 runs, the benchmark before any run, "Stopped", the
+  totals and the prepare steps' line. Readings in [`run-readings.md`](run-readings.md), "6.I"; the wiring and the paint in
+  `lines/6-I-to-6-J.md`. Open: nothing draws them until 6.J wires and paints them (PD8, PD9, PD12 to PD14, PD23, PD24, PD31 to PD33, PV4,
+  PE9, PE13 in both themes at S6-J); a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
 - 6.K Contract and Gaia's server, instructions and board documents: open; depends on 6.L and 6.M.
 - 6.C Gate steps in the flow, and the stage's end to end: open; depends on 6.G and 6.M; owns the end to end spec.
 - 6.N Contract and Gaia's server, a ticket's artifacts by its own version: open; depends on 6.G and 6.K.

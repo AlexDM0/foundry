@@ -2653,3 +2653,43 @@ here: the package, the question, the options, the reading built, and why.
   until 8.A (`lines/6-L-unowned.md` item 4, `lines/6-L-to-6-I.md` item 6). Why: the setup's draft holds no gate ids before Apply, so a
   page in setup could join an entry keyed by id to its gate only through the profile runs; once the setup's draft is the record's
   draft [92], its gates carry ids and the statistics can list them.
+
+## 6.I
+
+- **The gate dialogs' files (6.I).** Options: move the old `dialogs/GateDialog*` into `dialogs/gates/` and rewrite them; build the new
+  dialogs beside them. Built: `dialogs/gates/` new (`GateStepDialog`, `GateDefinitionDialog`, their models and `GateEditing.tsx`), and
+  the old `GateDialog*`, `ProfileBox.tsx` and `views/pipeline/gates/GatesTable*`, `GatesAreaModel*` stay where they are. Why: they are
+  the old flow view's, which setup's design step still draws ("Add beside, remove last"); moving them changes `PipelineDialogs.tsx`, a
+  shared file 6.F owns while 6.I runs. The cut's "GateDialog* moved in" waits for the old flow view's removal (8.E).
+- **The paint (6.I).** Options: emit the new classes now and leave `StyleContract.spec.ts` red until 6.J; emit only classes the board's
+  stylesheets already style and name the new parts by `data-` attributes, handing their classes to 6.J. Built: the second. Why: "Every
+  commit is green"; the style contract fails on a class no stylesheet styles, and `pipeline.css` is 6.F's while 6.I runs.
+- **The Gates panel's matrix (6.I).** Options: a table; the side panel's disclosure rows with three cells each. Built: the disclosure
+  rows inside a region "Where each gate runs", each cell with its words for assistive technology ("Build: 9 s, 6 red", "Does not run in
+  Review", "Runs in Build; no runs yet") and the drawn text hidden from it, and "All gates" under the rows. Why: the side panels are one
+  component whose rows open one at a time (spec: "The side panels"); a table row cannot open into a region.
+- **A gate's figure in each column (6.I).** Built: the same figure in every column the gate runs in, as forge counts a gate's runs across
+  every phase (`lines/6-L-to-6-I.md` item 1); a gate step's "Typical time here:" reads the same. Why: forge serves no figure per phase.
+- **A total's "at least" (6.I).** Built: the sum of the placed gates' known times, "at least" before it where a placed gate is stopped or
+  has no time, and "–" where no gate is placed or none has a time. Why: the specification draws the "at least" and no column without a
+  time.
+- **A prepare step's time (6.I).** Options: "Typical time:" on the newest run; "Last run:". Built: "Last run: 12 s" from
+  `pipeline.stepRunTimes`, nothing before any run. Why: forge serves no typical time of a prepare step (`lines/6-L-unowned.md` item 2),
+  and a newest run named typical would mislead; the specification's "Typical time:" returns once forge counts them.
+- **When the prepare steps run (6.I).** Built: the Prepare section's line "Run once per worktree and again after each merge of main,
+  before the build gates, in this order". Why: forge 7.4 serves `once-per-worktree-and-after-each-merge-of-the-main-line` [163].
+- **A gate's network in setup (6.I).** Options: "Yes"; its domains. Built: its domains, as outside setup. Why: the draft holds them, and one
+  reading of a fact is simpler than two.
+- **A gate placed by "New gate" from a step's dialog (6.I).** Options: close the step's dialog; keep it open and add the new gate to its
+  list. Built: the second: the step's dialog stays open under "New gate", and a gate the draft newly places in the step joins its list;
+  one the draft no longer defines leaves it. Why: the spec's "coming back shows it as it was left"; a Save of the list without the new
+  gate would take it out again.
+- **A folder a gate writes (6.I).** Options: judge "a folder of programs" in the dialog; refuse only what is neither absolute nor under
+  `~/` in place, and leave the programs' folders to the forge's refusal at Save. Built: the second. Why: the forge knows Hephaestus's
+  search path; one judge, as the hook dialog does for Delivers.
+- **A switched-off gate step in the panel (6.I).** Built: its gates keep their column's figures. Why: the switch is the step's, and the
+  placement is kept while it is off.
+- **"Change in <step>" from "Edit gate" (6.I).** Built: it closes "Edit gate" and opens that step's dialog fresh. Why: one gate step's
+  dialog is open at a time.
+- **Accepting 6.L's compile changes (6.I).** Built: `dialogs/GateDialogModel.spec.ts` and `gates/GatesAreaModel.spec.ts` keep 6.L's
+  `gateId` as it is (`lines/6-L-to-6-I.md` item 5); the fixtures' changes are 6.J's to accept with the shared page files.

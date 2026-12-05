@@ -142,4 +142,11 @@ describe('the prepare step dialogs', () => {
       }
     });
   });
+
+  test('a prepare step refuses the network on with no domain, as a gate does', () => {
+    renderDialog({ kind: 'edit-prepare-step', prepareStepId: 'prepare-1' });
+    fireEvent.click(within(dialog('Edit prepare step')).getByRole('switch', { name: 'Reaches the network' }));
+    expect(within(dialog('Edit prepare step')).getByRole('alert').textContent).toBe('Name at least one domain');
+    expect(within(dialog('Edit prepare step')).getByText('Name a domain to save')).toBeDefined();
+  });
 });
