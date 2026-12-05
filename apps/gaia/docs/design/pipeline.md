@@ -1431,6 +1431,11 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
   orange of the one primary, an argued exception held by name beside the light button's 3.31:1.
 - **The dark runner card keeps the mapping's soft fill** (rgba(250, 140, 88, 0.08)) under the `--signal` ring; a plain checked choice takes
   the ring and no fill, and the light runner card draws no fill, as before.
+- **A ticket's artifact keeps the page's bar, not ED3's footer** (ED3, ED7): the breadcrumb runs to the file's name, the bar holds the file,
+  its version, "Saved", the toggle "Changes since", the view switch, the comments and the one primary, as the spec's and plan's page
+  always had it. "Back to the ticket" is the breadcrumb's ticket. The changes are drawn in Preview after the lines they touched, each line
+  with its sign ("+", "−", "~" with "was:" and "now:"); Code and Split show the file as it is. Compact and Clear stand under the head of
+  the Spec, Ticket and Plan agents' panel (decision 170); the editing agent of any other file has neither.
 - **The phases carry colour:** a 4 px bar and a light wash (decision 60), for a screen whose structure is the phases; an argued deviation
   from a neutral base. Their values are entered in the guidelines as drawn (decision 98).
 - **The dark theme's greys are lighter than the decided values** (page `#202020`, area `#272727`, step `#2f2f2f`, dialog `#363636`), so

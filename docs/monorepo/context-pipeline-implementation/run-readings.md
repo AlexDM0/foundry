@@ -2002,3 +2002,35 @@ here: the package, the question, the options, the reading built, and why.
   documents (`ArtifactSessions.documentKindOf` reads the opened documents, not the ticket's steps), so
   `hephaestus-fetch-ticket-documents` plants the empty session record an intake's close writes. Why: the file is 5.B's;
   the gap is a line (`lines/5-J-unowned.md` item 1).
+
+## 5.K
+
+- **Where the editor reads a ticket's file.** Built: the ticket's artifacts (`tickets/{id}/artifacts`) and the file's bytes at
+  its listed version, and at the version last signed off for the changes; read again on every `board` event and `documents`
+  part. Why: the cut feeds the editor from the artifacts endpoint, and the `documents` event misses the sessions of other files
+  (`lines/5-J-unowned.md` item 6), so the board event stands in until the fingerprint covers them.
+- **The route of any markdown artifact.** Options: a new tab; the documents route by file name. Built:
+  `documents/ticket/<id>/file/<fileName>` beside `documents/ticket/<id>/<spec|plan>`, which now opens the first file the
+  step delivers, as forge finds it. `page/shared/BoardRouter.ts` names no owner in the cut of stage 5; taken here, only added
+  to (`artifactEditorRouteOf`, the route's `file`). Why: every link to a ticket's spec or plan keeps working.
+- **The sign-off in the editor.** Built: "Sign off <file>" only where an approval that is on lists the file in "You must
+  sign off" and the file is at its step and not signed off at its head; for the spec and the plan it sends
+  `ticket-document-approve` at the head's number; any other file has none here yet. Locked while an edit is unsaved, while an
+  agent's edit waits ("Apply or discard the agent's edit first") and while its questions are open. Why: the sign-off kinds of
+  any file are 5.L's, and 5.M wires them (`lines/5-K-to-5-M.md`).
+- **Where the changes show.** Built: in Preview, each change after the lines it touched; the toggle starts pressed where the
+  file's approval shows "What changed since signed off"; the notice names the step or hook that made the head ("Test criteria
+  ran again · +2, ~1"), else "Changed since you signed off". Code and Split show the file as it is. Why: Code is the source to
+  edit, and marks between its lines would move the caret's lines.
+- **Read only.** Built: a file not at its step, withdrawn or damaged opens with "Read only", no comment, no chips, no agent
+  panel and no sign-off [127], [149].
+- **Compact and Clear.** Built: for a file the Spec, Ticket or Plan step delivers [170], under the agent's head, each disabled
+  once the session's `freshStart` holds it, with a note of how the next start begins. The editing agent of any other file has
+  neither.
+- **What went with the effect pane.** `EffectPane`, `EffectTreeModel`, the reference marks and unresolved places in Preview,
+  the effect card in the chat, `OutOfDateNotice` and the plan's context line, the spec and plan tabs, "then Build" and the
+  Draft pill. The painted artboards 7 and 8 of the spec and plan design (the effect reading, a plan out of date) are no longer
+  painted; ED3 and ED7 are. Why: [163], [169]; the tabs are the Artifacts panel's job now.
+- **A hook's Flint habitat.** The plan's habitat for the plan agent, the spec agent's for every other file's agent. Why: Flint's
+  habitats are Flint's library, and a new one is not this package's.
+
