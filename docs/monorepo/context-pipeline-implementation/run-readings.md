@@ -1784,3 +1784,28 @@ here: the package, the question, the options, the reading built, and why.
   cut names. Built: `RecordedGit.ts`, as part of the git recording 5.H owns first. Why: a step's `answeredAs` is typed by
   `GIT_CALL_SHAPES`, and a second list would be a second reference for one recording; the file goes to the git
   recording's next owners (`lines/5-H-unowned.md`).
+
+## 5.E
+
+- **Approve the code's fixed rows in the contract.** Options: a constant of the contract naming the two rows; a type with
+  their keys; none. Built: none; `CodeApprovalStepDocument` names them in its docblock, and its lists hold neither. Why:
+  forge keeps no value for them either, and their words are the page's own; a constant read by no client is noise.
+- **What a hook dialog's menu ends with.** Options: Gaia copies forge's rule (`meta.json` everywhere, the notes after
+  Approve the code); forge serves it. Built: `hookRules.offersAtHookPoint[<hook point>].keptByForgeFiles`, in menu order,
+  read from `KEPT_BY_FORGE_FILES` and `HOOK_POINTS_THAT_MAY_READ_THE_CODE_APPROVAL_NOTES`; beside it `doneByYou` and
+  `signsOffTheCode`, each a probe of `HookRulesUtil.placementProblemOf` on a new hook done by User, as 4.F probed the others.
+  Why: one reference of each rule, which reaches Gaia unchanged when it changes.
+- **The page files the widened unions break.** Options: keep the page types narrow and drop a hook done by User and a
+  `kept-by-forge` entry at the page's mapper, for 5.F to widen; widen the page types and make the views compile. Built: the
+  second, with the smallest change in each view (`lines/5-E-unowned.md` item 1). Why: the page types pass 5.E, then 5.J,
+  which may run beside 5.F, so 5.F could not widen them itself; every commit must be green.
+- **The registry entry and the route recording.** Built: no registry entry, since 6.4 adds no endpoint
+  (`ForgeCompatibilityRegistry.spec.ts` claims it); `cli__hephaestus__routes` not retaken, since its five generic answers
+  do not move. Gaia's forge recordings retaken at 6.4, the unversioned forge of `hephaestus-fetch-versions` from a scratch
+  clone of `202fd249b^`, as 0.E did.
+- **A refused hook update read at the update, not the edit.** A hook that reads the notes of the reviews of the code
+  before Approve the code is refused only by "Update pipeline", as forge's other reader checks are, and an update's
+  refusal carries no `place`; the route spec holds the update's refusal and its problem's path.
+- **The page's contract versions.** Built: `gaiaBoard`, `gaiaPipelineRecord` and `gaiaBoardCommand` unchanged. Why: the
+  keys only add, and the page and the server ship together, as 4.F read it.
+
