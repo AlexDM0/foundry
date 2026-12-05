@@ -1085,9 +1085,9 @@ export class Board {
     return changed;
   }
 
-  /** The agent named in the stored pipeline, else in the open setup record; `null` when neither names one. */
+  /** The agent named in the board settings, else in the open setup record; `null` when neither names one. */
   agentOfForge(): PipelineAgent | null {
-    return this.records.appliedPipeline()?.boardSettings.agent ?? this.pipelineSetup()?.agent ?? null;
+    return this.pipelineDraftMoves.boardSettings()?.agent ?? this.pipelineSetup()?.agent ?? null;
   }
 
   recordNotLaunched(jobId: string, notLaunched: JobNotLaunched, at: string): JobChanged {

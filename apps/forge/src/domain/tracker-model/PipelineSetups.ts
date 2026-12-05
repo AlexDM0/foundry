@@ -174,7 +174,7 @@ export class PipelineSetups {
    */
   agentChangeBillingOf(agent: PipelineAgent, billing: PipelineBilling | undefined, offeredBillingModesOf: OfferedBillingModesOf): PipelineBilling | undefined {
     if (billing !== undefined) return offeredBillingCopyOf(null, billing, agent, offeredBillingModesOf);
-    const storedBilling = this.records.appliedPipeline()?.boardSettings.billing;
+    const storedBilling = this.pipelineDraftMoves.boardSettings()?.billing;
     if (storedBilling !== undefined) offeredBillingCopyOf(null, storedBilling, agent, offeredBillingModesOf);
     const reading = this.records.pipelineSetupReading;
     if (reading.verdict === 'readable' && reading.setup.mode !== 'setup' && reading.setup.billing !== null) {
@@ -192,9 +192,9 @@ export class PipelineSetups {
     const reading = this.records.pipelineSetupReading;
     if (reading.verdict !== 'readable') return [];
     reading.setup.agent = PipelineSetupUtil.agentCopyOf(agent);
-    if (reading.setup.mode !== 'setup' && billing !== undefined) reading.setup.billing = PipelineSetupUtil.billingCopyOf(billing);
+    if (billing !== undefined) reading.setup.billing = PipelineSetupUtil.billingCopyOf(billing);
     this.setupRecord.store(reading.setup);
-    return reading.setup.mode === 'setup' ? this.billingAskedAgainRecords(reading.setup, offeredBillingModesOf, at) : [];
+    return reading.setup.mode === 'setup' && billing === undefined ? this.billingAskedAgainRecords(reading.setup, offeredBillingModesOf, at) : [];
   }
 
   /** The billing a first setup's agent change sends with it, judged before the agent changes, so a refusal leaves the record as it was. */
@@ -376,19 +376,14 @@ export class PipelineSetups {
   }
 
   /**
-   * The forge's agent: the stored pipeline's, and the open setup record's with it, so its pipeline agent runs on the same one. With no
-   * billing sent, a stored billing the new vendor does not bill by is refused `billing-not-offered`, since the billing is User's choice;
-   * a first setup's record asks its billing again instead. With neither pipeline nor record it is refused `agent-without-pipeline`.
+   * The forge's agent, written into the board settings with or without a version, and the open setup record's with it, so its pipeline
+   * agent runs on the same one. With no billing sent, a stored billing the new vendor does not bill by is refused `billing-not-offered`,
+   * since the billing is User's choice; a first setup's record asks its billing again instead.
    */
   setAgent(agent: PipelineAgent, billing: PipelineBilling | undefined, offeredBillingModesOf: OfferedBillingModesOf, at: string): Logged {
     const setup = this.setupRecord.openSetupRecord();
-    if (this.records.appliedPipeline() === null && setup !== null) {
-      if (billing !== undefined) this.requireSetupBillingOffered(setup.setupId, agent, billing, offeredBillingModesOf);
-      const changed = this.recordSetupAgent(setup.setupId, agent, offeredBillingModesOf, at);
-      const billed = billing === undefined ? [] : this.setSetupBilling(setup.setupId, billing, offeredBillingModesOf, at).logged;
-      return { logged: [...changed.logged, ...billed, ...this.jobRules.retryNotLaunched(at).logged] };
-    }
-    const keptBilling = this.records.appliedPipeline() === null ? undefined : this.agentChangeBillingOf(agent, billing, offeredBillingModesOf);
+    if (setup !== null && billing !== undefined) this.requireSetupBillingOffered(setup.setupId, agent, billing, offeredBillingModesOf);
+    const keptBilling = this.agentChangeBillingOf(agent, billing, offeredBillingModesOf);
     const changed = this.trackerChanges.setAgent(agent, keptBilling, at);
     const followed = this.followAgentChange(agent, keptBilling, offeredBillingModesOf, at);
     return { logged: [...changed.logged, ...followed, ...this.jobRules.retryNotLaunched(at).logged] };

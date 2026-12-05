@@ -306,10 +306,9 @@ export class TrackerChanges {
     return this.appliedGateVerbOf([edit], logged, problemOf, at);
   }
 
-  /** Refused with no stored pipeline, as an approval is. */
+  /** A board setting, written beside the pipeline: a board with no version takes it too. */
   setAssistant(on: boolean, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'assistant-without-pipeline' });
     const logged = [this.records.logger.log({ kind: 'pipeline-assistant-set', fields: { state: on ? 'on' : 'off' } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
       if (on) boardSettings.assistant = true;
@@ -317,10 +316,9 @@ export class TrackerChanges {
     }, logged);
   }
 
-  /** Refused with no stored pipeline, as an approval is; `null` removes the key, so the tools follow the pipeline again. */
+  /** `null` removes the key, so the tools follow the pipeline again. */
   setTools(tools: readonly PipelineTool[] | null, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'tools-without-pipeline' });
     const kept = tools === null ? [] : tools.map((tool) => ({ name: tool.name, path: tool.path }));
     const logged = [this.records.logger.log({ kind: 'pipeline-tools-set', fields: { paths: kept.map((tool) => tool.path) } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
@@ -332,7 +330,6 @@ export class TrackerChanges {
   /** The stored pipeline's agent, with the billing sent with it, which the caller judged against the agent's vendor. */
   setAgent(agent: Readonly<PipelineAgent>, billing: Readonly<PipelineBilling> | undefined, at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'agent-without-pipeline' });
     const program = 'pinned' in agent.program ? agent.program.pinned : 'machine';
     const logged = [this.records.logger.log({ kind: 'pipeline-agent-set', fields: { vendor: agent.vendor, program } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
@@ -341,10 +338,8 @@ export class TrackerChanges {
     }, logged);
   }
 
-  /** Refused with no stored pipeline, as an approval is: a file holding only the reach would read as no gates on purpose. */
   setReach(paths: readonly string[], at: string): PipelineChanged {
     this.refusePendingApply();
-    if (this.records.appliedPipeline() === null) throw new BoardRefusal({ reason: 'reach-without-pipeline' });
     const logged = [this.records.logger.log({ kind: 'pipeline-reach-set', fields: { paths: [...paths] } }, at)];
     return this.changedBoardSettingsOf((boardSettings) => {
       if (paths.length === 0) delete boardSettings.reach;

@@ -225,12 +225,12 @@ describeWhenGitIsRecorded('the control contract', () => {
     expect(answer).toEqual({ status: 409, body: refusedBody });
   });
 
-  test('the Assistant\'s switch with no pipeline stored answers 409 assistant-without-pipeline with its sentence, and once one is stored 200', async () => {
-    const detail: OperationRefusalDetail = { kind: 'board-refusal', boardRefusal: { reason: 'assistant-without-pipeline' } };
-    expect(await answerControlCommand({ kind: 'pipeline-assistant-set', on: true }, routeRequest())).toEqual({
+  test('an approval with no pipeline stored answers 409 approval-without-pipeline with its sentence, and the Assistant\'s switch once one is stored 200', async () => {
+    const detail: OperationRefusalDetail = { kind: 'board-refusal', boardRefusal: { reason: 'approval-without-pipeline', approval: 'tickets' } };
+    expect(await answerControlCommand({ kind: 'pipeline-approval-set', approval: 'tickets', on: true }, routeRequest())).toEqual({
       status: 409,
       body:   {
-        controlVersion: 3, refusal: 'assistant-without-pipeline', fields: {}, text: commandLineSentenceOf(detail)
+        controlVersion: 3, refusal: 'approval-without-pipeline', fields: { approval: 'tickets' }, text: commandLineSentenceOf(detail)
       }
     });
 

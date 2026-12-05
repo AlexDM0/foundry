@@ -190,9 +190,10 @@ describe('the forge\'s agent and tools', () => {
     expect([board.pipelineSetup()?.billing, board.pipelineSetup()?.currentStep]).toEqual([null, 'billing']);
   });
 
-  test('with no stored pipeline the open record alone takes the agent, and with neither it is refused', () => {
+  test('with no version applied the board settings take the agent, and the open record with them', () => {
     const { board } = boardFixture();
-    expect(refusalDetailOf(() => board.setAgent(PINNED_AGENT, undefined, EVERY_BILLING_MODE_OFFERED, AT))).toEqual({ reason: 'agent-without-pipeline' });
+    board.setAgent(PINNED_AGENT, undefined, EVERY_BILLING_MODE_OFFERED, AT);
+    expect([appliedPipelineShapeOf(board), board.boardSettings()?.agent, board.agentOfForge()]).toEqual([null, PINNED_AGENT, PINNED_AGENT]);
     board.openSetup(WITHOUT_BILLING, AT);
     board.setAgent(PINNED_AGENT, undefined, EVERY_BILLING_MODE_OFFERED, AT);
     expect([appliedPipelineShapeOf(board), board.pipelineSetup()?.agent, board.agentOfForge()]).toEqual([null, PINNED_AGENT, PINNED_AGENT]);
@@ -202,8 +203,10 @@ describe('the forge\'s agent and tools', () => {
     expect([board.pipelineSetup()?.agent, board.pipelineSetup()?.billing]).toEqual([LOGIN_ONLY_AGENT, { mode: 'subscription' }]);
   });
 
-  test('the tools need a stored pipeline, and null removes the list', () => {
-    expect(refusalDetailOf(() => boardFixture().board.setTools([], AT))).toEqual({ reason: 'tools-without-pipeline' });
+  test('the tools are written with no version applied too, and null removes the list', () => {
+    const unset = boardFixture().board;
+    unset.setTools([{ name: 'bun', path: '/opt/example/bin/bun' }], AT);
+    expect([appliedPipelineShapeOf(unset), unset.boardSettings()?.tools]).toEqual([null, [{ name: 'bun', path: '/opt/example/bin/bun' }]]);
     const { board } = boardFixture({ pipeline: STORED_PIPELINE });
     board.setTools([{ name: 'bun', path: '/opt/example/bin/bun' }], AT);
     expect(appliedPipelineShapeOf(board)?.tools).toEqual([{ name: 'bun', path: '/opt/example/bin/bun' }]);

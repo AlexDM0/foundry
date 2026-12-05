@@ -230,11 +230,10 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     expect(storedFiles()).toEqual(before);
   });
 
-  test('gate assistant is refused at exit 1 with no pipeline stored, so the switch never lifts checks-not-set', async () => {
-    const refusal = await runWithExitCode(['gate', 'assistant', 'on']);
+  test('gate assistant with no pipeline stored writes only the board settings, so the switch never lifts checks-not-set', async () => {
+    await run(['gate', 'assistant', 'on']);
 
-    expect(refusal.exitCode).toBe(1);
-    expect(refusal.context.errorText()).toContain('No gate pipeline is stored, so the Assistant was not switched');
+    expect(storedBoardSettings()).toEqual({ formatVersion: 1, assistant: true });
     expect(versionFileNames()).toEqual([]);
   });
 
@@ -478,10 +477,9 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
     expect(storedLogTextOf(repositoryDirectory)).toContain('"kind":"pipeline-reach-set","fields":{"paths":[]}');
   });
 
-  test('gate reach is refused at exit 1 with no pipeline stored, and for a path that is not the repository\'s or is named twice', async () => {
-    const withoutPipeline = await runWithExitCode(['gate', 'reach', '/packages/shared']);
-    expect(withoutPipeline.exitCode).toBe(1);
-    expect(withoutPipeline.context.errorText()).toContain('No gate pipeline is stored, so the reach was not set');
+  test('gate reach with no pipeline stored writes only the board settings, and is refused for a path that is not the repository\'s or is named twice', async () => {
+    await run(['gate', 'reach', '/packages/shared']);
+    expect(storedBoardSettings()).toEqual({ formatVersion: 1, reach: ['/packages/shared'] });
     expect(versionFileNames()).toEqual([]);
 
     await run(['gate', 'none']);
