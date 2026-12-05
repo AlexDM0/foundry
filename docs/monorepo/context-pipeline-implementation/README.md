@@ -519,7 +519,16 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   the accept of a branch with a person's commit and of the review count with an ask again, which need a recorded flow
   stage of their own), item 5 and 5.H's case in the end to end's twin, item 7 (after 5.N) and item 8 (a move by hand
   past Approve the spec or the plan, a new entry of the record).
-- 5.M Gaia, a ticket at an approval: open; after 5.K and 5.L.
+- 5.M Gaia, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-M`, cut after 5.K and 5.L. A ticket waiting at an
+  approval or a hook done by User shows it on its artifacts page (TK1, TK3, TK4, TK7, painted in both themes): "You must sign off" with each
+  file's version, its sign-off or its changes since signed off, Preview, Open in the editor and "Sign off" (`ticket-sign-off` at the version
+  shown); a pattern's files under its fold; a withdrawn file kept, readable, not counted nor signed; a file changed while the screen stood
+  open shown as not signed off; "Also available"; "Sign-offs on this ticket"; "Send findings to the planner" and "Sign off all" (every open
+  file at the version shown); the whole list folded under it. The ticket's form leads there, shows the answered questions and the waivers,
+  and names no commit; the page type's `commit` is gone and `waivers` and `answeredQuestions` are required; the editor signs off the spec
+  and the plan through `ticket-sign-off` too; the Artifacts page opens a markdown file in the editor. Took `lines/5-K-to-5-M.md`,
+  `lines/5-L-to-5-M.md` and `stage-4-leftovers.md` item 25; readings in [`run-readings.md`](run-readings.md), "5.M"; lines in
+  [`lines/5-M-to-5-O.md`](lines/5-M-to-5-O.md) and [`lines/5-M-unowned.md`](lines/5-M-unowned.md). `bun run verify:gaia` green.
 - 5.N Contract and Gaia's server, the approval of the code, halts and moves by hand: built on `claude/forge-context-pipeline-eb2941-5-N`,
   cut after 5.C and 5.L. A ticket at Approve the code carries `codeApproval` (its stage, the review's number, the review under way, an ask
   again with the agent's change at the merge, an abandoned or stalled bring-up, the gates it last passed, the summary git reads of its
