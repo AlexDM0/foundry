@@ -472,6 +472,7 @@ export const GateRun = Object.freeze({
   timeBoundLineOf,
   stepRunsOf,
   stepRunsWithOutcome,
+  prepareOutcomeOf,
   stepFolderOf,
   runnableLineOf,
   runGate,

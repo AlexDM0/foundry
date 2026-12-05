@@ -812,7 +812,7 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
 - 9.K Forge: attention, red handoffs and retired internals: open.
 - 9.L Gaia: the inbox, the fleet and the settings: open.
 - 9.O Gaia: the interim documents route removed: open.
-- 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: open.
+- 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: built on `claude/forge-context-pipeline-eb2941-9-Q`; lines to 9.E, 9.J, 9.N, 9.C and 9.A.
 - 9.E Contract, forge's mappers and Gaia's server: open, after 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O and 9.Q.
 - 9.N Forge's recordings and the end to end: open, after 9.H, 9.I, 9.J, 9.K and 9.Q.
 - 9.A Forge: the old record and the last retired values removed: open, after 9.E and 9.N.
