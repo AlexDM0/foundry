@@ -76,7 +76,10 @@ export type BoardApprovalEntry = { readonly kind: 'delivered-file'; readonly fil
 /** One entry of a hook done by User's lists: also the code of the ticket, from the build on. */
 export type BoardSignOffHookEntry = BoardApprovalEntry | { readonly kind: 'the-code' };
 
-/** The two lists of an approval, of which "You must sign off" is never empty and no file is in both, and what it shows of a file asked again. */
+/**
+ * The two lists of an approval and what it shows of a file asked again: no file is in both, and "You must sign off" holds one at least, but
+ * at Approve the code, whose fixed row signs off the code.
+ */
 export interface BoardApprovalLists<Entry extends BoardSignOffHookEntry> {
   readonly mustSignOff: readonly Entry[];
   readonly alsoSee:     readonly Entry[];

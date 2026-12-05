@@ -36,3 +36,8 @@ forge 6.4.
    panel's rows and the hook dialog's deliverers, and opens the hook dialog as a new agent hook would; a `kept-by-forge`
    entry reads as its file name with the source "Kept by forge". Each is the smallest change that compiles, for 5.F to
    replace with PD25 and the menus.
+7. **Two gaps the smallest changes of item 6 leave** (review 5.E-D2). `HookPointModel.hookFitsOffers` judges a hook done by
+   User by `doneByYou` alone, so a drag of one whose lists name the code offers the drop line before the build, where forge
+   refuses it at `mustSignOff[<n>]`: read `signsOffTheCode` too when a list holds `{ kind: 'the-code' }`. And
+   `HookDialogModel.formOf` opens a hook done by User as a new agent hook, so its Save sends the hook as an agent's and
+   forge replaces the person's lists: until PD25 is built, open it in its own dialog or not at all.
