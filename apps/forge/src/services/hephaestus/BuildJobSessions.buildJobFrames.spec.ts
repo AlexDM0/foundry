@@ -1,8 +1,7 @@
 /**
  * A build job's wind-down, quit and stop frames to the board's Talos, a recording one answering for it: a frame Talos did not take is sent on
- * a later pass, a frame whose marker was written never again, a child no longer live gets nothing, a session resumed after a red handoff
- * gets its own wind-down counted from the resume, and a session winds down at the bound in turns its job's first launch recorded, else at
- * the default bound of the step its role stands for.
+ * a later pass, one marked never again, a child no longer live gets nothing, a session resumed after a red handoff winds down counted from
+ * the resume, and a session winds down at its job's recorded bound in turns, else at its step's default.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { join }                      from 'node:path';

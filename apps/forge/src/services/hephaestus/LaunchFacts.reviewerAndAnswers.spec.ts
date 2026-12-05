@@ -1,8 +1,7 @@
 /**
- * What a ticket's next agent is told from the log alone, with nothing read from the ticket's body. What matters: a reviewer carrying on its
- * own review that did not hold gets that review's items and findings from its record, as does the first builder resumed after a review by a
- * reviewer without the code, and no later one; the answer to a question whose job ended before it came reaches the next job of the ticket of
- * the asking job's kind, and no later one, while an answer a running job took reaches nobody else.
+ * What a ticket's next agent is told from the log alone. What matters: a reviewer carrying on its review that did not hold gets that review's
+ * items and findings, as does the first builder resumed after a code-less review, and no later one; the answer to a question whose job ended
+ * before it came reaches the next job of the ticket of the asking job's kind, and no later one, nor what a running job took.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -133,7 +132,7 @@ describe('a builder a reviewer without the code returned the work to', () => {
     kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
   } as const;
 
-  /** The builder built, and a reviewer without the code found A2 does not hold, with the cause given or none. */
+  /** The builder built, and a reviewer found an item that does not hold, ending with the cause given or none. */
   function returnedByAReview(cause: string | null): ReturnType<typeof boardFixture>['board'] {
     const { board } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-progress' })] });
     board.endJob(board.launchJob(BUILD, AT).job.id, { outcome: 'built' }, AT);
