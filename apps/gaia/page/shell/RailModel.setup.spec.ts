@@ -1,11 +1,16 @@
 /**
- * The rail of a fleet holding a forge with no pipeline, known by its "no pipeline" question (`checks-not-set`): that question counts
- * nowhere, the row says "Not set up yet" and offers Set up only while nothing else waits and Gaia can open its onboarding, and the forge
- * shown in place says where its setup stands as its board last reported it.
+ * The rail of a fleet holding a forge with no pipeline, worded from its monitor's pipeline reading alone and never from its "no pipeline"
+ * question: no setup, an unreadable pipeline and a first setup at a step each have their line, and the row offers Set up only while nothing
+ * else waits and Gaia can open its onboarding. A forge read too thinly to carry the reading is worded by its board while shown in place.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { FleetDocument, FleetDocumentAttentionItem, FleetDocumentForge }    from '../@types/FleetDocument.ts';
+import type {
+  FleetDocument,
+  FleetDocumentAttentionItem,
+  FleetDocumentForge,
+  FleetDocumentPipeline
+} from '../@types/FleetDocument.ts';
 import type { ClockReading }                                                     from '../shared/@types/ClockReading.ts';
 import { DEFAULT_ROUTE }                                                         from '../shared/HashRouter.ts';
 import { FLEET_FIVE_FORGES, FLEET_FIVE_FORGES_READINGS, FLEET_FIXTURES_READ_AT } from '../testing/fixtures/fleet-five-forges.ts';
@@ -35,9 +40,15 @@ const NO_PIPELINE_QUESTION: FleetDocumentAttentionItem = {
   boardRoute:              { tab: 'questions', item: 'E1' },
 };
 
+const NOT_SET_UP: FleetDocumentPipeline = { readingVerdict: 'absent', setup: null };
+
+const SETTING_UP_AT_CONSTITUTION: FleetDocumentPipeline = { readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'constitution', stepCount: 5 } };
+
 /** The fleet with only the storefront, holding the attention given, and the fleet's figure and list as Gaia's server would set them. */
 function fleetWithStorefront(attention: readonly FleetDocumentAttentionItem[], changes: Partial<FleetDocumentForge> = {}): FleetDocument {
-  const forge: FleetDocumentForge = { ...STOREFRONT, attention: [...attention], ...changes };
+  const forge: FleetDocumentForge = {
+    ...STOREFRONT, attention: [...attention], pipeline: NOT_SET_UP, ...changes,
+  };
   return {
     ...FLEET_FIVE_FORGES,
     forges:    [forge],
@@ -85,7 +96,19 @@ describe('a forge with no pipeline', () => {
   });
 
   test('a forge with a pipeline has no setup line and offers no Set up', () => {
-    expect(storefrontRowOf(fleetWithStorefront([]))).toEqual({ line: null, offersSetUp: false, count: null });
+    expect(storefrontRowOf(fleetWithStorefront([], { pipeline: { readingVerdict: 'readable', setup: null } }))).toEqual({ line: null, offersSetUp: false, count: null });
+  });
+
+  test('an unreadable pipeline is not set up yet', () => {
+    expect(storefrontRowOf(fleetWithStorefront([], { pipeline: { readingVerdict: 'malformed', setup: null } })).line).toBe('Not set up yet');
+  });
+
+  test('a first setup says the step it stands at, of the five, and offers no Set up', () => {
+    expect(storefrontRowOf(fleetWithStorefront([], { pipeline: SETTING_UP_AT_CONSTITUTION }))).toEqual({ line: 'Setting up · step 3 of 5', offersSetUp: false, count: null });
+  });
+
+  test('the "no pipeline" question alone words nothing', () => {
+    expect(storefrontRowOf(fleetWithStorefront([NO_PIPELINE_QUESTION], { pipeline: { readingVerdict: 'readable', setup: null } })).line).toBeNull();
   });
 });
 
@@ -98,22 +121,25 @@ describe('the Attention view the count opens', () => {
   });
 });
 
-describe('the forge shown in place', () => {
-  const settingUp: OpenForgeSetup = { trackerId: STOREFRONT.trackerId, progress: { stage: 'setting-up', stepNumber: 3, stepCount: 6 } };
+describe('a forge read too thinly to carry the reading', () => {
+  const settingUp: OpenForgeSetup = { trackerId: STOREFRONT.trackerId, progress: { stage: 'setting-up', stepNumber: 3, stepCount: 5 } };
 
-  test('says where its setup stands as its board reported it, and offers no Set up while it is under way', () => {
-    expect(storefrontRowOf(fleetWithStorefront([NO_PIPELINE_QUESTION]), settingUp)).toEqual({ line: 'Setting up · step 3 of 6', offersSetUp: false, count: null });
+  test('says where its setup stands as its board reported it while shown in place, and nothing otherwise', () => {
+    expect(storefrontRowOf(fleetWithStorefront([], { pipeline: null }), settingUp)).toEqual({ line: 'Setting up · step 3 of 5', offersSetUp: false, count: null });
+    expect(storefrontRowOf(fleetWithStorefront([], { pipeline: null }), { ...settingUp, trackerId: 'example-other' }).line).toBeNull();
+    expect(storefrontRowOf(fleetWithStorefront([], { pipeline: null }), { ...settingUp, progress: { stage: 'not-started' } }).line).toBe('Not set up yet');
   });
 
-  test('another forge\'s report words nothing of this one', () => {
-    expect(storefrontRowOf(fleetWithStorefront([NO_PIPELINE_QUESTION]), { ...settingUp, trackerId: 'example-other' }).line).toBe('Not set up yet');
+  test('the monitor\'s reading wins over the board\'s report', () => {
+    expect(storefrontRowOf(fleetWithStorefront([], { pipeline: SETTING_UP_AT_CONSTITUTION }), { ...settingUp, progress: { stage: 'not-started' } }).line)
+      .toBe('Setting up · step 3 of 5');
   });
 
   test('a repeated report keeps the same object, a moved one replaces it, and only the forge\'s own null clears it', () => {
     const { trackerId } = settingUp;
-    expect(RailModel.openForgeSetupAfterReport(settingUp, trackerId, { stage: 'setting-up', stepNumber: 3, stepCount: 6 })).toBe(settingUp);
-    expect(RailModel.openForgeSetupAfterReport(settingUp, trackerId, { stage: 'setting-up', stepNumber: 4, stepCount: 6 }))
-      .toEqual({ trackerId, progress: { stage: 'setting-up', stepNumber: 4, stepCount: 6 } });
+    expect(RailModel.openForgeSetupAfterReport(settingUp, trackerId, { stage: 'setting-up', stepNumber: 3, stepCount: 5 })).toBe(settingUp);
+    expect(RailModel.openForgeSetupAfterReport(settingUp, trackerId, { stage: 'setting-up', stepNumber: 4, stepCount: 5 }))
+      .toEqual({ trackerId, progress: { stage: 'setting-up', stepNumber: 4, stepCount: 5 } });
     expect(RailModel.openForgeSetupAfterReport(settingUp, 'example-other', null)).toBe(settingUp);
     expect(RailModel.openForgeSetupAfterReport(settingUp, trackerId, null)).toBeNull();
   });

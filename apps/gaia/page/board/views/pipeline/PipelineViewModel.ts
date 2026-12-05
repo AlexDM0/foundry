@@ -15,12 +15,13 @@ import type {
 import type { StepperStatus } from '../../../lib/design-system/DesignSystemInterface.ts';
 
 import type { BoardRoute }          from '../../../shared/BoardRouter.ts';
+import { SETUP_STEPS }              from '../../../shared/constants/SetupSteps.ts';
 import { AgentChoiceModel }         from './agent/AgentChoiceModel.ts';
 import { MinimalPipelineNoteModel } from './live/MinimalPipelineNoteModel.ts';
 import { ViewModeModel }            from './view/ViewModeModel.ts';
 
 /** The setup steps in their order. */
-export const PIPELINE_SETUP_STEPS: readonly BoardSetupStep[] = ['billing', 'research', 'constitution', 'pipeline', 'apply'];
+export const PIPELINE_SETUP_STEPS = SETUP_STEPS;
 
 export const SETUP_STEP_LABELS: Readonly<Record<BoardSetupStep, string>> = {
   billing:      'Billing',

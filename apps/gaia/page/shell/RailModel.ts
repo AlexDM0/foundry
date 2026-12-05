@@ -1,7 +1,7 @@
 /**
  * What the rail shows of a fleet document: the four views with their counts, one row per forge not hidden, and this machine's agents
  * against its limit. Every count is the document's own figure; one it does not hold is absent, never zero. A forge with no pipeline says
- * so under its name and may offer Set up in place of a count; its "no pipeline" question counts nowhere (`FleetDocumentUtil`).
+ * so under its name, worded from its monitor's pipeline reading, and may offer Set up in place of a count.
  */
 import type { FleetDocument, FleetDocumentForge }    from '../@types/FleetDocument.ts';
 import type { DotCondition }                         from '../components/ConditionDot.tsx';
@@ -9,6 +9,7 @@ import type { SetupProgress }                        from '../shared/@types/Setu
 import type { BoardRoute }                           from '../shared/BoardRouter.ts';
 import { type GaiaRoute, type GaiaView, HashRouter } from '../shared/HashRouter.ts';
 import { type MachineLoad, MachineLoadModel }        from '../shared/MachineLoadModel.ts';
+import { SETUP_STEPS }                               from '../shared/constants/SetupSteps.ts';
 import { FleetDocumentUtil }                         from '../shared/utils/FleetDocumentUtil.ts';
 import { ForgeContractUtil }                         from '../shared/utils/ForgeContractUtil.ts';
 import { ForgeTextUtil }                             from '../shared/utils/ForgeTextUtil.ts';
@@ -44,7 +45,7 @@ export interface RailForgeRow {
   readonly href:        string;
   readonly count:       RailCount | null;
   readonly isCurrent:   boolean;
-  /** Under the name while the forge has no pipeline: `Not set up yet`, or `Setting up · step 3 of 6` while its board shows where it stands. */
+  /** Under the name while the forge has no pipeline: `Not set up yet`, or `Setting up · step 3 of 5` while a first setup is open. */
   readonly setupLine:   string | null;
   /**
    * The dashed Set up in place of a count: the forge has no pipeline, no setup of it is under way, nothing else of it waits on User, and Gaia
@@ -86,11 +87,24 @@ const NO_FORGE_LINE = 'No forge is registered';
 
 const NOT_SET_UP_LINE = 'Not set up yet';
 
-/** The board shown in place says where its setup stands; any other forge has no pipeline while its "no pipeline" question is open. */
+function settingUpLineOf(stepNumber: number, stepCount: number): string {
+  return `Setting up · step ${stepNumber} of ${stepCount}`;
+}
+
+/**
+ * A forge whose monitor reads a pipeline says where its first setup stands, "Not set up yet" with none open and nothing while it reads
+ * one; a forge read too thinly to carry the reading is worded by its board only while it is shown in place.
+ */
 function setupLineOf(forge: FleetDocumentForge, openForgeSetup: OpenForgeSetup | null): string | null {
+  const { pipeline } = forge;
+  if (pipeline !== null) {
+    const { setup } = pipeline;
+    if (setup?.mode === 'setup') return settingUpLineOf(SETUP_STEPS.indexOf(setup.currentStep) + 1, setup.stepCount);
+    return pipeline.readingVerdict === 'readable' ? null : NOT_SET_UP_LINE;
+  }
   const progress = openForgeSetup?.trackerId === forge.trackerId ? openForgeSetup.progress : null;
-  if (progress?.stage === 'setting-up') return `Setting up · step ${progress.stepNumber} of ${progress.stepCount}`;
-  return progress !== null || FleetDocumentUtil.reportsNoPipeline(forge) ? NOT_SET_UP_LINE : null;
+  if (progress === null) return null;
+  return progress.stage === 'setting-up' ? settingUpLineOf(progress.stepNumber, progress.stepCount) : NOT_SET_UP_LINE;
 }
 
 /** Only a forge Gaia reads in full and talks to opens on its onboarding; any other opens on why it cannot. */
