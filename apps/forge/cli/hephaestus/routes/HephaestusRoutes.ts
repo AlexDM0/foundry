@@ -11,8 +11,7 @@ import { BoardDocumentsMappingUtil }                      from '../../../src/ada
 import { PipelineRecordMappingUtil }                      from '../../../src/adapters/board-document/utils/PipelineRecordMappingUtil.ts';
 import { RefusalDocumentUtil }                            from '../../../src/adapters/utils/RefusalDocumentUtil.ts';
 import type { LogRecord }                                 from '../../../src/domain/tracker-model/@types/LogRecord.ts';
-import type { PipelineVersionRecord }                     from '../../../src/domain/tracker-model/@types/Pipeline.ts';
-import type { BoardDocument }                             from '../../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { BoardDocument, PipelineVersionRecord }      from '../../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { BoardRefusalDetail }                        from '../../../src/domain/tracker-model/BoardRefusal.ts';
 import { BoardDocumentAssembly }                          from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
 import { BoardDocumentVersions }                          from '../../../src/services/hephaestus/BoardDocumentVersions.ts';

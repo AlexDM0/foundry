@@ -3,8 +3,6 @@
  * each agent hook's own, who applied each, and the Board artifacts of the applied version and of the draft; a document's versions on the
  * main line and its text at one of them. Git and the install are read through `BoardDocumentReads`, so the reading itself asks nothing.
  */
-import type { CopyableAgentStep } from '../../domain/tracker-model/@types/AgentInstructions.ts';
-import { COPYABLE_AGENT_STEPS }   from '../../domain/tracker-model/@types/AgentInstructions.ts';
 import type {
   AgentInstructions,
   BoardArtifacts,
@@ -19,15 +17,17 @@ import type {
   StepInstructionsState,
   HookInstructionsState
 } from '../../domain/tracker-model/@types/BoardDocumentsView.ts';
-import type {
-  AgentStep,
-  BoardDocument,
-  HookAtAHookPoint,
-  HookId,
-  PipelineDefinition,
-  PipelineDraftRecord,
-  PipelineVersionRecord,
-  RowReference
+import {
+  COPYABLE_AGENT_STEPS,
+  type AgentStep,
+  type BoardDocument,
+  type CopyableAgentStep,
+  type HookAtAHookPoint,
+  type HookId,
+  type PipelineDefinition,
+  type PipelineDraftRecord,
+  type PipelineVersionRecord,
+  type RowReference
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading }                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { HOOK_POINT_NAMES }                                                      from '../../domain/tracker-model/constants/HookPointVocabulary.ts';

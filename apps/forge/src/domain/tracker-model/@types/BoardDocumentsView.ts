@@ -2,9 +2,9 @@
  * The board's documents as a client is shown them: each document on the main line and in the draft with who applied it, a step's copy with
  * forge's default and the origin, the instructions each agent of a definition reads, and a document's versions on the main line.
  */
-import type { CopyableAgentStep } from './AgentInstructions.ts';
 import type {
   BoardDocumentChangeOfTextKind,
+  CopyableAgentStep,
   HookId,
   RowReference,
   UserId

@@ -5,14 +5,13 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { CopyableAgentStep }                         from '../../domain/tracker-model/@types/AgentInstructions.ts';
-import type { AgentHook, PipelineDefinition }             from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { MainConstitutionReading }                   from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import { PipelineDefinitionUtil }                         from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { pipelineDraftFixture, pipelineVersionFixture }   from '../../testing/BoardFixtures.ts';
-import type { BoardDocumentVersionsReading }              from './BoardDocumentVersions.ts';
-import { BoardDocumentsReading, type BoardDocumentReads } from './BoardDocumentsReading.ts';
-import { InstructionFiles }                               from './InstructionFiles.ts';
+import type { AgentHook, CopyableAgentStep, PipelineDefinition } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { MainConstitutionReading }                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import { PipelineDefinitionUtil }                                from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { pipelineDraftFixture, pipelineVersionFixture }          from '../../testing/BoardFixtures.ts';
+import type { BoardDocumentVersionsReading }                     from './BoardDocumentVersions.ts';
+import { BoardDocumentsReading, type BoardDocumentReads }        from './BoardDocumentsReading.ts';
+import { InstructionFiles }                                      from './InstructionFiles.ts';
 
 const CONSTITUTION = '# Example Agency\n\n- Name things in full.\n';
 const BUILDER_DEFAULT = '# Builder\n\n- Compose before you add a part.\n';

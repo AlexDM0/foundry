@@ -25,9 +25,8 @@ import type {
   DocumentText,
   StepInstructionsState
 } from '../../../domain/tracker-model/@types/BoardDocumentsView.ts';
-import type { BoardDocument }        from '../../../domain/tracker-model/@types/Pipeline.ts';
-import { COPYABLE_AGENT_STEPS }      from '../../../domain/tracker-model/@types/Pipeline.ts';
-import { PipelineRecordMappingUtil } from './PipelineRecordMappingUtil.ts';
+import { COPYABLE_AGENT_STEPS, type BoardDocument } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import { PipelineRecordMappingUtil }                from './PipelineRecordMappingUtil.ts';
 
 const HOOK_ID_PATTERN = /^hook-[1-9][0-9]*$/;
 
