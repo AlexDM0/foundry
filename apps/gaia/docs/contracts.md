@@ -71,7 +71,7 @@ A `/api/versions` answer that is no versions document, as another program on the
 Each route of Gaia's server at its endpoint version, from `GAIA_ENDPOINT_VERSIONS` (`src/shared/constants/GaiaSystemVersions.ts`), with its
 lifetime in `GAIA_COMPATIBILITY_REGISTRY`, served at `/api/v<n>/<endpoint>` alone, behind the Host, Origin, CSP and session guards
 (`src/features/page-server/PageServer.ts`). Gaia answers no route at `/api/<endpoint>` since 2.0: only a page or a launcher of Gaia 1
-called those paths, and no caller in this repository does. Its minimum supported is 4.13: the page of 4.12 was the last to read a ticket's
+called those paths, and no caller in this repository does. Its minimum supported is 4.16: the page of 4.15 was the last to read a ticket's
 spec and plan from a route of their own, which Gaia no longer serves. A version above 1 names the breaking changes the endpoint already
 had.
 
@@ -299,16 +299,13 @@ is a separate document Gaia serves.
   the read on its way; a presence that does not ingest, or a forge whose monitor the watch does not follow, leaves every wait `null`.
   `src/adapters/forge-api/PresenceIngestion.ts` is its one ingestion. A crash log is read by its number
   (`GET /api/v1/crash-log?number=<n>`, `CrashLogIngestion.ts`) only when User opens it.
-- **A ticket's documents** in the spec-then-plan route are read afresh on each ask of the page's documents route, never held: from
-  forge 7.0 from the ticket's artifacts (`GET /api/v1/tickets/<ticketId>/artifacts`, `forge-contracts/TicketArtifactsDocuments`, each
-  markdown file with its edit session, `ArtifactSessionDocuments`) and the current text of the spec's and the plan's file.
-  `src/adapters/forge-api/TicketArtifactsIngestion.ts` checks the artifacts against `constants/TicketArtifactsShapes.ts` and
-  `constants/ArtifactSessionShapes.ts`, and `utils/TicketDocumentsMapUtil.ts` reads each document from the first file its step delivers:
-  its versions, User's sign-offs as its approvals, its standing from them and the version its agent called ready, editable only at its
-  step, the Markdown kept as source text; the forge's 404 for no ticket keeps its code, fields and sentence. The board carries only each
-  ticket's documents summary, and the board stream's `documents` event asks the page to read them again. The forge fills the old
-  pipeline's `ticketWriting` from the applied version's Ticket phase route, `one-ticket` for the single-ticket route; a builder's or
-  reviewer's `documents` read only where the forge still serves them, and a version holds none.
+- **A ticket's documents** in the spec-then-plan route, its spec and its plan, are markdown files among the ticket's artifacts, read as
+  the next item says: from forge 7.0 each markdown file comes with its edit session (`ArtifactSessionDocuments`), checked
+  against `constants/ArtifactSessionShapes.ts` within the artifacts' shapes and mapped through `utils/ArtifactSessionMapUtil.ts`.
+  The board carries only each ticket's documents summary, and the board stream's `documents` event, sent when a ticket's sessions
+  move, asks the page's editor to read the ticket's artifacts again. The forge fills the old pipeline's `ticketWriting` from the applied
+  version's Ticket phase route, `one-ticket` for the single-ticket route; a builder's or reviewer's `documents` read only where the forge
+  still serves them, and a version holds none.
 - **The pipeline's record**, from forge 6.0, is read twice over. The board's `pipelineRecord` (the applied version with its definition,
   and where the one draft stands: its revision, its count of changes and whether it differs) maps into the board's `pipeline.record`,
   beside the old `applied`, which the forge fills from the same version and its board settings for the old Pipeline tab. The versions,

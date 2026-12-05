@@ -1,6 +1,6 @@
 /**
  * Gaia's compatibility registry against its own versions: the guard holds today, a current client calls each route at the version
- * `GAIA_ENDPOINT_VERSIONS` serves, the registry holds only routes still needed, since Gaia 4.13 keeps nothing for an older client, and the guard names a
+ * `GAIA_ENDPOINT_VERSIONS` serves, the registry holds only routes still needed, since Gaia 4.16 keeps nothing for an older client, and the guard names a
  * planted entry kept below the minimum.
  */
 import { describe, expect, test } from 'bun:test';
@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.20 only adds to page documents, and its minimum supported is 4.13, past 4.12, the last page that read a ticket\'s spec and plan from their own route', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 20 }, minimumSupported: { major: 4, minor: 13 } });
+  test('Gaia 4.20 only adds to page documents, and its minimum supported is 4.16, past 4.15, the last page that read a ticket\'s spec and plan from their own route', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 20 }, minimumSupported: { major: 4, minor: 16 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {
@@ -52,6 +52,6 @@ describe('Gaia\'s compatibility registry', () => {
       lastNeededBy: LAST_GAIA_OF_MAJOR_THREE,
     };
     expect(CompatibilityRegistryUtil.inconsistenciesOf([...GAIA_COMPATIBILITY_REGISTRY, keptForMajorThree], GAIA_VERSIONS))
-      .toEqual(['an example path kept for a page of Gaia 3 is last needed by 3.0, below the minimum supported 4.13: remove it and what it keeps']);
+      .toEqual(['an example path kept for a page of Gaia 3 is last needed by 3.0, below the minimum supported 4.16: remove it and what it keeps']);
   });
 });

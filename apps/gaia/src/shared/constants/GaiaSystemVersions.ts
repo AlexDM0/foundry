@@ -12,11 +12,11 @@ import type { SystemVersion } from 'system-versions/VersionsDocument';
 export const GAIA_SYSTEM_VERSION: SystemVersion = { major: 4, minor: 20 };
 
 /**
- * The oldest Gaia a page or a launcher may have been built for and still be served: none before 4.13, since the page of 4.12 was the last
+ * The oldest Gaia a page or a launcher may have been built for and still be served: none before 4.16, since the page of 4.15 was the last
  * to read a ticket's spec and plan from their own route.
  * Raised only to retire what `GAIA_COMPATIBILITY_REGISTRY` keeps, by its report: `bun run versions:raise-minimum <major.minor>`.
  */
-export const MINIMUM_SUPPORTED_GAIA_VERSION: SystemVersion = { major: 4, minor: 13 };
+export const MINIMUM_SUPPORTED_GAIA_VERSION: SystemVersion = { major: 4, minor: 16 };
 
 /**
  * Each route's version: v1, except where the route had a breaking change since. The fleet and its stream reached 12 in Gaia 4.0 with a restarting
