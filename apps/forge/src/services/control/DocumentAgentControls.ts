@@ -217,10 +217,6 @@ function questionLinesOf(lines: unknown, versionText: string): LineRange {
 }
 
 /**
- * The agent's question opens an `agent-question` decision on its ticket, for its document, anchored on the lines it names at the version it
- * read. The job keeps running: the answer comes back as the document's next message.
- */
-/**
  * The question of the agent of a file that is no spec or plan opens an `agent-question` decision on its ticket, asked by its job; the
  * answer comes back as the file's next message, so the job keeps running.
  */
@@ -244,6 +240,10 @@ function askOnAFile(command: ControlCommandOf<'ticket-document-agent-ask'>, chan
   }, change.at);
 }
 
+/**
+ * The agent's question opens an `agent-question` decision on its ticket, for its document, anchored on the lines it names at the version it
+ * read. The job keeps running: the answer comes back as the document's next message.
+ */
 function ask(command: ControlCommandOf<'ticket-document-agent-ask'>, change: BoardTransaction): DecisionOpened {
   if (comesFromAFileAgent(change, command.jobId)) return askOnAFile(command, change);
   const agent = change.board.liveDocumentAgentOf(command.jobId);

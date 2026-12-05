@@ -281,9 +281,8 @@ export class ArtifactSessions {
   }
 
   /**
-   * The edits of the agent of a file that is no spec or plan, made on the version it read. The first write, and in auto-apply every one,
-   * applies at once, carried onto the current version; in ask-first each waits for User's Apply. One whose lines no longer stand there is
-   * conflicted, and the agent is told.
+   * The edits of the agent of a file that is no spec or plan, on the version it read: the first write, and in auto-apply every one, applies
+   * at once onto the current version, else it waits for User's Apply; one whose lines no longer stand there is conflicted.
    */
   proposeOfAgent(ticketId: string, fileName: string, jobId: string, submission: ProposalSubmission, judges: DocumentMoveJudges, at: string): DocumentProposed {
     this.requireFileAtItsStep(ticketId, fileName);
