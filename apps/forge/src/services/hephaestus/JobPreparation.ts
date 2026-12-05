@@ -40,7 +40,7 @@ function setupReadingOf(context: JobLaunchContext, job: Readonly<Job>, prepare: 
     if (JobLines.lineIsUnjudged(end)) return { setup: 'installing', installStepRuns };
     const passed = JobLines.stepPassed(context, end, jobFolder, folderName);
     installStepRuns.push(...JobLines.stepRunsOfLine({ kind: 'prepare', stepName: step.name }, end, passed));
-    if (!passed) return { setup: 'install-failed', installStepRuns };
+    if (!passed) return { setup: GateRun.lineRanPastTheStop({ endReason: end.reason }) ? 'install-cannot-run' : 'install-failed', installStepRuns };
   }
   return { setup: 'installed', installStepRuns };
 }

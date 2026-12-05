@@ -132,9 +132,15 @@ function stepVerdictOf(
   const { shellLine } = context.platformPorts;
   const reportFile = stepReportFileOf(jobFolder, step);
   const cacheReport = reportFile === null ? null : GateRun.takeCacheReport(reportFile);
-  const run = { ...JobLines.stepExitReportOf(end, jobFolder, step.folder), cacheReport, output: JobLines.lineOutputOf(context.boardChildren, lineFolder) };
+  const run = {
+    ...JobLines.stepExitReportOf(end, jobFolder, step.folder), endReason: end.reason, cacheReport, output: JobLines.lineOutputOf(context.boardChildren, lineFolder)
+  };
   let judged: StepVerdict;
-  if (step.kind === 'prepare') {
+  if (step.kind === 'prepare' && GateRun.lineRanPastTheStop(run)) {
+    judged = {
+      treeId, ...gateRunStampOnlyOf(stamp), outcome: 'cannot-run', output: run.output, exitCode: run.exitCode
+    };
+  } else if (step.kind === 'prepare') {
     const failureOutput = GateRun.prepareFailureOutputOf(shellLine, run, WorktreeJobs.worktreeOf(context.workspace, job));
     judged = {
       treeId, ...gateRunStampOnlyOf(stamp), outcome: failureOutput === null ? 'passed' : 'setup-failed', output: failureOutput ?? run.output, exitCode: run.exitCode
@@ -194,7 +200,17 @@ function gateRunProgressOf(
     if (step.kind === 'gate') cacheReports.push({ gateName: step.name, cacheReport: verdict.cacheReport ?? null });
     if (verdict.stepRun !== undefined) stepRuns.push(verdict.stepRun);
     if (verdict.outcome !== 'passed') return {
-      verdict: 'judged', treeId, outcome: verdict.outcome, step: step.name, output: verdict.output, ran: true, exitCode: verdict.exitCode ?? null, manifest, cacheReports, stepRuns
+      verdict:  'judged',
+      treeId,
+      outcome:  verdict.outcome,
+      // A prepare step that could not run is named itself, as a gate is; one that failed is the run's setup.
+      step:     step.kind === 'prepare' && verdict.outcome === 'cannot-run' ? step.stepName : step.name,
+      output:   verdict.output,
+      ran:      true,
+      exitCode: verdict.exitCode ?? null,
+      manifest,
+      cacheReports,
+      stepRuns
     };
   }
   return {

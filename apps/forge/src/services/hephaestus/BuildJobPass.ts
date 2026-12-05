@@ -136,6 +136,10 @@ function settleInstall(hold: HoldContext, job: Readonly<Job>, observation: Build
   if (observation.setup === 'worktree-failed' || observation.setup === 'install-failed') {
     BuildJobHold.openIncidentFor(hold, job, 'setup-failed', { step: observation.setup === 'worktree-failed' ? 'worktree' : 'install' });
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
+  } else if (observation.setup === 'install-cannot-run') {
+    const stoppedStep = observation.installStepRuns.at(-1)?.stepName ?? INSTALL_CHILD_FOLDER;
+    BuildJobHold.openIncidentFor(hold, job, 'gate-cannot-run', { step: INSTALL_CHILD_FOLDER, gate: stoppedStep });
+    BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.gateCannotRun });
   } else if (observation.setup === 'worktree-unnormalised') {
     BuildJobHold.openIncidentFor(hold, job, 'setup-failed', { step: 'worktree', cause: 'line-ending-normalisation' });
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });

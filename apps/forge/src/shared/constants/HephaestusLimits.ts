@@ -85,8 +85,11 @@ export const LEASE_RENEWAL_INTERVAL_MILLISECONDS = 15_000;
 /** How long a clean quit lets each agent reach the end of its turn before Talos stops what still runs. */
 export const CLEAN_QUIT_TURN_END_WAIT_MILLISECONDS = 10_000;
 
-/** Every install, prepare and gate line, a sleep not counted; a merge carries no bound. */
-export const LINE_TIME_BOUND_MILLISECONDS = 900_000;
+/**
+ * The run's own stop for every install, prepare and gate line, a sleep not counted: no screen shows it and no board sets it, and a line
+ * past it could not run, never red. A merge carries no bound, and a gate step as a whole has none.
+ */
+export const LINE_TIME_BOUND_MILLISECONDS = 3_600_000;
 
 export const TALOS_TICK_MILLISECONDS = 1000;
 

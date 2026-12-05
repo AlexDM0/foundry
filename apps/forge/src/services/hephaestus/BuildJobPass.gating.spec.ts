@@ -25,6 +25,7 @@ import type { InterruptionCause, Job }                  from '../../domain/track
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
 import { AppliedPipelineUtil }                          from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { FailedPassUtil }                               from '../../domain/tracker-model/utils/FailedPassUtil.ts';
 import { branchNamesOf }                                from '../../shared/BranchNames.ts';
 import { LINE_TIME_BOUND_MILLISECONDS }                 from '../../shared/constants/HephaestusLimits.ts';
 import { PRODUCT_NAMES }                                from '../../shared/constants/ProductNames.ts';
@@ -180,11 +181,11 @@ testWhenGitIsRecorded('a failed first prepare step fails the install without wai
   expect(await setupOf(scene)).toBe('install-failed');
 });
 
-testWhenGitIsRecorded('an install step Talos stopped at its time bound fails the install', async () => {
+testWhenGitIsRecorded('an install step Talos stopped at the run\'s own stop could not run, which is no failed install', async () => {
   const scene = gatingScene();
   endStepLine(scene, 'install', { reason: 'time-bound', exitCode: null, signal: 'SIGTERM' });
 
-  expect(await setupOf(scene)).toBe('install-failed');
+  expect(await setupOf(scene)).toBe('install-cannot-run');
 });
 
 testWhenGitIsRecorded('an install step a clean quit paused installs again as its next instance, its first end never read', async () => {
@@ -588,6 +589,27 @@ describe('the step run times', () => {
     });
     applyTo(scene, board, { ...await observationOf(scene, preparing, [], TWO_PREPARE_STEPS), jobId });
     expect(stepRunFieldsOf(records)).toMatchObject([{ stepName: 'install' }, { stepName: 'generate', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS, ending: 'time-bound' }]);
+  });
+
+  testWhenGitIsRecorded('an install step past the run\'s own stop opens a gate-cannot-run on it, waits for gate-retry and counts no failed pass', async () => {
+    const scene = gatingScene();
+    const preparing = { ...scene.jobOf('build'), state: 'preparing' } as Job;
+    const { board, records, jobId } = boardJobIn(TWO_PREPARE_STEPS, 'preparing');
+    endStepLine(scene, 'install', { runMilliseconds: 61_000 });
+    endStepLine(scene, 'install2', {
+      reason: 'time-bound', exitCode: null, signal: 'SIGTERM', runMilliseconds: LINE_TIME_BOUND_MILLISECONDS
+    });
+
+    applyTo(scene, board, { ...await observationOf(scene, preparing, [], TWO_PREPARE_STEPS), jobId });
+
+    expect(board.incidents().map((incident) => [incident.kind, incident.facts, incident.defaultMove])).toEqual([
+      ['gate-cannot-run', { step: 'install', gate: 'generate' }, 'gate-retry'],
+    ]);
+    expect(records.find((record) => record.kind === 'job-ended')?.fields).toMatchObject({ outcome: 'stopped' });
+    expect(FailedPassUtil.failedPassesOf('001', board.logRecordsSoFar())).toBe(0);
+
+    board.handleIncident('I1', 'gate-retry', SETTLED_AT);
+    expect([board.incidents(), FailedPassUtil.failedPassesOf('001', board.logRecordsSoFar())]).toEqual([[], 0]);
   });
 
   testWhenGitIsRecorded('a gate run records one step run for each of its steps at its settlement, in the manifest\'s phase', async () => {
