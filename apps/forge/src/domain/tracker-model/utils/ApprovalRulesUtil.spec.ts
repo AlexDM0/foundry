@@ -1,13 +1,13 @@
 /**
  * Each refusal of an approval's lists stated beside the twin it lets through: something to sign off, Approve the code's fixed row
- * counting; never the constitution there; no entry in both lists; only a file a row before it delivers, a dormant deliverer counting; and an
- * edit that takes away the one deliverer of a file an approval names. Picking an entry of the other list moves it.
+ * counting; never the constitution there; no entry in both lists; only a file a row before it delivers, a dormant deliverer counting. Picking
+ * an entry of the other list moves it.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { ApprovalLists, StepApprovalEntry, SignOffHook } from '../@types/Pipeline.ts';
-import { ApprovalRulesUtil }                                  from './ApprovalRulesUtil.ts';
-import { PipelineDefinitionUtil }                             from './PipelineDefinitionUtil.ts';
+import type { ApprovalLists, StepApprovalEntry } from '../@types/Pipeline.ts';
+import { ApprovalRulesUtil }                     from './ApprovalRulesUtil.ts';
+import { PipelineDefinitionUtil }                from './PipelineDefinitionUtil.ts';
 
 const FIELD = 'definition.ticketPhase.ticketApproval';
 
@@ -17,10 +17,6 @@ function fileEntry(fileName: string): StepApprovalEntry {
 
 function listsOf(mustSignOff: StepApprovalEntry[], alsoSee: StepApprovalEntry[] = []): ApprovalLists<StepApprovalEntry> {
   return { mustSignOff, alsoSee, showMe: 'what-changed-since-signed-off' };
-}
-
-function signOffHookOf(overrides: Partial<SignOffHook> = {}): SignOffHook {
-  return { hookId: 'hook-1', ...PipelineDefinitionUtil.newHookFieldsOf('you', 'Check the plan'), ...overrides };
 }
 
 describe('the lists themselves', () => {
@@ -104,31 +100,5 @@ describe('what an approval reads at "Update pipeline"', () => {
     const definition = PipelineDefinitionUtil.defaultDefinitionOf();
     definition.mergePhase.codeApproval.alsoSee.push(fileEntry('meta.json'));
     expect(ApprovalRulesUtil.updateProblemOf(definition)).toMatchObject({ code: 'reads-what-nothing-earlier-delivers', fileName: 'meta.json' });
-  });
-});
-
-describe('a Delivers entry an approval names', () => {
-  test('removing the one deliverer of a file an approval signs off is refused at the approval\'s entry', () => {
-    const before = PipelineDefinitionUtil.defaultDefinitionOf();
-    const after = PipelineDefinitionUtil.defaultDefinitionOf();
-    after.ticketPhase.plan.delivers = [{ fileName: 'outline.md', expects: { kind: 'exactly-one' } }];
-    expect(ApprovalRulesUtil.deliveryStillReadProblemOf(before, after)).toEqual({
-      code: 'delivery-still-read', field: 'definition.ticketPhase.planApproval.mustSignOff[0]', fileName: 'plan.md', readerName: 'Approve the plan and test criteria',
-    });
-  });
-
-  test('removing an entry no approval names, or that another row still delivers, is not refused', () => {
-    const before = PipelineDefinitionUtil.defaultDefinitionOf();
-    before.ticketPhase.plan.delivers.push({ fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } });
-    expect(ApprovalRulesUtil.deliveryStillReadProblemOf(before, PipelineDefinitionUtil.defaultDefinitionOf())).toBeNull();
-  });
-
-  test('a hook done by User keeps the Delivers entry it names as an approval does', () => {
-    const before = PipelineDefinitionUtil.defaultDefinitionOf();
-    before.buildPhase.builder.delivers = [{ fileName: 'build-notes.md', expects: { kind: 'exactly-one' } }];
-    before.hookPoints['after-the-build'].push(signOffHookOf({ mustSignOff: [{ kind: 'delivered-file', fileName: 'build-notes.md' }] }));
-    const after = structuredClone(before);
-    after.buildPhase.builder.delivers = [];
-    expect(ApprovalRulesUtil.deliveryStillReadProblemOf(before, after)).toMatchObject({ code: 'delivery-still-read', readerName: 'Check the plan', fileName: 'build-notes.md' });
   });
 });

@@ -10,6 +10,7 @@ import {
   type BoardSettingsRecord,
   type GateDefinition,
   PIPELINE_DEFINITION_FORMAT_VERSION,
+  PIPELINE_DRAFT_FORMAT_VERSION,
   type Pipeline,
   type PipelineDefinition,
   type PipelineDraftRecord,
@@ -228,14 +229,15 @@ export function pipelineDefinitionFixture(): PipelineDefinition {
 
 export function pipelineVersionFixture(overrides: Partial<PipelineVersionRecord> = {}): PipelineVersionRecord {
   return {
-    formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-    versionNumber:     1,
-    appliedAt:         FIXTURE_STARTED_AT,
-    appliedBy:         'USER',
-    application:       'apply-pipeline',
-    appliedThrough:    'command-line',
-    identifiersIssued: { hooks: 0, gates: 2, prepareSteps: 1 },
-    definition:        pipelineDefinitionFixture(),
+    formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
+    versionNumber:        1,
+    appliedAt:            FIXTURE_STARTED_AT,
+    appliedBy:            'USER',
+    application:          'apply-pipeline',
+    appliedThrough:       'command-line',
+    identifiersIssued:    { hooks: 0, gates: 2, prepareSteps: 1 },
+    definition:           pipelineDefinitionFixture(),
+    boardDocumentsCommit: null,
     ...overrides,
   };
 }
@@ -246,7 +248,7 @@ export function boardSettingsFixture(overrides: Partial<BoardSettingsRecord> = {
 
 export function pipelineDraftFixture(overrides: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
   return {
-    formatVersion:           1,
+    formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
     definitionFormatVersion: PIPELINE_DEFINITION_FORMAT_VERSION,
     purpose:                 'edit',
     baseVersionNumber:       1,
@@ -254,6 +256,8 @@ export function pipelineDraftFixture(overrides: Partial<PipelineDraftRecord> = {
     identifiersIssued:       { hooks: 0, gates: 2, prepareSteps: 1 },
     definition:              pipelineDefinitionFixture(),
     changes:                 [],
+    boardDocumentChanges:    [],
+    leftDialogs:             [],
     ...overrides,
   };
 }

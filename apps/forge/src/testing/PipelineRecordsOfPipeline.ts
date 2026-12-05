@@ -21,14 +21,15 @@ export function firstVersionOf(pipeline: Readonly<Pipeline>, versionNumber = 1, 
   const firstSetupBase = { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } };
   const { definition, identifiersIssued } = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, firstSetupBase);
   return {
-    formatVersion:  PIPELINE_DEFINITION_FORMAT_VERSION,
+    formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
     versionNumber,
     appliedAt,
-    appliedBy:      'USER',
-    application:    'apply-pipeline',
-    appliedThrough: 'command-line',
+    appliedBy:            'USER',
+    application:          'apply-pipeline',
+    appliedThrough:       'command-line',
     identifiersIssued,
     definition,
+    boardDocumentsCommit: null,
   };
 }
 

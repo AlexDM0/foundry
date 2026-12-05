@@ -260,14 +260,15 @@ export class TrackerChanges {
     const writes = this.records.pipelineRecordWrites;
     if (appliedVersion === null || !PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, changed.definition)) {
       writes.appliedVersion = {
-        formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-        versionNumber:     (appliedVersion?.versionNumber ?? 0) + 1,
-        appliedAt:         at,
-        appliedBy:         'USER',
-        application:       'apply-pipeline',
-        appliedThrough:    'command-line',
-        identifiersIssued: changed.identifiersIssued,
-        definition:        changed.definition,
+        formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
+        versionNumber:        (appliedVersion?.versionNumber ?? 0) + 1,
+        appliedAt:            at,
+        appliedBy:            'USER',
+        application:          'apply-pipeline',
+        appliedThrough:       'command-line',
+        identifiersIssued:    changed.identifiersIssued,
+        definition:           changed.definition,
+        boardDocumentsCommit: null,
       };
     }
     const boardSettings = PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline);
