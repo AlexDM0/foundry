@@ -827,7 +827,8 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   the green's phase hash (`MergeQueueMarks.greenIsCurrent`), the sweep, the merged tree's and a hook's gate runs, a red
   gate's command, each code agent's next gate step and its toolchain read the version the ticket was filed under
   (`TicketGatePipelines.ts`, `TicketPipelineVersionUtil.ts`), so a later version stales no earlier ticket's green;
-  `worktreeGitFolderWithoutGit` behind the git boundary; the "gate line" comments. Lines to 9.E, 9.N, 9.A and
+  `worktreeGitFolderWithoutGit` behind the git boundary; the "gate line" comments; a job's gate and install step runs
+  end as their exit says, `cannot-run` included (`lines/9-Q-to-9-J.md` items 1 and 2). Lines to 9.E, 9.N, 9.A and
   `lines/9-J-unowned.md`; readings in `run-readings.md`, "9.J".
 - 9.K Forge: attention, red handoffs and retired internals: built. A ticket at Approve the code is the `sign-off` of its approval,
   `code-asked-again` where its pass started with an ask again, or `bring-up-stalled`, never `merge-accept`; the red handoff's message
