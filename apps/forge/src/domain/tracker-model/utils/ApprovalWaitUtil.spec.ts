@@ -1,7 +1,7 @@
 /**
  * What an approval asks for, as a pure reading: each file of its list the record holds, matched by pattern, and the code where it is handed
- * over; a file's standing against its newest sign-off of this pass. What matters: a file nothing delivered asks for nothing [174], a file
- * changed after its sign-off is asked again [24], and the approval passes only with every file signed off at its current version.
+ * over; a file's standing against its newest sign-off of this pass. What matters: a file nothing delivered asks for nothing, a file changed
+ * after its sign-off is asked again, and the approval passes only with every file signed off at its current version.
  */
 import { describe, expect, test } from 'bun:test';
 
