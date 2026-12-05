@@ -41,3 +41,10 @@ proposes the owner of its next change.
      after a new sign-off (no gate run where `main` did not move, merged and gated again where it moved): today only a
      change git cannot measure is claimed (`Airlocks.mergeApproval.spec.ts`). They need recorded answers of the diffs
      `CodeApprovalGitReadings.integration.spec.ts` records. Proposed owner: 6.C, the next owner of `MergedTreeGating.ts`.
+8. **`src/services/artifact-storage/TicketCommitRefs.ts`** (5.H's, review 5.I-C6): `keepUnkeptCommits` has no caller
+   since the sweep keeps every recorded commit in one transaction (`KeptCommitSweep.ts`, `keepRecordedCommits`); only
+   its spec reads it. Remove it with its spec cases, and `KeptCommitRefs.keptRefsUnder` with its recording if nothing
+   else reads it then. Proposed owner: 9.A, with the next change of the kept refs.
+9. **The landing's refusal of a head git cannot read** (review 5.I-C3): `AirlockLandings.ts` refuses the merge
+   `git-failed` where the head's tree or commit of code User approved cannot be read; no spec claims it, since the
+   Airlock's harness has no recorded failing tree read. Proposed owner: 6.C, with item 7's landing specs.

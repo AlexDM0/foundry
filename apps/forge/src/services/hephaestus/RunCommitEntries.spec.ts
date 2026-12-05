@@ -1,7 +1,7 @@
 /**
- * The commit entries read from what a hold logged, on a planted log: the runs of a ticket built, returned once by its gates, reviewed,
- * re-reviewed, brought up to date and fixed by an agent at the merge come out in order, each with its row, round and the work's return;
- * a hold that runs again adds nothing; and a job a command's hold ended is ended by the next hold that reads from before it.
+ * The commit entries a hold logged, on a planted log: a ticket's runs (built, returned by its gates, reviewed twice, brought up, fixed at
+ * the merge) come out in order with row, round and return; a rerun hold adds nothing; a hook's no returns only the run it sent work back
+ * to; and a job a command's hold ended is ended by the next hold that reads from before it.
  */
 import { mkdirSync } from 'node:fs';
 import { join }      from 'node:path';
@@ -145,6 +145,32 @@ testWhenGitIsRecorded('queues the starts and ends of the example\'s runs in orde
     RunCommitEntries.queueEntriesOfTheChange(change, workspace, 0);
   });
   expect(entriesOf(board)).toHaveLength(12);
+});
+
+testWhenGitIsRecorded('names the hook whose no returned the build as the builder\'s return, and not as the first reviewer\'s', async () => {
+  for (const [jobId, startCommit] of [['J1', CUT_FROM_MAIN], ['J2', GATED_RED], ['J3', BUILT]] as const) startFileOf(jobId, startCommit);
+  const returnedByTheHook = {
+    at: AT, kind: 'hook-point-left', ticketId: TICKET, fields: { hookPoint: 'after-the-build', how: 'returned', hookId: 'hook-1' }
+  } as LogRecord;
+  const { board, change } = changeOver([
+    launched('J1', 'build', 'builder'),
+    ended('J1', 'built', { commit: GATED_RED }),
+    returnedByTheHook,
+    launched('J2', 'build', 'builder'),
+    ended('J2', 'built', { commit: BUILT }),
+    launched('J3', 'review', 'reviewer'),
+    ended('J3', 'reviewed', { commit: REVIEWED }),
+  ]);
+
+  await recordedGit.playStage([], async () => {
+    RunCommitEntries.queueEntriesOfTheChange(change, workspace, 0);
+  });
+
+  expect(entriesOf(board).filter((entry) => Array.isArray(entry) && entry[0] === 'start')).toEqual([
+    ['start', 'step', 'builder', 1, CUT_FROM_MAIN, null],
+    ['start', 'step', 'builder', 1, GATED_RED, 'hook-1'],
+    ['start', 'step', 'reviewer', 1, BUILT, null],
+  ]);
 });
 
 testWhenGitIsRecorded('a job a command\'s hold ended gets its end only from a hold that reads the log from before that command', async () => {

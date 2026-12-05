@@ -2194,10 +2194,14 @@ here: the package, the question, the options, the reading built, and why.
   resolution cannot be read; it asks again. Why: fail closed, and the rest would ask git for nothing.
 - **`meta.json` given to a run.** Built: as a read-only copy, by its path, since it has no version to label it with;
   the notes of the reviews of the code a hook names go through `namedFiles` as `code-approval-notes-*.md`.
-- **The landing of the judged tree.** Built: the landing lands a head whose tree a passing gate run of this slot judged,
-  or that is the row's current green in the merge phase; any other head asks the code again
-  (`changed-after-the-sign-off`) with the branch kept, or, with no approval of the code in this pass, frees the slot as
-  `head-not-judged`, which requeues it.
+- **The landing of the judged tree.** Built: for code User approved in this pass, the landing lands a head whose tree a
+  passing gate run of this slot judged, or that is the row's current green in the merge phase; any other head asks the
+  code again (`changed-after-the-sign-off`) with the branch kept, and a head git cannot read refuses the merge
+  (`git-failed`). With no approval of the code in this pass the head lands as before (the reading above).
+- **Who returned the work to a run's first round** (review 5.I-C1). Built: the hook whose `hook-point-left`
+  `returned` came after the ticket's last ended build, review or bring-up and after the run's own last job. Why: a
+  hook's no returns the work to the step before its hook point, so a no before that step ended was answered by the step
+  and returned nothing to a later run.
 - **What an agent's change in a slot is measured from where the slot made no merge commit.** Built: every commit after
   the branch's tip. Why: an agent that fixed a red tree with no merge commit still changed the code at the merge.
 - **The frozen route's sweep.** The note's line names a `for-each-ref` at the drive's first point. Built: the sweep

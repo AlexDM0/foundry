@@ -166,7 +166,21 @@ function makerOf(history: RunHistory, job: LaunchedJob, round: number): RunCommi
   }
 }
 
-/** Who returned the work a new run starts on: the merge before review for a builder fixing it, else the hook whose no sent it back. */
+/** Where the ticket's newest build, review or bring-up before `job` ended; -1 for none. */
+function newestStepEndBefore(history: RunHistory, job: LaunchedJob): number {
+  let newestEndIndex = -1;
+  for (const other of history.launched.values()) {
+    const ending = history.ended.get(other.jobId);
+    if (ending === undefined || ending.endIndex > job.launchIndex || other.ticketId !== job.ticketId || !JOB_KINDS_WITH_A_START_FILE.includes(other.kind)) continue;
+    newestEndIndex = Math.max(newestEndIndex, ending.endIndex);
+  }
+  return newestEndIndex;
+}
+
+/**
+ * Who returned the work a new run starts on: the merge before review for a builder fixing it, else the hook whose no sent it back since the
+ * ticket's last step ended; a no before that step returned the work to that step.
+ */
 function returnedByOfANewRun(history: RunHistory, job: LaunchedJob): ReturnedWorkSource | null {
   if (job.kind === 'build') {
     const cause = lastEndedReviewCauseOf(history, job);
@@ -174,8 +188,7 @@ function returnedByOfANewRun(history: RunHistory, job: LaunchedJob): ReturnedWor
     if (cause === BUILD_JOB_CAUSES.targetGateRed) return { kind: 'row', rowId: 'build-gates' };
     if (cause !== null) return { kind: 'row', rowId: 'reviewer' };
   }
-  const predecessor = predecessorOf(history, job);
-  const since = predecessor?.endIndex ?? -1;
+  const since = Math.max(predecessorOf(history, job)?.endIndex ?? -1, newestStepEndBefore(history, job));
   const returned = history.logRecords.slice(since + 1, job.launchIndex)
     .findLast((record) => record.kind === 'hook-point-left' && record.ticketId === job.ticketId && record.fields.how === 'returned' && record.fields.hookId !== undefined);
   return returned?.kind === 'hook-point-left' && returned.fields.hookId !== undefined ? { kind: 'row', rowId: returned.fields.hookId } : null;

@@ -135,11 +135,6 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     }, hold.at);
   }
 
-  /**
-   * Outside any slot: a queued ticket whose green went stale loses its mark and its worktree is gated again; a ticket whose green is current
-   * but which is not queued (no review phase) is queued. While the re-gate runs beside the pass the ticket keeps its mark: a stale green
-   * is no merge candidate, and the mark keeps the policy from launching a reviewer and the next sweep listing the ticket for its outcome.
-   */
   /** Each queued ticket of the target whose code User approved in this pass, no slot holding it, with the commit approved last. */
   function signedTicketsOf(board: Board, target: string): { ticketId: string; signedCommit: string }[] {
     const heldBySlot = board.airlockHolderOf(target)?.ticketIds ?? [];
@@ -170,6 +165,11 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     return asked;
   }
 
+  /**
+   * Outside any slot: a queued ticket whose green went stale loses its mark and its worktree is gated again; a ticket whose green is current
+   * but which is not queued (no review phase) is queued. While the re-gate runs beside the pass the ticket keeps its mark: a stale green
+   * is no merge candidate, and the mark keeps the policy from launching a reviewer and the next sweep listing the ticket for its outcome.
+   */
   async function settleTicketsAwaitingGreen(target: string): Promise<boolean> {
     // A hook's run finishes its own work while dispatch is stopped, as a slot already open does.
     const hookCommitsMoved = await settleHookCommits(target);

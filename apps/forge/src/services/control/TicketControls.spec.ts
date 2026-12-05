@@ -252,6 +252,33 @@ test('ticket-deliver-by-hand with no live Hephaestus delivers the ticket, and re
   })]);
 });
 
+test('ticket-deliver-by-hand ends User\'s open review of the code at the branch\'s commit', async () => {
+  const branchCommit = 'b'.repeat(40);
+  const reviewOfTheCode = {
+    kind: 'person', rowId: 'approve-the-code', review: 1, userId: 'USER'
+  } as const;
+  const { board, change } = boardWithOneTicket(ticketFixture({ id: '001', status: 'in-review', branch: 'ticket-001' }), undefined, new Map([
+    ['001', {
+      verdict: 'read',
+      record:  {
+        formatVersion: 1,
+        ticketNumber:  '001',
+        entries:       [{
+          entry: 'commit-recorded', moment: 'start', madeBy: reviewOfTheCode, commit: RESOLVED_NAMED_COMMIT, returnedBy: null, at: AT
+        }],
+      },
+    }],
+  ]));
+
+  await recordedGit.playStage([commitResolved('refs/heads/ticket-001', branchCommit)], async () => {
+    ControlService.apply({ kind: 'ticket-deliver-by-hand', ticketReference: '1' }, change, ECHOED_CONTROL_CONTEXT);
+  });
+
+  expect(board.queuedArtifactWrites().tickets.flatMap((ticket) => ticket.entries)).toEqual([expect.objectContaining({
+    entry: 'commit-recorded', moment: 'end', madeBy: reviewOfTheCode, commit: branchCommit
+  })]);
+});
+
 test('a commit named by hand that the repository does not hold is refused before the change', async () => {
   const { board, change } = boardWithOneTicket(ticketFixture({ id: '001', status: 'reviewed' }));
 

@@ -135,7 +135,7 @@ function recordCommitNamedByHand(change: BoardTransaction, ticketId: string, mov
   }, change.at);
 }
 
-/** User's runs of the ticket that an abandon leaves without a sign-off of the code end at the branch's commit now. */
+/** User's runs of the ticket that an abandon or a delivery by hand leaves without a sign-off of the code end at the branch's commit now. */
 function endOpenPersonRunsAtTheBranch(change: BoardTransaction, ticketId: string): void {
   if (change.board.openPersonRunsOf(ticketId).length === 0) return;
   const branch = change.board.ticketByReference(ticketId)?.frontmatter.branch;
@@ -177,7 +177,9 @@ function deliverTicketByHand(command: CommandOf<'ticket-deliver-by-hand'>, chang
   if (liveJob !== undefined) throw new OperationRefusal('refused', {
     kind: 'ticket-has-live-job', ticketId, jobId: liveJob.id, state: liveJob.state
   });
-  recordCommitNamedByHand(change, ticketId, 'delivered-by-hand', resolvedCommitNamedByHand(change, ticketId, command.commit));
+  const namedCommit = resolvedCommitNamedByHand(change, ticketId, command.commit);
+  endOpenPersonRunsAtTheBranch(change, ticketId);
+  recordCommitNamedByHand(change, ticketId, 'delivered-by-hand', namedCommit);
   const cleared = change.board.clearHookPoint(ticketId, { how: 'set-by-hand', status: 'delivered' }, change.at).logged;
   const moved   = change.board.moveTicket(ticketId, 'delivered', {
     checksLegality: false,

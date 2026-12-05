@@ -1435,8 +1435,10 @@ export class Board {
     return { ...moved, logged: [...moved.logged, ...this.findings.releaseFindingsOfAbandoned(ticketId, at)] };
   }
 
-  /** The exit of a build's hook point: the ticket moves into review with the commit handed over, on the branch its build worked. */
-  /** The built head is the builder's end in the ticket's record, so the move into review writes no commit of its own to the state. */
+  /**
+   * The exit of a build's hook point: the ticket moves into review on the branch its build worked. The built head is the builder's end in
+   * the ticket's record, so the move writes no commit of its own to the state.
+   */
   private moveIntoReviewAtItsExit(ticketId: string, at: string): readonly LogRecord[] {
     const { branch } = this.records.requireTicket(ticketId).frontmatter;
     return this.ticketMoves.moveTicket(ticketId, 'in-review', {
