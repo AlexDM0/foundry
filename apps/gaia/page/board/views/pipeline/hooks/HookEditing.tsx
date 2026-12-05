@@ -117,6 +117,11 @@ function reservedHookIdOf(left: BoardLeftDialogDocument | null): BoardHookIdDocu
   return left?.dialog.kind === 'add-a-hook' ? left.dialog.reservedHookId : null;
 }
 
+/** The dialog's identity, so a dialog for another hook, or for a new hook under another reserved id, mounts afresh. */
+function dialogKeyOf(target: HookDialogTarget): string {
+  return target.kind === 'edit' ? target.hook.hookId : `${target.hookPoint}:${target.reservedHookId ?? 'new'}`;
+}
+
 export interface HookEditing {
   readonly rowPartsOf:       (row: ViewRow) => PipelineRowParts | undefined;
   readonly hookPointPartsOf: (hookPoint: ViewHookPoint) => PipelineHookPointParts;
@@ -430,6 +435,10 @@ export function useHookEditing({
   const leftDialog = dialog === null
     ? null
     : (dialog.kind === 'edit' ? leftHookDialogOf(leftDialogsNow, dialog.hook.hookId) : leftAddDialogOf(leftDialogsNow, dialog.hookPoint, dialog.reservedHookId));
+  // A new "Add a hook" where one was left at its hook point is that one again, under the id forge reserved for its instructions.
+  const shownDialog = dialog?.kind === 'add' && dialog.reservedHookId === null && leftDialog !== null
+    ? { ...dialog, reservedHookId: reservedHookIdOf(leftDialog) }
+    : dialog;
   const closeDialog = (): void => {
     if (leftDialog !== null) void instructions?.sendCommand(EditModeModel.dialogDropCommandOf(leftDialog.dialog));
     setDialog(null);
@@ -461,25 +470,25 @@ export function useHookEditing({
       },
     };
   };
-  const leftHook = leftDialog === null || dialog === null
+  const leftHook = leftDialog === null || shownDialog === null
     ? null
-    : (dialog.kind === 'edit'
-      ? LeftDialogEditUtil.hookFieldsOf(leftDialog.unsavedEdit, dialog.hook.hookId, rules)
-      : LeftDialogEditUtil.addedHookFieldsOf(leftDialog.unsavedEdit, dialog.hookPoint, rules));
+    : (shownDialog.kind === 'edit'
+      ? LeftDialogEditUtil.hookFieldsOf(leftDialog.unsavedEdit, shownDialog.hook.hookId, rules)
+      : LeftDialogEditUtil.addedHookFieldsOf(leftDialog.unsavedEdit, shownDialog.hookPoint, rules));
   const formAtMount = leftHook === null ? undefined : HookDialogModel.formOf(leftHook, rules);
-  const dialogElement = dialog === null
+  const dialogElement = shownDialog === null
     ? null
     : (
       <HookDialog
-        key={`${dialog.kind === 'edit' ? dialog.hook.hookId : `${dialog.hookPoint}:${dialog.reservedHookId ?? 'new'}`}:${formAtMount === undefined ? 'as-placed' : 'as-left'}`}
-        target={dialog}
+        key={`${dialogKeyOf(shownDialog)}:${formAtMount === undefined ? 'as-placed' : 'as-left'}`}
+        target={shownDialog}
         definition={definition}
         rules={rules}
         choices={choices}
         onSend={sendFromDialog}
         onClose={closeDialog}
         {...(paintedForm === undefined ? {} : { paintedForm })}
-        {...(instructions === undefined ? {} : { instructions: instructionsActionsOf(dialog, instructions) })}
+        {...(instructions === undefined ? {} : { instructions: instructionsActionsOf(shownDialog, instructions) })}
         {...(formAtMount === undefined ? {} : { formAtMount })}
       />
     );

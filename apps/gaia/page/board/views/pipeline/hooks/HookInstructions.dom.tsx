@@ -1,7 +1,8 @@
 /**
  * A placed agent hook's own instructions in its dialog, in edit mode: "Open" or "Write" leaves the dialog with its unsaved values and
  * opens them in the editor; the dialog opens again as it was left and is dropped once closed; Delivers says what the instructions name.
- * "Write" from an unsaved "Add a hook" leaves it under the id the forge reserves, and the way back opens "Add a hook" at its hook point.
+ * "Write" from an unsaved "Add a hook" leaves it under the id the forge reserves; the way back, or "Add a hook" pressed there again, opens it
+ * as it was left.
  */
 import {
   act,
@@ -150,6 +151,18 @@ describe('"Write" from an unsaved "Add a hook"', () => {
         kind: 'add-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-9', hook: { name: 'Security check' }
       }],
     });
+  });
+
+  test('"Add a hook" opened again at the hook point where one was left is that one, and adds the hook under its reserved id', async () => {
+    const { hookId: _hookId, ...fields } = ARCHITECTURE_CHECK_HOOK;
+    const leftDraft = draftWithTheLeftAddAHook({ kind: 'add-hook', hookPoint: 'after-the-build', hook: { ...fields, name: 'Security check', delivers: [] } });
+    const { controls } = await renderEditMode('edit', leftDraft === null ? DRAFT : { readingVerdict: 'readable', draft: leftDraft });
+    await clickSettled(screen.getByRole('button', { name: 'Add a hook after the build' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a hook' });
+    expect((within(dialog).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Security check');
+    expect(within(dialog).getByText('forge/agents/hook-9.md')).toBeDefined();
+    await clickSettled(within(dialog).getByRole('button', { name: 'Add hook' }));
+    expect(controls.sent[0]).toMatchObject({ kind: 'pipeline-edit', edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-9' }] });
   });
 
   test('closing "Add a hook" that was left drops it from the draft', async () => {
