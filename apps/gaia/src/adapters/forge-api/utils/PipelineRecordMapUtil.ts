@@ -21,6 +21,9 @@ import type {
   GateDefinitionDocument,
   GateFailureActionDocument,
   GateFieldsDocument,
+  GateStatisticsDocument,
+  GateStatisticsSourceDocument,
+  GatesStatisticsDocument,
   GateStepDocument,
   HowThePlanIsMadeDocument,
   HookDocument,
@@ -42,6 +45,7 @@ import type {
   PlanAgentStepDocument,
   PrepareStepDefinitionDocument,
   PrepareStepFieldsDocument,
+  PrepareStepsRunDocument,
   ReviewerStepDocument,
   RowReferenceDocument,
   ScriptHookFieldsDocument,
@@ -214,6 +218,16 @@ const KEPT_BY_FORGE_FILE = {
   'code-approval-notes': 'code-approval-notes',
 } as const satisfies BothWays<Extract<ContextEntryDocument, { kind: 'kept-by-forge' }>['file'], Gaia.BoardKeptByForgeFile>;
 
+const GATE_STATISTICS_SOURCE = {
+  runs:      'runs',
+  benchmark: 'benchmark',
+  none:      'none',
+} as const satisfies BothWays<GateStatisticsSourceDocument, Gaia.BoardGateStatisticsSource>;
+
+const ONCE_PER_WORKTREE_AND_MERGE = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+const PREPARE_STEPS_RUN = { [ONCE_PER_WORKTREE_AND_MERGE]: ONCE_PER_WORKTREE_AND_MERGE } as const satisfies BothWays<PrepareStepsRunDocument, Gaia.BoardPrepareStepsRun>;
+
 const RECORD_COMMAND_KIND = {
   'pipeline-edit':       'pipeline-edit',
   'pipeline-edit-check': 'pipeline-edit-check',
@@ -241,6 +255,8 @@ const RECORD_VOCABULARIES = {
   showMe:               SHOW_ME,
   keptByForgeFile:      KEPT_BY_FORGE_FILE,
   howThePlanIsMade:     HOW_THE_PLAN_IS_MADE,
+  gateStatisticsSource: GATE_STATISTICS_SOURCE,
+  prepareStepsRun:      PREPARE_STEPS_RUN,
 } as const;
 
 export type PipelineRecordVocabularyName = keyof typeof RECORD_VOCABULARIES;
@@ -623,8 +639,28 @@ function draftStandingOf(draft: BoardPipelineRecordDocument['draft']): BoardPipe
   }
 }
 
+function gateStatisticsOf(statistics: GateStatisticsDocument): Gaia.BoardGateStatistics {
+  return {
+    gateId:              statistics.gateId,
+    source:              GATE_STATISTICS_SOURCE[statistics.source],
+    typicalMilliseconds: statistics.typicalMilliseconds,
+    redCount:            statistics.redCount,
+    runsCounted:         statistics.runsCounted,
+  };
+}
+
+function gatesStatisticsOf(statistics: GatesStatisticsDocument): Gaia.BoardGatesStatistics {
+  return { runsCountedAtMost: statistics.runsCountedAtMost, gates: statistics.gates.map(gateStatisticsOf) };
+}
+
 function boardRecordOf(document: BoardPipelineRecordDocument): BoardPipelineRecord {
-  return { appliedVersion: appliedVersionOf(document.appliedVersion), draft: draftStandingOf(document.draft), hookRules: hookRulesOf(document.hookRules) };
+  return {
+    appliedVersion:  appliedVersionOf(document.appliedVersion),
+    draft:           draftStandingOf(document.draft),
+    hookRules:       hookRulesOf(document.hookRules),
+    gateStatistics:  gatesStatisticsOf(document.gateStatistics),
+    prepareStepsRun: PREPARE_STEPS_RUN[document.prepareStepsRun],
+  };
 }
 
 function refusalPlaceOf(place: PipelineDraftRefusalPlaceDocument): BoardPipelineDraftRefusalPlace {

@@ -104,17 +104,22 @@ describe('edit mode', () => {
     expect(within(screen.getByRole('region', { name: 'Build' })).queryAllByRole('switch')).toEqual([]);
   });
 
-  test('only the approvals that can be switched off have a switch; an approval and a hook offer a pencil, only a hook a drag handle', async () => {
+  test('only the approvals that can be switched off have a switch; a step, an approval and a hook offer a pencil, only a hook a drag handle', async () => {
     await renderEditMode(pipelineBoardStateOf('view-mode'));
     expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual([
       'Ask for approval of the spec', 'Ask for approval of the plan and test criteria', 'Run the review phase',
     ]);
     expect(screen.getAllByRole('button', { name: /^Edit / }).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Edit Spec',
       'Edit Approve the spec',
+      'Edit Plan',
       'Edit Test criteria',
       'Edit Approve the plan and test criteria',
+      'Edit Builder',
       'Edit Architecture check',
       'Edit Post to #storefront',
+      'Edit Reviewer',
+      'Edit Re-review',
       'Edit Approve the code',
       'Edit Staging smoke',
       'Edit Changelog note',
@@ -149,6 +154,62 @@ describe('edit mode', () => {
       ],
     }]);
     expect(screen.queryByRole('dialog', { name: 'Edit approval' })).toBeNull();
+  });
+
+  test('a step\'s pencil opens "Edit step", whose Save sends the step as one command and closes it once applied', async () => {
+    const { controls } = await renderEditMode(pipelineBoardStateOf('view-mode'));
+    controls.answerNextWith(editLeaving(draftAfterOneChange(exampleRecordDefinition())));
+    await clickSettled(screen.getByRole('button', { name: 'Edit Builder' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit step' });
+    expect(within(dialog).getByText('Build phase')).toBeDefined();
+    await clickSettled(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(controls.sent).toEqual([{
+      ...SENT_COMMAND_VERSION,
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind:                    'save-agent-step',
+        stepKey:                 'builder',
+        name:                    'Builder',
+        model:                   'opus',
+        effort:                  'high',
+        thresholdLines:          null,
+        context:                 exampleRecordDefinition().buildPhase.builder.context,
+        delivers:                [],
+        turnsUntilFirstDelivery: null,
+        howThePlanIsMade:        null,
+        boundTurns:              150,
+        readsTheCode:            null,
+      }],
+    }]);
+    expect(screen.queryByRole('dialog', { name: 'Edit step' })).toBeNull();
+  });
+
+  test('a refusal at the step\'s own row stands under its field, and one at another row stands at the step whole', async () => {
+    const { controls } = await renderEditMode(pipelineBoardStateOf('view-mode'));
+    await clickSettled(screen.getByRole('button', { name: 'Edit Builder' }));
+    const stepDialog = (): HTMLElement => screen.getByRole('dialog', { name: 'Edit step' });
+    const boundRefusal = 'Builder\'s bound must be a whole number of turns.';
+    controls.answerNextWith({ verdict: 'refused', refusal: boundRefusal, draftRefusalPlace: { row: { kind: 'step', stepKey: 'builder' }, field: 'boundTurns' } });
+    await clickSettled(within(stepDialog()).getByRole('button', { name: 'Save' }));
+    expect(within(stepDialog()).getByText('Change the refused bound to save')).toBeDefined();
+    expect(within(stepDialog()).getByRole('alert').textContent).toBe(boundRefusal);
+    await clickSettled(within(stepDialog()).getByRole('button', { name: 'More turns' }));
+    const hookRefusal = 'Architecture check\'s Context names "plan.md", which nothing delivers.';
+    controls.answerNextWith({ verdict: 'refused', refusal: hookRefusal, draftRefusalPlace: { row: { kind: 'hook', hookId: 'hook-2' }, field: 'context' } });
+    await clickSettled(within(stepDialog()).getByRole('button', { name: 'Save' }));
+    expect(within(stepDialog()).getByRole('alert').className).toBe('board-pipeline-failure-box');
+    expect(within(stepDialog()).getByRole('alert').textContent).toBe(hookRefusal);
+    expect(within(stepDialog()).getByText('Change the step to save')).toBeDefined();
+  });
+
+  test('a step\'s name in an open row of the Artifacts panel opens "Edit step"', async () => {
+    await renderEditMode(pipelineBoardStateOf('view-mode'));
+    await clickSettled(screen.getByRole('button', { name: 'Artifacts' }));
+    const panel = screen.getByRole('complementary', { name: 'Artifacts' });
+    await clickSettled(within(panel).getByRole('button', { name: 'spec.md' }));
+    await clickSettled(within(within(panel).getByRole('region', { name: 'spec.md' })).getByRole('button', { name: 'Plan' }));
+    expect(within(screen.getByRole('dialog', { name: 'Edit step' })).getByText('Ticket phase, on the Spec, then plan route')).toBeDefined();
   });
 
   test('an approval\'s name in an open row of the Artifacts panel opens "Edit approval"', async () => {

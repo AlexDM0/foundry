@@ -97,7 +97,14 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
           purpose: 'edit', baseVersionNumber: 2, revision: 1, changeCount: BOARD_STATE_FIXTURE_DRAFT.changes.length, differs: true
         },
       },
-      hookRules: PipelineRecordMappingUtil.hookRulesOf(),
+      hookRules:      PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics: {
+        runsCountedAtMost: 30,
+        gates:             BOARD_STATE_FIXTURE_APPLIED_VERSION.definition.gates.map(({ gateId }) => ({
+          gateId, source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+        })),
+      },
+      prepareStepsRun: 'once-per-worktree-and-after-each-merge-of-the-main-line',
     });
     expect(document.pipelineRecord.appliedVersion).toMatchObject({ version: { application: 'rollback', appliedThrough: 'api', rolledBackTo: 1 } });
   });

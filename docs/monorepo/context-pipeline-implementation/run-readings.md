@@ -2691,3 +2691,84 @@ here: the package, the question, the options, the reading built, and why.
   change's `editKinds`; record none until the contract's vocabulary holds it. Built: none, the change counted with
   `editKinds: []` and `rows: []`. Why: Gaia's server reads `editKinds` through a closed vocabulary, so an unknown kind
   would refuse the whole draft; a line to 6.K adds the kind and the document's row with the contract.
+
+## 6.L
+
+- **One figure per gate, or one per gate and phase (6.L).** Options: serve the typical time and red count per gate and phase, as the
+  Gates panel draws a column per phase; serve one figure per gate. Built: one per gate, as 6.H's reader counts a gate's runs across
+  phases (`GateStatistics.ts`); the panel shows that figure in each column the gate runs in. Why: a gate is one command wherever it
+  runs [90], [172], so its time does not depend on the phase, and 30 runs split three ways would make each figure thinner.
+- **Where the statistics are served (6.L).** Options: a new endpoint; the board document's `pipelineRecord`. Built: the second,
+  `pipelineRecord.gateStatistics`, read anew with each board state. Why: a gate run changes them, and the board event already
+  carries each change to Gaia; no endpoint and no registry entry is added, as for every addition of the record since 6.2.
+- **The count of runs (6.L).** Built: `runsCountedAtMost` (30) is served beside the gates, and each gate's `runsCounted`. Why: the
+  panel words "Last 30 runs" from forge's number, so a change of the window reaches no page as a copy.
+- **When the prepare steps run (6.L).** Options: a field on each prepare step; one value on the record; nothing, the page words it.
+  Built: `prepareStepsRun`, one value, `once-per-worktree-and-after-each-merge-of-the-main-line`, which a view words. Why: the rule is
+  forge's and holds for every prepare step [108]; served as a value, a change of it reaches Gaia through the contract.
+- **A prepare step's typical time (6.L).** Options: serve it now from the log beside the reader; serve none. Built: none; the
+  board document's `stepRunTimes` keeps each prepare step's newest run, which the Prepare section can show until a reader counts
+  prepare steps as it counts gates (`lines/6-L-unowned.md` item 2, 6.C proposed). Why: the cut gives 6.L the gates' statistics,
+  and the reader is 6.H's file.
+- **A profile run's keys (6.L).** Options: serve `gateId` and `fromDraft`; `gateId` only. Built: `gateId` only, beside `gateName`, the
+  name the run executed. Why: a gate's id is never given to another gate, so it names the gate of the draft and of the applied
+  pipeline alike, and no view asks where the run came from.
+- **The facts' type of the statistics (6.L).** Built: `GatesStatisticsFacts` in `@types/PipelineFacts.ts`, which `BoardState.ts`
+  fills from `GateStatistics.statisticsOf` and the mapper reads, since an adapter may not import a service. Why: the import
+  direction; `GateStatistics.ts` may name the domain type in place of its own (`lines/6-L-unowned.md` item 1).
+- **Recordings (6.L).** Retaken from this repository's forge at 7.4: every forge recording of Gaia, `hephaestus-fetch-board` with
+  the profiled gate's benchmark in the statistics and its profile run named by its gate's id, and `hephaestus-fetch-versions` with
+  the unversioned forge of a scratch clone of `202fd249b^`. The statistics with no version applied, none, a benchmark only and 30
+  runs are held by the mappers' specs on both sides; no recording runs a gate 30 times. The route recording
+  `cli__hephaestus__routes` is not retaken: no route changes.
+- **The benchmark of a setup's gate (6.L, review).** Options: serve the statistics of the open setup's draft gates now, by the ids their
+  Apply would give them; serve the applied version's gates only and let setup read its benchmarks from `profileRuns`. Built: the second,
+  until 8.A (`lines/6-L-unowned.md` item 4, `lines/6-L-to-6-I.md` item 6). Why: the setup's draft holds no gate ids before Apply, so a
+  page in setup could join an entry keyed by id to its gate only through the profile runs; once the setup's draft is the record's
+  draft [92], its gates carry ids and the statistics can list them.
+
+## 6.F
+
+- **The step dialogs' files (6.F).** Options: move the old `dialogs/AgentStepDialog*` into `dialogs/steps/` and rewrite them; build the
+  new dialog beside them. Built: `dialogs/steps/StepDialog.tsx` with `StepDialogModel.ts` and `StepEditing.tsx`, new; the old
+  `AgentStepDialog*`, `ReviewStepDialog*` and `MergeStepDialog*` stay where they are. Why: they are the old flow view's, which setup's
+  design step still draws ("Add beside, remove last"), and a second component named `AgentStepDialog` would read as the same one.
+- **The Ticket step's model and effort (6.F).** Options: the fields as on Spec; text. Built: "Model and effort" as text, and
+  `save-agent-step` sends `null` for both. Why: the forge keeps the Ticket step's stored pair (6.E's line, the cut's reading "the
+  Ticket agent on the Spec agent's model until 6.G"), so a field there would change nothing.
+- **Instructions in a step's dialog and Details (6.F).** Options: show "Forge's default" for every step; show the row with no source;
+  leave it to 6.J. Built: neither the dialog nor Details shows "Instructions" yet; the place is handed to 6.J
+  (`lines/6-F-to-6-J.md` item 1). Why: the record serves no instructions' source until 6.K, and a tag that may be wrong ("Forge's
+  default" on a board with a copy) is worse than none.
+- **The bound of Spec, Ticket and Plan (6.F).** Options: a field named for the first delivery; "Bound" with its meaning behind "?".
+  Built: "Bound" in turns, with "About the bound" saying it holds until the first delivery and that the conversation has none after,
+  and Details "75 turns until it first delivers". Why: [170]; the specification draws the one field "Bound"; learn-once text sits behind
+  "?" (low cognitive load).
+- **Removing a Delivers entry a later row reads (6.F).** Options: refuse it in place under the row before Save; let the forge refuse
+  it on Save. Built: the forge's `delivery-still-read` on Save, drawn in the dialog at the field or the step. Why: the dialog knows
+  each step's Context but not what the forge counts as read across routes and dormant rows ([174]); one judge, as the hook dialog does.
+- **A Context entry of the route not taken (6.F).** Options: hide it; mark it. Built: kept in the list with "Delivered by nothing on
+  this route", and never offered in the menu. Why: [174] keeps it dormant; the forge's default Context names the ticket's document of
+  both routes ([163] D20).
+- **"Used by" (6.F).** Options: keep a step's file used by every later agent step; read the steps' Context. Built: each later step's
+  Context and each hook's Context or Reads, so `illustration-*.html` and `notes-*.md` are used by nobody in the forge's defaults.
+  Why: [120], `stage-2-leftovers.md` item 9; the record holds the lists now.
+- **The names in an open Artifacts row (6.F).** Built: in edit mode a step's name opens "Edit step", as a hook's and an approval's
+  open theirs; in view mode a name folds that row's Details open. Why: [163] (A4); the step dialogs exist now.
+- **`HookPointModel.ts`'s callers (6.F).** Options: move more of it to `HookPointNameUtil.ts`; leave it. Built: nothing moved; 4.J
+  moved the run order, the names, the dormancy and `hookOf` already, and every caller reads those from `HookPointNameUtil.ts`. What
+  stays (where a hook may land, a dialog's subtitle, the offers) is the pipeline view's alone. Why: nothing has a second consumer.
+- **`AttentionModel.ts`'s "Sign off" (6.F).** Options: route a sign-off to the ticket's artifacts; keep its served place. Built: kept
+  as it is. Why: the board's own waiting list (`WaitingOnUserModel.ts`) routes a sign-off to its served target too, and the fleet
+  follows the board; the text "Sign off" is the board's.
+- **The Code and Split views' changes (6.F).** Options: draw the removed lines inside Code's text; signs in the gutter. Built: Code
+  carries "+", "~" and "−" in a gutter column before the line's number, with what a changed line was and what was removed in its title
+  and in words for a screen reader, the added line tinted; Split draws Preview's marks in its preview while User's text is the saved
+  one. Why: Code's text is a textarea over a mirror, so lines drawn into it would no longer stand under what User edits; the changes
+  are numbered on the saved text. `MarkdownEditor.tsx` took the gutter's `signOf` for it (`lines/6-F-unowned.md` item 1).
+- **A hook's Flint habitat (6.F).** Options: one per hook; one for the editing agent. Built: `editingAgent`, the habitat of every
+  file's session the editing agent runs (a hook's file, or another file no document agent owns); the Ticket agent keeps the spec
+  agent's. Why: the page names a session by its agent, not by the hook, and the editing agent's cues are the document agents'.
+- **"Compact" and "Clear" (6.F).** Built: nothing more; `DocumentChat.tsx` holds them under the head of the Spec, Ticket and Plan
+  agents' panel (5.K), the only place the specification draws them.
+- **The fixture's Ticket step (6.F).** Built: it delivers `ticket.md`, as PD18 draws and the Context of the forge's defaults names.

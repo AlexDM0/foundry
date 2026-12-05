@@ -26,7 +26,7 @@ function profileRun(
   cacheReport: BoardGateProfileRunDocument['cacheReport'] = null,
 ): BoardGateProfileRunDocument {
   return {
-    profileRunId: 'P1', gateName: 'typecheck', phase: 'build', state, elapsedMilliseconds, cacheReport,
+    profileRunId: 'P1', gateId: 'gate-1', gateName: 'typecheck', phase: 'build', state, elapsedMilliseconds, cacheReport,
   };
 }
 

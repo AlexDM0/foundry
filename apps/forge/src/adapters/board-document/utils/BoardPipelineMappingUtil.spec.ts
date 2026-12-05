@@ -1,6 +1,6 @@
 /**
  * The board's pipeline facts against the contract's pipeline documents: the pipeline, the stored pipeline, the setup record and its
- * history map field by field, an absent optional field stays absent, and stored bookkeeping stays out.
+ * history map field by field, an absent optional field stays absent, and stored bookkeeping stays out; a profile run names its gate by id.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -186,4 +186,11 @@ describe('the pipeline facts beside the setup', () => {
     expect(BoardPipelineMappingUtil.pipelineFlowOf(null)).toBeNull();
   });
 
+  test('serves a profile run by its gate\'s id beside the name the run executed it under', () => {
+    expect(BoardPipelineMappingUtil.profileRunOf({
+      profileRunId: 'P2', gateId: 'gate-3', gateName: 'Example tests', phase: 'merge', state: 'red', elapsedMilliseconds: 4200, cacheReport: 'miss'
+    })).toEqual({
+      profileRunId: 'P2', gateId: 'gate-3', gateName: 'Example tests', phase: 'merge', state: 'red', elapsedMilliseconds: 4200, cacheReport: 'miss'
+    });
+  });
 });

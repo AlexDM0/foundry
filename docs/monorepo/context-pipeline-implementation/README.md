@@ -601,8 +601,20 @@ The cut of stage 6 into packages, with their worktrees, files, lines and depende
   [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
   documents' keys reach the contract with 6.K.
 - 6.P The Ticket step's agent and a session of any markdown file: open; depends on 6.A and 6.H.
-- 6.F Gaia, the steps: open; depends on 6.E.
-- 6.L Contract and Gaia's server, the gates' statistics: open; depends on 6.E and 6.H.
+- 6.F Gaia, the steps: built on `claude/forge-context-pipeline-eb2941-6-F`, cut after 6.E. "Edit step" for Spec, Ticket, Plan, Builder,
+  Reviewer and Re-review (`dialogs/steps/`): Context with "Add context" offering files delivered before the step, the bound with its
+  warning over 200 turns, "A snapshot of the code" on the reviewers, Re-review's threshold, "How the plan is made" on Plan alone;
+  each step's Details; "Used by" read from the steps' Context; PD4 to PD7, PD17 to PD20, PD30 and PE12 painted in both themes. Stage
+  5's items 23 to 25: changes drawn in Code and Split, the editing agent's own Flint habitat, Staging smoke's no offering the red's
+  accept. Readings in [`run-readings.md`](run-readings.md), "6.F"; lines in `lines/6-F-to-6-J.md`, `6-F-to-6-O.md` and
+  `6-F-unowned.md`. Open: a step's "Instructions" waits for 6.J.
+- 6.L Contract and Gaia's server, the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-L`, cut after 6.E
+  and 6.H. Forge 7.4 serves, in the board's `pipelineRecord`, each applied gate's typical time and red count over its newest 30
+  runs, or its benchmark before any run (`gateStatistics`), and `prepareStepsRun`, that each prepare step runs once per worktree and
+  again after each merge of the main line; each profile run names its gate by `gateId`. Gaia 4.17 reads them; contracts 7.4.0;
+  Gaia's forge recordings retaken at 7.4, the board's with a benchmark in the statistics. Readings in
+  [`run-readings.md`](run-readings.md), "6.L"; lines in `lines/6-L-to-6-I.md` and `lines/6-L-unowned.md`. Open: no prepare step's
+  typical time is served (a line to 6.C).
 - 6.M Copies of instructions in the draft: open; depends on 6.A and 6.D.
 - 6.G Agent steps at launch: open; depends on 6.D and 6.P.
 - 6.I Gaia, the gates: open; depends on 6.L.

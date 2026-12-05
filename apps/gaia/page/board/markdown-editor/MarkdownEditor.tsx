@@ -25,9 +25,18 @@ import {
   type EditorVersion
 } from './MarkdownEditorModel.ts';
 
+/** A sign a gutter draws before a line's number, such as a change since an earlier version, with the words a screen reader reads. */
+export interface EditorLineSign {
+  readonly kind:  'added' | 'removed' | 'changed';
+  readonly glyph: string;
+  readonly words: string;
+}
+
 export interface MarkdownEditorGutter {
   /** Hands the caller the lines to comment on: the selection, or the line whose `+` was pressed outside it. */
   readonly onCommentLines: (lines: EditorLineRange) => void;
+  /** The sign before a line's number, `null` where it has none. */
+  readonly signOf?:        (lineNumber: number) => EditorLineSign | null;
 }
 
 export interface MarkdownEditorProps {
@@ -201,8 +210,12 @@ export function MarkdownEditor({
             <div ref={gutterColumn} className="board-markdown-editor-gutter">
               {lines.map((line) => {
                 const marker = markerOf(line);
+                const sign = gutter.signOf?.(line.number) ?? null;
                 return (
                   <div key={line.number} className="board-markdown-editor-gutter-line">
+                    <span className="board-markdown-editor-sign" data-sign={sign?.kind} title={sign?.words}>
+                      {sign === null ? null : <><span aria-hidden="true">{sign.glyph}</span><span className="board-visually-hidden">{sign.words}</span></>}
+                    </span>
                     <span className="board-markdown-editor-marker-place">{marker === null ? null : <GutterMarker marker={marker} />}</span>
                     <span className="board-markdown-editor-line-number">{line.number}</span>
                     <button
@@ -230,6 +243,7 @@ export function MarkdownEditor({
                   data-heading={line.heading ? '' : undefined}
                   data-muted={line.muted ? '' : undefined}
                   data-changed={changedLineKeys.has(line.lineKey) ? '' : undefined}
+                  data-sign={gutter?.signOf?.(line.number)?.kind}
                   data-selected={lineIsSelected(line.number) ? '' : undefined}
                   onAnimationEnd={() => clearChange(line.lineKey)}
                 >

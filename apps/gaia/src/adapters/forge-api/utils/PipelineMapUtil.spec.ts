@@ -162,7 +162,7 @@ describe('pipelineFactsOf', () => {
     });
     expect(facts.flow?.edges[0]).not.toHaveProperty('edgeId');
     expect(facts.profileRuns).toEqual([{
-      profileRunId: 'P1', gateName: 'unit', phase: 'build', state: 'passed', elapsedMilliseconds: expect.any(Number), cacheReport: null
+      profileRunId: 'P1', gateId: expect.stringMatching(/^gate-\d+$/), gateName: 'unit', phase: 'build', state: 'passed', elapsedMilliseconds: expect.any(Number), cacheReport: null
     }]);
     expect(facts.agentDefaults).toEqual({ model: 'opus', effort: 'high' });
   });

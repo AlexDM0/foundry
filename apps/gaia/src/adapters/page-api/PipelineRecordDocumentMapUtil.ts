@@ -16,6 +16,7 @@ import type {
   BoardAppliedPipelineVersionDocument,
   BoardGateDefinitionDocument,
   BoardGateFailureActionDocument,
+  BoardGatesStatisticsDocument,
   BoardGateStepDocument,
   BoardHookDocument,
   BoardHookPointListsDocument,
@@ -62,6 +63,7 @@ import type {
   BoardAppliedPipelineVersion,
   BoardGateDefinition,
   BoardGateFailureAction,
+  BoardGatesStatistics,
   BoardGateStep,
   BoardHook,
   BoardHookPointLists,
@@ -419,8 +421,27 @@ function draftStandingOut(draft: BoardPipelineDraftStanding): BoardPipelineDraft
   }
 }
 
+function gatesStatisticsOut(statistics: BoardGatesStatistics): BoardGatesStatisticsDocument {
+  return {
+    runsCountedAtMost: statistics.runsCountedAtMost,
+    gates:             statistics.gates.map((gate) => ({
+      gateId:              gate.gateId,
+      source:              gate.source,
+      typicalMilliseconds: gate.typicalMilliseconds,
+      redCount:            gate.redCount,
+      runsCounted:         gate.runsCounted,
+    })),
+  };
+}
+
 function boardRecordOut(record: BoardPipelineRecord): BoardPipelineRecordDocument {
-  return { appliedVersion: appliedVersionOut(record.appliedVersion), draft: draftStandingOut(record.draft), hookRules: hookRulesOut(record.hookRules) };
+  return {
+    appliedVersion:  appliedVersionOut(record.appliedVersion),
+    draft:           draftStandingOut(record.draft),
+    hookRules:       hookRulesOut(record.hookRules),
+    gateStatistics:  gatesStatisticsOut(record.gateStatistics),
+    prepareStepsRun: record.prepareStepsRun,
+  };
 }
 
 function versionsDocumentOf(versions: BoardPipelineVersions): BoardPipelineVersionsDocument {

@@ -430,7 +430,32 @@ export interface HookRulesDocument {
   readonly offersAtHookPoint: { readonly [HookPoint in HookPointNameDocument]: HookPointOffersDocument };
 }
 
-/** The board document's part: the applied version with its definition, where the draft stands, and the rules of a new hook. */
+/** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. From forge 7.4. */
+export type GateStatisticsSourceDocument = 'runs' | 'benchmark' | 'none';
+
+/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. From forge 7.4. */
+export interface GateStatisticsDocument {
+  readonly gateId:              GateIdDocument;
+  readonly source:              GateStatisticsSourceDocument;
+  /** The median time of the runs counted, or the benchmark's time; `null` with neither. Recorded and shown only. */
+  readonly typicalMilliseconds: number | null;
+  readonly redCount:            number;
+  readonly runsCounted:         number;
+}
+
+/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read. From forge 7.4. */
+export interface GatesStatisticsDocument {
+  readonly runsCountedAtMost: number;
+  readonly gates:             readonly GateStatisticsDocument[];
+}
+
+/** When each prepare step runs: once per worktree, and again after each merge of the main line into it. From forge 7.4. */
+export type PrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+/**
+ * The board document's part: the applied version with its definition, where the draft stands, the rules of a new hook, and from forge 7.4
+ * the gates' statistics and when the prepare steps run.
+ */
 export interface BoardPipelineRecordDocument {
   readonly appliedVersion:
     | { readonly readingVerdict: 'absent' }
@@ -441,7 +466,11 @@ export interface BoardPipelineRecordDocument {
     | { readonly readingVerdict: 'readable'; readonly draft: PipelineDraftSummaryDocument }
     | UnreadablePipelineRecordDocument;
   /** From forge 6.2. */
-  readonly hookRules: HookRulesDocument;
+  readonly hookRules:       HookRulesDocument;
+  /** From forge 7.4. */
+  readonly gateStatistics:  GatesStatisticsDocument;
+  /** From forge 7.4. */
+  readonly prepareStepsRun: PrepareStepsRunDocument;
 }
 
 export type GateFieldsDocument = Omit<GateDefinitionDocument, 'gateId' | 'forgeOnly'>;
