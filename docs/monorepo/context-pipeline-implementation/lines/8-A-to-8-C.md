@@ -25,3 +25,13 @@ testing files after 8.A.
 6. **The relayed constitution write.** The pipeline agent's `draft-constitution` and `pipeline write` read main's
    document in the Hephaestus hold (`HatchInbox.RELAYED_COMMAND_CONTEXT.mainBoardDocumentOf`, `lines/8-A-unowned.md`
    item 1); the stage's end to end specs record that git read.
+7. **A setup over a readable version** (review 8.A-D3). 1A section 2 says "Apply pipeline" is refused while a readable
+   version is applied, so it never writes beside a readable history; 8.A's reading ("What the setup's draft is made
+   on") instead makes the draft on the applied version and refuses Apply `pipeline-moved` only when another version is
+   applied meanwhile. Apply is 8.C's: keep the reading and say so in 1A section 2's place in `cli.md`, or refuse the
+   start or the Apply beside a readable version as 1A says.
+8. **A `gate` verb during a setup messages no agent** (review 8.A-D4). It edits the setup's draft
+   (`PipelineDraftMoves.applyGateVerb`) but `SettingControls.ts` sends the pipeline agent no `setup-draft-changed`, as
+   `pipeline edit` does (`PipelineDraftControls.messagedToTheSetupAgentOf`). `PipelineDraftControls.ts` and
+   `PipelineSetupControls.ts` import `SettingControls.ts`, which cannot import their helper back without a cycle, so the
+   message wants a helper outside the three.

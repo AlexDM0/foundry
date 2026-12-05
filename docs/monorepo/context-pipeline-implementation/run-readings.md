@@ -3333,3 +3333,14 @@ here: the package, the question, the options, the reading built, and why.
   of the agent's write. Built: the first (`HatchInbox`, `lines/8-A-unowned.md` item 1), and the launch reads the
   document's main line text when the draft holds none. Why: a board document change with no known base cannot be
   committed safely.
+- **A start with its billing (8.A, review).** Options: a start with an agent and a billing always opens at the research;
+  it opens there only where Billing's Continue would not be held. Built: the second; a cap of 0 or below or an API
+  billing whose key's variable is not set opens the record at Billing, and no pipeline agent launches. Why: [94] holds
+  Billing's Continue for each, and SU1c names the key as what the pipeline agent's launch lacks.
+- **The retakes of the frozen tables (8.A).** `FrozenPipelineSetupProblems.json`: every stored row is now a record of
+  format 6, the rows of `mode`, `baseContentHash`, `constitution`, `draft`, `draftRevision`, `edits` and their nested
+  keys go with those fields, and the step lists name `billing`, `research`, `constitution`, `pipeline`, `apply`.
+  `FrozenLogProblems.json`: two sentences list the logged setup steps, which gain `pipeline`. Both retaken by running
+  their frozen specs after the format raise and checking each changed sentence against the field it names.
+  `FrozenConstitutionSourcesProblems.json` is removed with the file it describes. Why: the setup record's format moved
+  once, and a stored log keeps the steps of earlier setups.
