@@ -57,6 +57,8 @@ function signOffPlacementProblemOf(entries: readonly ApprovalEntry[], hookPoint:
 /** A hook's place: its secret beside the code, the code before it exists, a change of the code or a block where none may stand. */
 function placementProblemOf(hook: Readonly<HookAtAHookPoint>, hookPoint: HookPointName, field: string): PipelineProblem | null {
   if (hook.workDoneBy === 'you') {
+    // A hook done by User halts the ticket until it is signed off, and after the merge no hook may hold a ticket already on main.
+    if (hookPoint === 'after-the-merge') return { code: 'blocks-after-the-merge', field: `${field}.workDoneBy` };
     return signOffPlacementProblemOf(hook.mustSignOff, hookPoint, `${field}.mustSignOff`) ?? signOffPlacementProblemOf(hook.alsoSee, hookPoint, `${field}.alsoSee`);
   }
   if (hook.workDoneBy === 'script' && hook.secrets.length > 0 && hook.codeAccess !== 'none') return { code: 'secret-beside-code', field: `${field}.secrets` };

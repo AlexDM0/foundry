@@ -22,7 +22,8 @@ own and are in `.claude/rules/forge.md` already.
 4. **`SignOffHook`** (`workDoneBy: 'you'`): `hookId`, `name`, the two lists and `showMe`, and no bound, network or "When
    it says no". `Hook` stays the hooks whose work runs as a job (agent, script), and `HookAtAHookPoint` is what a hook
    point holds; `PipelineDefinitionUtil.placedHookOf` answers only a hook whose work runs, so `HookPointMoves.enteredHookOf`
-   and `HookRuns.nextHookOf` give `null` for a hook done by User. Today a ticket at such a hook waits there: it never
+   and `HookRuns.nextHookOf` give `null` for a hook done by User. It stands at every hook point but after the merge,
+   where it is refused `blocks-after-the-merge` at `.workDoneBy` [23], [180]. Today a ticket at such a hook waits there: it never
    passes (no job runs it, `HookPointStateUtil.hooksHavePassed` is false) and nothing is launched. Make it halt the ticket
    for User and pass on its sign-offs [51], [180], and count it in `hooksPassedOf`; its sign-off is the progress's at a
    hook done by User [180].

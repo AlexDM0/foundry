@@ -72,6 +72,14 @@ describe('forge\'s own files in a hook\'s Context or Reads', () => {
 });
 
 describe('a hook done by User', () => {
+  test('it stands at every hook point but after the merge, where it would hold a ticket already on main', () => {
+    const signsOffTheTicket = signOffHookOf({ mustSignOff: [{ kind: 'delivered-file', fileName: 'ticket.md' }] });
+    for (const hookPoint of HOOK_POINT_NAMES.filter((name) => name !== 'after-the-merge')) {
+      expect(HookRulesUtil.placementProblemOf(signsOffTheTicket, hookPoint, 'hook')).toBeNull();
+    }
+    expect(HookRulesUtil.placementProblemOf(signsOffTheTicket, 'after-the-merge', 'hook')).toEqual({ code: 'blocks-after-the-merge', field: 'hook.workDoneBy' });
+  });
+
   test('it may sign off the code where the code exists, and not before the build', () => {
     const signsOffTheCode = signOffHookOf({ mustSignOff: [{ kind: 'the-code' }] });
     expect(HookRulesUtil.placementProblemOf(signsOffTheCode, 'after-the-build', 'hook')).toBeNull();

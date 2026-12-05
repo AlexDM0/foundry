@@ -1,6 +1,6 @@
 /**
- * The words of a hook's refusals that only "Update pipeline" or a move of the draft gives, which no stored definition can hold and so no
- * frozen row reads: each names the hook and what it reads, delivers or lacks.
+ * The words of a hook's and an approval's refusals that only "Update pipeline" or an edit of the draft gives, which no stored definition can
+ * hold and so no frozen row reads: each names the reader and what it reads, delivers or lacks.
  */
 import { expect, test } from 'bun:test';
 
@@ -25,6 +25,12 @@ test.each<[PipelineProblem, string]>([
       code: 'moved-after-its-sign-off', field: FIELD, hookName: 'Test criteria', fileName: 'test-criteria.md', approvalName: 'Approve the plan and test criteria'
     },
     `${FIELD}: Test criteria can't go after Approve the plan and test criteria, which signs off "test-criteria.md"`,
+  ],
+  [
+    {
+      code: 'delivery-still-read', field: 'definition.ticketPhase.ticketApproval.mustSignOff[0]', fileName: 'ticket.md', readerName: 'Approve the ticket'
+    },
+    'definition.ticketPhase.ticketApproval.mustSignOff[0]: Approve the ticket still names "ticket.md", and nothing else delivers it before it',
   ],
   [{
     code: 'names-no-hook', field: 'hookId', hookId: 'hook-7', hookIds: []

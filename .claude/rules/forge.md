@@ -163,7 +163,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   holds a switch of a second review. A list names only files a row before it delivers on some route (a dormant deliverer
   counts), checked by "Update pipeline" (`ApprovalRulesUtil.ts`), and an edit that takes away the one deliverer of a
   file an approval names is refused (`delivery-still-read`). A hook done by User (`workDoneBy: you`, `SignOffHook`)
-  holds the same lists, which may name the code from the build on; it runs no job, so
+  holds the same lists, which may name the code from the build on, at every hook point but after the merge, where it
+  would hold a ticket already on main; it runs no job, so
   `PipelineDefinitionUtil.placedHookOf` answers only a hook whose work runs, and a ticket waits at it. A hook's Context
   or Reads may name a file forge keeps (`kept-by-forge`): `meta.json` at every hook point, the notes of the reviews of
   the code only after Approve the code and after the merge; no step's or approval's list names either, and a Delivers

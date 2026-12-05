@@ -1743,3 +1743,9 @@ here: the package, the question, the options, the reading built, and why.
   see" `spec.md` then `ticket.md`, each dormant on the route that does not deliver it [174]; the Ticket phase's approvals
   sign off their step's own document. Why: the spec's PD21, PD22 and the table of "Approvals", with the pipeline forge
   proposes delivering no builder's or reviewer's file.
+- **Where a hook done by User may stand** (review of 5.A). The cut puts it "at every hook point but after the ticket
+  [167]"; [167] lets a blocking hook after the ticket halt for User, which is what a hook done by User does, and refuses
+  only "Returns the work" there. [180] makes a hook done by User halt the ticket, and [23] refuses a blocking hook after
+  the merge. Options: offer it everywhere; leave out after the ticket, as the cut says; leave out after the merge.
+  Built: every hook point but after the merge, refused `blocks-after-the-merge` at `.workDoneBy`. Why: the decisions win
+  over the cut, and a sign-off after the merge would hold a ticket already on main, which [23] refuses of any hook.

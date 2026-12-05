@@ -33,6 +33,7 @@ items 1, 4 and 5 describe them.
    `.mustSignOff[<n>]`; `in-both-lists` at `.alsoSee[<n>]` with its `entry`; `under-one` and `not-a-whole-number` at
    `.askedAgainAfterMergeThresholdLines`; `reads-what-nothing-earlier-delivers` (now with `readerName`) and
    `delivery-still-read` (with `fileName` and `readerName`) at `.mustSignOff[<n>]` or `.alsoSee[<n>]`. A hook done by
-   User's are under `definition.hookPoints.<hook point>[<n>]`, the same codes, and `reads-the-code-before-it-exists` at
-   `.mustSignOff[<n>]` or `.alsoSee[<n>]`. `PipelineDraftRefusalMappingUtil.problemPlaceOf` places an approval's path at
+   User's are under `definition.hookPoints.<hook point>[<n>]`, the same codes, `reads-the-code-before-it-exists` at
+   `.mustSignOff[<n>]` or `.alsoSee[<n>]`, and `blocks-after-the-merge` at `.workDoneBy`: a hook done by User is not
+   offered after the merge, so its menu has no drop line there. `PipelineDraftRefusalMappingUtil.problemPlaceOf` places an approval's path at
    its step row already; a field under it is the step's field.
