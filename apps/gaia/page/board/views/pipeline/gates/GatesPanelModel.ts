@@ -12,6 +12,7 @@ import type {
   BoardPipelineRecordDefinitionDocument,
   BoardPrepareStepDefinitionDocument,
   BoardPrepareStepIdDocument,
+  BoardPrepareStepStatisticsDocument,
   BoardPrepareStepsRunDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import { type GateFigure, GateFiguresModel } from './GateFiguresModel.ts';
@@ -64,13 +65,15 @@ export interface GatesPanelGateRow {
 }
 
 export interface GatesPanelPrepareRow {
-  readonly prepareStepId:  BoardPrepareStepIdDocument;
-  readonly name:           string;
-  readonly command:        string;
-  readonly reachesNetwork: boolean;
-  /** "12 s", the step's newest run; `null` before any. */
-  readonly lastRunText:    string | null;
-  readonly facts:          readonly GatesPanelFact[];
+  readonly prepareStepId:   BoardPrepareStepIdDocument;
+  readonly name:            string;
+  readonly command:         string;
+  readonly reachesNetwork:  boolean;
+  /** "12 s", the step's typical time over its newest runs; `null` before any. */
+  readonly typicalTimeText: string | null;
+  /** Its newest run ended before it could run its command: no shell, no command, or a signal. */
+  readonly couldNotRunLast: boolean;
+  readonly facts:           readonly GatesPanelFact[];
 }
 
 export interface GatesPanelTotal {
@@ -89,12 +92,13 @@ export interface GatesPanelView {
 }
 
 export interface GatesPanelSources {
-  readonly definition:      BoardPipelineRecordDefinitionDocument;
-  readonly statistics:      BoardGatesStatisticsDocument;
-  readonly prepareStepsRun: BoardPrepareStepsRunDocument;
-  readonly profileRuns:     readonly BoardGateProfileRunDocument[];
-  readonly stepRunTimes:    readonly BoardStepRunTimeDocument[];
-  readonly inSetup:         boolean;
+  readonly definition:            BoardPipelineRecordDefinitionDocument;
+  readonly statistics:            BoardGatesStatisticsDocument;
+  readonly prepareStepsRun:       BoardPrepareStepsRunDocument;
+  readonly profileRuns:           readonly BoardGateProfileRunDocument[];
+  readonly prepareStepStatistics: readonly BoardPrepareStepStatisticsDocument[];
+  readonly stepRunTimes:          readonly BoardStepRunTimeDocument[];
+  readonly inSetup:               boolean;
 }
 
 const AFTER_EACH_MERGE_LINE = 'Run once per worktree and again after each merge of main, before the build gates, in this order';
@@ -175,15 +179,18 @@ function totalOf(column: GatesPanelColumnHead, sources: GatesPanelSources): Gate
   return { column: column.column, text: timeText, accessibleText: `All gates, ${column.heading}: ${timeText}` };
 }
 
-function prepareRowOf(step: BoardPrepareStepDefinitionDocument, stepRunTimes: readonly BoardStepRunTimeDocument[]): GatesPanelPrepareRow {
-  const newestRun = stepRunTimes.find((run) => run.stepKind === 'prepare' && run.stepName === step.name);
+function prepareRowOf(step: BoardPrepareStepDefinitionDocument, sources: GatesPanelSources): GatesPanelPrepareRow {
+  const statistics = sources.prepareStepStatistics.find((entry) => entry.prepareStepId === step.prepareStepId);
+  const newestRun = sources.stepRunTimes.find((run) => run.stepKind === 'prepare' && run.stepName === step.name);
+  const typicalMilliseconds = statistics?.source === 'runs' ? statistics.typicalMilliseconds : null;
   return {
-    prepareStepId:  step.prepareStepId,
-    name:           step.name,
-    command:        step.command,
-    reachesNetwork: step.network.kind === 'reaches',
-    lastRunText:    newestRun === undefined ? null : GateFiguresModel.timeTextOf(newestRun.runMilliseconds),
-    facts:          [{ label: 'Command', text: step.command, isMono: true }, folderTextOf(step.folder), networkFactOf(step.network)],
+    prepareStepId:   step.prepareStepId,
+    name:            step.name,
+    command:         step.command,
+    reachesNetwork:  step.network.kind === 'reaches',
+    typicalTimeText: typicalMilliseconds === null ? null : GateFiguresModel.timeTextOf(typicalMilliseconds),
+    couldNotRunLast: newestRun?.ending === 'cannot-run',
+    facts:           [{ label: 'Command', text: step.command, isMono: true }, folderTextOf(step.folder), networkFactOf(step.network)],
   };
 }
 
@@ -194,7 +201,7 @@ function viewOf(sources: GatesPanelSources): GatesPanelView {
   return {
     runsLine,
     prepareLine: PREPARE_LINES[sources.prepareStepsRun],
-    prepareRows: sources.definition.prepareSteps.map((step) => prepareRowOf(step, sources.stepRunTimes)),
+    prepareRows: sources.definition.prepareSteps.map((step) => prepareRowOf(step, sources)),
     gateRows:    sources.definition.gates.map((gate) => gateRowOf(gate, sources)),
     totals:      GATES_PANEL_COLUMNS.map((column) => totalOf(column, sources)),
   };

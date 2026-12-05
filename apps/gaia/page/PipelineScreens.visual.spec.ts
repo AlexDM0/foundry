@@ -378,7 +378,7 @@ const SETUP_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
   'SU5f':          ['Artifacts', 'Delivered by Plan', 'Stored in: Files'],
   'SU6':           ['Apply this pipeline?', '3 files, as one commit to main', 'forge/agents/reviewer.md', 'Becomes version 1', 'Stored in', 'Apply pipeline'],
   'SU6b':          ['Where tickets\' artifacts are stored', 'Save'],
-  'SU6c':          ['Not applied: A file of the main checkout is held: forge/constitution.md.', 'Apply pipeline'],
+  'SU6c':          ['Pipeline setup S1 was not applied: forge/constitution.md already exists on the main line', 'Apply pipeline'],
   'SU6d':          ['Applying'],
 };
 

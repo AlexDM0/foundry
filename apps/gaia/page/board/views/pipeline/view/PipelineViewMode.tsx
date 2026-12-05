@@ -183,12 +183,13 @@ function ReadableViewMode({
         : (
           <GatesPanel
             sources={{
-              definition:      shownDefinition,
-              statistics:      facts.pipeline.record.gateStatistics,
-              prepareStepsRun: facts.pipeline.record.prepareStepsRun,
-              profileRuns:     facts.pipeline.profileRuns,
-              stepRunTimes:    facts.pipeline.stepRunTimes,
-              inSetup:         false,
+              definition:            shownDefinition,
+              statistics:            facts.pipeline.record.gateStatistics,
+              prepareStepsRun:       facts.pipeline.record.prepareStepsRun,
+              prepareStepStatistics: facts.pipeline.record.prepareStepStatistics,
+              profileRuns:           facts.pipeline.profileRuns,
+              stepRunTimes:          facts.pipeline.stepRunTimes,
+              inSetup:               false,
             }}
             panel={panels.gates}
             {...(painted.gatesPanel === undefined ? {} : { openRowIdAtMount: painted.gatesPanel.openRowId })}

@@ -1,12 +1,12 @@
 /**
- * The Apply step's facts and states: the commit's count, the version from the versions stored, the storage's own words, a pipeline applied
- * from the press until its commit lands, and a refusal of the press before one of the commit, each after "Not applied".
+ * The Apply step's facts and states: the commit's count, the version forge will store, the storage's own words, a pipeline applied from
+ * the press until its commit lands, and a refusal of the press in forge's words before one of the commit after "Not applied".
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { BoardApplyStateDocument, BoardPipelineSetupDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import { SENT_COMMAND_VERSION }                                     from '../../../testing/FakeControls.ts';
-import { PIPELINE_VERSIONS_FIXTURE, pipelineBoardStateOf }          from '../../../testing/PipelineFixture.ts';
+import { pipelineBoardStateOf }                                     from '../../../testing/PipelineFixture.ts';
 import { ARTIFACT_STORAGES_FIXTURE }                                from '../../../testing/TicketArtifactsFixture.ts';
 import { ApplyStepModel }                                           from './ApplyStepModel.ts';
 
@@ -27,11 +27,10 @@ describe('the Apply step\'s facts', () => {
     expect(ApplyStepModel.committedCountTextOf([])).toBeNull();
   });
 
-  test('name the version one above the highest stored, 1 with none, and leave it to forge where the versions cannot be read', () => {
-    expect(ApplyStepModel.versionTextOf({ readingVerdict: 'absent' })).toBe('Becomes version 1');
-    expect(ApplyStepModel.versionTextOf(null)).toBe('Becomes version 1');
-    expect(ApplyStepModel.versionTextOf(PIPELINE_VERSIONS_FIXTURE)).toBe('Becomes version 4');
-    expect(ApplyStepModel.versionTextOf({ readingVerdict: 'malformed', reason: 'versions/2.json is cut short' })).toBe('Becomes the next version');
+  test('name the version forge will store, and the next version while it names none', () => {
+    expect(ApplyStepModel.versionTextOf(1)).toBe('Becomes version 1');
+    expect(ApplyStepModel.versionTextOf(4)).toBe('Becomes version 4');
+    expect(ApplyStepModel.versionTextOf(null)).toBe('Becomes the next version');
   });
 
   test('say where tickets are kept in the storage\'s own words, and else why they cannot say it', () => {
@@ -54,9 +53,10 @@ describe('applying', () => {
     expect(ApplyStepModel.heldLineOf(applyStateOf('held', 'not-on-target-branch'))).toBe('The main checkout is not on the main branch.');
   });
 
-  test('a refusal reads "Not applied" with forge\'s sentence of the press, else the reason the commit was refused', () => {
-    const sentence = 'forge/constitution.md already exists on main. Forge did not write it. Move or remove it on main, then apply again. Nothing was committed.';
-    expect(ApplyStepModel.refusalTextOf({ applyState: null }, sentence)).toBe(`Not applied: ${sentence}`);
+  test('a refusal of the press reads forge\'s own sentence, which says it was not applied, else "Not applied" with why the commit was refused', () => {
+    const sentence = 'Pipeline setup S1 was not applied: forge/constitution.md already exists on the main line, and forge did not write it. '
+      + 'Move or remove it on the main line, then apply again. Nothing was written.';
+    expect(ApplyStepModel.refusalTextOf({ applyState: null }, sentence)).toBe(sentence);
     expect(ApplyStepModel.refusalTextOf(applyStateOf('refused', 'git-failed'), null)).toBe('Not applied: Git failed to commit or land the constitution.');
     expect(ApplyStepModel.refusalTextOf({ applyState: null }, null)).toBeNull();
   });

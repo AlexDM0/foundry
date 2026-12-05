@@ -76,7 +76,7 @@ export function ApprovalDialog({
     ? (
       <div className="board-pipeline-hook-dialog-field">
         <span className="board-pipeline-delivers-label">Asked again after the merge</span>
-        <span className="board-pipeline-approval-threshold">
+        <span className="board-pipeline-stepper-line">
           <Text>when an agent&apos;s change at the merge is over</Text>
           <NumberStepper
             accessibleName="Asked again after the merge, in lines"

@@ -58,7 +58,7 @@ describe('the panel\'s groups', () => {
         inDraft: { change: 'write', text: { markdown: '# New\n', contentHash: 'c0de'.padEnd(64, '0') } },
       },
     };
-    expect(appliedOf(pulled, 'view', 'constitution.md')).toBe('committed outside a version');
+    expect(appliedOf(pulled, 'view', 'constitution.md')).toBe('committed outside a version by Alex Example');
     expect(appliedOf(pulled, 'edit', 'constitution.md')).toBe('changed in the draft, not applied yet');
   });
 
