@@ -81,7 +81,18 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
   {
     kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], reReviewAfterConflictThresholdLines: null
   },
-  { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' },
+  {
+    kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code', mustSignOff: null, alsoSee: null, showMe: null, askedAgainAfterMergeThresholdLines: null,
+  },
+  {
+    kind:                               'save-approval-step',
+    stepKey:                            'approve-the-code',
+    name:                               'Approve the code',
+    mustSignOff:                        [{ kind: 'delivered-file', fileName: 'summary.md' }],
+    alsoSee:                            [{ kind: 'constitution' }],
+    showMe:                             'the-whole-artifact',
+    askedAgainAfterMergeThresholdLines: 300,
+  },
   {
     kind: 'define-gate',
     gate: {
@@ -129,7 +140,7 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
       workDoneBy:   'agent',
       model:        'opus',
       effort:       'high',
-      context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }],
+      context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }, { kind: 'kept-by-forge', file: 'meta.json' }],
       codeAccess:   'worktree',
       delivers:     [{ fileName: 'security-*.md', expects: { kind: 'at-least-one', atMost: 2 } }],
       network:      { kind: 'does-not-reach' },
@@ -144,13 +155,24 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
       name:         'Example licence scan',
       workDoneBy:   'script',
       command:      'bun run licences',
-      reads:        [],
+      reads:        [{ kind: 'kept-by-forge', file: 'code-approval-notes' }],
       codeAccess:   'none',
       delivers:     [],
       network:      { kind: 'reaches', domains: ['registry.example.com'] },
       boundMinutes: 1,
       secrets:      ['EXAMPLE_REGISTRY_TOKEN'],
       whenItSaysNo: { kind: 'halts-for-you' },
+    },
+  },
+  {
+    kind:      'add-hook',
+    hookPoint: 'after-the-review',
+    hook:      {
+      name:        'Example staging sign-off',
+      workDoneBy:  'you',
+      mustSignOff: [{ kind: 'the-code' }, { kind: 'delivered-file', fileName: 'security-*.md' }],
+      alsoSee:     [{ kind: 'constitution' }],
+      showMe:      'the-whole-artifact',
     },
   },
   { kind: 'move-hook', hookId: 'hook-2', toHookPoint: 'after-the-merge' },

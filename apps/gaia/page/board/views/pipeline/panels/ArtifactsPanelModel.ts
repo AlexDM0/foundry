@@ -76,9 +76,9 @@ function approval(rowKey: BoardStepKeyDocument, step: { readonly name: string; r
 function hooksAt(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): readonly OrderedRow[] {
   if (HookPointNameUtil.hookPointIsDormant(hookPoint, definition)) return [];
   const inTicketPhase = TICKET_PHASE_HOOK_POINTS.has(hookPoint);
-  return definition.hookPoints[hookPoint].map((hook) => ({
+  return definition.hookPoints[hookPoint].flatMap((hook): OrderedRow[] => (hook.workDoneBy === 'you' ? [] : [{
     kind: 'hook', rowKey: hook.hookId, name: hook.name, delivers: hook.delivers, reads: hook.workDoneBy === 'agent' ? hook.context : hook.reads, inTicketPhase,
-  }));
+  }]));
 }
 
 /** The rows a ticket passes, in order, that deliver a file, read one or sign one off. */

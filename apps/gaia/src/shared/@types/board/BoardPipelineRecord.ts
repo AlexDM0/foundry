@@ -1,7 +1,7 @@
 /**
- * A forge's pipeline record as Gaia holds it: the definition a version and the draft hold with each hook point's hooks, the applied versions,
- * the one draft with its count of changes, the rules of a new hook, the typed edits and commands of that draft, and where a refused edit
- * falls. Values only: a view words every step key and kind.
+ * A forge's pipeline record as Gaia holds it: the definition a version and the draft hold with each approval's lists and each hook point's
+ * hooks, the applied versions, the one draft with its count of changes, the rules of a new hook, the typed edits and commands of that
+ * draft, and where a refused edit falls. Values only: a view words every step key and kind.
  */
 import type { BoardAgentEffort, BoardAgentModel } from './BoardVocabulary.ts';
 
@@ -67,12 +67,37 @@ export interface BoardReReviewStep extends BoardAgentStep {
   readonly thresholdLines: number;
 }
 
-export interface BoardApprovalStep {
+/** What the person is shown of a file asked again: the change since their last sign-off, or the whole file. */
+export type BoardShowMe = 'what-changed-since-signed-off' | 'the-whole-artifact';
+
+/** One entry of an approval step's lists: a file an earlier row delivers, by the exact text of its entry, or the constitution. */
+export type BoardApprovalEntry = { readonly kind: 'delivered-file'; readonly fileName: string } | { readonly kind: 'constitution' };
+
+/** One entry of a hook done by User's lists: also the code of the ticket, from the build on. */
+export type BoardSignOffHookEntry = BoardApprovalEntry | { readonly kind: 'the-code' };
+
+/**
+ * The two lists of an approval and what it shows of a file asked again: no file is in both, and "You must sign off" holds one at least, but
+ * at Approve the code, whose fixed row signs off the code.
+ */
+export interface BoardApprovalLists<Entry extends BoardSignOffHookEntry> {
+  readonly mustSignOff: readonly Entry[];
+  readonly alsoSee:     readonly Entry[];
+  readonly showMe:      BoardShowMe;
+}
+
+export interface BoardApprovalStep extends BoardApprovalLists<BoardApprovalEntry> {
   readonly name: string;
 }
 
 export interface BoardSwitchableApprovalStep extends BoardApprovalStep {
   readonly enabled: boolean;
+}
+
+/** Its fixed rows, the code of the ticket to sign off and the notes of earlier reviews to see, are always there, so its lists hold neither. */
+export interface BoardCodeApprovalStep extends BoardApprovalStep {
+  /** An agent's change at the merge over this many lines asks the person again. */
+  readonly askedAgainAfterMergeThresholdLines: number;
 }
 
 /** A step that only places gates, each by its id, in its run order. */
@@ -111,7 +136,7 @@ export interface BoardReviewPhase {
 export interface BoardMergePhase {
   readonly codeApprover: BoardCodeApprover;
   /** Kept, and not run, while the Airlock alone approves the merge. */
-  readonly codeApproval: BoardApprovalStep;
+  readonly codeApproval: BoardCodeApprovalStep;
   readonly airlockMerge: BoardAirlockMergeStep;
 }
 
@@ -139,8 +164,17 @@ export interface BoardPrepareStepDefinition {
   readonly network:       BoardNetworkReach;
 }
 
-/** One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry. */
-export type BoardContextEntry = { readonly kind: 'delivered-file'; readonly fileName: string } | { readonly kind: 'constitution' };
+/** A file the forge keeps itself: the ticket's `meta.json`, and the notes of the reviews of the code. */
+export type BoardKeptByForgeFile = 'meta.json' | 'code-approval-notes';
+
+/**
+ * One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry, the
+ * constitution, or a file the forge keeps, never in a list by default.
+ */
+export type BoardContextEntry =
+  | { readonly kind: 'delivered-file'; readonly fileName: string }
+  | { readonly kind: 'constitution' }
+  | { readonly kind: 'kept-by-forge'; readonly file: BoardKeptByForgeFile };
 
 /** What a hook gets of the code: none, a snapshot of the commit handed over, or, for an agent hook, the ticket's worktree. */
 export type BoardAgentHookCodeAccess = 'none' | 'snapshot' | 'worktree';
@@ -180,8 +214,14 @@ export interface BoardScriptHookFields {
   readonly whenItSaysNo: BoardWhenItSaysNo;
 }
 
+/** The lists of an approval, with no bound, no network and no no: the ticket halts at it until its files are signed off. */
+export interface BoardSignOffHookFields extends BoardApprovalLists<BoardSignOffHookEntry> {
+  readonly name:       string;
+  readonly workDoneBy: 'you';
+}
+
 /** A hook's fields as its dialog shows them: the whole hook but the id the forge issues. */
-export type BoardHookFields = BoardAgentHookFields | BoardScriptHookFields;
+export type BoardHookFields = BoardAgentHookFields | BoardScriptHookFields | BoardSignOffHookFields;
 
 export type BoardHook = BoardHookFields & { readonly hookId: BoardHookId };
 
@@ -190,17 +230,24 @@ export type BoardHookPointLists = { readonly [HookPoint in BoardHookPointName]: 
 
 /** What the forge's rules let a new hook do at one hook point. */
 export interface BoardHookPointOffers {
-  readonly readsTheCode:   boolean;
+  readonly readsTheCode:     boolean;
   /** "May change the code", for an agent hook. */
-  readonly changesTheCode: boolean;
-  readonly returnsTheWork: boolean;
-  readonly haltsForYou:    boolean;
+  readonly changesTheCode:   boolean;
+  readonly returnsTheWork:   boolean;
+  readonly haltsForYou:      boolean;
+  /** A hook done by User may stand here: not after the merge. */
+  readonly doneByYou:        boolean;
+  /** A hook done by User may name the code of the ticket. */
+  readonly signsOffTheCode:  boolean;
+  /** The files the forge keeps that an agent's Context or a script's Reads may name here, in the order a menu ends with them. */
+  readonly keptByForgeFiles: readonly BoardKeptByForgeFile[];
 }
 
 /** A new hook's fields as its dialog starts them, the count a new "Returns the work" starts at, and what each hook point offers. */
 export interface BoardHookRules {
   readonly newAgentHook:      Omit<BoardAgentHookFields, 'name'>;
   readonly newScriptHook:     Omit<BoardScriptHookFields, 'name'>;
+  readonly newSignOffHook:    Omit<BoardSignOffHookFields, 'name'>;
   readonly returnCount:       number;
   readonly offersAtHookPoint: { readonly [HookPoint in BoardHookPointName]: BoardHookPointOffers };
 }
@@ -348,7 +395,16 @@ export type BoardPipelineDraftEdit =
     readonly placedGateIds:                       readonly BoardGateId[];
     readonly reReviewAfterConflictThresholdLines: number | null;
   }
-  | { readonly kind: 'save-approval-step'; readonly stepKey: BoardApprovalStepKey; readonly name: string }
+  /** `askedAgainAfterMergeThresholdLines` on `approve-the-code` only; an entry picked into one list that the other held is moved there. */
+  | {
+    readonly kind:                               'save-approval-step';
+    readonly stepKey:                            BoardApprovalStepKey;
+    readonly name:                               string;
+    readonly mustSignOff:                        readonly BoardApprovalEntry[] | null;
+    readonly alsoSee:                            readonly BoardApprovalEntry[] | null;
+    readonly showMe:                             BoardShowMe | null;
+    readonly askedAgainAfterMergeThresholdLines: number | null;
+  }
   /** A new gate, placed last in `placeInGateStep`, or nowhere. */
   | { readonly kind: 'define-gate'; readonly gate: BoardGateFields; readonly placeInGateStep: BoardGateStepKey | null; readonly forgeOnly: boolean | null }
   | { readonly kind: 'save-gate'; readonly gateId: BoardGateId; readonly gate: BoardGateFields; readonly forgeOnly: boolean | null }

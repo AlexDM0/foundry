@@ -1,7 +1,7 @@
 /**
  * The pipeline record's mapper against its own contract: the board's part in each reading verdict with the rules of a new hook, a readable
- * draft's standing without its definition, a definition's hooks of either kind, a refusal's place for every row kind, each command's
- * result, and every draft edit mapped out with a `null` stored value left as an absent key.
+ * draft's standing without its definition, a definition's approvals' lists and hooks of each kind with the files forge keeps, a refusal's
+ * place for every row kind, each command's result, and every draft edit mapped out with a `null` stored value left as an absent key.
  */
 import { describe, expect, test }   from 'bun:test';
 import type {
@@ -21,10 +21,16 @@ import { PipelineRecordMapUtil }                                          from '
 const MALFORMED = { readingVerdict: 'malformed', reason: 'Example reason.' } as const;
 
 const OFFERS_AFTER_THE_BUILD: HookPointOffersDocument = {
-  readsTheCode: true, changesTheCode: true, returnsTheWork: true, haltsForYou: true
+  readsTheCode: true, changesTheCode: true, returnsTheWork: true, haltsForYou: true, doneByYou: true, signsOffTheCode: true, keptByForgeFiles: ['meta.json'],
 };
 const OFFERS_AFTER_THE_MERGE: HookPointOffersDocument = {
-  readsTheCode: true, changesTheCode: false, returnsTheWork: false, haltsForYou: false
+  readsTheCode:     true,
+  changesTheCode:   false,
+  returnsTheWork:   false,
+  haltsForYou:      false,
+  doneByYou:        false,
+  signsOffTheCode:  false,
+  keptByForgeFiles: ['meta.json', 'code-approval-notes'],
 };
 
 const HOOK_RULES: HookRulesDocument = {
@@ -50,6 +56,9 @@ const HOOK_RULES: HookRulesDocument = {
     secrets:      [],
     whenItSaysNo: { kind: 'never-blocks' },
   },
+  newSignOffHook: {
+    workDoneBy: 'you', mustSignOff: [], alsoSee: [], showMe: 'what-changed-since-signed-off'
+  },
   returnCount:       2,
   offersAtHookPoint: {
     'after-the-spec-or-ticket-step': { ...OFFERS_AFTER_THE_BUILD, readsTheCode: false, changesTheCode: false },
@@ -59,7 +68,7 @@ const HOOK_RULES: HookRulesDocument = {
     },
     'after-the-build':        OFFERS_AFTER_THE_BUILD,
     'after-the-review':       OFFERS_AFTER_THE_BUILD,
-    'after-approve-the-code': { ...OFFERS_AFTER_THE_BUILD, changesTheCode: false },
+    'after-approve-the-code': { ...OFFERS_AFTER_THE_BUILD, changesTheCode: false, keptByForgeFiles: ['meta.json', 'code-approval-notes'] },
     'after-the-merge':        OFFERS_AFTER_THE_MERGE,
   },
 };
@@ -107,7 +116,7 @@ describe('boardRecordOf', () => {
 });
 
 describe('a definition\'s hooks', () => {
-  test('map key for key at each hook point, an agent hook with its Context and a script hook with its secrets', async () => {
+  test('map key for key at each hook point, an agent hook with its Context, a script hook with its secrets and a hook done by User with its lists', async () => {
     const version = await recordedVersion();
     const securityHook = {
       hookId:       'hook-3',
@@ -115,7 +124,7 @@ describe('a definition\'s hooks', () => {
       workDoneBy:   'agent',
       model:        'opus',
       effort:       'high',
-      context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }],
+      context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }, { kind: 'kept-by-forge', file: 'meta.json' }],
       codeAccess:   'worktree',
       delivers:     [{ fileName: 'security-*.md', expects: { kind: 'at-least-one', atMost: 2 } }],
       network:      { kind: 'does-not-reach' },
@@ -127,7 +136,7 @@ describe('a definition\'s hooks', () => {
       name:         'Example licence scan',
       workDoneBy:   'script',
       command:      'bun run licences',
-      reads:        [],
+      reads:        [{ kind: 'kept-by-forge', file: 'code-approval-notes' }],
       codeAccess:   'none',
       delivers:     [],
       network:      { kind: 'reaches', domains: ['registry.example.com'] },
@@ -135,12 +144,50 @@ describe('a definition\'s hooks', () => {
       secrets:      ['EXAMPLE_REGISTRY_TOKEN'],
       whenItSaysNo: { kind: 'halts-for-you' },
     } as const;
-    const hookPoints = { ...version.definition.hookPoints, 'after-the-build': [securityHook], 'after-the-merge': [licenceHook] };
+    const stagingHook = {
+      hookId:      'hook-5',
+      name:        'Example staging sign-off',
+      workDoneBy:  'you',
+      mustSignOff: [{ kind: 'the-code' }, { kind: 'delivered-file', fileName: 'security-*.md' }],
+      alsoSee:     [{ kind: 'constitution' }],
+      showMe:      'the-whole-artifact',
+    } as const;
+    const hookPoints = {
+      ...version.definition.hookPoints, 'after-the-build': [securityHook], 'after-the-review': [stagingHook], 'after-the-merge': [licenceHook],
+    };
 
     const reading = PipelineRecordMapUtil.versionReadingOf({ readingVerdict: 'readable', version: { ...version, definition: { ...version.definition, hookPoints } } });
 
     if (reading.readingVerdict !== 'readable') throw new Error('The version does not read.');
     expect<unknown>(reading.version.definition.hookPoints).toEqual(hookPoints);
+  });
+});
+
+describe('a definition\'s approvals', () => {
+  test('map each approval\'s two lists and "Show me", and Approve the code\'s threshold, key for key', async () => {
+    const version = await recordedVersion();
+    const { ticketPhase, mergePhase } = version.definition;
+    const planApproval = {
+      name:        'Approve the plan',
+      enabled:     true,
+      mustSignOff: [{ kind: 'delivered-file', fileName: 'plan.md' }],
+      alsoSee:     [{ kind: 'constitution' }],
+      showMe:      'the-whole-artifact',
+    } as const;
+    const codeApproval = {
+      name:                               'Approve the code',
+      mustSignOff:                        [],
+      alsoSee:                            [{ kind: 'delivered-file', fileName: 'spec.md' }],
+      showMe:                             'what-changed-since-signed-off',
+      askedAgainAfterMergeThresholdLines: 300,
+    } as const;
+    const definition = { ...version.definition, ticketPhase: { ...ticketPhase, planApproval }, mergePhase: { ...mergePhase, codeApproval } };
+
+    const reading = PipelineRecordMapUtil.versionReadingOf({ readingVerdict: 'readable', version: { ...version, definition } });
+
+    if (reading.readingVerdict !== 'readable') throw new Error('The version does not read.');
+    expect<unknown>(reading.version.definition.ticketPhase.planApproval).toEqual(planApproval);
+    expect<unknown>(reading.version.definition.mergePhase.codeApproval).toEqual(codeApproval);
   });
 });
 
@@ -183,12 +230,13 @@ describe('commandResultOf', () => {
 });
 
 describe('draftEditOut', () => {
-  test('maps every edit kind key by key and leaves out a model, effort, threshold, Delivers or forge-only of `null`', () => {
+  test('maps every edit kind key by key and leaves out a model, effort, threshold, Delivers, list, "Show me" or forge-only of `null`', () => {
     const editsInGaia: readonly BoardPipelineDraftEdit[] = EXAMPLE_PIPELINE_DRAFT_EDITS;
     const keysLeftOutOfKind: Readonly<Partial<Record<BoardPipelineDraftEdit['kind'], readonly string[]>>> = {
-      'save-agent-step': ['model', 'effort', 'thresholdLines', 'delivers'],
-      'save-gate-step':  ['reReviewAfterConflictThresholdLines'],
-      'define-gate':     ['forgeOnly'],
+      'save-agent-step':    ['model', 'effort', 'thresholdLines', 'delivers'],
+      'save-gate-step':     ['reReviewAfterConflictThresholdLines'],
+      'save-approval-step': ['mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
+      'define-gate':        ['forgeOnly'],
     };
     for (const edit of editsInGaia) {
       const nullKeysLeftOut = (keysLeftOutOfKind[edit.kind] ?? []).filter((key) => (edit as Readonly<Record<string, unknown>>)[key] === null);

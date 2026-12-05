@@ -3,6 +3,7 @@
  * copied; an optional field the document leaves out stays out.
  */
 import type {
+  ApprovalEntryDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
   DraftEditDocument,
@@ -10,13 +11,18 @@ import type {
   HookFieldsDocument,
   NetworkReachDocument,
   PrepareStepFieldsDocument,
+  SignOffHookEntryDocument,
+  SignOffHookFieldsDocument,
   WhenItSaysNoDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
 import type {
+  ApprovalEntry,
   ContextEntry,
   DeliversEntry,
   NetworkReach,
+  SignOffHook,
+  StepApprovalEntry,
   WhenItSaysNo
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type {
@@ -60,7 +66,32 @@ function deliversEntryOf(entry: DeliversEntryDocument): DeliversEntry {
 }
 
 function contextEntryOf(entry: ContextEntryDocument): ContextEntry {
+  switch (entry.kind) {
+    case 'delivered-file':
+      return { kind: 'delivered-file', fileName: entry.fileName };
+    case 'constitution':
+      return { kind: 'constitution' };
+    case 'kept-by-forge':
+      return { kind: 'kept-by-forge', file: entry.file };
+  }
+}
+
+function stepApprovalEntryOf(entry: ApprovalEntryDocument): StepApprovalEntry {
   return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function signOffHookEntryOf(entry: SignOffHookEntryDocument): ApprovalEntry {
+  return entry.kind === 'the-code' ? { kind: 'the-code' } : stepApprovalEntryOf(entry);
+}
+
+function signOffHookFieldsOf(hook: SignOffHookFieldsDocument): Omit<SignOffHook, 'hookId'> {
+  return {
+    name:        hook.name,
+    workDoneBy:  'you',
+    mustSignOff: hook.mustSignOff.map(signOffHookEntryOf),
+    alsoSee:     hook.alsoSee.map(signOffHookEntryOf),
+    showMe:      hook.showMe,
+  };
 }
 
 function whenItSaysNoOf(whenItSaysNo: WhenItSaysNoDocument): WhenItSaysNo {
@@ -68,6 +99,7 @@ function whenItSaysNoOf(whenItSaysNo: WhenItSaysNoDocument): WhenItSaysNo {
 }
 
 function hookFieldsOf(hook: HookFieldsDocument): HookFields {
+  if (hook.workDoneBy === 'you') return signOffHookFieldsOf(hook);
   const shared = {
     name: hook.name, delivers: hook.delivers.map(deliversEntryOf), network: networkOf(hook.network), whenItSaysNo: whenItSaysNoOf(hook.whenItSaysNo),
   };
@@ -115,6 +147,18 @@ function saveGateStepOf(edit: DraftEditDocumentOf<'save-gate-step'>): DraftEdit 
   };
 }
 
+function saveApprovalStepOf(edit: DraftEditDocumentOf<'save-approval-step'>): DraftEdit {
+  return {
+    kind:    'save-approval-step',
+    stepKey: edit.stepKey,
+    name:    edit.name,
+    ...(edit.mustSignOff === undefined ? {} : { mustSignOff: edit.mustSignOff.map(stepApprovalEntryOf) }),
+    ...(edit.alsoSee === undefined ? {} : { alsoSee: edit.alsoSee.map(stepApprovalEntryOf) }),
+    ...(edit.showMe === undefined ? {} : { showMe: edit.showMe }),
+    ...(edit.askedAgainAfterMergeThresholdLines === undefined ? {} : { askedAgainAfterMergeThresholdLines: edit.askedAgainAfterMergeThresholdLines }),
+  };
+}
+
 function draftEditOf(edit: DraftEditDocument): DraftEdit {
   switch (edit.kind) {
     case 'set-ticket-route':
@@ -130,7 +174,7 @@ function draftEditOf(edit: DraftEditDocument): DraftEdit {
     case 'save-gate-step':
       return saveGateStepOf(edit);
     case 'save-approval-step':
-      return { kind: 'save-approval-step', stepKey: edit.stepKey, name: edit.name };
+      return saveApprovalStepOf(edit);
     case 'define-gate':
       return {
         kind: 'define-gate', gate: gateFieldsOf(edit.gate), placeInGateStep: edit.placeInGateStep, ...forgeOnlyOf(edit)

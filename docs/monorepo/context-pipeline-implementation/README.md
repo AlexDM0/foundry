@@ -398,7 +398,16 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   keep, the listing and the drop that `KeptCommitRefs.integration.spec.ts` records (taken whole, so the scenarios'
   commit names change with the time they were made). Its sites are 5.I's
   ([`lines/5-H-to-5-I.md`](lines/5-H-to-5-I.md)); lines to 5.L and [`lines/5-H-unowned.md`](lines/5-H-unowned.md).
-- 5.E Contract and Gaia's server, approvals in the record: open; after 5.A.
+- 5.E Contract and Gaia's server, approvals in the record: built on `claude/forge-context-pipeline-eb2941-5-E`, cut after
+  5.A. An approval's two lists and "Show me", Approve the code's threshold for asking again after the merge, a hook done by
+  User with its lists, and `meta.json` and the notes of the reviews of the code as `kept-by-forge` entries of a hook's
+  Context or Reads, in the contract, forge's mappers (5.A's narrowings dropped) and Gaia's ingestion, relay and page types;
+  `save-approval-step` relayed with its lists, a refused one placed at its entry or field; `hookRules` with a new hook done by
+  User and, per hook point, `doneByYou`, `signsOffTheCode` and `keptByForgeFiles`. Forge 6.4, Gaia 4.12, contracts 6.4.0;
+  Gaia's forge recordings retaken at 6.4, `hephaestus-fetch-pipeline-draft` with an approval saved and refused and a hook
+  done by User added. `bun run verify` green. Took `lines/5-A-to-5-E.md`, 5.H's menu line and `stage-4-leftovers.md` item 23;
+  readings in [`run-readings.md`](run-readings.md), "5.E"; lines in [`lines/5-E-to-5-F.md`](lines/5-E-to-5-F.md) and
+  [`lines/5-E-unowned.md`](lines/5-E-unowned.md).
 - 5.B Sign-offs in the flow, and the approval of the code's commands: open; after 5.A, 5.D and 5.G.
 - 5.F Gaia, approvals in edit mode: open; after 5.E.
 - 5.J Contract and Gaia's server, the edit session: open; after 5.D and 5.E.

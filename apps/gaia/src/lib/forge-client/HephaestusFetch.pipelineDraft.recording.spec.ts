@@ -1,7 +1,7 @@
 /**
  * The real-system spec of hephaestus-fetch against a pipeline's draft and its commands, run only by `GAIA_RECORDING_FORGE_PROGRAM=<program> bun
- * run record hephaestus-fetch-pipeline-draft`: Example Catalogue's draft, none, opened by an edit with the board after it, checked, refused at
- * a gate's row, a hook added and one refused at its row, Update, Discard, a rollback refused beside a draft and one that discards it.
+ * run record hephaestus-fetch-pipeline-draft`: Example Catalogue's draft and its commands, each edit applied and refused where it falls
+ * (`PIPELINE_RECORD_SITUATIONS`), Update, Discard, a rollback refused beside a draft and one that discards it.
  */
 import { readFileSync } from 'node:fs';
 import {
@@ -196,6 +196,46 @@ describe('Example Catalogue\'s pipeline draft and its commands, read as the rela
     const addedBeforeTheCode = { kind: 'add-hook', hookPoint: 'after-the-plan', hook: SCAN_SCRIPT_HOOK };
     const refused = await keptCommand('pipeline-draft-hook-refused', { kind: 'pipeline-edit', revision, edits: [addedBeforeTheCode] });
     expect(bodyOf(refused)).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-2' }, field: 'codeAccess' } } });
+  });
+
+  test('saves Approve the code\'s lists, "Show me" and threshold, and refuses an approval with nothing to sign off at its field', async () => {
+    const codeApproval = {
+      kind:                               'save-approval-step',
+      stepKey:                            'approve-the-code',
+      name:                               'Approve the code',
+      mustSignOff:                        [],
+      alsoSee:                            [{ kind: 'delivered-file', fileName: 'ticket.md' }, { kind: 'delivered-file', fileName: 'spec.md' }],
+      showMe:                             'the-whole-artifact',
+      askedAgainAfterMergeThresholdLines: 300,
+    };
+    const saved = await keptCommand('pipeline-draft-approval-saved', { kind: 'pipeline-edit', revision, edits: [codeApproval] });
+    expect(bodyOf(saved)).toMatchObject({
+      outcome: 'done',
+      result:  { kind: 'pipeline-edit', draft: { definition: { mergePhase: { codeApproval: { showMe: 'the-whole-artifact', askedAgainAfterMergeThresholdLines: 300 } } } } },
+    });
+    revision = draftRevisionOf(saved);
+    const nothingToSignOff = {
+      kind: 'save-approval-step', stepKey: 'approve-the-ticket', name: 'Approve the ticket', mustSignOff: []
+    };
+    const refused = await keptCommand('pipeline-draft-approval-refused', { kind: 'pipeline-edit', revision, edits: [nothingToSignOff] });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'approve-the-ticket' }, field: 'mustSignOff' } } });
+  });
+
+  test('adds a hook done by User that signs off the code, beside the script hook given meta.json, which forge keeps', async () => {
+    const signOffHook = {
+      name: 'Example staging sign-off', workDoneBy: 'you', mustSignOff: [{ kind: 'the-code' }], alsoSee: [{ kind: 'constitution' }], showMe: 'the-whole-artifact',
+    };
+    const readsMetaJson = { ...SCAN_SCRIPT_HOOK, reads: [{ kind: 'kept-by-forge', file: 'meta.json' }] };
+    const edits = [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: signOffHook }, { kind: 'save-hook', hookId: 'hook-1', hook: readsMetaJson }];
+    const added = await keptCommand('pipeline-draft-sign-off-hook-added', { kind: 'pipeline-edit', revision, edits });
+    expect(bodyOf(added)).toMatchObject({
+      outcome: 'done',
+      result:  { kind: 'pipeline-edit', draft: { definition: { hookPoints: { 'after-the-build': [readsMetaJson, { hookId: 'hook-2', ...signOffHook }] } } } },
+    });
+    revision = draftRevisionOf(added);
+    const offersAfterTheMerge = { doneByYou: false, keptByForgeFiles: ['meta.json', 'code-approval-notes'] };
+    const board = bodyOf(await keptBoard('pipeline-draft-sign-off-hook-added'));
+    expect(board).toMatchObject({ pipelineRecord: { hookRules: { offersAtHookPoint: { 'after-the-merge': offersAfterTheMerge } } } });
   });
 
   test('applies the draft as the next version with Update', async () => {

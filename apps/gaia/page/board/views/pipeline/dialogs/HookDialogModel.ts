@@ -71,6 +71,8 @@ export const CONSTITUTION_FILE_NAME = 'constitution.md';
 
 export const ADDED_BY_DEFAULT = 'Added by default';
 
+const KEPT_BY_FORGE = 'Kept by forge';
+
 const FILE_NAME_PATTERN = /^[A-Za-z0-9._*-]+$/;
 
 const FILE_NAME_RULE = 'A file name holds letters, digits, ., -, _ and *, and no /.';
@@ -121,11 +123,12 @@ function deliversEntryOf(file: DeliveredFile): BoardDeliversEntryDocument {
 function formOf(hook: BoardHookFieldsDocument | null, rules: BoardHookRulesDocument): HookForm {
   const agent = hook?.workDoneBy === 'agent' ? hook : { ...rules.newAgentHook, name: hook?.name ?? '' };
   const script = hook?.workDoneBy === 'script' ? hook : { ...rules.newScriptHook, name: hook?.name ?? '' };
-  const shared = hook ?? rules.newAgentHook;
+  // A hook done by User has none of the fields of work, so its form starts them as a new agent hook does.
+  const shared = hook === null || hook.workDoneBy === 'you' ? rules.newAgentHook : hook;
   const { whenItSaysNo, network } = shared;
   return {
     name:           hook?.name ?? '',
-    workDoneBy:     hook?.workDoneBy ?? 'agent',
+    workDoneBy:     shared.workDoneBy,
     model:          agent.model,
     effort:         agent.effort,
     context:        agent.context,
@@ -200,7 +203,7 @@ function deliverersOf(definition: BoardPipelineRecordDefinitionDocument, ownHook
     for (const entry of step.delivers) deliverers.set(entry.fileName, step.name);
   }
   for (const hook of HOOK_POINTS_IN_RUN_ORDER.flatMap((hookPoint) => definition.hookPoints[hookPoint])) {
-    if (hook.hookId !== ownHookId) for (const entry of hook.delivers) deliverers.set(entry.fileName, hook.name);
+    if (hook.hookId !== ownHookId && hook.workDoneBy !== 'you') for (const entry of hook.delivers) deliverers.set(entry.fileName, hook.name);
   }
   return deliverers;
 }
@@ -282,7 +285,7 @@ function listedFilesOf(
     if (HookPointNameUtil.hookPointIsDormant(item, definition) && !isOwn) continue;
     for (const hook of definition.hookPoints[item]) {
       if (hook.hookId === ownHookId) isPast = true;
-      else add(hook);
+      else if (hook.workDoneBy !== 'you') add(hook);
     }
     if (isOwn) isPast = true;
   }
@@ -292,6 +295,7 @@ function listedFilesOf(
 /** "Delivered by Plan", or the constitution's "Added by default", for an entry of a hook's list. */
 function sourceLineOf(entry: BoardContextEntryDocument, definition: BoardPipelineRecordDefinitionDocument): string {
   if (entry.kind === 'constitution') return ADDED_BY_DEFAULT;
+  if (entry.kind === 'kept-by-forge') return KEPT_BY_FORGE;
   const deliverer = deliverersOf(definition, null).get(entry.fileName);
   return deliverer === undefined ? 'Delivered by nothing on this route' : `Delivered by ${deliverer}`;
 }
@@ -301,6 +305,7 @@ function contextEntryOf(fileName: string): BoardContextEntryDocument {
 }
 
 function fileNameOfEntry(entry: BoardContextEntryDocument): string {
+  if (entry.kind === 'kept-by-forge') return entry.file;
   return entry.kind === 'constitution' ? CONSTITUTION_FILE_NAME : entry.fileName;
 }
 

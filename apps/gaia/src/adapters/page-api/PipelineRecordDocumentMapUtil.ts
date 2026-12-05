@@ -1,11 +1,14 @@
 /**
  * Maps Gaia's pipeline record out to the page's contract, key by key, so a key the model gains reaches the page only when the contract names
- * it: the board's part with the rules of a new hook, the answers of the three routes of the record, each definition's hooks, a command's
- * result and a refused edit's place.
+ * it: the board's part with the rules of a new hook, the answers of the three routes of the record, each definition's approvals' lists and
+ * hooks, a command's result and a refused edit's place.
  */
 import type {
   BoardAgentHookFieldsDocument,
   BoardAgentStepDocument,
+  BoardApprovalEntryDocument,
+  BoardApprovalStepDocument,
+  BoardCodeApprovalStepDocument,
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
   BoardAppliedPipelineVersionDocument,
@@ -30,6 +33,9 @@ import type {
   BoardPrepareStepDefinitionDocument,
   BoardRowReferenceDocument,
   BoardScriptHookFieldsDocument,
+  BoardSignOffHookEntryDocument,
+  BoardSignOffHookFieldsDocument,
+  BoardSwitchableApprovalStepDocument,
   BoardUnreadablePipelineRecordDocument,
   BoardWhenItSaysNoDocument,
   PipelineDraftAnswerDocument,
@@ -39,6 +45,9 @@ import type {
 import type {
   BoardAgentHookFields,
   BoardAgentStep,
+  BoardApprovalEntry,
+  BoardApprovalStep,
+  BoardCodeApprovalStep,
   BoardContextEntry,
   BoardDeliversEntry,
   BoardAppliedPipelineVersion,
@@ -63,6 +72,9 @@ import type {
   BoardPrepareStepDefinition,
   BoardRowReference,
   BoardScriptHookFields,
+  BoardSignOffHookEntry,
+  BoardSignOffHookFields,
+  BoardSwitchableApprovalStep,
   BoardUnreadablePipelineRecord,
   BoardWhenItSaysNo,
 } from '../../shared/@types/board/BoardPipelineRecord.ts';
@@ -77,6 +89,28 @@ function agentStepOut(step: BoardAgentStep): BoardAgentStepDocument {
   return {
     name: step.name, model: step.model, effort: step.effort, delivers: step.delivers.map(deliversEntryOut)
   };
+}
+
+function approvalEntryOut(entry: BoardApprovalEntry): BoardApprovalEntryDocument {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function signOffHookEntryOut(entry: BoardSignOffHookEntry): BoardSignOffHookEntryDocument {
+  return entry.kind === 'the-code' ? { kind: 'the-code' } : approvalEntryOut(entry);
+}
+
+function approvalStepOut(step: BoardApprovalStep): BoardApprovalStepDocument {
+  return {
+    name: step.name, mustSignOff: step.mustSignOff.map(approvalEntryOut), alsoSee: step.alsoSee.map(approvalEntryOut), showMe: step.showMe
+  };
+}
+
+function switchableApprovalStepOut(step: BoardSwitchableApprovalStep): BoardSwitchableApprovalStepDocument {
+  return { ...approvalStepOut(step), enabled: step.enabled };
+}
+
+function codeApprovalStepOut(step: BoardCodeApprovalStep): BoardCodeApprovalStepDocument {
+  return { ...approvalStepOut(step), askedAgainAfterMergeThresholdLines: step.askedAgainAfterMergeThresholdLines };
 }
 
 function gateStepOut(step: BoardGateStep): BoardGateStepDocument {
@@ -112,7 +146,14 @@ function prepareStepDefinitionOut(prepareStep: BoardPrepareStepDefinition): Boar
 }
 
 function contextEntryOut(entry: BoardContextEntry): BoardContextEntryDocument {
-  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+  switch (entry.kind) {
+    case 'delivered-file':
+      return { kind: 'delivered-file', fileName: entry.fileName };
+    case 'constitution':
+      return { kind: 'constitution' };
+    case 'kept-by-forge':
+      return { kind: 'kept-by-forge', file: entry.file };
+  }
 }
 
 function whenItSaysNoOut(whenItSaysNo: BoardWhenItSaysNo): BoardWhenItSaysNoDocument {
@@ -149,8 +190,25 @@ function scriptHookFieldsOut(hook: BoardScriptHookFields): BoardScriptHookFields
   };
 }
 
+function signOffHookFieldsOut(hook: BoardSignOffHookFields): BoardSignOffHookFieldsDocument {
+  return {
+    name:        hook.name,
+    workDoneBy:  'you',
+    mustSignOff: hook.mustSignOff.map(signOffHookEntryOut),
+    alsoSee:     hook.alsoSee.map(signOffHookEntryOut),
+    showMe:      hook.showMe,
+  };
+}
+
 function hookOut(hook: BoardHook): BoardHookDocument {
-  return hook.workDoneBy === 'agent' ? { hookId: hook.hookId, ...agentHookFieldsOut(hook) } : { hookId: hook.hookId, ...scriptHookFieldsOut(hook) };
+  switch (hook.workDoneBy) {
+    case 'agent':
+      return { hookId: hook.hookId, ...agentHookFieldsOut(hook) };
+    case 'script':
+      return { hookId: hook.hookId, ...scriptHookFieldsOut(hook) };
+    case 'you':
+      return { hookId: hook.hookId, ...signOffHookFieldsOut(hook) };
+  }
 }
 
 function hookPointsOut(hookPoints: BoardHookPointLists): BoardHookPointListsDocument {
@@ -167,7 +225,13 @@ function hookPointsOut(hookPoints: BoardHookPointLists): BoardHookPointListsDocu
 
 function hookPointOffersOut(offers: BoardHookPointOffers): BoardHookPointOffersDocument {
   return {
-    readsTheCode: offers.readsTheCode, changesTheCode: offers.changesTheCode, returnsTheWork: offers.returnsTheWork, haltsForYou: offers.haltsForYou,
+    readsTheCode:     offers.readsTheCode,
+    changesTheCode:   offers.changesTheCode,
+    returnsTheWork:   offers.returnsTheWork,
+    haltsForYou:      offers.haltsForYou,
+    doneByYou:        offers.doneByYou,
+    signsOffTheCode:  offers.signsOffTheCode,
+    keptByForgeFiles: offers.keptByForgeFiles,
   };
 }
 
@@ -175,9 +239,11 @@ function hookRulesOut(rules: BoardHookRules): BoardHookRulesDocument {
   const { offersAtHookPoint } = rules;
   const { name: _agentHookName, ...newAgentHook } = agentHookFieldsOut({ ...rules.newAgentHook, name: '' });
   const { name: _scriptHookName, ...newScriptHook } = scriptHookFieldsOut({ ...rules.newScriptHook, name: '' });
+  const { name: _signOffHookName, ...newSignOffHook } = signOffHookFieldsOut({ ...rules.newSignOffHook, name: '' });
   return {
     newAgentHook,
     newScriptHook,
+    newSignOffHook,
     returnCount:       rules.returnCount,
     offersAtHookPoint: {
       'after-the-spec-or-ticket-step': hookPointOffersOut(offersAtHookPoint['after-the-spec-or-ticket-step']),
@@ -199,11 +265,11 @@ function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipeline
     ticketPhase: {
       route:          ticketPhase.route,
       spec:           agentStepOut(ticketPhase.spec),
-      specApproval:   { name: ticketPhase.specApproval.name, enabled: ticketPhase.specApproval.enabled },
+      specApproval:   switchableApprovalStepOut(ticketPhase.specApproval),
       plan:           agentStepOut(ticketPhase.plan),
-      planApproval:   { name: ticketPhase.planApproval.name, enabled: ticketPhase.planApproval.enabled },
+      planApproval:   switchableApprovalStepOut(ticketPhase.planApproval),
       ticket:         agentStepOut(ticketPhase.ticket),
-      ticketApproval: { name: ticketPhase.ticketApproval.name, enabled: ticketPhase.ticketApproval.enabled },
+      ticketApproval: switchableApprovalStepOut(ticketPhase.ticketApproval),
     },
     buildPhase:  { builder: agentStepOut(buildPhase.builder), buildGates: gateStepOut(buildPhase.buildGates) },
     reviewPhase: {
@@ -214,7 +280,7 @@ function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipeline
     },
     mergePhase: {
       codeApprover: mergePhase.codeApprover,
-      codeApproval: { name: mergePhase.codeApproval.name },
+      codeApproval: codeApprovalStepOut(mergePhase.codeApproval),
       airlockMerge: { ...gateStepOut(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
     },
     hookPoints:            hookPointsOut(definition.hookPoints),

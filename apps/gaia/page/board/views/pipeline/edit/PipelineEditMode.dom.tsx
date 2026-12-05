@@ -120,7 +120,7 @@ describe('edit mode', () => {
   test('an approval\'s switch sends one edit at revision 0, and the row shows Off once the forge left the draft so', async () => {
     const { controls } = await renderEditMode(pipelineBoardStateOf('view-mode'));
     const base = exampleRecordDefinition();
-    const specApprovalOff = exampleRecordDefinition({ ticketPhase: { ...base.ticketPhase, specApproval: { name: 'Approve the spec', enabled: false } } });
+    const specApprovalOff = exampleRecordDefinition({ ticketPhase: { ...base.ticketPhase, specApproval: { ...base.ticketPhase.specApproval, enabled: false } } });
     controls.answerNextWith({
       verdict: 'applied',
       outcome: 'done',
