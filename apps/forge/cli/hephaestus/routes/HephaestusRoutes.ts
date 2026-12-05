@@ -13,6 +13,7 @@ import type { LogRecord }            from '../../../src/domain/tracker-model/@ty
 import type { BoardRefusalDetail }   from '../../../src/domain/tracker-model/BoardRefusal.ts';
 import { BoardDocumentAssembly }     from '../../../src/services/hephaestus/BoardDocumentAssembly.ts';
 import { BoardStateAssembly }        from '../../../src/services/hephaestus/BoardState.ts';
+import { codeApprovalGitReadsOf }    from '../../../src/services/hephaestus/CodeApprovalGitReads.ts';
 import type { EventBroker }          from '../../../src/services/hephaestus/EventBroker.ts';
 import { GateProfiling }             from '../../../src/services/hephaestus/GateProfiling.ts';
 import { hephaestusFilesIn }         from '../../../src/services/hephaestus/HephaestusFiles.ts';
@@ -34,6 +35,7 @@ import type { UnreadableBoardFiles }                                           f
 import type { StoreReadFace }                                                  from '../../../src/services/store/BoardStore.ts';
 import { readingBoardOfContents }                                              from '../../../src/services/tracker/BoardOfContents.ts';
 import { PictureStore, type PictureStoring }                                   from '../../../src/services/tracker/PictureStore.ts';
+import { branchNamesOf }                                                       from '../../../src/shared/BranchNames.ts';
 import { OperationRefusal, type OperationRefusalDetail }                       from '../../../src/shared/OperationRefusal.ts';
 import { ACCEPTED_PICTURE_MEDIA_TYPES, PICTURE_SIZE_LIMIT_BYTES }              from '../../../src/shared/constants/HephaestusLimits.ts';
 import { JOB_ID_PATTERN }                                                      from '../../constants/RecordIdPatterns.ts';
@@ -179,8 +181,19 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
     artifactStorages:   async () => HephaestusServer.routeAnswerOf('answered', await TicketArtifactsAssembly.artifactStoragesOf(boardReads)),
     onNudge:            request.wake,
     state:              () => readBoardState(boardStateSource).state,
-    board:              () => BoardDocumentAssembly.boardDocumentOf({ ...readBoardState(boardStateSource), now: context.now() }),
-    summary:            () => {
+    board:              () => {
+      const read = readBoardState(boardStateSource);
+      const { mainLine } = request;
+      // Git is read for the board document alone: the monitor and the state, read on every pass, ask nothing of a ticket's branch.
+      const codeApprovalGitReads = mainLine === undefined ? null : codeApprovalGitReadsOf({
+        repositoryRoot: workspace.rootDirectory,
+        mainLine,
+        branchNames:    branchNamesOf(read.board.branchNamespace()),
+        ticketLineOf:   (ticketId) => read.board.ticketLineOf(ticketId),
+      });
+      return BoardDocumentAssembly.boardDocumentOf({ ...read, now: context.now(), ...(codeApprovalGitReads === null ? {} : { codeApprovalGitReads }) });
+    },
+    summary: () => {
       const { state, project, readyTicketIds } = readBoardState(boardStateSource);
       return BoardStateAssembly.summaryOf(state, project, readyTicketIds);
     },

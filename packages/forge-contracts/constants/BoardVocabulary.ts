@@ -133,3 +133,30 @@ export type BoardTrackStateDocument       = 'open' | 'merging-to-main';
 /** Whether a ticket's newest green was judged by the gate set its track runs now. */
 export type BoardTicketGateSetDocument    = 'current' | 'an-earlier-set' | 'none-yet';
 export type BoardTrackCommandKindDocument = 'track-merge-to-main' | 'track-bring-main-in' | 'track-kind-set' | 'track-kind-switch-cancel';
+
+/** From forge 7.2, where a ticket at Approve the code stands: the choice before the review, the bring-up, a stalled one, the review, its end. */
+export const CODE_APPROVAL_STAGES = ['choosing', 'bringing-up', 'bring-up-stalled', 'in-review', 'signed-off', 'moved-by-hand'] as const;
+export type CodeApprovalStage = (typeof CODE_APPROVAL_STAGES)[number];
+
+/** From forge 7.2, how a review of the code started: at once, as it is, after its bring-up, or after an abandoned one. */
+export const CODE_REVIEW_STARTS = ['up-to-date', 'as-it-is', 'brought-up-to-date', 'bring-up-abandoned'] as const;
+export type CodeReviewStart = (typeof CODE_REVIEW_STARTS)[number];
+
+/** From forge 7.2, why a bring-up was abandoned. */
+export const BRING_UP_ABANDON_CAUSES = ['red-past-its-count', 'cannot-resolve', 'review-as-it-was-before', 'stopped-by-user'] as const;
+export type BringUpAbandonCause = (typeof BRING_UP_ABANDON_CAUSES)[number];
+
+/** From forge 7.2, why the code is put before the user again: an agent's change at the merge, or a commit after the sign-off. */
+export const CODE_ASKED_AGAIN_CAUSES = ['agent-change-at-the-merge', 'changed-after-the-sign-off'] as const;
+export type CodeAskedAgainCause = (typeof CODE_ASKED_AGAIN_CAUSES)[number];
+
+/** From forge 7.2, each fact the approval of the code asks the user to confirm before the commit is taken. */
+export const CODE_APPROVAL_CONFIRMS = ['uncommitted-changes', 'not-descending-from-the-review-start'] as const;
+export type CodeApprovalConfirm = (typeof CODE_APPROVAL_CONFIRMS)[number];
+
+/** From forge 7.2, the one fact going back from a stalled bring-up asks to confirm: the worktree's uncommitted changes are dropped. */
+export const BRING_UP_ABANDON_CONFIRMS = ['drops-uncommitted-changes'] as const;
+export type BringUpAbandonConfirm = (typeof BRING_UP_ABANDON_CONFIRMS)[number];
+
+/** From forge 7.2, whether one commit holds another in its history; `unknown` where git cannot tell. */
+export type CommitDescentDocument = 'descends' | 'does-not-descend' | 'unknown';

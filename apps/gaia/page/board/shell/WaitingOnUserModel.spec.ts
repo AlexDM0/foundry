@@ -4,11 +4,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { BoardRouter } from '../../shared/BoardRouter.ts';
 import {
   AGENT_DECISION,
+  BRING_UP_STALLED_ATTENTION,
+  CODE_ASKED_AGAIN_ATTENTION,
   HELD_TICKET_ATTENTION,
   HOOK_WAIT_ATTENTION,
   nothingWaitingBoard,
+  SIGN_OFF_ATTENTION,
   WAITING_ATTENTION,
   waitingOnUserBoard
 } from '../testing/WaitingOnUserFixture.ts';
@@ -114,6 +118,40 @@ describe('a held ticket', () => {
   test('is counted on Tickets and named Held in the failure colours', () => {
     expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
     expect(ATTENTION_KIND_WORDING['ticket-held']).toEqual({ text: 'Held', state: 'paused', isFailure: true });
+  });
+});
+
+describe('a ticket at an approval', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, SIGN_OFF_ATTENTION] });
+
+  test('opens on the ticket, where User signs off its files, with the served label', () => {
+    const waiting = waitingOnUserOf(board).byAge.find((item) => item.kind === 'sign-off');
+    expect([waiting?.action.label, waiting?.action.route, waiting?.action.primary]).toEqual(['Open', BoardRouter.routeOfTarget({ subject: 'ticket', id: '144' }), false]);
+  });
+
+  test('is counted on Tickets and named Sign off, not in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
+    expect(ATTENTION_KIND_WORDING['sign-off']).toEqual({ text: 'Sign off', state: 'ready-for-review', isFailure: false });
+  });
+});
+
+describe('a ticket at Approve the code asked again, and one whose bring-up stalled', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, CODE_ASKED_AGAIN_ATTENTION, BRING_UP_STALLED_ATTENTION] });
+
+  test('each opens on the ticket, where User approves the code or chooses how to go on, with the served label', () => {
+    const waiting = waitingOnUserOf(board).byAge.filter((item) => item.kind === 'code-asked-again' || item.kind === 'bring-up-stalled');
+    expect(waiting.map((item) => [item.kind, item.action.label, item.action.route])).toEqual([
+      ['code-asked-again', 'Open', BoardRouter.routeOfTarget({ subject: 'ticket', id: '145' })],
+      ['bring-up-stalled', 'Open', BoardRouter.routeOfTarget({ subject: 'ticket', id: '146' })],
+    ]);
+  });
+
+  test('are counted on Tickets and named, the stall in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 2);
+    expect([ATTENTION_KIND_WORDING['code-asked-again'], ATTENTION_KIND_WORDING['bring-up-stalled']]).toEqual([
+      { text: 'Asked again', state: 'ready-for-review', isFailure: false },
+      { text: 'Stalled', state: 'paused', isFailure: true },
+    ]);
   });
 });
 

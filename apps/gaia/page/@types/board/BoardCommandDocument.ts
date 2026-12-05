@@ -7,6 +7,8 @@ import type { BoardPipelineAgentDocument, BoardToolRequestDocument }            
 import type { BoardBillingDocument, BoardConstitutionSourcesDocument, BoardDraftEditDocument } from './BoardPipelineDocuments.ts';
 import type { BoardPipelineRecordCommandDocument }                                             from './BoardPipelineRecordDocuments.ts';
 import type {
+  BoardBringUpAbandonConfirm,
+  BoardCodeApprovalConfirm,
   BoardGatePhase,
   BoardJobStopMode,
   BoardProposalMode,
@@ -16,6 +18,12 @@ import type {
   BoardTrackKind,
 } from './BoardVocabulary.ts';
 import type { BoardCommentAnchorDocument } from './TicketDocumentsDocument.ts';
+
+/** One file a sign-off names: its name, or `null` for the code, at the version User saw; `null` signs the current one. */
+export interface BoardTicketSignOffDocument {
+  readonly file:    string | null;
+  readonly version: string | null;
+}
 
 /** A chart axis: each bound a timestamp, `start`, `now` or a signed offset from now. */
 export type BoardChartRangeDocument =
@@ -65,6 +73,14 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'concurrency-set'; readonly limit: number }
   | { readonly kind: 'interrupted-work-resume'; readonly target: BoardResumeTargetDocument }
   | { readonly kind: 'chart-range-set'; readonly range: BoardChartRangeDocument }
+  /**
+   * The user's moves at Approve the code: approve the code at the branch's commit with the review's notes as written, `confirmed` naming each
+   * fact the user confirmed; bring the branch up to date first, or run a stalled bring-up again; review it as it is; go back from a stall.
+   */
+  | { readonly kind: 'code-approve'; readonly ticketId: string; readonly notes: string; readonly confirmed: readonly BoardCodeApprovalConfirm[] }
+  | { readonly kind: 'code-bring-up'; readonly ticketId: string }
+  | { readonly kind: 'code-bring-up-abandon'; readonly ticketId: string; readonly confirmed: readonly BoardBringUpAbandonConfirm[] }
+  | { readonly kind: 'code-review-as-it-is'; readonly ticketId: string }
   | { readonly kind: 'decision-answer'; readonly decisionId: string; readonly answer: BoardAnswerFormDocument }
   | {
     readonly kind:     'gate-profile-start';
@@ -84,6 +100,7 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
     readonly incidentId: string | null;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: BoardJobStopMode }
+  /** Sent only by views that predate the approval of the code: the server relays them as `code-approve` with no notes and `code-bring-up`. */
   | { readonly kind: 'merge-accept'; readonly ticketId: string }
   | { readonly kind: 'merge-update'; readonly ticketId: string }
   | { readonly kind: 'pipeline-agent-advise' }
@@ -114,15 +131,21 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'pipeline-setup-start-over'; readonly setupId: string }
   | { readonly kind: 'pipeline-setup-step'; readonly setupId: string; readonly step: BoardSetupStep; readonly move: 'continue' }
   | { readonly kind: 'pipeline-update-start' }
+  /** The user's move by hand past the approval the ticket waits at, Approve the code included, with why. */
+  | { readonly kind: 'ticket-approval-move-past'; readonly ticketId: string; readonly reason: string }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketId: string; readonly branch: string | null; readonly commit: string | null }
   | { readonly kind: 'ticket-hold'; readonly ticketId: string; readonly reason: string }
   /** User's run again of a hook the ticket waits on, and User's move of the ticket past one, each with why. */
   | { readonly kind: 'ticket-hook-run-again'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
+  /** The user's accept of the red of a hook whose no halts the ticket, with why; a no is passed only this way. */
+  | { readonly kind: 'ticket-hook-red-accept'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-hook-move-past'; readonly ticketId: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketId: string; readonly domains: readonly string[] }
   | { readonly kind: 'ticket-park'; readonly ticketId: string; readonly reason: string; readonly incidentId: string | null }
   | { readonly kind: 'ticket-priority'; readonly ticketId: string; readonly priority: BoardTicketPriority }
   | { readonly kind: 'ticket-ready'; readonly ticketIds: readonly string[] }
+  /** User's sign-off of files at the approval the ticket waits at: each by its name, `null` for the code; `null` signs every file still open. */
+  | { readonly kind: 'ticket-sign-off'; readonly ticketId: string; readonly signOffs: readonly BoardTicketSignOffDocument[] | null }
   | { readonly kind: 'ticket-track-set'; readonly ticketIds: readonly string[]; readonly line: BoardTicketLineChoiceDocument }
   | { readonly kind: 'ticket-unhold'; readonly ticketId: string }
   | { readonly kind: 'track-bring-main-in'; readonly epicKey: string }

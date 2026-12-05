@@ -9,6 +9,7 @@ import type { Ticket, TicketPriority } from './@types/Ticket.ts';
 import type { TicketLine }             from './@types/Track.ts';
 import type { BoardRecords }           from './BoardRecords.ts';
 import { BoardRefusal }                from './BoardRefusal.ts';
+import type { CodeApprovalMoves }      from './CodeApprovalMoves.ts';
 import type { Jobs }                   from './Jobs.ts';
 import type { MergeQueueMarks }        from './MergeQueueMarks.ts';
 import { AppliedPipelineUtil }         from './utils/AppliedPipelineUtil.ts';
@@ -19,6 +20,9 @@ export type MergeTargetOf = (line: TicketLine) => string;
 
 /** The tree of a ticket's branch HEAD as git reads it, `null` when it cannot be read; the tracker model reads no git. */
 export type BranchTreeOf = (ticketId: string) => string | null;
+
+/** The commit of a ticket's branch as forge's repository has it, `null` when it cannot be read. */
+export type BranchCommitOf = (ticketId: string) => string | null;
 
 export interface TicketAwaitingGreen {
   ticketId: string;
@@ -36,8 +40,8 @@ export interface MergeCandidate {
   ticketId:  string;
   priority:  TicketPriority;
   /**
-   * Its readiness to land: the log position of the ticket's last `merge-queued` record. With merge approval on, a candidate's is the
-   * position of User's last accept (`merge-acceptance-set`, `accepted`), so the press order sets the train.
+   * Its readiness to land: the log position of the ticket's last `merge-queued` record. Under Approve the code, the position of its first
+   * approval of the code of this pass, or of its move by hand past it, so the order of approving is the order of merging.
    */
   readiness: number;
 }
@@ -64,7 +68,12 @@ const SLOT_HOLDING_JOB_KINDS: readonly Job['kind'][] = ['merge', 'constitution-c
 export const MERGE_PRIORITY_RANK: Readonly<Record<TicketPriority, number>> = { high: 0, normal: 1, low: 2 };
 
 export class AirlockClaims {
-  constructor(private readonly records: BoardRecords, private readonly jobRules: Jobs, private readonly mergeQueueMarks: MergeQueueMarks) {}
+  constructor(
+    private readonly records: BoardRecords,
+    private readonly jobRules: Jobs,
+    private readonly mergeQueueMarks: MergeQueueMarks,
+    private readonly codeApprovalMoves: CodeApprovalMoves,
+  ) {}
 
   /** The live merge or constitution commit job holding the target's slot, if any. */
   slotHolderOf(target: string): Readonly<Job> | undefined {
@@ -72,27 +81,42 @@ export class AirlockClaims {
   }
 
   /**
-   * A queued ticket is a candidate only while its green is current: Hephaestus gated its branch HEAD's tree green under the current
-   * pipeline. With merge approval on, only a ticket User accepted is a candidate on the main line; a track's candidates wait for no accept.
+   * A queued ticket is a candidate only while its green is current under the current pipeline. Where Approve the code holds the target, a
+   * candidate is one whose code User approved in this pass at its branch's current commit, or moved by hand past it in this pass, whatever
+   * its green; its readiness is the place of its first approval or of its move, so a later sign-off keeps it.
    */
-  mergeCandidatesOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): MergeCandidate[] {
+  mergeCandidatesOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
     if (!this.mergeApprovalAppliesTo(target, targetOf)) return this.queuedGreenTicketsOf(target, targetOf, branchTreeOf, this.queuedPositionByTicketId());
-    return this.queuedGreenTicketsOf(target, targetOf, branchTreeOf, this.acceptPositionByTicketId())
-      .filter((candidate) => this.mergeQueueMarks.ticketIsMergeAccepted(candidate.ticketId));
+    return this.queuedTicketsOf(target, targetOf).flatMap((ticket) => {
+      const ticketId = ticket.frontmatter.id;
+      const priority = TicketDefaultsUtil.ticketPriorityOf(ticket.frontmatter);
+      // No code was signed off at a move by hand, so the branch is taken as it is when the claim is made.
+      const movedByHand = this.codeApprovalMoves.moveByHandOfThisPassOf(ticketId);
+      if (movedByHand !== null) return [{ ticketId, priority, readiness: movedByHand.position }];
+      const approvals = this.codeApprovalMoves.approvalsOfThisPassOf(ticketId);
+      const newest = approvals.at(-1);
+      const first = approvals[0];
+      if (newest === undefined || first === undefined || newest.commit !== branchCommitOf(ticketId)) return [];
+      return [{ ticketId, priority, readiness: first.position }];
+    });
   }
 
-  /** With merge approval on: the tickets that would be candidates but wait for User's accept. Empty with merge approval off. */
-  ticketsWaitingForMergeOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): MergeCandidate[] {
+  /** Where Approve the code holds the target: the queued tickets that wait at it, not candidates, in the order they were queued. */
+  ticketsAtApproveTheCodeOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf): MergeCandidate[] {
     if (!this.mergeApprovalAppliesTo(target, targetOf)) return [];
-    return this.queuedGreenTicketsOf(target, targetOf, branchTreeOf, this.queuedPositionByTicketId())
-      .filter((candidate) => !this.mergeQueueMarks.ticketIsMergeAccepted(candidate.ticketId));
+    const candidateIds = this.mergeCandidatesOf(target, targetOf, branchTreeOf, branchCommitOf).map((candidate) => candidate.ticketId);
+    const queuedPositions = this.queuedPositionByTicketId();
+    return this.queuedTicketsOf(target, targetOf)
+      .filter((ticket) => !candidateIds.includes(ticket.frontmatter.id))
+      .map((ticket) => ({
+        ticketId:  ticket.frontmatter.id,
+        priority:  TicketDefaultsUtil.ticketPriorityOf(ticket.frontmatter),
+        readiness: queuedPositions.get(ticket.frontmatter.id) ?? -1,
+      }));
   }
 
-  /** Only a ticket waiting for merge, its green current on its branch's tree, is accepted. */
-  refuseAMergeAcceptOfATicketNotWaiting(ticketId: string, target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): void {
-    const waiting = this.ticketsWaitingForMergeOf(target, targetOf, branchTreeOf);
-    if (waiting.some((candidate) => candidate.ticketId === ticketId)) return;
-    throw new BoardRefusal({ reason: 'merge-accept-of-a-ticket-not-waiting', ticketId, status: this.records.requireTicket(ticketId).frontmatter.status });
+  private queuedTicketsOf(target: string, targetOf: MergeTargetOf): Ticket[] {
+    return this.queuedOrAwaitingTicketsOf(target, targetOf).filter((ticket) => this.records.linkedTaskRecordOf(ticket)?.mergeQueued === true);
   }
 
   private queuedGreenTicketsOf(
@@ -120,18 +144,10 @@ export class AirlockClaims {
     return positionByTicketId;
   }
 
-  /** User's newest accept of each ticket; a ticket with none waits for its accept and is no candidate. */
-  private acceptPositionByTicketId(): Map<string, number> {
-    const positionByTicketId = new Map<string, number>();
-    [...this.records.storedLogRecords, ...this.records.loggedRecords].forEach((record, position) => {
-      if (record.kind === 'merge-acceptance-set' && record.fields.state === 'accepted') positionByTicketId.set(record.ticketId, position);
-    });
-    return positionByTicketId;
-  }
-
   /**
    * The tickets that wait for Hephaestus outside the Airlock: a queued one whose green is stale, since its tree or the pipeline changed,
-   * and, with no review phase, one in review and not queued, which only a current green queues.
+   * and, with no review phase, one in review and not queued, which only a current green queues. A ticket Approve the code holds is never
+   * gated again outside the Airlock: it is queued whatever its green, and no red of a person's commit calls an agent back.
    */
   ticketsAwaitingGreenOf(target: string, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf): TicketAwaitingGreen[] {
     const incidents   = this.records.progress.incidents ?? [];
@@ -139,6 +155,7 @@ export class AirlockClaims {
     return this.queuedOrAwaitingTicketsOf(target, targetOf)
       .filter(({ frontmatter }) => !incidents.some((incident) => incident.ticketIds.includes(frontmatter.id)))
       .filter(({ frontmatter }) => !decisions.some((decision) => decision.ticketIds.includes(frontmatter.id)))
+      .filter((ticket) => !this.mergeQueueMarks.codeApprovalHolds(ticket.frontmatter.id))
       .map((ticket) => ({
         ticketId:    ticket.frontmatter.id,
         queued:      this.records.linkedTaskRecordOf(ticket)?.mergeQueued === true,
@@ -183,13 +200,13 @@ export class AirlockClaims {
 
   /**
    * Re-derives the queue inside the hold: refused while the slot is held, onto a track merging to main, for a ticket no longer queued, and
-   * `higher-priority-queued` when a strictly higher rank waits, since the prediction ran outside the lock. With merge approval on, User's
-   * press order alone sets the train. Launches the merge job, holding the slot.
+   * `higher-priority-queued` when a strictly higher rank waits, since the prediction ran outside the lock. Under Approve the code, the order
+   * of User's approvals alone sets the train, and a branch that moved since its approval is no candidate. Launches the merge job, holding the slot.
    */
-  claimAirlock(claim: AirlockClaim, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, at: string): JobChanged {
+  claimAirlock(claim: AirlockClaim, targetOf: MergeTargetOf, branchTreeOf: BranchTreeOf, branchCommitOf: BranchCommitOf, at: string): JobChanged {
     this.refuseWhileTheSlotIsHeld(claim.target);
     this.refuseAClaimOntoAFrozenTrack(claim);
-    const candidates = this.mergeCandidatesOf(claim.target, targetOf, branchTreeOf);
+    const candidates = this.mergeCandidatesOf(claim.target, targetOf, branchTreeOf, branchCommitOf);
     const claimed    = candidates.find((candidate) => candidate.ticketId === claim.ticketId);
     if (claimed === undefined) throw new BoardRefusal({ reason: 'merge-candidate-not-queued', ticketId: claim.ticketId, target: claim.target });
     const outranks = (candidate: MergeCandidate): boolean => MERGE_PRIORITY_RANK[candidate.priority] < MERGE_PRIORITY_RANK[claimed.priority];

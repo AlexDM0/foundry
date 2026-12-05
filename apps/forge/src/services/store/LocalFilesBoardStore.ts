@@ -13,6 +13,7 @@ import type { DocumentTextReading }                                           fr
 import type { TicketRecordReading }                                           from '../../domain/tracker-model/@types/TicketRecord.ts';
 import type { ControlCommand }                                                from '../../shared/@types/ControlCommand.ts';
 import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages } from '../artifact-storage/InstalledArtifactStorages.ts';
+import type { CommitRefProblem }                                              from '../artifact-storage/TicketCommitRefs.ts';
 import { ControlService, type ControlResultOf }                               from '../control/ControlService.ts';
 import type {
   LogRecordsReading,
@@ -123,12 +124,28 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   let ticketRecordsAsLastWritten: ReadonlyMap<string, TicketRecordReading> = new Map();
   let documentTextsAsLastWritten: readonly DocumentTextReading[] = [];
 
+  /** A hold of its own after the write that missed a ref: the write stands, and the log tells the next sweep what to keep. */
+  async function logCommitRefProblems(problems: readonly CommitRefProblem[], at: string): Promise<void> {
+    if (problems.length === 0) return;
+    await writeTracker({
+      ...writeOptions,
+      at,
+      mutate: (transaction) => {
+        for (const problem of problems) {
+          const gitMessage = problem.failure.code === 'git-exited' ? problem.failure.gitMessage.trim() : '';
+          transaction.board.logRecordedCommitNotKept(problem.ticketNumber, problem.action === 'keep' ? problem.commit : null, gitMessage, transaction.at);
+        }
+      },
+    });
+  }
+
   async function apply<Command extends ControlCommand>(request: CommandRequest<Command>): Promise<CommandWritten<ControlResultOf<Command['kind']>>> {
     const written = await writeTracker({
       ...writeOptions,
       at:     request.at,
       mutate: (transaction) => ControlService.apply(request.command, transaction, request.context),
     });
+    await logCommitRefProblems(written.commitRefProblems, request.at);
     ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
     documentTextsAsLastWritten = written.board.heldDocumentTexts();
     return {
@@ -139,6 +156,7 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
   /** No timeout and no retry: the hold lasts as long as the mutation, an `await` and git inside it included. */
   async function transact<Result>(request: TransactionRequest<Result>): Promise<TransactionWritten<Result>> {
     const written = await writeTracker({ ...writeOptions, at: request.at, mutate: request.mutate });
+    await logCommitRefProblems(written.commitRefProblems, request.at);
     ticketRecordsAsLastWritten = written.board.ticketRecordReadingsAsWritten();
     documentTextsAsLastWritten = written.board.heldDocumentTexts();
     return { result: written.result, board: written.board, unreadableRecords: written.unreadableRecords };

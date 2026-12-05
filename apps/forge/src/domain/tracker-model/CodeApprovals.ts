@@ -7,6 +7,7 @@ import type { JobEnding, JobKind, JobOutcome }                          from './
 import type { LogRecord }                                               from './@types/LogRecord.ts';
 import type { StepKey }                                                 from './@types/Pipeline.ts';
 import type { SignOffEntry }                                            from './@types/TicketRecord.ts';
+import type { TicketLine }                                              from './@types/Track.ts';
 
 /** The row an approval of the code signs off at; a code sign-off at a sign-off hook names the hook instead, and is no approval of the code. */
 export const APPROVE_THE_CODE_STEP_KEY = 'approve-the-code' satisfies StepKey;
@@ -93,7 +94,13 @@ function standingOf(input: CodeApprovalStandingInput): CodeApprovalStanding {
   return stageOfTheRecords(input, openReview);
 }
 
+/** Approve the code holds the landings on the main line while merge approval is on: a ticket of the main line, or a track's merge to main. */
+function approvalAppliesToLine(mergeApprovalIsOn: boolean, line: Readonly<TicketLine>): boolean {
+  return mergeApprovalIsOn && (line.kind === 'main-line' || line.merge === 'merge-to-main');
+}
+
 export const CodeApprovals = Object.freeze({
+  approvalAppliesToLine,
   approvalsOfTheCodeOf,
   standingOf,
 });

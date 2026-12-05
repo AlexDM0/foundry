@@ -218,7 +218,15 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
       kind: 'window', from: 'start', to: 'now', tickMinutes: null
     }
   },
-  'decision-answer': {
+  'code-approve': {
+    ...VERSION, kind: 'code-approve', ticketId: '002', notes: 'I shortened the first retry delay.', confirmed: ['uncommitted-changes']
+  },
+  'code-bring-up':         { ...VERSION, kind: 'code-bring-up', ticketId: '002' },
+  'code-bring-up-abandon': {
+    ...VERSION, kind: 'code-bring-up-abandon', ticketId: '002', confirmed: ['drops-uncommitted-changes']
+  },
+  'code-review-as-it-is': { ...VERSION, kind: 'code-review-as-it-is', ticketId: '002' },
+  'decision-answer':      {
     ...VERSION, kind: 'decision-answer', decisionId: 'E2', answer: { form: 'letters', choices: ['b'], note: 'Keep the old basket too.' }
   },
   'gate-profile-start': {
@@ -292,15 +300,24 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'pipeline-setup-step':       {
     ...VERSION, kind: 'pipeline-setup-step', setupId: 'S2', step: 'constitution', move: 'continue'
   },
-  'pipeline-update-start':  { ...VERSION, kind: 'pipeline-update-start' },
+  'pipeline-update-start':     { ...VERSION, kind: 'pipeline-update-start' },
+  'ticket-approval-move-past': {
+    ...VERSION, kind: 'ticket-approval-move-past', ticketId: '002', reason: 'Reviewed outside forge.'
+  },
   'ticket-deliver-by-hand': {
     ...VERSION, kind: 'ticket-deliver-by-hand', ticketId: '002', branch: null, commit: '0123abc'
+  },
+  'ticket-sign-off': {
+    ...VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'plan.md', version: 'a'.repeat(64) }, { file: null, version: null }]
   },
   'ticket-hold': {
     ...VERSION, kind: 'ticket-hold', ticketId: '001', reason: 'Waits for the example provider.'
   },
   'ticket-hook-run-again': {
     ...VERSION, kind: 'ticket-hook-run-again', ticketId: '001', hookId: 'hook-2', reason: 'The example service is reachable again.'
+  },
+  'ticket-hook-red-accept': {
+    ...VERSION, kind: 'ticket-hook-red-accept', ticketId: '001', hookId: 'hook-2', reason: 'The example check fails on an unrelated file.'
   },
   'ticket-hook-move-past': {
     ...VERSION, kind: 'ticket-hook-move-past', ticketId: '001', hookId: 'hook-2', reason: 'The example report is not needed.'
@@ -366,8 +383,17 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   },
 };
 
-/** The model command each example body reads into: the same keys and values, without the page's version. */
+/**
+ * The model command each example body reads into: the same keys and values, without the page's version; the two kinds of views that
+ * predate the approval of the code read as the commands that replaced them.
+ */
 export function exampleBoardCommandOf(document: BoardCommandDocument): BoardCommand {
   const { boardCommandVersion: _version, ...command } = document;
+  if (command.kind === 'merge-accept') {
+    return {
+      kind: 'code-approve', ticketId: command.ticketId, notes: '', confirmed: []
+    };
+  }
+  if (command.kind === 'merge-update') return { kind: 'code-bring-up', ticketId: command.ticketId };
   return command;
 }

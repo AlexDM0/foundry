@@ -1,7 +1,7 @@
 /**
- * `merge accept` and `merge update`: an accept needs merge approval on, a ticket waiting for merge and a clean predicted merge; an update merges the
- * target into the ticket's worktree, and a conflict is aborted and loses the review done and the accept. Git plays `src/testing/RecordedGit.ts`, so
- * each case names the git calls its command makes.
+ * User's moves at Approve the code: the approval takes the branch's commit once the review started, whatever the green; uncommitted changes
+ * ask a confirm; the choices start the review or a bring-up, a stall is abandoned once its drop is confirmed, a move by hand takes the
+ * branch's commit, and the retired kinds are refused. Git plays `src/testing/RecordedGit.ts`, so each case names its git calls.
  */
 import { mkdirSync } from 'node:fs';
 import { join }      from 'node:path';
@@ -19,19 +19,16 @@ import { NO_UNREADABLE_RECORDS }                        from '../../testing/Fixt
 import { queueOnCurrentGreen }                          from '../../testing/GreenQueue.ts';
 import {
   ancestryAsked,
-  branchTreeRead,
   commitResolved,
   createPlantedRepository,
   currentBranchRead,
-  mergedIn,
-  mergePredicted,
   plantedCommitOf,
   plantedTreeOf,
   revisionMissing,
-  treeRead,
-  unmergedFilesRead
+  stepIn,
+  treeRead
 } from '../../testing/RecordedAirlockGit.ts';
-import type { RecordedGitStage }                                  from '../../testing/RecordedGit.ts';
+import type { RecordedGitStage, RecordedGitStep }                 from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
 import { removeScratchDirectory }                                 from '../../testing/ScratchWorkspace.ts';
 import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';
@@ -43,7 +40,6 @@ const AT = '2026-11-03T10:00:00+01:00';
 const BRANCH = 'ticket-001';
 const MAIN_TIP = plantedCommitOf('main');
 const BRANCH_TIP = plantedCommitOf(BRANCH);
-const MERGED_TREE = plantedTreeOf('merged');
 
 const recordedGit = useRecordedGit();
 
@@ -56,6 +52,7 @@ afterEach(() => {
 
 interface Scenario {
   board: Board;
+  root:  string;
   apply: (command: ControlCommand, stage: RecordedGitStage) => Promise<unknown>;
 }
 
@@ -70,7 +67,7 @@ function scenario(mergeApprovalIsOn = true): Scenario {
   const change = {
     board, workspace: workspacePathsFor(root), at: AT, unreadableRecords: NO_UNREADABLE_RECORDS
   } as unknown as BoardTransaction;
-  return { board, apply: (command, stage) => recordedGit.playStage(stage, () => Promise.resolve(ControlService.apply(command, change, ECHOED_CONTROL_CONTEXT).result)) };
+  return { board, root, apply: (command, stage) => recordedGit.playStage(stage, () => Promise.resolve(ControlService.apply(command, change, ECHOED_CONTROL_CONTEXT).result)) };
 }
 
 async function refusalOf(attempt: Promise<unknown>): Promise<unknown> {
@@ -83,94 +80,143 @@ async function refusalOf(attempt: Promise<unknown>): Promise<unknown> {
   return refusal;
 }
 
-const ACCEPT: ControlCommand = { kind: 'merge-accept', ticketReference: '1' };
-const UPDATE: ControlCommand = { kind: 'merge-update', ticketReference: '1' };
+const APPROVE: ControlCommand = {
+  kind: 'code-approve', ticketReference: '1', notes: 'Looks right.\n', confirmed: []
+};
 const MAIN_LINE_READ = currentBranchRead('main');
-const MERGE_IN_START: RecordedGitStage = [
+const BRANCH_READ: RecordedGitStage = [
   MAIN_LINE_READ,
-  commitResolved('HEAD', BRANCH_TIP),
-  commitResolved('refs/heads/main', MAIN_TIP),
-  commitResolved(MAIN_TIP, MAIN_TIP),
-  commitResolved('HEAD', BRANCH_TIP),
-  ancestryAsked(MAIN_TIP, BRANCH_TIP, false),
+  commitResolved(`refs/heads/${BRANCH}`, BRANCH_TIP),
+  { gitArguments: ['rev-list', '--count', `${BRANCH_TIP}..refs/heads/main`], answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE },
 ];
+const NUL_STATUS = ['status', '--porcelain=v1', '-z', '--untracked-files=all'];
 
-testWhenGitIsRecorded('merge accept: a clean prediction sets mergeAccepted and logs it; a second accept changes nothing', async () => {
-  const { board, apply } = scenario();
-  expect(await apply(ACCEPT, [MAIN_LINE_READ, branchTreeRead(BRANCH), mergePredicted('main', BRANCH, MERGED_TREE)]))
-    .toMatchObject({ logged: [{ kind: 'merge-acceptance-set', ticketId: '001', fields: { state: 'accepted' } }] });
-  expect(board.ticketIsMergeAccepted('001')).toBe(true);
-  expect(await apply(ACCEPT, [MAIN_LINE_READ])).toEqual({ logged: [], changed: false });
+function worktreeOf(root: string): string {
+  return join(root, PRODUCT_NAMES.WORKTREES_FOLDER, BRANCH);
+}
+
+function cleanStatusIn(root: string): RecordedGitStep {
+  return stepIn(worktreeOf(root), { gitArguments: NUL_STATUS, answeredAs: GIT_CALL_SHAPES.NUL_STATUS_OF_A_CLEAN_CHECKOUT });
+}
+
+function modifiedStatusIn(root: string): RecordedGitStep {
+  return stepIn(worktreeOf(root), { gitArguments: NUL_STATUS, answeredAs: GIT_CALL_SHAPES.NUL_STATUS_OF_A_MODIFIED_PATH, filledIn: { [RECORDED_PLACEHOLDERS.PATH]: 'base.ts' } });
+}
+
+function approvalStage(status: RecordedGitStep): RecordedGitStage {
+  return [...BRANCH_READ, status, ancestryAsked(BRANCH_TIP, BRANCH_TIP, true), treeRead(BRANCH_TIP, plantedTreeOf(BRANCH))];
+}
+
+testWhenGitIsRecorded('code approve: signs off the branch\'s commit with the notes, whatever the green, and a second approval changes nothing', async () => {
+  const { board, apply, root } = scenario();
+  board.startCodeReview('001', 'up-to-date', { branchCommit: BRANCH_TIP, commitsBehind: 0 }, AT);
+  board.recordPipelineJudgedBy('001', plantedTreeOf('stale'), board.gateRunStampOf('review'), AT);
+  const approved = await apply(APPROVE, approvalStage(cleanStatusIn(root)));
+  expect(approved).toMatchObject({ changed: true, logged: [{ kind: 'sign-off', ticketId: '001', fields: { approval: 'approve-the-code', file: null, version: BRANCH_TIP } }] });
+  expect(board.codeApprovalsOfThisPassOf('001').map((approval) => approval.commit)).toEqual([BRANCH_TIP]);
+  expect(board.mergeCandidatesOf('main', () => 'main', () => null, () => BRANCH_TIP).map((candidate) => candidate.ticketId)).toEqual(['001']);
+  expect(await apply(APPROVE, [...BRANCH_READ, cleanStatusIn(root), treeRead(BRANCH_TIP, plantedTreeOf(BRANCH))])).toEqual({ logged: [], changed: false });
 });
 
-testWhenGitIsRecorded('merge accept: a branch that would conflict with the target\'s tip is refused with its files, and stays unaccepted', async () => {
-  const { board, apply } = scenario();
-  expect(await refusalOf(apply(ACCEPT, [MAIN_LINE_READ, branchTreeRead(BRANCH), mergePredicted('main', BRANCH, MERGED_TREE, 'base.ts')]))).toEqual({
-    kind: 'merge-accept-would-conflict', ticketId: '001', target: 'main', conflictedFiles: ['base.ts']
+testWhenGitIsRecorded('code approve: uncommitted changes ask a confirm naming them, and the commit is taken once confirmed', async () => {
+  const { board, apply, root } = scenario();
+  board.startCodeReview('001', 'up-to-date', { branchCommit: BRANCH_TIP, commitsBehind: 0 }, AT);
+  expect(await refusalOf(apply(APPROVE, [...BRANCH_READ, modifiedStatusIn(root), ancestryAsked(BRANCH_TIP, BRANCH_TIP, true)]))).toEqual({
+    kind: 'code-approval-needs-a-confirm', ticketId: '001', uncommittedPaths: ['base.ts'], worktree: worktreeOf(root), reviewStart: null, commit: BRANCH_TIP
   });
-  expect(board.ticketIsMergeAccepted('001')).toBe(false);
+  const confirmed = await apply({ ...APPROVE, confirmed: ['uncommitted-changes'] }, approvalStage(modifiedStatusIn(root)));
+  expect(confirmed).toMatchObject({ changed: true });
 });
 
-testWhenGitIsRecorded('merge accept: is refused with merge approval off, and for a ticket whose review done is gone', async () => {
-  expect(await refusalOf(scenario(false).apply(ACCEPT, []))).toEqual({ reason: 'merge-approval-off', ticketId: '001' });
-  const { board, apply } = scenario();
-  board.setTicketMergeQueued('001', false, AT);
-  expect(await refusalOf(apply(ACCEPT, [MAIN_LINE_READ]))).toEqual({ reason: 'merge-accept-of-a-ticket-not-waiting', ticketId: '001', status: 'in-review' });
+testWhenGitIsRecorded('code approve: is refused before the review started, and where merge approval is off', async () => {
+  const { apply, root } = scenario();
+  expect(await refusalOf(apply(APPROVE, [...BRANCH_READ, cleanStatusIn(root), treeRead(BRANCH_TIP, plantedTreeOf(BRANCH))])))
+    .toEqual({ reason: 'code-review-not-started', ticketId: '001', stage: 'choosing' });
+  const off = scenario(false);
+  expect(await refusalOf(off.apply(APPROVE, [...BRANCH_READ, treeRead(BRANCH_TIP, plantedTreeOf(BRANCH))])))
+    .toEqual({ reason: 'code-approval-off', ticketId: '001' });
 });
 
-testWhenGitIsRecorded('merge accept: a ticket whose branch moved past its green is not waiting, so it is refused', async () => {
+testWhenGitIsRecorded('code review-as-it-is starts the review on the branch\'s commit while User chooses', async () => {
   const { apply } = scenario();
-  expect(await refusalOf(apply(ACCEPT, [MAIN_LINE_READ, treeRead(`refs/heads/${BRANCH}`, plantedTreeOf('moved'))])))
-    .toMatchObject({ reason: 'merge-accept-of-a-ticket-not-waiting' });
+  expect(await apply({ kind: 'code-review-as-it-is', ticketReference: '1' }, BRANCH_READ)).toMatchObject({
+    logged: [{
+      kind:     'code-review-started',
+      ticketId: '001',
+      fields:   {
+        review: 1, commit: BRANCH_TIP, how: 'as-it-is', commitsBehind: 0
+      }
+    }]
+  });
 });
 
-testWhenGitIsRecorded('merge update: merges the target into the worktree with no job launched, keeping the queue mark for Hephaestus\'s gate run', async () => {
-  const { board, apply } = scenario();
-  const update = await apply(UPDATE, [...MERGE_IN_START, mergedIn(MAIN_TIP), commitResolved('HEAD', plantedCommitOf('merged'))]);
-  expect(update).toMatchObject({ logged: [{ kind: 'merge-updated', ticketId: '001', fields: { target: 'main', outcome: 'merged' } }] });
-  expect(board.jobs()).toEqual([]);
-  expect(board.ticketIsMergeQueued('001')).toBe(true);
-  expect(board.greenIsCurrent('001', MERGED_TREE, board.greenPhaseOf('001'))).toBe(false);
+testWhenGitIsRecorded('code bring-up asks for the main line\'s tip from a clean worktree, and is refused over uncommitted changes', async () => {
+  const { apply, root } = scenario();
+  expect(await refusalOf(apply({ kind: 'code-bring-up', ticketReference: '1' }, [...BRANCH_READ, modifiedStatusIn(root)])))
+    .toEqual({ kind: 'code-bring-up-with-uncommitted-changes', ticketId: '001', paths: ['base.ts'] });
+  const asked = await apply({ kind: 'code-bring-up', ticketReference: '1' }, [...BRANCH_READ, cleanStatusIn(root), commitResolved('refs/heads/main', MAIN_TIP)]);
+  expect(asked).toMatchObject({ logged: [{ kind: 'code-bring-up-asked', ticketId: '001', fields: { review: 1, branchCommit: BRANCH_TIP, mainLineCommit: MAIN_TIP } }] });
 });
 
-testWhenGitIsRecorded('merge update: a conflict is aborted, the worktree put back at its tip, and the ticket loses its review done and its accept', async () => {
-  const { board, apply } = scenario();
-  board.setTicketMergeAccepted('001', true, AT);
-  const update = await apply(UPDATE, [
-    ...MERGE_IN_START,
-    mergedIn(MAIN_TIP, 'base.ts'),
-    unmergedFilesRead('base.ts'),
-    commitResolved('MERGE_HEAD', MAIN_TIP),
-    { gitArguments: ['merge', '--abort'], answeredAs: GIT_CALL_SHAPES.MERGE_ABORT_OF_A_CONFLICT },
-    commitResolved('HEAD', BRANCH_TIP),
-  ]);
-  expect(update).toMatchObject({ logged: [{ kind: 'merge-updated', fields: { outcome: 'conflicted' } }] });
-  expect(board.ticketIsMergeQueued('001')).toBe(false);
-  expect(board.ticketIsMergeAccepted('001')).toBe(false);
+testWhenGitIsRecorded('merge accept and merge update are refused with the verb that replaced each, and ask git nothing', async () => {
+  const { apply } = scenario();
+  expect(await refusalOf(apply({ kind: 'merge-accept', ticketReference: '1' }, []))).toEqual({ kind: 'command-replaced', commandKind: 'merge-accept', replacedBy: 'code approve' });
+  expect(await refusalOf(apply({ kind: 'merge-update', ticketReference: '1' }, [])))
+    .toEqual({ kind: 'command-replaced', commandKind: 'merge-update', replacedBy: 'code bring-up' });
 });
 
-testWhenGitIsRecorded('merge update: is refused with merge approval off and for a ticket a job holds', async () => {
-  expect(await refusalOf(scenario(false).apply(UPDATE, []))).toEqual({ reason: 'merge-approval-off', ticketId: '001' });
-  const { board, apply } = scenario();
-  board.launchJob({
-    kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
+/** A bring-up asked from the branch's tip whose agent could not run, so the ticket stands stalled at Approve the code. */
+function stalledBringUp(board: Board): void {
+  board.askCodeBringUp('001', { branchCommit: BRANCH_TIP, commitsBehind: 1 }, MAIN_TIP, AT);
+  const { job } = board.launchJob({
+    kind: 'bring-up', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
   }, AT);
-  expect(await refusalOf(apply(UPDATE, [MAIN_LINE_READ]))).toEqual({ reason: 'merge-update-of-a-ticket-not-waiting', ticketId: '001', status: 'in-review' });
+  board.endJob(job.id, { outcome: 'failed', cause: 'no-report' }, AT);
+}
+
+testWhenGitIsRecorded('code bring-up-abandon at a stall: uncommitted paths ask a confirm naming them, then the bring-up is abandoned', async () => {
+  const { board, apply, root } = scenario();
+  stalledBringUp(board);
+  const noMergeInProgress = stepIn(worktreeOf(root), revisionMissing('MERGE_HEAD'));
+  const abandon: ControlCommand = { kind: 'code-bring-up-abandon', ticketReference: '1', confirmed: [] };
+  expect(await refusalOf(apply(abandon, [...BRANCH_READ, noMergeInProgress, modifiedStatusIn(root)])))
+    .toEqual({ kind: 'code-bring-up-abandon-needs-a-confirm', ticketId: '001', paths: ['base.ts'] });
+  const abandoned = await apply({ ...abandon, confirmed: ['drops-uncommitted-changes'] }, [
+    ...BRANCH_READ,
+    noMergeInProgress,
+    modifiedStatusIn(root),
+    stepIn(worktreeOf(root), commitResolved('HEAD', BRANCH_TIP)),
+    stepIn(worktreeOf(root), { gitArguments: ['rev-list', '--count', `${BRANCH_TIP}..${BRANCH_TIP}`], answeredAs: GIT_CALL_SHAPES.COUNT_OF_AN_EMPTY_RANGE }),
+  ]);
+  expect(abandoned).toMatchObject({
+    logged: [{
+      kind:   'code-bring-up-abandoned',
+      fields: {
+        because: 'review-as-it-was-before', resetTo: BRANCH_TIP, leftAt: BRANCH_TIP, commitsTakenOff: 0, droppedPaths: ['base.ts']
+      }
+    }]
+  });
 });
 
-testWhenGitIsRecorded('merge update: a merge git refuses for an uncommitted edit in its way is refused, the worktree never reset, so the edit stays', async () => {
+testWhenGitIsRecorded('ticket move-past-approval at Approve the code takes the branch\'s commit as forge\'s repository has it, with who and why', async () => {
   const { board, apply } = scenario();
-  const refusal = await refusalOf(apply(UPDATE, [
-    ...MERGE_IN_START,
-    {
-      gitArguments: ['merge', '--no-ff', '--no-edit', '--quiet', MAIN_TIP],
-      answeredAs:   GIT_CALL_SHAPES.MERGE_IN_BLOCKED_BY_A_LOCAL_CHANGE,
-      filledIn:     { [RECORDED_PLACEHOLDERS.PATH]: 'base.ts' },
-    },
-    { gitArguments: ['diff', '--name-only', '--diff-filter=U', '-z'], answeredAs: GIT_CALL_SHAPES.NO_UNMERGED_FILE_OF_A_REFUSED_MERGE },
-    revisionMissing('MERGE_HEAD'),
-    commitResolved('HEAD', BRANCH_TIP),
-  ]));
-  expect(refusal).toMatchObject({ kind: 'merge-update-failed', ticketId: '001', target: 'main' });
-  expect(board.ticketIsMergeQueued('001')).toBe(true);
+  const moved = await apply({ kind: 'ticket-approval-move-past', ticketReference: '1', reason: 'Reviewed with the example team' }, [
+    MAIN_LINE_READ, commitResolved(`refs/heads/${BRANCH}`, BRANCH_TIP), treeRead(BRANCH_TIP, plantedTreeOf(BRANCH)),
+  ]);
+  expect(moved).toMatchObject({
+    logged: [{
+      kind:     'approval-moved-past',
+      ticketId: '001',
+      fields:   {
+        approval: 'approve-the-code', by: 'USER', reason: 'Reviewed with the example team', commit: BRANCH_TIP
+      }
+    }]
+  });
+  expect(board.mergeCandidatesOf('main', () => 'main', () => null, () => MAIN_TIP).map((candidate) => candidate.ticketId)).toEqual(['001']);
+});
+
+testWhenGitIsRecorded('ticket move-past-approval asks git nothing where the ticket waits at no approval', async () => {
+  const { apply } = scenario(false);
+  expect(await refusalOf(apply({ kind: 'ticket-approval-move-past', ticketReference: '1', reason: 'Skip it' }, [])))
+    .toEqual({ reason: 'no-approval-waits', ticketId: '001' });
 });

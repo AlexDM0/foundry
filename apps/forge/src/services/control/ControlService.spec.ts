@@ -75,13 +75,18 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'track-kind-switch-cancel': { kind: 'track-kind-switch-cancel', epicKey: 'checkout-redesign' },
   'ticket-hold':              { kind: 'ticket-hold', ticketReference: '3', reason: '' },
   'ticket-unhold':            { kind: 'ticket-unhold', ticketReference: '3' },
+  'ticket-sign-off':          { kind: 'ticket-sign-off', ticketReference: '3', signOffs: [{ file: 'notes.md' }] },
   'ticket-hook-run-again':    {
     kind: 'ticket-hook-run-again', ticketReference: '3', hookId: 'hook-1', reason: 'The network is back'
   },
   'ticket-hook-move-past': {
     kind: 'ticket-hook-move-past', ticketReference: '3', hookId: 'hook-1', reason: 'Checked by hand'
   },
-  'epic-add': {
+  'ticket-hook-red-accept': {
+    kind: 'ticket-hook-red-accept', ticketReference: '3', hookId: 'hook-1', reason: 'The finding does not apply'
+  },
+  'ticket-approval-move-past': { kind: 'ticket-approval-move-past', ticketReference: '3', reason: 'Reviewed outside forge' },
+  'epic-add':                  {
     kind: 'epic-add', key: 'checkout-redesign', title: 'Checkout redesign', bodyText: ''
   },
   'draft-open': {
@@ -145,7 +150,13 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-reach-set':        { kind: 'pipeline-reach-set', paths: ['/packages/shared'] },
   'merge-accept':              { kind: 'merge-accept', ticketReference: '1' },
   'merge-update':              { kind: 'merge-update', ticketReference: '1' },
-  'pipeline-setup-start':      {
+  'code-approve':              {
+    kind: 'code-approve', ticketReference: '1', notes: '', confirmed: []
+  },
+  'code-bring-up':         { kind: 'code-bring-up', ticketReference: '1' },
+  'code-review-as-it-is':  { kind: 'code-review-as-it-is', ticketReference: '1' },
+  'code-bring-up-abandon': { kind: 'code-bring-up-abandon', ticketReference: '1', confirmed: [] },
+  'pipeline-setup-start':  {
     kind: 'pipeline-setup-start', billing: { mode: 'api', maxBudgetUsd: 20 }, replacesUnreadablePipeline: false, agent: { vendor: 'example-agent', program: { follows: 'machine' } }
   },
   'pipeline-setup-billing': { kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' } },
@@ -298,9 +309,8 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     summary: 'Name the basket total',
     answers: 'M2',
   },
-  'ticket-document-agent-ready':       { kind: 'ticket-document-agent-ready' },
-  'ticket-document-agent-effect-read': { kind: 'ticket-document-agent-effect-read', version: 3 },
-  'ticket-document-agent-ask':         {
+  'ticket-document-agent-ready': { kind: 'ticket-document-agent-ready' },
+  'ticket-document-agent-ask':   {
     kind: 'ticket-document-agent-ask', version: 3, lines: { from: 2, to: 2 }, question: 'Which store?', options: [{ label: 'Per forge' }, { label: 'Per viewer' }]
   },
   'task-add': {

@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { epicFixture, taskFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { approveTheCodeOf }                        from '../../testing/CodeApprovalQueue.ts';
 import { EXAMPLE_GREEN_TREE }                      from '../../testing/GreenQueue.ts';
 import { versionOfTextFixture }                    from '../../testing/TicketDocumentFixtures.ts';
 import type { LogRecord }                          from './@types/LogRecord.ts';
@@ -130,12 +131,12 @@ const EMPTY_LIST_CASES: EmptyListCase[] = [
     recordedKinds: ['merge-queued'],
   },
   {
-    name:          'User\'s accept records the acceptance',
+    name:          'User\'s approval of the code records its review\'s start and the sign-off',
     ticket:        { status: 'in-review', task: 1 },
     world:         { mergeApprovalIsOn: true },
     queued:        true,
-    enter:         (board) => board.setTicketMergeAccepted('001', true, AT),
-    recordedKinds: ['merge-acceptance-set'],
+    enter:         (board) => approveTheCodeOf(board, '001', AT),
+    recordedKinds: ['code-review-started', 'sign-off'],
   },
   {
     name:          'a delivery by hand moves nothing further',

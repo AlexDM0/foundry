@@ -145,7 +145,8 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
   test('serves a ticket that waits on User at a hook as a hook-wait entry opening the ticket, and no hook point on a ticket at none', () => {
     const ticketId = source.state.page.tickets[0]?.id ?? '';
     const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
-      hookWaitsOf: () => [{
+      signOffWaitsOf: () => [],
+      hookWaitsOf:    () => [{
         ticketId, hookPoint: 'after-the-build', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: 'time-bound', findings: [], since: ''
       }],
     });
@@ -153,6 +154,101 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(waiting.attention.filter((entry) => entry.kind === 'hook-wait').map((entry) => [entry.key, entry.target]))
       .toEqual([[`hook-wait:${ticketId}`, { subject: 'ticket', id: ticketId }]]);
     expect(waiting.page.tickets.filter((ticket) => Object.hasOwn(ticket, 'hookPoint'))).toEqual([]);
+  });
+
+  test('serves a ticket at an approval with each file it asks for, waiting since its hook point was entered, and its record\'s waivers', () => {
+    const ticketId = source.state.page.tickets[0]?.id ?? '';
+    const enteredAt = '2026-11-19T09:30:00+01:00';
+    const signedVersion = 'a'.repeat(64);
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      signOffWaitsOf: () => [{
+        ticketId, hookId: 'hook-2', hookName: 'Example sign-off', since: enteredAt
+      }],
+      approvalWaitOf: (candidate: string) => (candidate !== ticketId ? null : {
+        approvalRowId: 'hook-2',
+        files:         [{
+          subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: signedVersion, signedVersion, standing: 'signed-off'
+        }],
+      }),
+      waiversOfTicket: (candidate: string) => new Map(candidate === ticketId ? [[2, 'The example service has no sandbox.']] : []),
+    });
+    const waiting = BoardDocumentAssembly.boardDocumentOf({ ...source, board });
+    const [first, ...others] = waiting.page.tickets;
+    expect([first?.approval, first?.waivers]).toEqual([
+      {
+        approvalRowId:   'hook-2',
+        waitingSince:    enteredAt,
+        movePastOffered: true,
+        files:           [{
+          subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: signedVersion, signedVersion, standing: 'signed-off'
+        }],
+      },
+      [{ acceptanceItem: 2, reason: 'The example service has no sandbox.' }],
+    ]);
+    expect(others.filter((ticket) => Object.hasOwn(ticket, 'approval') || ticket.waivers.length > 0)).toEqual([]);
+  });
+
+  test('serves a ticket at an approval step of the flow as waiting since its last change, as no hook point was entered', () => {
+    const ticket = source.state.page.tickets[0];
+    if (ticket === undefined) throw new Error('The board fixture holds a ticket.');
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      signOffWaitsOf: () => [],
+      approvalWaitOf: (candidate: string) => (candidate !== ticket.id ? null : { approvalRowId: 'approve-the-ticket', files: [] }),
+    });
+    const [first] = BoardDocumentAssembly.boardDocumentOf({ ...source, board }).page.tickets;
+    expect(first?.approval).toEqual({
+      approvalRowId: 'approve-the-ticket', waitingSince: ticket.updated, files: [], movePastOffered: true
+    });
+  });
+
+  test('serves a ticket at Approve the code with its standing, what git read of its branch and its moves, and no move past during a bring-up', () => {
+    const ticket = source.state.page.tickets[0];
+    if (ticket === undefined) throw new Error('The board fixture holds a ticket.');
+    const branchCommit = '1'.repeat(40);
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      signOffWaitsOf:           () => [],
+      approvalWaitOf:           (candidate: string) => (candidate !== ticket.id ? null : { approvalRowId: 'approve-the-code', files: [] }),
+      ticketIsAtApproveTheCode: (candidate: string) => candidate === ticket.id,
+      codeApprovalStandingOf:   () => ({ stage: 'bringing-up', review: 1, jobId: 'J9' }),
+      codeApprovalOffersOf:     () => [],
+    });
+    const codeApprovalGitReads = {
+      branchReadingOf: () => ({ branchCommit, commitsBehind: 3 }),
+      summaryOf:       () => ({
+        branch:                  'ticket-001',
+        target:                  'main',
+        branchReading:           { branchCommit, commitsBehind: 3 },
+        branchTree:              null,
+        change:                  null,
+        uncommittedPaths:        [],
+        descendsFromReviewStart: null,
+      }),
+      resolutionOf: () => null,
+    };
+    const [first, ...others] = BoardDocumentAssembly.boardDocumentOf({ ...source, board, codeApprovalGitReads }).page.tickets;
+    expect([first?.codeApproval?.stage, first?.codeApproval?.bringUpJobId, first?.codeApproval?.summary?.commitsBehind, first?.codeApproval?.offers])
+      .toEqual(['bringing-up', 'J9', 3, []]);
+    expect(first?.approval?.movePastOffered).toBe(false);
+    expect(others.filter((other) => Object.hasOwn(other, 'codeApproval'))).toEqual([]);
+  });
+
+  test('serves the moves User made by hand on a ticket, as the Board reads them back, and none on a ticket the log names no move for', () => {
+    const ticket = source.state.page.tickets[0];
+    if (ticket === undefined) throw new Error('The board fixture holds a ticket.');
+    const at = '2026-11-19T09:45:00+01:00';
+    const moved = {
+      kind: 'approval-moved-past', ticketId: ticket.id, fields: { approval: 'approve-the-ticket', by: 'USER', reason: 'Reviewed outside forge.' }, at,
+    } as const;
+    const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      movesByHandOf: (candidate: string) => (candidate !== ticket.id ? [] : [{
+        move: 'move-past-approval', approval: 'approve-the-ticket', commit: null, by: 'USER', reason: 'Reviewed outside forge.', at
+      }]),
+    });
+    const [first, ...others] = BoardDocumentAssembly.boardDocumentOf({ ...source, board, logRecords: [...source.logRecords, moved] }).page.tickets;
+    expect(first?.movesByHand).toEqual([{
+      move: 'move-past-approval', approval: 'approve-the-ticket', commit: null, by: 'USER', reason: 'Reviewed outside forge.', at
+    }]);
+    expect(others.flatMap((other) => other.movesByHand)).toEqual([]);
   });
 
   test('lists a waiting ticket\'s hooks from the version it entered with, not from a version applied since', () => {
@@ -167,6 +263,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
       },
     } as const;
     const board: typeof source.board = Object.assign(Object.create(source.board) as typeof source.board, {
+      signOffWaitsOf:   () => [],
       hookWaitsOf:      () => [],
       pipelineVersions: () => [entered, appliedSince],
       hookOfRun:        ({ hookId }: { hookId?: string }) => entered.definition.hookPoints['after-the-build'].find((hook) => hook.hookId === hookId) ?? null,

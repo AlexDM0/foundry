@@ -41,6 +41,7 @@ import { insideHephaestusControlContextOf }                                     
 import { COMMAND_NAMES }                                                                             from './CommandTable.ts';
 import { runCommandLine }                                                                            from './Main.ts';
 import { ARTIFACT_SUBCOMMAND_NAMES }                                                                 from './artifacts/ArtifactCommand.ts';
+import { CODE_SUBCOMMAND_NAMES }                                                                     from './code/CodeCommand.ts';
 import { READ_ONLY_VERBS_UNDER_A_JOB, RELAYED_VERB_OF_CONTROL_KIND, type RelayedControlCommandKind } from './constants/JobVerbs.ts';
 import { QUESTION_SUBCOMMAND_NAMES }                                                                 from './decisions/QuestionCommand.ts';
 import { MACHINE_SUBCOMMAND_NAMES }                                                                  from './dispatch/machine/MachineCommand.ts';
@@ -51,7 +52,6 @@ import { GATE_SUBCOMMAND_NAMES }                                                
 import { INCIDENT_SUBCOMMAND_NAMES }                                                                 from './incidents/IncidentCommand.ts';
 import { INTAKE_SUBCOMMAND_NAMES }                                                                   from './intake/IntakeCommand.ts';
 import { JOB_SUBCOMMAND_NAMES }                                                                      from './jobs/JobCommand.ts';
-import { MERGE_SUBCOMMAND_NAMES }                                                                    from './merges/MergeCommand.ts';
 import { PIPELINE_SUBCOMMAND_NAMES }                                                                 from './pipeline/PipelineCommand.ts';
 import { createCapturedCommandContext, type CapturedCommandContext }                                 from './testing/CapturedCommandContext.ts';
 import { createInitializedRecordedGitRepository }                                                    from './testing/InitializedScratchRepository.ts';
@@ -85,6 +85,8 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'ticket-unhold':              ['ticket', 'unhold', '1'],
   'ticket-hook-run-again':      ['ticket', 'rerun-hook', '1', 'hook-1', '--reason', 'The network is back'],
   'ticket-hook-move-past':      ['ticket', 'move-past-hook', '1', 'hook-1', '--reason', 'Checked by hand'],
+  'ticket-hook-red-accept':     ['ticket', 'accept-red', '1', 'hook-1', '--reason', 'The finding does not apply'],
+  'ticket-approval-move-past':  ['ticket', 'move-past-approval', '1', '--reason', 'Reviewed outside forge'],
   'epic-add':                   ['epic', 'add', 'search', 'Search'],
   'draft-open':                 ['draft', 'open', 'Another intake', '--owner', 'Alex Example'],
   'draft-claim':                ['draft', 'claim', 'D1', '--owner', 'Alex Example'],
@@ -116,8 +118,6 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'machine-agent-limit-set':    ['machine', 'limit', '2'],
   'pipeline-assistant-set':     ['gate', 'assistant', 'off'],
   'pipeline-reach-set':         ['gate', 'reach', '/packages/shared'],
-  'merge-accept':               ['merge', 'accept', '1'],
-  'merge-update':               ['merge', 'update', '1'],
   'pipeline-setup-billing':     ['pipeline', 'billing', 'S1', 'subscription'],
   'pipeline-setup-step':        ['pipeline', 'continue', 'S1', 'research'],
   'pipeline-setup-start-over':  ['pipeline', 'start-over', 'S1'],
@@ -250,7 +250,7 @@ function everyVerb(): string[] {
     if (command === 'job') return JOB_SUBCOMMAND_NAMES.map((subcommand) => `job ${subcommand}`);
     if (command === 'incident') return INCIDENT_SUBCOMMAND_NAMES.map((subcommand) => `incident ${subcommand}`);
     if (command === 'worktree') return WORKTREE_SUBCOMMAND_NAMES.map((subcommand) => `worktree ${subcommand}`);
-    if (command === 'merge') return MERGE_SUBCOMMAND_NAMES.map((subcommand) => `merge ${subcommand}`);
+    if (command === 'code') return CODE_SUBCOMMAND_NAMES.map((subcommand) => `code ${subcommand}`);
     if (command === 'gate') return GATE_SUBCOMMAND_NAMES.map((subcommand) => `gate ${subcommand}`);
     if (command === 'intake') return [command, ...INTAKE_SUBCOMMAND_NAMES.map((subcommand) => `intake ${subcommand}`)];
     if (command === 'question') return QUESTION_SUBCOMMAND_NAMES.map((subcommand) => `question ${subcommand}`);

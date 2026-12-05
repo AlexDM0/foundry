@@ -188,8 +188,8 @@ function ask(command: ControlCommandOf<'ticket-document-agent-ask'>, change: Boa
   }, change.at);
 }
 
-/** Nothing asks what a version names in the main line any more: either side's ask is refused before the Board is read. */
-function refuseAnEffectReading(command: ControlCommandOf<'ticket-document-agent-effect-read' | 'ticket-document-effect-read'>): never {
+/** Nothing asks what a version names in the main line any more: the ask is refused before the Board is read. */
+function refuseAnEffectReading(command: ControlCommandOf<'ticket-document-effect-read'>): never {
   throw new OperationRefusal('refused', { kind: 'effect-readings-gone', commandKind: command.kind });
 }
 
@@ -207,10 +207,9 @@ function stopTurn(command: ControlCommandOf<'ticket-document-turn-stop'>, change
 }
 
 export const DOCUMENT_AGENT_CONTROLS = {
-  'ticket-document-agent-propose':     propose,
-  'ticket-document-agent-ready':       markReady,
-  'ticket-document-agent-effect-read': refuseAnEffectReading,
-  'ticket-document-agent-ask':         ask,
-  'ticket-document-effect-read':       refuseAnEffectReading,
-  'ticket-document-turn-stop':         stopTurn,
+  'ticket-document-agent-propose': propose,
+  'ticket-document-agent-ready':   markReady,
+  'ticket-document-agent-ask':     ask,
+  'ticket-document-effect-read':   refuseAnEffectReading,
+  'ticket-document-turn-stop':     stopTurn,
 } as const;

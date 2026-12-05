@@ -1,6 +1,7 @@
 /**
  * A script hook's run as the pass's hold settles it: a hand-over the Board refuses ends the run on what its row holds and never stops the
- * hold, a run whose ticket's record cannot be used waits, and the line of a run that ended while it still ran is stopped before its files go.
+ * hold, a no carries the tail of the script's output, a run whose ticket's record cannot be used waits, and the line of a run that ended
+ * while it still ran is stopped before its files go.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -79,10 +80,10 @@ function scriptHookJob(): Job {
   };
 }
 
-/** Ticket `001` waiting after its build on version 1, whose one hook delivers a report, with the hook's run live and its record as given. */
-function worldWith(reading: TicketRecordReading): AppliedPipelineBoard {
+/** Ticket `001` waiting after its build on version 1, whose one hook delivers a report unless given, with the hook's run live and its record as given. */
+function worldWith(reading: TicketRecordReading, hook: ScriptHook = reportHook()): AppliedPipelineBoard {
   const version = pipelineVersionFixture({ identifiersIssued: { hooks: 1, gates: 2, prepareSteps: 1 } });
-  version.definition.hookPoints['after-the-build'] = [reportHook()];
+  version.definition.hookPoints['after-the-build'] = [hook];
   const ticket = ticketFixture({ id: '001', status: 'in-progress', pipelineVersion: 1 });
   ticket.frontmatter.hookPoint = {
     hookPoint: 'after-the-build', entry: 'built', pipelineVersion: 1, enteredAt: AT, handedOver: { commit: 'c0ffee01', tree: null, target: 'main' }
@@ -138,6 +139,17 @@ describe('the end of a script hook\'s run in the hold', () => {
     const ended = ScriptHookRuns.settle(transactionOf(world, repositoryRoot), { lineContext }, lines);
     expect(ended.map((job) => job.id)).toEqual([runId]);
     expect(endedFieldsOf(world, runId)).toMatchObject({ outcome: 'could-not-run', cause: 'delivery-short' });
+  });
+
+  test('a no carries the last lines the script printed as its findings, so the hook that halts for User shows its output', () => {
+    const repositoryRoot = scratchRoot();
+    const world = worldWith({ verdict: 'read', record: RECORD_WITH_THE_PLANS_REPORT }, { ...reportHook(), delivers: [], whenItSaysNo: { kind: 'halts-for-you' } });
+    const printed = [...Array.from({ length: 25 }, (_unused, i) => `Example check line ${i + 1}`), '', 'Example check failed'].join('\n');
+    const exitedWithNo: ChildEnd = { ...EXITED_WITH_YES, exitCode: 1 };
+    const lines = new Map<string, ScriptHookLineState>([[RUN_ID, { state: 'ended', end: exitedWithNo, output: `${printed}\n` }]]);
+    ScriptHookRuns.settle(transactionOf(world, repositoryRoot), { lineContext: lineContextIn(repositoryRoot) }, lines);
+    expect(endedFieldsOf(world, RUN_ID)).toMatchObject({ outcome: 'said-no', cause: 'exit-status-1' });
+    expect(endedFieldsOf(world, RUN_ID)?.['findings']).toEqual([...Array.from({ length: 19 }, (_unused, i) => `Example check line ${i + 7}`), 'Example check failed']);
   });
 
   test('a run whose ticket\'s record cannot be used waits with its line ended: nothing judges it while the record is held', () => {

@@ -542,6 +542,35 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     }
   });
 
+  test('refuses a sign-off of a ticket at no approval with the code, fields and sentence of no approval waiting', async () => {
+    const refused = await keepCommand('board-sign-off-refused', { kind: 'ticket-sign-off', ticketReference: committedTicketId, signOffs: 'every-open-file' });
+    expect(refused).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'no-approval-waits', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+  });
+
+  test('refuses a red\'s accept of a ticket at no hook point as a hook not waiting, and a move by hand of it as no approval waiting', async () => {
+    const accept = await keepCommand('board-red-accept-refused', {
+      kind: 'ticket-hook-red-accept', ticketReference: committedTicketId, hookId: 'hook-1', reason: 'The example check fails on an unrelated file.'
+    });
+    expect(accept).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(accept)).toMatchObject({ refusal: 'hook-not-waiting', fields: { hookId: 'hook-1', hookPoint: null }, text: expect.any(String) });
+    const movePastCommand = { kind: 'ticket-approval-move-past', ticketReference: committedTicketId, reason: 'Reviewed outside forge.' };
+    const movePast = await keepCommand('board-approval-move-past-refused', movePastCommand);
+    expect(movePast).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(movePast)).toMatchObject({ refusal: 'no-approval-waits', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+  });
+
+  test('refuses an approval of the code of a ticket with no branch, and a bring-up of a ticket not at Approve the code, each with its sentence', async () => {
+    const approve = await keepCommand('board-code-approve-refused', {
+      kind: 'code-approve', ticketReference: committedTicketId, notes: 'Example notes.', confirmed: []
+    });
+    expect(approve).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(approve)).toMatchObject({ refusal: 'code-branch-unreadable', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+    const bringUp = await keepCommand('board-code-bring-up-refused', { kind: 'code-bring-up', ticketReference: committedTicketId });
+    expect(bringUp).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(bringUp)).toMatchObject({ refusal: 'code-approval-off', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+  });
+
   test('accepts a picture, and refuses one too large and one that is no picture', async () => {
     const accepted = bodyOf(await uploaded('picture-accepted', { bytes: EXAMPLE_PICTURE, mediaType: 'image/png' }));
     expect(accepted).toMatchObject({ pictureId: expect.any(String), mediaType: 'image/png' });

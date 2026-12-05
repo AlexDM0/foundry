@@ -3,7 +3,8 @@
  * which decisions and incidents open and which incidents take their default. Pure: it reads no clock, file or process, and every count it
  * acts on is read from the log, so a restart derives the same steps.
  */
-import type { Decision } from './@types/Decision.ts';
+import type { CodeReviewStart } from './@types/CodeApproval.ts';
+import type { Decision }        from './@types/Decision.ts';
 import type {
   DocumentStanding,
   EditedDocuments,
@@ -42,21 +43,31 @@ import { TicketDocumentVersionUtil }                                            
 import { TicketLineUtil }                                                                        from './utils/TicketLineUtil.ts';
 
 export interface PlaybookTicket {
-  id:           string;
-  status:       TicketStatus;
-  priority?:    TicketPriority;
-  dependsOn?:   readonly string[];
-  hold?:        string;
+  id:            string;
+  status:        TicketStatus;
+  priority?:     TicketPriority;
+  dependsOn?:    readonly string[];
+  hold?:         string;
   /** Where it lands, derived from its epics and their track marks. */
-  line:         TicketLine;
+  line:          TicketLine;
   /** Present on a track-merge ticket, which is always reviewed. */
-  trackMerge?:  TrackMergeKind;
+  trackMerge?:   TrackMergeKind;
   /** A passed review queued it to land: it waits for its Airlock, never for another review. */
-  mergeQueued?: boolean;
+  mergeQueued?:  boolean;
   /** The job that filed it. */
-  filedByJob?:  string;
+  filedByJob?:   string;
   /** Present while it waits at a hook point: nothing launches on it, and it leaves once the hooks it entered with have passed. */
-  waitsAt?:     PlaybookHookPoint;
+  waitsAt?:      PlaybookHookPoint;
+  /** Present while it stands at Approve the code with its branch read. */
+  codeApproval?: PlaybookCodeApproval;
+}
+
+/** What the Playbook reads of a ticket at Approve the code: a review to start now, or a bring-up User asked for and no job runs yet. */
+export interface PlaybookCodeApproval {
+  reviewToStart:  CodeReviewStart | null;
+  bringUpIsAsked: boolean;
+  branchCommit:   string | null;
+  commitsBehind:  number | null;
 }
 
 export interface PlaybookHookPoint {
@@ -867,6 +878,24 @@ function hookRunStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookS
   });
 }
 
+/**
+ * A ticket at Approve the code starts its review once the branch is not behind, or once its bring-up ended; a bring-up User asked for
+ * launches unless new work is held, and never for a held ticket.
+ */
+function codeApprovalStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookStep[] {
+  return facts.tickets.flatMap((ticket): PlaybookStep[] => {
+    const { codeApproval } = ticket;
+    if (codeApproval === undefined) return [];
+    if (codeApproval.reviewToStart !== null && codeApproval.branchCommit !== null) {
+      return [{
+        kind: 'start-code-review', ticketId: ticket.id, how: codeApproval.reviewToStart, commit: codeApproval.branchCommit, commitsBehind: codeApproval.commitsBehind
+      }];
+    }
+    const held = ticketHasAHold(ticket, facts) || (facts.recordHeldTicketIds ?? []).includes(ticket.id);
+    return codeApproval.bringUpIsAsked && !newWorkIsHeld && !held ? [{ kind: 'launch-bring-up', ticketId: ticket.id }] : [];
+  });
+}
+
 function ticketIdsOfStep(step: PlaybookStep): readonly string[] {
   if (step.kind === 'park') return [step.ticketId];
   return step.kind === 'open-incident' ? step.incident.ticketIds : [];
@@ -898,7 +927,7 @@ function nextStepsOf(playbookFacts: PlaybookFacts, limits: LifecycleLimits): Pla
   if (!assistantIsLive && facts.assistantIsOn && assistantMayBoot && !facts.observations.installVersionChanged) steps.push({ kind: 'boot-assistant' });
   const parkSteps    = parkStepsOf(facts, limits);
   const jobLostSteps = jobLostStepsOf(facts, limits);
-  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts), ...hookRunStepsOf(facts, newWorkIsHeld));
+  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts), ...hookRunStepsOf(facts, newWorkIsHeld), ...codeApprovalStepsOf(facts, newWorkIsHeld));
   const ticketIdsSettledThisPass = new Set([...parkSteps, ...jobLostSteps].flatMap(ticketIdsOfStep));
   // Without a review phase the Airlocks queue a ticket in review once its branch HEAD's tree is gated green, so no step queues one.
   if (!newWorkIsHeld) steps.push(...launchStepsOf(facts, ticketIdsSettledThisPass));

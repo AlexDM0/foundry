@@ -56,6 +56,16 @@ function momentIsRecordedAlready(entries: readonly TicketRecordEntry[], request:
   ));
 }
 
+/** Each row whose person run is open: its last person entry is a start no sign-off of the code at the row followed, with that start's review. */
+function openPersonRunsOf(entries: readonly TicketRecordEntry[]): PersonCommitMaker[] {
+  const lastByRow = new Map<string, PersonCommitMaker | null>();
+  for (const entry of entries) {
+    if (entry.entry === 'sign-off' && entry.subject.kind === 'code') lastByRow.set(entry.approvalRowId, null);
+    if (entry.entry === 'commit-recorded' && entry.madeBy.kind === 'person') lastByRow.set(entry.madeBy.rowId, entry.moment === 'start' ? entry.madeBy : null);
+  }
+  return [...lastByRow.values()].filter((maker): maker is PersonCommitMaker => maker !== null);
+}
+
 export class TicketCommits {
   constructor(
     private readonly records: BoardRecords,
@@ -78,5 +88,26 @@ export class TicketCommits {
       at,
     };
     this.records.queueArtifactWrites(request.ticketId, [], [entry]);
+  }
+
+  /** As `recordCommit`, for a move the flow or User makes on its own: a held ticket keeps no entry, and the move goes on. */
+  recordCommitWhereUsable(request: CommitRecordRequest, at: string): void {
+    if (this.records.ticketRecordOf(request.ticketId) === null) return;
+    this.recordCommit(request, at);
+  }
+
+  /** The person runs of the ticket that started and have neither an end nor a sign-off of the code, as the change sees the record. */
+  openPersonRunsOf(ticketId: string): PersonCommitMaker[] {
+    const record = this.records.ticketRecordOf(ticketId);
+    return record === null ? [] : openPersonRunsOf(record.entries);
+  }
+
+  /** A run of User's that ends with no sign-off of the code, a move by hand or an abandon, ends at the branch's commit then. */
+  endOpenPersonRuns(ticketId: string, commit: string | null, at: string): void {
+    for (const maker of this.openPersonRunsOf(ticketId)) {
+      this.recordCommitWhereUsable({
+        ticketId, moment: 'end', madeBy: maker, commit, returnedBy: null
+      }, at);
+    }
   }
 }

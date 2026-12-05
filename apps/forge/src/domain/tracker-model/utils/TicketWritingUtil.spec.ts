@@ -45,11 +45,11 @@ describe('documentReviewIsOn', () => {
 });
 
 describe('documentReadingRuleOf', () => {
-  test('gives the builder both documents and the reviewer the plan only once a person approved it, by default', () => {
+  test('gives the builder and the reviewer both documents, by default', () => {
     expect(documentReadingRuleOf(null, 'builder', 'spec')).toBe('always');
     expect(documentReadingRuleOf(MINIMAL, 'builder', 'plan')).toBe('always');
     expect(documentReadingRuleOf(MINIMAL, 'reviewer', 'spec')).toBe('always');
-    expect(documentReadingRuleOf(MINIMAL, 'reviewer', 'plan')).toBe('if-person-approved');
+    expect(documentReadingRuleOf(MINIMAL, 'reviewer', 'plan')).toBe('always');
   });
 
   test('reads a rule the role\'s settings name', () => {

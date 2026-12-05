@@ -10,9 +10,9 @@ import type { TicketDependent, TicketForecast, TicketForecastStep } from './@typ
 import type { TicketLine }                                          from './@types/Track.ts';
 import type { MergeTargetOf }                                       from './AirlockClaims.ts';
 import type { BoardRecords }                                        from './BoardRecords.ts';
+import type { CodeApprovalMoves }                                   from './CodeApprovalMoves.ts';
 import type { HookPointMoves }                                      from './HookPointMoves.ts';
 import type { Jobs }                                                from './Jobs.ts';
-import type { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
 import type { NextLaunchNumbers }                                   from './Playbook.ts';
 import { Playbook }                                                 from './Playbook.ts';
 import { AppliedPipelineUtil }                                      from './utils/AppliedPipelineUtil.ts';
@@ -48,7 +48,7 @@ export class TicketForecasts {
   constructor(
     private readonly records: BoardRecords,
     private readonly jobRules: Jobs,
-    private readonly mergeQueueMarks: MergeQueueMarks,
+    private readonly codeApprovalMoves: CodeApprovalMoves,
     private readonly hookPointMoves: HookPointMoves,
   ) {}
 
@@ -92,7 +92,8 @@ export class TicketForecasts {
     const reviewIsSet   = AppliedPipelineUtil.ticketReviewOf(reading.pipeline, ticket.trackMerge) !== null;
     const target        = reading.targetOf === null ? null : reading.targetOf(line);
     const landsOnMain   = line.kind === 'main-line' || line.merge === 'merge-to-main';
-    const approvalSteps: TicketForecastStep[] = landsOnMain && AppliedPipelineUtil.approvalIsOn(reading.pipeline, 'merge') && !this.mergeQueueMarks.ticketIsMergeAccepted(ticket.id)
+    const codeIsApproved = this.codeApprovalMoves.approvalsOfThisPassOf(ticket.id).length > 0 || this.codeApprovalMoves.moveByHandOfThisPassOf(ticket.id) !== null;
+    const approvalSteps: TicketForecastStep[] = landsOnMain && AppliedPipelineUtil.approvalIsOn(reading.pipeline, 'merge') && !codeIsApproved
       ? [{ kind: 'merge-approval', target }]
       : [];
     const landingSteps    = [...approvalSteps, ...landingStepsOf(line, target)];
@@ -121,7 +122,9 @@ export class TicketForecasts {
       };
     }
     // A passed review queued the ticket to land: it waits for its Airlock, never for another review.
-    const reviewSteps = this.mergeQueueMarks.ticketIsMergeQueued(ticket.id) ? [] : reviewStepsOf(launchNumbers.reviewRound);
+    const record = this.records.ticketRecordById(ticket.id);
+    const queued = record !== undefined && this.records.linkedTaskRecordOf(record)?.mergeQueued === true;
+    const reviewSteps = queued ? [] : reviewStepsOf(launchNumbers.reviewRound);
     return { steps: [...reviewSteps, ...landingSteps], currentStepIndex: null };
   }
 

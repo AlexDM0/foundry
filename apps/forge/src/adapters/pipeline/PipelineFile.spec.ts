@@ -340,7 +340,7 @@ describe('the ticket writing keys', () => {
     expect(reasonOf(minimalWith({ agents: { builder: { documents: { architecture: 'always' } } } })))
       .toBe('agents.builder.documents."architecture" is not a pipeline key; the keys are spec, plan');
     expect(reasonOf(minimalWith({ agents: { builder: { documents: { plan: 'if-approved' } } } })))
-      .toBe('agents.builder.documents.plan is not one of always, if-person-approved, never');
+      .toBe('agents.builder.documents.plan is not one of always, never');
     expect(reasonOf(minimalWith({ agents: { builder: { documents: 'always' } } }))).toBe('agents.builder.documents is not an object');
   });
 

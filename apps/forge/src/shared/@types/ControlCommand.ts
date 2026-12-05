@@ -90,6 +90,15 @@ export interface FilingAdmission {
  */
 export type ResumeTarget = { jobId: string } | { ticketReference: string } | 'all' | 'network-outage';
 
+/** A fact the approval of the code asks User to confirm before the commit is taken. */
+export type CodeApprovalConfirm = 'uncommitted-changes' | 'not-descending-from-the-review-start';
+
+/** One file User signs off, `null` for the code, at the version User saw; with none, at its current version. */
+export interface TicketSignOffRequest {
+  file:     string | null;
+  version?: string;
+}
+
 export type ControlCommand =
   | {
     kind:           'ticket-add';
@@ -158,7 +167,13 @@ export type ControlCommand =
   | { kind: 'ticket-unhold'; ticketReference: string }
   /** User's run again of a hook the ticket waits on, whose run ended with no yes, and User's move of the ticket past one; each says why. */
   | { kind: 'ticket-hook-run-again'; ticketReference: string; hookId: string; reason: string }
+  /** User's sign-off of files at the approval the ticket waits at; `every-open-file` signs each file not signed off at its current version. */
+  | { kind: 'ticket-sign-off'; ticketReference: string; signOffs: readonly TicketSignOffRequest[] | 'every-open-file' }
   | { kind: 'ticket-hook-move-past'; ticketReference: string; hookId: string; reason: string }
+  /** User's accept of the red of a hook the ticket waits on, whose no halts for User; the log keeps who accepted which run's no and why. */
+  | { kind: 'ticket-hook-red-accept'; ticketReference: string; hookId: string; reason: string }
+  /** User's move by hand of the ticket past the approval it waits at, Approve the code included; the log keeps who moved it and why. */
+  | { kind: 'ticket-approval-move-past'; ticketReference: string; reason: string }
   | { kind: 'epic-add'; key: string; title: string; bodyText: string }
   | { kind: 'draft-open'; title: string; request: string; owner: string }
   | { kind: 'draft-claim'; draftId: string; owner: string; forces: boolean }
@@ -291,10 +306,18 @@ export type ControlCommand =
   | { kind: 'pipeline-draft-propose'; jobId?: string; setupId?: string; edits: ProposedFieldEdit[] }
   /** The agent's suggestion that User may continue the step; it never moves a step. */
   | { kind: 'pipeline-step-ready'; jobId?: string; setupId?: string; step: SetupQuestionStep }
-  /** With merge approval on: User's accept of a ticket waiting for merge, refused unless git predicts a clean merge into its target. */
+  /** Retired: refused with the verb that replaced it, kept while the contract's mapper names it. */
   | { kind: 'merge-accept'; ticketReference: string }
-  /** With merge approval on: the target merged into the ticket's worktree in the hold, with no Airlock; a conflict is aborted. */
+  /** Retired: refused with the verb that replaced it, kept while the contract's mapper names it. */
   | { kind: 'merge-update'; ticketReference: string }
+  /** User's approval of the code at the branch's commit, with the review's notes as written; `confirmed` names each fact User confirmed. */
+  | { kind: 'code-approve'; ticketReference: string; notes: string; confirmed: readonly CodeApprovalConfirm[] }
+  /** "Bring up to date first" while User chooses, and "Run again" at a stalled bring-up. */
+  | { kind: 'code-bring-up'; ticketReference: string }
+  /** "Review it as it is" while User chooses. */
+  | { kind: 'code-review-as-it-is'; ticketReference: string }
+  /** "Review it as it was before" at a stalled bring-up: the bring-up is abandoned and the branch goes back. */
+  | { kind: 'code-bring-up-abandon'; ticketReference: string; confirmed: readonly 'drops-uncommitted-changes'[] }
   /** The board's default chart axis, as `range` stores it. Only User's own surfaces send it: it is never relayed from a job. */
   | { kind: 'chart-range-set'; range: ChartRangeRequest }
   /** `clear`, refused while a job other than the Assistant is live. Only User's own surfaces send it: it is never relayed from a job. */
@@ -349,7 +372,6 @@ export type ControlCommand =
     answers?:            string;
   }
   | { kind: 'ticket-document-agent-ready'; jobId?: string; constitutionCommit?: string }
-  | { kind: 'ticket-document-agent-effect-read'; jobId?: string; version: number }
   /** A document agent's question to User, on lines of the version it read, with two to four options. */
   | {
     kind:     'ticket-document-agent-ask';
@@ -400,5 +422,5 @@ export type ControlCommandOf<Kind extends ControlCommandKind> = Extract<ControlC
 
 /** A document agent's moves through its Hatch: they act on the ticket document its job writes. */
 export type DocumentAgentHatchCommand = ControlCommandOf<
-  'ticket-document-agent-propose' | 'ticket-document-agent-ready' | 'ticket-document-agent-effect-read' | 'ticket-document-agent-ask'
+  'ticket-document-agent-propose' | 'ticket-document-agent-ready' | 'ticket-document-agent-ask'
 >;

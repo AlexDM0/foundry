@@ -185,10 +185,16 @@ function optionalOf<Key extends string, Value>(key: Key, value: Value | undefine
 }
 
 const MAPPER_OF_KIND: BoardCommandMappers = {
-  'agent-look-again':   () => ({ kind: 'agent-look-again' }),
-  'chart-range-set':    (command) => ({ kind: 'chart-range-set', range: chartRangeOf(command.range) }),
-  'decision-answer':    (command) => ({ kind: 'decision-answer', decisionId: command.decisionId, answer: answerOf(command.answer) }),
-  'gate-profile-start': (command) => ({
+  'agent-look-again': () => ({ kind: 'agent-look-again' }),
+  'chart-range-set':  (command) => ({ kind: 'chart-range-set', range: chartRangeOf(command.range) }),
+  'code-approve':     (command) => ({
+    kind: 'code-approve', ticketReference: command.ticketReference, notes: command.notes, confirmed: [...command.confirmed]
+  }),
+  'code-bring-up':         (command) => ({ kind: 'code-bring-up', ticketReference: command.ticketReference }),
+  'code-bring-up-abandon': (command) => ({ kind: 'code-bring-up-abandon', ticketReference: command.ticketReference, confirmed: [...command.confirmed] }),
+  'code-review-as-it-is':  (command) => ({ kind: 'code-review-as-it-is', ticketReference: command.ticketReference }),
+  'decision-answer':       (command) => ({ kind: 'decision-answer', decisionId: command.decisionId, answer: answerOf(command.answer) }),
+  'gate-profile-start':    (command) => ({
     kind:     'gate-profile-start',
     setupId:  command.setupId,
     gateName: command.gateName,
@@ -206,8 +212,6 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
     kind: 'job-message', jobId: command.jobId, text: command.text, ...picturesOf(command.pictures), ...optionalOf('incidentId', command.incidentId)
   }),
   'job-stop':              (command) => ({ kind: 'job-stop', jobId: command.jobId, mode: command.mode }),
-  'merge-accept':          (command) => ({ kind: 'merge-accept', ticketReference: command.ticketReference }),
-  'merge-update':          (command) => ({ kind: 'merge-update', ticketReference: command.ticketReference }),
   'pipeline-agent-advise': () => ({ kind: 'pipeline-agent-advise' }),
   'pipeline-agent-set':    (command) => ({
     kind:  'pipeline-agent-set',
@@ -251,19 +255,23 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'pipeline-setup-step':       (command) => ({
     kind: 'pipeline-setup-step', setupId: command.setupId, step: command.step, move: command.move
   }),
-  'pipeline-tools-set':     (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
-  'pipeline-update-start':  () => ({ kind: 'pipeline-update-start' }),
-  'pipeline-edit':          (command) => ({ kind: 'pipeline-edit', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
-  'pipeline-edit-check':    (command) => ({ kind: 'pipeline-edit-check', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
-  'pipeline-update':        () => ({ kind: 'pipeline-update' }),
-  'pipeline-discard':       () => ({ kind: 'pipeline-discard' }),
-  'pipeline-rollback':      (command) => ({ kind: 'pipeline-rollback', versionNumber: command.versionNumber, ...optionalOf('discardsDraft', command.discardsDraft) }),
-  'ticket-deliver-by-hand': (command) => ({
+  'pipeline-tools-set':        (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
+  'pipeline-update-start':     () => ({ kind: 'pipeline-update-start' }),
+  'pipeline-edit':             (command) => ({ kind: 'pipeline-edit', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
+  'pipeline-edit-check':       (command) => ({ kind: 'pipeline-edit-check', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
+  'pipeline-update':           () => ({ kind: 'pipeline-update' }),
+  'pipeline-discard':          () => ({ kind: 'pipeline-discard' }),
+  'pipeline-rollback':         (command) => ({ kind: 'pipeline-rollback', versionNumber: command.versionNumber, ...optionalOf('discardsDraft', command.discardsDraft) }),
+  'ticket-approval-move-past': (command) => ({ kind: 'ticket-approval-move-past', ticketReference: command.ticketReference, reason: command.reason }),
+  'ticket-deliver-by-hand':    (command) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: command.ticketReference, ...optionalOf('branch', command.branch), ...optionalOf('commit', command.commit)
   }),
   'ticket-hold':           (command) => ({ kind: 'ticket-hold', ticketReference: command.ticketReference, reason: command.reason }),
   'ticket-hook-move-past': (command) => ({
     kind: 'ticket-hook-move-past', ticketReference: command.ticketReference, hookId: command.hookId, reason: command.reason
+  }),
+  'ticket-hook-red-accept': (command) => ({
+    kind: 'ticket-hook-red-accept', ticketReference: command.ticketReference, hookId: command.hookId, reason: command.reason
   }),
   'ticket-hook-run-again': (command) => ({
     kind: 'ticket-hook-run-again', ticketReference: command.ticketReference, hookId: command.hookId, reason: command.reason
@@ -272,8 +280,15 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'ticket-park':    (command) => ({
     kind: 'ticket-park', ticketReference: command.ticketReference, reason: command.reason, ...optionalOf('incidentId', command.incidentId)
   }),
-  'ticket-priority':     (command) => ({ kind: 'ticket-priority', ticketReference: command.ticketReference, priority: command.priority }),
-  'ticket-ready':        (command) => ({ kind: 'ticket-ready', ticketReferences: [...command.ticketReferences] }),
+  'ticket-priority': (command) => ({ kind: 'ticket-priority', ticketReference: command.ticketReference, priority: command.priority }),
+  'ticket-ready':    (command) => ({ kind: 'ticket-ready', ticketReferences: [...command.ticketReferences] }),
+  'ticket-sign-off': (command) => ({
+    kind:            'ticket-sign-off',
+    ticketReference: command.ticketReference,
+    signOffs:        command.signOffs === 'every-open-file'
+      ? 'every-open-file'
+      : command.signOffs.map((signOff) => ({ file: signOff.file, ...optionalOf('version', signOff.version) })),
+  }),
   'ticket-unhold':       (command) => ({ kind: 'ticket-unhold', ticketReference: command.ticketReference }),
   'ticket-track-set':    (command) => ({ kind: 'ticket-track-set', ticketReferences: [...command.ticketReferences], line: lineChoiceOf(command.line) }),
   'track-bring-main-in': (command) => ({ kind: 'track-bring-main-in', epicKey: command.epicKey }),

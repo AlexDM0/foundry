@@ -47,6 +47,10 @@ const LIST_COVERS_THE_CONTRACT_BOTH_WAYS: KindsAreTheSame = true;
 const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'agent-look-again':                  true,
   'chart-range-set':                   true,
+  'code-approve':                      true,
+  'code-bring-up':                     true,
+  'code-bring-up-abandon':             true,
+  'code-review-as-it-is':              true,
   'decision-answer':                   true,
   'gate-profile-start':                true,
   'gate-profile-stop':                 true,
@@ -55,9 +59,8 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'job-fresh':                         true,
   'job-message':                       true,
   'job-stop':                          true,
-  'merge-accept':                      true,
-  'merge-update':                      true,
   'ticket-hook-move-past':             true,
+  'ticket-hook-red-accept':            true,
   'ticket-hook-run-again':             true,
   'pipeline-agent-advise':             true,
   'pipeline-agent-set':                true,
@@ -83,12 +86,14 @@ const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
   'pipeline-update':                   true,
   'pipeline-discard':                  true,
   'pipeline-rollback':                 true,
+  'ticket-approval-move-past':         true,
   'ticket-deliver-by-hand':            true,
   'ticket-hold':                       true,
   'ticket-network':                    true,
   'ticket-park':                       true,
   'ticket-priority':                   true,
   'ticket-ready':                      true,
+  'ticket-sign-off':                   true,
   'ticket-unhold':                     true,
   'tracker-clear':                     true,
   'ticket-track-set':                  true,
@@ -192,6 +197,41 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
       });
       expect((await answerOf({ ...body, reason: ' ' })).body).toMatchObject({ refusal: 'hook-move-without-reason' });
     }
+    expect(progressText()).toBe(progressBefore);
+  });
+
+  test('a red\'s accept of a ticket at no hook point answers 409 hook-not-waiting, and a move past with no approval waiting 409 no-approval-waits', async () => {
+    const filed = await answerOf({
+      kind: 'ticket-add', title: 'Example ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
+    });
+    expect(filed.status).toBe(200);
+    const progressBefore = progressText();
+    const accept: ForgeBoardCommand = {
+      kind: 'ticket-hook-red-accept', ticketReference: '1', hookId: 'hook-1', reason: 'The example check fails on an unrelated file.'
+    };
+    const movePast: ForgeBoardCommand = { kind: 'ticket-approval-move-past', ticketReference: '1', reason: 'Reviewed outside forge.' };
+
+    expect((await answerOf(accept)).body).toMatchObject({ refusal: 'hook-not-waiting', fields: expect.objectContaining({ hookId: 'hook-1' }) });
+    expect(await answerOf(movePast)).toEqual({
+      status: 409,
+      body:   {
+        controlVersion: 3, refusal: 'no-approval-waits', fields: expect.objectContaining({ ticketId: '001' }), text: expect.any(String)
+      }
+    });
+    expect(progressText()).toBe(progressBefore);
+  });
+
+  test('an approval of the code or a stalled bring-up\'s abandon that confirms a fact no list holds, or one twice, answers 400 and writes nothing', async () => {
+    const progressBefore = progressText();
+
+    expect(await answerOf({
+      kind: 'code-approve', ticketReference: '1', notes: '', confirmed: ['stale-green']
+    })).toEqual(MALFORMED_ANSWER);
+    expect(await answerOf({
+      kind: 'code-approve', ticketReference: '1', notes: '', confirmed: ['uncommitted-changes', 'uncommitted-changes']
+    })).toEqual(MALFORMED_ANSWER);
+    expect(await answerOf({ kind: 'code-approve', ticketReference: '1', confirmed: [] })).toEqual(MALFORMED_ANSWER);
+    expect(await answerOf({ kind: 'code-bring-up-abandon', ticketReference: '1', confirmed: 'drops-uncommitted-changes' })).toEqual(MALFORMED_ANSWER);
     expect(progressText()).toBe(progressBefore);
   });
 

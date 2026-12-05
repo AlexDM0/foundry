@@ -194,8 +194,14 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
       kind: 'window', from: '-4h', to: 'now', tickMinutes: 30
     }
   },
-  'decision-answer':    { kind: 'decision-answer', decisionId: 'D1', answer: { form: 'letters', choices: ['a', 'bc'] } },
-  'gate-profile-start': {
+  'code-approve': {
+    kind: 'code-approve', ticketReference: '7', notes: 'I shortened the first retry delay.', confirmed: ['uncommitted-changes']
+  },
+  'code-bring-up':         { kind: 'code-bring-up', ticketReference: '7' },
+  'code-bring-up-abandon': { kind: 'code-bring-up-abandon', ticketReference: '7', confirmed: ['drops-uncommitted-changes'] },
+  'code-review-as-it-is':  { kind: 'code-review-as-it-is', ticketReference: '7' },
+  'decision-answer':       { kind: 'decision-answer', decisionId: 'D1', answer: { form: 'letters', choices: ['a', 'bc'] } },
+  'gate-profile-start':    {
     kind: 'gate-profile-start', setupId: null, gateName: 'test', phase: 'build'
   },
   'gate-profile-stop': { kind: 'gate-profile-stop', profileRunId: 'P1' },
@@ -206,8 +212,6 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
     kind: 'job-message', jobId: 'J1', text: 'Use the example data.', pictures: [{ pictureId: 'a1b2', name: 'basket.png' }], incidentId: 'I1'
   },
   'job-stop':              { kind: 'job-stop', jobId: 'J1', mode: 'wind-down' },
-  'merge-accept':          { kind: 'merge-accept', ticketReference: '7' },
-  'merge-update':          { kind: 'merge-update', ticketReference: '7' },
   'pipeline-agent-advise': { kind: 'pipeline-agent-advise' },
   'pipeline-apply':        {
     kind: 'pipeline-apply', setupId: 'S1', draftRevision: 3, resumesBoard: true
@@ -247,18 +251,22 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   'pipeline-setup-step':       {
     kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'continue'
   },
-  'pipeline-update-start':  { kind: 'pipeline-update-start' },
-  'pipeline-edit':          { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
-  'pipeline-edit-check':    { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
-  'pipeline-update':        { kind: 'pipeline-update' },
-  'pipeline-discard':       { kind: 'pipeline-discard' },
-  'pipeline-rollback':      { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true },
-  'ticket-deliver-by-hand': {
+  'pipeline-update-start':     { kind: 'pipeline-update-start' },
+  'pipeline-edit':             { kind: 'pipeline-edit', revision: 0, edits: ONE_DRAFT_EDIT_SAMPLES },
+  'pipeline-edit-check':       { kind: 'pipeline-edit-check', revision: 3, edits: [{ kind: 'set-review-phase', enabled: false }] },
+  'pipeline-update':           { kind: 'pipeline-update' },
+  'pipeline-discard':          { kind: 'pipeline-discard' },
+  'pipeline-rollback':         { kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true },
+  'ticket-approval-move-past': { kind: 'ticket-approval-move-past', ticketReference: '7', reason: 'The example change was reviewed outside forge.' },
+  'ticket-deliver-by-hand':    {
     kind: 'ticket-deliver-by-hand', ticketReference: '7', branch: 'ticket-007', commit: 'abc1234'
   },
   'ticket-hold':           { kind: 'ticket-hold', ticketReference: '7', reason: 'Wait for the example design.' },
   'ticket-hook-move-past': {
     kind: 'ticket-hook-move-past', ticketReference: '7', hookId: 'hook-2', reason: 'The example report is not needed for this ticket.'
+  },
+  'ticket-hook-red-accept': {
+    kind: 'ticket-hook-red-accept', ticketReference: '7', hookId: 'hook-2', reason: 'The example check fails on an unrelated file.'
   },
   'ticket-hook-run-again': {
     kind: 'ticket-hook-run-again', ticketReference: '7', hookId: 'hook-2', reason: 'The example service is reachable again.'
@@ -269,6 +277,7 @@ export const BOARD_COMMAND_SAMPLES: BoardCommandSamples = {
   },
   'ticket-priority':  { kind: 'ticket-priority', ticketReference: '7', priority: 'high' },
   'ticket-ready':     { kind: 'ticket-ready', ticketReferences: ['7', '8'] },
+  'ticket-sign-off':  { kind: 'ticket-sign-off', ticketReference: '7', signOffs: [{ file: 'plan.md', version: 'a'.repeat(64) }, { file: null }] },
   'ticket-unhold':    { kind: 'ticket-unhold', ticketReference: '7' },
   'ticket-track-set': {
     kind:             'ticket-track-set',

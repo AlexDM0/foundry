@@ -28,8 +28,9 @@ const OUTCOME_TEXTS: Readonly<Record<BoardHookRunOutcome, string>> = {
 const RUNNING_TEXT = 'Running';
 
 const MOVE_TEXTS: Readonly<Record<BoardHookMoveKind, string>> = {
-  'ticket-hook-run-again': 'Run again',
-  'ticket-hook-move-past': 'Moved past',
+  'ticket-hook-run-again':  'Run again',
+  'ticket-hook-move-past':  'Moved past',
+  'ticket-hook-red-accept': 'Red accepted',
 };
 
 /** Why a run could not run, by the cause forge stores, where the sentence needs nothing of the hook. */

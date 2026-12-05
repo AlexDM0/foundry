@@ -8,7 +8,6 @@ import { projectLocationOf }     from '../tracker/ProjectLocation.ts';
 import { type JobLaunchContext } from './@types/JobLaunchContext.ts';
 import { AgentHookSessions }     from './AgentHookSessions.ts';
 import { DocumentAgentSessions } from './DocumentAgentSessions.ts';
-import { EffectReadings }        from './EffectReadings.ts';
 import { GpgDirectories }        from './GpgDirectories.ts';
 import { IntakeSessions }        from './IntakeSessions.ts';
 import { JobSandbox }            from './JobSandbox.ts';
@@ -86,11 +85,6 @@ function launchProfileOf(jobLaunchContext: JobLaunchContext, board: Board, job: 
       sessionFolder:  place.workingDirectory,
       ticketWorktree: WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, job.ticketIds[0] ?? ''),
     });
-  }
-  if (job.kind === 'effect-reading') {
-    const { repositoryRoot } = projectLocationOf(jobLaunchContext.workspace.rootDirectory);
-    const sessionProfile = profileOf(jobLaunchContext, job, place, hatchDirectory);
-    return EffectReadings.effectReaderProfileOf(sessionProfile, repositoryRoot, jobLaunchContext.workspace.trackerDirectory, place.workingDirectory);
   }
   const isAirlockAgent = job.kind === 'merge-agent';
   if (!isAirlockAgent && !WorktreeJobs.isWorktreeJob(job)) return profileOf(jobLaunchContext, job, place, hatchDirectory);

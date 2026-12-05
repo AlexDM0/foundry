@@ -9,7 +9,7 @@ import { ArtifactSessionMappingUtil, type ArtifactSessionFacts }            from
 import { TicketArtifactsMappingUtil, type TicketArtifactListingEntryFacts } from '../../adapters/board-document/utils/TicketArtifactsMappingUtil.ts';
 import type { PipelineVersionsReading }                                     from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { Ticket }                                                      from '../../domain/tracker-model/@types/Ticket.ts';
-import type { ArtifactReading }                                             from '../../domain/tracker-model/@types/TicketArtifact.ts';
+import type { ArtifactReading, TicketRecordFileName }                       from '../../domain/tracker-model/@types/TicketArtifact.ts';
 import type { Board }                                                       from '../../domain/tracker-model/Board.ts';
 import { DEFAULT_TICKET_ARTIFACT_STORAGE_ID }                               from '../../domain/tracker-model/constants/PipelineDefaults.ts';
 import { DocumentAgentJobUtil }                                             from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
@@ -27,9 +27,12 @@ const MARKDOWN_FILE_PATTERN = /\.md$/iu;
 
 const WILDCARD = '*';
 
+/** The ticket's record, which forge keeps with no version: served as stored, beside the delivered files. */
+const TICKET_RECORD_FILE_NAME: TicketRecordFileName = 'meta.json';
+
 /** A file's bytes, or why it cannot be served: no such ticket, a version that is none, or the port's verdict on the file. */
 export type TicketArtifactFileReading =
-  | { verdict: 'read'; version: string; content: Uint8Array }
+  | { verdict: 'read'; version: string | null; content: Uint8Array }
   | { verdict: 'no-ticket' }
   | { verdict: 'not-a-version' }
   | Exclude<ArtifactReading, { verdict: 'read' }>;
@@ -98,11 +101,20 @@ async function ticketArtifactsOf(boardReads: StoreReadFace, ticketReference: str
   });
 }
 
-/** Without a version, the current one the record names; a withdrawn file is read only at one of its versions. */
+/** The record's bytes as stored, which a run that names `meta.json` is handed too; a held ticket answers the hold. */
+async function ticketRecordFileOf(ticketArtifacts: TicketArtifacts, ticketNumber: string): Promise<TicketArtifactFileReading> {
+  const reading = await ticketArtifacts.readFilesForRun({ ticketNumber, namedFiles: [], keptByForge: [TICKET_RECORD_FILE_NAME] });
+  if (reading.heldBy !== null) return reading.heldBy;
+  const record = reading.files.find((file) => file.fileName === TICKET_RECORD_FILE_NAME);
+  return record === undefined ? { verdict: 'not-delivered' } : { verdict: 'read', version: null, content: record.content };
+}
+
+/** Without a version, the current one the record names; a withdrawn file is read only at one of its versions, and `meta.json` at none. */
 async function ticketArtifactFileOf(boardReads: StoreReadFace, ticketReference: string, fileName: string, version: string | null): Promise<TicketArtifactFileReading> {
   if (version !== null && !ARTIFACT_VERSION_PATTERN.test(version)) return { verdict: 'not-a-version' };
   const ticket = readingBoardOfContents(boardReads.requireBoard()).ticketByReference(ticketReference);
   if (ticket === undefined) return { verdict: 'no-ticket' };
+  if (fileName === TICKET_RECORD_FILE_NAME) return version === null ? ticketRecordFileOf(boardReads.ticketArtifacts(), ticket.frontmatter.id) : { verdict: 'not-delivered' };
   const reading = await boardReads.ticketArtifacts().readArtifact({ ticketNumber: ticket.frontmatter.id, fileName, ...(version === null ? {} : { version }) });
   return reading.verdict === 'read' ? { verdict: 'read', version: reading.version, content: reading.content } : reading;
 }

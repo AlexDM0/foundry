@@ -26,6 +26,7 @@ import type {
   BoardPageDocument,
   BoardProgressDocument,
   BoardTaskDocument,
+  BoardTicketApprovalDocument,
   BoardTicketDocument,
   BoardTicketDocumentSummaryDocument,
   BoardTicketDocumentsSummaryDocument,
@@ -59,6 +60,7 @@ import type {
   BoardProgress,
   BoardTask,
   BoardTicket,
+  BoardTicketApproval,
   BoardTicketDocumentSummary,
   BoardTicketDocumentsSummary,
   BoardTrack,
@@ -68,6 +70,7 @@ import type {
 import type { BoardUsage, ForgeBoard }    from '../../shared/@types/board/ForgeBoard.ts';
 import { PAGE_CONTRACT_VERSIONS }         from '../../shared/constants/PageContractVersions.ts';
 import { BoardAgentDocumentMapUtil }      from './BoardAgentDocumentMapUtil.ts';
+import { CodeApprovalDocumentMapUtil }    from './CodeApprovalDocumentMapUtil.ts';
 import { ForgeSentenceUtil }              from './ForgeSentenceUtil.ts';
 import { PipelineDocumentMapUtil }        from './PipelineDocumentMapUtil.ts';
 import { PipelineRecordDocumentMapUtil }  from './PipelineRecordDocumentMapUtil.ts';
@@ -381,7 +384,24 @@ function ticketHookPointOut(hookPoint: BoardTicketHookPoint): BoardTicketHookPoi
       movesByHand: ticketHook.movesByHand.map((move) => ({
         kind: move.kind, by: move.by, reason: move.reason, at: move.at
       })),
-      offers: [...ticketHook.offers],
+      offers:       [...ticketHook.offers],
+      redsAccepted: ticketHook.redsAccepted.map((accept) => ({
+        jobId: accept.jobId, by: accept.by, reason: accept.reason, at: accept.at
+      })),
+    })),
+  };
+}
+
+function ticketApprovalOut(approval: BoardTicketApproval): BoardTicketApprovalDocument {
+  return {
+    approvalRowId:   approval.approvalRowId,
+    waitingSince:    approval.waitingSince,
+    movePastOffered: approval.movePastOffered,
+    files:           approval.files.map((file) => ({
+      subject:        file.subject.kind === 'code' ? { kind: 'code' } : { kind: 'artifact', fileName: file.subject.fileName },
+      currentVersion: file.currentVersion,
+      signedVersion:  file.signedVersion,
+      standing:       file.standing,
     })),
   };
 }
@@ -406,7 +426,7 @@ function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): Boar
     },
     dependsOn:       ticket.dependsOn,
     branch:          ticket.branch,
-    commit:          ticket.commit,
+    commit:          null,
     reason:          ticket.reason,
     network:         ticket.network,
     introducedBy:    ticket.introducedBy,
@@ -431,10 +451,17 @@ function ticketOut(ticket: BoardTicket, renderMarkdown: MarkdownRendering): Boar
       reviewRound:                     ticket.facts.reviewRound,
       isRepeatReview:                  ticket.facts.isRepeatReview,
     },
-    offers: { kinds: ticket.offers.kinds, priorityChoices: ticket.offers.priorityChoices },
+    offers:            { kinds: ticket.offers.kinds, priorityChoices: ticket.offers.priorityChoices },
     ...ticket.documents === undefined ? {} : { documents: ticketDocumentsSummaryOut(ticket.documents) },
     ...ticket.draft === undefined ? {} : { draft: ticketDraftOut(ticket.draft) },
     ...ticket.hookPoint === undefined ? {} : { hookPoint: ticketHookPointOut(ticket.hookPoint) },
+    ...ticket.approval === undefined ? {} : { approval: ticketApprovalOut(ticket.approval) },
+    waivers:           ticket.waivers.map((waiver) => ({ acceptanceItem: waiver.acceptanceItem, reason: waiver.reason })),
+    answeredQuestions: ticket.answeredQuestions.map((answered) => ({
+      askedIn: answered.askedIn, question: answered.question, answer: answered.answer, askedByJobKind: answered.askedByJobKind, answeredAt: answered.answeredAt
+    })),
+    ...ticket.codeApproval === undefined ? {} : { codeApproval: CodeApprovalDocumentMapUtil.codeApprovalOut(ticket.codeApproval) },
+    movesByHand: ticket.movesByHand.map(CodeApprovalDocumentMapUtil.moveByHandOut),
   };
 }
 

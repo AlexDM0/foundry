@@ -64,9 +64,20 @@ export type BoardHephaestusState = 'serving' | 'held-by-install-change' | 'resta
 /** Where the user left the board: `paused` starts no new job until the user's go. */
 export type BoardHephaestusSetting = 'running' | 'paused';
 
-export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held' | 'hook-wait';
+export type BoardAttentionKind =
+  | 'escalated-question'
+  | 'question'
+  | 'draft-ticket'
+  | 'filing-draft'
+  | 'review'
+  | 'merge-accept'
+  | 'ticket-held'
+  | 'hook-wait'
+  | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled';
 
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since';
 
 export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
 
@@ -111,6 +122,10 @@ export type BoardMergePrediction = 'clean' | 'conflicting' | 'prediction-failed'
 export type BoardOfferedCommandKind =
   | 'agent-look-again'
   | 'chart-range-set'
+  | 'code-approve'
+  | 'code-bring-up'
+  | 'code-bring-up-abandon'
+  | 'code-review-as-it-is'
   | 'decision-answer'
   | 'gate-profile-start'
   | 'gate-profile-stop'
@@ -119,8 +134,6 @@ export type BoardOfferedCommandKind =
   | 'job-fresh'
   | 'job-message'
   | 'job-stop'
-  | 'merge-accept'
-  | 'merge-update'
   | 'pipeline-agent-advise'
   | 'pipeline-agent-set'
   | 'pipeline-apply'
@@ -140,14 +153,17 @@ export type BoardOfferedCommandKind =
   | 'pipeline-setup-step'
   | 'pipeline-tools-set'
   | 'pipeline-update-start'
+  | 'ticket-approval-move-past'
   | 'ticket-deliver-by-hand'
   | 'ticket-hold'
   | 'ticket-hook-move-past'
+  | 'ticket-hook-red-accept'
   | 'ticket-hook-run-again'
   | 'ticket-network'
   | 'ticket-park'
   | 'ticket-priority'
   | 'ticket-ready'
+  | 'ticket-sign-off'
   | 'ticket-track-set'
   | 'ticket-unhold'
   | 'track-bring-main-in'
@@ -322,5 +338,28 @@ export type BoardHookStanding = 'due' | 'running' | 'passed' | 'said-no' | 'coul
 
 export type BoardHookRunOutcome = 'said-yes' | 'said-no' | 'could-not-run';
 
-/** User's two moves on a hook a ticket waits on, each a command of its own. */
-export type BoardHookMoveKind = 'ticket-hook-run-again' | 'ticket-hook-move-past';
+/** User's moves on a hook a ticket waits on, each a command of its own; a no is passed only by its accept. */
+export type BoardHookMoveKind = 'ticket-hook-run-again' | 'ticket-hook-move-past' | 'ticket-hook-red-accept';
+
+/** Where a ticket at Approve the code stands: the choice before the review, the bring-up, a stalled one, the review, its end. */
+export type BoardCodeApprovalStage = 'choosing' | 'bringing-up' | 'bring-up-stalled' | 'in-review' | 'signed-off' | 'moved-by-hand';
+
+/** How a review of the code started: at once, as it is, after its bring-up, or after an abandoned one. */
+export type BoardCodeReviewStart = 'up-to-date' | 'as-it-is' | 'brought-up-to-date' | 'bring-up-abandoned';
+
+export type BoardBringUpAbandonCause = 'red-past-its-count' | 'cannot-resolve' | 'review-as-it-was-before' | 'stopped-by-user';
+
+/** Why the code is put before the user again: an agent's change at the merge, or a commit after the sign-off. */
+export type BoardCodeAskedAgainCause = 'agent-change-at-the-merge' | 'changed-after-the-sign-off';
+
+/** Each fact the approval of the code asks the user to confirm before the commit is taken. */
+export type BoardCodeApprovalConfirm = 'uncommitted-changes' | 'not-descending-from-the-review-start';
+
+/** The one fact going back from a stalled bring-up asks to confirm. */
+export type BoardBringUpAbandonConfirm = 'drops-uncommitted-changes';
+
+/** Whether one commit holds another in its history; `unknown` where git cannot tell. */
+export type BoardCommitDescent = 'descends' | 'does-not-descend' | 'unknown';
+
+/** The user's moves the forge takes at Approve the code now, in the order a view lists them. */
+export type BoardCodeApprovalOffer = 'code-approve' | 'code-review-as-it-is' | 'code-bring-up' | 'code-bring-up-abandon' | 'ticket-approval-move-past';

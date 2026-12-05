@@ -45,6 +45,18 @@ describe('the version of what a hook reads', () => {
     expect(HookRunUtil.readsVersionOf(hook, null, recordHolding(['plan.md', '4'.repeat(64)]))).not.toBe(first);
   });
 
+  test('does not change when meta.json grows, for a hook whose Reads name it, so the hook never runs again for that alone', () => {
+    const hook = scriptHookOf('hook-1', { reads: [{ kind: 'kept-by-forge', file: 'meta.json' }, { kind: 'delivered-file', fileName: 'plan.md' }] });
+    const before = recordHolding(['plan.md', '1'.repeat(64)]);
+    const grown: TicketRecord = {
+      ...before,
+      entries: [...before.entries, {
+        entry: 'sign-off', subject: { kind: 'artifact', fileName: 'plan.md' }, version: '1'.repeat(64), userId: 'USER', approvalRowId: 'hook-2', at: AT
+      }],
+    };
+    expect(HookRunUtil.readsVersionOf(hook, null, grown)).toBe(HookRunUtil.readsVersionOf(hook, null, before));
+  });
+
   test('names a file it reads that the ticket does not hold yet, so its first version is a change', () => {
     const hook = scriptHookOf('hook-1', { reads: [{ kind: 'delivered-file', fileName: 'plan.md' }] });
     expect(HookRunUtil.readsVersionOf(hook, null, null)).toBe('plan.md none');

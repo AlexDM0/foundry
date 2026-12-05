@@ -14,7 +14,6 @@ import { reasonCodeOf }                   from '../../shared/OperationRefusal.ts
 import { ConfinementRefusalWording }      from '../ConfinementRefusalWording.ts';
 import { ExecutableRefusalWording }       from '../ExecutableRefusalWording.ts';
 import { GitProblemWording }              from '../GitProblemWording.ts';
-import { MergeUpdateProblemWording }      from '../MergeUpdateProblemWording.ts';
 import { UnreadableRecordProblemWording } from '../UnreadableRecordProblemWording.ts';
 import { HoldJournalProblemWording }      from '../hold-journal/HoldJournalProblemWording.ts';
 import { InstallManifestProblemWording }  from '../install/InstallManifestProblemWording.ts';
@@ -112,10 +111,6 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
       return { name: detail.name, reason: ExecutableRefusalWording.sentenceOf(detail.refusal) };
     case 'machine-config-unwritable':
       return { filePath: detail.filePath, reason: MachineConfigProblemWording.sentenceOf(detail.problem) };
-    case 'merge-accept-prediction-failed':
-      return { ticketId: detail.ticketId, target: detail.target, gitReason: GitProblemWording.sentenceOf(detail.problem) };
-    case 'merge-update-failed':
-      return { ticketId: detail.ticketId, target: detail.target, gitReason: MergeUpdateProblemWording.sentenceOf(detail.problem, detail.target) };
     case 'worktree-repair-failed':
       return { ticketId: detail.ticketId, step: detail.step, gitReason: GitProblemWording.sentenceOf(detail.problem) };
     case 'namespace-branch-list-failed':
@@ -163,7 +158,11 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'forge-off-after-crash':
     case 'no-crash-log':
     case 'ticket-has-live-job':
-    case 'merge-accept-would-conflict':
+    case 'commit-does-not-resolve':
+    case 'command-replaced':
+    case 'code-approval-needs-a-confirm':
+    case 'code-bring-up-with-uncommitted-changes':
+    case 'code-bring-up-abandon-needs-a-confirm':
     case 'no-open-incident':
     case 'several-open-incidents':
     case 'worktree-has-uncommitted-work':

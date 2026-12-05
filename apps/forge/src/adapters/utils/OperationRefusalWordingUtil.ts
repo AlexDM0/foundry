@@ -6,7 +6,7 @@ import type { JobMoveTarget }                                from '../../domain/
 import type { TaskStatus }                                   from '../../domain/tracker-model/@types/Task.ts';
 import type { IncompleteTicket, ReadinessGap, TicketStatus } from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackKind }                                    from '../../domain/tracker-model/@types/Track.ts';
-import type { BoardRefusalDetail }                           from '../../domain/tracker-model/BoardRefusal.ts';
+import type { BoardRefusalDetail, HookMoveOfUser }           from '../../domain/tracker-model/BoardRefusal.ts';
 import { LEGAL_SOURCE_STATES_FOR_JOB_MOVE }                  from '../../domain/tracker-model/constants/JobMoveLegality.ts';
 import { TICKET_STATUSES_WITH_EDITABLE_CONTENT }             from '../../domain/tracker-model/constants/Statuses.ts';
 import { LEGAL_SOURCE_STATUSES_FOR_TICKET_STATUS }           from '../../domain/tracker-model/constants/TicketMoveLegality.ts';
@@ -25,7 +25,6 @@ import { AgentProgramWordingUtil }                           from '../../shared/
 import { ConfinementRefusalWording }                         from '../ConfinementRefusalWording.ts';
 import { ExecutableRefusalWording }                          from '../ExecutableRefusalWording.ts';
 import { GitProblemWording }                                 from '../GitProblemWording.ts';
-import { MergeUpdateProblemWording }                         from '../MergeUpdateProblemWording.ts';
 import { UnreadableRecordProblemWording }                    from '../UnreadableRecordProblemWording.ts';
 import { OLDER_FORMAT_ADVICE }                               from '../constants/OlderFormatAdvice.ts';
 import { HoldJournalProblemWording }                         from '../hold-journal/HoldJournalProblemWording.ts';
@@ -59,6 +58,19 @@ const TALOS_UNAVAILABLE_REASON_WORDING: Readonly<Record<Extract<OperationRefusal
 };
 
 const NOTHING_WAS_WRITTEN = 'Nothing was written.';
+
+/** Why a move User made on a hook was not taken, by the move: each is taken only at the standings it fits. */
+const HOOK_NOT_WAITING_TEXT_OF_MOVE: Readonly<Record<HookMoveOfUser, string>> = {
+  'run-again':  'it was not run again: only a hook whose run ended with no yes runs again',
+  'move-past':  'it was not moved past: a hook that runs, passed or said no is not moved past, and a no is accepted instead',
+  'accept-red': 'its red was not accepted: only a hook whose no halts for User has a red to accept',
+};
+
+const HOOK_MOVE_DONE_TEXT_OF_MOVE: Readonly<Record<HookMoveOfUser, string>> = {
+  'run-again':  'run again',
+  'move-past':  'moved past',
+  'accept-red': 'accepted on its red',
+};
 
 const EXAMPLE_TICKET_ID = '<id>';
 
@@ -717,31 +729,41 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'merge-queue-without-a-current-green':
       return `Ticket #${detail.ticketId} was not queued to merge: Hephaestus's last green gate run was not on its HEAD tree `
         + `${detail.headTree ?? '(unreadable)'} under the current pipeline. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-approval-off':
-      return `Merge approval is off, so ticket #${detail.ticketId} needs no accept: switch it on`
-        + `${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate approval merge on\``, ' in the pipeline')}. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-accept-of-a-ticket-not-waiting':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge: only a ticket `
-        + `in review whose review passed on a green tree, with no job on it, does. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-off':
+      return `Ticket #${detail.ticketId} is not at Approve the code: merge approval is off, the ticket does not land on the main line, `
+        + `or it is not queued to merge. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-review-not-started':
+      return `The review of the code of #${detail.ticketId} has not started (${detail.stage}), so its code was not approved. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-files-not-signed-off':
+      return `The code of #${detail.ticketId} is signed off last: sign off ${detail.fileNames.join(', ')} first. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-not-offered':
+      return `Ticket #${detail.ticketId} stands at ${detail.stage} at Approve the code, where ${detail.move} is not offered. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-branch-unreadable':
+      return `Git cannot read the commit of the branch of #${detail.ticketId}, so nothing of its approval moved. ${NOTHING_WAS_WRITTEN}`;
     case 'ticket-at-a-hook-point':
       return `Ticket #${detail.ticketId} waits at its hook point ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}, so `
         + `${HookPointPhraseUtil.guardedMoveTextOf(detail.move)}: it moves on once its hooks have passed. ${NOTHING_WAS_WRITTEN}`;
     case 'hook-not-waiting': {
       const place = detail.hookPoint === null ? 'waits at no hook point' : `does not wait on hook ${detail.hookId} ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}`;
-      const moveText = detail.move === 'run-again'
-        ? 'it was not run again: only a hook whose run ended with no yes runs again'
-        : 'it was not moved past: a hook that runs or passed is not moved past';
-      return `Ticket #${detail.ticketId} ${place}, so ${moveText}. ${NOTHING_WAS_WRITTEN}`;
+      return `Ticket #${detail.ticketId} ${place}, so ${HOOK_NOT_WAITING_TEXT_OF_MOVE[detail.move]}. ${NOTHING_WAS_WRITTEN}`;
     }
     case 'hook-move-without-reason':
       return sentencesOf(
-        `Hook ${detail.hookId} of #${detail.ticketId} was not ${detail.move === 'run-again' ? 'run again' : 'moved past'}: the log keeps why, and no reason was given.`,
+        `Hook ${detail.hookId} of #${detail.ticketId} was not ${HOOK_MOVE_DONE_TEXT_OF_MOVE[detail.move]}: the log keeps why, and no reason was given.`,
         adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
         NOTHING_WAS_WRITTEN,
       );
-    case 'merge-update-of-a-ticket-not-waiting':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge, so its branch `
-        + `was not updated. ${NOTHING_WAS_WRITTEN}`;
+    case 'approval-move-without-reason':
+      return sentencesOf(
+        `Ticket #${detail.ticketId} was not moved past ${detail.approval}: the log keeps who moved it and why, and no reason was given.`,
+        adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
+        NOTHING_WAS_WRITTEN,
+      );
+    case 'approval-move-not-offered':
+      return `Ticket #${detail.ticketId} waits at ${detail.approval}, which is passed only by its sign-off: the next step of its document `
+        + `reads the version signed off. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-running':
+      return `The bring-up of #${detail.ticketId} still works on its branch, so the ticket was not moved past Approve the code. ${NOTHING_WAS_WRITTEN}`;
     case 'airlock-held':
       return `Job ${detail.jobId} holds the ${detail.target} Airlock, and a target merges one ticket at a time. ${NOTHING_WAS_WRITTEN}`;
     case 'merge-candidate-not-queued':
@@ -788,6 +810,13 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'document-not-editable':
       return `The ${detail.document} of #${detail.ticketId} cannot be changed: the ticket is ${StatusWordingUtil.statusTextFor(detail.status)}, `
         + `or its review is off and its agent writes it. ${NOTHING_WAS_WRITTEN}`;
+    case 'no-approval-waits':
+      return `Ticket #${detail.ticketId} waits at no approval and at no hook done by User, so nothing of it is signed off. ${NOTHING_WAS_WRITTEN}`;
+    case 'not-a-file-to-sign-off':
+      return `${detail.file ?? 'The code'} is not asked for at ${detail.approval} of #${detail.ticketId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'sign-off-of-an-older-version':
+      return `${detail.file ?? 'The code'} of #${detail.ticketId} is at ${detail.currentVersion} now, not at ${detail.version}: `
+        + `read it again before you sign it off. ${NOTHING_WAS_WRITTEN}`;
     case 'document-version-moved':
       return `The ${detail.document} of #${detail.ticketId} is at ${documentVersionText(detail.headNumber)}, `
         + `${detail.version === null ? 'not empty' : `not ${documentVersionText(detail.version)}`}: read it again first. ${NOTHING_WAS_WRITTEN}`;
@@ -1119,15 +1148,22 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       if (detail.number === null) return 'This board has no crash log: no crash was logged since its crash logs were last removed.';
       return `This board has no crash log ${detail.number}; `
         + adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} crash-log\` with no number prints the newest.`, 'ask for none to read the newest.');
-    case 'merge-accept-would-conflict':
-      return `Ticket #${detail.ticketId} was not accepted: its branch conflicts with ${detail.target} in ${detail.conflictedFiles.join(', ')}. `
-        + `Bring it up to date${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} merge update ${detail.ticketId}\``, '')} first. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-accept-prediction-failed':
-      return `Ticket #${detail.ticketId} was not accepted: git could not predict its merge into ${detail.target} (${GitProblemWording.sentenceOf(detail.problem)}). `
-        + `${NOTHING_WAS_WRITTEN}`;
-    case 'merge-update-failed':
-      return `The merge of ${detail.target} into ticket #${detail.ticketId}'s worktree failed: `
-        + `${MergeUpdateProblemWording.sentenceOf(detail.problem, detail.target)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'command-replaced':
+      return `${detail.commandKind} is gone: ${detail.replacedBy} does its work now. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-needs-a-confirm': {
+      const facts = [
+        ...(detail.uncommittedPaths.length === 0 ? [] : [`${detail.uncommittedPaths.length} uncommitted paths in ${detail.worktree} are not part of what is signed off`]),
+        ...(detail.reviewStart === null ? [] : [`${detail.commit} does not descend from ${detail.reviewStart}, where the review started`]),
+      ];
+      return `The code of #${detail.ticketId} was not approved: ${facts.join('; ')}. `
+        + `${adviceFor(channel, 'Confirm each with --confirm uncommitted-changes and --confirm not-descending.', 'Confirm each fact and send it again.')} ${NOTHING_WAS_WRITTEN}`;
+    }
+    case 'code-bring-up-with-uncommitted-changes':
+      return `The worktree of #${detail.ticketId} holds uncommitted changes (${detail.paths.join(', ')}), so it was not brought up to date: `
+        + `commit or drop them first. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-abandon-needs-a-confirm':
+      return `The worktree of #${detail.ticketId} holds uncommitted changes (${detail.paths.join(', ')}), which going back drops: `
+        + `${adviceFor(channel, 'confirm with --confirm drops-uncommitted-changes.', 'confirm and send it again.')} ${NOTHING_WAS_WRITTEN}`;
     case 'no-open-incident':
       return `${detail.subject} has no open incident that allows ${detail.move}; it is legal only as an incident's move. ${NOTHING_WAS_WRITTEN}`;
     case 'several-open-incidents':
@@ -1144,6 +1180,8 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       }, channel);
     case 'ticket-has-live-job':
       return `Ticket #${detail.ticketId} has job ${detail.jobId} live (${detail.state}), so it cannot be recorded delivered by hand. ${NOTHING_WAS_WRITTEN}`;
+    case 'commit-does-not-resolve':
+      return `The repository holds no commit ${detail.commit}, so it cannot go in the record of #${detail.ticketId}. Name a commit the repository holds. ${NOTHING_WAS_WRITTEN}`;
     case 'chart-range-bound-unreadable':
       return `${adviceFor(channel, `--${detail.bound}`, CHART_RANGE_BOUND_TEXT[detail.bound])} "${detail.written}" could not be read as a time, so it is not a range bound. `
         + 'Write an ISO 8601 timestamp, `start`, `now`, or a signed offset from now such as `-2h` or `+30m`.';

@@ -170,7 +170,7 @@ describe('the main-line merge rows', () => {
     const current = harness;
     current.board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: current.tipOf('main'), branchTip: TICKET_TIP, predictedConflictFiles: ['shared.txt']
-    }, () => 'main', current.branchTreeOf, HARNESS_AT);
+    }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT);
     const orphanedJobId = current.mergeJob()?.id;
 
     await recordedGit.playStage(AirlockAnswerSets.abortedAndMergedInAgain('001', true), () => current.slots.sweep());
@@ -184,7 +184,7 @@ describe('the main-line merge rows', () => {
     const current = harness;
     current.board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: MAIN_TIP, branchTip: TICKET_TIP, predictedConflictFiles: ['shared.txt']
-    }, () => 'main', current.branchTreeOf, HARNESS_AT);
+    }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT);
     const orphanedJobId = current.mergeJob()?.id;
     current.settings.startHoldsOrphans = true;
 
@@ -245,7 +245,7 @@ describe('the main-line merge rows', () => {
     expect(live.current.mergeAgent()?.id).toBe(live.agentId);
 
     const { current, agentId } = await startedWithAnAirlockAgent(false);
-    await recordedGit.playStage(mergeInAborted(MAIN_TIP, TICKET_TIP), () => current.slots.sweep());
+    await recordedGit.playStage([commitResolved('HEAD', TICKET_TIP), ...mergeInAborted(MAIN_TIP, TICKET_TIP)], () => current.slots.sweep());
     expect(endedCauseOf(current, agentId)).toBe('orphaned');
     expect(holdOf(current, '001')).toBe(INTERRUPTED_MERGE_HOLD);
     expect(kindsLogged(current, 'job-resumed')).toEqual([]);
@@ -262,7 +262,7 @@ describe('the main-line merge rows', () => {
     const current = harness;
     current.board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: MAIN_TIP, branchTip: TICKET_TIP, predictedConflictFiles: []
-    }, () => 'main', current.branchTreeOf, HARNESS_AT);
+    }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT);
     const orphanedJobId = current.mergeJob()?.id;
     current.settings.startHoldsOrphans = true;
 
@@ -328,7 +328,7 @@ describe('the conflict re-review rows', () => {
     current.board.interruptJob(reReviewerId, 'forge-crashed', HARNESS_AT);
     current.settings.startHoldsOrphans = true;
 
-    await recordedGit.playStage([revisionMissing('MERGE_HEAD'), ...hardResetTo(TICKET_TIP)], () => current.slots.sweep());
+    await recordedGit.playStage([commitResolved('HEAD', MERGED_TIP), revisionMissing('MERGE_HEAD'), ...hardResetTo(TICKET_TIP)], () => current.slots.sweep());
 
     expect(endedCauseOf(current, reReviewerId)).toBe('orphaned');
     expect(holdOf(current, '001')).toBe(INTERRUPTED_MERGE_HOLD);

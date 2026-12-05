@@ -1,6 +1,7 @@
 /**
- * `ticket rerun-hook <id> <hook-id> --reason <text>` and `ticket move-past-hook <id> <hook-id> --reason <text>`: User's run again of a hook
- * a ticket waits on, and User's move of the ticket past it. The log keeps who and why.
+ * `ticket rerun-hook`, `ticket move-past-hook` and `ticket accept-red`, each `<id> <hook-id> --reason <text>`, and `ticket move-past-approval
+ * <id> --reason <text>`: User's run again of a hook a ticket waits on, move past it, accept of its red, and move by hand past an approval.
+ * The log keeps who and why.
  */
 import type { ControlCommandOf }        from '../../src/shared/@types/ControlCommand.ts';
 import { OperationRefusal }             from '../../src/shared/OperationRefusal.ts';
@@ -15,12 +16,17 @@ import { TICKET_USAGE }                 from './constants/TicketUsage.ts';
 /** The subcommand, the ticket and the hook. */
 const HOOK_MOVE_POSITIONALS = 3;
 
-const HOOK_MOVE_OPTION_NAMES = ['reason', 'at', 'json'];
+/** The subcommand and the ticket. */
+const APPROVAL_MOVE_POSITIONALS = 2;
 
-type HookMoveKind = 'ticket-hook-run-again' | 'ticket-hook-move-past';
+const MOVE_OPTION_NAMES = ['reason', 'at', 'json'];
+
+type HookMoveKind = 'ticket-hook-run-again' | 'ticket-hook-move-past' | 'ticket-hook-red-accept';
+
+type MoveKind = HookMoveKind | 'ticket-approval-move-past';
 
 function hookMoveCommandOf(kind: HookMoveKind, commandArguments: ArgumentParser, verb: string): ControlCommandOf<HookMoveKind> {
-  commandArguments.rejectUnknownOptions(HOOK_MOVE_OPTION_NAMES, TICKET_USAGE);
+  commandArguments.rejectUnknownOptions(MOVE_OPTION_NAMES, TICKET_USAGE);
   commandArguments.rejectExtraPositionals(HOOK_MOVE_POSITIONALS, TICKET_USAGE);
   const [, ticketReference, hookId] = commandArguments.positionals();
   const reason = commandArguments.option('reason') ?? '';
@@ -32,16 +38,33 @@ function hookMoveCommandOf(kind: HookMoveKind, commandArguments: ArgumentParser,
   };
 }
 
-function hookMoveHandlerOf(kind: HookMoveKind): TicketSubcommandHandler {
+function approvalMoveCommandOf(commandArguments: ArgumentParser, verb: string): ControlCommandOf<'ticket-approval-move-past'> {
+  commandArguments.rejectUnknownOptions(MOVE_OPTION_NAMES, TICKET_USAGE);
+  commandArguments.rejectExtraPositionals(APPROVAL_MOVE_POSITIONALS, TICKET_USAGE);
+  const [, ticketReference] = commandArguments.positionals();
+  const reason = commandArguments.option('reason') ?? '';
+  if (ticketReference === undefined || reason.trim() === '') {
+    throw new OperationRefusal('refused', `${PRODUCT_NAMES.PROGRAM} ticket ${verb} needs a ticket id and --reason with why.\n  Usage: ${TICKET_USAGE}`);
+  }
+  return { kind: 'ticket-approval-move-past', ticketReference, reason };
+}
+
+function moveHandlerOf(commandOf: (commandArguments: ArgumentParser, verb: string) => ControlCommandOf<MoveKind>): TicketSubcommandHandler {
   return async (commandArguments, context, verb) => {
-    const command = hookMoveCommandOf(kind, commandArguments, verb);
+    const command = commandOf(commandArguments, verb);
     await hatchWhenUnderJob(context, command);
     const { logged } = (await applyCommandOfVerb(commandArguments, context, command)).result;
     OutputUtil.printEntity(commandArguments, context, { command, logged }, OutputUtil.loggedSentencesOf(logged));
   };
 }
 
+function hookMoveHandlerOf(kind: HookMoveKind): TicketSubcommandHandler {
+  return moveHandlerOf((commandArguments, verb) => hookMoveCommandOf(kind, commandArguments, verb));
+}
+
 export const TICKET_HOOK_SUBCOMMANDS: Readonly<Record<string, TicketSubcommandHandler>> = {
-  'rerun-hook':     hookMoveHandlerOf('ticket-hook-run-again'),
-  'move-past-hook': hookMoveHandlerOf('ticket-hook-move-past'),
+  'rerun-hook':         hookMoveHandlerOf('ticket-hook-run-again'),
+  'move-past-hook':     hookMoveHandlerOf('ticket-hook-move-past'),
+  'accept-red':         hookMoveHandlerOf('ticket-hook-red-accept'),
+  'move-past-approval': moveHandlerOf(approvalMoveCommandOf),
 };

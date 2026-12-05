@@ -33,6 +33,8 @@ import {
   BOARD_TICKET_DOCUMENT_KINDS,
   BOARD_TICKET_WRITING_ROUTES,
   type BoardAgentModel,
+  type BoardBringUpAbandonConfirm,
+  type BoardCodeApprovalConfirm,
   type BoardCommentView,
   type BoardJobStopMode,
   type BoardPipelineApproval,
@@ -134,6 +136,10 @@ function oneOfRecord(record: Readonly<Record<string, true>>): FieldRule {
 }
 
 const NULLABLE_TEXT = { nullable: 'text' } as const;
+
+const CODE_APPROVAL_CONFIRMS: Readonly<Record<BoardCodeApprovalConfirm, true>> = { 'uncommitted-changes': true, 'not-descending-from-the-review-start': true };
+
+const BRING_UP_ABANDON_CONFIRMS: Readonly<Record<BoardBringUpAbandonConfirm, true>> = { 'drops-uncommitted-changes': true };
 const PASSED_OVER_HEAD = { boardCommandVersion: 'passed-over', kind: 'passed-over' } as const;
 
 const RE_REVIEW_RULE: FieldRule = { nullable: { object: { thresholdLines: 'whole-number' } as const satisfies ShapeOf<BoardConditionalReReviewDocument> } };
@@ -310,8 +316,14 @@ const COMMAND_SHAPES = {
   'concurrency-set':           { ...PASSED_OVER_HEAD, limit: 'whole-number' },
   'interrupted-work-resume':   { ...PASSED_OVER_HEAD, target: 'json' },
   'chart-range-set':           { ...PASSED_OVER_HEAD, range: CHART_RANGE_RULE },
-  'decision-answer':           { ...PASSED_OVER_HEAD, decisionId: 'text', answer: ANSWER_RULE },
-  'gate-profile-start':        {
+  'code-approve':              {
+    ...PASSED_OVER_HEAD, ticketId: 'text', notes: 'text', confirmed: { eachOf: oneOfRecord(CODE_APPROVAL_CONFIRMS) }
+  },
+  'code-bring-up':         { ...PASSED_OVER_HEAD, ticketId: 'text' },
+  'code-bring-up-abandon': { ...PASSED_OVER_HEAD, ticketId: 'text', confirmed: { eachOf: oneOfRecord(BRING_UP_ABANDON_CONFIRMS) } },
+  'code-review-as-it-is':  { ...PASSED_OVER_HEAD, ticketId: 'text' },
+  'decision-answer':       { ...PASSED_OVER_HEAD, decisionId: 'text', answer: ANSWER_RULE },
+  'gate-profile-start':    {
     ...PASSED_OVER_HEAD,
     setupId:  NULLABLE_TEXT,
     gateName: 'text',
@@ -386,8 +398,12 @@ const COMMAND_SHAPES = {
   'ticket-hook-move-past': {
     ...PASSED_OVER_HEAD, ticketId: 'text', hookId: 'text', reason: 'text'
   },
-  'ticket-network': { ...PASSED_OVER_HEAD, ticketId: 'text', domains: 'text-list' },
-  'ticket-park':    {
+  'ticket-hook-red-accept': {
+    ...PASSED_OVER_HEAD, ticketId: 'text', hookId: 'text', reason: 'text'
+  },
+  'ticket-approval-move-past': { ...PASSED_OVER_HEAD, ticketId: 'text', reason: 'text' },
+  'ticket-network':            { ...PASSED_OVER_HEAD, ticketId: 'text', domains: 'text-list' },
+  'ticket-park':               {
     ...PASSED_OVER_HEAD,
     ticketId:   'text',
     reason:     'text',
@@ -395,6 +411,7 @@ const COMMAND_SHAPES = {
   },
   'ticket-priority':     { ...PASSED_OVER_HEAD, ticketId: 'text', priority: oneOfRecord(TICKET_PRIORITIES) },
   'ticket-ready':        { ...PASSED_OVER_HEAD, ticketIds: 'text-list' },
+  'ticket-sign-off':     { ...PASSED_OVER_HEAD, ticketId: 'text', signOffs: { nullable: { listOf: { file: NULLABLE_TEXT, version: NULLABLE_TEXT } } } },
   'ticket-track-set':    { ...PASSED_OVER_HEAD, ticketIds: 'text-list', line: TICKET_LINE_CHOICE_RULE },
   'ticket-unhold':       { ...PASSED_OVER_HEAD, ticketId: 'text' },
   'track-bring-main-in': { ...PASSED_OVER_HEAD, epicKey: 'text' },
@@ -648,9 +665,23 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
     case 'job-stop':
       return { kind: document.kind, jobId: document.jobId, mode: document.mode };
     case 'merge-accept':
+      return {
+        kind: 'code-approve', ticketId: document.ticketId, notes: '', confirmed: []
+      };
     case 'merge-update':
+      return { kind: 'code-bring-up', ticketId: document.ticketId };
+    case 'code-approve':
+      return {
+        kind: document.kind, ticketId: document.ticketId, notes: document.notes, confirmed: [...document.confirmed]
+      };
+    case 'code-bring-up-abandon':
+      return { kind: document.kind, ticketId: document.ticketId, confirmed: [...document.confirmed] };
+    case 'code-bring-up':
+    case 'code-review-as-it-is':
     case 'ticket-unhold':
       return { kind: document.kind, ticketId: document.ticketId };
+    case 'ticket-approval-move-past':
+      return { kind: document.kind, ticketId: document.ticketId, reason: document.reason };
     case 'pipeline-agent-advise':
     case 'pipeline-update-start':
       return { kind: document.kind };
@@ -715,8 +746,11 @@ function commandIn(document: Exclude<BoardCommandDocument, { readonly kind: 'int
       };
     case 'ticket-hold':
       return { kind: document.kind, ticketId: document.ticketId, reason: document.reason };
+    case 'ticket-sign-off':
+      return { kind: document.kind, ticketId: document.ticketId, signOffs: document.signOffs?.map((signOff) => ({ file: signOff.file, version: signOff.version })) ?? null };
     case 'ticket-hook-run-again':
     case 'ticket-hook-move-past':
+    case 'ticket-hook-red-accept':
       return {
         kind: document.kind, ticketId: document.ticketId, hookId: document.hookId, reason: document.reason
       };

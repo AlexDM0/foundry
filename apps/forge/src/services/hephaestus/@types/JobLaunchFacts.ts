@@ -10,7 +10,6 @@ import type { AgentHookFacts }        from '../AgentHookSessions.ts';
 import type { AirlockAgentPhase }     from '../AirlockFactsFile.ts';
 import type { AssistantFacts }        from '../AssistantBoot.ts';
 import type { DocumentAgentFacts }    from '../DocumentAgentSessions.ts';
-import type { EffectReadingFacts }    from '../EffectReadings.ts';
 import type { IntakeFacts }           from '../IntakeSessions.ts';
 import type { PipelineAgentFacts }    from '../PipelineAgentSessions.ts';
 import type { RunContextFacts }       from '../RunContextFiles.ts';
@@ -64,8 +63,6 @@ export interface JobLaunchFacts {
   pipelineAgent?:         PipelineAgentFacts | null;
   /** A spec or plan agent's ticket, request and documents; absent or `null` for every other job. */
   documentAgent?:         DocumentAgentFacts | null;
-  /** An effect reader's version and the main line's paths; absent or `null` for every other job. */
-  effectReading?:         EffectReadingFacts | null;
   /** A hook agent's hook, its code and its constitution; absent or `null` for every other job. */
   agentHook?:             AgentHookFacts | null;
   /** The role's instruction files as the pipeline names them, joined in order and unfilled; empty for a job no array speaks for. */

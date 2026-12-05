@@ -303,8 +303,14 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
   'agent-look-again':          (command) => ({ kind: command.kind }),
   'interrupted-work-resume':   (command) => ({ kind: command.kind, target: resumeTargetOut(command.target) }),
   'chart-range-set':           (command) => ({ kind: command.kind, range: chartRangeOut(command.range) }),
-  'decision-answer':           (command) => ({ kind: command.kind, decisionId: command.decisionId, answer: answerOut(command.answer) }),
-  'gate-profile-start':        (command) => ({
+  'code-approve':              (command) => ({
+    kind: command.kind, ticketReference: command.ticketId, notes: command.notes, confirmed: [...command.confirmed]
+  }),
+  'code-bring-up':         (command) => ({ kind: command.kind, ticketReference: command.ticketId }),
+  'code-bring-up-abandon': (command) => ({ kind: command.kind, ticketReference: command.ticketId, confirmed: [...command.confirmed] }),
+  'code-review-as-it-is':  (command) => ({ kind: command.kind, ticketReference: command.ticketId }),
+  'decision-answer':       (command) => ({ kind: command.kind, decisionId: command.decisionId, answer: answerOut(command.answer) }),
+  'gate-profile-start':    (command) => ({
     kind:     command.kind,
     setupId:  command.setupId,
     gateName: command.gateName,
@@ -322,8 +328,6 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
     ...presentKeyOf('incidentId', command.incidentId),
   }),
   'job-stop':              (command) => ({ kind: command.kind, jobId: command.jobId, mode: JOB_STOP_MODE[command.mode] }),
-  'merge-accept':          (command) => ({ kind: command.kind, ticketReference: command.ticketId }),
-  'merge-update':          (command) => ({ kind: command.kind, ticketReference: command.ticketId }),
   'pipeline-agent-advise': (command) => ({ kind: command.kind }),
   'pipeline-apply':        (command) => ({
     kind:          command.kind,
@@ -380,14 +384,25 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
     step:    SETUP_STEP[command.step],
     move:    command.move,
   }),
-  'pipeline-update-start':  (command) => ({ kind: command.kind }),
-  'ticket-deliver-by-hand': (command) => ({
+  'pipeline-update-start':     (command) => ({ kind: command.kind }),
+  'ticket-approval-move-past': (command) => ({ kind: command.kind, ticketReference: command.ticketId, reason: command.reason }),
+  'ticket-deliver-by-hand':    (command) => ({
     kind:            command.kind,
     ticketReference: command.ticketId,
     ...presentKeyOf('branch', command.branch),
     ...presentKeyOf('commit', command.commit),
   }),
-  'ticket-hold':           (command) => ({ kind: command.kind, ticketReference: command.ticketId, reason: command.reason }),
+  'ticket-hold':     (command) => ({ kind: command.kind, ticketReference: command.ticketId, reason: command.reason }),
+  'ticket-sign-off': (command) => ({
+    kind:            command.kind,
+    ticketReference: command.ticketId,
+    signOffs:        command.signOffs === null
+      ? 'every-open-file'
+      : command.signOffs.map((signOff) => ({ file: signOff.file, ...presentKeyOf('version', signOff.version) })),
+  }),
+  'ticket-hook-red-accept': (command) => ({
+    kind: command.kind, ticketReference: command.ticketId, hookId: command.hookId, reason: command.reason
+  }),
   'ticket-hook-run-again': (command) => ({
     kind: command.kind, ticketReference: command.ticketId, hookId: command.hookId, reason: command.reason
   }),

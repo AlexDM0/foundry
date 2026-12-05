@@ -19,10 +19,13 @@ export type AttentionKind =
   | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
+  | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled'
   | ForgeAlertKind
   | FleetAlertKind;
 
-export type AttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'crashed' | 'last reported';
+export type AttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since' | 'crashed' | 'last reported';
 
 /** `Start` sends the forge's start; a forge alert without it opens the forge's route. */
 export type AttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Start' | 'Open';

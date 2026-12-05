@@ -1960,6 +1960,63 @@ here: the package, the question, the options, the reading built, and why.
   the agent's kind is a retired kind with no verb (`RETIRED_CONTROL_KINDS`). Why: "Add beside, remove last": the
   contract's mapper and `Bouncer.ts` still name them.
 
+## 5.B
+
+- **Which approval a ticket waits at for a sign-off.** Options: a stored position; one computed from the ticket. Built:
+  computed (`ApprovalSignOffs.approvalOfTicket`): a hook done by User that is next at its hook point, Approve the code
+  while the ticket is queued under merge approval, ticket review while it is ready for review on the route "Single
+  ticket", and a document of the route "Spec, then plan" called ready and not approved. Why: every fact is stored
+  already, and nothing new can drift from it.
+- **What signs off the main file of an approval.** Options: only `ticket sign-off`; the approval's own move too. Built:
+  both: a document's approve signs off the document, `ticket ready` at ticket review signs off the ticket's own file,
+  and `ticket sign-off` signs off any file of the list, by itself or all open ones (`--all`, [80]). The approval passes
+  at whichever sign-off comes last, and makes its move then: the document is approved, the ticket readied. Why: [80]
+  lets each file be signed in any order, and the existing moves keep doing what they did where the list names one file.
+- **The code at Approve the code beside other files.** Options: any order; the code last. Built: the code last:
+  `code approve` is refused `code-approval-files-not-signed-off` while a file of the list is not signed off. Why: the
+  approval of the code carries the notes and enters the hook point after it in one change; a later file sign-off would
+  have to make that entry, splitting one approval into two moves.
+- **Which sign-offs count.** Options: every sign-off of the record; those of this pass. Built: at a Ticket phase
+  approval every sign-off the record holds at that approval, since a ticket meets it once; at a hook done by User those
+  logged since the ticket last entered a hook point; at Approve the code those since the ticket was last queued or asked
+  again. Why: [24], an approval is asked each time the flow reaches it.
+- **A list entry that matches no file of the record.** Built: it asks for nothing, as the code does where no commit was
+  handed over; a hook done by User whose ticket's record cannot be read never passes. Why: [174] for a dormant entry,
+  and fail closed for a held ticket [182].
+- **A ticket halted at a hook done by User in what waits on User.** Options: a new attention kind; the hook wait's kind.
+  Built: the kind `hook-wait`, worded "is done by User and waits for User's sign-off"; ticket review stays `review` and
+  Approve the code stays `merge-accept`, fed by the tickets waiting at it. Why: the attention kinds are the contract's;
+  new ones are 5.L's (`lines/5-B-to-5-L.md`).
+- **The board store's format.** Options: raise it, refusing a stored `mergeAccepted`; leave it. Built: left at 3: the
+  row's `mergeAccepted` is gone from the types and read by nothing, and a stored one is kept as an unknown key, as every
+  row keeps one; its frozen problem case is dropped. Why: nothing reads the key, so no stored file is misread, and a
+  raise would turn every board of today into one set up again for a key that does no harm.
+- **Where a review of the code starts.** Options: the hold that ends a bring-up; the next pass. Built: the Playbook step
+  `start-code-review` on the pass that reads the branch: not behind at once (`up-to-date`), after a bring-up ended
+  `brought-up-to-date`, and after an abandoned one once the branch is back at its start (`bring-up-abandoned`). Why: one
+  place reads the branch and starts the review; the pass after the hold is the next thing that runs.
+- **The bring-up's launch.** Built: the Playbook step `launch-bring-up`, never for a held ticket [182], acted on by
+  Hephaestus in the same hold (`BringUps.bringUpLaunchOf`, which needs the last worker), as a waiver answer is. The
+  branch is read only for a ticket at Approve the code that no job holds. Why: the domain cannot name the last worker,
+  and a ticket in its Airlock or its bring-up starts nothing.
+- **An abandoned bring-up's commits before 5.I.** Options: leave the step unlaunched until 5.I; launch it. Built:
+  launched; the hold that abandons logs `code-bring-up-abandoned` with `leftAt`, so the head is named in the log and
+  stays reachable by git's reflog until 5.I keeps it under its ref (`lines/5-B-to-5-I.md`). Why: the approval of the
+  code is not usable without the bring-up, and nothing is lost: the commit is named and still in the repository.
+- **Going back from a stall.** Built: the branch goes back to the commit User's ask named (`code-bring-up-asked`'s
+  `branchCommit`), the one the job started from, after `merge --abort` in the command; the reset after the hold drops
+  exactly the uncommitted paths User confirmed. Why: the control process cannot read the job's start file, which
+  Hephaestus keeps, and the ask names the same commit.
+- **The retired commands.** Built: `merge-accept` and `merge-update` stay control kinds while the contract maps them,
+  on `RETIRED_CONTROL_KINDS`, refused `command-replaced` naming `code approve` and `code bring-up`; their verbs are gone.
+- **The two variants `merge update` of the frozen route.** Options: rename them; keep their names and drive the new
+  path. Built: kept: each now approves the code of a branch behind the moved main line as it is, and the Airlock merges
+  the main line in, clean or into a conflict its agent takes; amended with their records, named `5.B`. Why: a
+  variant's name is part of the base taken once.
+- **The effect reading's type.** Built: the service, job kind, launch, prompt and role are gone; the type and
+  `ControlContext.effectReadings` stay, read by the contract's routes, which now get none. Why: the cut gives the type
+  to 5.L.
+
 ## 5.J
 
 - **Where the edit session is served.** Options: an endpoint of its own; a key of each artifact of
@@ -2002,6 +2059,213 @@ here: the package, the question, the options, the reading built, and why.
   documents (`ArtifactSessions.documentKindOf` reads the opened documents, not the ticket's steps), so
   `hephaestus-fetch-ticket-documents` plants the empty session record an intake's close writes. Why: the file is 5.B's;
   the gap is a line (`lines/5-J-unowned.md` item 1).
+
+## 5.L
+
+- **Where a ticket at an approval is served.** Options: the board document's ticket; the ticket's artifacts. Built: the board
+  document's ticket, `approval` (the step key or hook id, `waitingSince`, each file with its current and signed-off versions and its
+  standing), read from `Board.approvalWaitOf` and, for a hook done by User, `Board.signOffWaitsOf`'s `since`. What changed since the
+  version signed off is not served as a difference: the page reads both versions' bytes from the artifacts route. Why: the wait, its
+  age and the attention entry are the board's facts and change with every pass; the artifacts route is read per ticket on demand, and a
+  difference of two versions is the editor's own view, which 5.K and 5.M draw.
+- **The attention kind and who words it.** Options: forge's `AttentionEntries.ts` in 5.L; the kind in the contract and Gaia, its
+  producer a line. Built: the second. The kind `sign-off`, the stamp word `waiting since` and the label `Open` are in
+  `BoardAttentionKind` and `MonitorAttentionKind`; Gaia words it "Sign off", counts it on Tickets and opens the ticket; forge still words
+  a hook done by User as `hook-wait` until 5.I takes `lines/5-L-to-5-I.md` item 1. Why: `AttentionEntries.ts` is the chain's (5.B, 5.C,
+  5.I), and 5.C held it while 5.L ran; a package that runs beside another never owns its file. Adding beside keeps every merge green.
+- **The versions.** Options: forge 8.0 for the removed `commit`; 7.1. Built: forge 7.1, minimum 7.0, contracts 7.1.0; `monitor` stays 6
+  and the board's path v6, and the registry gains no entry. Why: forge 7 is not released, so a change that would raise the major or a
+  contract number raises only the minor (`hephaestus-api.md`, "A major not yet released"), as 6.1 to 6.4 did; 9.C's raise of the run's
+  versions absorbs the removed key (`lines/5-H-to-5-L.md` item 2).
+- **`ticket-document-approve`.** Options: remove it from the contract as `lines/5-J-to-5-L.md` asks; keep it. Built: kept, documented as
+  signing off the document's file, which 5.B made it do. Why: Gaia's documents view, 5.K's while 5.L ran, still sends it, and removing the
+  kind would break that view or force a change in 5.K's files; add beside, remove last (`lines/5-L-unowned.md` item 1).
+- **The page's `commit`.** Options: remove it from the page types; keep it, served `null`. Built: kept, `null`. Why: the detail panel's
+  "commit" fact and `BoardStateFixture.ts` read it, and they are 5.M's and 5.K's; `lines/5-L-to-5-M.md` item 5.
+- **The page's waivers and answered questions optional.** Built: optional in the page type, always sent by the server. Why:
+  `BoardStateFixture.ts` builds every ticket of the page's specs and was 5.K's while 5.L ran; 5.M makes them required with it.
+- **The sign-off's page shape.** Built: `signOffs` a list of `{file, version}` with `null` for the code and for the version shown, or
+  `null` for every open file, sent as the contract's `every-open-file`. Why: Gaia's shape rules check a list or a value, not a list or a
+  word; the server maps it to the forge's shape in one place.
+- **The asking job of an answered question.** Options: a change to the log's `decision-opened`; read it from the board's jobs. Built: the
+  job kind from the job on the board whose answered requests hold the answer's request, else `null`. Why: the log's types are the chain's
+  (5.C, then 5.I); `lines/5-L-to-5-I.md` item 2 proposes logging the asking job.
+- **Waivers.** Built: `waivers` on the board document's ticket, from `Board.waiversOfTicket`, beside `acceptanceItems`, whose `waived`
+  still reads the ticket's text. Why: [150] keeps the waiver in `meta.json` and shows it on the ticket; the board already reads the record.
+- **`meta.json`'s bytes.** Built: `GET .../artifacts/meta.json` serves the record as stored, through `readFilesForRun` with
+  `keptByForge`, so a page shows the same bytes a run is handed; at a version it is `not-delivered`. Why: [138] lists it beside the
+  ticket's own document, and a listed file the page cannot open is a dead end.
+- **The branch's commit for the merge queue.** Built: `BoardStateReader.ts` hands `branchCommitOf` in, through
+  `GitProcess.resolvedCommitOf`, the call shape the git recording holds (`lines/5-B-to-5-L.md` item 5).
+- **Recordings.** Retaken from this repository's forge at 7.1: `hephaestus-fetch-board` with a sign-off refused at a ticket at no
+  approval, `hephaestus-fetch-supported-forge`, `hephaestus-fetch-ticket-documents`, and `hephaestus-fetch-versions` with the
+  unversioned forge of a scratch clone of `202fd249b^`; the others hold no answer 7.1 changes. The route recording
+  `cli__hephaestus__routes` is not retaken: its generic answers do not move.
+
+## 5.C
+
+- **A move past a hook that said no.** Options: keep `ticket move-past-hook` at a no beside the new accept; take a no
+  only by its accept. Built: the second: `move-past` is taken at `due` and `could-not-run`, `accept-red` at `said-no`,
+  in one list (`TicketHookPointViewUtil.STANDINGS_OF_MOVE`). Why: [32] records "who accepted which red"; a second way
+  past a no would let a red through with no run named. Gaia offers run again alone at a no until 5.N maps the accept
+  (`lines/5-C-to-5-N.md` item 2).
+- **Which red an accept names, and for how long it holds.** Built: `hook-red-accepted` names the run whose no it let
+  through (`jobId`) and the version of what the hook read (`readsVersion`); the hook passes at that version only. Why:
+  [32] "if the person changes the work first, the hook runs again on the new version", which [24]'s once per version
+  already does for a yes or a move past.
+- **What "shows its output" is for a script hook.** Options: the findings stay empty and Gaia reads the run's line; the
+  no carries the tail of what the script printed as its findings. Built: the second, the last twenty non-empty lines.
+  Why: an agent hook's no already carries its findings to the wait, the attention entry and the board document; a
+  script's output is its findings. A script that prints its secret now puts it in forge's log too, as in its own event
+  log (`stage-4-leftovers.md` item 13, 6.C's).
+- **A move by hand past Approve the spec or Approve the plan.** Options: pass it as an approval by the pipeline; record
+  the move in `meta.json` so the document reads approved; refuse it. Built: refused (`approval-move-not-offered`). Why:
+  the document's next step reads its approval from the record's sign-offs (`EditedDocumentUtil.approvalsOf`): a plan is
+  written for an approved spec and a ticket readies on both approvals, so a move with no record entry leaves the ticket
+  stuck, and a new entry kind is the record's format (5.H's, then 5.I's). User is the approver there and signs off.
+- **Where a move by hand past Approve the code is taken.** Built: in `choosing`, `in-review` and `bring-up-stalled`;
+  refused in `bringing-up` (`code-bring-up-running`) and where the code is signed off or moved past in this pass
+  (`no-approval-waits`). It enters the hook point after Approve the code with the entry `accepted` and the branch's
+  commit then, counts no review, and is a candidate in the order of its move (5.G reading 13). Why: a bring-up's agent
+  works on the branch; the hook point's entry names how the ticket reached it, and a new entry would change the log's
+  vocabulary for no reader.
+- **A move by hand past a hook done by User.** Built: `ticket move-past-hook` and `ticket move-past-approval` both pass
+  it with `hook-moved-past`; the hook passes on its sign-offs or on that move in its present wait
+  (`signOffHookWasMovedPastIn`). Why: [12] keeps a move by hand past every approval, and a hook done by User is one.
+- **An agent hook whose snapshot git cannot make** (`stage-4-leftovers.md` item 8). Options: retry it up to the hook's
+  count; end it at the first refusal. Built: as 4.D left it: the hold ends the run `could-not-run`
+  (`code-snapshot-unmade`, or `worktree-not-at-handed-over-code` for one that may change the code) at the first refusal,
+  and the ticket waits on User with that cause, run again or moved past by hand. Why: [29] "nothing runs the hook again
+  by itself", and the wait already reaches User (`AgentHookSessions.spec.ts`).
+- **The view's standings.** Built: `Board.hookRunStandingsOf` answers each hook as the Board's moves read it, and the
+  view reads it where given, else the forecast or the log as before. Why: `BoardDocumentAssembly.ts`, which builds the
+  view's facts, is 5.N's next; the switch is a line (`lines/5-C-to-5-N.md` item 5, `lines/5-C-to-5-I.md` item 7).
+
+## 5.I
+
+- **Where the runs' commit entries are queued.** Options: at each site of the note's section 2, one by one; in one place
+  that reads what each hold logged. Built: the second, `RunCommitEntries.ts`: before the drive pass's own moves it
+  queues the first round's start of every running build, review and bring-up from its `start` file, and after them, and
+  after every hold of the Airlock, the start of an Airlock agent or a hook with "May change the code" it launched, the
+  end and the next start of each red hand-off, and the end of each such job it ended, from `job-ended`'s commit or the
+  head read then. The Airlock's merge-in and landing queue theirs where they run. Why: every site the note names ends
+  in `job-ended` or a red hand-off's `job-interrupted`, so one reader covers them all and a new site needs no code.
+- **A run's identity and round.** Built: the identity is the job that started the run, carried by a job that replaced
+  it; the round is one more for each red hand-off of the run; an Airlock part's run is its merge job, and an agent of a
+  part after an earlier one of the same slot is the next round. Why: the hand-over's identity names a child instance,
+  which changes at every resume, so it cannot tell rounds apart; the job and its red hand-offs can.
+- **Which row a builder's new run is, and who returned the work.** Built: a build after a review ended on its catch-up
+  conflict is `builder-fixes-the-merge`, returned by `merge-main-into-the-tree-in-review`; after its catch-up gate's
+  red, `builder` returned by `build-gates`; after any other no of the review, by `reviewer`; any other new run is
+  returned by the hook whose `hook-point-left` `returned` came since the last run, else by nobody. A red hand-off of
+  the running job is returned by its phase's gate row or by Customs, an Airlock agent's by `airlock-merge`. Why: the
+  merge before review is forge's command, not an agent's round (note section 4.2), and the log names each no.
+- **The person's start at Approve the code.** Options: a second read of the branch before the hold; the commit
+  `code-review-started` already names. Built: the second, queued by `CodeApprovalMoves.startReview` with that record.
+  Why: that commit is the branch's ref read for the review's start; a second read could only differ by a race.
+- **A hook done by User.** Built: User's run there starts at the first drive pass that finds the ticket halted at it
+  (`Board.startPersonRunsAtSignOffHooks`), at the commit its hook point holds as handed over, and ends at a sign-off
+  of the code there, or with a `person` end at that commit where its files' sign-offs pass it or User moves it past by
+  hand. Why: the wait at a hook done by User has no single move that enters it, and its branch is the code handed over.
+- **A held ticket.** Built: an entry the flow queues for a ticket whose record cannot be used is left out and the hold
+  goes on (`recordCommitWhereUsable`); `ticket abandon --commit` and `ticket deliver --by-hand --commit` of such a
+  ticket go on without their entry too. Why: refusing would stop the drive pass or keep User from abandoning a broken
+  ticket; the commit stays in the log and on its branch.
+- **A failed keep and a failed drop.** Built: one record, `recorded-commit-not-kept` with `commit` and git's message,
+  `commit` null for a drop, logged by the store in a hold of its own after the write; the sweep runs at Hephaestus's
+  first pass and at the pass after a new such record, and logs nothing itself. Why: a sweep that logged its own misses
+  would sweep and log at every pass while git keeps refusing.
+- **How the sweep finds what is not kept.** Options: list the tracker's kept refs and keep what has none, as 5.H built
+  `keepUnkeptCommits`; keep every recorded commit in one transaction. Built: the second (`keepRecordedCommits`). Why: a
+  ref already at its commit is left as it is, so the result is the same, and the listing's argument names the tracker's
+  id, which no recorded flow of the default specs can answer; the sweep asks git nothing where no record names a
+  commit.
+- **The tables of where a tracker's git runs.** Built: `FrozenRootTrackerGitCalls.json` and
+  `FrozenFolderTrackerGitCalls.json` are compared without the keeps of the recorded commits
+  (`GitCallLog.callsBesideTheKeptRefs`), which follow the ticket's record wherever its tracker sits; the frozen route,
+  which names its package and decision per change, holds them as `5.H` amendments. Why: the tables are retaken only
+  from the commit before a change meant to move a tracker's git, and this change moves none.
+- **Forge's merge before the reviewer.** Built: recorded as `merge-main-into-the-tree-in-review`, a run of the review
+  job, start the branch's head before it, end the merge's commit or null on a conflict, in the hold that settles it.
+- **Only code User approved is held to the judged tree at the landing.** Built: the landing reads the head's tree only
+  for a ticket with an approval of the code in this pass; any other ticket lands its head, as it always did. Why: 5.G
+  section 7 sets the check under the approval, and a ticket moved by hand "lands as today".
+- **A resolution git cannot measure.** Built: the agents' change is not measured further once the merge commit's
+  resolution cannot be read; it asks again. Why: fail closed, and the rest would ask git for nothing.
+- **`meta.json` given to a run.** Built: as a read-only copy, by its path, since it has no version to label it with;
+  the notes of the reviews of the code a hook names go through `namedFiles` as `code-approval-notes-*.md`.
+- **The landing of the judged tree.** Built: for code User approved in this pass, the landing lands a head whose tree a
+  passing gate run of this slot judged, or that is the row's current green in the merge phase; any other head asks the
+  code again (`changed-after-the-sign-off`) with the branch kept, and a head git cannot read refuses the merge
+  (`git-failed`). With no approval of the code in this pass the head lands as before (the reading above).
+- **Who returned the work to a run's first round** (review 5.I-C1). Built: the hook whose `hook-point-left`
+  `returned` came after the ticket's last ended build, review or bring-up and after the run's own last job. Why: a
+  hook's no returns the work to the step before its hook point, so a no before that step ended was answered by the step
+  and returned nothing to a later run.
+- **What an agent's change in a slot is measured from where the slot made no merge commit.** Built: every commit after
+  the branch's tip. Why: an agent that fixed a red tree with no merge commit still changed the code at the merge.
+- **The frozen route's sweep.** The note's line names a `for-each-ref` at the drive's first point. Built: the sweep
+  asks git nothing where no record names a commit, as at the frozen route's start, so no such call is added.
+- **Which waits are the attention kind `sign-off`** (`lines/5-L-to-5-I.md` item 1). Built: a ticket halted at a hook
+  done by User, keyed `sign-off:<ticket>`, `waiting since` its halt; ticket review stays `review` and a document's
+  approval `draft-ticket`. Why: Gaia's Tickets view already opens the ticket from both, and their kinds say which
+  approval waits; a hook done by User had only the hook's wait, worded as a sign-off.
+- **The asking job of a question** (`lines/5-L-to-5-I.md` item 2). Not built: logging the asking job with
+  `decision-opened` and `incident-opened` changes the log's format and its frozen tables for a reader 5.L kept working
+  while the job is on the board; left to 9.A with the log's next change (`lines/5-I-unowned.md` item 5).
+- **A run's end that a command's hold logged** (review 5.I-D1). User's `job stop` of a job with no session (an
+  interrupted or a waiting build or review), an answer that parks a waiting job and the other control moves end a job in
+  a hold Hephaestus does not run, so its `job-ended` is stored before Hephaestus reads it. Options: queue the end in the
+  command's hold; have Hephaestus's next hold read the log from where its own last hold ended. Built: the second; the
+  drive pass keeps the count of log records its last hold wrote, and its next hold reads from there (never past the
+  stored count). Why: the control path holds no worktree reading and no run history, and an end queued twice is a
+  no-op. A job a command ended while no Hephaestus ran is read by none: the first hold after a start reads only its own
+  records, so a board's older runs are never filled in.
+
+## 5.N
+
+- **Where the approval of the code is served.** Options: on the ticket's `approval` beside its files; a ticket's `codeApproval` of its
+  own; the ticket's artifacts. Built: `codeApproval` on the board document's ticket, present only at Approve the code, beside `approval`,
+  which names the code as a file to sign off. Why: the standing, the review's number and the stage's facts change with every pass, as the
+  wait does (5.L's reading), and the approval's own list stays the same shape for every approval.
+- **The summary's git.** Options: read on every board read, the monitor and the state included; read only when the board document is
+  served; not read, the page asking a route of its own. Built: read only by `GET /api/v6/board`, through `CodeApprovalGitReads.ts` handed
+  to the assembly, and only for a ticket at Approve the code; the summary is `null` where none is handed in. Why: the monitor and the state
+  are read on every pass and by the frozen route, and the branch's commits and files are what the user reviews, which only the page reads.
+  The new call shapes (`log -z --format`, `diff --numstat -z`) have no recorded answer yet; their parsers are pure and tested on their own,
+  and the recording is a line to 5.I (`lines/5-N-to-5-I.md` item 4).
+- **"Who made it" of a commit.** Options: the run that made it, from 5.H's `commit-recorded` entries; git's author. Built: git's author
+  name. Why: a person's commit carries the person's name and an agent's the name its run commits under; mapping commits to runs needs
+  5.H's entries at every site, which 5.I writes.
+- **The gates.** Built: the phase of the ticket's newest green run and whether it judged the branch's tree as it is now
+  (`greenIsCurrent`), from the row's `greenPhase` and `greenTree` and git's tree of the branch. Why: that is what "Build gates passed",
+  "Review gates passed" and "at <commit>" after a person's commit read; the gates' own lines are in the pipeline the page holds.
+- **The agent's change at the merge.** Options: serve the commits only; serve the change measured as the ask again measured it. Built:
+  `askedAgain.resolution`, the merge's resolution against git's automatic merge of its parents plus every commit after it up to the code
+  put before User, with the first-parent commits; the whole change is the summary's. Why: [163] puts the resolution before User with the
+  whole change one step away, and 5.G reading 4 measures it this way.
+- **A record of this pass.** Options: a Board query of the records of this pass; the review's number. Built: the `code-review-started`,
+  `code-asked-again` and `code-bring-up-abandoned` records whose `review` is the standing's review. Why: N rises only with an approval,
+  so a record of an earlier review never stands for the open one, and the domain's pass start stays its own.
+- **The move by hand's offer.** Options: in `MoveOffers.ts`; in the board document's assembly. Built: in `CodeApprovalAssembly.ts`, the
+  same rule `ApprovalMovesByHand.movePastApproval` and `CodeApprovalMoves.moveByHand` take (a hook done by User, ticket review, Approve
+  the code in `choosing`, `in-review` and `bring-up-stalled`). Why: `MoveOffers.ts` is the chain's, 5.I's while 5.N ran; hoisting it is
+  a line (`lines/5-N-to-5-I.md` item 2).
+- **The attention kinds.** Options: a kind for a hook that halts for User; the `hook-wait` entry with `said-no`. Built: no new kind for a
+  halt, as 5.C words it (`lines/5-C-to-5-N.md` item 6): its findings carry a script's output and Gaia shows them on the hook. The kinds
+  `code-asked-again` and `bring-up-stalled` are declared in the contract and named in Gaia's inbox ("Asked again", "Stalled", counted on
+  Tickets); forge's entries are a line to 5.I, which holds `AttentionEntries.ts` (`lines/5-N-to-5-I.md` item 1). The attention kind
+  `merge-accept` stays while forge still words a ticket waiting for its merge with it.
+- **`merge-accept` and `merge-update`.** Built: gone from the contract's command kinds and both mappers; forge's control kinds stay,
+  refused `command-replaced` from the command line, and their removal is 9.A's. Gaia's page kinds of those names stay while the detail
+  panel and the Kanban, 5.M's and 5.O's, name them; Gaia's server sends them as `code-approve` with no notes and nothing confirmed and as
+  `code-bring-up`. Why: forge offers neither any more, so no view enables them, and a stale page still reaches the command that replaced
+  them.
+- **The versions.** Built: forge 7.2, minimum 7.0, contracts 7.2.0, Gaia 4.15; no page contract version changes, since page and server
+  ship together and the page only gains kinds and keys. Recordings retaken from this repository's forge at 7.2: `hephaestus-fetch-board`
+  with a red's accept, a move by hand, an approval of the code and a bring-up refused, `-supported-forge`, `-ticket-documents`, and
+  `-versions` with the unversioned forge of a scratch clone of `202fd249b^`. A confirm of the approval is a refusal with its facts, relayed
+  as any refusal is; no recording holds one, since a scratch forge reaches Approve the code only through a build and a review.
 
 ## 5.K
 

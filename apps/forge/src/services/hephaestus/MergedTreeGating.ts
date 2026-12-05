@@ -8,6 +8,7 @@ import type { LogRecordFieldsOf }                             from '../../domain
 import type { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { PARKED_HOLD_PREFIX }                                 from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { AppliedPipelineUtil }                                from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { CodeApprovalReadings }                               from '../lifecycle/CodeApprovalReadings.ts';
 import { MergeRun }                                           from '../lifecycle/MergeRun.ts';
 import type { AirlockAgents, AirlockSlots, MergedTreeGating } from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                  from './@types/Airlocks.ts';
@@ -58,12 +59,38 @@ function gateSetChangedWhileItRan(board: Board, gate: MergedTreeGate): boolean {
 const MERGE_GATE_RED_PARK_CAUSE = 'merge-gate-red';
 
 /** What a merged tree's gate leaves the Airlock to do outside its hold. */
-type RedMergedTreeSettlement = 'settled' | 'gate-set-changed' | 'park';
+type RedMergedTreeSettlement = 'settled' | 'gate-set-changed' | 'park' | 'asked-again';
+
+type CodeAskedAgain = Omit<LogRecordFieldsOf<'code-asked-again'>, 'review'>;
+
+/**
+ * Where User approved the code in this pass and an agent worked in this slot, the agents' change goes before User again when it is over
+ * Approve the code's threshold or git cannot measure it; `null` lands the tree. A ticket moved by hand has no approval and lands.
+ */
+function codeAskedAgainAtTheMergeOf(board: Board, job: Readonly<Job>, worktree: string): CodeAskedAgain | null {
+  const ticketId = AirlockReadings.ticketIdOf(job);
+  const signedCommit = board.codeApprovalAppliesTo(ticketId) ? board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit : undefined;
+  const agentWorkedInTheSlot = board.logRecordsSoFar().some((record) => record.kind === 'job-launched' && record.fields.parentJobId === job.id);
+  if (signedCommit === undefined || !agentWorkedInTheSlot) return null;
+  const slot = AirlockReadings.slotOf(job);
+  const thresholdLines = board.appliedPipeline()?.definition.mergePhase.codeApproval.askedAgainAfterMergeThresholdLines ?? 0;
+  const { mergeCommit, changedLines } = CodeApprovalReadings.agentChangeInTheSlotOf(worktree, slot.branchTip, slot.targetTip);
+  if (changedLines !== null && changedLines <= thresholdLines) return null;
+  return {
+    because:       'agent-change-at-the-merge',
+    signedCommit,
+    putBeforeUser: MergeRun.headOf(worktree) ?? '',
+    mergeCommit,
+    ...(changedLines === null ? {} : { changedLines }),
+    thresholdLines,
+    jobId:         job.id,
+  };
+}
 
 export function createMergedTreeGating(context: AirlocksContext, slots: AirlockSlots, agents: AirlockAgents): MergedTreeGating {
   const { mainLine } = context;
   const {
-    freeSlot, openDecision, refuseMerge, setPhase, slotWorktreeOf
+    freeSlot, openDecision, refuseMerge, releaseSlotKeepingTheBranch, setPhase, slotWorktreeOf
   } = slots;
   const { resumeOrSpendTheAgent } = agents;
 
@@ -94,10 +121,19 @@ export function createMergedTreeGating(context: AirlocksContext, slots: AirlockS
       if (outcome !== 'setup-failed' && outcome !== 'sandbox-unavailable') hold.board.recordGateRan(gateRanFieldsOf(treeId, outcome, cacheReports), hold.at);
       const agent = AirlockReadings.mergeAgentOf(hold.board, job);
       if (outcome === 'passed' && !landsOnTheMainLine && gateSetChangedWhileItRan(hold.board, gate)) return 'gate-set-changed';
+      const askedAgain = outcome === 'passed' && landsOnTheMainLine ? codeAskedAgainAtTheMergeOf(hold.board, job, worktree) : null;
+      if (askedAgain !== null) {
+        // The merged tree stays on the branch, so its green is the row's, and the next take of the slot lands it with no gate run.
+        hold.board.recordPipelineJudgedBy(AirlockReadings.ticketIdOf(job), treeId, stamp, hold.at);
+        hold.board.askTheCodeAgain(AirlockReadings.ticketIdOf(job), askedAgain, hold.at);
+        return 'asked-again';
+      }
       if (outcome === 'passed') {
         // Only the branch's own tree is the row's: a merged tree with a merge commit goes back to the branch tip when the slot frees.
         if (isTheBranchTree) hold.board.recordPipelineJudgedBy(AirlockReadings.ticketIdOf(job), treeId, stamp, hold.at);
-        if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'resolved', commit: MergeRun.headOf(worktree) ?? treeId }, hold.at);
+        // A tree's name has a commit's form, so a head git cannot read leaves the commit out rather than naming the tree.
+        const head = agent === undefined ? null : MergeRun.headOf(worktree);
+        if (agent !== undefined) hold.board.endJob(agent.id, { outcome: 'resolved', ...(head === null ? {} : { commit: head }) }, hold.at);
         setPhase(hold, job, 'landing');
         return 'settled';
       }
@@ -115,6 +151,7 @@ export function createMergedTreeGating(context: AirlocksContext, slots: AirlockS
       return 'settled';
     });
     context.mergedTreeGateSettled(worktree, treeId, 'merge', gate);
+    if (settled === 'asked-again') await releaseSlotKeepingTheBranch(job, () => undefined);
     if (settled === 'gate-set-changed') await freeSlot(job, { outcome: 'stopped', cause: REQUEUE_CAUSES.gateSetChanged });
     if (settled === 'park') await abortAndPark(job, AirlockReadings.tailOf(output, context.limits.CHECK_OUTPUT_TAIL_LINES));
     return true;

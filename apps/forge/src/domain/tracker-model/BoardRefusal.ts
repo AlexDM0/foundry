@@ -1,5 +1,6 @@
 /** Why the Board refused a change: a reason code and the facts, never a sentence. The caller words it. */
 import type { DocumentMessageState, DocumentProposalState } from './@types/ArtifactSession.ts';
+import type { CodeApprovalStage }                           from './@types/CodeApproval.ts';
 import type { TicketDocumentKind }                          from './@types/EditedDocument.ts';
 import type { GatePhase }                                   from './@types/GatePhase.ts';
 import type { GateProfilesProblem }                         from './@types/GateProfilesProblem.ts';
@@ -35,11 +36,13 @@ export type HookPointGuardedMove =
   | 'move-status'
   | 'approve-document'
   | 'claim'
-  | 'merge-update'
   | 'enter-hook-point';
 
 /** User's two moves on a hook a ticket waits on: run it again, or move the ticket past it. */
 export type HookMoveByHand = 'run-again' | 'move-past';
+
+/** Every move User makes on a hook a ticket waits on: the two moves by hand and the accept of the red of a hook that halts for User. */
+export type HookMoveOfUser = HookMoveByHand | 'accept-red';
 
 export type BoardRefusalDetail =
   | { reason: 'unknown-task'; taskId: number }
@@ -226,14 +229,21 @@ export type BoardRefusalDetail =
   | { reason: 'job-move-illegal'; jobId: string; state: JobState; targetState: JobMoveTarget }
   | { reason: 'merge-queue-of-a-ticket-not-in-review'; ticketId: string; status: TicketStatus }
   | { reason: 'merge-queue-without-a-current-green'; ticketId: string; headTree: string | null }
-  | { reason: 'merge-approval-off'; ticketId: string }
-  | { reason: 'merge-accept-of-a-ticket-not-waiting'; ticketId: string; status: TicketStatus }
-  | { reason: 'merge-update-of-a-ticket-not-waiting'; ticketId: string; status: TicketStatus }
+  /** A move of Approve the code where merge approval does not hold the ticket, or the ticket is not at Approve the code. */
+  | { reason: 'code-approval-off'; ticketId: string }
+  /** User approves the code only once its review started; `stage` is where the ticket stands. */
+  | { reason: 'code-review-not-started'; ticketId: string; stage: CodeApprovalStage }
+  /** The code is signed off last: the files of Approve the code's list must be signed off first. */
+  | { reason: 'code-approval-files-not-signed-off'; ticketId: string; fileNames: readonly string[] }
+  /** A choice of the approval of the code offered at another stage only. */
+  | { reason: 'code-bring-up-not-offered'; ticketId: string; move: 'bring-up' | 'review-as-it-is' | 'bring-up-abandon'; stage: CodeApprovalStage }
+  /** Git cannot read the commit of the ticket's branch. */
+  | { reason: 'code-branch-unreadable'; ticketId: string }
   /** Never a wait User sees: a path that reaches a choke point while the ticket waits has missed its check. */
   | { reason: 'ticket-at-a-hook-point'; ticketId: string; hookPoint: HookPointName; move: HookPointGuardedMove }
   /** User's run again or move past names a hook the ticket does not wait on: not of its wait, passed, running, or with no run to repeat. */
-  | { reason: 'hook-not-waiting'; ticketId: string; hookId: string; move: HookMoveByHand; hookPoint: HookPointName | null }
-  | { reason: 'hook-move-without-reason'; ticketId: string; hookId: string; move: HookMoveByHand }
+  | { reason: 'hook-not-waiting'; ticketId: string; hookId: string; move: HookMoveOfUser; hookPoint: HookPointName | null }
+  | { reason: 'hook-move-without-reason'; ticketId: string; hookId: string; move: HookMoveOfUser }
   | { reason: 'airlock-held'; target: string; jobId: string }
   | { reason: 'merge-candidate-not-queued'; ticketId: string; target: string }
   | { reason: 'higher-priority-queued'; ticketId: string; queuedTicketIds: readonly string[] }
@@ -254,6 +264,17 @@ export type BoardRefusalDetail =
   | { reason: 'job-is-document-agent'; jobId: string; ticketId: string; document: TicketDocumentKind }
   | { reason: 'worktree-in-use'; ticketId: string; jobIds: readonly string[] }
   | { reason: 'ticket-has-no-documents'; ticketId: string }
+  /** A sign-off of a ticket that waits at no approval and at no hook done by User. */
+  | { reason: 'no-approval-waits'; ticketId: string }
+  /** A move by hand past an approval is logged with why, so one without a reason moves nothing. */
+  | { reason: 'approval-move-without-reason'; ticketId: string; approval: string }
+  /** The approval of a spec or a plan is passed only by its sign-off, which the document's next step reads. */
+  | { reason: 'approval-move-not-offered'; ticketId: string; approval: string }
+  /** A bring-up's agent works on the branch, so the ticket is not moved past Approve the code under it. */
+  | { reason: 'code-bring-up-running'; ticketId: string }
+  /** `file` is `null` for the code. */
+  | { reason: 'not-a-file-to-sign-off'; ticketId: string; approval: string; file: string | null }
+  | { reason: 'sign-off-of-an-older-version'; ticketId: string; approval: string; file: string | null; version: string; currentVersion: string }
   /** An agent picked the ticket up, or the document's review is off, which leaves it to its agent. */
   | { reason: 'document-not-editable'; ticketId: string; document: TicketDocumentKind; status: TicketStatus }
   /** `version` is what the command named, `headNumber` the head now; either is `null` for a document with no version. */

@@ -204,6 +204,7 @@ const HEPHAESTUS: MonitorHephaestusFacts = {
 const BOARD = {
   pipelineOfTicket:    () => null,
   editedDocumentsOf:   () => null,
+  signOffWaitsOf:      () => [],
   hookWaitsOf:         () => [],
   concurrency:         () => ({ limit: 3, agentsInFlight: 2, freeSlots: 1 }),
   readyTicketEntries:  () => [{ id: '003' }, { id: '004' }],
@@ -256,7 +257,8 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
   test('a ticket that waits on User at a hook it could not run is a hook-wait entry opening the ticket', () => {
     const board = {
       ...BOARD,
-      hookWaitsOf: () => [{
+      signOffWaitsOf: () => [],
+      hookWaitsOf:    () => [{
         ticketId: '006', hookPoint: 'after-the-build', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: 'time-bound', findings: [], since: ''
       }],
     } as unknown as MonitorSnapshotSource['board'];
@@ -295,13 +297,13 @@ describe('a job\'s interruption in the monitor snapshot', () => {
 });
 
 describe('the jobs of a ticket\'s documents in the monitor snapshot', () => {
-  test('a document agent and an effect reading are left out, every other job kept in order', () => {
+  test('a document agent and a hook\'s run are left out, every other job kept in order', () => {
     const documentJobs: JobWithLiveFacts[] = [
       jobWith({
         id: 'J7', kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], state: 'running'
       }, {}, '2026-11-12T10:00:00+01:00'),
       jobWith({
-        id: 'J8', kind: 'effect-reading', role: 'effect-reader', ticketIds: ['004'], state: 'running'
+        id: 'J8', kind: 'agent-hook', role: 'hook-agent', ticketIds: ['004'], state: 'running'
       }, {}, '2026-11-12T10:00:00+01:00'),
     ];
     const source: MonitorSnapshotSource = { ...SOURCE, state: { ...STATE, jobs: [...documentJobs, ...JOBS] } as unknown as BoardState };

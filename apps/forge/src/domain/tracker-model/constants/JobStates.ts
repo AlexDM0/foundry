@@ -29,7 +29,6 @@ export const JOB_KINDS = [
   'product-owner',
   'pipeline-agent',
   'document-agent',
-  'effect-reading',
   'agent-hook',
   'script-hook',
   'bring-up',
@@ -48,7 +47,6 @@ export const JOB_ROLES = [
   'pipeline-agent',
   'spec-agent',
   'plan-agent',
-  'effect-reader',
   'hook-agent',
 ] as const satisfies readonly JobRole[];
 

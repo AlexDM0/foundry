@@ -6,6 +6,7 @@
 import type { OfferedVersion } from './@types/ArtifactSession.ts';
 import type { EditedDocument } from './@types/EditedDocument.ts';
 import type { HookPointName }  from './@types/HookPoint.ts';
+import type { LogRecord }      from './@types/LogRecord.ts';
 import type {
   DeliversEntry,
   HookId,
@@ -23,8 +24,10 @@ import type {
   TicketRecordEntry,
   WaiverEntry
 } from './@types/TicketRecord.ts';
-import type { BoardRecords } from './BoardRecords.ts';
-import { BoardRefusal }      from './BoardRefusal.ts';
+import type { BoardRecords }                        from './BoardRecords.ts';
+import { BoardRefusal }                             from './BoardRefusal.ts';
+import { APPROVE_THE_CODE_STEP_KEY, CodeApprovals } from './CodeApprovals.ts';
+import { ApprovalWaitUtil, type SignOffOfThisPass } from './utils/ApprovalWaitUtil.ts';
 import {
   ArtifactStepUtil,
   type ArtifactStepStanding,
@@ -106,8 +109,8 @@ export class TicketArtifactMoves {
 
   /**
    * Where one file of the ticket stands against its step, read from the ticket's place in the flow and its record. A file a hook made is at
-   * its step while the ticket waits at that hook's hook point, and until a Ticket phase approval that must sign it off signed its current
-   * version, as a step's file is; past it after.
+   * its step while the ticket waits at that hook's hook point, and until an approval that must sign it off signed its current version, as a
+   * step's file is; past it after.
    */
   standingOfFile(ticketId: string, fileName: string): ArtifactStepStanding {
     const phases = this.pipelinePhasesOf(ticketId);
@@ -115,7 +118,7 @@ export class TicketArtifactMoves {
     const record = this.records.ticketRecordOf(ticketId);
     const hookId = this.makingHookOf(record, fileName);
     if (hookId === null) return ArtifactStepUtil.standingOf(phases, position, record, fileName);
-    const signingApprovalRowId = this.approvalStillToSignOf(phases, position, record, fileName);
+    const signingApprovalRowId = this.approvalStillToSignOf(ticketId, phases, position, record, fileName);
     return {
       fileName,
       standing:      this.hookIsOfTheWait(ticketId, hookId) || signingApprovalRowId !== null ? 'at-its-step' : 'past-its-step',
@@ -124,22 +127,29 @@ export class TicketArtifactMoves {
     };
   }
 
-  /** The switched-on Ticket phase approval the ticket has not passed whose "You must sign off" names the file and has not signed its current version. */
+  /**
+   * The switched-on approval the ticket has not passed whose "You must sign off" names the file and has not signed its current version: one of
+   * the Ticket phase, or Approve the code where it holds the ticket's landing, which counts only the sign-offs of its current pass.
+   */
   private approvalStillToSignOf(
-    phases: Readonly<TicketPipelinePhases>, position: FlowPosition, record: Readonly<TicketRecord> | null, fileName: string,
+    ticketId: string, phases: Readonly<TicketPipelinePhases>, position: FlowPosition, record: Readonly<TicketRecord> | null, fileName: string,
   ): StepKey | null {
-    const { ticketPhase } = phases;
+    const { ticketPhase, mergePhase } = phases;
+    const codeApprovalApplies = CodeApprovals.approvalAppliesToLine(this.records.mergeApprovalIsOn(), this.records.lineOfTicket(this.records.requireTicket(ticketId)));
     const approvals = [
       { rowKey: 'approve-the-spec', approval: ticketPhase.specApproval },
       { rowKey: 'approve-the-plan-and-test-criteria', approval: ticketPhase.planApproval },
       { rowKey: 'approve-the-ticket', approval: ticketPhase.ticketApproval },
+      { rowKey: APPROVE_THE_CODE_STEP_KEY, approval: { enabled: codeApprovalApplies, mustSignOff: mergePhase.codeApproval.mustSignOff } },
     ] as const;
     const positions = ArtifactStepUtil.positionsOf(phases);
     const positionIndex = positions.indexOf(position);
     const currentVersion = record === null ? null : ArtifactStepUtil.currentVersionOf(record, fileName)?.version ?? null;
-    const approvalSignedTheCurrentVersion = (rowKey: StepKey): boolean => (record?.entries ?? []).some((entry) => (
-      entry.entry === 'sign-off' && entry.approvalRowId === rowKey && entry.subject.kind === 'artifact'
-      && DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName) && entry.version === currentVersion
+    const signOffsAt = (rowKey: StepKey): SignOffOfThisPass[] => (rowKey === APPROVE_THE_CODE_STEP_KEY
+      ? ApprovalWaitUtil.signOffsOfThisMergePassOf([...this.records.storedLogRecords, ...this.records.loggedRecords], ticketId, rowKey)
+      : (record?.entries ?? []).flatMap((entry) => (entry.entry === 'sign-off' && entry.approvalRowId === rowKey ? [{ subject: entry.subject, version: entry.version }] : [])));
+    const approvalSignedTheCurrentVersion = (rowKey: StepKey): boolean => signOffsAt(rowKey).some(({ subject, version }) => (
+      subject.kind === 'artifact' && DeliversMatchingUtil.namesAreOne(subject.fileName, fileName) && version === currentVersion
     ));
     const signing = approvals.find(({ rowKey, approval }) => {
       const approvalIndex = positions.indexOf(rowKey);
@@ -346,13 +356,20 @@ export class TicketArtifactMoves {
     }]);
   }
 
-  /** User's sign-off of a document's version at its approval. */
-  queueDocumentSignOff(ticketId: string, fileName: string, version: ArtifactVersion, approvalRowId: StepKey, at: string): void {
+  /** User's sign-off of a document's version at its approval: the record's entry and the log's record, written together. */
+  queueDocumentSignOff(ticketId: string, fileName: string, version: ArtifactVersion, approvalRowId: StepKey, at: string): LogRecord {
     this.requireUsableRecord(ticketId);
     const entry: SignOffEntry = {
       entry: 'sign-off', subject: { kind: 'artifact', fileName }, version, userId: 'USER', approvalRowId, at,
     };
     this.records.queueArtifactWrites(ticketId, [], [entry]);
+    return this.records.logger.log({ kind: 'sign-off', ticketId, fields: { approval: approvalRowId, file: fileName, version } }, at);
+  }
+
+  /** User signed off the file at this version at the approval, whether or not the approval as a whole has passed. */
+  fileIsSignedOffAt(ticketId: string, fileName: string, version: ArtifactVersion, approvalRowId: StepKey): boolean {
+    return (this.records.ticketRecordOf(ticketId)?.entries ?? []).some((entry) => entry.entry === 'sign-off' && entry.approvalRowId === approvalRowId
+      && entry.subject.kind === 'artifact' && DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName) && entry.version === version);
   }
 
   /** A granted waiver is an entry of the ticket's record: nothing is written into the ticket's text. */

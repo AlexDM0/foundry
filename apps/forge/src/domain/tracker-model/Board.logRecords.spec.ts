@@ -79,14 +79,12 @@ const FROZEN_STORED_LINES = [
     + '"evidence":"watched-fail","outcome":"fixed","commit":"b2c3d4e"},{"class":"out-of-scope","severity":"nit","file":"docs/example.md",'
     + '"summary":"An example sentence wraps late","evidence":"reading","outcome":"filed","filedTicketId":"004"}]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-queued","ticketId":"001","fields":{"target":"main"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-approval-set","fields":{"approval":"merge","state":"on"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":5,"application":"update-pipeline","through":"command-line","changeCount":1}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-acceptance-set","ticketId":"001","fields":{"state":"accepted"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-updated","ticketId":"001","fields":{"target":"main","outcome":"merged"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"job-launched","jobId":"J1","fields":{"kind":"merge","role":null,"ticketIds":["001"],'
     + '"attempt":1,"target":"main","parentJobId":null}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-started","jobId":"J1","fields":{"target":"main","targetTip":"b2c3d4e5f60718293a4b5c6d7e8f901234567890",'
     + '"branchTip":"c3d4e5f60718293a4b5c6d7e8f90123456789012","predictedConflictFiles":["src/example/ExampleCheckout.ts"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-approval-set","fields":{"approval":"merge","state":"on"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":5,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-landed","jobId":"J1","fields":{"target":"main","commit":"d4e5f60718293a4b5c6d7e8f9012345678901234",'
     + '"kind":"landed"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"job-ended","jobId":"J1","fields":{"outcome":"landed","commit":"d4e5f60718293a4b5c6d7e8f9012345678901234",'
@@ -180,6 +178,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-message-queued","ticketId":"004","fields":{"document":"spec","messageId":"M1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposed","ticketId":"004","fields":{"document":"spec","proposalId":"P1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposal-settled","ticketId":"004","fields":{"document":"spec","proposalId":"P1","state":"discarded"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"sign-off","ticketId":"004","fields":{"approval":"approve-the-spec","file":"spec.md",'
+    + '"version":"62ee7923c0f8ef233a3ce67f7595a484fc50f8c768155740cf5a4ea7ad384633"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-approved","ticketId":"004","fields":{"document":"spec","number":1,"by":"person"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"artifact-handed-over","ticketId":"004","fields":{"jobId":"J4","runIdentity":"J4/1","rowId":"spec",'
     + '"stored":["spec.md"],"withdrawn":[],"madeFrom":{"files":[],"mainCommit":"c1"}}}',
@@ -194,6 +194,10 @@ const FROZEN_STORED_LINES = [
     + '"reason":"Example reason"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-moved-past","ticketId":"006","fields":{"hookPoint":"after-the-build","hookId":"hook-1","by":"USER",'
     + '"reason":"Example reason"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-red-accepted","ticketId":"006","fields":{"hookPoint":"after-the-build","hookId":"hook-1","jobId":"J1",'
+    + '"by":"USER","reason":"Example reason"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"approval-moved-past","ticketId":"006","fields":{"approval":"approve-the-code","by":"USER",'
+    + '"reason":"Example reason","commit":"a1b2c3d"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-track-proposal-set","ticketId":"010","fields":{"epicKey":"shop","title":"Shop","trackKind":"normal","reason":"At once"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"epic-track-marked","epicKey":"shop","fields":{"trackKind":"normal","byTicketId":"010"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-pending-set","epicKey":"shop","fields":{"trackKind":"proto","afterTicketId":"010"}}',
@@ -201,6 +205,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-set","epicKey":"shop","fields":{"trackKind":"proto"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merge-filed","epicKey":"shop","fields":{"ticketId":"011","trackMerge":"merge-to-main"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merged-to-main","epicKey":"shop","fields":{"commit":"e5f6071","ticketIds":["011","010"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"recorded-commit-not-kept","ticketId":"001","fields":{"commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",'
+    + '"gitMessage":"fatal: example refusal"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"code-review-started","ticketId":"001","fields":{"review":1,"commit":"a1b2c3d","how":"as-it-is","commitsBehind":2}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"code-bring-up-asked","ticketId":"001","fields":{"review":1,"branchCommit":"a1b2c3d","commitsBehind":2,'
     + '"mainLineCommit":"b2c3d4e"}}',

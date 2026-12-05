@@ -71,7 +71,7 @@ function everyHookPointRecordOf(at: string): LogRecord[] {
   return [...records.filter((record) => record.kind === 'hook-point-entered' || record.kind === 'hook-point-left'), ...everyHookMoveByHandOf(at)];
 }
 
-/** User's run again and move past, built as they are stored: each needs a run of a hook that ended, which `HookRuns.spec.ts` drives. */
+/** User's moves by hand at a hook and an approval, built as they are stored: each needs a wait the specs of their moves drive. */
 function everyHookMoveByHandOf(at: string): LogRecord[] {
   const fields = {
     hookPoint: 'after-the-build', hookId: 'hook-1', by: 'USER', reason: 'Example reason'
@@ -82,6 +82,22 @@ function everyHookMoveByHandOf(at: string): LogRecord[] {
     },
     {
       at, kind: 'hook-moved-past', ticketId: '006', fields
+    },
+    {
+      at,
+      kind:     'hook-red-accepted',
+      ticketId: '006',
+      fields:   {
+        hookPoint: 'after-the-build', hookId: 'hook-1', jobId: 'J1', by: 'USER', reason: 'Example reason'
+      },
+    },
+    {
+      at,
+      kind:     'approval-moved-past',
+      ticketId: '006',
+      fields:   {
+        approval: 'approve-the-code', by: 'USER', reason: 'Example reason', commit: 'a1b2c3d'
+      }
     },
   ];
 }
@@ -213,6 +229,12 @@ function everyTrackRecordOf(at: string): LogRecord[] {
 /** The records of a ticket at Approve the code, each built as it is stored: one review started, a bring-up asked and abandoned, an ask again. */
 function everyCodeApprovalRecordOf(at: string): LogRecord[] {
   return [
+    {
+      at,
+      kind:     'recorded-commit-not-kept',
+      ticketId: '001',
+      fields:   { commit: 'a'.repeat(40), gitMessage: 'fatal: example refusal' },
+    },
     {
       at,
       kind:     'code-review-started',
@@ -361,16 +383,14 @@ export function everyRecordKindTheBoardLogs(at: string): LogRecord[] {
     ],
   }, at);
   queueOnCurrentGreen(board, '001', 'main', at);
-  board.setApproval('merge', true, at);
-  board.setTicketMergeAccepted('001', true, at);
-  board.recordMergeUpdated('001', 'main', 'merged', at);
   const merge = board.claimAirlock({
     ticketId:               '001',
     target:                 'main',
     targetTip:              'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
     branchTip:              'c3d4e5f60718293a4b5c6d7e8f90123456789012',
     predictedConflictFiles: ['src/example/ExampleCheckout.ts'],
-  }, (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' }), () => EXAMPLE_GREEN_TREE, at);
+  }, (line) => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' }), () => EXAMPLE_GREEN_TREE, () => null, at);
+  board.setApproval('merge', true, at);
   board.recordMergeLanded(merge.job.id, { target: 'main', commit: 'd4e5f60718293a4b5c6d7e8f9012345678901234', kind: 'landed' }, at);
   board.endJob(merge.job.id, { outcome: 'landed', commit: 'd4e5f60718293a4b5c6d7e8f9012345678901234' }, at);
   board.rereviewTicket('001', at);

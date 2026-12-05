@@ -42,7 +42,8 @@ export async function recordedCalendarDateOf(situation: BoardDocumentSituation):
 type CommandAnswerSituation = Extract<
   BoardSituation,
   'board-command-applied' | 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held' | 'intake-conversation'
-  | 'board-hook-run-again-refused' | 'board-hook-move-past-refused'
+  | 'board-hook-run-again-refused' | 'board-hook-move-past-refused' | 'board-sign-off-refused'
+  | 'board-red-accept-refused' | 'board-approval-move-past-refused' | 'board-code-approve-refused' | 'board-code-bring-up-refused'
   | 'assistant-switched-off' | 'assistant-switched-on'
 >;
 

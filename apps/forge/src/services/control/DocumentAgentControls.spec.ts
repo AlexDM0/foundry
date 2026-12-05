@@ -5,11 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                  from '../../domain/tracker-model/@types/Job.ts';
-import { PipelineUtil }              from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import type { ControlCommand }       from '../../shared/@types/ControlCommand.ts';
-import type { EffectReadingRequest } from '../../shared/@types/EffectReading.ts';
-import { OperationRefusal }          from '../../shared/OperationRefusal.ts';
+import type { Job }            from '../../domain/tracker-model/@types/Job.ts';
+import { PipelineUtil }        from '../../domain/tracker-model/utils/PipelineUtil.ts';
+import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
+import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
 import {
   boardFixture,
   refusalDetailOf,
@@ -67,17 +66,6 @@ function changeOf(fixture: BoardFixture): BoardTransaction {
   };
 }
 
-function readingsAsked(): { requests: EffectReadingRequest[]; context: typeof ECHOED_CONTROL_CONTEXT } {
-  const requests: EffectReadingRequest[] = [];
-  return {
-    requests,
-    context: {
-      ...ECHOED_CONTROL_CONTEXT,
-      effectReadings: { readingsOf: () => [], request: (request) => requests.push(request), onChanged: () => () => undefined },
-    },
-  };
-}
-
 function apply(fixture: BoardFixture, command: ControlCommand, context = ECHOED_CONTROL_CONTEXT): unknown {
   return ControlService.apply(command, changeOf(fixture), context).result;
 }
@@ -102,7 +90,7 @@ describe('the live agent check', () => {
   test.each([
     ['an unknown job', [], 'J9'],
     ['a builder of the ticket', [documentAgentJobFixture('004', 'plan', { kind: 'build', role: 'builder' })], 'J9'],
-    ['an effect reader of the ticket', [documentAgentJobFixture('004', 'plan', { kind: 'effect-reading', role: 'effect-reader' })], 'J9'],
+    ['a hook\'s agent of the ticket', [documentAgentJobFixture('004', 'plan', { kind: 'agent-hook', role: 'hook-agent' })], 'J9'],
   ] as const)('a proposal from %s is refused and reaches nothing', (_caseName, jobs, jobId) => {
     const fixture = documentsBoard([...jobs]);
     const detail  = refusalDetailOf(() => apply(fixture, { ...PROPOSAL, jobId }));
@@ -218,11 +206,9 @@ describe('ready', () => {
 });
 
 describe('an effect reading', () => {
-  test('the agent\'s ask and User\'s are both refused, and nothing is asked', () => {
-    const { requests, context } = readingsAsked();
+  test('User\'s ask is refused', () => {
     const fixture = documentsBoard([documentAgentJobFixture('004', 'spec')]);
     const asks: ControlCommand[] = [
-      { kind: 'ticket-document-agent-effect-read', jobId: 'J9', version: 2 },
       {
         kind: 'ticket-document-effect-read', ticketReference: '#4', document: 'plan', version: 1
       },
@@ -230,13 +216,12 @@ describe('an effect reading', () => {
     for (const ask of asks) {
       let thrown: unknown = null;
       try {
-        apply(fixture, ask, context);
+        apply(fixture, ask);
       } catch (error) {
         thrown = error;
       }
       expect(thrown instanceof OperationRefusal && thrown.detail).toEqual({ kind: 'effect-readings-gone', commandKind: ask.kind });
     }
-    expect(requests).toEqual([]);
   });
 });
 

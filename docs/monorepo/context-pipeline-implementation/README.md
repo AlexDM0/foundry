@@ -422,7 +422,26 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   done by User added. `bun run verify` green. Took `lines/5-A-to-5-E.md`, 5.H's menu line and `stage-4-leftovers.md` item 23;
   readings in [`run-readings.md`](run-readings.md), "5.E"; lines in [`lines/5-E-to-5-F.md`](lines/5-E-to-5-F.md) and
   [`lines/5-E-unowned.md`](lines/5-E-unowned.md).
-- 5.B Sign-offs in the flow, and the approval of the code's commands: open; after 5.A, 5.D and 5.G.
+- 5.B Sign-offs in the flow, and the approval of the code's commands: built on `claude/forge-context-pipeline-eb2941-5-B`,
+  cut after 5.A, 5.D and 5.G. A ticket at an approval or a hook done by User waits for each file of "You must sign off"
+  its record holds, read from its own version; `ticket sign-off` records each by file and version (`sign-off` in
+  `meta.json` and the log), a file changed after its sign-off is asked again, and the approval passes once all are signed
+  off at their current version, a document's approve, ticket review's ready and a hook done by User passing on them
+  [24], [68], [80], [176], [180], [182]. A hook done by User halts the ticket, launches nothing, holds no slot and is a
+  wait on User. The approval of the code: `code approve` (the branch's commit with the notes as
+  `code-approval-notes-N.md`, the confirms, whatever the green or a predicted conflict), `code review-as-it-is`, `code
+  bring-up`, `code bring-up-abandon`; the Playbook steps `start-code-review` and `launch-bring-up`; candidates by the
+  order of approving; a ticket under the approval queued whatever its green and never regated outside the Airlock;
+  `merge accept`, `merge update` and `mergeAccepted` gone, their kinds refused `command-replaced` until 9.A. The effect
+  reader's service, job kind, launch, prompt and role gone; `if-person-approved` offered by nothing. The end to end
+  `HephaestusDrivePass.approvals.spec.ts` with its twin; the frozen route amended (`5.B`) and green; the git recording,
+  the log's and the progress's frozen tables and the install table retaken; `INSTALL_VERSION` stays 56. Readings in
+  [`run-readings.md`](run-readings.md), "5.B"; lines in [`lines/5-B-to-5-C.md`](lines/5-B-to-5-C.md),
+  [`lines/5-B-to-5-L.md`](lines/5-B-to-5-L.md), [`lines/5-B-to-5-I.md`](lines/5-B-to-5-I.md) and
+  [`lines/5-B-unowned.md`](lines/5-B-unowned.md). Open: 5.D's line for the job's type of a session of any markdown file
+  and the Ticket step's agent's role, and 5.G's case "the accept of a branch with a person's commit" in the end to end
+  (`lines/5-B-to-5-C.md` items 4 and 5), and a sessionless bring-up's stop (`lines/5-B-unowned.md` item 5). Reviewed
+  ([`reviews/5-B.md`](reviews/5-B.md)).
 - 5.F Gaia, approvals in edit mode: built on `claude/forge-context-pipeline-eb2941-5-F`, cut after 5.E. "Edit approval"
   (PD10, PD11, PD21, PD22) from each approval's pencil and from the Artifacts panel, with both lists, "Show me", the switch,
   Approve the code's fixed rows and "Asked again after the merge", a refusal drawn at its list; a hook done by User with its
@@ -444,7 +463,21 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   [`run-readings.md`](run-readings.md), "5.J"; lines in [`lines/5-J-to-5-K.md`](lines/5-J-to-5-K.md),
   [`lines/5-J-to-5-L.md`](lines/5-J-to-5-L.md) and [`lines/5-J-unowned.md`](lines/5-J-unowned.md). Open: an edit session's
   first save of the spec opens no documents of a draft no intake filed (`lines/5-J-unowned.md` item 1).
-- 5.C Halts for you, the accept on a red, the move by hand: open; after 5.B.
+- 5.C Halts for you, the accept on a red, the move by hand: built on `claude/forge-context-pipeline-eb2941-5-C`, cut
+  after 5.B. A hook whose no halts for User waits with its findings, a script's the tail of its output; `ticket
+  accept-red` lets the flow past that no with a reason, logged as `hook-red-accepted` naming the run, holding for the
+  version the hook read, so a change of the work runs it again [12], [29], [32]; a no is no longer moved past. `ticket
+  move-past-approval` moves a ticket by hand past ticket review, a hook done by User or Approve the code with who and
+  why (`approval-moved-past`), entering the hook point after it; the move past Approve the code stands in for the
+  approval in the candidacy and the order and counts no review (`moved-by-hand`) [36], [130]; the approval of a spec or
+  a plan is passed only by its sign-off. Every move by hand reads back as `Board.movesByHandOf`; one list holds the
+  standings of User's moves at a hook (`STANDINGS_OF_MOVE`), and `Board.hookRunStandingsOf` the Board's own standings
+  for the view; an agent hook whose snapshot git cannot make reaches User as could not run (`stage-4-leftovers.md` items
+  8 and 9). The end to end gained the accept of a halting red and the move past a hook done by User; the frozen route
+  green. Took `lines/5-B-to-5-C.md` items 1 to 3 and 6; readings in [`run-readings.md`](run-readings.md), "5.C"; lines
+  in [`lines/5-C-to-5-I.md`](lines/5-C-to-5-I.md), [`lines/5-C-to-5-N.md`](lines/5-C-to-5-N.md) and
+  [`lines/5-C-unowned.md`](lines/5-C-unowned.md). Open: `lines/5-B-to-5-C.md` item 4 (to 5.I) and item 5 (a session of
+  any markdown file, `lines/5-C-unowned.md` item 4), and item 6's review count with an ask again (to 5.I).
 - 5.K Gaia, a ticket's artifact in the editor: built on `claude/forge-context-pipeline-eb2941-5-K`, cut after 5.F and 5.J.
   The editor opens any markdown artifact of a ticket from its artifacts (`documents/ticket/<id>/file/<name>`, the spec and plan
   by their step's first file), reads the file at its listed version and at the version signed off, shows the changes since with
@@ -453,11 +486,53 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   `lines/5-F-to-5-K.md` and `lines/5-J-to-5-K.md`; readings in [`run-readings.md`](run-readings.md), "5.K"; lines in
   [`lines/5-K-to-5-M.md`](lines/5-K-to-5-M.md), [`lines/5-K-to-5-L.md`](lines/5-K-to-5-L.md) and
   [`lines/5-K-unowned.md`](lines/5-K-unowned.md). `bun run verify:gaia` green. Open: the sign-off of a file that is no spec or
-  plan waits on 5.L's command (5.M).
-- 5.L Contract and Gaia's server, a ticket at an approval: open; after 5.B and 5.J.
-- 5.I The commits at every run, and the approval of the code at the Airlock: open; after 5.C and 5.H.
+  plan, with 5.L's `ticket-sign-off`, is 5.M's (`lines/5-K-to-5-M.md` item 2).
+- 5.L Contract and Gaia's server, a ticket at an approval: built on `claude/forge-context-pipeline-eb2941-5-L`, cut after 5.B and
+  5.J. A ticket of the board document carries `approval` while it waits at an approval or a hook done by User (each file with its current
+  and signed-off versions and its standing, and since when it waits), its `waivers` from `meta.json` and its `answeredQuestions` from the
+  log, and no `commit`; the attention kind `sign-off` with the stamp word `waiting since`; the board command `ticket-sign-off` (each file,
+  the code, or every open file), `ticket-document-approve` kept and signing off its file; `meta.json`'s bytes at the file route; the
+  branch's commit handed to the merge queue; forge's `EffectReading.ts` and `ControlContext.effectReadings` gone; `hephaestus-api.md`
+  with 5.G's sentences. Forge 7.1 with minimum 7.0, contracts 7.1.0; Gaia 4.14 reads and relays them, names the wait "Sign off" in its
+  inbox (V25); `hephaestus-fetch-board`, `-supported-forge`, `-ticket-documents` and `-versions` retaken at 7.1. `bun run verify` green.
+  Took `lines/5-B-to-5-L.md`, `lines/5-G-to-5-L.md`, `lines/5-H-to-5-L.md`, `lines/5-J-to-5-L.md` (item 2 kept for 9.A) and
+  `lines/2-F-unowned.md` item 5; readings in [`run-readings.md`](run-readings.md), "5.L"; lines in [`lines/5-L-to-5-M.md`](lines/5-L-to-5-M.md),
+  [`lines/5-L-to-5-I.md`](lines/5-L-to-5-I.md) and [`lines/5-L-unowned.md`](lines/5-L-unowned.md). Open: forge words a hook done by User
+  as `hook-wait` until 5.I emits `sign-off` (`lines/5-L-to-5-I.md` item 1).
+- 5.I The commits at every run, and the approval of the code at the Airlock: built on
+  `claude/forge-context-pipeline-eb2941-5-I`, cut after 5.C and 5.H. Every run that can change the code records its
+  start and end in `meta.json` through `Board.recordCommit` (`RunCommitEntries.ts`: the builder, the reviewers, their
+  red rounds, returned work in a new run, a bring-up, a hook with "May change the code", the Airlock's merge-in, its
+  agents and its landing), User's own runs at Approve the code and at a hook done by User, and the `by-hand` entries
+  of `ticket abandon --commit` and `ticket deliver --by-hand --commit`, a commit the repository does not hold refused
+  (`commit-does-not-resolve`); a keep that fails is logged `recorded-commit-not-kept` and swept at Hephaestus's start
+  and the pass after. A hook's Context or Reads naming `meta.json` gets the record as it stands; `ticket show` prints
+  the last recorded commit, the moves by hand and the ticket's text. At the Airlock an agent's change over Approve the
+  code's threshold asks the code again with the slot given up keeping the branch (`releaseSlotKeepingTheBranch`), the
+  landing lands only the judged tree, and the sweep asks again a signed ticket whose branch moved. The integration
+  spec of the readings' git calls (`CodeApprovalGitReadings.integration.spec.ts`) listed and recorded; the frozen
+  route amended (`5.H`, [131], [166]) and green; the end to end gained 5.H's case. Took `lines/5-B-to-5-I.md`,
+  `lines/5-G-to-5-I.md`, `lines/5-H-to-5-I.md`, `lines/5-C-to-5-I.md` items 1, 2 and 6, `lines/5-L-to-5-I.md` items 1
+  and 3 (a hook done by User waits as the attention kind `sign-off`), and `lines/5-G-unowned.md` items 6 to 8.
+  Readings in [`run-readings.md`](run-readings.md), "5.I"; lines in [`lines/5-I-to-5-N.md`](lines/5-I-to-5-N.md) and
+  [`lines/5-I-unowned.md`](lines/5-I-unowned.md). Open: `lines/5-C-to-5-I.md` items 3 and 4 (the end to end's cases of
+  the accept of a branch with a person's commit and of the review count with an ask again, which need a recorded flow
+  stage of their own), item 5 and 5.H's case in the end to end's twin, item 7 (after 5.N) and item 8 (a move by hand
+  past Approve the spec or the plan, a new entry of the record).
 - 5.M Gaia, a ticket at an approval: open; after 5.K and 5.L.
-- 5.N Contract and Gaia's server, the approval of the code, halts and moves by hand: open; after 5.C and 5.L.
+- 5.N Contract and Gaia's server, the approval of the code, halts and moves by hand: built on `claude/forge-context-pipeline-eb2941-5-N`,
+  cut after 5.C and 5.L. A ticket at Approve the code carries `codeApproval` (its stage, the review's number, the review under way, an ask
+  again with the agent's change at the merge, an abandoned or stalled bring-up, the gates it last passed, the summary git reads of its
+  branch for `GET /api/v6/board` alone, the notes of earlier reviews and its offers); every ticket its `movesByHand`; an approval its
+  `movePastOffered`; a hook of a wait its `redsAccepted` and the offer of the accept; the view reads each hook's standing from the Board
+  (`lines/5-C-to-5-N.md`). The board commands `code-approve`, `code-bring-up`, `code-review-as-it-is`, `code-bring-up-abandon`,
+  `ticket-approval-move-past` and `ticket-hook-red-accept`, with `merge-accept` and `merge-update` gone from the contract and its mappers;
+  the attention kinds `code-asked-again` and `bring-up-stalled` declared and named in Gaia's inbox. Forge 7.2 with minimum 7.0, contracts
+  7.2.0, Gaia 4.15; `hephaestus-fetch-board`, `-supported-forge`, `-ticket-documents` and `-versions` retaken at 7.2. `bun run verify`
+  green. Took `lines/5-C-to-5-N.md` and 5.G section 9's line to the contract; readings in [`run-readings.md`](run-readings.md), "5.N";
+  lines in [`lines/5-N-to-5-I.md`](lines/5-N-to-5-I.md), [`lines/5-N-to-5-O.md`](lines/5-N-to-5-O.md) and
+  [`lines/5-N-unowned.md`](lines/5-N-unowned.md). Open: forge words neither new attention kind until 5.I takes
+  `lines/5-N-to-5-I.md` item 1, and the summary's two git call shapes wait for their recording (item 4).
 - 5.O Gaia, the approval of the code: open; after 5.M and 5.N.
 
 ### Stage 6. Forge's own steps, instructions and gates

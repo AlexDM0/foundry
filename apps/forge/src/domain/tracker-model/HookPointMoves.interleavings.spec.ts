@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { epicFixture, taskFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { approveTheCodeOf }                        from '../../testing/CodeApprovalQueue.ts';
 import { EXAMPLE_GREEN_TREE }                      from '../../testing/GreenQueue.ts';
 import { versionOfTextFixture }                    from '../../testing/TicketDocumentFixtures.ts';
 import type { HookPointName }                      from './@types/HookPoint.ts';
@@ -144,12 +145,12 @@ const WAITING_CASES: WaitingCase[] = [
     afterLeave: { status: 'in-review', queued: true },
   },
   {
-    name:       'a ticket User accepted waits after Approve the code, and is a merge candidate only once it left',
+    name:       'a ticket whose code User approved waits after Approve the code, and is a merge candidate only once it left',
     hookPoint:  'after-approve-the-code',
     status:     'in-review',
     world:      { mergeApprovalIsOn: true },
     queued:     true,
-    enter:      (board) => board.setTicketMergeAccepted('001', true, AT),
+    enter:      (board) => approveTheCodeOf(board, '001', AT),
     afterLeave: { status: 'in-review', queued: true },
   },
   {
@@ -225,18 +226,13 @@ describe.each(WAITING_CASES)('$name', (waitingCase) => {
       refusalOf(() => board.submitDraftTickets(['001'], NO_BODY_GAPS, AT)),
       refusalOf(() => board.readyTicketsOfUser(['001'], NO_BODY_GAPS, AT)),
       refusalOf(() => board.claimTickets(['001'], {}, AT)),
-      refusalOf(() => board.refuseAMergeUpdateOfATicketNotWaiting('001')),
       refusalOf(() => board.enterHookPoint('001', arrivalOf('after-the-ticket', 'reopened'), AT)),
     ];
     expect(refusals.every((reason) => reason !== null)).toBe(true);
-    expect(refusals.filter((reason) => reason === 'ticket-at-a-hook-point').length).toBeGreaterThanOrEqual(8);
-    expect(board.launchJob({
-      kind: 'effect-reading', role: 'effect-reader', ticketIds: ['001'], parentJobId: null, attempt: 1, target: null
-    }, AT).job.kind).toBe('effect-reading');
-    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf)).toEqual([]);
+    expect(refusals.filter((reason) => reason === 'ticket-at-a-hook-point').length).toBeGreaterThanOrEqual(7);
+    expect(board.mergeCandidatesOf('main', targetOf, branchTreeOf, () => null)).toEqual([]);
     expect(board.ticketsAwaitingGreenOf('main', targetOf, branchTreeOf)).toEqual([]);
-    expect(board.ticketOffersOf('001', 'clean').kinds.filter((kind) => kind === 'ticket-ready' || kind === 'merge-accept' || kind === 'merge-update')).toEqual([]);
-    board.endJob(board.jobs().find((job) => job.kind === 'effect-reading')?.id ?? '', { outcome: 'committed' }, AT);
+    expect(board.ticketOffersOf('001').kinds.filter((kind) => kind === 'ticket-ready')).toEqual([]);
     expect(stepsNamingTheTicket(followPlaybookOnce(board))).toEqual(['launch-hook-run']);
     expect(world.tickets[0]?.frontmatter.status).toBe(statusBefore);
     expect(board.hookPointOfTicket('001')?.hookPoint).toBe(waitingCase.hookPoint);
@@ -296,17 +292,17 @@ describe('a ticket landing on its track', () => {
     world.board.enterHookPoint('001', TRACK_REVIEWED, AT);
     expect(world.board.ticketIsMergeQueued('001')).toBe(true);
     expect(world.board.hookPointOfTicket('001')).toMatchObject({ hookPoint: 'after-approve-the-code', entry: 'track-queued', handedOver: { target: 'track-shop' } });
-    expect(world.board.mergeCandidatesOf('track-shop', targetOf, branchTreeOf)).toEqual([]);
+    expect(world.board.mergeCandidatesOf('track-shop', targetOf, branchTreeOf, () => null)).toEqual([]);
     world.passed.add('hook-1');
     followPlaybookOnce(world.board);
-    expect(world.board.mergeCandidatesOf('track-shop', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['001']);
+    expect(world.board.mergeCandidatesOf('track-shop', targetOf, branchTreeOf, () => null).map((candidate) => candidate.ticketId)).toEqual(['001']);
   });
 
   test('passes that hook point by under "Airlock only", where it is dormant', () => {
     const world = trackWorld(false);
     world.board.enterHookPoint('001', TRACK_REVIEWED, AT);
     expect(world.board.hookPointOfTicket('001')).toBeNull();
-    expect(world.board.mergeCandidatesOf('track-shop', targetOf, branchTreeOf).map((candidate) => candidate.ticketId)).toEqual(['001']);
+    expect(world.board.mergeCandidatesOf('track-shop', targetOf, branchTreeOf, () => null).map((candidate) => candidate.ticketId)).toEqual(['001']);
   });
 });
 

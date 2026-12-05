@@ -145,12 +145,12 @@ function sentenceOf(record: LogRecordContent): string {
       return `Ticket #${record.ticketId} unreadied`;
     case 'merge-queued':
       return `Ticket #${record.ticketId} queued to merge into ${record.fields.target}`;
-    case 'merge-acceptance-set':
-      return record.fields.state === 'accepted' ? `Ticket #${record.ticketId} accepted to merge` : `Ticket #${record.ticketId} waits for merge approval again`;
-    case 'merge-updated':
-      return record.fields.outcome === 'merged'
-        ? `Ticket #${record.ticketId} updated: ${record.fields.target} merged into its branch`
-        : `Ticket #${record.ticketId} not updated: ${record.fields.target} conflicts with its branch, so its reviewer takes it back`;
+    case 'sign-off':
+      return `Ticket #${record.ticketId}: User signed off ${record.fields.file ?? 'the code'} at ${record.fields.version} for ${record.fields.approval}`;
+    case 'recorded-commit-not-kept':
+      return record.fields.commit === null
+        ? `Ticket #${record.ticketId}: its kept commits were not dropped (${record.fields.gitMessage || 'git did not start'})`
+        : `Ticket #${record.ticketId}: commit ${record.fields.commit} is recorded but not kept yet; the next sweep keeps it (${record.fields.gitMessage || 'git did not start'})`;
     case 'code-review-started':
       return `Ticket #${record.ticketId}: review ${record.fields.review} of the code started ${CODE_REVIEW_START_WORDS[record.fields.how]} at ${record.fields.commit}`;
     case 'code-bring-up-asked':
@@ -246,6 +246,13 @@ function sentenceOf(record: LogRecordContent): string {
         + `${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
     case 'hook-moved-past':
       return `User moved #${record.ticketId} past hook ${record.fields.hookId} ${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'hook-red-accepted':
+      return `User accepted the red of hook ${record.fields.hookId} of #${record.ticketId}, run ${record.fields.jobId}, `
+        + `${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'approval-moved-past': {
+      const commitText = record.fields.commit === undefined ? '' : ` at ${record.fields.commit}`;
+      return `User moved #${record.ticketId} past ${record.fields.approval} by hand${commitText} (${record.fields.reason})`;
+    }
     case 'artifact-handed-over': {
       const storedText = record.fields.stored.length === 0 ? 'no new version' : record.fields.stored.join(', ');
       return `Job ${record.fields.jobId} handed over the files of the ${record.fields.rowId} step of #${record.ticketId}: ${storedText}`;

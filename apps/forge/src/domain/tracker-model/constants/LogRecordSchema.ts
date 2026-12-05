@@ -128,13 +128,13 @@ export const LOG_RECORD_SCHEMA = {
     },
   },
   // A passing review queued the ticket to land on `target`.
-  'merge-queued':         { subject: 'ticket', fields: { target: 'text' } },
-  // With merge approval on: User accepted the ticket for its Airlock (`accepted`), or the Airlock or a lost review took it back (`cleared`).
-  'merge-acceptance-set': { subject: 'ticket', fields: { state: 'text' } },
-  // `merge update`: the target merged into the ticket's worktree (`merged`), or conflicted and was aborted (`conflicted`).
-  'merge-updated':        { subject: 'ticket', fields: { target: 'text', outcome: 'text' } },
+  'merge-queued':             { subject: 'ticket', fields: { target: 'text' } },
+  // User signed off `file`, or the code where it is `null`, at its `version`, at the approval or the hook done by User `approval`.
+  'sign-off':                 { subject: 'ticket', fields: { approval: 'text', file: 'nullable-text', version: 'text' } },
+  // A recorded commit, or `null` for a dropped ticket's refs, whose kept ref git did not make or drop; the next sweep keeps what is left.
+  'recorded-commit-not-kept': { subject: 'ticket', fields: { commit: 'nullable-text', gitMessage: 'text' } },
   // A review of the code `review` started on the branch's `commit`: at once, as it is, brought up to date, or after an abandoned bring-up.
-  'code-review-started':  {
+  'code-review-started':      {
     subject: 'ticket',
     fields:  {
       review: 'count', commit: 'text', how: 'code-review-start', commitsBehind: 'optional-count'
@@ -269,6 +269,20 @@ export const LOG_RECORD_SCHEMA = {
     subject: 'ticket',
     fields:  {
       hookPoint: 'hook-point', hookId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
+    },
+  },
+  // User accepted the red of a hook whose no halts for User, saying why: `jobId` is the run whose no was accepted, at its `readsVersion`.
+  'hook-red-accepted': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', hookId: 'text', jobId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
+    },
+  },
+  // User moved the ticket past the approval it waited at, saying why; `commit` is the branch's commit then, named only at Approve the code.
+  'approval-moved-past': {
+    subject: 'ticket',
+    fields:  {
+      approval: 'text', by: 'text', reason: 'text', commit: 'optional-text'
     },
   },
   'epic-added':                 { subject: 'epic', fields: { title: 'text' } },

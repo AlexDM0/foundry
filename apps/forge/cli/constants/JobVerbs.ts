@@ -43,6 +43,12 @@ export const UNRELAYED_VERB_OF_CONTROL_KIND = {
   // A ticket's file changes by User's edit or by its step's hand-over, never by another session's verb.
   'artifact-edit':             'artifact edit',
   'ticket-deliver-by-hand':    'ticket deliver --by-hand',
+  // Every sign-off is User's, never a session's, and so is each move at Approve the code.
+  'ticket-sign-off':           'ticket sign-off',
+  'code-approve':              'code approve',
+  'code-bring-up':             'code bring-up',
+  'code-review-as-it-is':      'code review-as-it-is',
+  'code-bring-up-abandon':     'code bring-up-abandon',
   'talos-restart':             'talos-restart',
   // The agent's program and the tools are User's choice of what runs on the machine, never a session's; a setup starts with that choice.
   'machine-agent-program-set': 'machine agent',
@@ -130,7 +136,7 @@ export const CLIENT_ONLY_CONTROL_KINDS = [
 export type ClientOnlyControlCommandKind = (typeof CLIENT_ONLY_CONTROL_KINDS)[number];
 
 /** Kinds whose verb is gone, kept while the contract's mappers name them: the service refuses each, and no verb builds it. */
-export const RETIRED_CONTROL_KINDS = ['ticket-document-agent-effect-read'] as const satisfies readonly ControlCommandKind[];
+export const RETIRED_CONTROL_KINDS = ['merge-accept', 'merge-update'] as const satisfies readonly ControlCommandKind[];
 
 export type RetiredControlCommandKind = (typeof RETIRED_CONTROL_KINDS)[number];
 
@@ -160,6 +166,8 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'ticket-unhold':                 'ticket unhold',
   'ticket-hook-run-again':         'ticket rerun-hook',
   'ticket-hook-move-past':         'ticket move-past-hook',
+  'ticket-hook-red-accept':        'ticket accept-red',
+  'ticket-approval-move-past':     'ticket move-past-approval',
   'epic-add':                      'epic add',
   'draft-open':                    'draft open',
   'draft-claim':                   'draft claim',
@@ -191,8 +199,6 @@ export const RELAYED_VERB_OF_CONTROL_KIND: Readonly<Record<RelayedControlCommand
   'machine-agent-limit-set':       'machine limit',
   'pipeline-assistant-set':        'gate assistant',
   'pipeline-reach-set':            'gate reach',
-  'merge-accept':                  'merge accept',
-  'merge-update':                  'merge update',
   'pipeline-setup-billing':        'pipeline billing',
   'pipeline-setup-step':           'pipeline continue',
   'pipeline-setup-start-over':     'pipeline start-over',

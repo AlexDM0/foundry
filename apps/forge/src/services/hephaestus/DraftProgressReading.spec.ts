@@ -47,6 +47,7 @@ function boardOn(route: 'spec-then-plan' | 'one-ticket', hookWaits: ReturnType<A
   return {
     pipelineOfTicket:  () => appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
     editedDocumentsOf: () => documents,
+    signOffWaitsOf:    () => [],
     hookWaitsOf:       () => hookWaits,
   } as unknown as AttentionReadingBoard;
 }

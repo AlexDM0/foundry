@@ -5,6 +5,8 @@
  */
 import type {
   BoardTrackKindDocument,
+  BringUpAbandonConfirm,
+  CodeApprovalConfirm,
   GatePhase,
   ProposalMode,
   TicketDocumentKind,
@@ -40,7 +42,13 @@ export interface PictureReferenceDocument {
   readonly name:      string;
 }
 
-/** The user's approval of a ticket's spec or plan at a version, from forge 4.2. */
+/** One file a `ticket-sign-off` signs: its name, or `null` for the code, and the version the user saw. */
+export interface TicketSignOffDocument {
+  readonly file:     string | null;
+  readonly version?: string;
+}
+
+/** The user's approval of a ticket's spec or plan at a version, from forge 4.2; from forge 7.1 it signs off that document's file. */
 export type ForgeTicketDocumentCommand =
   { readonly kind: 'ticket-document-approve'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly version: number };
 
@@ -94,6 +102,15 @@ export type ForgeBoardCommand =
   /** The forge runs its agent's program once again and launches every job that stood not launched. From forge 4.1. */
   | { readonly kind: 'agent-look-again' }
   | { readonly kind: 'chart-range-set'; readonly range: ChartRangeRequest }
+  /**
+   * From forge 7.2, the user's moves at Approve the code: approve the code at the branch's commit with the review's notes as written,
+   * `confirmed` naming each fact the user confirmed; bring the branch up to date first, or run a stalled bring-up again; review it as it is;
+   * and go back from a stalled bring-up, the branch as it was before.
+   */
+  | { readonly kind: 'code-approve'; readonly ticketReference: string; readonly notes: string; readonly confirmed: readonly CodeApprovalConfirm[] }
+  | { readonly kind: 'code-bring-up'; readonly ticketReference: string }
+  | { readonly kind: 'code-bring-up-abandon'; readonly ticketReference: string; readonly confirmed: readonly BringUpAbandonConfirm[] }
+  | { readonly kind: 'code-review-as-it-is'; readonly ticketReference: string }
   | { readonly kind: 'decision-answer'; readonly decisionId: string; readonly answer: DecisionAnswerFormDocument }
   | { readonly kind: 'gate-profile-start'; readonly setupId: string | null; readonly gateName: string; readonly phase: GatePhase }
   | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
@@ -108,8 +125,6 @@ export type ForgeBoardCommand =
     readonly incidentId?: string;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: ForgeJobStopMode }
-  | { readonly kind: 'merge-accept'; readonly ticketReference: string }
-  | { readonly kind: 'merge-update'; readonly ticketReference: string }
   | { readonly kind: 'pipeline-agent-advise' }
   /**
    * The forge's agent, kept only once its program runs; the open setup record follows it. From forge 4.1. `billing`, from forge 4.3, is
@@ -157,15 +172,24 @@ export type ForgeBoardCommand =
   /** The stored pipeline's tools, a tool named alone found by forge; `null` follows the pipeline's programs again. From forge 4.1. */
   | { readonly kind: 'pipeline-tools-set'; readonly tools: readonly PipelineToolRequestDocument[] | null }
   | { readonly kind: 'pipeline-update-start' }
+  /** From forge 7.2, the user's move by hand past the approval the ticket waits at, Approve the code included, with why. */
+  | { readonly kind: 'ticket-approval-move-past'; readonly ticketReference: string; readonly reason: string }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketReference: string; readonly branch?: string; readonly commit?: string }
   | { readonly kind: 'ticket-hold'; readonly ticketReference: string; readonly reason: string }
   /** The user's run again of a hook the ticket waits on, whose run ended with no yes, and move past one, each with why. From forge 6.3. */
   | { readonly kind: 'ticket-hook-move-past'; readonly ticketReference: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-hook-run-again'; readonly ticketReference: string; readonly hookId: string; readonly reason: string }
+  /** From forge 7.2, the user's accept of the red of a hook whose no halts the ticket, with why; a no is passed only this way. */
+  | { readonly kind: 'ticket-hook-red-accept'; readonly ticketReference: string; readonly hookId: string; readonly reason: string }
   | { readonly kind: 'ticket-network'; readonly ticketReference: string; readonly domains: readonly string[] }
   | { readonly kind: 'ticket-park'; readonly ticketReference: string; readonly reason: string; readonly incidentId?: string }
   | { readonly kind: 'ticket-priority'; readonly ticketReference: string; readonly priority: TicketPriority }
   | { readonly kind: 'ticket-ready'; readonly ticketReferences: readonly string[] }
+  /**
+   * The user's sign-off of files at the approval, or the hook done by User, the ticket waits at, from forge 7.1: each file by its name, `null`
+   * for the code, at the version the user saw, or the current one where none is named; `every-open-file` signs each file not signed off.
+   */
+  | { readonly kind: 'ticket-sign-off'; readonly ticketReference: string; readonly signOffs: readonly TicketSignOffDocument[] | 'every-open-file' }
   | { readonly kind: 'ticket-track-set'; readonly ticketReferences: readonly string[]; readonly line: BoardTicketLineChoiceDocument }
   | { readonly kind: 'ticket-unhold'; readonly ticketReference: string }
   | { readonly kind: 'track-bring-main-in'; readonly epicKey: string }

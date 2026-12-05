@@ -43,7 +43,7 @@ export type DocumentReadingRole = 'builder' | 'reviewer';
 /** What each reading role reads where its `documents` are absent; the reviewer always reads the spec. */
 export const DEFAULT_DOCUMENTS_OF_ROLE: Readonly<Record<DocumentReadingRole, Readonly<Record<TicketDocumentKind, DocumentReadingRule>>>> = Object.freeze({
   builder:  Object.freeze({ spec: 'always', plan: 'always' }),
-  reviewer: Object.freeze({ spec: 'always', plan: 'if-person-approved' }),
+  reviewer: Object.freeze({ spec: 'always', plan: 'always' }),
 });
 
 /** The documents a role reads at its default rule whatever its pipeline stores: the reviewer checks the change against the spec's Acceptance. */

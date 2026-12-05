@@ -202,7 +202,7 @@
   {
     "case": "the job-kind field kind of job-launched holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"job-launched\",\"jobId\":\"J1\",\"fields\":{\"kind\":{},\"role\":null,\"ticketIds\":[\"001\"],\"attempt\":1,\"target\":\"main\",\"parentJobId\":null}}\n",
-    "sentence": "{file}, line 1: fields.kind is {}, which is not one of build, review, merge, merge-agent, constitution-commit, assistant, product-owner, pipeline-agent, document-agent, effect-reading, agent-hook, script-hook, bring-up, refresh"
+    "sentence": "{file}, line 1: fields.kind is {}, which is not one of build, review, merge, merge-agent, constitution-commit, assistant, product-owner, pipeline-agent, document-agent, agent-hook, script-hook, bring-up, refresh"
   },
   {
     "case": "the job-outcome field outcome of job-ended holds an empty object",
@@ -212,7 +212,7 @@
   {
     "case": "the job-role field role of job-launched holds an empty object",
     "stored": "{\"at\":\"2026-09-18T21:30:54+02:00\",\"kind\":\"job-launched\",\"jobId\":\"J1\",\"fields\":{\"kind\":\"merge\",\"role\":{},\"ticketIds\":[\"001\"],\"attempt\":1,\"target\":\"main\",\"parentJobId\":null}}\n",
-    "sentence": "{file}, line 1: fields.role is {}, which is not one of builder, reviewer, re-reviewer, conflict-re-reviewer, assistant, product-owner, pipeline-agent, spec-agent, plan-agent, effect-reader, hook-agent"
+    "sentence": "{file}, line 1: fields.role is {}, which is not one of builder, reviewer, re-reviewer, conflict-re-reviewer, assistant, product-owner, pipeline-agent, spec-agent, plan-agent, hook-agent"
   },
   {
     "case": "the job-stop-mode field mode of job-stop-requested holds an empty object",

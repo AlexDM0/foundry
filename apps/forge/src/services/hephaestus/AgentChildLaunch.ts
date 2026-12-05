@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import {
   AIRLOCK_AGENT_REPORT_SCHEMA,
   BUILDER_REPORT_SCHEMA,
-  EFFECT_READING_REPORT_SCHEMA,
   HOOK_AGENT_REPORT_SCHEMA,
   REVIEWER_REPORT_SCHEMA
 } from '../../adapters/reports/ReportSchemas.ts';
@@ -38,7 +37,6 @@ import { AgentHookSessions, RECORDED_AGENT_HOOK_RUNS, type AgentHookRun } from '
 import { AirlockSandboxIncident, type UnmadeAirlockAgentRoot }            from './AirlockSandboxIncident.ts';
 import type { BoardChildren }                                             from './BoardChildren.ts';
 import { DocumentAgentSessions }                                          from './DocumentAgentSessions.ts';
-import type { EffectReadings }                                            from './EffectReadings.ts';
 import { HatchInbox }                                                     from './HatchInbox.ts';
 import { InstructionFiles }                                               from './InstructionFiles.ts';
 import { JobLaunch }                                                      from './JobLaunch.ts';
@@ -62,12 +60,11 @@ import { WorktreeJobs }                                                   from '
 const WORKER_LAUNCH_STEP = 'worker';
 
 const REPORT_SCHEMA_OF_JOB_KIND: Partial<Record<JobKind, JsonSchema>> = {
-  'effect-reading': EFFECT_READING_REPORT_SCHEMA,
-  'build':          BUILDER_REPORT_SCHEMA,
-  'review':         REVIEWER_REPORT_SCHEMA,
-  'merge-agent':    AIRLOCK_AGENT_REPORT_SCHEMA,
-  'agent-hook':     HOOK_AGENT_REPORT_SCHEMA,
-  'bring-up':       AIRLOCK_AGENT_REPORT_SCHEMA,
+  'build':       BUILDER_REPORT_SCHEMA,
+  'review':      REVIEWER_REPORT_SCHEMA,
+  'merge-agent': AIRLOCK_AGENT_REPORT_SCHEMA,
+  'agent-hook':  HOOK_AGENT_REPORT_SCHEMA,
+  'bring-up':    AIRLOCK_AGENT_REPORT_SCHEMA,
 };
 
 /** A conflict re-reviewer reports as a reviewer while it re-reviews; resumed for a red merged tree, it reports as any Airlock agent. */
@@ -102,7 +99,6 @@ function sessionPlaceOf(snapshotContext: Parameters<typeof PipelineAgentSessions
   const location = projectLocationOf(snapshotContext.workspace.rootDirectory);
   if (PipelineAgentSessions.isPipelineAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, PipelineAgentSessions.prepareSnapshot(snapshotContext, board, job));
   if (DocumentAgentSessions.isDocumentAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, DocumentAgentSessions.prepareSnapshot(snapshotContext, board, job));
-  if (job.kind === 'effect-reading') return SessionPlaces.sessionFolderPlaceOf(snapshotContext.workspace, job.id);
   return SessionPlaces.ticketSessionPlaceOf(snapshotContext.workspace, location, job);
 }
 
@@ -139,7 +135,6 @@ async function launchAgentChild(
   board: Board,
   trackerId: string,
   job: Readonly<Job>,
-  effectReadings: EffectReadings,
 ): Promise<
   LaunchRefusal | AgentProgramRefused | UnmadeAirlockAgentRoot | ApiBillingKeyMissing | SetupBillingNotChosen | AirlockConflictsUnknown | TalosDidNotLaunch
   | SessionConfinementRefused | UnreadableJobFileRefusal | TicketHeldAtLaunch | HookSnapshotUnmade | null
@@ -198,13 +193,12 @@ async function launchAgentChild(
     request.log({ kind: 'airlock-agent-conflicts-unknown', jobId: job.id });
     return { airlockConflictsUnknownFor: job.id };
   }
-  const effectReading    = effectReadings.factsOf(board, job, location.repositoryRoot, request.mainLine);
   const runContext = await RunContextFiles.runContextOf({
     board,
     job,
     ticketArtifacts:   request.boardStore.reads.ticketArtifacts(),
     trackerDataFolder: workspace.trackerDirectory,
-    ...(agentHookRun === null ? {} : { hookContext: agentHookRun.context }),
+    ...(agentHookRun === null ? {} : { hookContext: agentHookRun.context, hookKeptByForge: agentHookRun.keptByForge ?? [] }),
   });
   // A held ticket's record cannot be read, so its run does not start; dispatch holds the ticket until the record can be used again.
   if (runContext === 'ticket-held') return { ticketHeldFor: job.id };
@@ -215,7 +209,7 @@ async function launchAgentChild(
   const constitution = hookDocuments?.verdict === 'read' ? hookDocuments.constitution : null;
   const hookLaunch = { code: hookPlace?.code ?? null, constitution, hatchDirectory };
   const agentHook = agentHookRun === null ? null : AgentHookSessions.factsOf(board, job, agentHookRun, hookLaunch);
-  const launchFacts      = { ...factsRead, effectReading, agentHook };
+  const launchFacts      = { ...factsRead, agentHook };
   const text             = request.launchTextOf(job, launchFacts);
   const redHandoffTakenOver = launchFacts.redHandoff ?? null;
   // A resumed instance reads the owner its first instance recorded, though the handoff it took over may read otherwise by now.

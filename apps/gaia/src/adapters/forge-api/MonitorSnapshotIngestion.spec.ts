@@ -278,6 +278,17 @@ describe('the snapshot of Example Storefront at work', () => {
     expect(ingestion().readingOf({ ...snapshot, warnings: [RESTART_SENTENCE] }, EXAMPLE_READ_STAMP)).toEqual({ verdict: 'malformed', invalidKeys: ['warnings[0]'] });
   });
 
+  test('reads a ticket at an approval, waiting for User\'s sign-off, as its own kind with its stamp word', async () => {
+    const snapshot = await storefrontSnapshot();
+    const [firstEntry, ...otherEntries] = snapshot['attention'] as Record<string, unknown>[];
+    const signOff = {
+      ...firstEntry, key: 'sign-off:004', kind: 'sign-off', stampWord: 'waiting since', actionLabel: 'Open', target: { subject: 'ticket', id: '004' }
+    };
+    const reading = ingestion().readingOf({ ...snapshot, attention: [signOff, ...otherEntries] }, EXAMPLE_READ_STAMP);
+    const ingested = reading.verdict === 'readable' ? reading.reading.attention.find((entry) => entry.key === 'sign-off:004') : undefined;
+    expect([ingested?.kind, ingested?.stampWord]).toEqual(['sign-off', 'waiting since']);
+  });
+
   test('reads the current usage window and its reset beside the limit hit', async () => {
     const snapshot = await storefrontSnapshot();
     const usage = {

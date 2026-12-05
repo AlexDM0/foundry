@@ -78,6 +78,13 @@ describe('BoardReadingMappingUtil.attentionEntryOf', () => {
     expect(document).toEqual(ENTRY);
     expect(Object.hasOwn(document, 'route')).toBe(false);
   });
+
+  test('carries a ticket at an approval, waiting for User\'s sign-off, as its own kind with its stamp word', () => {
+    const signOff = {
+      ...ENTRY, key: 'sign-off:004', kind: 'sign-off', stampWord: 'waiting since', actionLabel: 'Open', target: { subject: 'ticket', id: '004' }
+    } as const;
+    expect(BoardReadingMappingUtil.attentionEntryOf(signOff)).toEqual(signOff);
+  });
 });
 
 describe('BoardReadingMappingUtil.noticesOf', () => {

@@ -33,7 +33,7 @@ import {
   fakeStartedLine
 } from '../../src/testing/FakeAgentAdapter.ts';
 import { FAKE_CONFINER_ARGV, FAKE_MISSING_TOOLS_REASON, fakeGateConfinement } from '../../src/testing/FakeGateConfinement.ts';
-import { type LoggedGitCall, startGitCallLog }                                from '../../src/testing/GitCallLog.ts';
+import { type LoggedGitCall, callsBesideTheKeptRefs, startGitCallLog }        from '../../src/testing/GitCallLog.ts';
 import { inheritedEnvironment }                                               from '../../src/testing/InheritedEnvironment.ts';
 import { detailsLoggerOf }                                                    from '../../src/testing/LoggedDetails.ts';
 import { nativePlatformPorts }                                                from '../../src/testing/NativePlatformPorts.ts';
@@ -172,7 +172,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     }
 
     const frozenCalls = JSON.parse(readFileSync(FROZEN_ROOT_TRACKER_GIT_CALLS_PATH, 'utf8')) as Record<string, LoggedGitCall[]>;
-    expect(gitCalls.distinctCalls()).toEqual(frozenCalls[flowName] ?? []);
+    expect(callsBesideTheKeptRefs(gitCalls.distinctCalls())).toEqual(frozenCalls[flowName] ?? []);
   });
 
   test('prepares, installs, launches, verifies, gates, finishes the ticket with nothing written into it and gets a review job launched', async () => {

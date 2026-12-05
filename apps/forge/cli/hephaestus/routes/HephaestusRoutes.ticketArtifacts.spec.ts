@@ -2,8 +2,8 @@
  * A ticket's artifacts at the routes: a file's bytes pass unchanged; a file not delivered and a version that is none are 404; a ticket whose
  * record was changed by hand is held; an unknown ticket is 404 worded; a markdown file carries its session, and one past its step says so.
  */
-import { writeFileSync } from 'node:fs';
-import { join }          from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join }                        from 'node:path';
 import {
   afterEach,
   beforeEach,
@@ -163,6 +163,16 @@ describeWhenGitIsRecorded('a ticket\'s artifacts at the routes', () => {
     expect(await bytesOf(routes, ticketId, 'summary.md', 'first')).toEqual({ status: 404, body: { refusal: 'not-found' } });
   });
 
+  test('the record forge keeps is served as stored, at no version, and at a version asked never', async () => {
+    const { routes, boardStore } = routesOf();
+    const ticketId = await filedTicket(routes, boardStore);
+    const version = await deliveredSummary(ticketId);
+    const folder = boardStore.reads.ticketArtifacts().locationOf(ticketId) ?? '';
+
+    expect(await bytesOf(routes, ticketId, 'meta.json', null)).toEqual(new Uint8Array(readFileSync(join(folder, 'meta.json'))));
+    expect(await bytesOf(routes, ticketId, 'meta.json', version)).toEqual({ status: 404, body: { refusal: 'artifact-not-served', verdict: 'not-delivered' } });
+  });
+
   test('a ticket whose record was changed by hand is held, with forge\'s sentence, and serves no file', async () => {
     const { routes, boardStore } = routesOf();
     const ticketId = await filedTicket(routes, boardStore);
@@ -174,6 +184,7 @@ describeWhenGitIsRecorded('a ticket\'s artifacts at the routes', () => {
 
     expect((answer.body as ForgeTicketArtifactsDocument).listing).toEqual({ verdict: 'held', record: { verdict: 'damaged', reason: expect.any(String) } });
     expect(await bytesOf(routes, ticketId, 'summary.md', null)).toEqual({ status: 404, body: { refusal: 'artifact-not-served', verdict: 'record-unusable' } });
+    expect(await bytesOf(routes, ticketId, 'meta.json', null)).toEqual({ status: 404, body: { refusal: 'artifact-not-served', verdict: 'record-unusable' } });
   });
 
   test('the installed storages are Files, reachable, and the board\'s choice is the applied version\'s, none before an Apply', async () => {

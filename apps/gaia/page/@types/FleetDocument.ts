@@ -85,12 +85,15 @@ export type FleetDocumentAttentionKind =
   | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
+  | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled'
   | 'forge-crashed'
   | 'forge-down'
   | 'forge-hung'
   | 'agents-ended-on-outage';
 
-export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'crashed' | 'last reported';
+export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since' | 'crashed' | 'last reported';
 
 /** `Start` sends the forge's start; every other label opens the entry's place on the forge's board. */
 export type FleetDocumentActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Start' | 'Open';

@@ -22,6 +22,8 @@ const PAGE_TICKET: PageTicket = {
   hold:            '',
   epics:           ['example-checkout'],
   introducedBy:    '000',
+  branch:          'ticket-001',
+  commit:          'b'.repeat(40),
   filed:           AT,
   updated:         AT,
   started:         null,
@@ -107,10 +109,15 @@ const TICKET_READINGS = {
     reviewRound:                     null,
     isRepeatReview:                  false,
   },
-  offers:    { kinds: ['ticket-hold', 'ticket-park'], priorityChoices: ['normal', 'low'] },
-  documents: null,
-  draft:     null,
-  hookPoint: null,
+  offers:            { kinds: ['ticket-hold', 'ticket-park'], priorityChoices: ['normal', 'low'] },
+  documents:         null,
+  draft:             null,
+  hookPoint:         null,
+  approval:          null,
+  waivers:           [],
+  answeredQuestions: [],
+  codeApproval:      null,
+  movesByHand:       [],
 } as const;
 
 const DOCUMENTS_SUMMARY = {
@@ -124,28 +131,34 @@ describe('BoardPageMappingUtil.pageOf', () => {
 
   test('maps a ticket field by field, its status committed, the fields it names kept and no other', () => {
     expect(page.tickets).toEqual([{
-      id:              '001',
-      title:           'Example checkout page',
-      type:            'bug',
-      status:          'committed',
-      priority:        'high',
-      hold:            '',
-      epics:           ['example-checkout'],
-      introducedBy:    '000',
-      task:            null,
-      filed:           AT,
-      updated:         AT,
-      started:         null,
-      finished:        null,
-      delivered:       null,
-      abandonedAt:     null,
-      bodyMarkdown:    'Example',
-      sections:        [{ heading: 'Brief', markdown: 'Example brief.' }],
-      acceptanceItems: [{ label: 'A1', text: 'The page loads.', waived: false }],
-      facts:           TICKET_READINGS.facts,
-      offers:          TICKET_READINGS.offers,
+      id:                '001',
+      title:             'Example checkout page',
+      type:              'bug',
+      status:            'committed',
+      priority:          'high',
+      hold:              '',
+      epics:             ['example-checkout'],
+      branch:            'ticket-001',
+      introducedBy:      '000',
+      task:              null,
+      filed:             AT,
+      updated:           AT,
+      started:           null,
+      finished:          null,
+      delivered:         null,
+      abandonedAt:       null,
+      bodyMarkdown:      'Example',
+      sections:          [{ heading: 'Brief', markdown: 'Example brief.' }],
+      acceptanceItems:   [{ label: 'A1', text: 'The page loads.', waived: false }],
+      facts:             TICKET_READINGS.facts,
+      offers:            TICKET_READINGS.offers,
+      waivers:           [],
+      answeredQuestions: [],
+      movesByHand:       [],
     }]);
-    const fieldsNoReaderNames = ['model', 'effort', 'extra', 'contentHash', 'filePath', 'size', 'track', 'trackMerge', 'trackProposal', 'documents'];
+    const fieldsNoReaderNames = [
+      'model', 'effort', 'extra', 'contentHash', 'filePath', 'size', 'track', 'trackMerge', 'trackProposal', 'documents', 'commit', 'approval', 'codeApproval',
+    ];
     expect(page.tickets[0] === undefined ? [] : Object.keys(page.tickets[0]).filter((field) => fieldsNoReaderNames.includes(field))).toEqual([]);
   });
 
@@ -161,6 +174,47 @@ describe('BoardPageMappingUtil.pageOf', () => {
     const withDocuments = (): TicketReadings => ({ ...TICKET_READINGS, documents: DOCUMENTS_SUMMARY });
     const pageWithDocuments = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, withDocuments, NO_TRACK_READINGS);
     expect(pageWithDocuments.tickets[0]?.documents).toEqual(DOCUMENTS_SUMMARY);
+  });
+
+  test('a ticket at an approval carries each file it asks for with both versions, and since when it waits', () => {
+    const approval = BoardPageMappingUtil.ticketApprovalOf({
+      approvalRowId: 'approve-the-plan-and-test-criteria',
+      files:         [
+        {
+          subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: 'c'.repeat(64), signedVersion: 'd'.repeat(64), standing: 'asked-again'
+        },
+        {
+          subject: { kind: 'code' }, currentVersion: 'e'.repeat(40), signedVersion: null, standing: 'to-sign-off'
+        },
+      ],
+    }, AT, false);
+    const pageAtApproval = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, () => ({ ...TICKET_READINGS, approval }), NO_TRACK_READINGS);
+    expect(pageAtApproval.tickets[0]?.approval).toEqual({
+      approvalRowId:   'approve-the-plan-and-test-criteria',
+      waitingSince:    AT,
+      movePastOffered: false,
+      files:           [
+        {
+          subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: 'c'.repeat(64), signedVersion: 'd'.repeat(64), standing: 'asked-again'
+        },
+        {
+          subject: { kind: 'code' }, currentVersion: 'e'.repeat(40), signedVersion: null, standing: 'to-sign-off'
+        },
+      ],
+    });
+  });
+
+  test('a ticket carries the waivers its record keeps, in its order, and the questions answered on it', () => {
+    const waivers = BoardPageMappingUtil.ticketWaiversOf(new Map([[3, 'The example service has no sandbox.'], [1, 'Covered by A2.']]));
+    const answeredQuestion = BoardPageMappingUtil.answeredQuestionOf({
+      askedIn: 'E3', question: 'Which example store?', answer: 'Example Storefront', askedByJobKind: 'build', answeredAt: AT
+    });
+    const readings = (): TicketReadings => ({ ...TICKET_READINGS, waivers, answeredQuestions: [answeredQuestion] });
+    const ticket = BoardPageMappingUtil.pageOf({ payload: payloadWith({}), tickets: [PAGE_TICKET] }, readings, NO_TRACK_READINGS).tickets[0];
+    expect(ticket?.waivers).toEqual([{ acceptanceItem: 3, reason: 'The example service has no sandbox.' }, { acceptanceItem: 1, reason: 'Covered by A2.' }]);
+    expect(ticket?.answeredQuestions).toEqual([{
+      askedIn: 'E3', question: 'Which example store?', answer: 'Example Storefront', askedByJobKind: 'build', answeredAt: AT
+    }]);
   });
 
   test('maps a row, its phases and its facts, leaving out the claim it was started by', () => {

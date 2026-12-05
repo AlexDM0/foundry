@@ -178,8 +178,11 @@ Words here: [ticket](../glossary.md#ticket), [task](../glossary.md#task), [row](
 | `are not on one track, so one agent cannot work them in a row` | `claim-after-a-ticket-off-its-track` | Never printed: `Board.claimTickets` has no caller. | Nothing to do. | |
 | `and no move takes a ticket to ready for review` | `move-to-ready-for-review` | `ticket status <ticket> ready-for-review`, or another move to that status. | Close the draft with `ticket submit` or `intake close`. | |
 | `waits at its hook point <hook point>, so …: it moves on once its hooks have passed` | `ticket-at-a-hook-point` | A move, a launch, a run, a queue, a claim, a document's approval or `merge update` reached a ticket that waits at a hook point; the words after "so" name the move. From User: `merge update`, `ticket ready` or `ticket rereview` of a waiting ticket, or the approval of its spec or plan on the board page. From Hephaestus never: each path checks the state first, and a refusal there is a path that missed its check. | Wait until the ticket leaves its hook point, or take it back out of the flow by hand (`ticket abandon`, `ticket reopen`, `ticket unready`, `ticket status`). | [cli.md](../cli.md#a-ticket-at-a-hook-point) |
-| `does not wait on hook <hook-id>`, `waits at no hook point` | `hook-not-waiting` | `ticket rerun-hook` of a hook whose run is not ended with no yes, or `ticket move-past-hook` of a hook that runs or passed; or a hook not of the ticket's wait, or a ticket at no hook point. | Read the ticket's wait in what waits on User, and name the hook it waits on. | [cli.md](../cli.md#a-tickets-hooks) |
-| `the log keeps why, and no reason was given` | `hook-move-without-reason` | `ticket rerun-hook` or `ticket move-past-hook` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
+| `does not wait on hook <hook-id>`, `waits at no hook point` | `hook-not-waiting` | `ticket rerun-hook` of a hook whose run is not ended with no yes, `ticket move-past-hook` of a hook that runs, passed or said no, or `ticket accept-red` of a hook whose newest run did not say no or whose no returns the work by itself; or a hook not of the ticket's wait, or a ticket at no hook point. | Read the ticket's wait in what waits on User, and name the hook it waits on; accept a no with `ticket accept-red`. | [cli.md](../cli.md#a-tickets-hooks) |
+| `the log keeps why, and no reason was given` | `hook-move-without-reason` | `ticket rerun-hook`, `ticket move-past-hook` or `ticket accept-red` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
+| `the log keeps who moved it and why, and no reason was given` | `approval-move-without-reason` | `ticket move-past-approval` without a reason. | Pass `--reason` with why. | [cli.md](../cli.md#a-tickets-hooks) |
+| `which is passed only by its sign-off` | `approval-move-not-offered` | `ticket move-past-approval` of a ticket at Approve the spec or Approve the plan. | Sign the document off. | [cli.md](../cli.md#a-tickets-hooks) |
+| `still works on its branch, so the ticket was not moved past Approve the code` | `code-bring-up-running` | `ticket move-past-approval` while a bring-up of the ticket runs. | Wait for the bring-up, or stop it, then move the ticket. | [cli.md](../cli.md#a-tickets-hooks) |
 | `is ready for review, so it was not moved` | `move-of-a-ticket-ready-for-review` | A move of a `ready-for-review` ticket other than `ticket abandon`. | User reviews it and runs `ticket ready <ticket>`. | |
 | `There is no readable ticket <reference>` | `no-readable-ticket` | No ticket has that id. A file that does not parse shows in `ticket list`. | Read the ids with `ticket list`. | [cli.md](../cli.md) |
 
@@ -217,6 +220,7 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 | `bytes, so it was not stored` | `picture-too-large` | `POST /api/pictures` with more than `PICTURE_SIZE_LIMIT_BYTES`, answered 413. | Send a smaller picture. | [hephaestus-api.md](hephaestus-api.md#routes) |
 | `By its first bytes the picture is none of` | `picture-type-unsupported` | `POST /api/pictures` with bytes that are no PNG, JPEG, WebP or GIF, whatever its name or `Content-Type`, answered 415. | Send a picture of one of those types. | [hephaestus-api.md](hephaestus-api.md#routes) |
 | `so it cannot be recorded delivered by hand` | `ticket-has-live-job` | `ticket deliver --by-hand` while a job works the ticket. | Run `job stop` first. | [cli.md](../cli.md) |
+| `so it cannot go in the record of` | `commit-does-not-resolve` | `ticket abandon --commit` or `ticket deliver --by-hand --commit` naming a commit the repository does not hold. | Name a commit the repository holds. | [cli.md](../cli.md) |
 | `could not be read as a time, so it is not a range bound` | `chart-range-bound-unreadable` | `range`, or the `chart-range-set` command, with a bound that is no time. | Write an ISO 8601 timestamp, `start`, `now` or a signed offset. | [cli.md](../cli.md#the-boards-lifetime) |
 | `a kind this forge no longer runs` | `job-of-a-retired-kind` | A move that reopens an ended job named a job the log records as the retired kind `refresh`. | Nothing: a refresh never comes back. | |
 | `is not before --to` | `chart-range-backwards` | Two timestamps, or two bounds relative to now, out of order. | Swap them, or widen the window. | [cli.md](../cli.md#the-boards-lifetime) |
@@ -225,6 +229,21 @@ Words here: [job](../glossary.md#job), [worktree](../glossary.md#worktree),
 | `still runs on the worktree of #<ticket>; stop it first` | `worktree-in-use` | `worktree repair` `recreate` or `unlock` with a job on the ticket. | Run `job stop`, then repair. | |
 | `holds uncommitted work that could not be saved to a patch` | `worktree-has-uncommitted-work` | `recreate` found changes it could not read or save, or no job ever ran on the ticket, so there is no job folder to name for the patch. | Save the work by hand, then repair. | [runbook](../operations/runbook.md) |
 | `Git refused the <step> repair of the worktree` | `worktree-repair-failed` | Git failed the repair step. The sentence ends with git's reason. | Fix what git names. A `recreate` patch may already be saved in the job folder. | [runbook](../operations/runbook.md) |
+
+</details>
+
+### Sign-offs
+
+A person's `ticket sign-off` of files at the approval or the hook done by User a ticket waits at.
+
+<details>
+<summary>3 sentences</summary>
+
+| Printed words | Code | Cause | What to do | Home |
+| --- | --- | --- | --- | --- |
+| `waits at no approval and at no hook done by User` | `no-approval-waits` | A sign-off of a ticket that waits at no approval and at no hook done by User. | Sign off when the ticket waits at its approval. | [cli.md](../cli.md) |
+| `is not asked for at` | `not-a-file-to-sign-off` | A sign-off of a file, or the code, that the approval's "You must sign off" does not name or the ticket does not hold. | Sign off a file the approval asks for. | [cli.md](../cli.md) |
+| `read it again before you sign it off` | `sign-off-of-an-older-version` | A sign-off named a version of the file that is no longer its current one. | Read the file again and sign off its current version. | [cli.md](../cli.md) |
 
 </details>
 
@@ -461,18 +480,21 @@ Words here: [Airlock](../glossary.md#airlock), [Pass](../glossary.md#pass), [swe
 [target](../glossary.md#target), [track](../glossary.md#track), [incident](../glossary.md#incident).
 
 <details open>
-<summary>11 sentences</summary>
+<summary>14 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
 | `so it was not queued to merge` | `merge-queue-of-a-ticket-not-in-review` | Never printed: only a Hephaestus step queues a ticket, right after a passing review. | Nothing to do. | |
 | `was not queued to merge: Hephaestus's last green gate run was not on its HEAD tree` | `merge-queue-without-a-current-green` | Never printed: only a Hephaestus step queues a ticket, and each one checks first that the ticket's green is current on its tree and phase. | Nothing to do. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `Merge approval is off, so ticket #<ticket> needs no accept` | `merge-approval-off` | `merge accept` or `merge update` with merge approval off. | Switch it on with `gate approval merge on`, or let the ticket land. | [Merge approval](../cli.md#merge-approval) |
-| `and does not wait for merge: only a ticket in review whose review passed on a green tree, with no job on it, does` | `merge-accept-of-a-ticket-not-waiting` | `merge accept` named a ticket that does not wait for merge. | Run `merges` and accept a waiting ticket. | [Merge approval](../cli.md#merge-approval) |
-| `was not accepted: its branch conflicts with <target> in <files>` | `merge-accept-would-conflict` | `merge accept` on a ticket whose branch git predicts to conflict with its target. | Run `merge update <ticket>` first. | [Merge approval](../cli.md#merge-approval) |
-| `was not accepted: git could not predict its merge into <target>` | `merge-accept-prediction-failed` | `merge accept` when git could not predict the merge. | Check the repository with git, then accept again. | [Merge approval](../cli.md#merge-approval) |
-| `and does not wait for merge, so its branch was not updated` | `merge-update-of-a-ticket-not-waiting` | `merge update` named a ticket that does not wait for merge. | Run `merges` and name a waiting ticket. | [Merge approval](../cli.md#merge-approval) |
-| `The merge of <target> into ticket #<ticket>'s worktree failed` | `merge-update-failed` | `merge update`'s merge of the target into the ticket's worktree failed; the tail is git's reason. | Check the worktree with git, then run it again. | [Merge approval](../cli.md#merge-approval) |
+| `is not at Approve the code` | `code-approval-off` | A move of Approve the code where merge approval is off, the ticket does not land on the main line, or it is not queued to merge. | Nothing: the ticket needs no approval of its code. | [cli.md](../cli.md#merge-approval) |
+| `has not started, so its code was not approved` | `code-review-not-started` | `code approve` before the review of the code started. | Choose `code review-as-it-is` or `code bring-up` first, or wait for the bring-up. | [cli.md](../cli.md#merge-approval) |
+| `is signed off last: sign off` | `code-approval-files-not-signed-off` | `code approve` while a file of Approve the code's "You must sign off" is not signed off at its current version. | Sign the files off with `ticket sign-off`, then approve the code. | [cli.md](../cli.md#merge-approval) |
+| `at Approve the code, where` | `code-bring-up-not-offered` | A choice of Approve the code at a stage that does not offer it. | Use the moves the ticket's stage offers. | [cli.md](../cli.md#merge-approval) |
+| `Git cannot read the commit of the branch` | `code-branch-unreadable` | A move of Approve the code where git cannot read the ticket's branch. | Repair the branch, then try again. | |
+| `was not approved:` | `code-approval-needs-a-confirm` | `code approve` with uncommitted changes in the ticket's worktree, or a commit that does not descend from the review's start, not confirmed. | Confirm each fact with `--confirm`, or commit the changes first. | [cli.md](../cli.md#merge-approval) |
+| `so it was not brought up to date` | `code-bring-up-with-uncommitted-changes` | `code bring-up` with uncommitted changes in the ticket's worktree. | Commit or drop them, then ask again. | [cli.md](../cli.md#merge-approval) |
+| `which going back drops` | `code-bring-up-abandon-needs-a-confirm` | `code bring-up-abandon` with uncommitted changes in the worktree, not confirmed. | Confirm with `--confirm drops-uncommitted-changes`. | [cli.md](../cli.md#merge-approval) |
+| `is gone:` | `command-replaced` | A client's `merge-accept` or `merge-update`, whose commands are gone. | Use the verb the sentence names: `code approve` or `code bring-up`. | |
 | `holds the <target> Airlock, and a target merges one ticket at a time` | `airlock-held` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `is not queued to merge into <target>` | `merge-candidate-not-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `queued to merge first` | `higher-priority-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
@@ -506,7 +528,7 @@ Words here: [Hephaestus](../glossary.md#hephaestus), [Hephaestus lock](../glossa
 | `is still live after being asked to stop` | `hephaestus-still-live` | The Hephaestus lock stayed live through `HEPHAESTUS_STOP_TRIES` tries. | Run `status`, then stop it again. | |
 | `The restart to code <code version> failed at <step>` | `restart-failed` | `update` or `restart` sent a restart whose preflight failed: at one of its steps (`read-board`, `read-jobs`, `read-child-records`, `install-version`), at `spawn` when it could not be started, or at `preflight` when it left no report within `RESTART_PREFLIGHT_TIMEOUT_MILLISECONDS`. The old Hephaestus keeps driving (`keeps driving at <url>`). At step `serve` of code `unknown` either the old Hephaestus had let go and no successor served (`no Hephaestus is on the board`), or it never let go (`still holds the board at <url>`). | Run `status` and read the Hephaestus log; fix the step and run `restart` again. If no Hephaestus is on the board, run `start`. What `update` installed stands. | [cli.md](../cli.md#restart) |
 | `is sent to the live Hephaestus, never applied to the board` | `hephaestus-control-is-runtime-only` | Never printed: the API route, `stop` and the Bouncer each stop `hephaestus-stop` and `hephaestus-restart` earlier, and the API route and the command line `talos-restart`. | Nothing to do. | |
-| `effect readings are gone` | `effect-readings-gone` | A client's `ticket-document-effect-read`, or an agent's `ticket-document-agent-effect-read` sent with no verb: nothing reads what a version names in the main line any more. | Nothing: read the files the version names. | |
+| `effect readings are gone` | `effect-readings-gone` | A client's `ticket-document-effect-read`: nothing reads what a version names in the main line any more. | Nothing: read the files the version names. | |
 | `so only it delivers tickets` | `hephaestus-owns-the-lifecycle` | `ticket deliver --by-hand` with a live Hephaestus. | Send `ticket-deliver-by-hand` through the API, as a client's control does, or run `stop` first. | [cli.md](../cli.md) |
 | `speaks protocol version <answered>, and this Hephaestus speaks <required>` | `talos-protocol-differs` | The Talos Hephaestus started from the program on disk answered another protocol version, so no Talos starts again while this Hephaestus lives. **Exit 2.** | Update the program checkout, then start Hephaestus again. | |
 | `so Hephaestus did not start and no agent runs` | `talos-unavailable` | The Talos Hephaestus started never served: its endpoint does not fit this platform, it refused its start, or it did not serve within its start wait. **Exit 2.** | For the endpoint, move the home folder to a shorter path; otherwise read the board's Talos log, then start Hephaestus again. | |
