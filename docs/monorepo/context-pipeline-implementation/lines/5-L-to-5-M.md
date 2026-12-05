@@ -29,3 +29,6 @@ still holds for 5.M to finish.
 7. **`ticket-document-approve`.** The documents view (5.K's) still sends it; forge 7.1 signs off the document's file with it. Once the
    ticket page signs off through `ticket-sign-off` and the editor no longer approves, the page kind can go; the contract's goes in 9.A
    (`lines/5-L-unowned.md` item 1).
+8. **A waived Acceptance item.** `acceptanceItems[].waived` is still true only where the ticket's Acceptance itself marks the item
+   `Waived:`; a waiver User granted is kept in `meta.json` [150] and served in `waivers`, never in the ticket's text [123]. Show an item
+   as waived when either says so, and the waiver's reason from `waivers`.

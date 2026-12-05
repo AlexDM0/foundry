@@ -1,6 +1,7 @@
 /**
- * A ticket's answered questions from the log: each question of an answered decision or incident lands on every ticket its opening named,
- * oldest answer first; a withdrawn decision and one still open answer nothing; the asking job's kind is named only while it is on the board.
+ * A ticket's answered questions from the log: each question of an answered agent question lands on every ticket its opening named, oldest
+ * answer first; a withdrawn decision, one still open and forge's own decisions answer nothing; the asking job's kind is named only while it
+ * is on the board.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -25,6 +26,9 @@ const LOG: readonly LogRecord[] = [
     kind: 'incident-opened', incidentId: 'I2', fields: { kind: 'system-question', ticketIds: ['002'] }, at: OPENED_AT
   },
   {
+    kind: 'decision-opened', decisionId: 'E6', fields: { kind: 'waiver', ticketIds: ['003'] }, at: OPENED_AT
+  },
+  {
     kind:       'decision-answered',
     decisionId: 'E3',
     fields:     { answer: { 'Which example store?': 'Example Storefront', 'Which currency?': 'EUR' }, requestId: 'request-7' },
@@ -35,6 +39,9 @@ const LOG: readonly LogRecord[] = [
   },
   {
     kind: 'incident-answered', incidentId: 'I2', fields: { answer: { 'Retry the example upload?': 'Yes' } }, at: LATER_AT
+  },
+  {
+    kind: 'decision-answered', decisionId: 'E6', fields: { answer: { 'Waive A2?': 'Yes' } }, at: LATER_AT
   },
 ];
 
@@ -60,7 +67,7 @@ describe('answeredQuestionsByTicketOf', () => {
     expect(answeredQuestionsByTicketOf(LOG, []).get('001')?.map((question) => question.askedByJobKind)).toEqual([null, null]);
   });
 
-  test('a ticket whose questions were withdrawn or are still open has none answered', () => {
+  test('a ticket whose questions were withdrawn or are still open, or only forge itself asked, has none answered', () => {
     expect(answered.get('003')).toBeUndefined();
     expect([...answered.keys()].sort()).toEqual(['001', '002']);
   });

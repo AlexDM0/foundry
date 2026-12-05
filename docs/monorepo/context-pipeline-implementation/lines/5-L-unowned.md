@@ -17,3 +17,8 @@ Paths are from `apps/forge/` unless they start at `apps/gaia/` or `packages/`.
    `documents` event's fingerprints) needs `cli/hephaestus/HephaestusForeground.ts`, 5.C's while 5.L ran, before
    `TicketDocumentsAssembly.ts` can use it; item 7 (one markdown predicate) needs `ArtifactSessions.ts` to export it first. Proposed
    owners: 5.N for item 4 once 5.K is merged; 5.I with 5.N for item 6; 5.I for item 7, then the contract chain.
+5. **`src/services/hephaestus/EventBroker.ts`**: `announceTicketDocuments`, "Sends `documents` for a ticket whose effect reading
+   changed", has no caller since 5.B removed the effect reader, and its spec case ("an effect reading's change sends documents at once")
+   pins it. Remove the member with its case and the `documents` docblock's "or effect reading", so no file names the effect reading;
+   `hephaestus-api.md` no longer says a `documents` event is sent outside a publish. Proposed owner: 5.I, which holds
+   `HephaestusForeground.ts` beside it (`lines/5-J-unowned.md` item 6 touches the same event).

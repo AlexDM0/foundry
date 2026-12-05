@@ -17,13 +17,13 @@ import type {
 } from './BoardVocabulary.ts';
 import type { BoardCommentAnchorDocument } from './TicketDocumentsDocument.ts';
 
-/** A chart axis: each bound a timestamp, `start`, `now` or a signed offset from now. */
 /** One file a sign-off names: its name, or `null` for the code, at the version User saw; `null` signs the current one. */
 export interface BoardTicketSignOffDocument {
   readonly file:    string | null;
   readonly version: string | null;
 }
 
+/** A chart axis: each bound a timestamp, `start`, `now` or a signed offset from now. */
 export type BoardChartRangeDocument =
   | { readonly kind: 'automatic' }
   | { readonly kind: 'window'; readonly from: string; readonly to: string; readonly tickMinutes: number | null };

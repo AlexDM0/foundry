@@ -1,7 +1,10 @@
 /**
- * A ticket's answered questions, read from the log: each question of a decision or incident that named the ticket when it opened, with
- * User's answer as the log keeps it, oldest answer first. The log names no asking job, so its kind is known only while that job is on the board.
+ * A ticket's answered questions, read from the log: each question an agent asked, as an `agent-question` decision or a question incident,
+ * that named the ticket when it opened, with User's answer as the log keeps it, oldest answer first. The log names no asking job, so its kind
+ * is known only while that job is on the board.
  */
+import type { DecisionKind } from './@types/Decision.ts';
+import type { IncidentKind } from './@types/Incident.ts';
 import type { Job, JobKind } from './@types/Job.ts';
 import type { LogRecord }    from './@types/LogRecord.ts';
 
@@ -15,6 +18,11 @@ export interface AnsweredQuestion {
 }
 
 type AskingJob = Pick<Job, 'kind' | 'answeredRequestIds'>;
+
+/** Forge's own decisions, a waiver or a refused landing among them, are no agent's question, and neither is an incident that asks nothing. */
+const AGENT_QUESTION_DECISION_KIND: DecisionKind = 'agent-question';
+
+const QUESTION_INCIDENT_KINDS: ReadonlySet<IncidentKind> = new Set(['system-question', 'malformed-ticket']);
 
 function askedByJobKindOf(jobs: readonly Readonly<AskingJob>[], requestId: string | undefined): JobKind | null {
   if (requestId === undefined) return null;
@@ -31,10 +39,10 @@ export function answeredQuestionsByTicketOf(logRecords: readonly LogRecord[], jo
   for (const record of logRecords) {
     switch (record.kind) {
       case 'decision-opened':
-        ticketIdsOfDecision.set(record.decisionId, record.fields.ticketIds);
+        if (record.fields.kind === AGENT_QUESTION_DECISION_KIND) ticketIdsOfDecision.set(record.decisionId, record.fields.ticketIds);
         break;
       case 'incident-opened':
-        ticketIdsOfIncident.set(record.incidentId, record.fields.ticketIds);
+        if (QUESTION_INCIDENT_KINDS.has(record.fields.kind)) ticketIdsOfIncident.set(record.incidentId, record.fields.ticketIds);
         break;
       case 'decision-answered':
       case 'incident-answered': {
