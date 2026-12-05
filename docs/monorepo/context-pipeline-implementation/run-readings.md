@@ -2381,6 +2381,8 @@ here: the package, the question, the options, the reading built, and why.
   off, the Builder and the build gates; where that phase places no gate, no gates are named, and while the branch is brought up to date
   only the gates before the phase that runs again stand on the code's row. Why: [129] and [163] name the build's gates where the Review
   phase is off and none with no review gates; the board serves the placed gates, not a switch of its own.
+  Once a bring-up runs, its job's own role decides instead (a builder's the build gates, any other the review's), as forge gates it, so
+  the agent named and the gates named never disagree (review, 5.O-R1-1).
 - **Confirms answered in steps** (review). Built: each confirm User gives is kept until the approval is applied or cancelled, so an answer
   to forge's refusal sends every fact confirmed so far. Why: forge's refusal names only the facts still unconfirmed; sending only those
   would be refused again for the earlier fact, without end.

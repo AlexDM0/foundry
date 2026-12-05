@@ -17,7 +17,7 @@ import { TimeUtil }                                                             
 import { CodeApprovalModel, type CodeApprovalPageModel }                         from './CodeApprovalModel.ts';
 import type { ApprovalWordPart }                                                 from './TicketApprovalModel.ts';
 
-function pageOf(name: CodeApprovalFixtureName, definition: BoardPipelineRecordDefinitionDocument | null = null): CodeApprovalPageModel {
+function pageOf(name: CodeApprovalFixtureName, definition: BoardPipelineRecordDefinitionDocument | null = null, bringUpJob = BRING_UP_JOB): CodeApprovalPageModel {
   const ticket = codeApprovalTicketOf(name);
   if (ticket.codeApproval === undefined) throw new Error('The fixture ticket waits at Approve the code.');
   const { listing } = codeApprovalArtifactsOf(name);
@@ -30,7 +30,7 @@ function pageOf(name: CodeApprovalFixtureName, definition: BoardPipelineRecordDe
     hookPoint:     null,
     shownVersions: {},
     approval:      ticket.approval ?? null,
-    jobs:          [BRING_UP_JOB],
+    jobs:          [bringUpJob],
   });
 }
 
@@ -74,7 +74,7 @@ describe('the approval of the code', () => {
     ]);
   });
 
-  test('names the gates a bring-up runs again: the review\'s, the build\'s where the Review phase is off, and none where none are placed', () => {
+  test('names the gates a bring-up runs again: the review\'s, the build\'s for a builder or where the Review phase is off, and none where none are placed', () => {
     const reviewOff = exampleRecordDefinition({ reviewPhase: { ...exampleRecordDefinition().reviewPhase, enabled: false } });
     const noReviewGates = exampleRecordDefinition({ reviewPhase: { ...exampleRecordDefinition().reviewPhase, reviewGates: { name: 'Review gates', placedGateIds: [] } } });
     const bringUpLineOf = (definition: BoardPipelineRecordDefinitionDocument) => {
@@ -86,13 +86,15 @@ describe('the approval of the code', () => {
       'The Builder merges main into this branch and the build gates run again. Your review starts after that.',
       'The Reviewer merges main into this branch. Your review starts after that.',
     ]);
-    const bringingUpOf = (definition: BoardPipelineRecordDefinitionDocument) => {
-      const page = pageOf('bringing-up', definition);
+    const bringingUpOf = (definition: BoardPipelineRecordDefinitionDocument, bringUpJob = BRING_UP_JOB) => {
+      const page = pageOf('bringing-up', definition, bringUpJob);
       return [page.block?.kind === 'bringing-up' ? page.block.gatesLine : null, page.codeRow.gateLines.map(wordsOf)];
     };
-    expect([bringingUpOf(exampleRecordDefinition()), bringingUpOf(reviewOff)]).toEqual([
+    const builderBringUp = { ...BRING_UP_JOB, role: 'builder' };
+    expect([bringingUpOf(exampleRecordDefinition()), bringingUpOf(reviewOff, builderBringUp), bringingUpOf(reviewOff)]).toEqual([
       ['Then the review gates run again.', ['Build gates passed']],
       ['Then the build gates run again.', []],
+      ['Then the review gates run again.', ['Build gates passed']],
     ]);
   });
 

@@ -176,17 +176,17 @@ const AGENT_NAMES_OF_ROLES: Readonly<Record<string, string>> = { 'builder': 'The
 
 const UNNAMED_AGENT = 'The agent';
 
-/** Who brings the branch up to date and which gates run again after: the Review phase's, or the build's where it is off. */
+/** Who brings the branch up to date and which gates run again after: a builder's the build's, every other agent's the review's. */
 interface BringUpPlan {
   readonly agentName:  string;
   readonly rerunPhase: BoardGatePhase | null;
 }
 
-function bringUpPlanOf(definition: BoardPipelineRecordDefinitionDocument | null): BringUpPlan {
-  if (definition === null) return { agentName: 'The Reviewer', rerunPhase: 'review' };
-  const { reviewPhase, buildPhase } = definition;
-  if (reviewPhase.enabled) return { agentName: 'The Reviewer', rerunPhase: reviewPhase.reviewGates.placedGateIds.length === 0 ? null : 'review' };
-  return { agentName: 'The Builder', rerunPhase: buildPhase.buildGates.placedGateIds.length === 0 ? null : 'build' };
+/** A running bring-up's own role decides, as forge gates it; before one runs, the reviewer where the Review phase is on, else the builder. */
+function bringUpPlanOf(definition: BoardPipelineRecordDefinitionDocument | null, bringUpRole: string | null): BringUpPlan {
+  const builderBringsUp = bringUpRole === null ? definition?.reviewPhase.enabled === false : bringUpRole === 'builder';
+  if (builderBringsUp) return { agentName: 'The Builder', rerunPhase: definition?.buildPhase.buildGates.placedGateIds.length === 0 ? null : 'build' };
+  return { agentName: 'The Reviewer', rerunPhase: definition?.reviewPhase.reviewGates.placedGateIds.length === 0 ? null : 'review' };
 }
 
 function bringUpLineOf(plan: BringUpPlan, target: string): string {
@@ -455,7 +455,8 @@ function pageModelOf(codeApproval: BoardTicketCodeApprovalDocument, surroundings
   const files = TicketApprovalModel.codeApprovalFilesOf(approval, notesLinesOf(codeApproval, surroundings), surroundings);
   const history = [...TicketApprovalModel.fileHistoryEntriesOf(APPROVE_THE_CODE, surroundings), ...codeHistoryEntriesOf(codeApproval)];
   const nextStop = definition?.mergePhase.airlockMerge.name ?? 'Airlock merge';
-  const plan = bringUpPlanOf(definition);
+  const bringUpRole = surroundings.jobs.find((job) => job.id === codeApproval.bringUpJobId)?.role ?? null;
+  const plan = bringUpPlanOf(definition, bringUpRole);
   return {
     approvalName:    definition?.mergePhase.codeApproval.name ?? 'Approve the code',
     phaseName:       'Merge phase',
