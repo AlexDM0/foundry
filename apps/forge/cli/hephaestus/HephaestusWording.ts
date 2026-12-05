@@ -289,6 +289,7 @@ function builderJobMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: Jo
  * `mergeApprovalStep` is empty where no approval step applies.
  */
 function reviewerJobMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, mergeApprovalStep: string, promptFills: PromptFills): string {
+  if (facts.reviewWithoutTheCode !== undefined) return reviewerWithoutTheCodeMessageOf(job, ticket, facts, facts.reviewWithoutTheCode.headCommit, promptFills);
   const reviewPrompt = NextGatesText.instructionsNamingTheGatesOf(programPromptOf('ReviewPrompt.md', promptFills));
   return projectFolderLinesOf(facts) + filledTemplateOf(reviewPrompt, {
     ticketId:       ticket.id,
@@ -301,6 +302,20 @@ function reviewerJobMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: J
     program:        PRODUCT_NAMES.PROGRAM,
     mergeApprovalStep,
     sandboxRefusal: CONFINEMENT_WORDING[facts.confinement].sandboxRefusal,
+    ...handOverFillsOf(facts),
+  }) + constitutionSectionOf(facts) + ticketDocumentsSectionOf(ticket) + runContextSectionOf(facts);
+}
+
+/** A reviewer without the code is told no worktree and no gates, since it makes no fix; its report names the commit the builder handed over. */
+function reviewerWithoutTheCodeMessageOf(job: Readonly<Job>, ticket: LaunchTicket, facts: JobLaunchFacts, headCommit: string, promptFills: PromptFills): string {
+  return filledTemplateOf(programPromptOf('ReviewWithoutTheCodePrompt.md', promptFills), {
+    ticketId:    ticket.id,
+    ticketTitle: ticket.title,
+    ticketBody:  ticket.body.trim(),
+    jobId:       job.id,
+    round:       String(job.attempt),
+    headCommit,
+    program:     PRODUCT_NAMES.PROGRAM,
     ...handOverFillsOf(facts),
   }) + constitutionSectionOf(facts) + ticketDocumentsSectionOf(ticket) + runContextSectionOf(facts);
 }
@@ -464,6 +479,20 @@ function reviewFixMessageOf(ticketId: string, facts: Readonly<ReviewFindingsFact
   ].join('\n');
 }
 
+/**
+ * The first line of a builder's session resumed because the review of a reviewer without the code did not hold: that reviewer makes no fix,
+ * so the builder fixes what does not hold; its commits pass the gates of its next gate step.
+ */
+function returnedReviewMessageOf(ticketId: string, facts: Readonly<ReviewFindingsFacts>): string {
+  const items = facts.itemsNotHolding.length === 0 ? '' : ` These Acceptance items do not hold: ${facts.itemsNotHolding.join(', ')}.`;
+  return [
+    `The review of #${ticketId}, round ${facts.round}, does not hold. The reviewer had no snapshot of the code and makes no fix, so the work`
+    + ` returns to you and your session continues (resume ${facts.resume} of ${facts.resumesAllowed}).${items} Fix what does not hold,`
+    + ' commit, and end with your report again.',
+    ...(facts.findings.length === 0 ? [] : ['', 'The findings of the review:', ...facts.findings.map(findingLineOfReview)]),
+  ].join('\n');
+}
+
 /** User's answers to questions an earlier agent of the ticket asked and did not stay for, after the first message; nothing with none. */
 function outlivedAnswersLinesOf(answers: readonly DecisionAnswer[] | undefined): string {
   const answerLines = (answers ?? []).flatMap((answer) => Object.entries(answer).map(([question, answerText]) => `Question: ${question}\nAnswer: ${answerText}`));
@@ -609,6 +638,11 @@ function launchTextOf(job: Readonly<Job>, facts: JobLaunchFacts, promptFills: Pr
     return { firstMessage: reviewerJobMessageOf(job, ticket, facts, mergeApprovalStep, promptFills) + answers, roleBrief };
   }
   if (job.kind !== 'build' || ticket === undefined) return { firstMessage: `Job ${job.id}: work as the ${job.role ?? job.kind} on ${subject}, attempt ${job.attempt}.`, roleBrief };
+  const returnedReview = facts.returnedReview ?? null;
+  if (returnedReview !== null) {
+    const gates = nextGatesLinesOf(job, facts.nextGateStep);
+    return { firstMessage: returnedReviewMessageOf(ticket.id, returnedReview) + gates + resumedFolderLinesOf(facts.handOver) + answers, roleBrief };
+  }
   const targetCatchUp = facts.targetCatchUp ?? null;
   if (targetCatchUp !== null) {
     const gates = nextGatesLinesOf(job, facts.nextGateStep);

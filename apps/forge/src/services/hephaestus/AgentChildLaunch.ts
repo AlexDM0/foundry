@@ -97,11 +97,15 @@ function sessionConfinementRefusalOf(
   return { sessionConfinementRefusedFor: job.id };
 }
 
-/** A pipeline or document agent works in its snapshot of the main line, any other session in its ticket's worktree or a folder of its own. */
+/**
+ * A pipeline or document agent works in its snapshot of the main line, a reviewer without the code in a folder of its own, any other session
+ * in its ticket's worktree or a folder of its own.
+ */
 function sessionPlaceOf(snapshotContext: Parameters<typeof PipelineAgentSessions.prepareSnapshot>[0], board: Board, job: Readonly<Job>): SessionPlace {
   const location = projectLocationOf(snapshotContext.workspace.rootDirectory);
   if (PipelineAgentSessions.isPipelineAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, PipelineAgentSessions.prepareSnapshot(snapshotContext, board, job));
   if (DocumentAgentSessions.isDocumentAgentJob(job)) return SessionPlaces.snapshotSessionPlaceOf(location, DocumentAgentSessions.prepareSnapshot(snapshotContext, board, job));
+  if (JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job)) return SessionPlaces.sessionFolderPlaceOf(snapshotContext.workspace, job.id);
   return SessionPlaces.ticketSessionPlaceOf(snapshotContext.workspace, location, job);
 }
 

@@ -391,10 +391,9 @@ export class TicketDocuments {
   }
 
   /**
-   * The agent's edits, made on the version it read. The first write, with no version yet, applies at once; in auto-apply, while the
-   * document's review is off, so that nobody would be left to apply it, and for a plan the planner makes alone, which User reads when it is
-   * done, so does every other, carried onto the head. An edit whose original lines no longer stand there makes the proposal conflicted, and
-   * the agent is told.
+   * The agent's edits, made on the version it read. The first write applies at once; in auto-apply, with the review off, and for a plan the
+   * planner makes alone, nobody is left to apply the others, so each does, carried onto the head. An edit whose original lines no longer
+   * stand there makes the proposal conflicted, and the agent is told.
    */
   propose(
     ticketId: string,

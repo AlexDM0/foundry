@@ -1,8 +1,7 @@
 /**
- * What the agent of a file that is no spec or plan is told at launch: the file agent's first message names the file and shows it numbered
- * by line where the board holds its text; the Ticket step's agent gets its document as its role brief, and the editing agent of a hook's
- * file, which reads no document, is told its role in one line. The planner is told how the plan is made: alone, it writes the whole plan
- * and asks User nothing; in a conversation, it drafts a first version for User to lead.
+ * What a document agent is told at launch: the file agent's first message names its file, numbered by line where the board holds its text;
+ * the Ticket step's agent gets its document as its role brief, the editing agent of a hook's file its role in one line; and the planner
+ * how the plan is made.
  */
 import { describe, expect, test } from 'bun:test';
 

@@ -1,8 +1,7 @@
 /**
- * The model and effort each role's session launches on: every step's agent reads its own step in the pipeline its ticket runs on, the Ticket
- * step's agent included; the product owner, the pipeline agent, the Assistant and the editing agent of a hook's file run on forge's pair
- * whatever a version holds; an Airlock agent takes the pair its last worker recorded. That a resume keeps the recorded pair is held by
- * `cli/hephaestus/HephaestusBuildJob.spec.ts`.
+ * The model and effort each role's session launches on: a step's agent, the Ticket step's included, its own step; the agents of no step
+ * forge's pair whatever a version holds; an Airlock agent its last worker's pair. A resume keeping the recorded pair is
+ * `cli/hephaestus/HephaestusBuildJob.spec.ts`'s.
  */
 import { describe, expect, test } from 'bun:test';
 

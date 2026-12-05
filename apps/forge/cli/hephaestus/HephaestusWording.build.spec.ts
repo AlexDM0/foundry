@@ -231,6 +231,51 @@ describe('the first line of a builder resumed before its review', () => {
   });
 });
 
+// A reviewer without the code makes no fix: it is told no worktree and no gates, and the builder resumed in its place fixes what does not hold.
+describe('a reviewer without the code, and the builder its review returns the work to', () => {
+  const ticket = {
+    id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
+  };
+  const baseFacts: JobLaunchFacts = {
+    tickets:                [ticket],
+    nextGateStep:           BUILD_GATE_STEP,
+    earlierSessionReplaced: false,
+    confinement:            'confined',
+    intake:                 null,
+    airlock:                null,
+    assistant:              null,
+    instructions:           '# Example reviewer\n',
+  };
+
+  test('the reviewer is told the commit it reviews, no worktree, no gates and no fix of its own', () => {
+    const reviewJob = { ...BUILD_JOB, kind: 'review', role: 'reviewer' } as unknown as Readonly<Job>;
+    const message = HephaestusWording.launchTextOf(reviewJob, { ...baseFacts, reviewWithoutTheCode: { headCommit: 'example-head-commit' } }, PROMPT_FILLS).firstMessage;
+
+    expect(message).toContain('Your step does not give\nyou the code');
+    expect(message).toContain('`headCommit` `example-head-commit`');
+    expect(message).toContain('You make no fix.');
+    expect(message).not.toContain('worktree');
+    expect(message).not.toContain('`unit-tests`');
+    expect(message).not.toContain('{{');
+  });
+
+  test('the builder is resumed with the items that do not hold and the review\'s findings, then the gates of its next gate step', () => {
+    const returnedReview = {
+      round:           1,
+      itemsNotHolding: ['A1'],
+      findings:        [],
+      resume:          1,
+      resumesAllowed:  2,
+    };
+    const message = HephaestusWording.launchTextOf(BUILD_JOB, { ...baseFacts, returnedReview, instructions: BUILD_INSTRUCTIONS }, PROMPT_FILLS).firstMessage;
+
+    expect(message.startsWith('The review of #012, round 1, does not hold. The reviewer had no snapshot of the code and makes no fix, so the work returns to you'))
+      .toBe(true);
+    expect(message).toContain('These Acceptance items do not hold: A1.');
+    expect(message).toContain('Build gates runs next on your commits.');
+  });
+});
+
 // The answer to a question that outlived its job is in no ticket: the next agent of the ticket reads it in its first message.
 describe('the answers to questions an earlier agent asked', () => {
   test('follow the first message of the next builder, and nothing follows with none', () => {

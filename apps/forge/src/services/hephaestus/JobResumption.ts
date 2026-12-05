@@ -23,25 +23,25 @@ import type {
   LoggedJobKind,
   PictureReference
 }                                                              from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord, LogRecordFieldsOf }        from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Board }                               from '../../domain/tracker-model/Board.ts';
-import { FRESH_AGENT_CAUSE }                        from '../../domain/tracker-model/JobControls.ts';
-import { HANDOFF_RED_INTERRUPTION }                 from '../../domain/tracker-model/constants/JobStates.ts';
-import type { NextGateStep }                        from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
-import type { AgentAdapter }                        from '../../lib/agent-launch/AgentAdapter.ts';
-import { writeFileAtomically }                      from '../../lib/atomic-file/AtomicFile.ts';
-import { PictureStore }                             from '../tracker/PictureStore.ts';
-import { type ProjectLocation, projectLocationOf }  from '../tracker/ProjectLocation.ts';
-import type { Workspace }                           from '../tracker/Workspace.ts';
-import type { BoardChildren }                       from './BoardChildren.ts';
-import { jobFileInDataFolderOf, jobFolderIn }       from './HephaestusFiles.ts';
-import { IntakeSessions }                           from './IntakeSessions.ts';
-import { JobNextGateSteps, type NextGateStepBoard } from './JobNextGateSteps.ts';
-import { RED_HANDOFF_FILES, RedHandoff }            from './RedHandoff.ts';
-import { SessionLabelledData }                      from './SessionLabelledData.ts';
-import { SessionPlaces, type SessionPlace }         from './SessionPlace.ts';
-import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
-import type { UnreadableJobFile }                   from './UnreadableJobFileIncident.ts';
+import type { LogRecord, LogRecordFieldsOf }                         from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Board }                                                from '../../domain/tracker-model/Board.ts';
+import { FRESH_AGENT_CAUSE }                                         from '../../domain/tracker-model/JobControls.ts';
+import { HANDOFF_RED_INTERRUPTION, REVIEWED_WITHOUT_THE_CODE_CAUSE } from '../../domain/tracker-model/constants/JobStates.ts';
+import type { NextGateStep }                                         from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
+import type { AgentAdapter }                                         from '../../lib/agent-launch/AgentAdapter.ts';
+import { writeFileAtomically }                                       from '../../lib/atomic-file/AtomicFile.ts';
+import { PictureStore }                                              from '../tracker/PictureStore.ts';
+import { type ProjectLocation, projectLocationOf }                   from '../tracker/ProjectLocation.ts';
+import type { Workspace }                                            from '../tracker/Workspace.ts';
+import type { BoardChildren }                                        from './BoardChildren.ts';
+import { jobFileInDataFolderOf, jobFolderIn }                        from './HephaestusFiles.ts';
+import { IntakeSessions }                                            from './IntakeSessions.ts';
+import { JobNextGateSteps, type NextGateStepBoard }                  from './JobNextGateSteps.ts';
+import { RED_HANDOFF_FILES, RedHandoff }                             from './RedHandoff.ts';
+import { SessionLabelledData }                                       from './SessionLabelledData.ts';
+import { SessionPlaces, type SessionPlace }                          from './SessionPlace.ts';
+import { StoredFileUnreadable }                                      from './StoredFileUnreadable.ts';
+import type { UnreadableJobFile }                                    from './UnreadableJobFileIncident.ts';
 
 const FIRST_CHILD_INSTANCE = 1;
 
@@ -240,7 +240,8 @@ function isLastWorkerKind(kind: LoggedJobKind): kind is LastWorker['kind'] {
 
 /**
  * Read from history, never from the pipeline, so a review step removed since still gives the reviewer. An Airlock agent counts only when
- * its slot was given up keeping the branch; a freed slot puts the branch back at its own tip, so its fixes are gone with the merge.
+ * its slot was given up keeping the branch; a freed slot puts the branch back at its own tip, so its fixes are gone with the merge. A
+ * reviewer that had no snapshot of the code never had it, so it never counts.
  */
 function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastWorker | null {
   const launchedWorkers = new Map<string, Omit<LastWorker, 'jobId'>>();
@@ -253,6 +254,7 @@ function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastW
     if (record.kind !== 'job-ended') continue;
     const launched = launchedWorkers.get(record.jobId);
     if (launched === undefined) continue;
+    if (launched.kind === 'review' && record.fields.cause === REVIEWED_WITHOUT_THE_CODE_CAUSE) continue;
     if (launched.kind !== 'merge-agent' || record.fields.cause === CODE_ASKED_AGAIN_CAUSE) lastWorker = { jobId: record.jobId, ...launched };
   }
   return lastWorker;

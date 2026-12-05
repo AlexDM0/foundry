@@ -1,17 +1,21 @@
-import type { RedHandoffFacts }          from '../../adapters/red-handoff/RedHandoffIngestion.ts';
-import type { DecisionAnswer }           from '../../domain/tracker-model/@types/Decision.ts';
-import type { HookPointName }            from '../../domain/tracker-model/@types/HookPoint.ts';
-import type { Job }                      from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { HookId }                   from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                    from '../../domain/tracker-model/Board.ts';
-import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
-import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
-import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import { PipelineDefinitionUtil }        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
-import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
-import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
+import type { RedHandoffFacts }            from '../../adapters/red-handoff/RedHandoffIngestion.ts';
+import type { DecisionAnswer }             from '../../domain/tracker-model/@types/Decision.ts';
+import type { HookPointName }              from '../../domain/tracker-model/@types/HookPoint.ts';
+import type { Job }                        from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                  from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { HookId }                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                      from '../../domain/tracker-model/Board.ts';
+import { Playbook }                        from '../../domain/tracker-model/Playbook.ts';
+import { REVIEWED_WITHOUT_THE_CODE_CAUSE } from '../../domain/tracker-model/constants/JobStates.ts';
+import { ArtifactStepUtil }                from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { ExpectedArtifactsUtil }           from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { JobAgentStepUtil }                from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
+import { PipelineDefinitionUtil }          from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { GitProcess }                      from '../../lib/git/GitProcess.ts';
+import { GitWorktrees }                    from '../../lib/git/GitWorktrees.ts';
+import { LIFECYCLE_LIMITS }                from '../../shared/constants/LifecycleLimits.ts';
+import type { UnreadableJobFileRefusal }   from './@types/AgentLaunchRefusal.ts';
+import type { DrivePassRequest }           from './@types/DrivePassRequest.ts';
 import type {
   AirlockFacts,
   BringUpFacts,
@@ -20,6 +24,7 @@ import type {
   LineMergeConflictFacts,
   ReturnedWorkFacts,
   ReviewFindingsFacts,
+  ReviewWithoutTheCodeFacts,
   TargetCatchUpFacts
 } from './@types/JobLaunchFacts.ts';
 import { AirlockFactsFile, type AirlockAgentPhase } from './AirlockFactsFile.ts';
@@ -41,6 +46,7 @@ import { SessionConfinement }                       from './SessionConfinement.t
 import type { SessionPlace }                        from './SessionPlace.ts';
 import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
 import { TargetCatchUps }                           from './TargetCatchUps.ts';
+import { WorktreeJobs }                             from './WorktreeJobs.ts';
 
 /** The Airlock phase an agent is launched or resumed in, read from its merge job's slot. */
 function airlockAgentPhaseOf(board: Board, job: Readonly<Job>): AirlockAgentPhase {
@@ -95,6 +101,41 @@ function reviewFindingsOf(board: Board, job: Readonly<Job>): ReviewFindingsFacts
     resume:          Playbook.handoffCycleResumesOf(job, logRecords),
     resumesAllowed:  LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
   };
+}
+
+/**
+ * What a builder whose session is carried on is told when its ticket's newest review, by a reviewer without the code, did not hold: that
+ * review's items and findings, from its record.
+ */
+function returnedReviewOf(board: Board, job: Readonly<Job>): ReviewFindingsFacts | null {
+  const logRecords = board.logRecordsSoFar();
+  const [ticketId] = job.ticketIds;
+  if (job.kind !== 'build' || ticketId === undefined || JobResumption.sessionOwnerJobIdOf(logRecords, job) === job.id) return null;
+  const reviewJobIds = new Set<string>();
+  let newestReviewEnding: Extract<LogRecord, { kind: 'job-ended' }> | null = null;
+  for (const record of logRecords) {
+    if (record.kind === 'job-launched' && record.jobId === job.id) break;
+    if (record.kind === 'job-launched' && record.fields.kind === 'review' && record.fields.ticketIds.includes(ticketId)) reviewJobIds.add(record.jobId);
+    if (record.kind === 'job-ended' && reviewJobIds.has(record.jobId)) newestReviewEnding = record;
+  }
+  if (newestReviewEnding?.fields.outcome !== 'does-not-hold' || newestReviewEnding.fields.cause !== REVIEWED_WITHOUT_THE_CODE_CAUSE) return null;
+  const newestRecord = logRecords.findLast((record) => record.kind === 'review-recorded' && record.ticketId === ticketId);
+  const recorded = newestRecord?.kind === 'review-recorded' ? newestRecord.fields : null;
+  const claimsToFix = (recorded?.claims ?? []).filter((claim) => CLAIM_RESULTS_TO_FIX.includes(claim.result));
+  return {
+    round:           recorded?.round ?? job.attempt,
+    itemsNotHolding: claimsToFix.map((claim) => claim.item),
+    findings:        recorded?.findings ?? [],
+    resume:          Playbook.handoffCycleResumesOf(job, logRecords),
+    resumesAllowed:  LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
+  };
+}
+
+/** The commit a reviewer without the code is told, its worktree's HEAD, which it never gets; absent for every other job. */
+function reviewWithoutTheCodeOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>): { reviewWithoutTheCode?: ReviewWithoutTheCodeFacts } {
+  if (!JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job)) return {};
+  const worktree = WorktreeJobs.worktreeOf(request.workspace, job);
+  return { reviewWithoutTheCode: { headCommit: GitProcess.resolvedCommitOf(worktree, 'HEAD', GitWorktrees.ceilingOf(worktree)) ?? '' } };
 }
 
 /** What a builder whose session is carried on is told of why it is back: bringing its branch up to the target before its review failed. */
@@ -253,6 +294,8 @@ function launchFactsOf(
     redHandoff,
     reviewFindings:         reviewFindingsOf(board, job),
     targetCatchUp,
+    returnedReview:         returnedReviewOf(board, job),
+    ...reviewWithoutTheCodeOf(board, request, job),
     returnedWork:           returnedWorkOf(board, job),
     ...(BringUps.isBringUp(job) ? { bringUp: bringUpFactsOf(board, request, job, place) } : {}),
     ...(outlivedAnswers.length === 0 ? {} : { outlivedAnswers }),

@@ -2,7 +2,7 @@
  * The agent step a job's session runs as, and what that step gives the session in the pipeline its ticket runs on: its model and effort, its
  * bound in turns, its Context and whether it reads the code.
  */
-import type { JobRole }                                from '../@types/Job.ts';
+import type { Job, JobRole }                           from '../@types/Job.ts';
 import type { AgentStep }                              from '../@types/Pipeline.ts';
 import type { AgentStepKey }                           from '../constants/PipelineDefaults.ts';
 import { ArtifactStepUtil, type TicketPipelinePhases } from './ArtifactStepUtil.ts';
@@ -52,6 +52,12 @@ function readsTheCode(phases: Readonly<TicketPipelinePhases>, stepKey: AgentStep
   return true;
 }
 
+/** A review job whose step, the reviewer's or Re-review's, has "A snapshot of the code" off; every other job's agent has the code. */
+function reviewIsWithoutTheCode(phases: Readonly<TicketPipelinePhases> | null, job: Readonly<Pick<Job, 'kind' | 'role'>>): boolean {
+  if (phases === null || job.kind !== 'review') return false;
+  return !readsTheCode(phases, agentStepKeyOfRole(job.role) ?? 'reviewer');
+}
+
 function readsTheConstitution(phases: Readonly<TicketPipelinePhases>, stepKey: AgentStepKey): boolean {
   return ArtifactStepUtil.rowReadsTheConstitution(phases, stepKey);
 }
@@ -68,4 +74,5 @@ export const JobAgentStepUtil = Object.freeze({
   contextFileNamesOf,
   readsTheCode,
   readsTheConstitution,
+  reviewIsWithoutTheCode,
 });

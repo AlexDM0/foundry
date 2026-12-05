@@ -53,10 +53,8 @@ function pipelineRoleOf(job: Readonly<Pick<Job, 'role'>>): PipelineAgentRole | n
 }
 
 /**
- * Resolved once, at a session's first launch: the caller records the pair and gives every resume of that session the recorded one. A step's
- * agent launches on its step in the pipeline its ticket runs on; the product owner, the pipeline agent, the Assistant and the editing agent
- * of a hook's file, which no board setting names, on forge's own pair. An Airlock agent in a builder's or reviewer's place takes
- * `lastWorkerSettings`, the pair that worker recorded, and its own step's pair only when no worker recorded one.
+ * Resolved once, at a session's first launch, and recorded for every resume. A step's agent launches on its step in its ticket's pipeline, an
+ * agent of no step on forge's own pair. An Airlock agent in a worker's place takes `lastWorkerSettings`, its own step's only without them.
  */
 function launchSettingsOf(
   phases: Readonly<TicketPipelinePhases> | null, job: Readonly<Pick<Job, 'kind' | 'role'>>, lastWorkerSettings: SessionLaunchSettings | null
