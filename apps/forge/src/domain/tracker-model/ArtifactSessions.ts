@@ -46,6 +46,11 @@ export interface HookOffer {
 
 const MARKDOWN_FILE_PATTERN = /\.md$/iu;
 
+/** Only a markdown file takes an edit session: its messages, its agent's proposals and its versions made in the session. */
+export function fileTakesAnEditSession(fileName: string): boolean {
+  return MARKDOWN_FILE_PATTERN.test(fileName);
+}
+
 /** A file of the ticket that is no spec or plan, with its session in the ticket's session record. */
 interface ArtifactInHand {
   ticketId: string;
@@ -86,7 +91,7 @@ export class ArtifactSessions {
   agentFileOf(ticketId: string, fileName: string): DocumentAgentFile | null {
     const document = this.documentKindOf(ticketId, fileName);
     if (document !== null) return { fileName, role: DocumentAgentJobUtil.roleOf(document) };
-    if (!MARKDOWN_FILE_PATTERN.test(fileName)) return null;
+    if (!fileTakesAnEditSession(fileName)) return null;
     const ownDocumentName = this.records.ownDocumentNameOf(ticketId);
     const isTheTicketsFile = ownDocumentName !== null && DeliversMatchingUtil.namesAreOne(ownDocumentName, fileName);
     if (isTheTicketsFile && this.records.ticketPhaseOf(ticketId).route === 'single-ticket') return { fileName, role: 'ticket-writer' };
@@ -304,7 +309,7 @@ export class ArtifactSessions {
   /** A markdown file of a ticket whose record can be used, at the step that makes it. */
   private requireFileAtItsStep(ticketId: string, fileName: string): void {
     this.records.requireTicket(ticketId);
-    if (!MARKDOWN_FILE_PATTERN.test(fileName)) throw new BoardRefusal({ reason: 'artifact-not-markdown', ticketId, fileName });
+    if (!fileTakesAnEditSession(fileName)) throw new BoardRefusal({ reason: 'artifact-not-markdown', ticketId, fileName });
     this.artifactMoves.requireUsableRecord(ticketId);
     const { standing } = this.artifactMoves.standingOfFile(ticketId, fileName);
     if (standing !== 'at-its-step') throw new BoardRefusal({

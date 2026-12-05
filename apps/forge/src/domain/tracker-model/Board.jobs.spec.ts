@@ -398,6 +398,35 @@ describe('a job whose launch stands refused', () => {
   });
 });
 
+describe('a bring-up User stops with no session', () => {
+  const BRING_UP_LAUNCH: JobLaunch = {
+    kind: 'bring-up', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
+  };
+
+  test.each(['launching', 'preparing', 'interrupted', 'awaiting-answer'] as const)('in %s ends abandoned, stopped by User, and holds no ticket', (state) => {
+    const { board, progress } = boardWithTicket();
+    const { job } = board.launchJob(BRING_UP_LAUNCH, AT);
+    for (const target of PATH_TO_STATE[state]) stepJob(board, job.id, target);
+
+    const { logged } = board.requestJobStop(job.id, 'stop', AT);
+
+    expect(progress.jobs).toEqual([]);
+    expect(logged.find((record) => record.kind === 'job-ended')?.fields).toMatchObject({ outcome: 'bring-up-abandoned', cause: 'stopped-by-user' });
+    expect(board.tickets()[0]?.frontmatter.hold).toBeUndefined();
+  });
+
+  test('that runs is left to end with its session, its ticket held as any stop holds it', () => {
+    const { board } = boardWithTicket();
+    const { job } = board.launchJob(BRING_UP_LAUNCH, AT);
+    board.moveJob(job.id, 'running', AT);
+
+    board.requestJobStop(job.id, 'stop', AT);
+
+    expect(board.jobById(job.id)?.state).toBe('stopping');
+    expect(board.tickets()[0]?.frontmatter.hold).toBe(`stopped by User (${job.id})`);
+  });
+});
+
 describe('what a job carries', () => {
   test('the event cursor, the answered request ids once each, and a slot only while it holds one', () => {
     const { board } = boardWithTicket();
