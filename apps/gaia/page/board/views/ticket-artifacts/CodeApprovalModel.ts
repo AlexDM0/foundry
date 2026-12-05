@@ -179,10 +179,13 @@ export interface CodeApprovalPageModel {
   readonly approvalBar:     CodeApprovalBarModel | null;
 }
 
-/** What the page reads beside the approval of the code: the approval's files, the jobs, for the bring-up's agent, and the change as read. */
+/** A job's id and role, of a running job or an ended one: a bring-up or a fix at the merge has ended by the time User reviews. */
+export type JobRoleDocument = Pick<BoardJobDocument, 'id' | 'role'>;
+
+/** What the page reads beside the approval of the code: the approval's files, the jobs that bring up and commit, and the change as read. */
 export interface CodeApprovalSurroundings extends ApprovalSurroundings {
   readonly approval:          BoardTicketApprovalDocument | null;
-  readonly jobs:              readonly BoardJobDocument[];
+  readonly jobs:              readonly JobRoleDocument[];
   /** `null` while it is being read, or where its read failed. */
   readonly codeChange:        GaiaTicketCodeChangeDocument | null;
   /** Why the change could not be read through Gaia; `null` while it is read or being read. */
@@ -292,7 +295,7 @@ function changeCountsTextOf(change: BoardCodeChangeDocument): string {
   return `${countOf(change.commits.length, 'commit', 'commits')}, ${countOf(change.files.length, 'file', 'files')}`;
 }
 
-function agentNameOf(jobId: string | null, jobs: readonly BoardJobDocument[]): string {
+function agentNameOf(jobId: string | null, jobs: readonly JobRoleDocument[]): string {
   const role = jobs.find((job) => job.id === jobId)?.role ?? null;
   return role !== null && Object.hasOwn(AGENT_NAMES_OF_ROLES, role) ? AGENT_NAMES_OF_ROLES[role] ?? UNNAMED_AGENT : UNNAMED_AGENT;
 }
@@ -308,7 +311,7 @@ function stallBodyOf(stall: BoardBringUpStallDocument | null, agentName: string)
   return `${agentName} of ${stall.jobId} ended ${stall.outcome.replaceAll('-', ' ')}${cause}, so the review has not started.`;
 }
 
-function blockOf(codeApproval: BoardTicketCodeApprovalDocument, jobs: readonly BoardJobDocument[], plan: BringUpPlan): CodeApprovalBlockModel | null {
+function blockOf(codeApproval: BoardTicketCodeApprovalDocument, jobs: readonly JobRoleDocument[], plan: BringUpPlan): CodeApprovalBlockModel | null {
   const { stage, offers, summary } = codeApproval;
   const target = summary?.target ?? 'main';
   switch (stage) {

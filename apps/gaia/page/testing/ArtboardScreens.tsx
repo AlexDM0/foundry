@@ -25,7 +25,7 @@ import { BoardDocumentRoute, type BoardDocumentRouteTarget }               from 
 import { BoardGoToContext, BoardTrackerContext }                           from '../board/shared/routing/BoardRouteLinks.ts';
 import { EDITED_BOARD_ARTIFACTS_READING, EXAMPLE_BOARD_ARTIFACTS_READING } from '../board/testing/BoardArtifactsFixture.ts';
 import {
-  AIRLOCK_FIX_JOB,
+  AIRLOCK_FIX_ENDED_JOB,
   BRING_UP_JOB,
   codeApprovalTicketOf,
   paintedCodeApprovalOf,
@@ -1852,8 +1852,9 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
     : { ...(approvalPainted ?? paintedTicketApprovalOf(screen.approval ?? 'waiting')), storages: ARTIFACT_STORAGES_FIXTURE };
   const ticket = screenTicketOf(screen);
   const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
-  const jobs = screen.codeApproval === undefined ? pipelineBoard.jobs : [...pipelineBoard.jobs, BRING_UP_JOB, AIRLOCK_FIX_JOB];
-  const board = withArtifactsTicket({ ...pipelineBoard, jobs }, ticket);
+  const board = withArtifactsTicket(screen.codeApproval === undefined
+    ? pipelineBoard
+    : { ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB], endedJobs: [AIRLOCK_FIX_ENDED_JOB] }, ticket);
   return screenMarkupOf(storefrontInPlace, theme, board, 'build', new Map(), null, {}, painted);
 }
 

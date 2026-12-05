@@ -5,11 +5,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardTicketApprovalDocument } from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketPipelineDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
-import { BoardRouter }                      from '../../../shared/BoardRouter.ts';
-import { EXAMPLE_BOARD_LIMITS }             from '../../testing/PageLimitsFixture.ts';
-import { PIPELINE_FIXTURE_NOW }             from '../../testing/PipelineFixture.ts';
+import type { BoardTicketApprovalDocument }                              from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTicketArtifactDocument, BoardTicketPipelineDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
+import { BoardRouter }                                                   from '../../../shared/BoardRouter.ts';
+import { EXAMPLE_BOARD_LIMITS }                                          from '../../testing/PageLimitsFixture.ts';
+import { PIPELINE_FIXTURE_NOW }                                          from '../../testing/PipelineFixture.ts';
 import {
   TICKET_APPROVAL_VERSIONS,
   ticketApprovalArtifactsOf,
@@ -33,13 +33,14 @@ function modelOf(
   shownVersions: Readonly<Record<string, string>> = {},
   approval: BoardTicketApprovalDocument = ticketApprovalOf(name),
   pipeline: BoardTicketPipelineDocument = ticketApprovalArtifactsOf(name).pipeline,
+  changedArtifact: (artifact: BoardTicketArtifactDocument) => BoardTicketArtifactDocument = (artifact) => artifact,
 ): ApprovalPageModel | null {
   const { listing } = ticketApprovalArtifactsOf(name);
   return TicketApprovalModel.approvalModelOf(approval, {
     now:       PIPELINE_FIXTURE_NOW,
     slices:    SLICES,
     ticketId:  ARTIFACTS_TICKET_ID,
-    artifacts: listing.verdict === 'listed' ? listing.artifacts : [],
+    artifacts: listing.verdict === 'listed' ? listing.artifacts.map(changedArtifact) : [],
     pipeline,
     hookPoint: null,
     shownVersions,
@@ -119,6 +120,16 @@ describe('what the files were made from, and the ticket\'s own version', () => {
     expect(wordsOf(shownModelOf('waiting').madeFrom)).toBe('Made from: ticket version 2b7e · plan.md version 4f1c · main at 3e1b77');
   });
 
+  test('leads with the ticket\'s version wherever the run read it', () => {
+    const planReadFirst = (artifact: BoardTicketArtifactDocument): BoardTicketArtifactDocument => {
+      const madeFrom = artifact.currentVersion?.madeFrom ?? null;
+      if (artifact.currentVersion === null || madeFrom === null) return artifact;
+      return { ...artifact, currentVersion: { ...artifact.currentVersion, madeFrom: { ...madeFrom, files: [...madeFrom.files].reverse() } } };
+    };
+    const model = modelOf('waiting', {}, ticketApprovalOf('waiting'), ticketApprovalArtifactsOf('waiting').pipeline, planReadFirst);
+    expect(wordsOf(model?.madeFrom ?? null)).toBe('Made from: ticket version 2b7e · plan.md version 4f1c · main at 3e1b77');
+  });
+
   test('says nothing where no file to sign off was made by a run', () => {
     const approval = ticketApprovalOf('waiting');
     const planOnly = { ...approval, files: approval.files.filter((file) => file.subject.kind === 'artifact' && file.subject.fileName === 'plan.md') };
@@ -175,6 +186,15 @@ describe('a file that was withdrawn', () => {
     ]);
     expect(model.signOffAll?.map((signOff) => signOff.file)).toEqual(['test-criteria.md', 'illustration-1.html']);
     expect(model.history.map((entry) => wordsOf(entry.line))).toContain('illustration-2.html withdrawn; version 0b5d kept');
+  });
+
+  test('names a hook that delivers the file by its name, not as forge', () => {
+    const byHook = (artifact: BoardTicketArtifactDocument): BoardTicketArtifactDocument => (artifact.fileName === 'illustration-2.html'
+      ? { ...artifact, deliveringRowId: null, deliveringHookId: 'hook-1' }
+      : artifact);
+    const model = modelOf('file-withdrawn', {}, ticketApprovalOf('file-withdrawn'), ticketApprovalArtifactsOf('file-withdrawn').pipeline, byHook);
+    const withdrawn = model === null ? null : rowOf(model, 'illustration-2.html');
+    expect(wordsOf(withdrawn?.withdrawnLine ?? null)).toStartWith('Test criteria\'s delivery of');
   });
 });
 

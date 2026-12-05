@@ -292,7 +292,8 @@ function withdrawingStampOf(artifact: BoardTicketArtifactDocument, surroundings:
 }
 
 function delivererNameOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): string {
-  return artifact.deliveringRowId === null ? 'Forge' : TicketArtifactsModel.rowNameIn(artifact.deliveringRowId, surroundings.pipeline);
+  const delivererId = artifact.deliveringRowId ?? artifact.deliveringHookId;
+  return delivererId === null ? 'Forge' : TicketArtifactsModel.rowNameIn(delivererId, surroundings.pipeline);
 }
 
 function withdrawnRowOf(artifact: BoardTicketArtifactDocument, surroundings: ApprovalSurroundings): ApprovalFileRowModel {
@@ -528,7 +529,7 @@ function madeFromFileParts(file: { readonly fileName: string; readonly version: 
   return [mono(file.fileName), text(' version '), mono(digitsOf(file.version))];
 }
 
-/** What the run that made the first file to sign off read: each file at its version and the main line's commit it started from. */
+/** What the run that made the first file to sign off read: the ticket's version first, each other file at its version, and the main line's commit. */
 function madeFromOf(approval: BoardTicketApprovalDocument, surroundings: ApprovalSurroundings): ApprovalWordPart[] | null {
   const madeFrom = approval.files.flatMap((file) => {
     if (file.subject.kind !== 'artifact') return [];
@@ -538,8 +539,9 @@ function madeFromOf(approval: BoardTicketApprovalDocument, surroundings: Approva
   })[0];
   if (madeFrom === undefined) return null;
   const ownDocumentName = TicketPipelineUtil.ownDocumentNameOf(surroundings.pipeline);
+  const ticketVersionFirst = [...madeFrom.files].sort((a, b) => Number(b.fileName === ownDocumentName) - Number(a.fileName === ownDocumentName));
   const pieces = [
-    ...madeFrom.files.map((file) => madeFromFileParts(file, ownDocumentName)),
+    ...ticketVersionFirst.map((file) => madeFromFileParts(file, ownDocumentName)),
     ...(madeFrom.mainCommit === null ? [] : [[text('main at '), mono(madeFrom.mainCommit.slice(0, SHOWN_COMMIT_DIGITS))]]),
   ];
   if (pieces.length === 0) return null;

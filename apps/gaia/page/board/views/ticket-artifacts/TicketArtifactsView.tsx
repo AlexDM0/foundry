@@ -437,7 +437,7 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
     : CodeApprovalModel.pageModelOf(ticket.codeApproval, {
       ...approvalSurroundings,
       approval:          ticket.approval ?? null,
-      jobs:              board.jobs,
+      jobs:              [...board.jobs, ...board.endedJobs],
       codeChange:        codeChange.state === 'read' ? codeChange.reading : null,
       codeChangeFailure: codeChange.state === 'failed' ? codeChange.sentence : null,
     });

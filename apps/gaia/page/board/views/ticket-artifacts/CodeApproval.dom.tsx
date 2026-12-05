@@ -25,7 +25,7 @@ import { BoardClockContext }                 from '../../shared/BoardClock.ts';
 import { ControlSurroundingsContext }        from '../../shared/commands/ControlAvailability.ts';
 import { boardRouteSurroundings }            from '../../testing/BoardRouteSurroundings.tsx';
 import {
-  AIRLOCK_FIX_JOB,
+  AIRLOCK_FIX_ENDED_JOB,
   BRING_UP_JOB,
   CODE_APPROVAL_COMMITS,
   codeApprovalArtifactsOf,
@@ -57,7 +57,7 @@ async function renderCodeApproval(name: CodeApprovalFixtureName, codeChange: Gai
     readCodeChange: () => Promise.resolve({ verdict: 'read' as const, reading: codeChange }),
   };
   const pipelineBoard = pipelineBoardStateOf('view-mode-with-draft');
-  const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB, AIRLOCK_FIX_JOB] }, codeApprovalTicketOf(name));
+  const board = withArtifactsTicket({ ...pipelineBoard, jobs: [...pipelineBoard.jobs, BRING_UP_JOB], endedJobs: [AIRLOCK_FIX_ENDED_JOB] }, codeApprovalTicketOf(name));
   render(boardRouteSurroundings().wrap(
     <ControlSurroundingsContext.Provider value={controls.surroundings}>
       <BoardClockContext value={pipelineViewServicesOf().clock}>

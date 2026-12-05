@@ -10,7 +10,7 @@ import type { BoardTicketCodeApprovalDocument }       from '../../../@types/boar
 import type { BoardTicketPipelineDocument }           from '../../../@types/board/TicketArtifactsDocuments.ts';
 import type { GaiaTicketCodeChangeDocument }          from '../../../@types/board/TicketCodeChangeDocuments.ts';
 import {
-  AIRLOCK_FIX_JOB,
+  AIRLOCK_FIX_ENDED_JOB,
   codeApprovalArtifactsOf,
   codeApprovalTicketOf,
   codeChangeOf,
@@ -20,7 +20,7 @@ import {
 import { exampleRecordDefinition, pipelineBoardStateOf, pipelineViewServicesOf } from '../../testing/PipelineFixture.ts';
 import { exampleTicketPipeline }                                                 from '../../testing/TicketPipelineFixture.ts';
 import { TimeUtil }                                                              from '../../utils/TimeUtil.ts';
-import { CodeApprovalModel, type CodeApprovalPageModel }                         from './CodeApprovalModel.ts';
+import { CodeApprovalModel, type CodeApprovalPageModel, type JobRoleDocument }   from './CodeApprovalModel.ts';
 import type { ApprovalWordPart }                                                 from './TicketApprovalModel.ts';
 
 /** The ticket's own pipeline with a definition's phases. */
@@ -36,6 +36,8 @@ function ticketPipelineOf(definition: BoardPipelineRecordDefinitionDocument): Bo
 interface PageReading {
   readonly definition?:        BoardPipelineRecordDefinitionDocument;
   readonly bringUpJob?:        typeof BRING_UP_JOB;
+  /** The jobs read for their roles; by default the running bring-up and the fix at the merge, ended since. */
+  readonly jobs?:              readonly JobRoleDocument[];
   readonly changes?:           Partial<BoardTicketCodeApprovalDocument>;
   readonly codeChange?:        GaiaTicketCodeChangeDocument | null;
   readonly codeChangeFailure?: string | null;
@@ -54,7 +56,7 @@ function pageOf(name: CodeApprovalFixtureName, reading: PageReading = {}): CodeA
     hookPoint:         null,
     shownVersions:     {},
     approval:          ticket.approval ?? null,
-    jobs:              [reading.bringUpJob ?? BRING_UP_JOB, AIRLOCK_FIX_JOB],
+    jobs:              reading.jobs ?? [reading.bringUpJob ?? BRING_UP_JOB, AIRLOCK_FIX_ENDED_JOB],
     codeChange:        reading.codeChange === undefined ? codeChangeOf(name) : reading.codeChange,
     codeChangeFailure: reading.codeChangeFailure ?? null,
   });
@@ -145,9 +147,11 @@ describe('the approval of the code', () => {
     });
   });
 
-  test('names who in the ticket\'s runs made each commit, and keeps git\'s author where no run did or the change is not read yet', () => {
+  test('names who in the ticket\'s runs made each commit, an ended job by its role, and keeps git\'s author where no run did or nothing is read', () => {
     expect(pageOf('notes-written').codeRow.change?.commits.map((commit) => commit.madeByName)).toEqual(['Builder', 'Builder', 'Reviewer', 'You', 'You']);
     expect(pageOf('asked-again').codeRow.resolution?.change.commits.map((commit) => commit.madeByName)).toEqual(['Airlock merge', 'Reviewer']);
+    const stalled = pageOf('stalled', { jobs: [{ id: BRING_UP_JOB.id, role: 'reviewer' }] }).block;
+    expect(stalled?.kind === 'stalled' ? stalled.body.startsWith('The Reviewer of') : null).toBe(true);
     const read = codeChangeOf('behind');
     if (read.reading.verdict !== 'read') throw new Error('The fixture reads the change.');
     const byHand = { ...read, reading: { ...read.reading, commits: read.reading.commits.map((commit) => ({ ...commit, authorName: 'Alex Example', madeBy: null })) } };

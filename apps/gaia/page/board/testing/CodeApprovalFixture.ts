@@ -3,8 +3,8 @@
  * bring-up and its gates to asked again, stalled, abandoned and with facts to confirm; with its change as the code change route reads it,
  * who made each commit and the diff. Stamps are of the pipeline fixture's day, before its clock. Test-only.
  */
-import { PAGE_CONTRACT_VERSIONS } from '../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardJobDocument }  from '../../@types/board/BoardJobDocuments.ts';
+import { PAGE_CONTRACT_VERSIONS }                       from '../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardEndedJobDocument, BoardJobDocument } from '../../@types/board/BoardJobDocuments.ts';
 import type {
   BoardCodeChangeDocument,
   BoardCodeSummaryDocument,
@@ -224,10 +224,17 @@ export function codeApprovalTicketOf(name: CodeApprovalFixtureName, changes: Par
 
 const AIRLOCK_FIX_JOB_ID = 'J33';
 
-/** The Reviewer resolving the conflict at the Airlock's merge, after User signed the code off at the first review. */
-export const AIRLOCK_FIX_JOB: BoardJobDocument = exampleAgentJob({
-  id: AIRLOCK_FIX_JOB_ID, kind: 'merge-fix', role: 'reviewer', ticketIds: [ARTIFACTS_TICKET_ID],
-});
+/** The Reviewer that resolved the conflict at the Airlock's merge after User signed the code off at the first review, ended since. */
+export const AIRLOCK_FIX_ENDED_JOB: BoardEndedJobDocument = {
+  id:        AIRLOCK_FIX_JOB_ID,
+  kind:      'merge-fix',
+  role:      'reviewer',
+  ticketIds: [ARTIFACTS_TICKET_ID],
+  attempt:   1,
+  outcome:   'delivered',
+  cause:     null,
+  endedAt:   '2026-11-12T11:24:00+00:00',
+};
 
 /** The Reviewer merging the main line into the branch, while it is brought up to date. */
 export const BRING_UP_JOB: BoardJobDocument = exampleAgentJob({
