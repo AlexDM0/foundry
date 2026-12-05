@@ -374,7 +374,21 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   [`run-readings.md`](run-readings.md), "5.A"; lines in [`lines/5-A-to-5-B.md`](lines/5-A-to-5-B.md) and
   [`lines/5-A-to-5-E.md`](lines/5-A-to-5-E.md). Open: a ticket waits at a hook done by User until 5.B makes it halt with
   its sign-off; the contract carries none of the new fields until 5.E.
-- 5.D The edit session, pins and findings: open; starts at the cut.
+- 5.D The edit session, pins and findings: built on `claude/forge-context-pipeline-eb2941-5-D`, cut from C5 and brought
+  up to the run's branch after 5.A, 5.E, 5.G and 5.H. The edit session of any markdown file of a ticket by its ticket and
+  file name (`ArtifactSessions.ts`, the `artifact-session-*` kinds, `artifact-findings-send`); every session move and
+  the edit command refuse a file past its step [127], [149]; a person's version of a hook's file pins it, and a hand-over
+  from changed inputs is offered in the file's session [27], [95]; findings only to the document's own agent, a hook's
+  no after the spec, ticket or plan step reopening that step [95], [128]; the spec and plan agents bound in turns only
+  until their first delivery, with Compact and Clear [170]; a held ticket starts no turn [182]; no plan out of date and
+  `if-person-approved` read as `always` [163]; effect readings refused and `document effect` gone [169]; an edit of the
+  ticket's text at a hook point enters it again; the Ticket step's agent's built-in brief (6A reading 12); the hooks due
+  again (`stage-4-leftovers.md` items 3, 7, 10). `INSTALL_VERSION` 56 with both frozen tables and the install recording
+  retaken; `bun run verify:forge` green. Readings in [`run-readings.md`](run-readings.md), "5.D"; lines in
+  [`lines/5-D-to-5-B.md`](lines/5-D-to-5-B.md), [`lines/5-D-to-5-J.md`](lines/5-D-to-5-J.md) and
+  [`lines/5-D-unowned.md`](lines/5-D-unowned.md). Open, 5.B's at S5-B: the job's type for a session of a file that is
+  no spec or plan and the Ticket step's agent's role, so their messages start a turn; the effect reader's service, job
+  kind, launch and role.
 - 5.G The bring-up, and `merging-main` gone: built on `claude/forge-context-pipeline-eb2941-5-G`, on
   [`5G-approval-of-the-code.md`](5G-approval-of-the-code.md). A passing review and a gated build end their job and merge
   nothing unasked; no job enters `merging-main` (kept in `JOB_STATES` until 9.A, a stored job in it refused), and

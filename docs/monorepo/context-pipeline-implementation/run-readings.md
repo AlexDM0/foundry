@@ -1895,3 +1895,63 @@ here: the package, the question, the options, the reading built, and why.
 - **An approval's and a hook done by User's Details.** Options: "Work done by: You" alone, as 5.E left it; every setting of
   the dialog. Built: the second ("You must sign off", "You also see", "Show me", and at Approve the code the fixed rows as the
   lead and "Asked again after the merge"). Why: the spec's Details show every setting of a row's dialog.
+
+## 5.D
+
+- **How a file that is no spec or plan has a session.** Options: a new store; the ticket's session record, keyed by file
+  name as it already is. Built: the record (`ArtifactSessions.ts`), with `documentsOpened: false` on a record that holds
+  only such files, so it opens no document and starts no spec agent; the documents' opening drops it. Why: the store
+  and its format are named by file already, and every reader takes a record's being there as the documents' opening.
+- **A save of such a file on an older version.** Options: merge three ways as the spec's save does; refuse. Built:
+  refused `artifact-version-moved`, and an anchored comment must name the current version. Why: the Board holds the
+  texts of the documents' versions only; a merge needs them, and reading every file's every version for it is cost no
+  decision asks for.
+- **Where a hook's file is at its step.** Options: never, as the step rows read it today; while its ticket waits at that
+  hook's hook point. Built: the second (`TicketArtifactMoves.standingOfFile`, by the hook whose run made the first
+  version). Why: [95] lets User edit what a hook delivered, and [127] keeps every change at the file's step; the hook's
+  step is its hook point.
+- **When a pinned file's hook asks the person again.** Options: at every later hand-over; only at one from changed
+  inputs. Built: the second: the hand-over's run read another `readsVersion` than the run that made the version the
+  person edited (the `job-launched` records); one with no such record reads as changed. Why: [27] asks again when the
+  hook's inputs change; a run again on the same inputs makes the same file and need not ask.
+- **How the person is asked again.** Options: a decision; an attention kind; an offer in the file's session. Built: the
+  offer: the hook's bytes are stored with no entry, a proposal with no edits carries them (`offer`), and a board
+  message asks; Apply makes the hook's version current, stamped by its run, which ends the pin; Discard keeps the pin.
+  Why: no new log kind (the log's types are 5.G's), no decision kind (the progress file's), and the session is where a
+  person already applies or discards an agent's change.
+- **What ends the turn bound of a document agent.** Options: its first version; its first ready or an approval. Built:
+  the second (`documentWasDelivered`), counted in top-level turns over every instance, as a hook's bound. Why: [170]
+  binds the agent until it first delivers its document, and a document is delivered at its ready; a version alone is
+  still a draft.
+- **What an agent past its bound does.** Options: fail as a hook could not run; stop and wait for User. Built: stop and
+  wait for the next message. Why: the agent works with User; failing would start no agent again but for a message
+  anyway, and keeps nothing User may want.
+- **How Compact and Clear work.** Options: a compaction line through the agent adapter; end the agent so a fresh one
+  starts. Built: the second, vendor-free: the agent ends `replaced` (`compacted by User`, `cleared by User`) once its
+  session ended, and the next turn starts a fresh agent with the document at its current version; after a Compact its
+  first message also carries the conversation so far from the session record. Why: the port names no compaction, and
+  forge holds the whole conversation; the fresh agent starts at the next turn, not at once, so it holds no slot idle.
+- **Findings at an approval.** Options: a comment; a command of its own. Built: `artifact-findings-send`, which queues
+  the findings as User's message to the agent of the spec, ticket or plan that made the file's current version, and
+  refuses any other maker (`findings-without-their-agent`). Why: [95] and [128]: findings go to the agent that made the
+  work, nothing is sent to a hook, and nothing reaches the builder from an approval.
+- **A hook's no after the spec or the ticket step.** Options: nothing, as before; the document's agent. Built: its
+  findings go to the agent of the ticket's own document as the board's message, and the document is no longer ready,
+  so its step opens again; the plan's return does the same. Why: [95]; with the approval off a ready document is past
+  its step, so its agent could not answer otherwise.
+- **An edit of the ticket's text at a hook point** (`stage-3-leftovers.md` item 10). Options: keep the wait; leave it
+  and enter again. Built: the wait is left `returned`, naming no hook, so no hook's count of returns grows; a person's
+  edit of `ticket.md` enters again at once, and a new version of the spec or the plan enters again at the document's
+  next ready. Why: every hook then runs on the new version, and a document not yet ready has no hook point to wait at.
+- **A plan out of date and `if-person-approved`** [163]. Options: remove both values; keep them, read by nothing.
+  Built: kept: the standing never judges `out-of-date`, and a stored `if-person-approved` reads as `always`. Why:
+  `DocumentStanding` and the reading rule are mirrored by the contract's mapper, which 5.J and 9.A own.
+- **The two causes of `stage-4-leftovers.md` item 10.** Built: `ticket-left-the-hook-point` for a run still gating after
+  its ticket left the hook point, and `handed-over-code-has-no-commit` for a wait whose hand-over names no commit
+  (`no-code-handed-over` stays for a wait that handed none over). Why: each names what happened.
+- **A paused script hook line launched again** (item 7). Built: `ScriptHookRuns.recordLaunches` records the instance its
+  line was launched as on the job (`Board.recordLaunchedInstance`), only when higher. Why: `RunContextFiles` keys a
+  run's read copies by its job's instance.
+- **The effect reading's two control kinds.** Options: remove them; refuse them. Built: refused `effect-readings-gone`;
+  the agent's kind is a retired kind with no verb (`RETIRED_CONTROL_KINDS`). Why: "Add beside, remove last": the
+  contract's mapper and `Bouncer.ts` still name them.
