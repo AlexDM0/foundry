@@ -9,9 +9,10 @@ import type {
   SignOffSubject,
   TicketRecordEntry
 } from '../../../domain/tracker-model/@types/TicketRecord.ts';
+import { TICKET_RECORD_FORMAT_VERSION } from '../../../domain/tracker-model/@types/TicketRecord.ts';
 
 export const TICKET_RECORD_FORMAT = {
-  VERSION:            2,
+  VERSION:            TICKET_RECORD_FORMAT_VERSION,
   RECORD_KEYS:        ['formatVersion', 'ticketNumber', 'entries', 'seal'],
   ENTRY_KEYS_BY_KIND: {
     'artifact-version':    ['entry', 'fileName', 'version', 'byteCount', 'at', 'deliveredBy'],

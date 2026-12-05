@@ -7,6 +7,9 @@ export type TicketNumber = string;
 /** The hex SHA-256 of an artifact's bytes, computed by forge's side; the screens show its first four digits. */
 export type ArtifactVersion = string;
 
+/** The format `meta.json` is written in; a record of a lower format is older and its ticket is held. */
+export const TICKET_RECORD_FORMAT_VERSION = 2;
+
 export interface TicketRecord {
   formatVersion: number;
   ticketNumber:  TicketNumber;

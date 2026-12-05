@@ -72,7 +72,7 @@ export class JobControls {
     const logged: LogRecord[] = [...this.jobRules.recordStopRequest(jobId, mode, at).logged];
     const launchStandsRefused = job.notLaunched !== undefined;
     const hasNoSession = launchStandsRefused || SESSIONLESS_STATES.includes(job.state);
-    // A bring-up is never parked: User's stop leaves the ticket at Approve the code, unheld, and its branch goes back after the hold.
+    // A bring-up stopped before its session started leaves its ticket at Approve the code, unheld; the hold puts its branch back.
     if (mode === 'stop' && job.kind === BRING_UP_KIND && hasNoSession) return this.endJob(jobId, SESSIONLESS_BRING_UP_STOP_ENDING, logged, at);
     if (mode !== 'fresh') logged.push(...this.holdTicketsOf(job, jobStopHoldOf(mode, jobId), at));
     if (mode === 'wind-down' && !launchStandsRefused) return { job, logged };

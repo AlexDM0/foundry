@@ -19,3 +19,8 @@ Paths are from `apps/forge/`.
 4. **A move by hand past Approve the spec** for the closing spec, where it wants one: `ticket move-past-approval <id> --reason <why>`
    at a draft whose spec its agent called ready records `approval-moved-past` on `meta.json` and approves the spec at its head, as
    `src/domain/tracker-model/ApprovalMovesByHand.spec.ts` holds.
+5. **`ticket show`'s moves by hand offered, end to end** (review 9.H-D4). The lines are held by
+   `cli/tickets/utils/TicketMovesByHandTextUtil.spec.ts` and the Board's `movesByHandOfferedOf` by
+   `src/domain/tracker-model/ApprovalMovesByHand.spec.ts`, but no spec runs `ticket show` on a ticket that waits at an
+   approval. Where the closing spec stands at Approve the spec, run `ticket show <id>` and expect `moves by hand offered:` with
+   `past approve-the-spec: forge ticket move-past-approval <id> --reason "<why>"`.
