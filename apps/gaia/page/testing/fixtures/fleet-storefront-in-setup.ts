@@ -6,13 +6,12 @@
 import type { FleetDocument, FleetDocumentAttentionItem } from '../../@types/FleetDocument.ts';
 import type { BoardSetupStep }                            from '../../@types/board/BoardVocabulary.ts';
 
+import { SETUP_STEPS }                                      from '../../shared/constants/SetupSteps.ts';
 import { FLEET_FIVE_FORGES, FLEET_FIVE_FORGES_TRACKER_IDS } from './fleet-five-forges.ts';
 
 const STOREFRONT_TRACKER_ID = FLEET_FIVE_FORGES_TRACKER_IDS.exampleStorefront;
 
 const NOT_SET_UP_TRACKER_ID = FLEET_FIVE_FORGES_TRACKER_IDS.researchWiki;
-
-const SETUP_STEP_COUNT = 5;
 
 const STOREFRONT_NO_PIPELINE_QUESTION: FleetDocumentAttentionItem = {
   key:                     'decision:E1',
@@ -37,7 +36,7 @@ const OTHER_FORGES_AGENTS = FLEET_FIVE_FORGES.agents.filter((row) => row.tracker
 
 /** The fleet with Example Storefront's first setup standing at the step given, or opened by none yet with `null`. */
 export function fleetStorefrontInSetupAt(currentStep: BoardSetupStep | null): FleetDocument {
-  const storefrontSetup = currentStep === null ? null : { mode: 'setup', currentStep, stepCount: SETUP_STEP_COUNT } as const;
+  const storefrontSetup = currentStep === null ? null : { mode: 'setup', currentStep, stepCount: SETUP_STEPS.length } as const;
   return {
     ...FLEET_FIVE_FORGES,
     forges: FLEET_FIVE_FORGES.forges.map((forge) => {

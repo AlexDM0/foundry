@@ -19,3 +19,10 @@ Paths are from `apps/gaia/` unless they start at the root. 8.I took the lines of
 3. **`board/utils/TimeUtil.ts`, a stamp's day and month** (proposed owner: 9.A): `8-E-unowned.md` item 5 still stands.
 4. **`ChangeListModel.draftChangeRowNamesOf`** (proposed owner: 9.A): no screen draws the one draft's change list yet (`8-F-to-8-I.md`
    item 7).
+5. **`apps/gaia/architecture/CommentRuns.spec.ts`, an artboard's mark of two letters** (proposed owner: 9.A): its reference patterns
+   catch `A4` and `A2Proposal` but not `SU0`, `ED8` or `PV1`, so a comment naming one of those artboards passes rule 13 of `gaia.md`
+   (`reviews/8-I.md` 8.I-C1). `page/testing/ArtboardScreens.tsx` still names "ED3 and ED7" in the ticket document artboards' docblock,
+   which a wider pattern would flag first.
+6. **`page/board/flint/FlintSlotHabitats.ts`, the `setup` habitat** (proposed owner: 9.A): with Billing's "Meet Flint" gone no screen
+   draws `FLINT_SLOT_HABITATS.setup` (`setup-slot`); it, and `PIPELINE_AGENT_FLINT_LABEL`'s export, which only `AgentStrip.tsx` reads,
+   go with the retired flow (`reviews/8-I.md` 8.I-C4).

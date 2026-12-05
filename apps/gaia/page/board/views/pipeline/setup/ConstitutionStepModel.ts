@@ -8,4 +8,4 @@ function agentWrites(setup: Pick<BoardPipelineSetupDocument, 'continueHold'>): b
   return setup.continueHold?.kind === 'agent-writing';
 }
 
-export const ConstitutionStepModel = Object.freeze({ agentWrites, });
+export const ConstitutionStepModel = Object.freeze({ agentWrites });

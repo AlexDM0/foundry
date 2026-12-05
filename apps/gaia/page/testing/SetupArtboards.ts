@@ -1,7 +1,7 @@
 /**
- * Test-only: the screens of setting up a board, SU0 to SU6d, each as the board it paints from at the step its record shows, the state its
- * artboard draws at mount, the pipeline agent's conversation and, on Constitution, the board's documents the editor reads. SU7 is a
- * screen of view mode, and SU3 is not built.
+ * Test-only: the screens of setting up a board, from the welcome to Apply, each as the board it paints from at the step its record shows,
+ * the state its artboard draws at mount, the pipeline agent's conversation and, on Constitution, the board's documents the editor reads.
+ * The applied pipeline is a screen of view mode.
  */
 import type { BoardArtifactsReadingDocument } from '../@types/board/BoardArtifactsDocuments.ts';
 import type { BoardDocument }                 from '../@types/board/BoardDocument.ts';

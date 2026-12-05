@@ -1053,7 +1053,7 @@ export const BOARD_DOCUMENT_SCREENS: readonly BoardDocumentScreen[] = [
 /** The pipeline agent's job beside a board document that can change. */
 const DOCUMENT_AGENT_JOB_ID = 'J9';
 
-/** ED8's conversation: a comment the agent applied, and the newest one it is answering while it reads. */
+/** The constitution's conversation: a comment the agent applied, and the newest one it is answering while it reads. */
 const APPLIED_COMMENT = DocumentCommentUtil.messageOf({ line: 9, quote: 'Put each spec beside its module.', text: 'Also the DOM specs.' });
 
 const ANSWERED_COMMENT = DocumentCommentUtil.messageOf({ line: 4, quote: 'Use TypeScript in strict mode.', text: 'Is the admin app strict too?' });
