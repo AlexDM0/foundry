@@ -10,8 +10,8 @@ import {
   expect,
   test
 } from 'bun:test';
-import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
-import type { ForgePipelineRecordCommand }                    from 'forge-contracts/PipelineRecordDocuments';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
+import type { ForgePipelineRecordCommand }                                                 from 'forge-contracts/PipelineRecordDocuments';
 
 import type { PipelineSetup }                                                  from '../../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import { PipelineUtil }                                                        from '../../../src/domain/tracker-model/utils/PipelineUtil.ts';
@@ -36,7 +36,7 @@ import { COMMAND_ROUTE_KINDS, answerControlCommand, type CommandRouteRequest } f
 const FROZEN_NOW = new Date('2026-11-19T10:00:00+01:00');
 
 
-type BoardCommandKind = (ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand)['kind'];
+type BoardCommandKind = (ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand)['kind'];
 
 type ListedBoardKind = (typeof BOARD_COMMAND_CONTRACT_KINDS)[number];
 
@@ -45,66 +45,68 @@ type KindsAreTheSame = [ListedBoardKind] extends [BoardCommandKind] ? ([BoardCom
 const LIST_COVERS_THE_CONTRACT_BOTH_WAYS: KindsAreTheSame = true;
 
 const EVERY_BOARD_KIND: Readonly<Record<BoardCommandKind, true>> = {
-  'agent-look-again':                 true,
-  'chart-range-set':                  true,
-  'decision-answer':                  true,
-  'gate-profile-start':               true,
-  'gate-profile-stop':                true,
-  'intake-close':                     true,
-  'intake-start':                     true,
-  'job-fresh':                        true,
-  'job-message':                      true,
-  'job-stop':                         true,
-  'merge-accept':                     true,
-  'merge-update':                     true,
-  'ticket-hook-move-past':            true,
-  'ticket-hook-run-again':            true,
-  'pipeline-agent-advise':            true,
-  'pipeline-agent-set':               true,
-  'pipeline-apply':                   true,
-  'pipeline-apply-cancel':            true,
-  'pipeline-assistant-set':           true,
-  'pipeline-check':                   true,
-  'pipeline-constitution-edit':       true,
-  'pipeline-draft-discard':           true,
-  'pipeline-draft-edit':              true,
-  'pipeline-draft-undo':              true,
-  'pipeline-setup-agent':             true,
-  'pipeline-setup-answer':            true,
-  'pipeline-setup-billing':           true,
-  'pipeline-setup-resume':            true,
-  'pipeline-setup-start':             true,
-  'pipeline-setup-start-over':        true,
-  'pipeline-setup-step':              true,
-  'pipeline-tools-set':               true,
-  'pipeline-update-start':            true,
-  'pipeline-edit':                    true,
-  'pipeline-edit-check':              true,
-  'pipeline-update':                  true,
-  'pipeline-discard':                 true,
-  'pipeline-rollback':                true,
-  'ticket-deliver-by-hand':           true,
-  'ticket-hold':                      true,
-  'ticket-network':                   true,
-  'ticket-park':                      true,
-  'ticket-priority':                  true,
-  'ticket-ready':                     true,
-  'ticket-unhold':                    true,
-  'tracker-clear':                    true,
-  'ticket-track-set':                 true,
-  'track-merge-to-main':              true,
-  'track-bring-main-in':              true,
-  'track-kind-set':                   true,
-  'track-kind-switch-cancel':         true,
-  'ticket-document-save':             true,
-  'ticket-document-comment':          true,
-  'ticket-document-comment-withdraw': true,
-  'ticket-document-proposal-apply':   true,
-  'ticket-document-proposal-discard': true,
-  'ticket-document-mode-set':         true,
-  'ticket-document-approve':          true,
-  'ticket-document-effect-read':      true,
-  'ticket-document-turn-stop':        true,
+  'agent-look-again':                  true,
+  'chart-range-set':                   true,
+  'decision-answer':                   true,
+  'gate-profile-start':                true,
+  'gate-profile-stop':                 true,
+  'intake-close':                      true,
+  'intake-start':                      true,
+  'job-fresh':                         true,
+  'job-message':                       true,
+  'job-stop':                          true,
+  'merge-accept':                      true,
+  'merge-update':                      true,
+  'ticket-hook-move-past':             true,
+  'ticket-hook-run-again':             true,
+  'pipeline-agent-advise':             true,
+  'pipeline-agent-set':                true,
+  'pipeline-apply':                    true,
+  'pipeline-apply-cancel':             true,
+  'pipeline-assistant-set':            true,
+  'pipeline-check':                    true,
+  'pipeline-constitution-edit':        true,
+  'pipeline-draft-discard':            true,
+  'pipeline-draft-edit':               true,
+  'pipeline-draft-undo':               true,
+  'pipeline-setup-agent':              true,
+  'pipeline-setup-answer':             true,
+  'pipeline-setup-billing':            true,
+  'pipeline-setup-resume':             true,
+  'pipeline-setup-start':              true,
+  'pipeline-setup-start-over':         true,
+  'pipeline-setup-step':               true,
+  'pipeline-tools-set':                true,
+  'pipeline-update-start':             true,
+  'pipeline-edit':                     true,
+  'pipeline-edit-check':               true,
+  'pipeline-update':                   true,
+  'pipeline-discard':                  true,
+  'pipeline-rollback':                 true,
+  'ticket-deliver-by-hand':            true,
+  'ticket-hold':                       true,
+  'ticket-network':                    true,
+  'ticket-park':                       true,
+  'ticket-priority':                   true,
+  'ticket-ready':                      true,
+  'ticket-unhold':                     true,
+  'tracker-clear':                     true,
+  'ticket-track-set':                  true,
+  'track-merge-to-main':               true,
+  'track-bring-main-in':               true,
+  'track-kind-set':                    true,
+  'track-kind-switch-cancel':          true,
+  'ticket-document-approve':           true,
+  'artifact-session-save':             true,
+  'artifact-session-comment':          true,
+  'artifact-session-comment-withdraw': true,
+  'artifact-session-proposal-apply':   true,
+  'artifact-session-proposal-discard': true,
+  'artifact-session-mode-set':         true,
+  'artifact-session-turn-stop':        true,
+  'artifact-session-compact':          true,
+  'artifact-session-clear':            true,
+  'artifact-findings-send':            true,
 };
 
 const SPEC_TEXT = '## Outcome\n\nThe basket shows its items.\n\n## Acceptance\n\nA1. The basket shows two items.\n';
@@ -227,32 +229,32 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
     expect(storedSetup().draft?.review).toEqual({ name: 'Example review' });
   });
 
-  test('a ticket document comment whose anchor holds a key it does not name answers 400 malformed-body and writes nothing', async () => {
+  test('an edit session comment whose anchor holds a key it does not name answers 400 malformed-body and writes nothing', async () => {
     const progressBefore = progressText();
     const anchor = {
       view: 'preview', versionNumber: 1, lines: { from: 2, to: 2 }, sectionPath: ['Outcome'], surroundingLines: { from: 1, to: 3 }, rendered: '<p>'
     };
 
     expect(await answerOf({
-      kind: 'ticket-document-comment', ticketReference: '1', document: 'spec', anchor, text: 'Name the page.'
+      kind: 'artifact-session-comment', ticketReference: '1', fileName: 'spec.md', anchor, text: 'Name the page.'
     })).toEqual(MALFORMED_ANSWER);
     expect(progressText()).toBe(progressBefore);
   });
 
-  test('a save on a ticket outside the spec-then-plan route answers 409 and writes nothing; on a draft of that route it opens its documents and answers 200', async () => {
+  test('a save of a spec on a ticket outside the spec-then-plan route answers 409 and writes nothing; on a draft of that route it answers 200', async () => {
     const filed = await answerOf({
       kind: 'ticket-add', title: 'Example ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
     });
     expect(filed.status).toBe(200);
-    const save: ForgeTicketDocumentCommand = {
-      kind: 'ticket-document-save', ticketReference: '1', document: 'spec', baseVersion: null, markdown: SPEC_TEXT
+    const save: ForgeArtifactSessionCommand = {
+      kind: 'artifact-session-save', ticketReference: '1', fileName: 'spec.md', baseVersion: null, markdown: SPEC_TEXT
     };
     const progressBefore = progressText();
 
     expect(await answerOf(save)).toEqual({
       status: 409,
       body:   {
-        controlVersion: 3, refusal: 'ticket-has-no-documents', fields: expect.objectContaining({ ticketId: expect.any(String) }), text: expect.any(String)
+        controlVersion: 3, refusal: 'artifact-not-at-its-step', fields: { ticketId: '001', fileName: 'spec.md', standing: 'past-its-step' }, text: expect.any(String)
       },
     });
     expect(progressText()).toBe(progressBefore);

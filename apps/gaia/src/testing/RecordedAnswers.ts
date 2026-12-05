@@ -87,8 +87,9 @@ export const PRESENCE_SITUATIONS = [
 export type PresenceSituation = typeof PRESENCE_SITUATIONS[number];
 
 /**
- * Example Bookshop's board in the spec-then-plan route: a draft's spec saved, which opens its documents; a ticket with no documents and an unknown
- * ticket; and the spec agent's question on a line of the spec, open with the spec's approval refused, then answered with an option and a note.
+ * Example Bookshop's board in the spec-then-plan route, read from a ticket's artifacts: a draft's spec saved, which opens its documents; a
+ * ticket with no documents and an unknown ticket; the spec agent's question on a line of the spec, open with the spec's approval refused, then
+ * answered; and the edit session's moves on the spec, a comment, a Compact and a Clear, and a comment on a file that is no markdown refused.
  */
 export const TICKET_DOCUMENTS_SITUATIONS = [
   'ticket-documents-saved',
@@ -96,6 +97,10 @@ export const TICKET_DOCUMENTS_SITUATIONS = [
   'ticket-documents-unknown-ticket',
   'ticket-documents-question-open',
   'ticket-documents-question-answered',
+  'ticket-documents-commented',
+  'ticket-documents-compacted',
+  'ticket-documents-cleared',
+  'ticket-documents-session-refused',
 ] as const;
 
 export type TicketDocumentsSituation = typeof TICKET_DOCUMENTS_SITUATIONS[number];

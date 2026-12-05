@@ -8,8 +8,8 @@ import type { ForgeArtifactStoragesDocument, ForgeTicketArtifactsDocument } from
 import { DocumentShapeUtil, type DocumentShape }             from '../../lib/json-value/DocumentShapeUtil.ts';
 import type { BoardRefusal }                                 from '../../shared/@types/board/BoardRefusal.ts';
 import type { BoardArtifactStorages, BoardTicketArtifacts }  from '../../shared/@types/board/TicketArtifacts.ts';
+import { ROUTE_REFUSAL_SHAPE, type ForgeRouteRefusalAnswer } from './constants/RouteRefusalShape.ts';
 import { ARTIFACT_STORAGES_SHAPE, TICKET_ARTIFACTS_SHAPE }   from './constants/TicketArtifactsShapes.ts';
-import { ROUTE_REFUSAL_SHAPE, type ForgeRouteRefusalAnswer } from './constants/TicketDocumentsShapes.ts';
 import { TicketArtifactsMapUtil }                            from './utils/TicketArtifactsMapUtil.ts';
 
 export type TicketArtifactsReading<Reading> =

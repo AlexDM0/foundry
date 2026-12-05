@@ -61,37 +61,43 @@ describe('a body of a board kind', () => {
       kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'reopen'
     }],
     ['a window with no tick', { kind: 'chart-range-set', range: { kind: 'window', from: '-4h', to: 'now' } }],
-    ['a document that is neither spec nor plan', { kind: 'ticket-document-turn-stop', ticketReference: '7', document: 'brief' }],
+    ['an approval of a document that is neither spec nor plan', {
+      kind: 'ticket-document-approve', ticketReference: '7', document: 'brief', version: 2
+    }],
+    ['a session move with no file name', { kind: 'artifact-session-turn-stop', ticketReference: '7' }],
+    ['the effect reading, which forge 7.0 no longer takes', {
+      kind: 'ticket-document-effect-read', ticketReference: '7', document: 'plan', version: 2
+    }],
     ['a save on a version that is no whole number', {
-      kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: '4', markdown: '# Spec\n'
+      kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: '4', markdown: '# Spec\n'
     }],
     ['a save with no markdown', {
-      kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: null
+      kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: null
     }],
     ['a comment with no anchor key', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', text: 'Why?'
     }],
     ['an anchor with a key it does not name', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor: { ...COMMENT_ANCHOR_SAMPLE, rendered: '<p>' }, text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor: { ...COMMENT_ANCHOR_SAMPLE, rendered: '<p>' }, text: 'Why?'
     }],
     ['an anchor whose lines end before they start', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor: { ...COMMENT_ANCHOR_SAMPLE, lines: { from: 5, to: 4 } }, text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor: { ...COMMENT_ANCHOR_SAMPLE, lines: { from: 5, to: 4 } }, text: 'Why?'
     }],
     ['an anchor of a view that is neither Preview nor Code', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor: { ...COMMENT_ANCHOR_SAMPLE, view: 'split' }, text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor: { ...COMMENT_ANCHOR_SAMPLE, view: 'split' }, text: 'Why?'
     }],
     ['a diagram anchor with no node', {
-      kind:            'ticket-document-comment',
+      kind:            'artifact-session-comment',
       ticketReference: '7',
-      document:        'spec',
+      fileName:        'spec.md',
       anchor:          { ...COMMENT_ANCHOR_SAMPLE, diagram: { lines: { from: 20, to: 20 }, diagramKind: 'flowchart', nodeLabel: 'Theme toggled' } },
       text:            'Why?',
     }],
     ['replacement lines that are no list of lists', {
-      kind: 'ticket-document-proposal-apply', ticketReference: '7', document: 'plan', proposalId: 'P2', replacementLines: ['- Add the example page.']
+      kind: 'artifact-session-proposal-apply', ticketReference: '7', fileName: 'plan.md', proposalId: 'P2', replacementLines: ['- Add the example page.']
     }],
     ['a proposal mode outside the list', {
-      kind: 'ticket-document-mode-set', ticketReference: '7', document: 'spec', mode: 'always'
+      kind: 'artifact-session-mode-set', ticketReference: '7', fileName: 'spec.md', mode: 'always'
     }],
     ['a secret sent to an agent hook', {
       kind:     'pipeline-edit',
@@ -169,9 +175,9 @@ describe('a body of a board kind', () => {
 
   test('a comment on no lines reads with a null anchor', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'plan', anchor: null, text: 'Split the second step.'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'plan.md', anchor: null, text: 'Split the second step.'
     })).toEqual({
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'plan', anchor: null, text: 'Split the second step.'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'plan.md', anchor: null, text: 'Split the second step.'
     });
   });
 
@@ -186,10 +192,10 @@ describe('a body of a board kind', () => {
 
   test('a first save reads with a null base version', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({
-      kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: null, markdown: ''
+      kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: null, markdown: ''
     }))
       .toEqual({
-        kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: null, markdown: ''
+        kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: null, markdown: ''
       });
   });
 

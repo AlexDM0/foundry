@@ -51,7 +51,7 @@ import { AgentsView }                              from './AgentsView.tsx';
 
 const STARTED_AT = '2026-10-29T20:00:00Z';
 
-const COMMAND_VERSION = { boardCommandVersion: 4 } as const;
+const COMMAND_VERSION = { boardCommandVersion: 5 } as const;
 
 const BUILD_JOB: AgentJobDocument = exampleAgentJob({
   id:         'J12',

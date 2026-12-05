@@ -321,8 +321,6 @@ function Composer({ props }: { readonly props: DocumentChatProps }) {
   const trimmed = text.trim();
   const message = settled || trimmed === '' ? null : TicketDocumentCommands.commentOf(place, null, trimmed);
   const sender = useControlCommand(message, { onApplied: () => setText((current) => (current === text ? '' : current)) });
-  const effectReadCommand = onOpenEffect === null || headNumber === null ? null : TicketDocumentCommands.effectReadOf(place, headNumber);
-  const effectRead = useControlCommand(effectReadCommand, { onApplied: () => onOpenEffect?.() });
   const agentName = props.strip.agentName.toLowerCase();
   const fieldId = `${place.ticketId}-${place.document}-composer`;
   const queues = chat.working;
@@ -352,11 +350,10 @@ function Composer({ props }: { readonly props: DocumentChatProps }) {
         }}
       />
       {sender.refusal === null ? null : <span className="board-refusal" role="status">{sender.refusal}</span>}
-      {effectRead.refusal === null ? null : <span className="board-refusal" role="status">{effectRead.refusal}</span>}
       <div className="board-document-composer-foot">
         {onOpenEffect === null
           ? <span className="board-document-note">{composerNoteOf(place.document, headNumber, draftIsOpen, chat.items.some((item) => item.kind === 'proposal'))}</span>
-          : <Button label="Show effect in repo" dense disabled={!effectRead.enabled} onPress={() => void effectRead.send()} />}
+          : <Button label="Show effect in repo" dense onPress={onOpenEffect} />}
         <Button label={queues ? 'Queue ⌘↵' : 'Send ⌘↵'} emphasis={queues ? 'quiet' : 'primary'} dense disabled={!sender.enabled} onPress={() => void sender.send()} />
       </div>
     </form>

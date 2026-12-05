@@ -1,7 +1,7 @@
 /**
- * A ticket's spec and plan as Gaia holds them, built by hand until a recorded forge serves them: an approved spec with a comment on a
- * diagram node, an applied and a conflicted proposal, and a plan out of date with its effect reading. Every optional value is set somewhere,
- * so a spec that compares leaves sees each key reach the page. Test-only.
+ * A ticket's spec and plan as Gaia holds them, built by hand: an approved spec with a comment on a diagram node, an applied and a conflicted
+ * proposal, and a plan approved by the pipeline. Every optional value is set somewhere, so a spec that compares leaves sees each key reach
+ * the page. Test-only.
  */
 import type { BoardTicketDocuments } from '../../../shared/@types/board/TicketDocuments.ts';
 
@@ -10,33 +10,32 @@ export const EXAMPLE_TICKET_DOCUMENTS: BoardTicketDocuments = {
   documents: [
     {
       document:        'spec',
+      fileName:        'spec.md',
       standing:        'approved',
       reviewer:        'person',
       holdsAcceptance: true,
       editable:        true,
       proposalMode:    'ask-first',
       head:            {
-        number: 6, contentHash: 'c0ffee06', author: 'person', jobId: null, at: '2026-11-24T13:52:00+01:00', constitutionCommit: null, constitutionNumber: null,
+        number: 6, contentHash: 'c0ffee06', author: 'person', jobId: null, at: '2026-11-24T13:52:00+01:00'
       },
       markdown: '# Example spec\n\n## Outcome\n\nThe theme follows the tokens.\n',
       versions: [
         {
-          number: 5, contentHash: 'c0ffee05', author: 'agent', jobId: 'J7', at: '2026-11-24T13:05:00+01:00', constitutionCommit: '0123abc', constitutionNumber: 3,
+          number: 5, contentHash: 'c0ffee05', author: 'agent', jobId: 'J7', at: '2026-11-24T13:05:00+01:00'
         },
         {
-          number: 6, contentHash: 'c0ffee06', author: 'person', jobId: null, at: '2026-11-24T13:52:00+01:00', constitutionCommit: null, constitutionNumber: null,
+          number: 6, contentHash: 'c0ffee06', author: 'person', jobId: null, at: '2026-11-24T13:52:00+01:00'
         },
       ],
       approvals: [
         {
-          number:             6,
-          contentHash:        'c0ffee06',
-          by:                 'person',
-          at:                 '2026-11-24T13:55:00+01:00',
-          constitutionCommit: '0123abc',
-          constitutionNumber: 3,
-          onSpecNumber:       null,
-          onSpecContentHash:  null,
+          number:            6,
+          contentHash:       'c0ffee06',
+          by:                'person',
+          at:                '2026-11-24T13:55:00+01:00',
+          onSpecNumber:      null,
+          onSpecContentHash: null,
         },
       ],
       messages: [
@@ -95,6 +94,7 @@ export const EXAMPLE_TICKET_DOCUMENTS: BoardTicketDocuments = {
           forSpecNumber:    null,
           state:            'applied',
           appliedNumber:    6,
+          offer:            null,
           at:               '2026-11-24T13:20:00+01:00',
           headLines:        { from: 21, to: 21 },
         },
@@ -110,16 +110,17 @@ export const EXAMPLE_TICKET_DOCUMENTS: BoardTicketDocuments = {
           forSpecNumber:    null,
           state:            'conflicted',
           appliedNumber:    null,
+          offer:            { version: 'f'.repeat(64), byteCount: 64, deliveredBy: { kind: 'script', rowId: 'hook-1', runIdentity: 'run-3' } },
           at:               '2026-11-24T13:38:00+01:00',
           headLines:        null,
         },
       ],
       agentJobId: null,
-      outOfDate:  null,
     },
     {
       document:        'plan',
-      standing:        'out-of-date',
+      fileName:        'plan.md',
+      standing:        'approved',
       reviewer:        'pipeline',
       holdsAcceptance: false,
       editable:        false,
@@ -129,51 +130,17 @@ export const EXAMPLE_TICKET_DOCUMENTS: BoardTicketDocuments = {
       versions:        [],
       approvals:       [
         {
-          number:             3,
-          contentHash:        'beef0003',
-          by:                 'pipeline',
-          at:                 '2026-11-24T13:45:00+01:00',
-          constitutionCommit: '0123abc',
-          constitutionNumber: null,
-          onSpecNumber:       5,
-          onSpecContentHash:  'c0ffee05',
+          number:            3,
+          contentHash:       'beef0003',
+          by:                'pipeline',
+          at:                '2026-11-24T13:45:00+01:00',
+          onSpecNumber:      5,
+          onSpecContentHash: 'c0ffee05',
         },
       ],
       messages:   [],
       proposals:  [],
       agentJobId: 'J9',
-      outOfDate:  {
-        approvedOnSpecNumber: 5,
-        specNumber:           6,
-        specChanges:          [{
-          originalFromLine: 21, originalLines: ['Read the theme.'], replacementFromLine: 21, replacementLines: ['Read the theme from the board tokens.']
-        }],
-      },
-    },
-  ],
-  effectReadings: [
-    {
-      document:             'plan',
-      versionNumber:        3,
-      state:                'read',
-      durationMilliseconds: 1400,
-      references:           [{ reference: 1, lines: { from: 4, to: 5 }, quote: 'Read the tokens in the frame.' }],
-      entries:              [
-        {
-          reference: 1, path: 'page/diagram-frame/DiagramFrameScript.ts', change: 'changes', detail: 'Reads the tokens.', unresolvedReason: null, candidates: [],
-        },
-        {
-          reference:        1,
-          path:             'Theme.ts',
-          change:           'unresolved',
-          detail:           'Names a theme file.',
-          unresolvedReason: 'ambiguous',
-          candidates:       ['page/Theme.ts', 'src/Theme.ts'],
-        },
-      ],
-    },
-    {
-      document: 'spec', versionNumber: 6, state: 'reading', durationMilliseconds: null, references: [], entries: [],
     },
   ],
 };

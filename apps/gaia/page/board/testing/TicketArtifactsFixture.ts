@@ -26,6 +26,7 @@ const SHA_256_HEX_LENGTH = 64;
 /** A version whose SHA-256 begins with the four digits a view shows. */
 export function exampleArtifactVersion(digits: string, at: string, rowId: string, kind: 'agent' | 'person' = 'agent'): BoardArtifactVersionDocument {
   return {
+    number:      1,
     version:     digits.padEnd(SHA_256_HEX_LENGTH, '0'),
     byteCount:   2048,
     at,
@@ -35,18 +36,22 @@ export function exampleArtifactVersion(digits: string, at: string, rowId: string
   };
 }
 
+/** Each version numbered by its place among the file's versions, as a forge numbers them. */
 function artifact(changes: Partial<BoardTicketArtifactDocument> & Pick<BoardTicketArtifactDocument, 'fileName' | 'group'>): BoardTicketArtifactDocument {
+  const earlierVersions = (changes.earlierVersions ?? []).map((version, index) => ({ ...version, number: index + 1 }));
+  const currentVersion = changes.currentVersion === undefined || changes.currentVersion === null ? null : { ...changes.currentVersion, number: earlierVersions.length + 1 };
   return {
     deliveringRowId: null,
     deliversEntry:   null,
     standing:        'not-delivered-yet',
-    currentVersion:  null,
-    earlierVersions: [],
     signOffs:        [],
     stepStanding:    'before-its-step',
     keptByForge:     false,
     lastWrittenAt:   null,
+    session:         null,
     ...changes,
+    earlierVersions,
+    currentVersion,
   };
 }
 

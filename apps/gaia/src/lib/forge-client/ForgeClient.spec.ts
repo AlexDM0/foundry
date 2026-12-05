@@ -448,7 +448,6 @@ describe('the paths a Hephaestus is called at', () => {
       'profileStream',
       'pictures',
       'picture',
-      'ticketDocuments',
       'pipelineVersions',
       'pipelineVersion',
       'pipelineDraft',
@@ -456,7 +455,7 @@ describe('the paths a Hephaestus is called at', () => {
       'ticketArtifactFile',
       'artifactStorages',
     ];
-    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 6, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(endpointNames.map((endpointName) => forgeEndpointVersionOf(endpointName, SUPPORTED_FORGE_VERSION))).toEqual([1, 3, 5, 5, 3, 6, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   });
 
   test('answer the refusal a forge from before system versions gives its versions, as it gives any unknown path', async () => {
@@ -911,6 +910,8 @@ interface TicketDocumentsOutcomeCase {
 const SPEC_TICKET_ID = '001';
 const TICKET_WITHOUT_DOCUMENTS_ID = '002';
 const UNKNOWN_TICKET_ID = '999';
+const SPEC_FILE_NAME = 'spec.md';
+const SPEC_SESSION_ADDRESS = { ticketReference: SPEC_TICKET_ID, fileName: SPEC_FILE_NAME } as const;
 const EXAMPLE_NOTED_ANSWER = { form: 'letters', choices: ['b'], note: 'Example note' };
 
 const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
@@ -919,7 +920,7 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
     situation: 'ticket-documents-saved',
     callShape: 'POST /api/v3/commands with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, {
-      kind: 'ticket-document-save', ticketReference: SPEC_TICKET_ID, document: 'spec', baseVersion: null, markdown: '# Example',
+      kind: 'artifact-session-save', ticketReference: SPEC_TICKET_ID, fileName: SPEC_FILE_NAME, baseVersion: null, markdown: '# Example',
     }),
     expected: { verdict: 'answered', status: 200, body: expect.objectContaining({ controlVersion: 3, outcome: 'done', result: expect.objectContaining({ versionNumber: 1 }) }) },
   },
@@ -934,15 +935,18 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
     expected: [['handshake'], ['board'], ['documents', { ticketId: SPEC_TICKET_ID }], ['board']],
   },
   {
-    call:      'ticketDocumentsOf',
+    call:      'ticketArtifactsOf',
     situation: 'ticket-documents-saved',
-    callShape: `GET /api/v1/tickets/${SPEC_TICKET_ID}/documents with bearer`,
-    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketDocumentsOf(ACCESS, SPEC_TICKET_ID),
-    expected:  {
-      verdict: 'answered',
-      status:  200,
-      body:    expect.objectContaining({ ticketId: SPEC_TICKET_ID, documents: [expect.objectContaining({ document: 'spec' }), expect.objectContaining({ document: 'plan' })] }),
-    },
+    callShape: `GET /api/v1/tickets/${SPEC_TICKET_ID}/artifacts with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, SPEC_TICKET_ID),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ ticketId: SPEC_TICKET_ID }) },
+  },
+  {
+    call:      'ticketArtifactFileOf',
+    situation: 'ticket-documents-saved',
+    callShape: `GET /api/v1/tickets/${SPEC_TICKET_ID}/artifacts/${SPEC_FILE_NAME} with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactFileOf(ACCESS, SPEC_TICKET_ID, SPEC_FILE_NAME, null),
+    expected:  expect.objectContaining({ verdict: 'answered', status: 200 }),
   },
   {
     call:      'boardOf',
@@ -952,21 +956,17 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
     expected:  { verdict: 'answered', document: expect.objectContaining({ project: 'Example Bookshop' }) },
   },
   {
-    call:      'ticketDocumentsOf',
+    call:      'ticketArtifactsOf',
     situation: 'ticket-documents-absent',
-    callShape: `GET /api/v1/tickets/${TICKET_WITHOUT_DOCUMENTS_ID}/documents with bearer`,
-    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketDocumentsOf(ACCESS, TICKET_WITHOUT_DOCUMENTS_ID),
-    expected:  {
-      verdict: 'answered',
-      status:  404,
-      body:    { refusal: 'ticket-has-no-documents', fields: { ticketId: TICKET_WITHOUT_DOCUMENTS_ID }, text: expect.stringContaining('#002') },
-    },
+    callShape: `GET /api/v1/tickets/${TICKET_WITHOUT_DOCUMENTS_ID}/artifacts with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, TICKET_WITHOUT_DOCUMENTS_ID),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ ticketId: TICKET_WITHOUT_DOCUMENTS_ID }) },
   },
   {
-    call:      'ticketDocumentsOf',
+    call:      'ticketArtifactsOf',
     situation: 'ticket-documents-unknown-ticket',
-    callShape: `GET /api/v1/tickets/${UNKNOWN_TICKET_ID}/documents with bearer`,
-    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketDocumentsOf(ACCESS, UNKNOWN_TICKET_ID),
+    callShape: `GET /api/v1/tickets/${UNKNOWN_TICKET_ID}/artifacts with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, UNKNOWN_TICKET_ID),
     expected:  {
       verdict: 'answered',
       status:  404,
@@ -997,10 +997,10 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
     expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ controlVersion: 3, outcome: 'done' }) },
   },
   {
-    call:      'ticketDocumentsOf',
+    call:      'ticketArtifactsOf',
     situation: 'ticket-documents-question-answered',
-    callShape: `GET /api/v1/tickets/${SPEC_TICKET_ID}/documents with bearer`,
-    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketDocumentsOf(ACCESS, SPEC_TICKET_ID),
+    callShape: `GET /api/v1/tickets/${SPEC_TICKET_ID}/artifacts with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, SPEC_TICKET_ID),
     expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ ticketId: SPEC_TICKET_ID }) },
   },
   {
@@ -1009,6 +1009,45 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
     callShape: 'GET /api/v6/board with bearer',
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  { verdict: 'answered', document: expect.objectContaining({ decisions: [] }) },
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'ticket-documents-commented',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, {
+      kind: 'artifact-session-comment', ticketReference: SPEC_TICKET_ID, fileName: SPEC_FILE_NAME, anchor: null, text: 'Name the index.',
+    }),
+    expected: { verdict: 'answered', status: 200, body: expect.objectContaining({ controlVersion: 3, outcome: 'done' }) },
+  },
+  {
+    call:      'ticketArtifactsOf',
+    situation: 'ticket-documents-commented',
+    callShape: `GET /api/v1/tickets/${SPEC_TICKET_ID}/artifacts with bearer`,
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, SPEC_TICKET_ID),
+    expected:  { verdict: 'answered', status: 200, body: expect.objectContaining({ ticketId: SPEC_TICKET_ID }) },
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'ticket-documents-compacted',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, { kind: 'artifact-session-compact', ...SPEC_SESSION_ADDRESS }),
+    expected:  expect.objectContaining({ verdict: 'answered' }),
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'ticket-documents-cleared',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, { kind: 'artifact-session-clear', ...SPEC_SESSION_ADDRESS }),
+    expected:  expect.objectContaining({ verdict: 'answered' }),
+  },
+  {
+    call:      'sendBoardCommand',
+    situation: 'ticket-documents-session-refused',
+    callShape: 'POST /api/v3/commands with bearer',
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, {
+      kind: 'artifact-session-comment', ticketReference: SPEC_TICKET_ID, fileName: 'search-index.json', anchor: null, text: 'Why?',
+    }),
+    expected: { verdict: 'answered', status: 409, body: expect.objectContaining({ refusal: 'artifact-not-markdown' }) },
   },
 ];
 
@@ -1030,9 +1069,9 @@ describe('each outcome of each ticket documents call', () => {
     expect([...provenCallShapes].sort()).toEqual([...recordedCallShapes].sort());
   });
 
-  test('sends the token as the bearer of the documents\' read', async () => {
+  test('sends the token as the bearer of the artifacts\' read', async () => {
     const hephaestusFetch = ticketDocumentsFetchOf('ticket-documents-absent');
-    await clientOf(hephaestusFetch).ticketDocumentsOf(ACCESS, TICKET_WITHOUT_DOCUMENTS_ID);
+    await clientOf(hephaestusFetch).ticketArtifactsOf(ACCESS, TICKET_WITHOUT_DOCUMENTS_ID);
     expect(hephaestusFetch.callsAnswered().map(({ bearerToken }) => bearerToken)).toEqual([EXAMPLE_TOKEN]);
   });
 });

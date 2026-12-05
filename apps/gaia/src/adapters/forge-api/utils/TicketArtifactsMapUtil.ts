@@ -1,6 +1,6 @@
 /**
- * Maps a forge's ticket artifacts and installed storages, their shape already checked, into Gaia's model. Each value list is one record typed
- * both ways, so a value either side adds is a compile error here.
+ * Maps a forge's ticket artifacts, each markdown file with its edit session, and installed storages, their shape already checked, into
+ * Gaia's model. Each value list is one record typed both ways, so a value either side adds is a compile error here.
  */
 import type {
   ArtifactDelivererDocument,
@@ -29,6 +29,7 @@ import type {
   BoardTicketArtifact,
   BoardTicketArtifacts,
 } from '../../../shared/@types/board/TicketArtifacts.ts';
+import { ArtifactSessionMapUtil } from './ArtifactSessionMapUtil.ts';
 
 type BothWays<ForgeValue extends string, GaiaValue extends string> = Record<ForgeValue, GaiaValue> & Record<GaiaValue, ForgeValue>;
 
@@ -120,7 +121,7 @@ function delivererOf(deliverer: ArtifactDelivererDocument): BoardArtifactDeliver
 
 function versionOf(version: ArtifactVersionDocument): BoardArtifactVersion {
   return {
-    version: version.version, byteCount: version.byteCount, at: version.at, deliveredBy: delivererOf(version.deliveredBy)
+    number: version.number, version: version.version, byteCount: version.byteCount, at: version.at, deliveredBy: delivererOf(version.deliveredBy)
   };
 }
 
@@ -143,6 +144,7 @@ function artifactOf(artifact: TicketArtifactDocument): BoardTicketArtifact {
     stepStanding:    artifact.stepStanding === null ? null : STEP_STANDING[artifact.stepStanding],
     keptByForge:     artifact.keptByForge,
     lastWrittenAt:   artifact.lastWrittenAt,
+    session:         artifact.session === null ? null : ArtifactSessionMapUtil.sessionOf(artifact.session),
   };
 }
 

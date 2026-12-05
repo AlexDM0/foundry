@@ -1,224 +1,118 @@
 /**
- * Maps a forge's ticket documents (`ForgeTicketDocumentsDocument`, checked by `TICKET_DOCUMENTS_SHAPE`) into Gaia's `BoardTicketDocuments`,
- * key by key and value by value, so a key forge adds reaches Gaia only once it is named here. The Markdown stays source text.
+ * Reads a ticket's spec and plan, in Gaia's `BoardTicketDocuments`, from its artifacts as a forge serves them: each document is the first
+ * file the spec or plan step delivers, with its versions, User's sign-offs, its edit session and its current text. A document a ticket
+ * writes no file for yet reads as unwritten.
  */
-import type {
-  CommentAnchorDocument,
-  CommentView,
-  DocumentApprovalDocument,
-  DocumentApprover,
-  DocumentAuthor,
-  DocumentMessageDocument,
-  DocumentMessageSender,
-  DocumentOutOfDateDocument,
-  DocumentProposalDocument,
-  DocumentVersionDocument,
-  EffectEntryDocument,
-  EffectReadingDocument,
-  EffectReadingState,
-  EffectUnresolvedReason,
-  ForgeTicketDocumentsDocument,
-  LineChangeDocument,
-  LineRangeDocument,
-  TicketDocumentDocument,
-} from 'forge-contracts/TicketDocumentsDocument';
+import type { BoardDocumentStanding, BoardTicketDocumentKind }                   from '../../../shared/@types/board/BoardVocabulary.ts';
+import type { BoardArtifactVersion, BoardTicketArtifact, BoardTicketArtifacts }  from '../../../shared/@types/board/TicketArtifacts.ts';
+import type { BoardDocumentApproval, BoardDocumentVersion, BoardTicketDocument } from '../../../shared/@types/board/TicketDocuments.ts';
+import type { BoardTicketDocuments }                                             from '../../../shared/@types/board/TicketDocuments.ts';
 
-import type {
-  BoardCommentView,
-  BoardDocumentApprover,
-  BoardDocumentAuthor,
-  BoardDocumentMessageSender,
-  BoardEffectReadingState,
-  BoardEffectUnresolvedReason,
-} from '../../../shared/@types/board/BoardVocabulary.ts';
-import type * as Gaia        from '../../../shared/@types/board/TicketDocuments.ts';
-import { VocabularyMapUtil } from './VocabularyMapUtil.ts';
+const DOCUMENT_KINDS: readonly BoardTicketDocumentKind[] = ['spec', 'plan'];
 
-const VOCABULARIES = VocabularyMapUtil.vocabularies;
+const WILDCARD = '*';
 
-const DOCUMENT_AUTHOR = { person: 'person', agent: 'agent' } as const satisfies Record<DocumentAuthor, BoardDocumentAuthor>;
+/** The text of a file's current version, `null` while it has none or it could not be read. */
+export type CurrentTextOf = (fileName: string) => string | null;
 
-const DOCUMENT_APPROVER = { person: 'person', pipeline: 'pipeline' } as const satisfies Record<DocumentApprover, BoardDocumentApprover>;
-
-const DOCUMENT_MESSAGE_SENDER = { person: 'person', board: 'board' } as const satisfies Record<DocumentMessageSender, BoardDocumentMessageSender>;
-
-const COMMENT_VIEW = { preview: 'preview', code: 'code' } as const satisfies Record<CommentView, BoardCommentView>;
-
-const EFFECT_READING_STATE = { reading: 'reading', read: 'read', failed: 'failed' } as const satisfies Record<EffectReadingState, BoardEffectReadingState>;
-
-const EFFECT_UNRESOLVED_REASON = {
-  'ambiguous': 'ambiguous',
-  'no-match':  'no-match',
-} as const satisfies Record<EffectUnresolvedReason, BoardEffectUnresolvedReason>;
-
-function lineRangeOf(range: LineRangeDocument): Gaia.BoardLineRange {
-  return { from: range.from, to: range.to };
+/** The spec's or the plan's file: the first one its step delivers that names a file, not a pattern. */
+function fileOfDocument(artifacts: readonly BoardTicketArtifact[], kind: BoardTicketDocumentKind): BoardTicketArtifact | null {
+  return artifacts.find((artifact) => artifact.deliveringRowId === kind && !artifact.fileName.includes(WILDCARD)) ?? null;
 }
 
-function nullableLineRangeOf(range: LineRangeDocument | null): Gaia.BoardLineRange | null {
-  return range === null ? null : lineRangeOf(range);
+function versionsOf(artifact: BoardTicketArtifact): readonly BoardArtifactVersion[] {
+  return [...artifact.earlierVersions, ...(artifact.currentVersion === null ? [] : [artifact.currentVersion])];
 }
 
-function versionOf(version: DocumentVersionDocument): Gaia.BoardDocumentVersion {
+function documentVersionOf(version: BoardArtifactVersion): BoardDocumentVersion {
+  const { deliveredBy } = version;
   return {
-    number:             version.number,
-    contentHash:        version.contentHash,
-    author:             DOCUMENT_AUTHOR[version.author],
-    jobId:              version.jobId,
-    at:                 version.at,
-    constitutionCommit: version.constitutionCommit,
-    constitutionNumber: version.constitutionNumber,
+    number:      version.number,
+    contentHash: version.version,
+    author:      deliveredBy.kind === 'person' ? 'person' : 'agent',
+    jobId:       deliveredBy.kind === 'agent' || deliveredBy.kind === 'edit-session' ? deliveredBy.jobId : null,
+    at:          version.at,
   };
 }
 
-function approvalOf(approval: DocumentApprovalDocument): Gaia.BoardDocumentApproval {
+/** Each sign-off names the newest version with the content it signed. */
+function approvalsOf(artifact: BoardTicketArtifact, versions: readonly BoardDocumentVersion[]): BoardDocumentApproval[] {
+  return artifact.signOffs.flatMap((signOff) => {
+    const signed = versions.findLast((version) => version.contentHash === signOff.version);
+    return signed === undefined ? [] : [{
+      number: signed.number, contentHash: signed.contentHash, by: 'person' as const, at: signOff.at, onSpecNumber: null, onSpecContentHash: null
+    }];
+  });
+}
+
+function standingOf(head: BoardDocumentVersion | null, approvals: readonly BoardDocumentApproval[], readyAtNumber: number | null): BoardDocumentStanding {
+  if (head === null) return 'unwritten';
+  if (approvals.some((approval) => approval.number === head.number)) return 'approved';
+  if (approvals.length > 0) return 'changed-since-approval';
+  return readyAtNumber === head.number ? 'awaiting-review' : 'drafting';
+}
+
+function unwrittenDocumentOf(kind: BoardTicketDocumentKind): BoardTicketDocument {
   return {
-    number:             approval.number,
-    contentHash:        approval.contentHash,
-    by:                 DOCUMENT_APPROVER[approval.by],
-    at:                 approval.at,
-    constitutionCommit: approval.constitutionCommit,
-    constitutionNumber: approval.constitutionNumber,
-    onSpecNumber:       approval.onSpecNumber,
-    onSpecContentHash:  approval.onSpecContentHash,
+    document:        kind,
+    fileName:        '',
+    standing:        'unwritten',
+    reviewer:        'person',
+    holdsAcceptance: kind === 'spec',
+    editable:        false,
+    proposalMode:    'ask-first',
+    head:            null,
+    markdown:        '',
+    versions:        [],
+    approvals:       [],
+    messages:        [],
+    proposals:       [],
+    agentJobId:      null,
   };
 }
 
-function commentAnchorOf(anchor: CommentAnchorDocument): Gaia.BoardCommentAnchor {
+/** User signs every document off through its approval; a file past its step is read only. */
+function documentOf(kind: BoardTicketDocumentKind, artifact: BoardTicketArtifact | null, currentTextOf: CurrentTextOf): BoardTicketDocument {
+  if (artifact === null) return unwrittenDocumentOf(kind);
+  const versions = versionsOf(artifact).map(documentVersionOf);
+  const head = versions.at(-1) ?? null;
+  const approvals = approvalsOf(artifact, versions);
+  const { session } = artifact;
   return {
-    view:             COMMENT_VIEW[anchor.view],
-    versionNumber:    anchor.versionNumber,
-    lines:            lineRangeOf(anchor.lines),
-    columns:          anchor.columns === undefined ? null : { from: anchor.columns.from, to: anchor.columns.to },
-    sectionPath:      [...anchor.sectionPath],
-    quote:            anchor.quote ?? null,
-    surroundingLines: lineRangeOf(anchor.surroundingLines),
-    diagram:          anchor.diagram === undefined ? null : {
-      lines:       lineRangeOf(anchor.diagram.lines),
-      diagramKind: anchor.diagram.diagramKind,
-      nodeId:      anchor.diagram.nodeId,
-      nodeLabel:   anchor.diagram.nodeLabel,
-    },
+    document:        kind,
+    fileName:        artifact.fileName,
+    standing:        standingOf(artifact.currentVersion === null ? null : head, approvals, session?.readyAtNumber ?? null),
+    reviewer:        'person',
+    holdsAcceptance: kind === 'spec',
+    editable:        artifact.stepStanding === 'at-its-step',
+    proposalMode:    session?.proposalMode ?? 'ask-first',
+    head:            artifact.currentVersion === null ? null : head,
+    markdown:        artifact.currentVersion === null ? '' : currentTextOf(artifact.fileName) ?? '',
+    versions,
+    approvals,
+    messages:        session?.messages ?? [],
+    proposals:       session?.proposals ?? [],
+    agentJobId:      session?.agentJobId ?? null,
   };
 }
 
-function messageOf(message: DocumentMessageDocument): Gaia.BoardDocumentMessage {
+/** The files whose current text the documents show. */
+function documentFileNamesOf(ticketArtifacts: BoardTicketArtifacts): readonly string[] {
+  if (ticketArtifacts.listing.verdict !== 'listed') return [];
+  const { artifacts } = ticketArtifacts.listing;
+  return DOCUMENT_KINDS.flatMap((kind) => {
+    const artifact = fileOfDocument(artifacts, kind);
+    return artifact === null || artifact.currentVersion === null ? [] : [artifact.fileName];
+  });
+}
+
+/** A held ticket's documents read as unwritten: its record cannot be used. */
+function ticketDocumentsOf(ticketArtifacts: BoardTicketArtifacts, currentTextOf: CurrentTextOf): BoardTicketDocuments {
+  const artifacts = ticketArtifacts.listing.verdict === 'listed' ? ticketArtifacts.listing.artifacts : [];
   return {
-    messageId:      message.messageId,
-    commentNumber:  message.commentNumber,
-    decisionId:     message.decisionId,
-    answer:         message.answer === null ? null : { question: message.answer.question, choice: message.answer.choice, note: message.answer.note },
-    anchor:         message.anchor === null ? null : commentAnchorOf(message.anchor),
-    placement:      nullableLineRangeOf(message.placement),
-    orphaned:       message.orphaned,
-    text:           message.text,
-    from:           DOCUMENT_MESSAGE_SENDER[message.from],
-    state:          VocabularyMapUtil.gaiaValueOf(VOCABULARIES.documentMessageState, message.state),
-    queuedAt:       message.queuedAt,
-    deliveryNumber: message.deliveryNumber,
-    agentTurn:      message.agentTurn,
+    ticketId:  ticketArtifacts.ticketId,
+    documents: DOCUMENT_KINDS.map((kind) => documentOf(kind, fileOfDocument(artifacts, kind), currentTextOf)),
   };
 }
 
-function proposalOf(proposal: DocumentProposalDocument): Gaia.BoardDocumentProposal {
-  return {
-    proposalId: proposal.proposalId,
-    jobId:      proposal.jobId,
-    baseNumber: proposal.baseNumber,
-    edits:      proposal.edits.map((edit) => ({
-      fromLine:         edit.fromLine,
-      toLine:           edit.toLine,
-      originalLines:    [...edit.originalLines],
-      replacementLines: [...edit.replacementLines],
-    })),
-    summary:          proposal.summary,
-    answersMessageId: proposal.answersMessageId,
-    forSpecNumber:    proposal.forSpecNumber,
-    state:            VocabularyMapUtil.gaiaValueOf(VOCABULARIES.documentProposalState, proposal.state),
-    appliedNumber:    proposal.appliedNumber,
-    at:               proposal.at,
-    headLines:        nullableLineRangeOf(proposal.headLines),
-  };
-}
-
-function lineChangeOf(change: LineChangeDocument): Gaia.BoardLineChange {
-  return {
-    originalFromLine:    change.originalFromLine,
-    originalLines:       [...change.originalLines],
-    replacementFromLine: change.replacementFromLine,
-    replacementLines:    [...change.replacementLines],
-  };
-}
-
-function outOfDateOf(outOfDate: DocumentOutOfDateDocument): Gaia.BoardDocumentOutOfDate {
-  return {
-    approvedOnSpecNumber: outOfDate.approvedOnSpecNumber,
-    specNumber:           outOfDate.specNumber,
-    specChanges:          outOfDate.specChanges.map(lineChangeOf),
-  };
-}
-
-function ticketDocumentOf(document: TicketDocumentDocument): Gaia.BoardTicketDocument {
-  return {
-    document:        VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketDocumentKind, document.document),
-    standing:        VocabularyMapUtil.gaiaValueOf(VOCABULARIES.documentStanding, document.standing),
-    reviewer:        DOCUMENT_APPROVER[document.reviewer],
-    holdsAcceptance: document.holdsAcceptance,
-    editable:        document.editable,
-    proposalMode:    VocabularyMapUtil.gaiaValueOf(VOCABULARIES.proposalMode, document.proposalMode),
-    head:            document.head === null ? null : versionOf(document.head),
-    markdown:        document.markdown,
-    versions:        document.versions.map(versionOf),
-    approvals:       document.approvals.map(approvalOf),
-    messages:        document.messages.map(messageOf),
-    proposals:       document.proposals.map(proposalOf),
-    agentJobId:      document.agentJobId,
-    outOfDate:       document.outOfDate === null ? null : outOfDateOf(document.outOfDate),
-  };
-}
-
-function effectEntryOf(entry: EffectEntryDocument): Gaia.BoardEffectEntry {
-  return {
-    reference:        entry.reference,
-    path:             entry.path,
-    change:           VocabularyMapUtil.gaiaValueOf(VOCABULARIES.effectChange, entry.change),
-    detail:           entry.detail,
-    unresolvedReason: entry.unresolvedReason === null ? null : EFFECT_UNRESOLVED_REASON[entry.unresolvedReason],
-    candidates:       [...entry.candidates],
-  };
-}
-
-function effectReadingOf(reading: EffectReadingDocument): Gaia.BoardEffectReading {
-  return {
-    document:             VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketDocumentKind, reading.document),
-    versionNumber:        reading.versionNumber,
-    state:                EFFECT_READING_STATE[reading.state],
-    durationMilliseconds: reading.durationMilliseconds,
-    references:           reading.references.map((reference) => ({ reference: reference.reference, lines: lineRangeOf(reference.lines), quote: reference.quote })),
-    entries:              reading.entries.map(effectEntryOf),
-  };
-}
-
-function ticketDocumentsOf(document: ForgeTicketDocumentsDocument): Gaia.BoardTicketDocuments {
-  return {
-    ticketId:       document.ticketId,
-    documents:      document.documents.map(ticketDocumentOf),
-    effectReadings: document.effectReadings.map(effectReadingOf),
-  };
-}
-
-/** The forge values of the small vocabularies the documents alone carry, for their shape's `oneOf`. */
-const FORGE_VALUES = {
-  documentAuthor:         Object.keys(DOCUMENT_AUTHOR),
-  documentApprover:       Object.keys(DOCUMENT_APPROVER),
-  documentMessageSender:  Object.keys(DOCUMENT_MESSAGE_SENDER),
-  commentView:            Object.keys(COMMENT_VIEW),
-  effectReadingState:     Object.keys(EFFECT_READING_STATE),
-  effectUnresolvedReason: Object.keys(EFFECT_UNRESOLVED_REASON),
-} as const;
-
-export const TicketDocumentsMapUtil = {
-  forgeValues: FORGE_VALUES,
-  ticketDocumentsOf,
-  commentAnchorOf,
-} as const;
+export const TicketDocumentsMapUtil = { ticketDocumentsOf, documentFileNamesOf } as const;

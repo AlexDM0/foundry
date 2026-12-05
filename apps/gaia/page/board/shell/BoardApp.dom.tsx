@@ -53,7 +53,7 @@ const AGENTS_MOVED: BoardTabViewTable = stubTabViewsWith({
   agents: ({ route }) => (
     <section aria-label={MOVED_VIEW_TEXT}>
       <span>{`${MOVED_VIEW_TEXT} at ${route.item ?? 'no item'}`}</span>
-      <CommandButton label="Pause" command={{ boardCommandVersion: 4, kind: 'hephaestus-pause' }} />
+      <CommandButton label="Pause" command={{ boardCommandVersion: 5, kind: 'hephaestus-pause' }} />
     </section>
   ),
 });

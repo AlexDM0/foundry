@@ -1,13 +1,14 @@
 /**
- * Every command kind a client may send to `POST /api/v3/commands`: the kinds of `ForgeControlCommand`, `ForgeBoardCommand`,
- * `ForgeTicketDocumentCommand` (forge 4.2) and `ForgePipelineRecordCommand` (forge 6.0), each in its contract's order. A kind the forge
- * takes only from its own command line is in none of them.
+ * Every command kind a client may send to `POST /api/v3/commands`: the kinds of the control, board, ticket document (4.2), pipeline record
+ * (6.0) and edit session (7.0) unions, each in its contract's order. A kind only forge's own command line takes is in none of them.
  */
-import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from '../@types/BoardCommand.ts';
-import type { ForgeControlCommand }                           from '../@types/ForgeControlCommand.ts';
-import type { ForgePipelineRecordCommand }                    from '../@types/PipelineRecordDocuments.ts';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand, ForgeTicketDocumentCommand } from '../@types/BoardCommand.ts';
+import type { ForgeControlCommand }                                                        from '../@types/ForgeControlCommand.ts';
+import type { ForgePipelineRecordCommand }                                                 from '../@types/PipelineRecordDocuments.ts';
 
-export type ForgeClientCommandKind = (ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand)['kind'];
+export type ForgeClientCommandKind = (
+  ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand
+)['kind'];
 
 export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Object.freeze([
   'hephaestus-pause',
@@ -66,15 +67,17 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'track-kind-switch-cancel',
   'track-merge-to-main',
   'tracker-clear',
-  'ticket-document-save',
-  'ticket-document-comment',
-  'ticket-document-comment-withdraw',
-  'ticket-document-proposal-apply',
-  'ticket-document-proposal-discard',
-  'ticket-document-mode-set',
   'ticket-document-approve',
-  'ticket-document-effect-read',
-  'ticket-document-turn-stop',
+  'artifact-session-save',
+  'artifact-session-comment',
+  'artifact-session-comment-withdraw',
+  'artifact-session-proposal-apply',
+  'artifact-session-proposal-discard',
+  'artifact-session-mode-set',
+  'artifact-session-turn-stop',
+  'artifact-session-compact',
+  'artifact-session-clear',
+  'artifact-findings-send',
   'pipeline-edit',
   'pipeline-edit-check',
   'pipeline-update',

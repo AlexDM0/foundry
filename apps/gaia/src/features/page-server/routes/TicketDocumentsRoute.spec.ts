@@ -1,7 +1,7 @@
 /**
- * A ticket's documents answered to the page from the recorded forge and hand-built reads: documents map to the page's contract uncached, a forge's
- * refusal keeps its sentence byte for byte under a conflict status, Gaia's refusals carry its code and sentence, the reader is asked for the
- * route's forge and ticket, and no answer carries the token.
+ * A ticket's documents answered to the page from the recorded forge's artifacts and hand-built reads: documents map to the page's contract
+ * uncached with the spec's text, a forge's refusal keeps its sentence byte for byte, Gaia's refusals carry its code and sentence, the reader is
+ * asked for the route's forge and ticket, and no answer carries the token.
  */
 import {
   afterEach,
@@ -12,8 +12,9 @@ import {
 } from 'bun:test';
 
 import type { GaiaTicketDocumentsDocument }                     from '../../../../page/@types/board/TicketDocumentsDocument.ts';
-import { TicketDocumentsIngestion }                             from '../../../adapters/forge-api/TicketDocumentsIngestion.ts';
-import { RECORDED_TICKET_IDS, recordedTicketDocumentsAnswerOf } from '../../../adapters/forge-api/testing/TicketDocumentsRecordings.ts';
+import { TicketArtifactsIngestion }                             from '../../../adapters/forge-api/TicketArtifactsIngestion.ts';
+import { RECORDED_TICKET_IDS, recordedTicketArtifactsAnswerOf } from '../../../adapters/forge-api/testing/TicketDocumentsRecordings.ts';
+import { TicketDocumentsMapUtil }                               from '../../../adapters/forge-api/utils/TicketDocumentsMapUtil.ts';
 import { TicketDocumentsDocumentMapUtil }                       from '../../../adapters/page-api/TicketDocumentsDocumentMapUtil.ts';
 import { EXAMPLE_TICKET_DOCUMENTS }                             from '../../../adapters/page-api/testing/ExampleTicketDocuments.ts';
 import {
@@ -88,10 +89,12 @@ afterEach(() => {
   removeScratchPath(scratchFolder);
 });
 
-const DOCUMENTS_CALL_SHAPE = /^GET \/api\/v1\/tickets\/[^/]+\/documents with bearer$/;
+const ARTIFACTS_CALL_SHAPE = /^GET \/api\/v1\/tickets\/[^/]+\/artifacts(\/[^/ ]+)? with bearer$/;
 
-function documentsAnswersOf(situation: TicketDocumentsSituation): readonly RecordedHephaestusAnswer[] {
-  return recordedTicketDocumentsAnswersOf(situation).filter(({ callShape }) => DOCUMENTS_CALL_SHAPE.test(callShape));
+const RECORDED_SPEC_TEXT_START = '# Search by author';
+
+function artifactsAnswersOf(situation: TicketDocumentsSituation): readonly RecordedHephaestusAnswer[] {
+  return recordedTicketDocumentsAnswersOf(situation).filter(({ callShape }) => ARTIFACTS_CALL_SHAPE.test(callShape));
 }
 
 function recordedReaderOf(answers: readonly RecordedHephaestusAnswer[]): TicketDocumentsReader {
@@ -100,38 +103,53 @@ function recordedReaderOf(answers: readonly RecordedHephaestusAnswer[]): TicketD
 }
 
 describe('ticketDocumentsAnswerFor, over the recorded forge', () => {
-  test('answers the recorded documents as the page reads them, with no token in the answer', async () => {
-    const answer = await ticketDocumentsAnswerFor(STOREFRONT_TRACKER_ID, RECORDED_TICKET_IDS.withDocuments, recordedReaderOf(documentsAnswersOf('ticket-documents-saved')));
-    const { status, body } = await recordedTicketDocumentsAnswerOf('ticket-documents-saved');
-    const reading = new TicketDocumentsIngestion().ticketDocumentsOf(status, body);
-    if (reading.verdict !== 'read') throw new Error('the recorded documents do not ingest');
+  test('answers the recorded spec read from the ticket\'s artifacts and its file, as the page reads it, with no token in the answer', async () => {
+    const answer = await ticketDocumentsAnswerFor(STOREFRONT_TRACKER_ID, RECORDED_TICKET_IDS.withDocuments, recordedReaderOf(artifactsAnswersOf('ticket-documents-saved')));
     const answerText = await answer.text();
-    expect([answer.status, JSON.parse(answerText)]).toEqual([200, TicketDocumentsDocumentMapUtil.ticketDocumentsDocumentOf(reading.ticketDocuments)]);
+    const document = JSON.parse(answerText) as GaiaTicketDocumentsDocument;
+    const [spec, plan] = document.documents;
+    expect(answer.status).toBe(200);
+    expect(spec).toMatchObject({
+      document: 'spec', fileName: 'spec.md', standing: 'drafting', editable: true, head: { number: 1, author: 'person' }, messages: []
+    });
+    expect(spec?.markdown.startsWith(RECORDED_SPEC_TEXT_START)).toBe(true);
+    expect(plan).toMatchObject({ document: 'plan', standing: 'unwritten', head: null });
+    expect([document.effectReadings, spec?.outOfDate]).toEqual([[], null]);
     expect(answerText).not.toContain(EXAMPLE_FORGE_TOKEN);
   });
 
-  test('answers the forge\'s refusal of a ticket with no documents with its sentence unchanged', async () => {
-    const answer = await ticketDocumentsAnswerFor(STOREFRONT_TRACKER_ID, RECORDED_TICKET_IDS.withoutDocuments, recordedReaderOf(documentsAnswersOf('ticket-documents-absent')));
-    const { body } = await recordedTicketDocumentsAnswerOf('ticket-documents-absent');
+  test('maps the recorded artifacts as the reader does, the spec of a ticket with no documents unwritten', async () => {
+    const { status, body } = await recordedTicketArtifactsAnswerOf('ticket-documents-absent');
+    const reading = new TicketArtifactsIngestion().ticketArtifactsOf(status, body);
+    if (reading.verdict !== 'read') throw new Error('the recorded artifacts do not ingest');
+    const expected = TicketDocumentsDocumentMapUtil.ticketDocumentsDocumentOf(TicketDocumentsMapUtil.ticketDocumentsOf(reading.reading, () => null));
+    const answer = await ticketDocumentsAnswerFor(STOREFRONT_TRACKER_ID, RECORDED_TICKET_IDS.withoutDocuments, recordedReaderOf(artifactsAnswersOf('ticket-documents-absent')));
+    expect([answer.status, await answer.json()]).toEqual([200, expected]);
+    expect(expected.documents.map((document) => document.standing)).toEqual(['unwritten', 'unwritten']);
+  });
+
+  test('answers the forge\'s refusal of a reference that names no ticket with its sentence unchanged', async () => {
+    const answer = await ticketDocumentsAnswerFor(STOREFRONT_TRACKER_ID, RECORDED_TICKET_IDS.unknown, recordedReaderOf(artifactsAnswersOf('ticket-documents-unknown-ticket')));
+    const { body } = await recordedTicketArtifactsAnswerOf('ticket-documents-unknown-ticket');
     expect([answer.status, await answer.json()]).toEqual([409, {
-      refusedBy: 'forge', code: 'ticket-has-no-documents', fields: { ticketId: RECORDED_TICKET_IDS.withoutDocuments }, text: (body as { text: string }).text,
+      refusedBy: 'forge', code: 'no-readable-ticket', fields: { reference: RECORDED_TICKET_IDS.unknown }, text: (body as { text: string }).text,
     }]);
   });
 
   test('refuses a forge that does not answer, and a body that does not ingest, which it logs with its keys', async () => {
-    const [documentsAnswer] = documentsAnswersOf('ticket-documents-saved');
-    if (documentsAnswer === undefined) throw new Error('the recording holds no documents answer');
+    const [artifactsAnswer] = artifactsAnswersOf('ticket-documents-saved');
+    if (artifactsAnswer === undefined) throw new Error('the recording holds no artifacts answer');
     const stopped = await ticketDocumentsAnswerFor(STOREFRONT_TRACKER_ID, RECORDED_TICKET_IDS.withDocuments, ticketDocumentsReaderOf(
-      relaySourcesOver(exampleRelayForgeOf(scratchFolder, tokenPath), stoppedForgeAnswering([documentsAnswer.callShape])),
+      relaySourcesOver(exampleRelayForgeOf(scratchFolder, tokenPath), stoppedForgeAnswering([artifactsAnswer.callShape])),
       () => undefined,
     ));
     expect([stopped.status, await stopped.json()]).toEqual([502, { refusedBy: 'gaia', code: 'forge-unreachable', text: 'This forge does not answer.' }]);
-    const unreadable = { ...documentsAnswer, answer: { ...documentsAnswer.answer, bodyText: JSON.stringify({ ticketId: RECORDED_TICKET_IDS.withDocuments }) } };
+    const unreadable = { ...artifactsAnswer, answer: { ...artifactsAnswer.answer, bodyText: JSON.stringify({ ticketId: RECORDED_TICKET_IDS.withDocuments }) } };
     const answer = await ticketDocumentsAnswerFor(STOREFRONT_TRACKER_ID, RECORDED_TICKET_IDS.withDocuments, recordedReaderOf([unreadable]));
     const unreadableRefusal = { refusedBy: 'gaia', code: 'forge-document-unreadable', text: 'This forge answered with something Gaia cannot read.' };
     expect([answer.status, await answer.json()]).toEqual([502, unreadableRefusal]);
     expect(loggedEntries).toEqual([{
-      kind: 'ticket-documents-unreadable', trackerId: STOREFRONT_TRACKER_ID, ticketId: RECORDED_TICKET_IDS.withDocuments, invalidKeys: ['documents', 'effectReadings'],
+      kind: 'ticket-documents-unreadable', trackerId: STOREFRONT_TRACKER_ID, ticketId: RECORDED_TICKET_IDS.withDocuments, invalidKeys: expect.any(Array),
     }]);
   });
 });

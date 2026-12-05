@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.12 only adds an approval\'s lists, a hook done by User and the files a forge keeps to what its routes carry; the minimum supported is 4.0', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 12 }, minimumSupported: { major: 4, minor: 0 } });
+  test('Gaia 4.13 reads a ticket\'s documents from its artifacts and raises the versions of the two page documents it changes; the minimum supported is 4.0', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 13 }, minimumSupported: { major: 4, minor: 0 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {

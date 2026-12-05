@@ -16,7 +16,7 @@ import {
 } from '../../../testing/AgentFixture.ts';
 import { AgentChoiceModel } from './AgentChoiceModel.ts';
 
-const VERSION = { boardCommandVersion: 4 } as const;
+const VERSION = { boardCommandVersion: 5 } as const;
 const SETUP = { kind: 'setup', setupId: 'S1' } as const;
 
 describe('the vendor cards', () => {

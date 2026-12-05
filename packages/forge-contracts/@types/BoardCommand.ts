@@ -10,6 +10,7 @@ import type {
   TicketDocumentKind,
   TicketPriority
 } from '../constants/BoardVocabulary.ts';
+import type { CommentAnchorDocument }                              from './ArtifactSessionDocuments.ts';
 import type { PipelineAgentDocument, PipelineToolRequestDocument } from './BoardAgentDocuments.ts';
 import type {
   ConstitutionSourcesDocument,
@@ -17,8 +18,7 @@ import type {
   PipelineDraftEditDocument,
   PipelineSetupStep
 } from './BoardPipelineDocuments.ts';
-import type { ForgeJobStopMode }      from './ForgeControlCommand.ts';
-import type { CommentAnchorDocument } from './TicketDocumentsDocument.ts';
+import type { ForgeJobStopMode } from './ForgeControlCommand.ts';
 
 /** `tasks-and-log` keeps the tickets; `everything` also deletes the tickets, the epics and the pictures. */
 export type TrackerClearScope = 'tasks-and-log' | 'everything';
@@ -40,38 +40,43 @@ export interface PictureReferenceDocument {
   readonly name:      string;
 }
 
-/**
- * The user's moves on a ticket's documents, from forge 4.2. A save names the version it was made on, `null` for the first; an approval
- * names the version approved; an applied proposal may carry the user's own replacement lines, one list per edit.
- */
+/** The user's approval of a ticket's spec or plan at a version, from forge 4.2. */
 export type ForgeTicketDocumentCommand =
+  { readonly kind: 'ticket-document-approve'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly version: number };
+
+/**
+ * From forge 7.0 the user's moves in the edit session of a ticket's markdown file, by the ticket and the file's name, each refused for a file
+ * past its step. Compact and Clear end the file's agent; findings go to the agent that made the file's current version.
+ */
+export type ForgeArtifactSessionCommand =
   | {
-    readonly kind:            'ticket-document-save';
+    readonly kind:            'artifact-session-save';
     readonly ticketReference: string;
-    readonly document:        TicketDocumentKind;
+    readonly fileName:        string;
     readonly baseVersion:     number | null;
     readonly markdown:        string;
   }
   | {
-    readonly kind:            'ticket-document-comment';
+    readonly kind:            'artifact-session-comment';
     readonly ticketReference: string;
-    readonly document:        TicketDocumentKind;
+    readonly fileName:        string;
     readonly anchor:          CommentAnchorDocument | null;
     readonly text:            string;
   }
-  | { readonly kind: 'ticket-document-comment-withdraw'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly messageId: string }
+  | { readonly kind: 'artifact-session-comment-withdraw'; readonly ticketReference: string; readonly fileName: string; readonly messageId: string }
   | {
-    readonly kind:              'ticket-document-proposal-apply';
+    readonly kind:              'artifact-session-proposal-apply';
     readonly ticketReference:   string;
-    readonly document:          TicketDocumentKind;
+    readonly fileName:          string;
     readonly proposalId:        string;
     readonly replacementLines?: readonly (readonly string[])[];
   }
-  | { readonly kind: 'ticket-document-proposal-discard'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly proposalId: string }
-  | { readonly kind: 'ticket-document-mode-set'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly mode: ProposalMode }
-  | { readonly kind: 'ticket-document-approve'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly version: number }
-  | { readonly kind: 'ticket-document-effect-read'; readonly ticketReference: string; readonly document: TicketDocumentKind; readonly version: number }
-  | { readonly kind: 'ticket-document-turn-stop'; readonly ticketReference: string; readonly document: TicketDocumentKind };
+  | { readonly kind: 'artifact-session-proposal-discard'; readonly ticketReference: string; readonly fileName: string; readonly proposalId: string }
+  | { readonly kind: 'artifact-session-mode-set'; readonly ticketReference: string; readonly fileName: string; readonly mode: ProposalMode }
+  | { readonly kind: 'artifact-session-turn-stop'; readonly ticketReference: string; readonly fileName: string }
+  | { readonly kind: 'artifact-session-compact'; readonly ticketReference: string; readonly fileName: string }
+  | { readonly kind: 'artifact-session-clear'; readonly ticketReference: string; readonly fileName: string }
+  | { readonly kind: 'artifact-findings-send'; readonly ticketReference: string; readonly fileName: string; readonly text: string };
 
 /** Where a ticket no agent has picked up is to land: the main line, an existing track, or a new track proposed for it. */
 export type BoardTicketLineChoiceDocument =

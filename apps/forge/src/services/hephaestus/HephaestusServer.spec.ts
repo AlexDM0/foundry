@@ -106,7 +106,6 @@ function streamRoutesOf(broker: EventBroker, profileOutputOf: HephaestusRoutes['
     token:              () => null,
     started:            () => true,
     command:            neverCalled,
-    ticketDocuments:    neverCalled,
     pipelineRecord:     neverCalled,
     ticketArtifacts:    neverCalled,
     ticketArtifactFile: neverCalled,
@@ -232,7 +231,6 @@ const VERSIONED_ENDPOINTS = [
   'profiles/{profileRunId}/stream',
   'pictures',
   'pictures/{pictureId}',
-  'tickets/{ticketId}/documents',
   'pipeline/versions',
   'pipeline/versions/{versionNumber}',
   'pipeline/draft',
@@ -281,9 +279,6 @@ function versionedRoutesOf(started: () => boolean): HephaestusRoutes {
     profileOutputOf: (profileRunId, after) => (profileRunId === 'P1' ? () => [{ lineNumber: 1, text: `after ${after ?? 'nothing'}` }] : null),
     storePicture:    (upload) => ({ status: 200, body: { stored: upload.verdict === 'read' ? upload.bytes.length : null } }),
     picture:         (pictureId) => (pictureId === EXAMPLE_PICTURE_ID ? { mediaType: 'image/png', bytes: Uint8Array.from([1, 2, 3]) } : null),
-    ticketDocuments: (ticketReference) => Promise.resolve(ticketReference === '004'
-      ? { status: 200, body: { ticketId: '004', documents: [], effectReadings: [] } }
-      : { status: 404, body: { refusal: 'ticket-has-no-documents', fields: { ticketId: ticketReference }, text: `Example sentence for #${ticketReference}` } }),
     pipelineRecord:  (request) => ({ status: 200, body: request }),
     ticketArtifacts: (ticketReference) => Promise.resolve({
       status: 200,
@@ -382,7 +377,6 @@ describe('the versioned paths', () => {
       { endpoint: 'profiles/{profileRunId}/stream', values: { profileRunId: 'P1' } },
       { endpoint: 'pictures', method: 'POST', body: [1, 2, 3] },
       { endpoint: 'pictures/{pictureId}', values: { pictureId: EXAMPLE_PICTURE_ID } },
-      { endpoint: 'tickets/{ticketId}/documents', values: { ticketId: '004' } },
       { endpoint: 'pipeline/versions' },
       { endpoint: 'pipeline/versions/{versionNumber}', values: { versionNumber: '2' } },
       { endpoint: 'pipeline/draft' },
@@ -500,20 +494,9 @@ describe('the board document', () => {
 });
 
 describe('a ticket\'s documents', () => {
-  test('answer at /api/v1/tickets/<ticket>/documents with the token, the route\'s refusal passing through as it is', async () => {
+  test('are served at no version and no unversioned path: the edit session reads a ticket\'s artifacts', async () => {
     const handler = versionedHandlerOf();
-    const answered = await handler.answer(requestTo('/api/v1/tickets/004/documents'), PORT);
-    expect([answered.status, await answered.json()]).toEqual([200, { ticketId: '004', documents: [], effectReadings: [] }]);
-    const refused = await handler.answer(requestTo('/api/v1/tickets/007/documents'), PORT);
-    expect([refused.status, await refused.json()])
-      .toEqual([404, { refusal: 'ticket-has-no-documents', fields: { ticketId: '007' }, text: 'Example sentence for #007' }]);
-    const unauthorized = await handler.answer(requestTo('/api/v1/tickets/004/documents', { headers: HOST_HEADERS }), PORT);
-    expect(unauthorized.status).toBe(401);
-  });
-
-  test('a version the registry does not serve them at, or a path one segment longer, is a 404 not-found', async () => {
-    const handler = versionedHandlerOf();
-    for (const path of ['/api/v2/tickets/004/documents', '/api/v1/tickets/004/documents/spec', '/api/v1/tickets//documents']) {
+    for (const path of ['/api/v1/tickets/004/documents', '/api/v2/tickets/004/documents', '/api/tickets/004/documents']) {
       const answer = await handler.answer(requestTo(path), PORT);
       expect([answer.status, await answer.json()], path).toEqual([404, { refusal: 'not-found' }]);
     }
@@ -592,7 +575,6 @@ const DATA_ROUTE_PATHS = [
   '/api/jobs/J1/files/report.json',
   '/api/profiles/P1/stream',
   `/api/pictures/${EXAMPLE_PICTURE_ID}`,
-  '/api/tickets/004/documents',
   '/api/tickets/004/artifacts',
   '/api/tickets/004/artifacts/summary.md',
   '/api/artifact-storages',

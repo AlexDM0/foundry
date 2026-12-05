@@ -1,6 +1,7 @@
 /**
- * A ticket's spec and plan as the page reads them: each document with the forge's fields mapped, its head's Markdown as source text and no
- * rendered form, and the newest effect reading of each. The page parses the Markdown itself and draws it as text, never as HTML.
+ * A ticket's spec and plan as the page reads them: each document with its file, versions, sign-offs and edit session, its head's Markdown
+ * as source text and no rendered form. The page parses the Markdown itself and draws it as text, never as HTML. A forge from 7.0 serves no
+ * effect reading and judges no plan out of date, so `effectReadings` is empty and `outOfDate` `null`.
  */
 import type { PAGE_CONTRACT_VERSIONS } from '../../../src/shared/constants/PageContractVersions.ts';
 import type {
@@ -29,25 +30,21 @@ export interface BoardColumnRangeDocument {
 }
 
 export interface BoardDocumentVersionDocument {
-  readonly number:             number;
-  readonly contentHash:        string;
-  readonly author:             BoardDocumentAuthor;
-  readonly jobId:              string | null;
-  readonly at:                 string;
-  readonly constitutionCommit: string | null;
-  readonly constitutionNumber: number | null;
+  readonly number:      number;
+  readonly contentHash: string;
+  readonly author:      BoardDocumentAuthor;
+  readonly jobId:       string | null;
+  readonly at:          string;
 }
 
 export interface BoardDocumentApprovalDocument {
-  readonly number:             number;
-  readonly contentHash:        string;
-  readonly by:                 BoardDocumentApprover;
-  readonly at:                 string;
-  readonly constitutionCommit: string;
-  readonly constitutionNumber: number | null;
+  readonly number:            number;
+  readonly contentHash:       string;
+  readonly by:                BoardDocumentApprover;
+  readonly at:                string;
   /** A plan's approval only: the spec version it was approved on. */
-  readonly onSpecNumber:       number | null;
-  readonly onSpecContentHash:  string | null;
+  readonly onSpecNumber:      number | null;
+  readonly onSpecContentHash: string | null;
 }
 
 export interface BoardDiagramAnchorDocument {
@@ -133,6 +130,8 @@ export interface BoardDocumentOutOfDateDocument {
 
 export interface BoardTicketDocumentDocument {
   readonly document:        BoardTicketDocumentKind;
+  /** The file the document is, which the edit session's commands name; empty while the ticket's steps name none. */
+  readonly fileName:        string;
   readonly standing:        BoardDocumentStanding;
   readonly reviewer:        BoardDocumentApprover;
   readonly holdsAcceptance: boolean;

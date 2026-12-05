@@ -1,7 +1,7 @@
 /**
- * A ticket's spec and plan as Gaia holds them, from a forge in the spec-then-plan route: each document's standing, versions, approvals,
- * messages to its agent and the agent's proposals, the head's Markdown as source text, and the newest effect reading of each. Line numbers
- * are 1-based, and a range includes both ends.
+ * A ticket's spec and plan as Gaia holds them, read from a forge's artifacts of a ticket in the spec-then-plan route: each document's
+ * standing, versions, sign-offs, messages to its agent and the agent's proposals, and the head's Markdown as source text; and the edit
+ * session's parts every markdown file shares. Line numbers are 1-based, and a range includes both ends.
  */
 import type {
   BoardCommentView,
@@ -11,9 +11,6 @@ import type {
   BoardDocumentMessageState,
   BoardDocumentProposalState,
   BoardDocumentStanding,
-  BoardEffectChange,
-  BoardEffectReadingState,
-  BoardEffectUnresolvedReason,
   BoardProposalMode,
   BoardTicketDocumentKind,
 } from './BoardVocabulary.ts';
@@ -29,25 +26,21 @@ export interface BoardColumnRange {
 }
 
 export interface BoardDocumentVersion {
-  readonly number:             number;
-  readonly contentHash:        string;
-  readonly author:             BoardDocumentAuthor;
-  readonly jobId:              string | null;
-  readonly at:                 string;
-  readonly constitutionCommit: string | null;
-  readonly constitutionNumber: number | null;
+  readonly number:      number;
+  readonly contentHash: string;
+  readonly author:      BoardDocumentAuthor;
+  readonly jobId:       string | null;
+  readonly at:          string;
 }
 
 export interface BoardDocumentApproval {
-  readonly number:             number;
-  readonly contentHash:        string;
-  readonly by:                 BoardDocumentApprover;
-  readonly at:                 string;
-  readonly constitutionCommit: string;
-  readonly constitutionNumber: number | null;
+  readonly number:            number;
+  readonly contentHash:       string;
+  readonly by:                BoardDocumentApprover;
+  readonly at:                string;
   /** A plan's approval only: the spec version it was approved on. */
-  readonly onSpecNumber:       number | null;
-  readonly onSpecContentHash:  string | null;
+  readonly onSpecNumber:      number | null;
+  readonly onSpecContentHash: string | null;
 }
 
 export interface BoardDiagramAnchor {
@@ -104,6 +97,15 @@ export interface BoardLineEdit {
   readonly replacementLines: readonly string[];
 }
 
+/** A hook's new version offered in place of User's pinned one, and who made it. */
+export interface BoardOfferedVersion {
+  readonly version:     string;
+  readonly byteCount:   number;
+  readonly deliveredBy:
+    | { readonly kind: 'agent'; readonly rowId: string; readonly runIdentity: string; readonly jobId: string }
+    | { readonly kind: 'script'; readonly rowId: string; readonly runIdentity: string };
+}
+
 export interface BoardDocumentProposal {
   readonly proposalId:       string;
   readonly jobId:            string;
@@ -114,25 +116,16 @@ export interface BoardDocumentProposal {
   readonly forSpecNumber:    number | null;
   readonly state:            BoardDocumentProposalState;
   readonly appliedNumber:    number | null;
+  /** A hook's offer only; `null` on an agent's edit. */
+  readonly offer:            BoardOfferedVersion | null;
   readonly at:               string;
   readonly headLines:        BoardLineRange | null;
 }
 
-export interface BoardLineChange {
-  readonly originalFromLine:    number;
-  readonly originalLines:       readonly string[];
-  readonly replacementFromLine: number;
-  readonly replacementLines:    readonly string[];
-}
-
-export interface BoardDocumentOutOfDate {
-  readonly approvedOnSpecNumber: number;
-  readonly specNumber:           number;
-  readonly specChanges:          readonly BoardLineChange[];
-}
-
 export interface BoardTicketDocument {
   readonly document:        BoardTicketDocumentKind;
+  /** The file the document is, which the edit session's commands name; empty while the ticket's steps name none. */
+  readonly fileName:        string;
   readonly standing:        BoardDocumentStanding;
   readonly reviewer:        BoardDocumentApprover;
   readonly holdsAcceptance: boolean;
@@ -146,35 +139,9 @@ export interface BoardTicketDocument {
   readonly messages:        readonly BoardDocumentMessage[];
   readonly proposals:       readonly BoardDocumentProposal[];
   readonly agentJobId:      string | null;
-  readonly outOfDate:       BoardDocumentOutOfDate | null;
-}
-
-export interface BoardEffectReference {
-  readonly reference: number;
-  readonly lines:     BoardLineRange;
-  readonly quote:     string;
-}
-
-export interface BoardEffectEntry {
-  readonly reference:        number;
-  readonly path:             string;
-  readonly change:           BoardEffectChange;
-  readonly detail:           string;
-  readonly unresolvedReason: BoardEffectUnresolvedReason | null;
-  readonly candidates:       readonly string[];
-}
-
-export interface BoardEffectReading {
-  readonly document:             BoardTicketDocumentKind;
-  readonly versionNumber:        number;
-  readonly state:                BoardEffectReadingState;
-  readonly durationMilliseconds: number | null;
-  readonly references:           readonly BoardEffectReference[];
-  readonly entries:              readonly BoardEffectEntry[];
 }
 
 export interface BoardTicketDocuments {
-  readonly ticketId:       string;
-  readonly documents:      readonly BoardTicketDocument[];
-  readonly effectReadings: readonly BoardEffectReading[];
+  readonly ticketId:  string;
+  readonly documents: readonly BoardTicketDocument[];
 }

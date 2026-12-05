@@ -1,9 +1,10 @@
 /**
- * Maps a ticket's artifacts and the installed storages, as Gaia holds them, out to the page's documents, key by key, so a key the model
- * gains reaches the page only when the contract names it.
+ * Maps a ticket's artifacts, each markdown file with its edit session, and the installed storages, as Gaia holds them, out to the page's
+ * documents, key by key, so a key the model gains reaches the page only when the contract names it.
  */
 import type {
   BoardArtifactDelivererDocument,
+  BoardArtifactSessionDocument,
   BoardArtifactVersionDocument,
   BoardHeldTicketRecordDocument,
   BoardTicketArtifactDocument,
@@ -12,13 +13,15 @@ import type {
 } from '../../../page/@types/board/TicketArtifactsDocuments.ts';
 import type {
   BoardArtifactDeliverer,
+  BoardArtifactSession,
   BoardArtifactStorages,
   BoardArtifactVersion,
   BoardHeldTicketRecord,
   BoardTicketArtifact,
   BoardTicketArtifacts,
 } from '../../shared/@types/board/TicketArtifacts.ts';
-import { PAGE_CONTRACT_VERSIONS } from '../../shared/constants/PageContractVersions.ts';
+import { PAGE_CONTRACT_VERSIONS }         from '../../shared/constants/PageContractVersions.ts';
+import { TicketDocumentsDocumentMapUtil } from './TicketDocumentsDocumentMapUtil.ts';
 
 function delivererOut(deliverer: BoardArtifactDeliverer): BoardArtifactDelivererDocument {
   switch (deliverer.kind) {
@@ -39,7 +42,29 @@ function delivererOut(deliverer: BoardArtifactDeliverer): BoardArtifactDeliverer
 
 function versionOut(version: BoardArtifactVersion): BoardArtifactVersionDocument {
   return {
-    version: version.version, byteCount: version.byteCount, at: version.at, deliveredBy: delivererOut(version.deliveredBy)
+    number: version.number, version: version.version, byteCount: version.byteCount, at: version.at, deliveredBy: delivererOut(version.deliveredBy)
+  };
+}
+
+function sessionOut(session: BoardArtifactSession): BoardArtifactSessionDocument {
+  return {
+    proposalMode:  session.proposalMode,
+    readyAtNumber: session.readyAtNumber,
+    freshStart:    session.freshStart,
+    agentJobId:    session.agentJobId,
+    messages:      session.messages.map(TicketDocumentsDocumentMapUtil.messageOut),
+    proposals:     session.proposals.map((proposal) => ({
+      ...TicketDocumentsDocumentMapUtil.proposalOut(proposal),
+      offer: proposal.offer === null ? null : {
+        version:     proposal.offer.version,
+        byteCount:   proposal.offer.byteCount,
+        deliveredBy: proposal.offer.deliveredBy.kind === 'agent'
+          ? {
+            kind: 'agent', rowId: proposal.offer.deliveredBy.rowId, runIdentity: proposal.offer.deliveredBy.runIdentity, jobId: proposal.offer.deliveredBy.jobId
+          }
+          : { kind: 'script', rowId: proposal.offer.deliveredBy.rowId, runIdentity: proposal.offer.deliveredBy.runIdentity },
+      },
+    })),
   };
 }
 
@@ -62,6 +87,7 @@ function artifactOut(artifact: BoardTicketArtifact): BoardTicketArtifactDocument
     stepStanding:    artifact.stepStanding,
     keptByForge:     artifact.keptByForge,
     lastWrittenAt:   artifact.lastWrittenAt,
+    session:         artifact.session === null ? null : sessionOut(artifact.session),
   };
 }
 

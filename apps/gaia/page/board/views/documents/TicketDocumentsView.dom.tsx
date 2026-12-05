@@ -207,16 +207,12 @@ describe('the documents page', () => {
     expect(screen.getByRole('article', { name: 'The spec' })).toBeTruthy();
   });
 
-  test('Plan\'s composer asks for the effect reading of the head and opens its pane', async () => {
+  test('Plan\'s composer offers no effect reading, which a forge from 7.0 no longer serves', async () => {
     const { controls } = renderDocuments(DOCUMENT_STATES.plan, { shown: 'plan' });
     await settled();
+    expect(screen.queryByRole('button', { name: 'Show effect in repo' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Effect in repo' })).toBeNull();
-    await clickSettled(screen.getByRole('button', { name: 'Show effect in repo' }));
-    expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-effect-read', ticketId: '004', document: 'plan', version: 2
-    }]);
-    const pane = screen.getByRole('region', { name: 'Effect in repo' });
-    expect(within(pane).getByText('From plan v2 and the file tree only. No code read. 1.4s')).toBeTruthy();
+    expect(controls.sent).toEqual([]);
   });
 
   test('a read that fails after the documents were read keeps the page and what User typed, with the failure over it', async () => {

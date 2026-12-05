@@ -1,177 +1,117 @@
 /**
- * The ticket documents mapper against its own contract: every field mapped by name, an anchor's absent parts read as `null`, every list
- * copied rather than shared, a document with no head maps to none. The recorded answer shows a spec only at its first version, so the
- * later messages, proposals, approvals and readings are written here as the contract types them.
+ * A ticket's spec and plan read from its artifacts. What matters: each document is the first named file its step delivers; a file past or
+ * before its step is read only; User's sign-offs are its approvals, which set its standing with the version its agent called ready; a held
+ * ticket and a file with no version read as unwritten; only a file with a current version has its text read.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { ForgeTicketDocumentsDocument, TicketDocumentDocument } from 'forge-contracts/TicketDocumentsDocument';
+import type {
+  BoardArtifactSession,
+  BoardArtifactVersion,
+  BoardTicketArtifact,
+  BoardTicketArtifacts
+} from '../../../shared/@types/board/TicketArtifacts.ts';
+import type { BoardTicketDocument } from '../../../shared/@types/board/TicketDocuments.ts';
+import { TicketDocumentsMapUtil }   from './TicketDocumentsMapUtil.ts';
 
-import { TicketDocumentsMapUtil } from './TicketDocumentsMapUtil.ts';
+const FIRST_HASH = 'a'.repeat(64);
+const SECOND_HASH = 'b'.repeat(64);
+const SPEC_TEXT = '# Example spec\n';
+const EXAMPLE_BYTE_COUNT = 12;
+const SIGNED_AT = '2026-12-03T10:00:00+01:00';
 
-const VERSION_ONE = {
-  number: 1, contentHash: 'a0285626eb925b57', author: 'person', jobId: null, at: '2026-11-24T10:00:00+01:00', constitutionCommit: null, constitutionNumber: null,
-} as const;
-
-const VERSION_TWO = {
-  number: 2, contentHash: 'b17f02c9d4e81a36', author: 'agent', jobId: 'J4', at: '2026-11-24T10:05:00+01:00', constitutionCommit: '5d2f9c1', constitutionNumber: 3,
-} as const;
-
-const SPEC: TicketDocumentDocument = {
-  document:        'spec',
-  standing:        'approved',
-  reviewer:        'person',
-  holdsAcceptance: true,
-  editable:        false,
-  proposalMode:    'auto-apply',
-  head:            VERSION_TWO,
-  markdown:        '# Example search\n\nSearch finds a book.\n',
-  versions:        [VERSION_ONE, VERSION_TWO],
-  approvals:       [{
-    number:             2,
-    contentHash:        VERSION_TWO.contentHash,
-    by:                 'person',
-    at:                 '2026-11-24T10:06:00+01:00',
-    constitutionCommit: '5d2f9c1',
-    constitutionNumber: 3,
-    onSpecNumber:       null,
-    onSpecContentHash:  null,
-  }],
-  messages: [
-    {
-      messageId:     'M1',
-      commentNumber: 1,
-      decisionId:    null,
-      answer:        null,
-      anchor:        {
-        view:             'preview',
-        versionNumber:    1,
-        lines:            { from: 3, to: 3 },
-        sectionPath:      ['Example search'],
-        surroundingLines: { from: 1, to: 3 },
-        diagram:          {
-          lines: { from: 5, to: 8 }, diagramKind: 'flowchart', nodeId: 'authors', nodeLabel: 'Author index'
-        },
-      },
-      placement:      { from: 3, to: 3 },
-      orphaned:       false,
-      text:           'Name the index.',
-      from:           'person',
-      state:          'applied',
-      queuedAt:       '2026-11-24T10:01:00+01:00',
-      deliveryNumber: 1,
-      agentTurn:      1,
-    },
-    {
-      messageId:      'M2',
-      commentNumber:  null,
-      decisionId:     null,
-      answer:         null,
-      anchor:         null,
-      placement:      null,
-      orphaned:       false,
-      text:           'The effect reading found nothing.',
-      from:           'board',
-      state:          'queued',
-      queuedAt:       '2026-11-24T10:07:00+01:00',
-      deliveryNumber: null,
-      agentTurn:      null,
-    },
-  ],
-  proposals: [{
-    proposalId: 'P1',
-    jobId:      'J4',
-    baseNumber: 1,
-    edits:      [{
-      fromLine: 3, toLine: 3, originalLines: ['Search finds a book.'], replacementLines: ['Search finds a book by its author.']
-    }],
-    summary:          'Name what search reads.',
-    answersMessageId: 'M1',
-    forSpecNumber:    null,
-    state:            'applied',
-    appliedNumber:    2,
-    at:               '2026-11-24T10:04:00+01:00',
-    headLines:        null,
-  }],
-  agentJobId: 'J4',
-  outOfDate:  null,
+const EMPTY_SESSION: BoardArtifactSession = {
+  proposalMode: 'ask-first', readyAtNumber: null, freshStart: null, agentJobId: null, messages: [], proposals: []
 };
 
-const PLAN: TicketDocumentDocument = {
-  ...SPEC,
-  document:        'plan',
-  standing:        'unwritten',
-  holdsAcceptance: false,
-  head:            null,
-  markdown:        '',
-  versions:        [],
-  approvals:       [],
-  messages:        [],
-  proposals:       [],
-  agentJobId:      null,
-  outOfDate:       {
-    approvedOnSpecNumber: 1,
-    specNumber:           2,
-    specChanges:          [{
-      originalFromLine: 3, originalLines: ['Search finds a book.'], replacementFromLine: 3, replacementLines: ['Search finds a book by its author.']
-    }],
-  },
-};
+function versionOf(number: number, version: string): BoardArtifactVersion {
+  return {
+    number, version, byteCount: EXAMPLE_BYTE_COUNT, at: `2026-12-0${number}T10:00:00+01:00`, deliveredBy: { kind: 'person', rowId: 'spec' }
+  };
+}
 
-const DOCUMENTS: ForgeTicketDocumentsDocument = {
-  ticketId:       '001',
-  documents:      [SPEC, PLAN],
-  effectReadings: [{
-    document:             'spec',
-    versionNumber:        2,
-    state:                'read',
-    durationMilliseconds: 1_200,
-    references:           [{ reference: 1, lines: { from: 3, to: 3 }, quote: 'Search finds a book by its author.' }],
-    entries:              [
-      {
-        reference: 1, path: 'apps/web/search.ts', change: 'changes', detail: 'Search reads the author.', unresolvedReason: null, candidates: [],
-      },
-      {
-        reference: 1, path: 'index', change: 'unresolved', detail: 'Two indexes match.', unresolvedReason: 'ambiguous', candidates: ['apps/web/index.ts', 'apps/api/index.ts'],
-      },
-    ],
-  }],
-};
+function specFileOf(fields: Partial<BoardTicketArtifact> = {}): BoardTicketArtifact {
+  return {
+    fileName:        'spec.md',
+    group:           'ticket',
+    deliveringRowId: 'spec',
+    deliversEntry:   null,
+    standing:        'delivered',
+    currentVersion:  versionOf(2, SECOND_HASH),
+    earlierVersions: [versionOf(1, FIRST_HASH)],
+    signOffs:        [],
+    stepStanding:    'at-its-step',
+    keptByForge:     false,
+    lastWrittenAt:   null,
+    session:         EMPTY_SESSION,
+    ...fields,
+  };
+}
+
+function listedArtifactsOf(artifacts: readonly BoardTicketArtifact[]): BoardTicketArtifacts {
+  return {
+    ticketId: '004', storageAdapterId: 'files', folder: null, listing: { verdict: 'listed', artifacts }
+  };
+}
+
+function documentsOf(artifacts: readonly BoardTicketArtifact[]): readonly BoardTicketDocument[] {
+  return TicketDocumentsMapUtil.ticketDocumentsOf(listedArtifactsOf(artifacts), () => SPEC_TEXT).documents;
+}
+
+function specOf(artifacts: readonly BoardTicketArtifact[]): BoardTicketDocument {
+  const [spec] = documentsOf(artifacts);
+  if (spec === undefined) throw new Error('no spec was read');
+  return spec;
+}
 
 describe('ticketDocumentsOf', () => {
-  test('maps every field of a full spec by name, an absent column range and quote read as null', () => {
-    const mapped = TicketDocumentsMapUtil.ticketDocumentsOf(DOCUMENTS);
-    const [spec] = mapped.documents;
-    expect(spec as unknown).toEqual({
-      ...SPEC,
-      messages: [
-        { ...SPEC.messages[0], anchor: { ...SPEC.messages[0]?.anchor, columns: null, quote: null } },
-        SPEC.messages[1],
-      ],
+  test('reads the spec from the file its step delivers, with its versions in order and its current text, editable at its step', () => {
+    const spec = specOf([specFileOf()]);
+    expect(spec).toMatchObject({
+      document: 'spec', fileName: 'spec.md', standing: 'drafting', editable: true, markdown: SPEC_TEXT, head: { number: 2, contentHash: SECOND_HASH },
+    });
+    expect(spec.versions.map((version) => version.number)).toEqual([1, 2]);
+  });
+
+  test('serves a file past its step, and one before it, read only', () => {
+    expect(specOf([specFileOf({ stepStanding: 'past-its-step' })]).editable).toBe(false);
+    expect(specOf([specFileOf({ stepStanding: 'before-its-step' })]).editable).toBe(false);
+  });
+
+  test('takes a sign-off as User\'s approval of the version it signed: approved at the head, changed since an older one', () => {
+    const signedHead = specOf([specFileOf({ signOffs: [{ version: SECOND_HASH, approvalRowId: 'approve-spec', at: SIGNED_AT }] })]);
+    expect([signedHead.standing, signedHead.approvals]).toEqual(['approved', [{
+      number: 2, contentHash: SECOND_HASH, by: 'person', at: SIGNED_AT, onSpecNumber: null, onSpecContentHash: null
+    }]]);
+    const signedOlder = specOf([specFileOf({ signOffs: [{ version: FIRST_HASH, approvalRowId: 'approve-spec', at: SIGNED_AT }] })]);
+    expect([signedOlder.standing, signedOlder.approvals.map((approval) => approval.number)]).toEqual(['changed-since-approval', [1]]);
+  });
+
+  test('awaits review at the version its agent called ready, and drafts again past it', () => {
+    expect(specOf([specFileOf({ session: { ...EMPTY_SESSION, readyAtNumber: 2 } })]).standing).toBe('awaiting-review');
+    expect(specOf([specFileOf({ session: { ...EMPTY_SESSION, readyAtNumber: 1 } })]).standing).toBe('drafting');
+  });
+
+  test('passes over a Delivers entry with a wildcard, and reads a file with no current version, and a missing plan, as unwritten', () => {
+    const pattern = specFileOf({
+      fileName: 'spec-*.md', currentVersion: null, earlierVersions: [], session: null
+    });
+    expect(specOf([pattern, specFileOf()]).fileName).toBe('spec.md');
+    expect(specOf([specFileOf({ currentVersion: null, standing: 'withdrawn' })])).toMatchObject({ standing: 'unwritten', head: null, markdown: '' });
+    const [, plan] = documentsOf([specFileOf()]);
+    expect(plan).toMatchObject({
+      document: 'plan', standing: 'unwritten', editable: false, fileName: ''
     });
   });
 
-  test('maps a plan with no head and an out-of-date approval, and each effect reading entry with its unresolved reason', () => {
-    const mapped = TicketDocumentsMapUtil.ticketDocumentsOf(DOCUMENTS);
-    expect(mapped.documents[1] as unknown).toEqual(PLAN);
-    expect(mapped.effectReadings).toEqual(DOCUMENTS.effectReadings);
-    expect(mapped.ticketId).toBe('001');
+  test('reads a held ticket\'s documents as unwritten, and reads none of their text', () => {
+    const held: BoardTicketArtifacts = { ...listedArtifactsOf([]), listing: { verdict: 'held', record: { verdict: 'absent' } } };
+    expect(TicketDocumentsMapUtil.ticketDocumentsOf(held, () => SPEC_TEXT).documents.map((document) => document.standing)).toEqual(['unwritten', 'unwritten']);
+    expect(TicketDocumentsMapUtil.documentFileNamesOf(held)).toEqual([]);
   });
 
-  test('copies every list rather than sharing the forge document\'s', () => {
-    const mapped = TicketDocumentsMapUtil.ticketDocumentsOf(DOCUMENTS);
-    expect(mapped.documents[0]?.proposals[0]?.edits[0]?.replacementLines).not.toBe(SPEC.proposals[0]?.edits[0]?.replacementLines);
-    expect(mapped.effectReadings[0]?.entries[1]?.candidates).not.toBe(DOCUMENTS.effectReadings[0]?.entries[1]?.candidates);
-  });
-
-  test('names the forge values of the vocabularies only the documents carry', () => {
-    expect(TicketDocumentsMapUtil.forgeValues).toEqual({
-      documentAuthor:         ['person', 'agent'],
-      documentApprover:       ['person', 'pipeline'],
-      documentMessageSender:  ['person', 'board'],
-      commentView:            ['preview', 'code'],
-      effectReadingState:     ['reading', 'read', 'failed'],
-      effectUnresolvedReason: ['ambiguous', 'no-match'],
-    });
+  test('names the text to read only of a document with a current version', () => {
+    const planFile = specFileOf({ fileName: 'plan.md', deliveringRowId: 'plan', currentVersion: null });
+    expect(TicketDocumentsMapUtil.documentFileNamesOf(listedArtifactsOf([specFileOf(), planFile]))).toEqual(['spec.md']);
   });
 });

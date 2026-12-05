@@ -1,7 +1,7 @@
 /**
  * A ticket's spec and plan mapped out to the page's contract, on hand-built documents that set every optional value somewhere. What
- * matters: every value of the model reaches its page field under the same name, the document carries its contract version, and the
- * Markdown leaves as its source text, never rendered, since the page parses it and draws it as text.
+ * matters: every value of the model reaches its page field under the same name, but a hook's offer, which only an artifact's session
+ * carries; no effect reading and no plan out of date reach the page; and the Markdown leaves as its source text, never rendered.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -10,10 +10,21 @@ import { TicketDocumentsDocumentMapUtil } from './TicketDocumentsDocumentMapUtil
 import { modelLeavesOf, pageLeavesOf }    from './testing/BoardModelLeaves.ts';
 import { EXAMPLE_TICKET_DOCUMENTS }       from './testing/ExampleTicketDocuments.ts';
 
+const PAGE_ONLY_LEAF = /(^|\.)(outOfDate|effectReadings)$/u;
+
+const OFFER_LEAF = /\.offer(\.|$)/u;
+
 describe('ticketDocumentsDocumentOf', () => {
-  test('carries every value of the documents to its page field', () => {
+  test('carries every value of the documents to its page field, but a hook\'s offer', () => {
     const document = TicketDocumentsDocumentMapUtil.ticketDocumentsDocumentOf(EXAMPLE_TICKET_DOCUMENTS);
-    expect(Object.fromEntries(pageLeavesOf(document))).toEqual(Object.fromEntries(modelLeavesOf(EXAMPLE_TICKET_DOCUMENTS)));
+    const pageLeaves = [...pageLeavesOf(document)].filter(([path]) => !PAGE_ONLY_LEAF.test(path));
+    const modelLeaves = [...modelLeavesOf(EXAMPLE_TICKET_DOCUMENTS)].filter(([path]) => !OFFER_LEAF.test(path));
+    expect(Object.fromEntries(pageLeaves)).toEqual(Object.fromEntries(modelLeaves));
+  });
+
+  test('carries no effect reading and no plan out of date, which a forge from 7.0 no longer serves', () => {
+    const document = TicketDocumentsDocumentMapUtil.ticketDocumentsDocumentOf(EXAMPLE_TICKET_DOCUMENTS);
+    expect([document.effectReadings, document.documents.map((ticketDocument) => ticketDocument.outOfDate)]).toEqual([[], [null, null]]);
   });
 
   test('carries the page contract\'s version', () => {

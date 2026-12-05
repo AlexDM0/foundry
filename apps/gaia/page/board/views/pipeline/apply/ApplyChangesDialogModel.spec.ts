@@ -69,7 +69,7 @@ describe('the in-flight words and the command', () => {
 
   test('the command never resumes the board', () => {
     expect(ApplyChangesDialogModel.applyCommandOf(editing().setup.record)).toEqual({
-      boardCommandVersion: 4, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 7, resumesBoard: false,
+      boardCommandVersion: 5, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 7, resumesBoard: false,
     });
   });
 });

@@ -1,10 +1,12 @@
 /**
- * `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/documents`: a ticket's spec and plan read afresh from the forge, mapped to the page's
- * `GaiaTicketDocumentsDocument` with the Markdown left as source. A forge's refusal reaches the page as its own sentence, Gaia's as its code and
- * sentence, which the page shows alike.
+ * `GET /api/v1/forges/<trackerId>/tickets/<ticketId>/documents`: a ticket's spec and plan read afresh from the forge's artifacts of the
+ * ticket and the current text of each, mapped to the page's `GaiaTicketDocumentsDocument` with the Markdown left as source. A forge's
+ * refusal reaches the page as its own sentence, Gaia's as its code and sentence, which the page shows alike.
  */
-import { TicketDocumentsIngestion }                       from '../../../adapters/forge-api/TicketDocumentsIngestion.ts';
+import { TicketArtifactsIngestion }                       from '../../../adapters/forge-api/TicketArtifactsIngestion.ts';
+import { TicketDocumentsMapUtil }                         from '../../../adapters/forge-api/utils/TicketDocumentsMapUtil.ts';
 import { TicketDocumentsDocumentMapUtil }                 from '../../../adapters/page-api/TicketDocumentsDocumentMapUtil.ts';
+import type { HephaestusAccess }                          from '../../../lib/forge-client/@types/ForgeClientAnswer.ts';
 import type { BoardRefusal }                              from '../../../shared/@types/board/BoardRefusal.ts';
 import type { BoardRelayRefusal }                         from '../../../shared/@types/board/BoardRelayVerdict.ts';
 import type { BoardTicketDocuments }                      from '../../../shared/@types/board/TicketDocuments.ts';
@@ -21,13 +23,28 @@ export type TicketDocumentsReader = (trackerId: string, ticketId: string) => Pro
 
 const ANSWER_HEADERS = { 'content-type': 'application/json;charset=utf-8', ...BoardRelayAnswers.NO_STORE } as const;
 
-/** Reads a ticket's documents through the forge client; a document that does not ingest is logged with its keys and refused. */
+const FILE_SERVED_STATUS = 200;
+
+/**
+ * The current text of each document's file, read as UTF-8; a file the forge does not serve reads as none, so the document shows no text
+ * rather than failing the page.
+ */
+async function currentTextsOf(sources: ForgeAccessSources, access: HephaestusAccess, ticketId: string, fileNames: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  const texts = new Map<string, string>();
+  for (const fileName of fileNames) {
+    const answer = await sources.forgeClient.ticketArtifactFileOf(access, ticketId, fileName, null);
+    if (answer.verdict === 'answered' && answer.status === FILE_SERVED_STATUS) texts.set(fileName, new TextDecoder().decode(answer.bytes));
+  }
+  return texts;
+}
+
+/** Reads a ticket's artifacts through the forge client, then each document's text; a document that does not ingest is logged and refused. */
 export function ticketDocumentsReaderOf(sources: ForgeAccessSources, log: BoardRelayLog): TicketDocumentsReader {
-  const ingestion = new TicketDocumentsIngestion();
+  const ingestion = new TicketArtifactsIngestion();
   return async (trackerId, ticketId) => {
     const accessVerdict = await forgeAccessVerdictFor(trackerId, sources);
     if (accessVerdict.verdict === 'refused') return { verdict: 'refused-by-gaia', refusal: BoardRelayAnswers.relayRefusalOfAccess(accessVerdict.refusal) };
-    const answer = await sources.forgeClient.ticketDocumentsOf(accessVerdict.access, ticketId);
+    const answer = await sources.forgeClient.ticketArtifactsOf(accessVerdict.access, ticketId);
     switch (answer.verdict) {
       case 'unreachable':
         return { verdict: 'refused-by-gaia', refusal: 'forge-unreachable' };
@@ -39,10 +56,12 @@ export function ticketDocumentsReaderOf(sources: ForgeAccessSources, log: BoardR
       case 'answered':
         break;
     }
-    const reading = ingestion.ticketDocumentsOf(answer.status, answer.body);
+    const reading = ingestion.ticketArtifactsOf(answer.status, answer.body);
     switch (reading.verdict) {
-      case 'read':
-        return { verdict: 'read', ticketDocuments: reading.ticketDocuments };
+      case 'read': {
+        const texts = await currentTextsOf(sources, accessVerdict.access, ticketId, TicketDocumentsMapUtil.documentFileNamesOf(reading.reading));
+        return { verdict: 'read', ticketDocuments: TicketDocumentsMapUtil.ticketDocumentsOf(reading.reading, (fileName) => texts.get(fileName) ?? null) };
+      }
       case 'refused':
         return { verdict: 'refused-by-forge', refusal: reading.refusal };
       case 'unreadable':

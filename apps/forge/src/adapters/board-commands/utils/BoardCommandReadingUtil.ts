@@ -1,13 +1,21 @@
 /**
- * An untrusted body of a board kind read into the contract's `ForgeBoardCommand` or `ForgeTicketDocumentCommand`, field by field, or `null`
- * when a field is missing or of the wrong shape. A key the kind does not name is left behind; inside a comment's anchor, an unknown key
- * does not read. Whether a value fits the board (a ticket that exists, a revision still current) is the applier's.
+ * An untrusted body of a board kind read into the contract's board, ticket document or edit session command, field by field, or `null` when
+ * a field is missing or of the wrong shape; an unknown key is left behind, but inside a comment's anchor it does not read. Whether a value
+ * fits the board (a ticket that exists, a revision still current) is the applier's.
  */
+import type {
+  ColumnRangeDocument,
+  CommentAnchorDocument,
+  CommentView,
+  DiagramAnchorDocument,
+  LineRangeDocument
+} from 'forge-contracts/ArtifactSessionDocuments';
 import type { PipelineAgentDocument, PipelineToolRequestDocument } from 'forge-contracts/BoardAgentDocuments';
 import type {
   BoardTicketLineChoiceDocument,
   ChartRangeRequest,
   DecisionAnswerFormDocument,
+  ForgeArtifactSessionCommand,
   ForgeBoardCommand,
   ForgeTicketDocumentCommand,
   PictureReferenceDocument
@@ -15,13 +23,6 @@ import type {
 import type { ConstitutionSourcesDocument, PipelineBillingDocument, PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
 import { PROPOSAL_MODES, TICKET_DOCUMENT_KINDS }                                                from 'forge-contracts/BoardVocabulary';
 import type { DraftEditDocument, ForgePipelineRecordCommand }                                   from 'forge-contracts/PipelineRecordDocuments';
-import type {
-  ColumnRangeDocument,
-  CommentAnchorDocument,
-  CommentView,
-  DiagramAnchorDocument,
-  LineRangeDocument
-} from 'forge-contracts/TicketDocumentsDocument';
 
 import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
 import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
@@ -33,10 +34,10 @@ import { DraftEditPayloadSchemas }      from '../../pipeline-setup/DraftEditPayl
 import { SetupPayloadSchemas }          from '../../pipeline-setup/SetupPayloadSchemas.ts';
 
 /**
- * Every command a view sends of the contract's board kinds: the board's own, from forge 4.2 the user's moves on a ticket's documents, and
- * from forge 6.0 the one draft's.
+ * Every command a view sends of the contract's board kinds: the board's own, from forge 4.2 the user's approval of a ticket's document,
+ * from forge 6.0 the one draft's, and from forge 7.0 the user's moves in the edit session of a ticket's file.
  */
-export type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
+export type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand;
 
 type BoardCommandKind = BoardContractCommand['kind'];
 
@@ -302,9 +303,9 @@ function replacementLinesOf(record: BodyRecord): { replacementLines?: string[][]
   return { replacementLines: lists.map(textListOf) };
 }
 
-/** The ticket and the document every ticket document kind names. */
-function documentAddressOf(body: BodyRecord): Pick<ForgeTicketDocumentCommand, 'ticketReference' | 'document'> {
-  return { ticketReference: textAt(body, 'ticketReference'), document: oneOf(TICKET_DOCUMENT_KINDS, body, 'document') };
+/** The ticket and the file every edit session kind names. */
+function fileAddressOf(body: BodyRecord): Pick<ForgeArtifactSessionCommand, 'ticketReference' | 'fileName'> {
+  return { ticketReference: textAt(body, 'ticketReference'), fileName: textAt(body, 'fileName') };
 }
 
 const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
@@ -405,21 +406,28 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'track-kind-switch-cancel': (body) => ({ kind: 'track-kind-switch-cancel', epicKey: textAt(body, 'epicKey') }),
   'track-merge-to-main':      (body) => ({ kind: 'track-merge-to-main', epicKey: textAt(body, 'epicKey') }),
   'tracker-clear':            (body) => ({ kind: 'tracker-clear', scope: oneOf(TRACKER_CLEAR_SCOPES, body, 'scope') }),
-  'ticket-document-save':     (body) => ({
-    kind: 'ticket-document-save', ...documentAddressOf(body), baseVersion: versionNumberOrNullAt(body, 'baseVersion'), markdown: textAt(body, 'markdown')
+  'ticket-document-approve':  (body) => ({
+    kind:            'ticket-document-approve',
+    ticketReference: textAt(body, 'ticketReference'),
+    document:        oneOf(TICKET_DOCUMENT_KINDS, body, 'document'),
+    version:         wholeNumberAt(body, 'version'),
   }),
-  'ticket-document-comment': (body) => ({
-    kind: 'ticket-document-comment', ...documentAddressOf(body), anchor: anchorOrNullOf(valueAt(body, 'anchor')), text: textAt(body, 'text')
+  'artifact-session-save': (body) => ({
+    kind: 'artifact-session-save', ...fileAddressOf(body), baseVersion: versionNumberOrNullAt(body, 'baseVersion'), markdown: textAt(body, 'markdown')
   }),
-  'ticket-document-comment-withdraw': (body) => ({ kind: 'ticket-document-comment-withdraw', ...documentAddressOf(body), messageId: textAt(body, 'messageId') }),
-  'ticket-document-proposal-apply':   (body) => ({
-    kind: 'ticket-document-proposal-apply', ...documentAddressOf(body), proposalId: textAt(body, 'proposalId'), ...replacementLinesOf(body)
+  'artifact-session-comment': (body) => ({
+    kind: 'artifact-session-comment', ...fileAddressOf(body), anchor: anchorOrNullOf(valueAt(body, 'anchor')), text: textAt(body, 'text')
   }),
-  'ticket-document-proposal-discard': (body) => ({ kind: 'ticket-document-proposal-discard', ...documentAddressOf(body), proposalId: textAt(body, 'proposalId') }),
-  'ticket-document-mode-set':         (body) => ({ kind: 'ticket-document-mode-set', ...documentAddressOf(body), mode: oneOf(PROPOSAL_MODES, body, 'mode') }),
-  'ticket-document-approve':          (body) => ({ kind: 'ticket-document-approve', ...documentAddressOf(body), version: wholeNumberAt(body, 'version') }),
-  'ticket-document-effect-read':      (body) => ({ kind: 'ticket-document-effect-read', ...documentAddressOf(body), version: wholeNumberAt(body, 'version') }),
-  'ticket-document-turn-stop':        (body) => ({ kind: 'ticket-document-turn-stop', ...documentAddressOf(body) }),
+  'artifact-session-comment-withdraw': (body) => ({ kind: 'artifact-session-comment-withdraw', ...fileAddressOf(body), messageId: textAt(body, 'messageId') }),
+  'artifact-session-proposal-apply':   (body) => ({
+    kind: 'artifact-session-proposal-apply', ...fileAddressOf(body), proposalId: textAt(body, 'proposalId'), ...replacementLinesOf(body)
+  }),
+  'artifact-session-proposal-discard': (body) => ({ kind: 'artifact-session-proposal-discard', ...fileAddressOf(body), proposalId: textAt(body, 'proposalId') }),
+  'artifact-session-mode-set':         (body) => ({ kind: 'artifact-session-mode-set', ...fileAddressOf(body), mode: oneOf(PROPOSAL_MODES, body, 'mode') }),
+  'artifact-session-turn-stop':        (body) => ({ kind: 'artifact-session-turn-stop', ...fileAddressOf(body) }),
+  'artifact-session-compact':          (body) => ({ kind: 'artifact-session-compact', ...fileAddressOf(body) }),
+  'artifact-session-clear':            (body) => ({ kind: 'artifact-session-clear', ...fileAddressOf(body) }),
+  'artifact-findings-send':            (body) => ({ kind: 'artifact-findings-send', ...fileAddressOf(body), text: textAt(body, 'text') }),
 };
 
 function isBoardCommandKind(kind: string): kind is BoardCommandKind {

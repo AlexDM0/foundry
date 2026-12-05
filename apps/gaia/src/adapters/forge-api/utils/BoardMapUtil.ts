@@ -69,9 +69,9 @@ import type {
 } from '../../../shared/@types/board/BoardTicket.ts';
 import type { ForgeBoard }        from '../../../shared/@types/board/ForgeBoard.ts';
 import type { ResumeWaitsOfJobs } from '../@types/ResumeWaitsOfJobs.ts';
+import { ArtifactSessionMapUtil } from './ArtifactSessionMapUtil.ts';
 import { BoardAgentMapUtil }      from './BoardAgentMapUtil.ts';
 import { PipelineRecordMapUtil }  from './PipelineRecordMapUtil.ts';
-import { TicketDocumentsMapUtil } from './TicketDocumentsMapUtil.ts';
 import { VocabularyMapUtil }      from './VocabularyMapUtil.ts';
 
 const VOCABULARIES = VocabularyMapUtil.vocabularies;
@@ -504,7 +504,7 @@ function decisionOf(decision: BoardDecisionDocument): BoardDecision {
     context:   decision.context,
     openedAt:  decision.openedAt,
     document:  decision.document === undefined ? null : VocabularyMapUtil.gaiaValueOf(VOCABULARIES.ticketDocumentKind, decision.document),
-    anchor:    decision.anchor === undefined ? null : TicketDocumentsMapUtil.commentAnchorOf(decision.anchor),
+    anchor:    decision.anchor === undefined ? null : ArtifactSessionMapUtil.commentAnchorOf(decision.anchor),
     placement: decision.placement === undefined || decision.placement === null ? null : { from: decision.placement.from, to: decision.placement.to },
   };
 }

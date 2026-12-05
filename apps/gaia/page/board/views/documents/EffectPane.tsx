@@ -1,29 +1,25 @@
 /**
  * "What the plan names": the closable pane beside the plan with the effect reading of its head. It says what the reading read and how
  * long it took, the legend of change marks, the folder tree of the places the plan names with their reference numbers, and the places it
- * could not resolve, each a warning card with the reason and a hint. The reading is not saved: Refresh reads the head again.
+ * could not resolve, each a warning card with the reason and a hint. A forge from 7.0 serves no reading and takes no ask for one.
  */
 import type { CSSProperties } from 'react';
 
-import type { BoardEffectReadingDocument }            from '../../../@types/board/TicketDocumentsDocument.ts';
-import { Button, IconButton, MicroCapsLabel }         from '../../../lib/design-system/DesignSystemInterface.ts';
-import { useControlCommand }                          from '../../shared/commands/ControlCommandSender.ts';
-import { EffectTreeModel }                            from './EffectTreeModel.ts';
-import { TicketDocumentCommands, type DocumentPlace } from './TicketDocumentCommands.ts';
+import type { BoardEffectReadingDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import { IconButton, MicroCapsLabel }      from '../../../lib/design-system/DesignSystemInterface.ts';
+import { EffectTreeModel }                 from './EffectTreeModel.ts';
+import type { DocumentPlace }              from './TicketDocumentCommands.ts';
 
 export interface EffectPaneProps {
   readonly place:      DocumentPlace;
   /** `null` before the first reading of this document. */
   readonly reading:    BoardEffectReadingDocument | null;
-  /** The head version Refresh reads; `null` while the document has none. */
+  /** The head version the reading read; `null` while the document has none. */
   readonly headNumber: number | null;
   readonly onClose:    () => void;
 }
 
-export function EffectPane({
-  place, reading, headNumber, onClose
-}: EffectPaneProps) {
-  const refresh = useControlCommand(headNumber === null || reading?.state === 'reading' ? null : TicketDocumentCommands.effectReadOf(place, headNumber));
+export function EffectPane({ reading, onClose }: EffectPaneProps) {
   const pane = reading === null ? null : EffectTreeModel.paneOf(reading);
   return (
     <section className="board-document-effect" aria-label="Effect in repo">
@@ -32,7 +28,7 @@ export function EffectPane({
           <span className="board-document-effect-title">What the plan names</span>
           <IconButton glyph="close" accessibleName="Close the picture" onPress={onClose} />
         </div>
-        <span className="board-document-note">{pane?.sourceLine ?? 'Not read yet. Refresh reads the plan against the file tree.'}</span>
+        <span className="board-document-note">{pane?.sourceLine ?? 'Not read.'}</span>
         {pane === null
           ? null
           : (
@@ -89,8 +85,6 @@ export function EffectPane({
       </div>
       <div className="board-document-effect-foot">
         <span className="board-document-note">Not saved. Redraw after editing.</span>
-        <Button label="Refresh" dense disabled={!refresh.enabled} onPress={() => void refresh.send()} />
-        {refresh.refusal === null ? null : <span className="board-refusal" role="status">{refresh.refusal}</span>}
       </div>
     </section>
   );

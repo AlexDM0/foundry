@@ -26,18 +26,14 @@ import {
   type TicketArtifactFileAnswer,
   type TranscriptFollower
 } from '../../../src/services/hephaestus/HephaestusServer.ts';
-import { InstructionFiles }                                                    from '../../../src/services/hephaestus/InstructionFiles.ts';
 import { JobTranscript }                                                       from '../../../src/services/hephaestus/JobTranscript.ts';
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts }                from '../../../src/services/hephaestus/MonitorSnapshotAssembly.ts';
 import type { MonitorStream }                                                  from '../../../src/services/hephaestus/MonitorStream.ts';
 import { TicketArtifactsAssembly }                                             from '../../../src/services/hephaestus/TicketArtifactsAssembly.ts';
-import { TicketDocumentsAssembly, type ConstitutionNumbers }                   from '../../../src/services/hephaestus/TicketDocumentsAssembly.ts';
 import type { UnreadableBoardFiles }                                           from '../../../src/services/hephaestus/UnreadableBoardFiles.ts';
 import type { StoreReadFace }                                                  from '../../../src/services/store/BoardStore.ts';
 import { readingBoardOfContents }                                              from '../../../src/services/tracker/BoardOfContents.ts';
-import { readingBoardWithTicketsOf }                                           from '../../../src/services/tracker/DocumentTextReads.ts';
 import { PictureStore, type PictureStoring }                                   from '../../../src/services/tracker/PictureStore.ts';
-import type { EffectReadingSource }                                            from '../../../src/shared/@types/EffectReading.ts';
 import { OperationRefusal, type OperationRefusalDetail }                       from '../../../src/shared/OperationRefusal.ts';
 import { ACCEPTED_PICTURE_MEDIA_TYPES, PICTURE_SIZE_LIMIT_BYTES }              from '../../../src/shared/constants/HephaestusLimits.ts';
 import { JOB_ID_PATTERN }                                                      from '../../constants/RecordIdPatterns.ts';
@@ -100,45 +96,6 @@ function pictureUploadAnswerOf(storing: PictureStoring): RouteAnswer {
     return pictureRefusalOf('type-unsupported', { kind: 'picture-type-unsupported', mediaTypes: ACCEPTED_PICTURE_MEDIA_TYPES });
   }
   return HephaestusServer.routeAnswerOf('answered', { pictureId: storing.pictureId, bytes: storing.bytes, mediaType: storing.mediaType });
-}
-
-/** What a ticket's documents are read from beside the board: the effect readings and the constitution numbers counted so far. */
-interface TicketDocumentsReads {
-  effectReadings:      () => EffectReadingSource | null;
-  constitutionNumbers: ConstitutionNumbers;
-}
-
-/**
- * `GET /api/tickets/<ticket>/documents`: the document, or 404 worded for a reference that names no ticket, a ticket with no documents, or
- * one whose session record cannot be read, which is named as unreadable, never as absent. The ticket's record and texts are read fresh.
- */
-async function ticketDocumentsAnswerOf(boardReads: StoreReadFace, reads: TicketDocumentsReads, ticketReference: string): Promise<RouteAnswer> {
-  const contents = boardReads.requireBoard();
-  const ticket   = readingBoardOfContents(contents).ticketByReference(ticketReference);
-  try {
-    if (ticket === undefined) throw new OperationRefusal('refused', { kind: 'no-readable-ticket', reference: ticketReference });
-    const ticketId = ticket.frontmatter.id;
-    const unreadableRecord = contents.artifactSessionListing.unreadable.find((unreadable) => unreadable.key === ticketId);
-    if (unreadableRecord !== undefined) {
-      throw new OperationRefusal('refused', { kind: 'unreadable-file-in-the-way', filePath: unreadableRecord.location, record: 'artifact-session' });
-    }
-    const board = await readingBoardWithTicketsOf(contents, boardReads.ticketArtifacts(), [ticketId]);
-    const document = TicketDocumentsAssembly.ticketDocumentsOf({
-      ticket,
-      documents:               board.editedDocumentsOf(ticketId),
-      logRecords:              board.logRecordsSoFar(),
-      pipeline:                board.pipelineOfTicket(ticketId),
-      trackedConstitutionPath: InstructionFiles.trackedConstitutionPathOf(board),
-      jobs:                    board.jobs(),
-      effectReadings:          reads.effectReadings()?.readingsOf(ticketId) ?? [],
-      constitutionNumbers:     reads.constitutionNumbers,
-    });
-    return HephaestusServer.routeAnswerOf('answered', document);
-  } catch (thrown) {
-    if (!(thrown instanceof OperationRefusal)) throw thrown;
-    const { code, fields, sentence } = RefusalDocumentUtil.refusalDocumentOf(thrown);
-    return HephaestusServer.routeAnswerOf('not-found', { refusal: code, fields, text: sentence });
-  }
 }
 
 function noTicketAnswerOf(ticketReference: string): RouteAnswer {
@@ -207,10 +164,6 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
   const presenceSource = {
     ports: context.platformPorts, workspace, boardReads, files: hephaestusFilesIn(workspace.trackerDirectory), unreadableBoardFiles: request.unreadableBoardFiles
   };
-  const ticketDocumentsReads: TicketDocumentsReads = {
-    effectReadings:      () => request.effectReadings?.() ?? null,
-    constitutionNumbers: TicketDocumentsAssembly.constitutionNumbersIn(workspace.rootDirectory),
-  };
   const jobFolderOf = (jobId: string): string | null => {
     if (!JOB_ID_PATTERN.test(jobId)) return null;
     const jobFolder = request.boardChildren.jobFolderOf(jobId);
@@ -220,7 +173,6 @@ export function hephaestusRoutesOf(request: HephaestusRouteRequest): HephaestusR
     token:              request.token,
     started:            request.started,
     command:            (body) => answerControlCommand(body, { ...request, context }),
-    ticketDocuments:    (ticketReference) => ticketDocumentsAnswerOf(boardReads, ticketDocumentsReads, ticketReference),
     pipelineRecord:     (pipelineRecordRequest) => pipelineRecordAnswerOf(boardReads, pipelineRecordRequest),
     ticketArtifacts:    (ticketReference) => ticketArtifactsAnswerOf(boardReads, ticketReference),
     ticketArtifactFile: (ticketReference, fileName, version) => ticketArtifactFileAnswerOf(boardReads, ticketReference, fileName, version),
