@@ -56,6 +56,7 @@ describe('an older version', () => {
     ['no format version', { ...STORED_VERSION, formatVersion: undefined }],
     ['the format of pipeline.json', { ...STORED_VERSION, formatVersion: 5 }],
     ['the format before the approvals\' lists', { ...STORED_VERSION, formatVersion: 8 }],
+    ['the format before the steps\' Context, bounds and gate steps\' switches', { ...STORED_VERSION, formatVersion: 9 }],
   ])('%s is older, naming its file', (_case, document) => {
     const reading = readingOfDocument(JSON.parse(JSON.stringify(document)) as Record<string, unknown>);
     expect(reading).toMatchObject({ verdict: 'older' });
