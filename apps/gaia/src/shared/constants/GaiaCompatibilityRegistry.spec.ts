@@ -28,8 +28,8 @@ describe('Gaia\'s compatibility registry', () => {
     }
   });
 
-  test('Gaia 4.19 relays a ticket\'s code change, only adding a route and page documents; the minimum supported is 4.0', () => {
-    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 19 }, minimumSupported: { major: 4, minor: 0 } });
+  test('Gaia 4.20 relays the setup\'s five steps, the fleet\'s pipeline and the agent beside a board artifact, only adding to page documents; the minimum supported is 4.0', () => {
+    expect(GAIA_VERSIONS).toEqual({ current: { major: 4, minor: 20 }, minimumSupported: { major: 4, minor: 0 } });
   });
 
   test('holds routes only, each still needed, with no compatibility path, so nothing is removable', () => {

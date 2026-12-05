@@ -138,6 +138,10 @@ import type {
   PipelineReviewDocument,
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
+  SetupAgentNotFoundDocument,
+  SetupApplyFactsDocument,
+  SetupBillingKeyDocument,
+  SetupContinueHoldDocument,
   PipelineStepDocument,
   ResearchFindingDocument,
   ResearchScriptDocument,
@@ -167,7 +171,8 @@ import type {
   BoardUsageWindowDocument,
   ForgeBoardDocument,
 } from 'forge-contracts/ForgeBoardDocument';
-import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument';
+import type { ForgeRefusalDocument }                from 'forge-contracts/ForgeRefusalDocument';
+import type { TicketArtifactStorageChoiceDocument } from 'forge-contracts/PipelineRecordDocuments';
 
 import type { DocumentShape, FieldRule, ShapeOf }                       from '../../../lib/json-value/DocumentShapeUtil.ts';
 import { VocabularyMapUtil, type BoardVocabularyName }                  from '../utils/VocabularyMapUtil.ts';
@@ -1130,6 +1135,9 @@ const SETUP_RECORD_SHAPE = {
   baseContentHash:            'passed-over',
   stepStates:                 { object: SETUP_STEP_STATES_SHAPE },
   currentStep:                vocabularyRule('setupStep'),
+  shownStep:                  vocabularyRule('setupStep'),
+  leftAt:                     'text',
+  agentNotFound:              { nullable: { object: { cause: 'text', programPath: TEXT_OR_NULL } as const satisfies ShapeOf<SetupAgentNotFoundDocument> } },
   billing:                    { nullable: BILLING_RULE },
   agent:                      { nullable: { object: PIPELINE_AGENT_SHAPE } },
   tools:                      { listOf: AGENT_TOOL_SHAPE },
@@ -1168,6 +1176,26 @@ const APPLY_STATE_SHAPE = {
   ticketIdHoldingMain: TEXT_OR_NULL,
 } as const satisfies ShapeOf<ApplyStateDocument>;
 
+type ContinueHoldOf<Kind extends SetupContinueHoldDocument['kind']> = Extract<SetupContinueHoldDocument, { kind: Kind }>;
+
+type PlainHoldKind = Exclude<SetupContinueHoldDocument['kind'], 'questions-open' | 'api-key-not-set'>;
+
+const PLAIN_HOLD_KINDS = Object.keys(VocabularyMapUtil.vocabularies.setupContinueHoldKind)
+  .filter((kind) => kind !== 'questions-open' && kind !== 'api-key-not-set');
+
+const CONTINUE_HOLD_RULE = {
+  anyShapeOf: [
+    { kind: { oneOf: PLAIN_HOLD_KINDS } } as const satisfies ShapeOf<ContinueHoldOf<PlainHoldKind>>,
+    { kind: { oneOf: ['questions-open'] }, count: 'whole-number' } as const satisfies ShapeOf<ContinueHoldOf<'questions-open'>>,
+    { kind: { oneOf: ['api-key-not-set'] }, keyVariableName: 'text' } as const satisfies ShapeOf<ContinueHoldOf<'api-key-not-set'>>,
+  ],
+} as const;
+
+const SETUP_APPLY_FACTS_SHAPE = {
+  committedPaths:        'text-list',
+  ticketArtifactStorage: { nullable: { object: { adapterId: 'text' } as const satisfies ShapeOf<TicketArtifactStorageChoiceDocument> } },
+} as const satisfies ShapeOf<SetupApplyFactsDocument>;
+
 const PIPELINE_SETUP_SHAPE = {
   record:               { object: SETUP_RECORD_SHAPE },
   summary:              { object: SETUP_SUMMARY_SHAPE },
@@ -1180,6 +1208,9 @@ const PIPELINE_SETUP_SHAPE = {
   readByRoles:          vocabularyListRule('pipelineAgentRole'),
   applyState:           { nullable: { object: APPLY_STATE_SHAPE } },
   applyRefusal:         { nullable: { object: REFUSAL_DOCUMENT_SHAPE } },
+  continueHold:         { nullable: CONTINUE_HOLD_RULE },
+  billingKey:           { nullable: { object: { keyVariableName: 'text', isSet: 'boolean' } as const satisfies ShapeOf<SetupBillingKeyDocument> } },
+  apply:                { object: SETUP_APPLY_FACTS_SHAPE },
 } as const satisfies ShapeOf<BoardPipelineSetupDocument>;
 
 const RESOLVED_INSTRUCTION_SHAPE = {

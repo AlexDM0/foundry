@@ -3,7 +3,8 @@
  * mapped out to this shape at its edge, so a change inside the server reaches the page only through a change here, and one a page of the
  * older shape cannot read through a new `fleetVersion` and a new version of the fleet and events routes.
  */
-import type { PAGE_CONTRACT_VERSIONS } from '../../src/shared/constants/PageContractVersions.ts';
+import type { PAGE_CONTRACT_VERSIONS }         from '../../src/shared/constants/PageContractVersions.ts';
+import type { BoardSetupMode, BoardSetupStep } from './board/BoardVocabulary.ts';
 
 /** `newer-contract` and `older-contract`: Gaia reads nothing of the forge; `versions` says why when the forge's system version decided it. */
 export type FleetDocumentFidelity = 'full' | 'counts-only' | 'newer-contract' | 'older-contract' | 'unreachable' | 'dormant' | 'repository-missing';
@@ -222,6 +223,12 @@ export interface FleetDocumentRunningVersions {
   talosNewest:       number | null;
 }
 
+/** Where a forge's pipeline stands: the applied pipeline's reading and, while a setup is open, its mode, its step and how many steps it walks. */
+export interface FleetDocumentPipeline {
+  readingVerdict: 'absent' | 'readable' | 'older' | 'malformed';
+  setup:          { mode: BoardSetupMode; currentStep: BoardSetupStep; stepCount: number } | null;
+}
+
 export interface FleetDocumentForge {
   trackerId:           string;
   project:             string;
@@ -261,6 +268,8 @@ export interface FleetDocumentForge {
   /** Its jobs a network outage stopped, which wait for User's resume; none for a forge not answering. */
   outageEndings:       number;
   runningVersions:     FleetDocumentRunningVersions | null;
+  /** From the forge's monitor alone, so the rail words a forge with no pipeline without its board; `null` for a forge not read in full. */
+  pipeline:            FleetDocumentPipeline | null;
 }
 
 /** `trackerId` is `null` only for `agents-ended-on-outage`, the fleet's alert, which names the forges whose `outageEndings` it sums. */

@@ -101,7 +101,7 @@ describe('a board command the forge answers', () => {
   test('answers the job an applied intake started', async () => {
     const intakeAnswers = boardAnswering('intake-conversation', (callShape) => callShape === COMMANDS_CALL_SHAPE);
     const intake = await exchangeOf(JSON.stringify(EXAMPLE_BOARD_COMMAND_DOCUMENTS['intake-start']), intakeAnswers);
-    expect(intake.document).toMatchObject({ outcome: 'applied', applied: { outcome: 'done', startedJobId: 'J3', writtenVersionNumber: null } });
+    expect(intake.document).toMatchObject({ outcome: 'applied', applied: { outcome: 'done', startedJobId: 'J4', writtenVersionNumber: null } });
   });
 
   test('answers a forge\'s refusal with its code, fields and sentence unchanged, a command named included, under 409', async () => {

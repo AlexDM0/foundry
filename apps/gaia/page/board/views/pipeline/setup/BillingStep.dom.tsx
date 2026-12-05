@@ -41,7 +41,7 @@ function renderBillingStep(name: PipelineFixtureName) {
 describe('the billing step at billing', () => {
   test('is step 2, its cards the ways the agent bills, the default preselected while the record has none', () => {
     renderBillingStep('A0b-at-billing');
-    expect(screen.getByText('Step 2 of 6')).toBeDefined();
+    expect(screen.getByText('Step 1 of 5')).toBeDefined();
     expect((screen.getByLabelText('Subscription') as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText('Agents run on this machine\'s Example Agent login. Usage counts against the plan\'s limits, such as its weekly window.')).toBeDefined();
     expect(screen.getByText('Billed to the API key in Hephaestus\'s environment. The key is never stored.')).toBeDefined();
@@ -86,10 +86,10 @@ describe('the billing step at billing', () => {
     expect(window.location.hash).toBe('');
   });
 
-  test('says the Continue starts the pipeline agent, and Back to agent leads to the step before', () => {
+  test('says the Continue starts the pipeline agent, with no step before it to go back to', () => {
     renderBillingStep('A0b-at-billing');
     expect(screen.getByText('Starts the pipeline agent on a snapshot of main')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Back to agent' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/agent');
+    expect(screen.queryByRole('link', { name: 'Back to agent' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save billing' })).toBeNull();
   });
 
@@ -137,7 +137,7 @@ describe('the billing step reopened past billing', () => {
   test('offers the way back to the current step in place of a Continue', () => {
     renderBillingStep('A0b-running');
     expect(screen.queryByRole('button', { name: 'Continue to research' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back to pipeline design' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/design');
+    expect(screen.getByRole('link', { name: 'Back to pipeline design' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/pipeline');
     expect(screen.queryByText('Starts the pipeline agent on a snapshot of main')).toBeNull();
   });
 

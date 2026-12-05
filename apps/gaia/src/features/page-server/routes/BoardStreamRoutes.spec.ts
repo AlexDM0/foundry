@@ -184,7 +184,7 @@ describe('a profile run\'s stream', () => {
     const events = relayEventReaderOf(answer);
     await events.nextEvent();
     const line = await events.nextEvent();
-    expect([line.eventName, line.lastEventId, JSON.parse(line.data)]).toEqual(['line', '1', { boardVersion: 5, kind: 'line', line: { text: 'Example gate passed\n' } }]);
+    expect([line.eventName, line.lastEventId, JSON.parse(line.data)]).toEqual(['line', '1', { boardVersion: 5, kind: 'line', line: { text: 'Example e2e passed\n' } }]);
     await events.leave();
   });
 });

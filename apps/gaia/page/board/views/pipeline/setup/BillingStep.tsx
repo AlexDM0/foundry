@@ -103,7 +103,6 @@ function ContinueOrBack({ record, cards, choice }: ContinueOrBackProps) {
 
 export function BillingStep({ facts, setup }: BillingStepProps) {
   const { record } = setup;
-  const hrefOf = useBoardHrefOf();
   const cards = BillingStepModel.billingCardsOf(facts, record);
   const [choice, setChoice] = useState<BillingChoice>(() => BillingStepModel.billingChoiceOf(record.billing, cards));
   const displayName = AgentChoiceModel.displayNameOf(facts.agent, AgentChoiceModel.chosenVendorOf(facts.agent, record.agent));
@@ -149,7 +148,6 @@ export function BillingStep({ facts, setup }: BillingStepProps) {
       end={(
         <>
           {recordIsAtBilling ? <Text muted>Starts the pipeline agent on a snapshot of main</Text> : null}
-          <Button label={`Back to ${SETUP_STEP_LABELS.agent.toLowerCase()}`} href={hrefOf(PipelineViewModel.setupStepRouteOf('agent'))} />
           <ContinueOrBack record={record} cards={cards} choice={choice} />
         </>
       )}

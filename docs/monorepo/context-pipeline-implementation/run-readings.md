@@ -3366,3 +3366,46 @@ here: the package, the question, the options, the reading built, and why.
   `Reference.md`, one table of the kinds and their fields, with the shapes of a gate, a prepare step, an entry and a
   document; the skill names the kinds only by what it proposes. Why: `.claude/rules/skills.md` keeps payloads out of the
   skill but for the five relayed verbs, and help prints no payload of `pipeline edit`.
+
+## 8.D
+
+- **The step states of the contract (8.D).** Options: the record's step states keyed by the five steps only, `agent` and `design`
+  optional; keyed by all seven values of the step union, forge filling `agent` and `design`. Built: the second, `agent` done once the
+  record holds an agent and `design` the Pipeline step's state. Why: "Add beside, remove last"; a key a client built for 7.6 reads stays,
+  only `pipeline` is added, and the shapes stay a record keyed by the union (9.C drops both with the values).
+- **Gaia's own step union (8.D).** Options: the page types keep `agent` and `design` beside `pipeline`; Gaia's model and the page name
+  the five steps alone. Built: the five steps alone, an earlier forge's `agent` read as `billing` and `design` as `pipeline`. Why: Gaia
+  supports one forge version, which never sends either, and the page then routes and words five steps; the page files that type change
+  broke were fixed for it only, `SETUP_STEP_LABELS.pipeline` still "Pipeline design" so the resume's sentences read, for 8.E to rename.
+- **Which step's hold is served (8.D).** Options: the hold of the shown step; the hold of the current step. Built: the current step's
+  (`continueHold`), `null` on Apply. Why: Continue finishes the current step; a finished step shown before it holds nothing, since its
+  Continue only shows the next.
+- **What Apply commits and where tickets are kept (8.D).** Options: the paths and the storage with its name and place; the paths and the
+  storage's id. Built: `apply` with `committedPaths` (the setup draft's board documents' paths in its order, through
+  `boardDocumentPathOf`) and `ticketArtifactStorage` (the draft's `adapterId`). Why: the installed storages and their places are served
+  already (`GET /api/v1/artifact-storages`), and one reference per fact. The version Apply stores is 8.C's rule and is not served
+  (`lines/8-D-unowned.md` item 2).
+- **The API key's presence on the board document (8.D).** Options: read it in the board state reader with the agent adapter; leave it to
+  the command's refusal. Built: `BoardStateReader.ts` reads it through `insideHephaestusControlContextOf(...).billingKeyReadingOf`, the
+  context the commands apply with inside Hephaestus, into `PipelineSources.billingKeyReadingOf`. Why: one reading for the hold a client
+  shows and the one a press is refused with, and `cli/CommandControlContext.ts` (8.A's, then 8.C's) is not changed.
+- **A board document's row in a change (8.D).** Options: add `board-document` to `RowReferenceDocument`; a row union of a change's own.
+  Built: `DraftChangeRowDocument`, a row of the definition or `{kind: 'board-document', document}`, only on `DraftChangeDocument.rows`;
+  in Gaia `{kind: 'artifact', artifact}`. Why: a refusal's place and a left dialog's row stay rows of the definition, which no client then
+  has to read a board document from.
+- **The commands of the pipeline agent beside a board document (8.D).** Options: in the one draft's commands, answered as a draft; in the
+  board's commands, answered as forge's result. Built: the board's (`ForgeBoardCommand`). Why: forge answers them with a job or the
+  draft's agent, not a draft or a version, as the one draft's commands are mapped.
+- **The monitor's `pipeline` and its fixture (8.D).** Options: raise `monitorVersion` with a new fixture; add the key in a minor to
+  `monitor-v6.json`. Built: the key in a minor, as forge 1.19 added `interruption`; the spec's docblock says so. Why: a key added only
+  adds, and a raised `monitorVersion` would refuse every older client.
+- **The fleet document carries the forge's pipeline (8.D).** Options: Gaia's server words the rail; it carries the monitor's reading to
+  the page and the rail words it. Built: the second, `FleetDocumentForge.pipeline`, a dormant forge keeping its last. Why: V16's "the
+  rail can word every forge from the monitor alone" with the wording the page's (8.E's).
+- **The recordings (8.D).** `hephaestus-fetch-board` walks a first setup through Billing (held `billing-not-chosen`), Research (the
+  agent's `pipeline ready`) and an Apply of the setup draft's gate to version 1, then a second setup with the subscription to its
+  constitution, a gate `e2e` added to its draft and profiled before Apply, a step left for the research and opened again, an open question,
+  and a `pipeline-update-start` refused `setup-mode-retired`; `hephaestus-fetch-supported-forge` records Example Storefront's monitor
+  before any setup (`not-set-up`) and at work with its setup at its research step. Every forge recording of Gaia retaken from this
+  repository's forge at 7.7, `hephaestus-fetch-versions` with the unversioned forge of a scratch clone of `202fd249b^`. The forge route
+  recording `cli__hephaestus__routes` is not retaken: its generic answers do not move.

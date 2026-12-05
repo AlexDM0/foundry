@@ -41,7 +41,7 @@ describe('the aside', () => {
     const { setup } = proposal();
     const statusOf = (shown: typeof setup, sessionState: AgentSessionState) => DesignStepModel.panelStatusOf(DesignStepModel.agentStateOf(shown, sessionState));
     expect(statusOf(setup, 'running')).toEqual({ tone: 'working', text: 'Designing' });
-    const ready = { ...setup, record: { ...setup.record, readyToContinue: ['design' as const] } };
+    const ready = { ...setup, record: { ...setup.record, readyToContinue: ['pipeline' as const] } };
     expect(statusOf(ready, 'running')).toEqual({ tone: 'ready', text: 'Proposal ready' });
     expect(statusOf(ready, 'stopped')).toEqual({ tone: 'idle', text: 'Not running' });
     expect(statusOf(setup, 'not-launched')).toEqual({ tone: 'failed', text: 'Not launched' });

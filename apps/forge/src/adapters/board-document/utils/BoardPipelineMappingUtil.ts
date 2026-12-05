@@ -28,6 +28,7 @@ import type {
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
   PipelineStepDocument,
+  SetupContinueHoldDocument,
   ResearchFindingDocument,
   ResolvedSourceAnnotationDocument,
   SetupQuestionDocument,
@@ -70,10 +71,9 @@ import type {
   ApplyRequest,
   PipelineCheck,
   PipelineSetup,
-  PipelineSetupStep,
   ResearchFinding,
-  SetupQuestion,
-  SetupQuestionStep
+  SetupContinueHold,
+  SetupQuestion
 } from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { AgentPair }         from '../../../domain/tracker-model/@types/Ticket.ts';
 import type { ToolFacts }         from '../../../shared/@types/AgentFacts.ts';
@@ -231,7 +231,7 @@ function answerOf(answer: DraftAnswer | null): SetupQuestionDocument['answer'] {
 function setupQuestionOf(question: SetupQuestion): SetupQuestionDocument {
   return {
     questionId:  question.questionId,
-    step:        setupQuestionStepDocumentOf(question.step),
+    step:        question.step,
     subject:     question.subject === null ? null : { kind: question.subject.kind, reference: question.subject.reference },
     question:    question.question,
     context:     question.context,
@@ -250,15 +250,6 @@ function annotationOf(annotation: ResolvedSourceAnnotation): SourceAnnotationDoc
 
 function resolvedAnnotationOf(annotation: ResolvedSourceAnnotation): ResolvedSourceAnnotationDocument {
   return { ...annotationOf(annotation), lineIndex: annotation.lineIndex };
-}
-
-/** Forge's setup step as the contract names it until the contract's next minor: the Pipeline step is still `design` there. */
-function setupStepDocumentOf<Step extends PipelineSetupStep>(step: Step): Exclude<Step, 'pipeline'> | 'design' {
-  return step === 'pipeline' ? 'design' : step as Exclude<Step, 'pipeline'>;
-}
-
-function setupQuestionStepDocumentOf(step: SetupQuestionStep): Exclude<SetupQuestionStep, 'pipeline'> | 'design' {
-  return setupStepDocumentOf(step);
 }
 
 function checkOf(check: PipelineCheck | undefined): PipelineCheckDocument | null {
@@ -294,8 +285,8 @@ function applyRequestOf(applyRequest: ApplyRequest): ApplyRequestDocument {
 }
 
 /**
- * The record as the contract still carries it: one mode, `setup`, no agent step, the Pipeline step as `design`, and no draft of its own,
- * whose fields are served empty or null until the contract drops them.
+ * The record as the contract carries it from forge 7.7: one mode, `setup`, and no draft of its own, whose fields are served empty or null;
+ * `draft` is the setup's draft in the old shape, and `agent` and `design` of the step states stay for older clients.
  */
 function setupRecordOf(record: PipelineSetup, draft: Pipeline | null, draftRevision: number, tools: readonly ToolFacts[]): PipelineSetupRecordDocument {
   const { stepStates } = record;
@@ -309,15 +300,19 @@ function setupRecordOf(record: PipelineSetup, draft: Pipeline | null, draftRevis
       research:     stepStates.research,
       constitution: stepStates.constitution,
       design:       stepStates.pipeline,
+      pipeline:     stepStates.pipeline,
       apply:        stepStates.apply,
     },
-    currentStep:                setupStepDocumentOf(record.currentStep),
+    currentStep:                record.currentStep,
+    shownStep:                  record.shownStep,
+    leftAt:                     record.leftAt,
+    agentNotFound:              record.agentNotFound === null ? null : { cause: record.agentNotFound.cause, programPath: record.agentNotFound.programPath },
     billing:                    record.billing === null ? null : billingOf(record.billing),
     agent:                      record.agent === null ? null : BoardAgentMappingUtil.pipelineAgentOf(record.agent),
     tools:                      tools.map(BoardAgentMappingUtil.toolOf),
     agentJobId:                 record.agentJobId,
     snapshotCommit:             record.snapshotCommit,
-    readyToContinue:            record.readyToContinue.map(setupQuestionStepDocumentOf),
+    readyToContinue:            [...record.readyToContinue],
     findings:                   record.findings.map(findingOf),
     questions:                  record.questions.map(setupQuestionOf),
     constitution:               null,
@@ -328,6 +323,18 @@ function setupRecordOf(record: PipelineSetup, draft: Pipeline | null, draftRevis
     applyRequest:               record.applyRequest === null ? null : applyRequestOf(record.applyRequest),
     check:                      checkOf(record.check),
   };
+}
+
+function continueHoldOf(hold: SetupContinueHold | null): SetupContinueHoldDocument | null {
+  if (hold === null) return null;
+  switch (hold.kind) {
+    case 'questions-open':
+      return { kind: hold.kind, count: hold.count };
+    case 'api-key-not-set':
+      return { kind: hold.kind, keyVariableName: hold.keyVariableName };
+    default:
+      return { kind: hold.kind };
+  }
 }
 
 function setupSummaryOf(summary: Omit<PipelineSetupSummary, 'userEditsKeptCount'>): Omit<PipelineSetupSummaryDocument, 'userEditsKeptCount'> {
@@ -370,6 +377,12 @@ function pipelineSetupOf(setup: PipelineSetupFacts | null, tools: readonly ToolF
     readByRoles:          [...setup.readByRoles],
     applyState:           applyStateOf(setup.applyState),
     applyRefusal:         applyRefusalOf(setup.applyRefusal),
+    continueHold:         continueHoldOf(setup.continueHold),
+    billingKey:           setup.billingKey === null ? null : { keyVariableName: setup.billingKey.keyVariableName, isSet: setup.billingKey.isSet },
+    apply:                {
+      committedPaths:        [...setup.committedPaths],
+      ticketArtifactStorage: setup.storageAdapterId === null ? null : { adapterId: setup.storageAdapterId },
+    },
   };
 }
 

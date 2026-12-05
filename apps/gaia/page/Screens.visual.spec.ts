@@ -955,8 +955,8 @@ const SETUP_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
     'Start with the agent',
     '4 tickets wait for a pipeline; none of them builds yet.',
   ],
-  'Setup step 1, Agent':    ['Setting up · step 1 of 6', 'Step 1 of 6', 'Which agent builds Example Storefront', 'Where forge looked', 'Continue to billing'],
-  'Setup step 3, Research': ['Setting up · step 3 of 6', 'Step 3 of 6', 'What Example Storefront is made of', 'Continue to constitution'],
+  'Setup step 1, Agent':    ['Setting up · step 1 of 5', 'Step 1 of 5', 'Which agent builds Example Storefront', 'Where forge looked', 'Continue to billing'],
+  'Setup step 3, Research': ['Setting up · step 2 of 5', 'Step 2 of 5', 'What Example Storefront is made of', 'Continue to constitution'],
 };
 
 /**
@@ -991,7 +991,7 @@ describe('the onboarding screens', () => {
   });
 
   test('the stepper in the forge\'s bar marks the step the page and the rail name, and the welcome shows none', () => {
-    expect(SETUP_SCREENS.map((screen) => currentSetupStepOf(setupScreenMarkupOf(screen, 'light')))).toEqual([null, 'Agent', 'Research']);
+    expect(SETUP_SCREENS.map((screen) => currentSetupStepOf(setupScreenMarkupOf(screen, 'light')))).toEqual([null, 'Billing', 'Research']);
   });
 
   test('a screen holds no colour of its own, and its document names its theme', () => {

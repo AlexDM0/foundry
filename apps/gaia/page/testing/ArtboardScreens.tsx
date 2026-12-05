@@ -1222,14 +1222,14 @@ export const SETUP_SCREENS: readonly SetupScreen[] = [
     designFile:    'onboarding/AgentStep.dc.html',
     board:         boardInSetupOf(pipelineBoardStateOf('landing-found')),
     boardRoute:    { tab: 'pipeline', item: 'setup/agent' },
-    setupProgress: { stage: 'setting-up', stepNumber: 1, stepCount: 6 },
+    setupProgress: { stage: 'setting-up', stepNumber: 1, stepCount: 5 },
   },
   {
     title:         'Setup step 3, Research',
     designFile:    'onboarding/ResearchStep.dc.html',
     board:         boardInSetupOf(pipelineBoardStateOf('A1')),
     boardRoute:    { tab: 'pipeline', item: 'setup/research' },
-    setupProgress: { stage: 'setting-up', stepNumber: 3, stepCount: 6 },
+    setupProgress: { stage: 'setting-up', stepNumber: 2, stepCount: 5 },
   },
 ];
 

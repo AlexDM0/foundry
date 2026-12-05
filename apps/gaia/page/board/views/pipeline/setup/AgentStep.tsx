@@ -158,7 +158,7 @@ function RecordFooter({
   const nothingFound = AgentChoiceModel.machineProgramOf(agent) === null && AgentChoiceModel.pinnedPathOf(record.agent) === null;
   const continueCommand = AgentChoiceModel.continueCommandOf(record.setupId, record.agent, agent);
   const primaryOf = () => {
-    if (record.currentStep !== 'agent') {
+    if (record.currentStep !== 'billing') {
       return <Button label={PipelineViewModel.backToCurrentStepLabelOf(record)} emphasis="primary" href={hrefOf(PipelineViewModel.setupStepRouteOf(record.currentStep))} />;
     }
     if (nothingFound && record.agent === null) return <ChooseProgramButton displayName={displayName} programChoice={programChoice} />;
@@ -192,7 +192,7 @@ export function AgentStep({ facts, setup, replacesUnreadablePipeline }: AgentSte
   const main = (
     <div className="board-pipeline-setup-column">
       <View gap="two">
-        <Text typeRole="small" mono muted>{PipelineViewModel.stepPositionTextOf('agent')}</Text>
+        <Text typeRole="small" mono muted>{PipelineViewModel.stepPositionTextOf('billing')}</Text>
         <PageHead titleElement="h2" title={project === '' ? 'Which agent builds this forge' : `Which agent builds ${project}`} lead={STEP_LEAD} />
       </View>
       <VendorChoice agent={agent} chosenVendor={vendor} />

@@ -8,13 +8,16 @@ import { describe, expect, test } from 'bun:test';
 
 import type { JobLiveFactsWithSilence }                         from '../../adapters/@types/BoardStateParts.ts';
 import type { FullStatusDocument }                              from '../../adapters/@types/StatusDocument.ts';
+import type { GateProfileRun, GateProfilesReading }             from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { LogRecord }                                       from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateId, Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateFields }                                      from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { MergeTargetOf }                                   from '../../domain/tracker-model/AirlockClaims.ts';
 import { noStoredPipelineRecords }                              from '../../domain/tracker-model/BoardRecords.ts';
 import { PICTURE_SIZE_LIMIT_BYTES, PICTURES_PER_MESSAGE_LIMIT } from '../../shared/constants/HephaestusLimits.ts';
 import { boardFixture, pipelineVersionFixture, ticketFixture }  from '../../testing/BoardFixtures.ts';
 import { EXAMPLE_AGENT_FACTS }                                  from '../../testing/ExampleAgentFacts.ts';
+import { openedSetupOf }                                        from '../../testing/SetupDraftFixtures.ts';
 import {
   BoardStateAssembly,
   type BoardState,
@@ -28,6 +31,12 @@ import { liveJobFixture }               from './testing/LiveJobFixture.ts';
 
 /** The assembly spreads the status document untouched, and no case here reads a field of it. */
 const UNREAD_STATUS_DOCUMENT = {} as FullStatusDocument;
+
+const SETUP_AT = '2026-11-10T09:30:00+01:00';
+
+const E2E_GATE: GateFields = {
+  name: 'e2e', folder: null, command: 'bun run e2e', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+};
 
 const SUMMARY_FIXTURE_PATH = join(import.meta.dir, 'testing', 'fixtures', 'summary-v3.json');
 
@@ -200,10 +209,12 @@ describe('BoardStateAssembly.boardStateOf', () => {
     logRecords: readonly LogRecord[] = [],
     agentTakesPictures = true,
     pipelineSources: PipelineSources = NO_PIPELINE_SOURCES,
+    gateProfiles: GateProfilesReading = { verdict: 'absent' },
   ): BoardStateReading {
     const { board, progress, tickets } = boardFixture({
       tickets:  [ticketFixture({ id: '001', status: 'committed' }), ticketFixture({ id: '002', status: 'committed', dependsOn: ['001'] })],
       pipeline: EXAMPLE_PIPELINE,
+      gateProfiles,
     });
     return {
       statusDocument: UNREAD_STATUS_DOCUMENT,
@@ -309,5 +320,56 @@ describe('BoardStateAssembly.boardStateOf', () => {
     expect(appliedGateIds).not.toEqual([]);
     expect(gateStatistics.gates.map(({ gateId }) => gateId)).toEqual(appliedGateIds);
     expect(gateStatistics.gates.find((gate) => gate.source === 'runs')).toMatchObject({ typicalMilliseconds: 4200, redCount: 1, runsCounted: 1 });
+  });
+
+  /** A setup opened over the applied version, its draft given one new gate, `e2e`; the reading's board holds it. */
+  function readingWithASetupGate(gateProfiles: GateProfilesReading = { verdict: 'absent' }): BoardStateReading {
+    const reading = readingOf(null, [], true, NO_PIPELINE_SOURCES, gateProfiles);
+    openedSetupOf(reading.board, SETUP_AT);
+    reading.board.editPipelineDraft({
+      by:                          'user',
+      through:                     'command-line',
+      revision:                    null,
+      edits:                       [{ kind: 'define-gate', gate: E2E_GATE, placeInGateStep: null }],
+      boardDocumentsOnTheMainLine: [],
+    }, () => null, SETUP_AT);
+    return reading;
+  }
+
+  function setupGateIdOf(reading: BoardStateReading): GateId | undefined {
+    return reading.board.pipelineSetupDraft()?.definition.gates.find((gate) => gate.name === E2E_GATE.name)?.gateId;
+  }
+
+  test('serves a gate of the setup\'s draft the applied version lacks, after the applied gates, with none before its benchmark', () => {
+    const reading = readingWithASetupGate();
+    const appliedGateIds = reading.board.appliedPipelineDefinition()?.gates.map(({ gateId }) => gateId) ?? [];
+    const { gates } = BoardStateAssembly.boardStateOf(reading).gateStatistics;
+    const servedGateIds: string[] = gates.map(({ gateId }) => gateId);
+    expect(servedGateIds).toEqual([...appliedGateIds, setupGateIdOf(reading) ?? 'no-gate']);
+    expect(gates.at(-1)).toMatchObject({ source: 'none', typicalMilliseconds: null, runsCounted: 0 });
+  });
+
+  test('serves the benchmark of a gate of the setup\'s draft before Apply, which has run on no ticket', () => {
+    const setupGateId = setupGateIdOf(readingWithASetupGate()) ?? 'gate-1';
+    const benchmark: GateProfileRun = {
+      profileRunId:        'P1',
+      gateId:              setupGateId,
+      fromDraft:           true,
+      phase:               'build',
+      gate:                { name: E2E_GATE.name, run: E2E_GATE.command },
+      gateHash:            'example-gate-hash',
+      prepare:             [],
+      state:               'passed',
+      stopRequested:       false,
+      elapsedMilliseconds: 61_000,
+    };
+    const gateProfiles: GateProfilesReading = {
+      verdict:  'readable',
+      profiles: {
+        formatVersion: 2, nextRunNumber: 2, runs: [benchmark], extra: []
+      }
+    };
+    const { gates } = BoardStateAssembly.boardStateOf(readingWithASetupGate(gateProfiles)).gateStatistics;
+    expect(gates.find(({ gateId }) => gateId === setupGateId)).toMatchObject({ source: 'benchmark', typicalMilliseconds: 61_000 });
   });
 });

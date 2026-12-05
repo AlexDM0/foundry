@@ -20,12 +20,13 @@ function draftAt(revision: number, changeCount: number): BoardPipelineDraftDocum
     artifactChanges:   [],
     leftDialogs:       [],
     updateRequest:     null,
+    artifactAgent:     null,
   };
 }
 
 function standingAt(revision: number, changeCount: number): BoardPipelineDraftStandingDocument {
   const {
-    definition, changes, artifactChanges, leftDialogs, updateRequest, ...summary
+    definition, changes, artifactChanges, leftDialogs, updateRequest, artifactAgent, ...summary
   } = draftAt(revision, changeCount);
   return { readingVerdict: 'readable', draft: summary };
 }

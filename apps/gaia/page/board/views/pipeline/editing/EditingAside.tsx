@@ -71,7 +71,7 @@ export function EditingAside({
       >
         <PipelineAgentPanel
           setup={setup}
-          step="design"
+          step="pipeline"
           followTranscript={followTranscript}
           todayCalendarDate={TimeUtil.calendarDateOf(now.getTime())}
           composerPlaceholder="For example: does the new gate need the network?"

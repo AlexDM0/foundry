@@ -19,8 +19,8 @@ import type {
   PipelineToolDocument,
   PipelineToolRequestDocument
 } from './BoardAgentDocuments.ts';
-import type { ForgeRefusalDocument } from './ForgeRefusalDocument.ts';
-import type { GateIdDocument }       from './PipelineRecordDocuments.ts';
+import type { ForgeRefusalDocument }                                from './ForgeRefusalDocument.ts';
+import type { GateIdDocument, TicketArtifactStorageChoiceDocument } from './PipelineRecordDocuments.ts';
 
 
 export interface AgentPairDocument {
@@ -149,12 +149,16 @@ export type BoardAppliedPipelineDocument =
     readonly application:    BoardPipelineApplicationDocument | null;
   };
 
-/** The agent comes first from forge 4.3, since its vendor decides the billing. */
-export type PipelineSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'apply';
+/**
+ * From forge 7.7 a setup walks `billing`, `research`, `constitution`, `pipeline` and `apply`, its agent chosen behind Billing. `agent` and
+ * `design` are the steps of an earlier forge, which forge 7.7 no longer names as a step a setup stands at, is shown or is ready on.
+ */
+export type PipelineSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'pipeline' | 'apply';
 
 /** A later `done` step becomes `needs-recheck` when an earlier one reopens. */
 export type PipelineSetupStepState = 'not-started' | 'in-progress' | 'done' | 'needs-recheck';
 
+/** From forge 7.7 `pipeline`; `agent`, done once the record holds an agent, and `design`, the Pipeline step's, stay for older clients. */
 export type PipelineSetupStepStatesDocument = Readonly<Record<PipelineSetupStep, PipelineSetupStepState>>;
 
 /** `setup` designs the first pipeline; `update` changes an applied one; `advise` is an update the pipeline agent starts on. */
@@ -185,8 +189,8 @@ export interface ResearchFindingDocument {
   readonly needsRecheck: boolean;
 }
 
-/** The steps the pipeline agent works on, where it asks and suggests a Continue. */
-export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'constitution' | 'design'>;
+/** The steps the pipeline agent works on, where it asks and suggests a Continue; `pipeline` from forge 7.7, `design` before. */
+export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'constitution' | 'design' | 'pipeline'>;
 
 /** What a question blocks: only that node, gate, rule or finding waits for its answer. */
 export interface SetupQuestionSubjectDocument {
@@ -336,7 +340,16 @@ export interface PipelineCheckDocument {
   readonly reason:        string | null;
 }
 
-/** The open setup, update or advise record of the pipeline agent. */
+/** Why the setup holds no agent: the machine's program was not found or did not run, with the check's code and the path it checked. From forge 7.7. */
+export interface SetupAgentNotFoundDocument {
+  readonly cause:       string;
+  readonly programPath: string | null;
+}
+
+/**
+ * The open setup record of the pipeline agent. From forge 7.7 its mode is always `setup`, `baseContentHash` and `constitution` are `null`
+ * and `edits` empty: the setup's pipeline and constitution are the one draft of purpose `setup`, served at `GET /api/v1/pipeline/draft`.
+ */
 export interface PipelineSetupRecordDocument {
   /** `S1`, `S2`, …: never reused. */
   readonly setupId:                    string;
@@ -344,7 +357,14 @@ export interface PipelineSetupRecordDocument {
   /** The stored pipeline's content hash when an update or advise record opened; `null` for a first setup. */
   readonly baseContentHash:            string | null;
   readonly stepStates:                 PipelineSetupStepStatesDocument;
+  /** The step the walk stands at, the one its Continue finishes. */
   readonly currentStep:                PipelineSetupStep;
+  /** From forge 7.7: the step a client shows, which "Back" and a finished step's link move, so coming back opens the step left. */
+  readonly shownStep:                  PipelineSetupStep;
+  /** From forge 7.7: when the shown step was opened, shown only, as the date a client says the setup was left. */
+  readonly leftAt:                     string;
+  /** From forge 7.7: why no agent was found when the setup opened; `null` once an agent is chosen, or when one was found. */
+  readonly agentNotFound:              SetupAgentNotFoundDocument | null;
   /**
    * `null` until the user chose one of the agent's ways to bill, and again once a change of agent to a vendor that does not bill that way
    * cleared it. From forge 4.3.
@@ -395,6 +415,36 @@ export interface ResolvedSourceAnnotationDocument extends SourceAnnotationDocume
   readonly lineIndex: number;
 }
 
+/**
+ * What holds back the current step's Continue, a press of which is refused `setup-continue-held` with it: the agent has not finished its
+ * work for the step, or a question of the step is open; on Billing, what the agent's launch would lack. From forge 7.7.
+ */
+export type SetupContinueHoldDocument =
+  | { readonly kind: 'agent-not-started' }
+  | { readonly kind: 'agent-reading' }
+  | { readonly kind: 'agent-writing' }
+  | { readonly kind: 'agent-proposing' }
+  | { readonly kind: 'questions-open'; readonly count: number }
+  | { readonly kind: 'agent-stopped' }
+  | { readonly kind: 'no-agent-program' }
+  | { readonly kind: 'billing-not-chosen' }
+  | { readonly kind: 'api-key-not-set'; readonly keyVariableName: string }
+  | { readonly kind: 'cap-invalid' };
+
+/** The API key the record's billing needs, by its vendor's variable, and whether Hephaestus's environment sets it; never its value. From forge 7.7. */
+export interface SetupBillingKeyDocument {
+  readonly keyVariableName: string;
+  readonly isSet:           boolean;
+}
+
+/** What "Apply pipeline" commits and where tickets are kept: the setup draft's board documents' paths and its storage. From forge 7.7. */
+export interface SetupApplyFactsDocument {
+  /** Each repository path the one commit to the main line writes or removes, in the draft's order; empty when Apply commits nothing. */
+  readonly committedPaths:        readonly string[];
+  /** The storage the setup's draft names, which `GET /api/v1/artifact-storages` describes; `null` while no setup's draft can be read. */
+  readonly ticketArtifactStorage: TicketArtifactStorageChoiceDocument | null;
+}
+
 /** The pending Apply, with what holds it: the files that block the main checkout and the ticket whose Airlock holds the main line. */
 export interface ApplyStateDocument extends ApplyRequestDocument {
   readonly blockingFiles:       readonly string[];
@@ -419,6 +469,12 @@ export interface BoardPipelineSetupDocument {
   readonly applyState:           ApplyStateDocument | null;
   /** The refusal an Apply of the current draft meets now, as the command would answer it; `null` when it would proceed. */
   readonly applyRefusal:         ForgeRefusalDocument | null;
+  /** From forge 7.7: what holds back the current step's Continue now; `null` when nothing does, and on Apply, which has no Continue. */
+  readonly continueHold:         SetupContinueHoldDocument | null;
+  /** From forge 7.7: `null` while the record has no agent or billing, or its billing needs no key. */
+  readonly billingKey:           SetupBillingKeyDocument | null;
+  /** From forge 7.7. */
+  readonly apply:                SetupApplyFactsDocument;
 }
 
 /** An edit of the pipeline's steps; a `null` value removes what it names. */

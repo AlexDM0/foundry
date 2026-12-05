@@ -35,7 +35,7 @@ describe('the design step\'s tools', () => {
     const controls = fakeControls();
     const facts = pipelineBoardStateOf('A2');
     const draftRevision = facts.pipeline.setup?.record.draftRevision ?? -1;
-    controls.render(onBoard(<PipelineView facts={facts} route={{ tab: 'pipeline', item: 'setup/design' }} {...pipelineViewServicesOf()} />));
+    controls.render(onBoard(<PipelineView facts={facts} route={{ tab: 'pipeline', item: 'setup/pipeline' }} {...pipelineViewServicesOf()} />));
     fireEvent.click(screen.getByRole('button', { name: 'Agent tools: 4 tools · 1 missing' }));
     const dialog = screen.getByRole('dialog', { name: 'The tools Example Agency\'s agents use' });
     expect(within(dialog).getByText('gate integration needs docker, which this machine lacks: install it, or drop what needs it from the design.')).toBeDefined();
@@ -59,7 +59,7 @@ describe('an added tool forge did not find', () => {
     const facts = pipelineBoardStateOf('A2');
     controls.render(
       <ProgramFileChooserContext value={() => Promise.resolve(chosenPath)}>
-        {onBoard(<PipelineView facts={facts} route={{ tab: 'pipeline', item: 'setup/design' }} {...pipelineViewServicesOf()} />)}
+        {onBoard(<PipelineView facts={facts} route={{ tab: 'pipeline', item: 'setup/pipeline' }} {...pipelineViewServicesOf()} />)}
       </ProgramFileChooserContext>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Agent tools: 4 tools · 1 missing' }));
@@ -110,7 +110,7 @@ describe('a pipeline agent forge did not launch, on every setup step', () => {
   const stepsWithTheAgent: readonly (readonly [PipelineFixtureName, string | null])[] = [
     ['A1', 'setup/research'],
     ['A3b', 'setup/constitution'],
-    ['A2-designing', 'setup/design'],
+    ['A2-designing', 'setup/pipeline'],
     ['A0b-running', null],
   ];
 

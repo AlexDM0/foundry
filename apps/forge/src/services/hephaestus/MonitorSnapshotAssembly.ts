@@ -3,7 +3,8 @@
  * on User list, notices, warnings and today's figures as the board document carries them, each job's live facts, the newest usage window and
  * log entries a person cares about.
  */
-import type { BoardTarget } from 'forge-contracts/BoardReadingDocuments';
+import type { BoardTarget }             from 'forge-contracts/BoardReadingDocuments';
+import type { MonitorPipelineDocument } from 'forge-contracts/MonitorSnapshotDocument';
 
 import type { JobWithLiveFacts, UsageWindowReport } from '../../adapters/@types/BoardStateParts.ts';
 import { MONITOR_INTERRUPTION_CAUSE_OF_CAUSE }      from '../../adapters/constants/MonitorInterruptionCauseOfCause.ts';
@@ -13,6 +14,7 @@ import type { Incident }                            from '../../domain/tracker-m
 import type { JobKind }                             from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord, LogRecordKind }            from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { Board }                               from '../../domain/tracker-model/Board.ts';
+import { PIPELINE_SETUP_STEPS }                     from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { LocalTimeUtil }                            from '../../lib/local-time/LocalTimeUtil.ts';
 import { SERVED_CONTRACT_VERSIONS }                 from '../../shared/constants/HephaestusApiContracts.ts';
 import type {
@@ -305,6 +307,15 @@ function currentUsageWindowOf(jobs: readonly JobWithLiveFacts[]): Pick<MonitorUs
   return { currentWindow: newest?.window ?? null, currentWindowResetsAt: newest?.resetsAt ?? null };
 }
 
+/** The applied pipeline's reading and, while a setup is open, the step it stands at of the steps it walks. */
+function pipelineOf(state: BoardState): MonitorPipelineDocument {
+  const setup = state.pipelineSetup?.record ?? null;
+  return {
+    readingVerdict: state.pipeline.readingVerdict,
+    setup:          setup === null ? null : { mode: 'setup', currentStep: setup.currentStep, stepCount: PIPELINE_SETUP_STEPS.length },
+  };
+}
+
 function monitorSnapshotOf(source: MonitorSnapshotSource): MonitorSnapshot {
   const { state, board, hephaestus } = source;
   const notices = NoticeWordingUtil.noticeFactsIn(state.notices);
@@ -346,6 +357,7 @@ function monitorSnapshotOf(source: MonitorSnapshotSource): MonitorSnapshot {
     today:    todayFiguresOf(state, todayCalendarDate),
     usage:    { resetsAt: state.usage.resetsAt, window: state.usage.window, ...currentUsageWindowOf(state.jobs) },
     activity: activityOf(source.logRecords),
+    pipeline: pipelineOf(state),
   };
 }
 

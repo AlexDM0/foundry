@@ -423,12 +423,18 @@ function draftOut(draft: BoardPipelineDraft): BoardPipelineDraftDocument {
       by:           change.by,
       through:      change.through,
       editKinds:    change.editKinds,
-      rows:         change.rows.map(rowReferenceOut),
+      rows:         change.rows.map((row) => (row.kind === 'artifact' ? { kind: 'artifact' as const, artifact: artifactOut(row.artifact) } : rowReferenceOut(row))),
       at:           change.at,
     })),
     artifactChanges: draft.artifactChanges.map((change) => ({ artifact: artifactOut(change.artifact), change: change.change })),
     leftDialogs:     draft.leftDialogs.map((leftDialog) => ({ dialog: leftDialogOriginOut(leftDialog.dialog), unsavedEdit: leftDialog.unsavedEdit })),
     updateRequest:   draft.updateRequest === null ? null : updateRequestOut(draft.updateRequest),
+    artifactAgent:   draft.artifactAgent === null ? null : {
+      jobId:        draft.artifactAgent.jobId,
+      artifact:     artifactOut(draft.artifactAgent.artifact),
+      writes:       draft.artifactAgent.writes,
+      proposedEdit: draft.artifactAgent.proposedEdit,
+    },
   };
 }
 

@@ -3,8 +3,8 @@
  * rules of a new hook, the typed edits and commands of that draft and where a refused edit falls, and the answers of Gaia's three routes
  * of the record. Values only: a view words every step key, kind and channel.
  */
-import type { PAGE_CONTRACT_VERSIONS }            from '../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardAgentEffort, BoardAgentModel } from './BoardVocabulary.ts';
+import type { PAGE_CONTRACT_VERSIONS }                                      from '../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardAgentEffort, BoardAgentModel, BoardDocumentAgentWrites } from './BoardVocabulary.ts';
 
 export type BoardTicketRouteDocument = 'single-ticket' | 'spec-then-plan';
 
@@ -362,13 +362,16 @@ export interface BoardPipelineDraftRefusalPlaceDocument {
 
 export type BoardDraftChangeAuthorDocument = 'user' | 'pipeline-agent';
 
+/** A row a change names: a row of the definition, or the board artifact a write, a copy or a return changed. */
+export type BoardDraftChangeRowDocument = BoardRowReferenceDocument | { readonly kind: 'artifact'; readonly artifact: BoardArtifactReferenceDocument };
+
 /** One saved dialog or one direct action. */
 export interface BoardPipelineDraftChangeDocument {
   readonly changeNumber: number;
   readonly by:           BoardDraftChangeAuthorDocument;
   readonly through:      BoardAppliedThroughDocument;
   readonly editKinds:    readonly BoardPipelineDraftEditKindDocument[];
-  readonly rows:         readonly BoardRowReferenceDocument[];
+  readonly rows:         readonly BoardDraftChangeRowDocument[];
   readonly at:           string;
 }
 
@@ -443,6 +446,17 @@ export interface BoardPipelineDraftDocument extends BoardPipelineDraftSummaryDoc
   readonly leftDialogs:     readonly BoardLeftDialogDocument[];
   /** The update that waits for its board artifacts' commit, or was refused it; `null` otherwise. */
   readonly updateRequest:   BoardPipelineUpdateRequestDocument | null;
+  /** The pipeline agent beside one board artifact of the draft; `null` while none was started. */
+  readonly artifactAgent:   BoardArtifactAgentDocument | null;
+}
+
+/** The pipeline agent beside a board artifact: its job, the artifact, how it writes and the write it holds under "Ask first". */
+export interface BoardArtifactAgentDocument {
+  readonly jobId:        string;
+  readonly artifact:     BoardArtifactReferenceDocument;
+  readonly writes:       BoardDocumentAgentWrites;
+  /** The whole text the agent proposes for the artifact, as markdown; `null` while it holds none. */
+  readonly proposedEdit: { readonly markdown: string; readonly at: string } | null;
 }
 
 export type BoardPipelineDraftReadingDocument =

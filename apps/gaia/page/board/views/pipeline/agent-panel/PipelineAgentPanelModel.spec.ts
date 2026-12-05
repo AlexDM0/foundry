@@ -85,7 +85,7 @@ describe('the question cards', () => {
     expect(card?.eyebrow).toBe('Question · browser-tests');
     expect(card?.otherLetter).toBe('c');
     expect(card?.answeredText).toBeNull();
-    expect(PipelineAgentPanelModel.questionCardsOf(record.questions, 'design', record.findings)).toEqual([]);
+    expect(PipelineAgentPanelModel.questionCardsOf(record.questions, 'pipeline', record.findings)).toEqual([]);
   });
 
   test('an answered question shows its confirmation', () => {
@@ -186,7 +186,7 @@ describe('the agent strip', () => {
   test('reads on research, drafts on the constitution and designs, while the job runs and no step is ready', () => {
     const answeredQuestions = designQuestions().filter((question) => question.answer !== null);
     const working = { questions: answeredQuestions, readyToContinue: [] };
-    expect((['research', 'constitution', 'design'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, working, 'running'))))
+    expect((['research', 'constitution', 'pipeline'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, working, 'running'))))
       .toEqual([
         ['Reading the repository', 'research-slot', 'agent-reads'],
         ['Drafting the constitution', 'constitution-slot', null],
@@ -196,8 +196,8 @@ describe('the agent strip', () => {
 
   test('a step the agent marked ready says it is done in the panel head\'s words, with the done cue, though the job still runs', () => {
     const answeredQuestions = designQuestions().filter((question) => question.answer !== null);
-    const allReady = { questions: answeredQuestions, readyToContinue: ['research', 'constitution', 'design'] as const };
-    expect((['research', 'constitution', 'design'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, allReady, 'running'))))
+    const allReady = { questions: answeredQuestions, readyToContinue: ['research', 'constitution', 'pipeline'] as const };
+    expect((['research', 'constitution', 'pipeline'] as const).map((step) => partsOf(PipelineAgentPanelModel.agentStripOf(step, allReady, 'running'))))
       .toEqual([
         ['Research done', 'research-slot', 'agent-is-done'],
         ['Draft ready', 'constitution-slot', 'agent-is-done'],
@@ -207,9 +207,9 @@ describe('the agent strip', () => {
 
   test('waits on User with the ask cue on each step whose own question is open, before the proposal and while the job runs', () => {
     const stripOf = (step: BoardSetupQuestionDocument['step']) => PipelineAgentPanelModel.agentStripOf(
-      step, { questions: [openQuestionOn(step)], readyToContinue: ['research', 'design'] }, 'running'
+      step, { questions: [openQuestionOn(step)], readyToContinue: ['research', 'pipeline'] }, 'running'
     );
-    expect((['research', 'constitution', 'design'] as const).map((step) => partsOf(stripOf(step)))).toEqual([
+    expect((['research', 'constitution', 'pipeline'] as const).map((step) => partsOf(stripOf(step)))).toEqual([
       ['Waiting for your answer', 'research-slot', 'agent-waits-on-user'],
       ['Waiting for your answer', 'constitution-slot', 'agent-waits-on-user'],
       ['Waiting for your answer', 'pipeline-design-slot', 'agent-waits-on-user'],
@@ -226,9 +226,9 @@ describe('the agent strip', () => {
     expect([
       PipelineAgentPanelModel.agentStripOf('research', idle, 'stopped'),
       PipelineAgentPanelModel.agentStripOf('constitution', idle, 'stopped'),
-      PipelineAgentPanelModel.agentStripOf('design', idle, 'stopped'),
+      PipelineAgentPanelModel.agentStripOf('pipeline', idle, 'stopped'),
       PipelineAgentPanelModel.agentStripOf('research', { ...idle, questions: [openQuestionOn('research')] }, 'stopped'),
-      PipelineAgentPanelModel.agentStripOf('design', { ...idle, readyToContinue: ['design'] }, 'stopped'),
+      PipelineAgentPanelModel.agentStripOf('pipeline', { ...idle, readyToContinue: ['pipeline'] }, 'stopped'),
     ].map(partsOf)).toEqual([
       ['Stopped', 'research-slot', 'agent-is-idle'],
       ['Stopped', 'constitution-slot', 'agent-is-idle'],

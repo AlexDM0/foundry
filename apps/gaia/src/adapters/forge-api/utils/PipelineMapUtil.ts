@@ -22,6 +22,7 @@ import type {
   PipelineStepDocument,
   PipelineStepsDraftEditDocument,
   ResearchFindingDocument,
+  SetupContinueHoldDocument,
   SetupQuestionDocument,
   SourceAnnotationDocument,
 } from 'forge-contracts/BoardPipelineDocuments';
@@ -47,6 +48,7 @@ import type {
   BoardPipelineSetup,
   BoardPipelineStep,
   BoardResearchFinding,
+  BoardSetupContinueHold,
   BoardSetupQuestion,
   BoardSetupRecord,
   BoardSetupSummary,
@@ -237,15 +239,18 @@ function setupRecordOf(record: PipelineSetupRecordDocument): BoardSetupRecord {
   return {
     setupId:    record.setupId,
     mode:       VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupMode, record.mode),
+    // The five steps forge 7.7 walks; its step states keep `agent` and `design` for older clients only.
     stepStates: {
-      agent:        VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStepState, stepStates.agent),
       billing:      VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStepState, stepStates.billing),
       research:     VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStepState, stepStates.research),
       constitution: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStepState, stepStates.constitution),
-      design:       VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStepState, stepStates.design),
+      pipeline:     VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStepState, stepStates.pipeline),
       apply:        VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStepState, stepStates.apply),
     },
     currentStep:     VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStep, record.currentStep),
+    shownStep:       VocabularyMapUtil.gaiaValueOf(VOCABULARIES.setupStep, record.shownStep),
+    leftAt:          record.leftAt,
+    agentNotFound:   record.agentNotFound === null ? null : { cause: record.agentNotFound.cause, programPath: record.agentNotFound.programPath },
     billing:         record.billing === null ? null : billingOf(record.billing),
     agent:           record.agent === null ? null : BoardAgentMapUtil.pipelineAgentOf(record.agent),
     tools:           record.tools.map(BoardAgentMapUtil.toolOf),
@@ -321,6 +326,18 @@ function draftEditOf(edit: PipelineDraftEditDocument): BoardDraftEdit {
   }
 }
 
+function continueHoldOf(hold: SetupContinueHoldDocument | null): BoardSetupContinueHold | null {
+  if (hold === null) return null;
+  switch (hold.kind) {
+    case 'questions-open':
+      return { kind: 'questions-open', count: hold.count };
+    case 'api-key-not-set':
+      return { kind: 'api-key-not-set', keyVariableName: hold.keyVariableName };
+    default:
+      return { kind: VOCABULARIES.setupContinueHoldKind[hold.kind] };
+  }
+}
+
 function pipelineSetupOf(setup: BoardPipelineSetupDocument | null): BoardPipelineSetup | null {
   if (setup === null) return null;
   return {
@@ -342,6 +359,9 @@ function pipelineSetupOf(setup: BoardPipelineSetupDocument | null): BoardPipelin
       ticketIdHoldingMain: setup.applyState.ticketIdHoldingMain,
     },
     applyRefusal: setup.applyRefusal === null ? null : BoardMapUtil.refusalOf(setup.applyRefusal),
+    continueHold: continueHoldOf(setup.continueHold),
+    billingKey:   setup.billingKey === null ? null : { keyVariableName: setup.billingKey.keyVariableName, isSet: setup.billingKey.isSet },
+    apply:        { committedPaths: setup.apply.committedPaths, storageAdapterId: setup.apply.ticketArtifactStorage?.adapterId ?? null },
   };
 }
 

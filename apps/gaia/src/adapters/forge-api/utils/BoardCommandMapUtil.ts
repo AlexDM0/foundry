@@ -115,11 +115,10 @@ const PIPELINE_APPROVAL = {
 const TICKET_WRITING_ROUTE = { 'one-ticket': 'one-ticket', 'spec-then-plan': 'spec-then-plan' } as const satisfies Record<Gaia.BoardTicketWritingRoute, TicketWritingRoute>;
 
 const SETUP_STEP = {
-  agent:        'agent',
   billing:      'billing',
   research:     'research',
   constitution: 'constitution',
-  design:       'design',
+  pipeline:     'pipeline',
   apply:        'apply',
 } as const satisfies Record<Gaia.BoardSetupStep, PipelineSetupStep>;
 
@@ -376,11 +375,15 @@ const CONTRACT_COMMAND_OF_KIND: { readonly [Kind in BoardCommandKind]: (command:
   'pipeline-setup-resume':  (command) => ({ kind: command.kind, setupId: command.setupId }),
   'pipeline-setup-start':   (command) => ({
     kind:                       command.kind,
-    agent:                      BoardAgentMapUtil.pipelineAgentOut(command.agent),
+    ...(command.agent === undefined ? {} : { agent: BoardAgentMapUtil.pipelineAgentOut(command.agent) }),
     replacesUnreadablePipeline: command.replacesUnreadablePipeline,
   }),
-  'pipeline-setup-start-over': (command) => ({ kind: command.kind, setupId: command.setupId }),
-  'pipeline-setup-step':       (command) => ({
+  'pipeline-document-agent-start':    (command) => ({ kind: command.kind, document: PipelineRecordMapUtil.artifactOut(command.artifact), writes: command.writes }),
+  'pipeline-document-agent-message':  (command) => ({ kind: command.kind, text: command.text }),
+  'pipeline-document-agent-writes':   (command) => ({ kind: command.kind, writes: command.writes }),
+  'pipeline-document-agent-proposal': (command) => ({ kind: command.kind, move: command.move }),
+  'pipeline-setup-start-over':        (command) => ({ kind: command.kind, setupId: command.setupId }),
+  'pipeline-setup-step':              (command) => ({
     kind:    command.kind,
     setupId: command.setupId,
     step:    SETUP_STEP[command.step],

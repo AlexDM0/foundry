@@ -280,14 +280,16 @@ function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
     setupId:    record.setupId,
     mode:       record.mode,
     stepStates: {
-      agent:        record.stepStates.agent,
       billing:      record.stepStates.billing,
       research:     record.stepStates.research,
       constitution: record.stepStates.constitution,
-      design:       record.stepStates.design,
+      pipeline:     record.stepStates.pipeline,
       apply:        record.stepStates.apply,
     },
     currentStep:     record.currentStep,
+    shownStep:       record.shownStep,
+    leftAt:          record.leftAt,
+    agentNotFound:   record.agentNotFound === null ? null : { cause: record.agentNotFound.cause, programPath: record.agentNotFound.programPath },
     billing:         record.billing === null ? null : billingOut(record.billing),
     agent:           record.agent === null ? null : BoardAgentDocumentMapUtil.pipelineAgentOut(record.agent),
     tools:           record.tools.map(BoardAgentDocumentMapUtil.toolOut),
@@ -352,6 +354,9 @@ function pipelineSetupOut(setup: BoardPipelineSetup | null, renderMarkdown: Mark
     readByRoles:         setup.readByRoles,
     applyState:          applyStateOut(setup.applyState),
     applyRefusal:        setup.applyRefusal === null ? null : refusalOut(setup.applyRefusal),
+    continueHold:        setup.continueHold === null ? null : { ...setup.continueHold },
+    billingKey:          setup.billingKey === null ? null : { keyVariableName: setup.billingKey.keyVariableName, isSet: setup.billingKey.isSet },
+    apply:               { committedPaths: setup.apply.committedPaths, storageAdapterId: setup.apply.storageAdapterId },
   };
 }
 

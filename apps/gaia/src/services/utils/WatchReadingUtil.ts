@@ -60,6 +60,7 @@ function registryOnlyReadingOf(forge: RegisteredForge, fidelity: ForgeReading['f
     registryPresence:    forge.presence,
     presenceReport:      null,
     newestVersions:      null,
+    pipeline:            null,
   };
 }
 

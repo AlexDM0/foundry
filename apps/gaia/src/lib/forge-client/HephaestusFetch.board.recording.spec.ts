@@ -78,13 +78,22 @@ const INSTALL_MANIFEST_PATH = ['.forge', 'version.json'] as const;
 /** The forge's own route a verb calls after a write so a pass runs at once; it carries nothing a recording keeps. */
 const NUDGE_PATH = '/api/nudge';
 const PIPELINE_GATE_NAME = 'unit';
+/** The gate the second setup's draft adds, which no version holds; its benchmark is profiled before any Apply. */
+const DRAFT_GATE_NAME = 'e2e';
 /** Two example apps, the repository the pipeline agent reads. */
 const APP_FOLDERS = ['apps/web', 'apps/api'] as const;
-const EXAMPLE_GATE = { name: PIPELINE_GATE_NAME, run: 'echo Example gate passed' } as const;
+
+function gateFieldsOf(name: string): Record<string, unknown> {
+  return {
+    name, folder: null, command: `echo Example ${name} passed`, fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: [],
+  };
+}
 /** Where in the scratch home the agent's program is pinned to a link to the program found, which is then taken away. */
 const VANISHING_AGENT_PROGRAM_PATH = ['.local', 'bin', 'example-agent'] as const;
 /** The refusal Apply meets while a setup question is open. */
 const SETUP_QUESTION_OPEN = 'setup-question-open';
+/** The refusal of a command of the setup's retired modes, such as `pipeline-update-start`. */
+const SETUP_MODE_RETIRED = 'setup-mode-retired';
 const PROGRESS_STORE_PATH = ['.forge', 'progress.json'] as const;
 /** A job of an earlier Hephaestus's Assistant, gone from this board, whose turn the left incidents went out in. */
 const ENDED_ASSISTANT_TURN = { jobId: 'J90', chatSequence: 1 } as const;
@@ -335,20 +344,18 @@ async function commitTheApps(): Promise<void> {
   }
 }
 
-/** Edits the draft at the revision the previous edit left, and answers the revision this one leaves. */
-async function draftRevisionAfterEditing(draftRevision: number, edits: readonly Record<string, unknown>[]): Promise<number> {
-  const edited = await sendCommand({
-    kind: 'pipeline-draft-edit', setupId, draftRevision, edits,
-  });
+/** Edits the one draft, the setup's, at the revision the previous edit left, and answers the revision this one leaves. */
+async function draftRevisionAfterEditing(revision: number, edits: readonly Record<string, unknown>[]): Promise<number> {
+  const edited = await sendCommand({ kind: 'pipeline-edit', revision, edits });
   expect(edited).toMatchObject({ status: SUCCESS_STATUS });
-  return Number(setupOfAnswer(edited)['draftRevision']);
+  return Number(recordOf(recordOf(bodyOf(edited)['result'])['draft'])['revision']);
 }
 
-/** The edits that set one gate in the build phase. */
-const ONE_GATE_EDITS: readonly Record<string, unknown>[] = [
-  { target: 'gate', name: PIPELINE_GATE_NAME, value: EXAMPLE_GATE },
-  { target: 'phase-order', phase: 'build', names: [PIPELINE_GATE_NAME] },
-];
+/** The setup's draft revision as the board serves it, which an edit and an Apply name. */
+function setupDraftRevisionOf(board: Record<string, unknown>): number {
+  const draft = recordOf(recordOf(recordOf(board['pipelineRecord'])['draft'])['draft']);
+  return typeof draft['revision'] === 'number' ? draft['revision'] : 0;
+}
 
 /** Keeps the board as it shows `wanted`, read once the board's event stream brought it there. */
 async function keepTheBoardOnceItShows(situation: BoardSituation, wanted: string, boardShows: (board: Record<string, unknown>) => boolean): Promise<Record<string, unknown>> {
@@ -369,19 +376,34 @@ function agentOf(board: Record<string, unknown>): Record<string, unknown> {
   return recordOf(board['agent']);
 }
 
+function setupRecordOfBoard(board: Record<string, unknown>): Record<string, unknown> {
+  return recordOf(recordOf(board['pipelineSetup'])['record']);
+}
+
+/** The pipeline agent's word that its research is done, through the command line, as its relayed verb gives it. */
+async function readyTheResearch(atSetupId: string): Promise<void> {
+  await scratchForge.runForDocument(repository, ['pipeline', 'ready', atSetupId, 'research', '--json']);
+  const researchIsReady = (board: Record<string, unknown>): boolean => {
+    const { readyToContinue } = setupRecordOfBoard(board);
+    return Array.isArray(readyToContinue) && readyToContinue.includes('research');
+  };
+  await boardOnceItShows('the research ready to continue', researchIsReady);
+}
+
 /**
- * Starts pipeline setup with the agent the board offers, which leaves the record at its billing step with no billing chosen, which the
- * recording keeps; chooses the subscription and continues, which launches the pipeline agent; has a note of each app found as the pipeline
- * agent reports it, drafts one gate and applies it.
+ * Starts pipeline setup with the agent the board offers, which leaves the record at Billing with no billing chosen, which the recording
+ * keeps; chooses the subscription and continues, which launches the pipeline agent; has a note of each app found as the pipeline agent
+ * reports it and its word that the research is done, continues, adds one gate to the setup's draft and applies it as version 1.
  */
 async function applyAPipelineOverTheApps(): Promise<void> {
   const boardBeforeTheSetup = await boardOnceItShows('a board with no setup record', (board) => board['pipelineSetup'] === null);
   const opened = await sendCommand({ kind: 'pipeline-setup-start', agent: agentAtTheFoundPlaceOf(boardBeforeTheSetup), replacesUnreadablePipeline: false });
   const firstSetupId = String(setupOfAnswer(opened)['setupId']);
   setupId = firstSetupId;
-  await keepTheBoardOnceItShows('setup-choosing-billing', 'a setup record at its billing step with no billing chosen', (board) => {
-    const record = recordOf(recordOf(board['pipelineSetup'])['record']);
-    return record['currentStep'] === 'billing' && record['billing'] === null && record['agent'] !== null;
+  await keepTheBoardOnceItShows('setup-choosing-billing', 'a setup record at Billing with no billing chosen, held for it', (board) => {
+    const record = setupRecordOfBoard(board);
+    return record['currentStep'] === 'billing' && record['billing'] === null && record['agent'] !== null
+      && recordOf(recordOf(board['pipelineSetup'])['continueHold'])['kind'] === 'billing-not-chosen';
   });
   expect(await sendCommand({ kind: 'pipeline-setup-billing', setupId: firstSetupId, billing: { mode: 'subscription' } })).toMatchObject({ status: SUCCESS_STATUS });
   expect(await sendCommand({
@@ -393,11 +415,14 @@ async function applyAPipelineOverTheApps(): Promise<void> {
     };
     await scratchForge.runForDocument(repository, ['pipeline', 'finding', firstSetupId, '--json', '--', JSON.stringify(finding)]);
   }
+  await readyTheResearch(firstSetupId);
   expect(await sendCommand({
     kind: 'pipeline-setup-step', setupId: firstSetupId, step: 'research', move: 'continue'
   })).toMatchObject({ status: SUCCESS_STATUS });
-  const firstDraftRevision = 0;
-  const draftRevisionToApply = await draftRevisionAfterEditing(firstDraftRevision, ONE_GATE_EDITS);
+  const draftRevision = setupDraftRevisionOf(await boardDocument());
+  const draftRevisionToApply = await draftRevisionAfterEditing(draftRevision, [
+    { kind: 'define-gate', gate: gateFieldsOf(PIPELINE_GATE_NAME), placeInGateStep: 'build-gates' },
+  ]);
   expect(await sendCommand({
     kind: 'pipeline-apply', setupId: firstSetupId, draftRevision: draftRevisionToApply, resumesBoard: false
   })).toMatchObject({ status: SUCCESS_STATUS });
@@ -405,20 +430,33 @@ async function applyAPipelineOverTheApps(): Promise<void> {
     && appliedPipelineOf(board)['application'] !== null && board['pipelineSetup'] === null);
 }
 
-/** Opens an update of the stored pipeline, whose agent the recording then has ask a question. */
-async function openAnUpdateOfThePipeline(): Promise<void> {
-  const update = await sendCommand({ kind: 'pipeline-update-start' });
-  expect(update).toMatchObject({ status: SUCCESS_STATUS });
-  setupId = String(setupOfAnswer(update)['setupId']);
+/**
+ * Sets the applied pipeline up again with the subscription, which opens the record at its research with its pipeline agent launched; the
+ * agent's word that its research is done and a Continue bring it to the constitution, and a new gate goes into the setup's draft.
+ */
+async function openASecondSetupAtItsConstitution(): Promise<void> {
+  const board = await boardDocument();
+  const opened = await sendCommand({
+    kind: 'pipeline-setup-start', agent: agentAtTheFoundPlaceOf(board), billing: { mode: 'subscription' }, replacesUnreadablePipeline: false,
+  });
+  expect(opened).toMatchObject({ status: SUCCESS_STATUS });
+  setupId = String(setupOfAnswer(opened)['setupId']);
+  await readyTheResearch(setupId);
+  expect(await sendCommand({
+    kind: 'pipeline-setup-step', setupId, step: 'research', move: 'continue'
+  })).toMatchObject({ status: SUCCESS_STATUS });
+  const draftRevision = setupDraftRevisionOf(await boardDocument());
+  await draftRevisionAfterEditing(draftRevision, [{ kind: 'define-gate', gate: gateFieldsOf(DRAFT_GATE_NAME), placeInGateStep: 'build-gates' }]);
 }
 
-/** Has the update's pipeline agent ask a question at the design step, which Apply refuses while it is open. */
-async function leaveTheUpdateWithAnOpenQuestion(): Promise<void> {
+/** Has the setup's pipeline agent ask a question at the constitution, which holds its Continue and which Apply refuses while it is open. */
+async function leaveTheSetupWithAnOpenQuestion(): Promise<void> {
   const question = {
-    step: 'design', question: 'Run the example gate in the merge phase too?', options: ['Yes', 'No'], recommended: ['a'],
+    step: 'constitution', question: 'Name the example test runner in the constitution?', options: ['Yes', 'No'], recommended: ['a'],
   };
   await scratchForge.runForDocument(repository, ['pipeline', 'ask', setupId, '--json', '--', JSON.stringify(question)]);
-  await boardOnceItShows('an open setup question, which Apply refuses', (board) => applyRefusalCodeOf(board) === SETUP_QUESTION_OPEN);
+  await boardOnceItShows('an open setup question, which holds Continue and which Apply refuses', (board) => applyRefusalCodeOf(board) === SETUP_QUESTION_OPEN
+    && recordOf(recordOf(board['pipelineSetup'])['continueHold'])['kind'] === 'questions-open');
 }
 
 beforeAll(async () => {
@@ -448,7 +486,7 @@ beforeAll(async () => {
   expect(await sendCommand({ kind: 'hephaestus-unpause' })).toMatchObject({ status: SUCCESS_STATUS });
   await boardOnceItShows('its first question, an escalated question and a defaulted incident\'s notice', (board) => listOf(board['openDecisionIds']).length > 0
     && listOf(board['escalatedDecisionIds']).length > 0 && noticeKindsOf(board).includes('incident-defaulted'));
-  await openAnUpdateOfThePipeline();
+  await openASecondSetupAtItsConstitution();
   const { installVersion, codeVersion } = await scratchForge.runForDocument(repository, ['version', '--json']);
   recordSystemVersion(RECORDING_NAME, `install version ${String(installVersion)}, code ${String(codeVersion)}`);
 }, SETUP_TIMEOUT_MILLISECONDS);
@@ -469,9 +507,9 @@ afterAll(async () => {
 }, SETUP_TIMEOUT_MILLISECONDS);
 
 describe('Example Storefront\'s board, read as the relay reads it', () => {
-  test('starts a profile of the draft\'s gate, and streams its output lines', async () => {
+  test('starts a profile of the setup draft\'s new gate, and streams its output lines', async () => {
     const started = await keepCommand('gate-profile-run', {
-      kind: 'gate-profile-start', setupId, gateName: PIPELINE_GATE_NAME, phase: 'build'
+      kind: 'gate-profile-start', setupId, gateName: DRAFT_GATE_NAME, phase: 'build'
     });
     expect(started).toMatchObject({ status: SUCCESS_STATUS });
     const board = await boardOnceItShows('a profile run', (shown) => listOf(shown['profileRuns']).length > 0);
@@ -483,10 +521,30 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     keep('gate-profile-run', streamCallShapeOf(profileStreamRequest), { verdict: 'streaming', chunks, ending: 'stays-open' });
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline whose gate shows its benchmark, '
-    + 'and an update whose open question Apply refuses, and 401 to another token', async () => {
+  test('shows a setup step left and opened again: "Back" to the research, then the constitution, each with when it was shown', async () => {
+    expect(await sendCommand({
+      kind: 'pipeline-setup-step', setupId, step: 'research', move: 'open'
+    })).toMatchObject({ status: SUCCESS_STATUS });
+    await keepTheBoardOnceItShows('setup-step-left', 'the research shown while the setup stands at its constitution', (board) => {
+      const record = setupRecordOfBoard(board);
+      return record['shownStep'] === 'research' && record['currentStep'] === 'constitution' && typeof record['leftAt'] === 'string';
+    });
+    expect(await sendCommand({
+      kind: 'pipeline-setup-step', setupId, step: 'constitution', move: 'open'
+    })).toMatchObject({ status: SUCCESS_STATUS });
+    await boardOnceItShows('the constitution shown again', (board) => setupRecordOfBoard(board)['shownStep'] === 'constitution');
+  }, STEP_TIMEOUT_MILLISECONDS);
+
+  test('refuses a command of a retired setup mode with forge\'s sentence, which names edit mode', async () => {
+    const refused = await keepCommand('board-setup-mode-retired', { kind: 'pipeline-update-start' });
+    expect(refused).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(refused)).toMatchObject({ refusal: SETUP_MODE_RETIRED, text: expect.stringContaining('edit mode') });
+  });
+
+  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline, a setup at its constitution '
+    + 'whose new gate shows its benchmark and whose open question holds Continue and Apply refuses, and 401 to another token', async () => {
     await boardOnceItShows('the profiled gate\'s benchmark in the gates\' statistics', (shown) => gateStatisticsSourcesOf(shown).includes('benchmark'));
-    await leaveTheUpdateWithAnOpenQuestion();
+    await leaveTheSetupWithAnOpenQuestion();
     const boardRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION));
     const answer = await realHephaestusFetch().request(boardRequest);
     const board = bodyOf(answer);

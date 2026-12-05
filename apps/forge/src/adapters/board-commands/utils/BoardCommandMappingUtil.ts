@@ -171,7 +171,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'pipeline-setup-resume':  (command) => ({ kind: 'pipeline-setup-resume', setupId: command.setupId }),
   'pipeline-setup-start':   (command) => ({
     kind:                       'pipeline-setup-start',
-    agent:                      agentOf(command.agent),
+    ...optionalOf('agent', command.agent === undefined ? undefined : agentOf(command.agent)),
     replacesUnreadablePipeline: command.replacesUnreadablePipeline,
     ...optionalOf('billing', command.billing === undefined ? undefined : { ...command.billing }),
   }),
@@ -179,17 +179,21 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   'pipeline-setup-step':       (command) => ({
     kind: 'pipeline-setup-step', setupId: command.setupId, step: setupStepOf(command.step), move: command.move
   }),
-  'pipeline-tools-set':        (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
-  'pipeline-update-start':     () => ({ kind: 'pipeline-update-start' }),
-  'pipeline-edit':             (command) => ({ kind: 'pipeline-edit', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
-  'pipeline-edit-check':       (command) => ({ kind: 'pipeline-edit-check', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
-  'pipeline-update':           () => ({ kind: 'pipeline-update' }),
-  'pipeline-discard':          () => ({ kind: 'pipeline-discard' }),
-  'pipeline-rollback':         (command) => ({ kind: 'pipeline-rollback', versionNumber: command.versionNumber, ...optionalOf('discardsDraft', command.discardsDraft) }),
-  'pipeline-dialog-leave':     (command) => ({ kind: 'pipeline-dialog-leave', move: DraftEditMappingUtil.leftDialogLeaveOf(command.move) }),
-  'pipeline-dialog-drop':      (command) => ({ kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: DraftEditMappingUtil.leftDialogOriginOf(command.move.dialog) } }),
-  'ticket-approval-move-past': (command) => ({ kind: 'ticket-approval-move-past', ticketReference: command.ticketReference, reason: command.reason }),
-  'ticket-deliver-by-hand':    (command) => ({
+  'pipeline-document-agent-start':    (command) => ({ kind: command.kind, document: DraftEditMappingUtil.boardDocumentOf(command.document), writes: command.writes }),
+  'pipeline-document-agent-message':  (command) => ({ kind: 'pipeline-document-agent-message', text: command.text }),
+  'pipeline-document-agent-writes':   (command) => ({ kind: 'pipeline-document-agent-writes', writes: command.writes }),
+  'pipeline-document-agent-proposal': (command) => ({ kind: 'pipeline-document-agent-proposal', move: command.move }),
+  'pipeline-tools-set':               (command) => ({ kind: 'pipeline-tools-set', tools: toolsOf(command.tools) }),
+  'pipeline-update-start':            () => ({ kind: 'pipeline-update-start' }),
+  'pipeline-edit':                    (command) => ({ kind: 'pipeline-edit', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
+  'pipeline-edit-check':              (command) => ({ kind: 'pipeline-edit-check', revision: command.revision, edits: DraftEditMappingUtil.draftEditsOf(command.edits) }),
+  'pipeline-update':                  () => ({ kind: 'pipeline-update' }),
+  'pipeline-discard':                 () => ({ kind: 'pipeline-discard' }),
+  'pipeline-rollback':                (command) => ({ kind: 'pipeline-rollback', versionNumber: command.versionNumber, ...optionalOf('discardsDraft', command.discardsDraft) }),
+  'pipeline-dialog-leave':            (command) => ({ kind: 'pipeline-dialog-leave', move: DraftEditMappingUtil.leftDialogLeaveOf(command.move) }),
+  'pipeline-dialog-drop':             (command) => ({ kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: DraftEditMappingUtil.leftDialogOriginOf(command.move.dialog) } }),
+  'ticket-approval-move-past':        (command) => ({ kind: 'ticket-approval-move-past', ticketReference: command.ticketReference, reason: command.reason }),
+  'ticket-deliver-by-hand':           (command) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: command.ticketReference, ...optionalOf('branch', command.branch), ...optionalOf('commit', command.commit)
   }),
   'ticket-hold':           (command) => ({ kind: 'ticket-hold', ticketReference: command.ticketReference, reason: command.reason }),

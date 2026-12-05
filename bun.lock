@@ -50,7 +50,7 @@
     },
     "packages/forge-contracts": {
       "name": "forge-contracts",
-      "version": "7.6.0",
+      "version": "7.7.0",
       "dependencies": {
         "system-versions": "workspace:^",
       },

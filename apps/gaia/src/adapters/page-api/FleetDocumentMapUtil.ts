@@ -195,6 +195,10 @@ function forgeOut(reading: FleetForge): FleetDocumentForge {
     })),
     outageEndings:   reading.outageEndings,
     runningVersions: runningVersionsOut(reading.runningVersions),
+    pipeline:        reading.pipeline === null ? null : {
+      readingVerdict: reading.pipeline.readingVerdict,
+      setup:          reading.pipeline.setup === null ? null : { ...reading.pipeline.setup },
+    },
   };
 }
 

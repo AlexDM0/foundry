@@ -69,6 +69,30 @@ describe('the pipeline record, out to the page', () => {
     expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
   });
 
+  test('carries every value of a change\'s artifact row and of the pipeline agent beside an artifact with its held write', async () => {
+    const draftAnswer = await recordedPipelineDraftAnswerOf('pipeline-draft-edited');
+    const recorded = readOf(INGESTION.draftOf(draftAnswer.status, draftAnswer.body));
+    if (recorded.readingVerdict !== 'readable') throw new Error('The recorded draft does not read.');
+    const artifact = { kind: 'instructions-copy', agentStep: 'builder' } as const;
+    const proposedEdit = { markdown: '# Builder\n\nExample rule.\n', at: '2026-12-02T10:00:00+01:00' };
+    const change = {
+      changeNumber: 1, by: 'pipeline-agent', through: 'command-line', editKinds: ['write-board-document'], rows: [{ kind: 'artifact', artifact }], at: proposedEdit.at,
+    } as const;
+    const draft = {
+      readingVerdict: 'readable',
+      draft:          {
+        ...recorded.draft,
+        changes:       [change],
+        artifactAgent: {
+          jobId: 'J7', artifact, writes: 'ask-first', proposedEdit
+        }
+      },
+    } as const;
+    const draftDocument = PipelineRecordDocumentMapUtil.draftAnswerOf(draft);
+    expect(draftDocument.draft).toMatchObject({ draft: { changes: [{ rows: [{ kind: 'artifact', artifact }] }], artifactAgent: { artifact, proposedEdit } } });
+    expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
+  });
+
   test('carries every value of a draft that holds a hook, its hook point\'s list and the change naming its row among them', async () => {
     const draftAnswer = await recordedPipelineDraftAnswerOf('pipeline-draft-hook-added');
     const draft = readOf(INGESTION.draftOf(draftAnswer.status, draftAnswer.body));

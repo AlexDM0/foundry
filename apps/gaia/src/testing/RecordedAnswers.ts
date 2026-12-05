@@ -28,12 +28,13 @@ import {
 
 /**
  * The state of a forge at the version Gaia supports that a set of answers was taken in. `serving` is Example Project, whose summary Gaia
- * polls; `serving-every-contract` is Example Storefront at work; `port-held-by-another-program`, `snapshot-unreadable` and
- * `stream-cut-inside-event` are programs that are no forge; the rest name the one outcome they hold.
+ * polls; `serving-every-contract` is Example Storefront at work at its setup's research, `not-set-up` before any setup; the three
+ * `port-held-by-another-program`, `snapshot-unreadable` and `stream-cut-inside-event` are programs that are no forge.
  */
 export const HEPHAESTUS_SITUATIONS = [
   'serving',
   'serving-every-contract',
+  'not-set-up',
   'stopped',
   'not-answering',
   'token-rejected',
@@ -52,9 +53,9 @@ export const HEPHAESTUS_SITUATIONS = [
 export type HephaestusSituation = typeof HEPHAESTUS_SITUATIONS[number];
 
 /**
- * Example Storefront's board as the relay reads it, each situation one outcome of a call whose shape another shares: the board and its stream,
- * a refused token, commands and pictures applied or refused (among them each move at a hook, an approval or Approve the code the ticket is
- * not at), an intake, a gate profile run, the Assistant switched off and on, a first setup record, and a job not launched.
+ * Example Storefront's board as the relay reads it, each situation one outcome of a call whose shape another shares: the board, its stream,
+ * a refused token, commands and pictures applied or refused (each move at a hook, an approval or Approve the code the ticket is not at),
+ * an intake, a profile run, the Assistant off and on, a setup at Billing, a step left, a retired mode refused, a job not launched.
  */
 export const BOARD_SITUATIONS = [
   'board-at-work',
@@ -78,6 +79,8 @@ export const BOARD_SITUATIONS = [
   'assistant-switched-off',
   'assistant-switched-on',
   'setup-choosing-billing',
+  'setup-step-left',
+  'board-setup-mode-retired',
   'job-not-launched',
 ] as const;
 

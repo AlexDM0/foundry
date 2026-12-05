@@ -113,7 +113,7 @@ describe('boardDocumentOf, on the recorded board', () => {
     if (recordedRunTime === undefined) throw new Error('The recorded board holds no step run time.');
     expect(stepRunTimes).toEqual([{
       stepKind:        'gate',
-      stepName:        'unit',
+      stepName:        'e2e',
       phase:           'build',
       runMilliseconds: recordedRunTime.runMilliseconds,
       ending:          'passed',
@@ -153,7 +153,7 @@ describe('boardDocumentOf, on a forge\'s agent', () => {
     const document = BoardDocumentMapUtil.boardDocumentOf(board, markdownLeftAsWritten);
     expect(document.agent).toMatchObject({ places: board.agent.places, vendors: board.agent.vendors });
     expect(document.pipeline.setup?.record).toMatchObject({
-      currentStep: 'billing', billing: null, stepStates: { agent: 'done', billing: 'in-progress' }, tools: board.agent.tools
+      currentStep: 'billing', billing: null, stepStates: { billing: 'in-progress' }, tools: board.agent.tools
     });
   });
 
