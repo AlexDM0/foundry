@@ -158,13 +158,6 @@ testWhenGitIsRecorded('code bring-up asks for the main line\'s tip from a clean 
   expect(asked).toMatchObject({ logged: [{ kind: 'code-bring-up-asked', ticketId: '001', fields: { review: 1, branchCommit: BRANCH_TIP, mainLineCommit: MAIN_TIP } }] });
 });
 
-testWhenGitIsRecorded('merge accept and merge update are refused with the verb that replaced each, and ask git nothing', async () => {
-  const { apply } = scenario();
-  expect(await refusalOf(apply({ kind: 'merge-accept', ticketReference: '1' }, []))).toEqual({ kind: 'command-replaced', commandKind: 'merge-accept', replacedBy: 'code approve' });
-  expect(await refusalOf(apply({ kind: 'merge-update', ticketReference: '1' }, [])))
-    .toEqual({ kind: 'command-replaced', commandKind: 'merge-update', replacedBy: 'code bring-up' });
-});
-
 /** A bring-up asked from the branch's tip whose agent could not run, so the ticket stands stalled at Approve the code. */
 function stalledBringUp(board: Board): void {
   board.askCodeBringUp('001', { branchCommit: BRANCH_TIP, commitsBehind: 1 }, MAIN_TIP, AT);

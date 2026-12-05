@@ -96,15 +96,6 @@ describe('builder and reviewer', () => {
     expect(Bouncer.verdictOf(jobOf('builder'), EDIT_OF_TICKET_7)).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
     expect(Bouncer.verdictOf(jobOf('reviewer'), { kind: 'ticket-ready', ticketReferences: ['7'] }).verdict).toBe('refused');
   });
-
-  // Merge approval is User's: no agent accepts its own branch or updates it past the Airlock.
-  test('merge accept and merge update are refused for every role', () => {
-    for (const role of ['builder', 'reviewer', 'product-owner', 'assistant'] as const) {
-      for (const kind of ['merge-accept', 'merge-update'] as const) {
-        expect(Bouncer.verdictOf(jobOf(role), { kind, ticketReference: '7' }).verdict, `${role} ${kind}`).toBe('refused');
-      }
-    }
-  });
 });
 
 describe('the agents of a ticket\'s files', () => {
@@ -273,7 +264,7 @@ describe('pipeline agent', () => {
   test('every other kind, each ticket verb among them, is refused command-not-allowed-for-role', () => {
     const otherKinds = CONTROL_COMMAND_KINDS.filter((kind) => !ADMITTED_KINDS.has(kind));
     expect(otherKinds).toContain('ticket-add');
-    expect(otherKinds).toContain('pipeline-draft-edit');
+    expect(otherKinds).toContain('pipeline-edit');
     for (const kind of otherKinds) {
       const command = { kind } as unknown as ControlCommand;
       expect(Bouncer.verdictOf(agent, command), kind).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });

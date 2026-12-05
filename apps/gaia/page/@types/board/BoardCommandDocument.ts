@@ -2,19 +2,17 @@
  * The body of a command a view of a forge's board posts to Gaia (`POST /api/v1/forges/<trackerId>/commands`): each kind under the forge's
  * own kind name, so a view reads as the Bridge's, with Gaia's payload. No view applies a command before the forge answers.
  */
-import type { PAGE_CONTRACT_VERSIONS }                                                         from '../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardPipelineAgentDocument, BoardToolRequestDocument }                           from './BoardAgentDocuments.ts';
-import type { BoardBillingDocument, BoardConstitutionSourcesDocument, BoardDraftEditDocument } from './BoardPipelineDocuments.ts';
-import type { BoardArtifactReferenceDocument, BoardPipelineRecordCommandDocument }             from './BoardPipelineRecordDocuments.ts';
+import type { PAGE_CONTRACT_VERSIONS }                                             from '../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardPipelineAgentDocument, BoardToolRequestDocument }               from './BoardAgentDocuments.ts';
+import type { BoardBillingDocument }                                               from './BoardPipelineDocuments.ts';
+import type { BoardArtifactReferenceDocument, BoardPipelineRecordCommandDocument } from './BoardPipelineRecordDocuments.ts';
 import type {
   BoardBringUpAbandonConfirm,
   BoardCodeApprovalConfirm,
   BoardDocumentAgentWrites,
-  BoardGatePhase,
   BoardJobStopMode,
   BoardProposalMode,
   BoardSetupStep,
-  BoardTicketDocumentKind,
   BoardTicketPriority,
   BoardTrackKind,
 } from './BoardVocabulary.ts';
@@ -83,13 +81,6 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'code-bring-up-abandon'; readonly ticketId: string; readonly confirmed: readonly BoardBringUpAbandonConfirm[] }
   | { readonly kind: 'code-review-as-it-is'; readonly ticketId: string }
   | { readonly kind: 'decision-answer'; readonly decisionId: string; readonly answer: BoardAnswerFormDocument }
-  | {
-    readonly kind:     'gate-profile-start';
-    readonly setupId:  string | null;
-    readonly gateName: string;
-    readonly phase:    BoardGatePhase;
-  }
-  | { readonly kind: 'gate-profile-stop'; readonly profileRunId: string }
   | { readonly kind: 'intake-close'; readonly jobId: string | null; readonly proposedDraftSets: readonly (readonly string[])[] }
   | { readonly kind: 'intake-start'; readonly text: string; readonly pictures: readonly BoardPictureReferenceDocument[] }
   | { readonly kind: 'job-fresh'; readonly jobId: string; readonly incidentId: string | null }
@@ -101,29 +92,9 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
     readonly incidentId: string | null;
   }
   | { readonly kind: 'job-stop'; readonly jobId: string; readonly mode: BoardJobStopMode }
-  /** No view sends these two any more; the server still relays them as `code-approve` with no notes and `code-bring-up`. */
-  | { readonly kind: 'merge-accept'; readonly ticketId: string }
-  | { readonly kind: 'merge-update'; readonly ticketId: string }
-  | { readonly kind: 'pipeline-agent-advise' }
   | { readonly kind: 'pipeline-apply'; readonly setupId: string; readonly draftRevision: number; readonly resumesBoard: boolean }
   | { readonly kind: 'pipeline-apply-cancel'; readonly setupId: string }
   | { readonly kind: 'pipeline-assistant-set'; readonly on: boolean }
-  | { readonly kind: 'pipeline-check'; readonly setupId: string }
-  | {
-    readonly kind:        'pipeline-constitution-edit';
-    readonly setupId:     string;
-    readonly revision:    number;
-    readonly markdown:    string | null;
-    readonly draftedFrom: BoardConstitutionSourcesDocument | null;
-  }
-  | { readonly kind: 'pipeline-draft-discard'; readonly setupId: string }
-  | {
-    readonly kind:          'pipeline-draft-edit';
-    readonly setupId:       string;
-    readonly draftRevision: number;
-    readonly edits:         readonly BoardDraftEditDocument[];
-  }
-  | { readonly kind: 'pipeline-draft-undo'; readonly setupId: string; readonly editId: string }
   | { readonly kind: 'pipeline-setup-answer'; readonly setupId: string; readonly questionId: string; readonly answer: BoardAnswerFormDocument }
   | { readonly kind: 'pipeline-setup-billing'; readonly setupId: string; readonly billing: BoardBillingDocument }
   | { readonly kind: 'pipeline-setup-resume'; readonly setupId: string }
@@ -137,7 +108,6 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
   | { readonly kind: 'pipeline-document-agent-message'; readonly text: string }
   | { readonly kind: 'pipeline-document-agent-writes'; readonly writes: BoardDocumentAgentWrites }
   | { readonly kind: 'pipeline-document-agent-proposal'; readonly move: 'apply' | 'discard' }
-  | { readonly kind: 'pipeline-update-start' }
   /** The user's move by hand past the approval the ticket waits at, Approve the code included, with why. */
   | { readonly kind: 'ticket-approval-move-past'; readonly ticketId: string; readonly reason: string }
   | { readonly kind: 'ticket-deliver-by-hand'; readonly ticketId: string; readonly branch: string | null; readonly commit: string | null }
@@ -165,11 +135,10 @@ export type BoardCommandDocument = BoardTicketDocumentCommandDocument | { readon
 export type BoardCommandDocumentKind = BoardCommandDocument['kind'];
 
 /**
- * User's approval of a ticket's spec or plan, and User's moves in the edit session of a ticket's markdown file, known by its file name,
- * each under the forge's own kind name: Compact and Clear end the file's agent, and findings go to the agent that made the file.
+ * User's moves in the edit session of a ticket's markdown file, known by its file name, each under the forge's own kind name: Compact and
+ * Clear end the file's agent, and findings go to the agent that made the file.
  */
 export type BoardTicketDocumentCommandDocument = { readonly boardCommandVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } & (
-  | { readonly kind: 'ticket-document-approve'; readonly ticketId: string; readonly document: BoardTicketDocumentKind; readonly version: number }
   | {
     readonly kind:        'artifact-session-save';
     readonly ticketId:    string;

@@ -1,7 +1,7 @@
 /**
  * User's kinds of the pipeline setup record. A body is untrusted JSON, so each applier refuses `malformed-setup-command` before the Board is touched.
  * A start with its agent and billing and the billing step's Continue launch the record's pipeline agent, and each move that changes the record
- * messages it in the same hold. The update and advise records and the setup record's own draft are retired, and their kinds refused.
+ * messages it in the same hold.
  */
 import type { PipelineApplyChanged, PipelineSetupChanged, PipelineSetupStartedOver } from '../../domain/tracker-model/@types/BoardChanges.ts';
 import type { PipelineAgent, PipelineBilling }                                       from '../../domain/tracker-model/@types/Pipeline.ts';
@@ -162,11 +162,6 @@ function startSetup(command: CommandOf<'pipeline-setup-start'>, change: BoardTra
   }, change.at);
   const started = opened.setup.currentStep === 'billing' ? opened : startedAgentOf(opened, change);
   return { setup: started.setup, logged: [...discardLogged, ...started.logged] };
-}
-
-/** The update and advise records and the setup record's own draft are gone: edit mode changes an applied pipeline, and the draft is the one draft. */
-function refuseARetiredKind(command: SentCommand): never {
-  throw new OperationRefusal('refused', { kind: 'setup-mode-retired', commandKind: command.kind });
 }
 
 function setBilling(command: CommandOf<'pipeline-setup-billing'>, change: BoardTransaction, context: ControlContext): PipelineSetupChanged {
@@ -342,22 +337,16 @@ function cancelApply(command: CommandOf<'pipeline-apply-cancel'>, change: BoardT
 }
 
 export const PIPELINE_SETUP_CONTROLS = {
-  'pipeline-setup-start':       startSetup,
-  'pipeline-setup-billing':     setBilling,
-  'pipeline-setup-agent':       setAgent,
-  'pipeline-setup-step':        moveStep,
-  'pipeline-setup-start-over':  startOver,
-  'pipeline-setup-resume':      resumeSetup,
-  'pipeline-setup-answer':      answerQuestion,
-  'pipeline-constitution-edit': refuseARetiredKind,
-  'pipeline-update-start':      refuseARetiredKind,
-  'pipeline-agent-advise':      refuseARetiredKind,
-  'pipeline-draft-edit':        refuseARetiredKind,
-  'pipeline-draft-undo':        refuseARetiredKind,
-  'pipeline-draft-discard':     refuseARetiredKind,
-  'pipeline-check':             requestCheck,
-  'pipeline-apply':             applySetup,
-  'pipeline-apply-cancel':      cancelApply,
+  'pipeline-setup-start':      startSetup,
+  'pipeline-setup-billing':    setBilling,
+  'pipeline-setup-agent':      setAgent,
+  'pipeline-setup-step':       moveStep,
+  'pipeline-setup-start-over': startOver,
+  'pipeline-setup-resume':     resumeSetup,
+  'pipeline-setup-answer':     answerQuestion,
+  'pipeline-check':            requestCheck,
+  'pipeline-apply':            applySetup,
+  'pipeline-apply-cancel':     cancelApply,
 } as const;
 
 /** The kinds User sends about the setup record, each applied here. */

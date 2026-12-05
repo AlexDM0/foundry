@@ -3,11 +3,11 @@
  * `SERVED_CONTRACT_VERSIONS` as `contracts`; a contract this program does not serve has no entry. A change of shape in a contract raises
  * its number in the package in the same change.
  */
-import type { ForgeArtifactSessionCommand, ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
-import type { ForgeControlCommand }                                                        from 'forge-contracts/ForgeControlCommand';
-import { HEPHAESTUS_CONTRACT_VERSIONS }                                                    from 'forge-contracts/HephaestusContractVersions';
-import type { ServedContractName }                                                         from 'forge-contracts/IdentityDocument';
-import type { ForgePipelineRecordCommand }                                                 from 'forge-contracts/PipelineRecordDocuments';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand } from 'forge-contracts/BoardCommand';
+import type { ForgeControlCommand }                            from 'forge-contracts/ForgeControlCommand';
+import { HEPHAESTUS_CONTRACT_VERSIONS }                        from 'forge-contracts/HephaestusContractVersions';
+import type { ServedContractName }                             from 'forge-contracts/IdentityDocument';
+import type { ForgePipelineRecordCommand }                     from 'forge-contracts/PipelineRecordDocuments';
 
 export const IDENTITY_VERSION = HEPHAESTUS_CONTRACT_VERSIONS.identity;
 
@@ -38,8 +38,8 @@ export const CONTROL_CONTRACT_KINDS = [
 ] as const satisfies readonly ForgeControlCommand['kind'][];
 
 /**
- * The board's kinds of the contract under the same control version: the board's, the ticket document (4.2), pipeline record (6.0) and edit
- * session (7.0) commands a view sends, mapped by `src/adapters/board-commands/` and pinned by `CommandRoute.boardContract.spec.ts`.
+ * The board's kinds of the contract under the same control version: the board's, pipeline record (6.0) and edit session (7.0) commands a
+ * view sends, mapped by `src/adapters/board-commands/` and pinned by `CommandRoute.boardContract.spec.ts`.
  */
 export const BOARD_COMMAND_CONTRACT_KINDS = [
   'agent-look-again',
@@ -56,16 +56,11 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'job-fresh',
   'job-message',
   'job-stop',
-  'pipeline-agent-advise',
   'pipeline-agent-set',
   'pipeline-apply',
   'pipeline-apply-cancel',
   'pipeline-assistant-set',
   'pipeline-check',
-  'pipeline-constitution-edit',
-  'pipeline-draft-discard',
-  'pipeline-draft-edit',
-  'pipeline-draft-undo',
   'pipeline-setup-agent',
   'pipeline-setup-answer',
   'pipeline-setup-billing',
@@ -78,7 +73,6 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'pipeline-document-agent-writes',
   'pipeline-document-agent-proposal',
   'pipeline-tools-set',
-  'pipeline-update-start',
   'pipeline-edit',
   'pipeline-edit-check',
   'pipeline-update',
@@ -104,7 +98,6 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'track-bring-main-in',
   'track-kind-set',
   'track-kind-switch-cancel',
-  'ticket-document-approve',
   'artifact-session-save',
   'artifact-session-comment',
   'artifact-session-comment-withdraw',
@@ -115,4 +108,4 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'artifact-session-compact',
   'artifact-session-clear',
   'artifact-findings-send',
-] as const satisfies readonly (ForgeBoardCommand | ForgeTicketDocumentCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand)['kind'][];
+] as const satisfies readonly (ForgeBoardCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand)['kind'][];

@@ -17,8 +17,6 @@ import {
   OTHER_VERBS_OF_CONTROL_KIND,
   READ_ONLY_VERBS_UNDER_A_JOB,
   RELAYED_VERB_OF_CONTROL_KIND,
-  RETIRED_CONTROL_KINDS,
-  type RetiredControlCommandKind,
   UNRELAYED_VERB_OF_CONTROL_KIND
 } from './constants/JobVerbs.ts';
 import { QUESTION_SUBCOMMAND_NAMES } from './decisions/QuestionCommand.ts';
@@ -40,7 +38,7 @@ type IsTheSameTypeAs<Left, Right> = [Left] extends [Right] ? ([Right] extends [L
 
 const RESUME_TARGET_IS_THE_CONTRACTS: IsTheSameTypeAs<ResumeTarget, ForgeResumeTarget> = true;
 
-const VERB_OF_KIND: { readonly [Kind in Exclude<ControlCommandKind, ClientOnlyControlCommandKind | RetiredControlCommandKind>]: string } = {
+const VERB_OF_KIND: { readonly [Kind in Exclude<ControlCommandKind, ClientOnlyControlCommandKind>]: string } = {
   ...RELAYED_VERB_OF_CONTROL_KIND,
   ...UNRELAYED_VERB_OF_CONTROL_KIND,
   ...BY_HAND_VERB_OF_CONTROL_KIND,
@@ -158,11 +156,11 @@ describe('the control contract', () => {
     expect(CONTRACT.tableVerbs.length).toBeGreaterThan(Object.keys(VERB_OF_KIND).length);
   });
 
-  test('every kind the service applies has a verb here but a client-only or retired kind, and every verb here a kind the service applies', () => {
-    const kindsWithNoVerb: readonly string[] = [...CLIENT_ONLY_CONTROL_KINDS, ...RETIRED_CONTROL_KINDS];
+  test('every kind the service applies has a verb here but a client-only kind, and every verb here a kind the service applies', () => {
+    const kindsWithNoVerb: readonly string[] = CLIENT_ONLY_CONTROL_KINDS;
     const kindsWithAVerb = CONTROL_COMMAND_KINDS.filter((kind) => !kindsWithNoVerb.includes(kind));
     expect([...kindsWithAVerb].sort() as string[]).toEqual(Object.keys(VERB_OF_KIND).sort());
-    expect([...CLIENT_ONLY_CONTROL_KINDS, ...RETIRED_CONTROL_KINDS].filter((kind) => !CONTROL_COMMAND_KINDS.includes(kind))).toEqual([]);
+    expect(CLIENT_ONLY_CONTROL_KINDS.filter((kind) => !CONTROL_COMMAND_KINDS.includes(kind))).toEqual([]);
   });
 
   test('no kind without a verb, no relayable verb without a kind, and every list exact both ways', () => {

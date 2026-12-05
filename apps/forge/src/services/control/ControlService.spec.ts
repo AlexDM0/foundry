@@ -120,12 +120,11 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'worktree-repair': {
     kind: 'worktree-repair', ticketReference: '1', step: 'prune', incidentId: 'I1'
   },
-  'gate-retry':            { kind: 'gate-retry', jobId: 'J2', incidentId: 'I1' },
-  'intake-start':          { kind: 'intake-start', text: 'Alex Example asks for a basket.' },
-  'pipeline-agent-advise': { kind: 'pipeline-agent-advise' },
-  'intake-close':          { kind: 'intake-close', jobId: 'J3', proposedDraftSets: [['4', '5']] },
-  'intake-title':          { kind: 'intake-title', jobId: 'J3', title: 'Example basket' },
-  'question-options':      {
+  'gate-retry':       { kind: 'gate-retry', jobId: 'J2', incidentId: 'I1' },
+  'intake-start':     { kind: 'intake-start', text: 'Alex Example asks for a basket.' },
+  'intake-close':     { kind: 'intake-close', jobId: 'J3', proposedDraftSets: [['4', '5']] },
+  'intake-title':     { kind: 'intake-title', jobId: 'J3', title: 'Example basket' },
+  'question-options': {
     kind: 'question-options', jobId: 'J3', question: 'Which basket?', options: [{ label: 'Wicker', tradeOff: 'Lighter, less sturdy.' }]
   },
   'hephaestus-pause':          { kind: 'hephaestus-pause' },
@@ -148,8 +147,6 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-tools-set':        { kind: 'pipeline-tools-set', tools: [{ name: 'bun', path: '/opt/example/bin/bun' }] },
   'agent-look-again':          { kind: 'agent-look-again' },
   'pipeline-reach-set':        { kind: 'pipeline-reach-set', paths: ['/packages/shared'] },
-  'merge-accept':              { kind: 'merge-accept', ticketReference: '1' },
-  'merge-update':              { kind: 'merge-update', ticketReference: '1' },
   'code-approve':              {
     kind: 'code-approve', ticketReference: '1', notes: '', confirmed: []
   },
@@ -169,19 +166,6 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-setup-answer':     {
     kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a'] }
   },
-  'pipeline-constitution-edit': {
-    kind:        'pipeline-constitution-edit',
-    setupId:     'S1',
-    revision:    2,
-    markdown:    '# Example Agency\n\n- Keep the basket page fast.\n',
-    draftedFrom: { contributing: true, research: false, installedDefault: false },
-  },
-  'pipeline-update-start': { kind: 'pipeline-update-start' },
-  'pipeline-draft-edit':   {
-    kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: [{ target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } }]
-  },
-  'pipeline-draft-undo':              { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1' },
-  'pipeline-draft-discard':           { kind: 'pipeline-draft-discard', setupId: 'S1' },
   'pipeline-edit':                    { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
   'pipeline-edit-check':              { kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
   'pipeline-update':                  { kind: 'pipeline-update' },
@@ -249,38 +233,7 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'ticket-deliver-by-hand': {
     kind: 'ticket-deliver-by-hand', ticketReference: '1', branch: 'ticket-001', commit: 'abc1234'
   },
-  'ticket-document-save': {
-    kind: 'ticket-document-save', ticketReference: '3', document: 'spec', baseVersion: 4, markdown: '# Example spec\n'
-  },
-  'ticket-document-comment': {
-    kind:            'ticket-document-comment',
-    ticketReference: '3',
-    document:        'spec',
-    anchor:          {
-      view: 'code', versionNumber: 4, lines: { from: 2, to: 3 }, sectionPath: ['Example spec'], quote: 'Alex Example', surroundingLines: { from: 1, to: 5 }
-    },
-    text: 'Name the basket total here.',
-  },
-  'ticket-document-comment-withdraw': {
-    kind: 'ticket-document-comment-withdraw', ticketReference: '3', document: 'spec', messageId: 'M2'
-  },
-  'ticket-document-proposal-apply': {
-    kind: 'ticket-document-proposal-apply', ticketReference: '3', document: 'plan', proposalId: 'P1', replacementLines: [['Example line.']]
-  },
-  'ticket-document-proposal-discard': {
-    kind: 'ticket-document-proposal-discard', ticketReference: '3', document: 'plan', proposalId: 'P1'
-  },
-  'ticket-document-mode-set': {
-    kind: 'ticket-document-mode-set', ticketReference: '3', document: 'plan', mode: 'auto-apply'
-  },
-  'ticket-document-approve': {
-    kind: 'ticket-document-approve', ticketReference: '3', document: 'spec', version: 4
-  },
-  'ticket-document-effect-read': {
-    kind: 'ticket-document-effect-read', ticketReference: '3', document: 'plan', version: 2
-  },
-  'ticket-document-turn-stop': { kind: 'ticket-document-turn-stop', ticketReference: '3', document: 'spec' },
-  'artifact-session-save':     {
+  'artifact-session-save': {
     kind: 'artifact-session-save', ticketReference: '3', fileName: 'review-notes.md', baseVersion: 1, markdown: '# Notes\n'
   },
   'artifact-session-comment': {

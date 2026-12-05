@@ -49,7 +49,7 @@ const CONTRACT_LISTS: Partial<Record<BoardVocabularyName, readonly string[]>> = 
   pipelineAgentRole:     PIPELINE_AGENT_ROLES,
   agentEffort:           AGENT_EFFORTS,
   interruptionCause:     MONITOR_INTERRUPTION_CAUSES,
-  offeredCommandKind:    FORGE_CONTROL_COMMAND_KINDS.slice(FORGE_CONTROL_COMMAND_KINDS.indexOf('agent-look-again'), FORGE_CONTROL_COMMAND_KINDS.indexOf('ticket-document-approve')),
+  offeredCommandKind:    FORGE_CONTROL_COMMAND_KINDS.slice(FORGE_CONTROL_COMMAND_KINDS.indexOf('agent-look-again'), FORGE_CONTROL_COMMAND_KINDS.indexOf('artifact-session-save')),
   ticketWritingRoute:    TICKET_WRITING_ROUTES,
   ticketDocumentKind:    TICKET_DOCUMENT_KINDS,
   documentReadingRule:   DOCUMENT_READING_RULES,

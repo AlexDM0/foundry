@@ -38,7 +38,6 @@ export const COMMAND_TABLE = {
   'crash-log':      async () => (await import('./crash-log/CrashLogCommand.ts')).crashLogCommand,
   'hephaestus-log': async () => (await import('./hephaestus-log/HephaestusLogCommand.ts')).hephaestusLogCommand,
   intake:           async () => (await import('./intake/IntakeCommand.ts')).intakeCommand,
-  advise:           async () => (await import('./pipeline/AdviseCommand.ts')).adviseCommand,
   pipeline:         async () => (await import('./pipeline/PipelineCommand.ts')).pipelineCommand,
   await:            async () => (await import('./tracking/await/AwaitCommand.ts')).awaitCommand,
   range:            async () => (await import('./tracking/range/RangeCommand.ts')).rangeCommand,

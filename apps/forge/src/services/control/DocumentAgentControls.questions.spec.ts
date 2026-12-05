@@ -202,9 +202,7 @@ describe('User\'s answer', () => {
     const fixture = questionBoard();
     apply(fixture, QUESTION);
     fixture.board.answerDecisionInForm('E1', { form: 'letters', choices: ['a'] }, CHANGED_AT);
-    expect(refusalDetailOf(() => apply(fixture, {
-      kind: 'ticket-document-comment-withdraw', ticketReference: '004', document: 'spec', messageId: 'M1'
-    } as ControlCommand))).toEqual({
+    expect(refusalDetailOf(() => fixture.board.ticketDocuments().withdrawComment('004', 'spec', 'M1'))).toEqual({
       reason: 'document-answer-not-withdrawn', ticketId: '004', document: 'spec', messageId: 'M1', decisionId: 'E1'
     });
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages[0]?.state).toBe('queued');

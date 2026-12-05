@@ -203,20 +203,6 @@ describe('a board command the forge answers', () => {
     });
   }
 
-  test('relays an accept and an update from a view that predates the approval of the code as the commands that replaced them', async () => {
-    for (const [document, sent] of [
-      [EXAMPLE_BOARD_COMMAND_DOCUMENTS['merge-accept'], {
-        kind: 'code-approve', ticketReference: '002', notes: '', confirmed: []
-      }],
-      [EXAMPLE_BOARD_COMMAND_DOCUMENTS['merge-update'], { kind: 'code-bring-up', ticketReference: '002' }],
-    ] as const) {
-      const hephaestusFetch = boardAnswering('board-code-approve-refused');
-      await exchangeOf(JSON.stringify(document), hephaestusFetch);
-      const [call] = hephaestusFetch.callsAnswered();
-      expect(JSON.parse(call?.jsonBody ?? 'null')).toEqual(sent);
-    }
-  });
-
   test('refuses an approval of the code confirming a fact the forge does not name, before it reaches the forge', async () => {
     const hephaestusFetch = boardAnswering('board-code-approve-refused');
     const exchange = await exchangeOf(JSON.stringify({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-approve'], confirmed: ['stale-green'] }), hephaestusFetch);

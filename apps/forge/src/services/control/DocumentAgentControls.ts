@@ -1,7 +1,6 @@
 /**
  * The moves of the agent of a ticket's file: its own proposal, ready and question through its Hatch, each refused unless its job is the live
- * agent of that file, the spec and the plan through their documents, and User's stop of a document agent's running turn. An effect reading,
- * asked by either, is refused.
+ * agent of that file, the spec and the plan through their documents.
  */
 import type { DocumentProposal, LineEdit, LineRange }                                  from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DecisionOpened }                                                         from '../../domain/tracker-model/@types/BoardChanges.ts';
@@ -18,7 +17,6 @@ import { OptionConsequencesUtil }                                               
 import type { ControlCommandKind, ControlCommandOf, DocumentQuestionOptionSubmission } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                                                            from '../../shared/OperationRefusal.ts';
 import type { BoardTransaction }                                                       from '../tracker/BoardTransaction.ts';
-import { ticketIdOfReference }                                                         from './ControlTicketLookup.ts';
 import { ticketDocumentMoveJudgesOf }                                                  from './TicketDocumentMoveJudges.ts';
 
 const MESSAGE_ID_PATTERN = /^M[1-9][0-9]*$/;
@@ -268,28 +266,8 @@ function ask(command: ControlCommandOf<'ticket-document-agent-ask'>, change: Boa
   }, change.at);
 }
 
-/** Nothing asks what a version names in the main line any more: the ask is refused before the Board is read. */
-function refuseAnEffectReading(command: ControlCommandOf<'ticket-document-effect-read'>): never {
-  throw new OperationRefusal('refused', { kind: 'effect-readings-gone', commandKind: command.kind });
-}
-
-/**
- * The running turn ends: the agent's input closes and its session is stopped after the grace, which keeps the session, so the next queued
- * message resumes it. An agent with no running turn has nothing to stop.
- */
-function stopTurn(command: ControlCommandOf<'ticket-document-turn-stop'>, change: BoardTransaction): { changed: boolean; jobId: string | null } {
-  const ticketId = ticketIdOfReference(change, command.ticketReference);
-  change.board.ticketDocuments().requireHeldDocument(ticketId, command.document);
-  const agent = DocumentAgentJobUtil.liveAgentOf(change.board.jobs(), ticketId, command.document);
-  if (agent?.state !== 'running') return { changed: false, jobId: agent?.id ?? null };
-  change.board.moveJob(agent.id, 'stopping', change.at);
-  return { changed: true, jobId: agent.id };
-}
-
 export const DOCUMENT_AGENT_CONTROLS = {
   'ticket-document-agent-propose': propose,
   'ticket-document-agent-ready':   markReady,
   'ticket-document-agent-ask':     ask,
-  'ticket-document-effect-read':   refuseAnEffectReading,
-  'ticket-document-turn-stop':     stopTurn,
 } as const;

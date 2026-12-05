@@ -926,10 +926,6 @@ never carries it.
                               a later title replaces it (job-not-intake for another kind of job).
                               Under the product owner's own job it names no job.
 
-  advise [--json]
-                              Retired, refused setup-mode-retired: change an applied pipeline in
-                              edit mode, with pipeline edit, write and update.
-
   pipeline setup [--agent machine|<path>] [--billing subscription|api] [--max-budget-usd <n>]
                  [--replace-unreadable] [--json]
   pipeline billing <S> subscription|api [--max-budget-usd <n>] [--json]
