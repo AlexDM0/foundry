@@ -798,8 +798,7 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         NOTHING_WAS_WRITTEN,
       );
     case 'approval-move-not-offered':
-      return `Ticket #${detail.ticketId} waits at ${detail.approval}, which is passed only by its sign-off: the next step of its document `
-        + `reads the version signed off. ${NOTHING_WAS_WRITTEN}`;
+      return `Ticket #${detail.ticketId} waits at ${detail.approval}, which holds no version to move past. ${NOTHING_WAS_WRITTEN}`;
     case 'code-bring-up-running':
       return `The bring-up of #${detail.ticketId} still works on its branch, so the ticket was not moved past Approve the code. ${NOTHING_WAS_WRITTEN}`;
     case 'airlock-held':

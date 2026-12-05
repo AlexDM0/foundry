@@ -15,6 +15,7 @@ import type {
 } from './@types/Pipeline.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactVersion } from './@types/TicketArtifact.ts';
 import type {
+  ApprovalMovedPastEntry,
   ArtifactDeliverer,
   ArtifactVersion,
   ArtifactVersionEntry,
@@ -156,7 +157,11 @@ export class TicketArtifactMoves {
     const approvalSignedTheCurrentVersion = (rowKey: StepKey): boolean => signOffsAt(rowKey).some(({ subject, version }) => (
       subject.kind === 'artifact' && DeliversMatchingUtil.namesAreOne(subject.fileName, fileName) && version === currentVersion
     ));
+    // User's move by hand past the approval passes it for every file of its list while the moved document stands at the version moved.
+    const approvalWasMovedPast = (rowKey: StepKey): boolean => record !== null && record.entries.some((entry) => entry.entry === 'approval-moved-past'
+      && entry.approvalRowId === rowKey && ArtifactStepUtil.currentVersionOf(record, entry.fileName)?.version === entry.version);
     const signing = approvals.find(({ rowKey, approval }) => {
+      if (approvalWasMovedPast(rowKey)) return false;
       const approvalIndex = positions.indexOf(rowKey);
       const mustSignItOff = approval.mustSignOff.some((entry) => entry.kind === 'delivered-file' && DeliversMatchingUtil.patternMatches(entry.fileName, fileName));
       return approval.enabled && approvalIndex !== -1 && positionIndex !== -1 && positionIndex <= approvalIndex && mustSignItOff && !approvalSignedTheCurrentVersion(rowKey);
@@ -369,6 +374,15 @@ export class TicketArtifactMoves {
     };
     this.records.queueArtifactWrites(ticketId, [], [entry]);
     return this.records.logger.log({ kind: 'sign-off', ticketId, fields: { approval: approvalRowId, file: fileName, version } }, at);
+  }
+
+  /** User's move by hand past the approval of a spec or a plan, an entry of the ticket's record that stands for that approval. */
+  queueApprovalMovedPast(ticketId: string, move: Pick<ApprovalMovedPastEntry, 'approvalRowId' | 'fileName' | 'version' | 'reason'>, at: string): void {
+    this.requireUsableRecord(ticketId);
+    const entry: ApprovalMovedPastEntry = {
+      entry: 'approval-moved-past', approvalRowId: move.approvalRowId, fileName: move.fileName, version: move.version, reason: move.reason, userId: 'USER', at,
+    };
+    this.records.queueArtifactWrites(ticketId, [], [entry]);
   }
 
   /** User signed off the file at this version at the approval, whether or not the approval as a whole has passed. */

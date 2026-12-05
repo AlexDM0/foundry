@@ -570,8 +570,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   version of what the hook read. A no that returns the work by itself has no red to accept until its count parks the
   ticket. Where User may run a hook again, move past it or accept its red is one list,
   `TicketHookPointViewUtil.STANDINGS_OF_MOVE`, which the Board's refusals and the view read. `ticket
-  move-past-approval` passes ticket review, a hook done by User or Approve the code without a sign-off; the approval of
-  a spec or a plan is passed only by its sign-off (`approval-move-not-offered`).
+  move-past-approval` passes ticket review, a hook done by User, Approve the code or the approval of a spec or a plan
+  without a sign-off; past a spec or a plan it is an `approval-moved-past` entry of `meta.json`, which the document's
+  next step reads as its approval (`MoveOffers.approvalMovePastIsOffered` is where it is offered).
 - A review that does not hold stays with its reviewer: the ticket stays in review and the next review job of the round
   carries on that reviewer's session with the items and findings of its review record. The exception is a reviewer
   whose step has "A snapshot of the code" off (`readsTheCode`): it works in a folder of its own, its sandbox denies it

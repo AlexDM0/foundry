@@ -19,7 +19,8 @@ export type TicketRecordEntry =
   | ArtifactWithdrawalEntry
   | SignOffEntry
   | WaiverEntry
-  | CommitRecordedEntry;
+  | CommitRecordedEntry
+  | ApprovalMovedPastEntry;
 
 export type TicketRecordEntryKind = TicketRecordEntry['entry'];
 
@@ -61,6 +62,17 @@ export interface WaiverEntry {
   userId:         'USER';
   reviewRound:    number;
   at:             string;
+}
+
+/** User's move by hand past the approval of a spec or a plan, which stands for that approval of the file at the version it then held. */
+export interface ApprovalMovedPastEntry {
+  entry:         'approval-moved-past';
+  approvalRowId: string;
+  fileName:      string;
+  version:       ArtifactVersion;
+  reason:        string;
+  userId:        'USER';
+  at:            string;
 }
 
 export type CommitMoment = 'start' | 'end';

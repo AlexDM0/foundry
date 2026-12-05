@@ -11,14 +11,15 @@ import type {
 } from '../../../domain/tracker-model/@types/TicketRecord.ts';
 
 export const TICKET_RECORD_FORMAT = {
-  VERSION:            1,
+  VERSION:            2,
   RECORD_KEYS:        ['formatVersion', 'ticketNumber', 'entries', 'seal'],
   ENTRY_KEYS_BY_KIND: {
-    'artifact-version':   ['entry', 'fileName', 'version', 'byteCount', 'at', 'deliveredBy'],
-    'artifact-withdrawn': ['entry', 'fileName', 'rowId', 'runIdentity', 'at'],
-    'sign-off':           ['entry', 'subject', 'version', 'userId', 'approvalRowId', 'at'],
-    'waiver-granted':     ['entry', 'acceptanceItem', 'reason', 'userId', 'reviewRound', 'at'],
-    'commit-recorded':    ['entry', 'moment', 'madeBy', 'commit', 'returnedBy', 'at'],
+    'artifact-version':    ['entry', 'fileName', 'version', 'byteCount', 'at', 'deliveredBy'],
+    'artifact-withdrawn':  ['entry', 'fileName', 'rowId', 'runIdentity', 'at'],
+    'sign-off':            ['entry', 'subject', 'version', 'userId', 'approvalRowId', 'at'],
+    'waiver-granted':      ['entry', 'acceptanceItem', 'reason', 'userId', 'reviewRound', 'at'],
+    'commit-recorded':     ['entry', 'moment', 'madeBy', 'commit', 'returnedBy', 'at'],
+    'approval-moved-past': ['entry', 'approvalRowId', 'fileName', 'version', 'reason', 'userId', 'at'],
   } satisfies Readonly<Record<TicketRecordEntry['entry'], readonly string[]>>,
   DELIVERER_KEYS_BY_KIND: {
     'agent':         ['kind', 'rowId', 'runIdentity', 'jobId'],

@@ -240,9 +240,11 @@ import { Jobs }                                 from './Jobs.ts';
 import type { Logger }                          from './Logger.ts';
 import { MergeQueueMarks }                      from './MergeQueueMarks.ts';
 import {
+  approvalMovePastIsOffered,
   MoveOffers,
   type CodeApprovalOfferKind,
   type JobOffers,
+  type TicketMoveByHandOffer,
   type TicketOffers
 } from './MoveOffers.ts';
 import {
@@ -291,8 +293,10 @@ import {
 import { DeliversMatchingUtil }                        from './utils/DeliversMatchingUtil.ts';
 import { DocumentAgentJobUtil }                        from './utils/DocumentAgentJobUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall } from './utils/ExpectedArtifactsUtil.ts';
+import { HookPointStateUtil }                          from './utils/HookPointStateUtil.ts';
 import { OptionConsequencesUtil }                      from './utils/OptionConsequencesUtil.ts';
 import { PipelineDefinitionUtil }                      from './utils/PipelineDefinitionUtil.ts';
+import { TicketHookPointViewUtil }                     from './utils/TicketHookPointViewUtil.ts';
 
 export interface BoardInput {
   progress:                      TrackerProgress;
@@ -516,7 +520,9 @@ export class Board {
       },
       reviewIsSetFor: (ticketId) => this.reviewIsSetFor(ticketId),
     });
-    this.approvalMovesByHand = new ApprovalMovesByHand(this.records, this.approvalSignOffs, this.hookRuns, this.codeApprovalMoves, this.ticketMoves);
+    this.approvalMovesByHand = new ApprovalMovesByHand(
+      this.records, this.approvalSignOffs, this.hookRuns, this.codeApprovalMoves, this.ticketMoves, this.ticketDocumentRules, this.ticketArtifactMoves,
+    );
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
       records:           this.records,
@@ -878,6 +884,33 @@ export class Board {
 
   jobOffersOf(jobId: string): JobOffers {
     return this.moveOffers.jobOffersOf(jobId);
+  }
+
+  /**
+   * The moves by hand the Board takes on the ticket now: past the approval it waits at, Approve the code's at the stage `branchReading`
+   * gives, and each hook's run again, move past and accept of its red, as the view of its wait offers them.
+   */
+  movesByHandOfferedOf(ticketId: string, branchReading: CodeBranchReading): TicketMoveByHandOffer[] {
+    const wait = this.approvalWaitOf(ticketId);
+    const codeStage = this.ticketIsAtApproveTheCode(ticketId) ? this.codeApprovalStandingOf(ticketId, branchReading).stage : null;
+    const pastTheApproval: TicketMoveByHandOffer[] = wait !== null && approvalMovePastIsOffered(wait.approvalRowId, codeStage)
+      ? [{ move: 'move-past-approval', approval: wait.approvalRowId }] : [];
+    const state = this.hookPointOfTicket(ticketId);
+    if (state === null) return pastTheApproval;
+    const enteredVersion = this.pipelineVersions().find((version) => version.versionNumber === state.pipelineVersion) ?? null;
+    const view = TicketHookPointViewUtil.hookPointViewOf({
+      ticketId,
+      state,
+      hooks:      HookPointStateUtil.hooksAtHookPointOf(enteredVersion, state.hookPoint).flatMap((hookId) => this.hookOfRun({ ticketIds: [ticketId], hookId }) ?? []),
+      wait:       this.hookWaitsOf().find((hookWait) => hookWait.ticketId === ticketId) ?? null,
+      logRecords: this.logRecordsSoFar(),
+      standings:  this.hookRunStandingsOf(ticketId),
+    });
+    const atTheHooks = view.hooks.flatMap(({ hook, offers, acceptOffered }): TicketMoveByHandOffer[] => [
+      ...offers.map((offer) => ({ move: offer === 'run-again' ? 'run-hook-again' as const : 'move-past-hook' as const, hookId: hook.hookId })),
+      ...(acceptOffered ? [{ move: 'accept-red' as const, hookId: hook.hookId }] : []),
+    ]);
+    return [...pastTheApproval, ...atTheHooks];
   }
 
   airlockHolderOf(target: string): Readonly<Job> | undefined {

@@ -1,12 +1,14 @@
 import { TicketJsonUtil }                                      from '../../src/adapters/utils/TicketJsonUtil.ts';
 import type { Ticket, TicketStatus }                           from '../../src/domain/tracker-model/@types/Ticket.ts';
-import type { TicketRecordEntry }                              from '../../src/domain/tracker-model/@types/TicketRecord.ts';
+import type { TicketRecordEntry, TicketRecordReading }         from '../../src/domain/tracker-model/@types/TicketRecord.ts';
 import { type TicketMoveByHand, movesByHandIn }                from '../../src/domain/tracker-model/ApprovalMovesByHand.ts';
+import type { TicketMoveByHandOffer }                          from '../../src/domain/tracker-model/MoveOffers.ts';
 import { RecordedCommitUtil }                                  from '../../src/domain/tracker-model/utils/RecordedCommitUtil.ts';
 import { TicketDefaultsUtil }                                  from '../../src/domain/tracker-model/utils/TicketDefaultsUtil.ts';
 import { TicketIdUtil }                                        from '../../src/domain/tracker-model/utils/TicketIdUtil.ts';
 import { TicketLineUtil }                                      from '../../src/domain/tracker-model/utils/TicketLineUtil.ts';
 import type { TicketListing }                                  from '../../src/services/tracker/@types/BoardRecords.ts';
+import { readingBoardOfContents }                              from '../../src/services/tracker/BoardOfContents.ts';
 import { OperationRefusal }                                    from '../../src/shared/OperationRefusal.ts';
 import { PRODUCT_NAMES }                                       from '../../src/shared/constants/ProductNames.ts';
 import { TIMESTAMP_SLICES }                                    from '../../src/shared/constants/TimestampSlices.ts';
@@ -18,6 +20,7 @@ import type { TicketSubcommandHandler }                        from './@types/Ti
 import { type ListedTickets, listAllTickets, listedTicketsOf } from './TicketList.ts';
 import { TICKET_USAGE }                                        from './constants/TicketUsage.ts';
 import { TicketLookupUtil }                                    from './utils/TicketLookupUtil.ts';
+import { TicketMovesByHandTextUtil }                           from './utils/TicketMovesByHandTextUtil.ts';
 
 const SHOW_OPTION_NAMES = ['json'];
 
@@ -64,23 +67,28 @@ function summaryOf(ticket: Ticket, statusById: ReadonlyMap<string, TicketStatus>
     `  branch:   ${frontmatter.branch ?? '-'}`,
     `  commit:   ${shown.lastRecordedCommit ?? frontmatter.commit ?? '-'}`,
     `  reason:   ${frontmatter.reason ?? '-'}`,
-    ...movedByHandLinesOf(shown.movesByHand),
+    ...TicketMovesByHandTextUtil.movedByHandLinesOf(shown.movesByHand, stampText),
+    ...TicketMovesByHandTextUtil.offeredMoveLinesOf(frontmatter.id, shown.movesByHandOffered),
   ].join('\n');
 }
 
-function movedByHandLinesOf(movesByHand: readonly TicketMoveByHand[]): string[] {
-  if (movesByHand.length === 0) return [];
-  return ['  moved by hand:', ...movesByHand.map((move) => {
-    const passed = move.move === 'move-past-approval' ? `past ${move.approval}` : move.move === 'move-past-hook' ? `past ${move.hookId}` : `red of ${move.hookId} accepted`;
-    return `    ${stampText(move.at)} ${passed} by ${move.by}: ${move.reason}`;
-  })];
-}
 
-/** What `ticket show` reads beside the ticket's state: its text, its last recorded commit and its moves by hand. */
+/** What `ticket show` reads beside the ticket's state: its text, its last recorded commit, its moves by hand made and offered. */
 interface ShownFacts {
   text:               string | null;
   lastRecordedCommit: string | null;
   movesByHand:        readonly TicketMoveByHand[];
+  movesByHandOffered: readonly TicketMoveByHandOffer[];
+}
+
+/** Git is not asked for a read: the branch at Approve the code reads as unknown. */
+const UNREAD_BRANCH = { branchCommit: null, commitsBehind: null } as const;
+
+/** The moves by hand a Board that only reads takes on the ticket now; none where the board cannot be read whole. */
+function movesByHandOfferedOf(context: CommandContext, ticketId: string, recordReading: TicketRecordReading): TicketMoveByHandOffer[] {
+  const boardReading = boardReadsOf(context).readBoard();
+  if (boardReading.verdict !== 'readable') return [];
+  return readingBoardOfContents(boardReading.contents, new Map([[ticketId, recordReading]])).movesByHandOfferedOf(ticketId, UNREAD_BRANCH);
 }
 
 /** The last commit the record names: the last commit entry with a commit, or the last sign-off of the code where that is later. */
@@ -109,6 +117,7 @@ async function shownFactsOf(context: CommandContext, ticket: Ticket): Promise<Sh
     text:               await ownDocumentTextOf(context, ticket),
     lastRecordedCommit: recordReading.verdict === 'read' ? lastRecordedCommitOf(recordReading.record.entries) : null,
     movesByHand:        logReading.verdict === 'readable' ? movesByHandIn(logReading.records, ticket.frontmatter.id) : [],
+    movesByHandOffered: movesByHandOfferedOf(context, ticket.frontmatter.id, recordReading),
   };
 }
 

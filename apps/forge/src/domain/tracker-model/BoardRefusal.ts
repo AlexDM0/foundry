@@ -285,7 +285,7 @@ export type BoardRefusalDetail =
   | { reason: 'no-approval-waits'; ticketId: string }
   /** A move by hand past an approval is logged with why, so one without a reason moves nothing. */
   | { reason: 'approval-move-without-reason'; ticketId: string; approval: string }
-  /** The approval of a spec or a plan is passed only by its sign-off, which the document's next step reads. */
+  /** An approval no move by hand passes: a document with no version to move past. */
   | { reason: 'approval-move-not-offered'; ticketId: string; approval: string }
   /** A bring-up's agent works on the branch, so the ticket is not moved past Approve the code under it. */
   | { reason: 'code-bring-up-running'; ticketId: string }
