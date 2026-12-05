@@ -306,9 +306,12 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'setup-continue-held':      {
     reason: 'setup-continue-held', setupId: 'S1', step: 'research', hold: { kind: 'questions-open', count: 1 }
   },
-  'unknown-setup-question':      { reason: 'unknown-setup-question', setupId: 'S1', questionId: 'Q9' },
-  'empty-setup-answer':          { reason: 'empty-setup-answer', setupId: 'S1', questionId: 'Q1' },
-  'setup-question-option-count': {
+  'pipeline-agent-already-beside-a-document': { reason: 'pipeline-agent-already-beside-a-document', jobId: 'J4', document: { kind: 'constitution' } },
+  'no-pipeline-agent-beside-a-document':      { reason: 'no-pipeline-agent-beside-a-document' },
+  'no-proposed-document-edit':                { reason: 'no-proposed-document-edit', jobId: 'J4' },
+  'unknown-setup-question':                   { reason: 'unknown-setup-question', setupId: 'S1', questionId: 'Q9' },
+  'empty-setup-answer':                       { reason: 'empty-setup-answer', setupId: 'S1', questionId: 'Q1' },
+  'setup-question-option-count':              {
     reason: 'setup-question-option-count', optionCount: 1, minimum: 2, maximum: 4
   },
   'setup-question-without-recommendation':           { reason: 'setup-question-without-recommendation' },

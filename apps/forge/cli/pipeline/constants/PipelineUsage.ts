@@ -26,6 +26,11 @@ export const PIPELINE_USAGE = {
   'profile-stop': `${PROGRAM} pipeline profile-stop <P> [--json]`,
   apply:          `${PROGRAM} pipeline apply <S> --revision <n> [--resume] [--json]`,
   'apply-cancel': `${PROGRAM} pipeline apply-cancel <S> [--json]`,
+
+  'document-agent':          `${PROGRAM} pipeline document-agent constitution|<step>|<hook id> [--writes ask-first|auto-apply] [--json]`,
+  'document-agent-message':  `${PROGRAM} pipeline document-agent-message -- <text> [--json]`,
+  'document-agent-writes':   `${PROGRAM} pipeline document-agent-writes ask-first|auto-apply [--json]`,
+  'document-agent-proposal': `${PROGRAM} pipeline document-agent-proposal apply|discard [--json]`,
 } as const;
 
 export const PIPELINE_AGENT_USAGE = {

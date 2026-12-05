@@ -1004,10 +1004,23 @@ never carries it.
                               draft, and update, discard and rollback are refused. A stale
                               revision, a draft made on another version and one that changes
                               nothing are refused at exit 1.
+  pipeline document-agent constitution|<step>|<hook id> [--writes ask-first|auto-apply] [--json]
+  pipeline document-agent-message -- <text> [--json]
+  pipeline document-agent-writes ask-first|auto-apply [--json]
+  pipeline document-agent-proposal apply|discard [--json]
+                              The pipeline agent beside one board document of the edit draft:
+                              document-agent starts it with that document's text, one at a time
+                              and never beside the default instructions or during a setup;
+                              under ask-first, the default, each write of its document waits as
+                              one proposed edit, which document-agent-proposal applies to the
+                              draft or discards; under auto-apply it lands at once.
+                              document-agent-message sends it a chat turn, and
+                              document-agent-writes switches how its writes land.
   pipeline profile <gate> build|review|merge [<S>|--draft] [--json]
   pipeline profile-stop <P> [--json]
                               Profile one gate in one phase, once, from the pipeline's one draft
-                              with <S> or --draft, else from the applied pipeline: Hephaestus runs the prepare steps and
+                              with <S> or --draft, else from the applied pipeline: Hephaestus
+                              runs the prepare steps and
                               the gate in a fresh worktree of main, with no writes folder granted,
                               and records the time in <data>/gate-profiles.json. It only informs:
                               no green, no gate-ran. gate-profile-running while that gate and

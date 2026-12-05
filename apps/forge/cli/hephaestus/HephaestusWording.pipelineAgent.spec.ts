@@ -267,3 +267,24 @@ describe('the board documents the edit draft changes', () => {
     expect(HephaestusWording.launchTextOf(PIPELINE_AGENT_JOB, factsWith({}), PROMPT_FILLS).labelledData).toBe('');
   });
 });
+
+describe('the board document User started the agent beside', () => {
+  const besideDocument = {
+    path: 'forge/agents/builder.md', documentName: 'builder', markdown: '# Example builder\n\nKeep the change small.\n', writes: 'ask-first'
+  } as const;
+
+  test('reaches the first message as labelled data with its text, the verb that writes it, and how a write lands', () => {
+    const message = firstMessageOf(factsWith({ besideDocument }));
+
+    expect(message).toContain('### forge/agents/builder.md\n\n# Example builder');
+    expect(message).toContain(`\`${PRODUCT_NAMES.PROGRAM} pipeline write builder -- <text>\``);
+    expect(message).toContain('Each write waits for User');
+    expect(firstMessageOf(factsWith({ besideDocument: { ...besideDocument, markdown: null, writes: 'auto-apply' } })))
+      .toContain('The document has no text yet.');
+  });
+
+  test('is labelled data a resume gives again once it changed', () => {
+    const labelledData = HephaestusWording.launchTextOf(PIPELINE_AGENT_JOB, factsWith({ besideDocument }), PROMPT_FILLS).labelledData ?? '';
+    expect(labelledData).toContain('### forge/agents/builder.md');
+  });
+});

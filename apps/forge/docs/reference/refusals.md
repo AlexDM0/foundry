@@ -404,7 +404,7 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 ### Pipeline setup
 
 <details open>
-<summary>62 sentences</summary>
+<summary>65 sentences</summary>
 
 | Printed words | Code | Cause | What to do | Home |
 | --- | --- | --- | --- | --- |
@@ -455,6 +455,9 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `The pipeline's draft was made on` | `pipeline-draft-base-stale` | `pipeline update`, or a `gate` verb, on a draft made on another version than the applied one. | Discard the draft and edit again. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `would not be a pipeline the board can run` | `pipeline-draft-refused` | A draft edit would leave a definition the store refuses; the tail is its problem, naming the field. A hook's problems name its field `definition.hookPoints.<hook point>[<n>]`: `secret-to-an-agent-hook`, `secret-beside-code`, `not-a-variable-name`, `blocks-after-the-merge`, `returns-the-work-after-the-ticket`, `changes-code-at-this-hook-point`, `reads-the-code-before-it-exists`, `reads-what-nothing-earlier-delivers`, `returns-what-its-phase-cannot-change`, `moved-after-its-sign-off`, `names-no-hook` (at `hookId`), `has-no-instructions` and `instructions-unreadable`; the last five are refused by `pipeline update` or a move only, the rest also by a dialog's check. | Send the edits that belong together in one command, or fix the field. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `are forge's default, which is read only` | `instructions-of-forge-default` | `write-board-document` or `pipeline write` of a step agent's instructions the draft and the main line hold no copy of, or `return-instructions-to-default` of a step on forge's default already. | Copy the instructions into the draft first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
+| `works beside the <document> already, and one works beside a document at a time` | `pipeline-agent-already-beside-a-document` | `pipeline document-agent` while the agent started beside a document is still on the board. | Stop it with `job stop`, then start one again. | [Pipeline setup](../cli.md#pipeline-setup) |
+| `No pipeline agent works beside a board document` | `no-pipeline-agent-beside-a-document` | A chat turn, a switch of its writes or a word on its proposal while the edit draft holds no agent beside a document. | Start one with `pipeline document-agent`. | [Pipeline setup](../cli.md#pipeline-setup) |
+| `holds no proposed edit` | `no-proposed-document-edit` | `pipeline document-agent-proposal` while the agent holds no write under "Ask first". | Nothing to do. | [Pipeline setup](../cli.md#pipeline-setup) |
 | `holds a copy of the instructions of` | `instructions-already-copied` | `copy-instructions` of a step the draft or the main line holds a copy of already, which a second copy would drop. | Change that copy, or take it back to forge's default first. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `installed default of the instructions of` | `default-instructions-unread` | `copy-instructions` of a step whose default under `<data>/agents/` is not installed, so the copy would have no text and no origin. | `forge update` installs it. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |
 | `is no agent hook of the pipeline's draft` | `board-document-of-no-agent-hook` | A write of a hook's own instructions for an id the draft holds as no agent hook, and no left "Add a hook" reserved. | Add the hook first, or name an agent hook's id. | [pipeline-draft.json](../cli.md#datapipeline-draftjson) |

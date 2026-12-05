@@ -752,6 +752,27 @@ export interface PipelineDraftRecord {
   leftDialogs:             LeftDialog[];
   /** Written only while "Update pipeline" waits for the board documents' commit, or was refused it. */
   updateRequest?:          PipelineUpdateRequest;
+  /** Written only once User started the pipeline agent beside a board document of the edit draft. */
+  documentAgent?:          PipelineDocumentAgent;
+}
+
+/** How the pipeline agent beside a board document writes it: each write held for User's word, or saved at once. */
+export type DocumentAgentWrites = 'ask-first' | 'auto-apply';
+
+export const DOCUMENT_AGENT_WRITES: readonly DocumentAgentWrites[] = Object.freeze(['ask-first', 'auto-apply']);
+
+/** The agent's write held under "Ask first", the whole text of its document, until User applies or discards it. */
+export interface ProposedDocumentEdit {
+  markdown: string;
+  at:       string;
+}
+
+/** The pipeline agent User started beside one board document of the edit draft, with how it writes and its held write. */
+export interface PipelineDocumentAgent {
+  jobId:        string;
+  document:     BoardDocument;
+  writes:       DocumentAgentWrites;
+  proposedEdit: ProposedDocumentEdit | null;
 }
 
 /** One row of the run order: a step, a fixed row, or the hook point between rows. */

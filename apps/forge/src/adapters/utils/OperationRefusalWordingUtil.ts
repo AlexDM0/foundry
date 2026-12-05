@@ -529,6 +529,14 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `overwrite it. ${NOTHING_WAS_WRITTEN} Start the setup over, or change the pipeline in edit mode.`;
     case 'setup-continue-held':
       return `Pipeline setup ${detail.setupId} did not continue the ${detail.step} step: ${continueHoldPhraseOf(detail.hold)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-agent-already-beside-a-document':
+      return `The pipeline agent of job ${detail.jobId} works beside the ${boardDocumentNameOf(detail.document)} already, and one works beside a `
+        + `document at a time. ${NOTHING_WAS_WRITTEN} ${adviceFor(channel, `Stop it with \`${PRODUCT_NAMES.PROGRAM} job stop ${detail.jobId}\` first.`, 'Stop it first.')}`;
+    case 'no-pipeline-agent-beside-a-document':
+      return `No pipeline agent works beside a board document of the pipeline's draft. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` Start one with \`${PRODUCT_NAMES.PROGRAM} pipeline document-agent\`.`, '');
+    case 'no-proposed-document-edit':
+      return `The pipeline agent of job ${detail.jobId} holds no proposed edit. ${NOTHING_WAS_WRITTEN}`;
     case 'constitution-moved':
       return `The constitution ${BOARD_CONSTITUTION_PATH} on the main line changed since pipeline setup ${detail.setupId} opened (blob ${detail.mainBlob ?? 'none'}, not `
         + `${detail.baseBlob ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;

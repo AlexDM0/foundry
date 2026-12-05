@@ -171,6 +171,9 @@ export type BoardRefusalDetail =
   | { reason: 'setup-step-not-continued'; setupId: string; step: PipelineSetupStep }
   /** What holds back the step's Continue: the agent has not finished its work there, a question of it is open, or Billing lacks a part. */
   | { reason: 'setup-continue-held'; setupId: string; step: PipelineSetupStep; hold: SetupContinueHold }
+  | { reason: 'pipeline-agent-already-beside-a-document'; jobId: string; document: BoardDocument }
+  | { reason: 'no-pipeline-agent-beside-a-document' }
+  | { reason: 'no-proposed-document-edit'; jobId: string }
   | { reason: 'unknown-setup-question'; setupId: string; questionId: string }
   | { reason: 'empty-setup-answer'; setupId: string; questionId: string }
   | { reason: 'setup-question-option-count'; optionCount: number; minimum: number; maximum: number }

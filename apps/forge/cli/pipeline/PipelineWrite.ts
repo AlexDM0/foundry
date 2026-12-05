@@ -25,7 +25,7 @@ function isCopyableAgentStep(word: string): word is CopyableAgentStep {
   return (COPYABLE_AGENT_STEPS as readonly string[]).includes(word);
 }
 
-function boardDocumentNamed(word: string | undefined, usage: string): BoardDocument {
+export function boardDocumentNamed(word: string | undefined, usage: string): BoardDocument {
   if (word === 'constitution') return { kind: 'constitution' };
   if (word !== undefined && isCopyableAgentStep(word)) return { kind: 'instructions-copy', agentStep: word };
   if (word !== undefined && HOOK_ID_FORM.test(word)) return { kind: 'hook-instructions', hookId: word as HookId };

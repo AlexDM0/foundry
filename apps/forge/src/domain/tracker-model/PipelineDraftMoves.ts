@@ -8,6 +8,7 @@ import {
   type AppliedThrough,
   type BoardDocumentChange,
   type BoardSettingsRecord,
+  type DocumentAgentWrites,
   type DraftChange,
   type DraftEditKind,
   type HookId,
@@ -16,12 +17,14 @@ import {
   PIPELINE_DEFINITION_FORMAT_VERSION,
   PIPELINE_DRAFT_FORMAT_VERSION,
   type PipelineDefinition,
+  type PipelineDocumentAgent,
   type PipelineDraftRecord,
   type PipelineVersionRecord,
   type RowReference
 } from './@types/Pipeline.ts';
 import type {
   BoardDocumentDraftEdit,
+  BoardDocumentOnTheMainLine,
   DraftEdit,
   LeftDialogMove,
   PipelineDraftEditRequest,
@@ -533,6 +536,58 @@ export class PipelineDraftMoves {
       editedDraft.changes.push(change);
     }
     return { draft: editedDraft, differs };
+  }
+
+  /**
+   * The edit draft the pipeline agent starts beside one of its board documents: opened where none is, refused beside an open setup, beside
+   * forge's default or a hook with no agent, and while the agent started beside a document is still on the board.
+   */
+  draftBesideADocument(onMainLine: Readonly<BoardDocumentOnTheMainLine>, agentIsOnTheBoard: (jobId: string) => boolean): PipelineDraftRecord {
+    this.refuseBesideAnOpenSetup();
+    const draft = this.draftToEdit();
+    const running = draft.documentAgent;
+    if (running !== undefined && agentIsOnTheBoard(running.jobId)) {
+      throw new BoardRefusal({ reason: 'pipeline-agent-already-beside-a-document', jobId: running.jobId, document: running.document });
+    }
+    BoardDocumentChangesUtil.refuseAnAgentBesideNoBoardDocument(draft, onMainLine);
+    return draft;
+  }
+
+  /** Keeps the agent on the draft; the draft's text and revision stay, as this is no change of the pipeline. */
+  storeDocumentAgent(draft: Readonly<PipelineDraftRecord>, documentAgent: PipelineDocumentAgent): void {
+    this.records.pipelineRecordWrites.draft = { write: 'written', draft: { ...draft, documentAgent } };
+  }
+
+  /** The pipeline agent User started beside a document of the edit draft; refused where the edit draft holds none. */
+  documentAgent(): Readonly<PipelineDocumentAgent> {
+    const documentAgent = this.draft()?.documentAgent;
+    if (documentAgent === undefined || this.setupIsOpen()) throw new BoardRefusal({ reason: 'no-pipeline-agent-beside-a-document' });
+    return documentAgent;
+  }
+
+  setDocumentAgentWrites(writes: DocumentAgentWrites): Readonly<PipelineDocumentAgent> {
+    return this.changedDocumentAgent((documentAgent) => ({ ...documentAgent, writes }));
+  }
+
+  /** Under "Ask first" the agent's write waits as the one proposed edit of its document; a later write replaces it. */
+  holdProposedDocumentEdit(markdown: string, at: string): Readonly<PipelineDocumentAgent> {
+    return this.changedDocumentAgent((documentAgent) => ({ ...documentAgent, proposedEdit: { markdown, at } }));
+  }
+
+  /** The held write, taken off the draft for User's apply or discard; refused where none waits. */
+  takeProposedDocumentEdit(): { documentAgent: Readonly<PipelineDocumentAgent>; markdown: string } {
+    const documentAgent = this.documentAgent();
+    const { proposedEdit } = documentAgent;
+    if (proposedEdit === null) throw new BoardRefusal({ reason: 'no-proposed-document-edit', jobId: documentAgent.jobId });
+    this.changedDocumentAgent((held) => ({ ...held, proposedEdit: null }));
+    return { documentAgent, markdown: proposedEdit.markdown };
+  }
+
+  private changedDocumentAgent(change: (documentAgent: Readonly<PipelineDocumentAgent>) => PipelineDocumentAgent): Readonly<PipelineDocumentAgent> {
+    const documentAgent = change(this.documentAgent());
+    const draft = this.draft();
+    if (draft !== null) this.storeDocumentAgent(draft, documentAgent);
+    return documentAgent;
   }
 
   /** The stored draft file goes; a draft only this hold wrote is simply not written. */

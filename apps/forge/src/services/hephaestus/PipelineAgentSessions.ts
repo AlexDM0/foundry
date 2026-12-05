@@ -16,12 +16,19 @@ import { SnapshotStartIngestion, type SnapshotStart } from '../../adapters/snaps
 import { createSnapshotStartWriter }                  from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import { clientEntryOf }                              from '../../domain/talos/TalosFrames.ts';
 
-import type { InterruptionCause, Job }                                                    from '../../domain/tracker-model/@types/Job.ts';
-import type { PipelineAgent, PipelineBilling, PipelineDraftRecord }                       from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { InterruptionCause, Job } from '../../domain/tracker-model/@types/Job.ts';
+import type {
+  BoardDocument,
+  DocumentAgentWrites,
+  PipelineAgent,
+  PipelineBilling,
+  PipelineDraftRecord
+} from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                                                             from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { MainConstitutionReading }                                                   from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
+import { BoardDocumentChangesUtil }                                                       from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
 import { type GitPathStyle }                                                              from '../../lib/git/GitPaths.ts';
@@ -244,6 +251,16 @@ export interface PipelineAgentFacts {
    * reads them as labelled data. Absent where no edit draft changes one.
    */
   boardDocumentsInTheDraft?: readonly BoardDocumentInTheDraft[];
+  /** The board document User started this agent beside, with its text as the draft or the main line holds it; absent for any other agent. */
+  besideDocument?:           DocumentBesideTheAgent;
+}
+
+/** The one board document the pipeline agent works beside: its path and name, its text (`null`: none yet) and how its writes land. */
+export interface DocumentBesideTheAgent {
+  path:         string;
+  documentName: string;
+  markdown:     string | null;
+  writes:       DocumentAgentWrites;
 }
 
 /** A board document as the edit draft holds it: its project path and its text there. */
@@ -271,6 +288,27 @@ function boardDocumentsInTheDraftOf(board: Board): BoardDocumentInTheDraft[] {
   });
 }
 
+/** What the verb `pipeline write` names the document by: `constitution`, a step, or a hook's id. */
+function documentNameOf(document: Readonly<BoardDocument>): string {
+  if (document.kind === 'constitution') return 'constitution';
+  return document.kind === 'instructions-copy' ? document.agentStep : document.hookId;
+}
+
+/** The document beside which User started this job, its text the draft's change or else the main line's, read at each launch. */
+function documentBesideTheAgentOf(board: Board, job: Readonly<Job>, rootDirectory: string): DocumentBesideTheAgent | null {
+  const documentAgent = board.pipelineDocumentAgentOf(job.id);
+  if (documentAgent === null) return null;
+  const path = boardDocumentPathOf(documentAgent.document);
+  const onMainLine = InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), path);
+  const mainLineText = onMainLine.verdict === 'read' ? onMainLine.constitution.markdown : null;
+  return {
+    path,
+    documentName: documentNameOf(documentAgent.document),
+    markdown:     BoardDocumentChangesUtil.documentTextOf(readableDraftOf(board), documentAgent.document, mainLineText),
+    writes:       documentAgent.writes,
+  };
+}
+
 function installedConstitutionOf(rootDirectory: string): string | null {
   try {
     return readFileSync(join(rootDirectory, CONSTITUTION_DEFAULT_PATH), 'utf8');
@@ -288,6 +326,7 @@ function pipelineAgentFactsOf(
   const setup = servedSetupOf(board, job.id);
   const draft = setup === null ? null : readableDraftOf(board);
   const boardDocumentsInTheDraft = boardDocumentsInTheDraftOf(board);
+  const besideDocument = setup === null ? documentBesideTheAgentOf(board, job, launch.rootDirectory) : null;
   return {
     firstLine:             launch.agentAdapter.instructionBundleLineOf(PRODUCT_NAMES.PIPELINE_SETUP_SKILL, ''),
     setup,
@@ -295,6 +334,7 @@ function pipelineAgentFactsOf(
     installedConstitution: installedConstitutionOf(launch.rootDirectory),
     lineGrammar:           launch.lineGrammar,
     ...(boardDocumentsInTheDraft.length === 0 ? {} : { boardDocumentsInTheDraft }),
+    ...(besideDocument === null ? {} : { besideDocument }),
   };
 }
 

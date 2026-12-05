@@ -113,6 +113,8 @@ function writeBoardDocument(command: CommandOf<'pipeline-board-document-write'>,
   requireReadablePipelineOutsideASetup(change);
   const stampedJob = command.jobId === undefined ? undefined : change.board.jobById(command.jobId);
   if (command.jobId !== undefined && stampedJob?.kind !== 'pipeline-agent') refuseMalformedSetupCommand(command.kind, 'jobId');
+  const held = heldDocumentAgentWriteOf(command, change);
+  if (held !== null) return held;
   const edits: DraftEdit[] = [{ kind: 'write-board-document', document: command.document, markdown: command.markdown }];
   const changed = change.board.editPipelineDraft({
     by:                          stampedJob === undefined ? 'user' : 'pipeline-agent',
@@ -122,6 +124,17 @@ function writeBoardDocument(command: CommandOf<'pipeline-board-document-write'>,
     boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf([command.document], change, context),
   }, definitionProblemOf, change.at);
   return stampedJob === undefined ? messagedToTheSetupAgentOf(changed, change, context, edits) : changed;
+}
+
+/**
+ * The write of the pipeline agent beside a board document, of that document, under "Ask first": it waits as the one proposed edit of the
+ * document for User's word. `null`: the write goes into the draft at once.
+ */
+function heldDocumentAgentWriteOf(command: CommandOf<'pipeline-board-document-write'>, change: BoardTransaction): PipelineDraftChanged | null {
+  const documentAgent = command.jobId === undefined ? null : change.board.pipelineDocumentAgentOf(command.jobId);
+  if (documentAgent?.writes !== 'ask-first' || !BoardDocumentChangesUtil.documentsAreEqual(documentAgent.document, command.document)) return null;
+  change.board.holdProposedDocumentEdit(command.markdown, change.at);
+  return { logged: [], draft: change.board.pipelineDraft() };
 }
 
 /** A dialog kept or dropped in the draft, a client's move that counts no change; it opens the draft where none is open. */

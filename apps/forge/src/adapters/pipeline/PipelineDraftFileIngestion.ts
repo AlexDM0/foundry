@@ -11,6 +11,7 @@ import {
   type BoardDocumentChange,
   type BoardDocumentChangeOfText,
   COPYABLE_AGENT_STEPS,
+  DOCUMENT_AGENT_WRITES,
   DRAFT_EDIT_KINDS,
   type DraftAuthor,
   type DraftChange,
@@ -22,8 +23,10 @@ import {
   PIPELINE_UPDATE_REQUEST_STATES,
   type PhaseWithASwitch,
   type PipelineDraftPurpose,
+  type PipelineDocumentAgent,
   type PipelineDraftRecord,
   type PipelineUpdateRequest,
+  type ProposedDocumentEdit,
   type DefinitionRowReference,
   type RowReference,
   STEP_KEYS
@@ -50,8 +53,12 @@ const DRAFT_KEYS = [
   'leftDialogs',
 ] as const satisfies readonly (keyof PipelineDraftRecord)[];
 
-/** Written only while an update waits for the board documents' commit, or was refused it. */
-const OPTIONAL_DRAFT_KEYS = ['updateRequest'] as const satisfies readonly (keyof PipelineDraftRecord)[];
+/** Written only while an update waits for the board documents' commit, or was refused it, and once a document's agent started. */
+const OPTIONAL_DRAFT_KEYS = ['updateRequest', 'documentAgent'] as const satisfies readonly (keyof PipelineDraftRecord)[];
+
+const DOCUMENT_AGENT_KEYS = ['jobId', 'document', 'writes', 'proposedEdit'] as const satisfies readonly (keyof PipelineDocumentAgent)[];
+
+const PROPOSED_EDIT_KEYS = ['markdown', 'at'] as const satisfies readonly (keyof ProposedDocumentEdit)[];
 
 const UPDATE_REQUEST_KEYS = ['through', 'state', 'reason', 'blockingFiles', 'gitFailure'] as const satisfies readonly (keyof PipelineUpdateRequest)[];
 
@@ -301,6 +308,36 @@ function updateRequestOf(value: unknown, field: string): MappedField<PipelineUpd
   };
 }
 
+function proposedEditOf(value: unknown, field: string): MappedField<ProposedDocumentEdit | null> {
+  if (value === null) return { value: null };
+  const record = closedRecordOf(value, field, PROPOSED_EDIT_KEYS);
+  if ('problem' in record) return record;
+  const markdown = markdownOf(record.value['markdown'], `${field}.markdown`);
+  if ('problem' in markdown) return markdown;
+  const at = PipelineRecordFileUtil.nonBlankTextOf(record.value['at'], `${field}.at`);
+  if ('problem' in at) return at;
+  return { value: { markdown: markdown.value, at: at.value } };
+}
+
+function documentAgentOf(value: unknown, field: string): MappedField<PipelineDocumentAgent> {
+  const record = closedRecordOf(value, field, DOCUMENT_AGENT_KEYS);
+  if ('problem' in record) return record;
+  const fields = record.value;
+  const jobId = PipelineRecordFileUtil.nonBlankTextOf(fields['jobId'], `${field}.jobId`);
+  if ('problem' in jobId) return jobId;
+  const document = boardDocumentOf(fields['document'], `${field}.document`);
+  if ('problem' in document) return document;
+  const writes = PipelineRecordFileUtil.wordOf(fields['writes'], `${field}.writes`, DOCUMENT_AGENT_WRITES);
+  if ('problem' in writes) return writes;
+  const proposedEdit = proposedEditOf(fields['proposedEdit'], `${field}.proposedEdit`);
+  if ('problem' in proposedEdit) return proposedEdit;
+  return {
+    value: {
+      jobId: jobId.value, document: document.value, writes: writes.value, proposedEdit: proposedEdit.value
+    }
+  };
+}
+
 function baseVersionNumberOf(value: unknown): MappedField<number | null> {
   return value === null ? { value: null } : PipelineRecordFileUtil.wholeNumberOf(value, 'baseVersionNumber', LOWEST_VERSION_NUMBER);
 }
@@ -328,6 +365,8 @@ function draftOf(document: Record<string, unknown>): { value: PipelineDraftRecor
   if ('problem' in leftDialogs) return leftDialogs;
   const updateRequest = document['updateRequest'] === undefined ? null : updateRequestOf(document['updateRequest'], 'updateRequest');
   if (updateRequest !== null && 'problem' in updateRequest) return updateRequest;
+  const documentAgent = document['documentAgent'] === undefined ? null : documentAgentOf(document['documentAgent'], 'documentAgent');
+  if (documentAgent !== null && 'problem' in documentAgent) return documentAgent;
   return {
     value: {
       formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
@@ -341,6 +380,7 @@ function draftOf(document: Record<string, unknown>): { value: PipelineDraftRecor
       boardDocumentChanges:    boardDocumentChanges.value,
       leftDialogs:             leftDialogs.value,
       ...(updateRequest === null ? {} : { updateRequest: updateRequest.value }),
+      ...(documentAgent === null ? {} : { documentAgent: documentAgent.value }),
     },
   };
 }

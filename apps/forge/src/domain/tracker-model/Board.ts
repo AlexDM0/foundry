@@ -116,12 +116,14 @@ import {
   type AppliedPipeline,
   type BoardSettingsRecord,
   type DeliversEntry,
+  type DocumentAgentWrites,
   type Hook,
   type HookId,
   type PipelineAgent,
   type PipelineApproval,
   type PipelineBilling,
   type PipelineDefinition,
+  type PipelineDocumentAgent,
   type PipelineDraftRecord,
   type PipelineGate,
   type PipelineStep,
@@ -130,7 +132,7 @@ import {
   type StepKey,
   type TicketWritingRoute
 } from './@types/Pipeline.ts';
-import type { PipelineDraftEditRequest }                                          from './@types/PipelineDraftEdit.ts';
+import type { BoardDocumentOnTheMainLine, PipelineDraftEditRequest }              from './@types/PipelineDraftEdit.ts';
 import type { PipelineDraftReading, PipelineRecordWrites, StoredPipelineRecords } from './@types/PipelineRecordReadings.ts';
 import type {
   ApplyFinishing,
@@ -2001,6 +2003,47 @@ export class Board {
   }
 
   /** The setup's draft, the one draft of purpose `setup`; `null` while none is open or the draft cannot be read. */
+  /**
+   * User's start of the pipeline agent beside one board document of the edit draft, launched in this hold like a setup's; it serves no setup
+   * record, and the draft keeps which job works beside which document and how its writes land.
+   */
+  startPipelineAgentBesideADocument(onMainLine: Readonly<BoardDocumentOnTheMainLine>, writes: DocumentAgentWrites, at: string): JobChanged {
+    const draft = this.pipelineDraftMoves.draftBesideADocument(onMainLine, (jobId) => this.jobById(jobId) !== undefined);
+    const launched = this.startPipelineAgent(at);
+    this.pipelineDraftMoves.storeDocumentAgent(draft, {
+      jobId: launched.job.id, document: { ...onMainLine.document }, writes, proposedEdit: null
+    });
+    return launched;
+  }
+
+  /** The pipeline agent beside a board document of the edit draft; refused `no-pipeline-agent-beside-a-document` where there is none. */
+  pipelineDocumentAgent(): Readonly<PipelineDocumentAgent> {
+    return this.pipelineDraftMoves.documentAgent();
+  }
+
+  /** The pipeline agent beside a document when `jobId` is its job; null otherwise, and for a draft that cannot be read. */
+  pipelineDocumentAgentOf(jobId: string): Readonly<PipelineDocumentAgent> | null {
+    try {
+      const documentAgent = this.pipelineDraftMoves.documentAgent();
+      return documentAgent.jobId === jobId ? documentAgent : null;
+    } catch (refusal) {
+      if (refusal instanceof BoardRefusal) return null;
+      throw refusal;
+    }
+  }
+
+  setPipelineDocumentAgentWrites(writes: DocumentAgentWrites): Readonly<PipelineDocumentAgent> {
+    return this.pipelineDraftMoves.setDocumentAgentWrites(writes);
+  }
+
+  holdProposedDocumentEdit(markdown: string, at: string): Readonly<PipelineDocumentAgent> {
+    return this.pipelineDraftMoves.holdProposedDocumentEdit(markdown, at);
+  }
+
+  takeProposedDocumentEdit(): { documentAgent: Readonly<PipelineDocumentAgent>; markdown: string } {
+    return this.pipelineDraftMoves.takeProposedDocumentEdit();
+  }
+
   pipelineSetupDraft(): Readonly<PipelineDraftRecord> | null {
     try {
       return this.pipelineDraftMoves.setupDraft();

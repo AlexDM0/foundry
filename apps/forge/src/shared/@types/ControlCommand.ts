@@ -18,6 +18,7 @@ import type { JobStopMode, PictureReference }                   from '../../doma
 import type { OptionNote }                                      from '../../domain/tracker-model/@types/OptionConsequences.ts';
 import type {
   BoardDocument,
+  DocumentAgentWrites,
   PipelineAgent,
   PipelineApproval,
   PipelineBilling,
@@ -262,6 +263,14 @@ export type ControlCommand =
    * relayed without `jobId`, which the role policy stamps.
    */
   | { kind: 'pipeline-board-document-write'; jobId?: string; document: BoardDocument; markdown: string }
+  /** User starts the pipeline agent beside one board document of the edit draft, its writes held for User's word or saved at once. */
+  | { kind: 'pipeline-document-agent-start'; document: BoardDocument; writes: DocumentAgentWrites }
+  /** User's chat turn to the pipeline agent beside a board document. */
+  | { kind: 'pipeline-document-agent-message'; text: string }
+  /** Switches how the pipeline agent beside a board document writes it: "Ask first" or "Auto-apply". */
+  | { kind: 'pipeline-document-agent-writes'; writes: DocumentAgentWrites }
+  /** User's word on the write the agent proposed under "Ask first": saved into the draft, or dropped. */
+  | { kind: 'pipeline-document-agent-proposal'; move: 'apply' | 'discard' }
   /** A dialog left for another, with its unsaved values; "Add a hook" left the first time is given its reserved hook id. No change. */
   | { kind: 'pipeline-dialog-leave'; move: Extract<LeftDialogMove, { kind: 'leave' }> }
   /** A left dialog saved, cancelled or closed. No change. */
