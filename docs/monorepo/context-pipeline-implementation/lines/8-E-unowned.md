@@ -17,3 +17,8 @@ Paths are from `apps/gaia/page/`.
    'no pipeline' question (`checks-not-set`)" with "Setting up · step 3 of 6". They should point to `pipeline.md`, "The setup's frame": the
    `nav` "Setting up the pipeline", "More for this forge" with the setup's items, and the rail worded from the monitor's `pipeline` reading,
    "step 3 of 5".
+5. **`board/utils/TimeUtil.ts`, a stamp's day and month** (proposed owner: 9.A, which retires the old flow view and its readers). The
+   month names and the "28 November" of a calendar date stand twice: `views/pipeline/view/ViewModeModel.ts`'s `dayTextOf` (8.F's) and
+   `views/pipeline/setup/SetupFrameModel.ts`'s `dayAndMonthOf` (8.E's), both slicing the stamp by the board's `TimestampSlices`. With
+   two readers they belong in `TimeUtil`, the one formatter every stamp on the page goes through, as `dayAndMonthTextOf(calendarDate)`,
+   and both callers then read it.

@@ -126,11 +126,6 @@ function usageTextsOf(usage: BoardUsageDocument): string[] {
   return [...windowTexts, `${window}usage limit hit${resetText}`];
 }
 
-/** An Apply that commits or waits to commit: the steps then only show where the setup stands. */
-function applyIsUnderWay(setup: BoardPipelineSetupDocument): boolean {
-  return setup.applyState !== null && setup.applyState.state !== 'refused';
-}
-
 function setupStepReachOf(setup: BoardPipelineSetupDocument, step: BoardSetupStep): SetupStepReach {
   const { record } = setup;
   const state = record.stepStates[step] ?? 'not-started';
@@ -154,7 +149,7 @@ function setupStepsOf(setup: BoardPipelineSetupDocument | null): SetupStepView[]
     const { record } = setup;
     const isShown = step === record.shownStep;
     const reach = setupStepReachOf(setup, step);
-    const opens = !isShown && reach !== 'later' && !applyIsUnderWay(setup);
+    const opens = !isShown && reach !== 'later' && !PipelineViewModel.setupApplyIsUnderWay(setup);
     const opening = opens ? { route: PipelineViewModel.setupStepRouteOf(step), command: PipelineViewModel.setupStepMoveCommandOf(record.setupId, step, 'open') } : null;
     return {
       key: step, label, isShown, reach, opening,

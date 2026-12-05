@@ -14,7 +14,7 @@ import {
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
 import { type BoardClock, useTickingNow }                   from '../../../shared/BoardClock.ts';
-import { TimeUtil }                                         from '../../../utils/TimeUtil.ts';
+import { TimeUtil, type TimestampSlices }                   from '../../../utils/TimeUtil.ts';
 import { PipelinePage }                                     from '../PipelinePage.tsx';
 import { type SetupComposerChip, SetupComposerChipContext } from '../agent-panel/SetupComposerChip.ts';
 import { SetupFooter }                                      from './SetupFooter.tsx';
@@ -26,6 +26,8 @@ export interface SetupFrameProps {
   readonly step:             BoardSetupStep;
   readonly agentDisplayName: string;
   readonly clock:            BoardClock;
+  /** The board's stamp slices, by which the resume line reads the day the step was left. */
+  readonly timestampSlices:  TimestampSlices;
   /** The step's one answer area. */
   readonly children:         ReactNode;
   /** The agent's panel; `null` on Apply, which has none. */
@@ -56,15 +58,15 @@ function StepTitle({ step, titleTag, titleEnd }: Pick<SetupFrameProps, 'step' | 
 }
 
 /** "You left off here on 28 November." under the title, while the step shown was left on an earlier day. */
-function ResumeLine({ leftAt, clock }: { readonly leftAt: string; readonly clock: BoardClock }) {
+function ResumeLine({ leftAt, clock, timestampSlices }: { readonly leftAt: string; readonly clock: BoardClock; readonly timestampSlices: TimestampSlices }) {
   const now = useTickingNow(clock, false);
-  const line = SetupFrameModel.resumeLineOf(leftAt, TimeUtil.calendarDateOf(now.getTime()));
+  const line = SetupFrameModel.resumeLineOf(leftAt, TimeUtil.calendarDateOf(now.getTime()), timestampSlices);
   if (line === null) return null;
   return <div role="status"><Text muted>{line}</Text></div>;
 }
 
 export function SetupFrame({
-  setup, step, agentDisplayName, clock, children, panel, titleTag, titleEnd, aboveFooter, stepContinue = null, primary
+  setup, step, agentDisplayName, clock, timestampSlices, children, panel, titleTag, titleEnd, aboveFooter, stepContinue = null, primary
 }: SetupFrameProps) {
   const [chip, setChip] = useState<SetupComposerChip | null>(null);
   const chipHolder = useMemo(() => ({ chip, setChip }), [chip]);
@@ -72,7 +74,7 @@ export function SetupFrame({
     <View gap="sixteen">
       <View gap="four">
         <StepTitle step={step} titleTag={titleTag} titleEnd={titleEnd} />
-        {step === setup.record.shownStep ? <ResumeLine leftAt={setup.record.leftAt} clock={clock} /> : null}
+        {step === setup.record.shownStep ? <ResumeLine leftAt={setup.record.leftAt} clock={clock} timestampSlices={timestampSlices} /> : null}
       </View>
       {children}
       {aboveFooter}

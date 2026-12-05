@@ -16,6 +16,7 @@ import type { BoardSetupStep }                                       from '../..
 import { clickSettled, fakeControls, SENT_COMMAND_VERSION }          from '../../../testing/FakeControls.ts';
 import { onBoard }                                                   from '../../../testing/OnBoard.ts';
 import { pipelineBoardStateOf, pipelineViewServicesOf }              from '../../../testing/PipelineFixture.ts';
+import { TimeUtil }                                                  from '../../../utils/TimeUtil.ts';
 import { SetupFrame }                                                from './SetupFrame.tsx';
 
 afterEach(() => {
@@ -37,6 +38,7 @@ function renderFrame(setup: BoardPipelineSetupDocument, step: BoardSetupStep, pa
       step={step}
       agentDisplayName="Example Agent"
       clock={pipelineViewServicesOf().clock}
+      timestampSlices={TimeUtil.timestampSlicesOf(pipelineBoardStateOf('A1'))}
       panel={panel === null ? null : <aside aria-label={panel} />}
       {...(primary === undefined ? {} : { primary: <button type="button">{primary}</button> })}
     >

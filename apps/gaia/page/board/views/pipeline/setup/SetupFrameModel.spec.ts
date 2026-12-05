@@ -10,6 +10,7 @@ import type { BoardPipelineSetupDocument, BoardSetupRecordDocument } from '../..
 import type { BoardSetupStep }                                       from '../../../../@types/board/BoardVocabulary.ts';
 import { SENT_COMMAND_VERSION }                                      from '../../../testing/FakeControls.ts';
 import { pipelineBoardStateOf }                                      from '../../../testing/PipelineFixture.ts';
+import { TimeUtil }                                                  from '../../../utils/TimeUtil.ts';
 import { SetupFrameModel }                                           from './SetupFrameModel.ts';
 
 function researchSetup(
@@ -43,12 +44,14 @@ describe('the title', () => {
 });
 
 describe('the resume line', () => {
+  const slices = TimeUtil.timestampSlicesOf(pipelineBoardStateOf('A1'));
+
   test('names the day the step was left when that day is before today', () => {
-    expect(SetupFrameModel.resumeLineOf('2026-11-28T16:05:00+01:00', '2026-12-01')).toBe('You left off here on 28 November.');
+    expect(SetupFrameModel.resumeLineOf('2026-11-28T16:05:00+01:00', '2026-12-01', slices)).toBe('You left off here on 28 November.');
   });
 
   test('says nothing for a step left today', () => {
-    expect(SetupFrameModel.resumeLineOf('2026-12-01T08:00:00', '2026-12-01')).toBeNull();
+    expect(SetupFrameModel.resumeLineOf('2026-12-01T08:00:00', '2026-12-01', slices)).toBeNull();
   });
 });
 

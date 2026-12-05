@@ -7,7 +7,8 @@ and paints.
 
 1. **The frame in the router.** `board/views/pipeline/setup/SetupFrame.tsx` takes the setup, the `step` shown, `agentDisplayName`
    (`AgentChoiceModel.displayNameOf(facts.agent, AgentChoiceModel.chosenVendorOf(facts.agent, record.agent))`), the board's `clock`,
-   the step's answer area as `children` and the agent's `panel` (`null` on Apply). The router chooses the step by `record.shownStep`
+   its stamp slices as `timestampSlices` (`TimeUtil.timestampSlicesOf(board)`), the step's answer area as `children` and the agent's
+   `panel` (`null` on Apply). The router chooses the step by `record.shownStep`
    (`lines/8-D-to-8-E.md` item 2), and the frame's "Back", Continue and the indicator's links already send `pipeline-setup-step` with
    `move: 'open'` or `continue` and then go to the step's route, so they work under today's routes and under `shownStep`.
    Coming back to an unfinished setup opens the step left only once the router does this: today the bare `#pipeline` of an open record

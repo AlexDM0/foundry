@@ -2,10 +2,15 @@
  * The Pipeline view's model, pure: which screen the facts and the route pick, the setup steps in order with their words, and each step's
  * route (`pipeline/setup/<step>`). The facts decide first.
  */
-import { PAGE_CONTRACT_VERSIONS }                                                                 from '../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardCommandDocument }                                                              from '../../../@types/board/BoardCommandDocument.ts';
-import type { BoardDocument }                                                                     from '../../../@types/board/BoardDocument.ts';
-import type { BoardAppliedPipelineDocument, BoardPipelineFlowDocument, BoardSetupRecordDocument } from '../../../@types/board/BoardPipelineDocuments.ts';
+import { PAGE_CONTRACT_VERSIONS }    from '../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardCommandDocument } from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardDocument }        from '../../../@types/board/BoardDocument.ts';
+import type {
+  BoardAppliedPipelineDocument,
+  BoardPipelineFlowDocument,
+  BoardPipelineSetupDocument,
+  BoardSetupRecordDocument
+} from '../../../@types/board/BoardPipelineDocuments.ts';
 import type {
   BoardAgentProgramRefusalCause,
   BoardFlowStage,
@@ -172,6 +177,11 @@ function setupStepRouteOf(step: BoardSetupStep): BoardRoute {
   return { tab: 'pipeline', item: `${SETUP_ITEM_PREFIX}${step}` };
 }
 
+/** An Apply that commits or waits to commit: the setup's steps then neither move nor open. */
+function setupApplyIsUnderWay(setup: Pick<BoardPipelineSetupDocument, 'applyState'>): boolean {
+  return setup.applyState !== null && setup.applyState.state !== 'refused';
+}
+
 /** A move of the setup's walk: `continue` finishes the current step, `open` shows a step already reached, as "Back" and a step's link do. */
 function setupStepMoveCommandOf(setupId: string, step: BoardSetupStep, move: 'continue' | 'open'): BoardCommandDocument {
   return {
@@ -300,6 +310,7 @@ export const PipelineViewModel = Object.freeze({
   setupStepStatusOf,
   setupStepRouteOf,
   setupStepMoveCommandOf,
+  setupApplyIsUnderWay,
   backToCurrentStepLabelOf,
   constitutionRouteOf,
   agentChoiceRouteOf,

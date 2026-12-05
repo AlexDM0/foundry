@@ -7,6 +7,7 @@ import type { BoardCommandDocument }                                       from 
 import type { BoardPipelineSetupDocument, BoardSetupContinueHoldDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardSetupStep }                                             from '../../../../@types/board/BoardVocabulary.ts';
 import type { BoardRoute }                                                 from '../../../../shared/BoardRouter.ts';
+import type { TimestampSlices }                                            from '../../../utils/TimeUtil.ts';
 import { PIPELINE_SETUP_STEPS, PipelineViewModel, SETUP_STEP_NAMES }       from '../PipelineViewModel.ts';
 
 /** The page title of each step: the one question the step answers. */
@@ -50,8 +51,6 @@ const STEP_HELPS: Readonly<Record<BoardSetupStep, SetupStepHelp>> = {
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-const CALENDAR_DATE_LENGTH = 'YYYY-MM-DD'.length;
-
 /** A move of the footer: the route it shows and the command that records it with forge. */
 export interface SetupFooterMove {
   readonly route:    BoardRoute;
@@ -80,9 +79,9 @@ function helpOf(step: BoardSetupStep): SetupStepHelp {
   return STEP_HELPS[step];
 }
 
-/** "28 November", read from the stamp as written, since it keeps the wall clock of the machine that recorded it. */
-function dayAndMonthOf(stamp: string): string | null {
-  const [, month, day] = stamp.slice(0, CALENDAR_DATE_LENGTH).split('-').map(Number);
+/** "28 November" of a calendar date `2026-11-28`. */
+function dayAndMonthOf(calendarDate: string): string | null {
+  const [, month, day] = calendarDate.split('-').map(Number);
   const monthName = month === undefined ? undefined : MONTH_NAMES[month - 1];
   if (monthName === undefined || day === undefined || Number.isNaN(day)) return null;
   return `${day} ${monthName}`;
@@ -90,11 +89,12 @@ function dayAndMonthOf(stamp: string): string | null {
 
 /**
  * "You left off here on 28 November." while the step shown was opened on an earlier day than today: User comes back to it. A step opened
- * today was opened in this sitting, and says nothing.
+ * today was opened in this sitting, and says nothing. The stamp's date is sliced as written, since it keeps the recording machine's clock.
  */
-function resumeLineOf(leftAt: string, todayCalendarDate: string): string | null {
-  if (leftAt.slice(0, CALENDAR_DATE_LENGTH) >= todayCalendarDate) return null;
-  const dayAndMonth = dayAndMonthOf(leftAt);
+function resumeLineOf(leftAt: string, todayCalendarDate: string, slices: TimestampSlices): string | null {
+  const leftOnDate = leftAt.slice(0, slices.calendarDateLength);
+  if (leftOnDate >= todayCalendarDate) return null;
+  const dayAndMonth = dayAndMonthOf(leftOnDate);
   return dayAndMonth === null ? null : `You left off here on ${dayAndMonth}.`;
 }
 
@@ -106,11 +106,6 @@ function stepAfterOf(step: BoardSetupStep): BoardSetupStep | null {
   return PIPELINE_SETUP_STEPS[PIPELINE_SETUP_STEPS.indexOf(step) + 1] ?? null;
 }
 
-/** An Apply that commits or waits to commit holds "Back" with the rest of the step. */
-function applyIsUnderWay(setup: Pick<BoardPipelineSetupDocument, 'applyState'>): boolean {
-  return setup.applyState !== null && setup.applyState.state !== 'refused';
-}
-
 /** "Back" opens the step before the one shown; Billing has none, and none moves while an Apply is under way. */
 function backMoveOf(setup: BoardPipelineSetupDocument, shownStep: BoardSetupStep): SetupFooterMove | null {
   const stepBefore = stepBeforeOf(shownStep);
@@ -118,8 +113,9 @@ function backMoveOf(setup: BoardPipelineSetupDocument, shownStep: BoardSetupStep
   return { route: PipelineViewModel.setupStepRouteOf(stepBefore), commands: [PipelineViewModel.setupStepMoveCommandOf(setup.record.setupId, stepBefore, 'open')] };
 }
 
+/** An Apply that commits or waits to commit holds "Back" with the rest of the step. */
 function backIsHeld(setup: BoardPipelineSetupDocument): boolean {
-  return applyIsUnderWay(setup);
+  return PipelineViewModel.setupApplyIsUnderWay(setup);
 }
 
 /** The words of what holds Continue back, as forge judges it; the agent's display name for the program to install. */
