@@ -28,22 +28,23 @@ import {
   type TicketRecordEntry,
   type TicketRecordReading
 } from './@types/TicketRecord.ts';
-import type { TicketLine }         from './@types/Track.ts';
-import type { TrackerProgress }    from './@types/TrackerProgress.ts';
-import { BoardRefusal }            from './BoardRefusal.ts';
-import type { Logger }             from './Logger.ts';
-import { REQUEST_ID_FACT }         from './constants/DecisionAndIncidentVocabulary.ts';
-import { SETTLED_TICKET_STATUSES } from './constants/Statuses.ts';
-import { AppliedPipelineUtil }     from './utils/AppliedPipelineUtil.ts';
-import { ArtifactStepUtil }        from './utils/ArtifactStepUtil.ts';
-import { EditedDocumentUtil }      from './utils/EditedDocumentUtil.ts';
-import { PipelineDefinitionUtil }  from './utils/PipelineDefinitionUtil.ts';
-import type { TaskFiling }         from './utils/TaskRecordUtil.ts';
-import { TaskRecordUtil }          from './utils/TaskRecordUtil.ts';
-import { TicketChartUtil }         from './utils/TicketChartUtil.ts';
-import type { DependencyStanding } from './utils/TicketDependencyUtil.ts';
-import { TicketIdUtil }            from './utils/TicketIdUtil.ts';
-import { TicketLineUtil }          from './utils/TicketLineUtil.ts';
+import type { TicketLine }           from './@types/Track.ts';
+import type { TrackerProgress }      from './@types/TrackerProgress.ts';
+import { BoardRefusal }              from './BoardRefusal.ts';
+import type { Logger }               from './Logger.ts';
+import { REQUEST_ID_FACT }           from './constants/DecisionAndIncidentVocabulary.ts';
+import { SETTLED_TICKET_STATUSES }   from './constants/Statuses.ts';
+import { AppliedPipelineUtil }       from './utils/AppliedPipelineUtil.ts';
+import { ArtifactStepUtil }          from './utils/ArtifactStepUtil.ts';
+import { EditedDocumentUtil }        from './utils/EditedDocumentUtil.ts';
+import { PipelineDefinitionUtil }    from './utils/PipelineDefinitionUtil.ts';
+import type { TaskFiling }           from './utils/TaskRecordUtil.ts';
+import { TaskRecordUtil }            from './utils/TaskRecordUtil.ts';
+import { TicketChartUtil }           from './utils/TicketChartUtil.ts';
+import type { DependencyStanding }   from './utils/TicketDependencyUtil.ts';
+import { TicketIdUtil }              from './utils/TicketIdUtil.ts';
+import { TicketLineUtil }            from './utils/TicketLineUtil.ts';
+import { TicketPipelineVersionUtil } from './utils/TicketPipelineVersionUtil.ts';
 
 export type QuestionRequestStanding =
   | { standing: 'answered' }
@@ -464,9 +465,7 @@ export class BoardRecords {
    * ticket filed before any version or across a setup again over an unreadable pipeline runs under. `null` while none is applied.
    */
   pipelineVersionOfTicket(ticketId: string): PipelineVersionRecord | null {
-    const filedUnder = this.requireTicket(ticketId).frontmatter.pipelineVersion;
-    const versions = this.pipelineVersionsSoFar();
-    return versions.find((version) => version.versionNumber === filedUnder) ?? versions[0] ?? null;
+    return TicketPipelineVersionUtil.versionOfTicketOf(this.pipelineVersionsSoFar(), this.requireTicket(ticketId).frontmatter.pipelineVersion);
   }
 
   /**
@@ -474,10 +473,7 @@ export class BoardRecords {
    * as applied; `null` while no pipeline is applied, which reads as no gates set.
    */
   pipelineOfTicket(ticketId: string): AppliedPipeline | null {
-    const applied = this.appliedPipeline();
-    if (applied === null) return null;
-    const definition = this.pipelineVersionOfTicket(ticketId)?.definition ?? applied.definition;
-    return { definition, boardSettings: applied.boardSettings };
+    return TicketPipelineVersionUtil.pipelineOfTicketOf(this.appliedPipeline(), this.pipelineVersionsSoFar(), this.requireTicket(ticketId).frontmatter.pipelineVersion);
   }
 
   /** With no pipeline applied, merge approval is off. */

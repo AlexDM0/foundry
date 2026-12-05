@@ -100,12 +100,13 @@ function realProfiling(): ReturnType<typeof GateProfiling.createGateProfiling> {
       now,
       mutate:    (change) => mutate({ board: change.board, at: change.at })
     })).result,
-    wake:               () => undefined,
-    log:                () => undefined,
-    runGateLines:       (request) => GateLineRun.runOnce(request),
-    runLine:            spawnedLineRunner,
-    stopLiveLinesUnder: () => Promise.resolve(),
-    findingSentenceOf:  TurboConfigurationProblemWording.sentenceOf,
+    wake:                  () => undefined,
+    log:                   () => undefined,
+    runGateLines:          (request) => GateLineRun.runOnce(request),
+    runLine:               spawnedLineRunner,
+    stopLiveLinesUnder:    () => Promise.resolve(),
+    findingSentenceOf:     TurboConfigurationProblemWording.sentenceOf,
+    setupMessageWordingOf: ECHOED_CONTROL_CONTEXT.setupMessageWordingOf,
   });
 }
 

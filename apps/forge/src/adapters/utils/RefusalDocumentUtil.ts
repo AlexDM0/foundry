@@ -29,9 +29,6 @@ import { OperationRefusalWordingUtil }    from './OperationRefusalWordingUtil.ts
 
 const REFUSED_WITHOUT_DETAIL_CODE = 'refused';
 
-/** What a draft of an older pipeline version served as its reason. */
-const OLDER_DRAFT_REASON = 'older';
-
 /** A value as JSON would carry it: an absent field or a function is left out, a number JSON cannot write reads `null`. */
 function jsonValueOf(value: unknown): ForgeJsonValue | undefined {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
@@ -103,8 +100,6 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
       return { reason: ConfinementRefusalWording.unavailabilitySentenceOf(detail.unavailability) };
     case 'hephaestus-lock-not-created-whole':
       return { hephaestusLockFilePath: detail.hephaestusLockFilePath, reason: detail.systemError };
-    case 'pipeline-draft-invalid':
-      return { setupId: detail.setupId, reason: detail.problem === null ? OLDER_DRAFT_REASON : PipelineProblemWording.sentenceOf(detail.problem) };
     case 'main-constitution-unreadable':
       return { reason: MainConstitutionProblemWording.sentenceOf(detail.problem) };
     case 'tool-refused':
@@ -138,7 +133,6 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'hephaestus-still-live':
     case 'restart-failed':
     case 'hephaestus-control-is-runtime-only':
-    case 'effect-readings-gone':
     case 'intake-close-without-job':
     case 'intake-title-without-job':
     case 'question-options-without-job':
@@ -159,8 +153,6 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'no-crash-log':
     case 'ticket-has-live-job':
     case 'commit-does-not-resolve':
-    case 'command-replaced':
-    case 'setup-mode-retired':
     case 'code-approval-needs-a-confirm':
     case 'code-bring-up-with-uncommitted-changes':
     case 'code-bring-up-abandon-needs-a-confirm':

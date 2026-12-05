@@ -57,7 +57,6 @@ export type OperationRefusalDetail =
   | { kind: 'restart-failed'; successorCodeVersion: string; step: string; error: string; url: string | null }
   | { kind: 'hephaestus-control-is-runtime-only'; commandKind: string }
   /** A command that asked what a document's version names in the main line: nothing reads that any more. */
-  | { kind: 'effect-readings-gone'; commandKind: string }
   | { kind: 'intake-close-without-job' }
   | { kind: 'intake-title-without-job' }
   | { kind: 'question-options-without-job' }
@@ -65,7 +64,6 @@ export type OperationRefusalDetail =
   /** A setup command whose `field` is missing or not of its shape; `field` names it as the body does, as `edits[0].value`. */
   | { kind: 'malformed-setup-command'; commandKind: string; field: string }
   /** `problem` is null when the draft is of an older version. */
-  | { kind: 'pipeline-draft-invalid'; setupId: string; problem: PipelineProblem | null }
   /** Git could not tell what main's `forge/constitution.md` holds. */
   | { kind: 'main-constitution-unreadable'; problem: MainConstitutionProblem }
   /**
@@ -99,9 +97,7 @@ export type OperationRefusalDetail =
   /** A commit named by hand for a ticket's record that the repository does not hold. */
   | { kind: 'commit-does-not-resolve'; ticketId: string; commit: string }
   /** A control kind whose command is gone, kept while the contract maps it; `replacedBy` names the verb that does its work now. */
-  | { kind: 'command-replaced'; commandKind: string; replacedBy: string }
   /** An update or advise record, or the setup record's own draft, which edit mode and the one draft replaced. */
-  | { kind: 'setup-mode-retired'; commandKind: string }
   /**
    * The approval of the code asks one confirm per fact: uncommitted paths in forge's worktree of the ticket, which are not signed off, and a
    * commit that does not descend from the commit the review started at. Sent again with the facts confirmed, the commit is taken.

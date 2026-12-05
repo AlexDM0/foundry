@@ -76,7 +76,7 @@ describe('at the turn end', () => {
 
   test.each([
     ['names its own snapshot commit', { kind: 'ticket-document-agent-ready', constitutionCommit: SNAPSHOT_COMMIT }, 'hatch-identity-mismatch'],
-    ['asks a move outside its three', { kind: 'ticket-document-turn-stop', ticketReference: '4', document: 'spec' }, 'command-not-allowed-for-role'],
+    ['asks a move outside its three', { kind: 'artifact-session-turn-stop', ticketReference: '4', fileName: 'spec.md' }, 'command-not-allowed-for-role'],
   ] as const)('a request that %s is refused and reaches no document', (_caseName, command, reason) => {
     const fixture = documentAgentBoard();
     const [refused] = HatchInbox.applyTurnEndRequests(fixture.change, REPOSITORY_ROOT, [requestOf('R2', command)], ECHOED_CONTROL_CONTEXT, SNAPSHOT_COMMIT);

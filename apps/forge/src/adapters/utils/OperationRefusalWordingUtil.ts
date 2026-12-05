@@ -488,20 +488,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `No gate pipeline is stored, so approval ${detail.approval} was not set: set the gates first`
         + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
         + `. ${NOTHING_WAS_WRITTEN}`;
-    case 'assistant-without-pipeline':
-      return 'No gate pipeline is stored, so the Assistant was not switched: set the gates first'
-        + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
-        + `. ${NOTHING_WAS_WRITTEN}`;
-    case 'agent-without-pipeline':
-      return `No gate pipeline is stored and no pipeline setup is open, so the agent was not set: start the pipeline setup first. ${NOTHING_WAS_WRITTEN}`;
-    case 'tools-without-pipeline':
-      return 'No gate pipeline is stored, so the tools were not set: set the gates first'
-        + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
-        + `. ${NOTHING_WAS_WRITTEN}`;
-    case 'reach-without-pipeline':
-      return 'No gate pipeline is stored, so the reach was not set: set the gates first'
-        + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
-        + `. ${NOTHING_WAS_WRITTEN}`;
     case 'gate-profiles-unreadable':
       return `The gate profile runs cannot be read: ${GateProfilesProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN} `
         + 'Repair or remove gate-profiles.json in the data folder.';
@@ -546,9 +532,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + adviceFor(channel, ` Start one with \`${PRODUCT_NAMES.PROGRAM} pipeline document-agent\`.`, '');
     case 'no-proposed-document-edit':
       return `The pipeline agent of job ${detail.jobId} holds no proposed edit. ${NOTHING_WAS_WRITTEN}`;
-    case 'constitution-moved':
-      return `The constitution ${BOARD_CONSTITUTION_PATH} on the main line changed since pipeline setup ${detail.setupId} opened (blob ${detail.mainBlob ?? 'none'}, not `
-        + `${detail.baseBlob ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
     case 'board-document-on-main':
       return boardDocumentOnMainSentenceOf(detail);
     case 'billing-cap-not-positive':
@@ -1121,8 +1104,6 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
         + `see ${adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} status\` and `, '')}the Hephaestus log.`;
     case 'hephaestus-control-is-runtime-only':
       return `${detail.commandKind} is sent to the live Hephaestus, never applied to the board. ${NOTHING_WAS_WRITTEN}`;
-    case 'effect-readings-gone':
-      return `${detail.commandKind} is refused: effect readings are gone, and nothing reads what a version names in the main line. ${NOTHING_WAS_WRITTEN}`;
     case 'intake-close-without-job':
       return `Name the product-owner job whose intake to close, as J4. ${NOTHING_WAS_WRITTEN}`;
     case 'intake-title-without-job':
@@ -1133,9 +1114,6 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return `Only a session under a job hands its job folder over, through its Hatch. ${NOTHING_WAS_WRITTEN}`;
     case 'malformed-setup-command':
       return `The ${detail.commandKind} command's ${detail.field} is missing or is not of its shape. ${NOTHING_WAS_WRITTEN}`;
-    case 'pipeline-draft-invalid':
-      return `The edit would leave pipeline setup ${detail.setupId}'s draft a pipeline that cannot be stored: `
-        + `${detail.problem === null ? 'older' : PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
     case 'main-constitution-unreadable':
       return `The constitution ${BOARD_CONSTITUTION_PATH} on the main line could not be read: ${MainConstitutionProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
     case 'agent-program-does-not-run':
@@ -1195,11 +1173,6 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       if (detail.number === null) return 'This board has no crash log: no crash was logged since its crash logs were last removed.';
       return `This board has no crash log ${detail.number}; `
         + adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} crash-log\` with no number prints the newest.`, 'ask for none to read the newest.');
-    case 'command-replaced':
-      return `${detail.commandKind} is gone: ${detail.replacedBy} does its work now. ${NOTHING_WAS_WRITTEN}`;
-    case 'setup-mode-retired':
-      return `${detail.commandKind} is retired: change an applied pipeline in edit mode, `
-        + `${adviceFor(channel, `with \`${PRODUCT_NAMES.PROGRAM} pipeline edit\``, 'in its Pipeline tab')}, and a setup through its one draft. ${NOTHING_WAS_WRITTEN}`;
     case 'code-approval-needs-a-confirm': {
       const facts = [
         ...(detail.uncommittedPaths.length === 0 ? [] : [`${detail.uncommittedPaths.length} uncommitted paths in ${detail.worktree} are not part of what is signed off`]),
@@ -1284,7 +1257,6 @@ const ROLE_COMMAND_REFUSAL_TEXT: Readonly<Record<RoleCommandRefusalReason, strin
   'incident-move-not-allowed':    'it is legal only as a move the named delivered incident allows',
   'incident-target-mismatch':     'the named incident is about another job or ticket',
   'job-serves-no-setup':          'this job is the agent of no open pipeline setup record',
-  'tools-set-by-user-only':       'only User sets the tools agents run; the programs the pipeline runs are found without a list',
 };
 
 /** What a relayed verb prints once Hephaestus answered it, or once it gave up waiting; a refusal is worded by `messageOf`. */

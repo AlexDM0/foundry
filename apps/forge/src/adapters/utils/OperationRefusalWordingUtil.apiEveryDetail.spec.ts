@@ -202,10 +202,6 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'epic-still-named':                  { reason: 'epic-still-named', epicKey: 'checkout-redesign', ticketIds: ['004'] },
   'unknown-gate':                      { reason: 'unknown-gate', gateName: 'lint', gateNames: ['test'] },
   'approval-without-pipeline':         { reason: 'approval-without-pipeline', approval: 'merge' },
-  'assistant-without-pipeline':        { reason: 'assistant-without-pipeline' },
-  'agent-without-pipeline':            { reason: 'agent-without-pipeline' },
-  'tools-without-pipeline':            { reason: 'tools-without-pipeline' },
-  'reach-without-pipeline':            { reason: 'reach-without-pipeline' },
   'unknown-draft':                     { reason: 'unknown-draft', draftId: 'D9' },
   'draft-claimed-by-another-owner':    { reason: 'draft-claimed-by-another-owner', draftId: 'D2', owner: 'Alex Example' },
   'draft-closed-into-unknown-tickets': { reason: 'draft-closed-into-unknown-tickets', draftId: 'D2', missingTicketReferences: ['#999'] },
@@ -298,10 +294,7 @@ const BOARD_SAMPLE_OF_REASON: { readonly [Reason in BoardReason]: Extract<BoardR
   'setup-step-needs-recheck':  { reason: 'setup-step-needs-recheck', setupId: 'S1', steps: ['pipeline'] },
   'setup-snapshot-touched':    { reason: 'setup-snapshot-touched', setupId: 'S1' },
   'pipeline-moved':            { reason: 'pipeline-moved', setupId: 'S1', appliedVersionNumber: 2 },
-  'constitution-moved':        {
-    reason: 'constitution-moved', setupId: 'S1', baseBlob: 'blob-example', mainBlob: null
-  },
-  'board-document-on-main': {
+  'board-document-on-main':    {
     reason: 'board-document-on-main', setupId: 'S1', document: { kind: 'constitution' }, baseBlob: null, mainBlob: 'blob-example'
   },
   'billing-cap-not-positive':    { reason: 'billing-cap-not-positive', maxBudgetUsd: 0 },
@@ -410,7 +403,6 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
     kind: 'restart-failed', successorCodeVersion: 'code-example', step: 'read-jobs', error: 'Example error', url: URL
   },
   'hephaestus-control-is-runtime-only': { kind: 'hephaestus-control-is-runtime-only', commandKind: 'hephaestus-stop' },
-  'effect-readings-gone':               { kind: 'effect-readings-gone', commandKind: 'ticket-document-effect-read' },
   'intake-close-without-job':           { kind: 'intake-close-without-job' },
   'intake-title-without-job':           { kind: 'intake-title-without-job' },
   'question-options-without-job':       { kind: 'question-options-without-job' },
@@ -432,8 +424,6 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
     kind: 'ticket-has-live-job', ticketId: '004', jobId: 'J3', state: 'running'
   },
   'commit-does-not-resolve':       { kind: 'commit-does-not-resolve', ticketId: '004', commit: 'abc1234' },
-  'command-replaced':              { kind: 'command-replaced', commandKind: 'merge-accept', replacedBy: 'code approve' },
-  'setup-mode-retired':            { kind: 'setup-mode-retired', commandKind: 'pipeline-update-start' },
   'code-approval-needs-a-confirm': {
     kind: 'code-approval-needs-a-confirm', ticketId: '004', uncommittedPaths: ['README.md'], worktree: '/example/worktree', reviewStart: null, commit: 'abc123'
   },
@@ -471,7 +461,6 @@ const SAMPLE_OF_KIND: { readonly [Kind in DetailKind]: Extract<OperationRefusalD
   'machine-limits-newer-version':   { kind: 'machine-limits-newer-version', filePath: '/example/machine-limits.json', version: 9 },
   'older-pipeline':                 { kind: 'older-pipeline', filePath: '/example/pipeline.json' },
   'malformed-setup-command':        { kind: 'malformed-setup-command', commandKind: 'pipeline-setup-answer', field: 'letters' },
-  'pipeline-draft-invalid':         { kind: 'pipeline-draft-invalid', setupId: 'S1', problem: { code: 'has-no-name', field: 'gates[0]' } },
   'main-constitution-unreadable':   { kind: 'main-constitution-unreadable', problem: { code: 'main-line-unresolved', mainLine: 'main' } },
   'agent-program-does-not-run':     {
     kind: 'agent-program-does-not-run', cause: 'not-there', programPath: '/opt/example/bin/agent', agentName: 'Example Agent'
