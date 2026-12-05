@@ -1,13 +1,14 @@
 /**
  * The first message of a ticket's last worker resumed into its Airlock, and of a conflict re-reviewer: the conflict or red tree it must fix, that
  * it cannot ask, no budget of calls, and for a fresh agent its role's job and the ticket. Its instructions are its role brief, never in a message.
+ * A red handoff's message ends with what its job's last red handoff does: a build, a review or a merge parks, a hook's run could not run, a
+ * bring-up is abandoned.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                                         from '../../src/domain/tracker-model/@types/Job.ts';
+import type { Job, JobKind }                                from '../../src/domain/tracker-model/@types/Job.ts';
 import type { NextGateStep }                                from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
 import type { AirlockFacts, JobLaunchFacts, JobLaunchText } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }                   from '../../src/shared/constants/HephaestusLimits.ts';
 import { fakeAgentAdapter }                                 from '../../src/testing/FakeAgentAdapter.ts';
 import { HephaestusWording }                                from './HephaestusWording.ts';
 
@@ -38,7 +39,6 @@ const RED: AirlockFacts = {
     fullLogPath:         null,
     resume:              1,
     resumesAllowed:      2,
-    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
     interruptedInstance: 0,
   },
 };
@@ -167,13 +167,22 @@ describe('a new job that resumes an ended session on its red handoff', () => {
     fullLogPath:         null,
     resume:              1,
     resumesAllowed:      2,
-    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
     interruptedInstance: 1,
   };
   const handOver = { artifactFolder: '/example-agency/hatch/J9/hand-over', delivers: [{ fileName: 'summary.md', expects: { kind: 'exactly-one' as const } }] };
 
   test('is told its new folder, which holds the files of its earlier one; a resume of its own job is not', () => {
-    expect(HephaestusWording.redHandoffMessageOf(facts, handOver)).toContain('Your job folder is now `/example-agency/hatch/J9/hand-over`');
-    expect(HephaestusWording.redHandoffMessageOf(facts)).not.toContain('Your job folder is now');
+    expect(HephaestusWording.redHandoffMessageOf(facts, 'build', handOver)).toContain('Your job folder is now `/example-agency/hatch/J9/hand-over`');
+    expect(HephaestusWording.redHandoffMessageOf(facts, 'build')).not.toContain('Your job folder is now');
+  });
+
+  test.each<[JobKind, string]>([
+    ['build', 'A red handoff after the last resume parks the ticket for User.'],
+    ['review', 'A red handoff after the last resume parks the ticket for User.'],
+    ['merge-agent', 'A red handoff after the last resume parks the ticket for User.'],
+    ['agent-hook', 'A red handoff after the last resume stops this hook run. Then the hook could not run, and the ticket waits at its hook point.'],
+    ['bring-up', 'A red handoff after the last resume abandons the bring-up.'],
+  ])('of a %s job ends with what its last red handoff does', (jobKind, lastSentence) => {
+    expect(HephaestusWording.redHandoffMessageOf(facts, jobKind).endsWith(`This is resume 1 of 2. ${lastSentence}`)).toBe(true);
   });
 });

@@ -295,7 +295,6 @@ describe('a red handoff\'s resume', () => {
       fullLogPath:         null,
       resume:              1,
       resumesAllowed:      2,
-      callBudget:          30,
       interruptedInstance: 1,
     }, 'expected 2, received 3');
   }

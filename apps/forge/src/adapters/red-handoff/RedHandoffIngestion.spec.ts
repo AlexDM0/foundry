@@ -1,7 +1,8 @@
 /**
- * A red handoff's facts both ways. What matters: what the writer stores reads back as the same facts, a merge conflict's tip and a spent
- * scope resume kept; a missing file is absent, a job that never went red; and a file that is not JSON, of another version or none, or with
- * any field of the wrong shape is unreadable, never a job that did not go red, so no resume ladder restarts on it, and never a throw.
+ * A red handoff's facts both ways. What matters: what the writer stores reads back as the same facts, a gate's and a Customs check's; a
+ * stored call budget, read by nothing, is left out; a missing file is absent, a job that never went red; and a file that is not JSON, of
+ * another version or none, or with any field of the wrong shape, a merge conflict's kind among them, is unreadable, never a job that did
+ * not go red, so no resume ladder restarts on it, and never a throw.
  */
 import { writeFileSync } from 'node:fs';
 import { join }          from 'node:path';
@@ -35,7 +36,6 @@ const GATE_FACTS: RedHandoffFacts = {
   resume:              1,
   resumesAllowed:      2,
   interruptedInstance: 1,
-  callBudget:          50,
 };
 
 beforeEach(() => {
@@ -52,12 +52,17 @@ test('no file is absent', () => {
 
 test.each<[string, RedHandoffFacts]>([
   ['a red gate', GATE_FACTS],
-  ['a conflicted merge', {
-    ...GATE_FACTS, kind: 'merge-conflict', name: 'main', command: null, exitCode: null, fullLogPath: null, mergedTip: 'target-tip'
+  ['a refused Customs check', {
+    ...GATE_FACTS, kind: 'customs', name: 'V4', command: null, exitCode: null, fullLogPath: null
   }],
 ])('what the writer stores of %s reads back as the same facts', (_handoff, facts) => {
   createRedHandoffWriter(factsFilePath()).write(facts);
   expect(reading()).toEqual({ verdict: 'readable', facts });
+});
+
+test('facts stored with a call budget read back without it', () => {
+  writeFileSync(factsFilePath(), `${JSON.stringify({ version: RED_HANDOFF_FORMAT_VERSION, ...GATE_FACTS, callBudget: 30 })}\n`);
+  expect(reading()).toEqual({ verdict: 'readable', facts: GATE_FACTS });
 });
 
 test('a file that is not JSON is unreadable', () => {
@@ -74,6 +79,7 @@ test('facts of another version, or of none, are unreadable', () => {
 
 test.each<[string, Record<string, unknown>, RedHandoffProblem]>([
   ['kind', { kind: 'lint' }, { code: 'field-is-not', field: 'kind', expected: 'a-red-handoff-kind' }],
+  ['kind of a merge conflict', { kind: 'merge-conflict' }, { code: 'field-is-not', field: 'kind', expected: 'a-red-handoff-kind' }],
   ['name', { name: null }, { code: 'field-is-not', field: 'name', expected: 'text' }],
   ['command', { command: 1 }, { code: 'field-is-not', field: 'command', expected: 'text-or-null' }],
   ['commit', { commit: null }, { code: 'field-is-not', field: 'commit', expected: 'a-commit' }],
@@ -81,7 +87,6 @@ test.each<[string, Record<string, unknown>, RedHandoffProblem]>([
   ['gateFailureNotePath', { gateFailureNotePath: undefined }, { code: 'field-is-not', field: 'gateFailureNotePath', expected: 'a-path' }],
   ['resume', { resume: -1 }, { code: 'field-is-not', field: 'resume', expected: 'a-count' }],
   ['interruptedInstance', { interruptedInstance: 1.5 }, { code: 'field-is-not', field: 'interruptedInstance', expected: 'a-child-instance' }],
-  ['mergedTip', { mergedTip: 3 }, { code: 'field-is-not', field: 'mergedTip', expected: 'a-commit' }],
 ])('a wrong %s is unreadable', (_field, change, problem) => {
   writeFileSync(factsFilePath(), `${JSON.stringify({ version: RED_HANDOFF_FORMAT_VERSION, ...GATE_FACTS, ...change })}\n`);
   expect(reading()).toEqual({ verdict: 'unreadable', problem });

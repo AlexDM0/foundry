@@ -254,7 +254,7 @@ async function launchAgentChild(
   // A resumed stale-green session is told its red handoff as a resume of its own ladder, never its task again.
   const taskMessage      = staleGreenSessionOwner === null || redHandoffTakenOver === null
     ? text.firstMessage
-    : request.redHandoffMessageOf(redHandoffTakenOver, launchFacts.handOver) + request.nextGatesLinesOf(job, launchFacts.nextGateStep);
+    : request.redHandoffMessageOf(redHandoffTakenOver, job.kind, launchFacts.handOver) + request.nextGatesLinesOf(job, launchFacts.nextGateStep);
   // A resumed session is given its labelled data again only once it changed since the session was last given it.
   const labelledData     = text.labelledData ?? '';
   const sessionOwnerFolder = children.jobFolderOf(sessionOwnerJobId);
