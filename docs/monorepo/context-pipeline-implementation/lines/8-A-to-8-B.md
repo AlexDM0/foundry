@@ -26,5 +26,6 @@ Paths are from `apps/forge/`. 8.B owns the pipeline agent's text after 8.A; each
    `resources/prompts/DocumentBesideTheAgentSection.md`, new, as labelled data: the document's path, its text and how
    its writes land. Its own prompt, which does not run the setup procedure, and its instructions naming `pipeline write`
    (`stage-6-leftovers.md` item 12) are 8.B's; the section's sentences are a first draft.
-6. **The rule file.** `.claude/rules/skills.md` now says only `pipeline setup` starts the agent, at its billing step;
-   the beside-a- document start goes in with 8.B's text.
+6. **The rule file.** `.claude/rules/skills.md` now says `pipeline setup`, once its billing step holds nothing, and
+   `pipeline document-agent` start the agent, and that beside a board document its first message also holds
+   `DocumentBesideTheAgentSection.md`; 8.B words the agent's own prompt there with its text.
