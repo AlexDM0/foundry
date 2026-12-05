@@ -148,7 +148,6 @@ export const GIT_CALL_SHAPES = {
   TOP_LEVEL_IN_NO_REPOSITORY:          'rev-parse --path-format=absolute --show-toplevel --git-common-dir, in a folder of no repository',
   STATUS_OF_TRACKED_FILES_CLEAN:       'status --porcelain=v1 --untracked-files=no, the worktree clean',
   STATUS_OF_TRACKED_FILES_MODIFIED:    'status --porcelain=v1 --untracked-files=no, base.ts modified',
-  CHECKOUT_DETACHED:                   'checkout --quiet --detach <commit>',
   WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE: 'worktree remove <path>, a clean linked worktree',
   BRANCH_DELETE_OF_A_MERGED_BRANCH:    'branch -d <branch>, the branch merged',
   BRANCH_DELETE_OF_AN_UNMERGED_BRANCH: 'branch -d <branch>, the branch holding a commit no other branch has',

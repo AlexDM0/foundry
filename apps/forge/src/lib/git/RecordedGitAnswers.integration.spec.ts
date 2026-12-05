@@ -547,7 +547,6 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     writeFileSync(join(detachedWorktree, 'base.ts'), 'export const base = 2;\n');
     expect(recordedIn(GIT_CALL_SHAPES.STATUS_OF_TRACKED_FILES_MODIFIED, detachedWorktree, statusArguments).standardOutput).toBe(' M base.ts\n');
     writeFileSync(join(detachedWorktree, 'base.ts'), 'export const base = 1;\n');
-    expect(recordedIn(GIT_CALL_SHAPES.CHECKOUT_DETACHED, detachedWorktree, ['checkout', '--quiet', '--detach', commit]).exitCode).toBe(0);
     expect(recordedIn(GIT_CALL_SHAPES.BRANCH_OF_A_WORKTREE, trackWorktree, ['symbolic-ref', '--quiet', 'HEAD']).standardOutput).toBe('refs/heads/<branch>\n');
     expect(recordedIn(GIT_CALL_SHAPES.WORKTREE_REMOVE_OF_A_CLEAN_WORKTREE, repositoryDirectory, ['worktree', 'remove', detachedWorktree]).exitCode).toBe(0);
     expect(existsSync(detachedWorktree)).toBe(false);
@@ -691,7 +690,7 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     expect(recordedWith(GIT_CALL_SHAPES.SHORT_STATUS_OF_A_NEW_FILE, shortStatus)).toBe('?? planted-file.txt\n');
   });
 
-  test('a ticket\'s flow, stage by stage: the tracker ready, the pipeline and document agent worktrees, the ticket worktree, the session\'s commit, the merge', () => {
+  test('a ticket\'s flow, stage by stage: the tracker ready, the pipeline, document and ticket agent worktrees, the ticket worktree, the session\'s commit, the merge', () => {
     const flow = flowRepository();
     recordFlowStage('tracker ready', flow);
     recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'pipeline agent worktree made'));
@@ -700,6 +699,9 @@ describeWhenGitIsPresent('the git answers the default specs replay', () => {
     recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'document agent worktree made'));
     recordFlowStage('document agent worktree made', flow);
     recordFlowCall('document agent worktree made', flow, requireTransitionTo('document agent worktree made', 'tracker ready'));
+    recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'ticket agent worktree made'));
+    recordFlowStage('ticket agent worktree made', flow);
+    recordFlowCall('ticket agent worktree made', flow, requireTransitionTo('ticket agent worktree made', 'tracker ready'));
     recordFlowCall('tracker ready', flow, requireTransitionTo('tracker ready', 'worktree made'));
     recordFlowStage('worktree made', flow);
     recordSessionCommit(flow);

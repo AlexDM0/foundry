@@ -68,6 +68,7 @@ export const RECORDED_FLOW_PLACES = {
   PIPELINE_AGENT_WORKTREE: 'pipeline agent worktree',
   DOCUMENT_AGENT_WORKTREE: 'document agent worktree',
   PLAN_AGENT_WORKTREE:     'plan agent worktree',
+  TICKET_AGENT_WORKTREE:   'ticket agent worktree',
   CONSTITUTION_COMMIT:     'constitution commit worktree',
   PROJECT_FOLDER:          'project folder',
   PROJECT_TICKET_WORKTREE: 'project ticket worktree',
@@ -84,6 +85,8 @@ const PIPELINE_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'pipeline-agent', 'S1');
 const DOCUMENT_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-spec');
 /** The first ticket's plan snapshot, which its plan agent reads. */
 const PLAN_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-plan');
+/** The first ticket's snapshot for the Ticket step's agent, named for the file it works on. */
+const TICKET_AGENT_WORKTREE_FOLDER = join(WORKTREES, 'document-agent', '001-ticket.md');
 /** The job of the first setup's Apply commit, the second job of a board whose first is the setup's pipeline agent. */
 export const RECORDED_FLOW_CONSTITUTION_COMMIT_JOB_ID = 'J2';
 /** The worktree the Apply commits in, on the main line's tip. */
@@ -106,6 +109,7 @@ export const RECORDED_FLOW_PLACE_FOLDERS: readonly (readonly [RecordedFlowPlace,
   [RECORDED_FLOW_PLACES.PIPELINE_AGENT_WORKTREE, PIPELINE_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.DOCUMENT_AGENT_WORKTREE, DOCUMENT_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.PLAN_AGENT_WORKTREE, PLAN_AGENT_WORKTREE_FOLDER],
+  [RECORDED_FLOW_PLACES.TICKET_AGENT_WORKTREE, TICKET_AGENT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.CONSTITUTION_COMMIT, CONSTITUTION_COMMIT_WORKTREE_FOLDER],
   [RECORDED_FLOW_PLACES.SESSION_FOLDER, join(WORKTREES, 'sessions')],
   [RECORDED_FLOW_PLACES.MAIN_CHECKOUT, RECORDED_FLOW_PLACEHOLDERS.REPOSITORY],
@@ -117,6 +121,7 @@ export type RecordedFlowStageName =
   | 'tracker ready'
   | 'pipeline agent worktree made'
   | 'document agent worktree made'
+  | 'ticket agent worktree made'
   | 'worktree made'
   | 'tree changed'
   | 'tree changed with trailer'
@@ -322,6 +327,7 @@ function documentAgentWorktreeReadsIn(place: RecordedFlowPlace): RecordedFlowCal
 }
 
 const DOCUMENT_AGENT_WORKTREE_READS = documentAgentWorktreeReadsIn(RECORDED_FLOW_PLACES.DOCUMENT_AGENT_WORKTREE);
+const TICKET_AGENT_WORKTREE_READS = documentAgentWorktreeReadsIn(RECORDED_FLOW_PLACES.TICKET_AGENT_WORKTREE);
 
 /** The ticket worktree added on a new branch off the main line, which leaves the repository in `nextStage`. */
 function ticketWorktreeAddTo(nextStage: RecordedFlowStageName): RecordedFlowCall[] {
@@ -346,6 +352,12 @@ const DOCUMENT_AGENT_WORKTREE_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, 
   leavesFolder: DOCUMENT_AGENT_WORKTREE_FOLDER,
 }]);
 
+const TICKET_AGENT_WORKTREE_ADD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments: ['worktree', 'add', '--quiet', '--detach', TICKET_AGENT_WORKTREE_FOLDER, MAIN_TIP],
+  nextStage:    'ticket agent worktree made',
+  leavesFolder: TICKET_AGENT_WORKTREE_FOLDER,
+}]);
+
 /** A setup's start and its Apply read main's constitution: the main line holds none. */
 const MAIN_CONSTITUTION_READ = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [
   { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`], exitCode: NEGATIVE },
@@ -364,6 +376,12 @@ const DOCUMENT_AGENT_WORKTREE_REMOVE = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOU
   gitArguments:  ['worktree', 'remove', '--force', DOCUMENT_AGENT_WORKTREE_FOLDER],
   nextStage:     'tracker ready',
   removesFolder: DOCUMENT_AGENT_WORKTREE_FOLDER,
+}]);
+
+const TICKET_AGENT_WORKTREE_REMOVE = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{
+  gitArguments:  ['worktree', 'remove', '--force', TICKET_AGENT_WORKTREE_FOLDER],
+  nextStage:     'tracker ready',
+  removesFolder: TICKET_AGENT_WORKTREE_FOLDER,
 }]);
 
 const FAST_FORWARD = callsIn(RECORDED_FLOW_PLACES.MAIN_CHECKOUT, [{ gitArguments: ['merge', '--ff-only', '--quiet', TICKET_TIP], nextStage: 'branch merged' }]);
@@ -850,6 +868,7 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
     ...MAIN_CONSTITUTION_READ,
     ...PIPELINE_AGENT_WORKTREE_ADD,
     ...DOCUMENT_AGENT_WORKTREE_ADD,
+    ...TICKET_AGENT_WORKTREE_ADD,
     ...TICKET_WORKTREE_ADD,
   ],
   'pipeline agent worktree made': [
@@ -863,6 +882,9 @@ export const RECORDED_FLOW_STAGES: Readonly<Record<RecordedFlowStageName, readon
   ],
   'document agent worktree made': [
     ...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING, ...DOCUMENT_AGENT_WORKTREE_READS, ...DOCUMENT_AGENT_WORKTREE_REMOVE,
+  ],
+  'ticket agent worktree made': [
+    ...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_MISSING, ...TICKET_AGENT_WORKTREE_READS, ...TICKET_AGENT_WORKTREE_REMOVE,
   ],
   'worktree made':                [...MAIN_CHECKOUT_READS, ...SESSION_FOLDER_READS, ...TICKET_BRANCH_PRESENT, ...TICKET_WORKTREE_READS, ...RECORDED_FLOW_SESSION_COMMIT],
   'tree changed':                 [...COMMITTED_STAGE_CALLS, ...codeApprovalReadsOf(TICKET_TIP), ...LANDING_READS, ...FAST_FORWARD, ...REVIEW_ROUND_COMMIT],
