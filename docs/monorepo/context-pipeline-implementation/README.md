@@ -768,7 +768,13 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   recording of Gaia retaken. Readings in [`run-readings.md`](run-readings.md), "8.D"; lines in `lines/8-D-to-8-E.md`, `8-D-to-8-F.md`,
   `8-D-to-8-G.md`, `8-D-to-8-I.md` and `8-D-unowned.md`. Open: the version an Apply stores, not served (`lines/8-D-unowned.md` item 2).
 - 8.E Gaia, the setup's frame and the agent's panel: open; after 8.D.
-- 8.F Gaia, Pipeline and Apply: open; after 8.D.
+- 8.F Gaia, Pipeline and Apply: built on `claude/forge-context-pipeline-eb2941-8-F`, not yet merged. The Pipeline step as edit mode over
+  the setup's draft (`setup/PipelineStep*`, the draft editing shared with edit mode in `edit/DraftEditing.tsx`), with the tag "Proposed",
+  the hold and "Continue to apply", a ring on a row a question is about, the side panels in the agent's place with "Pipeline agent"; the
+  Apply step (`setup/ApplyStep*`) with its facts, "Change" of Stored in, applying and its refusals; the Gates panel in setup reading the
+  setup draft's gates from the statistics by id; "Write" from an unsaved "Add a hook" and back; a board document's row of a draft change.
+  Not routed: the router, the agent's panel, the styles, fixtures and artboards are lines to 8.I (`lines/8-F-to-8-I.md`). Readings in
+  [`run-readings.md`](run-readings.md), "8.F".
 - 8.G Gaia, Billing, Research and Constitution, and the agent beside a board document: built. Billing's answer with the agent found and
   "Change the agent", its ways to bill saved as chosen and SU1b to SU1d in place from forge's hold; Research's findings as layers with
   their verdicts, needs, "Not right" and "Rechecking", growing while the agent still reads; Constitution over the board's editor of the

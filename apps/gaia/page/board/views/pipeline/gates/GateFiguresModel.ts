@@ -1,7 +1,7 @@
 /**
  * A gate's figure, pure, as the Gates panel and a gate step's dialog show it: its typical time and red count over its newest runs, before
- * any run the benchmark's time, a benchmark the limit stopped, or no runs yet. In setup, where the draft's gates carry no statistics, the
- * benchmark is read from the profile runs by the gate's name.
+ * any run the benchmark's time, a benchmark the limit stopped, or no runs yet. A setup's draft gate reads its benchmark from the statistics
+ * by its id, as an applied gate does.
  */
 import type { BoardGateProfileRunDocument }                               from '../../../../@types/board/BoardPipelineDocuments.ts';
 import type { BoardGateDefinitionDocument, BoardGatesStatisticsDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
@@ -14,7 +14,7 @@ export type GateFigure =
   | { readonly kind: 'stopped'; readonly milliseconds: number }
   | { readonly kind: 'no-runs' };
 
-/** What a gate's figure is read from: the board's statistics, the profile runs, and whether the panel stands in setup. */
+/** What a gate's figure is read from: the board's statistics, the profile runs, and whether the panel stands in setup, where no gate has runs. */
 export interface GateFigureSources {
   readonly statistics:  BoardGatesStatisticsDocument;
   readonly profileRuns: readonly BoardGateProfileRunDocument[];
@@ -22,8 +22,6 @@ export interface GateFigureSources {
 }
 
 const SECONDS_PER_MINUTE = 60;
-
-const ENDED_BY_ITSELF: readonly BoardProfileRunState[] = ['passed', 'red'];
 
 /** A run the limit stopped times out with its time; one a person stopped, `stopped`, carries none and is no benchmark. */
 const STOPPED_BY_THE_LIMIT: readonly BoardProfileRunState[] = ['timed-out'];
@@ -51,22 +49,13 @@ function newestTimeOf(runs: readonly BoardGateProfileRunDocument[], states: read
   return null;
 }
 
-/** The figure of a benchmark's profile runs: the newest that ended by itself, else the newest the limit stopped, else none. */
-function profileFigureOf(runs: readonly BoardGateProfileRunDocument[]): GateFigure {
-  const benchmarkMilliseconds = newestTimeOf(runs, ENDED_BY_ITSELF);
-  if (benchmarkMilliseconds !== null) return { kind: 'benchmark', milliseconds: benchmarkMilliseconds };
-  const stoppedMilliseconds = newestTimeOf(runs, STOPPED_BY_THE_LIMIT);
-  return stoppedMilliseconds === null ? { kind: 'no-runs' } : { kind: 'stopped', milliseconds: stoppedMilliseconds };
-}
-
 function figureOf(gate: BoardGateDefinitionDocument, sources: GateFigureSources): GateFigure {
-  if (sources.inSetup) return profileFigureOf(sources.profileRuns.filter((run) => run.gateName === gate.name));
   const entry = sources.statistics.gates.find((candidate) => candidate.gateId === gate.gateId);
   if (entry?.source === 'runs' && entry.typicalMilliseconds !== null) return { kind: 'runs', milliseconds: entry.typicalMilliseconds, redCount: entry.redCount };
   if (entry?.source === 'benchmark' && entry.typicalMilliseconds !== null) return { kind: 'benchmark', milliseconds: entry.typicalMilliseconds };
   // A benchmark the limit stopped is no benchmark in the statistics; the panel still says so from the profile run.
-  const stopped = profileFigureOf(sources.profileRuns.filter((run) => run.gateId === gate.gateId && STOPPED_BY_THE_LIMIT.includes(run.state)));
-  return stopped.kind === 'stopped' ? stopped : { kind: 'no-runs' };
+  const stoppedMilliseconds = newestTimeOf(sources.profileRuns.filter((run) => run.gateId === gate.gateId), STOPPED_BY_THE_LIMIT);
+  return stoppedMilliseconds === null ? { kind: 'no-runs' } : { kind: 'stopped', milliseconds: stoppedMilliseconds };
 }
 
 /** The figure's time, or nothing where it has none. */

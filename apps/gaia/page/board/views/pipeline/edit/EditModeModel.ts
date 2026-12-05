@@ -8,6 +8,8 @@ import type { BoardCommandDocument } from '../../../../@types/board/BoardCommand
 import type {
   BoardArtifactsCommitReasonDocument,
   BoardCodeApproverDocument,
+  BoardHookIdDocument,
+  BoardHookPointNameDocument,
   BoardLeftDialogOriginDocument,
   BoardPipelineDraftDocument,
   BoardPipelineDraftEditDocument,
@@ -32,7 +34,8 @@ export type ShownDraft =
 /** The draft an applied edit left, kept while the board has not caught up with it. */
 export interface DraftAnEditLeft {
   readonly draft:                BoardPipelineDraftDocument;
-  readonly appliedVersionNumber: number;
+  /** The version applied when the edit left it; `null` in setup, where none is. */
+  readonly appliedVersionNumber: number | null;
   /** The highest revision the board named since the edit left the draft; `null` while it named none. */
   readonly highestBoardRevision: number | null;
 }
@@ -44,6 +47,13 @@ export interface PrimaryButtons {
   readonly changeCount:      number;
   readonly nothingChanged:   boolean;
 }
+
+/** A dialog as it is left: a row's own or a new gate's or prepare step's, or "Add a hook" before the forge reserved its id. */
+type LeavingDialog = BoardLeftDialogOriginDocument | {
+  readonly kind:           'add-a-hook';
+  readonly hookPoint:      BoardHookPointNameDocument;
+  readonly reservedHookId: BoardHookIdDocument | null;
+};
 
 /** The draft's state an edit is sent against: its revision, `0` while none is open, as the forge opens one at the first edit. */
 const NO_DRAFT_REVISION = 0;
@@ -84,7 +94,7 @@ function boardRevisionOf(standing: BoardPipelineDraftStandingDocument): number |
 }
 
 /** The draft an applied edit left, against the board as it stood when the edit was sent. */
-function draftLeftOf(draft: BoardPipelineDraftDocument, standing: BoardPipelineDraftStandingDocument, appliedVersionNumber: number): DraftAnEditLeft {
+function draftLeftOf(draft: BoardPipelineDraftDocument, standing: BoardPipelineDraftStandingDocument, appliedVersionNumber: number | null): DraftAnEditLeft {
   return { draft, appliedVersionNumber, highestBoardRevision: boardRevisionOf(standing) };
 }
 
@@ -93,7 +103,11 @@ function draftLeftOf(draft: BoardPipelineDraftDocument, standing: BoardPipelineD
  * draft it named is gone or cannot be read, it names a draft of another version or a revision it already passed, or it moved beyond it.
  * An unchanged draft is returned as the same object.
  */
-function leftDraftAfterBoard(left: DraftAnEditLeft | null, standing: BoardPipelineDraftStandingDocument, appliedVersionNumber: number): DraftAnEditLeft | null {
+function leftDraftAfterBoard(
+  left: DraftAnEditLeft | null,
+  standing: BoardPipelineDraftStandingDocument,
+  appliedVersionNumber: number | null,
+): DraftAnEditLeft | null {
   if (left === null || left.appliedVersionNumber !== appliedVersionNumber) return null;
   if (standing.readingVerdict === 'absent') return left.highestBoardRevision === null ? left : null;
   if (standing.readingVerdict !== 'readable') return null;
@@ -191,7 +205,7 @@ const UPDATE_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRAC
 const DISCARD_COMMAND: BoardCommandDocument = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-discard' };
 
 /** A dialog left for a board document's editor, with the edit its primary would send; no change of the draft. */
-function dialogLeaveCommandOf(dialog: BoardLeftDialogOriginDocument, unsavedEdit: BoardPipelineDraftEditDocument): BoardCommandDocument {
+function dialogLeaveCommandOf(dialog: LeavingDialog, unsavedEdit: BoardPipelineDraftEditDocument): BoardCommandDocument {
   return {
     boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand, kind: 'pipeline-dialog-leave', dialog, unsavedEdit,
   };

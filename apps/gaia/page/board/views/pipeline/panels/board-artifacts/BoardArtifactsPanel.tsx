@@ -15,10 +15,10 @@ import {
   type DisclosureGroup,
   type Fact
 } from '../../../../../lib/design-system/DesignSystemInterface.ts';
-import type { BoardDocumentTarget } from '../../../../shared/routing/BoardDocumentRoute.ts';
-import { usePaintedPipelineScreen } from '../../PipelineRecordReading.ts';
-import { PipelineSidePanel }        from '../../parts/PipelineSidePanel.tsx';
-import type { SidePanelToggle }     from '../PipelineSidePanels.tsx';
+import type { BoardDocumentTarget }                            from '../../../../shared/routing/BoardDocumentRoute.ts';
+import { usePaintedPipelineScreen }                            from '../../PipelineRecordReading.ts';
+import { PipelineSidePanel, type PipelineSidePanelBackAction } from '../../parts/PipelineSidePanel.tsx';
+import type { SidePanelToggle }                                from '../PipelineSidePanels.tsx';
 import {
   type BoardArtifactsMode,
   type BoardArtifactsPanelName,
@@ -28,13 +28,15 @@ import {
 import type { BoardArtifactsReading } from './BoardArtifactsReading.ts';
 
 export interface BoardArtifactsPanelProps {
-  readonly reading:    BoardArtifactsReading;
-  readonly definition: BoardPipelineRecordDefinitionDocument;
-  readonly mode:       BoardArtifactsMode;
-  readonly panel:      SidePanelToggle;
-  readonly onOpen:     (target: BoardDocumentTarget) => void;
+  readonly reading:     BoardArtifactsReading;
+  readonly definition:  BoardPipelineRecordDefinitionDocument;
+  readonly mode:        BoardArtifactsMode;
+  readonly panel:       SidePanelToggle;
+  readonly onOpen:      (target: BoardDocumentTarget) => void;
   /** Shows the named row: its dialog in edit mode, its Details folded open in view mode or where no dialog opens. */
-  readonly onShowRow:  (rowKey: string) => void;
+  readonly onShowRow:   (rowKey: string) => void;
+  /** In setup: the way back to the pipeline agent, in place of the ×. */
+  readonly backAction?: PipelineSidePanelBackAction;
 }
 
 function Names({ names, onShowRow }: { readonly names: readonly BoardArtifactsPanelName[]; readonly onShowRow: (rowKey: string) => void }) {
@@ -63,7 +65,7 @@ function OpenButton({ row, onOpen }: { readonly row: BoardArtifactsPanelRow; rea
 }
 
 export function BoardArtifactsPanel({
-  reading, definition, mode, panel, onOpen, onShowRow
+  reading, definition, mode, panel, onOpen, onShowRow, backAction
 }: BoardArtifactsPanelProps) {
   const painted = usePaintedPipelineScreen().boardArtifactsPanel;
   const [openRowId, setOpenRowId] = useState<string | null>(painted?.openRowId ?? null);
@@ -108,7 +110,7 @@ export function BoardArtifactsPanel({
       onOpenRow={setOpenRowId}
       isClosing={panel.state === 'closing'}
       onClosed={panel.onClosed}
-      onClose={panel.close}
+      {...(backAction === undefined ? { onClose: panel.close } : { backAction })}
       closeLabel="Close the board artifacts"
       {...(readingLine === null ? {} : { foot: <Text muted>{readingLine}</Text> })}
     />
