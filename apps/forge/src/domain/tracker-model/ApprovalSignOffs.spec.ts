@@ -123,6 +123,12 @@ describe('a hook done by User', () => {
     expect(stepKindsOf(world.follow())).toEqual(['leave-hook-point']);
   });
 
+  test('signs a file named twice in one sign-off once', () => {
+    const world = haltedWorld();
+    const report = { subject: { kind: 'artifact' as const, fileName: 'report.md' }, version: null };
+    expect(world.board.signOffAtApproval('001', [report, report], NO_BODY_GAPS, AT).logged.length).toBe(1);
+  });
+
   test('signs off the code at the commit handed over, where its list names the code', () => {
     const world = haltedWorld([{ kind: 'the-code' }]);
     expect(standingsOf(world)).toEqual(['the code to-sign-off']);

@@ -116,7 +116,7 @@ export class ApprovalSignOffs {
     return this.signOffAt(ticketId, approvalRowId, requested, at);
   }
 
-  /** The sign-off at a named approval, which the caller found the ticket waiting at. */
+  /** The sign-off at a named approval, which the caller found the ticket waiting at; a file named twice is signed once. */
   signOffAt(ticketId: string, approvalRowId: SignOffApprovalRowId, requested: readonly RequestedSignOff[] | 'every-open-file', at: string): SignedOff {
     this.artifactMoves.requireUsableRecord(ticketId);
     const { files } = this.waitOf(ticketId, approvalRowId);
@@ -135,7 +135,7 @@ export class ApprovalSignOffs {
         });
       }
       return file.standing === 'signed-off' ? [] : [file];
-    });
+    }).filter((file, position, files) => files.findIndex((earlier) => ApprovalWaitUtil.subjectsAreOne(earlier.subject, file.subject)) === position);
     const logged = toSign.map((file) => this.recordSignOff(ticketId, approvalRowId, file.subject, file.currentVersion, at));
     return { approvalRowId, passed: toSign.length > 0 && this.approvalHasPassed(ticketId, approvalRowId), logged };
   }
