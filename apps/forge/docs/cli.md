@@ -1609,9 +1609,11 @@ still does not fit refuses Hephaestus's start.
   at the end of its turn, stops what still runs after 10 seconds (`CLEAN_QUIT_TURN_END_WAIT_MILLISECONDS`), records
   every end and exits. An agent ends `paused` and its job is interrupted `talos-paused`, which the next pass resumes; a
   line that ends `paused` is never judged and runs again.
-- **The time bound.** Every install, prepare and gate line is stopped after 15 minutes of awake time
-  (`LINE_TIME_BOUND_MILLISECONDS`) and ends `time-bound`; its output says so. Each gap in Talos's ticks is added to the
-  line's allowance, so a sleep does not count. A merge line has no bound. Each line's run time, in the same measure, is
+- **The time bound.** Every install, prepare and gate line is stopped after 60 minutes of awake time
+  (`LINE_TIME_BOUND_MILLISECONDS`), the run's own stop, which no screen shows and no board sets, and ends `time-bound`;
+  its output says so. A gate or prepare step stopped there could not run (`gate-cannot-run`, `gate-retry`): it is never
+  red, returns no work and counts against no gate step's count. Each gap in Talos's ticks is added to the line's
+  allowance, so a sleep does not count. A merge line has no bound. Each line's run time, in the same measure, is
   recorded (`pipeline-step-ran`) and served in the pipeline facts as `stepRunTimes`.
 - **The merged-tree gate** of an Airlock runs beside the pass, never inside it: a pass that reaches a gating Airlock
   whose run is in flight moves on, so no landing holds a pass, nor the lease.

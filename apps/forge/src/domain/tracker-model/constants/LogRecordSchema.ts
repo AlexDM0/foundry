@@ -493,6 +493,8 @@ export const LOG_RECORD_SCHEMA = {
       // Set only on a hook's run: the hook of the ticket's version it runs, and the version of what it reads when it reads something.
       hookId:         'optional-text',
       readsVersion:   'optional-text',
+      // Set only on the launch of a file's agent: the ticket's file it works on.
+      fileName:       'optional-text',
     },
   },
   'job-interrupted':       { subject: 'job', fields: { cause: 'interruption-cause', childInstance: 'child-instance' } },

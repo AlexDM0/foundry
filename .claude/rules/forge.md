@@ -182,7 +182,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   stale green and a hook's commits read; past it the ticket waits for User, and a step that halts for User makes it
   wait at the first red (`gate-halts-for-you`), returning no work. A failed Customs or merge check, a review that does
   not hold and a red of the review's catch-up keep the lifecycle's own count, the catch-up parking at once where Build
-  gates halt for User.
+  gates halt for User. Every install, prepare and gate line stops at the run's own stop, 60 minutes of awake time
+  (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a line past it could not run
+  (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a whole has no limit. A
+  prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the steps it ran, and again
+  before the gates of a run that follows a merge of the main line: the review's catch-up and a bring-up's; a track
+  build's line merge installs again. A job's own gate run runs no prepare step.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
@@ -612,7 +617,11 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   instructions change only in the pipeline's draft (`write-board-document`, by User or by the pipeline agent beside the
   editor, a document's first save its one change), and an update whose documents differ from the main line waits for
   that commit, its version written with the commit as `boardDocumentsCommit` in the hold that lands it
-  (`ConstitutionCommitAirlock.ts`). Forge's default instructions are read only; a rollback changes no document; who
+  (`ConstitutionCommitAirlock.ts`). A step's copy of its instructions is made in the draft by `copy-instructions` from
+  forge's installed default, with its origin; "Update pipeline" commits `forge/agents/<file>.md` and
+  `forge/agents/copied-from/<file>.md` in the one commit, and `return-instructions-to-default` removes both there. The
+  origin's blob on the main line is not compared; the copy's own blob guards the pair (`ConstitutionCommits.ts`,
+  `baseIsCompared: false`). Forge's default instructions are read only; a rollback changes no document; who
   applied a document is the version whose commit last changed it, else that commit (`BoardDocumentVersions.ts`). It is
   the one tracked write of the product to a tracked
   repository's main line outside a ticket's landing. The commit runs no gates, because it changes only those documents,

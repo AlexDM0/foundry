@@ -113,12 +113,19 @@ export const DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE: Readonly<Record<TicketRoute, st
 
 /** The plan's file and the test criteria a hook of the plan delivers, as the pipeline forge proposes names them. */
 export const DEFAULT_PLAN_FILE_NAME = 'plan.md';
+
+/** The planner's pages that show the change: at least one, and no more than a reader takes in beside the plan. */
+export const DEFAULT_PLAN_ILLUSTRATIONS_AT_MOST = 5;
 export const DEFAULT_TEST_CRITERIA_FILE_NAME = 'test-criteria.md';
 
 /** What each agent step delivers in the pipeline forge proposes: the Ticket phase its documents, the builder and reviewers nothing. */
 export const DEFAULT_DELIVERS_OF_STEP: Readonly<Record<AgentStepKey, readonly DeliversEntry[]>> = Object.freeze({
-  'spec':      Object.freeze<DeliversEntry[]>([{ fileName: DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['spec-then-plan'], expects: { kind: 'exactly-one' } }]),
-  'plan':      Object.freeze<DeliversEntry[]>([{ fileName: DEFAULT_PLAN_FILE_NAME, expects: { kind: 'exactly-one' } }]),
+  'spec': Object.freeze<DeliversEntry[]>([{ fileName: DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['spec-then-plan'], expects: { kind: 'exactly-one' } }]),
+  'plan': Object.freeze<DeliversEntry[]>([
+    { fileName: DEFAULT_PLAN_FILE_NAME, expects: { kind: 'exactly-one' } },
+    { fileName: 'illustration-*.html', expects: { kind: 'at-least-one', atMost: DEFAULT_PLAN_ILLUSTRATIONS_AT_MOST } },
+    { fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } },
+  ]),
   'ticket':    Object.freeze<DeliversEntry[]>([{ fileName: DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE['single-ticket'], expects: { kind: 'exactly-one' } }]),
   'builder':   Object.freeze<DeliversEntry[]>([]),
   'reviewer':  Object.freeze<DeliversEntry[]>([]),
