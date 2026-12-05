@@ -103,7 +103,9 @@ describe('an Apply whose text main lacks', () => {
     expect(recordedGit.flowCalls()).toContainEqual(['add', '--', ...LISTED_PATHS]);
     expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
     expect(recordsOf(current, 'pipeline-applied')).toEqual([expect.objectContaining({ setupId, fields: expect.objectContaining({ constitutionCommit: COMMITTED_TIP }) })]);
-    expect(current.board.pipelineVersions().at(-1)).toMatchObject({ application: 'apply-pipeline', appliedThrough: 'api', definition: { gates: [] } });
+    expect(current.board.pipelineVersions().at(-1)).toMatchObject({
+      application: 'apply-pipeline', appliedThrough: 'api', boardDocumentsCommit: COMMITTED_TIP, definition: { gates: [] }
+    });
     expect(current.board.pipelineSetup()).toBeNull();
   });
 

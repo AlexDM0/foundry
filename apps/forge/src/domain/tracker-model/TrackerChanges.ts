@@ -51,6 +51,12 @@ export interface SetupChoices {
   agent:   PipelineAgent | null;
 }
 
+/** How an Apply stores its version: the channel it was asked through, and the commit of its board documents, `null` where it made none. */
+export interface SetupApplication {
+  through:              AppliedThrough;
+  boardDocumentsCommit: string | null;
+}
+
 const BOARD_SETTINGS_KEYS = ['formatVersion', 'billing', 'agent', 'tools', 'assistant', 'reach'] as const satisfies readonly (keyof BoardSettingsRecord)[];
 
 const DOES_NOT_REACH: NetworkReach = Object.freeze({ kind: 'does-not-reach' });
@@ -251,11 +257,11 @@ export class TrackerChanges {
   }
 
   /**
-   * Apply's write: the setup's draft as the next version, where the applied one is not already it, with the setup's billing and agent written
-   * into the board settings beside the settings already there; unreadable versions and settings are replaced, and the draft goes in the same
-   * hold. Apply logs the change itself.
+   * Apply's write: the setup's draft as the next version, where the applied one is not already it, with its channel and the commit of its
+   * board documents, with the setup's billing and agent written into the board settings beside the settings already there; unreadable
+   * versions and settings are replaced, and the draft goes in the same hold. Apply logs the change itself.
    */
-  applySetupDraft(draft: Readonly<PipelineDraftRecord>, chosen: SetupChoices, through: AppliedThrough, at: string): void {
+  applySetupDraft(draft: Readonly<PipelineDraftRecord>, chosen: SetupChoices, application: SetupApplication, at: string): void {
     const { versionsReading, boardSettingsReading } = this.records.pipelineRecords;
     const replacesUnreadableVersions = versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed';
     const appliedVersion = replacesUnreadableVersions ? null : this.pipelineDraftMoves.appliedVersion();
@@ -267,10 +273,10 @@ export class TrackerChanges {
         appliedAt:            at,
         appliedBy:            'USER',
         application:          'apply-pipeline',
-        appliedThrough:       through,
+        appliedThrough:       application.through,
         identifiersIssued:    { ...draft.identifiersIssued },
         definition:           structuredClone(draft.definition) as PipelineDefinition,
-        boardDocumentsCommit: null,
+        boardDocumentsCommit: application.boardDocumentsCommit,
       };
     }
     const storedSettings = this.pipelineDraftMoves.boardSettings();

@@ -141,7 +141,8 @@ export class PipelineSetupApplies {
       }
       this.refuseTextMissingOnMain(setup, draft, finishing);
       this.refuseMovedPipeline(setup, draft);
-      this.trackerChanges.applySetupDraft(draft, { billing: setup.billing, agent: setup.agent }, finishing.through, at);
+      const application = { through: finishing.through, boardDocumentsCommit: finishing.constitutionCommit };
+      this.trackerChanges.applySetupDraft(draft, { billing: setup.billing, agent: setup.agent }, application, at);
     }
     const changedFields = [...new Set((draft?.changes ?? []).flatMap((change) => change.rows.map(rowNameOf)))];
     const logged = this.decisionRules.decisions().filter((decision) => decision.kind === 'checks-not-set')

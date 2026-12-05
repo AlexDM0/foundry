@@ -1385,10 +1385,12 @@ Stage 2 runs in the stage 1 hold, in the hold that records the constitution comm
 finds main already holding the draft's text. It writes, in the hold's order: `progress.json` (the commit job ended when
 a commit landed, an open `checks-not-set` decision withdrawn, logged `decision-withdrawn`, and the board resumed with
 `--resume`, logged `hephaestus-set`); the draft's definition as the next version under `<data>/pipeline-versions/`,
-when it differs from the applied one, with `application` `apply-pipeline` and the request's channel as its
-`appliedThrough` (`command-line`, or `api` for an Apply posted to Hephaestus); the record's billing and agent in
+when it differs from the applied one, with `application` `apply-pipeline`, the request's channel as its
+`appliedThrough` (`command-line`, or `api` for an Apply posted to Hephaestus) and the commit that landed its board
+documents as its `boardDocumentsCommit` (`null` where none was made); the record's billing and agent in
 `board-settings.json`, beside the settings already there, so a setting a command wrote before the first version stays;
-the removal of a `constitution-sources.json` an older setup stored, which nothing reads; `log.jsonl` (the commit job's `merge-landed` and `job-ended` when a commit landed, then
+the removal of a `constitution-sources.json` an older setup stored, which nothing reads; `log.jsonl` (the commit job's
+`merge-landed` and `job-ended` when a commit landed, then
 `pipeline-applied` with the rows the draft changed, such as `gate:gate-1` and `board-document:constitution`, and the
 constitution commit, or `null`); and last the removal of `pipeline-setup.json` and of the draft. The same hold asks
 the record's live pipeline agent to stop, logged `job-stop-requested` (one with no session ends `closed` at once), and
@@ -2177,7 +2179,8 @@ the draft's texts, and a start that finds the job cut short leaves the update wa
   job logs `job-launched`, then `merge-landed` (kind `landed`) and `job-ended` (outcome `committed`, with the commit)
   when it lands; it logs no `merge-started`.
 - **Commit.** In a detached worktree of the slot's `targetTip` at `<worktrees>/constitution-commits/<J>/`, which the
-  job owns: main's blob of each listed document at that tip must be the one the change read; each text is written byte for byte, staged with `git add -- <paths>` and committed with
+  job owns: main's blob of each listed document at that tip must be the one the change read; each text is written byte
+  for byte, staged with `git add -- <paths>` and committed with
   `git commit --no-verify -q -m <subject>`, hooks off, in Hephaestus's own process and with the repository's own
   configuration. The subject of the constitution alone is `Add the repository constitution` when main had no such
   file, else `Update the repository constitution`; any other set shares `Update the board documents`; no body. No call
@@ -2803,7 +2806,8 @@ written only while `pipeline update` waits for the board documents' commit, or w
 `pipeline update` and `pipeline rollback` remove it in the hold that applies a version, and `pipeline discard` drops it.
 A `gate` verb is refused over a draft that changes a board document (`pipeline-draft-holds-board-documents`), and over
 an agent hook with no instructions on the main line, as `pipeline update` is; during a setup a `gate` verb edits the
-setup's draft and applies nothing, and the setup's pipeline agent hears that change as it hears `pipeline edit`, and a `gate` setting the board settings writes them, a version applied or not. A
+setup's draft and applies nothing, and the setup's pipeline agent hears that change as it hears `pipeline edit`, and a
+`gate` setting the board settings writes them, a version applied or not. A
 draft of another definition format is refused as older; `pipeline discard` drops one that cannot be read.
 
 #### `<data>/board-settings.json`
