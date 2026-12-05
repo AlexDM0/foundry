@@ -44,6 +44,7 @@ import {
   useRecordedGit
 } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { pipelineVersionOf }                              from '../../testing/StoredPipelineRecords.ts';
 import { EVERY_TALOS_IS_LIVE, talosChildReadingsWith }    from '../../testing/TalosChildReadings.ts';
 import { testWhenGitIsRecorded }                          from '../../testing/ToolGuard.ts';
 import { GateRun }                                        from '../lifecycle/GateRun.ts';
@@ -57,6 +58,7 @@ import { jobFolderIn }                                    from './HephaestusFile
 import { JobGateRuns }                                    from './JobGateRuns.ts';
 import { JobPreparation }                                 from './JobPreparation.ts';
 import { TARGET_GATE_RUN }                                from './TargetCatchUps.ts';
+import { TicketGatePipelines }                            from './TicketGatePipelines.ts';
 
 const PIPELINE: Pipeline = {
   version: 5,
@@ -488,6 +490,21 @@ describe('the gate-run manifest', () => {
 
     await gateOf(scene, 'build', [HEAD_ON_THE_START_TREE], AUDIT_ADDED_IN_FRONT);
     expect(readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8')).toBe(writtenAtTheStart);
+  });
+
+  testWhenGitIsRecorded('is written from the version the job\'s ticket was filed under, not a later one the store applied', async () => {
+    const scene = gatingScene();
+    const reads = {
+      readPipelineVersions: () => ({ verdict: 'readable' as const, versions: [pipelineVersionOf(PIPELINE, 1), pipelineVersionOf(AUDIT_ADDED_IN_FRONT, 2)] }),
+      listTickets:          () => ({ tickets: [ticketFixture({ id: '001', pipelineVersion: 1 })], unreadable: [] }),
+    };
+    const pipelineOf = TicketGatePipelines.storedPipelineOfJobOf(reads, appliedPipelineOf(AUDIT_ADDED_IN_FRONT));
+
+    const observe = (): Promise<unknown> => Promise.resolve(BuildJobPass.observeBuildJobs(scene.context, [scene.jobOf('build')], pipelineOf));
+    await recordedGit.playStage([HEAD_ON_THE_START_TREE], observe);
+
+    const phaseHash = AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build');
+    expect(JSON.parse(readFileSync(jobFileOf(scene, 'gate-run.json'), 'utf8'))).toMatchObject({ phaseHash, gates: PIPELINE.gates });
   });
 
   testWhenGitIsRecorded('a gate added in front mid-run never passes unrun: the run keeps its manifest\'s gates and its hash', async () => {

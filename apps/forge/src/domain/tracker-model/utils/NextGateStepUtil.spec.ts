@@ -1,10 +1,11 @@
 /**
  * The next gate step after each run that may change the code, on both routes: the gates of that one step in its own order with their
  * command, folder and network, never a gate of a later step, and none while the step is off by its phase or by its own switch. Each gate
- * step is placed differently, so a gate of the wrong step shows.
+ * step is placed differently, so a gate of the wrong step shows, and two versions that place different gates each give their own.
  */
 import { describe, expect, test } from 'bun:test';
 
+import { gateMovingVersions }                                   from '../../../testing/GateMovingVersions.ts';
 import type { GateDefinition, PipelineDefinition, TicketRoute } from '../@types/Pipeline.ts';
 import { type CodeChangingRun, NextGateStepUtil }               from './NextGateStepUtil.ts';
 import { PipelineDefinitionUtil }                               from './PipelineDefinitionUtil.ts';
@@ -169,5 +170,20 @@ describe('a next gate step whose own switch is off', () => {
 describe('a next gate step that places no gate', () => {
   test('is on and names no gate', () => {
     expect(NextGateStepUtil.nextGateStepOf(PipelineDefinitionUtil.defaultDefinitionOf(), 'builder', false)).toEqual({ gateStep: 'build-gates', switchedOff: false, gates: [], });
+  });
+});
+
+describe('the next gate step of two versions that place different gates', () => {
+  const [firstVersion, secondVersion] = gateMovingVersions();
+
+  test('names each version\'s own Build gates after the builder', () => {
+    expect(firstVersion === undefined ? null : gateNamesOf(firstVersion.definition, 'builder', true)).toEqual(['Example lint']);
+    expect(secondVersion === undefined ? null : gateNamesOf(secondVersion.definition, 'builder', true)).toEqual(['Example tests']);
+  });
+
+  test('names the Review gates of the version that runs them, and none of the version that switched them off', () => {
+    expect(firstVersion === undefined ? null : NextGateStepUtil.nextGateStepOf(firstVersion.definition, 'reviewer', true).switchedOff).toBe(false);
+    expect(secondVersion === undefined ? null : NextGateStepUtil.nextGateStepOf(secondVersion.definition, 'reviewer', true))
+      .toEqual({ gateStep: 'review-gates', switchedOff: true, gates: [] });
   });
 });
