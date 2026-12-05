@@ -1,6 +1,6 @@
 /**
  * The billing step's model: the billing cards in forge's order, the choice and cap it sends and when, the waiting tickets, the pipeline agent's meter
- * and panel head, and the footer's words.
+ * and panel head, and what Billing shows in place from forge's hold: the agent not found, the key not set, an invalid cap.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -11,7 +11,7 @@ import { BillingStepModel, type BillingCard }                                   
 
 const {
   billingCardsOf, billingChoiceOf, billingOf, billingChangeCommandOf, continueCommandsOf, pendingTicketCountOf, waitingTicketsTextOf,
-  pipelineAgentMeterOf, panelStatusOf, footerLinesOf
+  pipelineAgentMeterOf, panelStatusOf, agentFactOf, missingKeyVariableOf, capIsInvalid, continueIsHeld
 } = BillingStepModel;
 
 function setupRecordOf(name: 'A0b-running' | 'A0b-at-billing' | 'A0b-at-billing-api' | 'A1'): BoardSetupRecordDocument {
@@ -36,7 +36,7 @@ describe('the cards', () => {
       {
         mode:            'subscription',
         label:           'Subscription',
-        description:     'Agents run on this machine\'s Example Agent login. Usage counts against the plan\'s limits, such as its weekly window.',
+        description:     'Agents run on this machine\'s Example Agent login. Usage counts against the plan\'s limits.',
         isDefault:       true,
         keyVariableName: null,
         capsEachLaunch:  false,
@@ -164,15 +164,32 @@ describe('the panel head', () => {
   });
 });
 
-describe('the footer', () => {
-  test('words the chosen billing, the key it bills, and its cap as typed where a launch takes one', () => {
-    expect(footerLinesOf({ mode: 'subscription', capText: '' }, CARDS, 'Example Agent'))
-      .toEqual({ summary: 'Subscription', detail: 'Agents run on this machine\'s Example Agent login.' });
-    expect(footerLinesOf({ mode: 'api', capText: ' ' }, CARDS, 'Example Agent'))
-      .toEqual({ summary: 'API key', detail: 'Billed to the API key. No cap per launch.' });
-    expect(footerLinesOf({ mode: 'api', capText: '12.5' }, CARDS, 'Example Agent'))
-      .toEqual({ summary: 'API key', detail: 'Billed to the API key. A cap of US$ 12.5 per launch.' });
-    expect(footerLinesOf({ mode: 'api', capText: '12.5' }, UNCAPPED_KEY_CARDS, 'Example Agent'))
-      .toEqual({ summary: 'API key', detail: 'Billed to the API key.' });
+describe('what Billing shows in place', () => {
+  test('the agent found by its name, and none while forge found no program', () => {
+    const record = setupRecordOf('A0b-at-billing');
+    expect(agentFactOf(AGENT_FACTS, record)).toEqual({ found: true, displayName: 'Example Agent' });
+    expect(agentFactOf(AGENT_FACTS, { ...record, agentNotFound: { cause: 'not-found', programPath: null } })).toEqual({ found: false });
+  });
+
+  test('names the key\'s variable only while the record bills by a key that is not set', () => {
+    expect(missingKeyVariableOf({ billingKey: null })).toBeNull();
+    expect(missingKeyVariableOf({ billingKey: { keyVariableName: EXAMPLE_AGENT_KEY_VARIABLE_NAME, isSet: true } })).toBeNull();
+    expect(missingKeyVariableOf({ billingKey: { keyVariableName: EXAMPLE_AGENT_KEY_VARIABLE_NAME, isSet: false } })).toBe(EXAMPLE_AGENT_KEY_VARIABLE_NAME);
+  });
+
+  test('a cap is invalid as typed when it is no number, and as the record holds it when forge holds Continue on it', () => {
+    const record = { ...setupRecordOf('A0b-at-billing'), billing: { mode: 'api', maximumBudgetDollars: 0 } } as const;
+    const heldOnTheCap = { record, continueHold: { kind: 'cap-invalid' } } as const;
+    expect(capIsInvalid({ mode: 'api', capText: 'five' }, { record, continueHold: null }, CARDS)).toBe(true);
+    expect(capIsInvalid({ mode: 'api', capText: '0' }, heldOnTheCap, CARDS)).toBe(true);
+    expect(capIsInvalid({ mode: 'api', capText: '5' }, heldOnTheCap, CARDS)).toBe(false);
+    expect(capIsInvalid({ mode: 'subscription', capText: '' }, heldOnTheCap, CARDS)).toBe(false);
+  });
+
+  test('Continue waits on what Billing shows, but not on a choice it saves itself', () => {
+    expect(continueIsHeld({ continueHold: null })).toBe(false);
+    expect(continueIsHeld({ continueHold: { kind: 'billing-not-chosen' } })).toBe(false);
+    expect(continueIsHeld({ continueHold: { kind: 'no-agent-program' } })).toBe(true);
+    expect(continueIsHeld({ continueHold: { kind: 'cap-invalid' } })).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 /**
  * The edit a dialog left, as the forge keeps it: it checks only the edit's kind, so a step's fields are each taken where they hold a
- * value of their type and passed over otherwise, and a hook is taken only whole, for the same hook, with every field its work has.
+ * value of their type and passed over otherwise, and a hook is taken only whole, for the same hook or a new one at the same hook point,
+ * with every field its work has.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -53,5 +54,21 @@ describe('a hook\'s left Save', () => {
       { hookId: 'hook-2', hook: { ...ARCHITECTURE_CHECK_FIELDS, workDoneBy: 'robot' } },
     ];
     for (const left of leftHooks) expect(LeftDialogEditUtil.hookFieldsOf({ kind: 'save-hook', ...left }, 'hook-2', EXAMPLE_HOOK_RULES)).toBeNull();
+  });
+});
+
+describe('a left "Add a hook"', () => {
+  test('is the new hook it holds at the same hook point, with every field of its work', () => {
+    const left = { kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK_FIELDS };
+    expect(LeftDialogEditUtil.addedHookFieldsOf(left, 'after-the-build', EXAMPLE_HOOK_RULES)).toEqual(ARCHITECTURE_CHECK_FIELDS);
+  });
+
+  test('is none at another hook point, for a Save of a placed hook, or for a hook cut short', () => {
+    expect(LeftDialogEditUtil.addedHookFieldsOf({ kind: 'add-hook', hookPoint: 'after-the-review', hook: ARCHITECTURE_CHECK_FIELDS }, 'after-the-build', EXAMPLE_HOOK_RULES))
+      .toBeNull();
+    expect(LeftDialogEditUtil.addedHookFieldsOf({ kind: 'save-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK_FIELDS }, 'after-the-build', EXAMPLE_HOOK_RULES))
+      .toBeNull();
+    expect(LeftDialogEditUtil.addedHookFieldsOf({ kind: 'add-hook', hookPoint: 'after-the-build', hook: { name: 'Lint check' } }, 'after-the-build', EXAMPLE_HOOK_RULES))
+      .toBeNull();
   });
 });

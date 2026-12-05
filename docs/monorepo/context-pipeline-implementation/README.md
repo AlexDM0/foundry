@@ -774,8 +774,21 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   group, failure and composer chip; the rail worded from the monitor's `pipeline`; SU0's start at Billing. Each with its spec; no class
   is new, the looks handed to 8.I. Coming back opens the step left once 8.I routes by `shownStep` (`lines/8-E-to-8-I.md` item 1). Readings in [`run-readings.md`](run-readings.md), "8.E"; lines in `lines/8-E-to-8-I.md` and
   `8-E-unowned.md`. Painted in both themes at S8-I.
-- 8.F Gaia, Pipeline and Apply: open; after 8.D.
-- 8.G Gaia, Billing, Research and Constitution, and the agent beside a board document: open; after 8.D.
+- 8.F Gaia, Pipeline and Apply: built on `claude/forge-context-pipeline-eb2941-8-F`, not yet merged. The Pipeline step as edit mode over
+  the setup's draft (`setup/PipelineStep*`, the draft editing shared with edit mode in `edit/DraftEditing.tsx`), with the tag "Proposed",
+  the hold and "Continue to apply", a ring on a row a question is about, the side panels in the agent's place with "Pipeline agent"; the
+  Apply step (`setup/ApplyStep*`) with its facts, "Change" of Stored in, applying and its refusals; the Gates panel in setup reading the
+  setup draft's gates from the statistics by id; "Write" from an unsaved "Add a hook" and back; a board document's row of a draft change.
+  Not routed: the router, the agent's panel, the styles, fixtures and artboards are lines to 8.I (`lines/8-F-to-8-I.md`). Readings in
+  [`run-readings.md`](run-readings.md), "8.F".
+- 8.G Gaia, Billing, Research and Constitution, and the agent beside a board document: built. Billing's answer with the agent found and
+  "Change the agent", its ways to bill saved as chosen and SU1b to SU1d in place from forge's hold; Research's findings as layers with
+  their verdicts, needs, "Not right" and "Rechecking", growing while the agent still reads; Constitution over the board's editor of the
+  draft's `forge/constitution.md`, with no sources and no readers, "Drafting" before its first draft, `SourceChoices.tsx`, the old
+  constitution editor and `ScriptRows.tsx` removed; the pipeline agent beside a board document that can change, started, messaged and
+  switched between "Ask first" and "Auto-apply", with comments, a proposed edit to apply or discard and an applied one, none beside
+  forge's default. Readings in [`run-readings.md`](run-readings.md), "8.G"; lines in `lines/8-G-to-8-I.md` and `8-G-unowned.md`. Painted
+  at S8-I.
 - 8.I Gaia, the setup wired and painted: open; after 8.E, 8.F and 8.G.
 
 ### Stage 9. Closing

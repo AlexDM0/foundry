@@ -1,6 +1,7 @@
 /**
  * The change list's model, pure: each row worded from its field and kind, with the edit that made it and an Undo of that edit. While an
- * applied pipeline is edited a row also reads the applied and draft values; a new gate's benchmark starts only on User's press.
+ * applied pipeline is edited a row also reads the applied and draft values; a new gate's benchmark starts only on User's press. A change
+ * of the one draft names its rows, a board document's among them.
  */
 import { PAGE_CONTRACT_VERSIONS }    from '../../../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardCommandDocument } from '../../../../@types/board/BoardCommandDocument.ts';
@@ -12,6 +13,12 @@ import type {
   BoardPipelineFlowDocument,
   BoardSetupEditDocument
 } from '../../../../@types/board/BoardPipelineDocuments.ts';
+import type {
+  BoardDraftChangeRowDocument,
+  BoardPhaseWithASwitchDocument,
+  BoardPipelineDraftChangeDocument,
+  BoardPipelineRecordDefinitionDocument
+} from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import {
   BOARD_GATE_PHASES,
   BOARD_PIPELINE_AGENT_ROLES,
@@ -21,8 +28,10 @@ import {
   type BoardPipelineAgentRole,
   type BoardPipelineApproval
 } from '../../../../@types/board/BoardVocabulary.ts';
+import { HookPointNameUtil } from '../../../utils/HookPointNameUtil.ts';
 import { PipelineFlowModel } from '../flow/PipelineFlowModel.ts';
 import { GatesAreaModel }    from '../gates/GatesAreaModel.ts';
+import { ViewModeModel }     from '../view/ViewModeModel.ts';
 
 /** What an approval or a route the draft leaves out reads as, as the forge serves it. */
 export type ApprovalDefaults = Pick<BoardLimitsDocument, 'defaultApprovals' | 'defaultTicketWritingRoute'>;
@@ -279,7 +288,49 @@ function undoCommandOf(setupId: string, editId: string): BoardCommandDocument {
   };
 }
 
+const SWITCHED_PHASE_NAMES: Readonly<Record<BoardPhaseWithASwitchDocument, string>> = { ticket: 'Ticket', review: 'Review', merge: 'Merge' };
+
+const CONSTITUTION_ROW_NAME = 'Constitution';
+
+/** A step's name as the pipeline shows it, by its key. */
+function stepNameOf(stepKey: string, definition: BoardPipelineRecordDefinitionDocument): string | null {
+  return ViewModeModel.phasesOf(definition).flatMap((phase) => phase.rows).find((row) => row.rowKey === stepKey)?.name ?? null;
+}
+
+/**
+ * A row a change of the one draft names, as the pipeline and the Board artifacts panel name it: a step, a hook, a gate, a prepare step or a
+ * phase, or a board document, "Constitution" or "<name> instructions"; a row the definition no longer holds, such as a removed hook, by its id.
+ */
+function draftChangeRowNameOf(row: BoardDraftChangeRowDocument, definition: BoardPipelineRecordDefinitionDocument): string {
+  switch (row.kind) {
+    case 'step':
+      return stepNameOf(row.stepKey, definition) ?? row.stepKey;
+    case 'hook':
+      return HookPointNameUtil.hookOf(row.hookId, definition)?.name ?? row.hookId;
+    case 'gate':
+      return definition.gates.find((gate) => gate.gateId === row.gateId)?.name ?? row.gateId;
+    case 'prepare-step':
+      return definition.prepareSteps.find((step) => step.prepareStepId === row.prepareStepId)?.name ?? row.prepareStepId;
+    case 'phase':
+      return SWITCHED_PHASE_NAMES[row.phase];
+    case 'artifact': {
+      const { artifact } = row;
+      if (artifact.kind === 'constitution') return CONSTITUTION_ROW_NAME;
+      const ownerName = artifact.kind === 'instructions-copy'
+        ? stepNameOf(artifact.agentStep, definition) ?? artifact.agentStep
+        : HookPointNameUtil.hookOf(artifact.hookId, definition)?.name ?? artifact.hookId;
+      return `${ownerName} instructions`;
+    }
+  }
+}
+
+/** Each row a change of the one draft names, in its order. */
+function draftChangeRowNamesOf(change: BoardPipelineDraftChangeDocument, definition: BoardPipelineRecordDefinitionDocument): string[] {
+  return change.rows.map((row) => draftChangeRowNameOf(row, definition));
+}
+
 export const ChangeListModel = Object.freeze({
+  draftChangeRowNamesOf,
   fieldWordsOf,
   gateLocationOf,
   changeRowsOf,

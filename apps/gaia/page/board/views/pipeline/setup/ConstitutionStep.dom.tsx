@@ -1,324 +1,70 @@
 /**
- * The constitution step against fake controls: source tags, READ BY, the sandboxed Preview, saves on blur or Cmd/Ctrl+S against the revision User
- * saw, and a stale save's refusal.
+ * The constitution step against fake controls: its question over the editor the board's shell hands in, no sources and no readers, Continue
+ * held by forge and moving to the pipeline once nothing holds it, and Back to the research.
  */
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  within
-} from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import {
   afterEach,
   describe,
   expect,
   test
 } from 'bun:test';
-import { useState } from 'react';
 
-import type { BoardDocument }                                              from '../../../../@types/board/BoardDocument.ts';
-import { type BoardRoute }                                                 from '../../../../shared/BoardRouter.ts';
-import { clickSettled, fakeControls, SENT_COMMAND_VERSION }                from '../../../testing/FakeControls.ts';
-import { onBoard }                                                         from '../../../testing/OnBoard.ts';
-import { pipelineBoardStateOf, pipelineViewServicesOf, withPipelineFacts } from '../../../testing/PipelineFixture.ts';
-import { PipelineView }                                                    from '../PipelineView.tsx';
-
-const CONSTITUTION_ROUTE: BoardRoute = { tab: 'pipeline', item: 'setup/constitution' };
-
-const EDIT_ROUTE: BoardRoute = { tab: 'pipeline', item: 'edit/constitution' };
-
-const ANCHORED_LINE = '- Use TypeScript in strict mode.';
+import type { BoardDocument }                                          from '../../../../@types/board/BoardDocument.ts';
+import { clickSettled, fakeControls, SENT_COMMAND_VERSION }            from '../../../testing/FakeControls.ts';
+import { onBoard }                                                     from '../../../testing/OnBoard.ts';
+import { movingClockOf, pipelineBoardStateOf, pipelineViewServicesOf } from '../../../testing/PipelineFixture.ts';
+import { ConstitutionStep }                                            from './ConstitutionStep.tsx';
 
 afterEach(() => {
   cleanup();
   window.location.hash = '';
 });
 
-function renderConstitution(board: BoardDocument = pipelineBoardStateOf('A3b'), route: BoardRoute = CONSTITUTION_ROUTE) {
-  const controls = fakeControls();
-  let showBoard: (next: BoardDocument) => void = () => undefined;
-
-  function Host() {
-    const [shown, setShown] = useState(board);
-    showBoard = setShown;
-    return <PipelineView facts={shown} route={route} {...pipelineViewServicesOf()} />;
-  }
-  controls.render(onBoard(<Host />));
-  return { controls, show: (next: BoardDocument) => act(() => showBoard(next)) };
-}
-
-function mirrorLines(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('.board-markdown-editor-mirror-line')];
-}
-
-function taggedLines(): string[][] {
-  return mirrorLines().flatMap((line) => {
-    const tag = line.querySelector('.design-system-tag');
-    const text = line.querySelector('.board-markdown-editor-mirror-text')?.textContent ?? '';
-    return tag === null ? [] : [[text, tag.textContent ?? '']];
-  });
-}
-
-function editor(): HTMLTextAreaElement {
-  return screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Constitution markdown' });
-}
-
-async function blurSettled(element: HTMLElement): Promise<void> {
-  await act(async () => {
-    fireEvent.blur(element);
-    await Promise.resolve();
-  });
-}
-
-function withConstitution(board: BoardDocument, markdown: string, revision: number): BoardDocument {
+function renderConstitution(board: BoardDocument = pipelineBoardStateOf('A3b')) {
   const { setup } = board.pipeline;
-  if (setup === null || setup === undefined || setup.record.constitution === null) throw new Error('the board has no constitution');
-  const constitution = { ...setup.record.constitution, markdown, revision };
-  return withPipelineFacts(board, { setup: { ...setup, record: { ...setup.record, constitution } } });
+  if (setup === null) throw new Error('the fixture has no setup');
+  const controls = fakeControls();
+  const { followTranscript } = pipelineViewServicesOf();
+  controls.render(onBoard(
+    <ConstitutionStep facts={board} setup={setup} followTranscript={followTranscript} clock={movingClockOf().clock} editor={<p>Example editor</p>} />,
+  ));
+  return controls;
 }
 
-describe('the tags and readers', () => {
-  test('a tag shows exactly on the lines the annotations anchor, and READ BY lists the facts readers', () => {
+function continueButton(): HTMLButtonElement {
+  return screen.getByRole('button', { name: 'Continue to pipeline' }) as HTMLButtonElement;
+}
+
+describe('Constitution', () => {
+  test('asks whether these are the rules every agent works by, over the editor handed in, with no sources and no readers', () => {
     renderConstitution();
-    expect(taggedLines()).toEqual([
-      [ANCHORED_LINE, 'research'],
-      ['- Put each spec beside its module.', 'CONTRIBUTING.md'],
-      ['- Write one plain subject line per commit.', 'default'],
-    ]);
-    const readers = within(screen.getByRole('region', { name: 'Read by' })).getAllByRole('listitem').map((item) => item.textContent);
-    expect(readers).toEqual(['Builder', 'Review', 'Re-review']);
+    expect(screen.getByRole('heading', { name: 'Are these the rules every agent works by?' })).toBeDefined();
+    expect(screen.getByText('Example editor')).toBeDefined();
+    expect(screen.queryByText('Read by')).toBeNull();
+    expect(screen.queryByText('Sources')).toBeNull();
   });
 
-  test('the tags are listed for a screen reader, and the textarea names that list', () => {
-    renderConstitution();
-    const list = screen.getByRole('list', { name: 'Sources the pipeline agent named' });
-    expect(editor().getAttribute('aria-describedby')).toBe(list.id);
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-  });
-});
-
-describe('the text', () => {
-  test('the mirror draws the textarea lines through React, the headings marked, and is hidden from the accessibility tree', () => {
-    renderConstitution();
-    const lines = mirrorLines();
-    expect(lines.map((line) => line.querySelector('.board-markdown-editor-mirror-text')?.textContent)).toEqual(editor().value.split('\n'));
-    expect(lines[0]?.hasAttribute('data-heading')).toBe(true);
-    expect(lines[3]?.hasAttribute('data-heading')).toBe(false);
-    expect(document.querySelector('.board-markdown-editor-mirror')?.getAttribute('aria-hidden')).toBe('true');
-    expect(document.querySelector('.board-pipeline-constitution-article h1')).toBeNull();
-  });
-
-  test('Preview shows the server HTML in a sandboxed frame that runs no script', () => {
-    renderConstitution();
-    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    const frame = screen.getByTitle('Constitution preview');
-    expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
-    expect(frame.getAttribute('srcdoc')).toContain('<h1>Example Agency constitution</h1>');
-    expect(screen.queryByRole('textbox', { name: 'Constitution markdown' })).toBeNull();
-  });
-
-  test('typing shows in the mirror at once, and an edited anchored line loses its tag before the save', () => {
-    renderConstitution();
-    fireEvent.change(editor(), { target: { value: editor().value.replace(ANCHORED_LINE, '- Use TypeScript in its strictest mode.') } });
-    expect(taggedLines().map(([text]) => text)).toEqual(['- Put each spec beside its module.', '- Write one plain subject line per commit.']);
-  });
-});
-
-describe('the save', () => {
-  test('a blur without a change sends nothing', async () => {
-    const { controls } = renderConstitution();
-    await blurSettled(editor());
-    expect(controls.sent).toEqual([]);
-  });
-
-  test('a blur sends the whole markdown with the revision User saw', async () => {
-    const { controls } = renderConstitution();
-    const markdown = `${editor().value}- Keep every function small.\n`;
-    fireEvent.change(editor(), { target: { value: markdown } });
-    await blurSettled(editor());
-    expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 3, markdown, draftedFrom: null
-    }]);
-  });
-
-  test('Cmd+S and Ctrl+S save too', async () => {
-    const { controls } = renderConstitution();
-    fireEvent.change(editor(), { target: { value: `${editor().value}- One.\n` } });
-    await act(async () => {
-      fireEvent.keyDown(editor(), { key: 's', metaKey: true });
-      await Promise.resolve();
-    });
-    expect(controls.sent).toHaveLength(1);
-  });
-
-  test('a save asked for while the one before it is on its way goes once that one is applied, on the revision it made', async () => {
-    const { controls } = renderConstitution();
-    const firstText = `${editor().value}- First.\n`;
-    const secondText = `${firstText}- Second.\n`;
-    controls.holdCommands();
-    fireEvent.change(editor(), { target: { value: firstText } });
-    await blurSettled(editor());
-    fireEvent.change(editor(), { target: { value: secondText } });
-    await act(async () => {
-      fireEvent.keyDown(editor(), { key: 's', metaKey: true });
-      await Promise.resolve();
-    });
-    expect(controls.sent).toHaveLength(1);
-    await controls.releaseCommands();
-    expect(controls.sent).toEqual([
-      {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 3, markdown: firstText, draftedFrom: null
-      },
-      {
-        ...SENT_COMMAND_VERSION, kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 4, markdown: secondText, draftedFrom: null
-      },
-    ]);
-  });
-
-  test('a stale save shows its refusal verbatim, keeps the text, a blur saves nothing, and Cmd+S saves on top of the new facts', async () => {
-    const { controls, show } = renderConstitution();
-    const typed = `${editor().value}- Typed by User.\n`;
-    fireEvent.change(editor(), { target: { value: typed } });
-    const newerBoard = withConstitution(pipelineBoardStateOf('A3b'), '# The agent redrafted it\n', 4);
-    show(newerBoard);
-    expect(editor().value).toBe(typed);
-    controls.answerNextWith({ verdict: 'refused', refusal: 'Example refusal: the constitution changed since revision 3.' });
-    await blurSettled(editor());
-    expect(screen.getByText('Example refusal: the constitution changed since revision 3.').getAttribute('role')).toBe('status');
-    expect(editor().value).toBe(typed);
-    await blurSettled(editor());
-    expect(controls.sent).toHaveLength(1);
-    await act(async () => {
-      fireEvent.keyDown(editor(), { key: 's', metaKey: true });
-      await Promise.resolve();
-    });
-    expect(controls.sent.at(-1)).toEqual({
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 4, markdown: typed, draftedFrom: null
-    });
-  });
-
-  test('Discard my edit after a refusal brings back the facts text', async () => {
-    const { controls } = renderConstitution();
-    const factsText = editor().value;
-    fireEvent.change(editor(), { target: { value: `${factsText}- Typed.\n` } });
-    controls.answerNextWith({ verdict: 'refused', refusal: 'Example refusal.' });
-    await blurSettled(editor());
-    fireEvent.click(screen.getByRole('button', { name: 'Discard my edit' }));
-    expect(editor().value).toBe(factsText);
-    expect(screen.queryByText('Example refusal.')).toBeNull();
-  });
-
-  test('after Discard my edit, a new edit shows no old refusal and saves on the revision User saw, not on a newer draft', async () => {
-    const { controls, show } = renderConstitution();
-    const factsText = editor().value;
-    fireEvent.change(editor(), { target: { value: `${factsText}- Typed.\n` } });
-    controls.answerNextWith({ verdict: 'refused', refusal: 'Example refusal.' });
-    await blurSettled(editor());
-    fireEvent.click(screen.getByRole('button', { name: 'Discard my edit' }));
-    const typedAgain = `${factsText}- Typed again.\n`;
-    fireEvent.change(editor(), { target: { value: typedAgain } });
-    expect(screen.queryByText('Example refusal.')).toBeNull();
-    show(withConstitution(pipelineBoardStateOf('A3b'), '# The agent redrafted it\n', 4));
-    await blurSettled(editor());
-    expect(controls.sent.at(-1)).toEqual({
-      ...SENT_COMMAND_VERSION, kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 3, markdown: typedAgain, draftedFrom: null
-    });
-  });
-
-  test('the facts re-anchored after a save drop the edited line tag and keep every other tag', async () => {
-    const { show } = renderConstitution();
-    const edited = pipelineBoardStateOf('A3b-anchored-line-edited');
-    const editedMarkdown = edited.pipeline.setup?.record.constitution?.markdown ?? '';
-    fireEvent.change(editor(), { target: { value: editedMarkdown } });
-    await blurSettled(editor());
-    show(edited);
-    expect(editor().value).toBe(editedMarkdown);
-    expect(taggedLines()).toEqual([
-      ['- Put each spec beside its module.', 'CONTRIBUTING.md'],
-      ['- Write one plain subject line per commit.', 'default'],
-    ]);
-    expect(mirrorLines().some((line) => line.hasAttribute('data-changed'))).toBe(false);
-  });
-
-  test('a new agent draft takes the place of unchanged text and sweeps only its changed lines', () => {
-    const { show } = renderConstitution();
-    const markdown = `${editor().value.replace(ANCHORED_LINE, '- Use TypeScript with no implicit any.')}`;
-    show(withConstitution(pipelineBoardStateOf('A3b'), markdown, 4));
-    expect(editor().value).toBe(markdown);
-    const changed = mirrorLines().filter((line) => line.hasAttribute('data-changed')).map((line) => line.textContent);
-    expect(changed).toEqual(['- Use TypeScript with no implicit any.']);
-  });
-});
-
-describe('the aside and the footer', () => {
-  test('the footer counts the outline beside the Draft chip', () => {
-    renderConstitution();
-    const footer = screen.getByRole('region', { name: 'Constitution actions' });
-    expect(within(footer).getByText('4 sections · 6 rules')).toBeDefined();
-    expect(within(footer).getByText('Draft').getAttribute('data-tone')).toBe('neutral');
-  });
-
-  test('a SOURCES tick sends the choices with that one flipped', async () => {
-    const { controls } = renderConstitution();
-    const sources = screen.getByRole('region', { name: 'Sources' });
-    expect(within(sources).getByRole('checkbox', { name: 'CONTRIBUTING.md' })).toHaveProperty('checked', true);
-    await clickSettled(within(sources).getByRole('checkbox', { name: 'The installed default' }));
-    expect(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION,
-      kind:        'pipeline-constitution-edit',
-      setupId:     'S1',
-      revision:    3,
-      draftedFrom: { contributing: true, research: true, installedDefault: true },
-      markdown:    null,
-    }]);
-  });
-
-  test('the drafting agent draws a caret after the last line, and a stopped one none', () => {
-    renderConstitution();
-    expect(mirrorLines().at(-1)?.querySelector('.board-markdown-editor-caret')).not.toBeNull();
-    cleanup();
-    const board = pipelineBoardStateOf('A3b');
-    const { setup } = board.pipeline;
-    if (setup === null || setup === undefined) throw new Error('no setup');
-    renderConstitution(withPipelineFacts(board, { setup: { ...setup, agentJobState: null } }));
-    expect(document.querySelector('.board-markdown-editor-caret')).toBeNull();
-    expect(document.querySelector('.board-pipeline-constitution-status')?.textContent).toBe('Pipeline agent · not running');
-  });
-
-  test('the panel head says the agent drafts, and Flint drafts the constitution in the one slot of the page', () => {
-    renderConstitution();
-    const panel = screen.getByRole('complementary', { name: 'Pipeline agent' });
-    expect(within(panel).getByText('Drafting')).toBeDefined();
-    const flint = within(panel).getByRole('img', { name: 'Flint, the pipeline agent' });
-    expect([flint.dataset['size'], flint.dataset['ground']]).toEqual(['60x50', 'page']);
-    expect(within(panel).getByText('Drafting the constitution')).toBeDefined();
-    expect(document.querySelectorAll('.design-system-flint-slot')).toHaveLength(1);
-  });
-
-  test('the subtitle says that Apply commits it to main as forge/constitution.md', () => {
-    renderConstitution();
-    expect(screen.getByText(/Apply commits it to main as/u).textContent).toContain('Apply commits it to main as forge/constitution.md.');
-  });
-
-  test('Back to research links to the research step, and Continue moves the step and opens the design', async () => {
-    const { controls } = renderConstitution();
-    expect(screen.getByRole('link', { name: 'Back to research' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/research');
-    await clickSettled(screen.getByRole('button', { name: 'Continue to pipeline design' }));
+  test('Continue moves the step and opens the pipeline once nothing holds it', async () => {
+    const controls = renderConstitution();
+    await clickSettled(continueButton());
     expect(controls.sent).toEqual([{
       ...SENT_COMMAND_VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'constitution', move: 'continue'
     }]);
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline/setup/pipeline');
   });
-});
 
-describe('editing an applied pipeline', () => {
-  test('the step shows at #pipeline/edit/constitution with Back to the flow in place of Back and Continue', () => {
-    renderConstitution(pipelineBoardStateOf('A6'), EDIT_ROUTE);
-    expect(screen.getByRole('heading', { name: 'The constitution' })).toBeDefined();
-    expect(editor().value).toBe(pipelineBoardStateOf('A6').pipeline.setup?.record.constitution?.markdown ?? 'no constitution');
-    expect(screen.getByRole('link', { name: 'Back to the flow' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline');
-    expect(screen.queryByRole('link', { name: 'Back to research' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Continue to pipeline design' })).toBeNull();
+  test('Continue waits while forge holds it, such as on an open question', () => {
+    const board = pipelineBoardStateOf('A3b');
+    const { setup } = board.pipeline;
+    if (setup === null) throw new Error('the fixture has no setup');
+    renderConstitution({ ...board, pipeline: { ...board.pipeline, setup: { ...setup, continueHold: { kind: 'questions-open', count: 1 } } } });
+    expect(continueButton().disabled).toBe(true);
+  });
+
+  test('Back leads to the research', () => {
+    renderConstitution();
+    const footer = screen.getByRole('region', { name: 'Constitution actions' });
+    expect(within(footer).getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('#forge/example-tracker/pipeline/setup/research');
   });
 });

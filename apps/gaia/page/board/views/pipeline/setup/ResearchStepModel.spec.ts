@@ -1,10 +1,11 @@
 /**
- * The research step's model: findings by topic, scripts with their notes, the status lines, Continue and Stop.
+ * The research step's model: the findings as layers of rows with their verdicts and needs, the summaries, the corrections that wait on a
+ * finding until forge records it again, the panel head, Continue and Stop.
  */
 import { describe, expect, test }                                        from 'bun:test';
 import type { BoardPipelineSetupDocument, BoardResearchFindingDocument } from '../../../../@types/board/BoardPipelineDocuments.ts';
 import { EXAMPLE_NOT_LAUNCHED }                                          from '../../../testing/AgentFixture.ts';
-import { PIPELINE_FIXTURE_NOW, pipelineBoardStateOf }                    from '../../../testing/PipelineFixture.ts';
+import { pipelineBoardStateOf }                                          from '../../../testing/PipelineFixture.ts';
 import { AgentSessionModel }                                             from '../agent-panel/AgentSessionModel.ts';
 import { ResearchStepModel }                                             from './ResearchStepModel.ts';
 
@@ -18,82 +19,82 @@ function withRecord(setup: BoardPipelineSetupDocument, changes: Partial<BoardPip
   return { ...setup, record: { ...setup.record, ...changes } };
 }
 
-describe('the findings', () => {
-  test('the layers come in research order, each with its source paths and its progress', () => {
-    const layers = ResearchStepModel.layersOf(researchSetup().record.findings, true);
-    expect(layers.map((layer) => [layer.title, layer.progress, layer.progressText, layer.sourcePaths])).toEqual([
-      ['Stack', 'found', '1 found', ['tsconfig.json']],
-      ['Scripts', 'reading', '2 found · reading', ['package.json']],
-      ['Conventions', 'found', '1 found', ['CONTRIBUTING.md']],
-      ['Continuous integration', 'waiting', 'Not reached yet', []],
-      ['Notes', 'waiting', 'Not reached yet', []],
+function finding(findingId: string, changes: Partial<BoardResearchFindingDocument> = {}): BoardResearchFindingDocument {
+  return {
+    findingId, topic: 'stack', label: findingId, value: null, sourcePaths: [], script: null, needsRecheck: false, ...changes,
+  };
+}
+
+const NO_CORRECTIONS: ReadonlySet<string> = new Set();
+
+describe('the layers', () => {
+  test('come in order, every one once the agent is done, each with its count and summary', () => {
+    const layers = ResearchStepModel.layersOf(researchSetup().record.findings, NO_CORRECTIONS, false);
+    expect(layers.map((layer) => [layer.title, layer.count, layer.summary])).toEqual([
+      ['Stack', 1, 'Language'],
+      ['Scripts', 2, 'typecheck and browser-tests'],
+      ['Conventions', 1, 'Specs'],
+      ['Continuous integration', 0, 'None found'],
+      ['Notes', 0, 'None found'],
     ]);
   });
 
-  test('once the agent no longer researches, no layer is read and an empty one found nothing', () => {
-    const layers = ResearchStepModel.layersOf(researchSetup().record.findings, false);
-    expect(layers.map((layer) => layer.progress)).toEqual(['found', 'found', 'found', 'none-found', 'none-found']);
+  test('only the layers with a finding while the agent still reads', () => {
+    const layers = ResearchStepModel.layersOf([finding('F1', { topic: 'note' })], NO_CORRECTIONS, true);
+    expect(layers.map((layer) => layer.title)).toEqual(['Notes']);
+    expect(ResearchStepModel.layersOf([], NO_CORRECTIONS, true)).toEqual([]);
   });
 
-  test('a script filed under another topic is a script', () => {
-    const findings: BoardResearchFindingDocument[] = [
-      {
-        findingId:   'F9',
-        topic:       'note',
-        label:       'lint',
-        value:       null,
-        sourcePaths: ['package.json'],
-        script:      {
-          name: 'lint', run: 'bun run lint', meaning: 'Lints.', gateCandidate: 'gate', needs: [],
-        },
-        needsRecheck: false,
-      },
-    ];
-    expect(ResearchStepModel.layersOf(findings, true).map((layer) => layer.progress)).toEqual(['waiting', 'reading', 'waiting', 'waiting', 'waiting']);
+  test('a summary names three and counts the rest', () => {
+    const findings = ['A', 'B', 'C', 'D', 'E'].map((name) => finding(name));
+    expect(ResearchStepModel.layersOf(findings, NO_CORRECTIONS, false)[0]?.summary).toBe('A, B, C and 2 more');
   });
 
-  test('scripts are rows, and a script that needs a network or a service carries its note', () => {
-    const rows = ResearchStepModel.scriptRowsOf(researchSetup().record.findings);
-    expect(rows.map((row) => [row.name, row.run, row.needsNote])).toEqual([
-      ['typecheck', 'bun run typecheck', null],
-      ['browser-tests', 'bun run test:browser', 'Needs network'],
-    ]);
-  });
-
-  test('several needs read as one note, and a script that is no gate says so', () => {
-    const finding: BoardResearchFindingDocument = {
-      findingId:   'F9',
-      topic:       'scripts',
-      label:       'e2e',
-      value:       null,
-      sourcePaths: ['package.json'],
+  test('a script filed under another topic is a row of the scripts, with its verdict, command, file and needs', () => {
+    const script = finding('F9', {
+      topic:       'note',
+      sourcePaths: ['package.json', 'docker-compose.yml'],
       script:      {
-        name: 'e2e', run: 'playwright test', meaning: 'Example browser tests.', gateCandidate: 'not-a-gate', needs: ['network', 'a registry', 'Postgres'],
+        name: 'e2e', run: 'bun run e2e', meaning: 'Runs the example browser flows.', gateCandidate: 'not-a-gate', needs: ['network', 'Redis'],
       },
-      needsRecheck: true,
-    };
-    const [row] = ResearchStepModel.scriptRowsOf([finding]);
-    expect(row?.needsNote).toBe('Needs network, a registry and Postgres');
-    expect(row?.notAGate).toBe(true);
-    expect(row?.recheck).toBe(true);
+    });
+    const scripts = ResearchStepModel.layersOf([script], NO_CORRECTIONS, false).find((layer) => layer.topic === 'scripts');
+    expect(scripts?.rows).toEqual([{
+      findingId:  'F9',
+      name:       'e2e',
+      meaning:    'Runs the example browser flows.',
+      command:    'bun run e2e',
+      file:       'package.json',
+      verdict:    'Not a gate',
+      needs:      ['Needs network', 'Needs Redis'],
+      rechecking: false,
+    }]);
+  });
+
+  test('a finding is rechecked while forge marks it, or while a correction sent about it waits', () => {
+    const rowsOf = (corrections: ReadonlySet<string>, findings: readonly BoardResearchFindingDocument[]) => (
+      ResearchStepModel.layersOf(findings, corrections, false)[0]?.rows.map((row) => row.rechecking)
+    );
+    expect(rowsOf(NO_CORRECTIONS, [finding('F1'), finding('F2', { needsRecheck: true })])).toEqual([false, true]);
+    expect(rowsOf(new Set(['F1']), [finding('F1'), finding('F2')])).toEqual([true, false]);
   });
 });
 
-describe('the status lines', () => {
-  test('the line over the page names the agent, its state, the snapshot and the time since its launch', () => {
-    const setup = withRecord(researchSetup(), { readyToContinue: [] });
-    expect(ResearchStepModel.statusLineOf({ setup, sessionState: 'running', agentLaunchedAt: '2026-11-12T09:27:20Z' }, PIPELINE_FIXTURE_NOW))
-      .toBe('Pipeline agent J4 · researching · snapshot of main at 1111111 · 2m 40s');
+describe('a correction', () => {
+  test('is about its finding, the chip naming it', () => {
+    expect(ResearchStepModel.subjectOf({ findingId: 'F4', name: 'e2e' })).toEqual({ findingId: 'F4', name: 'e2e', chipText: 'About e2e' });
   });
 
-  test('a stopped agent shows no time, and a ready research says it is done', () => {
-    const stopped = { ...researchSetup(), agentJobState: null };
-    expect(ResearchStepModel.statusLineOf({ setup: stopped, sessionState: 'stopped', agentLaunchedAt: '2026-11-12T09:27:20Z' }, PIPELINE_FIXTURE_NOW))
-      .toBe('Pipeline agent J4 · stopped · snapshot of main at 1111111');
-    expect(ResearchStepModel.statusLineOf({ setup: researchSetup(), sessionState: 'running', agentLaunchedAt: null }, PIPELINE_FIXTURE_NOW))
-      .toBe('Pipeline agent J4 · research done · snapshot of main at 1111111');
+  test('waits while its finding is as it was sent, and ends once forge records it again', () => {
+    const sent = finding('F1', { value: 'Bun' });
+    const sentContents = new Map([['F1', ResearchStepModel.findingContentOf(sent)]]);
+    expect([...ResearchStepModel.correctionsStillOpenOf(sentContents, [sent])]).toEqual(['F1']);
+    expect([...ResearchStepModel.correctionsStillOpenOf(sentContents, [{ ...sent, value: 'Bun and Redis' }])]).toEqual([]);
+    expect([...ResearchStepModel.correctionsStillOpenOf(sentContents, [])]).toEqual([]);
   });
+});
 
+describe('the panel and the actions', () => {
   test('the panel head says whether the agent researches, is done or stopped', () => {
     const statusOf = (setup: BoardPipelineSetupDocument) => ResearchStepModel.panelStatusOf(
       ResearchStepModel.researchStateOf(setup, AgentSessionModel.setupSessionStateOf(setup, [])),
@@ -103,27 +104,22 @@ describe('the status lines', () => {
     expect(statusOf({ ...researchSetup(), agentJobState: null })).toEqual({ tone: 'idle', text: 'Stopped' });
   });
 
-  test('a job forge did not launch reads not launched, never researching, with no time since a launch it never had', () => {
+  test('a job forge did not launch reads not launched, never researching', () => {
     const setup = withRecord(researchSetup(), { readyToContinue: [] });
     const sessionState = AgentSessionModel.setupSessionStateOf(setup, [{ id: 'J4', notLaunched: EXAMPLE_NOT_LAUNCHED }]);
     expect(sessionState).toBe('not-launched');
     expect(ResearchStepModel.panelStatusOf(ResearchStepModel.researchStateOf(setup, sessionState))).toEqual({ tone: 'failed', text: 'Not launched' });
-    expect(ResearchStepModel.statusLineOf({ setup, sessionState, agentLaunchedAt: '2026-11-12T09:27:20Z' }, PIPELINE_FIXTURE_NOW))
-      .toBe('Pipeline agent J4 · not launched · snapshot of main at 1111111');
   });
 
-  test('the heading names the project', () => {
-    expect(ResearchStepModel.headingOf('Example Agency')).toBe('What Example Agency is made of');
-    expect(ResearchStepModel.headingOf('')).toBe('What the repository is made of');
-  });
 });
 
 describe('the commands', () => {
-  test('Continue is a command while the agent still researches, with attention only once it marked the research ready', () => {
+  test('Continue is a command while forge holds nothing, with attention only once the agent marked the research ready', () => {
     const researching = withRecord(researchSetup(), { readyToContinue: [] });
     expect(ResearchStepModel.continueCommandOf(researching)).toEqual({
       boardCommandVersion: 5, kind: 'pipeline-setup-step', setupId: 'S1', step: 'research', move: 'continue'
     });
+    expect(ResearchStepModel.continueCommandOf({ ...researching, continueHold: { kind: 'agent-reading' } })).toBeNull();
     expect(ResearchStepModel.continueHasAttention(researching)).toBe(false);
     expect(ResearchStepModel.continueHasAttention(researchSetup())).toBe(true);
   });

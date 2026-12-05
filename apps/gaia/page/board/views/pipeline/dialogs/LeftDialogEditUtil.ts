@@ -7,6 +7,7 @@ import type {
   BoardDeliversEntryDocument,
   BoardHookFieldsDocument,
   BoardHookIdDocument,
+  BoardHookPointNameDocument,
   BoardHookRulesDocument,
   BoardHowThePlanIsMadeDocument,
   BoardPipelineDraftEditDocument,
@@ -77,10 +78,9 @@ function holdsTheKindOf(field: string, template: unknown, value: unknown): boole
   return holdsAKindedRecord(value) && (value['kind'] !== 'reaches' || holdsAListOf(value['domains'], holdsText));
 }
 
-/** The hook a left "Save" of the placed hook holds, when it has every field its kind of work has in the forge's rules; `null` otherwise. */
-function hookFieldsOf(unsavedEdit: LeftEdit, hookId: BoardHookIdDocument, rules: BoardHookRulesDocument): BoardHookFieldsDocument | null {
-  const { hook } = unsavedEdit;
-  if (unsavedEdit['kind'] !== 'save-hook' || unsavedEdit['hookId'] !== hookId || !holdsARecord(hook) || !holdsText(hook['name'])) return null;
+/** A left hook's fields, when it has every field its kind of work has in the forge's rules; `null` otherwise. */
+function wholeHookOf(hook: unknown, rules: BoardHookRulesDocument): BoardHookFieldsDocument | null {
+  if (!holdsARecord(hook) || !holdsText(hook['name'])) return null;
   const templates: Readonly<Record<string, object>> = { agent: rules.newAgentHook, script: rules.newScriptHook, you: rules.newSignOffHook };
   const { workDoneBy } = hook;
   const template = holdsText(workDoneBy) && Object.hasOwn(templates, workDoneBy) ? templates[workDoneBy] : undefined;
@@ -89,7 +89,20 @@ function hookFieldsOf(unsavedEdit: LeftEdit, hookId: BoardHookIdDocument, rules:
   return holdsEveryField ? hook as unknown as BoardHookFieldsDocument : null;
 }
 
+/** The hook a left "Save" of the placed hook holds, when it has every field its kind of work has in the forge's rules; `null` otherwise. */
+function hookFieldsOf(unsavedEdit: LeftEdit, hookId: BoardHookIdDocument, rules: BoardHookRulesDocument): BoardHookFieldsDocument | null {
+  if (unsavedEdit['kind'] !== 'save-hook' || unsavedEdit['hookId'] !== hookId) return null;
+  return wholeHookOf(unsavedEdit['hook'], rules);
+}
+
+/** The new hook a left "Add a hook" holds at its hook point, as `hookFieldsOf` reads a placed one's. */
+function addedHookFieldsOf(unsavedEdit: LeftEdit, hookPoint: BoardHookPointNameDocument, rules: BoardHookRulesDocument): BoardHookFieldsDocument | null {
+  if (unsavedEdit['kind'] !== 'add-hook' || unsavedEdit['hookPoint'] !== hookPoint) return null;
+  return wholeHookOf(unsavedEdit['hook'], rules);
+}
+
 export const LeftDialogEditUtil = Object.freeze({
   agentStepFieldsOf,
   hookFieldsOf,
+  addedHookFieldsOf,
 });
