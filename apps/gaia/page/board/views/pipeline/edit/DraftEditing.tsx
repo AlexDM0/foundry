@@ -348,7 +348,8 @@ export function useDraftEditing({
         ? <p className="board-pipeline-edit-notice" role="status">{`The draft cannot be read: ${shown.reason}. Discard it to change the pipeline again.`}</p>
         : null}
       {draftReading.state === 'failed' && draftReadFailed ? <p className="board-pipeline-edit-notice" role="status">{draftReading.sentence}</p> : null}
-      {shown.state === 'to-read'
+      {/* In setup the agent changes the draft as it proposes, so the rows it last read stay drawn while the next revision is read. */}
+      {shown.state === 'to-read' && setup === undefined
         ? (draftReadFailed ? null : <Text muted>Reading the draft…</Text>)
         : (
           <PipelinePhases
