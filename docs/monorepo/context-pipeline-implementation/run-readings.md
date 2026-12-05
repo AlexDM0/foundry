@@ -2583,3 +2583,48 @@ here: the package, the question, the options, the reading built, and why.
   the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
   of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
   [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).
+
+## 6.P
+
+- **How a job names its file.** Options: by its role alone; a stored `fileName` on the job. Built: `Job.fileName`, written
+  on every document agent job from now on and stored in `progress.json` beside `hookId` (an optional field, so the
+  progress file's version stays); a spec's or plan's agent with none is still known by its role. Why: a ticket's hooks
+  can make several markdown files, each with its own session, and the role cannot tell them apart; the cut retakes the
+  progress file's frozen table when a stored field changes, and the new roles changed its sentences.
+- **The agent of a hook's markdown file.** Options: the hook's own document (`forge/agents/<hookId>.md`); the Spec
+  agent's; a new fixed agent with a program text; no document. Built: a role of its own, `editing-agent`, which reads no
+  document: forge's launch message (`FileAgentPrompt.md`) is its whole brief, its role brief the one line a job no
+  document speaks for gets, no constitution, on the Spec agent's model and effort. Why: [40] and [95] make the edit
+  session neither a hook nor a step, so the hook's document and the Spec agent's craft are another agent's; a fourth
+  fixed agent changes `AgentInstructions.ts` and the instructions' contract, which no package of the stage gives 6.P.
+- **What the agent of a file that is no spec or plan can change.** Options: line edits proposed in the file's session;
+  a hand-over of the whole file from its job folder; nothing yet. Built: nothing yet: it reads the file (its text where
+  the board holds it, the ticket's own file's current version) and the messages, and answers in its turn; `document
+  propose`, `ready` and `ask` stay the spec's and the plan's, refused `document-agent-not-live` for it, and it has no
+  row to hand over for. Why: an edit of another file is judged on its current version only, with no text of its
+  versions held to merge (`ArtifactSessions.save`); the agent's moves are `DocumentAgentControls.ts` and its requests'
+  hold to the turn end is `HatchInbox.ts`, neither 6.P's (`lines/6-P-unowned.md`).
+- **When a file's agent may run.** Options: the spec's and the plan's gates (a ticket no agent picked up, at no hook
+  point); the file's own step. Built: the file's step: a message starts a turn while the file stands at its step and the
+  ticket's record can be used, a hook's file also while its ticket, picked up or not, waits at the hook's point; the
+  waiting agent ends `closed` once the file is past its step, and waits on while the record is held. Why: a file and its
+  session change only at the file's step, and a person edits a hook's file while the ticket waits at its hook point
+  ([95]); a launch of such an agent at a hook point is allowed in `Jobs.launchJob`, as a hook's run is.
+- **A hook's offer.** Options: queue the notice and mark it later; show it from the open offer and queue nothing; write
+  it as told on queueing. Built: the notice is written `sent` with no delivery number, so it stands in the chat and no
+  agent takes it. Why: `lines/5-D-to-5-B.md` item 6's first option; the stored session format already reads a sent
+  message with no delivery.
+- **Where the spec and the plan are found.** Options: among the opened documents; by the ticket's own steps. Built: by
+  the first Delivers entry of the Spec and Plan steps of the ticket's own version, in the route "Spec, then plan" only,
+  whether or not its documents are opened; a document agent's file is read the same way. Why: `lines/5-J-unowned.md`
+  item 1; the first save of `spec.md` on a draft filed by `ticket add` then opens the documents. The documents recording
+  no longer plants the opened record (`HephaestusFetch.ticketDocuments.recording.spec.ts`); its answers are kept until
+  its next retake (`lines/6-P-to-6-N.md`).
+- **The Playbook's step and its moves.** Options: a step kind of its own; `launch-document-agent` with a second shape.
+  Built: `launch-document-agent` with `document: null` and the file's agent beside the spec's and plan's shape, which
+  stays as it was. `PlaybookMoves.ts`, which section 3 gives 6.C alone, builds the facts and applies the step, so 6.P
+  changed its three lines for them (the input's `artifactSessions`, the facts' `fileAgentMessages`, the step's move).
+  Why: the cut gives 6.P the step and its Done-when needs the turn; 6.C is cut after 6.G and takes the file as it is.
+- **The new roles in frozen sentences.** `FrozenProgressFileProblems.json` and `FrozenLogProblems.json` name every job
+  role in one refusal sentence each; both name `ticket-writer` and `editing-agent` now. Why: the vocabulary is the
+  roles', and the log's table is otherwise unchanged (`lines/6-P-to-6-C.md`).

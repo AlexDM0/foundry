@@ -1,8 +1,7 @@
 /**
  * The edit session of any markdown file of a ticket, known by the ticket and the file name. The spec's and the plan's files go to their
  * documents' moves; every other file keeps its messages, proposals and mode in the ticket's session record, and its versions in the record.
- * A file and its session change only at the file's step. The session of the spec, the plan, the ticket's own file and a hook's file has an
- * agent, whose turns its queued messages start.
+ * A file and its session change only at the file's step, where the queued messages of a file with an agent start that agent's turns.
  */
 import type {
   ArtifactSessionOfFile,

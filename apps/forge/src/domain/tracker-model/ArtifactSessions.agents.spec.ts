@@ -1,7 +1,6 @@
 /**
- * The agent of a file's session: `ticket.md` in the route "Single ticket" has the Ticket step's agent, a hook's markdown file the editing
- * agent, and another file none. A message queued in such a session starts a turn of the file's agent, named by its file, also at a hook's
- * point; a hook's offer is addressed to User and starts none, nor does a file past its step. Compact and Clear act on any file's agent. The
+ * The agent of a file's session: the Ticket step's on ticket.md, the editing agent on a hook's markdown file, none on another file. A queued
+ * message starts its turn, also at a hook's point; a hook's offer and a file past its step start none; Compact and Clear act on it. The
  * spec and the plan are found by the ticket's own steps, so a draft's first save of its spec opens its documents.
  */
 import { describe, expect, test } from 'bun:test';
