@@ -1,6 +1,6 @@
 /**
  * The agent tools' model: each row's place and runner, the kept list (git always, a missing tool never, an added name without a path),
- * nothing sent while the list is as served, the command per mode, and an added tool forge did not find kept at the program User chooses.
+ * nothing sent while the list is as served, the command that keeps it, and an added tool forge did not find kept at the program User chooses.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -32,7 +32,7 @@ describe('the rows', () => {
 
 describe('the kept list', () => {
   test('sends nothing while it is the list as served', () => {
-    expect(ToolListModel.keepCommandOf({ kind: 'pipeline' }, EXAMPLE_AGENT_TOOLS, ToolListModel.editOf(EXAMPLE_AGENT_TOOLS))).toBeNull();
+    expect(ToolListModel.keepCommandOf(EXAMPLE_AGENT_TOOLS, ToolListModel.editOf(EXAMPLE_AGENT_TOOLS))).toBeNull();
   });
 
   test('names each approved tool at its path, git always, no missing tool, and each added name for forge to find', () => {
@@ -40,17 +40,10 @@ describe('the kept list', () => {
     const withDocker = ToolListModel.withApproval(unticked, 'docker', true);
     const added = ToolListModel.withAdded(ToolListModel.withAdded(withDocker, EXAMPLE_AGENT_TOOLS, ' pnpm '), EXAMPLE_AGENT_TOOLS, 'bun');
     expect(added.addedTools).toEqual([{ name: 'pnpm', path: null }]);
-    expect(ToolListModel.keepCommandOf({ kind: 'pipeline' }, EXAMPLE_AGENT_TOOLS, added)).toEqual({
+    expect(ToolListModel.keepCommandOf(EXAMPLE_AGENT_TOOLS, added)).toEqual({
       ...VERSION,
       kind:  'pipeline-tools-set',
       tools: [{ name: 'git', path: '/usr/bin/git' }, { name: 'bun', path: '/Users/example/.bun/bin/bun' }, { name: 'pnpm', path: null }],
-    });
-  });
-
-  test('is a draft edit at the draft\'s revision while a setup designs the pipeline', () => {
-    const edit = ToolListModel.withAdded(ToolListModel.editOf(EXAMPLE_AGENT_TOOLS), EXAMPLE_AGENT_TOOLS, 'pnpm');
-    expect(ToolListModel.keepCommandOf({ kind: 'draft', setupId: 'S1', draftRevision: 3 }, EXAMPLE_AGENT_TOOLS, edit)).toMatchObject({
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: [{ target: 'tools' }]
     });
   });
 });
@@ -68,7 +61,7 @@ describe('an added tool forge did not find', () => {
 
   test('is kept at the program User chose, which the list then names as its path', () => {
     const chosen = ToolListModel.withChosenPath(pnpmAdded, 'pnpm', '/Users/example/tools/pnpm');
-    expect(ToolListModel.keepCommandOf({ kind: 'pipeline' }, EXAMPLE_AGENT_TOOLS, chosen)).toMatchObject({
+    expect(ToolListModel.keepCommandOf(EXAMPLE_AGENT_TOOLS, chosen)).toMatchObject({
       kind:  'pipeline-tools-set',
       tools: [
         { name: 'git', path: '/usr/bin/git' },
