@@ -230,19 +230,21 @@ import {
   type HookWait,
   type ReturnedWorkMessageOf
 } from './HookRuns.ts';
-import { IncidentMoves }                        from './IncidentMoves.ts';
-import type { IncidentEscalation }              from './Incidents.ts';
-import { Incidents }                            from './Incidents.ts';
-import { IntakeCloses }                         from './IntakeCloses.ts';
-import { JobControls }                          from './JobControls.ts';
-import type { JobMoveOptions, SteppedJobState } from './Jobs.ts';
-import { Jobs }                                 from './Jobs.ts';
-import type { Logger }                          from './Logger.ts';
-import { MergeQueueMarks }                      from './MergeQueueMarks.ts';
+import { IncidentMoves }                                       from './IncidentMoves.ts';
+import type { IncidentEscalation }                             from './Incidents.ts';
+import { Incidents }                                           from './Incidents.ts';
+import { IntakeCloses }                                        from './IntakeCloses.ts';
+import { JobControls }                                         from './JobControls.ts';
+import type { JobMoveOptions, LiveFileAgent, SteppedJobState } from './Jobs.ts';
+import { Jobs }                                                from './Jobs.ts';
+import type { Logger }                                         from './Logger.ts';
+import { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
 import {
+  approvalMovePastIsOffered,
   MoveOffers,
   type CodeApprovalOfferKind,
   type JobOffers,
+  type TicketMoveByHandOffer,
   type TicketOffers
 } from './MoveOffers.ts';
 import {
@@ -291,8 +293,10 @@ import {
 import { DeliversMatchingUtil }                        from './utils/DeliversMatchingUtil.ts';
 import { DocumentAgentJobUtil }                        from './utils/DocumentAgentJobUtil.ts';
 import { ExpectedArtifactsUtil, type RunEndShortfall } from './utils/ExpectedArtifactsUtil.ts';
+import { HookPointStateUtil }                          from './utils/HookPointStateUtil.ts';
 import { OptionConsequencesUtil }                      from './utils/OptionConsequencesUtil.ts';
 import { PipelineDefinitionUtil }                      from './utils/PipelineDefinitionUtil.ts';
+import { TicketHookPointViewUtil }                     from './utils/TicketHookPointViewUtil.ts';
 
 export interface BoardInput {
   progress:                      TrackerProgress;
@@ -481,7 +485,7 @@ export class Board {
     this.pipelineSetups     = new PipelineSetups(this.records, this.setupRecord, this.trackerChanges, this.jobRules, this.pipelineDraftMoves);
     this.setupChecks        = new PipelineSetupChecks(this.records, this.setupRecord, this.pipelineDraftMoves);
     this.incidentRules      = new Incidents(this.records, this.decisionRules);
-    this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketDocumentRules);
+    this.agentQuestions     = new AgentQuestions(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.ticketDocumentRules, this.artifactSessionRules);
     this.jobControls        = new JobControls(this.records, this.jobRules, this.decisionRules, this.ticketSettings, this.agentQuestions);
     this.setupApplies       = new PipelineSetupApplies(
       this.records, this.setupRecord, this.pipelineDraftMoves, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls,
@@ -516,7 +520,9 @@ export class Board {
       },
       reviewIsSetFor: (ticketId) => this.reviewIsSetFor(ticketId),
     });
-    this.approvalMovesByHand = new ApprovalMovesByHand(this.records, this.approvalSignOffs, this.hookRuns, this.codeApprovalMoves, this.ticketMoves);
+    this.approvalMovesByHand = new ApprovalMovesByHand(
+      this.records, this.approvalSignOffs, this.hookRuns, this.codeApprovalMoves, this.ticketMoves, this.ticketDocumentRules, this.ticketArtifactMoves,
+    );
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
       records:           this.records,
@@ -878,6 +884,33 @@ export class Board {
 
   jobOffersOf(jobId: string): JobOffers {
     return this.moveOffers.jobOffersOf(jobId);
+  }
+
+  /**
+   * The moves by hand the Board takes on the ticket now: past the approval it waits at, Approve the code's at the stage `branchReading`
+   * gives, and each hook's run again, move past and accept of its red, as the view of its wait offers them.
+   */
+  movesByHandOfferedOf(ticketId: string, branchReading: CodeBranchReading): TicketMoveByHandOffer[] {
+    const wait = this.approvalWaitOf(ticketId);
+    const codeStage = this.ticketIsAtApproveTheCode(ticketId) ? this.codeApprovalStandingOf(ticketId, branchReading).stage : null;
+    const pastTheApproval: TicketMoveByHandOffer[] = wait !== null && approvalMovePastIsOffered(wait.approvalRowId, codeStage)
+      ? [{ move: 'move-past-approval', approval: wait.approvalRowId }] : [];
+    const state = this.hookPointOfTicket(ticketId);
+    if (state === null) return pastTheApproval;
+    const enteredVersion = this.pipelineVersions().find((version) => version.versionNumber === state.pipelineVersion) ?? null;
+    const view = TicketHookPointViewUtil.hookPointViewOf({
+      ticketId,
+      state,
+      hooks:      HookPointStateUtil.hooksAtHookPointOf(enteredVersion, state.hookPoint).flatMap((hookId) => this.hookOfRun({ ticketIds: [ticketId], hookId }) ?? []),
+      wait:       this.hookWaitsOf().find((hookWait) => hookWait.ticketId === ticketId) ?? null,
+      logRecords: this.logRecordsSoFar(),
+      standings:  this.hookRunStandingsOf(ticketId),
+    });
+    const atTheHooks = view.hooks.flatMap(({ hook, offers, acceptOffered }): TicketMoveByHandOffer[] => [
+      ...offers.map((offer) => ({ move: offer === 'run-again' ? 'run-hook-again' as const : 'move-past-hook' as const, hookId: hook.hookId })),
+      ...(acceptOffered ? [{ move: 'accept-red' as const, hookId: hook.hookId }] : []),
+    ]);
+    return [...pastTheApproval, ...atTheHooks];
   }
 
   airlockHolderOf(target: string): Readonly<Job> | undefined {
@@ -2282,6 +2315,10 @@ export class Board {
 
   liveDocumentAgentOf(jobId: string | undefined): LiveDocumentAgent {
     return this.jobRules.liveDocumentAgentOf(jobId);
+  }
+
+  liveFileAgentOf(jobId: string | undefined): LiveFileAgent {
+    return this.jobRules.liveFileAgentOf(jobId);
   }
 
   /** The ticket's spec and plan with the texts held of their versions; `null` for a ticket whose documents are not opened. */

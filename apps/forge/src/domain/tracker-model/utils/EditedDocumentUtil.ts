@@ -73,7 +73,7 @@ function otherFilesAreSignedOff(record: Readonly<TicketRecord>, approval: Readon
 
 /**
  * Each sign-off names the version it signed by the newest version entry with that content written before it. It approves the document only
- * once every other file of the approval is signed off at its current version, at the entry that completes the approval.
+ * once every other file of the approval is signed off at its current version; User's move by hand past the approval approves it at once.
  */
 function approvalsOf(
   record: Readonly<TicketRecord> | null,
@@ -97,6 +97,16 @@ function approvalsOf(
     if (entry.entry === 'artifact-version' && DeliversMatchingUtil.namesAreOne(entry.fileName, fileName)) versionsSoFar += 1;
     const signsTheDocument = entry.entry === 'sign-off' && entry.subject.kind === 'artifact' && entry.approvalRowId === APPROVAL_ROW_OF_DOCUMENT[kind]
       && DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName);
+    const movesPastTheApproval = entry.entry === 'approval-moved-past' && entry.approvalRowId === APPROVAL_ROW_OF_DOCUMENT[kind]
+      && DeliversMatchingUtil.namesAreOne(entry.fileName, fileName);
+    if (movesPastTheApproval) {
+      const moved = versions.slice(0, versionsSoFar).findLast((version) => version.contentHash === entry.version);
+      awaitingTheOtherFiles = null;
+      if (moved !== undefined) approvals.push({
+        number: moved.number, contentHash: moved.contentHash, by: 'person', at: entry.at
+      });
+      return;
+    }
     if (signsTheDocument) {
       const signed = versions.slice(0, versionsSoFar).findLast((version) => version.contentHash === entry.version);
       awaitingTheOtherFiles = signed === undefined ? null : {

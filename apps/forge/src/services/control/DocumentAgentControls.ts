@@ -1,6 +1,7 @@
 /**
- * The moves on a ticket document's agent: the agent's own proposal, ready and question through its Hatch, each refused unless its job is the
- * live agent of that ticket document, and User's stop of the agent's running turn. An effect reading, asked by either, is refused.
+ * The moves of the agent of a ticket's file: its own proposal, ready and question through its Hatch, each refused unless its job is the live
+ * agent of that file, the spec and the plan through their documents, and User's stop of a document agent's running turn. An effect reading,
+ * asked by either, is refused.
  */
 import type { DocumentProposal, LineEdit, LineRange }                                  from '../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DecisionOpened }                                                         from '../../domain/tracker-model/@types/BoardChanges.ts';
@@ -8,6 +9,7 @@ import type { DecisionQuestionOption }                                          
 import type { LiveDocumentAgent }                                                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                                              from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { MadeFrom }                                                               from '../../domain/tracker-model/@types/MadeFrom.ts';
+import type { LiveFileAgent }                                                          from '../../domain/tracker-model/Jobs.ts';
 import type { ProposalSubmission }                                                     from '../../domain/tracker-model/TicketDocuments.ts';
 import { CommentAnchorUtil }                                                           from '../../domain/tracker-model/utils/CommentAnchorUtil.ts';
 import { DocumentAgentJobUtil }                                                        from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
@@ -104,7 +106,59 @@ function headNumberOf(change: BoardTransaction, agent: LiveDocumentAgent): numbe
   return change.board.ticketDocuments().documentOf(agent.ticketId, agent.document)?.versions.at(-1)?.number ?? null;
 }
 
-function propose(command: ControlCommandOf<'ticket-document-agent-propose'>, change: BoardTransaction): { proposal: Readonly<DocumentProposal>; logged: readonly LogRecord[] } {
+/** The move comes from the agent of a ticket's file that is no spec or plan: its job says so, whether or not it is still live. */
+function comesFromAFileAgent(change: BoardTransaction, jobId: string | undefined): boolean {
+  const job = jobId === undefined ? undefined : change.board.jobById(jobId);
+  return job !== undefined && DocumentAgentJobUtil.isDocumentAgent(job) && DocumentAgentJobUtil.documentOf(job) === null;
+}
+
+function fileAgentCommitOf(agent: LiveFileAgent, constitutionCommit: string | undefined): string {
+  if (constitutionCommit === undefined || constitutionCommit === '') {
+    throw new OperationRefusal('refused', {
+      kind: 'file-agent-not-live', ticketId: agent.ticketId, fileName: agent.fileName, jobId: agent.job.id
+    });
+  }
+  return constitutionCommit;
+}
+
+/** Each version the file's agent's move wrote is its run's hand-over of the file, logged with the main line its snapshot read. */
+function loggedFileHandOverOf(change: BoardTransaction, agent: LiveFileAgent, numberBefore: number | null, mainCommit: string): readonly LogRecord[] {
+  const sessions = change.board.artifactSessions();
+  if ((sessions.versionsOf(agent.ticketId, agent.fileName).at(-1)?.number ?? null) === numberBefore) return [];
+  return [change.board.logArtifactHandOver(agent.ticketId, {
+    jobId:       agent.job.id,
+    runIdentity: `${agent.job.id}/${agent.job.childInstance}`,
+    rowId:       sessions.makerOf(agent.ticketId, agent.fileName)?.rowId ?? '',
+    stored:      [agent.fileName],
+    withdrawn:   [],
+    madeFrom:    { files: [], mainCommit },
+  }, change.at)];
+}
+
+function fileNumberOf(change: BoardTransaction, agent: LiveFileAgent): number | null {
+  return change.board.artifactSessions().versionsOf(agent.ticketId, agent.fileName).at(-1)?.number ?? null;
+}
+
+type Proposed = { proposal: Readonly<DocumentProposal>; logged: readonly LogRecord[] };
+
+function proposeOnAFile(command: ControlCommandOf<'ticket-document-agent-propose'>, change: BoardTransaction): Proposed {
+  const agent        = change.board.liveFileAgentOf(command.jobId);
+  const submission   = submissionOf(command, null);
+  const commit       = fileAgentCommitOf(agent, command.constitutionCommit);
+  const numberBefore = fileNumberOf(change, agent);
+  const judges       = ticketDocumentMoveJudgesOf(agent.fileName);
+  const { proposal, logged } = change.board.artifactSessions().proposeOfAgent(agent.ticketId, agent.fileName, agent.job.id, submission, judges, change.at);
+  return { proposal, logged: [...logged, ...loggedFileHandOverOf(change, agent, numberBefore, commit)] };
+}
+
+function markReadyOnAFile(command: ControlCommandOf<'ticket-document-agent-ready'>, change: BoardTransaction): { jobId: string; logged: readonly LogRecord[] } {
+  const agent = change.board.liveFileAgentOf(command.jobId);
+  fileAgentCommitOf(agent, command.constitutionCommit);
+  return { jobId: agent.job.id, logged: change.board.artifactSessions().markReadyOfAgent(agent.ticketId, agent.fileName).logged };
+}
+
+function propose(command: ControlCommandOf<'ticket-document-agent-propose'>, change: BoardTransaction): Proposed {
+  if (comesFromAFileAgent(change, command.jobId)) return proposeOnAFile(command, change);
   const agent      = change.board.liveDocumentAgentOf(command.jobId);
   const submission = submissionOf(command, forSpecNumberOf(agent));
   const commit     = stampedCommitOf(agent, command.constitutionCommit);
@@ -115,6 +169,7 @@ function propose(command: ControlCommandOf<'ticket-document-agent-propose'>, cha
 }
 
 function markReady(command: ControlCommandOf<'ticket-document-agent-ready'>, change: BoardTransaction): { jobId: string; logged: readonly LogRecord[] } {
+  if (comesFromAFileAgent(change, command.jobId)) return markReadyOnAFile(command, change);
   const agent  = change.board.liveDocumentAgentOf(command.jobId);
   const commit = stampedCommitOf(agent, command.constitutionCommit);
   const headBefore = headNumberOf(change, agent);
@@ -162,10 +217,35 @@ function questionLinesOf(lines: unknown, versionText: string): LineRange {
 }
 
 /**
+ * The question of the agent of a file that is no spec or plan opens an `agent-question` decision on its ticket, asked by its job; the
+ * answer comes back as the file's next message, so the job keeps running.
+ */
+function askOnAFile(command: ControlCommandOf<'ticket-document-agent-ask'>, change: BoardTransaction): DecisionOpened {
+  const agent = change.board.liveFileAgentOf(command.jobId);
+  const versionText = change.board.artifactSessions().requireHeldVersion(agent.ticketId, agent.fileName, command.version);
+  if (!isFilledText(command.question)) malformed(command.kind, 'question');
+  if (command.context !== undefined && typeof command.context !== 'string') malformed(command.kind, 'context');
+  const options = questionOptionsOf(command.options);
+  questionLinesOf(command.lines, versionText);
+  return change.board.openDecision({
+    kind:      'agent-question',
+    ticketIds: [agent.ticketId],
+    jobId:     agent.job.id,
+    askedBy:   agent.job.role ?? 'editing-agent',
+    requestId: null,
+    questions: [{
+      question: command.question.trim(), header: agent.fileName, multiSelect: false, options
+    }],
+    context: command.context?.trim() ?? '',
+  }, change.at);
+}
+
+/**
  * The agent's question opens an `agent-question` decision on its ticket, for its document, anchored on the lines it names at the version it
  * read. The job keeps running: the answer comes back as the document's next message.
  */
 function ask(command: ControlCommandOf<'ticket-document-agent-ask'>, change: BoardTransaction): DecisionOpened {
+  if (comesFromAFileAgent(change, command.jobId)) return askOnAFile(command, change);
   const agent = change.board.liveDocumentAgentOf(command.jobId);
   change.board.ticketDocuments().requireHeldVersion(agent.ticketId, agent.document, command.version);
   const versionText = change.board.ticketDocuments().versionTextOf(agent.ticketId, agent.document, command.version) ?? '';

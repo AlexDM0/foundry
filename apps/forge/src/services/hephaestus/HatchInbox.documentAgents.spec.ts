@@ -1,7 +1,7 @@
 /**
- * A spec or plan agent's requests through the Hatch inbox: held during the turn so Customs can check the snapshot first, applied at the
- * turn end with the snapshot's commit stamped; a request naming its own commit or another kind is refused, and a refused turn refuses each
- * request once with the Board's refusal.
+ * The requests of the agent of a ticket's file through the Hatch inbox: held during the turn so Customs can check the snapshot first, the
+ * Ticket step's and a hook file's agent's as a spec's, applied at the turn end with the snapshot's commit stamped; a request naming its own
+ * commit or another kind is refused, and a refused turn refuses each request once with the Board's refusal.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -52,6 +52,15 @@ describe('during the turn', () => {
     expect(HatchInbox.applyPendingRequests(fixture.change, REPOSITORY_ROOT, [READY])).toEqual([]);
     expect(fixture.board.hatchAppliedRecordOf('R1')).toBeNull();
     expect(specApprovalsOf(fixture)).toEqual([]);
+  });
+});
+
+describe('the agent of a file that is no spec or plan', () => {
+  test.each(['ticket-writer', 'editing-agent'] as const)('a %s\'s request is held to its turn end too', (role) => {
+    const fixture = documentAgentBoard();
+    fixture.progress.jobs = [documentAgentJobFixture('004', 'spec', { role, fileName: 'notes.md' })];
+    expect(HatchInbox.applyPendingRequests(fixture.change, REPOSITORY_ROOT, [READY])).toEqual([]);
+    expect(fixture.board.hatchAppliedRecordOf('R1')).toBeNull();
   });
 });
 

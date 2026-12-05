@@ -168,6 +168,7 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'several-open-incidents':
     case 'worktree-has-uncommitted-work':
     case 'document-agent-not-live':
+    case 'file-agent-not-live':
     case 'chart-range-bound-unreadable':
     case 'chart-range-backwards':
     case 'chart-range-tick-unreadable':

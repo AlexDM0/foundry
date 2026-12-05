@@ -1,7 +1,6 @@
 /**
  * The facts of a ticket at Approve the code gathered from a planted Board, its log and planted git. What matters: a record of an earlier
- * review never stands for the open one, the notes of every approval are numbered in order, git is asked only when given, and the move by
- * hand is offered where the Board takes it and never at the approval of a spec or a plan.
+ * review never stands for the open one, the notes of every approval are numbered in order, and git is asked only when given.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -136,19 +135,3 @@ function rowOfTheTicket(): Task {
     id: 1, name: 'Example ticket', status: 'in-review', start: AT, end: null, owner: 'builder', note: '', ticket: TICKET_ID, tokens: null
   };
 }
-
-describe('the move by hand past the approval a ticket waits at', () => {
-  test('is offered at a hook done by User and at ticket review, and never at the approval of a spec or a plan', () => {
-    expect([
-      CodeApprovalAssembly.movePastIsOffered('hook-3', null),
-      CodeApprovalAssembly.movePastIsOffered('approve-the-ticket', null),
-      CodeApprovalAssembly.movePastIsOffered('approve-the-spec', null),
-      CodeApprovalAssembly.movePastIsOffered('approve-the-plan-and-test-criteria', null),
-    ]).toEqual([true, true, false, false]);
-  });
-
-  test('is offered at Approve the code while User chooses, reviews or faces a stall, and not during a bring-up or once passed', () => {
-    const stages = ['choosing', 'in-review', 'bring-up-stalled', 'bringing-up', 'signed-off', 'moved-by-hand'] as const;
-    expect(stages.map((stage) => CodeApprovalAssembly.movePastIsOffered('approve-the-code', stage))).toEqual([true, true, true, false, false, false]);
-  });
-});

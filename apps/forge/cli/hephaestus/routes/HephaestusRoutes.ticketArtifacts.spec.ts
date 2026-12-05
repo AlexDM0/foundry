@@ -178,7 +178,7 @@ describeWhenGitIsRecorded('a ticket\'s artifacts at the routes', () => {
     const ticketId = await filedTicket(routes, boardStore);
     await deliveredSummary(ticketId);
     const folder = boardStore.reads.ticketArtifacts().locationOf(ticketId) ?? '';
-    writeFileSync(join(folder, 'meta.json'), '{"formatVersion": 1}\n');
+    writeFileSync(join(folder, 'meta.json'), '{"formatVersion": 2}\n');
 
     const answer = await routes.ticketArtifacts(ticketId);
 

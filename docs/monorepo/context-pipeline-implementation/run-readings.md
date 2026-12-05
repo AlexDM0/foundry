@@ -3840,6 +3840,47 @@ here: the package, the question, the options, the reading built, and why.
   reads a ticket's artifacts again on the stream part `documents`, and without the fingerprints forge publishes nothing
   when only an edit session moves, so the open editor would go stale.
 
+## 9.H
+
+- **A move by hand past Approve the spec or Approve the plan (9.H).** Options: a `sign-off` entry for each file the approval
+  names; a log record alone; an entry of its own in the ticket's record. Built: an `approval-moved-past` entry of `meta.json` naming
+  the approval, the document's file, its version at the move, the reason and `USER`, the record's format raised to 2, read as the
+  document's approval at that version whatever else the approval's list names, and as the approval passed for those files while the
+  document stands at that version; the move then approves the document as its last sign-off would. Why: the document's next step reads
+  the record, a sign-off entry would claim User signed files User did not, and a log record is read by none of the record's readers.
+- **Where the move is offered (9.H).** Options: keep the rule in `CodeApprovalAssembly.ts`; a function of `MoveOffers.ts`. Built:
+  `MoveOffers.approvalMovePastIsOffered`, which offers it at every approval and hook done by User, and at Approve the code at the stages
+  that take it; `CodeApprovalAssembly.movePastIsOffered` is its alias for the board document's one reader until 9.E moves it. Why:
+  `MoveOffers.ts` is where a view reads what the Board takes, by its own header.
+- **`ticket show`'s moves by hand (9.H).** Options: the moves made only; also the moves offered now, each with its command. Built:
+  both, the offered ones read by a Board that only reads (`Board.movesByHandOfferedOf`), git not asked, so at Approve the code the
+  branch reads as unknown. Why: the leftover asks the moves the view shows, and `ticket show` reads no git today.
+- **A file agent's question (9.H).** Options: a decision naming the file in a new stored field; a decision of its job alone, the file
+  read from the job's launch record. Built: the second: an `agent-question` decision with the asking job, no `document` and the file's
+  name as its header; its answer is queued in the file's session as its next message, whichever agent of the file is live then. Why:
+  the decision is stored in `progress.json`, whose format a new field would change, and `job-launched` already names the file.
+- **A file agent's edit (9.H).** Options: a version stamped by its run like a hand-over; stamped by its edit session. Built:
+  `edit-session` at the file's delivering row (a hook's own row for a hook's file), through the same edit as User's, so an edit of the
+  ticket's text at a hook point enters it again; such a version pins a hook's file as a person's does. Why: the edit is made in User's
+  conversation, and a later run of the hook would replace it unasked.
+- **A file agent's ready (9.H).** Options: enter a hook point as a document's ready does; mark the session only. Built: the session's
+  `readyAtNumber` at the current version, no hook point, no approval. Why: such a file has no approval of its own and its standing is
+  its step's, a hook's file its hook's.
+- **The Ticket step's agent's edits (9.H).** Options: apply each at once; wait for User in ask-first as a document's do. Built: as a
+  document's, the file's own proposal mode, ask-first by default, a first write applying at once. Why: the Ticket step's agent works on
+  the ticket's own file with User, as the spec's agent works on the spec.
+- **A held file agent's requests at a touched snapshot (9.H).** Options: leave them unanswered once the job ends; refuse each. Built:
+  each refused `file-snapshot-touched`, as a spec's agent's are `document-snapshot-touched`. Why: a request a session sent is answered
+  once, and the agent's turn ended failed.
+- **Files the cut does not name, taken (9.H).** Options: lines to an owner and the items half built; take them. Built: taken, listed in
+  `lines/9-H-unowned.md` with their proposed owners: `ApprovalMovesByHand.ts`, `@types/TicketRecord.ts`, `EditedDocumentUtil.ts`,
+  `AgentQuestions.ts`, `DocumentAgentSessions.ts`, `cli/hephaestus/DocumentLaunchText.ts`, `FileAgentPrompt.md`,
+  `TicketDocumentMoveJudges.ts`, `ArtifactSessionControls.ts`, and two specs that planted a record of format 1. Why: User asked for the
+  full job; no other package of stage 9 names these files, so taking them conflicts with none.
+- **The refusals page's counts (9.H).** Options: fix the family counts only; also the coverage measures. Built: each family's summary
+  and the list of families from its table, the families the list lacked added, and the coverage measures taken again by hand from the
+  types and the tables. Why: a count is true only against what it counts, and the one-off comparison script is not kept.
+
 ## 9.Q
 
 - **Where a gate's id in `pipeline-step-ran` comes from.** Options: carry the id through the run (`PipelineGate` and `GateStep`,

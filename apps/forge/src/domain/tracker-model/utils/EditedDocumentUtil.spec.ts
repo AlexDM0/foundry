@@ -1,7 +1,7 @@
 /**
  * A document's approvals read from the ticket's record. What matters: a person's sign-off of the document approves it only once every other
  * file its approval must sign off is signed off at its current version, at the entry that completes the approval; with only the document
- * in the list, its sign-off approves it at once.
+ * in the list, its sign-off approves it at once, and so does User's move by hand past the approval, whatever else the list names.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -22,6 +22,12 @@ function versionOf(fileName: string, version: string): TicketRecordEntry {
 function signOffOf(fileName: string, version: string): TicketRecordEntry {
   return {
     entry: 'sign-off', subject: { kind: 'artifact', fileName }, version, userId: 'USER', approvalRowId: 'approve-the-spec', at: AT
+  };
+}
+
+function movedPastOf(fileName: string, version: string): TicketRecordEntry {
+  return {
+    entry: 'approval-moved-past', approvalRowId: 'approve-the-spec', fileName, version, reason: 'Read in the meeting', userId: 'USER', at: AT
   };
 }
 
@@ -62,5 +68,13 @@ describe('the approval of a document', () => {
     ];
     expect(specApprovalsOf(entries, true)).toBe(0);
     expect(specApprovalsOf([...entries, signOffOf('notes.md', '3'.repeat(64))], true)).toBe(1);
+  });
+
+  test('is User\'s move by hand past the approval, which waits for no other file', () => {
+    expect(specApprovalsOf([versionOf('spec.md', SPEC_VERSION), versionOf('notes.md', NOTES_VERSION), movedPastOf('spec.md', SPEC_VERSION)], true)).toBe(1);
+  });
+
+  test('is not given by a move past an approval of another version', () => {
+    expect(specApprovalsOf([versionOf('spec.md', SPEC_VERSION), movedPastOf('spec.md', NOTES_VERSION)], false)).toBe(0);
   });
 });

@@ -7,7 +7,7 @@ export const ARTIFACT_SESSION_FORMAT_VERSION = 1;
 
 export type ProposalMode = 'ask-first' | 'auto-apply';
 
-/** `board`: forge itself tells the agent, such as an effect reading's result or an edit that conflicted. */
+/** `board`: forge itself tells the agent, such as an edit that conflicted. */
 export type DocumentMessageSender = 'person' | 'board';
 
 export type DocumentMessageState = 'queued' | 'sent' | 'applied' | 'withdrawn';
