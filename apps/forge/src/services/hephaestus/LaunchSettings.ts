@@ -15,7 +15,10 @@ export interface SessionLaunchSettings {
   effort: AgentEffort;
 }
 
-/** A hook's agent runs on its hook's settings, which no pipeline role speaks for. */
+/**
+ * A hook's agent runs on its hook's settings, which no pipeline role speaks for. The Ticket step's agent and the editing agent of a hook's
+ * file launch on the Spec agent's settings, the record holding no Ticket step's of its own yet.
+ */
 const PIPELINE_ROLE_OF_JOB_ROLE: Readonly<Record<Exclude<JobRole, 'hook-agent'>, PipelineAgentRole>> = Object.freeze({
   'builder':              'builder',
   'reviewer':             'reviewer',
@@ -26,6 +29,8 @@ const PIPELINE_ROLE_OF_JOB_ROLE: Readonly<Record<Exclude<JobRole, 'hook-agent'>,
   'pipeline-agent':       'pipelineAgent',
   'spec-agent':           'specAgent',
   'plan-agent':           'planAgent',
+  'ticket-writer':        'specAgent',
+  'editing-agent':        'specAgent',
 });
 
 const WORKER_SETTINGS: SessionLaunchSettings = Object.freeze({ model: WORKER_MODEL, effort: WORKER_EFFORT });

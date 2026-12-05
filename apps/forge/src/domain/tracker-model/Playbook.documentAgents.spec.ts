@@ -1,7 +1,7 @@
 /**
  * When the Playbook starts a ticket document's agent: the spec's, the plan's once the spec is approved, a queued message's, an interrupted
  * one with its question open; none for a plan written for an older spec, while an agent works, after pickup or failure, or on a held
- * ticket; and its turn is first in line for a slot.
+ * ticket; and its turn is first in line for a slot. The agent of any other file starts for a queued message of a file at its step.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -224,5 +224,39 @@ describe('the ticket and the slots', () => {
     expect(steps).toEqual([{ kind: 'launch-document-agent', ticketId: '004', document: 'spec' }]);
     const busy = factsWith({ ...facts, jobs: [LIVE_ASSISTANT, jobFixture({ id: 'J2', ticketIds: ['002'] })] });
     expect(documentLaunchesOf(Playbook.nextStepsOf(busy, FIXTURE_LIMITS))).toEqual([]);
+  });
+});
+
+describe('the agent of a file that is no spec or plan', () => {
+  const TICKET_FILE_AGENT = { fileName: 'ticket.md', role: 'ticket-writer' } as const;
+
+  function fileStepsOf(jobs: readonly Job[], recordHeldTicketIds: readonly string[] = [], status: TicketStatus = 'draft'): PlaybookStep[] {
+    return documentLaunchesOf(Playbook.nextStepsOf(factsWith({
+      tickets:           [ticketOf('004', status)],
+      jobs:              [LIVE_ASSISTANT, ...jobs],
+      fileAgentMessages: [{ ticketId: '004', agent: TICKET_FILE_AGENT }],
+      recordHeldTicketIds,
+    }), FIXTURE_LIMITS));
+  }
+
+  function ticketWriterJob(state: Job['state']): Job {
+    return documentAgentJobFixture('004', 'spec', { state, role: 'ticket-writer', fileName: 'ticket.md' });
+  }
+
+  test('starts for a queued message, also of a ticket picked up, as a hook\'s file stands at its step while its ticket waits', () => {
+    const step: PlaybookStep = {
+      kind: 'launch-document-agent', ticketId: '004', document: null, agent: TICKET_FILE_AGENT
+    };
+    expect(fileStepsOf([])).toEqual([step]);
+    expect(fileStepsOf([], [], 'in-progress')).toEqual([step]);
+  });
+
+  test('resumes the agent waiting for its next message, and starts none beside a working one', () => {
+    expect(fileStepsOf([ticketWriterJob('awaiting-answer')])).toHaveLength(1);
+    expect(fileStepsOf([ticketWriterJob('running')])).toEqual([]);
+  });
+
+  test('starts none for a ticket whose record is held', () => {
+    expect(fileStepsOf([], ['004'])).toEqual([]);
   });
 });

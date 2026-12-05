@@ -521,6 +521,7 @@ export class Board {
     this.intakeCloses       = new IntakeCloses(this.records, this.jobRules, this.jobControls, this.ticketMoves, this.ticketDocumentRules);
     this.playbookMoves      = new PlaybookMoves({
       records:           this.records,
+      artifactSessions:  this.artifactSessionRules,
       jobRules:          this.jobRules,
       jobControls:       this.jobControls,
       decisionRules:     this.decisionRules,
@@ -2179,9 +2180,27 @@ export class Board {
   ): { changed: boolean; jobId: string | null; logged: readonly LogRecord[] } {
     this.ticketDocumentRules.requireHeldDocument(ticketId, document);
     const agent = DocumentAgentJobUtil.liveAgentOf(this.jobs(), ticketId, document);
+    return this.startAgentAfresh(agent, freshStart, () => this.ticketDocumentRules.markFreshStart(ticketId, document, freshStart), at);
+  }
+
+  /**
+   * User's Compact or Clear of the agent of any file's session, as `startDocumentAgentAfresh` does for the spec's and the plan's. A spec or a
+   * plan whose documents are not opened has no agent, so it changes nothing.
+   */
+  startAgentOfFileAfresh(
+    ticketId: string, fileName: string, freshStart: FreshStart, at: string,
+  ): { changed: boolean; jobId: string | null; logged: readonly LogRecord[] } {
+    const document = this.artifactSessionRules.documentKindOf(ticketId, fileName);
+    const agent = DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, fileName, document);
+    return this.startAgentAfresh(agent, freshStart, () => this.artifactSessionRules.markFreshStart(ticketId, fileName, freshStart), at);
+  }
+
+  private startAgentAfresh(
+    agent: Readonly<Job> | null, freshStart: FreshStart, markFreshStart: () => void, at: string,
+  ): { changed: boolean; jobId: string | null; logged: readonly LogRecord[] } {
     if (agent === null) return { changed: false, jobId: null, logged: [] };
     if (agent.state === 'running' || agent.state === 'stopping') {
-      this.ticketDocumentRules.markFreshStart(ticketId, document, freshStart);
+      markFreshStart();
       const moved = agent.state === 'running' ? this.jobRules.moveJob(agent.id, 'stopping', at).logged : [];
       return { changed: true, jobId: agent.id, logged: moved };
     }
