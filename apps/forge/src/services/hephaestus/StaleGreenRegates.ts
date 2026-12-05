@@ -90,7 +90,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
    */
   function returnStaleGreenRed(hold: AirlockHold, ticketId: string, red: StaleGreenRed, phase: GatePhase): void {
     const resumesAllowed = hold.board.redResumesAllowedOf(ticketId, phase);
-    if (!writeStaleGreenHandoff(hold.board, ticketId, red, resumesAllowed)) {
+    if (resumesAllowed === 0 || !writeStaleGreenHandoff(hold.board, ticketId, red, resumesAllowed)) {
       const cause = resumesAllowed === 0 ? GATE_HALTS_FOR_YOU_CAUSE : RED_RESUMES_SPENT_CAUSE;
       hold.board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}${cause}`, hold.at);
       openDecision(hold, 'parked', [ticketId], AirlockReadings.tailOf(red.output, context.limits.CHECK_OUTPUT_TAIL_LINES));

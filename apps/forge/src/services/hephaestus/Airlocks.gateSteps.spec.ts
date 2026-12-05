@@ -122,23 +122,34 @@ describe('a red merged tree of an Airlock merge with its own count', () => {
 });
 
 describe('a stale green\'s re-gate that goes red', () => {
-  /** Ticket `001` queued with a branch that moved since its green, its last review ended, and Review gates as `edits` leave them. */
-  function staleGreenHarness(edits: readonly DraftEdit[]): { current: AirlocksHarness; reviewJobId: string } {
+  /** Ticket `001` queued with a branch that moved since its green, its last review ended unless absent, and Review gates as `edits` leave them. */
+  function staleGreenHarness(edits: readonly DraftEdit[], review: 'ended' | 'absent' = 'ended'): { current: AirlocksHarness; reviewJobId: string } {
     const current = createRecordedAirlocksHarness([{ id: '001' }]);
     applyEdits(current, edits);
     recordedGit.answerFrom(AirlockAnswerSets.mainLineAnswersOf({
       ticketId: '001', repository: current.repository, worktree: current.worktreeOf('001'), branchTip: MOVED_BRANCH_TIP, branchTree: MOVED_BRANCH_TREE
     }).beforeTheMergeIn);
-    const review = current.board.launchJob({
+    current.settings.gateOutcome = 'failed';
+    if (review === 'absent') return { current, reviewJobId: '' };
+    const launched = current.board.launchJob({
       kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, HARNESS_AT);
-    current.board.endJob(review.job.id, { outcome: 'reviewed' }, HARNESS_AT);
-    current.settings.gateOutcome = 'failed';
-    return { current, reviewJobId: review.job.id };
+    current.board.endJob(launched.job.id, { outcome: 'reviewed' }, HARNESS_AT);
+    return { current, reviewJobId: launched.job.id };
   }
 
   test('parks the ticket at once where Review gates halt for User', async () => {
     const { current } = staleGreenHarness([gateStepFailing('review-gates', 'Review gates', { kind: 'halts-for-you' })]);
+    harness = current;
+
+    await harness.slots.sweep();
+
+    expect(harness.board.tickets()[0]?.frontmatter.hold).toBe('parked:gate-halts-for-you');
+    expect(harness.board.decisions().map((decision) => decision.kind)).toEqual(['parked']);
+  });
+
+  test('parks the ticket at once where Review gates halt for User, though no reviewer of the ticket ended to take the red', async () => {
+    const { current } = staleGreenHarness([gateStepFailing('review-gates', 'Review gates', { kind: 'halts-for-you' })], 'absent');
     harness = current;
 
     await harness.slots.sweep();
