@@ -73,7 +73,7 @@ const FORGE_FIELDS: Readonly<Record<string, GateDefinitionField>> = {
 
 const GATE_SUBTITLE = 'The same command wherever it runs';
 
-const PREPARE_STEP_SUBTITLE = 'Runs once per worktree, before the build gates';
+const PREPARE_STEP_SUBTITLE = 'Runs once per worktree and again after each merge of main, before the build gates';
 
 function wordsOf(target: GateDefinitionTarget): GateDefinitionWords {
   switch (target.kind) {

@@ -122,7 +122,7 @@ describe('"New gate"', () => {
 describe('the prepare step dialogs', () => {
   test('"Edit prepare step" has no fix command and no placement, and removes the step', async () => {
     const { sent } = renderDialog({ kind: 'edit-prepare-step', prepareStepId: 'prepare-1' });
-    expect(within(dialog('Edit prepare step')).getByText('Runs once per worktree, before the build gates')).toBeDefined();
+    expect(within(dialog('Edit prepare step')).getByText('Runs once per worktree and again after each merge of main, before the build gates')).toBeDefined();
     expect(within(dialog('Edit prepare step')).queryByRole('textbox', { name: 'Fix command' })).toBeNull();
     expect(within(dialog('Edit prepare step')).queryByText('Runs in')).toBeNull();
     await clickSettled(primary('Edit prepare step', 'Remove prepare step'));

@@ -49,4 +49,5 @@ takes into the files it owns.
      `parts/PipelineDialogFrame.tsx` or keep the line, and say which in the deviations).
 8. **The specification** (`docs/design/pipeline.md`). Record as deviations what 6.I built differently (`run-readings.md`, "6.I"): a
    prepare step's "Last run:" in place of "Typical time:", a total with no time "–", the gate's domains in setup in place of "Yes",
-   "Every gate runs here" as the empty line of "Add a gate", and "No gate placed" for an empty gate list.
+   "Every gate runs here" as the empty line of "Add a gate", and "No gate placed" for an empty gate list. Make true the Prepare
+   section's sub line and the prepare step dialogs' subtitle, which say "and again after each merge of main" as decision 163 settles.

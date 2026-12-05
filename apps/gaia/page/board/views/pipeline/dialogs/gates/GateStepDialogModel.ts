@@ -183,6 +183,12 @@ function reReviewOffLineOf(definition: BoardPipelineRecordDefinitionDocument): s
   return definition.reviewPhase.enabled ? null : 'Review is off for this board';
 }
 
+/** Airlock merge always carries its threshold, as the forge refuses its Save without one; while Review is off the stored one is kept. */
+function reReviewThresholdToSendOf(stepKey: BoardGateStepKeyDocument, form: GateStepForm, definition: BoardPipelineRecordDefinitionDocument): number | null {
+  if (!SHAPES[stepKey].hasReReview) return null;
+  return definition.reviewPhase.enabled ? form.reReviewThresholdLines : definition.mergePhase.airlockMerge.reReviewAfterConflictThresholdLines;
+}
+
 function editsOf(stepKey: BoardGateStepKeyDocument, form: GateStepForm, definition: BoardPipelineRecordDefinitionDocument): BoardPipelineDraftEditDocument[] {
   const whenAGateFails: BoardGateFailureActionDocument = form.failure === 'returns-the-work'
     ? { kind: 'returns-the-work', atMostTimes: form.returnCount }
@@ -192,7 +198,7 @@ function editsOf(stepKey: BoardGateStepKeyDocument, form: GateStepForm, definiti
     stepKey,
     name:                                form.name.trim(),
     placedGateIds:                       form.placedGateIds,
-    reReviewAfterConflictThresholdLines: SHAPES[stepKey].hasReReview && definition.reviewPhase.enabled ? form.reReviewThresholdLines : null,
+    reReviewAfterConflictThresholdLines: reReviewThresholdToSendOf(stepKey, form, definition),
     whenAGateFails,
   };
   const switchChanged = form.isOn !== switchIsOnOf(definition, stepKey);

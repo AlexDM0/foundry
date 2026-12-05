@@ -2660,7 +2660,8 @@ here: the package, the question, the options, the reading built, and why.
   dialogs beside them. Built: `dialogs/gates/` new (`GateStepDialog`, `GateDefinitionDialog`, their models and `GateEditing.tsx`), and
   the old `GateDialog*`, `ProfileBox.tsx` and `views/pipeline/gates/GatesTable*`, `GatesAreaModel*` stay where they are. Why: they are
   the old flow view's, which setup's design step still draws ("Add beside, remove last"); moving them changes `PipelineDialogs.tsx`, a
-  shared file 6.F owns while 6.I runs. The cut's "GateDialog* moved in" waits for the old flow view's removal (8.E).
+  shared file 6.F owns while 6.I runs. The cut's "GateDialog* moved in" becomes their removal with the old flow view (9.A,
+  `lines/6-I-unowned.md` item 1).
 - **The paint (6.I).** Options: emit the new classes now and leave `StyleContract.spec.ts` red until 6.J; emit only classes the board's
   stylesheets already style and name the new parts by `data-` attributes, handing their classes to 6.J. Built: the second. Why: "Every
   commit is green"; the style contract fails on a class no stylesheet styles, and `pipeline.css` is 6.F's while 6.I runs.

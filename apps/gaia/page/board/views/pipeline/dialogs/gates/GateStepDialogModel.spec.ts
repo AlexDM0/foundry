@@ -63,7 +63,8 @@ describe('a gate step\'s Save', () => {
   test('sends Airlock merge\'s re-review threshold while Review is on, and keeps the stored one while it is off', () => {
     const merge = { ...GateStepDialogModel.formOf(DEFINITION, 'airlock-merge'), reReviewThresholdLines: 900 };
     expect(GateStepDialogModel.editsOf('airlock-merge', merge, DEFINITION)[0]).toMatchObject({ reReviewAfterConflictThresholdLines: 900 });
-    expect(GateStepDialogModel.editsOf('airlock-merge', merge, REVIEW_OFF_DRAFT_DEFINITION)[0]).toMatchObject({ reReviewAfterConflictThresholdLines: null });
+    const storedWhileReviewIsOff = REVIEW_OFF_DRAFT_DEFINITION.mergePhase.airlockMerge.reReviewAfterConflictThresholdLines;
+    expect(GateStepDialogModel.editsOf('airlock-merge', merge, REVIEW_OFF_DRAFT_DEFINITION)[0]).toMatchObject({ reReviewAfterConflictThresholdLines: storedWhileReviewIsOff });
     expect(GateStepDialogModel.reReviewOffLineOf(REVIEW_OFF_DRAFT_DEFINITION)).toBe('Review is off for this board');
     expect(GateStepDialogModel.reReviewOffLineOf(DEFINITION)).toBeNull();
   });
