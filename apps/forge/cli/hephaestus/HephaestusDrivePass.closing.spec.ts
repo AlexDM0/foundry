@@ -1,8 +1,6 @@
 /**
- * The run's closing end to end, behind the Talos boundary: an empty board walks the setup's five steps to Apply and version 1 on the route
- * "Spec, then plan"; one ticket's spec agent proposes on User's spec, User approves the spec where a move by hand is offered, the plan agent
- * writes the plan alone, User approves it, the builder is told version 1's Build gates, the gates and the reviewer pass, User approves the
- * code, and the ticket lands on the main line that holds the constitution. Only the sessions and the lines' ends are fakes.
+ * The run's closing end to end, behind the Talos boundary: an empty board set up to version 1 on "Spec, then plan", one ticket's spec and
+ * plan agents with User's approvals, the builder told version 1's Build gates, the review and Approve the code, to the landing.
  */
 import { randomUUID }               from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';

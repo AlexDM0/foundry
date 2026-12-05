@@ -858,7 +858,18 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   other specs. Lines to 9.E and 9.M in `lines/9-O-to-9-E.md` and `lines/9-O-to-9-M.md`.
 - 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: built on `claude/forge-context-pipeline-eb2941-9-Q`; lines to 9.E, 9.J, 9.N, 9.C and 9.A. Open: a job's gate and install steps log `cannot-run` once 9.J (or 9.A) takes `lines/9-Q-to-9-J.md`.
 - 9.E Contract, forge's mappers and Gaia's server: open, after 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O and 9.Q.
-- 9.N Forge's recordings and the end to end: open, after 9.H, 9.I, 9.J, 9.K and 9.Q.
+- 9.N Forge's recordings and the end to end: built on `claude/forge-context-pipeline-eb2941-9-N`, cut after 9.H, 9.I, 9.J, 9.K and
+  9.Q. `HephaestusDrivePass.closing.spec.ts` walks an empty board through the setup's five steps and Apply to version 1 on "Spec,
+  then plan", the spec's agent's proposal, Approve the spec with its move by hand offered, the plan's agent, Approve the plan, the
+  builder told version 1's Build gates, the review and Approve the code to the landing, on new flow stages of the landed
+  constitution; its twin holds the spec's agent live on the real Talos. The frozen route's `merge update` variants are renamed
+  `code bring-up` by an amendment of their own (`variant name`) and passed twenty separate runs. The git recording (the author of a
+  commit and a branch's code change recorded, two shapes no code makes dropped) and the Talos recording are retaken, and the
+  test run's own boundaries recorded on darwin. Open: the agent hook, the reviewer's own fix, the bring-up and the other cases of
+  the cut's list in the closing walk (`lines/9-N-unowned.md`); readings in `run-readings.md`, "9.N"; lines to 9.A. Took
+  `lines/9-H-to-9-N.md` (items 2, 3 and 5 built; 1 and 4 a reading), `9-I-to-9-N.md` (all; the authorship's playback in
+  `BoardDocumentVersions.spec.ts` stays 9.I's file), `9-J-to-9-N.md` (item 3; 1 and 2 left in `lines/9-N-unowned.md`),
+  `9-K-to-9-N.md` and `9-Q-to-9-N.md` (all).
 - 9.A Forge: the old record and the last retired values removed: open, after 9.E and 9.N.
 - 9.D The by-eye pass: the pipeline page and the setup: open, after 9.E and 9.F.
 - 9.M The by-eye pass: the ticket's screens, the shell and the fleet: open, after 9.E.
