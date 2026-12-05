@@ -246,7 +246,18 @@ describe('the commands of the pipeline\'s draft', () => {
     expect(edit.edits.map((draftEdit) => draftEdit.kind)).toEqual(EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit'].edits.map((draftEdit) => draftEdit.kind));
     expect(edit.edits.filter((draftEdit) => draftEdit.kind === 'save-agent-step')).toEqual([
       {
-        kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
+        kind:           'save-agent-step',
+        stepKey:        're-review',
+        name:           'Re-review',
+        model:          'opus',
+        effort:         'high',
+        thresholdLines: 40,
+        context:        [{ kind: 'constitution' }, { kind: 'delivered-file', fileName: 'ticket.md' }],
+        boundTurns:     90,
+        readsTheCode:   false,
+      },
+      {
+        kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'high', turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone',
       },
       { kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket' },
       {
@@ -267,7 +278,10 @@ describe('the commands of the pipeline\'s draft', () => {
         kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 20
       },
       {
-        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: []
+        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 }
+      },
+      {
+        kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'halts-for-you' }
       },
       expect.objectContaining({ kind: 'define-gate', placeInGateStep: 'build-gates' }),
     ]);

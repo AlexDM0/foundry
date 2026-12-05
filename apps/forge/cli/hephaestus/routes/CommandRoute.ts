@@ -16,6 +16,9 @@ import type { PipelineDefinition }                                            fr
 import type { PipelineDraftEditRequest }                                      from '../../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { StoredPipelineRecords }                                         from '../../../src/domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { refusalIsBoardRefusal }                                              from '../../../src/domain/tracker-model/BoardRefusal.ts';
+import { NO_IDENTIFIERS_ISSUED }                                              from '../../../src/domain/tracker-model/constants/PipelineDefaults.ts';
+import { PipelineDefinitionEditUtil }                                         from '../../../src/domain/tracker-model/utils/PipelineDefinitionEditUtil.ts';
+import { PipelineDefinitionUtil }                                             from '../../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { PipelineFromDefinitionUtil }                                         from '../../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import { type AgentCommandPreparationContext, AgentCommandPreparation }       from '../../../src/services/control/AgentCommandPreparation.ts';
 import { AgentPrograms }                                                      from '../../../src/services/control/AgentPrograms.ts';
@@ -178,21 +181,38 @@ function draftEditRequestOf(command: DraftEditCommand): PipelineDraftEditRequest
   };
 }
 
-/** The draft the edits leave unchecked, which a refusal's field path indexes into; `null` when the edits are refused before that. */
+/**
+ * The definition the edits make on the open draft, else on the applied version, else on forge's default, up to the first edit refused for
+ * what it made, so a refusal's field path indexes into it; `null` when an edit names a row that is not there.
+ */
 function editedDefinitionOf(command: DraftEditCommand, request: CommandRouteRequest): Readonly<PipelineDefinition> | null {
   try {
     const board = readingBoardOfContents(request.boardStore.reads.requireBoard());
-    return board.pipelineDraftAfterEdits(draftEditRequestOf(command), () => null, request.context.now().toISOString()).definition;
+    const draft = board.pipelineDraft();
+    const version = draft === null ? board.appliedPipelineVersion() : null;
+    const base = draft?.definition ?? version?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
+    const identifiersIssued = draft?.identifiersIssued ?? version?.identifiersIssued ?? NO_IDENTIFIERS_ISSUED;
+    return PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits(base, identifiersIssued, command.edits);
   } catch (thrown) {
     if (thrown instanceof OperationRefusal || refusalIsBoardRefusal(thrown)) return null;
     throw thrown;
   }
 }
 
-/** A refused edit of the draft names the row and the field it falls at, so a client shows it there. */
-function draftEditRefusedAnswerOf(refusal: OperationRefusal, command: DraftEditCommand, request: CommandRouteRequest): RouteAnswer {
+/** The stored draft "Update pipeline" judged, which its refusal's field path indexes into. */
+function storedDraftDefinitionOf(request: CommandRouteRequest): Readonly<PipelineDefinition> | null {
+  try {
+    return readingBoardOfContents(request.boardStore.reads.requireBoard()).pipelineDraft()?.definition ?? null;
+  } catch (thrown) {
+    if (thrown instanceof OperationRefusal || refusalIsBoardRefusal(thrown)) return null;
+    throw thrown;
+  }
+}
+
+/** A refused edit of the draft, or a refused "Update pipeline", names the row and the field it falls at, so a client shows it there. */
+function placedRefusalAnswerOf(refusal: OperationRefusal, refusedDefinitionOf: () => Readonly<PipelineDefinition> | null): RouteAnswer {
   const { detail } = refusal;
-  const place = detail?.kind === 'board-refusal' ? PipelineDraftRefusalMappingUtil.placeOf(detail.boardRefusal, () => editedDefinitionOf(command, request)) : null;
+  const place = detail?.kind === 'board-refusal' ? PipelineDraftRefusalMappingUtil.placeOf(detail.boardRefusal, refusedDefinitionOf) : null;
   if (place === null) return refusedAnswerOf(refusal);
   const document = RefusalDocumentUtil.refusalDocumentOf(refusal);
   return HephaestusServer.routeAnswerOf('refused', refusalBodyOf({ ...document, fields: { ...document.fields, place } }));
@@ -210,7 +230,7 @@ function draftEditCheckAnswerOf(command: ControlCommandOf<'pipeline-edit-check'>
     return appliedAnswerOf({ outcome: 'done', result });
   } catch (thrown) {
     const refusal = refusalIsBoardRefusal(thrown) ? new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: thrown.detail }) : thrown;
-    if (refusal instanceof OperationRefusal) return draftEditRefusedAnswerOf(refusal, command, request);
+    if (refusal instanceof OperationRefusal) return placedRefusalAnswerOf(refusal, () => editedDefinitionOf(command, request));
     throw thrown;
   }
 }
@@ -321,7 +341,8 @@ export async function answerControlCommand(body: unknown, request: CommandRouteR
     request.wake();
     return appliedAnswerOf({ outcome: written.outcome, result: resultOf(command, written.result, boardStore) });
   } catch (thrown) {
-    if (thrown instanceof OperationRefusal && command.kind === 'pipeline-edit') return draftEditRefusedAnswerOf(thrown, command, request);
+    if (thrown instanceof OperationRefusal && command.kind === 'pipeline-edit') return placedRefusalAnswerOf(thrown, () => editedDefinitionOf(command, request));
+    if (thrown instanceof OperationRefusal && command.kind === 'pipeline-update') return placedRefusalAnswerOf(thrown, () => storedDraftDefinitionOf(request));
     if (thrown instanceof OperationRefusal) return refusedAnswerOf(thrown);
     // An applier reading a field the body lacks fails on its shape, before anything was written.
     if (thrown instanceof TypeError) return MALFORMED;

@@ -1,7 +1,7 @@
 /**
- * The pipeline record's mapper against its own contract: the board's part in each reading verdict with the rules of a new hook, a readable
- * draft's standing without its definition, a definition's approvals' lists and hooks of each kind with the files forge keeps, a refusal's
- * place for every row kind, each command's result, and every draft edit mapped out with a `null` stored value left as an absent key.
+ * The pipeline record's mapper against its own contract: the board's part in each verdict with the rules of a new hook, a draft's standing,
+ * a definition's steps' fields, approvals' lists and hooks of each kind, a refusal's place for every row kind, each command's result,
+ * and every draft edit mapped out with a `null` stored value left as an absent key.
  */
 import { describe, expect, test }   from 'bun:test';
 import type {
@@ -191,6 +191,39 @@ describe('a definition\'s approvals', () => {
   });
 });
 
+describe('a definition\'s agent steps and gate steps', () => {
+  test('map each step\'s Context and bounds, the plan\'s way, and each gate step\'s switch and what a red does, key for key', async () => {
+    const version = await recordedVersion();
+    const {
+      ticketPhase, buildPhase, reviewPhase, mergePhase
+    } = version.definition;
+    const plan = {
+      ...ticketPhase.plan, context: [{ kind: 'delivered-file', fileName: 'spec.md' }], turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone',
+    } as const;
+    const reviewer = {
+      ...reviewPhase.reviewer, context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false
+    } as const;
+    const buildGates = { ...buildPhase.buildGates, enabled: false, whenAGateFails: { kind: 'halts-for-you' } } as const;
+    const airlockMerge = { ...mergePhase.airlockMerge, runMergeGates: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 } } as const;
+    const definition = {
+      ...version.definition,
+      ticketPhase: { ...ticketPhase, plan },
+      buildPhase:  { ...buildPhase, buildGates },
+      reviewPhase: { ...reviewPhase, reviewer },
+      mergePhase:  { ...mergePhase, airlockMerge },
+    };
+
+    const reading = PipelineRecordMapUtil.versionReadingOf({ readingVerdict: 'readable', version: { ...version, definition } });
+
+    if (reading.readingVerdict !== 'readable') throw new Error('The version does not read.');
+    expect<unknown>(reading.version.definition.ticketPhase.plan).toEqual(plan);
+    expect<unknown>(reading.version.definition.reviewPhase.reviewer).toEqual(reviewer);
+    expect<unknown>(reading.version.definition.buildPhase.buildGates).toEqual(buildGates);
+    expect<unknown>(reading.version.definition.mergePhase.airlockMerge).toEqual(airlockMerge);
+    expect(reading.version.definition.buildPhase.builder.boundTurns).toBe(buildPhase.builder.boundTurns);
+  });
+});
+
 describe('versionsOf, versionReadingOf and draftReadingOf', () => {
   test('keep a record of an earlier format older and a damaged one malformed with its reason', () => {
     expect(PipelineRecordMapUtil.versionsOf({ readingVerdict: 'older' })).toEqual({ readingVerdict: 'older' });
@@ -230,11 +263,11 @@ describe('commandResultOf', () => {
 });
 
 describe('draftEditOut', () => {
-  test('maps every edit kind key by key and leaves out a model, effort, threshold, Delivers, list, "Show me" or forge-only of `null`', () => {
+  test('maps every edit kind key by key and leaves out a step\'s field, a list, "Show me" or forge-only of `null`', () => {
     const editsInGaia: readonly BoardPipelineDraftEdit[] = EXAMPLE_PIPELINE_DRAFT_EDITS;
     const keysLeftOutOfKind: Readonly<Partial<Record<BoardPipelineDraftEdit['kind'], readonly string[]>>> = {
-      'save-agent-step':    ['model', 'effort', 'thresholdLines', 'delivers'],
-      'save-gate-step':     ['reReviewAfterConflictThresholdLines'],
+      'save-agent-step':    ['model', 'effort', 'thresholdLines', 'context', 'delivers', 'turnsUntilFirstDelivery', 'howThePlanIsMade', 'boundTurns', 'readsTheCode'],
+      'save-gate-step':     ['reReviewAfterConflictThresholdLines', 'whenAGateFails'],
       'save-approval-step': ['mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
       'define-gate':        ['forgeOnly'],
     };

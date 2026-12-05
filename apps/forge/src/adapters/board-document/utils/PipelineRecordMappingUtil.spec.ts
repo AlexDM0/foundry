@@ -1,7 +1,7 @@
 /**
- * The pipeline record mapped into the contract. What matters: a definition maps with equal fields and shares no array with the model; the
- * applied version is the highest; an unreadable record maps to its verdict; a draft carries its changes and whether it differs; the rules of
- * a new hook, a hook done by User's among them, are forge's own; a command's result names the draft or the version.
+ * The pipeline record mapped into the contract. What matters: a definition maps with equal fields, the steps' bounds and switches among
+ * them, and shares no array with the model; the applied version is the highest; an unreadable record maps to its verdict; a draft carries
+ * its changes and whether it differs; the rules of a new hook are forge's own; a command's result names the draft or the version.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -59,28 +59,6 @@ const STAGING_SIGN_OFF_HOOK: SignOffHook = {
   showMe:      'the-whole-artifact',
 };
 
-/** The definition without the steps' fields the contract does not carry yet. */
-function definitionTheContractCarries(definition: Readonly<PipelineDefinition>): unknown {
-  const carried = structuredClone(definition) as unknown as Record<string, Record<string, Record<string, unknown>>>;
-  const fieldsOfStep: Readonly<Record<string, readonly string[]>> = {
-    'ticketPhase.spec':        ['context', 'turnsUntilFirstDelivery'],
-    'ticketPhase.ticket':      ['context', 'turnsUntilFirstDelivery'],
-    'ticketPhase.plan':        ['context', 'turnsUntilFirstDelivery', 'howThePlanIsMade'],
-    'buildPhase.builder':      ['context', 'boundTurns'],
-    'reviewPhase.reviewer':    ['context', 'boundTurns', 'readsTheCode'],
-    'reviewPhase.reReview':    ['context', 'boundTurns', 'readsTheCode'],
-    'buildPhase.buildGates':   ['enabled', 'whenAGateFails'],
-    'reviewPhase.reviewGates': ['enabled', 'whenAGateFails'],
-    'mergePhase.airlockMerge': ['runMergeGates', 'whenAGateFails'],
-  };
-  for (const [stepPath, fields] of Object.entries(fieldsOfStep)) {
-    const [phase = '', step = ''] = stepPath.split('.');
-    const record = carried[phase]?.[step];
-    for (const field of fields) if (record !== undefined) Reflect.deleteProperty(record, field);
-  }
-  return carried;
-}
-
 function definitionWithHooks(): PipelineDefinition {
   const definition = pipelineDefinitionFixture();
   return {
@@ -105,7 +83,7 @@ describe('a definition', () => {
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(definitionTheContractCarries(definition));
+    expect<unknown>(mapped).toEqual(structuredClone(definition));
     expect(mapped.mergePhase.codeApproval.askedAgainAfterMergeThresholdLines).toBe(300);
     expect(mapped.ticketPhase.planApproval.mustSignOff).not.toBe(definition.ticketPhase.planApproval.mustSignOff);
     expect(mapped.hookPoints['after-the-review'][0]).toMatchObject({ workDoneBy: 'you', mustSignOff: [{ kind: 'the-code' }, { kind: 'delivered-file' }] });
@@ -122,6 +100,27 @@ describe('a definition', () => {
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
     expect(mapped.buildPhase.builder.delivers).not.toBe(definition.buildPhase.builder.delivers);
+    expect(mapped.buildPhase.builder.context).not.toBe(definition.buildPhase.builder.context);
+  });
+
+  test('carries each agent step\'s Context and bounds, the plan\'s way, and each gate step\'s switch and what a red does', () => {
+    const definition = pipelineDefinitionFixture();
+    definition.ticketPhase.plan.howThePlanIsMade = 'the-planner-works-alone';
+    definition.reviewPhase.reviewer.readsTheCode = false;
+    definition.buildPhase.buildGates.enabled = false;
+    definition.reviewPhase.reviewGates.whenAGateFails = { kind: 'halts-for-you' };
+    definition.mergePhase.airlockMerge.runMergeGates = false;
+
+    const mapped = PipelineRecordMappingUtil.definitionOf(definition);
+
+    expect(mapped.ticketPhase.spec).toMatchObject({ context: [{ kind: 'constitution' }], turnsUntilFirstDelivery: 75 });
+    expect(mapped.ticketPhase.plan).toMatchObject({ howThePlanIsMade: 'the-planner-works-alone', turnsUntilFirstDelivery: 75 });
+    expect(mapped.buildPhase.builder.boundTurns).toBe(150);
+    expect(mapped.reviewPhase.reviewer).toMatchObject({ boundTurns: 75, readsTheCode: false });
+    expect(mapped.reviewPhase.reReview).toMatchObject({ boundTurns: 75, readsTheCode: true });
+    expect(mapped.buildPhase.buildGates).toMatchObject({ enabled: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } });
+    expect(mapped.reviewPhase.reviewGates).toMatchObject({ enabled: true, whenAGateFails: { kind: 'halts-for-you' } });
+    expect(mapped.mergePhase.airlockMerge).toMatchObject({ runMergeGates: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } });
   });
 
   test('a Delivers entry carries what it expects, a bound only where the kind has one', () => {
