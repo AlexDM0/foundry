@@ -227,7 +227,7 @@ async function launchAgentChild(
   const sessionOwnerJobId = staleGreenSessionOwner ?? JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job);
   const resumesASession   = JobResumption.isResumedInstance(job) || sessionOwnerJobId !== job.id;
   const startPlace        = resumesASession ? SessionPlaces.resumedSessionPlaceOf(place, children.jobFolderOf(sessionOwnerJobId), request.agentAdapter.capabilities) : place;
-  const resumeLine        = JobResumption.resumeLineOf(workspace.trackerDirectory, board, job, request, startPlace);
+  const resumeLine        = JobResumption.resumeLineOf(workspace.trackerDirectory, board, job, request, () => startPlace);
   if (StoredFileUnreadable.isUnreadableFile(resumeLine)) return unreadableJobFileRefusalOf(request, job, resumeLine);
   // Read before the launch writes anything, so a pair that cannot be read leaves the job as it was.
   const launchSettings    = sessionLaunchSettingsOf(workspace.trackerDirectory, board, job, sessionOwnerJobId, agentHookRun);

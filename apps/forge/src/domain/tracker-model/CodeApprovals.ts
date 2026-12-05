@@ -3,7 +3,7 @@
  * code, a move by hand, the live bring-up and the branch's git readings. Nothing of it is stored.
  */
 import type { CodeApprovalStanding, CodeAskedAgain, CodeBranchReading } from './@types/CodeApproval.ts';
-import type { JobEnding, JobOutcome }                                   from './@types/Job.ts';
+import type { JobEnding, JobKind, JobOutcome }                          from './@types/Job.ts';
 import type { LogRecord }                                               from './@types/LogRecord.ts';
 import type { StepKey }                                                 from './@types/Pipeline.ts';
 import type { SignOffEntry }                                            from './@types/TicketRecord.ts';
@@ -11,7 +11,7 @@ import type { SignOffEntry }                                            from './
 /** The row an approval of the code signs off at; a code sign-off at a sign-off hook names the hook instead, and is no approval of the code. */
 export const APPROVE_THE_CODE_STEP_KEY = 'approve-the-code' satisfies StepKey;
 
-const BRING_UP_JOB_KIND = 'bring-up';
+const BRING_UP_JOB_KIND = 'bring-up' satisfies JobKind;
 
 /** A bring-up that ended with one of these goes on to its review, after its reset where it was abandoned; any other ending stalls it. */
 const BRING_UP_ENDINGS_THAT_GO_ON: readonly JobOutcome[] = ['brought-up-to-date', 'bring-up-abandoned'];

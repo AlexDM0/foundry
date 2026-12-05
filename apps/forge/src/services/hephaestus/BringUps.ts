@@ -133,9 +133,8 @@ function resolvedFilesOf(report: unknown): string[] {
 }
 
 /**
- * In Customs: a report that does not hold the Airlock agent's form is an agent that could not run; `cannot-resolve` abandons; `resolved`
- * is checked, the head holding the asked tip, a clean worktree, the commits in the project's scope and, where it resolved conflicts, a
- * sound resolution, then gated.
+ * In Customs: a report not in the Airlock agent's form is an agent that could not run; `cannot-resolve` abandons; `resolved` is gated once
+ * each of `BRING_UP_CHECKS` passes.
  */
 function settleReport(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { board, at } = hold.change;

@@ -121,7 +121,7 @@ const RESUME_MESSAGES = {
 };
 
 function resumeLineOf(board: StubBoard, job: Readonly<Job>): string {
-  const line = JobResumption.resumeLineOf('/example-agency/tracker', board, { ...job, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, ROOT_PLACE);
+  const line = JobResumption.resumeLineOf('/example-agency/tracker', board, { ...job, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, () => ROOT_PLACE);
   if (typeof line !== 'string') throw new Error('the resume line could not be read');
   return line;
 }
@@ -147,7 +147,7 @@ function redHandoffResumeLineOf(board: StubBoard, job: Readonly<Job>, kind: RedH
       interruptedInstance: 1,
       ...kind === 'merge-conflict' ? { mergedTip: 'example-main-tip' } : {},
     }, 'expected 2, received 3');
-    const line = JobResumption.resumeLineOf(trackerDirectory, board, { ...job, childInstance: 2, interruption: 'handoff-red' }, RESUME_MESSAGES, ROOT_PLACE);
+    const line = JobResumption.resumeLineOf(trackerDirectory, board, { ...job, childInstance: 2, interruption: 'handoff-red' }, RESUME_MESSAGES, () => ROOT_PLACE);
     if (typeof line !== 'string') throw new Error('the red handoff could not be read');
     return line;
   } finally {
@@ -281,7 +281,7 @@ describe('a session resumed on a tracker in a folder of its repository', () => {
     const place: SessionPlace = {
       checkout: worktree, workingDirectory: worktree, holdsRepository: true, projectFolderFromStart: 'apps/shop'
     };
-    const line = JobResumption.resumeLineOf('/example-agency/tracker', board, { ...builder, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, place);
+    const line = JobResumption.resumeLineOf('/example-agency/tracker', board, { ...builder, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, () => place);
     if (typeof line !== 'string') throw new Error('the resume line could not be read');
     expect(namedGatesOf(line)).toEqual(BUILD_GATES);
     expect(line).toContain('`bun run unit-tests` (in `apps/shop`)');
@@ -351,6 +351,17 @@ describe('a job that changes no code', () => {
   test('is told no gate when it is resumed', () => {
     const productOwner = jobOf({ id: 'J2', kind: 'product-owner', role: 'product-owner' });
     expect(resumeLineOf(boardOf([productOwner]), productOwner)).toBe('Example resume message');
+  });
+
+  test('never reads where its session starts, so its resume makes no folder for it', () => {
+    const productOwner = jobOf({ id: 'J2', kind: 'product-owner', role: 'product-owner' });
+    let placeWasRead = false;
+    const placeOf = (): SessionPlace => {
+      placeWasRead = true;
+      return ROOT_PLACE;
+    };
+    JobResumption.resumeLineOf('/example-agency/tracker', boardOf([productOwner]), { ...productOwner, childInstance: 2, interruption: 'talos-lost' }, RESUME_MESSAGES, placeOf);
+    expect(placeWasRead).toBe(false);
   });
 });
 

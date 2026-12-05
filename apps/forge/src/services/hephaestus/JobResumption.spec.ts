@@ -16,6 +16,7 @@ import {
 import { createEventLogWriter }                           from '../../domain/talos/EventLog.ts';
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
+import { FRESH_AGENT_CAUSE }                              from '../../domain/tracker-model/JobControls.ts';
 import { fakeAgentAdapter, fakeStartedLine }              from '../../testing/FakeAgentAdapter.ts';
 import { nativePlatformPorts }                            from '../../testing/NativePlatformPorts.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
@@ -355,6 +356,12 @@ describe('the last worker of a ticket', () => {
     expect(JobResumption.sessionOwnerJobIdOf([launched('J1'), ended('J1'), bringUpLaunch('B1')], bringUp('B1'))).toBe('J1');
     const runAgain = [launched('J1'), ended('J1'), bringUpLaunch('B1'), replaced('B1', 'no-report'), bringUpLaunch('B2')];
     expect(JobResumption.sessionOwnerJobIdOf(runAgain, bringUp('B2'))).toBe('J1');
+  });
+
+  test('a bring-up after one User replaced with a fresh agent is a session of its own, and the next one carries that session on', () => {
+    const freshAsked = [launched('J1'), ended('J1'), bringUpLaunch('B1'), replaced('B1', FRESH_AGENT_CAUSE), bringUpLaunch('B2')];
+    expect(JobResumption.sessionOwnerJobIdOf(freshAsked, bringUp('B2'))).toBe('B2');
+    expect(JobResumption.sessionOwnerJobIdOf([...freshAsked, ended('B2'), bringUpLaunch('B3')], bringUp('B3'))).toBe('B2');
   });
 
   test('a bring-up after an ask again in which the Airlock agent ran as a fresh session resumes that session', () => {

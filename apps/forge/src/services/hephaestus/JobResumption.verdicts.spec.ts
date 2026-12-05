@@ -312,8 +312,9 @@ describe('a red handoff\'s resume', () => {
       logRecordsSoFar: () => [], appliedPipeline: () => null, jobs: () => [], reviewIsSetFor: () => false, hookOfRun: () => null, hookPointOfTicket: () => null,
     };
 
-    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'handoff-red' }), messages, ROOT_PLACE)).toBe('Red tests, resume 1');
-    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'talos-lost' }), messages, ROOT_PLACE)).toBe('Example resume message');
+    const placeOf = (): typeof ROOT_PLACE => ROOT_PLACE;
+    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'handoff-red' }), messages, placeOf)).toBe('Red tests, resume 1');
+    expect(JobResumption.resumeLineOf(trackerDirectory, board, buildJob({ childInstance: 2, interruption: 'talos-lost' }), messages, placeOf)).toBe('Example resume message');
   });
 
   test('hands a fresh session taking over an unresumable red handoff the same facts, its calls counted from its own first instance', () => {
