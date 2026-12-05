@@ -100,11 +100,12 @@ afterEach(() => {
 
 describeWhenGitIsRecorded('the pipeline verbs', () => {
   test('pipeline setup opens S1 billed as named, launches its pipeline agent, prints the record under --json, and logs both', async () => {
-    const context = await run(['pipeline', 'setup', '--billing', 'api', '--max-budget-usd', '15', '--agent', process.execPath, '--json']);
+    // A subscription reads no key, so the start passes Billing whatever this machine's environment holds.
+    const context = await run(['pipeline', 'setup', '--billing', 'subscription', '--agent', process.execPath, '--json']);
 
     const printed = JSON.parse(context.outputText()) as { setup: PipelineSetup; logged: { kind: string }[] };
     expect(printed.setup).toMatchObject({
-      setupId: 'S1', billing: { mode: 'api', maxBudgetUsd: 15 }, agentJobId: 'J1', currentStep: 'research'
+      setupId: 'S1', billing: { mode: 'subscription' }, agentJobId: 'J1', currentStep: 'research'
     });
     expect(storedDraft()).toMatchObject({ purpose: 'setup', revision: 0 });
     expect(printed.logged.map((record) => record.kind)).toEqual(['pipeline-setup-opened', 'job-launched']);
