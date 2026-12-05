@@ -21,7 +21,8 @@ item 4, `lines/6-I-unowned.md` item 1, `lines/6-J-unowned.md` item 4, `lines/6-O
 3. **Page command kinds no page code sends since 9.G**: `pipeline-update-start` (`flow/PipelineFlowEditSender.ts` gone),
    `pipeline-agent-advise` (`PipelineAgentQuestionSender.ts` and `LivePipelineModel.ts` gone), `pipeline-draft-undo`,
    `pipeline-draft-discard`, `pipeline-check` (the old editing's), `pipeline-draft-edit` (the tool list's draft target and the flow's
-   edits gone) and `gate-profile-stop` (the old gate dialog's `ProfileBox.tsx`). The page's types and Gaia's ingestion of them
+   edits gone), `gate-profile-start` (the old gates area's and change list's benchmark; in the design only the pipeline agent benchmarks a
+   gate) and `gate-profile-stop` (the old gate dialog's `ProfileBox.tsx`). The page's types and Gaia's ingestion of them
    (`page/@types/board/BoardCommandDocument.ts`, `src/adapters/page-api/BoardCommandIngestion.ts`) go with the contract's kinds; a kind
    the contract keeps for a later client stays out of Gaia, as Gaia supports one forge version.
 4. **Facts the page maps but no page code reads now**: `pipeline.agentDefaults` (its one reader was the update mode's agent meter,
