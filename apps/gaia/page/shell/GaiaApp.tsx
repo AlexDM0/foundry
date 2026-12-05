@@ -17,7 +17,7 @@ import type { FleetDocument }                                from '../@types/Fle
 import { type CommandSender, CommandSenderContext }          from '../api/CommandSender.ts';
 import { FleetStreamClient, type FleetStreamState }          from '../api/FleetStreamClient.ts';
 import { browserBoardServicesOf }                            from '../board/Board.tsx';
-import { BrandBar }                                          from '../components/BrandBar.tsx';
+import { BrandBar, type BrandBarHelpButton }                 from '../components/BrandBar.tsx';
 import { PageHead }                                          from '../lib/design-system/DesignSystemInterface.ts';
 import type { ClockReading }                                 from '../shared/@types/ClockReading.ts';
 import type { SetupProgress }                                from '../shared/@types/SetupProgress.ts';
@@ -62,7 +62,10 @@ export interface GaiaShellProps {
   readonly onGaiaUpdateCommand?: ((command: CommandBody) => void) | null;
   /** Where each forge was left on this page, so its rail row leads back there. */
   readonly forgePlaces?:         ForgePlaces;
-  /** Whether a view shown offers the help panel, whether it is open, and the press of "Help" that asks for it; without it "Help" shows closed. */
+  /**
+   * Whether a view shown offers the help panel, whether it is open, and the press of "Help" that asks for it; without it "Help" shows
+   * closed, from the route.
+   */
   readonly helpPanel?:           ShellHelpPanel | null;
 }
 
@@ -143,12 +146,20 @@ function helpPanelIsOfferedIn(route: GaiaRoute, openForgeSetup: OpenForgeSetup |
   return route.boardRoute?.tab === 'pipeline' || openForgeSetup?.trackerId === route.trackerId;
 }
 
+/**
+ * "Help" while the view shown offers its panel; a forge's address with no tab shows the board's stored tab, so only the view knows. A
+ * painted screen, which hands no channel, draws it closed from its route.
+ */
+function helpButtonOf(route: GaiaRoute, openForgeSetup: OpenForgeSetup | null, helpPanel: ShellHelpPanel | null): BrandBarHelpButton | null {
+  if (route.view !== 'forge') return null;
+  if (helpPanel === null) return helpPanelIsOfferedIn(route, openForgeSetup) ? { isExpanded: false, onPress: doNothing } : null;
+  return helpPanel.isOffered ? { isExpanded: helpPanel.isOpen, onPress: helpPanel.ask } : null;
+}
+
 export function GaiaShell({
   fleetDocument, streamState, route, view, themeChoice, onThemeChoice, openForgeSetup = null, onGaiaUpdateCommand = null, forgePlaces = NO_FORGE_PLACES,
   helpPanel = null
 }: GaiaShellProps) {
-  const helpIsShown = helpPanelIsOfferedIn(route, openForgeSetup) && (helpPanel?.isOffered ?? true);
-  const helpButton = helpIsShown ? { isExpanded: helpPanel?.isOpen ?? false, onPress: helpPanel?.ask ?? doNothing } : null;
   return (
     <div className="gaia-shell">
       <fieldset className="gaia-shell-controls" disabled={!FleetStreamClient.controlsMayActIn(streamState)}>
@@ -161,7 +172,7 @@ export function GaiaShell({
           menu={onGaiaUpdateCommand !== null
             ? GaiaUpdateButtonModel.menuOf(fleetDocument?.gaia.update ?? null, onGaiaUpdateCommand)
             : null}
-          helpButton={helpButton}
+          helpButton={helpButtonOf(route, openForgeSetup, helpPanel)}
         />
         <div className="gaia-shell-body">
           <Rail content={RailModel.railContentOf(fleetDocument, route, openForgeSetup, forgePlaces)} />

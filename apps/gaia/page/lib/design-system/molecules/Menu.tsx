@@ -75,10 +75,13 @@ export type MenuPlacement = 'below' | 'above';
 
 const CLOSES_MENU_ATTRIBUTE = 'data-closes-menu';
 
-/** An overlaying popover's place in the window: against the trigger's edge the placement and the alignment name; its margin keeps the gap. */
-function overlayPlaceOf(trigger: DOMRect, placement: MenuPlacement, align: 'start' | 'end', windowWidth: number, windowHeight: number): CSSProperties {
-  const vertical = placement === 'below' ? { top: trigger.bottom } : { bottom: windowHeight - trigger.top };
-  const horizontal = align === 'start' ? { left: trigger.left } : { right: windowWidth - trigger.right };
+/**
+ * An overlaying popover's place in the viewport, which a scrollbar does not belong to: against the trigger's edge the placement and the
+ * alignment name; its margin keeps the gap.
+ */
+function overlayPlaceOf(trigger: DOMRect, placement: MenuPlacement, align: 'start' | 'end', viewportWidth: number, viewportHeight: number): CSSProperties {
+  const vertical = placement === 'below' ? { top: trigger.bottom } : { bottom: viewportHeight - trigger.top };
+  const horizontal = align === 'start' ? { left: trigger.left } : { right: viewportWidth - trigger.right };
   return { ...vertical, ...horizontal };
 }
 
@@ -96,10 +99,11 @@ function useOverlayPlace(
     const popover = popoverRef.current;
     if (!overlays || !isShown || popover === null) return undefined;
     const view = popover.ownerDocument.defaultView;
+    const viewport = popover.ownerDocument.documentElement;
     const placeAtTrigger = (): void => {
       const triggerElement = trigger();
-      if (triggerElement === null || view === null) return;
-      setPlace(overlayPlaceOf(triggerElement.getBoundingClientRect(), placement, align, view.innerWidth, view.innerHeight));
+      if (triggerElement === null) return;
+      setPlace(overlayPlaceOf(triggerElement.getBoundingClientRect(), placement, align, viewport.clientWidth, viewport.clientHeight));
     };
     placeAtTrigger();
     if (typeof popover.showPopover === 'function' && !popover.matches(':popover-open')) popover.showPopover();

@@ -4154,6 +4154,6 @@ here: the package, the question, the options, the reading built, and why.
 - **The draft's change rows (9.D).** With `ChangeListModel.ts` removed no screen reads `draft.changes`; the page contract's part and
   forge's serving of them go to 9.P as `lines/9-D-to-9-P.md` item 3, with forge's side named for 9.A.
 - **"Help" where no view offers the panel (9.D).** A dormant forge, or one whose repository is missing, mounts no board on its Pipeline
-  tab. Built: the bar shows "Help" only on a route that has the panel and while a view follows the channel's asks
-  (`HelpPanelChannel.panelIsOffered`), so it never stands where a press reaches nothing; a painted screen hands no channel and draws it
-  from its route.
+  tab. Built: with a channel the bar shows "Help" on a forge's route while a view follows the channel's asks
+  (`HelpPanelChannel.panelIsOffered`), so it never stands where a press reaches nothing, and stands on `#forge/<id>`, whose board shows
+  its stored tab, when that tab is the Pipeline tab; a painted screen hands no channel and draws it from its route.

@@ -191,6 +191,9 @@ describe('the menu', () => {
     const triggerEdges = {
       top: 100, bottom: 130, left: 40, right: 140
     };
+    const viewport = document.documentElement;
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 1000 });
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 700 });
     for (const name of ['Below', 'Above']) {
       const trigger = screen.getByRole('button', { name });
       trigger.getBoundingClientRect = () => ({
@@ -201,7 +204,9 @@ describe('the menu', () => {
     const [below, above, plain] = [...container.querySelectorAll<HTMLElement>('.design-system-menu-popover')];
     expect([below?.getAttribute('popover'), above?.getAttribute('popover'), plain?.getAttribute('popover')]).toEqual(['manual', 'manual', null]);
     expect([below?.style.top, below?.style.left]).toEqual(['130px', '40px']);
-    expect([above?.style.bottom, above?.style.right]).toEqual([`${String(window.innerHeight - 100)}px`, `${String(window.innerWidth - 140)}px`]);
+    expect([above?.style.bottom, above?.style.right]).toEqual(['600px', '860px']);
+    Reflect.deleteProperty(viewport, 'clientWidth');
+    Reflect.deleteProperty(viewport, 'clientHeight');
   });
 
   test('an item calls its choice', () => {

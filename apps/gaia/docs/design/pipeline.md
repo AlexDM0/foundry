@@ -1469,9 +1469,10 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   09:00", and a commit no version made reads "committed outside a version": the board serves no author or time for such a commit.
 - **A gate step's Details list its gates with their typical time as chips,** "lint · 9 s", and a gate step that is off reads "Off" with
   its Details shut; Airlock merge with "Run merge gates" off reads "Runs no merge gates".
-- **The Gates panel and the gate dialogs differ in four words:** a total with no time "–", the gate's domains in setup in place of "Yes", "Every gate runs here" as the empty line of "Add a gate", and "No gate placed"
-  for an empty gate list. "Also takes it out of Merge" stays a muted line at the end of the dialog's body, not beside "Remove gate" in
-  the foot: the dialog's shared frame takes no note beside its remove action.
+- **The Gates panel and the gate dialogs differ in four words:** a total with no time "–", the gate's domains in setup in place of
+  "Yes", "Every gate runs here" as the empty line of "Add a gate", and "No gate placed" for an empty gate list. "Also takes it out of
+  Merge" stays a muted line at the end of the dialog's body, not beside "Remove gate" in the foot: the dialog's shared frame takes no note
+  beside its remove action.
 - **An approval's "You must sign off" never offers `constitution.md`,** where the menu's table offers it like any entry: the forge
   refuses the constitution to be signed off, so only "You also see" offers it. A hook done by you after the build also offers "The code
   of the ticket", in words with the source "The ticket's branch", in both lists.

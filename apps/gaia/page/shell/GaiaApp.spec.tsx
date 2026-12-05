@@ -499,7 +499,15 @@ describe('"Help" in the brand bar', () => {
     expect(helpButtonAt(DEFAULT_ROUTE, { isOffered: true, isOpen: false, ask })).toBeNull();
   });
 
+  test('stands on a forge\'s address with no tab while its view offers the panel, as the board then shows its stored tab', () => {
+    const ask = (): void => undefined;
+    const forgeWithNoTab = { view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: null } as const;
+    expect(helpButtonAt(forgeWithNoTab, { isOffered: true, isOpen: false, ask })).toEqual({ isExpanded: false, onPress: ask });
+    expect(helpButtonAt(forgeWithNoTab, { isOffered: false, isOpen: false, ask })).toBeNull();
+  });
+
   test('a painted screen, which hands no channel, draws it closed from its route', () => {
     expect(helpButtonAt(PIPELINE_ROUTE)).toMatchObject({ isExpanded: false });
+    expect(helpButtonAt({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: null })).toBeNull();
   });
 });
