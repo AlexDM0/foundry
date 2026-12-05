@@ -339,13 +339,14 @@ export function createDrivePass(request: DrivePassRequest): DrivePass {
       const profileFolder = join(hephaestusFilesIn(request.workspace.trackerDirectory).hephaestusDirectory, GATE_PROFILE_SANDBOXES_FOLDER);
       return hephaestusGateLineOf(worktreePath, join(profileFolder, `${profileRunId}.sb`), commandArguments, confinement);
     },
-    hold:              holdTracker,
-    wake:              () => wake(true),
-    log:               request.log,
-    runGateLines:      processStarts.runGateLines,
-    runLine:           request.lineRunner,
+    hold:                  holdTracker,
+    wake:                  () => wake(true),
+    log:                   request.log,
+    runGateLines:          processStarts.runGateLines,
+    runLine:               request.lineRunner,
     stopLiveLinesUnder,
-    findingSentenceOf: request.findingSentenceOf,
+    findingSentenceOf:     request.findingSentenceOf,
+    setupMessageWordingOf: request.setupMessageWordingOf,
   });
 
   const pipelineChecking = PipelineChecking.createPipelineChecking({

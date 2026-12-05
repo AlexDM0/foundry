@@ -86,6 +86,16 @@ test('a check\'s request names the gates Hephaestus runs', () => {
     + 'You get the result in a later message. Do not run a gate or a script yourself.');
 });
 
+test('an ended benchmark names the gate, its phase, its ending and its time in seconds, and asks the agent to run nothing', () => {
+  const wordingOf = (ending: 'passed' | 'timed-out') => PipelineAgentWording.setupMessageWordingOf({
+    kind: 'profile-ended', setupId: 'S1', gateId: 'gate-2', gateName: 'e2e', phase: 'merge', ending, elapsedMilliseconds: 61_400
+  }, PROMPT_FILLS);
+
+  expect(wordingOf('passed')).toBe('The benchmark of gate gate-2 (`e2e`) in the merge phase passed after 61 seconds. If this gate is slow, red or did not '
+    + 'finish, you can ask User about it. Do not run a gate or a script yourself.');
+  expect(wordingOf('timed-out')).toContain('in the merge phase did not finish in the time limit of the benchmark after 61 seconds.');
+});
+
 test('a checked result gives each gate\'s verdict, its runs and the end of its output, with every hole filled', () => {
   const wording = PipelineAgentWording.setupMessageWordingOf({
     kind:    'check-ended',

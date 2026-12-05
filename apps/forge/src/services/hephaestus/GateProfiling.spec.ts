@@ -1,6 +1,7 @@
 /**
  * Hephaestus's gate profiles, on recorded git, a fake line runner and a stand-in for the gate lines: how a queued run runs, ends and is
- * stopped, what queues none, and the notes a run of the open setup leaves.
+ * stopped, what queues none, and the notes a run of the open setup leaves; a run of the open setup's draft that ended by itself is told to its
+ * pipeline agent, and no other run is.
  */
 import {
   existsSync,
@@ -24,6 +25,7 @@ import type { Board }                                     from '../../domain/tra
 import type { ControlCommand }                            from '../../shared/@types/ControlCommand.ts';
 import { WorktreesFolder }                                from '../../shared/WorktreesFolder.ts';
 import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
+import { EXAMPLE_PIPELINE_AGENT }                         from '../../testing/ExamplePipelineAgent.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                        from '../../testing/LockTakers.ts';
 import { nativePlatformPorts }                            from '../../testing/NativePlatformPorts.ts';
 import { GIT_CALL_SHAPES, useRecordedGit }                from '../../testing/RecordedGit.ts';
@@ -204,7 +206,8 @@ function profilingWith(
       leftoverLineStops.push({ folder, worktreesThen: existsSync(join(WorktreesFolder.worktreesRootOf(repository), GATE_PROFILE_WORKTREES_FOLDER)) });
       return Promise.resolve();
     },
-    findingSentenceOf: TurboConfigurationProblemWording.sentenceOf,
+    findingSentenceOf:     TurboConfigurationProblemWording.sentenceOf,
+    setupMessageWordingOf: ECHOED_CONTROL_CONTEXT.setupMessageWordingOf,
   });
 }
 
@@ -255,7 +258,7 @@ describe('a queued run', () => {
     expect(logged).toContain('"kind":"gate-profiled"');
     expect(logged).not.toContain('"kind":"gate-ran"');
     expect(loggedStepRuns()).toEqual([{
-      stepKind: 'gate', stepName: 'tests', phase: 'merge', runMilliseconds: PROFILED_MILLISECONDS, ending: 'passed'
+      stepKind: 'gate', stepName: 'tests', gateId: 'gate-1', phase: 'merge', runMilliseconds: PROFILED_MILLISECONDS, ending: 'passed'
     }]);
     expect(readFileSync(join(workspace.trackerDirectory, GATE_PROFILE_RUNS_FOLDER, 'P1.ndjson'), 'utf8')).toBe('{"version":1,"text":"example output\\n"}\n');
     expect(existsSync(worktreeOf('P1'))).toBe(false);
@@ -402,6 +405,48 @@ describe('nothing but User\'s press queues a run', () => {
     expect((await storedBoard()).gateProfileRuns()).toEqual([]);
     expect(lineRequests).toEqual([]);
   });
+});
+
+function messagesTo(jobId: string): unknown[] {
+  return readFileSync(localStoreLayoutOf(workspace).logRecordPath, 'utf8').split('\n').filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as { kind: string; jobId?: string; fields: { text?: string } })
+    .filter((record) => record.kind === 'job-messaged' && record.jobId === jobId)
+    .map((record) => JSON.parse(record.fields.text ?? '') as unknown);
+}
+
+testWhenGitIsRecorded('a run of the open setup\'s draft that ended tells the setup\'s agent, and a run of the applied pipeline tells it nothing', async () => {
+  await storeAPipeline();
+  await applied({
+    kind: 'pipeline-setup-start', agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
+  });
+  await applied({ kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test' } });
+  await applied({
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'build'
+  });
+  const profiling = profilingWith(() => Promise.resolve(passedRun()));
+  await recordedGit.playStage(worktreeAddAndRemoveOf('P1'), async () => {
+    profiling.followRuns(await storedBoard());
+    await profiling.idle();
+  });
+  const messagedAfterTheDraftsRun = messagesTo('J1');
+  await applied({
+    kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'merge'
+  });
+  await recordedGit.playStage(worktreeAddAndRemoveOf('P2'), async () => {
+    profiling.followRuns(await storedBoard());
+    await profiling.idle();
+  });
+
+  expect(messagedAfterTheDraftsRun.at(-1)).toEqual({
+    kind:                'profile-ended',
+    setupId:             'S1',
+    gateId:              (await storedBoard()).gateProfileRuns()[0]?.gateId,
+    gateName:            'tests',
+    phase:               'build',
+    ending:              'passed',
+    elapsedMilliseconds: PROFILED_MILLISECONDS,
+  });
+  expect(messagesTo('J1')).toEqual(messagedAfterTheDraftsRun);
 });
 
 testWhenGitIsRecorded('a run of the open setup turns a slow gate with no caching tool into a note finding, once', async () => {
