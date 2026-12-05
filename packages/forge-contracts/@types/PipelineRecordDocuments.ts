@@ -353,8 +353,8 @@ export type RowReferenceDocument =
 
 /**
  * Where a refused edit of the draft falls, served as `fields.place`: the row a client shows it at and the field under it (an entry of a list
- * as `delivers[<n>]`), or `null` for each that none names; the tickets' storage is the field `ticketArtifactStorage` with no row. From forge
- * 7.3 a refusal raised inside an edit and a refused `pipeline-update` are placed too. A refusal of no edit has no place.
+ * as `<list>[<n>]`, such as `delivers[<n>]` or `context[<n>]`), or `null` for each that none names; the tickets' storage is the field
+ * `ticketArtifactStorage` with no row. From forge 7.3 a refused `pipeline-update` is placed in the stored draft; no other refusal of no edit is.
  */
 export type PipelineDraftRefusalPlaceDocument = {
   readonly row:   RowReferenceDocument | null;
