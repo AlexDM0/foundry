@@ -52,7 +52,8 @@
 /* Above the trigger, for a trigger in a bar at the foot of a page: it rises in and sinks away. */
 .design-system-menu-popover[data-placement="above"] { top: auto; bottom: calc(100% + var(--space-6)); animation-name: design-system-rise; }
 /* In the top layer the place is the trigger's, set on the popover itself, so no scrolling area around the menu cuts it off. */
-.design-system-menu-popover[data-overlays] { position: fixed; inset: auto; margin: 0; overflow: visible; color: var(--ink); }
+.design-system-menu-popover[data-overlays] { position: fixed; inset: auto; margin: var(--space-6) 0 0; overflow: visible; color: var(--ink); }
+.design-system-menu-popover[data-overlays][data-placement="above"] { margin: 0 0 var(--space-6); }
 .design-system-menu-popover[data-wide] { width: min(356px, calc(100vw - 2 * var(--sp-4))); }
 .design-system-menu-popover[hidden] { display: none; }
 .design-system-menu-item {

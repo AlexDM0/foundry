@@ -1,6 +1,6 @@
 /**
- * The help channel between the brand bar and a view's help panel: a press of "Help" reaches every view that follows the asks, and the
- * panel's state reaches the bar only when it changes, so the bar redraws once per open and close.
+ * The help channel between the brand bar and a view's help panel: a press of "Help" reaches every view that follows the asks, the panel
+ * is offered only while a view follows them, and the panel's state reaches the bar only when it changes, so the bar redraws once per change.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -25,6 +25,18 @@ describe('the help panel channel', () => {
     channel.showPanelIsOpen(true);
     channel.showPanelIsOpen(true);
     channel.showPanelIsOpen(false);
+    expect(heard).toEqual([true, false]);
+  });
+
+  test('the panel is offered while a view follows the asks, and the bar hears when that begins and ends', () => {
+    const channel = helpPanelChannelOf();
+    const heard: boolean[] = [];
+    channel.followPanel(() => heard.push(channel.panelIsOffered()));
+    expect(channel.panelIsOffered()).toBe(false);
+    const stopFollowing = channel.followAsks(() => undefined);
+    const stopFollowingToo = channel.followAsks(() => undefined);
+    stopFollowing();
+    stopFollowingToo();
     expect(heard).toEqual([true, false]);
   });
 });

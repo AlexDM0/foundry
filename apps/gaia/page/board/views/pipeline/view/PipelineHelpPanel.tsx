@@ -6,6 +6,7 @@
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   type ReactNode
 } from 'react';
@@ -149,7 +150,8 @@ function toggledStateOf(before: HelpPanelState): HelpPanelState {
 export function useHelpPanel(isOpenAtMount: boolean): HelpPanelToggle {
   const [state, setState] = useState<HelpPanelState>(isOpenAtMount ? 'open' : 'closed');
   const channel = useContext(HelpPanelChannelContext);
-  useEffect(() => channel?.followAsks(() => setState(toggledStateOf)), [channel]);
+  // Before the first paint, so "Help" stands in the brand bar as the page shows.
+  useLayoutEffect(() => channel?.followAsks(() => setState(toggledStateOf)), [channel]);
   useEffect(() => channel?.showPanelIsOpen(state === 'open'), [channel, state]);
   useEffect(() => () => channel?.showPanelIsOpen(false), [channel]);
   useEffect(() => {

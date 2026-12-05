@@ -1555,6 +1555,8 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
 - **A prepare step whose newest run could not run says so, "Could not run last time",** under its typical time in the Gates panel, a
   state no artboard draws: forge tells a step that could not run (no shell, no command, a signal) from one that failed, and it is never
   red.
+- **A prepare step shows no time before any run,** where the Gates panel's artboards draw "Benchmark time:" "12 s" "benchmark": the
+  pipeline agent's benchmark times the gates only, and forge records no time of the prepare steps it runs for it.
 - **An Apply forge refuses at once reads forge's own sentence, whole, in the failure box,** "Pipeline setup S1 was not applied:
   `forge/constitution.md` already exists on the main line…", with no title of Gaia's over it (rule 4, decision 45); a commit forge
   refused later reads "Not applied:" with its reason. The box stands under the facts it is about, not against the footer, and the facts

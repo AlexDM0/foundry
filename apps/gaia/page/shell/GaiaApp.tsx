@@ -62,13 +62,14 @@ export interface GaiaShellProps {
   readonly onGaiaUpdateCommand?: ((command: CommandBody) => void) | null;
   /** Where each forge was left on this page, so its rail row leads back there. */
   readonly forgePlaces?:         ForgePlaces;
-  /** Whether the shown view's help panel is open, and the press of "Help" that asks for it; without it "Help" shows closed and does nothing. */
+  /** Whether a view shown offers the help panel, whether it is open, and the press of "Help" that asks for it; without it "Help" shows closed. */
   readonly helpPanel?:           ShellHelpPanel | null;
 }
 
 export interface ShellHelpPanel {
-  readonly isOpen: boolean;
-  readonly ask:    () => void;
+  readonly isOffered: boolean;
+  readonly isOpen:    boolean;
+  readonly ask:       () => void;
 }
 
 /** The browser around the page, so a spec can stand in for each part. */
@@ -146,7 +147,8 @@ export function GaiaShell({
   fleetDocument, streamState, route, view, themeChoice, onThemeChoice, openForgeSetup = null, onGaiaUpdateCommand = null, forgePlaces = NO_FORGE_PLACES,
   helpPanel = null
 }: GaiaShellProps) {
-  const helpButton = helpPanelIsOfferedIn(route, openForgeSetup) ? { isExpanded: helpPanel?.isOpen ?? false, onPress: helpPanel?.ask ?? doNothing } : null;
+  const helpIsShown = helpPanelIsOfferedIn(route, openForgeSetup) && (helpPanel?.isOffered ?? true);
+  const helpButton = helpIsShown ? { isExpanded: helpPanel?.isOpen ?? false, onPress: helpPanel?.ask ?? doNothing } : null;
   return (
     <div className="gaia-shell">
       <fieldset className="gaia-shell-controls" disabled={!FleetStreamClient.controlsMayActIn(streamState)}>
@@ -236,6 +238,7 @@ export function GaiaApp({
 
   const [helpPanelChannel] = useState(helpPanelChannelOf);
   const helpPanelIsOpen = useSyncExternalStore(helpPanelChannel.followPanel, helpPanelChannel.panelIsOpen, helpPanelChannel.panelIsOpen);
+  const helpPanelIsOffered = useSyncExternalStore(helpPanelChannel.followPanel, helpPanelChannel.panelIsOffered, helpPanelChannel.panelIsOffered);
 
   const motionMayStart = MotionReadiness.motionMayStartWith(fleetDocument);
   useEffect(() => {
@@ -260,7 +263,7 @@ export function GaiaApp({
           openForgeSetup={openForgeSetup}
           onGaiaUpdateCommand={onGaiaUpdateCommand}
           forgePlaces={forgePlacesForRoute}
-          helpPanel={{ isOpen: helpPanelIsOpen, ask: helpPanelChannel.ask }}
+          helpPanel={{ isOffered: helpPanelIsOffered, isOpen: helpPanelIsOpen, ask: helpPanelChannel.ask }}
         />
       </HelpPanelChannelContext>
     </CommandSenderContext>

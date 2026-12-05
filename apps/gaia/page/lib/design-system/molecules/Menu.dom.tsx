@@ -200,8 +200,8 @@ describe('the menu', () => {
     }
     const [below, above, plain] = [...container.querySelectorAll<HTMLElement>('.design-system-menu-popover')];
     expect([below?.getAttribute('popover'), above?.getAttribute('popover'), plain?.getAttribute('popover')]).toEqual(['manual', 'manual', null]);
-    expect([below?.style.top, below?.style.left]).toEqual(['136px', '40px']);
-    expect([above?.style.bottom, above?.style.right]).toEqual([`${String(window.innerHeight - 100 + 6)}px`, `${String(window.innerWidth - 140)}px`]);
+    expect([below?.style.top, below?.style.left]).toEqual(['130px', '40px']);
+    expect([above?.style.bottom, above?.style.right]).toEqual([`${String(window.innerHeight - 100)}px`, `${String(window.innerWidth - 140)}px`]);
   });
 
   test('an item calls its choice', () => {

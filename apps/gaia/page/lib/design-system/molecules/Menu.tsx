@@ -75,12 +75,9 @@ export type MenuPlacement = 'below' | 'above';
 
 const CLOSES_MENU_ATTRIBUTE = 'data-closes-menu';
 
-/** The room between the trigger and an overlaying popover, as `--space-6` keeps it for one in place. */
-const OVERLAY_GAP_PIXELS = 6;
-
-/** An overlaying popover's place in the window: against the trigger's edge the placement and the alignment name. */
+/** An overlaying popover's place in the window: against the trigger's edge the placement and the alignment name; its margin keeps the gap. */
 function overlayPlaceOf(trigger: DOMRect, placement: MenuPlacement, align: 'start' | 'end', windowWidth: number, windowHeight: number): CSSProperties {
-  const vertical = placement === 'below' ? { top: trigger.bottom + OVERLAY_GAP_PIXELS } : { bottom: windowHeight - trigger.top + OVERLAY_GAP_PIXELS };
+  const vertical = placement === 'below' ? { top: trigger.bottom } : { bottom: windowHeight - trigger.top };
   const horizontal = align === 'start' ? { left: trigger.left } : { right: windowWidth - trigger.right };
   return { ...vertical, ...horizontal };
 }

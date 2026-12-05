@@ -4143,3 +4143,17 @@ here: the package, the question, the options, the reading built, and why.
   no screen draws it, as the specification asks for none; the follower's chain (the board's services, the shell's hand-over, the
   view's prop and context, the stream client and Gaia's profile stream route) is left for removal in `lines/9-D-unowned.md`, since the
   shell and the server are not 9.D's files.
+- **The brand bar's files for "Help" (9.D).** Options: hand `page/components/BrandBar.tsx`, its spec and `page/styles/gaia.css` to
+  their owner as lines; take them. Built: taken, with "Help" drawn there. Why: no package of stage 9 owns them, and the cut's "Help in
+  Gaia's top bar" cannot be built without the bar that draws it; the change adds a button and its glyph and moves nothing else.
+- **The page files changed only to compile (9.D, `stage-6-leftovers.md` item 25).** Of that list, `ChangeListModel.spec.ts`,
+  `GateDialogModel.spec.ts` and `GatesAreaModel.spec.ts` are gone; `PipelineFixture.ts` and `view/ViewModeModel.spec.ts` are 9.D's and
+  stand as the merges left them; `BoardStateFixture.ts`, `CodeApprovalModel.spec.ts` and the ticket's specs are 9.M's.
+- **A prepare step before any run (9.D).** Options: draw "Benchmark time:" from a gate's benchmark; draw nothing. Built: nothing, listed
+  as a deviation. Why: forge's benchmark profiles gates only and records no time of the prepare steps it runs for them.
+- **The draft's change rows (9.D).** With `ChangeListModel.ts` removed no screen reads `draft.changes`; the page contract's part and
+  forge's serving of them go to 9.P as `lines/9-D-to-9-P.md` item 3, with forge's side named for 9.A.
+- **"Help" where no view offers the panel (9.D).** A dormant forge, or one whose repository is missing, mounts no board on its Pipeline
+  tab. Built: the bar shows "Help" only on a route that has the panel and while a view follows the channel's asks
+  (`HelpPanelChannel.panelIsOffered`), so it never stands where a press reaches nothing; a painted screen hands no channel and draws it
+  from its route.
