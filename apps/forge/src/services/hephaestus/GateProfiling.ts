@@ -12,7 +12,7 @@ import { createGateProfileOutputWriter }                                        
 import type { TurboConfigurationProblem }                                                 from '../../adapters/turbo-configuration/@types/TurboConfigurationProblem.ts';
 import type { GateProfileRun, GateProfileRunEnd, GateProfileRunEnding }                   from '../../domain/tracker-model/@types/GateProfile.ts';
 import type { GateOutcome, PipelineStepRun }                                              from '../../domain/tracker-model/@types/Job.ts';
-import { BOARD_SETTINGS_FORMAT_VERSION }                                                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import { BOARD_SETTINGS_FORMAT_VERSION, type GateId }                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { ResearchFindingRecording }                                                  from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
@@ -163,10 +163,13 @@ function endingOf(run: GateLinesRun | GateLineRefusal | null): GateProfileRunEnd
   };
 }
 
-/** The profiled gate's line, with its run time, when it ran; a profile's prepare steps are not the pipeline's runs and record none. */
-function profiledStepRunsOf(run: GateLinesRun | GateLineRefusal | null): PipelineStepRun[] {
+/**
+ * The profiled gate's line, with its run time and the profiled gate's id, when it ran; a draft's gate may share its run name with another
+ * gate of a version. A profile's prepare steps are not the pipeline's runs and record none.
+ */
+function profiledStepRunsOf(run: GateLinesRun | GateLineRefusal | null, gateId: GateId): PipelineStepRun[] {
   const stepRun = run === null || 'verdict' in run ? null : run.gates[0]?.stepRun ?? null;
-  return stepRun === null ? [] : [stepRun];
+  return stepRun === null ? [] : [{ ...stepRun, gateId }];
 }
 
 function createGateProfiling(context: GateProfilingContext): GateProfiling {
@@ -226,7 +229,7 @@ function createGateProfiling(context: GateProfilingContext): GateProfiling {
         const ended = board.endGateProfile(run.profileRunId, end, at);
         if (ended.run.state === 'stopped') return;
         recordCachingFindings(board, repositoryRoot, ended.run, at, context.findingSentenceOf);
-        board.recordPipelineStepsRan(profiledStepRunsOf(lines), run.phase, at);
+        board.recordPipelineStepsRan(profiledStepRunsOf(lines, run.gateId), run.phase, at);
         if (context.setupMessageWordingOf !== undefined) profileEndedToTheSetupAgent(board, ended.run, context.setupMessageWordingOf, at);
       });
     } catch (failure) {

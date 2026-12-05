@@ -14,6 +14,6 @@ Paths are from `apps/forge/`. Taken by 9.J if it is still open, else by 9.A with
    when bringing in the run's branch.
 4. **A job's gate step names its gate's id.** `TrackerChanges.recordPipelineStepsRan` (9.Q's, taken) names a gate's id by the newest
    version that gave the run name, so a run of a ticket of version 1 is counted for another gate when version 2 renamed its gate and
-   gave the name to a new one. As the gate steps are read from the ticket's version, carry the gate's id on the step run
-   (`PipelineStepRun` in `src/domain/tracker-model/@types/Job.ts` may gain an optional `gateId`; its stored verdict's format with it)
-   and let `recordPipelineStepsRan` take a carried id before the run name. If 9.J is closed, 9.A takes it.
+   gave the name to a new one. `PipelineStepRun` (`src/domain/tracker-model/@types/Job.ts`) now has an optional `gateId`, which
+   `recordPipelineStepsRan` takes before the run name (a benchmark carries it). As the gate steps are read from the ticket's version,
+   set it on a job's gate step run, and keep it in the stored step verdict's format. If 9.J is closed, 9.A takes it.

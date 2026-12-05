@@ -449,6 +449,28 @@ testWhenGitIsRecorded('a run of the open setup\'s draft that ended tells the set
   expect(messagesTo('J1')).toEqual(messagedAfterTheDraftsRun);
 });
 
+testWhenGitIsRecorded('a run of a draft\'s gate logs that gate\'s id, though an applied gate had its name', async () => {
+  await storeAPipeline();
+  await openSetupWithTheTestsGate();
+  await applied({ kind: 'pipeline-gate-remove', name: 'tests' });
+  await applied({ kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test --example' } });
+  await applied({
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'tests', phase: 'build'
+  });
+  const profiling = profilingWith(() => Promise.resolve(passedRun()));
+
+  await recordedGit.playStage(worktreeAddAndRemoveOf('P1'), async () => {
+    profiling.followRuns(await storedBoard());
+    await profiling.idle();
+  });
+
+  const [profiledRun] = (await storedBoard()).gateProfileRuns();
+  expect(profiledRun?.gateId).not.toBe('gate-1');
+  expect(loggedStepRuns()).toEqual([{
+    stepKind: 'gate', stepName: 'tests', gateId: profiledRun?.gateId, phase: 'build', runMilliseconds: PROFILED_MILLISECONDS, ending: 'passed'
+  }]);
+});
+
 testWhenGitIsRecorded('a run of the open setup\'s draft that User stopped tells the setup\'s agent nothing', async () => {
   await storeAPipeline();
   await applied({

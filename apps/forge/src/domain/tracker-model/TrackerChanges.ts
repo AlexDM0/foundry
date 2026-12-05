@@ -411,15 +411,15 @@ export class TrackerChanges {
 
   /**
    * Step lines that ran outside the hold, one record each in run order; `phase` is `null` for a job's install. A gate is named by its id
-   * too, so its runs stay its own after a rename. Recorded and shown only.
+   * too, the one its run carried or else the one of its run name, so its runs stay its own after a rename. Recorded and shown only.
    */
   recordPipelineStepsRan(stepRuns: readonly PipelineStepRun[], phase: GatePhase | null, at: string): Logged {
     const gateIdOfRunName = this.gateIdOfRunNameOfEveryVersion();
     return {
       logged: stepRuns.map(({
-        stepKind, stepName, runMilliseconds, ending
+        stepKind, stepName, gateId: carriedGateId, runMilliseconds, ending
       }) => {
-        const gateId = stepKind === 'gate' ? gateIdOfRunName.get(stepName) : undefined;
+        const gateId = stepKind === 'gate' ? carriedGateId ?? gateIdOfRunName.get(stepName) : undefined;
         return this.records.logger.log({
           kind:   'pipeline-step-ran',
           fields: {

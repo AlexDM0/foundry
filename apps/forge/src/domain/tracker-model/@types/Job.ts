@@ -6,7 +6,7 @@
 import type { TicketDocumentKind }  from './EditedDocument.ts';
 import type { GatePhase }           from './GatePhase.ts';
 import type { QuestionOptionNotes } from './OptionConsequences.ts';
-import type { HookId }              from './Pipeline.ts';
+import type { GateId, HookId }      from './Pipeline.ts';
 
 /**
  * `pipeline-agent` proposes or advises on the pipeline; `constitution-commit` lands an Apply's `forge/constitution.md` through the Airlock
@@ -305,6 +305,8 @@ export type PipelineStepEnding = 'passed' | 'failed' | 'cannot-run' | 'time-boun
 export interface PipelineStepRun {
   stepKind:        PipelineStepKind;
   stepName:        string;
+  /** The gate's id where the run knew it, as a benchmark does; else the log names the gate by its run name. */
+  gateId?:         GateId;
   runMilliseconds: number;
   ending:          PipelineStepEnding;
 }
