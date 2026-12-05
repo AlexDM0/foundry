@@ -76,11 +76,12 @@ import {
   examplePageTicketFacts,
   exampleTicket
 } from './BoardStateFixture.ts';
-import { EXAMPLE_HOOK_POINTS, VERSION_TWO_HOOK_POINTS } from './ExampleHooksFixture.ts';
-import { fakeControls, type FakeControls }              from './FakeControls.ts';
-import { EXAMPLE_HOOK_RULES }                           from './HookRulesFixture.ts';
-import { onBoard }                                      from './OnBoard.ts';
-import { ARTIFACT_STORAGES_FIXTURE }                    from './TicketArtifactsFixture.ts';
+import { EXAMPLE_HOOK_POINTS, VERSION_TWO_HOOK_POINTS }                                from './ExampleHooksFixture.ts';
+import { fakeControls, type FakeControls }                                             from './FakeControls.ts';
+import { EXAMPLE_PREPARE_STEPS_RUN, gateStatisticsBeforeAnyRunOf, NO_GATE_STATISTICS } from './GateStatisticsFixture.ts';
+import { EXAMPLE_HOOK_RULES }                                                          from './HookRulesFixture.ts';
+import { onBoard }                                                                     from './OnBoard.ts';
+import { ARTIFACT_STORAGES_FIXTURE }                                                   from './TicketArtifactsFixture.ts';
 
 export type PipelineFixtureName =
   | 'A0'
@@ -804,10 +805,13 @@ const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
   application:    null,
 };
 
+/** The record's rules of a new hook beside no gate's statistics, as a board with no version applied has them. */
+const RULES_BEFORE_ANY_RUN = { hookRules: EXAMPLE_HOOK_RULES, gateStatistics: NO_GATE_STATISTICS, prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN } as const;
+
 /** The pipeline facts of a board with no pipeline, no setup and no flow, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
   return {
-    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: EXAMPLE_HOOK_RULES },
+    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
     applied:        { readingVerdict: 'absent' },
     setup:          null,
     flow:           null,
@@ -1151,7 +1155,9 @@ function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCoun
           purpose: 'edit', baseVersionNumber: version.versionNumber, revision: draftChangeCount, changeCount: draftChangeCount, differs: true,
         },
       },
-    hookRules: EXAMPLE_HOOK_RULES,
+    hookRules:       EXAMPLE_HOOK_RULES,
+    gateStatistics:  gateStatisticsBeforeAnyRunOf(version.definition),
+    prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN,
   };
 }
 
@@ -1186,7 +1192,7 @@ function applyState(changes: Partial<BoardApplyStateDocument> & Pick<BoardApplyS
 
 function profileRun(state: BoardProfileRunState, elapsedMilliseconds: number | null): BoardGateProfileRunDocument {
   return {
-    profileRunId: 'P1', gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
+    profileRunId: 'P1', gateId: 'gate-1', gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
   };
 }
 
@@ -1606,7 +1612,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     }),
   }, 0),
   'view-mode-unreadable': () => pipelineBoardState({
-    record:  { appliedVersion: UNREADABLE_VERSION_THREE, draft: { readingVerdict: 'absent' }, hookRules: EXAMPLE_HOOK_RULES },
+    record:  { appliedVersion: UNREADABLE_VERSION_THREE, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
     applied: APPLIED_PIPELINE,
   }),
   'view-mode-after-setup': () => boardJustAppliedAt(JUST_APPLIED_AT),

@@ -617,7 +617,7 @@ describe('the choices, profile runs and history', () => {
       },
     };
     expect(pipelineFactsOf(inputOf({ gateProfilesReading })).profileRuns).toEqual([{
-      profileRunId: 'P1', gateName: 'test', phase: 'build', state: 'passed', elapsedMilliseconds: 1200, cacheReport: null
+      profileRunId: 'P1', gateId: 'gate-1', gateName: 'test', phase: 'build', state: 'passed', elapsedMilliseconds: 1200, cacheReport: null
     }]);
     expect(pipelineFactsOf(inputOf({ gateProfilesReading: { verdict: 'malformed', problem: { code: 'missing', field: 'runs' } } })).profileRuns).toEqual([]);
   });

@@ -1,7 +1,7 @@
 /**
- * The pipeline record mapped into the contract. What matters: a definition maps with equal fields, the steps' bounds and switches among
- * them, and shares no array with the model; the applied version is the highest; an unreadable record maps to its verdict; a draft carries
- * its changes and whether it differs; the rules of a new hook are forge's own; a command's result names the draft or the version.
+ * The pipeline record mapped into the contract: a definition with equal fields and no shared array, the applied version the highest, an
+ * unreadable record its verdict, a draft with its changes, forge's own hook rules, the gates' statistics as read (no run, a benchmark
+ * only, 30 runs) beside when prepare steps run, and a command's result naming the draft or the version.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -11,6 +11,7 @@ import type {
   ScriptHook,
   SignOffHook
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { GatesStatisticsFacts }                                               from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { PipelineProblem }                                                    from '../../../domain/tracker-model/@types/PipelineProblem.ts';
 import { pipelineDefinitionFixture, pipelineDraftFixture, pipelineVersionFixture } from '../../../testing/BoardFixtures.ts';
 import { PipelineProblemWording }                                                  from '../../pipeline/PipelineProblemWording.ts';
@@ -180,6 +181,10 @@ describe('the draft', () => {
   });
 });
 
+const NO_GATE_STATISTICS: GatesStatisticsFacts = { runsCountedAtMost: 30, gates: [] };
+
+const PREPARE_STEPS_RUN = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
 describe('the board document\'s part', () => {
   test('holds the applied version with its definition and the draft without its own', () => {
     const record = PipelineRecordMappingUtil.boardPipelineRecordOf({
@@ -190,7 +195,7 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-    });
+    }, NO_GATE_STATISTICS);
 
     expect(record).toEqual({
       appliedVersion: { readingVerdict: 'readable', version: PipelineRecordMappingUtil.versionOf(ROLLED_BACK) },
@@ -200,14 +205,72 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-      hookRules: PipelineRecordMappingUtil.hookRulesOf(),
+      hookRules:       PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:  NO_GATE_STATISTICS,
+      prepareStepsRun: PREPARE_STEPS_RUN,
     });
   });
 
   test('a draft that cannot be read is its verdict, beside no version', () => {
-    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } });
+    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } }, NO_GATE_STATISTICS);
 
-    expect(record).toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'older' }, hookRules: PipelineRecordMappingUtil.hookRulesOf() });
+    expect(record).toEqual({
+      appliedVersion:  { readingVerdict: 'absent' },
+      draft:           { readingVerdict: 'older' },
+      hookRules:       PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:  NO_GATE_STATISTICS,
+      prepareStepsRun: PREPARE_STEPS_RUN,
+    });
+  });
+});
+
+describe('the gates\' statistics', () => {
+  function gateStatisticsServedOf(gates: GatesStatisticsFacts['gates']): unknown {
+    return PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'absent' } }, { runsCountedAtMost: 30, gates })
+      .gateStatistics;
+  }
+
+  test('a gate with no run and no benchmark has no typical time', () => {
+    expect(gateStatisticsServedOf([{
+      gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+    }])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [{
+        gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+      }],
+    });
+  });
+
+  test('a gate with only a benchmark serves the benchmark\'s time and no red', () => {
+    expect(gateStatisticsServedOf([{
+      gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+    }])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [{
+        gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+      }],
+    });
+  });
+
+  test('a gate with 30 runs serves their typical time and red count, beside the other gates in their order', () => {
+    expect(gateStatisticsServedOf([
+      {
+        gateId: 'gate-3', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+      },
+      {
+        gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+      },
+    ])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [
+        {
+          gateId: 'gate-3', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+        },
+        {
+          gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+        },
+      ],
+    });
   });
 });
 

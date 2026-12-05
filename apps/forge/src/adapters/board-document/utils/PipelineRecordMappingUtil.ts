@@ -17,6 +17,8 @@ import type {
   DraftChangeDocument,
   GateDefinitionDocument,
   GateFailureActionDocument,
+  GateStatisticsDocument,
+  GatesStatisticsDocument,
   GateStepDocument,
   HookDocument,
   HookFieldsDocument,
@@ -35,6 +37,7 @@ import type {
   PipelineVersionSummaryDocument,
   PlanAgentStepDocument,
   PrepareStepDefinitionDocument,
+  PrepareStepsRunDocument,
   ReviewerStepDocument,
   RowReferenceDocument,
   ScriptHookFieldsDocument,
@@ -82,7 +85,13 @@ import {
   type SwitchableGateStep,
   type WhenItSaysNo
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDraftSummaryFacts, PipelineRecordFacts, UnreadablePipelineRecordFacts } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
+import type {
+  GateStatisticsFacts,
+  GatesStatisticsFacts,
+  PipelineDraftSummaryFacts,
+  PipelineRecordFacts,
+  UnreadablePipelineRecordFacts
+} from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
   PipelineDraftReading,
   PipelineVersionReading,
@@ -458,7 +467,24 @@ function hookRulesOf(): HookRulesDocument {
   };
 }
 
-function boardPipelineRecordOf(record: PipelineRecordFacts): BoardPipelineRecordDocument {
+function gateStatisticsOf(statistics: Readonly<GateStatisticsFacts>): GateStatisticsDocument {
+  return {
+    gateId:              statistics.gateId,
+    source:              statistics.source,
+    typicalMilliseconds: statistics.typicalMilliseconds,
+    redCount:            statistics.redCount,
+    runsCounted:         statistics.runsCounted,
+  };
+}
+
+function gatesStatisticsOf(statistics: Readonly<GatesStatisticsFacts>): GatesStatisticsDocument {
+  return { runsCountedAtMost: statistics.runsCountedAtMost, gates: statistics.gates.map(gateStatisticsOf) };
+}
+
+/** Forge runs each prepare step once in a worktree, and again after each merge of the main line into it. */
+const PREPARE_STEPS_RUN: PrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+function boardPipelineRecordOf(record: PipelineRecordFacts, gateStatistics: Readonly<GatesStatisticsFacts>): BoardPipelineRecordDocument {
   const { appliedVersion, draft } = record;
   return {
     appliedVersion: appliedVersion.verdict === 'readable'
@@ -467,7 +493,9 @@ function boardPipelineRecordOf(record: PipelineRecordFacts): BoardPipelineRecord
     draft: draft.verdict === 'readable'
       ? { readingVerdict: 'readable', draft: draftSummaryDocumentOf(draft.summary) }
       : draft.verdict === 'absent' ? { readingVerdict: 'absent' } : unreadableOf(draft),
-    hookRules: hookRulesOf(),
+    hookRules:       hookRulesOf(),
+    gateStatistics:  gatesStatisticsOf(gateStatistics),
+    prepareStepsRun: PREPARE_STEPS_RUN,
   };
 }
 

@@ -398,11 +398,38 @@ export type BoardPipelineDraftStanding =
   | { readonly readingVerdict: 'readable'; readonly draft: BoardPipelineDraftSummary }
   | BoardUnreadablePipelineRecord;
 
-/** The board's part of the record: the applied version with its definition, where the draft stands, and the rules of a new hook. */
+/** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. */
+export type BoardGateStatisticsSource = 'runs' | 'benchmark' | 'none';
+
+/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. */
+export interface BoardGateStatistics {
+  readonly gateId:              BoardGateId;
+  readonly source:              BoardGateStatisticsSource;
+  /** The median time of the runs counted, or the benchmark's time; `null` with neither. */
+  readonly typicalMilliseconds: number | null;
+  readonly redCount:            number;
+  readonly runsCounted:         number;
+}
+
+/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read at most. */
+export interface BoardGatesStatistics {
+  readonly runsCountedAtMost: number;
+  readonly gates:             readonly BoardGateStatistics[];
+}
+
+/** When each prepare step runs: once per worktree, and again after each merge of the main line into it. */
+export type BoardPrepareStepsRun = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+/**
+ * The board's part of the record: the applied version with its definition, where the draft stands, the rules of a new hook, the gates'
+ * statistics and when the prepare steps run.
+ */
 export interface BoardPipelineRecord {
-  readonly appliedVersion: BoardAppliedPipelineVersion;
-  readonly draft:          BoardPipelineDraftStanding;
-  readonly hookRules:      BoardHookRules;
+  readonly appliedVersion:  BoardAppliedPipelineVersion;
+  readonly draft:           BoardPipelineDraftStanding;
+  readonly hookRules:       BoardHookRules;
+  readonly gateStatistics:  BoardGatesStatistics;
+  readonly prepareStepsRun: BoardPrepareStepsRun;
 }
 
 export type BoardGateFields = Omit<BoardGateDefinition, 'gateId' | 'forgeOnly'>;

@@ -508,6 +508,7 @@ function profileRunsOf(reading: GateProfilesReading): GateProfileRunFacts[] {
   if (reading.verdict !== 'readable') return [];
   return reading.profiles.runs.map((run) => ({
     profileRunId:        run.profileRunId,
+    gateId:              run.gateId,
     gateName:            run.gate.name,
     phase:               run.phase,
     state:               run.state,
