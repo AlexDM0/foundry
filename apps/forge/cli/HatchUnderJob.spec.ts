@@ -85,6 +85,8 @@ const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonl
   'ticket-unhold':              ['ticket', 'unhold', '1'],
   'ticket-hook-run-again':      ['ticket', 'rerun-hook', '1', 'hook-1', '--reason', 'The network is back'],
   'ticket-hook-move-past':      ['ticket', 'move-past-hook', '1', 'hook-1', '--reason', 'Checked by hand'],
+  'ticket-hook-red-accept':     ['ticket', 'accept-red', '1', 'hook-1', '--reason', 'The finding does not apply'],
+  'ticket-approval-move-past':  ['ticket', 'move-past-approval', '1', '--reason', 'Reviewed outside forge'],
   'epic-add':                   ['epic', 'add', 'search', 'Search'],
   'draft-open':                 ['draft', 'open', 'Another intake', '--owner', 'Alex Example'],
   'draft-claim':                ['draft', 'claim', 'D1', '--owner', 'Alex Example'],

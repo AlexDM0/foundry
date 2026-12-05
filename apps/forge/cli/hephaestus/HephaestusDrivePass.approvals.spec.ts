@@ -1,7 +1,7 @@
 /**
- * The stage's end to end, behind the Talos boundary: after its build a script hook makes two files, and a hook done by User halts the ticket
- * for both. It goes on only once both are signed off at their current version: one changed after its sign-off is asked again. Every move is
- * a command User runs; only the line's end and the session are fakes.
+ * The stage's end to end, behind the Talos boundary: a hook done by User halts the ticket for two files a script hook made, and it goes on
+ * only once both are signed off at their current version, one changed after its sign-off asked again. A no that halts shows its output and
+ * goes on by User's accept with a reason; a move by hand passes a hook done by User. Only the line's end and the session are fakes.
  */
 import {
   afterEach,
@@ -16,7 +16,9 @@ import { nativePlatformPorts }                               from '../../src/tes
 import { useRecordedGit }                                    from '../../src/testing/RecordedGit.ts';
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
-import { createBuildJobDrive }                               from '../testing/BuildJobDrive.ts';
+import { runCommandLine }                                    from '../Main.ts';
+import { createBuildJobDrive, SPEC_CLOCK, type LoggedEntry } from '../testing/BuildJobDrive.ts';
+import { createCapturedCommandContext }                      from '../testing/CapturedCommandContext.ts';
 import { fileReadyTicket }                                   from '../testing/ReadyTicketFiling.ts';
 import { storedTicketStateIn }                               from '../testing/StoredTicketState.ts';
 
@@ -32,6 +34,17 @@ function reportHookFields(): HookFields {
     ...PipelineDefinitionUtil.newHookFieldsOf('script', 'Write the report'),
     command:      `true ${REPORT_WORD}`,
     delivers:     Object.keys(DELIVERED_FILES).map((fileName) => ({ fileName, expects: { kind: 'exactly-one' } as const })),
+    whenItSaysNo: { kind: 'halts-for-you' },
+  } as HookFields;
+}
+
+/** The last word of a script hook's command whose no halts for User, delivering nothing. */
+const CHECK_WORD = 'run-example-check';
+
+function haltingCheckFields(): HookFields {
+  return {
+    ...PipelineDefinitionUtil.newHookFieldsOf('script', 'Run the example check'),
+    command:      `true ${CHECK_WORD}`,
     whenItSaysNo: { kind: 'halts-for-you' },
   } as HookFields;
 }
@@ -74,9 +87,20 @@ function signOffsLogged(): unknown[] {
   return drive.loggedEntries('sign-off').map((entry) => entry.fields);
 }
 
-function reportHookPassed(): boolean {
+function endedRunsOfHook1(): LoggedEntry[] {
   const runIds = drive.loggedEntries('job-launched').filter((entry) => entry.fields['hookId'] === 'hook-1').map((entry) => entry.jobId);
-  return drive.loggedEntries('job-ended').some((entry) => runIds.includes(entry.jobId ?? '') && entry.fields['outcome'] === 'said-yes');
+  return drive.loggedEntries('job-ended').filter((entry) => runIds.includes(entry.jobId ?? ''));
+}
+
+function reportHookPassed(): boolean {
+  return endedRunsOfHook1().some((entry) => entry.fields['outcome'] === 'said-yes');
+}
+
+/** A command User runs that forge refuses: its exit code and what it printed on the error stream. */
+async function refusedRun(commandLineArguments: readonly string[]): Promise<{ exitCode: number; errorText: string }> {
+  const context = createCapturedCommandContext({ currentDirectory: buildCase.repositoryDirectory, now: SPEC_CLOCK, platformPorts: buildCase.ports });
+  const exitCode = await runCommandLine(commandLineArguments, context);
+  return { exitCode, errorText: context.errorText() };
 }
 
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket at an approval end to end', () => {
@@ -110,5 +134,44 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a ticket at an approval end t
     ]);
     const [first, , last] = signOffsLogged() as { version: string }[];
     expect(first?.version).not.toBe(last?.version);
+  });
+
+  test('a no that halts for User shows its output and waits; its accept needs a reason and is logged with who accepted which red', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await drive.updatePipelineWith([{ kind: 'add-hook', hookPoint: 'after-the-build', hook: haltingCheckFields() }]);
+    world.scriptLine(CHECK_WORD, { exitCode: 1, output: 'Checking the example roles\nThe example check failed\n' });
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession());
+    await drive.passUntil(drivePass, () => endedRunsOfHook1().length > 0, 'the check said no');
+    const [red] = endedRunsOfHook1();
+    expect(red?.fields).toMatchObject({ outcome: 'said-no', findings: ['Checking the example roles', 'The example check failed'] });
+    await drive.passUntil(drivePass, () => true, 'a pass halted at the check');
+    expect(waitsAtItsHookPoint()).toBe(true);
+
+    expect((await refusedRun(['ticket', 'accept-red', '001', 'hook-1'])).exitCode).toBe(1);
+    await run(['ticket', 'accept-red', '001', 'hook-1', '--reason', 'The example check is known to fail on this branch']);
+    expect(drive.loggedEntries('hook-red-accepted').map((entry) => entry.fields)).toEqual([expect.objectContaining({
+      hookId: 'hook-1', jobId: red?.jobId, by: 'USER', reason: 'The example check is known to fail on this branch'
+    })]);
+    await drive.passUntil(drivePass, () => ticketState()['status'] === 'delivered', 'the ticket delivered past its red');
+  });
+
+  test('a move by hand past a hook done by User passes it without its sign-offs, logged with who and why', async () => {
+    await run(['gate', 'add', 'checks', '--', 'true']);
+    await drive.updatePipelineWith(HOOK_EDITS);
+    world.scriptLine(REPORT_WORD, { deliveredFiles: DELIVERED_FILES });
+    await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+
+    const drivePass = await drive.drivePassPlaying(drive.buildingSession());
+    await drive.passUntil(drivePass, reportHookPassed, 'the report hook said yes');
+    await drive.passUntil(drivePass, () => true, 'a pass at the hook done by User');
+    expect(waitsAtItsHookPoint()).toBe(true);
+
+    await run(['ticket', 'move-past-approval', '001', '--reason', 'Read the report with the example team']);
+    await drive.passUntil(drivePass, () => ticketState()['status'] === 'delivered', 'the ticket delivered past the hook done by User');
+    expect(signOffsLogged()).toEqual([]);
+    const movesPast = drive.loggedEntries('hook-moved-past').map((entry) => entry.fields);
+    expect(movesPast).toEqual([expect.objectContaining({ hookId: SIGN_OFF_HOOK_ID, by: 'USER', reason: 'Read the report with the example team' })]);
   });
 });

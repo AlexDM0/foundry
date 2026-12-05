@@ -96,7 +96,7 @@ function endedStandingOf(hook: Readonly<Hook>, ended: Extract<LogRecord, { kind:
 }
 
 /**
- * The newest event of the hook at its present version decides: a run's launch or end, User's run again, User's move past. A hook that
+ * The newest event of the hook at its present version decides: a run's launch or end, User's run again, move past or accept of its red. A hook that
  * reads something counts every event of the same version, from any earlier wait too; one that reads nothing only those of this wait. A run
  * whose own commits were handed over ends with its commit, and counts at the version it handed over too, so it is not due again on them.
  */
@@ -121,9 +121,10 @@ function standingOf(reading: HookRunReading): HookRunStanding {
       && versionWithHandedOverCodeOf(launchedVersion, record.fields.commit) === readsVersion;
     if (handedOverItsCode) countedRunIds.add(record.jobId);
     if (record.kind === 'job-ended' && countedRunIds.has(record.jobId)) standing = endedStandingOf(hook, record);
-    const byHand = (record.kind === 'hook-run-again-asked' || record.kind === 'hook-moved-past') && record.ticketId === ticketId && record.fields.hookId === hook.hookId;
-    if (!byHand || !countsNow(index, record.fields.readsVersion ?? null)) continue;
-    standing = record.kind === 'hook-moved-past' ? { standing: 'passed' } : { standing: 'due' };
+    const byUser = (record.kind === 'hook-run-again-asked' || record.kind === 'hook-moved-past' || record.kind === 'hook-red-accepted')
+      && record.ticketId === ticketId && record.fields.hookId === hook.hookId;
+    if (!byUser || !countsNow(index, record.fields.readsVersion ?? null)) continue;
+    standing = record.kind === 'hook-run-again-asked' ? { standing: 'due' } : { standing: 'passed' };
   }
   return standing;
 }

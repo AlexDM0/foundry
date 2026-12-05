@@ -388,13 +388,25 @@ never carries it.
                               after its sign-off is asked again. Refused at exit 1 at a ticket
                               that waits at no approval and for a file the approval does not ask.
 
-  ticket rerun-hook|move-past-hook <id> <hook-id> --reason <text> [--at <when>] [--json]
+  ticket rerun-hook|move-past-hook|accept-red <id> <hook-id> --reason <text> [--at <when>] [--json]
                               Act on a hook a ticket waits on at its hook point. rerun-hook asks a
                               hook whose run could not run, or whose no halts for User, to run
-                              again; move-past-hook passes the ticket past a hook that does not
-                              run. The log keeps who and why (hook-run-again-asked,
-                              hook-moved-past). Refused at exit 1 without a reason and at a ticket
-                              that does not wait on that hook.
+                              again; move-past-hook passes the ticket past a hook that is due,
+                              could not run or is done by User; accept-red lets the flow go on past
+                              a hook's no. The log keeps who and why (hook-run-again-asked,
+                              hook-moved-past, hook-red-accepted with the run whose no was
+                              accepted). Refused at exit 1 without a reason and at a ticket that
+                              does not wait on that hook.
+
+  ticket move-past-approval <id> --reason <text> [--at <when>] [--json]
+                              Move a ticket by hand past the approval it waits at: ticket review,
+                              Approve the code or a hook done by User. The log keeps who and why
+                              (approval-moved-past, with the branch's commit at Approve the code).
+                              A ticket moved past Approve the code merges in the order of its move,
+                              taken at its branch's commit when the Airlock claims it, and its
+                              code is never asked again. Refused at exit 1 without a reason, at a
+                              ticket that waits at no approval, at the approval of a spec or a
+                              plan, and while a bring-up works on the branch.
 
   ticket abandon|reopen <id> [--branch <b>] [--commit <sha>]
       [--reason <text>] [--tokens <n>] [--at <when>]

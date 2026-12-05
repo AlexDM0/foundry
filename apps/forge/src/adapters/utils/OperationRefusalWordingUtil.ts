@@ -6,7 +6,7 @@ import type { JobMoveTarget }                                from '../../domain/
 import type { TaskStatus }                                   from '../../domain/tracker-model/@types/Task.ts';
 import type { IncompleteTicket, ReadinessGap, TicketStatus } from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackKind }                                    from '../../domain/tracker-model/@types/Track.ts';
-import type { BoardRefusalDetail }                           from '../../domain/tracker-model/BoardRefusal.ts';
+import type { BoardRefusalDetail, HookMoveOfUser }           from '../../domain/tracker-model/BoardRefusal.ts';
 import { LEGAL_SOURCE_STATES_FOR_JOB_MOVE }                  from '../../domain/tracker-model/constants/JobMoveLegality.ts';
 import { TICKET_STATUSES_WITH_EDITABLE_CONTENT }             from '../../domain/tracker-model/constants/Statuses.ts';
 import { LEGAL_SOURCE_STATUSES_FOR_TICKET_STATUS }           from '../../domain/tracker-model/constants/TicketMoveLegality.ts';
@@ -58,6 +58,19 @@ const TALOS_UNAVAILABLE_REASON_WORDING: Readonly<Record<Extract<OperationRefusal
 };
 
 const NOTHING_WAS_WRITTEN = 'Nothing was written.';
+
+/** Why a move User made on a hook was not taken, by the move: each is taken only at the standings it fits. */
+const HOOK_NOT_WAITING_TEXT_OF_MOVE: Readonly<Record<HookMoveOfUser, string>> = {
+  'run-again':  'it was not run again: only a hook whose run ended with no yes runs again',
+  'move-past':  'it was not moved past: a hook that runs, passed or said no is not moved past, and a no is accepted instead',
+  'accept-red': 'its red was not accepted: only a hook whose no halts for User has a red to accept',
+};
+
+const HOOK_MOVE_DONE_TEXT_OF_MOVE: Readonly<Record<HookMoveOfUser, string>> = {
+  'run-again':  'run again',
+  'move-past':  'moved past',
+  'accept-red': 'accepted on its red',
+};
 
 const EXAMPLE_TICKET_ID = '<id>';
 
@@ -732,17 +745,25 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + `${HookPointPhraseUtil.guardedMoveTextOf(detail.move)}: it moves on once its hooks have passed. ${NOTHING_WAS_WRITTEN}`;
     case 'hook-not-waiting': {
       const place = detail.hookPoint === null ? 'waits at no hook point' : `does not wait on hook ${detail.hookId} ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}`;
-      const moveText = detail.move === 'run-again'
-        ? 'it was not run again: only a hook whose run ended with no yes runs again'
-        : 'it was not moved past: a hook that runs or passed is not moved past';
-      return `Ticket #${detail.ticketId} ${place}, so ${moveText}. ${NOTHING_WAS_WRITTEN}`;
+      return `Ticket #${detail.ticketId} ${place}, so ${HOOK_NOT_WAITING_TEXT_OF_MOVE[detail.move]}. ${NOTHING_WAS_WRITTEN}`;
     }
     case 'hook-move-without-reason':
       return sentencesOf(
-        `Hook ${detail.hookId} of #${detail.ticketId} was not ${detail.move === 'run-again' ? 'run again' : 'moved past'}: the log keeps why, and no reason was given.`,
+        `Hook ${detail.hookId} of #${detail.ticketId} was not ${HOOK_MOVE_DONE_TEXT_OF_MOVE[detail.move]}: the log keeps why, and no reason was given.`,
         adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
         NOTHING_WAS_WRITTEN,
       );
+    case 'approval-move-without-reason':
+      return sentencesOf(
+        `Ticket #${detail.ticketId} was not moved past ${detail.approval}: the log keeps who moved it and why, and no reason was given.`,
+        adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
+        NOTHING_WAS_WRITTEN,
+      );
+    case 'approval-move-not-offered':
+      return `Ticket #${detail.ticketId} waits at ${detail.approval}, which is passed only by its sign-off: the next step of its document `
+        + `reads the version signed off. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-running':
+      return `The bring-up of #${detail.ticketId} still works on its branch, so the ticket was not moved past Approve the code. ${NOTHING_WAS_WRITTEN}`;
     case 'airlock-held':
       return `Job ${detail.jobId} holds the ${detail.target} Airlock, and a target merges one ticket at a time. ${NOTHING_WAS_WRITTEN}`;
     case 'merge-candidate-not-queued':

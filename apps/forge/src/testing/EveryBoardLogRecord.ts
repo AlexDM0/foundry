@@ -71,7 +71,7 @@ function everyHookPointRecordOf(at: string): LogRecord[] {
   return [...records.filter((record) => record.kind === 'hook-point-entered' || record.kind === 'hook-point-left'), ...everyHookMoveByHandOf(at)];
 }
 
-/** User's run again and move past, built as they are stored: each needs a run of a hook that ended, which `HookRuns.spec.ts` drives. */
+/** User's moves by hand at a hook and an approval, built as they are stored: each needs a wait the specs of their moves drive. */
 function everyHookMoveByHandOf(at: string): LogRecord[] {
   const fields = {
     hookPoint: 'after-the-build', hookId: 'hook-1', by: 'USER', reason: 'Example reason'
@@ -82,6 +82,22 @@ function everyHookMoveByHandOf(at: string): LogRecord[] {
     },
     {
       at, kind: 'hook-moved-past', ticketId: '006', fields
+    },
+    {
+      at,
+      kind:     'hook-red-accepted',
+      ticketId: '006',
+      fields:   {
+        hookPoint: 'after-the-build', hookId: 'hook-1', jobId: 'J1', by: 'USER', reason: 'Example reason'
+      },
+    },
+    {
+      at,
+      kind:     'approval-moved-past',
+      ticketId: '006',
+      fields:   {
+        approval: 'approve-the-code', by: 'USER', reason: 'Example reason', commit: 'a1b2c3d'
+      }
     },
   ];
 }

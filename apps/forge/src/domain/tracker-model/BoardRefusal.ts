@@ -41,6 +41,9 @@ export type HookPointGuardedMove =
 /** User's two moves on a hook a ticket waits on: run it again, or move the ticket past it. */
 export type HookMoveByHand = 'run-again' | 'move-past';
 
+/** Every move User makes on a hook a ticket waits on: the two moves by hand and the accept of the red of a hook that halts for User. */
+export type HookMoveOfUser = HookMoveByHand | 'accept-red';
+
 export type BoardRefusalDetail =
   | { reason: 'unknown-task'; taskId: number }
   | { reason: 'ticket-owned-row'; taskId: number; ticketId: string; targetStatus: Exclude<TaskStatus, 'paused'> }
@@ -239,8 +242,8 @@ export type BoardRefusalDetail =
   /** Never a wait User sees: a path that reaches a choke point while the ticket waits has missed its check. */
   | { reason: 'ticket-at-a-hook-point'; ticketId: string; hookPoint: HookPointName; move: HookPointGuardedMove }
   /** User's run again or move past names a hook the ticket does not wait on: not of its wait, passed, running, or with no run to repeat. */
-  | { reason: 'hook-not-waiting'; ticketId: string; hookId: string; move: HookMoveByHand; hookPoint: HookPointName | null }
-  | { reason: 'hook-move-without-reason'; ticketId: string; hookId: string; move: HookMoveByHand }
+  | { reason: 'hook-not-waiting'; ticketId: string; hookId: string; move: HookMoveOfUser; hookPoint: HookPointName | null }
+  | { reason: 'hook-move-without-reason'; ticketId: string; hookId: string; move: HookMoveOfUser }
   | { reason: 'airlock-held'; target: string; jobId: string }
   | { reason: 'merge-candidate-not-queued'; ticketId: string; target: string }
   | { reason: 'higher-priority-queued'; ticketId: string; queuedTicketIds: readonly string[] }
@@ -263,6 +266,12 @@ export type BoardRefusalDetail =
   | { reason: 'ticket-has-no-documents'; ticketId: string }
   /** A sign-off of a ticket that waits at no approval and at no hook done by User. */
   | { reason: 'no-approval-waits'; ticketId: string }
+  /** A move by hand past an approval is logged with why, so one without a reason moves nothing. */
+  | { reason: 'approval-move-without-reason'; ticketId: string; approval: string }
+  /** The approval of a spec or a plan is passed only by its sign-off, which the document's next step reads. */
+  | { reason: 'approval-move-not-offered'; ticketId: string; approval: string }
+  /** A bring-up's agent works on the branch, so the ticket is not moved past Approve the code under it. */
+  | { reason: 'code-bring-up-running'; ticketId: string }
   /** `file` is `null` for the code. */
   | { reason: 'not-a-file-to-sign-off'; ticketId: string; approval: string; file: string | null }
   | { reason: 'sign-off-of-an-older-version'; ticketId: string; approval: string; file: string | null; version: string; currentVersion: string }

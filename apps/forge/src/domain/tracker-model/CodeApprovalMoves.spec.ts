@@ -1,7 +1,7 @@
 /**
- * User's approval of the code on the board: the notes of review N are kept as `code-approval-notes-N.md` exactly as written, an empty file
- * where none were given, beside the code's sign-off; a held ticket's approval is refused before anything is written. A ticket the approval
- * holds is queued whatever its green, since the merge's gates check it at the Airlock.
+ * User's approval of the code: review N's notes are kept as `code-approval-notes-N.md` exactly as written, empty where none were given,
+ * beside the code's sign-off; a held ticket's approval writes nothing. A ticket the approval holds is queued whatever its green. A move by
+ * hand past it is logged with who and why, stands in for the approval in this pass only, and counts no review.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -89,5 +89,55 @@ describe('the queue under Approve the code', () => {
     };
     expect(queueAfterAPipelineChange(true).ticketIsAtApproveTheCode(TICKET_ID)).toBe(true);
     expect(refusalDetailOf(() => queueAfterAPipelineChange(false))).toMatchObject({ reason: 'merge-queue-without-a-current-green' });
+  });
+});
+
+describe('the move by hand past Approve the code', () => {
+  const HAND_OVER = { commit: LATER_COMMIT, tree: null, target: 'main' };
+
+  function moveByHand(board: Board, reason: string): ReturnType<Board['moveTicketPastApproval']> {
+    return board.moveTicketPastApproval(TICKET_ID, reason, HAND_OVER, () => [], AT);
+  }
+
+  test('is logged with who moved it, why and the branch\'s commit, enters the hook point after Approve the code, and counts no review', () => {
+    const board = boardInReview();
+    const { logged } = moveByHand(board, 'Reviewed with the example team');
+    expect(logged.map((record) => record.kind)).toEqual(['approval-moved-past']);
+    expect(logged[0]?.kind === 'approval-moved-past' ? logged[0].fields : null)
+      .toEqual({
+        approval: 'approve-the-code', by: 'USER', reason: 'Reviewed with the example team', commit: LATER_COMMIT
+      });
+    expect(board.codeApprovalStandingOf(TICKET_ID, { branchCommit: LATER_COMMIT, commitsBehind: 0 })).toEqual({ stage: 'moved-by-hand', review: 0, movedAt: AT });
+    expect(board.movesByHandOf(TICKET_ID)).toEqual([{
+      move: 'move-past-approval', approval: 'approve-the-code', commit: LATER_COMMIT, by: 'USER', reason: 'Reviewed with the example team', at: AT
+    }]);
+    expect(notesWrittenOf(board)).toEqual([]);
+  });
+
+  test('leaves the approval that follows refused, and is refused a second time in the same pass', () => {
+    const board = boardInReview();
+    moveByHand(board, 'Reviewed with the example team');
+    expect(refusalDetailOf(() => approve(board, 'Looks right.\n', LATER_COMMIT))).toMatchObject({ reason: 'code-review-not-started', stage: 'moved-by-hand' });
+    expect(refusalDetailOf(() => moveByHand(board, 'Again'))).toMatchObject({ reason: 'no-approval-waits' });
+  });
+
+  test('is refused without a reason, while a bring-up works on the branch, and after an approval of this pass', () => {
+    expect(refusalDetailOf(() => moveByHand(boardInReview(), ' '))).toMatchObject({ reason: 'approval-move-without-reason', approval: 'approve-the-code' });
+    const { board: choosing } = boardFixture({ tickets: [ticketFixture({ id: TICKET_ID, status: 'in-review' })], ticketRecordReadings: new Map([[TICKET_ID, READ_RECORD]]) });
+    queueOnCurrentGreen(choosing, TICKET_ID, 'main', AT);
+    choosing.setApproval('merge', true, AT);
+    choosing.askCodeBringUp(TICKET_ID, { branchCommit: EXAMPLE_APPROVED_COMMIT, commitsBehind: 2 }, LATER_COMMIT, AT);
+    expect(refusalDetailOf(() => moveByHand(choosing, 'Skip it'))).toMatchObject({ reason: 'code-bring-up-running' });
+    const approved = boardInReview();
+    approve(approved, 'Looks right.\n');
+    expect(refusalDetailOf(() => moveByHand(approved, 'Skip it'))).toMatchObject({ reason: 'no-approval-waits' });
+  });
+
+  test('a new pass at Approve the code asks for the approval again: the move of an earlier pass no longer stands in for it', () => {
+    const board = boardInReview();
+    moveByHand(board, 'Reviewed with the example team');
+    board.setTicketMergeQueued(TICKET_ID, false, AT);
+    queueOnCurrentGreen(board, TICKET_ID, 'main', AT);
+    expect(board.codeApprovalStandingOf(TICKET_ID, { branchCommit: LATER_COMMIT, commitsBehind: 0 }).stage).not.toBe('moved-by-hand');
   });
 });
