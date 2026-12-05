@@ -56,7 +56,6 @@ export const ATTENTION_KIND_WORDING: Readonly<Record<BoardAttentionKind, Attenti
   'draft-ticket':       { text: 'Draft', state: 'draft', isFailure: false },
   'filing-draft':       { text: 'Draft', state: 'draft', isFailure: false },
   'review':             { text: 'Review', state: 'ready-for-review', isFailure: false },
-  'merge-accept':       { text: 'Approve', state: 'ready-for-review', isFailure: false },
   'ticket-held':        { text: 'Held', state: 'paused', isFailure: true },
   'hook-wait':          { text: 'Hook', state: 'paused', isFailure: true },
   'sign-off':           { text: 'Sign off', state: 'ready-for-review', isFailure: false },
@@ -81,9 +80,6 @@ const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set([
  * approval opens there too, where User signs off its files.
  */
 const ARTIFACTS_ROUTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['ticket-held', 'hook-wait', 'sign-off']);
-
-/** What waits on User in a Progress view: a ticket's code to approve in the Kanban's Merge queue. */
-const PROGRESS_COUNTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['merge-accept']);
 
 /** A ticket's failure and its approval open on its artifacts; every other entry on its served target. */
 function routeOfEntry(entry: BoardAttentionEntryDocument): BoardRoute {
@@ -142,17 +138,15 @@ function assistantTabCountOf(board: WaitingOnUserBoard): TabCount | null {
 }
 
 /**
- * Tickets, Progress, Questions and the Assistant, each only while its count is above zero; Intake never, since its drafts and questions
- * count elsewhere.
+ * Tickets, Questions and the Assistant, each only while its count is above zero; Progress and Intake never, since what they show waits
+ * elsewhere.
  */
 function tabCountsOf(board: WaitingOnUserBoard, waiting: WaitingOnUser): TabCounts {
   const tickets = waitingTabCountOf('Tickets', draftsWaitingCountOf(waiting));
-  const progress = waitingTabCountOf('Progress', waitingCountOf(waiting, PROGRESS_COUNTED_KINDS));
   const questions = questionsTabCountOf(board, waiting);
   const assistant = assistantTabCountOf(board);
   return {
     ...(tickets === null ? {} : { tickets }),
-    ...(progress === null ? {} : { progress }),
     ...(questions === null ? {} : { questions }),
     ...(assistant === null ? {} : { assistant }),
   };

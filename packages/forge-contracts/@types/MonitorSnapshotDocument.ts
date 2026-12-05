@@ -20,7 +20,6 @@ export type MonitorAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
@@ -28,9 +27,9 @@ export type MonitorAttentionKind =
   | 'bring-up-stalled';
 
 /** `waiting since` from forge 7.1. */
-export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since';
+export type MonitorAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type MonitorAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 export type MonitorJobTurn = 'between-turns' | 'mid-turn';
 

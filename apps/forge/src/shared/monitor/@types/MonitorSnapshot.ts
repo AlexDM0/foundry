@@ -37,7 +37,7 @@ export type MonitorJobTurn = MonitorJobTurnDocument;
 
 /** One thing that waits on User: the board document's attention holds the same entries. */
 export interface MonitorAttentionEntry extends MonitorAttentionEntryDocument {
-  /** `decision:E3`, `ticket:009`, `draft:D2`, `merge-accept:005`. */
+  /** `decision:E3`, `ticket:009`, `draft:D2`, `sign-off:005`. */
   readonly key:                     string;
   readonly kind:                    AttentionKind;
   /** `E3`, `#009`, `D2`. */

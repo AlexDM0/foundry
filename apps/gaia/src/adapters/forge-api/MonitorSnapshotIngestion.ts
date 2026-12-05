@@ -57,7 +57,6 @@ const ATTENTION_KINDS = [
   'draft-ticket',
   'filing-draft',
   'review',
-  'merge-accept',
   'ticket-held',
   'hook-wait',
   'sign-off',
@@ -77,8 +76,8 @@ const ATTENTION_ENTRY_SHAPE = {
   escalatedFromIncidentId: NULLABLE_TEXT,
   metaText:                NULLABLE_TEXT,
   stamp:                   'text',
-  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'reviewed', 'held since', 'waiting since'] },
-  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Accept', 'Open'] },
+  stampWord:               { oneOf: ['opened', 'filed', 'ready since', 'held since', 'waiting since'] },
+  actionLabel:             { oneOf: ['Answer', 'Ready', 'Review', 'Open'] },
   target:                  TARGET_OBJECT,
 } as const satisfies ShapeOf<MonitorAttentionEntryDocument>;
 

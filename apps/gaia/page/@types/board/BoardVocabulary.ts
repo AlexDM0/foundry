@@ -37,7 +37,6 @@ export type BoardJobState =
   | 'awaiting-answer'
   | 'in-customs'
   | 'gating'
-  | 'merging-main'
   | 'merging'
   | 'landing'
   | 'stopping';
@@ -80,16 +79,15 @@ export type BoardAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
   | 'code-asked-again'
   | 'bring-up-stalled';
 
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 export type BoardTargetSubject = 'decision' | 'ticket' | 'draft' | 'job' | 'incident';
 

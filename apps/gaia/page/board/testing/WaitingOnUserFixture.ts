@@ -234,17 +234,6 @@ export const WAITING_ATTENTION: readonly BoardAttentionEntryDocument[] = [
     target:      { subject: 'ticket', id: '006' },
   }),
   attentionEntryOf({
-    key:         'merge-accept:005',
-    kind:        'merge-accept',
-    idText:      '#005',
-    subject:     'Example reviewed change',
-    metaText:    'reviewed, waits for User\'s accept on main',
-    stamp:       '2026-11-09T13:00:00',
-    stampWord:   'reviewed',
-    actionLabel: 'Accept',
-    target:      { subject: 'ticket', id: '005' },
-  }),
-  attentionEntryOf({
     key:         'ticket:015',
     kind:        'draft-ticket',
     idText:      '#015',

@@ -5,11 +5,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { ENTERED_JOB_STATES }                    from '../constants/JobStates.ts';
+import { JOB_STATES }                            from '../constants/JobStates.ts';
 import { GIT_IDLE_STATES, GIT_OPERATING_STATES } from './LifecycleWorld.ts';
 
 describe('the job states the lifecycle world checks for git operations', () => {
   test('class each state a job enters exactly once, git-operating or git-idle', () => {
-    expect([...GIT_OPERATING_STATES, ...GIT_IDLE_STATES].sort()).toEqual([...ENTERED_JOB_STATES].sort());
+    expect([...GIT_OPERATING_STATES, ...GIT_IDLE_STATES].sort()).toEqual([...JOB_STATES].sort());
   });
 });

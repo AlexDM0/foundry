@@ -83,7 +83,6 @@ export type FleetDocumentAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
@@ -94,10 +93,10 @@ export type FleetDocumentAttentionKind =
   | 'forge-hung'
   | 'agents-ended-on-outage';
 
-export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since' | 'crashed' | 'last reported';
+export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since' | 'crashed' | 'last reported';
 
 /** `Start` sends the forge's start; every other label opens the entry's place on the forge's board. */
-export type FleetDocumentActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Start' | 'Open';
+export type FleetDocumentActionLabel = 'Answer' | 'Ready' | 'Review' | 'Start' | 'Open';
 
 export interface FleetDocumentAttentionItem {
   key:                     string;

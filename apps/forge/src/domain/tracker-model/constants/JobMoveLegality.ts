@@ -17,7 +17,6 @@ export const LEGAL_SOURCE_STATES_FOR_JOB_MOVE: Readonly<Record<JobMoveTarget, re
   'in-customs':         ['running'],
   'gating':             ['in-customs', 'merging'],
   // A state the contract still lists, which no job enters.
-  'merging-main':       [],
   'merging':            ['launching'],
   'landing':            ['gating'],
   'stopping':           [

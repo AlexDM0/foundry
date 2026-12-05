@@ -28,7 +28,6 @@ export type BoardAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
   | 'sign-off'
@@ -36,13 +35,13 @@ export type BoardAttentionKind =
   | 'bring-up-stalled';
 
 /** The word a view puts before the entry's age; `waiting since` from forge 7.1. */
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'waiting since';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 /** One thing that waits on the user, worded by forge, with the thing it opens; escalated entries lead, then the rest oldest first. */
 export interface BoardAttentionEntryDocument {
-  /** `decision:E3`, `ticket:009`, `draft:D2`, `merge-accept:005`. */
+  /** `decision:E3`, `ticket:009`, `draft:D2`, `sign-off:005`. */
   readonly key:                     string;
   readonly kind:                    BoardAttentionKind;
   /** `E3`, `#009`, `D2`. */

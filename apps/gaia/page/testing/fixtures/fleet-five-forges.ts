@@ -94,9 +94,9 @@ const INVOICE_ESCALATED_E4: FleetDocumentAttentionItem = {
   boardRoute:              { tab: 'questions', item: 'E4' },
 };
 
-const INVOICE_ACCEPT_031: FleetDocumentAttentionItem = {
-  key:                     'merge-accept:031',
-  kind:                    'merge-accept',
+const INVOICE_ASKED_AGAIN_031: FleetDocumentAttentionItem = {
+  key:                     'code-asked-again:031',
+  kind:                    'code-asked-again',
   idText:                  '#031',
   ticketIds:               ['031'],
   subject:                 'Round VAT per line, not per invoice',
@@ -106,8 +106,8 @@ const INVOICE_ACCEPT_031: FleetDocumentAttentionItem = {
   escalatedFromIncidentId: null,
   metaText:                'merges clean into main',
   stamp:                   '2026-11-12T13:07:10.000Z',
-  stampWord:               'reviewed',
-  actionLabel:             'Accept',
+  stampWord:               'waiting since',
+  actionLabel:             'Open',
   boardRoute:              { tab: 'tickets', item: 'ticket-row/031' },
 };
 
@@ -480,7 +480,7 @@ const INVOICE_SERVICE: FleetDocumentForge = {
   pipeline:         null,
   readyTicketCount: 3,
   openIncidents:    0,
-  attention:        [INVOICE_ESCALATED_E4, INVOICE_ACCEPT_031],
+  attention:        [INVOICE_ESCALATED_E4, INVOICE_ASKED_AGAIN_031],
   attentionCount:   null,
   agents:           INVOICE_AGENTS,
   notices:          [],
@@ -765,7 +765,7 @@ export const FLEET_FIVE_FORGES: FleetDocument = {
     { ...INVOICE_ESCALATED_E4, trackerId: TRACKER_IDS.invoiceService },
     { ...STOREFRONT_DRAFT_015, trackerId: TRACKER_IDS.exampleStorefront },
     { ...WIKI_QUESTION_E1, trackerId: TRACKER_IDS.researchWiki },
-    { ...INVOICE_ACCEPT_031, trackerId: TRACKER_IDS.invoiceService },
+    { ...INVOICE_ASKED_AGAIN_031, trackerId: TRACKER_IDS.invoiceService },
     { ...STOREFRONT_QUESTION_E2, trackerId: TRACKER_IDS.exampleStorefront },
   ],
   needsALook: [

@@ -38,7 +38,6 @@ describe('the served entries', () => {
       ['E2', 'Answer', { tab: 'questions', item: 'E2' }],
       ['#009', 'Ready', { tab: 'tickets', item: 'ticket/009' }],
       ['#006', 'Review', { tab: 'tickets', item: 'ticket/006' }],
-      ['#005', 'Accept', { tab: 'tickets', item: 'ticket/005' }],
       ['#015', 'Ready', { tab: 'tickets', item: 'ticket/015' }],
       ['E4', 'Answer', { tab: 'questions', item: 'E4' }],
     ]);
@@ -69,18 +68,17 @@ describe('the served entries', () => {
 
   test('the total and the escalated count, and a board where nothing waits counts none', () => {
     const waiting = waitingOnUserOf(waitingOnUserBoard());
-    expect([waiting.total, waiting.escalatedCount]).toEqual([8, 1]);
+    expect([waiting.total, waiting.escalatedCount]).toEqual([7, 1]);
     const nothing = waitingOnUserOf(nothingWaitingBoard());
     expect([nothing.total, nothing.escalatedCount, nothing.escalated, nothing.byAge]).toEqual([0, 0, [], []]);
   });
 });
 
 describe('the tab counts and the accessible names', () => {
-  test('Questions is escalated while any decision is, Tickets sums drafts and reviews, Progress the code to approve, the Assistant its incidents in grey', () => {
+  test('Questions is escalated while any decision is, Tickets sums drafts and reviews, the Assistant its incidents in grey, and Progress none', () => {
     const board = waitingOnUserBoard();
     expect(tabCountsOf(board, waitingOnUserOf(board))).toEqual({
       tickets:   { count: 4, tone: 'waiting', ariaLabel: 'Tickets, 4 wait on User' },
-      progress:  { count: 1, tone: 'waiting', ariaLabel: 'Progress, 1 waits on User' },
       questions: { count: 3, tone: 'escalated', ariaLabel: 'Questions, 3 questions wait on User, 1 escalated' },
       assistant: { count: 1, tone: 'neutral', ariaLabel: 'Assistant, 1 incident the Assistant is settling' },
     });
@@ -100,9 +98,9 @@ describe('the tab counts and the accessible names', () => {
   });
 
   test('the pill names the total and the escalated, and none when nothing waits', () => {
-    expect(pillAriaLabelOf(waitingOnUserOf(waitingOnUserBoard()))).toBe('Waiting on User: 8, 1 escalated');
+    expect(pillAriaLabelOf(waitingOnUserOf(waitingOnUserBoard()))).toBe('Waiting on User: 7, 1 escalated');
     const unescalated = waitingOnUserBoard({ attention: WAITING_ATTENTION.map((entry) => ({ ...entry, kind: entry.kind === 'escalated-question' ? 'question' : entry.kind })) });
-    expect(pillAriaLabelOf(waitingOnUserOf(unescalated))).toBe('Waiting on User: 8');
+    expect(pillAriaLabelOf(waitingOnUserOf(unescalated))).toBe('Waiting on User: 7');
     expect(pillAriaLabelOf(waitingOnUserOf(nothingWaitingBoard()))).toBe('Waiting on User: none');
   });
 });
@@ -132,12 +130,6 @@ describe('a ticket at an approval', () => {
   test('is counted on Tickets and named Sign off, not in the failure colours', () => {
     expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
     expect(ATTENTION_KIND_WORDING['sign-off']).toEqual({ text: 'Sign off', state: 'ready-for-review', isFailure: false });
-  });
-});
-
-describe('a ticket at Approve the code', () => {
-  test('is named Approve, the word of the approval of the code', () => {
-    expect(ATTENTION_KIND_WORDING['merge-accept']).toEqual({ text: 'Approve', state: 'ready-for-review', isFailure: false });
   });
 });
 

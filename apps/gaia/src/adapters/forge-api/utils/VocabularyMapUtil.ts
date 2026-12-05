@@ -151,7 +151,6 @@ const JOB_STATE = {
   'awaiting-answer':    'awaiting-answer',
   'in-customs':         'in-customs',
   'gating':             'gating',
-  'merging-main':       'merging-main',
   'merging':            'merging',
   'landing':            'landing',
   'stopping':           'stopping',
@@ -201,7 +200,6 @@ const ATTENTION_KIND = {
   'draft-ticket':       'draft-ticket',
   'filing-draft':       'filing-draft',
   'review':             'review',
-  'merge-accept':       'merge-accept',
   'ticket-held':        'ticket-held',
   'hook-wait':          'hook-wait',
   'sign-off':           'sign-off',
@@ -213,7 +211,6 @@ const ATTENTION_STAMP_WORD = {
   'opened':        'opened',
   'filed':         'filed',
   'ready since':   'ready since',
-  'reviewed':      'reviewed',
   'held since':    'held since',
   'waiting since': 'waiting since',
 } as const satisfies Record<BoardAttentionStampWord, Gaia.BoardAttentionStampWord>;
@@ -222,7 +219,6 @@ const ATTENTION_ACTION_LABEL = {
   Answer: 'Answer',
   Ready:  'Ready',
   Review: 'Review',
-  Accept: 'Accept',
   Open:   'Open',
 } as const satisfies Record<BoardAttentionActionLabel, Gaia.BoardAttentionActionLabel>;
 

@@ -1840,8 +1840,8 @@ resumes its session by id in the same folder with the text as its first line.
 - Under an incident it is refused `job-awaits-user-answer` for a job in `waiting-for-answer` or whose ticket has an open
   `agent-question`, and `job-is-product-owner` for User's product-owner session.
 - A spec or plan agent takes no `job message`, `job wind-down` or `job stop` (`job-is-document-agent`): a message to it
-  goes through its document's queue, and its running turn stops with `artifact-session-turn-stop` on its file, so every line it takes
-  is counted against its turns.
+  goes through its document's queue, and its running turn stops with `artifact-session-turn-stop` on its file, so every
+  line it takes is counted against its turns.
 
 #### `resume`
 
