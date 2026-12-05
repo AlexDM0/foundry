@@ -28,7 +28,7 @@ const SETUP_STEPS_FORGE: SystemVersion = { major: 7, minor: 7 };
 
 /** Forge 7.8 serves none of the old pipeline facts and takes none of the retired kinds, so it keeps nothing for a client of an earlier minor. */
 const RETIRED_FACTS_GONE_FORGE: SystemVersion = { major: 7, minor: 8 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 8 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 9 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -191,7 +191,7 @@ describe('forge\'s compatibility registry', () => {
     expect(endpointVersionsAt(ENDPOINTS_RESTARTING_FORGE_CHANGED, LAST_FORGE_BEFORE_RESTARTING)).toEqual(ENDPOINTS_RESTARTING_FORGE_CHANGED.map(() => null));
   });
 
-  test('nothing is removable at the minimum 7.0, nor at a raise of the minimum to the next minor, which keeps every endpoint', () => {
+  test('nothing is removable at the minimum 7.8, nor at a raise of the minimum to the next minor, which keeps every endpoint', () => {
     expect(CompatibilityRegistryUtil.removableAt(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS.minimumSupported)).toEqual([]);
     const afterNextMinor: VersionsDocument = { ...FORGE_SYSTEM_VERSIONS, current: NEXT_MINOR_FORGE };
     const report = CompatibilityRegistryUtil.raiseReportOf(FORGE_COMPATIBILITY_REGISTRY, afterNextMinor, NEXT_MINOR_FORGE);

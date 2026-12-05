@@ -18,8 +18,8 @@ const STATE_PATH_OF_DOCUMENT_FIELD: Readonly<Record<string, readonly string[]>> 
   limits:      ['page', 'payload', 'limits'],
 };
 
-/** Filtered by the mapper, so its positions differ from the state's: its own spec holds it. The contract names the setup's pipeline step `design`. */
-const FIELDS_COMPARED_ELSEWHERE: ReadonlySet<string> = new Set(['pipelineHistory', 'notices']);
+/** Filtered by the mapper, so its positions differ from the state's: its own spec holds it. */
+const FIELDS_COMPARED_ELSEWHERE: ReadonlySet<string> = new Set(['notices']);
 
 interface FieldComparison {
   path:          string;

@@ -1,5 +1,5 @@
 /**
- * The board document's pipeline facts: the stored pipeline, the open setup record and the gates' runs. Values only, never words: a view
+ * The board document's pipeline facts: the board's settings, the open setup record and the gates' runs. Values only, never words: a view
  * words every kind, role and label, but a refusal's sentence and its fix's label, which are forge's.
  */
 import type {

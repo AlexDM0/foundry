@@ -312,7 +312,7 @@ Pass, at every [sweep](../glossary.md#sweep), and once at start. Each reads the 
 | `hephaestus` | `BoardState.hephaestus` | It changed |
 | `usage` | `BoardState.usage` | It changed |
 | `profile` | One `profileRuns` entry | That gate profile run appeared or changed |
-| `pipeline` | `{pipeline, pipelineRecord, pipelineSetup}` of the `BoardState` | The stored pipeline, its record or the setup record changed; always directly before `board` |
+| `pipeline` | `{boardSettings, pipelineRecord, pipelineSetup}` of the `BoardState` | The board settings, the pipeline's record or the setup record changed; always directly before `board` |
 | `documents` | `{ticketId}` | From forge 4.2: what the ticket's documents serve changed, its record or, beside it, the ticket's status, a document's review switch or its live agent, so a client that shows them reads [the ticket's artifacts](#a-tickets-artifacts) again; a publish that changed only a record sends it and then `board`. |
 | `board` | The whole `BoardState` | Anything changed; always last |
 

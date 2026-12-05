@@ -217,6 +217,14 @@ describe('a refused commit', () => {
     expect(existsSync(commitWorktreeOf(request.repositoryRoot, 'J1'))).toBe(false);
   });
 
+  test('another board document moved on main refuses board-document-on-main before any worktree is made', () => {
+    const request = plantedRequest({ boardDocuments: [{ path: BUILDER_INSTRUCTIONS_PATH, baseBlob: MAIN_BLOB, markdown: BUILDER_INSTRUCTIONS_TEXT }] });
+    answering(request, { constitutionPaths: [BUILDER_INSTRUCTIONS_PATH], mainBlob: OTHER_BLOB });
+
+    expect(ConstitutionCommits.commitBoardDocuments(request)).toEqual({ verdict: 'refused', reason: 'board-document-on-main', problem: null });
+    expect(existsSync(commitWorktreeOf(request.repositoryRoot, 'J1'))).toBe(false);
+  });
+
   test('a commit git refuses is unsigned where the repository signs, else a git failure, each with git\'s text', () => {
     const signed = plantedRequest({ signsCommits: true });
     answering(signed, { commit: 'unsigned' });

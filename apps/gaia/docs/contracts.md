@@ -197,7 +197,7 @@ change's row of a board artifact (`{kind: 'artifact', artifact}`) and the draft'
 artifact; each forge's `pipeline` on the fleet document, read from its monitor alone; and the commands `pipeline-setup-start` with no
 agent, `pipeline-setup-step` with the move `open` and `pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`, relayed as
 the forge's. No route and no page contract version changes. Gaia 4.21 reads forge 7.8, drops what it retired and raises its minimum
-supported to 4.21, after 9.O's raise to 4.16 that dropped the route of a ticket's spec and plan, whose page contract `gaiaTicketDocuments`
+supported to 4.21, after the raise to 4.16 that dropped the route of a ticket's spec and plan, whose page contract `gaiaTicketDocuments`
 is gone with it. The board leaves the old pipeline document, its flow, history and choices, the setup record's `mode`, `constitution`,
 `edits`, `annotations` and `readByRoles`, the job state `merging-main`, the attention kind `merge-accept`, and reads the board's
 settings (`boardSettings`: the stored billing and whether the Assistant is on), each job's `boundTurns` in place of `callBudget`, the

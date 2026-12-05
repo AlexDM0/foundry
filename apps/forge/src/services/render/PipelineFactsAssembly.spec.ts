@@ -1,6 +1,6 @@
 /**
- * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the stored pipeline, the setup facts, the
- * pipeline agent's defaults, gate cache marks and step run times; no case runs git.
+ * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the board settings, the setup facts with the
+ * Apply's refusal and the version it makes, the pipeline agent's defaults, gate cache marks and step run times; no case runs git.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -164,8 +164,10 @@ interface ExampleBoard {
   tasks?:      Task[];
   drafts?:     Draft[];
   logRecords?: LogRecord[];
-  /** The one draft the board holds: a setup's, which the setup facts and the flow read. */
+  /** The one draft the board holds: a setup's, which the setup facts read. */
   setupDraft?: PipelineDraftRecord;
+  /** The open setup record the Board itself holds, which the Apply's refusal is judged against. */
+  setup?:      PipelineSetup;
 }
 
 function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoard = {}): PipelineFactsInput {
@@ -180,6 +182,7 @@ function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoar
     logger:           createLogger(() => undefined),
     storedLogRecords: logRecords,
     ...(example.setupDraft === undefined ? {} : { pipelineRecords: { ...noStoredPipelineRecords(), draftReading: { verdict: 'readable', draft: example.setupDraft } } }),
+    ...(example.setup === undefined ? {} : { pipelineSetup: { verdict: 'readable', setup: example.setup } }),
   });
   return {
     board,
@@ -358,6 +361,52 @@ describe('the setup facts', () => {
       blockingFiles:       ['CONSTITUTION.md'],
       ticketIdHoldingMain: '014',
     });
+  });
+});
+
+describe('the Apply\'s refusal and the version it makes', () => {
+  const BUILDER_COPY = { kind: 'instructions-copy', agentStep: 'builder' } as const;
+  const COPY_WRITTEN: BoardDocumentChange = { document: BUILDER_COPY, change: { kind: 'write', markdown: '# Builder\n' }, mainBlobWhenStarted: null };
+  const COPY_ON_MAIN_BLOB = 'd'.repeat(40);
+
+  function applyRefusalWith(mainConstitution: MainLineTexts['mainConstitution']): unknown {
+    const setup = setupRecordOf();
+    const setupDraft = setupDraftOf(MINIMAL_PIPELINE, { boardDocumentChanges: [COPY_WRITTEN] });
+    const input = inputOf({ pipelineSetupReading: { verdict: 'readable', setup }, mainLineTexts: { ...NO_TEXTS, mainConstitution } }, { setupDraft, setup });
+    return pipelineFactsOf(input).pipelineSetup?.applyRefusal;
+  }
+
+  test('judge every board document the draft changes, a copy main holds that the setup did not start from refusing board-document-on-main', () => {
+    const copyPath = boardDocumentPathOf(BUILDER_COPY);
+    const refusal = applyRefusalWith((constitutionPath) => (constitutionPath === copyPath
+      ? { verdict: 'read', constitution: { path: copyPath, markdown: '# Builder of our own\n', blob: COPY_ON_MAIN_BLOB } }
+      : { verdict: 'absent' }));
+    expect(refusal).toEqual({
+      kind:         'board-refusal',
+      boardRefusal: {
+        reason: 'board-document-on-main', setupId: 'S1', document: BUILDER_COPY, baseBlob: null, mainBlob: COPY_ON_MAIN_BLOB
+      },
+    });
+    expect(applyRefusalWith(() => ({ verdict: 'absent' }))).toBeNull();
+  });
+
+  test('a board document git cannot read on main refuses board-document-unread-on-the-main-line, as the command does', () => {
+    const copyPath = boardDocumentPathOf(BUILDER_COPY);
+    const problem = { code: 'git-not-started', gitArguments: ['cat-file'] } as const;
+    const refusal = applyRefusalWith((constitutionPath) => (constitutionPath === copyPath ? { verdict: 'unreadable', problem } : { verdict: 'absent' }));
+    expect(refusal).toEqual({ kind: 'board-refusal', boardRefusal: { reason: 'board-document-unread-on-the-main-line', document: BUILDER_COPY } });
+  });
+
+  test('the version Apply makes: the next after the applied one, the applied one\'s own for a draft that changes nothing, 1 with none', () => {
+    const versionOf = (pipelineRecords: StoredPipelineRecords, setupDraft: PipelineDraftRecord | undefined): unknown => {
+      const example = setupDraft === undefined ? {} : { setupDraft };
+      return pipelineFactsOf(inputOf({ pipelineRecords, pipelineSetupReading: { verdict: 'readable', setup: setupRecordOf() } }, example)).pipelineSetup?.applyVersionNumber;
+    };
+    const appliedFull = recordsOfPipeline(FULL_PIPELINE);
+    expect(versionOf(appliedFull, setupDraftOf(MINIMAL_PIPELINE))).toBe(2);
+    expect(versionOf(appliedFull, setupDraftOf(FULL_PIPELINE))).toBe(1);
+    expect(versionOf(noStoredPipelineRecords(), setupDraftOf(MINIMAL_PIPELINE))).toBe(1);
+    expect(versionOf(appliedFull, undefined)).toBeNull();
   });
 });
 

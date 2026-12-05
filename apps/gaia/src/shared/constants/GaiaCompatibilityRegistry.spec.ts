@@ -1,6 +1,6 @@
 /**
  * Gaia's compatibility registry against its own versions: the guard holds today, a current client calls each route at the version
- * `GAIA_ENDPOINT_VERSIONS` serves, the registry holds only routes still needed, since Gaia 4.16 keeps nothing for an older client, and the guard names a
+ * `GAIA_ENDPOINT_VERSIONS` serves, the registry holds only routes still needed, since Gaia 4.21 keeps nothing for an older client, and the guard names a
  * planted entry kept below the minimum.
  */
 import { describe, expect, test } from 'bun:test';
