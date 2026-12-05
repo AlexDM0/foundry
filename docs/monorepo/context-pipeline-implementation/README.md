@@ -740,7 +740,14 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   routes; every default held already (empty Delivers of the builder and both reviewers, their Context with the route's own
   document live and the other dormant, `readsTheCode` on, each gate step's count at 2, Approve the code's threshold at
   Airlock merge's, its "You also see", the drawn names), so no constant was added. Lines in `lines/8-H-to-8-B.md`.
-- 8.B The pipeline agent's text: open; after 8.A and 8.H.
+- 8.B The pipeline agent's text: built on `claude/forge-context-pipeline-eb2941-8-B`, cut after 8.A and 8.H. The skill
+  walks the five steps, names the step Pipeline and `forge/constitution.md`, no source, no `advise`, no Entities step;
+  its pipeline step proposes the draft's edit kinds (review phase on, gates, prepare steps, hooks, approvals as lists
+  of files, a copy of instructions with its reason), keeps out what 8.H's spec keeps out unless User asks, and
+  `test-criteria.md` only with its hook. `PipelineAgentPipeline.md` replaces `PipelineAgentDesign.md`; the agent beside
+  a board document reads `PipelineAgentDocumentPrompt.md`; the brief and the skill name `pipeline write`;
+  `Reference.md` holds the edit kinds; INSTALL_VERSION 58 with both frozen tables and the install recording. Readings
+  in [`run-readings.md`](run-readings.md), "8.B"; lines in `lines/8-B-unowned.md`.
 - 8.C Apply, and the stage's end to end: open; after 8.A. Owns the stage's two end to end specs.
 - 8.D Contract and Gaia's server: open; after 8.A.
 - 8.E Gaia, the setup's frame and the agent's panel: open; after 8.D.

@@ -47,7 +47,7 @@ function stepPromptFilesOf(step: PipelineSetupStep): readonly string[] {
       return ['PipelineAgentConstitution.md'];
     case 'pipeline':
     case 'apply':
-      return ['PipelineAgentDesign.md'];
+      return ['PipelineAgentPipeline.md'];
   }
 }
 
@@ -104,8 +104,10 @@ function checkEndedMessageOf(check: Readonly<PipelineCheck>): string {
 /** User's change of the setup's draft: the rows it changed, and the constitution's whole text where the change wrote it. */
 function setupDraftChangedMessageOf(message: Extract<SetupMessage, { kind: 'setup-draft-changed' }>): string {
   const rows = message.rows.length === 0 ? 'no row' : message.rows.map(rowTextOf).join(', ');
-  const lines = [`User changed the draft (revision ${message.draftRevision}): ${rows}. Keep User's change when you propose a change.`];
-  if (message.constitution !== null) lines.push('The constitution\'s full text is now:', fencedBlockOf(message.constitution, 'markdown'));
+  const lines = [
+    `User changed the draft. The draft is now at revision ${message.draftRevision}. User changed: ${rows}. Do not undo the change of User in your next proposal.`
+  ];
+  if (message.constitution !== null) lines.push('The full text of the constitution is now:', fencedBlockOf(message.constitution, 'markdown'));
   return lines.join('\n\n');
 }
 

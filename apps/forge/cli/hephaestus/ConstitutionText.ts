@@ -28,8 +28,8 @@ export function boardDocumentsInTheDraftSectionOf(facts: Readonly<Pick<JobLaunch
 }
 
 const WRITES_SENTENCES = {
-  'ask-first':  'Each write waits for User, who applies it or discards it.',
-  'auto-apply': 'Each write goes into the draft immediately.',
+  'ask-first':  'Each write waits for User. User applies it to the draft or discards it.',
+  'auto-apply': 'Each write goes into the draft at once.',
 } as const;
 
 /** The one board document User started the pipeline agent beside, with its text; nothing for any other session. */
