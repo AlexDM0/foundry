@@ -93,20 +93,22 @@ describe('the pipeline a setup starts from', () => {
 
 describe.each([...TICKET_ROUTES])('the pipeline a setup starts from on the route %s', (route) => {
   const otherRoute = TICKET_ROUTES.find((candidate) => candidate !== route) ?? route;
-  const definition = definitionOnRoute(route, otherRoute);
   const ownDocument = DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE[route];
   const otherOwnDocument = DEFAULT_OWN_DOCUMENT_NAME_OF_ROUTE[otherRoute];
 
   test('is a definition "Update pipeline" accepts', () => {
+    const definition = definitionOnRoute(route, otherRoute);
     expect(definition.ticketPhase.route).toBe(route);
     expect(ReaderRulesUtil.updateProblemOf(definition)).toBeNull();
   });
 
   test('gives the builder, the reviewer and the second reviewer an empty Delivers', () => {
+    const definition = definitionOnRoute(route, otherRoute);
     expect(CODE_READING_STEP_KEYS.map((stepKey) => codeReadingStepOf(definition, stepKey).delivers)).toEqual([[], [], []]);
   });
 
   test('puts no file the builder or an earlier reviewer delivers in a reviewer\'s Context', () => {
+    const definition = definitionOnRoute(route, otherRoute);
     for (const stepKey of ['reviewer', 're-review'] as const) {
       const earlierCodeSteps = positionsBeforeStepOnRoute(definition, route, stepKey).filter((position) => position.phase === 'build' || position.phase === 'review');
       const readFileNames = deliveredFileNamesOf(codeReadingStepOf(definition, stepKey).context);
@@ -115,6 +117,7 @@ describe.each([...TICKET_ROUTES])('the pipeline a setup starts from on the route
   });
 
   test('gives the builder and both reviewers the route\'s own document and the constitution, the other route\'s document dormant', () => {
+    const definition = definitionOnRoute(route, otherRoute);
     const planOnTheRoute = route === 'spec-then-plan' ? [DEFAULT_PLAN_FILE_NAME] : [];
     const planOffTheRoute = route === 'spec-then-plan' ? [] : [DEFAULT_PLAN_FILE_NAME];
     for (const stepKey of CODE_READING_STEP_KEYS) {
@@ -127,22 +130,24 @@ describe.each([...TICKET_ROUTES])('the pipeline a setup starts from on the route
   });
 
   test('has both reviewers read the code', () => {
+    const definition = definitionOnRoute(route, otherRoute);
     expect([definition.reviewPhase.reviewer.readsTheCode, definition.reviewPhase.reReview.readsTheCode]).toEqual([true, true]);
   });
 
   test('has each gate step return the work at most twice', () => {
-    const { buildPhase, reviewPhase, mergePhase } = definition;
+    const { buildPhase, reviewPhase, mergePhase } = definitionOnRoute(route, otherRoute);
     const returnsTheWork = { kind: 'returns-the-work', atMostTimes: GATE_RETURN_COUNT_FORGE_PROPOSES };
     const failureActions: unknown[] = [buildPhase.buildGates, reviewPhase.reviewGates, mergePhase.airlockMerge].map((step) => step.whenAGateFails);
     expect(failureActions).toEqual([returnsTheWork, returnsTheWork, returnsTheWork]);
   });
 
   test('asks Approve the code again after the merge at Airlock merge\'s re-review threshold', () => {
-    const { codeApproval, airlockMerge } = definition.mergePhase;
+    const { codeApproval, airlockMerge } = definitionOnRoute(route, otherRoute).mergePhase;
     expect(codeApproval.askedAgainAfterMergeThresholdLines).toBe(airlockMerge.reReviewAfterConflictThresholdLines);
   });
 
   test('shows the route\'s own document under "You also see" of Approve the code, the other route\'s dormant', () => {
+    const definition = definitionOnRoute(route, otherRoute);
     const { codeApproval } = definition.mergePhase;
     expect(codeApproval.mustSignOff).toEqual([]);
     const { live, dormant } = liveAndDormantFilesOf(definition, route, 'approve-the-code', deliveredFileNamesOf(codeApproval.alsoSee));
