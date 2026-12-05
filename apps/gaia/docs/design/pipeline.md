@@ -1434,7 +1434,8 @@ to 96 are the run's own and stand until the owner says otherwise. These points a
 - **A ticket's artifact keeps the page's bar, not ED3's footer** (ED3, ED7): the breadcrumb runs to the file's name, the bar holds the file,
   its version, "Saved", the toggle "Changes since", the view switch, the comments and the one primary, as the spec's and plan's page
   always had it. "Back to the ticket" is the breadcrumb's ticket. The changes are drawn in Preview after the lines they touched, each line
-  with its sign ("+", "−", "~" with "was:" and "now:"); Code and Split show the file as it is. Compact and Clear stand under the head of
+  with its sign ("+", "−", "~" with "was:" and "now:"); Code carries each sign in its gutter, beside the line's number, with what a
+  changed line was in its title and words, and Split draws Preview's marks in its preview while User's text is the saved one. Compact and Clear stand under the head of
   the Spec, Ticket and Plan agents' panel (decision 170); the editing agent of any other file has neither.
 - **The phases carry colour:** a 4 px bar and a light wash (decision 60), for a screen whose structure is the phases; an argued deviation
   from a neutral base. Their values are entered in the guidelines as drawn (decision 98).

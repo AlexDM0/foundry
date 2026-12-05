@@ -8,7 +8,7 @@ import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { MarkdownBlocks, type MarkdownBlock, type SourcePosition } from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardDocumentMessageDocument }                       from '../../../@types/board/TicketDocumentsDocument.ts';
 import type { DiagramNode }                                        from '../../../shared/@types/DiagramFrameMessages.ts';
-import { LineChangesUtil, type LineChange }                        from '../../utils/LineChangesUtil.ts';
+import type { LineChange }                                         from '../../utils/LineChangesUtil.ts';
 import { CommentPopover, type CommentDraft }                       from './CommentPopover.tsx';
 import { CommentPopoverModel }                                     from './CommentPopoverModel.ts';
 import {
@@ -17,7 +17,7 @@ import {
   type CommentedQuote,
   type PlacedPart
 } from './DocumentBlocks.tsx';
-import { DocumentChangeMarks }                            from './DocumentChangeMarks.tsx';
+import { changePartsOf }                                  from './DocumentChangeMarks.tsx';
 import { OpenQuestionsList }                              from './DocumentQuestionCard.tsx';
 import { DocumentQuestionsModel, type DocumentQuestions } from './DocumentQuestionsModel.ts';
 import { DocumentSelectionModel, type PreviewSelection }  from './DocumentSelectionModel.ts';
@@ -161,11 +161,7 @@ export function DocumentPreview({
       line: openQuestionsHeadingLine,
       part: <OpenQuestionsList items={openQuestionsItems} onShowQuestion={onShowQuestion ?? (() => undefined)} />,
     }]),
-    ...changes.map((change): PlacedPart => ({
-      key:  `change.${change.replacementFromLine}.${change.originalFromLine}`,
-      line: LineChangesUtil.lastReplacementLineOf(change),
-      part: <DocumentChangeMarks change={change} />,
-    })),
+    ...changePartsOf(changes),
     ...placedProposals.map((proposal): PlacedPart => ({
       key:  proposal.proposalId,
       line: proposal.headLines?.to ?? 1,

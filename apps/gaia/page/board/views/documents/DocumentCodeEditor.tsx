@@ -15,6 +15,8 @@ import type {
   EditorText
 } from '../../markdown-editor/MarkdownEditorModel.ts';
 import { MarkdownEditorModel }                        from '../../markdown-editor/MarkdownEditorModel.ts';
+import type { LineChange }                            from '../../utils/LineChangesUtil.ts';
+import { ChangedLineSignsModel }                      from './ChangedLineSignsModel.ts';
 import { CommentPopover, type CommentDraft }          from './CommentPopover.tsx';
 import { CommentPopoverModel }                        from './CommentPopoverModel.ts';
 import { DocumentSelectionModel }                     from './DocumentSelectionModel.ts';
@@ -22,6 +24,8 @@ import { TicketDocumentCommands, type DocumentPlace } from './TicketDocumentComm
 
 /** A pause in typing this long saves the text. */
 export const DOCUMENT_SAVE_IDLE_MILLISECONDS = 1500;
+
+const NO_CHANGES: readonly LineChange[] = [];
 
 /** A document with no version yet is revision 0 in the editor, and its first save names no base. */
 const NO_VERSION_REVISION = 0;
@@ -38,6 +42,8 @@ export interface DocumentCodeEditorProps {
   readonly onCaretLine?:  (lineNumber: number) => void;
   /** The head line over the editor, Code's own by default. */
   readonly headLine?:     string;
+  /** The changes since the version signed off, drawn as signs in the gutter while the toggle is pressed. */
+  readonly changes?:      readonly LineChange[];
   readonly draftText?:    string;
 }
 
@@ -60,8 +66,9 @@ export function saveCommandOf(place: DocumentPlace, editorText: EditorText) {
 }
 
 export function DocumentCodeEditor({
-  place, markdown, versionNumber, messages, readOnly, draft, onDraft, onTextChange, onCaretLine, headLine, draftText
+  place, markdown, versionNumber, messages, readOnly, draft, onDraft, onTextChange, onCaretLine, headLine, draftText, changes = NO_CHANGES
 }: DocumentCodeEditorProps) {
+  const signsByLine = useMemo(() => ChangedLineSignsModel.signsByLineOf(changes), [changes]);
   const blocks = useMemo(() => MarkdownBlocks.blocksOf(markdown), [markdown]);
   const markersByLine = useMemo(() => markersByLineOf(messages), [messages]);
   const markerOf = useCallback((line: EditorLine) => markersByLine.get(line.number) ?? null, [markersByLine]);
@@ -84,7 +91,7 @@ export function DocumentCodeEditor({
         saveCommandOf={(editorText) => saveCommandOf(place, editorText)}
         markerOf={markerOf}
         markerListLabel="Comments on the lines"
-        gutter={{ onCommentLines: commentOnLines }}
+        gutter={{ onCommentLines: commentOnLines, signOf: (lineNumber) => signsByLine.get(lineNumber) ?? null }}
         idleSaveMilliseconds={DOCUMENT_SAVE_IDLE_MILLISECONDS}
         readOnly={readOnly}
         heldLines={codeDraft?.anchor.lines ?? null}

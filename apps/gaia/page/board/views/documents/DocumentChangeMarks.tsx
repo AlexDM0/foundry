@@ -4,6 +4,7 @@
  * assistive technology.
  */
 import { LineChangesUtil, type ChangedLine, type LineChange } from '../../utils/LineChangesUtil.ts';
+import type { PlacedPart }                                    from './DocumentBlocks.tsx';
 
 const SIGN_GLYPHS = { added: '+', removed: '−', changed: '~' } as const satisfies Readonly<Record<ChangedLine['sign'], string>>;
 
@@ -26,6 +27,15 @@ function ChangedLineRow({ line }: { readonly line: ChangedLine }) {
         : <span className="board-document-change-text">{line.sign === 'removed' ? <del>{line.text}</del> : line.text}</span>}
     </li>
   );
+}
+
+/** Each change drawn after the last line it touched, as Preview and Split's preview place it among the document's blocks. */
+export function changePartsOf(changes: readonly LineChange[]): PlacedPart[] {
+  return changes.map((change) => ({
+    key:  `change.${change.replacementFromLine}.${change.originalFromLine}`,
+    line: LineChangesUtil.lastReplacementLineOf(change),
+    part: <DocumentChangeMarks change={change} />,
+  }));
 }
 
 export function DocumentChangeMarks({ change }: { readonly change: LineChange }) {
