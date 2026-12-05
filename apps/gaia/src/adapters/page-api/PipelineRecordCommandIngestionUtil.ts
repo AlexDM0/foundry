@@ -9,6 +9,7 @@ import type {
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
   BoardDeliversExpectationDocument,
+  BoardGateFailureActionDocument,
   BoardGateFieldsDocument,
   BoardHookFieldsDocument,
   BoardNetworkReachDocument,
@@ -18,6 +19,7 @@ import type {
   BoardScriptHookFieldsDocument,
   BoardSignOffHookEntryDocument,
   BoardSignOffHookFieldsDocument,
+  BoardStepContextEntryDocument,
   BoardWhenItSaysNoDocument,
 } from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type * as Page                                from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
@@ -27,6 +29,7 @@ import type {
   BoardApprovalEntry,
   BoardContextEntry,
   BoardDeliversEntry,
+  BoardGateFailureAction,
   BoardGateFields,
   BoardHookFields,
   BoardNetworkReach,
@@ -35,6 +38,7 @@ import type {
   BoardPrepareStepFields,
   BoardSignOffHookEntry,
   BoardSignOffHookFields,
+  BoardStepContextEntry,
   BoardWhenItSaysNo,
 } from '../../shared/@types/board/BoardPipelineRecord.ts';
 
@@ -71,6 +75,7 @@ const AGENT_HOOK_CODE_ACCESSES = { none: true, snapshot: true, worktree: true } 
 const SCRIPT_HOOK_CODE_ACCESSES = { none: true, snapshot: true } as const satisfies Record<Page.BoardScriptHookCodeAccessDocument, true>;
 const SHOW_ME_CHOICES = { 'what-changed-since-signed-off': true, 'the-whole-artifact': true } as const satisfies Record<Page.BoardShowMeDocument, true>;
 const KEPT_BY_FORGE_FILES = { 'meta.json': true, 'code-approval-notes': true } as const satisfies Record<Page.BoardKeptByForgeFileDocument, true>;
+const PLAN_WAYS = { 'the-planner-works-alone': true, 'in-a-conversation-with-you': true } as const satisfies Record<Page.BoardHowThePlanIsMadeDocument, true>;
 
 const GATE_ID = /^gate-[0-9]+$/;
 const PREPARE_STEP_ID = /^prepare-[0-9]+$/;
@@ -137,6 +142,19 @@ const CONTEXT_ENTRY_RULE: FieldRule = {
 
 const APPROVAL_ENTRY_RULE: FieldRule = { anyShapeOf: [DELIVERED_FILE_ENTRY_SHAPE, CONSTITUTION_ENTRY_SHAPE] };
 
+const STEP_CONTEXT_ENTRY_SHAPES = [DELIVERED_FILE_ENTRY_SHAPE, CONSTITUTION_ENTRY_SHAPE] as const satisfies readonly ShapeOf<BoardStepContextEntryDocument>[];
+
+const STEP_CONTEXT_ENTRY_RULE: FieldRule = { anyShapeOf: STEP_CONTEXT_ENTRY_SHAPES };
+
+type GateFailureActionOf<Kind extends BoardGateFailureActionDocument['kind']> = Extract<BoardGateFailureActionDocument, { readonly kind: Kind }>;
+
+const GATE_FAILURE_ACTION_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['returns-the-work'] }, atMostTimes: 'whole-number' } as const satisfies ShapeOf<GateFailureActionOf<'returns-the-work'>>,
+    { kind: { oneOf: ['halts-for-you'] } } as const satisfies ShapeOf<GateFailureActionOf<'halts-for-you'>>,
+  ],
+};
+
 type SignOffHookEntryOf<Kind extends BoardSignOffHookEntryDocument['kind']> = Extract<BoardSignOffHookEntryDocument, { readonly kind: Kind }>;
 
 const THE_CODE_ENTRY_SHAPE = { kind: { oneOf: ['the-code'] } } as const satisfies ShapeOf<SignOffHookEntryOf<'the-code'>>;
@@ -195,17 +213,22 @@ const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
   { kind: { oneOf: ['set-code-approver'] }, codeApprover: oneOfRecord(CODE_APPROVERS) } as const satisfies ShapeOf<EditDocumentOf<'set-code-approver'>>,
   {
     kind:    { oneOf: ['set-step-switch'] },
-    stepKey: oneOfRecord(SWITCHABLE_APPROVAL_STEP_KEYS),
+    stepKey: oneOfRecord({ ...SWITCHABLE_APPROVAL_STEP_KEYS, ...GATE_STEP_KEYS }),
     enabled: 'boolean',
   } as const satisfies ShapeOf<EditDocumentOf<'set-step-switch'>>,
   {
-    kind:           { oneOf: ['save-agent-step'] },
-    stepKey:        oneOfRecord(AGENT_STEP_KEYS),
-    name:           'text',
-    model:          { nullable: oneOfRecord(AGENT_MODELS) },
-    effort:         { nullable: { oneOf: BOARD_AGENT_EFFORTS } },
-    thresholdLines: { nullable: 'whole-number' },
-    delivers:       { nullable: { listOf: DELIVERS_ENTRY_SHAPE } },
+    kind:                    { oneOf: ['save-agent-step'] },
+    stepKey:                 oneOfRecord(AGENT_STEP_KEYS),
+    name:                    'text',
+    model:                   { nullable: oneOfRecord(AGENT_MODELS) },
+    effort:                  { nullable: { oneOf: BOARD_AGENT_EFFORTS } },
+    thresholdLines:          { nullable: 'whole-number' },
+    context:                 { nullable: { eachOf: STEP_CONTEXT_ENTRY_RULE } },
+    delivers:                { nullable: { listOf: DELIVERS_ENTRY_SHAPE } },
+    turnsUntilFirstDelivery: { nullable: 'whole-number' },
+    howThePlanIsMade:        { nullable: oneOfRecord(PLAN_WAYS) },
+    boundTurns:              { nullable: 'whole-number' },
+    readsTheCode:            { nullable: 'boolean' },
   } as const satisfies ShapeOf<EditDocumentOf<'save-agent-step'>>,
   {
     kind:                                { oneOf: ['save-gate-step'] },
@@ -213,6 +236,7 @@ const DRAFT_EDIT_SHAPES: readonly DocumentShape[] = [
     name:                                'text',
     placedGateIds:                       'text-list',
     reReviewAfterConflictThresholdLines: { nullable: 'whole-number' },
+    whenAGateFails:                      { nullable: GATE_FAILURE_ACTION_RULE },
   } as const satisfies ShapeOf<EditDocumentOf<'save-gate-step'>>,
   {
     kind:                               { oneOf: ['save-approval-step'] },
@@ -371,6 +395,14 @@ function hookFieldsIn(hook: BoardHookFieldsDocument): BoardHookFields {
   };
 }
 
+function stepContextEntryIn(entry: BoardStepContextEntryDocument): BoardStepContextEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function gateFailureActionIn(action: BoardGateFailureActionDocument): BoardGateFailureAction {
+  return action.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: action.atMostTimes } : { kind: 'halts-for-you' };
+}
+
 function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEdit {
   switch (edit.kind) {
     case 'set-ticket-route':
@@ -383,13 +415,18 @@ function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEd
       return { kind: edit.kind, stepKey: edit.stepKey, enabled: edit.enabled };
     case 'save-agent-step':
       return {
-        kind:           edit.kind,
-        stepKey:        edit.stepKey,
-        name:           edit.name,
-        model:          edit.model,
-        effort:         edit.effort,
-        thresholdLines: edit.thresholdLines,
-        delivers:       edit.delivers === null ? null : edit.delivers.map(deliversEntryIn),
+        kind:                    edit.kind,
+        stepKey:                 edit.stepKey,
+        name:                    edit.name,
+        model:                   edit.model,
+        effort:                  edit.effort,
+        thresholdLines:          edit.thresholdLines,
+        context:                 edit.context === null ? null : edit.context.map(stepContextEntryIn),
+        delivers:                edit.delivers === null ? null : edit.delivers.map(deliversEntryIn),
+        turnsUntilFirstDelivery: edit.turnsUntilFirstDelivery,
+        howThePlanIsMade:        edit.howThePlanIsMade,
+        boundTurns:              edit.boundTurns,
+        readsTheCode:            edit.readsTheCode,
       };
     case 'save-gate-step':
       return {
@@ -398,6 +435,7 @@ function draftEditIn(edit: BoardPipelineDraftEditDocument): BoardPipelineDraftEd
         name:                                edit.name,
         placedGateIds:                       edit.placedGateIds,
         reReviewAfterConflictThresholdLines: edit.reReviewAfterConflictThresholdLines,
+        whenAGateFails:                      edit.whenAGateFails === null ? null : gateFailureActionIn(edit.whenAGateFails),
       };
     case 'save-approval-step':
       return {

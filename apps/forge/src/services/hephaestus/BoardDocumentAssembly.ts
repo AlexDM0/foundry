@@ -167,7 +167,7 @@ function boardDocumentOf(source: BoardDocumentSource): ForgeBoardDocument {
     questionHistory:       state.questionHistory.map(BoardConversationMappingUtil.questionHistoryEntryOf),
     ticketForecasts:       state.ticketForecasts.map(BoardJobMappingUtil.ticketForecastOf),
     pipeline:              BoardPipelineMappingUtil.appliedPipelineOf(state.pipeline),
-    pipelineRecord:        PipelineRecordMappingUtil.boardPipelineRecordOf(state.pipelineRecord),
+    pipelineRecord:        PipelineRecordMappingUtil.boardPipelineRecordOf(state.pipelineRecord, state.gateStatistics),
     pipelineSetup:         BoardPipelineMappingUtil.pipelineSetupOf(state.pipelineSetup, state.agent.setupTools),
     pipelineFlow:          BoardPipelineMappingUtil.pipelineFlowOf(state.pipelineFlow),
     profileRuns:           state.profileRuns.map(BoardPipelineMappingUtil.profileRunOf),

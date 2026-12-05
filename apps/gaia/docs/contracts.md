@@ -162,7 +162,16 @@ approval's `movePastOffered`, a hook's `redsAccepted` and its offer `ticket-hook
 confirmed}`), `ticket-approval-move-past` (`{ticketId, reason}`) and `ticket-hook-red-accept` (`{ticketId, hookId, reason}`), each sent as
 the forge's kind. Forge 7.2 takes no `merge-accept` or `merge-update`: the page's two kinds of those names, which only views that predate
 the approval of the code send, go to the forge as `code-approve` with no notes and nothing confirmed and as `code-bring-up`. No route and
-no page contract version changes.
+no page contract version changes. Gaia 4.16 reads forge 7.3 and only adds the agent steps' and gate steps' fields: on each agent step of a
+definition its Context (`context`, files an earlier row delivers or the constitution), on Spec, Ticket and Plan `turnsUntilFirstDelivery`,
+on Plan `howThePlanIsMade`, on Builder, Reviewer and Re-review `boundTurns`, on the reviewers `readsTheCode`, on each gate step
+`whenAGateFails` (`returns-the-work` with its count, or `halts-for-you`), on Build gates and Review gates `enabled` and on Airlock merge
+`runMergeGates`; a `save-agent-step`'s and a `save-gate-step`'s new fields, each `null` to keep the stored value; and a gate step's key in
+`set-step-switch`. A refusal raised inside an edit and a refused `pipeline-update` come with their place, which the page reads as any
+place. No route and no page contract version changes. Gaia 4.17 reads forge 7.4 and only adds, in the board's `pipelineRecord`, the gates'
+statistics (`gateStatistics`: `runsCountedAtMost` and, for each gate of the applied version, `gateId`, `source` (`runs`, `benchmark` or
+`none`), `typicalMilliseconds`, `redCount` and `runsCounted`) and `prepareStepsRun`, and on each profile run its gate's `gateId`. No route
+and no page contract version changes.
 
 ## Versioned contracts
 
@@ -199,10 +208,11 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 7.2: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 7.4: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
-the board document (with a draft ticket and a committed one; a pipeline applied with one gate
+the board document (with a draft ticket and a committed one; a pipeline applied with one gate, whose profile run, named by
+the gate's id, stands as its benchmark in the gates' statistics,
 with the Assistant switched on, its agent pinned to the program the board offers; an agent's question with its
 recommendation, escalated to User; an open incident and a defaulted one's notice, left in the stopped forge's store as an ended Assistant turn
 leaves them, since the fake agent asks nothing; and an update setup whose agent's open question
@@ -220,8 +230,10 @@ Update through the API and a rollback through the API; `hephaestus-fetch-pipelin
 and the prepare step before it, and a number no version file holds; `hephaestus-fetch-pipeline-draft`, its draft, none, opened by an edit
 through the API with the board after it, an edit checked, an edit refused at a gate's row with its place, a script hook added after the
 build and one refused at its row, Approve the code's lists, "Show me" and threshold saved and an approval with nothing to sign off refused
-at its field, a hook done by User added beside the script hook given `meta.json` with the board after it, Update, Discard, a rollback
-refused beside a draft with changes and one that discards it;
+at its field, a hook done by User added beside the script hook given `meta.json` with the board after it, an agent step's Context and
+bounds, the plan's way, a gate step's count and the gate steps' switches saved, a builder bound under one turn refused at its field, a
+refusal raised inside an edit placed at the hook whose file a later save no longer delivers, Update refused at the builder's Context entry,
+Update, Discard, a rollback refused beside a draft with changes and one that discards it;
 `hephaestus-fetch-ticket-artifacts`, Example Atelier's installed storages before and after its first version is applied, a filed ticket's
 artifacts (its own document not delivered yet and the `meta.json` forge keeps), that document asked for as bytes and refused, an unknown
 ticket, the document then handed over twice by hand (listed delivered with its versions and deliverer, its bytes served now and at the

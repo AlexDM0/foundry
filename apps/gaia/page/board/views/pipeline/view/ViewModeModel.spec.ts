@@ -106,7 +106,7 @@ describe('the phases a definition draws', () => {
 
   test('a gate step with no gate placed says so', () => {
     const base = exampleRecordDefinition();
-    const phases = ViewModeModel.phasesOf(exampleRecordDefinition({ buildPhase: { ...base.buildPhase, buildGates: { name: 'Build gates', placedGateIds: [] } } }));
+    const phases = ViewModeModel.phasesOf(exampleRecordDefinition({ buildPhase: { ...base.buildPhase, buildGates: { ...base.buildPhase.buildGates, placedGateIds: [] } } }));
     expect(phases[1]?.rows[3]?.details[1]).toEqual({ label: 'Gates', value: { kind: 'chips', chips: [], emptyText: 'None placed' } });
   });
 });

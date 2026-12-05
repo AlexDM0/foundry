@@ -20,6 +20,7 @@ import type {
   PipelineToolRequestDocument
 } from './BoardAgentDocuments.ts';
 import type { ForgeRefusalDocument } from './ForgeRefusalDocument.ts';
+import type { GateIdDocument }       from './PipelineRecordDocuments.ts';
 
 
 export interface AgentPairDocument {
@@ -602,9 +603,12 @@ export type GateProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'can
 /** What a gate reported of its own tool's cache: every task replayed from it, some, or none. */
 export type GateCacheReport = 'hit' | 'partial' | 'miss';
 
-/** The newest profile run of one gate in one phase; a run starts only on the user's press. */
+/** The newest profile run of one gate in one phase, kept by the gate's id; a run starts only on the user's press. */
 export interface BoardGateProfileRunDocument {
   readonly profileRunId:        string;
+  /** From forge 7.4: the id of the applied pipeline's or the draft's gate the run profiled, which a rename keeps. */
+  readonly gateId:              GateIdDocument;
+  /** The name the run executed the gate under. */
   readonly gateName:            string;
   readonly phase:               GatePhase;
   readonly state:               GateProfileRunState;

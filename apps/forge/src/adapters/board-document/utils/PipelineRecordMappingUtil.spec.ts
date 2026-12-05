@@ -1,7 +1,7 @@
 /**
- * The pipeline record mapped into the contract. What matters: a definition maps with equal fields and shares no array with the model; the
- * applied version is the highest; an unreadable record maps to its verdict; a draft carries its changes and whether it differs; the rules of
- * a new hook, a hook done by User's among them, are forge's own; a command's result names the draft or the version.
+ * The pipeline record mapped into the contract: a definition with equal fields and no shared array, the applied version the highest, an
+ * unreadable record its verdict, a draft with its changes, forge's own hook rules, the gates' statistics as read (no run, a benchmark
+ * only, 30 runs) beside when prepare steps run, and a command's result naming the draft or the version.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -11,6 +11,7 @@ import type {
   ScriptHook,
   SignOffHook
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { GatesStatisticsFacts }                                               from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { PipelineProblem }                                                    from '../../../domain/tracker-model/@types/PipelineProblem.ts';
 import { pipelineDefinitionFixture, pipelineDraftFixture, pipelineVersionFixture } from '../../../testing/BoardFixtures.ts';
 import { PipelineProblemWording }                                                  from '../../pipeline/PipelineProblemWording.ts';
@@ -59,28 +60,6 @@ const STAGING_SIGN_OFF_HOOK: SignOffHook = {
   showMe:      'the-whole-artifact',
 };
 
-/** The definition without the steps' fields the contract does not carry yet. */
-function definitionTheContractCarries(definition: Readonly<PipelineDefinition>): unknown {
-  const carried = structuredClone(definition) as unknown as Record<string, Record<string, Record<string, unknown>>>;
-  const fieldsOfStep: Readonly<Record<string, readonly string[]>> = {
-    'ticketPhase.spec':        ['context', 'turnsUntilFirstDelivery'],
-    'ticketPhase.ticket':      ['context', 'turnsUntilFirstDelivery'],
-    'ticketPhase.plan':        ['context', 'turnsUntilFirstDelivery', 'howThePlanIsMade'],
-    'buildPhase.builder':      ['context', 'boundTurns'],
-    'reviewPhase.reviewer':    ['context', 'boundTurns', 'readsTheCode'],
-    'reviewPhase.reReview':    ['context', 'boundTurns', 'readsTheCode'],
-    'buildPhase.buildGates':   ['enabled', 'whenAGateFails'],
-    'reviewPhase.reviewGates': ['enabled', 'whenAGateFails'],
-    'mergePhase.airlockMerge': ['runMergeGates', 'whenAGateFails'],
-  };
-  for (const [stepPath, fields] of Object.entries(fieldsOfStep)) {
-    const [phase = '', step = ''] = stepPath.split('.');
-    const record = carried[phase]?.[step];
-    for (const field of fields) if (record !== undefined) Reflect.deleteProperty(record, field);
-  }
-  return carried;
-}
-
 function definitionWithHooks(): PipelineDefinition {
   const definition = pipelineDefinitionFixture();
   return {
@@ -105,7 +84,7 @@ describe('a definition', () => {
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(definitionTheContractCarries(definition));
+    expect<unknown>(mapped).toEqual(structuredClone(definition));
     expect(mapped.mergePhase.codeApproval.askedAgainAfterMergeThresholdLines).toBe(300);
     expect(mapped.ticketPhase.planApproval.mustSignOff).not.toBe(definition.ticketPhase.planApproval.mustSignOff);
     expect(mapped.hookPoints['after-the-review'][0]).toMatchObject({ workDoneBy: 'you', mustSignOff: [{ kind: 'the-code' }, { kind: 'delivered-file' }] });
@@ -122,6 +101,27 @@ describe('a definition', () => {
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
     expect(mapped.buildPhase.builder.delivers).not.toBe(definition.buildPhase.builder.delivers);
+    expect(mapped.buildPhase.builder.context).not.toBe(definition.buildPhase.builder.context);
+  });
+
+  test('carries each agent step\'s Context and bounds, the plan\'s way, and each gate step\'s switch and what a red does', () => {
+    const definition = pipelineDefinitionFixture();
+    definition.ticketPhase.plan.howThePlanIsMade = 'the-planner-works-alone';
+    definition.reviewPhase.reviewer.readsTheCode = false;
+    definition.buildPhase.buildGates.enabled = false;
+    definition.reviewPhase.reviewGates.whenAGateFails = { kind: 'halts-for-you' };
+    definition.mergePhase.airlockMerge.runMergeGates = false;
+
+    const mapped = PipelineRecordMappingUtil.definitionOf(definition);
+
+    expect(mapped.ticketPhase.spec).toMatchObject({ context: [{ kind: 'constitution' }], turnsUntilFirstDelivery: 75 });
+    expect(mapped.ticketPhase.plan).toMatchObject({ howThePlanIsMade: 'the-planner-works-alone', turnsUntilFirstDelivery: 75 });
+    expect(mapped.buildPhase.builder.boundTurns).toBe(150);
+    expect(mapped.reviewPhase.reviewer).toMatchObject({ boundTurns: 75, readsTheCode: false });
+    expect(mapped.reviewPhase.reReview).toMatchObject({ boundTurns: 75, readsTheCode: true });
+    expect(mapped.buildPhase.buildGates).toMatchObject({ enabled: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } });
+    expect(mapped.reviewPhase.reviewGates).toMatchObject({ enabled: true, whenAGateFails: { kind: 'halts-for-you' } });
+    expect(mapped.mergePhase.airlockMerge).toMatchObject({ runMergeGates: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } });
   });
 
   test('a Delivers entry carries what it expects, a bound only where the kind has one', () => {
@@ -181,6 +181,10 @@ describe('the draft', () => {
   });
 });
 
+const NO_GATE_STATISTICS: GatesStatisticsFacts = { runsCountedAtMost: 30, gates: [] };
+
+const PREPARE_STEPS_RUN = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
 describe('the board document\'s part', () => {
   test('holds the applied version with its definition and the draft without its own', () => {
     const record = PipelineRecordMappingUtil.boardPipelineRecordOf({
@@ -191,7 +195,7 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-    });
+    }, NO_GATE_STATISTICS);
 
     expect(record).toEqual({
       appliedVersion: { readingVerdict: 'readable', version: PipelineRecordMappingUtil.versionOf(ROLLED_BACK) },
@@ -201,14 +205,72 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-      hookRules: PipelineRecordMappingUtil.hookRulesOf(),
+      hookRules:       PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:  NO_GATE_STATISTICS,
+      prepareStepsRun: PREPARE_STEPS_RUN,
     });
   });
 
   test('a draft that cannot be read is its verdict, beside no version', () => {
-    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } });
+    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } }, NO_GATE_STATISTICS);
 
-    expect(record).toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'older' }, hookRules: PipelineRecordMappingUtil.hookRulesOf() });
+    expect(record).toEqual({
+      appliedVersion:  { readingVerdict: 'absent' },
+      draft:           { readingVerdict: 'older' },
+      hookRules:       PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:  NO_GATE_STATISTICS,
+      prepareStepsRun: PREPARE_STEPS_RUN,
+    });
+  });
+});
+
+describe('the gates\' statistics', () => {
+  function gateStatisticsServedOf(gates: GatesStatisticsFacts['gates']): unknown {
+    return PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'absent' } }, { runsCountedAtMost: 30, gates })
+      .gateStatistics;
+  }
+
+  test('a gate with no run and no benchmark has no typical time', () => {
+    expect(gateStatisticsServedOf([{
+      gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+    }])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [{
+        gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+      }],
+    });
+  });
+
+  test('a gate with only a benchmark serves the benchmark\'s time and no red', () => {
+    expect(gateStatisticsServedOf([{
+      gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+    }])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [{
+        gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+      }],
+    });
+  });
+
+  test('a gate with 30 runs serves their typical time and red count, beside the other gates in their order', () => {
+    expect(gateStatisticsServedOf([
+      {
+        gateId: 'gate-3', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+      },
+      {
+        gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+      },
+    ])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [
+        {
+          gateId: 'gate-3', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+        },
+        {
+          gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+        },
+      ],
+    });
   });
 });
 

@@ -10,12 +10,17 @@ import type {
   ApprovalEntryDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  BuilderStepDocument,
   CodeApprovalStepDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
   DeliversExpectationDocument,
+  DocumentAgentStepDocument,
   DraftChangeDocument,
   GateDefinitionDocument,
+  GateFailureActionDocument,
+  GateStatisticsDocument,
+  GatesStatisticsDocument,
   GateStepDocument,
   HookPointListsDocument,
   HookPointOffersDocument,
@@ -31,13 +36,17 @@ import type {
   PipelineVersionReadingDocument,
   PipelineVersionsDocument,
   PipelineVersionSummaryDocument,
+  PlanAgentStepDocument,
   PrepareStepDefinitionDocument,
   ReReviewStepDocument,
+  ReviewerStepDocument,
   RowReferenceDocument,
   ScriptHookDocument,
   SignOffHookDocument,
   SignOffHookEntryDocument,
+  StepContextEntryDocument,
   SwitchableApprovalStepDocument,
+  SwitchableGateStepDocument,
   UnreadablePipelineRecordDocument,
   WhenItSaysNoDocument,
 } from 'forge-contracts/PipelineRecordDocuments';
@@ -64,20 +73,31 @@ const DELIVERS_EXPECTATION_RULE: FieldRule = {
 /** One Delivers entry of an agent step, as a version and the draft hold it. */
 export const DELIVERS_ENTRY_SHAPE = { fileName: 'text', expects: DELIVERS_EXPECTATION_RULE } as const satisfies ShapeOf<DeliversEntryDocument>;
 
-const AGENT_STEP_SHAPE = {
-  name:     'text',
-  model:    vocabularyRule('agentModel'),
-  effort:   vocabularyRule('agentEffort'),
-  delivers: { listOf: DELIVERS_ENTRY_SHAPE },
-} as const satisfies ShapeOf<AgentStepDocument>;
-
-const RE_REVIEW_STEP_SHAPE = { ...AGENT_STEP_SHAPE, thresholdLines: 'whole-number' } as const satisfies ShapeOf<ReReviewStepDocument>;
-
 type ApprovalEntryOf<Kind extends SignOffHookEntryDocument['kind']> = Extract<SignOffHookEntryDocument, { kind: Kind }>;
 
 const DELIVERED_FILE_ENTRY_SHAPE = { kind: { oneOf: ['delivered-file'] }, fileName: 'text' } as const satisfies ShapeOf<ApprovalEntryOf<'delivered-file'>>;
 
 const CONSTITUTION_ENTRY_SHAPE = { kind: { oneOf: ['constitution'] } } as const satisfies ShapeOf<ApprovalEntryOf<'constitution'>>;
+
+const STEP_CONTEXT_ENTRY_RULE: FieldRule = { anyShapeOf: [DELIVERED_FILE_ENTRY_SHAPE, CONSTITUTION_ENTRY_SHAPE] as const satisfies readonly ShapeOf<StepContextEntryDocument>[], };
+
+const AGENT_STEP_SHAPE = {
+  name:     'text',
+  model:    vocabularyRule('agentModel'),
+  effort:   vocabularyRule('agentEffort'),
+  context:  { eachOf: STEP_CONTEXT_ENTRY_RULE },
+  delivers: { listOf: DELIVERS_ENTRY_SHAPE },
+} as const satisfies ShapeOf<AgentStepDocument>;
+
+const DOCUMENT_AGENT_STEP_SHAPE = { ...AGENT_STEP_SHAPE, turnsUntilFirstDelivery: 'whole-number' } as const satisfies ShapeOf<DocumentAgentStepDocument>;
+
+const PLAN_AGENT_STEP_SHAPE = { ...DOCUMENT_AGENT_STEP_SHAPE, howThePlanIsMade: vocabularyRule('howThePlanIsMade') } as const satisfies ShapeOf<PlanAgentStepDocument>;
+
+const BUILDER_STEP_SHAPE = { ...AGENT_STEP_SHAPE, boundTurns: 'whole-number' } as const satisfies ShapeOf<BuilderStepDocument>;
+
+const REVIEWER_STEP_SHAPE = { ...AGENT_STEP_SHAPE, boundTurns: 'whole-number', readsTheCode: 'boolean' } as const satisfies ShapeOf<ReviewerStepDocument>;
+
+const RE_REVIEW_STEP_SHAPE = { ...REVIEWER_STEP_SHAPE, thresholdLines: 'whole-number' } as const satisfies ShapeOf<ReReviewStepDocument>;
 
 const THE_CODE_ENTRY_SHAPE = { kind: { oneOf: ['the-code'] } } as const satisfies ShapeOf<ApprovalEntryOf<'the-code'>>;
 
@@ -98,9 +118,24 @@ const SWITCHABLE_APPROVAL_STEP_SHAPE = { ...APPROVAL_STEP_SHAPE, enabled: 'boole
 
 const CODE_APPROVAL_STEP_SHAPE = { ...APPROVAL_STEP_SHAPE, askedAgainAfterMergeThresholdLines: 'whole-number' } as const satisfies ShapeOf<CodeApprovalStepDocument>;
 
-const GATE_STEP_SHAPE = { name: 'text', placedGateIds: 'text-list' } as const satisfies ShapeOf<GateStepDocument>;
+type GateFailureActionOf<Kind extends GateFailureActionDocument['kind']> = Extract<GateFailureActionDocument, { kind: Kind }>;
 
-const AIRLOCK_MERGE_STEP_SHAPE = { ...GATE_STEP_SHAPE, reReviewAfterConflictThresholdLines: 'whole-number' } as const satisfies ShapeOf<AirlockMergeStepDocument>;
+const GATE_FAILURE_ACTION_RULE: FieldRule = {
+  anyShapeOf: [
+    { kind: { oneOf: ['returns-the-work'] }, atMostTimes: 'whole-number' } as const satisfies ShapeOf<GateFailureActionOf<'returns-the-work'>>,
+    { kind: { oneOf: ['halts-for-you'] } } as const satisfies ShapeOf<GateFailureActionOf<'halts-for-you'>>,
+  ],
+};
+
+const GATE_STEP_SHAPE = { name: 'text', placedGateIds: 'text-list', whenAGateFails: GATE_FAILURE_ACTION_RULE } as const satisfies ShapeOf<GateStepDocument>;
+
+const SWITCHABLE_GATE_STEP_SHAPE = { ...GATE_STEP_SHAPE, enabled: 'boolean' } as const satisfies ShapeOf<SwitchableGateStepDocument>;
+
+const AIRLOCK_MERGE_STEP_SHAPE = {
+  ...GATE_STEP_SHAPE,
+  runMergeGates:                       'boolean',
+  reReviewAfterConflictThresholdLines: 'whole-number',
+} as const satisfies ShapeOf<AirlockMergeStepDocument>;
 
 type NetworkReachOf<Kind extends NetworkReachDocument['kind']> = Extract<NetworkReachDocument, { kind: Kind }>;
 
@@ -212,20 +247,20 @@ const DEFINITION_SHAPE = {
   ticketPhase: {
     object: {
       route:          vocabularyRule('ticketRoute'),
-      spec:           { object: AGENT_STEP_SHAPE },
+      spec:           { object: DOCUMENT_AGENT_STEP_SHAPE },
       specApproval:   { object: SWITCHABLE_APPROVAL_STEP_SHAPE },
-      plan:           { object: AGENT_STEP_SHAPE },
+      plan:           { object: PLAN_AGENT_STEP_SHAPE },
       planApproval:   { object: SWITCHABLE_APPROVAL_STEP_SHAPE },
-      ticket:         { object: AGENT_STEP_SHAPE },
+      ticket:         { object: DOCUMENT_AGENT_STEP_SHAPE },
       ticketApproval: { object: SWITCHABLE_APPROVAL_STEP_SHAPE },
     } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['ticketPhase']>,
   },
-  buildPhase:  { object: { builder: { object: AGENT_STEP_SHAPE }, buildGates: { object: GATE_STEP_SHAPE } } as const satisfies ShapeOf<BuildPhaseDocument> },
+  buildPhase:  { object: { builder: { object: BUILDER_STEP_SHAPE }, buildGates: { object: SWITCHABLE_GATE_STEP_SHAPE } } as const satisfies ShapeOf<BuildPhaseDocument> },
   reviewPhase: {
     object: {
       enabled:     'boolean',
-      reviewGates: { object: GATE_STEP_SHAPE },
-      reviewer:    { object: AGENT_STEP_SHAPE },
+      reviewGates: { object: SWITCHABLE_GATE_STEP_SHAPE },
+      reviewer:    { object: REVIEWER_STEP_SHAPE },
       reReview:    { object: RE_REVIEW_STEP_SHAPE },
     } as const satisfies ShapeOf<PipelineRecordDefinitionDocument['reviewPhase']>,
   },
@@ -363,6 +398,19 @@ const HOOK_RULES_SHAPE = {
   },
 } as const satisfies ShapeOf<HookRulesDocument>;
 
+const GATE_STATISTICS_SHAPE = {
+  gateId:              'text',
+  source:              vocabularyRule('gateStatisticsSource'),
+  typicalMilliseconds: WHOLE_NUMBER_OR_NULL,
+  redCount:            'whole-number',
+  runsCounted:         'whole-number',
+} as const satisfies ShapeOf<GateStatisticsDocument>;
+
+const GATES_STATISTICS_SHAPE = {
+  runsCountedAtMost: 'whole-number',
+  gates:             { listOf: GATE_STATISTICS_SHAPE },
+} as const satisfies ShapeOf<GatesStatisticsDocument>;
+
 /** The board document's `pipelineRecord`. */
 export const BOARD_PIPELINE_RECORD_SHAPE = {
   appliedVersion: {
@@ -381,7 +429,9 @@ export const BOARD_PIPELINE_RECORD_SHAPE = {
       MALFORMED_SHAPE,
     ],
   },
-  hookRules: { object: HOOK_RULES_SHAPE },
+  hookRules:       { object: HOOK_RULES_SHAPE },
+  gateStatistics:  { object: GATES_STATISTICS_SHAPE },
+  prepareStepsRun: vocabularyRule('prepareStepsRun'),
 } as const satisfies ShapeOf<BoardPipelineRecordDocument>;
 
 /** A refusal's `fields.place` of an edit of the draft. */

@@ -1,7 +1,7 @@
 /**
- * The pipeline record mapped into the contract: a definition with its approvals' lists and its hooks, the applied versions, the one draft
- * with its count of changes, the board document's part of them with the rules of a new hook, and a draft command's result. A record forge
- * cannot read maps to its verdict, a malformed one with its sentence.
+ * The pipeline record mapped into the contract: a definition with its steps' fields, its approvals' lists and its hooks, the applied
+ * versions, the one draft with its count of changes, the board document's part of them with the rules of a new hook, and a draft
+ * command's result. A record forge cannot read maps to its verdict, a malformed one with its sentence.
  */
 import type {
   AgentHookFieldsDocument,
@@ -10,10 +10,15 @@ import type {
   ApprovalListsDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  BuilderStepDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
+  DocumentAgentStepDocument,
   DraftChangeDocument,
   GateDefinitionDocument,
+  GateFailureActionDocument,
+  GateStatisticsDocument,
+  GatesStatisticsDocument,
   GateStepDocument,
   HookDocument,
   HookFieldsDocument,
@@ -30,12 +35,17 @@ import type {
   PipelineVersionReadingDocument,
   PipelineVersionsDocument,
   PipelineVersionSummaryDocument,
+  PlanAgentStepDocument,
   PrepareStepDefinitionDocument,
+  PrepareStepsRunDocument,
+  ReviewerStepDocument,
   RowReferenceDocument,
   ScriptHookFieldsDocument,
   SignOffHookEntryDocument,
   SignOffHookFieldsDocument,
+  StepContextEntryDocument,
   SwitchableApprovalStepDocument,
+  SwitchableGateStepDocument,
   UnreadablePipelineRecordDocument,
   WhenItSaysNoDocument
 } from 'forge-contracts/PipelineRecordDocuments';
@@ -47,10 +57,13 @@ import {
   type ApprovalEntry,
   type ApprovalLists,
   type ApprovalStep,
+  type BuilderStep,
   type ContextEntry,
   type DeliversEntry,
+  type DocumentAgentStep,
   type DraftChange,
   type GateDefinition,
+  type GateFailureAction,
   type GateStep,
   type HookAtAHookPoint,
   type HookPointLists,
@@ -60,15 +73,25 @@ import {
   type PipelineDefinition,
   type PipelineDraftRecord,
   type PipelineVersionRecord,
+  type PlanAgentStep,
   type PrepareStep,
+  type ReviewerStep,
   type RowReference,
   type ScriptHook,
   type SignOffHook,
   type StepApprovalEntry,
+  type StepContextEntry,
   type SwitchableApprovalStep,
+  type SwitchableGateStep,
   type WhenItSaysNo
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDraftSummaryFacts, PipelineRecordFacts, UnreadablePipelineRecordFacts } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
+import type {
+  GateStatisticsFacts,
+  GatesStatisticsFacts,
+  PipelineDraftSummaryFacts,
+  PipelineRecordFacts,
+  UnreadablePipelineRecordFacts
+} from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
   PipelineDraftReading,
   PipelineVersionReading,
@@ -89,14 +112,42 @@ function deliversEntryOf(entry: Readonly<DeliversEntry>): DeliversEntryDocument 
   return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
 }
 
+function stepContextEntryOf(entry: Readonly<StepContextEntry>): StepContextEntryDocument {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
 function agentStepOf(step: Readonly<AgentStep>): AgentStepDocument {
   return {
-    name: step.name, model: step.model, effort: step.effort, delivers: step.delivers.map(deliversEntryOf)
+    name: step.name, model: step.model, effort: step.effort, context: step.context.map(stepContextEntryOf), delivers: step.delivers.map(deliversEntryOf),
   };
 }
 
+function documentAgentStepOf(step: Readonly<DocumentAgentStep>): DocumentAgentStepDocument {
+  return { ...agentStepOf(step), turnsUntilFirstDelivery: step.turnsUntilFirstDelivery };
+}
+
+function planAgentStepOf(step: Readonly<PlanAgentStep>): PlanAgentStepDocument {
+  return { ...documentAgentStepOf(step), howThePlanIsMade: step.howThePlanIsMade };
+}
+
+function builderStepOf(step: Readonly<BuilderStep>): BuilderStepDocument {
+  return { ...agentStepOf(step), boundTurns: step.boundTurns };
+}
+
+function reviewerStepOf(step: Readonly<ReviewerStep>): ReviewerStepDocument {
+  return { ...agentStepOf(step), boundTurns: step.boundTurns, readsTheCode: step.readsTheCode };
+}
+
+function gateFailureActionOf(action: Readonly<GateFailureAction>): GateFailureActionDocument {
+  return action.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: action.atMostTimes } : { kind: 'halts-for-you' };
+}
+
 function gateStepOf(step: Readonly<GateStep>): GateStepDocument {
-  return { name: step.name, placedGateIds: [...step.placedGateIds] };
+  return { name: step.name, placedGateIds: [...step.placedGateIds], whenAGateFails: gateFailureActionOf(step.whenAGateFails) };
+}
+
+function switchableGateStepOf(step: Readonly<SwitchableGateStep>): SwitchableGateStepDocument {
+  return { ...gateStepOf(step), enabled: step.enabled };
 }
 
 function networkOf(network: Readonly<NetworkReach>): NetworkReachDocument {
@@ -225,19 +276,19 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
   return {
     ticketPhase: {
       route:          ticketPhase.route,
-      spec:           agentStepOf(ticketPhase.spec),
+      spec:           documentAgentStepOf(ticketPhase.spec),
       specApproval:   switchableApprovalStepOf(ticketPhase.specApproval),
-      plan:           agentStepOf(ticketPhase.plan),
+      plan:           planAgentStepOf(ticketPhase.plan),
       planApproval:   switchableApprovalStepOf(ticketPhase.planApproval),
-      ticket:         agentStepOf(ticketPhase.ticket),
+      ticket:         documentAgentStepOf(ticketPhase.ticket),
       ticketApproval: switchableApprovalStepOf(ticketPhase.ticketApproval),
     },
-    buildPhase:  { builder: agentStepOf(buildPhase.builder), buildGates: gateStepOf(buildPhase.buildGates) },
+    buildPhase:  { builder: builderStepOf(buildPhase.builder), buildGates: switchableGateStepOf(buildPhase.buildGates) },
     reviewPhase: {
       enabled:     reviewPhase.enabled,
-      reviewGates: gateStepOf(reviewPhase.reviewGates),
-      reviewer:    agentStepOf(reviewPhase.reviewer),
-      reReview:    { ...agentStepOf(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
+      reviewGates: switchableGateStepOf(reviewPhase.reviewGates),
+      reviewer:    reviewerStepOf(reviewPhase.reviewer),
+      reReview:    { ...reviewerStepOf(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
     },
     mergePhase: {
       codeApprover: mergePhase.codeApprover,
@@ -247,6 +298,7 @@ function definitionOf(definition: Readonly<PipelineDefinition>): PipelineRecordD
       },
       airlockMerge: {
         ...gateStepOf(mergePhase.airlockMerge),
+        runMergeGates:                       mergePhase.airlockMerge.runMergeGates,
         reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
       },
     },
@@ -415,7 +467,24 @@ function hookRulesOf(): HookRulesDocument {
   };
 }
 
-function boardPipelineRecordOf(record: PipelineRecordFacts): BoardPipelineRecordDocument {
+function gateStatisticsOf(statistics: Readonly<GateStatisticsFacts>): GateStatisticsDocument {
+  return {
+    gateId:              statistics.gateId,
+    source:              statistics.source,
+    typicalMilliseconds: statistics.typicalMilliseconds,
+    redCount:            statistics.redCount,
+    runsCounted:         statistics.runsCounted,
+  };
+}
+
+function gatesStatisticsOf(statistics: Readonly<GatesStatisticsFacts>): GatesStatisticsDocument {
+  return { runsCountedAtMost: statistics.runsCountedAtMost, gates: statistics.gates.map(gateStatisticsOf) };
+}
+
+/** Forge runs each prepare step once in a worktree, and again after each merge of the main line into it. */
+const PREPARE_STEPS_RUN: PrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+function boardPipelineRecordOf(record: PipelineRecordFacts, gateStatistics: Readonly<GatesStatisticsFacts>): BoardPipelineRecordDocument {
   const { appliedVersion, draft } = record;
   return {
     appliedVersion: appliedVersion.verdict === 'readable'
@@ -424,7 +493,9 @@ function boardPipelineRecordOf(record: PipelineRecordFacts): BoardPipelineRecord
     draft: draft.verdict === 'readable'
       ? { readingVerdict: 'readable', draft: draftSummaryDocumentOf(draft.summary) }
       : draft.verdict === 'absent' ? { readingVerdict: 'absent' } : unreadableOf(draft),
-    hookRules: hookRulesOf(),
+    hookRules:       hookRulesOf(),
+    gateStatistics:  gatesStatisticsOf(gateStatistics),
+    prepareStepsRun: PREPARE_STEPS_RUN,
   };
 }
 

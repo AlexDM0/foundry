@@ -413,10 +413,10 @@ names `state`. The contract's document is [the board document](#the-board-docume
 | `ticketForecasts` | `Board.ticketForecastsOf` | One per `committed`, `in-progress` or `in-review` ticket, none while no pipeline is set: its `steps` to the landing, its `currentStepIndex` and its `dependents`, below. Not in `status --json`. |
 | `launchSlots` | `Board.launchSlots` | `{limit, slotJobIds, inProgressTicketIdsWithoutJob}`: the jobs holding a launch slot in launch order, counted through `LaunchSlotUtil` as `concurrency.agentsInFlight` is, so there are always as many; and, in board order, the `in-progress` tickets that no live job names. A view joins on these ids and copies no rule. Not in `status --json`. |
 | `pipeline` | `pipelineFactsOf` | The stored pipeline as read: `readingVerdict` `absent`, `older` or `malformed` (with its `reason`), each but `absent` with `fileText`; or `readable` with the `pipeline`, its `contentHash`, its `fileText` and `application`. All of it is read from the applied version and the board settings, unreadable settings making it unreadable; `application` is the applied version's number as `appliedRevision`, its `appliedAt` and `appliedBy`, and `constitutionCommit`, the newest `pipeline-applied` record's only when an Apply wrote that version, else `null`. `application` is `null` only while no version is stored. Not in `status --json`. |
-| `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`; from forge 6.2 its `hookRules` ([The pipeline record](#the-pipeline-record)). The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
+| `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`; from forge 6.2 its `hookRules`, from forge 7.4 its `gateStatistics` and `prepareStepsRun` ([The pipeline record](#the-pipeline-record)). The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
 | `pipelineSetup` | `pipelineFactsOf` | `null` with no readable setup record; else the `record` and what a client reads off it, below. Not in `status --json`. |
 | `pipelineFlow` | `pipelineFactsOf`, `pipelineFlowGraphOf` | The flow the Pipeline view draws: of the record's draft (`toolbarStage` `proposal` in a first setup, `editing` in an update or advise), or of the stored pipeline with no record (`live`); `null` when there is nothing to draw. Below. Not in `status --json`. |
-| `profileRuns` | `pipelineFactsOf` | The newest [gate profile](../cli.md#gate-profiles) run of each gate and phase: `profileRunId`, `gateName`, `phase`, `state`, `elapsedMilliseconds`, `cacheReport` (`hit`, `partial`, `miss` or `null`, the gate's [report](../cli.md#gate-reports)). Empty when `gate-profiles.json` holds none or cannot be read. Not in `status --json`. |
+| `profileRuns` | `pipelineFactsOf` | The newest [gate profile](../cli.md#gate-profiles) run of each gate and phase: `profileRunId`, from forge 7.4 `gateId` (the gate it is kept by, of the applied pipeline or the draft), `gateName` (the name the run executed it under), `phase`, `state`, `elapsedMilliseconds`, `cacheReport` (`hit`, `partial`, `miss` or `null`, the gate's [report](../cli.md#gate-reports)). Empty when `gate-profiles.json` holds none or cannot be read. Not in `status --json`. |
 | `gateCacheMarks` | `pipelineFactsOf` | `{gateName, phase, cacheReport}`, of each gate in each phase whose newest run, a job's `gate-ran` or a profile run, by log order, reported `hit`, `partial` or `miss`; the gates step's pills mark it. Not in `status --json`. |
 | `stepRunTimes` | `pipelineFactsOf` | `{stepKind, stepName, runMilliseconds, ending, at}`, with `phase` only on a step of a gate run: the newest `pipeline-step-ran` record of each step, kept by step kind, step name and phase, in the order each was first recorded, for the pipeline overview. Recorded and shown only. Not in `status --json`. |
 | `pipelineHistory` | `pipelineFactsOf` | The newest `PIPELINE_HISTORY_RECORDS_SHOWN` (32) records that change the pipeline or pause and resume the board, newest first, for the live flow's "Earlier" list. A setup's own steps, findings and questions stay out. Not in `status --json`. |
@@ -660,7 +660,7 @@ session's last line from the board document.
 `GET /api/versions` answers `{current, minimumSupported}`, each `{major, minor}`: forge's system version, and the oldest
 forge version a client may have been built for and still be served. Both are `FORGE_SYSTEM_VERSIONS` in
 `packages/forge-contracts`. The path is never versioned and never removed, it needs no token, and it answers at every
-moment the server answers, while Hephaestus starts too. This forge answers `7.1` and `7.0`.
+moment the server answers, while Hephaestus starts too. This forge answers `7.4` and `7.0`.
 
 Forge 2.0 is the headless forge: it serves an API and no page. Against forge 1 it has no page, no browser
 session and no one-time code for one, no contract for a framed page and no record of framing origins; the monitor and
@@ -835,6 +835,17 @@ every ticket `movesByHand`; an approval's `movePastOffered`; a hook of a ticket'
 replaced them. Forge 7.2 declares the two attention kinds; the entries that name them are its next minor's. No endpoint changes its
 version and no new one is served, so the registry gains no entry; a closed union loses a value, which would raise the major; it does
 not, for the reason 6.1 gives.
+
+Forge 7.3 serves the agent steps' and gate steps' fields of the record and takes their edits: each agent step's `context`, Spec's, Ticket's
+and Plan's `turnsUntilFirstDelivery`, Plan's `howThePlanIsMade`, Builder's, Reviewer's and Re-review's `boundTurns`, the reviewers'
+`readsTheCode`, each gate step's `whenAGateFails`, Build gates' and Review gates' `enabled` and Airlock merge's `runMergeGates`; the
+edits `save-agent-step` and `save-gate-step` carry them and `set-step-switch` takes a gate step; a refusal raised inside an edit and a
+refused `pipeline-update` carry their place. No endpoint changes its version and no new one is served, so the registry gains no entry;
+the definition's required keys grow, which would raise the major; they do not, for the reason 6.1 gives.
+
+Forge 7.4 serves the gates' statistics and when the prepare steps run in the board document's `pipelineRecord` (`gateStatistics`,
+`prepareStepsRun`), and names each profile run's gate by its id (`profileRuns[].gateId`), the key `gate-profiles.json` keeps a run by.
+No endpoint changes its version and no new one is served, so the registry gains no entry.
 
 The system version is set by interoperability, never by a package's version:
 
@@ -1064,7 +1075,11 @@ field. A definition holds the four phases with each step by its key, from forge 
 (`hookPoints`, every one of the seven hook points, a dormant one's list kept; a hook by its `hookId`, done by an `agent` or
 a `script` with the fields of `HookDocument`, and from forge 6.4 by `you`), from forge 6.4 each approval's two lists, "You must sign
 off" (`mustSignOff`) and "You also see" (`alsoSee`), and `showMe`, with Approve the code's `askedAgainAfterMergeThresholdLines` (its
-fixed rows, the code of the ticket and the notes of earlier reviews, are in neither list), the gates defined once and placed by id, and
+fixed rows, the code of the ticket and the notes of earlier reviews, are in neither list), from forge 7.3 each agent step's Context
+(`context`, files an earlier row delivers by the exact text of their entry, or the constitution) and bounds (`turnsUntilFirstDelivery` on
+Spec, Ticket and Plan, `boundTurns` on Builder, Reviewer and Re-review, a bound over 200 stored as sent), Plan's `howThePlanIsMade`, the
+reviewers' `readsTheCode`, each gate step's `whenAGateFails` (`returns-the-work` with `atMostTimes`, or `halts-for-you`), Build gates' and
+Review gates' `enabled` and Airlock merge's `runMergeGates`, the gates defined once and placed by id, and
 the prepare steps in run order; a version also says when it was applied, by whom, how (`apply-pipeline`, `update-pipeline` or `rollback`, which
 names the version it copies) and through which channel (`command-line` or `api`, never a client's name). The applied
 version is the highest stored number.
@@ -1079,6 +1094,14 @@ version is the highest stored number.
   `doneByYou` (a hook done by User may stand there: not after the merge), `signsOffTheCode` (it may name the code) and
   `keptByForgeFiles`, the files forge keeps that a hook there may read, in the order a menu ends with them: `meta.json` everywhere,
   the notes of the reviews of the code once the code was approved.
+  From forge 7.4 it holds `gateStatistics`: `runsCountedAtMost` (30) and, for each gate of the applied version in its order, `gateId`,
+  `source`, `typicalMilliseconds`, `redCount` and `runsCounted`. With `source: 'runs'` the figures are read from the gate's newest
+  judged runs of the board's jobs, at most `runsCountedAtMost`, in any phase: `typicalMilliseconds` is their median and `redCount` the
+  reds among them; a run that could not run, and a profile run's own step run, count for nothing. Before any such run `source` is
+  `benchmark`, the time of the gate's newest profile run that ended by itself, with no red; with neither it is `none` and
+  `typicalMilliseconds` is `null`. With no version applied `gates` is empty. Beside it `prepareStepsRun`,
+  `once-per-worktree-and-after-each-merge-of-the-main-line`: forge runs each prepare step once in a worktree, and again after each merge
+  of the main line into it.
 - `GET /api/pipeline/versions` lists every version without its definition, `GET /api/pipeline/versions/<n>` serves one
   with its definition, and `GET /api/pipeline/draft` the draft with its definition and its changes, each change one
   saved dialog or one direct action with its edit kinds and rows.
@@ -1104,8 +1127,14 @@ from forge 6.4 `workDoneBy`, `mustSignOff[<n>]` and `alsoSee[<n>]`) or none; `na
 forge 6.4 `save-approval-step` `{stepKey, name, mustSignOff?, alsoSee?, showMe?, askedAgainAfterMergeThresholdLines?}` keeps each
 stored value it leaves out, and moves an entry picked into one list out of the other, so a dialog may send both lists as they stand;
 the threshold on another approval is refused `draft-edit-field-not-of-its-step` at that field. An approval's refusal is at its step's
-row, at `mustSignOff`, `mustSignOff[<n>]`, `alsoSee[<n>]` or `askedAgainAfterMergeThresholdLines`. `pipeline-edit-check` is answered on a read: it takes no hold, wakes no
-pass and is answered while launches are held.
+row, at `mustSignOff`, `mustSignOff[<n>]`, `alsoSee[<n>]` or `askedAgainAfterMergeThresholdLines`. From forge 7.3 `save-agent-step`
+takes `context`, `turnsUntilFirstDelivery`, `howThePlanIsMade`, `boundTurns` and `readsTheCode`, and `save-gate-step` `whenAGateFails` (a
+`returns-the-work` with no count returns the work twice), each kept where it is left out and refused `draft-edit-field-not-of-its-step` on a
+step that does not hold it; `set-step-switch` also takes `build-gates`, `review-gates` and `airlock-merge`, whose switch is "Run merge
+gates". A step's refusal is at its row, at the field or at `context[<n>]`, a gate step's count at `whenAGateFails`. A refusal raised inside
+an edit, as `delivery-still-read` when a save takes away the one deliverer of a file a hook reads or a move places that hook before it, is
+placed in the definition the edits made up to it, so it falls at the hook's row; a refused `pipeline-update` is placed in the stored draft.
+`pipeline-edit-check` is answered on a read: it takes no hold, wakes no pass and is answered while launches are held.
 
 ## A ticket's artifacts
 

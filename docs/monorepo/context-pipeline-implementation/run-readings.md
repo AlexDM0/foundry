@@ -2544,6 +2544,41 @@ here: the package, the question, the options, the reading built, and why.
   files, then the constitution, as 1.A section 5.2 lists them: Plan `spec.md`, `constitution`; the builder and the
   reviewers `ticket.md`, `spec.md`, `plan.md`, `constitution`.
 
+## 6.E
+
+- **The contract's shapes of the steps (6.E).** Options: one agent step shape with every new field optional; a shape per kind of
+  step, as the record holds them. Built: the second: `DocumentAgentStepDocument`, `PlanAgentStepDocument`, `BuilderStepDocument`,
+  `ReviewerStepDocument`, `SwitchableGateStepDocument`, with `GateFailureActionDocument` and `StepContextEntryDocument`, each in
+  Gaia's model and the page's contract under the same names. Why: a client then reads only the fields a step holds, and the mapper
+  names each field once, as forge's record does.
+- **A step's Context entry beside an approval's (6.E).** Options: reuse `ApprovalEntryDocument`; a type of its own of the same
+  shape. Built: the second. Why: the two lists are different rules (an approval may gain the code, a hook the files forge keeps), so a
+  shared name would widen one with the other.
+- **A gate step's count left out of an edit (6.E).** Options: optional in the contract; required, with forge reading a countless
+  `returns-the-work` as 2. Built: the second. Why: the contract states what a client sends, and Gaia always sends the count; forge's
+  leniency on input stays forge's, stated in `hephaestus-api.md`.
+- **Where a gate step's count is refused (6.E).** Options: the field `whenAGateFails.atMostTimes`; `whenAGateFails`. Built: the
+  second, as a hook's count falls at `whenItSaysNo`. Why: the place names the dialog's control, and the problem keeps the full path.
+- **The base an edit's refusal is placed in (6.E).** Options: a new `Board` method for the working definition; the route reads the
+  open draft, else the applied version, else forge's default, with their counters, and folds the edits through
+  `PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`. Built: the second (`CommandRoute.editedDefinitionOf`). Why: `Board.ts`
+  is not 6.E's in this stage, and the route already reads each of the three.
+- **A refused Update's place (6.E).** Built: `pipeline-update` is answered as a refused edit is, placed in the stored draft it
+  judged; any other refusal of it carries no place. Why: its problem's path indexes into that draft, and a client shows it at the row.
+- **The versions (6.E).** Built: forge 7.3, minimum 7.0, contracts 7.3.0, Gaia 4.16; no endpoint and no page contract version
+  changes, so the registry gains no entry, and `HephaestusServer.ts` and `PageServer.ts` keep their routes (`lines/1-F-unowned.md`
+  and `lines/1-G-unowned.md` ask nothing of this addition). The definition's required keys grow, which would raise the major; it does
+  not, for the reason 6.1 gives. Why: as every contract package of the run.
+- **The board documents' keys of the draft and the version (6.E, 6.K).** Built: not mapped; `boardDocumentChanges`, `leftDialogs` and
+  `boardDocumentsCommit` reach the contract with 6.K, which serves the board documents (`lines/6-B-to-6-E.md` item 8).
+- **Page files to compile (6.E, 6.F, 6.O).** Built: the smallest changes that compile, given to their owners as lines:
+  `PipelineFixture.ts` and `ViewModeModel.spec.ts` to 6.F (`lines/6-E-to-6-F.md` item 5), `CodeApprovalModel.spec.ts` to 6.O
+  (`lines/6-E-to-6-O.md`). Why: a contract key every gate step carries breaks every literal of one, and each commit is green.
+- **Recordings (6.E).** Retaken from this repository's forge at 7.3: every forge recording of Gaia, `hephaestus-fetch-pipeline-draft`
+  with the steps' fields saved, a step refused at its field, a refusal raised inside an edit placed at its hook and Update refused at
+  a Context entry, and `hephaestus-fetch-versions` with the unversioned forge of a scratch clone of `202fd249b^`. The route recording
+  `cli__hephaestus__routes` is not retaken: its generic answers do not move.
+
 ## 6.H
 
 - **A prepare step past the stop inside a job's install (6.H).** Options: keep it a failed install (`setup-failed`,
@@ -2583,6 +2618,41 @@ here: the package, the question, the options, the reading built, and why.
   the applied definition, so a renamed gate counts its runs from its new name on. Before any run, the newest profile run
   of the gate that ended `passed` or `red` is the benchmark. Why: [143] (a run past the stop counts against nothing),
   [163]; the log names a gate by its run name, and adding its id to the log is the log's owner's (line to 6.C).
+
+## 6.L
+
+- **One figure per gate, or one per gate and phase (6.L).** Options: serve the typical time and red count per gate and phase, as the
+  Gates panel draws a column per phase; serve one figure per gate. Built: one per gate, as 6.H's reader counts a gate's runs across
+  phases (`GateStatistics.ts`); the panel shows that figure in each column the gate runs in. Why: a gate is one command wherever it
+  runs [90], [172], so its time does not depend on the phase, and 30 runs split three ways would make each figure thinner.
+- **Where the statistics are served (6.L).** Options: a new endpoint; the board document's `pipelineRecord`. Built: the second,
+  `pipelineRecord.gateStatistics`, read anew with each board state. Why: a gate run changes them, and the board event already
+  carries each change to Gaia; no endpoint and no registry entry is added, as for every addition of the record since 6.2.
+- **The count of runs (6.L).** Built: `runsCountedAtMost` (30) is served beside the gates, and each gate's `runsCounted`. Why: the
+  panel words "Last 30 runs" from forge's number, so a change of the window reaches no page as a copy.
+- **When the prepare steps run (6.L).** Options: a field on each prepare step; one value on the record; nothing, the page words it.
+  Built: `prepareStepsRun`, one value, `once-per-worktree-and-after-each-merge-of-the-main-line`, which a view words. Why: the rule is
+  forge's and holds for every prepare step [108]; served as a value, a change of it reaches Gaia through the contract.
+- **A prepare step's typical time (6.L).** Options: serve it now from the log beside the reader; serve none. Built: none; the
+  board document's `stepRunTimes` keeps each prepare step's newest run, which the Prepare section can show until a reader counts
+  prepare steps as it counts gates (`lines/6-L-unowned.md` item 2, 6.C proposed). Why: the cut gives 6.L the gates' statistics,
+  and the reader is 6.H's file.
+- **A profile run's keys (6.L).** Options: serve `gateId` and `fromDraft`; `gateId` only. Built: `gateId` only, beside `gateName`, the
+  name the run executed. Why: a gate's id is never given to another gate, so it names the gate of the draft and of the applied
+  pipeline alike, and no view asks where the run came from.
+- **The facts' type of the statistics (6.L).** Built: `GatesStatisticsFacts` in `@types/PipelineFacts.ts`, which `BoardState.ts`
+  fills from `GateStatistics.statisticsOf` and the mapper reads, since an adapter may not import a service. Why: the import
+  direction; `GateStatistics.ts` may name the domain type in place of its own (`lines/6-L-unowned.md` item 1).
+- **Recordings (6.L).** Retaken from this repository's forge at 7.4: every forge recording of Gaia, `hephaestus-fetch-board` with
+  the profiled gate's benchmark in the statistics and its profile run named by its gate's id, and `hephaestus-fetch-versions` with
+  the unversioned forge of a scratch clone of `202fd249b^`. The statistics with no version applied, none, a benchmark only and 30
+  runs are held by the mappers' specs on both sides; no recording runs a gate 30 times. The route recording
+  `cli__hephaestus__routes` is not retaken: no route changes.
+- **The benchmark of a setup's gate (6.L, review).** Options: serve the statistics of the open setup's draft gates now, by the ids their
+  Apply would give them; serve the applied version's gates only and let setup read its benchmarks from `profileRuns`. Built: the second,
+  until 8.A (`lines/6-L-unowned.md` item 4, `lines/6-L-to-6-I.md` item 6). Why: the setup's draft holds no gate ids before Apply, so a
+  page in setup could join an entry keyed by id to its gate only through the profile runs; once the setup's draft is the record's
+  draft [92], its gates carry ids and the statistics can list them.
 
 ## 6.P
 

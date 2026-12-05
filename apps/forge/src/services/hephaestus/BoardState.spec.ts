@@ -33,9 +33,10 @@ import {
   type MergeForecasting,
   type PipelineSources
 } from './BoardState.ts';
-import { LaunchSettings } from './LaunchSettings.ts';
-import { MainLineReads }  from './MainLineReads.ts';
-import { liveJobFixture } from './testing/LiveJobFixture.ts';
+import { GATE_STATISTICS_RUNS_COUNTED } from './GateStatistics.ts';
+import { LaunchSettings }               from './LaunchSettings.ts';
+import { MainLineReads }                from './MainLineReads.ts';
+import { liveJobFixture }               from './testing/LiveJobFixture.ts';
 
 const recordedGit = useRecordedGit();
 
@@ -304,6 +305,24 @@ describe('BoardStateAssembly.boardStateOf', () => {
     expect(state.profileRuns).toEqual([]);
     expect(state.pipelineChoices).toEqual({ models: ['haiku', 'sonnet', 'opus', 'fable'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] });
     expect(state.pipelineAgentDefaults).toEqual(LaunchSettings.defaultAgentPairOf('pipelineAgent'));
+  });
+
+  test('reads the gates\' statistics from the applied version\'s gates and the log\'s gate runs', () => {
+    const gateRan: LogRecord = {
+      kind:   'pipeline-step-ran',
+      at:     '2026-11-10T09:00:00+01:00',
+      fields: {
+        stepKind: 'gate', stepName: 'test', phase: 'build', runMilliseconds: 4200, ending: 'failed'
+      },
+    };
+    const reading = readingOf(null, [gateRan]);
+    const appliedGateIds = reading.board.appliedPipelineDefinition()?.gates.map(({ gateId }) => gateId) ?? [];
+    const { gateStatistics } = BoardStateAssembly.boardStateOf(reading);
+
+    expect(gateStatistics.runsCountedAtMost).toBe(GATE_STATISTICS_RUNS_COUNTED);
+    expect(appliedGateIds).not.toEqual([]);
+    expect(gateStatistics.gates.map(({ gateId }) => gateId)).toEqual(appliedGateIds);
+    expect(gateStatistics.gates.find((gate) => gate.source === 'runs')).toMatchObject({ typicalMilliseconds: 4200, redCount: 1, runsCounted: 1 });
   });
 });
 

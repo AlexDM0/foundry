@@ -447,6 +447,7 @@ function pipelineFlowOf(flow: PipelineFlowFacts | null): BoardPipelineFlowDocume
 function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
   return {
     profileRunId:        run.profileRunId,
+    gateId:              run.gateId,
     gateName:            run.gateName,
     phase:               run.phase,
     state:               run.state,

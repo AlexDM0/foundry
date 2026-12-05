@@ -56,14 +56,42 @@ export interface BoardDeliversEntryDocument {
   readonly expects:  BoardDeliversExpectationDocument;
 }
 
+/** One entry of an agent step's Context: a file an earlier row delivers, by the exact text of its entry, or the constitution. */
+export type BoardStepContextEntryDocument = { readonly kind: 'delivered-file'; readonly fileName: string } | { readonly kind: 'constitution' };
+
 export interface BoardAgentStepDocument {
   readonly name:     string;
   readonly model:    BoardAgentModel;
   readonly effort:   BoardAgentEffort;
+  /** What the step's agent is given; an entry whose only deliverer is off or on the route not taken is kept, dormant. */
+  readonly context:  readonly BoardStepContextEntryDocument[];
   readonly delivers: readonly BoardDeliversEntryDocument[];
 }
 
-export interface BoardReReviewStepDocument extends BoardAgentStepDocument {
+/** Spec, Ticket and Plan: bound in turns only until their first delivery. */
+export interface BoardDocumentAgentStepDocument extends BoardAgentStepDocument {
+  readonly turnsUntilFirstDelivery: number;
+}
+
+/** Whether the planner writes the plan alone, or in a conversation with User. */
+export type BoardHowThePlanIsMadeDocument = 'the-planner-works-alone' | 'in-a-conversation-with-you';
+
+export interface BoardPlanAgentStepDocument extends BoardDocumentAgentStepDocument {
+  readonly howThePlanIsMade: BoardHowThePlanIsMadeDocument;
+}
+
+/** A bound over the turns of the builder's session, which "Builder fixes the merge" resumes; a bound over 200 is stored. */
+export interface BoardBuilderStepDocument extends BoardAgentStepDocument {
+  readonly boundTurns: number;
+}
+
+/** Without "A snapshot of the code" (`readsTheCode`) the reviewer makes no fix, and the builder takes the work it returns. */
+export interface BoardReviewerStepDocument extends BoardAgentStepDocument {
+  readonly boundTurns:   number;
+  readonly readsTheCode: boolean;
+}
+
+export interface BoardReReviewStepDocument extends BoardReviewerStepDocument {
   /** A fix over this many lines is re-reviewed. */
   readonly thresholdLines: number;
 }
@@ -101,36 +129,47 @@ export interface BoardCodeApprovalStepDocument extends BoardApprovalStepDocument
   readonly askedAgainAfterMergeThresholdLines: number;
 }
 
-/** A step that only places gates, each by its id, in its run order. */
+/** What a gate step does at a red: returns the work to the last agent that worked on the code at most its count, or waits for User. */
+export type BoardGateFailureActionDocument = { readonly kind: 'returns-the-work'; readonly atMostTimes: number } | { readonly kind: 'halts-for-you' };
+
+/** A step that places gates, each by its id, in its run order, and says what a red does. */
 export interface BoardGateStepDocument {
-  readonly name:          string;
-  readonly placedGateIds: readonly BoardGateIdDocument[];
+  readonly name:           string;
+  readonly placedGateIds:  readonly BoardGateIdDocument[];
+  readonly whenAGateFails: BoardGateFailureActionDocument;
 }
 
+/** Build gates and Review gates, which "Run build gates" and "Run review gates" switch. */
+export interface BoardSwitchableGateStepDocument extends BoardGateStepDocument {
+  readonly enabled: boolean;
+}
+
+/** Never off: its gates are the merge train, which "Run merge gates" switches. */
 export interface BoardAirlockMergeStepDocument extends BoardGateStepDocument {
+  readonly runMergeGates:                       boolean;
   readonly reReviewAfterConflictThresholdLines: number;
 }
 
 /** Both routes are kept; `route` says which one runs. */
 export interface BoardTicketPhaseDocument {
   readonly route:          BoardTicketRouteDocument;
-  readonly spec:           BoardAgentStepDocument;
+  readonly spec:           BoardDocumentAgentStepDocument;
   readonly specApproval:   BoardSwitchableApprovalStepDocument;
-  readonly plan:           BoardAgentStepDocument;
+  readonly plan:           BoardPlanAgentStepDocument;
   readonly planApproval:   BoardSwitchableApprovalStepDocument;
-  readonly ticket:         BoardAgentStepDocument;
+  readonly ticket:         BoardDocumentAgentStepDocument;
   readonly ticketApproval: BoardSwitchableApprovalStepDocument;
 }
 
 export interface BoardBuildPhaseDocument {
-  readonly builder:    BoardAgentStepDocument;
-  readonly buildGates: BoardGateStepDocument;
+  readonly builder:    BoardBuilderStepDocument;
+  readonly buildGates: BoardSwitchableGateStepDocument;
 }
 
 export interface BoardReviewPhaseDocument {
   readonly enabled:     boolean;
-  readonly reviewGates: BoardGateStepDocument;
-  readonly reviewer:    BoardAgentStepDocument;
+  readonly reviewGates: BoardSwitchableGateStepDocument;
+  readonly reviewer:    BoardReviewerStepDocument;
   readonly reReview:    BoardReReviewStepDocument;
 }
 
@@ -361,11 +400,38 @@ export type BoardPipelineDraftStandingDocument =
   | { readonly readingVerdict: 'readable'; readonly draft: BoardPipelineDraftSummaryDocument }
   | BoardUnreadablePipelineRecordDocument;
 
-/** The board's part of the record: the applied version with its definition, where the draft stands, and the rules of a new hook. */
+/** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. */
+export type BoardGateStatisticsSourceDocument = 'runs' | 'benchmark' | 'none';
+
+/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. */
+export interface BoardGateStatisticsDocument {
+  readonly gateId:              BoardGateIdDocument;
+  readonly source:              BoardGateStatisticsSourceDocument;
+  /** The median time of the runs counted, or the benchmark's time; `null` with neither. */
+  readonly typicalMilliseconds: number | null;
+  readonly redCount:            number;
+  readonly runsCounted:         number;
+}
+
+/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read at most. */
+export interface BoardGatesStatisticsDocument {
+  readonly runsCountedAtMost: number;
+  readonly gates:             readonly BoardGateStatisticsDocument[];
+}
+
+/** When each prepare step runs: once per worktree, and again after each merge of the main line into it. */
+export type BoardPrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+/**
+ * The board's part of the record: the applied version with its definition, where the draft stands, the rules of a new hook, the gates'
+ * statistics and when the prepare steps run.
+ */
 export interface BoardPipelineRecordDocument {
-  readonly appliedVersion: BoardAppliedPipelineVersionDocument;
-  readonly draft:          BoardPipelineDraftStandingDocument;
-  readonly hookRules:      BoardHookRulesDocument;
+  readonly appliedVersion:  BoardAppliedPipelineVersionDocument;
+  readonly draft:           BoardPipelineDraftStandingDocument;
+  readonly hookRules:       BoardHookRulesDocument;
+  readonly gateStatistics:  BoardGatesStatisticsDocument;
+  readonly prepareStepsRun: BoardPrepareStepsRunDocument;
 }
 
 export type BoardGateFieldsDocument = Omit<BoardGateDefinitionDocument, 'gateId' | 'forgeOnly'>;
@@ -377,27 +443,35 @@ export type BoardPipelineDraftEditDocument =
   | { readonly kind: 'set-ticket-route'; readonly route: BoardTicketRouteDocument }
   | { readonly kind: 'set-review-phase'; readonly enabled: boolean }
   | { readonly kind: 'set-code-approver'; readonly codeApprover: BoardCodeApproverDocument }
-  | { readonly kind: 'set-step-switch'; readonly stepKey: BoardSwitchableApprovalStepKeyDocument; readonly enabled: boolean }
+  /** An approval's switch, or a gate step's: Airlock merge's is "Run merge gates". */
+  | { readonly kind: 'set-step-switch'; readonly stepKey: BoardSwitchableApprovalStepKeyDocument | BoardGateStepKeyDocument; readonly enabled: boolean }
   /**
-   * `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only; `delivers`
-   * `null` keeps the stored list.
+   * A `null` keeps the stored value. `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on
+   * `re-review` only; `turnsUntilFirstDelivery` on `spec`, `ticket` and `plan`; `howThePlanIsMade` on `plan`; `boundTurns` on `builder`,
+   * `reviewer` and `re-review`; `readsTheCode` on the last two.
    */
   | {
-    readonly kind:           'save-agent-step';
-    readonly stepKey:        BoardAgentStepKeyDocument;
-    readonly name:           string;
-    readonly model:          BoardAgentModel | null;
-    readonly effort:         BoardAgentEffort | null;
-    readonly thresholdLines: number | null;
-    readonly delivers:       readonly BoardDeliversEntryDocument[] | null;
+    readonly kind:                    'save-agent-step';
+    readonly stepKey:                 BoardAgentStepKeyDocument;
+    readonly name:                    string;
+    readonly model:                   BoardAgentModel | null;
+    readonly effort:                  BoardAgentEffort | null;
+    readonly thresholdLines:          number | null;
+    readonly context:                 readonly BoardStepContextEntryDocument[] | null;
+    readonly delivers:                readonly BoardDeliversEntryDocument[] | null;
+    readonly turnsUntilFirstDelivery: number | null;
+    readonly howThePlanIsMade:        BoardHowThePlanIsMadeDocument | null;
+    readonly boundTurns:              number | null;
+    readonly readsTheCode:            boolean | null;
   }
-  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only. */
+  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only; a `null` keeps the stored value. */
   | {
     readonly kind:                                'save-gate-step';
     readonly stepKey:                             BoardGateStepKeyDocument;
     readonly name:                                string;
     readonly placedGateIds:                       readonly BoardGateIdDocument[];
     readonly reReviewAfterConflictThresholdLines: number | null;
+    readonly whenAGateFails:                      BoardGateFailureActionDocument | null;
   }
   /**
    * `null` keeps the stored list, "Show me" or threshold; the threshold on `approve-the-code` only. An entry picked into one list that the

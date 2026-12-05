@@ -20,7 +20,9 @@ const APPROVALS_IN_THE_RECORD_FORGE: SystemVersion = { major: 6, minor: 4 };
 const EDIT_SESSION_FORGE: SystemVersion = { major: 7, minor: 0 };
 const APPROVAL_WAITS_FORGE: SystemVersion = { major: 7, minor: 1 };
 const CODE_APPROVAL_FORGE: SystemVersion = { major: 7, minor: 2 };
-const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 3 };
+const STEPS_IN_THE_RECORD_FORGE: SystemVersion = { major: 7, minor: 3 };
+const GATE_STATISTICS_FORGE: SystemVersion = { major: 7, minor: 4 };
+const NEXT_MINOR_FORGE: SystemVersion = { major: 7, minor: 5 };
 const LAST_FORGE_BEFORE_RESTARTING: SystemVersion = { major: 3, minor: 0 };
 
 const ENDPOINT_VERSIONS_OF_RESTARTING_FORGE: readonly (readonly [string, number])[] = [
@@ -70,8 +72,8 @@ describe('forge\'s compatibility registry', () => {
     expect(CompatibilityRegistryUtil.inconsistenciesOf(FORGE_COMPATIBILITY_REGISTRY, FORGE_SYSTEM_VERSIONS)).toEqual([]);
   });
 
-  test('forge 7.2 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
-    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: CODE_APPROVAL_FORGE, minimumSupported: EDIT_SESSION_FORGE });
+  test('forge 7.4 is current; from 7.0 no ticket\'s documents are served and no client of forge 6, which called them: the minimum supported is 7.0', () => {
+    expect(FORGE_SYSTEM_VERSIONS).toEqual({ current: GATE_STATISTICS_FORGE, minimumSupported: EDIT_SESSION_FORGE });
   });
 
   test('holds endpoints only, each shipped and still needed, with no compatibility path', () => {
@@ -115,6 +117,16 @@ describe('forge\'s compatibility registry', () => {
   test('the approval of the code, its commands and the moves by hand add no endpoint, so a client built for 7.1 calls every endpoint at 7.2\'s', () => {
     const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
     expect(endpointVersionsAt(currentEndpoints, APPROVAL_WAITS_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, CODE_APPROVAL_FORGE));
+  });
+
+  test('the steps\' and gate steps\' fields in the record and their edits add no endpoint, so a client built for 7.2 calls every endpoint at 7.3\'s', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
+    expect(endpointVersionsAt(currentEndpoints, CODE_APPROVAL_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, STEPS_IN_THE_RECORD_FORGE));
+  });
+
+  test('the gates\' statistics, when the prepare steps run and a profile\'s gate id add no endpoint, so a client built for 7.3 calls every endpoint at 7.4\'s', () => {
+    const currentEndpoints = ENDPOINT_VERSIONS_OF_TICKET_ARTIFACTS_FORGE.map(([endpoint]) => endpoint);
+    expect(endpointVersionsAt(currentEndpoints, STEPS_IN_THE_RECORD_FORGE)).toEqual(endpointVersionsAt(currentEndpoints, GATE_STATISTICS_FORGE));
   });
 
   test('the pipeline\'s versions and its draft are dated 6.0, so a client built for forge 5 is served none of them', () => {

@@ -10,15 +10,22 @@ import type {
   ApprovalEntryDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  BuilderStepDocument,
   CodeApprovalStepDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
+  DocumentAgentStepDocument,
   DraftChangeDocument,
   DraftEditDocument,
   ForgePipelineRecordCommand,
   GateDefinitionDocument,
+  GateFailureActionDocument,
   GateFieldsDocument,
+  GateStatisticsDocument,
+  GateStatisticsSourceDocument,
+  GatesStatisticsDocument,
   GateStepDocument,
+  HowThePlanIsMadeDocument,
   HookDocument,
   HookFieldsDocument,
   HookPointListsDocument,
@@ -35,14 +42,19 @@ import type {
   PipelineVersionReadingDocument,
   PipelineVersionsDocument,
   PipelineVersionSummaryDocument,
+  PlanAgentStepDocument,
   PrepareStepDefinitionDocument,
   PrepareStepFieldsDocument,
+  PrepareStepsRunDocument,
+  ReviewerStepDocument,
   RowReferenceDocument,
   ScriptHookFieldsDocument,
   ShowMeDocument,
   SignOffHookEntryDocument,
   SignOffHookFieldsDocument,
+  StepContextEntryDocument,
   SwitchableApprovalStepDocument,
+  SwitchableGateStepDocument,
   UnreadablePipelineRecordDocument,
   WhenItSaysNoDocument,
 } from 'forge-contracts/PipelineRecordDocuments';
@@ -53,10 +65,13 @@ import type {
   BoardAppliedPipelineVersion,
   BoardApprovalEntry,
   BoardApprovalStep,
+  BoardBuilderStep,
   BoardCodeApprovalStep,
   BoardContextEntry,
   BoardDeliversEntry,
+  BoardDocumentAgentStep,
   BoardGateDefinition,
+  BoardGateFailureAction,
   BoardGateFields,
   BoardGateStep,
   BoardHook,
@@ -78,13 +93,17 @@ import type {
   BoardPipelineVersionReading,
   BoardPipelineVersions,
   BoardPipelineVersionSummary,
+  BoardPlanAgentStep,
   BoardPrepareStepDefinition,
   BoardPrepareStepFields,
+  BoardReviewerStep,
   BoardRowReference,
   BoardScriptHookFields,
   BoardSignOffHookEntry,
   BoardSignOffHookFields,
+  BoardStepContextEntry,
   BoardSwitchableApprovalStep,
+  BoardSwitchableGateStep,
   BoardUnreadablePipelineRecord,
   BoardWhenItSaysNo,
 } from '../../../shared/@types/board/BoardPipelineRecord.ts';
@@ -189,10 +208,25 @@ const SHOW_ME = {
   'the-whole-artifact':            'the-whole-artifact',
 } as const satisfies BothWays<ShowMeDocument, Gaia.BoardShowMe>;
 
+const HOW_THE_PLAN_IS_MADE = {
+  'the-planner-works-alone':    'the-planner-works-alone',
+  'in-a-conversation-with-you': 'in-a-conversation-with-you',
+} as const satisfies BothWays<HowThePlanIsMadeDocument, Gaia.BoardHowThePlanIsMade>;
+
 const KEPT_BY_FORGE_FILE = {
   'meta.json':           'meta.json',
   'code-approval-notes': 'code-approval-notes',
 } as const satisfies BothWays<Extract<ContextEntryDocument, { kind: 'kept-by-forge' }>['file'], Gaia.BoardKeptByForgeFile>;
+
+const GATE_STATISTICS_SOURCE = {
+  runs:      'runs',
+  benchmark: 'benchmark',
+  none:      'none',
+} as const satisfies BothWays<GateStatisticsSourceDocument, Gaia.BoardGateStatisticsSource>;
+
+const ONCE_PER_WORKTREE_AND_MERGE = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+const PREPARE_STEPS_RUN = { [ONCE_PER_WORKTREE_AND_MERGE]: ONCE_PER_WORKTREE_AND_MERGE } as const satisfies BothWays<PrepareStepsRunDocument, Gaia.BoardPrepareStepsRun>;
 
 const RECORD_COMMAND_KIND = {
   'pipeline-edit':       'pipeline-edit',
@@ -220,6 +254,9 @@ const RECORD_VOCABULARIES = {
   scriptHookCodeAccess: SCRIPT_HOOK_CODE_ACCESS,
   showMe:               SHOW_ME,
   keptByForgeFile:      KEPT_BY_FORGE_FILE,
+  howThePlanIsMade:     HOW_THE_PLAN_IS_MADE,
+  gateStatisticsSource: GATE_STATISTICS_SOURCE,
+  prepareStepsRun:      PREPARE_STEPS_RUN,
 } as const;
 
 export type PipelineRecordVocabularyName = keyof typeof RECORD_VOCABULARIES;
@@ -240,10 +277,38 @@ function deliversEntryOut(entry: BoardDeliversEntry): DeliversEntryDocument {
   return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
 }
 
+function stepContextEntryOf(entry: StepContextEntryDocument): BoardStepContextEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function stepContextEntryOut(entry: BoardStepContextEntry): StepContextEntryDocument {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
 function agentStepOf(step: AgentStepDocument): BoardAgentStep {
   return {
-    name: step.name, model: AGENT_MODEL[step.model], effort: AGENT_EFFORT[step.effort], delivers: step.delivers.map(deliversEntryOf)
+    name:     step.name,
+    model:    AGENT_MODEL[step.model],
+    effort:   AGENT_EFFORT[step.effort],
+    context:  step.context.map(stepContextEntryOf),
+    delivers: step.delivers.map(deliversEntryOf),
   };
+}
+
+function documentAgentStepOf(step: DocumentAgentStepDocument): BoardDocumentAgentStep {
+  return { ...agentStepOf(step), turnsUntilFirstDelivery: step.turnsUntilFirstDelivery };
+}
+
+function planAgentStepOf(step: PlanAgentStepDocument): BoardPlanAgentStep {
+  return { ...documentAgentStepOf(step), howThePlanIsMade: HOW_THE_PLAN_IS_MADE[step.howThePlanIsMade] };
+}
+
+function builderStepOf(step: BuilderStepDocument): BoardBuilderStep {
+  return { ...agentStepOf(step), boundTurns: step.boundTurns };
+}
+
+function reviewerStepOf(step: ReviewerStepDocument): BoardReviewerStep {
+  return { ...agentStepOf(step), boundTurns: step.boundTurns, readsTheCode: step.readsTheCode };
 }
 
 function approvalEntryOf(entry: ApprovalEntryDocument): BoardApprovalEntry {
@@ -268,8 +333,20 @@ function codeApprovalStepOf(step: CodeApprovalStepDocument): BoardCodeApprovalSt
   return { ...approvalStepOf(step), askedAgainAfterMergeThresholdLines: step.askedAgainAfterMergeThresholdLines };
 }
 
+function gateFailureActionOf(action: GateFailureActionDocument): BoardGateFailureAction {
+  return action.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: action.atMostTimes } : { kind: 'halts-for-you' };
+}
+
+function gateFailureActionOut(action: BoardGateFailureAction): GateFailureActionDocument {
+  return action.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: action.atMostTimes } : { kind: 'halts-for-you' };
+}
+
 function gateStepOf(step: GateStepDocument): BoardGateStep {
-  return { name: step.name, placedGateIds: step.placedGateIds };
+  return { name: step.name, placedGateIds: step.placedGateIds, whenAGateFails: gateFailureActionOf(step.whenAGateFails) };
+}
+
+function switchableGateStepOf(step: SwitchableGateStepDocument): BoardSwitchableGateStep {
+  return { ...gateStepOf(step), enabled: step.enabled };
 }
 
 function networkReachOf(network: NetworkReachDocument): BoardNetworkReach {
@@ -419,24 +496,28 @@ function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipeli
   return {
     ticketPhase: {
       route:          TICKET_ROUTE[ticketPhase.route],
-      spec:           agentStepOf(ticketPhase.spec),
+      spec:           documentAgentStepOf(ticketPhase.spec),
       specApproval:   switchableApprovalStepOf(ticketPhase.specApproval),
-      plan:           agentStepOf(ticketPhase.plan),
+      plan:           planAgentStepOf(ticketPhase.plan),
       planApproval:   switchableApprovalStepOf(ticketPhase.planApproval),
-      ticket:         agentStepOf(ticketPhase.ticket),
+      ticket:         documentAgentStepOf(ticketPhase.ticket),
       ticketApproval: switchableApprovalStepOf(ticketPhase.ticketApproval),
     },
-    buildPhase:  { builder: agentStepOf(buildPhase.builder), buildGates: gateStepOf(buildPhase.buildGates) },
+    buildPhase:  { builder: builderStepOf(buildPhase.builder), buildGates: switchableGateStepOf(buildPhase.buildGates) },
     reviewPhase: {
       enabled:     reviewPhase.enabled,
-      reviewGates: gateStepOf(reviewPhase.reviewGates),
-      reviewer:    agentStepOf(reviewPhase.reviewer),
-      reReview:    { ...agentStepOf(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
+      reviewGates: switchableGateStepOf(reviewPhase.reviewGates),
+      reviewer:    reviewerStepOf(reviewPhase.reviewer),
+      reReview:    { ...reviewerStepOf(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
     },
     mergePhase: {
       codeApprover: CODE_APPROVER[mergePhase.codeApprover],
       codeApproval: codeApprovalStepOf(mergePhase.codeApproval),
-      airlockMerge: { ...gateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
+      airlockMerge: {
+        ...gateStepOf(mergePhase.airlockMerge),
+        runMergeGates:                       mergePhase.airlockMerge.runMergeGates,
+        reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
+      },
     },
     hookPoints:            hookPointsOf(definition.hookPoints),
     gates:                 definition.gates.map(gateDefinitionOf),
@@ -558,8 +639,28 @@ function draftStandingOf(draft: BoardPipelineRecordDocument['draft']): BoardPipe
   }
 }
 
+function gateStatisticsOf(statistics: GateStatisticsDocument): Gaia.BoardGateStatistics {
+  return {
+    gateId:              statistics.gateId,
+    source:              GATE_STATISTICS_SOURCE[statistics.source],
+    typicalMilliseconds: statistics.typicalMilliseconds,
+    redCount:            statistics.redCount,
+    runsCounted:         statistics.runsCounted,
+  };
+}
+
+function gatesStatisticsOf(statistics: GatesStatisticsDocument): Gaia.BoardGatesStatistics {
+  return { runsCountedAtMost: statistics.runsCountedAtMost, gates: statistics.gates.map(gateStatisticsOf) };
+}
+
 function boardRecordOf(document: BoardPipelineRecordDocument): BoardPipelineRecord {
-  return { appliedVersion: appliedVersionOf(document.appliedVersion), draft: draftStandingOf(document.draft), hookRules: hookRulesOf(document.hookRules) };
+  return {
+    appliedVersion:  appliedVersionOf(document.appliedVersion),
+    draft:           draftStandingOf(document.draft),
+    hookRules:       hookRulesOf(document.hookRules),
+    gateStatistics:  gatesStatisticsOf(document.gateStatistics),
+    prepareStepsRun: PREPARE_STEPS_RUN[document.prepareStepsRun],
+  };
 }
 
 function refusalPlaceOf(place: PipelineDraftRefusalPlaceDocument): BoardPipelineDraftRefusalPlace {
@@ -683,7 +784,12 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
         ...presentKeyOf('model', edit.model === null ? null : AGENT_MODEL[edit.model]),
         ...presentKeyOf('effort', edit.effort === null ? null : AGENT_EFFORT[edit.effort]),
         ...presentKeyOf('thresholdLines', edit.thresholdLines),
+        ...presentKeyOf('context', edit.context === null ? null : edit.context.map(stepContextEntryOut)),
         ...presentKeyOf('delivers', edit.delivers === null ? null : edit.delivers.map(deliversEntryOut)),
+        ...presentKeyOf('turnsUntilFirstDelivery', edit.turnsUntilFirstDelivery),
+        ...presentKeyOf('howThePlanIsMade', edit.howThePlanIsMade === null ? null : HOW_THE_PLAN_IS_MADE[edit.howThePlanIsMade]),
+        ...presentKeyOf('boundTurns', edit.boundTurns),
+        ...presentKeyOf('readsTheCode', edit.readsTheCode),
       };
     case 'save-gate-step':
       return {
@@ -692,6 +798,7 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
         name:          edit.name,
         placedGateIds: edit.placedGateIds,
         ...presentKeyOf('reReviewAfterConflictThresholdLines', edit.reReviewAfterConflictThresholdLines),
+        ...presentKeyOf('whenAGateFails', edit.whenAGateFails === null ? null : gateFailureActionOut(edit.whenAGateFails)),
       };
     case 'save-approval-step':
       return {

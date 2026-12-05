@@ -42,6 +42,7 @@ import type {
   BoardPipelineVersionDocument,
   BoardPipelineVersionReadingDocument,
   BoardPipelineVersionsDocument,
+  BoardStepContextEntryDocument,
   BoardSwitchableApprovalStepDocument
 } from '../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument } from '../../@types/board/BoardTicketDocuments.ts';
@@ -75,11 +76,12 @@ import {
   examplePageTicketFacts,
   exampleTicket
 } from './BoardStateFixture.ts';
-import { EXAMPLE_HOOK_POINTS, VERSION_TWO_HOOK_POINTS } from './ExampleHooksFixture.ts';
-import { fakeControls, type FakeControls }              from './FakeControls.ts';
-import { EXAMPLE_HOOK_RULES }                           from './HookRulesFixture.ts';
-import { onBoard }                                      from './OnBoard.ts';
-import { ARTIFACT_STORAGES_FIXTURE }                    from './TicketArtifactsFixture.ts';
+import { EXAMPLE_HOOK_POINTS, VERSION_TWO_HOOK_POINTS }                                from './ExampleHooksFixture.ts';
+import { fakeControls, type FakeControls }                                             from './FakeControls.ts';
+import { EXAMPLE_PREPARE_STEPS_RUN, gateStatisticsBeforeAnyRunOf, NO_GATE_STATISTICS } from './GateStatisticsFixture.ts';
+import { EXAMPLE_HOOK_RULES }                                                          from './HookRulesFixture.ts';
+import { onBoard }                                                                     from './OnBoard.ts';
+import { ARTIFACT_STORAGES_FIXTURE }                                                   from './TicketArtifactsFixture.ts';
 
 export type PipelineFixtureName =
   | 'A0'
@@ -803,10 +805,13 @@ const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
   application:    null,
 };
 
+/** The record's rules of a new hook beside no gate's statistics, as a board with no version applied has them. */
+const RULES_BEFORE_ANY_RUN = { hookRules: EXAMPLE_HOOK_RULES, gateStatistics: NO_GATE_STATISTICS, prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN } as const;
+
 /** The pipeline facts of a board with no pipeline, no setup and no flow, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
   return {
-    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: EXAMPLE_HOOK_RULES },
+    record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
     applied:        { readingVerdict: 'absent' },
     setup:          null,
     flow:           null,
@@ -874,6 +879,16 @@ const RECORD_GATES: readonly BoardGateDefinitionDocument[] = [
 
 const RECORD_THRESHOLD_LINES = 750;
 
+const CONSTITUTION = { kind: 'constitution' } as const;
+
+/** What the builder and the reviewers read by default: the ticket's own document of both routes, the plan and the constitution. */
+const CODE_READER_CONTEXT: readonly BoardStepContextEntryDocument[] = [
+  { kind: 'delivered-file', fileName: 'ticket.md' },
+  { kind: 'delivered-file', fileName: 'spec.md' },
+  { kind: 'delivered-file', fileName: 'plan.md' },
+  CONSTITUTION,
+];
+
 const SPEC_DELIVERS: readonly BoardDeliversEntryDocument[] = [{ fileName: 'spec.md', expects: { kind: 'exactly-one' } }];
 
 /** The plan with its illustrations and notes; the test criteria are the hook Test criteria's. */
@@ -885,31 +900,45 @@ const PLAN_DELIVERS: readonly BoardDeliversEntryDocument[] = [
 
 /** Example Storefront's pipeline as version 3 holds it: spec, then plan, every approval on, Review on, User approving the code, five hooks. */
 export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefinitionDocument> = {}): BoardPipelineRecordDefinitionDocument {
-  const agentStep = (name: string, delivers: readonly BoardDeliversEntryDocument[] = []) => ({
-    name, model: 'opus', effort: 'high', delivers
+  const agentStep = (name: string, delivers: readonly BoardDeliversEntryDocument[] = [], context: readonly BoardStepContextEntryDocument[] = CODE_READER_CONTEXT) => ({
+    name, model: 'opus', effort: 'high', context, delivers
   } as const);
+  const returnsTheWorkTwice = { kind: 'returns-the-work', atMostTimes: 2 } as const;
   const approvalStep = (name: string, fileNames: readonly string[]): BoardSwitchableApprovalStepDocument => ({
     name, enabled: true, mustSignOff: fileNames.map((fileName) => ({ kind: 'delivered-file', fileName })), alsoSee: [], showMe: 'what-changed-since-signed-off',
   });
   return {
     ticketPhase: {
       route:        'spec-then-plan',
-      spec:         agentStep('Spec', SPEC_DELIVERS),
+      spec:         { ...agentStep('Spec', SPEC_DELIVERS, [CONSTITUTION]), turnsUntilFirstDelivery: 75 },
       specApproval: approvalStep('Approve the spec', ['spec.md']),
-      plan:         agentStep('Plan', PLAN_DELIVERS),
+      plan:         {
+        ...agentStep('Plan', PLAN_DELIVERS, [{ kind: 'delivered-file', fileName: 'spec.md' }, CONSTITUTION]),
+        turnsUntilFirstDelivery: 75,
+        howThePlanIsMade:        'in-a-conversation-with-you',
+      },
       planApproval: {
         ...approvalStep('Approve the plan and test criteria', ['plan.md', 'test-criteria.md', 'illustration-*.html']),
         alsoSee: [{ kind: 'delivered-file', fileName: 'notes-*.md' }],
       },
-      ticket:         agentStep('Ticket'),
+      ticket:         { ...agentStep('Ticket', [], [CONSTITUTION]), turnsUntilFirstDelivery: 75 },
       ticketApproval: approvalStep('Approve the ticket', ['ticket.md']),
     },
-    buildPhase:  { builder: agentStep('Builder'), buildGates: { name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'] } },
+    buildPhase: {
+      builder:    { ...agentStep('Builder'), boundTurns: 150 },
+      buildGates: {
+        name: 'Build gates', placedGateIds: ['gate-1', 'gate-2', 'gate-3'], enabled: true, whenAGateFails: returnsTheWorkTwice
+      },
+    },
     reviewPhase: {
       enabled:     true,
-      reviewGates: { name: 'Review gates', placedGateIds: ['gate-2', 'gate-3'] },
-      reviewer:    agentStep('Reviewer'),
-      reReview:    { ...agentStep('Re-review'), thresholdLines: RECORD_THRESHOLD_LINES },
+      reviewGates: {
+        name: 'Review gates', placedGateIds: ['gate-2', 'gate-3'], enabled: true, whenAGateFails: returnsTheWorkTwice
+      },
+      reviewer: { ...agentStep('Reviewer'), boundTurns: 75, readsTheCode: true },
+      reReview: {
+        ...agentStep('Re-review'), boundTurns: 75, readsTheCode: true, thresholdLines: RECORD_THRESHOLD_LINES
+      },
     },
     mergePhase: {
       codeApprover: 'you-approve-the-code',
@@ -920,7 +949,13 @@ export function exampleRecordDefinition(changes: Partial<BoardPipelineRecordDefi
         showMe:                             'what-changed-since-signed-off',
         askedAgainAfterMergeThresholdLines: RECORD_THRESHOLD_LINES,
       },
-      airlockMerge: { name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-3', 'gate-4'], reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES },
+      airlockMerge: {
+        name:                                'Airlock merge',
+        placedGateIds:                       ['gate-2', 'gate-3', 'gate-4'],
+        whenAGateFails:                      returnsTheWorkTwice,
+        runMergeGates:                       true,
+        reReviewAfterConflictThresholdLines: RECORD_THRESHOLD_LINES,
+      },
     },
     hookPoints:   EXAMPLE_HOOK_POINTS,
     gates:        RECORD_GATES,
@@ -1120,7 +1155,9 @@ function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCoun
           purpose: 'edit', baseVersionNumber: version.versionNumber, revision: draftChangeCount, changeCount: draftChangeCount, differs: true,
         },
       },
-    hookRules: EXAMPLE_HOOK_RULES,
+    hookRules:       EXAMPLE_HOOK_RULES,
+    gateStatistics:  gateStatisticsBeforeAnyRunOf(version.definition),
+    prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN,
   };
 }
 
@@ -1155,7 +1192,7 @@ function applyState(changes: Partial<BoardApplyStateDocument> & Pick<BoardApplyS
 
 function profileRun(state: BoardProfileRunState, elapsedMilliseconds: number | null): BoardGateProfileRunDocument {
   return {
-    profileRunId: 'P1', gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
+    profileRunId: 'P1', gateId: 'gate-1', gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
   };
 }
 
@@ -1575,7 +1612,7 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     }),
   }, 0),
   'view-mode-unreadable': () => pipelineBoardState({
-    record:  { appliedVersion: UNREADABLE_VERSION_THREE, draft: { readingVerdict: 'absent' }, hookRules: EXAMPLE_HOOK_RULES },
+    record:  { appliedVersion: UNREADABLE_VERSION_THREE, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
     applied: APPLIED_PIPELINE,
   }),
   'view-mode-after-setup': () => boardJustAppliedAt(JUST_APPLIED_AT),
