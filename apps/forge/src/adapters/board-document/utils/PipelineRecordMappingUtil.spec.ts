@@ -1,11 +1,16 @@
 /**
- * The pipeline record mapped into the contract. What matters: a definition maps with equal fields, each hook of either kind among them, and
- * shares no array with the model; the applied version is the highest; an unreadable record maps to its verdict; a draft carries its changes,
- * hook rows among them, and whether it differs; the rules of a new hook are forge's own; a command's result names the draft or the version.
+ * The pipeline record mapped into the contract. What matters: a definition maps with equal fields and shares no array with the model; the
+ * applied version is the highest; an unreadable record maps to its verdict; a draft carries its changes and whether it differs; the rules of
+ * a new hook, a hook done by User's among them, are forge's own; a command's result names the draft or the version.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { AgentHook, PipelineDefinition, ScriptHook }                          from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type {
+  AgentHook,
+  PipelineDefinition,
+  ScriptHook,
+  SignOffHook
+} from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineProblem }                                                    from '../../../domain/tracker-model/@types/PipelineProblem.ts';
 import { pipelineDefinitionFixture, pipelineDraftFixture, pipelineVersionFixture } from '../../../testing/BoardFixtures.ts';
 import { PipelineProblemWording }                                                  from '../../pipeline/PipelineProblemWording.ts';
@@ -23,7 +28,7 @@ const SECURITY_AGENT_HOOK: AgentHook = {
   workDoneBy:   'agent',
   model:        'opus',
   effort:       'high',
-  context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }],
+  context:      [{ kind: 'delivered-file', fileName: 'summary.md' }, { kind: 'constitution' }, { kind: 'kept-by-forge', file: 'meta.json' }],
   codeAccess:   'worktree',
   delivers:     [{ fileName: 'security-*.md', expects: { kind: 'at-least-one', atMost: 2 } }],
   network:      { kind: 'does-not-reach' },
@@ -36,7 +41,7 @@ const LICENCE_SCRIPT_HOOK: ScriptHook = {
   name:         'Example licence scan',
   workDoneBy:   'script',
   command:      'bun run licences',
-  reads:        [],
+  reads:        [{ kind: 'kept-by-forge', file: 'code-approval-notes' }],
   codeAccess:   'none',
   delivers:     [],
   network:      { kind: 'reaches', domains: ['registry.example.com'] },
@@ -45,24 +50,23 @@ const LICENCE_SCRIPT_HOOK: ScriptHook = {
   whenItSaysNo: { kind: 'halts-for-you' },
 };
 
+const STAGING_SIGN_OFF_HOOK: SignOffHook = {
+  hookId:      'hook-3',
+  name:        'Example staging sign-off',
+  workDoneBy:  'you',
+  mustSignOff: [{ kind: 'the-code' }, { kind: 'delivered-file', fileName: 'security-*.md' }],
+  alsoSee:     [{ kind: 'constitution' }],
+  showMe:      'the-whole-artifact',
+};
+
 function definitionWithHooks(): PipelineDefinition {
   const definition = pipelineDefinitionFixture();
-  return { ...definition, hookPoints: { ...definition.hookPoints, 'after-the-build': [SECURITY_AGENT_HOOK], 'after-the-merge': [LICENCE_SCRIPT_HOOK] } };
-}
-
-/** The contract does not carry the approvals' lists yet, so the mapped definition holds each approval as before them. */
-function definitionWithoutTheApprovalsLists(definition: Readonly<PipelineDefinition>): unknown {
-  const { ticketPhase, mergePhase } = definition;
-  const withoutLists = ({ name, enabled }: { name: string; enabled: boolean }): { name: string; enabled: boolean } => ({ name, enabled });
   return {
-    ...structuredClone(definition),
-    ticketPhase: {
-      ...structuredClone(ticketPhase),
-      specApproval:   withoutLists(ticketPhase.specApproval),
-      planApproval:   withoutLists(ticketPhase.planApproval),
-      ticketApproval: withoutLists(ticketPhase.ticketApproval),
+    ...definition,
+    mergePhase: { ...definition.mergePhase, codeApproval: { ...definition.mergePhase.codeApproval, askedAgainAfterMergeThresholdLines: 300 } },
+    hookPoints: {
+      ...definition.hookPoints, 'after-the-build': [SECURITY_AGENT_HOOK], 'after-the-review': [STAGING_SIGN_OFF_HOOK], 'after-the-merge': [LICENCE_SCRIPT_HOOK],
     },
-    mergePhase: { ...structuredClone(mergePhase), codeApproval: { name: mergePhase.codeApproval.name } },
   };
 }
 
@@ -74,19 +78,24 @@ const DRAFT = pipelineDraftFixture({
 });
 
 describe('a definition', () => {
-  test('maps with equal fields, each step\'s Delivers, each hook of either kind and the storage among them, and shares no array with the model', () => {
+  test('maps with equal fields, each step\'s Delivers, the approvals\' lists, each kind of hook and the storage among them, and shares no array with the model', () => {
     const definition = definitionWithHooks();
 
     const mapped = PipelineRecordMappingUtil.definitionOf(definition);
 
-    expect<unknown>(mapped).toEqual(definitionWithoutTheApprovalsLists(definition));
+    expect<unknown>(mapped).toEqual(structuredClone(definition));
+    expect(mapped.mergePhase.codeApproval.askedAgainAfterMergeThresholdLines).toBe(300);
+    expect(mapped.ticketPhase.planApproval.mustSignOff).not.toBe(definition.ticketPhase.planApproval.mustSignOff);
+    expect(mapped.hookPoints['after-the-review'][0]).toMatchObject({ workDoneBy: 'you', mustSignOff: [{ kind: 'the-code' }, { kind: 'delivered-file' }] });
+    expect(mapped.hookPoints['after-the-build'][0]).toMatchObject({ context: [{}, {}, { kind: 'kept-by-forge', file: 'meta.json' }] });
     expect(mapped.hookPoints['after-the-build'][0]?.workDoneBy).toBe('agent');
     expect(mapped.hookPoints['after-the-merge'][0]).toMatchObject({ workDoneBy: 'script', secrets: ['EXAMPLE_REGISTRY_TOKEN'] });
     expect(mapped.hookPoints['after-the-plan']).toEqual([]);
     expect(mapped.hookPoints['after-the-merge'][0]).not.toBe(LICENCE_SCRIPT_HOOK);
     const mappedScriptHook = mapped.hookPoints['after-the-merge'][0];
     expect(mappedScriptHook?.workDoneBy === 'script' ? mappedScriptHook.secrets : null).not.toBe(LICENCE_SCRIPT_HOOK.secrets);
-    expect(mapped.hookPoints['after-the-build'][0]?.delivers).not.toBe(SECURITY_AGENT_HOOK.delivers);
+    const mappedAgentHook = mapped.hookPoints['after-the-build'][0];
+    expect(mappedAgentHook?.workDoneBy === 'agent' ? mappedAgentHook.delivers : null).not.toBe(SECURITY_AGENT_HOOK.delivers);
     expect(mapped.hookPoints['after-the-build']).not.toBe(definition.hookPoints['after-the-build']);
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
@@ -199,7 +208,28 @@ describe('the rules of a new hook', () => {
     expect(rules.newScriptHook).toMatchObject({
       workDoneBy: 'script', command: '', boundMinutes: 1, secrets: [], codeAccess: 'none'
     });
+    expect(rules.newSignOffHook).toEqual({
+      workDoneBy: 'you', mustSignOff: [], alsoSee: [], showMe: 'what-changed-since-signed-off'
+    });
     expect(rules.returnCount).toBe(2);
+  });
+
+  test('offer a hook done by User at every hook point but after the merge, and the code to sign off from the build on', () => {
+    const hookPointsOf = (offer: 'doneByYou' | 'signsOffTheCode'): string[] => Object.entries(rules.offersAtHookPoint)
+      .filter(([, offers]) => offers[offer])
+      .map(([hookPoint]) => hookPoint);
+
+    expect(hookPointsOf('doneByYou')).toEqual([
+      'after-the-spec-or-ticket-step', 'after-the-plan', 'after-the-ticket', 'after-the-build', 'after-the-review', 'after-approve-the-code',
+    ]);
+    expect(hookPointsOf('signsOffTheCode')).toEqual(['after-the-build', 'after-the-review', 'after-approve-the-code']);
+  });
+
+  test('offer meta.json at every hook point, and the notes of the reviews of the code only once the code was approved', () => {
+    expect(rules.offersAtHookPoint['after-the-plan'].keptByForgeFiles).toEqual(['meta.json']);
+    expect(rules.offersAtHookPoint['after-the-review'].keptByForgeFiles).toEqual(['meta.json']);
+    expect(rules.offersAtHookPoint['after-approve-the-code'].keptByForgeFiles).toEqual(['meta.json', 'code-approval-notes']);
+    expect(rules.offersAtHookPoint['after-the-merge'].keptByForgeFiles).toEqual(['meta.json', 'code-approval-notes']);
   });
 
   test('offer "May change the code" after the build and the review only, and no code before the build', () => {

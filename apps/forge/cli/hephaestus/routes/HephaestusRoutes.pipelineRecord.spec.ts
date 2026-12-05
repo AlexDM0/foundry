@@ -1,7 +1,7 @@
 /**
- * The pipeline record at the routes: the versions, one version and the draft read from the store, the board's part, and the draft's
- * commands posted as a client. What matters: a client's update records `api` where the command line records `command-line`; the applied
- * version is the stored one; an unknown version is 404; each hook edit answers its draft, a refused one the hook's row and field.
+ * The pipeline record at the routes, read from the store and commanded as a client. What matters: a client's update records `api`; the
+ * applied version is the stored one; an unknown version is 404; each hook and approval edit answers its draft, and a refused one the row
+ * and the field or list entry it falls at.
  */
 import {
   afterEach,
@@ -51,6 +51,14 @@ const SCAN_SCRIPT_HOOK = {
   boundMinutes: 1,
   secrets:      [],
   whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 },
+} as const;
+
+const SPEC = { kind: 'delivered-file', fileName: 'spec.md' } as const;
+
+const TICKET = { kind: 'delivered-file', fileName: 'ticket.md' } as const;
+
+const STAGING_SIGN_OFF_HOOK = {
+  name: 'Example staging sign-off', workDoneBy: 'you', mustSignOff: [{ kind: 'the-code' }], alsoSee: [{ kind: 'constitution' }], showMe: 'the-whole-artifact',
 } as const;
 
 const recordedGit = useRecordedGit();
@@ -273,6 +281,84 @@ describeWhenGitIsRecorded('the pipeline record at the routes', () => {
 
     const beforeTheCode = await routes.command({ kind: 'pipeline-edit-check', revision: 1, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-plan' }] });
     expect(beforeTheCode.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-1' }, field: 'codeAccess' } } });
+  });
+
+  test('an approval\'s save is relayed with its lists, "Show me" and the threshold, an entry of the other list moved by forge', async () => {
+    const { routes } = routesWithVersionOne();
+    const save = {
+      kind:                               'save-approval-step',
+      stepKey:                            'approve-the-code',
+      name:                               'Approve the code',
+      mustSignOff:                        [SPEC],
+      alsoSee:                            [SPEC, TICKET],
+      showMe:                             'the-whole-artifact',
+      askedAgainAfterMergeThresholdLines: 300,
+    };
+
+    const saved = await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [save] });
+
+    expect(saved).toMatchObject({
+      draft: {
+        changes:    [{ editKinds: ['save-approval-step'], rows: [{ kind: 'step', stepKey: 'approve-the-code' }] }],
+        definition: {
+          mergePhase: {
+            codeApproval: {
+              name: 'Approve the code', mustSignOff: [SPEC], alsoSee: [TICKET], showMe: 'the-whole-artifact', askedAgainAfterMergeThresholdLines: 300
+            }
+          }
+        },
+      },
+    });
+  });
+
+  test('a refused approval names its step\'s row and the entry or the field it falls at', async () => {
+    const { routes } = routesWithVersionOne();
+    const nothingToSignOff = {
+      kind: 'save-approval-step', stepKey: 'approve-the-ticket', name: 'Approve the ticket', mustSignOff: []
+    };
+    const constitutionToSignOff = {
+      kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec', mustSignOff: [SPEC, { kind: 'constitution' }]
+    };
+    const thresholdOfAnotherApproval = {
+      kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec', askedAgainAfterMergeThresholdLines: 300
+    };
+
+    expect((await routes.command({ kind: 'pipeline-edit-check', revision: 0, edits: [nothingToSignOff] })).body)
+      .toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'approve-the-ticket' }, field: 'mustSignOff' } } });
+    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [constitutionToSignOff] })).body)
+      .toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'step', stepKey: 'approve-the-spec' }, field: 'mustSignOff[1]' } } });
+    const thresholdPlace = { row: { kind: 'step', stepKey: 'approve-the-spec' }, field: 'askedAgainAfterMergeThresholdLines' };
+    expect((await routes.command({ kind: 'pipeline-edit', revision: 0, edits: [thresholdOfAnotherApproval] })).body)
+      .toMatchObject({ refusal: 'draft-edit-field-not-of-its-step', fields: { place: thresholdPlace } });
+    expect(routes.pipelineRecord({ kind: 'draft' }).body).toEqual({ readingVerdict: 'absent' });
+  });
+
+  test('a hook done by User is relayed with its lists, and one after the merge or naming the code before the build is refused at its field', async () => {
+    const { routes } = routesWithVersionOne();
+
+    const added = await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: STAGING_SIGN_OFF_HOOK }] });
+    expect(added).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-build': [{ hookId: 'hook-1', ...STAGING_SIGN_OFF_HOOK }] } } } });
+
+    const afterTheMerge = await routes.command({ kind: 'pipeline-edit-check', revision: 1, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-merge' }] });
+    expect(afterTheMerge.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-1' }, field: 'workDoneBy' } } });
+    const beforeTheCode = await routes.command({ kind: 'pipeline-edit-check', revision: 1, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-plan' }] });
+    expect(beforeTheCode.body).toMatchObject({ refusal: 'pipeline-draft-refused', fields: { place: { row: { kind: 'hook', hookId: 'hook-1' }, field: 'mustSignOff[0]' } } });
+  });
+
+  test('a hook given meta.json is relayed with it, and an update whose hook reads the notes of the reviews of the code before the approval is refused', async () => {
+    const { routes } = routesWithVersionOne();
+    const readsMetaJson = { ...SCAN_SCRIPT_HOOK, reads: [{ kind: 'kept-by-forge', file: 'meta.json' }] };
+    const readsTheNotes = { ...SCAN_SCRIPT_HOOK, reads: [{ kind: 'kept-by-forge', file: 'code-approval-notes' }] };
+
+    const added = await resultOf(routes, { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: readsMetaJson }] });
+    expect(added).toMatchObject({ draft: { definition: { hookPoints: { 'after-the-build': [{ reads: [{ kind: 'kept-by-forge', file: 'meta.json' }] }] } } } });
+    await resultOf(routes, { kind: 'pipeline-edit', revision: 1, edits: [{ kind: 'save-hook', hookId: 'hook-1', hook: readsTheNotes }] });
+
+    const notesTooEarly = await routes.command({ kind: 'pipeline-update' });
+    expect(notesTooEarly.body).toMatchObject({
+      refusal: 'pipeline-draft-refused',
+      fields:  { problem: { code: 'reads-what-nothing-earlier-delivers', field: 'definition.hookPoints.after-the-build[0].reads[0]', fileName: 'code-approval-notes-*.md' } },
+    });
   });
 
   test('a secret sent to an agent hook is a malformed body, as is an edit of a kind forge does not know, and nothing is drafted', async () => {

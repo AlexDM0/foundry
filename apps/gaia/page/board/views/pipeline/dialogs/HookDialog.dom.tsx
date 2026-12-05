@@ -85,7 +85,7 @@ describe('a new hook', () => {
     expect([(worktree as HTMLInputElement).checked, worktree.hasAttribute('disabled')]).toEqual([true, true]);
     expect(within(dialog()).getByText('Its commits pass the gates again.')).toBeDefined();
     await clickSettled(primary('Add hook'));
-    expect(sent[0]?.kind === 'add-hook' && sent[0].hook.codeAccess).toBe('worktree');
+    expect(sent[0]?.kind === 'add-hook' && sent[0].hook.workDoneBy === 'agent' && sent[0].hook.codeAccess).toBe('worktree');
   });
 
   test('"May change the code" is not offered after Approve the code, and before the build the code cannot be had', () => {

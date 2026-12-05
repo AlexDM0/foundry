@@ -114,6 +114,51 @@ describe('a body of a board kind', () => {
         },
       }],
     }],
+    ['a hook done by User with a bound', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind:      'add-hook',
+        hookPoint: 'after-the-build',
+        hook:      {
+          name: 'Example sign-off', workDoneBy: 'you', mustSignOff: [{ kind: 'the-code' }], alsoSee: [], showMe: 'the-whole-artifact', boundMinutes: 1,
+        },
+      }],
+    }],
+    ['the code in an approval step\'s list', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec', mustSignOff: [{ kind: 'the-code' }]
+      }],
+    }],
+    ['a file forge keeps by no name it gives', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind:      'add-hook',
+        hookPoint: 'after-the-build',
+        hook:      {
+          name:         'Example review',
+          workDoneBy:   'script',
+          command:      'bun run example',
+          reads:        [{ kind: 'kept-by-forge', file: 'ticket.json' }],
+          codeAccess:   'none',
+          delivers:     [],
+          network:      { kind: 'does-not-reach' },
+          boundMinutes: 1,
+          secrets:      [],
+          whenItSaysNo: { kind: 'never-blocks' },
+        },
+      }],
+    }],
+    ['a "Show me" outside its choices', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec', showMe: 'the-diff'
+      }],
+    }],
     ['a hook moved to no hook point', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-deploy' }] }],
     ['a hook named by no id forge issues', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'gate-1' }] }],
     ['a kind outside the board\'s', { kind: 'ticket-add', title: 'Example' }],

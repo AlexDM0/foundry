@@ -51,7 +51,7 @@ describe('the Artifacts panel', () => {
   });
 
   test('an approval that is off signs nothing off', () => {
-    const definition = exampleRecordDefinition({ ticketPhase: { ...DEFINITION.ticketPhase, specApproval: { name: 'Approve the spec', enabled: false } } });
+    const definition = exampleRecordDefinition({ ticketPhase: { ...DEFINITION.ticketPhase, specApproval: { ...DEFINITION.ticketPhase.specApproval, enabled: false } } });
     expect(ArtifactsPanelModel.groupsOf(definition)[1]?.rows[0]?.signedOffAt).toEqual([]);
   });
 });

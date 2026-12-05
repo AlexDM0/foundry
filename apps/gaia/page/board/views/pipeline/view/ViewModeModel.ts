@@ -16,7 +16,8 @@ import type {
   BoardPipelineDraftStandingDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineVersionSummaryDocument,
-  BoardPipelineVersionsDocument
+  BoardPipelineVersionsDocument,
+  BoardWhenItSaysNoDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardAgentEffort, BoardAgentModel } from '../../../../@types/board/BoardVocabulary.ts';
 import type { BoardRoute }                        from '../../../../shared/BoardRouter.ts';
@@ -267,14 +268,17 @@ function viewRowOf(placedRow: PlacedRow, placedRows: readonly PlacedRow[]): View
   return { ...row, detailName: nameRepeats ? `${row.name}, ${PHASE_NAMES[phase]}` : row.name };
 }
 
-const SAYS_NO_TAGS: Readonly<Record<BoardHookDocument['whenItSaysNo']['kind'], string>> = {
+const SAYS_NO_TAGS: Readonly<Record<BoardWhenItSaysNoDocument['kind'], string>> = {
   'never-blocks':     'Never blocks',
   'returns-the-work': 'Returns the work',
   'halts-for-you':    'Halts for you',
 };
 
 function contextChipsOf(entries: readonly BoardContextEntryDocument[]): string[] {
-  return entries.map((entry) => (entry.kind === 'constitution' ? 'constitution.md' : entry.fileName));
+  return entries.map((entry) => {
+    if (entry.kind === 'kept-by-forge') return entry.file === 'meta.json' ? 'meta.json' : 'code-approval-notes-*.md';
+    return entry.kind === 'constitution' ? 'constitution.md' : entry.fileName;
+  });
 }
 
 function deliversChipsOf(delivers: readonly BoardDeliversEntryDocument[]): string[] {
@@ -292,7 +296,7 @@ function networkDetailOf(network: BoardNetworkReachDocument): ViewRowDetail {
 }
 
 /** "Returns the work, at most 2 times". */
-function saysNoTextOf(whenItSaysNo: BoardHookDocument['whenItSaysNo']): string {
+function saysNoTextOf(whenItSaysNo: BoardWhenItSaysNoDocument): string {
   if (whenItSaysNo.kind !== 'returns-the-work') return SAYS_NO_TAGS[whenItSaysNo.kind];
   return `Returns the work, at most ${String(whenItSaysNo.atMostTimes)} ${whenItSaysNo.atMostTimes === 1 ? 'time' : 'times'}`;
 }
@@ -303,6 +307,7 @@ function unitsOf(count: number, unit: string): string {
 
 /** Every setting of a hook's dialog, read only, in the order of a row's Details. */
 function hookDetailsOf(hook: BoardHookDocument): ViewRowDetail[] {
+  if (hook.workDoneBy === 'you') return [textDetail(WORK_DONE_BY, 'You')];
   const codeWords = hook.codeAccess === 'none' ? {} : { afterWords: hook.codeAccess === 'worktree' ? 'The ticket\'s worktree' : 'A snapshot of the code' };
   const delivers: ViewRowDetail = { label: 'Delivers', value: { kind: 'chips', chips: deliversChipsOf(hook.delivers), emptyText: 'Nothing' } };
   const saysNo = textDetail('When it says no', saysNoTextOf(hook.whenItSaysNo));
@@ -347,8 +352,8 @@ function hookRowOf(hook: BoardHookDocument): ViewHookRow {
     rowKey:     hook.hookId,
     name:       hook.name,
     detailName: hook.name,
-    kind:       hook.workDoneBy,
-    tag:        SAYS_NO_TAGS[hook.whenItSaysNo.kind],
+    kind:       hook.workDoneBy === 'you' ? 'person' : hook.workDoneBy,
+    tag:        hook.workDoneBy === 'you' ? null : SAYS_NO_TAGS[hook.whenItSaysNo.kind],
     isOff:      false,
     details:    hookDetailsOf(hook),
     hookId:     hook.hookId,

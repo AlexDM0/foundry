@@ -1,6 +1,7 @@
 /**
  * The pipeline record as forge serves it from forge 6.0: its definition, the applied versions, the one draft with its count of changes, and
- * the typed edits a command sends to that draft; from forge 6.2 each hook point's hooks. Values only: a view words every key, kind and channel.
+ * the typed edits a command sends to that draft; from forge 6.2 each hook point's hooks; from forge 6.4 an approval's lists, a hook done
+ * by User and the files forge keeps. Values only: a view words every key, kind and channel.
  */
 import type { AgentEffort, AgentModel } from '../constants/BoardVocabulary.ts';
 
@@ -69,12 +70,37 @@ export interface ReReviewStepDocument extends AgentStepDocument {
   readonly thresholdLines: number;
 }
 
-export interface ApprovalStepDocument {
+/** What the person is shown of a file asked again: the change since their last sign-off, or the whole file. From forge 6.4. */
+export type ShowMeDocument = 'what-changed-since-signed-off' | 'the-whole-artifact';
+
+/** One entry of an approval step's lists: a file an earlier row delivers, by the exact text of its entry, or the constitution. From forge 6.4. */
+export type ApprovalEntryDocument =
+  | { readonly kind: 'delivered-file'; readonly fileName: string }
+  | { readonly kind: 'constitution' };
+
+/** One entry of a hook done by User's lists: also the code of the ticket, from the build on. From forge 6.4. */
+export type SignOffHookEntryDocument = ApprovalEntryDocument | { readonly kind: 'the-code' };
+
+/** The two lists of an approval, of which "You must sign off" is never empty and no file is in both, and what it shows of a file asked again. */
+export interface ApprovalListsDocument<Entry extends SignOffHookEntryDocument> {
+  readonly mustSignOff: readonly Entry[];
+  readonly alsoSee:     readonly Entry[];
+  readonly showMe:      ShowMeDocument;
+}
+
+/** From forge 6.4 with its lists. */
+export interface ApprovalStepDocument extends ApprovalListsDocument<ApprovalEntryDocument> {
   readonly name: string;
 }
 
 export interface SwitchableApprovalStepDocument extends ApprovalStepDocument {
   readonly enabled: boolean;
+}
+
+/** Its fixed rows, the code of the ticket to sign off and the notes of earlier reviews to see, are always there, so its lists hold neither. */
+export interface CodeApprovalStepDocument extends ApprovalStepDocument {
+  /** From forge 6.4: an agent's change at the merge over this many lines asks the person again. */
+  readonly askedAgainAfterMergeThresholdLines: number;
 }
 
 /** A step that only places gates, each by its id, in its run order. */
@@ -113,7 +139,7 @@ export interface ReviewPhaseDocument {
 export interface MergePhaseDocument {
   readonly codeApprover: CodeApproverDocument;
   /** Kept, and not run, while the Airlock alone approves the merge. */
-  readonly codeApproval: ApprovalStepDocument;
+  readonly codeApproval: CodeApprovalStepDocument;
   readonly airlockMerge: AirlockMergeStepDocument;
 }
 
@@ -143,10 +169,17 @@ export interface PrepareStepDefinitionDocument {
   readonly network:       NetworkReachDocument;
 }
 
-/** One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry. */
+/** A file forge keeps itself: the ticket's `meta.json`, and the notes of the reviews of the code, `code-approval-notes-<N>.md`. From forge 6.4. */
+export type KeptByForgeFileDocument = 'meta.json' | 'code-approval-notes';
+
+/**
+ * One entry of an agent hook's Context or a script hook's Reads: a file an earlier row delivers, by the exact text of its entry, the
+ * constitution, or, from forge 6.4, a file forge keeps, with the source "Kept by forge" and never in a list by default.
+ */
 export type ContextEntryDocument =
   | { readonly kind: 'delivered-file'; readonly fileName: string }
-  | { readonly kind: 'constitution' };
+  | { readonly kind: 'constitution' }
+  | { readonly kind: 'kept-by-forge'; readonly file: KeptByForgeFileDocument };
 
 /** What a hook gets of the code: none, a snapshot of the commit handed over, or, for an agent hook, the ticket's worktree. */
 export type AgentHookCodeAccessDocument = 'none' | 'snapshot' | 'worktree';
@@ -189,7 +222,14 @@ export interface ScriptHookDocument {
   readonly whenItSaysNo: WhenItSaysNoDocument;
 }
 
-export type HookDocument = AgentHookDocument | ScriptHookDocument;
+/** From forge 6.4: the lists of an approval, with no bound, no network and no no; the ticket halts at it until its files are signed off. */
+export interface SignOffHookDocument extends ApprovalListsDocument<SignOffHookEntryDocument> {
+  readonly hookId:     HookIdDocument;
+  readonly name:       string;
+  readonly workDoneBy: 'you';
+}
+
+export type HookDocument = AgentHookDocument | ScriptHookDocument | SignOffHookDocument;
 
 /** Each hook point's hooks in the order they run; a hook point whose step or phase is off keeps its list. */
 export type HookPointListsDocument = { readonly [HookPoint in HookPointNameDocument]: readonly HookDocument[] };
@@ -265,8 +305,8 @@ export type RowReferenceDocument =
 
 /**
  * Where a refused edit of the draft falls, served as `fields.place`: the row a client shows it at and the field under that row (an entry
- * of a list as `delivers[<n>]`), or `null` for each that none names. From forge 6.1 the tickets' storage is the field
- * `ticketArtifactStorage` with no row; from forge 6.2 a hook's refusal is at its row by its id. A refusal of no edit carries no place.
+ * of a list as `delivers[<n>]` or `mustSignOff[<n>]`), or `null` for each that none names; the tickets' storage is the field
+ * `ticketArtifactStorage` with no row. A refusal of no edit carries no place.
  */
 export type PipelineDraftRefusalPlaceDocument = {
   readonly row:   RowReferenceDocument | null;
@@ -319,17 +359,25 @@ export interface PipelineDraftSummaryDocument {
 
 /** What forge's rules let a hook do at one hook point, judged on a new hook there, so a dialog offers no choice forge refuses. */
 export interface HookPointOffersDocument {
-  readonly readsTheCode:   boolean;
+  readonly readsTheCode:     boolean;
   /** "May change the code", for an agent hook. */
-  readonly changesTheCode: boolean;
-  readonly returnsTheWork: boolean;
-  readonly haltsForYou:    boolean;
+  readonly changesTheCode:   boolean;
+  readonly returnsTheWork:   boolean;
+  readonly haltsForYou:      boolean;
+  /** From forge 6.4: a hook done by User may stand here; after the merge none may, since it would hold a ticket already on main. */
+  readonly doneByYou:        boolean;
+  /** From forge 6.4: a hook done by User may name the code of the ticket. */
+  readonly signsOffTheCode:  boolean;
+  /** From forge 6.4: the files forge keeps that an agent's Context or a script's Reads may name here, in the order a menu ends with them. */
+  readonly keptByForgeFiles: readonly KeptByForgeFileDocument[];
 }
 
 /** A new hook's fields as its dialog starts them, the count a new "Returns the work" starts at, and what each hook point offers. From forge 6.2. */
 export interface HookRulesDocument {
   readonly newAgentHook:      Omit<AgentHookFieldsDocument, 'name'>;
   readonly newScriptHook:     Omit<ScriptHookFieldsDocument, 'name'>;
+  /** From forge 6.4. */
+  readonly newSignOffHook:    Omit<SignOffHookFieldsDocument, 'name'>;
   readonly returnCount:       number;
   readonly offersAtHookPoint: { readonly [HookPoint in HookPointNameDocument]: HookPointOffersDocument };
 }
@@ -356,8 +404,10 @@ export type AgentHookFieldsDocument = Omit<AgentHookDocument, 'hookId'>;
 
 export type ScriptHookFieldsDocument = Omit<ScriptHookDocument, 'hookId'>;
 
-/** A hook's fields as its dialog shows them: the whole hook but the id forge issues. Saved, the work may pass from agent to script. */
-export type HookFieldsDocument = AgentHookFieldsDocument | ScriptHookFieldsDocument;
+export type SignOffHookFieldsDocument = Omit<SignOffHookDocument, 'hookId'>;
+
+/** A hook's fields as its dialog shows them: the whole hook but the id forge issues. Saved, the work may pass to another kind. */
+export type HookFieldsDocument = AgentHookFieldsDocument | ScriptHookFieldsDocument | SignOffHookFieldsDocument;
 
 /** One edit of the draft, a closed shape carrying whole values; a command's edits count as one change. */
 export type DraftEditDocument =
@@ -386,7 +436,19 @@ export type DraftEditDocument =
     readonly placedGateIds:                        readonly GateIdDocument[];
     readonly reReviewAfterConflictThresholdLines?: number;
   }
-  | { readonly kind: 'save-approval-step'; readonly stepKey: ApprovalStepKeyDocument; readonly name: string }
+  /**
+   * From forge 6.4 with its lists: an absent field keeps the stored value; the threshold on `approve-the-code` only. An entry picked into
+   * one list that the other list held is moved there, so a dialog may send both lists as they stand.
+   */
+  | {
+    readonly kind:                                'save-approval-step';
+    readonly stepKey:                             ApprovalStepKeyDocument;
+    readonly name:                                string;
+    readonly mustSignOff?:                        readonly ApprovalEntryDocument[];
+    readonly alsoSee?:                            readonly ApprovalEntryDocument[];
+    readonly showMe?:                             ShowMeDocument;
+    readonly askedAgainAfterMergeThresholdLines?: number;
+  }
   /** A new gate, placed last in `placeInGateStep`, or nowhere. */
   | { readonly kind: 'define-gate'; readonly gate: GateFieldsDocument; readonly placeInGateStep: GateStepKeyDocument | null; readonly forgeOnly?: boolean }
   /** An absent `forgeOnly` keeps the stored mark. */

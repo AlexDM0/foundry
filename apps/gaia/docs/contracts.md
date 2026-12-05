@@ -135,7 +135,12 @@ no route and no page contract version changes. Gaia 4.11 reads forge 6.3 and onl
 forge takes now), the forecast steps `at-hook-point` and `hook-run`, the board commands `ticket-hook-run-again` and
 `ticket-hook-move-past` (`{ticketId, hookId, reason}`, refused `hook-not-waiting` or `hook-move-without-reason` with the forge's
 sentence), and what waits on User's kind `hook-wait`, which opens the ticket's artifacts as `ticket-held` does; `fleet` stays 12 for the
-reason 4.9 gives, and no route and no page contract version changes.
+reason 4.9 gives, and no route and no page contract version changes. Gaia 4.12 reads forge 6.4 and only adds the approvals' lists: on
+each approval of a definition "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`, and on Approve the code
+`askedAgainAfterMergeThresholdLines`; a hook done by User (`workDoneBy: 'you'`, with an approval's lists, which may name the code); a
+file the forge keeps (`kept-by-forge`, `meta.json` or `code-approval-notes`) in a hook's Context or Reads; a `save-approval-step`'s
+lists, "Show me" and threshold, each `null` to keep the stored value; and in `pipeline.record.hookRules` the new hook done by User and,
+at each hook point, `doneByYou`, `signsOffTheCode` and `keptByForgeFiles`. No route and no page contract version changes.
 
 ## Versioned contracts
 
@@ -172,7 +177,7 @@ version, major.minor.
 
 The forge's requirements are in `docs/forge-requirements.md`: forge 1.0 meets V1 to V6, V8 and V9. Every fixture of a forge contract is recorded from a forge
 that serves it (`bun run record <name>`), and `bun run verify` fails on a forge recording stamped `authored`. From this repository's
-forge 6.3: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
+forge 6.4: `hephaestus-fetch-supported-forge`, the forge in each situation, its one job the product owner of an intake User started, since a
 new board's Assistant is off, launched on the agent the board offers, which starts a setup record left at its billing step, since a forge with
 no agent chosen launches no job; `hephaestus-fetch-board`, Example Storefront's board as the relay reads it:
 the board document (with a draft ticket and a committed one; a pipeline applied with one gate
@@ -191,7 +196,9 @@ test setting `FORGE_VERSIONS_ANSWER`, and a forge from before system versions, s
 Update through the API and a rollback through the API; `hephaestus-fetch-pipeline-version`, the version a `gate` verb applied with its gate
 and the prepare step before it, and a number no version file holds; `hephaestus-fetch-pipeline-draft`, its draft, none, opened by an edit
 through the API with the board after it, an edit checked, an edit refused at a gate's row with its place, a script hook added after the
-build and one refused at its row, Update, Discard, a rollback refused beside a draft with changes and one that discards it;
+build and one refused at its row, Approve the code's lists, "Show me" and threshold saved and an approval with nothing to sign off refused
+at its field, a hook done by User added beside the script hook given `meta.json` with the board after it, Update, Discard, a rollback
+refused beside a draft with changes and one that discards it;
 `hephaestus-fetch-ticket-artifacts`, Example Atelier's installed storages before and after its first version is applied, a filed ticket's
 artifacts (its own document not delivered yet and the `meta.json` forge keeps), that document asked for as bytes and refused, an unknown
 ticket, the document then handed over twice by hand (listed delivered with its versions and deliverer, its bytes served now and at the

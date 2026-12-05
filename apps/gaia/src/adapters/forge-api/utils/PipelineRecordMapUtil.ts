@@ -7,8 +7,10 @@ import type { AgentEffort, AgentModel } from 'forge-contracts/BoardVocabulary';
 import type {
   AgentHookFieldsDocument,
   AgentStepDocument,
+  ApprovalEntryDocument,
   ApprovalStepDocument,
   BoardPipelineRecordDocument,
+  CodeApprovalStepDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
   DraftChangeDocument,
@@ -37,6 +39,10 @@ import type {
   PrepareStepFieldsDocument,
   RowReferenceDocument,
   ScriptHookFieldsDocument,
+  ShowMeDocument,
+  SignOffHookEntryDocument,
+  SignOffHookFieldsDocument,
+  SwitchableApprovalStepDocument,
   UnreadablePipelineRecordDocument,
   WhenItSaysNoDocument,
 } from 'forge-contracts/PipelineRecordDocuments';
@@ -45,7 +51,9 @@ import type {
   BoardAgentHookFields,
   BoardAgentStep,
   BoardAppliedPipelineVersion,
+  BoardApprovalEntry,
   BoardApprovalStep,
+  BoardCodeApprovalStep,
   BoardContextEntry,
   BoardDeliversEntry,
   BoardGateDefinition,
@@ -74,6 +82,9 @@ import type {
   BoardPrepareStepFields,
   BoardRowReference,
   BoardScriptHookFields,
+  BoardSignOffHookEntry,
+  BoardSignOffHookFields,
+  BoardSwitchableApprovalStep,
   BoardUnreadablePipelineRecord,
   BoardWhenItSaysNo,
 } from '../../../shared/@types/board/BoardPipelineRecord.ts';
@@ -173,6 +184,16 @@ const WHEN_IT_SAYS_NO_KIND = {
   'halts-for-you':    'halts-for-you',
 } as const satisfies BothWays<WhenItSaysNoDocument['kind'], BoardWhenItSaysNo['kind']>;
 
+const SHOW_ME = {
+  'what-changed-since-signed-off': 'what-changed-since-signed-off',
+  'the-whole-artifact':            'the-whole-artifact',
+} as const satisfies BothWays<ShowMeDocument, Gaia.BoardShowMe>;
+
+const KEPT_BY_FORGE_FILE = {
+  'meta.json':           'meta.json',
+  'code-approval-notes': 'code-approval-notes',
+} as const satisfies BothWays<Extract<ContextEntryDocument, { kind: 'kept-by-forge' }>['file'], Gaia.BoardKeptByForgeFile>;
+
 const RECORD_COMMAND_KIND = {
   'pipeline-edit':       'pipeline-edit',
   'pipeline-edit-check': 'pipeline-edit-check',
@@ -197,6 +218,8 @@ const RECORD_VOCABULARIES = {
   recordCommandKind:    RECORD_COMMAND_KIND,
   agentHookCodeAccess:  AGENT_HOOK_CODE_ACCESS,
   scriptHookCodeAccess: SCRIPT_HOOK_CODE_ACCESS,
+  showMe:               SHOW_ME,
+  keptByForgeFile:      KEPT_BY_FORGE_FILE,
 } as const;
 
 export type PipelineRecordVocabularyName = keyof typeof RECORD_VOCABULARIES;
@@ -223,8 +246,26 @@ function agentStepOf(step: AgentStepDocument): BoardAgentStep {
   };
 }
 
+function approvalEntryOf(entry: ApprovalEntryDocument): BoardApprovalEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function signOffHookEntryOf(entry: SignOffHookEntryDocument): BoardSignOffHookEntry {
+  return entry.kind === 'the-code' ? { kind: 'the-code' } : approvalEntryOf(entry);
+}
+
 function approvalStepOf(step: ApprovalStepDocument): BoardApprovalStep {
-  return { name: step.name };
+  return {
+    name: step.name, mustSignOff: step.mustSignOff.map(approvalEntryOf), alsoSee: step.alsoSee.map(approvalEntryOf), showMe: SHOW_ME[step.showMe]
+  };
+}
+
+function switchableApprovalStepOf(step: SwitchableApprovalStepDocument): BoardSwitchableApprovalStep {
+  return { ...approvalStepOf(step), enabled: step.enabled };
+}
+
+function codeApprovalStepOf(step: CodeApprovalStepDocument): BoardCodeApprovalStep {
+  return { ...approvalStepOf(step), askedAgainAfterMergeThresholdLines: step.askedAgainAfterMergeThresholdLines };
 }
 
 function gateStepOf(step: GateStepDocument): BoardGateStep {
@@ -260,7 +301,14 @@ function prepareStepDefinitionOf(prepareStep: PrepareStepDefinitionDocument): Bo
 }
 
 function contextEntryOf(entry: ContextEntryDocument): BoardContextEntry {
-  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+  switch (entry.kind) {
+    case 'delivered-file':
+      return { kind: 'delivered-file', fileName: entry.fileName };
+    case 'constitution':
+      return { kind: 'constitution' };
+    case 'kept-by-forge':
+      return { kind: 'kept-by-forge', file: KEPT_BY_FORGE_FILE[entry.file] };
+  }
 }
 
 function whenItSaysNoOf(whenItSaysNo: WhenItSaysNoDocument): BoardWhenItSaysNo {
@@ -297,8 +345,25 @@ function scriptHookFieldsOf(hook: ScriptHookFieldsDocument): BoardScriptHookFiel
   };
 }
 
+function signOffHookFieldsOf(hook: SignOffHookFieldsDocument): BoardSignOffHookFields {
+  return {
+    name:        hook.name,
+    workDoneBy:  'you',
+    mustSignOff: hook.mustSignOff.map(signOffHookEntryOf),
+    alsoSee:     hook.alsoSee.map(signOffHookEntryOf),
+    showMe:      SHOW_ME[hook.showMe],
+  };
+}
+
 function hookOf(hook: HookDocument): BoardHook {
-  return hook.workDoneBy === 'agent' ? { hookId: hook.hookId, ...agentHookFieldsOf(hook) } : { hookId: hook.hookId, ...scriptHookFieldsOf(hook) };
+  switch (hook.workDoneBy) {
+    case 'agent':
+      return { hookId: hook.hookId, ...agentHookFieldsOf(hook) };
+    case 'script':
+      return { hookId: hook.hookId, ...scriptHookFieldsOf(hook) };
+    case 'you':
+      return { hookId: hook.hookId, ...signOffHookFieldsOf(hook) };
+  }
 }
 
 function hookPointsOf(hookPoints: HookPointListsDocument): BoardHookPointLists {
@@ -315,7 +380,13 @@ function hookPointsOf(hookPoints: HookPointListsDocument): BoardHookPointLists {
 
 function hookPointOffersOf(offers: HookPointOffersDocument): BoardHookPointOffers {
   return {
-    readsTheCode: offers.readsTheCode, changesTheCode: offers.changesTheCode, returnsTheWork: offers.returnsTheWork, haltsForYou: offers.haltsForYou,
+    readsTheCode:     offers.readsTheCode,
+    changesTheCode:   offers.changesTheCode,
+    returnsTheWork:   offers.returnsTheWork,
+    haltsForYou:      offers.haltsForYou,
+    doneByYou:        offers.doneByYou,
+    signsOffTheCode:  offers.signsOffTheCode,
+    keptByForgeFiles: offers.keptByForgeFiles.map((file) => KEPT_BY_FORGE_FILE[file]),
   };
 }
 
@@ -323,9 +394,11 @@ function hookRulesOf(rules: HookRulesDocument): BoardHookRules {
   const { offersAtHookPoint } = rules;
   const { name: _agentHookName, ...newAgentHook } = agentHookFieldsOf({ ...rules.newAgentHook, name: '' });
   const { name: _scriptHookName, ...newScriptHook } = scriptHookFieldsOf({ ...rules.newScriptHook, name: '' });
+  const { name: _signOffHookName, ...newSignOffHook } = signOffHookFieldsOf({ ...rules.newSignOffHook, name: '' });
   return {
     newAgentHook,
     newScriptHook,
+    newSignOffHook,
     returnCount:       rules.returnCount,
     offersAtHookPoint: {
       'after-the-spec-or-ticket-step': hookPointOffersOf(offersAtHookPoint['after-the-spec-or-ticket-step']),
@@ -347,11 +420,11 @@ function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipeli
     ticketPhase: {
       route:          TICKET_ROUTE[ticketPhase.route],
       spec:           agentStepOf(ticketPhase.spec),
-      specApproval:   { name: ticketPhase.specApproval.name, enabled: ticketPhase.specApproval.enabled },
+      specApproval:   switchableApprovalStepOf(ticketPhase.specApproval),
       plan:           agentStepOf(ticketPhase.plan),
-      planApproval:   { name: ticketPhase.planApproval.name, enabled: ticketPhase.planApproval.enabled },
+      planApproval:   switchableApprovalStepOf(ticketPhase.planApproval),
       ticket:         agentStepOf(ticketPhase.ticket),
-      ticketApproval: { name: ticketPhase.ticketApproval.name, enabled: ticketPhase.ticketApproval.enabled },
+      ticketApproval: switchableApprovalStepOf(ticketPhase.ticketApproval),
     },
     buildPhase:  { builder: agentStepOf(buildPhase.builder), buildGates: gateStepOf(buildPhase.buildGates) },
     reviewPhase: {
@@ -362,7 +435,7 @@ function definitionOf(definition: PipelineRecordDefinitionDocument): BoardPipeli
     },
     mergePhase: {
       codeApprover: CODE_APPROVER[mergePhase.codeApprover],
-      codeApproval: approvalStepOf(mergePhase.codeApproval),
+      codeApproval: codeApprovalStepOf(mergePhase.codeApproval),
       airlockMerge: { ...gateStepOf(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
     },
     hookPoints:            hookPointsOf(definition.hookPoints),
@@ -533,7 +606,32 @@ function prepareStepFieldsOut(prepareStep: BoardPrepareStepFields): PrepareStepF
 }
 
 function contextEntryOut(entry: BoardContextEntry): ContextEntryDocument {
+  switch (entry.kind) {
+    case 'delivered-file':
+      return { kind: 'delivered-file', fileName: entry.fileName };
+    case 'constitution':
+      return { kind: 'constitution' };
+    case 'kept-by-forge':
+      return { kind: 'kept-by-forge', file: KEPT_BY_FORGE_FILE[entry.file] };
+  }
+}
+
+function approvalEntryOut(entry: BoardApprovalEntry): ApprovalEntryDocument {
   return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function signOffHookEntryOut(entry: BoardSignOffHookEntry): SignOffHookEntryDocument {
+  return entry.kind === 'the-code' ? { kind: 'the-code' } : approvalEntryOut(entry);
+}
+
+function signOffHookFieldsOut(hook: BoardSignOffHookFields): SignOffHookFieldsDocument {
+  return {
+    name:        hook.name,
+    workDoneBy:  'you',
+    mustSignOff: hook.mustSignOff.map(signOffHookEntryOut),
+    alsoSee:     hook.alsoSee.map(signOffHookEntryOut),
+    showMe:      SHOW_ME[hook.showMe],
+  };
 }
 
 function whenItSaysNoOut(whenItSaysNo: BoardWhenItSaysNo): WhenItSaysNoDocument {
@@ -541,6 +639,7 @@ function whenItSaysNoOut(whenItSaysNo: BoardWhenItSaysNo): WhenItSaysNoDocument 
 }
 
 function hookFieldsOut(hook: BoardHookFields): HookFieldsDocument {
+  if (hook.workDoneBy === 'you') return signOffHookFieldsOut(hook);
   const shared = {
     name: hook.name, delivers: hook.delivers.map(deliversEntryOut), network: networkReachOut(hook.network), whenItSaysNo: whenItSaysNoOut(hook.whenItSaysNo),
   };
@@ -595,7 +694,15 @@ function draftEditOut(edit: BoardPipelineDraftEdit): DraftEditDocument {
         ...presentKeyOf('reReviewAfterConflictThresholdLines', edit.reReviewAfterConflictThresholdLines),
       };
     case 'save-approval-step':
-      return { kind: edit.kind, stepKey: STEP_KEY[edit.stepKey], name: edit.name };
+      return {
+        kind:    edit.kind,
+        stepKey: STEP_KEY[edit.stepKey],
+        name:    edit.name,
+        ...presentKeyOf('mustSignOff', edit.mustSignOff === null ? null : edit.mustSignOff.map(approvalEntryOut)),
+        ...presentKeyOf('alsoSee', edit.alsoSee === null ? null : edit.alsoSee.map(approvalEntryOut)),
+        ...presentKeyOf('showMe', edit.showMe === null ? null : SHOW_ME[edit.showMe]),
+        ...presentKeyOf('askedAgainAfterMergeThresholdLines', edit.askedAgainAfterMergeThresholdLines),
+      };
     case 'define-gate':
       return {
         kind:            edit.kind,

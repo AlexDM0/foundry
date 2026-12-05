@@ -62,7 +62,7 @@ function alertOf(hookPoint: BoardTicketHookPointDocument): HookWaitAlert | null 
     trail:                 couldNotRun ? COULD_NOT_RUN_TRAIL : SAID_NO_TRAIL,
     moves:                 MOVE_ORDER.filter((kind) => waiting.offers.includes(kind)).map((kind) => moveOf(kind, hook)),
     headLine:              `${hook.name} · ${HookPointNameUtil.phaseNameOf(hookPoint.hookPoint)}`,
-    notDeliveredFileNames: couldNotRun ? hook.delivers.map((entry) => entry.fileName) : [],
+    notDeliveredFileNames: couldNotRun && hook.workDoneBy !== 'you' ? hook.delivers.map((entry) => entry.fileName) : [],
   };
 }
 

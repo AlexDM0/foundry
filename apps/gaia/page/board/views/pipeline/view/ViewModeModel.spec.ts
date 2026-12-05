@@ -78,7 +78,7 @@ describe('the phases a definition draws', () => {
 
   test('an approval that is off stays in place, muted, marked Off and with no Details', () => {
     const base = exampleRecordDefinition();
-    const phases = ViewModeModel.phasesOf(exampleRecordDefinition({ ticketPhase: { ...base.ticketPhase, specApproval: { name: 'Approve the spec', enabled: false } } }));
+    const phases = ViewModeModel.phasesOf(exampleRecordDefinition({ ticketPhase: { ...base.ticketPhase, specApproval: { ...base.ticketPhase.specApproval, enabled: false } } }));
     expect(phases[0]?.rows[1]).toMatchObject({
       name: 'Approve the spec', isOff: true, tag: 'Off', details: [],
     });
