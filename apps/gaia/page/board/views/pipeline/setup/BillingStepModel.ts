@@ -19,14 +19,6 @@ export interface BillingChoice {
   readonly capText: string;
 }
 
-export interface PipelineAgentMeter {
-  readonly model:          string;
-  readonly effort:         string;
-  readonly level:          number;
-  readonly levelCount:     number;
-  readonly accessibleName: string;
-}
-
 /** One card: a way the agent bills, its words, whether it is the vendor's default, and whether it shows the cap per launch. */
 export interface BillingCard {
   readonly mode:            BillingMode;
@@ -168,27 +160,6 @@ function waitingTicketsTextOf(pendingTicketCount: number): string {
   return CountTextUtil.countedPhrase(pendingTicketCount, 'ticket waits for a pipeline', 'tickets wait for a pipeline');
 }
 
-/** What the meter reads: every effort in order, and the pipeline agent's default pair, both served by Hephaestus. */
-export type PipelineAgentMeterFacts = Pick<BoardDocument, 'pipeline'>;
-
-/**
- * The record's draft names the pipeline agent's pair once the agent proposed one; until then Hephaestus's default pair shows. `null`, so
- * no meter shows, when neither names one.
- */
-function pipelineAgentMeterOf(record: BoardSetupRecordDocument | null, facts: PipelineAgentMeterFacts): PipelineAgentMeter | null {
-  const named = record?.draft?.agents.pipelineAgent;
-  const model = named?.model ?? facts.pipeline.agentDefaults.model;
-  const effort = named?.effort ?? facts.pipeline.agentDefaults.effort;
-  const { efforts } = facts.pipeline.choices;
-  return {
-    model,
-    effort,
-    level:          efforts.indexOf(effort) + 1,
-    levelCount:     efforts.length,
-    accessibleName: `Pipeline agent: ${model}, ${effort} effort`,
-  };
-}
-
 export const BillingStepModel = Object.freeze({
   billingOptionsOf,
   billingCardsOf,
@@ -197,7 +168,6 @@ export const BillingStepModel = Object.freeze({
   billingChangeCommandOf,
   pendingTicketCountOf,
   waitingTicketsTextOf,
-  pipelineAgentMeterOf,
   agentFactOf,
   missingKeyVariableOf,
   capIsInvalid,

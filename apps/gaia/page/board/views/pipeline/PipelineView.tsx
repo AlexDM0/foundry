@@ -1,44 +1,21 @@
 /**
  * The Pipeline tab: the screen `PipelineViewModel.screenOf` picks, the setup's welcome, an open setup's step in its frame, view or edit
- * mode, or the Focus layout of the flow. One modal dialog is open at a time, an Apply sent from the flow shows its toast once the facts
- * carry the version it made, and the help panel opens over every screen.
+ * mode, or the forge's settings; the help panel opens over every screen.
  */
-import { useEffect, useState } from 'react';
-import {
-  ActionBar,
-  Button,
-  Tag,
-  Text,
-  Toast
-} from '../../../lib/design-system/DesignSystemInterface.ts';
+import { useEffect }                                   from 'react';
 import type { BoardRoute }                             from '../../../shared/BoardRouter.ts';
 import type { ProfileLogFollower, TranscriptFollower } from '../../@types/BoardServices.ts';
 import type { PreferenceStore }                        from '../../preferences/PreferenceStore.ts';
-import { type BoardClock, useTickingNow }              from '../../shared/BoardClock.ts';
-import { CommandButton }                               from '../../shared/commands/CommandButton.tsx';
+import type { BoardClock }                             from '../../shared/BoardClock.ts';
 import { BoardDocumentRoute }                          from '../../shared/routing/BoardDocumentRoute.ts';
 import { useBoardNavigation }                          from '../../shared/routing/BoardRouteLinks.ts';
-import { TimeUtil }                                    from '../../utils/TimeUtil.ts';
 
-import { FlowWorkspace }                                                  from './FlowWorkspace.tsx';
 import { PipelinePreferencesContext }                                     from './PipelinePreferencesContext.ts';
 import { usePaintedPipelineScreen }                                       from './PipelineRecordReading.ts';
 import { PipelineViewModel, type PipelineScreen, type PipelineViewFacts } from './PipelineViewModel.ts';
 import { ProfileLogFollowerContext }                                      from './ProfileLogFollowerContext.ts';
-import { ApplyChangesDialog }                                             from './apply/ApplyChangesDialog.tsx';
-import { ApplyChangesDialogModel }                                        from './apply/ApplyChangesDialogModel.ts';
 import { PipelineEditMode }                                               from './edit/PipelineEditMode.tsx';
-import { EditingAside }                                                   from './editing/EditingAside.tsx';
-import { PipelineEditingModel }                                           from './editing/PipelineEditingModel.ts';
-import { useFlowSelection }                                               from './flow/FlowSelection.ts';
-import { PipelineFlowModel }                                              from './flow/PipelineFlowModel.ts';
-import { FlowActivityPanel }                                              from './live/FlowActivityPanel.tsx';
-import type { StampFormat }                                               from './live/FlowActivityPanelModel.ts';
 import { ForgeSettings }                                                  from './live/ForgeSettings.tsx';
-import { LiveFooter }                                                     from './live/LiveFooter.tsx';
-import { LivePipelineModel, type LiveToastView }                          from './live/LivePipelineModel.ts';
-import { MinimalPipelineNote }                                            from './live/MinimalPipelineNote.tsx';
-import { MinimalPipelineNoteModel }                                       from './live/MinimalPipelineNoteModel.ts';
 import type { SetupConstitutionEditorSlot }                               from './setup/ConstitutionStep.tsx';
 import { SetupStepView }                                                  from './setup/SetupStepView.tsx';
 import { SetupWelcome }                                                   from './setup/SetupWelcome.tsx';
@@ -59,201 +36,52 @@ export interface PipelineViewProps {
   readonly constitutionEditor?: SetupConstitutionEditorSlot | null;
 }
 
-interface FlowScreenProps {
-  readonly facts:            PipelineViewFacts;
-  readonly followTranscript: TranscriptFollower;
-  readonly clock:            BoardClock;
-  readonly onApplySent:      (resumesBoard: boolean) => void;
-}
-
-interface EditingFooterProps {
-  readonly facts:        PipelineViewFacts;
-  readonly setupId:      string;
-  /** The smallest pipeline names its removed steps and offers Apply changes. */
-  readonly minimal:      boolean;
-  readonly applyIsAsked: boolean;
-  readonly onApplyAsked: () => void;
-}
-
-function EditingFooter({
-  facts, setupId, minimal, applyIsAsked, onApplyAsked
-}: EditingFooterProps) {
-  const navigateTo = useBoardNavigation();
-  const changeList = facts.pipeline.flow?.changeList ?? [];
-  const appliedRevision = ApplyChangesDialogModel.appliedRevisionOf(facts.pipeline.applied);
-  const summaryText = minimal ? PipelineFlowModel.removedStepsTextOf(changeList) : PipelineEditingModel.footerSummaryOf(changeList.length, appliedRevision);
-  return (
-    <ActionBar
-      label="Pipeline changes"
-      start={(
-        <>
-          <Tag text="Editing" tone="warn" />
-          {summaryText === null ? null : <Text bold>{summaryText}</Text>}
-          <Text muted>{PipelineEditingModel.boardNoteOf(appliedRevision)}</Text>
-        </>
-      )}
-      end={(
-        <>
-          <CommandButton
-            label="Discard"
-            command={PipelineEditingModel.discardCommandOf(setupId)}
-            onApplied={() => navigateTo(PipelineViewModel.liveRoute)}
-          />
-          <Button
-            label={minimal ? 'Apply changes' : ApplyChangesDialogModel.applyLabelOf(changeList.length)}
-            emphasis="primary"
-            expanded={applyIsAsked}
-            onPress={onApplyAsked}
-          />
-        </>
-      )}
-    />
-  );
-}
-
-/** The page's stamp slices with the viewer's day; null on a board whose page carries none. */
-function stampFormatOf(facts: PipelineViewFacts, now: Date): StampFormat {
-  return { todayCalendarDate: TimeUtil.calendarDateOf(now.getTime()), slices: facts.limits };
-}
-
-function FlowScreen({
-  facts, followTranscript, clock, onApplySent
-}: FlowScreenProps) {
-  const now = useTickingNow(clock, false);
-  const { setup } = facts.pipeline;
-  const selection = useFlowSelection(setup?.applyState === null || setup === null ? null : setup.record.setupId);
-  const applyChangesIsAsked = setup !== null && selection.applyIsAskedFor(setup.record.setupId);
-  const { flow } = facts.pipeline;
-  if (flow === null) return null;
-  const minimal = MinimalPipelineNoteModel.noteIsShownFor(flow);
-  const words = PipelineViewModel.flowPageWordsOf(flow.toolbarStage, flow, ApplyChangesDialogModel.appliedRevisionOf(facts.pipeline.applied));
-  const minimalNote = minimal ? <MinimalPipelineNote flow={flow} /> : null;
-  if (flow.toolbarStage === 'live') {
-    const stampFormat = stampFormatOf(facts, now);
-    const footer = LivePipelineModel.footerOf(facts.pipeline.applied, stampFormat);
-    return (
-      <FlowWorkspace
-        facts={facts}
-        selection={selection}
-        title={words.title}
-        lead={words.lead}
-        aside={<FlowActivityPanel facts={facts} stampFormat={stampFormat} clock={clock} />}
-        footer={footer === null ? null : <LiveFooter footer={footer} />}
-      />
-    );
-  }
-  if (flow.toolbarStage !== 'editing' || setup === null) {
-    return <FlowWorkspace facts={facts} selection={selection} title={words.title} lead={words.lead} aside={minimalNote} footer={null} />;
-  }
-  return (
-    <>
-      <FlowWorkspace
-        facts={facts}
-        selection={selection}
-        title={words.title}
-        lead={words.lead}
-        aside={minimalNote ?? (
-          <EditingAside
-            facts={facts}
-            setup={setup}
-            followTranscript={followTranscript}
-            clock={clock}
-          />
-        )}
-        footer={(
-          <EditingFooter
-            facts={facts}
-            setupId={setup.record.setupId}
-            minimal={minimal}
-            applyIsAsked={applyChangesIsAsked}
-            onApplyAsked={() => selection.askApply(setup.record.setupId)}
-          />
-        )}
-      />
-      {applyChangesIsAsked
-        ? (
-          <ApplyChangesDialog
-            setup={setup}
-            flow={flow}
-            pipeline={facts.pipeline.applied}
-            onClose={selection.closeApply}
-            onApplySent={() => onApplySent(false)}
-          />
-        )
-        : null}
-    </>
-  );
-}
-
 interface ScreenContentProps {
   readonly facts:              PipelineViewFacts;
   readonly route:              BoardRoute;
   readonly screen:             PipelineScreen;
   readonly followTranscript:   TranscriptFollower;
   readonly clock:              BoardClock;
-  readonly onApplySent:        (resumesBoard: boolean) => void;
   readonly constitutionEditor: SetupConstitutionEditorSlot | null;
 }
 
 function ScreenContent({
-  facts, route, screen, followTranscript, clock, onApplySent, constitutionEditor
+  facts, route, screen, followTranscript, clock, constitutionEditor
 }: ScreenContentProps) {
   const pipelineReturn = BoardDocumentRoute.pipelineReturnOf(route.item);
   const { setup } = facts.pipeline;
-  if (screen.screen === 'setup-landing') return <SetupWelcome facts={facts} unreadable={screen.unreadable} />;
-  const setupStep = screen.screen === 'constitution-edit' ? 'constitution' : (screen.screen === 'setup-step' ? screen.step : null);
-  if (setupStep !== null && setup !== null) {
-    return (
-      <SetupStepView
-        facts={facts}
-        setup={setup}
-        step={setupStep}
-        followTranscript={followTranscript}
-        clock={clock}
-        pipelineReturn={pipelineReturn}
-        constitutionEditor={constitutionEditor}
-      />
-    );
+  switch (screen.screen) {
+    case 'setup-landing':
+      return <SetupWelcome facts={facts} unreadable={screen.unreadable} />;
+    case 'setup-step':
+      return setup === null
+        ? null
+        : (
+          <SetupStepView
+            facts={facts}
+            setup={setup}
+            step={screen.step}
+            followTranscript={followTranscript}
+            clock={clock}
+            pipelineReturn={pipelineReturn}
+            constitutionEditor={constitutionEditor}
+          />
+        );
+    case 'forge-settings':
+      return <ForgeSettings facts={facts} />;
+    case 'view':
+      return (
+        <PipelineViewMode
+          facts={facts}
+          earlierVersionNumber={screen.earlierVersionNumber}
+          clock={clock}
+          editRoute={PipelineViewModel.editRoute}
+          boardArtifactsPanelIsOpen={pipelineReturn?.boardArtifactsPanelIsOpen === true}
+        />
+      );
+    case 'edit':
+      return <PipelineEditMode facts={facts} clock={clock} pipelineReturn={pipelineReturn} />;
   }
-  if (screen.screen === 'forge-settings') return <ForgeSettings facts={facts} />;
-  if (screen.screen === 'view') {
-    return (
-      <PipelineViewMode
-        facts={facts}
-        earlierVersionNumber={screen.earlierVersionNumber}
-        clock={clock}
-        editRoute={PipelineViewModel.editRoute}
-        boardArtifactsPanelIsOpen={pipelineReturn?.boardArtifactsPanelIsOpen === true}
-      />
-    );
-  }
-  if (screen.screen === 'edit') return <PipelineEditMode facts={facts} clock={clock} pipelineReturn={pipelineReturn} />;
-  if (screen.screen !== 'flow') return <h2 className="board-pipeline-title">{PipelineViewModel.screenTitleOf(screen)}</h2>;
-  return <FlowScreen facts={facts} followTranscript={followTranscript} clock={clock} onApplySent={onApplySent} />;
-}
-
-/** An Apply this view sent: the applied version before it, and whether it resumes the board. */
-interface AwaitedApply {
-  readonly revisionBefore: number | null;
-  readonly resumesBoard:   boolean;
-}
-
-/** The toast after an Apply this view sent, shown once the facts carry the newer applied version. */
-function useAppliedToast(facts: PipelineViewFacts): { toast: LiveToastView | null; awaitApply: (resumesBoard: boolean) => void; dismiss: () => void } {
-  const [awaitedApply, setAwaitedApply] = useState<AwaitedApply | null>(null);
-  const [toast, setToast] = useState<LiveToastView | null>(null);
-  const landedRevision = awaitedApply === null ? null : LivePipelineModel.landedRevisionOf(awaitedApply.revisionBefore, facts.pipeline.applied);
-  // The facts of this render carry the landing: the state moves here, as React's adjusting-state-on-new-props pattern does.
-  if (awaitedApply !== null && landedRevision !== null) {
-    setToast(LivePipelineModel.toastOf(awaitedApply.resumesBoard, landedRevision));
-    setAwaitedApply(null);
-  }
-  const revisionBefore = ApplyChangesDialogModel.appliedRevisionOf(facts.pipeline.applied);
-  return {
-    toast,
-    awaitApply: (resumesBoard) => setAwaitedApply({ revisionBefore, resumesBoard }),
-    dismiss:    () => setToast(null),
-  };
 }
 
 export function PipelineView({
@@ -261,7 +89,6 @@ export function PipelineView({
 }: PipelineViewProps) {
   const screen = PipelineViewModel.screenOf(facts, route);
   const setupRouteIsLeft = PipelineViewModel.setupRouteIsLeftOf(screen, route);
-  const appliedToast = useAppliedToast(facts);
   const help = useHelpPanel(usePaintedPipelineScreen().helpIsOpen ?? false);
   const navigateTo = useBoardNavigation();
   useEffect(() => {
@@ -277,19 +104,11 @@ export function PipelineView({
             screen={screen}
             followTranscript={followTranscript}
             clock={clock}
-            onApplySent={appliedToast.awaitApply}
             constitutionEditor={constitutionEditor}
           />
         </PipelinePreferencesContext.Provider>
       </ProfileLogFollowerContext.Provider>
       {help.state === 'closed' ? null : <PipelineHelpPanel isClosing={help.state === 'closing'} onClosed={help.onClosed} onClose={help.close} />}
-      {appliedToast.toast === null
-        ? null
-        : (
-          <div className="board-pipeline-toast">
-            <Toast title={appliedToast.toast.title} text={appliedToast.toast.text} glyph="check" onExpired={appliedToast.dismiss} />
-          </div>
-        )}
     </section>
   );
 }

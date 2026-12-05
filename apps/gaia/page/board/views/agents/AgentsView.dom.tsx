@@ -742,7 +742,7 @@ describe('the title row and the job panel', () => {
 describe('the Agents tab on the board', () => {
   test('draws the view itself, and reads the board again after a change, so a job\'s row moves', async () => {
     let handlers: EventStreamHandlers | null = null;
-    const servingPipeline = pipelineBoardStateOf('A5').pipeline;
+    const servingPipeline = pipelineBoardStateOf('view-mode').pipeline;
     const boards = [BUILD_JOB, { ...BUILD_JOB, live: { ...LIVE, calls: 13 } }].map((job) => ({ ...boardOf([job], {}), pipeline: servingPipeline }));
     let reads = 0;
     render(<BoardApp

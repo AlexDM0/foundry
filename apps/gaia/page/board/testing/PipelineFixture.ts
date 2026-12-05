@@ -1,6 +1,6 @@
 /**
  * Synthetic pipeline facts in the page's board contract, one whole board per artboard state by name (`docs/design/board.md`, "The pipeline
- * artboards and their fixtures"), so a spec reads `pipelineBoardStateOf('A2-question-open')` and no view keeps fixtures of its own.
+ * artboards and their fixtures"), so a spec reads `pipelineBoardStateOf('A1-not-launched')` and no view keeps fixtures of its own.
  * Test-only.
  */
 import { act }                                from '@testing-library/react';
@@ -9,24 +9,12 @@ import { createElement, useEffect, useState } from 'react';
 import type { BoardDocument, BoardUsageWindowDocument } from '../../@types/board/BoardDocument.ts';
 import type {
   BoardAgentPairDocument,
-  BoardAppliedPipelineDocument,
   BoardApplyStateDocument,
   BoardBillingDocument,
   BoardConstitutionDraftDocument,
-  BoardFlowEdgeDocument,
-  BoardFlowNodeDocument,
-  BoardFlowOccupantDocument,
-  BoardGateProfileRunDocument,
-  BoardGateRowDocument,
-  BoardInsertSlotDocument,
-  BoardPipelineChangeDocument,
   BoardPipelineChoicesDocument,
-  BoardPipelineDefinitionDocument,
   BoardPipelineFactsDocument,
-  BoardPipelineFlowDocument,
-  BoardPipelineGateDocument,
   BoardPipelineSetupDocument,
-  BoardResolvedInstructionDocument,
   BoardSetupEditDocument,
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument
@@ -45,18 +33,7 @@ import type {
   BoardStepContextEntryDocument,
   BoardSwitchableApprovalStepDocument
 } from '../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketDocument } from '../../@types/board/BoardTicketDocuments.ts';
-import type {
-  BoardDerivedSettingsSource,
-  BoardFlowStage,
-  BoardGatePhase,
-  BoardMergePlacement,
-  BoardNodeDialogTarget,
-  BoardPipelineAgentRole,
-  BoardPipelineNodeMark,
-  BoardProfileRunState,
-  BoardTicketWritingRoute
-} from '../../@types/board/BoardVocabulary.ts';
+import type { BoardTicketDocument }                    from '../../@types/board/BoardTicketDocuments.ts';
 import type { ProfileLogFollower, TranscriptFollower } from '../@types/BoardServices.ts';
 import type { PipelineRecordClient }                   from '../api/PipelineRecordClient.ts';
 import { BoardClockContext, type BoardClock }          from '../shared/BoardClock.ts';
@@ -99,38 +76,13 @@ export type PipelineFixtureName =
   | 'A1-not-launched'
   | 'landing-found'
   | 'landing-nothing-found'
-  | 'A5-no-agent'
+  | 'view-mode-no-agent'
   | 'forge-settings'
   | 'forge-settings-billing-not-offered'
   | 'A3b'
   | 'A3b-anchored-line-edited'
   | 'A2'
-  | 'A2-question-open'
   | 'A2-designing'
-  | 'A2-spec-then-plan'
-  | 'A2-spec-then-plan-reviews-off'
-  | 'A3-constitution-removed'
-  | 'A3-fable-xhigh'
-  | 'A4'
-  | 'A4-committing'
-  | 'A4-held'
-  | 'A4-refused-unsigned'
-  | 'A5'
-  | 'A6'
-  | 'A6-drawn-changes'
-  | 'A6-re-review-removed'
-  | 'A6b'
-  | 'A7'
-  | 'A7-insert-menu-open'
-  | 'A7-human-code-review-without-review'
-  | 'flow-merge-before-review'
-  | 'flow-human-code-review-proposal'
-  | 'flow-human-code-review-live'
-  | 'flow-re-review-off'
-  | 'profile-running'
-  | 'profile-timed-out'
-  | 'profile-stopped'
-  | 'profile-passed'
   | 'header-both-usage-windows'
   | 'header-no-usage-windows'
   | 'view-mode'
@@ -208,13 +160,7 @@ export const PIPELINE_CHOICES_FIXTURE: BoardPipelineChoicesDocument = {
 /** The pipeline agent's default pair as the forge serves it. */
 export const PIPELINE_AGENT_DEFAULTS_FIXTURE: BoardAgentPairDocument = { model: 'opus', effort: 'high' };
 
-const WORKER_PAIR = { model: 'opus', effort: 'medium', instructions: null } as const;
-
-const RE_REVIEWER_PAIR = { model: 'sonnet', effort: 'high', instructions: null } as const;
-
 const WORKER_SETTINGS: BoardAgentPairDocument = { model: 'opus', effort: 'medium' };
-
-const RE_REVIEWER_SETTINGS: BoardAgentPairDocument = { model: 'sonnet', effort: 'high' };
 
 const FIXTURE_THRESHOLD_LINES = 750;
 
@@ -242,380 +188,6 @@ const CONSTITUTION_MARKDOWN = [
   '- Explain every finding with the file and the line.',
   '',
 ].join('\n');
-
-const NO_PHASES = { build: [], review: [], merge: [] } as const;
-
-export function exampleGate(name: string, run: string, changes: Partial<BoardPipelineGateDocument> = {}): BoardPipelineGateDocument {
-  return {
-    name, run, fix: null, runsIn: null, network: [], writes: [], ...changes,
-  };
-}
-
-/** A pipeline as the forge holds it, everything it leaves out absent, unless the changes say otherwise. */
-export function examplePipeline(changes: Partial<BoardPipelineDefinitionDocument> = {}): BoardPipelineDefinitionDocument {
-  return {
-    version:          5,
-    prepare:          [],
-    gates:            [],
-    phases:           NO_PHASES,
-    review:           null,
-    airlock:          null,
-    constitutionPath: null,
-    agents:           {},
-    approvals:        {},
-    billing:          null,
-    agent:            EXAMPLE_PIPELINE_AGENT,
-    tools:            null,
-    reach:            [],
-    ...changes,
-  };
-}
-
-const PROPOSED_PIPELINE = examplePipeline({
-  prepare: [{ name: 'install', run: 'bun install --frozen-lockfile', runsIn: null }],
-  gates:   [
-    exampleGate('typecheck', 'bun run typecheck'),
-    exampleGate('lint', 'bun run lint', { fix: 'bun run lint:fix' }),
-    exampleGate('unit-tests', 'bun test'),
-    exampleGate('browser-tests', 'bun run test:browser', { network: ['registry.example.com'] }),
-  ],
-  phases: {
-    build:  ['typecheck', 'lint', 'unit-tests'],
-    review: ['typecheck', 'lint', 'unit-tests'],
-    merge:  ['typecheck', 'unit-tests', 'browser-tests'],
-  },
-  review:  { name: 'review', reReview: { thresholdLines: FIXTURE_THRESHOLD_LINES } },
-  airlock: { reReview: { thresholdLines: FIXTURE_THRESHOLD_LINES } },
-  agents:  {
-    builder:            WORKER_PAIR,
-    reviewer:           WORKER_PAIR,
-    reReviewer:         RE_REVIEWER_PAIR,
-    conflictReReviewer: RE_REVIEWER_PAIR,
-  },
-  approvals: { tickets: true, merge: false },
-  billing:   { mode: 'subscription' },
-});
-
-const MINIMAL_PIPELINE = examplePipeline();
-
-function constitutionEntry(readByRoles: BoardPipelineAgentRole[], applied: boolean): BoardResolvedInstructionDocument {
-  return {
-    entry: { kind: 'constitution' }, fileName: applied ? 'forge/constitution.md' : 'constitution.md', readByRoles, text: CONSTITUTION_MARKDOWN, textIsCut: false,
-  };
-}
-
-function defaultBriefEntry(role: BoardPipelineAgentRole, readByRoles: BoardPipelineAgentRole[]): BoardResolvedInstructionDocument {
-  return {
-    entry: { kind: 'default-brief', role }, fileName: `${role}.md`, readByRoles, text: `Example default brief of the ${role} role.`, textIsCut: false,
-  };
-}
-
-/** The node-to-dialog table as the forge's flow graph applies it. */
-function exampleDialogTargetOf(node: Partial<BoardFlowNodeDocument> & Pick<BoardFlowNodeDocument, 'nodeKind'>): BoardNodeDialogTarget | null {
-  switch (node.nodeKind) {
-    case 'ticket-creation':
-    case 'spec-writing':
-    case 'plan-writing':
-    case 'builder':
-      return 'agent-step';
-    case 'review':
-      return 'review-step';
-    case 're-review':
-      return node.role === 'reReviewer' ? 'review-step-re-review' : 'merge-step-re-review';
-    case 'merge-main-into-tree':
-      return node.mergePlacement === 'before-review' ? null : 'merge-step';
-    case 'gates':
-      return 'gates-tab';
-    default:
-      return null;
-  }
-}
-
-function exampleNode(changes: Partial<BoardFlowNodeDocument> & Pick<BoardFlowNodeDocument, 'nodeId' | 'nodeKind'>): BoardFlowNodeDocument {
-  return {
-    dialogTarget:       exampleDialogTargetOf(changes),
-    role:               null,
-    settings:           null,
-    instructionEntries: [],
-    derivedFrom:        null,
-    mergePlacement:     null,
-    phase:              null,
-    conditional:        false,
-    thresholdLines:     null,
-    switchState:        null,
-    gateChips:          [],
-    mark:               'unchanged',
-    questionIds:        [],
-    ...changes,
-  };
-}
-
-const CONSTITUTION_READERS: BoardPipelineAgentRole[] = ['builder', 'reviewer', 'reReviewer', 'conflictReReviewer'];
-
-const REVIEWER_BRIEF_READERS: BoardPipelineAgentRole[] = ['reviewer', 'reReviewer', 'conflictReReviewer'];
-
-const PRODUCT_OWNER_BRIEF = defaultBriefEntry('productOwner', ['productOwner']);
-
-function mergeNode(nodeId: string, mergePlacement: BoardMergePlacement, derivedFrom: BoardDerivedSettingsSource, mark: BoardPipelineNodeMark): BoardFlowNodeDocument {
-  return exampleNode({
-    nodeId, nodeKind: 'merge-main-into-tree', mergePlacement, derivedFrom, settings: WORKER_SETTINGS, mark,
-  });
-}
-
-/** A re-reviewer's resolved list, as the forge's flow graph gives every role node: the constitution, the reviewer's brief, its own. */
-function reReviewerEntriesOf(role: 'reReviewer' | 'conflictReReviewer', applied: boolean): BoardResolvedInstructionDocument[] {
-  return [constitutionEntry(CONSTITUTION_READERS, applied), defaultBriefEntry('reviewer', REVIEWER_BRIEF_READERS), defaultBriefEntry(role, [role])];
-}
-
-function reReviewNode(nodeId: string, role: 'reReviewer' | 'conflictReReviewer', thresholdLines: number, mark: BoardPipelineNodeMark, applied: boolean): BoardFlowNodeDocument {
-  return exampleNode({
-    nodeId, nodeKind: 're-review', role, settings: RE_REVIEWER_SETTINGS, conditional: true, thresholdLines, mark, instructionEntries: reReviewerEntriesOf(role, applied),
-  });
-}
-
-function withNodeChanged(flow: BoardPipelineFlowDocument, nodeId: string, changes: Partial<BoardFlowNodeDocument>): BoardPipelineFlowDocument {
-  return { ...flow, nodes: flow.nodes.map((node) => (node.nodeId === nodeId ? { ...node, ...changes } : node)) };
-}
-
-function forwardEdge(from: string, to: string, changes: Partial<BoardFlowEdgeDocument> = {}): BoardFlowEdgeDocument {
-  return {
-    from, to, tone: 'forward', labelKind: null, active: false, ...changes,
-  };
-}
-
-function rollbackEdge(from: string, to: string, labelKind: BoardFlowEdgeDocument['labelKind']): BoardFlowEdgeDocument {
-  return forwardEdge(from, to, { tone: 'rollback', labelKind });
-}
-
-const GATE_PHASES: readonly BoardGatePhase[] = ['build', 'review', 'merge'];
-
-function gateRowsOf(pipeline: Pick<BoardPipelineDefinitionDocument, 'prepare' | 'gates' | 'phases'>, mark: BoardPipelineNodeMark): BoardPipelineFlowDocument['gateRows'] {
-  const rowsOfPhase = (phase: BoardGatePhase): BoardGateRowDocument[] => {
-    const gateNames = pipeline.phases[phase];
-    if (gateNames.length === 0) return [];
-    const prepareRows: BoardGateRowDocument[] = pipeline.prepare.map((step) => ({
-      rowKind: 'prepare', name: step.name, run: step.run, fix: null, runsIn: null, network: [], alsoInPhases: [], mark,
-    }));
-    const gateRows = gateNames.map((gateName): BoardGateRowDocument => {
-      const gate = pipeline.gates.find((candidate) => candidate.name === gateName);
-      return {
-        rowKind:      'gate',
-        name:         gateName,
-        run:          gate?.run ?? '',
-        fix:          gate?.fix ?? null,
-        runsIn:       gate?.runsIn ?? null,
-        network:      gate?.network ?? [],
-        alsoInPhases: GATE_PHASES.filter((other) => other !== phase && pipeline.phases[other].includes(gateName)),
-        mark,
-      };
-    });
-    return [...prepareRows, ...gateRows];
-  };
-  return { build: rowsOfPhase('build'), review: rowsOfPhase('review'), merge: rowsOfPhase('merge') };
-}
-
-interface FlowShape {
-  readonly pipeline:        Pick<BoardPipelineDefinitionDocument, 'prepare' | 'gates' | 'phases' | 'review' | 'airlock'>;
-  readonly stage:           BoardFlowStage;
-  readonly mark:            BoardPipelineNodeMark;
-  readonly humanCodeReview: boolean;
-  readonly applied:         boolean;
-  /** Absent draws one ticket's two steps. */
-  readonly ticketWriting?:  BoardTicketWritingRoute;
-  /** The spec's and the plan's review switches in the spec-then-plan route; absent is on. */
-  readonly documentReview?: 'on' | 'off';
-}
-
-const SPEC_AGENT_SETTINGS: BoardAgentPairDocument = { model: 'sonnet', effort: 'medium' };
-
-const PLAN_AGENT_SETTINGS: BoardAgentPairDocument = { model: 'opus', effort: 'high' };
-
-/** The Ticket phase's steps as the forge draws them for the route: one ticket's, or the spec's and the plan's, which the draft added. */
-function ticketNodesOf(shape: FlowShape): BoardFlowNodeDocument[] {
-  const { mark } = shape;
-  if (shape.ticketWriting !== 'spec-then-plan') {
-    return [
-      exampleNode({
-        nodeId: 'ticket-creation', nodeKind: 'ticket-creation', role: 'productOwner', settings: WORKER_SETTINGS, mark, instructionEntries: [PRODUCT_OWNER_BRIEF],
-      }),
-      exampleNode({
-        nodeId: 'human-ticket-review', nodeKind: 'human-ticket-review', switchState: 'on', mark
-      }),
-    ];
-  }
-  const writingMark: BoardPipelineNodeMark = shape.stage === 'live' ? mark : 'new';
-  const switchState = shape.documentReview ?? 'on';
-  return [
-    exampleNode({
-      nodeId:             'spec-writing',
-      nodeKind:           'spec-writing',
-      role:               'specAgent',
-      settings:           SPEC_AGENT_SETTINGS,
-      mark:               writingMark,
-      instructionEntries: [constitutionEntry(['specAgent', 'planAgent', ...CONSTITUTION_READERS], shape.applied), defaultBriefEntry('specAgent', ['specAgent'])],
-    }),
-    exampleNode({
-      nodeId: 'human-spec-review', nodeKind: 'human-spec-review', switchState, mark: writingMark
-    }),
-    exampleNode({
-      nodeId:             'plan-writing',
-      nodeKind:           'plan-writing',
-      role:               'planAgent',
-      settings:           PLAN_AGENT_SETTINGS,
-      mark:               writingMark,
-      instructionEntries: [constitutionEntry(['specAgent', 'planAgent', ...CONSTITUTION_READERS], shape.applied), defaultBriefEntry('planAgent', ['planAgent'])],
-    }),
-    exampleNode({
-      nodeId: 'human-plan-review', nodeKind: 'human-plan-review', switchState, mark: writingMark
-    }),
-  ];
-}
-
-/** The nodes, edges and slots of a pipeline, as the forge's flow graph would draw them for the shape given. */
-function flowOf(shape: FlowShape, changes: Partial<BoardPipelineFlowDocument> = {}): BoardPipelineFlowDocument {
-  const {
-    pipeline, mark, humanCodeReview, applied
-  } = shape;
-  const { review } = pipeline;
-  const reviewReReview = review?.reReview ?? null;
-  const airlockReReview = pipeline.airlock?.reReview ?? null;
-  const chipsOf = (phase: BoardGatePhase): BoardFlowNodeDocument['gateChips'] => pipeline.phases[phase].map((gateName) => ({ gateName, mark }));
-  const lastWorker = review === null ? 'builder' : 'last-worker';
-  const nodes: BoardFlowNodeDocument[] = [
-    ...ticketNodesOf(shape),
-    exampleNode({
-      nodeId:             'builder',
-      nodeKind:           'builder',
-      role:               'builder',
-      settings:           WORKER_SETTINGS,
-      mark,
-      instructionEntries: [constitutionEntry(CONSTITUTION_READERS, applied), defaultBriefEntry('builder', ['builder'])],
-    }),
-    ...(pipeline.phases.build.length === 0 ? [] : [exampleNode({
-      nodeId: 'gates-build', nodeKind: 'gates', phase: 'build', gateChips: chipsOf('build'), mark,
-    })]),
-    ...(review === null ? [] : [
-      exampleNode({ ...mergeNode('merge-before-review', 'before-review', 'builder', mark), gateChips: chipsOf('build') }),
-      exampleNode({
-        nodeId:             'review',
-        nodeKind:           'review',
-        role:               'reviewer',
-        settings:           WORKER_SETTINGS,
-        mark,
-        instructionEntries: [constitutionEntry(CONSTITUTION_READERS, applied), defaultBriefEntry('reviewer', REVIEWER_BRIEF_READERS)],
-      }),
-      exampleNode({
-        nodeId: 'gates-review', nodeKind: 'gates', phase: 'review', gateChips: chipsOf('review'), mark,
-      }),
-      ...(reviewReReview === null ? [] : [reReviewNode('re-review', 'reReviewer', reviewReReview.thresholdLines, mark, applied)]),
-    ]),
-    ...(humanCodeReview ? [
-      mergeNode('merge-before-human-code-review', 'before-human-code-review', lastWorker, mark),
-      ...(airlockReReview === null ? [] : [exampleNode({
-        nodeId:             're-review-before-human-code-review',
-        nodeKind:           're-review',
-        role:               'conflictReReviewer',
-        settings:           RE_REVIEWER_SETTINGS,
-        conditional:        true,
-        thresholdLines:     airlockReReview.thresholdLines,
-        instructionEntries: reReviewerEntriesOf('conflictReReviewer', applied),
-        mark,
-      })]),
-      exampleNode({
-        nodeId: 'gates-review-again', nodeKind: 'gates', phase: review === null ? 'build' : 'review', gateChips: chipsOf(review === null ? 'build' : 'review'), mark,
-      }),
-    ] : []),
-    exampleNode({
-      nodeId: 'human-code-review', nodeKind: 'human-code-review', switchState: humanCodeReview ? 'on' : 'off', mark
-    }),
-    ...(humanCodeReview ? [] : [exampleNode({ nodeId: 'ready-for-airlock', nodeKind: 'ready-for-airlock', mark })]),
-    exampleNode({ nodeId: 'airlock', nodeKind: 'airlock', mark }),
-    exampleNode({
-      nodeId: 'merge-in-airlock', nodeKind: 'merge-main-into-tree', mergePlacement: 'airlock', derivedFrom: lastWorker, settings: WORKER_SETTINGS, mark,
-    }),
-    ...(airlockReReview === null ? [] : [reReviewNode('re-review-in-airlock', 'conflictReReviewer', airlockReReview.thresholdLines, mark, applied)]),
-    ...(pipeline.phases.merge.length === 0 ? [] : [exampleNode({
-      nodeId: 'gates-merge', nodeKind: 'gates', phase: 'merge', gateChips: chipsOf('merge'), mark,
-    })]),
-    exampleNode({ nodeId: 'fast-forward-main', nodeKind: 'fast-forward-main', mark }),
-  ];
-  const nodeIds = nodes.map((node) => node.nodeId).filter((nodeId) => nodeId !== 'airlock');
-  const live = shape.stage === 'live';
-  const edges: BoardFlowEdgeDocument[] = [
-    ...nodeIds.slice(1).map((nodeId, i) => forwardEdge(nodeIds[i] ?? '', nodeId, {
-      active:    live,
-      labelKind: nodeIds[i] === 'merge-before-review' ? 'all-green' : null,
-    })),
-    ...(pipeline.phases.build.length === 0 ? [] : [rollbackEdge('gates-build', 'builder', 'red-builder-fixes')]),
-    ...(review === null ? [] : [
-      rollbackEdge('merge-before-review', 'builder', 'conflict-or-red-builder-fixes'),
-      rollbackEdge('gates-review', 'review', 'red-reviewer-fixes'),
-    ]),
-    ...(reviewReReview === null ? [] : [forwardEdge('re-review', 'gates-review', { tone: 'loop', labelKind: 'gates-again-after-re-review' })]),
-    ...(pipeline.phases.merge.length === 0 ? [] : [rollbackEdge('gates-merge', 'merge-in-airlock', 'red-last-worker-fixes')]),
-  ];
-  return {
-    nodes,
-    edges,
-    insertSlots:       [],
-    occupants:         [],
-    gateRows:          gateRowsOf(pipeline, mark),
-    changeList:        [],
-    ticketIdsInFlight: [],
-    toolbarStage:      shape.stage,
-    ...changes,
-  };
-}
-
-function proposalFlow(changes: Partial<BoardPipelineFlowDocument> = {}): BoardPipelineFlowDocument {
-  return flowOf({
-    pipeline: PROPOSED_PIPELINE, stage: 'proposal', mark: 'proposed', humanCodeReview: false, applied: false,
-  }, changes);
-}
-
-function liveFlow(changes: Partial<BoardPipelineFlowDocument> = {}): BoardPipelineFlowDocument {
-  return flowOf({
-    pipeline: PROPOSED_PIPELINE, stage: 'live', mark: 'unchanged', humanCodeReview: false, applied: true,
-  }, changes);
-}
-
-/** The minimal pipeline: no review, so no merge before review, and the + slots after the Builder and in the train. */
-function minimalFlow(changes: Partial<BoardPipelineFlowDocument> = {}): BoardPipelineFlowDocument {
-  const nodes: BoardFlowNodeDocument[] = [
-    exampleNode({
-      nodeId: 'ticket-creation', nodeKind: 'ticket-creation', role: 'productOwner', settings: WORKER_SETTINGS
-    }),
-    exampleNode({ nodeId: 'human-ticket-review', nodeKind: 'human-ticket-review', switchState: 'on' }),
-    exampleNode({
-      nodeId: 'builder', nodeKind: 'builder', role: 'builder', settings: WORKER_SETTINGS, instructionEntries: [defaultBriefEntry('builder', ['builder'])],
-    }),
-    exampleNode({ nodeId: 'airlock', nodeKind: 'airlock' }),
-    exampleNode({
-      nodeId: 'merge-in-airlock', nodeKind: 'merge-main-into-tree', mergePlacement: 'airlock', derivedFrom: 'builder', settings: WORKER_SETTINGS,
-    }),
-    exampleNode({ nodeId: 'fast-forward-main', nodeKind: 'fast-forward-main' }),
-  ];
-  const insertSlots: BoardInsertSlotDocument[] = [
-    { slotId: 'after-builder', after: 'builder', offeredSteps: ['build-gates', 'review', 'human-code-review'] },
-    { slotId: 'airlock', after: 'merge-in-airlock', offeredSteps: ['merge-gates', 'airlock-re-review'] },
-  ];
-  return {
-    nodes,
-    edges: [
-      forwardEdge('ticket-creation', 'human-ticket-review'),
-      forwardEdge('human-ticket-review', 'builder'),
-      forwardEdge('builder', 'merge-in-airlock'),
-      forwardEdge('merge-in-airlock', 'fast-forward-main'),
-    ],
-    insertSlots,
-    occupants:         [],
-    gateRows:          { build: [], review: [], merge: [] },
-    changeList:        [],
-    ticketIdsInFlight: [],
-    toolbarStage:      'editing',
-    ...changes,
-  };
-}
 
 const ANCHORED_LINE = '- Use TypeScript in strict mode.';
 
@@ -664,25 +236,11 @@ const ANSWERED_RESEARCH_QUESTION = setupQuestion({
   answer:     { form: 'letters', letters: ['b'], answeredAt: '2026-11-12T09:20:00' },
 });
 
-const OPEN_DESIGN_QUESTION = setupQuestion({ questionId: 'Q3', step: 'pipeline', subject: { kind: 'gate', reference: 'browser-tests' } });
-
 function exampleEdit(changes: Partial<BoardSetupEditDocument> & Pick<BoardSetupEditDocument, 'editId' | 'field'>): BoardSetupEditDocument {
   return {
     by: 'user', summary: '', undone: false, ...changes,
   };
 }
-
-/** The proposed pipeline with a spec, then a plan, each read by the builder always and by the reviewer as the forge defaults it. */
-const SPEC_THEN_PLAN_PIPELINE = examplePipeline({
-  ...PROPOSED_PIPELINE,
-  ticketWriting: 'spec-then-plan',
-  approvals:     {
-    tickets: true, merge: false, spec: true, plan: true
-  },
-});
-
-/** The pipeline agent's newest edit: the route the owner asked for. */
-const TICKET_WRITING_EDIT_ID = 'E4';
 
 const USER_EDITS: readonly BoardSetupEditDocument[] = [
   exampleEdit({
@@ -690,19 +248,6 @@ const USER_EDITS: readonly BoardSetupEditDocument[] = [
   }),
   exampleEdit({ editId: 'E2', field: 'role:reviewer', summary: 'Example: the reviewer runs on opus.' }),
   exampleEdit({ editId: 'E3', field: 'approval:tickets', summary: 'Example: User readies each draft.' }),
-];
-
-/** The proposal's changes against the smallest pipeline: the edits `E1` to `E3` made three of them, so those rows have an Undo. */
-const PROPOSAL_CHANGES: readonly BoardPipelineChangeDocument[] = [
-  { field: 'prepare:install', changeKind: 'new', editId: null },
-  { field: 'gate:typecheck', changeKind: 'new', editId: 'E1' },
-  { field: 'gate:lint', changeKind: 'new', editId: null },
-  { field: 'gate:unit-tests', changeKind: 'new', editId: null },
-  { field: 'gate:browser-tests', changeKind: 'new', editId: null },
-  { field: 'review', changeKind: 'new', editId: null },
-  { field: 'airlock', changeKind: 'new', editId: null },
-  { field: 'role:reviewer', changeKind: 'changed', editId: 'E2' },
-  { field: 'approval:tickets', changeKind: 'changed', editId: 'E3' },
 ];
 
 function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetupRecordDocument {
@@ -751,7 +296,6 @@ function setupRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetu
     ],
     questions:                  [ANSWERED_RESEARCH_QUESTION],
     constitution:               constitutionDraft(),
-    draft:                      PROPOSED_PIPELINE,
     draftRevision:              7,
     edits:                      [...USER_EDITS],
     replacesUnreadablePipeline: false,
@@ -771,13 +315,9 @@ function setupFacts(record: BoardSetupRecordDocument, changes: Partial<BoardPipe
       stackItemCount:                record.findings.filter((finding) => finding.topic === 'stack').length,
       scriptCount:                   record.findings.filter((finding) => finding.script !== null).length,
       answeredResearchQuestionCount: record.questions.filter((question) => question.step === 'research' && question.answer !== null).length,
-      prepareStepCount:              record.draft?.prepare.length ?? 0,
-      gateCountByPhase:              {
-        build:  record.draft?.phases.build.length ?? 0,
-        review: record.draft?.phases.review.length ?? 0,
-        merge:  record.draft?.phases.merge.length ?? 0,
-      },
-      userEditsKeptCount: record.edits.filter((edit) => edit.by === 'user' && !edit.undone).length,
+      prepareStepCount:              1,
+      gateCountByPhase:              { build: 3, review: 3, merge: 3 },
+      userEditsKeptCount:            record.edits.filter((edit) => edit.by === 'user' && !edit.undone).length,
     },
     openQuestionCount:   record.questions.filter((question) => question.answer === null).length,
     agentJobState:       'running',
@@ -795,36 +335,18 @@ function setupFacts(record: BoardSetupRecordDocument, changes: Partial<BoardPipe
   };
 }
 
-const APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
-  readingVerdict: 'readable',
-  pipeline:       PROPOSED_PIPELINE,
-  contentHash:    'example-content-hash-0001',
-  fileText:       `${JSON.stringify(PROPOSED_PIPELINE, null, 2)}\n`,
-  application:    { appliedRevision: 2, appliedAt: '2026-11-12T10:30:00', constitutionCommit: '2222222222222222222222222222222222222222' },
-};
-
-const MINIMAL_APPLIED_PIPELINE: BoardAppliedPipelineDocument = {
-  readingVerdict: 'readable',
-  pipeline:       MINIMAL_PIPELINE,
-  contentHash:    'example-content-hash-0002',
-  fileText:       `${JSON.stringify(MINIMAL_PIPELINE)}\n`,
-  application:    null,
-};
-
 /** The record's rules of a new hook beside no gate's statistics, as a board with no version applied has them. */
 const RULES_BEFORE_ANY_RUN = { hookRules: EXAMPLE_HOOK_RULES, gateStatistics: NO_GATE_STATISTICS, prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN } as const;
 
-/** The pipeline facts of a board with no pipeline, no setup and no flow, unless the changes say otherwise. */
+/** The pipeline facts of a board with no pipeline, no stored billing and no setup, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
   return {
     record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
-    applied:        { readingVerdict: 'absent' },
+    storedBilling:  null,
     setup:          null,
-    flow:           null,
     profileRuns:    [],
     gateCacheMarks: [],
     stepRunTimes:   [],
-    history:        [],
     choices:        PIPELINE_CHOICES_FIXTURE,
     agentDefaults:  PIPELINE_AGENT_DEFAULTS_FIXTURE,
     ...changes,
@@ -1183,8 +705,11 @@ function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCoun
 }
 
 /** A board whose applied pipeline is the record's `version`, with a draft of `draftChangeCount` changes or none. */
-function viewModeState(version: BoardPipelineVersionDocument, draftChangeCount: number): BoardDocument {
-  return pipelineBoardState({ record: pipelineRecordOf(version, draftChangeCount), applied: APPLIED_PIPELINE });
+/** The billing a board's settings store once its setup was applied. */
+const STORED_BILLING: BoardBillingDocument = { mode: 'subscription' };
+
+function viewModeState(version: BoardPipelineVersionDocument, draftChangeCount: number, changes: Partial<BoardDocument> = {}): BoardDocument {
+  return pipelineBoardState({ record: pipelineRecordOf(version, draftChangeCount), storedBilling: STORED_BILLING }, changes);
 }
 
 /** The board just after its setup was applied at `appliedAt`: version 1, on the one-ticket route, with no draft. */
@@ -1211,182 +736,8 @@ function applyState(changes: Partial<BoardApplyStateDocument> & Pick<BoardApplyS
   };
 }
 
-function profileRun(state: BoardProfileRunState, elapsedMilliseconds: number | null): BoardGateProfileRunDocument {
-  return {
-    profileRunId: 'P1', gateId: 'gate-1', gateName: 'browser-tests', phase: 'merge', state, elapsedMilliseconds, cacheReport: null,
-  };
-}
-
-function profileState(state: BoardProfileRunState, elapsedMilliseconds: number | null): BoardDocument {
-  return setupState(setupRecord(), {}, { flow: proposalFlow(), profileRuns: [profileRun(state, elapsedMilliseconds)] });
-}
-
-const LIVE_OCCUPANTS: readonly BoardFlowOccupantDocument[] = [
-  {
-    occupantKind: 'draft', occupantId: 'D3', nodeId: 'ticket-creation', jobId: 'J7', since: '2026-11-12T11:40:00',
-  },
-  {
-    occupantKind: 'ticket', occupantId: '14', nodeId: 'builder', jobId: 'J12', since: '2026-11-12T11:20:00',
-  },
-  {
-    occupantKind: 'ticket', occupantId: '15', nodeId: 'merge-before-review', jobId: 'J13', since: '2026-11-12T11:50:00',
-  },
-  {
-    occupantKind: 'ticket', occupantId: '12', nodeId: 'gates-build', jobId: null, since: '2026-11-12T11:58:00',
-  },
-];
-
-const EDITING_CHANGES: readonly BoardPipelineChangeDocument[] = [
-  { field: 'role:reviewer', changeKind: 'changed', editId: 'E2' },
-  { field: 'gate:browser-tests', changeKind: 'new', editId: 'E4' },
-  { field: 'gate:lint', changeKind: 'removed', editId: 'E5' },
-];
-
-function updateRecord(changes: Partial<BoardSetupRecordDocument> = {}): BoardSetupRecordDocument {
-  return setupRecord({
-    setupId:    'S2',
-    mode:       'update',
-    stepStates: {
-      billing: 'done', research: 'done', constitution: 'done', pipeline: 'done', apply: 'not-started',
-    },
-    currentStep: 'apply',
-    agentJobId:  null,
-    questions:   [],
-    ...changes,
-  });
-}
-
-function editingState(changeList: readonly BoardPipelineChangeDocument[]): BoardDocument {
-  return setupState(updateRecord(), { agentJobState: null }, {
-    applied: APPLIED_PIPELINE,
-    flow:    flowOf({
-      pipeline: PROPOSED_PIPELINE, stage: 'editing', mark: 'unchanged', humanCodeReview: false, applied: true,
-    }, { changeList: [...changeList], ticketIdsInFlight: ['14', '15'] }),
-  });
-}
-
-/** The draft as its artboard draws it: typecheck's run line changed, lint removed, a new merge gate a11y, and Human code review switched on. */
-const DRAWN_DRAFT = examplePipeline({
-  ...PROPOSED_PIPELINE,
-  gates: [
-    exampleGate('typecheck', 'bun run typecheck --incremental'),
-    exampleGate('unit-tests', 'bun test'),
-    exampleGate('browser-tests', 'bun run test:browser', { network: ['registry.example.com'] }),
-    exampleGate('a11y', 'bun run a11y'),
-  ],
-  phases: {
-    build:  ['typecheck', 'unit-tests'],
-    review: ['typecheck', 'unit-tests'],
-    merge:  ['typecheck', 'unit-tests', 'browser-tests', 'a11y'],
-  },
-  approvals: { tickets: true, merge: true },
-});
-
-/** The draft with the removed lint gate still in its phases, since a removed gate stays drawn until Apply. */
-const DRAWN_FLOW_PIPELINE = examplePipeline({
-  ...DRAWN_DRAFT,
-  gates:  [...DRAWN_DRAFT.gates, exampleGate('lint', 'bun run lint', { fix: 'bun run lint:fix' })],
-  phases: { ...DRAWN_DRAFT.phases, build: ['typecheck', 'lint', 'unit-tests'], review: ['typecheck', 'lint', 'unit-tests'] },
-});
-
-const DRAWN_GATE_MARKS: Readonly<Record<string, BoardPipelineNodeMark>> = { typecheck: 'changed', lint: 'removed', a11y: 'new' };
-
-const DRAWN_EDITS: readonly BoardSetupEditDocument[] = [
-  exampleEdit({ editId: 'E10', field: 'gate:typecheck', summary: 'Example: typecheck runs incrementally.' }),
-  exampleEdit({ editId: 'E11', field: 'gate:lint', summary: 'Example: lint no longer gates a ticket.' }),
-  exampleEdit({ editId: 'E12', field: 'gate:a11y', summary: 'Example: a11y runs in the merge phase.' }),
-  exampleEdit({ editId: 'E13', field: 'approval:merge', summary: 'Example: User reviews the code before it merges.' }),
-];
-
-const DRAWN_CHANGES: readonly BoardPipelineChangeDocument[] = [
-  { field: 'gate:typecheck', changeKind: 'changed', editId: 'E10' },
-  { field: 'gate:lint', changeKind: 'removed', editId: 'E11' },
-  { field: 'gate:a11y', changeKind: 'new', editId: 'E12' },
-  { field: 'approval:merge', changeKind: 'changed', editId: 'E13' },
-];
-
-function markOfGate(gateName: string): BoardPipelineNodeMark {
-  return Object.hasOwn(DRAWN_GATE_MARKS, gateName) ? DRAWN_GATE_MARKS[gateName] ?? 'unchanged' : 'unchanged';
-}
-
-/** The flow with each gate chip and gate row marked by its change, and the Human code review switch marked changed. */
-function withDrawnMarks(flow: BoardPipelineFlowDocument): BoardPipelineFlowDocument {
-  const rowsOf = (rows: readonly BoardGateRowDocument[]): BoardGateRowDocument[] => rows.map((row) => (row.rowKind === 'gate' ? { ...row, mark: markOfGate(row.name) } : row));
-  return {
-    ...flow,
-    nodes: flow.nodes.map((node) => ({
-      ...node,
-      gateChips: node.gateChips.map((chip) => ({ ...chip, mark: markOfGate(chip.gateName) })),
-      ...(node.nodeKind === 'human-code-review' ? { mark: 'changed' as const } : {}),
-    })),
-    gateRows: { build: rowsOf(flow.gateRows.build), review: rowsOf(flow.gateRows.review), merge: rowsOf(flow.gateRows.merge) },
-  };
-}
-
-function drawnChangesState(): BoardDocument {
-  return setupState(updateRecord({ draft: DRAWN_DRAFT, edits: [...DRAWN_EDITS] }), { agentJobState: null }, {
-    applied: APPLIED_PIPELINE,
-    flow:    withDrawnMarks(flowOf({
-      pipeline: DRAWN_FLOW_PIPELINE, stage: 'editing', mark: 'unchanged', humanCodeReview: true, applied: true,
-    }, { changeList: [...DRAWN_CHANGES], ticketIdsInFlight: ['14', '17', '12', '9', '7'] })),
-  });
-}
-
-/** The merge train's re-review removed: its node is not drawn, its + comes back, and the Changes tab lists it. */
-function reReviewRemovedState(): BoardDocument {
-  const draft = examplePipeline({ ...PROPOSED_PIPELINE, airlock: { reReview: null } });
-  const edits: BoardSetupEditDocument[] = [{
-    editId: 'E14', by: 'user', field: 'airlock', summary: 'Example: the merge train runs no re-review.', undone: false,
-  }];
-  return setupState(updateRecord({ draft, edits }), { agentJobState: null }, {
-    applied: APPLIED_PIPELINE,
-    flow:    flowOf({
-      pipeline: draft, stage: 'editing', mark: 'unchanged', humanCodeReview: false, applied: true,
-    }, {
-      changeList:  [{ field: 'airlock', changeKind: 'removed', editId: 'E14' }],
-      insertSlots: [{ slotId: 'airlock', after: 'merge-in-airlock', offeredSteps: ['merge-gates', 'airlock-re-review'] }],
-    }),
-  });
-}
-
-function minimalState(): BoardDocument {
-  return setupState(updateRecord({ draft: MINIMAL_PIPELINE }), { agentJobState: null }, {
-    applied: APPLIED_PIPELINE,
-    flow:    minimalFlow({ changeList: [{ field: 'review', changeKind: 'removed', editId: 'E6' }, { field: 'airlock', changeKind: 'removed', editId: 'E7' }] }),
-  });
-}
-
 function usageState(windows: readonly BoardUsageWindowDocument[]): BoardDocument {
-  return pipelineBoardState({ applied: APPLIED_PIPELINE, flow: liveFlow() }, { usage: { resetsAt: null, window: null, windows } });
-}
-
-/**
- * Artboard 9: the design step with the spec-then-plan route the pipeline agent proposed, its documents reviewed by User or not; the proposal
- * is ready, and its change list holds the route's three changes.
- */
-function specThenPlanState(documentReview: 'on' | 'off'): BoardDocument {
-  const draft = examplePipeline({
-    ...SPEC_THEN_PLAN_PIPELINE,
-    approvals: {
-      tickets: true, merge: false, spec: documentReview === 'on', plan: documentReview === 'on'
-    }
-  });
-  const edits = [
-    ...USER_EDITS,
-    exampleEdit({
-      editId: TICKET_WRITING_EDIT_ID, by: 'agent', field: 'ticket-writing', summary: 'Example: a spec, then a plan, each reviewed by User.'
-    }),
-  ];
-  const changeList: BoardPipelineChangeDocument[] = [
-    { field: 'ticket-writing', changeKind: 'changed', editId: TICKET_WRITING_EDIT_ID },
-    { field: 'role:specAgent', changeKind: 'new', editId: null },
-    { field: 'role:planAgent', changeKind: 'new', editId: null },
-  ];
-  return setupState(setupRecord({ draft, edits, readyToContinue: ['pipeline'] }), {}, {
-    flow: flowOf({
-      pipeline: draft, stage: 'proposal', mark: 'proposed', humanCodeReview: false, applied: false, ticketWriting: 'spec-then-plan', documentReview,
-    }, { changeList }),
-  });
+  return viewModeState(APPLIED_RECORD_VERSION, 0, { usage: { resetsAt: null, window: null, windows } });
 }
 
 /** A record a start opened, at its billing step with the billing as given and no pipeline agent launched yet. */
@@ -1400,7 +751,6 @@ function billingStepState(billing: BoardBillingDocument | null): BoardDocument {
     agentJobId:      null,
     findings:        [],
     constitution:    null,
-    draft:           null,
     draftRevision:   0,
     edits:           [],
     readyToContinue: [],
@@ -1420,6 +770,9 @@ const UNCHOSEN_AGENT = exampleBoardAgent({
   choice: null, machineProgramPath: null, programPath: null, check: null, otherForgesFollowingMachine: 0
 });
 
+/** A board's only version, which the forge cannot read: it is set up again. */
+const UNREADABLE_FIRST_VERSION = { readingVerdict: 'malformed', reason: 'gates[1] has no run line' } as const;
+
 const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument>> = {
   'landing-found':         () => pipelineBoardState({}, { agent: UNCHOSEN_AGENT }),
   'landing-nothing-found': () => pipelineBoardState({}, { agent: nothingFoundBoardAgent() }),
@@ -1430,7 +783,6 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     currentStep:     'research',
     findings:        [],
     constitution:    null,
-    draft:           null,
     draftRevision:   0,
     edits:           [],
     readyToContinue: [],
@@ -1439,21 +791,15 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     jobs:  [...boardStateFixture().jobs, { ...PIPELINE_AGENT_JOB, state: 'launching', notLaunched: EXAMPLE_NOT_LAUNCHED }],
     agent: exampleBoardAgent({ check: NOT_RUNNING_CHECK }),
   }),
-  'A5-no-agent': () => pipelineBoardState({
-    applied: { ...APPLIED_PIPELINE, pipeline: examplePipeline({ ...APPLIED_PIPELINE.pipeline, agent: null }) },
-    flow:    liveFlow({ occupants: [], ticketIdsInFlight: [] }),
-  }, { agent: UNCHOSEN_AGENT }),
-  'forge-settings':                     () => pipelineBoardState({ applied: APPLIED_PIPELINE, flow: liveFlow({ occupants: [], ticketIdsInFlight: [] }) }),
-  // A pipeline billed by an API key, which this forge's agent does not offer: it bills only by its login, so no job launches.
-  'forge-settings-billing-not-offered': () => pipelineBoardState(
-    {
-      applied: { ...APPLIED_PIPELINE, pipeline: { ...PROPOSED_PIPELINE, billing: { mode: 'api', maximumBudgetDollars: null } } },
-      flow:    liveFlow({ occupants: [], ticketIdsInFlight: [] }),
-    },
-    { agent: LOGIN_ONLY_AGENT },
-  ),
+  'view-mode-no-agent':                 () => viewModeState(APPLIED_RECORD_VERSION, 0, { agent: UNCHOSEN_AGENT }),
+  'forge-settings':                     () => viewModeState(APPLIED_RECORD_VERSION, 0),
+  // A board billed by an API key, which this forge's agent does not offer: it bills only by its login, so no job launches.
+  'forge-settings-billing-not-offered': () => {
+    const board = viewModeState(APPLIED_RECORD_VERSION, 0, { agent: LOGIN_ONLY_AGENT });
+    return { ...board, pipeline: { ...board.pipeline, storedBilling: { mode: 'api', maximumBudgetDollars: null } } };
+  },
   'A0':                 () => pipelineBoardState({}),
-  'A0-unreadable':      () => pipelineBoardState({ applied: { readingVerdict: 'malformed', reason: 'gates[1] has no run line', fileText: '{ "version": 5 }\n' } }),
+  'A0-unreadable':      () => pipelineBoardState({ record: { appliedVersion: UNREADABLE_FIRST_VERSION, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN } }),
   'A0b-running':        () => setupState(setupRecord()),
   'A0b-at-billing':     () => billingStepState(null),
   'A0b-at-billing-api': () => billingStepState({ mode: 'api', maximumBudgetDollars: 20 }),
@@ -1472,7 +818,6 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
     },
     currentStep:     'research',
     constitution:    null,
-    draft:           null,
     draftRevision:   0,
     edits:           [],
     readyToContinue: ['research'],
@@ -1483,7 +828,6 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
       billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started',
     },
     currentStep: 'constitution',
-    draft:       null,
   })),
   'A3b-anchored-line-edited': () => {
     const editedMarkdown = CONSTITUTION_MARKDOWN.replace(ANCHORED_LINE, '- Use TypeScript in its strictest mode.');
@@ -1493,102 +837,11 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
         billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started',
       },
       currentStep:  'constitution',
-      draft:        null,
       constitution: constitutionDraft({ markdown: editedMarkdown, annotations: keptAnnotations, revision: 4 }),
     }));
   },
-  'A2':               () => setupState(setupRecord(), {}, { flow: proposalFlow({ changeList: [...PROPOSAL_CHANGES] }) }),
-  'A2-question-open': () => {
-    const record = setupRecord({ questions: [ANSWERED_RESEARCH_QUESTION, OPEN_DESIGN_QUESTION] });
-    return setupState(record, {}, { flow: withNodeChanged(proposalFlow({ changeList: [...PROPOSAL_CHANGES] }), 'gates-merge', { questionIds: ['Q3'] }) });
-  },
-  'A2-designing':                  () => setupState(setupRecord({ draft: null, edits: [] }), {}, { flow: minimalFlow({ toolbarStage: 'proposal' }) }),
-  'A2-spec-then-plan':             () => specThenPlanState('on'),
-  'A2-spec-then-plan-reviews-off': () => specThenPlanState('off'),
-  'A3-constitution-removed':       () => {
-    const builder = { ...WORKER_PAIR, instructions: [{ kind: 'default-brief', role: 'builder' } as const] };
-    const draft = examplePipeline({ ...PROPOSED_PIPELINE, agents: { ...PROPOSED_PIPELINE.agents, builder } });
-    const flow = withNodeChanged(proposalFlow(), 'builder', { instructionEntries: [defaultBriefEntry('builder', ['builder'])] });
-    return setupState(setupRecord({ draft }), { readByRoles: ['reviewer', 'reReviewer', 'conflictReReviewer'] }, { flow });
-  },
-  'A3-fable-xhigh': () => {
-    const fablePair: BoardAgentPairDocument = { model: 'fable', effort: 'xhigh' };
-    const draft = examplePipeline({ ...PROPOSED_PIPELINE, agents: { ...PROPOSED_PIPELINE.agents, builder: { ...fablePair, instructions: null } } });
-    return setupState(setupRecord({ draft }), {}, { flow: withNodeChanged(proposalFlow(), 'builder', { settings: fablePair }) });
-  },
-  'A4':            () => setupState(setupRecord(), {}, { flow: proposalFlow() }),
-  'A4-committing': () => setupState(setupRecord(), { applyState: applyState({ state: 'committing', ticketIdHoldingMain: '14' }) }, { flow: proposalFlow() }),
-  'A4-held':       () => setupState(
-    setupRecord(),
-    { applyState: applyState({ state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'] }) },
-    { flow: proposalFlow() },
-  ),
-  'A4-refused-unsigned': () => setupState(
-    setupRecord(),
-    { applyState: applyState({ state: 'refused', reason: 'constitution-commit-unsigned' }) },
-    { flow: proposalFlow() },
-  ),
-  'A5': () => pipelineBoardState({
-    applied: APPLIED_PIPELINE,
-    flow:    liveFlow({ occupants: [...LIVE_OCCUPANTS], ticketIdsInFlight: ['14', '15', '12'] }),
-    history: [
-      { kind: 'hephaestus-set', state: 'running', at: '2026-11-12T10:31:00' },
-      {
-        kind: 'pipeline-gate-added', name: 'browser-tests', run: 'bun run test:browser', at: '2026-11-12T10:29:00'
-      },
-      {
-        kind: 'pipeline-approval-set', approval: 'tickets', state: 'on', at: '2026-11-12T10:28:00'
-      },
-    ],
-  }),
-  'A6':                                  () => editingState(EDITING_CHANGES),
-  'A6-drawn-changes':                    () => drawnChangesState(),
-  'A6-re-review-removed':                () => reReviewRemovedState(),
-  'A6b':                                 () => editingState([...EDITING_CHANGES, { field: 'constitution', changeKind: 'changed', editId: 'E8' }]),
-  'A7':                                  () => minimalState(),
-  'A7-insert-menu-open':                 () => minimalState(),
-  'A7-human-code-review-without-review': () => {
-    const draft = examplePipeline({ approvals: { merge: true } });
-    return setupState(updateRecord({ draft }), { agentJobState: null }, {
-      applied: MINIMAL_APPLIED_PIPELINE,
-      flow:    flowOf({
-        pipeline: draft, stage: 'editing', mark: 'unchanged', humanCodeReview: true, applied: true,
-      }, {
-        changeList:  [{ field: 'approval:merge', changeKind: 'changed', editId: 'E9' }],
-        insertSlots: [{ slotId: 'after-builder', after: 'builder', offeredSteps: ['build-gates', 'review'] }],
-      }),
-    });
-  },
-  'flow-merge-before-review':        () => setupState(setupRecord(), {}, { flow: proposalFlow() }),
-  'flow-human-code-review-proposal': () => {
-    const draft = examplePipeline({ ...PROPOSED_PIPELINE, approvals: { tickets: true, merge: true } });
-    return setupState(setupRecord({ draft }), {}, {
-      flow: flowOf({
-        pipeline: draft, stage: 'proposal', mark: 'proposed', humanCodeReview: true, applied: false,
-      }),
-    });
-  },
-  'flow-human-code-review-live': () => {
-    const pipeline = examplePipeline({ ...PROPOSED_PIPELINE, approvals: { tickets: true, merge: true } });
-    return pipelineBoardState({
-      applied: { ...APPLIED_PIPELINE, pipeline },
-      flow:    flowOf({
-        pipeline, stage: 'live', mark: 'unchanged', humanCodeReview: true, applied: true,
-      }, { occupants: [...LIVE_OCCUPANTS] }),
-    });
-  },
-  'flow-re-review-off': () => {
-    const draft = examplePipeline({ ...PROPOSED_PIPELINE, review: { name: 'review', reReview: null }, airlock: { reReview: null } });
-    return setupState(setupRecord({ draft }), {}, {
-      flow: flowOf({
-        pipeline: draft, stage: 'proposal', mark: 'proposed', humanCodeReview: false, applied: false,
-      }),
-    });
-  },
-  'profile-running':           () => profileState('running', 41_000),
-  'profile-timed-out':         () => profileState('timed-out', 600_000),
-  'profile-stopped':           () => profileState('stopped', 12_000),
-  'profile-passed':            () => profileState('passed', 94_000),
+  'A2':                        () => setupState(setupRecord()),
+  'A2-designing':              () => setupState(setupRecord({ edits: [] })),
   'header-both-usage-windows': () => usageState([
     {
       window: 'five_hour', lengthHours: 5, utilization: 14, resetsAt: '2026-11-12T15:00:00'
@@ -1608,19 +861,11 @@ const FIXTURE_BUILDERS: Readonly<Record<PipelineFixtureName, () => BoardDocument
       mergePhase:  { ...exampleRecordDefinition().mergePhase, codeApprover: 'airlock-only' },
     }),
   }, 0),
-  'view-mode-unreadable': () => pipelineBoardState({
-    record:  { appliedVersion: UNREADABLE_VERSION_THREE, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN },
-    applied: APPLIED_PIPELINE,
-  }),
+  'view-mode-unreadable':  () => pipelineBoardState({ record: { appliedVersion: UNREADABLE_VERSION_THREE, draft: { readingVerdict: 'absent' }, ...RULES_BEFORE_ANY_RUN } }),
   'view-mode-after-setup': () => boardJustAppliedAt(JUST_APPLIED_AT),
   'edit-mode-new-board':   () => viewModeState({ ...recordVersion(1, '2026-11-12T08:30:00+00:00', 'apply-pipeline'), definition: NEW_BOARD_DEFINITION, }, 0),
   'edit-mode-review-off':  () => viewModeState(APPLIED_RECORD_VERSION, REVIEW_OFF_DRAFT_CHANGE_COUNT),
 };
-
-/** A live board running the applied pipeline, its flow drawn with no change. */
-export function exampleLivePipelineBoard(): BoardDocument {
-  return pipelineBoardState({ applied: APPLIED_PIPELINE, flow: liveFlow() });
-}
 
 /** The board of one named pipeline state; each call builds a fresh copy, so a spec may change what it gets. */
 /** The board with its pipeline facts changed, for a state the named fixtures lack. */

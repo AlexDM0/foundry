@@ -147,7 +147,7 @@ const TRACK_BOARD = exampleTicketsBoard({
 
 /** The fixture board with a readable pipeline, so it shows every tab but those its tickets and epics leave out. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
-  return boardStateFixture({ pipeline: pipelineBoardStateOf('A5').pipeline, ...changes });
+  return boardStateFixture({ pipeline: pipelineBoardStateOf('view-mode').pipeline, ...changes });
 }
 
 /** The page's own head as a forge view draws it over the board: where the setup stands, then the step bar it is handed. */
@@ -419,11 +419,11 @@ describe('the Kanban', () => {
 });
 
 describe('the pipeline', () => {
-  test('a readable pipeline\'s Pipeline tab is drawn by its view, the live flow in its main area', async () => {
+  test('a readable applied version\'s Pipeline tab is drawn by its view, in view mode', async () => {
     const fake = fakeBoardOf();
     renderedBoard(fake, { tab: 'pipeline', item: null }, BOARD_TAB_VIEWS);
     await fake.answerReads(servingBoard());
-    expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('flow');
+    expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('view');
   });
 
   test('a board in setup shows the Pipeline tab alone and no header, the page\'s head holding the setup steps', async () => {

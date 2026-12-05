@@ -90,7 +90,7 @@ function shownTabsOfBoard(board: BoardDocument | null): BoardTab[] {
   return BoardRouter.shownTabsOf(
     board.page.tickets.some((ticket) => ticket.dependsOn.length > 0),
     board.page.facts.epics.length > 0,
-    board.pipeline.applied.readingVerdict === 'readable',
+    board.pipeline.record.appliedVersion.readingVerdict === 'readable',
   );
 }
 

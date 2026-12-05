@@ -141,8 +141,9 @@ its Deviations from them, each with why.
     holds, a ring changes, dashed waits; no shadow at rest; mono for machine values. Gaia draws Flint only in the forge
     route, one per forge, and calls no model (a forge's own figure, such as its tokens today, is passed on as the forge
     reports it). `apps/gaia/page/Screens.visual.spec.ts` paints every artboard from
-    `apps/gaia/page/testing/ArtboardScreens.tsx`, with the screen lists beside it (`SetupArtboards.ts`,
-    `TrackArtboards.tsx`), in light and dark for the by-eye pass against the artboards
+    `apps/gaia/page/testing/ArtboardScreens.tsx`, with the track's screen list beside it (`TrackArtboards.tsx`), and
+    `apps/gaia/page/PipelineScreens.visual.spec.ts` the pipeline's, the setup's and a board document's editor's from
+    `PipelineArtboards.tsx` and `SetupArtboards.ts`, in light and dark for the by-eye pass against the artboards
     (`apps/gaia/docs/design/README.md`).
 13. **Code documents itself.** `apps/gaia/architecture/CommentRuns.spec.ts` holds, over the server, the page and each
     library, that an inline comment outside a docblock is one or two lines, that no comment runs past five lines, and

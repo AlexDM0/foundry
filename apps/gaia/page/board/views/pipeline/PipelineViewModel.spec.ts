@@ -1,6 +1,7 @@
 /**
  * The Pipeline view's screen choice: the facts decide before the route, across the setup landing, the step an open setup shows whatever
- * the route names, the edited flow, the live flow, view mode and edit mode; and a job forge did not launch is fixed where its cause is chosen.
+ * the route names, view mode and edit mode, and a record of a retired mode passed over; and a job forge did not launch is fixed where its
+ * cause is chosen.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -9,7 +10,7 @@ import type { BoardCommandDocument }                       from '../../../@types
 import type { BoardDocument }                              from '../../../@types/board/BoardDocument.ts';
 import type { BoardRoute }                                 from '../../../shared/BoardRouter.ts';
 import { PIPELINE_FIXTURE_SETUP_ID, pipelineBoardStateOf } from '../../testing/PipelineFixture.ts';
-import { PIPELINE_SETUP_STEPS, PipelineViewModel }         from './PipelineViewModel.ts';
+import { PipelineViewModel }                               from './PipelineViewModel.ts';
 
 const { screenOf } = PipelineViewModel;
 
@@ -17,9 +18,9 @@ function pipelineRoute(item: string | null): BoardRoute {
   return { tab: 'pipeline', item };
 }
 
-/** A board whose stored pipeline reads as given, and nothing else of its pipeline changed. */
-function withApplied(board: BoardDocument, applied: BoardDocument['pipeline']['applied']): BoardDocument {
-  return { ...board, pipeline: { ...board.pipeline, applied } };
+/** A board whose record's applied version reads as given, and nothing else of its pipeline changed. */
+function withAppliedVersion(board: BoardDocument, appliedVersion: BoardDocument['pipeline']['record']['appliedVersion']): BoardDocument {
+  return { ...board, pipeline: { ...board.pipeline, record: { ...board.pipeline.record, appliedVersion } } };
 }
 
 describe('the screen the facts and the route pick', () => {
@@ -29,11 +30,11 @@ describe('the screen the facts and the route pick', () => {
     expect(screenOf(pipelineBoardStateOf('A0'), pipelineRoute('setup/agent'))).toEqual({ screen: 'setup-landing', unreadable: null });
   });
 
-  test('an unreadable pipeline is the setup landing with its reason', () => {
+  test('an applied version that cannot be read is the setup landing with its reason', () => {
     const malformed = { readingVerdict: 'malformed', reason: 'gates[1] has no run line' } as const;
     expect(screenOf(pipelineBoardStateOf('A0-unreadable'), pipelineRoute(null))).toEqual({ screen: 'setup-landing', unreadable: malformed });
     expect(screenOf(pipelineBoardStateOf('A0-unreadable'), pipelineRoute('setup/billing'))).toEqual({ screen: 'setup-landing', unreadable: malformed });
-    const older = withApplied(pipelineBoardStateOf('A0'), { readingVerdict: 'older', fileText: '{}\n' });
+    const older = withAppliedVersion(pipelineBoardStateOf('A0'), { readingVerdict: 'older' });
     expect(screenOf(older, pipelineRoute(null))).toEqual({ screen: 'setup-landing', unreadable: { readingVerdict: 'older' } });
   });
 
@@ -61,15 +62,18 @@ describe('the screen the facts and the route pick', () => {
     expect(screenOf(leftAtBilling, pipelineRoute('setup/research'))).toEqual({ screen: 'setup-step', step: 'billing' });
   });
 
-  test('a setup record wins over an unreadable pipeline it replaces', () => {
-    const state = withApplied(pipelineBoardStateOf('A1'), { readingVerdict: 'malformed', reason: 'gates[1] has no run line', fileText: '{}\n' });
+  test('a setup record wins over an unreadable applied version it replaces', () => {
+    const state = withAppliedVersion(pipelineBoardStateOf('A1'), { readingVerdict: 'malformed', reason: 'gates[1] has no run line' });
     expect(screenOf(state, pipelineRoute(null))).toEqual({ screen: 'setup-step', step: 'research' });
   });
 
-  test('an update record is the flow being edited, and the constitution at its own route', () => {
-    expect(screenOf(pipelineBoardStateOf('A6'), pipelineRoute(null))).toEqual({ screen: 'flow', stage: 'editing' });
-    expect(screenOf(pipelineBoardStateOf('A6'), pipelineRoute('edit'))).toEqual({ screen: 'flow', stage: 'editing' });
-    expect(screenOf(pipelineBoardStateOf('A6'), pipelineRoute('edit/constitution'))).toEqual({ screen: 'constitution-edit' });
+  test('a record of a retired mode is passed over: the applied version shows, or the setup landing with none', () => {
+    const { setup } = pipelineBoardStateOf('A1').pipeline;
+    if (setup === null) throw new Error('the fixture holds a setup');
+    const updating = (board: BoardDocument): BoardDocument => ({ ...board, pipeline: { ...board.pipeline, setup: { ...setup, record: { ...setup.record, mode: 'update' } } } });
+    expect(screenOf(updating(pipelineBoardStateOf('view-mode')), pipelineRoute(null))).toEqual({ screen: 'view', earlierVersionNumber: null });
+    expect(screenOf(updating(pipelineBoardStateOf('view-mode')), pipelineRoute('edit'))).toEqual({ screen: 'edit' });
+    expect(screenOf(updating(pipelineBoardStateOf('A0')), pipelineRoute('edit/constitution'))).toEqual({ screen: 'setup-landing', unreadable: null });
   });
 
   test('a readable applied version is view mode, an earlier version at its route, and edit mode at pipeline/edit', () => {
@@ -100,18 +104,17 @@ describe('the screen the facts and the route pick', () => {
     expect(screenOf(setupsDraft, PipelineViewModel.editRoute)).toEqual({ screen: 'view', earlierVersionNumber: null });
   });
 
-  test('a readable pipeline with no record is the live flow, whatever the route names', () => {
-    expect(screenOf(pipelineBoardStateOf('A5'), pipelineRoute(null))).toEqual({ screen: 'flow', stage: 'live' });
-    expect(screenOf(pipelineBoardStateOf('A5'), pipelineRoute('setup/research'))).toEqual({ screen: 'flow', stage: 'live' });
+  test('an applied version with no record is view mode under a setup route too', () => {
+    expect(screenOf(pipelineBoardStateOf('view-mode'), pipelineRoute('setup/research'))).toEqual({ screen: 'view', earlierVersionNumber: null });
   });
 });
 
 describe('the words and routes', () => {
-  test('the live flow leaves a setup route for #pipeline, and no other route', () => {
-    const live = screenOf(pipelineBoardStateOf('A5'), pipelineRoute(null));
-    expect(PipelineViewModel.setupRouteIsLeftOf(live, pipelineRoute('setup/design'))).toBe(true);
-    expect(PipelineViewModel.setupRouteIsLeftOf(live, pipelineRoute('edit'))).toBe(false);
-    expect(PipelineViewModel.setupRouteIsLeftOf(live, pipelineRoute(null))).toBe(false);
+  test('view mode leaves a setup route for #pipeline, and no other route', () => {
+    const view = screenOf(pipelineBoardStateOf('view-mode'), pipelineRoute(null));
+    expect(PipelineViewModel.setupRouteIsLeftOf(view, pipelineRoute('setup/design'))).toBe(true);
+    expect(PipelineViewModel.setupRouteIsLeftOf(view, pipelineRoute('edit'))).toBe(false);
+    expect(PipelineViewModel.setupRouteIsLeftOf(view, pipelineRoute(null))).toBe(false);
     expect(PipelineViewModel.setupRouteIsLeftOf({ screen: 'setup-step', step: 'pipeline' }, pipelineRoute('setup/pipeline'))).toBe(false);
     expect(PipelineViewModel.liveRoute).toEqual(pipelineRoute(null));
   });
@@ -122,7 +125,7 @@ describe('the words and routes', () => {
 
   test('each screen has its title, a step its name', () => {
     expect(PipelineViewModel.screenTitleOf({ screen: 'setup-step', step: 'pipeline' })).toBe('Pipeline');
-    expect(PipelineViewModel.screenTitleOf({ screen: 'flow', stage: 'live' })).toBe('Pipeline');
+    expect(PipelineViewModel.screenTitleOf({ screen: 'view', earlierVersionNumber: null })).toBe('Pipeline');
     expect(PipelineViewModel.screenTitleOf({ screen: 'setup-landing', unreadable: null })).toBe('Set up the pipeline');
   });
 
@@ -131,12 +134,6 @@ describe('the words and routes', () => {
       .toBe('The pipeline cannot be read: it is in an older format. A new setup replaces it when it is applied.');
     expect(PipelineViewModel.unreadableTextOf({ readingVerdict: 'malformed', reason: 'gates[1] has no run line' }))
       .toBe('The pipeline cannot be read: gates[1] has no run line. A new setup replaces it when it is applied.');
-  });
-});
-
-describe('the five steps', () => {
-  test('Billing leads the steps, the agent chosen behind it', () => {
-    expect(PIPELINE_SETUP_STEPS).toEqual(['billing', 'research', 'constitution', 'pipeline', 'apply']);
   });
 });
 
@@ -149,14 +146,14 @@ describe('where a job forge did not launch is fixed', () => {
     expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A1'), 'not-there'))
       .toEqual({ label: 'Choose the Example Agent program…', route: pipelineRoute('setup/billing'), opening: openBilling });
     expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A0'), 'not-there')).toEqual({ label: 'Set up the pipeline', route: pipelineRoute(null), opening: null });
-    expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A5'), 'not-there'))
+    expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('view-mode'), 'not-there'))
       .toEqual({ label: 'Choose the Example Agent program…', route: pipelineRoute('settings'), opening: null });
   });
 
   test('a billing its vendor does not offer leads to the billing step while a first setup is open, else to the forge\'s settings\' billing', () => {
     expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A1'), 'billing-not-offered'))
       .toEqual({ label: 'Choose how the agent bills', route: pipelineRoute('setup/billing'), opening: openBilling });
-    expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('A5'), 'billing-not-offered'))
+    expect(PipelineViewModel.notLaunchedFixOf(pipelineBoardStateOf('view-mode'), 'billing-not-offered'))
       .toEqual({ label: 'Choose how the agent bills', route: pipelineRoute('settings'), opening: null });
   });
 });

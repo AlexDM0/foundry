@@ -129,7 +129,6 @@ export function exampleBoard(fields: ExampleBoardFields): BoardDocument {
   return boardStateFixture({
     decisions,
     openDecisionIds: fields.openDecisionIds ?? decisions.map((decision) => decision.id),
-    pipeline:        { ...board.pipeline, applied: { readingVerdict: 'absent' } },
     page:            {
       ...board.page,
       progress: { ...board.page.progress, tasks },

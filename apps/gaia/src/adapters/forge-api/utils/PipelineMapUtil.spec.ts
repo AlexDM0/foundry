@@ -1,7 +1,7 @@
 /**
  * The pipeline mapper against its own contract, on parts the recorded board does not hold: every typed draft edit keeps its target and values;
- * absent parts stay absent; billing, agents, tools, history and a proto-track's gates, level and setup part keep their form; and the
- * spec-then-plan route keeps its route in both its readings, and a pipeline in the single-ticket route names no reading rules.
+ * of the stored pipeline only its billing is kept, an API billing with its budget and none where the pipeline names none or cannot be read;
+ * and the spec-then-plan route keeps its route in the applied version, as the single-ticket route keeps its own.
  */
 import { describe, expect, test }         from 'bun:test';
 import type { PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
@@ -61,123 +61,53 @@ describe('draftEditOf', () => {
 });
 
 describe('pipelineFactsOf', () => {
-  test('keeps a pipeline\'s absent parts absent, and an API billing\'s budget', async () => {
+  test('keeps the stored pipeline\'s billing alone, an API billing with its budget', async () => {
     const document = await recordedDocument();
     const pipeline = {
       version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, billing: { mode: 'api', maxBudgetUsd: 2.5 }
     } as const;
-    const applied = {
+    const stored = {
       readingVerdict: 'readable', pipeline, contentHash: 'example-hash', fileText: '{}', application: null
     } as const;
-    expect(PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: applied }).applied).toEqual({
+    const facts = PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: stored });
+    expect([facts.storedBilling, Object.hasOwn(facts, 'applied')]).toEqual([{ mode: 'api', maximumBudgetDollars: 2.5 }, false]);
+  });
+
+  test('keeps no billing for a stored pipeline that names none, or that the forge cannot read', async () => {
+    const document = await recordedDocument();
+    const unbilled = {
       readingVerdict: 'readable',
       pipeline:       {
-        version:          5,
-        prepare:          [],
-        gates:            [],
-        phases:           { build: [], review: [], merge: [] },
-        review:           null,
-        airlock:          null,
-        constitutionPath: null,
-        agents:           {},
-        approvals:        {},
-        billing:          { mode: 'api', maximumBudgetDollars: 2.5 },
-        agent:            null,
-        tools:            null,
-        reach:            [],
+        version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
       },
       contentHash: 'example-hash',
       fileText:    '{}',
-      application: null,
-    });
+      application: null
+    } as const;
+    const unreadable = { readingVerdict: 'malformed', reason: 'example reason', fileText: 'example' } as const;
+    expect([
+      PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: unbilled }).storedBilling,
+      PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: unreadable }).storedBilling,
+    ]).toEqual([null, null]);
   });
 
-  test('keeps a stored pipeline\'s agent that follows the machine, and the forge\'s own tool list', async () => {
-    const document = await recordedDocument();
-    if (document.pipeline.readingVerdict !== 'readable') throw new Error('The recorded pipeline is readable.');
-    const [vendor] = document.agent.vendors;
-    const agent = { vendor: vendor?.vendor ?? '', program: { follows: 'machine' } } as const;
-    const tools = [{ name: 'git', path: '/usr/bin/git' }];
-    const applied = { ...document.pipeline, pipeline: { ...document.pipeline.pipeline, agent, tools } };
-    expect(PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: applied }).applied).toMatchObject({ pipeline: { agent, tools } });
-  });
-
-  test('keeps a stored pipeline the forge cannot read, with its reason', async () => {
-    const document = await recordedDocument();
-    const applied = { readingVerdict: 'malformed', reason: 'example reason', fileText: 'example' } as const;
-    expect(PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: applied }).applied).toEqual(applied);
-  });
-
-  test('keeps every history entry\'s kind and fields', async () => {
-    const document = await recordedDocument();
-    const at = '2026-11-21T01:00:00+01:00';
-    const history = [
-      { kind: 'pipeline-gate-added', at, fields: { name: 'unit', run: 'bun test' } },
-      { kind: 'pipeline-gate-removed', at, fields: { name: 'unit' } },
-      { kind: 'pipeline-gates-none', at },
-      { kind: 'pipeline-gates-ordered', at, fields: { phase: 'build', names: ['unit'] } },
-      { kind: 'pipeline-prepare-step-set', at, fields: { name: 'install', run: 'bun install' } },
-      { kind: 'pipeline-approval-set', at, fields: { approval: 'merge', state: 'on' } },
-      { kind: 'pipeline-assistant-set', at, fields: { state: 'off' } },
-      {
-        kind: 'pipeline-setup-opened', at, setupId: 'S1', fields: { mode: 'setup', replacesUnreadablePipeline: false }
-      },
-      {
-        kind: 'pipeline-draft-discarded', at, setupId: 'S1', fields: { revision: 3 }
-      },
-      { kind: 'pipeline-setup-discarded', at, setupId: 'S1' },
-      { kind: 'hephaestus-set', at, fields: { state: 'paused' } },
-    ] as const;
-    expect(PipelineMapUtil.pipelineFactsOf({ ...document, pipelineHistory: history }).history).toEqual([
-      {
-        kind: 'pipeline-gate-added', at, name: 'unit', run: 'bun test'
-      },
-      { kind: 'pipeline-gate-removed', at, name: 'unit' },
-      { kind: 'pipeline-gates-none', at },
-      {
-        kind: 'pipeline-gates-ordered', at, phase: 'build', names: ['unit']
-      },
-      {
-        kind: 'pipeline-prepare-step-set', at, name: 'install', run: 'bun install'
-      },
-      {
-        kind: 'pipeline-approval-set', at, approval: 'merge', state: 'on'
-      },
-      { kind: 'pipeline-assistant-set', at, state: 'off' },
-      {
-        kind: 'pipeline-setup-opened', at, setupId: 'S1', mode: 'setup', replacesUnreadablePipeline: false
-      },
-      {
-        kind: 'pipeline-draft-discarded', at, setupId: 'S1', revision: 3
-      },
-      { kind: 'pipeline-setup-discarded', at, setupId: 'S1' },
-      { kind: 'hephaestus-set', at, state: 'paused' },
-    ]);
-  });
-
-  test('maps the recorded pipeline facts: the flow, the profile run and the pipeline agent\'s defaults', async () => {
+  test('maps the recorded pipeline facts: the profile run and the pipeline agent\'s defaults, and none of the old flow or history', async () => {
     const facts = PipelineMapUtil.pipelineFactsOf(await recordedDocument());
-    expect(facts.flow?.nodes[0]).toMatchObject({
-      nodeId: 'ticket-creation', nodeKind: 'ticket-creation', role: 'productOwner', settings: { model: 'opus', effort: 'medium' }
-    });
-    expect(facts.flow?.edges[0]).not.toHaveProperty('edgeId');
     expect(facts.profileRuns).toEqual([{
       profileRunId: 'P1', gateId: expect.stringMatching(/^gate-\d+$/), gateName: 'e2e', phase: 'build', state: 'passed', elapsedMilliseconds: expect.any(Number), cacheReport: null
     }]);
     expect(facts.agentDefaults).toEqual({ model: 'opus', effort: 'high' });
+    expect(['flow', 'history'].filter((key) => Object.hasOwn(facts, key))).toEqual([]);
   });
 });
 
 describe('a pipeline in the spec-then-plan route', () => {
-  test('keeps its route in the applied version and in the pipeline the old tab reads, and the single-ticket route keeps its own', async () => {
+  test('keeps its route in the applied version, and the single-ticket route keeps its own', async () => {
     const specThenPlan = PipelineMapUtil.pipelineFactsOf(await recordedSpecThenPlanBoardDocument() as ForgeBoardDocument);
-    if (specThenPlan.applied.readingVerdict !== 'readable') throw new Error('The spec-then-plan pipeline does not read.');
-    expect(specThenPlan.applied.pipeline.ticketWriting).toBe('spec-then-plan');
-    const { appliedVersion } = specThenPlan.record;
-    expect(appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition.ticketPhase.route : null).toBe('spec-then-plan');
-    const oneTicket = PipelineMapUtil.pipelineFactsOf(await recordedDocument());
-    if (oneTicket.applied.readingVerdict !== 'readable') throw new Error('The recorded pipeline does not read.');
-    expect(oneTicket.applied.pipeline.ticketWriting).toBe('one-ticket');
-    expect(Object.values(oneTicket.applied.pipeline.agents).some((settings) => Object.hasOwn(settings, 'documents'))).toBe(false);
+    const routeOf = (facts: ReturnType<typeof PipelineMapUtil.pipelineFactsOf>): string | null => {
+      const { appliedVersion } = facts.record;
+      return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition.ticketPhase.route : null;
+    };
+    expect([routeOf(specThenPlan), routeOf(PipelineMapUtil.pipelineFactsOf(await recordedDocument()))]).toEqual(['spec-then-plan', 'single-ticket']);
   });
 });

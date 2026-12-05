@@ -2,13 +2,14 @@
  * The setup welcome's model, pure: its title, the steps the setup will walk with what each decides, the first one current, the start that
  * opens the setup at Billing, whether forge found this machine's program of the agent and where, and the line for the waiting tickets.
  */
-import { PAGE_CONTRACT_VERSIONS }                                       from '../../../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardAgentDocument }                                      from '../../../../@types/board/BoardAgentDocuments.ts';
-import type { BoardCommandDocument }                                    from '../../../../@types/board/BoardCommandDocument.ts';
-import type { BoardSetupStep }                                          from '../../../../@types/board/BoardVocabulary.ts';
-import { PIPELINE_SETUP_STEPS, SETUP_STEP_NAMES, SETUP_STEP_SUMMARIES } from '../PipelineViewModel.ts';
-import { AgentChoiceModel }                                             from '../agent/AgentChoiceModel.ts';
-import { BillingStepModel }                                             from './BillingStepModel.ts';
+import { PAGE_CONTRACT_VERSIONS }                 from '../../../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardAgentDocument }                from '../../../../@types/board/BoardAgentDocuments.ts';
+import type { BoardCommandDocument }              from '../../../../@types/board/BoardCommandDocument.ts';
+import type { BoardSetupStep }                    from '../../../../@types/board/BoardVocabulary.ts';
+import { SETUP_STEPS }                            from '../../../../shared/constants/SetupSteps.ts';
+import { SETUP_STEP_NAMES, SETUP_STEP_SUMMARIES } from '../PipelineViewModel.ts';
+import { AgentChoiceModel }                       from '../agent/AgentChoiceModel.ts';
+import { BillingStepModel }                       from './BillingStepModel.ts';
 
 export interface WelcomeStepRow {
   readonly step:      BoardSetupStep;
@@ -32,7 +33,7 @@ function titleOf(project: string): string {
 
 /** The steps a setup walks, the first current. */
 function stepRowsOf(): readonly WelcomeStepRow[] {
-  return PIPELINE_SETUP_STEPS.map((step, index) => ({
+  return SETUP_STEPS.map((step, index) => ({
     step,
     position:  index + 1,
     label:     SETUP_STEP_NAMES[step],
