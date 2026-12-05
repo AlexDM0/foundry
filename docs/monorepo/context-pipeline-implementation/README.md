@@ -728,7 +728,10 @@ Not built in this run (decision 154).
 The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-stage-8.md).
 
 - 8.A The setup record: open; cut from C8, depends on nothing.
-- 8.H The pipeline a setup starts from: open; cut from C8, depends on nothing.
+- 8.H The pipeline a setup starts from: built. `constants/PipelineDefaults.spec.ts` walks `defaultDefinitionOf()` on both
+  routes; every default held already (empty Delivers of the builder and both reviewers, their Context with the route's own
+  document live and the other dormant, `readsTheCode` on, each gate step's count at 2, Approve the code's threshold at
+  Airlock merge's, its "You also see", the drawn names), so no constant was added. Lines in `lines/8-H-to-8-B.md`.
 - 8.B The pipeline agent's text: open; after 8.A and 8.H.
 - 8.C Apply, and the stage's end to end: open; after 8.A. Owns the stage's two end to end specs.
 - 8.D Contract and Gaia's server: open; after 8.A.
