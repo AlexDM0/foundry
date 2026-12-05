@@ -490,6 +490,15 @@ describe('the live occupants', () => {
     expect(nodeOfTicket(FULL_PIPELINE, [reviewJob({ role: 're-reviewer' })], '002')).toBe('re-review');
   });
 
+  test('a bring-up stands on User\'s code review, which it brings the branch up to date for, gating or not', () => {
+    const withMergeApproval: Pipeline = { ...FULL_PIPELINE, approvals: { merge: true } };
+    const bringUp = (state: Job['state']): Job[] => [jobFixture({
+      id: 'J9', kind: 'bring-up', role: 'reviewer', ticketIds: ['009'], state
+    })];
+    expect(nodeOfTicket(withMergeApproval, bringUp('running'), '009')).toBe('human-code-review');
+    expect(nodeOfTicket(withMergeApproval, bringUp('gating'), '009')).toBe('human-code-review');
+  });
+
   test('a spec agent stands on Spec and a plan agent on Plan, where the spec-then-plan route draws them, and nowhere on one ticket', () => {
     const documentAgent = (role: Job['role']): Job[] => [jobFixture({
       id: 'J8', kind: 'document-agent', role, ticketIds: ['008']

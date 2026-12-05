@@ -1,7 +1,8 @@
 /**
  * A planted bring-up, driven as the build job pass drives a build. What matters: a merge that holds the main line on a clean worktree is
- * gated and ends `brought-up-to-date`; a red within its count goes back to the session, past it abandons, as do `cannot-resolve` and
- * User's stop; an agent that could not run ends `failed`; an abandoned branch goes back to its start, never over uncommitted changes.
+ * gated and ends `brought-up-to-date`; a folder tracker's commits outside its scope, like a red within its count, go back to the session;
+ * a red past its count abandons, as do `cannot-resolve` and User's stop; an agent that could not run ends `failed`; an abandoned branch goes
+ * back to its start, never over uncommitted changes.
  */
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join }                    from 'node:path';
@@ -33,6 +34,7 @@ import {
   type RecordedGitStep,
   useRecordedGit
 } from '../../testing/RecordedGit.ts';
+import { GIT_SCENARIOS }                                  from '../../testing/RecordedGitScenarios.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { describeWhenGitIsRecorded }                      from '../../testing/ToolGuard.ts';
 import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
@@ -85,15 +87,16 @@ function endingOf(scene: BringUpScene): Extract<LogRecord, { kind: 'job-ended' }
 
 /**
  * Ticket `001` at Approve the code, its reviewer ended, and the bring-up launched for it in `state`, started on `START_TIP` as
- * `recordJobStart` keeps it.
+ * `recordJobStart` keeps it; its tracker at the repository's root, or in `projectFolder`.
  */
-function bringUpScene(state: 'in-customs' | 'gating' | 'stopping'): BringUpScene {
+function bringUpScene(state: 'in-customs' | 'gating' | 'stopping', projectFolder = ''): BringUpScene {
   const repository = realpathSync(createScratchDirectory('bring-up'));
   folders.push(repository);
   mkdirSync(join(repository, '.git'));
-  const worktree = join(repository, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001');
+  const rootDirectory = join(repository, projectFolder);
+  const worktree = join(rootDirectory, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001');
   mkdirSync(worktree, { recursive: true });
-  const trackerDirectory = join(repository, '.example-tracker');
+  const trackerDirectory = join(rootDirectory, '.example-tracker');
   const { progress, tickets } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-review', task: 1 })] });
   const board = new Board({
     progress, tickets, epics: [], logger: createLogger(() => undefined), pipelineRecords: pipelineRecordsOf(REVIEW_PIPELINE)
@@ -110,7 +113,7 @@ function bringUpScene(state: 'in-customs' | 'gating' | 'stopping'): BringUpScene
   createJobStartWriter(join(jobFolder, 'start.json')).write({ startCommit: START_TIP, launchSnapshot: { refs: {}, hooksFolderDigest: null } });
   const context = {
     platformPorts: nativePlatformPorts(),
-    workspace:     { rootDirectory: repository, trackerDirectory },
+    workspace:     { rootDirectory, trackerDirectory },
     agentAdapter:  { eventsOf: () => [] },
     mainLine:      TARGET,
     branchNames:   branchNamesOf(null),
@@ -137,9 +140,9 @@ function bringUpScene(state: 'in-customs' | 'gating' | 'stopping'): BringUpScene
   };
 }
 
-function reportOf(outcome: 'resolved' | 'cannot-resolve'): Record<string, unknown> {
+function reportOf(outcome: 'resolved' | 'cannot-resolve', resolvedFiles: readonly string[] = []): Record<string, unknown> {
   return {
-    role: 'reviewer', outcome, headCommit: MERGED_TIP, resolvedFiles: [], notes: outcome === 'resolved' ? '' : 'Example conflict too wide', reportKind: null
+    role: 'reviewer', outcome, headCommit: MERGED_TIP, resolvedFiles, notes: outcome === 'resolved' ? '' : 'Example conflict too wide', reportKind: null
   };
 }
 
@@ -232,6 +235,22 @@ describeWhenGitIsRecorded('a bring-up', () => {
       return Promise.resolve();
     });
     expect(keptRedHandoffOf(scene.jobFolder())).toMatchObject({ kind: 'customs', name: BRING_UP_CHECKS.worktreeIsClean });
+  });
+
+  test('on a tracker in a project folder, whose commits change a file outside the project, goes back to the same session, naming it', async () => {
+    const scene = bringUpScene('in-customs', 'apps/example');
+    recordedGit.enterScenario(GIT_SCENARIOS.CONFLICT_RESOLVED_ELSEWHERE, {
+      repositoryDirectory: scene.worktree,
+      commits:             {
+        '<start>': '1'.repeat(40), '<head>': '2'.repeat(40), '<branch tip>': START_TIP, '<target tip>': `refs/heads/${TARGET}`
+      },
+    });
+    await recordedGit.playStage([HEAD_AT_THE_MERGE, ancestryAsked(`refs/heads/${TARGET}`, MERGED_TIP, true), CLEAN_STATUS], () => {
+      scene.apply({ report: reportOf('resolved', ['target.ts']) });
+      return Promise.resolve();
+    });
+    expect(scene.job()).toMatchObject({ state: 'interrupted', interruption: 'handoff-red' });
+    expect(keptRedHandoffOf(scene.jobFolder())).toMatchObject({ kind: 'customs', name: BRING_UP_CHECKS.inProjectScope, resume: 1 });
   });
 
   test('with a red gate within its count goes back to the same session', async () => {

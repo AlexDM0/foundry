@@ -372,7 +372,8 @@ function firstDrawnOf(context: OccupantContext, nodeIds: readonly string[]): str
 
 /**
  * The nodes a job's tickets may stand on, most specific first. A review job still preparing catches up with main before its reviewer
- * starts, so it sits on the merge before review (`docs/glossary.md`, "merge before review"). An Airlock job stands where its phase is.
+ * starts, so it sits on the merge before review (`docs/glossary.md`, "merge before review"). An Airlock job stands where its phase is, and
+ * a bring-up at User's code review, which it brings up to date.
  */
 function candidateNodesOf(job: Readonly<Job>): string[] {
   switch (job.kind) {
@@ -396,6 +397,8 @@ function candidateNodesOf(job: Readonly<Job>): string[] {
       }
     case 'document-agent':
       return job.role === 'plan-agent' ? [NODE_IDS.planWriting] : [NODE_IDS.specWriting];
+    case 'bring-up':
+      return [NODE_IDS.humanCodeReview];
     default:
       return [];
   }

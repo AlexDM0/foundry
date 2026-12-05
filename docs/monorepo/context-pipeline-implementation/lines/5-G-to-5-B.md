@@ -80,3 +80,12 @@ as written there ("Lines 5.G hands. To 5.B"); this file adds what the build of 5
     `HARD_RESET_TO_A_COMMIT`). The recordings lack `rev-list --count <commit>..refs/heads/<main line>` with commits in
     the range (the count behind) and `log --patch` after a merge commit (`agentChangeAtTheMergeOf`); record them with the
     first spec that drives a stall, a resolved conflict or an ask again.
+
+## Found in review
+
+13. **The head of an abandoned bring-up before its reset** (review 5.G-D7). `BringUps.resetAbandonedBringUps` resets the
+    branch after the hold that abandons; 5.H's end entry and kept ref of the head come with 5.I (`lines/5-G-to-5-I.md`
+    item 3). From the step `launch-bring-up` on, an abandoned bring-up's commits are reachable only by git's reflog until
+    5.I lands. Where 5.B wires the launch, keep the head first: the hold that abandons queues the head for
+    `TicketCommitRefs.keepRecordedCommits` (5.H's, on the run's branch), or the effects keep it before the reset; or
+    leave the step unlaunched until 5.I.

@@ -2,6 +2,7 @@
  * A bring-up job's rounds in the hold and after it: the agent's merge checked, the gates of the phase its role works in, its end, and an
  * abandoned bring-up's branch put back where the job started, never over uncommitted changes nobody confirmed dropping.
  */
+import type { MergeSides }                        from '../../adapters/merge-sides/MergeSidesIngestion.ts';
 import { AIRLOCK_AGENT_REPORT_SCHEMA }            from '../../adapters/reports/ReportSchemas.ts';
 import { reportVerdictOf }                        from '../../adapters/reports/ReportValidation.ts';
 import type { BringUpAbandonCause }               from '../../domain/tracker-model/@types/CodeApproval.ts';
@@ -13,7 +14,7 @@ import type { Board }                             from '../../domain/tracker-mod
 import { WorktreesFolder }                        from '../../shared/WorktreesFolder.ts';
 import { LIFECYCLE_LIMITS }                       from '../../shared/constants/LifecycleLimits.ts';
 import { CodeApprovalReadings }                   from '../lifecycle/CodeApprovalReadings.ts';
-import { MergeRun }                               from '../lifecycle/MergeRun.ts';
+import { MergeRun, type ResolutionScopeVerdict }  from '../lifecycle/MergeRun.ts';
 import type { BuildJobObservation, GateProgress } from './@types/BuildJobObservation.ts';
 import type { HoldContext }                       from './@types/HoldContext.ts';
 import type { GateRunPlace }                      from './@types/JobGateRun.ts';
@@ -33,6 +34,7 @@ export const BRING_UP_JOB_KIND = 'bring-up' satisfies JobKind;
 export const BRING_UP_CHECKS = {
   holdsTheMainLine: 'bring-up-holds-the-main-line',
   worktreeIsClean:  'bring-up-worktree-clean',
+  inProjectScope:   'bring-up-in-project-scope',
   resolutionSound:  'bring-up-resolution-sound',
 } as const;
 
@@ -115,6 +117,16 @@ function sendBack(hold: HoldContext, job: Readonly<Job>, check: string, output: 
   });
 }
 
+/**
+ * For a tracker in a project folder, the Airlock's scope checks on the bring-up's commits since its start: the data folders, the board's
+ * documents, the project's folder and its reach, and the agent configuration. A tracker at its repository's root asks git nothing.
+ */
+function scopeVerdictOf(hold: HoldContext, worktree: string, sides: MergeSides, resolvedFiles: readonly string[]): ResolutionScopeVerdict {
+  const { projectPrefix } = WorktreeJobs.projectLocationOfContext(hold.context);
+  const reach = hold.change.board.appliedPipeline()?.boardSettings.reach ?? [];
+  return MergeRun.resolutionScopeVerdictOf(worktree, sides, resolvedFiles, { projectPrefix, reach }, hold.context.agentAdapter);
+}
+
 function resolvedFilesOf(report: unknown): string[] {
   const files = typeof report === 'object' && report !== null && Object.hasOwn(report, 'resolvedFiles') ? (report as Record<string, unknown>)['resolvedFiles'] : [];
   return Array.isArray(files) ? files.filter((file): file is string => typeof file === 'string') : [];
@@ -122,7 +134,8 @@ function resolvedFilesOf(report: unknown): string[] {
 
 /**
  * In Customs: a report that does not hold the Airlock agent's form is an agent that could not run; `cannot-resolve` abandons; `resolved`
- * is checked, the head holding the asked tip, a clean worktree and, where it resolved conflicts, a sound resolution, then gated.
+ * is checked, the head holding the asked tip, a clean worktree, the commits in the project's scope and, where it resolved conflicts, a
+ * sound resolution, then gated.
  */
 function settleReport(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { board, at } = hold.change;
@@ -154,6 +167,11 @@ function settleReport(hold: HoldContext, job: Readonly<Job>, observation: BuildJ
   }
   const resolvedFiles = resolvedFilesOf(report);
   const sides = { startTip: start.startCommit, mergedTip: tip };
+  const scope = scopeVerdictOf(hold, worktree, sides, resolvedFiles);
+  if (scope.verdict === 'refused') {
+    sendBack(hold, job, BRING_UP_CHECKS.inProjectScope, `The commits since the start were refused: ${scope.reason} ${scope.facts.join(', ')}`.trim());
+    return;
+  }
   if (resolvedFiles.length > 0 && !MergeRun.resolutionIsSound(worktree, sides, resolvedFiles, hold.context.agentAdapter)) {
     sendBack(hold, job, BRING_UP_CHECKS.resolutionSound, `The resolution of ${resolvedFiles.join(', ')} is not sound.`);
     return;

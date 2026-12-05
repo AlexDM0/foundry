@@ -1779,3 +1779,14 @@ here: the package, the question, the options, the reading built, and why.
   session starts. Built: from where it starts, at its launch and at its later delivery
   (`JobResumption.resumeLineOf` takes the place; `deliverResumeMessages` reads it as the launch does). Why:
   `lines/4-E-unowned.md` item 5; on a folder tracker every gate's folder was wrong.
+- **A folder tracker's bring-up and its project's scope** (review 5.G-D3). Options: the three checks of the note alone;
+  the Airlock's scope checks too, on a tracker in a project folder. Built: the second (`BRING_UP_CHECKS.inProjectScope`,
+  `MergeRun.resolutionScopeVerdictOf` over the commits since the job's start), a refusal a red handoff to the same
+  session as the other checks. Why: a bring-up's commits pass no Customs, and the Airlock judges only the commits after
+  the branch tip it takes, so without it a folder tracker's bring-up could land a change under `forge/`, in a data
+  folder or outside the project's reach; `merging-main` sent a conflict to the job's own session, whose report went
+  through Customs, and the Airlock agent's resolution, which the bring-up reports as, is judged so.
+- **Whether a bring-up's agent may ask User** (review 5.G-D4). Options: the worker's profile, which may ask; no
+  question tool, as an Airlock agent. Built: no question tool (`LaunchProfile.ts`). Why: the bring-up reports as an
+  Airlock agent, its message says it cannot ask, and a question would add a wait on User inside the step User chose to
+  skip waiting for.

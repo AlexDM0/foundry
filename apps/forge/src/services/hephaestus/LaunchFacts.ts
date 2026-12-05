@@ -186,8 +186,6 @@ function outlivedAnswersOf(logRecords: readonly LogRecord[], job: Readonly<Job>)
   return answers;
 }
 
-/** The gates of the next gate step as the session reads them, each folder from where it starts. */
-
 type LaunchFactsSource = Pick<DrivePassRequest, 'workspace' | 'platformPorts' | 'branchNames' | 'mainLine' | 'agentAdapter' | 'boardChildren'>;
 
 /** The conflict a track-merge ticket's build left its builder to resolve; `null` for every other job and a line merge that went clean. */
