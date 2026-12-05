@@ -40,3 +40,10 @@ file 8.C did not change.
    request and the commit is stored `constitution-moved` (`ApplyRequestReason`, the contract's closed union), and the
    next Apply names the file (`board-document-on-main`). Adding `board-document-on-main` to the stored and served reasons
    is a change of the contract. Proposed owner: 9.C.
+10. **The stage's twins under the Talos boundary** (taken): `src/testing/BoundarySpecs.ts` lists
+    `HephaestusDrivePass.boardSetup.integration.spec.ts` and `.boardSetupResumed.integration.spec.ts` beside stage 6's
+    twin, as `architecture/RealSystemSpecs.spec.ts` asks of every real-system spec. Proposed owner: 9.C, with the
+    recordings it retakes.
+11. **The relayed constitution write reads main** (`lines/8-A-unowned.md` item 1, proposed for 8.C): nothing changed;
+    `HephaestusDrivePass.boardSetup.spec.ts` holds that the read is the recorded flow's
+    `rev-parse --verify --quiet --end-of-options <main tip>:forge/constitution.md`.

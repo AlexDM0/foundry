@@ -748,7 +748,16 @@ The cut, with each package's files, lines and checks, is [`cut-stage-8.md`](cut-
   a board document reads `PipelineAgentDocumentPrompt.md`; the brief and the skill name `pipeline write`;
   `Reference.md` holds the edit kinds; INSTALL_VERSION 58 with both frozen tables and the install recording. Readings
   in [`run-readings.md`](run-readings.md), "8.B"; lines in `lines/8-B-unowned.md`.
-- 8.C Apply, and the stage's end to end: open; after 8.A. Owns the stage's two end to end specs.
+- 8.C Apply, and the stage's end to end: built on `claude/forge-context-pipeline-eb2941-8-C`, cut after 8.A. Apply runs the
+  checks of "Update pipeline" on the setup's draft (`pipeline-draft-refused`, `storage-not-installed` and `has-no-instructions`
+  among them), refuses a listed file main holds as another (`board-document-on-main`, naming it), commits exactly the draft's
+  board documents in one commit, applies over any other move of main, and stores the version with `apply-pipeline`, the
+  request's channel (`applyRequest.through`) and the commit as `boardDocumentsCommit`, the settings beside, and a stored
+  `constitution-sources.json` removed. The Board's named moves of the draft's update and left dialogs and the ticket's flow
+  position; a `gate` verb during a setup messages its agent. The end to end specs `HephaestusDrivePass.boardSetup` (to the
+  first builder, given version 1's Build gates) and `.boardSetupResumed` with their twins, on new recorded flow stages
+  (`constitution commit worktree made` to `constitution worktree made`) and the git recording retaken. Readings in
+  [`run-readings.md`](run-readings.md), "8.C"; lines in `lines/8-C-unowned.md`.
 - 8.D Contract and Gaia's server: open; after 8.A.
 - 8.E Gaia, the setup's frame and the agent's panel: open; after 8.D.
 - 8.F Gaia, Pipeline and Apply: open; after 8.D.

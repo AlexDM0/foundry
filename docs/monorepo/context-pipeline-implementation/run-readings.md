@@ -3395,3 +3395,10 @@ here: the package, the question, the options, the reading built, and why.
 - **The Board's moves of a left dialog (8.C).** Options: `leaveDraftDialog` and `dropDraftDialog`; one move. Built:
   `moveLeftDraftDialog` over the command's own `LeftDialogMove`, beside `askPipelineUpdate`, `holdPipelineUpdate` and
   `refusePipelineUpdate`. Why: the command carries the move whole, and the draft's one move already judges its kind.
+- **The landed constitution in the recorded flow (8.C).** Options: once the Apply's commit lands, name the main line's
+  tip `<main tip>` again; keep naming it by the commit's own placeholder. Built: the second (`onTheLandedConstitution`
+  in `RecordedGitFlow.ts`), from "constitution landed" to "constitution worktree made". Why: the fast-forward reads the
+  main checkout's `HEAD` back and lands only when it is the commit it moved to.
+- **The Apply's commit job in the recorded flow (8.C).** Options: a place for any job's commit worktree; the job the
+  walk makes. Built: `J2`, the second job of a board whose first is the setup's pipeline agent; a setup come back to
+  keeps its agent's job, so both end to end specs meet `J2`. Why: git is asked with the worktree's whole path.
