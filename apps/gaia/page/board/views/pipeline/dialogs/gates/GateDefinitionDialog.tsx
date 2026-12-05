@@ -111,6 +111,7 @@ export function GateDefinitionDialog({
       removeAction: {
         label:   words.removeLabel,
         onPress: () => {
+          if (isSending) return;
           setIsSending(true);
           void onSend(removeEdit).then(answerWith);
         },

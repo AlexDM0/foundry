@@ -25,7 +25,8 @@ const SECONDS_PER_MINUTE = 60;
 
 const ENDED_BY_ITSELF: readonly BoardProfileRunState[] = ['passed', 'red'];
 
-const STOPPED_BY_THE_LIMIT: readonly BoardProfileRunState[] = ['stopped', 'timed-out'];
+/** A run the limit stopped times out with its time; one a person stopped, `stopped`, carries none and is no benchmark. */
+const STOPPED_BY_THE_LIMIT: readonly BoardProfileRunState[] = ['timed-out'];
 
 /** "9 s" under a minute, "1m 02s" from a minute on. */
 function timeTextOf(milliseconds: number): string {
@@ -41,13 +42,21 @@ function secondsTextOf(milliseconds: number): string {
   return `${String(Math.round(milliseconds / MILLISECONDS_PER_SECOND))} s`;
 }
 
-/** The figure of a benchmark's profile runs: one that ended by itself, else one the limit stopped, else none. */
-function profileFigureOf(runs: readonly BoardGateProfileRunDocument[]): GateFigure {
-  for (const run of runs) {
-    if (ENDED_BY_ITSELF.includes(run.state) && run.elapsedMilliseconds !== null) return { kind: 'benchmark', milliseconds: run.elapsedMilliseconds };
+/** The newest run, served oldest first, in one of the states with its time; `null` where none has one. */
+function newestTimeOf(runs: readonly BoardGateProfileRunDocument[], states: readonly BoardProfileRunState[]): number | null {
+  for (let i = runs.length - 1; i >= 0; i -= 1) {
+    const run = runs[i];
+    if (run !== undefined && states.includes(run.state) && run.elapsedMilliseconds !== null) return run.elapsedMilliseconds;
   }
-  const stopped = runs.find((run) => STOPPED_BY_THE_LIMIT.includes(run.state));
-  return stopped === undefined ? { kind: 'no-runs' } : { kind: 'stopped', milliseconds: stopped.elapsedMilliseconds ?? 0 };
+  return null;
+}
+
+/** The figure of a benchmark's profile runs: the newest that ended by itself, else the newest the limit stopped, else none. */
+function profileFigureOf(runs: readonly BoardGateProfileRunDocument[]): GateFigure {
+  const benchmarkMilliseconds = newestTimeOf(runs, ENDED_BY_ITSELF);
+  if (benchmarkMilliseconds !== null) return { kind: 'benchmark', milliseconds: benchmarkMilliseconds };
+  const stoppedMilliseconds = newestTimeOf(runs, STOPPED_BY_THE_LIMIT);
+  return stoppedMilliseconds === null ? { kind: 'no-runs' } : { kind: 'stopped', milliseconds: stoppedMilliseconds };
 }
 
 function figureOf(gate: BoardGateDefinitionDocument, sources: GateFigureSources): GateFigure {

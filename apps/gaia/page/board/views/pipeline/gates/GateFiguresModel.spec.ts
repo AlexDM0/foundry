@@ -1,6 +1,6 @@
 /**
- * A gate's figure: its runs before its benchmark, a benchmark the limit stopped told from the profile run, and in setup the benchmark read
- * by the gate's name; the times read "9 s" under a minute and "1m 02s" from one on.
+ * A gate's figure: its runs before its benchmark, a benchmark the limit stopped told from the profile run but none a person stopped, and
+ * in setup the newest benchmark read by the gate's name; the times read "9 s" under a minute and "1m 02s" from one on.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -55,11 +55,17 @@ describe('a gate\'s figure', () => {
 
   test('is "Stopped" where the limit stopped the benchmark, and no runs where nothing ran', () => {
     const statistics = gateStatisticsBeforeAnyRunOf(DEFINITION);
-    const stopped = GateFiguresModel.figureOf(LINT, { statistics, profileRuns: [profileRun({ state: 'stopped', elapsedMilliseconds: 120_000 })], inSetup: false });
+    const stopped = GateFiguresModel.figureOf(LINT, { statistics, profileRuns: [profileRun({ state: 'timed-out', elapsedMilliseconds: 120_000 })], inSetup: false });
     expect(stopped).toEqual({ kind: 'stopped', milliseconds: 120_000 });
     expect([GateFiguresModel.figureTimeTextOf(stopped), GateFiguresModel.figureNoteOf(stopped)]).toEqual(['120 s', 'Stopped']);
     expect(GateFiguresModel.figureOf(LINT, { ...sources, statistics })).toEqual({ kind: 'no-runs' });
     expect(GateFiguresModel.figureOf(LINT, { ...sources, statistics: NO_GATE_STATISTICS })).toEqual({ kind: 'no-runs' });
+  });
+
+  test('is no runs where a person stopped the benchmark, which leaves no time', () => {
+    const profileRuns = [profileRun({ state: 'stopped', elapsedMilliseconds: null })];
+    expect(GateFiguresModel.figureOf(LINT, { statistics: gateStatisticsBeforeAnyRunOf(DEFINITION), profileRuns, inSetup: false })).toEqual({ kind: 'no-runs' });
+    expect(GateFiguresModel.figureOf(LINT, { statistics: NO_GATE_STATISTICS, profileRuns, inSetup: true })).toEqual({ kind: 'no-runs' });
   });
 
   test('in setup is read from the profile runs by the gate\'s name, a run that ended by itself before one the limit stopped', () => {
@@ -68,5 +74,12 @@ describe('a gate\'s figure', () => {
     })];
     expect(GateFiguresModel.figureOf(LINT, { statistics: NO_GATE_STATISTICS, profileRuns, inSetup: true })).toEqual({ kind: 'benchmark', milliseconds: 7_000 });
     expect(GateFiguresModel.figureOf(LINT, { statistics: NO_GATE_STATISTICS, profileRuns: [profileRun({ gateName: 'other' })], inSetup: true })).toEqual({ kind: 'no-runs' });
+  });
+
+  test('in setup is the newest of the runs that ended by itself, as they are served oldest first', () => {
+    const profileRuns = [profileRun({ profileRunId: 'P1', state: 'passed', elapsedMilliseconds: 9_000 }), profileRun({
+      profileRunId: 'P2', phase: 'merge', state: 'red', elapsedMilliseconds: 11_000
+    })];
+    expect(GateFiguresModel.figureOf(LINT, { statistics: NO_GATE_STATISTICS, profileRuns, inSetup: true })).toEqual({ kind: 'benchmark', milliseconds: 11_000 });
   });
 });

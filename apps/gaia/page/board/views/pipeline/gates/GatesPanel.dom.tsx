@@ -141,7 +141,7 @@ describe('the Gates panel in setup', () => {
       onSeeQuestion: (gateId) => pressed.push(`question ${gateId}`),
     };
     const profileRuns = [{
-      profileRunId: 'P1', gateId: 'gate-4', gateName: 'e2e', phase: 'merge', state: 'stopped', elapsedMilliseconds: 120_000, cacheReport: null,
+      profileRunId: 'P1', gateId: 'gate-4', gateName: 'e2e', phase: 'merge', state: 'timed-out', elapsedMilliseconds: 120_000, cacheReport: null,
     } as const];
     render(<Harness sources={sourcesOf({ statistics: gateStatisticsBeforeAnyRunOf(DEFINITION), profileRuns, inSetup: true })} setup={setup} />);
     expect(within(panel()).queryByRole('button', { name: 'Close the gates' })).toBeNull();

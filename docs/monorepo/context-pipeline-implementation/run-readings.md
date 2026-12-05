@@ -2694,3 +2694,7 @@ here: the package, the question, the options, the reading built, and why.
   dialog is open at a time.
 - **Accepting 6.L's compile changes (6.I).** Built: `dialogs/GateDialogModel.spec.ts` and `gates/GatesAreaModel.spec.ts` keep 6.L's
   `gateId` as it is (`lines/6-L-to-6-I.md` item 5); the fixtures' changes are 6.J's to accept with the shared page files.
+- **A benchmark a person stopped (6.I, review).** Options: "Stopped" as the limit's; no figure. Built: only a `timed-out` profile run
+  with its time reads "Stopped" ("Stopped at 120 s, the benchmark's limit"); a `stopped` one, which forge leaves with no time, reads as
+  no runs, and in setup the newest run of each kind counts, as served oldest first. Why: forge's `stopped` is a run a person or a restart
+  ended, not the limit, and has no time to tell; forge's own benchmark is its newest ended run.

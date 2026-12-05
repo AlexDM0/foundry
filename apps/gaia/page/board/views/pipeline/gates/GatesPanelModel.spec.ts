@@ -78,7 +78,7 @@ describe('the Gates panel before any run', () => {
 
   test('in setup names a benchmark the limit stopped, which the pipeline agent asks about', () => {
     const profileRuns = [{
-      profileRunId: 'P1', gateId: 'gate-4', gateName: 'e2e', phase: 'merge', state: 'stopped', elapsedMilliseconds: 120_000, cacheReport: null,
+      profileRunId: 'P1', gateId: 'gate-4', gateName: 'e2e', phase: 'merge', state: 'timed-out', elapsedMilliseconds: 120_000, cacheReport: null,
     } as const];
     const view = GatesPanelModel.viewOf(sourcesOf({ statistics: gateStatisticsBeforeAnyRunOf(DEFINITION), profileRuns, inSetup: true }));
     const e2e = view.gateRows.find((row) => row.name === 'e2e');

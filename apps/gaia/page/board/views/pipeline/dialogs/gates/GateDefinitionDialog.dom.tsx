@@ -25,7 +25,8 @@ import type { GateDefinitionTarget }                           from './GateDefin
 
 afterEach(cleanup);
 
-function renderDialog(target: GateDefinitionTarget, answer: GateDefinitionEditAnswer = { verdict: 'applied' }) {
+/** `pending` answers nothing, as a forge that has not answered yet. */
+function renderDialog(target: GateDefinitionTarget, answer: GateDefinitionEditAnswer | 'pending' = { verdict: 'applied' }) {
   const sent: BoardPipelineDraftEditDocument[] = [];
   const opened: string[] = [];
   render(
@@ -34,7 +35,7 @@ function renderDialog(target: GateDefinitionTarget, answer: GateDefinitionEditAn
       definition={exampleRecordDefinition()}
       onSend={(edit) => {
         sent.push(edit);
-        return Promise.resolve(answer);
+        return answer === 'pending' ? new Promise<GateDefinitionEditAnswer>(() => undefined) : Promise.resolve(answer);
       }}
       onClose={() => opened.push('closed')}
       onOpenStep={(stepKey) => opened.push(`step ${stepKey}`)}
@@ -90,6 +91,14 @@ describe('"Edit gate"', () => {
     const removed = renderDialog({ kind: 'edit-gate', gateId: 'gate-1' });
     await clickSettled(primary('Edit gate', 'Remove gate'));
     expect(removed.sent).toEqual([{ kind: 'remove-gate', gateId: 'gate-1' }]);
+  });
+
+  test('sends nothing more while the forge has not answered', () => {
+    const { sent } = renderDialog({ kind: 'edit-gate', gateId: 'gate-1' }, 'pending');
+    fireEvent.click(primary('Edit gate', 'Remove gate'));
+    fireEvent.click(primary('Edit gate', 'Remove gate'));
+    fireEvent.click(primary('Edit gate', 'Save'));
+    expect(sent).toEqual([{ kind: 'remove-gate', gateId: 'gate-1' }]);
   });
 
   test('a refusal of the forge stands under the field it names', async () => {
