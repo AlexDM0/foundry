@@ -130,7 +130,6 @@ const USAGE_SHAPE = {
 const WARNING_SHAPE = NOTICE_SHAPE;
 
 const PIPELINE_SETUP_SHAPE = {
-  mode:        { oneOf: VocabularyMapUtil.forgeValuesOf(VocabularyMapUtil.vocabularies.setupMode) },
   currentStep: { oneOf: VocabularyMapUtil.forgeValuesOf(VocabularyMapUtil.vocabularies.setupStep) },
   stepCount:   'whole-number',
 } as const satisfies ShapeOf<MonitorPipelineSetupDocument>;

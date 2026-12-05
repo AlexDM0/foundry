@@ -177,7 +177,7 @@ function recordedReadingOf(recorded: RecordedStorefrontFacts): ForgeReading {
       machineAgentsInFlight:        0,
       ticketsWaitingForMachineSlot: 0,
     },
-    pipeline:         { readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'research', stepCount: 5 } },
+    pipeline:         { readingVerdict: 'absent', setup: { currentStep: 'research', stepCount: 5 } },
     readyTicketCount: 0,
     openIncidents:    0,
     attention:        ([

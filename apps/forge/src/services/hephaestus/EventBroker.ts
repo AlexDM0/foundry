@@ -40,11 +40,11 @@ const REPLAY_BUFFER_EVENTS = 256;
 
 interface Identified { id: string }
 
-/** The slice a `pipeline` event carries: what changes when the stored pipeline, the setup record or its draft changes. */
-export type PipelineEventData = Pick<BoardState, 'pipeline' | 'pipelineSetup' | 'pipelineFlow'>;
+/** The slice a `pipeline` event carries: what changes when the stored pipeline, its record or the setup record changes. */
+export type PipelineEventData = Pick<BoardState, 'pipeline' | 'pipelineRecord' | 'pipelineSetup'>;
 
 function pipelineSliceOf(state: BoardState): PipelineEventData {
-  return { pipeline: state.pipeline, pipelineSetup: state.pipelineSetup, pipelineFlow: state.pipelineFlow };
+  return { pipeline: state.pipeline, pipelineRecord: state.pipelineRecord, pipelineSetup: state.pipelineSetup };
 }
 
 function changedProfileRunsOf(previous: BoardState, next: BoardState): BoardState['profileRuns'] {

@@ -200,8 +200,6 @@ export type BoardAgentToolUseKind = 'prepare' | 'gate' | 'every-job';
 
 export type BoardSetupStepState = 'not-started' | 'in-progress' | 'done' | 'needs-recheck';
 
-export type BoardSetupMode = 'setup' | 'update' | 'advise';
-
 export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
 export type BoardGateCandidacy = 'gate' | 'not-a-gate' | 'unsure';
@@ -225,10 +223,6 @@ export type BoardSetupContinueHoldKind =
 
 /** How the pipeline agent beside a board document writes it: each write held for User's word, or saved at once. */
 export type BoardDocumentAgentWrites = 'ask-first' | 'auto-apply';
-
-export type BoardSourceAnnotationKind = 'contributing' | 'research' | 'installed-default';
-
-export type BoardEditAuthor = 'agent' | 'user';
 
 export type BoardApplyRequestState = 'committing' | 'held' | 'refused';
 

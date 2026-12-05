@@ -187,7 +187,6 @@ function pipelineStandingOf(pipeline: MonitorPipelineDocument): ForgePipelineSta
   return {
     readingVerdict: pipeline.readingVerdict,
     setup:          setup === null ? null : {
-      mode:        VocabularyMapUtil.gaiaValueOf(VocabularyMapUtil.vocabularies.setupMode, setup.mode),
       currentStep: VocabularyMapUtil.gaiaValueOf(VocabularyMapUtil.vocabularies.setupStep, setup.currentStep),
       stepCount:   setup.stepCount,
     },

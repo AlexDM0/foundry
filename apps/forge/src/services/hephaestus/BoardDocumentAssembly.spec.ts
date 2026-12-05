@@ -74,8 +74,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
       .filter(([field]) => !FIELDS_COMPARED_ELSEWHERE.has(field))
       .flatMap(([field, value]) => sharedLeavesOf({ [field]: value }, state, [], []));
     expect(comparisons.length).toBeGreaterThan(200);
-    const differing = comparisons.filter((comparison) => !Bun.deepEquals(comparison.documentValue, comparison.stateValue))
-      .filter((comparison) => !(comparison.documentValue === 'design' && comparison.stateValue === 'pipeline'));
+    const differing = comparisons.filter((comparison) => !Bun.deepEquals(comparison.documentValue, comparison.stateValue));
     expect(differing).toEqual([]);
   });
 
@@ -84,7 +83,7 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(document.jobs.map((job) => [job.id, job.interruption, job.live.tokens])).toEqual([['J1', 'network-outage', 48_000]]);
     expect(document.decisions.map((decision) => decision.questions[0]?.options.map((option) => option.recommended))).toEqual([[true, false]]);
     expect(document.incidents.map((incident) => incident.facts)).toEqual([{ reason: 'The registry is down.' }]);
-    expect(document.pipelineSetup?.record.draft?.gates.map((gate) => gate.name)).toEqual(['Example lint', 'Example tests']);
+    expect(document.pipelineSetup?.record.setupId).toBe('S1');
     expect(document.pipeline.readingVerdict).toBe('readable');
   });
 
@@ -115,9 +114,8 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(document.concurrency).toEqual(state.page.payload.concurrency);
   });
 
-  test('carries the notices that name a kind, with their facts, and the pipeline records the contract declares', () => {
+  test('carries the notices that name a kind, with their facts', () => {
     expect(document.notices).toEqual([{ kind: 'attribution-found', facts: { ticketId: '002' }, sentence: 'ticket #002 carries an AI attribution' }]);
-    expect(document.pipelineHistory.map((entry) => entry.kind)).toEqual(['pipeline-setup-opened', 'pipeline-gate-added']);
   });
 
   test('leaves out the model\'s fields no reader names', () => {

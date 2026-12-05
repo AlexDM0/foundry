@@ -4,9 +4,9 @@
  */
 import type { SystemVersion } from 'system-versions/VersionsDocument';
 
-import type { MONITOR_INTERRUPTION_CAUSES }                                        from '../constants/MonitorInterruptionCauses.ts';
-import type { BoardAppliedPipelineDocument, PipelineSetupMode, PipelineSetupStep } from './BoardPipelineDocuments.ts';
-import type { BoardTarget }                                                        from './BoardReadingDocuments.ts';
+import type { MONITOR_INTERRUPTION_CAUSES }                     from '../constants/MonitorInterruptionCauses.ts';
+import type { BoardAppliedPipelineDocument, PipelineSetupStep } from './BoardPipelineDocuments.ts';
+import type { BoardTarget }                                     from './BoardReadingDocuments.ts';
 
 
 /**
@@ -133,9 +133,8 @@ export interface MonitorUsageDocument extends UsageLimitDocument {
   readonly currentWindowResetsAt: string | null;
 }
 
-/** An open setup as the monitor names it: its mode, the step it stands at and how many steps it walks, 5 from forge 7.7. */
+/** An open setup as the monitor names it: the step it stands at and how many steps it walks, 5 from forge 7.7. */
 export interface MonitorPipelineSetupDocument {
-  readonly mode:        PipelineSetupMode;
   readonly currentStep: PipelineSetupStep;
   readonly stepCount:   number;
 }

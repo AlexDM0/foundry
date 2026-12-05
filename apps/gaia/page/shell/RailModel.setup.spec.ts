@@ -42,7 +42,7 @@ const NO_PIPELINE_QUESTION: FleetDocumentAttentionItem = {
 
 const NOT_SET_UP: FleetDocumentPipeline = { readingVerdict: 'absent', setup: null };
 
-const SETTING_UP_AT_CONSTITUTION: FleetDocumentPipeline = { readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'constitution', stepCount: 5 } };
+const SETTING_UP_AT_CONSTITUTION: FleetDocumentPipeline = { readingVerdict: 'absent', setup: { currentStep: 'constitution', stepCount: 5 } };
 
 /** The fleet with only the storefront, holding the attention given, and the fleet's figure and list as Gaia's server would set them. */
 function fleetWithStorefront(attention: readonly FleetDocumentAttentionItem[], changes: Partial<FleetDocumentForge> = {}): FleetDocument {

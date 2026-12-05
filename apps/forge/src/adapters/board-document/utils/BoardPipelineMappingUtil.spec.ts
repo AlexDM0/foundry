@@ -1,10 +1,9 @@
 /**
- * The board's pipeline facts against the contract's pipeline documents: the pipeline, the stored pipeline, the setup record with its hold,
- * its key and Apply's files, and its history map field by field; an absent optional field stays absent, and stored bookkeeping stays out.
+ * The board's pipeline facts against the contract's pipeline documents: the pipeline, the stored pipeline and the setup record with its
+ * hold, its key and Apply's files map field by field; an absent optional field stays absent, and stored bookkeeping stays out.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { LogRecord }           from '../../../domain/tracker-model/@types/LogRecord.ts';
 import type { Pipeline }            from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetupFacts }  from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import { BoardPipelineMappingUtil } from './BoardPipelineMappingUtil.ts';
@@ -106,7 +105,6 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
       extra:       [['unknown-key', 1]],
     },
     draftRevision: 7,
-    draftPipeline: null,
     summary:       {
       stackItemCount: 1, scriptCount: 2, answeredResearchQuestionCount: 0, prepareStepCount: 1, gateCountByPhase: { build: 2, review: 1, merge: 0 }, userEditsKeptCount: 3
     },
@@ -115,8 +113,6 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
     mainMovedByCommits:   4,
     constitutionMarkdown: null,
     constitutionOutline:  null,
-    annotations:          [],
-    readByRoles:          ['builder'],
     applyState:           {
       draftRevision:       0,
       resumesBoard:        true,
@@ -140,31 +136,26 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
     expect(document === null ? [] : ['formatVersion', 'nextNumbers', 'extra'].filter((field) => Object.hasOwn(document.record, field))).toEqual([]);
   });
 
-  test('serves the five steps with pipeline, the step shown and when, one mode, and agent and design for older clients', () => {
+  test('serves the five steps, the step shown and when', () => {
     const document = BoardPipelineMappingUtil.pipelineSetupOf(setup);
     expect(document?.record).toMatchObject({
-      mode:            'setup',
-      baseContentHash: null,
-      stepStates:      {
-        agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', pipeline: 'done', apply: 'in-progress'
+      stepStates: {
+        billing: 'done', research: 'done', constitution: 'done', pipeline: 'done', apply: 'in-progress'
       },
       currentStep:     'apply',
       shownStep:       'pipeline',
       leftAt:          '2026-11-12T10:00:00+01:00',
       agentNotFound:   null,
       readyToContinue: ['pipeline'],
-      constitution:    null,
-      draft:           null,
       draftRevision:   7,
-      edits:           [],
     });
     expect(document === null ? [] : ['formatVersion', 'nextNumbers', 'extra'].filter((field) => Object.hasOwn(document.record, field))).toEqual([]);
   });
 
-  test('serves the agent step in progress and why no agent was found, while the record holds none', () => {
+  test('serves why no agent was found, while the record holds none', () => {
     const agentNotFound = { cause: 'not-there', programPath: '/opt/example/bin/agent' };
     const document = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, record: { ...setup.record, agent: null, agentNotFound } });
-    expect([document?.record.stepStates.agent, document?.record.agentNotFound]).toEqual(['in-progress', agentNotFound]);
+    expect([document?.record.agent, document?.record.agentNotFound]).toEqual([null, agentNotFound]);
   });
 
   test('serves the hold of the current step with its count or its key variable, and none as null', () => {
@@ -186,21 +177,13 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
     expect(BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, storageAdapterId: null })?.apply).toEqual({ committedPaths: [], ticketArtifactStorage: null });
   });
 
-  test('serves the setup\'s draft as the record\'s pipeline, which the contract still carries there', () => {
-    const draftPipeline = {
-      version: 5, prepare: [], gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'], review: [], merge: [] }
-    } as const;
-    const document = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, draftPipeline: structuredClone(draftPipeline) as never });
-    expect(document?.record.draft).toMatchObject({ gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'] } });
-  });
-
   test('maps the facts around the record field by field', () => {
     const document = BoardPipelineMappingUtil.pipelineSetupOf(setup);
     expect(document?.summary).toEqual(setup.summary);
     // The contract carries no Apply's channel, which only the version records.
     const servedWithTheChannel: unknown = { ...document?.applyState, through: 'command-line' };
     expect(servedWithTheChannel).toEqual(setup.applyState);
-    expect([document?.mainMovedByCommits, document?.readByRoles]).toEqual([4, ['builder']]);
+    expect(document?.mainMovedByCommits).toBe(4);
     expect(document !== null && Object.hasOwn(document, 'entities')).toBe(false);
   });
 
@@ -221,34 +204,7 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
   });
 });
 
-describe('BoardPipelineMappingUtil.pipelineHistoryOf', () => {
-  test('maps each record the contract declares to its entry and drops a record of any other kind', () => {
-    const records: LogRecord[] = [
-      { kind: 'hephaestus-set', at: AT, fields: { state: 'running' } },
-      {
-        kind: 'pipeline-apply-cancelled', at: AT, setupId: 'S1', fields: { revision: 2, state: 'held' }
-      },
-      { kind: 'pipeline-gates-none', at: AT, fields: {} },
-      { kind: 'pipeline-gates-ordered', at: AT, fields: { phase: 'review', names: ['test'] } },
-      {
-        kind: 'pipeline-setup-discarded', at: AT, setupId: 'S1', fields: {}
-      },
-    ];
-    expect(BoardPipelineMappingUtil.pipelineHistoryOf(records)).toEqual([
-      { kind: 'hephaestus-set', at: AT, fields: { state: 'running' } },
-      { kind: 'pipeline-gates-none', at: AT },
-      { kind: 'pipeline-gates-ordered', at: AT, fields: { phase: 'review', names: ['test'] } },
-      { kind: 'pipeline-setup-discarded', at: AT, setupId: 'S1' },
-    ]);
-  });
-});
-
 describe('the pipeline facts beside the setup', () => {
-
-  test('no flow reads null', () => {
-    expect(BoardPipelineMappingUtil.pipelineFlowOf(null)).toBeNull();
-  });
-
   test('serves a profile run by its gate\'s id beside the name the run executed it under', () => {
     expect(BoardPipelineMappingUtil.profileRunOf({
       profileRunId: 'P2', gateId: 'gate-3', gateName: 'Example tests', phase: 'merge', state: 'red', elapsedMilliseconds: 4200, cacheReport: 'miss'

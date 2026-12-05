@@ -209,7 +209,7 @@ const CONSTITUTION_SCREENS: readonly SetupScreen[] = [
     mark:            'SU4b',
     title:           'CPO · 4b · Constitution, first draft not written yet',
     designFile:      'colour-PO-4b-ConstitutionDrafting.dc.html',
-    board:           withSetup(CONSTITUTION_BOARD, { continueHold: { kind: 'agent-writing' } }, { questions: [], constitution: null }),
+    board:           withSetup(CONSTITUTION_BOARD, { continueHold: { kind: 'agent-writing' }, constitutionHtml: null, constitutionOutline: null }, { questions: [] }),
     painted:         {},
     agentTranscript: [agentSays('1.1', 'Writing the first draft from CONTRIBUTING.md.')],
     composerChip:    null,

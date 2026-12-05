@@ -28,16 +28,13 @@ import type {
   PipelineApproval,
   PipelineBillingDocument,
   PipelineCheckState,
-  PipelineSetupMode,
   PipelineSetupStep,
   PipelineSetupStepState,
   PipelineStepEnding,
   ResearchFindingTopic,
-  SetupEditDocument,
   SetupContinueHoldDocument,
   SetupQuestionStep,
   SetupQuestionSubjectDocument,
-  SourceAnnotationKind,
 } from 'forge-contracts/BoardPipelineDocuments';
 import type {
   BoardAttentionActionLabel,
@@ -468,13 +465,10 @@ const DOCUMENT_PROPOSAL_STATE = {
 
 const BILLING_MODE = { subscription: 'subscription', api: 'api' } as const satisfies Record<PipelineBillingDocument['mode'], Gaia.BoardBillingMode>;
 
-/** Forge 7.7 names no step `agent` or `design`; an earlier forge's `agent` stands behind Billing and its `design` is the Pipeline step. */
 const SETUP_STEP = {
-  agent:        'billing',
   billing:      'billing',
   research:     'research',
   constitution: 'constitution',
-  design:       'pipeline',
   pipeline:     'pipeline',
   apply:        'apply',
 } as const satisfies Record<PipelineSetupStep, Gaia.BoardSetupStep>;
@@ -509,7 +503,6 @@ const SETUP_STEP_STATE = {
   'needs-recheck': 'needs-recheck',
 } as const satisfies Record<PipelineSetupStepState, Gaia.BoardSetupStepState>;
 
-const SETUP_MODE = { setup: 'setup', update: 'update', advise: 'advise' } as const satisfies Record<PipelineSetupMode, Gaia.BoardSetupMode>;
 
 const FINDING_TOPIC = {
   'stack':                  'stack',
@@ -524,7 +517,6 @@ const GATE_CANDIDACY = { 'gate': 'gate', 'not-a-gate': 'not-a-gate', 'unsure': '
 const SETUP_QUESTION_STEP = {
   research:     'research',
   constitution: 'constitution',
-  design:       'pipeline',
   pipeline:     'pipeline',
 } as const satisfies Record<SetupQuestionStep, Gaia.BoardSetupQuestionStep>;
 
@@ -548,13 +540,6 @@ const SETUP_QUESTION_SUBJECT_KIND = {
   finding: 'finding',
 } as const satisfies Record<SetupQuestionSubjectDocument['kind'], Gaia.BoardSetupQuestionSubjectKind>;
 
-const SOURCE_ANNOTATION_KIND = {
-  'contributing':      'contributing',
-  'research':          'research',
-  'installed-default': 'installed-default',
-} as const satisfies Record<SourceAnnotationKind, Gaia.BoardSourceAnnotationKind>;
-
-const EDIT_AUTHOR = { agent: 'agent', user: 'user' } as const satisfies Record<SetupEditDocument['by'], Gaia.BoardEditAuthor>;
 
 const APPLY_REQUEST_STATE = { committing: 'committing', held: 'held', refused: 'refused' } as const satisfies Record<ApplyRequestState, Gaia.BoardApplyRequestState>;
 
@@ -661,14 +646,11 @@ const BOARD_VOCABULARIES = {
   setupStepState:           SETUP_STEP_STATE,
   agentProgramRefusalCause: AGENT_PROGRAM_REFUSAL_CAUSE,
   agentToolUseKind:         AGENT_TOOL_USE_KIND,
-  setupMode:                SETUP_MODE,
   findingTopic:             FINDING_TOPIC,
   gateCandidacy:            GATE_CANDIDACY,
   setupQuestionStep:        SETUP_QUESTION_STEP,
   setupContinueHoldKind:    SETUP_CONTINUE_HOLD_KIND,
   setupQuestionSubjectKind: SETUP_QUESTION_SUBJECT_KIND,
-  sourceAnnotationKind:     SOURCE_ANNOTATION_KIND,
-  editAuthor:               EDIT_AUTHOR,
   applyRequestState:        APPLY_REQUEST_STATE,
   applyRequestReason:       APPLY_REQUEST_REASON,
   checkState:               CHECK_STATE,

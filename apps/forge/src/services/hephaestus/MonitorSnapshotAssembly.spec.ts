@@ -351,14 +351,14 @@ describe('the pipeline in the monitor snapshot', () => {
     expect(pipelineOfAStateWith('absent', null)).toEqual({ readingVerdict: 'absent', setup: null });
   });
 
-  test('an open setup names its mode, the step it stands at, and its five steps, at each step', () => {
+  test('an open setup names the step it stands at, and its five steps, at each step', () => {
     for (const step of ['billing', 'research', 'constitution', 'pipeline', 'apply'] as const) {
-      expect(pipelineOfAStateWith('absent', step)).toEqual({ readingVerdict: 'absent', setup: { mode: 'setup', currentStep: step, stepCount: 5 } });
+      expect(pipelineOfAStateWith('absent', step)).toEqual({ readingVerdict: 'absent', setup: { currentStep: step, stepCount: 5 } });
     }
   });
 
   test('an unreadable pipeline reads malformed, beside a setup that replaces it', () => {
-    expect(pipelineOfAStateWith('malformed', 'research')).toEqual({ readingVerdict: 'malformed', setup: { mode: 'setup', currentStep: 'research', stepCount: 5 } });
+    expect(pipelineOfAStateWith('malformed', 'research')).toEqual({ readingVerdict: 'malformed', setup: { currentStep: 'research', stepCount: 5 } });
   });
 });
 

@@ -99,7 +99,7 @@ function setupLineOf(forge: FleetDocumentForge, openForgeSetup: OpenForgeSetup |
   const { pipeline } = forge;
   if (pipeline !== null) {
     const { setup } = pipeline;
-    if (setup?.mode === 'setup') return settingUpLineOf(SETUP_STEPS.indexOf(setup.currentStep) + 1, setup.stepCount);
+    if (setup !== null) return settingUpLineOf(SETUP_STEPS.indexOf(setup.currentStep) + 1, setup.stepCount);
     return pipeline.readingVerdict === 'readable' ? null : NOT_SET_UP_LINE;
   }
   const progress = openForgeSetup?.trackerId === forge.trackerId ? openForgeSetup.progress : null;

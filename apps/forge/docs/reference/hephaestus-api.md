@@ -321,7 +321,7 @@ Pass, at every [sweep](../glossary.md#sweep), and once at start. Each reads the 
 | `hephaestus` | `BoardState.hephaestus` | It changed |
 | `usage` | `BoardState.usage` | It changed |
 | `profile` | One `profileRuns` entry | That gate profile run appeared or changed |
-| `pipeline` | `{pipeline, pipelineSetup, pipelineFlow}` of the `BoardState` | The stored pipeline, the setup record, its draft or the flow changed; always directly before `board`, so the flow can animate its marks |
+| `pipeline` | `{pipeline, pipelineRecord, pipelineSetup}` of the `BoardState` | The stored pipeline, its record or the setup record changed; always directly before `board` |
 | `documents` | `{ticketId}` | From forge 4.2: what the ticket's documents serve changed, its record or, beside it, the ticket's status, a document's review switch or its live agent, so a client that shows them reads [the ticket's artifacts](#a-tickets-artifacts) again; a publish that changed only a record sends it and then `board`. |
 | `board` | The whole `BoardState` | Anything changed; always last |
 
@@ -419,12 +419,9 @@ names `state`. The contract's document is [the board document](#the-board-docume
 | `pipeline` | `pipelineFactsOf` | The stored pipeline as read: `readingVerdict` `absent`, `older` or `malformed` (with its `reason`), each but `absent` with `fileText`; or `readable` with the `pipeline`, its `contentHash`, its `fileText` and `application`. All of it is read from the applied version and the board settings, unreadable settings making it unreadable; `application` is the applied version's number as `appliedRevision`, its `appliedAt` and `appliedBy`, and `constitutionCommit`, the newest `pipeline-applied` record's only when an Apply wrote that version, else `null`. `application` is `null` only while no version is stored. Not in `status --json`. |
 | `pipelineRecord` | `pipelineFactsOf` | What every state carries of the pipeline record: `appliedVersion`, `absent`, `readable` with the `version`, or `older` or `malformed` with its `problem`; and `draft`, `absent`, `readable` with its `summary` (`purpose`, `baseVersionNumber`, `revision`, `changeCount`, `differs`), or `older` or `malformed`; from forge 6.2 its `hookRules`, from forge 7.4 its `gateStatistics` and `prepareStepsRun` ([The pipeline record](#the-pipeline-record)). The version list and the draft's definition and changes are read only at their endpoints. Not in `status --json`. |
 | `pipelineSetup` | `pipelineFactsOf` | `null` with no readable setup record; else the `record` and what a client reads off it, below. Not in `status --json`. |
-| `pipelineFlow` | `pipelineFactsOf`, `pipelineFlowGraphOf` | The flow the Pipeline view draws: of the record's draft (`toolbarStage` `proposal` in a first setup, `editing` in an update or advise), or of the stored pipeline with no record (`live`); `null` when there is nothing to draw. Below. Not in `status --json`. |
 | `profileRuns` | `pipelineFactsOf` | The newest [gate profile](../cli.md#gate-profiles) run of each gate and phase: `profileRunId`, from forge 7.4 `gateId` (the gate it is kept by, of the applied pipeline or the draft), `gateName` (the name the run executed it under), `phase`, `state`, `elapsedMilliseconds`, `cacheReport` (`hit`, `partial`, `miss` or `null`, the gate's [report](../cli.md#gate-reports)). Empty when `gate-profiles.json` holds none or cannot be read. Not in `status --json`. |
 | `gateCacheMarks` | `pipelineFactsOf` | `{gateName, phase, cacheReport}`, of each gate in each phase whose newest run, a job's `gate-ran` or a profile run, by log order, reported `hit`, `partial` or `miss`; the gates step's pills mark it. Not in `status --json`. |
 | `stepRunTimes` | `pipelineFactsOf` | `{stepKind, stepName, runMilliseconds, ending, at}`, with `phase` only on a step of a gate run: the newest `pipeline-step-ran` record of each step, kept by step kind, step name and phase, in the order each was first recorded, for the pipeline overview. Recorded and shown only. Not in `status --json`. |
-| `pipelineHistory` | `pipelineFactsOf` | The newest `PIPELINE_HISTORY_RECORDS_SHOWN` (32) records that change the pipeline or pause and resume the board, newest first, for the live flow's "Earlier" list. A setup's own steps, findings and questions stay out. Not in `status --json`. |
-| `pipelineChoices` | `pipelineFactsOf` | `{models, efforts}`: every model and effort in their order, so a client keeps no copy of the vocabulary. Not in `status --json`. |
 | `pipelineAgentDefaults` | `pipelineFactsOf`, from `LaunchSettings.defaultAgentPairOf` | `{model, effort}`: the pair a pipeline agent launches on where the pipeline names none, which the setup steps show until the draft names one, so a client keeps no copy. Not in `status --json`. |
 | `pictureLimits` | `boardStateOf`, from `HephaestusLimits.ts` | `{perMessage, sizeLimitBytes, mediaTypes}`, the bounds a picture is refused by, so a client refuses one before its upload and keeps no copy; `null` when the agent adapter's `capabilities.pictures` is false. Not in `status --json`. |
 
@@ -471,54 +468,27 @@ candidate's tip stay put, and never keeps a failed prediction.
 </details>
 
 <details>
-<summary><code>pipelineSetup</code> and <code>pipelineFlow</code> field by field</summary>
+<summary><code>pipelineSetup</code> field by field</summary>
 
-`pipelineFactsOf` in `src/services/render/PipelineFactsAssembly.ts` builds them. It runs no git: Hephaestus reads the
+`pipelineFactsOf` in `src/services/render/PipelineFactsAssembly.ts` builds it. It runs no git: Hephaestus reads the
 main line and passes the texts in.
 
 | Field | Holds |
 | --- | --- |
-| `pipelineSetup.summary` | Counts for the resume summary: `stackItemCount`, `scriptCount`, `answeredResearchQuestionCount` (research questions only), `prepareStepCount`, `gateCountByPhase`, and `userEditsKeptCount`, User's edits that are not undone |
+| `pipelineSetup.summary` | Counts for the resume summary: `stackItemCount`, `scriptCount`, `answeredResearchQuestionCount` (research questions only), `prepareStepCount` and `gateCountByPhase`, the setup's draft's prepare steps and the gates each phase's gate step places, and `userEditsKeptCount`, the changes of the setup's draft User made |
 | `pipelineSetup.openQuestionCount` | The questions with no answer |
 | `pipelineSetup.agentJobState` | The state of the record's agent job, `null` when no such job is on the board |
 | `pipelineSetup.mainMovedByCommits` | Main's commits past the record's `snapshotCommit`, read from git and never stored |
 | `pipelineSetup.constitutionMarkdown` | The constitution's Markdown as stored, `null` with no constitution |
 | `pipelineSetup.constitutionOutline` | `{sectionCount, ruleCount}`: the `##` lines and the top-level `-` items |
-| `pipelineSetup.annotations[]` | Each annotation with `lineIndex`, the zero-based index of the line it anchors to; one that anchors nowhere is left out |
-| `pipelineSetup.readByRoles` | The roles whose instruction lists, of the draft or else the stored pipeline, hold the constitution |
 | `pipelineSetup.applyState` | `null` with no Apply waiting; else the record's `applyRequest` plus `blockingFiles`, from the newest `pipeline-apply-held` record while `held`, and `ticketIdHoldingMain`, the ticket whose Airlock job holds the main line |
 | `pipelineSetup.continueHold` | From forge 7.7: what holds back the current step's Continue now, the hold a press of it is refused `setup-continue-held` with: `agent-not-started`, `agent-reading`, `agent-writing`, `agent-proposing`, `questions-open` with its `count`, `agent-stopped`, or on Billing `no-agent-program`, `billing-not-chosen`, `api-key-not-set` with its `keyVariableName`, `cap-invalid`; `null` when nothing holds it, and on Apply |
 | `pipelineSetup.billingKey` | From forge 7.7: `{keyVariableName, isSet}`, the variable the record's billing's key is read from and whether Hephaestus's environment sets it, never its value; `null` with no agent or billing, or a billing that needs no key |
 | `pipelineSetup.apply` | From forge 7.7: `committedPaths`, each repository path Apply's one commit writes or removes, the setup draft's `boardDocumentChanges` in their order, and `ticketArtifactStorage`, the storage the setup's draft names (`null` with no draft), which `GET /api/v1/artifact-storages` describes |
-| `pipelineFlow.nodes[]` | From `pipelineFlowGraphOf`, each instruction entry with its file name and its text on main cut at `INSTRUCTION_PREVIEW_LIMIT_CHARACTERS` (4000), and `questionIds`: the questions whose subject is the node (by id or kind) or, on a gates node, one of its gates |
-| `pipelineFlow.occupants[]` | Live only: `{occupantKind, occupantId, nodeId, jobId, since}`, below |
-| `pipelineFlow.changeList[]` | `{field, changeKind, editId}`: each field the draft changes against the stored pipeline, or the minimal one, `editId` the newest edit of that field that is not undone; a constitution whose text main does not hold is a `constitution` row. Empty live. |
-| `pipelineFlow.ticketIdsInFlight` | The `in-progress`, `in-review` and `reviewed` tickets, which take a new pipeline at their next gate run |
-
-Where an occupant stands, on the first of its nodes the flow draws:
-
-| Job or ticket | Node |
-| --- | --- |
-| A build job | `gates-build` while `gating`, else `builder` |
-| A review job | `merge-before-review` while `preparing`, when it catches up with main (Q5); `gates-review` while `gating`; `re-review` as a `re-reviewer`; else `review` |
-| A bring-up job | `human-code-review`, whose branch it brings up to date, gating or not |
-| A merge job in the Airlock | `re-review-in-airlock` (`re-reviewing`), `gates-merge` (`gating`), `fast-forward-main` (`landing`), else `merge-in-airlock` |
-| A claimed filing draft, and a draft ticket a live product owner filed | `ticket-creation`, as `draft` and `ticket` occupants |
-| A ticket queued for a merge that no job holds | `human-code-review` with merge approval on, else `ready-for-airlock` |
-
-Since forge 7.0 no job enters `merging-main`, and the flow draws none of the nodes `merge-before-human-code-review`,
-`re-review-before-human-code-review` and `gates-review-again`; the state stays in the contract's `JOB_STATES` until it
-leaves forge's lists, entered by nothing, and so does the node placement `before-human-code-review` in `MergePlacement`,
-which forge no longer sends. The job kind `bring-up`, with its outcomes `brought-up-to-date` and `bring-up-abandoned`,
-reaches the board document's jobs and the log. A merge agent (its parent job stands for it), a session and the
-constitution commit job are no occupant: the
-constitution commit shows as `pipelineSetup.applyState`. `since` is the job's newest launch, the draft's claim or the
-ticket's newest `merge-queued` record; it is only shown.
-
-**Cost of a state read.** The tracked instruction texts and main's `forge/constitution.md` (one `git show` each) and
-`mainMovedByCommits` (a commit count) are git work. `MainLineReads` in `src/services/hephaestus/` keeps the texts by
-(main tip, path) and the count by (`snapshotCommit`, main tip) across reads, so a read whose main tip has not moved
-runs only the `rev-parse` of the tip. A data-folder file is read from disk.
+**Cost of a state read.** Main's `forge/constitution.md` (one `git show`) and `mainMovedByCommits` (a commit count) are
+git work. `MainLineReads` in `src/services/hephaestus/` keeps the text by (main tip, path) and the count by
+(`snapshotCommit`, main tip) across reads, so a read whose main tip has not moved runs only the `rev-parse` of the tip. A
+data-folder file is read from disk.
 
 </details>
 
@@ -1326,7 +1296,7 @@ the shape. A monitor's server calls it, since a page of another origin gets 403 
 | Board commands | `src/adapters/board-commands/utils/`, `src/shared/constants/HephaestusApiContracts.ts` | `BoardCommandReadingUtil`, `BoardCommandMappingUtil.controlCommandOf`, `BOARD_COMMAND_CONTRACT_KINDS` | the `.spec.ts` beside each, `cli/hephaestus/routes/CommandRoute.boardContract.spec.ts` |
 | Every kind a client sends | `packages/forge-contracts/constants/ForgeControlCommandKinds.ts` | `FORGE_CONTROL_COMMAND_KINDS`, the control and the board kinds | `src/shared/constants/HephaestusApiContracts.parity.spec.ts`, `cli/hephaestus/routes/CommandRoute.clientKinds.spec.ts` |
 | Refusal documents | `src/adapters/utils/RefusalDocumentUtil.ts` | `RefusalDocumentUtil.refusalDocumentOf` | `src/adapters/utils/RefusalDocumentUtil.spec.ts` |
-| Pipeline facts | `src/services/render/PipelineFactsAssembly.ts`, `src/services/render/PipelineFlowGraph.ts` | `pipelineFactsOf`, `pipelineFlowGraphOf` | `src/services/render/PipelineFactsAssembly.spec.ts`, `src/services/render/PipelineFlowGraph.spec.ts` |
+| Pipeline facts | `src/services/render/PipelineFactsAssembly.ts` | `pipelineFactsOf` | `src/services/render/PipelineFactsAssembly.spec.ts` |
 | Main line reads of a state read | `src/services/hephaestus/MainLineReads.ts` | `MainLineReads`, `BoardStateAssembly.mainLineTextsOf` | `src/services/hephaestus/MainLineReads.spec.ts`, `src/services/hephaestus/BoardState.spec.ts` |
 | Ticket forecast | `src/domain/tracker-model/TicketForecasts.ts` | `TicketForecasts`, `Board.ticketForecastsOf` | `src/domain/tracker-model/TicketForecasts.spec.ts`, `src/domain/tracker-model/Playbook.forecast.spec.ts` |
 | Reading the board | `cli/hephaestus/routes/BoardStateReader.ts` | `readBoardState`, `createMergeForecastCache` | `cli/hephaestus/routes/BoardStateReader.mergeForecasts.spec.ts` |

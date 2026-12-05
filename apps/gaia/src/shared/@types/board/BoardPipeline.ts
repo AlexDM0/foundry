@@ -2,10 +2,10 @@
  * A forge's pipeline facts as Gaia holds them: the pipeline's record, the stored billing, the open setup record and its Apply refusal, the
  * gates' runs, cache marks and run times, and a step's choices. Values only: the forge words only its refusals.
  */
-import type { BoardAgentTool, BoardPipelineAgent, BoardToolRequest } from './BoardAgent.ts';
-import type { BoardGateId, BoardPipelineRecord }                     from './BoardPipelineRecord.ts';
-import type { BoardRefusal }                                         from './BoardRefusal.ts';
-import type { BoardQuestionAnswer, BoardQuestionOption }             from './BoardTicket.ts';
+import type { BoardAgentTool, BoardPipelineAgent }       from './BoardAgent.ts';
+import type { BoardGateId, BoardPipelineRecord }         from './BoardPipelineRecord.ts';
+import type { BoardRefusal }                             from './BoardRefusal.ts';
+import type { BoardQuestionAnswer, BoardQuestionOption } from './BoardTicket.ts';
 import type {
   BoardAgentEffort,
   BoardAgentModel,
@@ -14,26 +14,21 @@ import type {
   BoardCacheReport,
   BoardCheckedGateVerdict,
   BoardCheckState,
-  BoardEditAuthor,
   BoardFindingTopic,
   BoardGateCandidacy,
   BoardGatePhase,
   BoardJobState,
   BoardPipelineAgentRole,
   BoardDocumentReadingRule,
-  BoardPipelineApproval,
   BoardProfileRunState,
   BoardSetupContinueHoldKind,
-  BoardSetupMode,
   BoardSetupQuestionStep,
   BoardSetupQuestionSubjectKind,
   BoardSetupStep,
   BoardSetupStepState,
-  BoardSourceAnnotationKind,
   BoardStepEnding,
   BoardStepKind,
   BoardTicketDocumentKind,
-  BoardTicketWritingRoute,
 } from './BoardVocabulary.ts';
 
 export interface BoardAgentPair {
@@ -125,35 +120,6 @@ export interface BoardSetupQuestion {
   readonly answer:      BoardQuestionAnswer | null;
 }
 
-export interface BoardSourceAnnotation {
-  readonly lineText:   string;
-  readonly occurrence: number;
-  readonly kind:       BoardSourceAnnotationKind;
-  readonly path:       string | null;
-}
-
-export interface BoardConstitutionSources {
-  readonly contributing:     boolean;
-  readonly research:         boolean;
-  readonly installedDefault: boolean;
-}
-
-export interface BoardConstitutionDraft {
-  readonly markdown:    string;
-  readonly annotations: readonly BoardSourceAnnotation[];
-  readonly draftedFrom: BoardConstitutionSources;
-  readonly revision:    number;
-}
-
-export interface BoardSetupEdit {
-  readonly editId:  string;
-  readonly by:      BoardEditAuthor;
-  /** The draft field the forge names, such as `gate:unit`. */
-  readonly field:   string;
-  readonly summary: string;
-  readonly undone:  boolean;
-}
-
 export interface BoardCheckedGate {
   readonly name:    string;
   readonly verdict: BoardCheckedGateVerdict;
@@ -183,7 +149,6 @@ export interface BoardSetupAgentNotFound {
 
 export interface BoardSetupRecord {
   readonly setupId:                    string;
-  readonly mode:                       BoardSetupMode;
   readonly stepStates:                 BoardSetupStepStates;
   /** The step the walk stands at, the one its Continue finishes. */
   readonly currentStep:                BoardSetupStep;
@@ -204,9 +169,7 @@ export interface BoardSetupRecord {
   readonly readyToContinue:            readonly BoardSetupStep[];
   readonly findings:                   readonly BoardResearchFinding[];
   readonly questions:                  readonly BoardSetupQuestion[];
-  readonly constitution:               BoardConstitutionDraft | null;
   readonly draftRevision:              number;
-  readonly edits:                      readonly BoardSetupEdit[];
   readonly replacesUnreadablePipeline: boolean;
   readonly check:                      BoardPipelineCheck | null;
 }
@@ -233,24 +196,6 @@ export interface BoardApplyState {
   readonly blockingFiles:       readonly string[];
   readonly ticketIdHoldingMain: string | null;
 }
-
-export type BoardStepsDraftEdit =
-  | { readonly target: 'gate'; readonly name: string; readonly value: BoardPipelineGate | null }
-  | { readonly target: 'phase-order'; readonly phase: BoardGatePhase; readonly names: readonly string[] }
-  | { readonly target: 'prepare'; readonly name: string; readonly value: BoardPipelineStep | null }
-  | { readonly target: 'prepare-order'; readonly names: readonly string[] }
-  | { readonly target: 'review'; readonly value: BoardPipelineReview | null }
-  | { readonly target: 'constitution'; readonly constitutionPath: string | null };
-
-/** One typed edit of the draft, as a refusal's fix carries it; a `null` value removes what it names. */
-export type BoardDraftEdit =
-  | BoardStepsDraftEdit
-  | { readonly target: 'role'; readonly role: BoardPipelineAgentRole; readonly value: BoardAgentStepSettings | null }
-  | { readonly target: 'airlock'; readonly value: BoardPipelineAirlock | null }
-  /** `null` follows the draft's programs again. */
-  | { readonly target: 'tools'; readonly value: readonly BoardToolRequest[] | null }
-  | { readonly target: 'approval'; readonly approval: BoardPipelineApproval; readonly value: boolean | null }
-  | { readonly target: 'ticket-writing'; readonly value: BoardTicketWritingRoute | null };
 
 /** What holds back the current step's Continue, as forge judges it; a view words it. */
 export type BoardSetupContinueHold =
@@ -279,8 +224,6 @@ export interface BoardPipelineSetup {
   readonly mainMovedByCommits:   number;
   readonly constitutionMarkdown: string | null;
   readonly constitutionOutline:  BoardConstitutionOutline | null;
-  readonly annotations:          readonly BoardSourceAnnotation[];
-  readonly readByRoles:          readonly BoardPipelineAgentRole[];
   readonly applyState:           BoardApplyState | null;
   /** The refusal an Apply of the current draft meets now, as the forge serves it; `null` when it would proceed. */
   readonly applyRefusal:         BoardRefusal | null;

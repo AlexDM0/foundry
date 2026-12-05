@@ -110,14 +110,11 @@ import type {
   BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineApplicationDocument,
-  BoardPipelineChoicesDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
   CheckedGateDocument,
   ConditionalReReviewDocument,
-  ConstitutionDraftDocument,
   ConstitutionOutlineDocument,
-  ConstitutionSourcesDocument,
   InstructionEntryDocument,
   PipelineAirlockDocument,
   PipelineBillingDocument,
@@ -136,12 +133,9 @@ import type {
   PipelineStepDocument,
   ResearchFindingDocument,
   ResearchScriptDocument,
-  ResolvedSourceAnnotationDocument,
-  SetupEditDocument,
   SetupQuestionDocument,
   SetupQuestionOptionDocument,
-  SetupQuestionSubjectDocument,
-  SourceAnnotationDocument
+  SetupQuestionSubjectDocument
 } from 'forge-contracts/BoardPipelineDocuments';
 import type {
   BoardAttentionEntryDocument,
@@ -1066,37 +1060,6 @@ const SETUP_QUESTION_SHAPE = {
   answer:      QUESTION_ANSWER_RULE,
 } as const satisfies ShapeOf<SetupQuestionDocument>;
 
-const SOURCE_ANNOTATION_SHAPE = {
-  lineText:   'text',
-  occurrence: 'whole-number',
-  kind:       vocabularyRule('sourceAnnotationKind'),
-  path:       TEXT_OR_NULL,
-} as const satisfies ShapeOf<SourceAnnotationDocument>;
-
-const RESOLVED_SOURCE_ANNOTATION_SHAPE = { ...SOURCE_ANNOTATION_SHAPE, lineIndex: 'passed-over' } as const satisfies ShapeOf<ResolvedSourceAnnotationDocument>;
-
-const CONSTITUTION_SOURCES_SHAPE = {
-  contributing:     'boolean',
-  research:         'boolean',
-  installedDefault: 'boolean',
-} as const satisfies ShapeOf<ConstitutionSourcesDocument>;
-
-const CONSTITUTION_DRAFT_SHAPE = {
-  markdown:    'text',
-  annotations: { listOf: SOURCE_ANNOTATION_SHAPE },
-  draftedFrom: { object: CONSTITUTION_SOURCES_SHAPE },
-  baseBlob:    'passed-over',
-  revision:    'whole-number',
-} as const satisfies ShapeOf<ConstitutionDraftDocument>;
-
-const SETUP_EDIT_SHAPE = {
-  editId:  'text',
-  by:      vocabularyRule('editAuthor'),
-  field:   'text',
-  summary: 'text',
-  undone:  'boolean',
-} as const satisfies ShapeOf<SetupEditDocument>;
-
 const CHECKED_GATE_SHAPE = {
   name:                  'text',
   outcomes:              'passed-over',
@@ -1121,8 +1084,6 @@ const CHECK_SHAPE = {
 
 const SETUP_RECORD_SHAPE = {
   setupId:                    'text',
-  mode:                       vocabularyRule('setupMode'),
-  baseContentHash:            'passed-over',
   stepStates:                 { object: SETUP_STEP_STATES_SHAPE },
   currentStep:                vocabularyRule('setupStep'),
   shownStep:                  vocabularyRule('setupStep'),
@@ -1136,10 +1097,7 @@ const SETUP_RECORD_SHAPE = {
   readyToContinue:            vocabularyListRule('setupStep'),
   findings:                   { listOf: RESEARCH_FINDING_SHAPE },
   questions:                  { listOf: SETUP_QUESTION_SHAPE },
-  constitution:               { nullable: { object: CONSTITUTION_DRAFT_SHAPE } },
-  draft:                      'passed-over',
   draftRevision:              'whole-number',
-  edits:                      { listOf: SETUP_EDIT_SHAPE },
   replacesUnreadablePipeline: 'boolean',
   applyRequest:               'passed-over',
   check:                      { nullable: { object: CHECK_SHAPE } },
@@ -1194,8 +1152,6 @@ const PIPELINE_SETUP_SHAPE = {
   mainMovedByCommits:   'whole-number',
   constitutionMarkdown: TEXT_OR_NULL,
   constitutionOutline:  { nullable: { object: CONSTITUTION_OUTLINE_SHAPE } },
-  annotations:          { listOf: RESOLVED_SOURCE_ANNOTATION_SHAPE },
-  readByRoles:          vocabularyListRule('pipelineAgentRole'),
   applyState:           { nullable: { object: APPLY_STATE_SHAPE } },
   applyRefusal:         { nullable: { object: REFUSAL_DOCUMENT_SHAPE } },
   continueHold:         { nullable: CONTINUE_HOLD_RULE },
@@ -1228,11 +1184,6 @@ const STEP_RUN_TIME_SHAPE = {
   at:              'text',
 } as const satisfies ShapeOf<BoardPipelineStepRunTimeDocument>;
 
-const PIPELINE_CHOICES_SHAPE = {
-  models:  vocabularyListRule('agentModel'),
-  efforts: vocabularyListRule('agentEffort'),
-} as const satisfies ShapeOf<BoardPipelineChoicesDocument>;
-
 export const BOARD_DOCUMENT_SHAPE = {
   project:               'text',
   hephaestus:            { object: HEPHAESTUS_SHAPE },
@@ -1251,12 +1202,9 @@ export const BOARD_DOCUMENT_SHAPE = {
   pipeline:              APPLIED_PIPELINE_RULE,
   pipelineRecord:        { object: BOARD_PIPELINE_RECORD_SHAPE },
   pipelineSetup:         { nullable: { object: PIPELINE_SETUP_SHAPE } },
-  pipelineFlow:          'passed-over',
   profileRuns:           { listOf: PROFILE_RUN_SHAPE },
   gateCacheMarks:        { listOf: GATE_CACHE_MARK_SHAPE },
   stepRunTimes:          { listOf: STEP_RUN_TIME_SHAPE },
-  pipelineHistory:       'passed-over',
-  pipelineChoices:       { object: PIPELINE_CHOICES_SHAPE },
   pipelineAgentDefaults: { object: AGENT_PAIR_SHAPE },
   pictureLimits:         { nullable: { object: PICTURE_LIMITS_SHAPE } },
   agent:                 { object: AGENT_SHAPE },

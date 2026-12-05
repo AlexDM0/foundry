@@ -149,15 +149,9 @@ describe('the pipeline of a snapshot read in full', () => {
       return ForgeReadingMapUtil.fullReadingOf(snapshotWith({ pipeline }), REGISTRY_FACTS, IDENTITY, 'stamp').pipeline;
     };
     expect(pipelineOf({ readingVerdict: 'absent', setup: null })).toEqual({ readingVerdict: 'absent', setup: null });
-    expect(pipelineOf({ readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'constitution', stepCount: 5 } }))
-      .toEqual({ readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'constitution', stepCount: 5 } });
+    expect(pipelineOf({ readingVerdict: 'absent', setup: { currentStep: 'constitution', stepCount: 5 } }))
+      .toEqual({ readingVerdict: 'absent', setup: { currentStep: 'constitution', stepCount: 5 } });
     expect(pipelineOf({ readingVerdict: 'malformed', setup: null })).toEqual({ readingVerdict: 'malformed', setup: null });
-  });
-
-  test('reads an earlier forge\'s design step as the Pipeline step', () => {
-    const earlierSetup = { mode: 'setup', currentStep: 'design', stepCount: 6 } as const;
-    const reading = ForgeReadingMapUtil.fullReadingOf(snapshotWith({ pipeline: { readingVerdict: 'absent', setup: earlierSetup } }), REGISTRY_FACTS, IDENTITY, 'stamp');
-    expect(reading.pipeline?.setup?.currentStep).toBe('pipeline');
   });
 
   test('is none for a forge read through its summary', () => {

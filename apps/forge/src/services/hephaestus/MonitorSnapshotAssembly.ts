@@ -316,7 +316,7 @@ function pipelineOf(state: BoardState): MonitorPipelineDocument {
   const setup = state.pipelineSetup?.record ?? null;
   return {
     readingVerdict: state.pipeline.readingVerdict,
-    setup:          setup === null ? null : { mode: 'setup', currentStep: setup.currentStep, stepCount: PIPELINE_SETUP_STEPS.length },
+    setup:          setup === null ? null : { currentStep: setup.currentStep, stepCount: PIPELINE_SETUP_STEPS.length },
   };
 }
 

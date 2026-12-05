@@ -36,7 +36,7 @@ const OTHER_FORGES_AGENTS = FLEET_FIVE_FORGES.agents.filter((row) => row.tracker
 
 /** The fleet with Example Storefront's first setup standing at the step given, or opened by none yet with `null`. */
 export function fleetStorefrontInSetupAt(currentStep: BoardSetupStep | null): FleetDocument {
-  const storefrontSetup = currentStep === null ? null : { mode: 'setup', currentStep, stepCount: SETUP_STEPS.length } as const;
+  const storefrontSetup = currentStep === null ? null : { currentStep, stepCount: SETUP_STEPS.length } as const;
   return {
     ...FLEET_FIVE_FORGES,
     forges: FLEET_FIVE_FORGES.forges.map((forge) => {

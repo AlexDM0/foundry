@@ -294,13 +294,11 @@ describe('BoardStateAssembly.boardStateOf', () => {
     expect(BoardStateAssembly.boardStateOf(readingOf(null, [], false)).pictureLimits).toBeNull();
   });
 
-  test('carries the pipeline facts beside the status keys: the stored pipeline, its live flow, every model and effort and the pipeline agent\'s defaults', () => {
+  test('carries the pipeline facts beside the status keys: the stored pipeline and the pipeline agent\'s defaults', () => {
     const state = BoardStateAssembly.boardStateOf(readingOf(null));
     expect(state.pipeline.readingVerdict).toBe('readable');
     expect(state.pipelineSetup).toBeNull();
-    expect(state.pipelineFlow?.toolbarStage).toBe('live');
     expect(state.profileRuns).toEqual([]);
-    expect(state.pipelineChoices).toEqual({ models: ['haiku', 'sonnet', 'opus', 'fable'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] });
     expect(state.pipelineAgentDefaults).toEqual(LaunchSettings.defaultAgentPairOf('pipelineAgent'));
   });
 

@@ -1,7 +1,4 @@
-/**
- * The board's pipeline facts mapped into the contract's board document: the stored pipeline, the open setup record, the flow, the gates'
- * runs and the history. A log record of a kind the contract does not declare maps to no history entry.
- */
+/** The board's pipeline facts mapped into the contract's board document: the stored pipeline, the open setup record and the gates' runs. */
 import type {
   AgentPairDocument,
   AgentStepSettingsDocument,
@@ -9,9 +6,6 @@ import type {
   BoardAppliedPipelineDocument,
   BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
-  BoardPipelineChoicesDocument,
-  BoardPipelineFlowDocument,
-  BoardPipelineHistoryEntryDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
   InstructionEntryDocument,
@@ -19,10 +13,7 @@ import type {
   PipelineBillingDocument,
   PipelineCheckDocument,
   PipelineDefinitionDocument,
-  PipelineFlowEdgeDocument,
-  PipelineFlowNodeDocument,
   PipelineGateDocument,
-  PipelineGateRowsDocument,
   PipelinePhaseOrdersDocument,
   PipelineReviewDocument,
   PipelineSetupRecordDocument,
@@ -30,15 +21,12 @@ import type {
   PipelineStepDocument,
   SetupContinueHoldDocument,
   ResearchFindingDocument,
-  ResolvedSourceAnnotationDocument,
-  SetupQuestionDocument,
-  SourceAnnotationDocument
+  SetupQuestionDocument
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument';
 
 import type { DraftAnswer } from '../../../domain/tracker-model/@types/Draft.ts';
 import type { GatePhase }   from '../../../domain/tracker-model/@types/GatePhase.ts';
-import type { LogRecord }   from '../../../domain/tracker-model/@types/LogRecord.ts';
 import {
   PIPELINE_AGENT_ROLES,
   type AgentStepSettings,
@@ -57,15 +45,9 @@ import type {
   ApplyStateFacts,
   GateCacheMarkFacts,
   GateProfileRunFacts,
-  PipelineChoices,
-  PipelineFlowEdge,
-  PipelineFlowFacts,
-  PipelineFlowNode,
-  PipelineGateRow,
   PipelineSetupFacts,
   PipelineSetupSummary,
-  PipelineStepRunTimeFacts,
-  ResolvedSourceAnnotation
+  PipelineStepRunTimeFacts
 } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
   ApplyRequest,
@@ -242,16 +224,6 @@ function setupQuestionOf(question: SetupQuestion): SetupQuestionDocument {
   };
 }
 
-function annotationOf(annotation: ResolvedSourceAnnotation): SourceAnnotationDocument {
-  return {
-    lineText: annotation.lineText, occurrence: annotation.occurrence, kind: annotation.kind, path: annotation.path
-  };
-}
-
-function resolvedAnnotationOf(annotation: ResolvedSourceAnnotation): ResolvedSourceAnnotationDocument {
-  return { ...annotationOf(annotation), lineIndex: annotation.lineIndex };
-}
-
 function checkOf(check: PipelineCheck | undefined): PipelineCheckDocument | null {
   if (check === undefined) return null;
   const { result } = check;
@@ -284,22 +256,14 @@ function applyRequestOf(applyRequest: ApplyRequest): ApplyRequestDocument {
   };
 }
 
-/**
- * The record as the contract carries it from forge 7.7: one mode, `setup`, and no draft of its own, whose fields are served empty or null;
- * `draft` is the setup's draft in the old shape, and `agent` and `design` of the step states stay for older clients.
- */
-function setupRecordOf(record: PipelineSetup, draft: Pipeline | null, draftRevision: number, tools: readonly ToolFacts[]): PipelineSetupRecordDocument {
+function setupRecordOf(record: PipelineSetup, draftRevision: number, tools: readonly ToolFacts[]): PipelineSetupRecordDocument {
   const { stepStates } = record;
   return {
-    setupId:         record.setupId,
-    mode:            'setup',
-    baseContentHash: null,
-    stepStates:      {
-      agent:        record.agent === null ? 'in-progress' : 'done',
+    setupId:    record.setupId,
+    stepStates: {
       billing:      stepStates.billing,
       research:     stepStates.research,
       constitution: stepStates.constitution,
-      design:       stepStates.pipeline,
       pipeline:     stepStates.pipeline,
       apply:        stepStates.apply,
     },
@@ -315,10 +279,7 @@ function setupRecordOf(record: PipelineSetup, draft: Pipeline | null, draftRevis
     readyToContinue:            [...record.readyToContinue],
     findings:                   record.findings.map(findingOf),
     questions:                  record.questions.map(setupQuestionOf),
-    constitution:               null,
-    draft:                      draft === null ? null : pipelineDefinitionOf(draft),
     draftRevision,
-    edits:                      [],
     replacesUnreadablePipeline: record.replacesUnreadablePipeline,
     applyRequest:               record.applyRequest === null ? null : applyRequestOf(record.applyRequest),
     check:                      checkOf(record.check),
@@ -366,15 +327,13 @@ function applyRefusalOf(refusal: ApplyRefusalFacts | null): ForgeRefusalDocument
 function pipelineSetupOf(setup: PipelineSetupFacts | null, tools: readonly ToolFacts[] = []): BoardPipelineSetupDocument | null {
   if (setup === null) return null;
   return {
-    record:               setupRecordOf(setup.record, setup.draftPipeline, setup.draftRevision, tools),
+    record:               setupRecordOf(setup.record, setup.draftRevision, tools),
     summary:              { ...setupSummaryOf(setup.summary), userEditsKeptCount: setup.summary.userEditsKeptCount },
     openQuestionCount:    setup.openQuestionCount,
     agentJobState:        setup.agentJobState,
     mainMovedByCommits:   setup.mainMovedByCommits,
     constitutionMarkdown: setup.constitutionMarkdown,
     constitutionOutline:  outlineOf(setup.constitutionOutline),
-    annotations:          setup.annotations.map(resolvedAnnotationOf),
-    readByRoles:          [...setup.readByRoles],
     applyState:           applyStateOf(setup.applyState),
     applyRefusal:         applyRefusalOf(setup.applyRefusal),
     continueHold:         continueHoldOf(setup.continueHold),
@@ -388,67 +347,6 @@ function pipelineSetupOf(setup: PipelineSetupFacts | null, tools: readonly ToolF
 
 function agentPairOf(pair: AgentPair): AgentPairDocument {
   return { model: pair.model, effort: pair.effort };
-}
-
-function flowNodeOf(node: PipelineFlowNode): PipelineFlowNodeDocument {
-  return {
-    nodeId:             node.nodeId,
-    nodeKind:           node.nodeKind,
-    role:               node.role,
-    settings:           node.settings === null ? null : agentPairOf(node.settings),
-    instructionEntries: node.instructionEntries.map((instruction) => ({
-      entry:       instructionEntryOf(instruction.entry),
-      fileName:    instruction.fileName,
-      readByRoles: [...instruction.readByRoles],
-      text:        instruction.text,
-      textIsCut:   instruction.textIsCut,
-    })),
-    derivedFrom:    node.derivedFrom,
-    mergePlacement: node.mergePlacement,
-    phase:          node.phase,
-    conditional:    node.conditional,
-    thresholdLines: node.thresholdLines,
-    switchState:    node.switchState,
-    gateChips:      node.gateChips.map((chip) => ({ gateName: chip.gateName, mark: chip.mark })),
-    mark:           node.mark,
-    dialogTarget:   node.dialogTarget,
-    questionIds:    [...node.questionIds],
-  };
-}
-
-function flowEdgeOf(edge: PipelineFlowEdge): PipelineFlowEdgeDocument {
-  return {
-    edgeId: edge.edgeId, from: edge.from, to: edge.to, tone: edge.tone, labelKind: edge.labelKind, active: edge.active
-  };
-}
-
-function gateRowsOf(gateRows: Readonly<Record<GatePhase, readonly PipelineGateRow[]>>): PipelineGateRowsDocument {
-  return byPhaseOf(gateRows, (rows) => rows.map((row) => ({
-    rowKind:      row.rowKind,
-    name:         row.name,
-    run:          row.run,
-    fix:          row.fix,
-    in:           row.in,
-    network:      [...row.network],
-    alsoInPhases: [...row.alsoInPhases],
-    mark:         row.mark,
-  })));
-}
-
-function pipelineFlowOf(flow: PipelineFlowFacts | null): BoardPipelineFlowDocument | null {
-  if (flow === null) return null;
-  return {
-    nodes:       flow.nodes.map(flowNodeOf),
-    edges:       flow.edges.map(flowEdgeOf),
-    insertSlots: flow.insertSlots.map((slot) => ({ slotId: slot.slotId, after: slot.after, offeredSteps: [...slot.offeredSteps] })),
-    gateRows:    gateRowsOf(flow.gateRows),
-    occupants:   flow.occupants.map((occupant) => ({
-      occupantKind: occupant.occupantKind, occupantId: occupant.occupantId, nodeId: occupant.nodeId, jobId: occupant.jobId, since: occupant.since
-    })),
-    changeList:        flow.changeList.map((change) => ({ field: change.field, changeKind: change.changeKind, editId: change.editId })),
-    ticketIdsInFlight: [...flow.ticketIdsInFlight],
-    toolbarStage:      flow.toolbarStage,
-  };
 }
 
 function profileRunOf(run: GateProfileRunFacts): BoardGateProfileRunDocument {
@@ -483,61 +381,13 @@ function stepRunTimeOf(runTime: PipelineStepRunTimeFacts): BoardPipelineStepRunT
   };
 }
 
-/** One entry for a record of a kind the contract declares, none for any other. */
-function pipelineHistoryEntriesOf(record: LogRecord): BoardPipelineHistoryEntryDocument[] {
-  switch (record.kind) {
-    case 'pipeline-gate-added':
-      return [{ kind: record.kind, at: record.at, fields: { name: record.fields.name, run: record.fields.run } }];
-    case 'pipeline-gate-removed':
-      return [{ kind: record.kind, at: record.at, fields: { name: record.fields.name } }];
-    case 'pipeline-gates-none':
-      return [{ kind: record.kind, at: record.at }];
-    case 'pipeline-gates-ordered':
-      return [{ kind: record.kind, at: record.at, fields: { phase: record.fields.phase, names: [...record.fields.names] } }];
-    case 'pipeline-prepare-step-set':
-      return [{ kind: record.kind, at: record.at, fields: { name: record.fields.name, run: record.fields.run } }];
-    case 'pipeline-approval-set':
-      return [{ kind: record.kind, at: record.at, fields: { approval: record.fields.approval, state: record.fields.state } }];
-    case 'pipeline-assistant-set':
-      return [{ kind: record.kind, at: record.at, fields: { state: record.fields.state } }];
-    case 'pipeline-setup-opened':
-      return [{
-        kind:    record.kind,
-        at:      record.at,
-        setupId: record.setupId,
-        fields:  { mode: record.fields.mode, replacesUnreadablePipeline: record.fields.replacesUnreadablePipeline },
-      }];
-    case 'pipeline-draft-discarded':
-      return [{
-        kind: record.kind, at: record.at, setupId: record.setupId, fields: { revision: record.fields.revision }
-      }];
-    case 'pipeline-setup-discarded':
-      return [{ kind: record.kind, at: record.at, setupId: record.setupId }];
-    case 'hephaestus-set':
-      return [{ kind: record.kind, at: record.at, fields: { state: record.fields.state } }];
-    default:
-      return [];
-  }
-}
-
-function pipelineHistoryOf(records: readonly LogRecord[]): BoardPipelineHistoryEntryDocument[] {
-  return records.flatMap(pipelineHistoryEntriesOf);
-}
-
-function pipelineChoicesOf(choices: PipelineChoices): BoardPipelineChoicesDocument {
-  return { models: [...choices.models], efforts: [...choices.efforts] };
-}
-
 export const BoardPipelineMappingUtil = Object.freeze({
   pipelineDefinitionOf,
   instructionEntryOf,
   appliedPipelineOf,
   pipelineSetupOf,
-  pipelineFlowOf,
   profileRunOf,
   gateCacheMarkOf,
   stepRunTimeOf,
-  pipelineHistoryOf,
-  pipelineChoicesOf,
   agentPairOf,
 });

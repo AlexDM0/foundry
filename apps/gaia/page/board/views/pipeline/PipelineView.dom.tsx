@@ -51,12 +51,4 @@ describe('the Pipeline view', () => {
     expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('view');
     expect(window.location.hash).toBe('#forge/example-tracker/pipeline');
   });
-
-  test('a record of a retired mode draws nothing of its own: the applied version shows in view mode', () => {
-    const { setup } = pipelineBoardStateOf('A1').pipeline;
-    if (setup === null) throw new Error('the fixture A1 has a setup');
-    const updating = withPipelineFacts(pipelineBoardStateOf('view-mode'), { setup: { ...setup, record: { ...setup.record, mode: 'update' } } });
-    renderOnBoard(<PipelineView facts={updating} route={{ tab: 'pipeline', item: null }} {...pipelineViewServicesOf()} />);
-    expect(screen.getByRole('region', { name: 'Pipeline' }).getAttribute('data-screen')).toBe('view');
-  });
 });

@@ -7,9 +7,7 @@ import type {
   BoardApplyStateDocument,
   BoardBillingDocument,
   BoardCheckResultDocument,
-  BoardConstitutionDraftDocument,
   BoardConstitutionOutlineDocument,
-  BoardConstitutionSourcesDocument,
   BoardInstructionDocument,
   BoardPipelineCheckDocument,
   BoardPipelineFactsDocument,
@@ -17,8 +15,7 @@ import type {
   BoardResearchFindingDocument,
   BoardSetupQuestionDocument,
   BoardSetupRecordDocument,
-  BoardSetupSummaryDocument,
-  BoardSourceAnnotationDocument
+  BoardSetupSummaryDocument
 } from '../../../page/@types/board/BoardPipelineDocuments.ts';
 import type { BoardForgeRefusalDocument }                                from '../../../page/@types/board/BoardRelayDocuments.ts';
 import type { BoardQuestionAnswerDocument, BoardQuestionOptionDocument } from '../../../page/@types/board/BoardTicketDocuments.ts';
@@ -28,9 +25,7 @@ import type {
   BoardApplyState,
   BoardBilling,
   BoardCheckResult,
-  BoardConstitutionDraft,
   BoardConstitutionOutline,
-  BoardConstitutionSources,
   BoardInstruction,
   BoardPipelineCheck,
   BoardPipelineFacts,
@@ -38,8 +33,7 @@ import type {
   BoardResearchFinding,
   BoardSetupQuestion,
   BoardSetupRecord,
-  BoardSetupSummary,
-  BoardSourceAnnotation
+  BoardSetupSummary
 } from '../../shared/@types/board/BoardPipeline.ts';
 import type { BoardRefusal }                             from '../../shared/@types/board/BoardRefusal.ts';
 import type { BoardQuestionAnswer, BoardQuestionOption } from '../../shared/@types/board/BoardTicket.ts';
@@ -124,29 +118,6 @@ function setupQuestionOut(question: BoardSetupQuestion): BoardSetupQuestionDocum
   };
 }
 
-function sourceAnnotationOut(annotation: BoardSourceAnnotation): BoardSourceAnnotationDocument {
-  return {
-    lineText:   annotation.lineText,
-    occurrence: annotation.occurrence,
-    kind:       annotation.kind,
-    path:       annotation.path,
-  };
-}
-
-function constitutionSourcesOut(sources: BoardConstitutionSources): BoardConstitutionSourcesDocument {
-  return { contributing: sources.contributing, research: sources.research, installedDefault: sources.installedDefault };
-}
-
-function constitutionDraftOut(draft: BoardConstitutionDraft | null): BoardConstitutionDraftDocument | null {
-  if (draft === null) return null;
-  return {
-    markdown:    draft.markdown,
-    annotations: draft.annotations.map(sourceAnnotationOut),
-    draftedFrom: constitutionSourcesOut(draft.draftedFrom),
-    revision:    draft.revision,
-  };
-}
-
 function checkResultOut(result: BoardCheckResult): BoardCheckResultDocument {
   return {
     snapshotCommit:     result.snapshotCommit,
@@ -170,7 +141,6 @@ function checkOut(check: BoardPipelineCheck | null): BoardPipelineCheckDocument 
 function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
   return {
     setupId:    record.setupId,
-    mode:       record.mode,
     stepStates: {
       billing:      record.stepStates.billing,
       research:     record.stepStates.research,
@@ -178,27 +148,19 @@ function setupRecordOut(record: BoardSetupRecord): BoardSetupRecordDocument {
       pipeline:     record.stepStates.pipeline,
       apply:        record.stepStates.apply,
     },
-    currentStep:     record.currentStep,
-    shownStep:       record.shownStep,
-    leftAt:          record.leftAt,
-    agentNotFound:   record.agentNotFound === null ? null : { cause: record.agentNotFound.cause, programPath: record.agentNotFound.programPath },
-    billing:         record.billing === null ? null : billingOut(record.billing),
-    agent:           record.agent === null ? null : BoardAgentDocumentMapUtil.pipelineAgentOut(record.agent),
-    tools:           record.tools.map(BoardAgentDocumentMapUtil.toolOut),
-    agentJobId:      record.agentJobId,
-    snapshotCommit:  record.snapshotCommit,
-    readyToContinue: record.readyToContinue,
-    findings:        record.findings.map(researchFindingOut),
-    questions:       record.questions.map(setupQuestionOut),
-    constitution:    constitutionDraftOut(record.constitution),
-    draftRevision:   record.draftRevision,
-    edits:           record.edits.map((edit) => ({
-      editId:  edit.editId,
-      by:      edit.by,
-      field:   edit.field,
-      summary: edit.summary,
-      undone:  edit.undone,
-    })),
+    currentStep:                record.currentStep,
+    shownStep:                  record.shownStep,
+    leftAt:                     record.leftAt,
+    agentNotFound:              record.agentNotFound === null ? null : { cause: record.agentNotFound.cause, programPath: record.agentNotFound.programPath },
+    billing:                    record.billing === null ? null : billingOut(record.billing),
+    agent:                      record.agent === null ? null : BoardAgentDocumentMapUtil.pipelineAgentOut(record.agent),
+    tools:                      record.tools.map(BoardAgentDocumentMapUtil.toolOut),
+    agentJobId:                 record.agentJobId,
+    snapshotCommit:             record.snapshotCommit,
+    readyToContinue:            record.readyToContinue,
+    findings:                   record.findings.map(researchFindingOut),
+    questions:                  record.questions.map(setupQuestionOut),
+    draftRevision:              record.draftRevision,
     replacesUnreadablePipeline: record.replacesUnreadablePipeline,
     check:                      checkOut(record.check),
   };
@@ -241,8 +203,6 @@ function pipelineSetupOut(setup: BoardPipelineSetup | null, renderMarkdown: Mark
     mainMovedByCommits:  setup.mainMovedByCommits,
     constitutionHtml:    setup.constitutionMarkdown === null ? null : renderMarkdown(setup.constitutionMarkdown),
     constitutionOutline: constitutionOutlineOut(setup.constitutionOutline),
-    annotations:         setup.annotations.map(sourceAnnotationOut),
-    readByRoles:         setup.readByRoles,
     applyState:          applyStateOut(setup.applyState),
     applyRefusal:        setup.applyRefusal === null ? null : refusalOut(setup.applyRefusal),
     continueHold:        setup.continueHold === null ? null : { ...setup.continueHold },

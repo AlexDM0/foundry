@@ -11,13 +11,11 @@ import type {
   DecisionAnswerFormDocument,
   PictureReferenceDocument
 } from 'forge-contracts/BoardCommand';
-import type { PipelineSetupStep as PipelineSetupStepDocument } from 'forge-contracts/BoardPipelineDocuments';
 
 import type { CommentAnchor, DiagramAnchor, LineRange }                     from '../../../domain/tracker-model/@types/ArtifactSession.ts';
 import type { DecisionAnswerForm }                                          from '../../../domain/tracker-model/@types/Decision.ts';
 import type { PictureReference }                                            from '../../../domain/tracker-model/@types/Job.ts';
 import type { PipelineAgent, PipelineTool }                                 from '../../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetupStep }                                           from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { TicketLineChoice }                                            from '../../../domain/tracker-model/@types/Track.ts';
 import type { ChartRangeRequest as ForgeChartRangeRequest, ControlCommand } from '../../../shared/@types/ControlCommand.ts';
 import type { BoardContractCommand }                                        from './BoardCommandReadingUtil.ts';
@@ -56,18 +54,6 @@ function lineChoiceOf(line: BoardTicketLineChoiceDocument): TicketLineChoice {
           epicKey: line.epicKey, title: line.title, kind: line.trackKind, ...optionalOf('reason', line.reason)
         },
       };
-  }
-}
-
-/** The contract's setup step as forge's: `design` is forge's `pipeline`, and `agent`, chosen behind Billing now, is Billing. */
-function setupStepOf(step: PipelineSetupStepDocument): PipelineSetupStep {
-  switch (step) {
-    case 'agent':
-      return 'billing';
-    case 'design':
-      return 'pipeline';
-    default:
-      return step;
   }
 }
 
@@ -161,7 +147,7 @@ const MAPPER_OF_KIND: BoardCommandMappers = {
   }),
   'pipeline-setup-start-over': (command) => ({ kind: 'pipeline-setup-start-over', setupId: command.setupId }),
   'pipeline-setup-step':       (command) => ({
-    kind: 'pipeline-setup-step', setupId: command.setupId, step: setupStepOf(command.step), move: command.move
+    kind: 'pipeline-setup-step', setupId: command.setupId, step: command.step, move: command.move
   }),
   'pipeline-document-agent-start':    (command) => ({ kind: command.kind, document: DraftEditMappingUtil.boardDocumentOf(command.document), writes: command.writes }),
   'pipeline-document-agent-message':  (command) => ({ kind: 'pipeline-document-agent-message', text: command.text }),

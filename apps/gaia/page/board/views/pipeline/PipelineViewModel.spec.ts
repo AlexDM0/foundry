@@ -67,15 +67,6 @@ describe('the screen the facts and the route pick', () => {
     expect(screenOf(state, pipelineRoute(null))).toEqual({ screen: 'setup-step', step: 'research' });
   });
 
-  test('a record of a retired mode is passed over: the applied version shows, or the setup landing with none', () => {
-    const { setup } = pipelineBoardStateOf('A1').pipeline;
-    if (setup === null) throw new Error('the fixture holds a setup');
-    const updating = (board: BoardDocument): BoardDocument => ({ ...board, pipeline: { ...board.pipeline, setup: { ...setup, record: { ...setup.record, mode: 'update' } } } });
-    expect(screenOf(updating(pipelineBoardStateOf('view-mode')), pipelineRoute(null))).toEqual({ screen: 'view', earlierVersionNumber: null });
-    expect(screenOf(updating(pipelineBoardStateOf('view-mode')), pipelineRoute('edit'))).toEqual({ screen: 'edit' });
-    expect(screenOf(updating(pipelineBoardStateOf('A0')), pipelineRoute('edit/constitution'))).toEqual({ screen: 'setup-landing', unreadable: null });
-  });
-
   test('a readable applied version is view mode, an earlier version at its route, and edit mode at pipeline/edit', () => {
     const state = pipelineBoardStateOf('view-mode-with-draft');
     expect(screenOf(state, pipelineRoute(null))).toEqual({ screen: 'view', earlierVersionNumber: null });

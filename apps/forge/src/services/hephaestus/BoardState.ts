@@ -45,7 +45,6 @@ import { boardFactsOf }                                                         
 import { assemblePagePayload, type AssembledPagePayload }                                     from '../render/PagePayloadAssembly.ts';
 import { pipelineFactsOf, type MainLineTexts, type PipelineFacts }                            from '../render/PipelineFactsAssembly.ts';
 import { GATE_STATISTICS_RUNS_COUNTED, GateStatistics }                                       from './GateStatistics.ts';
-import { InstructionFiles }                                                                   from './InstructionFiles.ts';
 import { LaunchSettings }                                                                     from './LaunchSettings.ts';
 import type { MainLineReads }                                                                 from './MainLineReads.ts';
 
@@ -311,9 +310,7 @@ function boardStateOf(reading: BoardStateReading): BoardState {
       ...reading.pipelineSources,
       board,
       logRecords:        reading.logRecords,
-      instructionPathOf: (pipeline, entry) => InstructionFiles.instructionPathOf(pipeline, entry, InstructionFiles.trackedConstitutionPathOf(board)),
       defaultSettingsOf: LaunchSettings.defaultAgentPairOf,
-      generatedAt:       reading.generatedAt,
     }),
     page,
     jobs: board.jobs().map((job) => ({

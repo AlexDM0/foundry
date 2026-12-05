@@ -64,8 +64,8 @@ const TRACKER_CLEAR_SCOPES = ['tasks-and-log', 'everything'] as const;
 const BILLING_KEYS: readonly string[] = ['mode', 'maxBudgetUsd'];
 
 
-/** The setup steps the contract names, `agent` and `design` among them, which forge maps to its own steps. */
-const CONTRACT_SETUP_STEPS = ['agent', 'billing', 'research', 'constitution', 'design', 'pipeline', 'apply'] as const satisfies readonly PipelineSetupStepDocument[];
+/** The setup steps the contract names. */
+const CONTRACT_SETUP_STEPS = ['billing', 'research', 'constitution', 'pipeline', 'apply'] as const satisfies readonly PipelineSetupStepDocument[];
 
 const SETUP_STEP_MOVES = ['continue', 'open'] as const;
 
