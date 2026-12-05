@@ -864,7 +864,13 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   ticket's artifacts; the route left the registry with the minimum supported raised to 4.16. The recording stays, read by
   other specs. Lines to 9.E and 9.M in `lines/9-O-to-9-E.md` and `lines/9-O-to-9-M.md`.
 - 9.Q Forge: the gate log, statistics, the asking job and an ended benchmark: built on `claude/forge-context-pipeline-eb2941-9-Q`; lines to 9.E, 9.J, 9.N, 9.C and 9.A. Open: a job's gate and install steps log `cannot-run` once 9.J (or 9.A) takes `lines/9-Q-to-9-J.md`.
-- 9.E Contract, forge's mappers and Gaia's server: open, after 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O and 9.Q.
+- 9.E Contract, forge's mappers and Gaia's server: built on `claude/forge-context-pipeline-eb2941-9-E`. The old pipeline document, its
+  flow, history and choices, the setup's retired mode, steps, draft, edits and sources, the retired command kinds with the `advise`
+  verb, `merging-main` and `merge-accept` are gone from the contract, forge and Gaia; the board's settings, a prepare step's statistics,
+  `cannot-run`, a commit's author and time, the Apply's version and `board-document-on-main` are served and mapped, with
+  `unknown-board-document-version` worded. Forge 7.8 (minimum 7.8), Gaia 4.21 (minimum 4.21); the forge recordings retaken. Took the
+  lines of 9.G, 9.H, 9.I, 9.J (items 2 to 4 handed on), 9.K, 9.L, 9.O and 9.Q; readings in [`run-readings.md`](run-readings.md),
+  "9.E"; lines to 9.A, 9.C, 9.D and 9.M in `lines/9-E-to-*.md`. `bun run verify` green.
 - 9.N Forge's recordings and the end to end: open, after 9.H, 9.I, 9.J, 9.K and 9.Q.
 - 9.A Forge: the old record and the last retired values removed: open, after 9.E and 9.N.
 - 9.D The by-eye pass: the pipeline page and the setup: open, after 9.E and 9.F.
