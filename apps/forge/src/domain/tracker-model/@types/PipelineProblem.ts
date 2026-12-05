@@ -30,6 +30,8 @@ export type PipelineProblem =
   | FieldProblem<'not-machine'>
   | FieldProblem<'neither-follows-nor-pinned'>
   | FieldProblem<'not-a-whole-number'>
+  /** A commit or a blob as git names it: forty or sixty-four hex digits. */
+  | FieldProblem<'not-a-git-object-name'>
   | { readonly code: 'not-a-repository-path'; readonly field: string; readonly path: string }
   | { readonly code: 'names-no-gate'; readonly field: string; readonly name: string }
   | { readonly code: 'gate-runs-in-no-phase'; readonly field: string; readonly gateName: string }

@@ -125,7 +125,7 @@ function unreadableJobFileRefusalOf(
 }
 
 /**
- * Refused, spawning nothing, when an instruction file the pipeline names is missing or the agent program does not resolve: the refusal is the notice.
+ * Refused, spawning nothing, when the agent's instructions or constitution cannot be read or its program does not resolve: the refusal is the notice.
  * An Airlock agent whose denied root cannot be made answers that root, and one whose conflicted files nothing tells answers so; nothing
  * marks its instance spawned, so the next pass tries it again. A job file the launch needs that cannot be read answers that file.
  */
@@ -153,9 +153,12 @@ async function launchAgentChild(
   const hookDocuments = agentHookRun === null ? null : AgentHookSessions.documentsOf(workspace.rootDirectory, request.mainLine, agentHookRun);
   if (hookDocuments?.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: hookDocuments.path };
   const instructions = hookDocuments === null
-    ? InstructionFiles.readingFor(workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup())
-    : { verdict: 'read' as const, text: hookDocuments.instructions, files: [] };
-  if (instructions.verdict === 'instructions-missing') return { kind: 'instructions-missing', jobId: job.id, path: instructions.path };
+    ? InstructionFiles.launchReadingFor(workspace.rootDirectory, request.mainLine, InstructionFiles.trackedConstitutionPathOf(board), job, board.pipelineSetup())
+    : {
+      verdict: 'read' as const, instructions: hookDocuments.instructions, constitution: null, files: []
+    };
+  // A main line git cannot read refuses as a missing document does, naming the file, so no agent runs on a default the board did not choose.
+  if (instructions.verdict !== 'read') return { kind: 'instructions-missing', jobId: job.id, path: instructions.path };
   const location = projectLocationOf(workspace.rootDirectory);
   const program = LaunchAgentPrograms.agentProgramResolutionOf(request, board, job);
   if (program.verdict === 'not-launched') return { notLaunchedJobId: job.id, notLaunched: program.notLaunched };
@@ -203,7 +206,7 @@ async function launchAgentChild(
   // A held ticket's record cannot be read, so its run does not start; dispatch holds the ticket until the record can be used again.
   if (runContext === 'ticket-held') return { ticketHeldFor: job.id };
   const factsRead = LaunchFacts.launchFactsOf(board, request, job, {
-    instructions: instructions.text, airlock, place, runContext
+    instructions: instructions.instructions, constitution: instructions.constitution, airlock, place, runContext
   });
   if (StoredFileUnreadable.isUnreadableFile(factsRead)) return unreadableJobFileRefusalOf(request, job, factsRead);
   const constitution = hookDocuments?.verdict === 'read' ? hookDocuments.constitution : null;

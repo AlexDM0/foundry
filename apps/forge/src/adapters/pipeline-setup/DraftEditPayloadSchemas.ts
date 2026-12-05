@@ -12,8 +12,11 @@ import {
   DELIVERS_EXPECTATION_KINDS,
   type DeliversEntry,
   type DeliversExpectation,
+  GATE_FAILURE_ACTION_KINDS,
+  type GateFailureAction,
   type GateId,
   HOOK_WORK_DONE_BY,
+  HOW_THE_PLAN_IS_MADE_CHOICES,
   type HookId,
   KEPT_BY_FORGE_FILES,
   type NetworkReach,
@@ -21,6 +24,8 @@ import {
   SCRIPT_HOOK_CODE_ACCESSES,
   SHOW_ME_CHOICES,
   STEP_APPROVAL_ENTRY_KINDS,
+  STEP_CONTEXT_ENTRY_KINDS,
+  type StepContextEntry,
   TICKET_ROUTES,
   WHEN_IT_SAYS_NO_KINDS,
   type WhenItSaysNo
@@ -34,10 +39,10 @@ import type {
   PrepareStepFields,
   SwitchableApprovalStepKey
 } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { AGENT_EFFORTS, AGENT_MODELS }                  from '../../domain/tracker-model/constants/AgentSettings.ts';
-import { HOOK_POINT_NAMES }                             from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
-import { type AgentStepKey, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { JsonRecordUtil }                               from '../../lib/json-record/JsonRecordUtil.ts';
+import { AGENT_EFFORTS, AGENT_MODELS }                                             from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { HOOK_POINT_NAMES }                                                        from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
+import { type AgentStepKey, DEFAULT_GATE_RETURN_COUNT, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { JsonRecordUtil }                                                          from '../../lib/json-record/JsonRecordUtil.ts';
 
 export type DraftEditPayloadReading =
   | { verdict: 'read'; value: DraftEdit }
@@ -49,18 +54,21 @@ const AGENT_STEP_KEYS: readonly AgentStepKey[] = ['spec', 'plan', 'ticket', 'bui
 const GATE_STEP_KEYS: readonly GateStepKey[] = ['build-gates', 'review-gates', 'airlock-merge'];
 const SWITCHABLE_APPROVAL_STEP_KEYS: readonly SwitchableApprovalStepKey[] = ['approve-the-spec', 'approve-the-plan-and-test-criteria', 'approve-the-ticket'];
 const APPROVAL_STEP_KEYS: readonly ApprovalStepKey[] = [...SWITCHABLE_APPROVAL_STEP_KEYS, 'approve-the-code'];
+const SWITCHABLE_STEP_KEYS: readonly (SwitchableApprovalStepKey | GateStepKey)[] = [...SWITCHABLE_APPROVAL_STEP_KEYS, ...GATE_STEP_KEYS];
 
 const GATE_FIELD_KEYS = ['name', 'folder', 'command', 'fixCommand', 'network', 'writesOutsideWorktree', 'definedBy'] as const;
 const PREPARE_STEP_FIELD_KEYS = ['name', 'folder', 'command', 'network'] as const;
 
 /** Each kind's keys beside `kind`; a key marked optional may be left out. */
 const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Object.freeze({
-  'set-ticket-route':            ['route'],
-  'set-review-phase':            ['enabled'],
-  'set-code-approver':           ['codeApprover'],
-  'set-step-switch':             ['stepKey', 'enabled'],
-  'save-agent-step':             ['stepKey', 'name', 'model', 'effort', 'thresholdLines', 'delivers'],
-  'save-gate-step':              ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines'],
+  'set-ticket-route':  ['route'],
+  'set-review-phase':  ['enabled'],
+  'set-code-approver': ['codeApprover'],
+  'set-step-switch':   ['stepKey', 'enabled'],
+  'save-agent-step':   [
+    'stepKey', 'name', 'model', 'effort', 'thresholdLines', 'context', 'delivers', 'turnsUntilFirstDelivery', 'howThePlanIsMade', 'boundTurns', 'readsTheCode',
+  ],
+  'save-gate-step':              ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines', 'whenAGateFails'],
   'save-approval-step':          ['stepKey', 'name', 'mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
   'define-gate':                 ['gate', 'placeInGateStep', 'forgeOnly'],
   'save-gate':                   ['gateId', 'gate', 'forgeOnly'],
@@ -223,6 +231,36 @@ function contextAt(record: PayloadRecord, path: string, key: string): ContextEnt
   });
 }
 
+/** An agent step's Context: the files of earlier rows and the constitution; a file forge keeps is a hook's to read. */
+function stepContextAt(record: PayloadRecord, path: string): StepContextEntry[] | undefined {
+  const value = valueAt(record, 'context');
+  if (value === undefined) return undefined;
+  const listPath = fieldPathOf(path, 'context');
+  if (!Array.isArray(value)) malformed(listPath);
+  return value.map((entry: unknown, index): StepContextEntry => {
+    const entryPath = `${listPath}[${index}]`;
+    const entryRecord = closedRecordAt(entry, entryPath, ['kind', 'fileName']);
+    const kind = oneOf(STEP_CONTEXT_ENTRY_KINDS, entryRecord, entryPath, 'kind');
+    if (kind === 'delivered-file') return { kind, fileName: textAt(entryRecord, entryPath, 'fileName') };
+    if (valueAt(entryRecord, 'fileName') !== undefined) malformed(fieldPathOf(entryPath, 'fileName'));
+    return { kind };
+  });
+}
+
+/** A count is a whole number, two where none is sent; whether it is at least one is the definition's own check. */
+function whenAGateFailsAt(record: PayloadRecord, path: string): GateFailureAction | undefined {
+  if (valueAt(record, 'whenAGateFails') === undefined) return undefined;
+  const whenPath = fieldPathOf(path, 'whenAGateFails');
+  const whenRecord = closedRecordAt(valueAt(record, 'whenAGateFails'), whenPath, ['kind', 'atMostTimes']);
+  const kind = oneOf(GATE_FAILURE_ACTION_KINDS, whenRecord, whenPath, 'kind');
+  if (kind === 'returns-the-work') {
+    const countIsSent = valueAt(whenRecord, 'atMostTimes') !== undefined;
+    return { kind, atMostTimes: countIsSent ? wholeNumberAt(whenRecord, whenPath, 'atMostTimes') : DEFAULT_GATE_RETURN_COUNT };
+  }
+  if (valueAt(whenRecord, 'atMostTimes') !== undefined) malformed(fieldPathOf(whenPath, 'atMostTimes'));
+  return { kind };
+}
+
 /** One list of an approval, of the entry kinds its row may hold. */
 function approvalEntriesAt<Kind extends ApprovalEntry['kind']>(record: PayloadRecord, path: string, key: string, kinds: readonly Kind[]): Extract<ApprovalEntry, { kind: Kind }>[] {
   const value = valueAt(record, key);
@@ -326,12 +364,18 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
     case 'set-ticket-route':  return { kind, route: oneOf(TICKET_ROUTES, record, path, 'route') };
     case 'set-review-phase':  return { kind, enabled: flagAt(record, path, 'enabled') };
     case 'set-code-approver': return { kind, codeApprover: oneOf(CODE_APPROVERS, record, path, 'codeApprover') };
-    case 'set-step-switch':   return { kind, stepKey: oneOf(SWITCHABLE_APPROVAL_STEP_KEYS, record, path, 'stepKey'), enabled: flagAt(record, path, 'enabled') };
+    case 'set-step-switch':   return { kind, stepKey: oneOf(SWITCHABLE_STEP_KEYS, record, path, 'stepKey'), enabled: flagAt(record, path, 'enabled') };
     case 'save-agent-step': {
+      const optionalCountAt = (key: string): number | undefined => (valueAt(record, key) === undefined ? undefined : wholeNumberAt(record, path, key));
       const model = optionalOneOf(AGENT_MODELS, record, path, 'model');
       const effort = optionalOneOf(AGENT_EFFORTS, record, path, 'effort');
-      const thresholdLines = valueAt(record, 'thresholdLines') === undefined ? undefined : wholeNumberAt(record, path, 'thresholdLines');
+      const thresholdLines = optionalCountAt('thresholdLines');
+      const context = stepContextAt(record, path);
       const delivers = deliversAt(record, path);
+      const turnsUntilFirstDelivery = optionalCountAt('turnsUntilFirstDelivery');
+      const howThePlanIsMade = optionalOneOf(HOW_THE_PLAN_IS_MADE_CHOICES, record, path, 'howThePlanIsMade');
+      const boundTurns = optionalCountAt('boundTurns');
+      const readsTheCode = valueAt(record, 'readsTheCode') === undefined ? undefined : flagAt(record, path, 'readsTheCode');
       return {
         kind,
         stepKey: oneOf(AGENT_STEP_KEYS, record, path, 'stepKey'),
@@ -339,19 +383,26 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
         ...(model === undefined ? {} : { model }),
         ...(effort === undefined ? {} : { effort }),
         ...(thresholdLines === undefined ? {} : { thresholdLines }),
+        ...(context === undefined ? {} : { context }),
         ...(delivers === undefined ? {} : { delivers }),
+        ...(turnsUntilFirstDelivery === undefined ? {} : { turnsUntilFirstDelivery }),
+        ...(howThePlanIsMade === undefined ? {} : { howThePlanIsMade }),
+        ...(boundTurns === undefined ? {} : { boundTurns }),
+        ...(readsTheCode === undefined ? {} : { readsTheCode }),
       };
     }
     case 'save-gate-step': {
       const threshold = valueAt(record, 'reReviewAfterConflictThresholdLines') === undefined
         ? undefined
         : wholeNumberAt(record, path, 'reReviewAfterConflictThresholdLines');
+      const whenAGateFails = whenAGateFailsAt(record, path);
       return {
         kind,
         stepKey:       oneOf(GATE_STEP_KEYS, record, path, 'stepKey'),
         name:          textAt(record, path, 'name'),
         placedGateIds: identifierListAt<GateId>(record, path, 'placedGateIds', 'gate-'),
         ...(threshold === undefined ? {} : { reReviewAfterConflictThresholdLines: threshold }),
+        ...(whenAGateFails === undefined ? {} : { whenAGateFails }),
       };
     }
     case 'save-approval-step': {

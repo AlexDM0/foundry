@@ -14,6 +14,6 @@ describe('PipelineDraftFileWriter', () => {
     const draft = pipelineDraftFixture({ baseVersionNumber: null, purpose: 'setup', revision: 2 });
     const text = PipelineDraftFileWriter.contentsOf(draft);
     expect(PipelineDraftFileIngestion.readingOfDocument(documentOf(text), 'the draft')).toEqual({ verdict: 'readable', draft });
-    expect(text.startsWith('{\n  "formatVersion": 1,\n  "definitionFormatVersion": 9,')).toBe(true);
+    expect(text.startsWith('{\n  "formatVersion": 2,\n  "definitionFormatVersion": 10,')).toBe(true);
   });
 });

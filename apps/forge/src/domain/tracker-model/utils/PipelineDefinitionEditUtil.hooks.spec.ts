@@ -19,8 +19,13 @@ const ARCHITECTURE_CHECK: HookFields = PipelineDefinitionUtil.newHookFieldsOf('a
 const STAGING_SMOKE: HookFields = { ...PipelineDefinitionUtil.newHookFieldsOf('script', 'Staging smoke'), command: 'bun run smoke:staging' } as HookFields;
 
 function editedBy(edits: readonly DraftEdit[]): ReturnType<typeof PipelineDefinitionEditUtil.definitionAfterEdit> {
-  let edited = { definition: pipelineDefinitionFixture(), identifiersIssued: ISSUED, rows: [] } as ReturnType<typeof PipelineDefinitionEditUtil.definitionAfterEdit>;
-  for (const edit of edits) edited = PipelineDefinitionEditUtil.definitionAfterEdit(edited.definition, edited.identifiersIssued, edit);
+  let edited: ReturnType<typeof PipelineDefinitionEditUtil.definitionAfterEdit> = {
+    definition: pipelineDefinitionFixture(), identifiersIssued: ISSUED, rows: [], problem: null
+  };
+  for (const edit of edits) {
+    edited = PipelineDefinitionEditUtil.definitionAfterEdit(edited.definition, edited.identifiersIssued, edit);
+    if (edited.problem !== null) throw new BoardRefusal({ reason: 'pipeline-draft-refused', problem: edited.problem });
+  }
   return edited;
 }
 

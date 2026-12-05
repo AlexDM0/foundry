@@ -119,6 +119,53 @@ describe('a draft edit read from JSON', () => {
       .toMatchObject({ verdict: 'read', value: { hook: { whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 5 } } } });
   });
 
+  test('an agent step\'s Context, bounds, plan\'s way and snapshot of the code, and a gate step\'s switch and count read as themselves', () => {
+    const edits = [
+      {
+        kind:         'save-agent-step',
+        stepKey:      'reviewer',
+        name:         'Reviewer',
+        model:        'opus',
+        effort:       'low',
+        context:      [{ kind: 'delivered-file', fileName: 'ticket.md' }],
+        boundTurns:   90,
+        readsTheCode: false,
+      },
+      {
+        kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'high', turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone',
+      },
+      {
+        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'halts-for-you' },
+      },
+      { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false },
+    ];
+    for (const edit of edits) expect<unknown>(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'read', value: edit });
+  });
+
+  test('a gate step that returns the work with no count sent returns it at most twice', () => {
+    const withoutCount = {
+      kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'returns-the-work' }
+    };
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(withoutCount, 0)).toMatchObject({ verdict: 'read', value: { whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } } });
+  });
+
+  test.each<[string, unknown, string]>([
+    ['a file forge keeps in a step\'s Context', {
+      kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', model: 'opus', effort: 'low', context: [{ kind: 'kept-by-forge', file: 'meta.json' }],
+    }, 'edits[0].context[0].file'],
+    ['a way of making the plan it does not know', {
+      kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'low', howThePlanIsMade: 'by-committee',
+    }, 'edits[0].howThePlanIsMade'],
+    ['a snapshot of the code that is no switch', {
+      kind: 'save-agent-step', stepKey: 'reviewer', name: 'Reviewer', model: 'opus', effort: 'low', readsTheCode: 'yes',
+    }, 'edits[0].readsTheCode'],
+    ['a halt with a count', {
+      kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'halts-for-you', atMostTimes: 2 },
+    }, 'edits[0].whenAGateFails.atMostTimes'],
+  ])('%s is malformed at its field', (_case, edit, field) => {
+    expect(DraftEditPayloadSchemas.draftEditReadingOf(edit, 0)).toEqual({ verdict: 'malformed', field });
+  });
+
   test('every kind is sampled once', () => {
     expect(ONE_EDIT_OF_EVERY_KIND.map((edit) => edit.kind).sort()).toEqual([...DraftEditPayloadSchemas.DRAFT_EDIT_KINDS].sort());
   });

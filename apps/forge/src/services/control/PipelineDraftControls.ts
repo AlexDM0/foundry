@@ -17,6 +17,7 @@ import type { DefinitionProblemOf }                                      from '.
 import { ApprovalRulesUtil }                                             from '../../domain/tracker-model/utils/ApprovalRulesUtil.ts';
 import { HookRulesUtil }                                                 from '../../domain/tracker-model/utils/HookRulesUtil.ts';
 import { PipelineDefinitionUtil }                                        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { ReaderRulesUtil }                                               from '../../domain/tracker-model/utils/ReaderRulesUtil.ts';
 import type { ControlCommandKind, ControlCommandOf as CommandOf }        from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }                                           from '../../shared/@types/ControlContext.ts';
 import { BOARD_DOCUMENTS_FOLDER }                                        from '../../shared/constants/BoardDocuments.ts';
@@ -96,6 +97,7 @@ function updatePipeline(_command: CommandOf<'pipeline-update'>, change: BoardTra
   const problemOf: DefinitionProblemOf = (definition) => updateProblemOf(definition)
     ?? HookRulesUtil.updateProblemOf(definition)
     ?? ApprovalRulesUtil.updateProblemOf(definition)
+    ?? ReaderRulesUtil.updateProblemOf(definition)
     ?? instructionsProblemOf(definition, change, context);
   return change.board.updatePipeline({ through: commandChannelOf(context), appliesUnchangedFirstDraft: false, problemOf }, change.at);
 }

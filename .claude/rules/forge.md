@@ -155,35 +155,46 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   while the ticket waits at a hook point (`HookPointMoves.ts`): each path enters where the step before ends and leaves,
   by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
-- The pipeline definition's format is 9, raised for the approvals' lists; a version or a draft of format 8 is older and
-  set up again. Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no
-  entry is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve
-  the code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code
-  alone holds `askedAgainAfterMergeThresholdLines`, a count that starts at Airlock merge's re-review threshold; nothing
-  holds a switch of a second review. A list names only files a row before it delivers on some route (a dormant deliverer
-  counts), checked by "Update pipeline" (`ApprovalRulesUtil.ts`), and an edit that takes away the one deliverer of a
-  file an approval names is refused (`delivery-still-read`). A hook done by User (`workDoneBy: you`, `SignOffHook`)
+- The pipeline definition's format is 10, raised for the agent steps' and the gate steps' fields; a version or a draft
+  of format 9 is older and set up again. The draft's own format is 2, raised for its `boardDocumentChanges` and
+  `leftDialogs`, and a version records its `boardDocumentsCommit`; forge stores the two lists empty and the commit null
+  until the board documents are edited in the draft. Every agent step holds its Context (`context`: delivered files and
+  the constitution, never a file forge keeps); Spec, Ticket and Plan their turns until the first delivery, Plan alone
+  how the plan is made; the builder and the reviewers their bound in turns, the reviewers whether they read the code
+  (`readsTheCode`). Build gates and Review gates hold their switch (`enabled`), Airlock merge "Run merge gates"
+  (`runMergeGates`), and each gate step `whenAGateFails`: it returns the work at most a count, or halts for User. A
+  bound, a count or the turns under one are refused, one of any height is stored. A step's Context names only files a
+  row before it delivers on some route (a dormant deliverer counts), checked by "Update pipeline"
+  (`ReaderRulesUtil.ts`). An edit that takes away the one deliverer of a file a step, an approval or a hook reads is
+  refused in the draft (`delivery-still-read`); an edit's refusal of what it made comes beside the definition it made,
+  so the refusal names its row there (`PipelineDefinitionEditUtil.uncheckedDefinitionAfterEdits`). Nothing runs the new
+  fields yet: the launch reads its fixed readings and call budgets, and every gate step runs and returns the work at
+  most twice. Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
+  is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
+  code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
+  holds `askedAgainAfterMergeThresholdLines`, a count that starts at Airlock merge's re-review threshold; nothing holds
+  a switch of a second review. A list names only files a row before it delivers on some route (a dormant deliverer
+  counts), checked by "Update pipeline" (`ApprovalRulesUtil.ts`). A hook done by User (`workDoneBy: you`, `SignOffHook`)
   holds the same lists, which may name the code from the build on, at every hook point but after the merge, where it
-  would hold a ticket already on main; it runs no job, so
-  `PipelineDefinitionUtil.placedHookOf` answers only a hook whose work runs, and a ticket waits at it. A hook's Context
-  or Reads may name a file forge keeps (`kept-by-forge`): `meta.json` at every hook point, the notes of the reviews of
-  the code only after Approve the code and after the merge; no step's or approval's list names either, and a Delivers
-  entry that could deliver one is refused as a name forge delivers. A version holds each hook point's hooks; an agent
-  hook's instructions are `forge/agents/<hookId>.md` on the main line, no part of a version. Which hooks of a ticket's
-  wait passed is read from the log, never stored: each run is a job whose `job-launched` names its `hookId` and the
-  version of what it reads (`readsVersion`), so a hook runs once for each version of what it reads, and its count of
-  returns is read from `hook-point-left` `returned` (`HookRunUtil.ts`). A script hook's secret is the name of a machine
-  variable that Talos copies into the child at the spawn, never a value in a frame, record, file or log, and only a hook
-  that reads no code gets one; its program comes from the main line or the machine, never the ticket's branch. A hook's
-  agent gets no secret, its instructions from the main line, its Context through `readFilesForRun`, and, when it reads
-  code, a read-only detached checkout of the commit handed over in its session folder; nothing it writes reaches the
-  ticket's worktree. With "May change the code" (`codeAccess: worktree`, only after the build and after the review) its
-  agent works in the ticket's worktree instead, confined as a worker and judged by its own Customs column
-  (`hook-agent-in-worktree`), and its commits pass its hook point's gates again by the gate run outside a slot
-  (`HookCommitGates.ts`) while the ticket waits: a green hands them over (`handedOver`, and the run ends with their
-  commit, so the hook is not due again on them), a red resumes the hook's agent with a red handoff until its resumes are
-  spent, then it could not run. A worktree no run of its wait holds is put back at the commit handed over, so nothing
-  ungated stays behind.
+  would hold a ticket already on main; it runs no job, so `PipelineDefinitionUtil.placedHookOf` answers only a hook
+  whose work runs, and a ticket waits at it. A hook's Context or Reads may name a file forge keeps (`kept-by-forge`):
+  `meta.json` at every hook point, the notes of the reviews of the code only after Approve the code and after the merge;
+  no step's or approval's list names either, and a Delivers entry that could deliver one is refused as a name forge
+  delivers. A version holds each hook point's hooks; an agent hook's instructions are `forge/agents/<hookId>.md` on the
+  main line, no part of a version. Which hooks of a ticket's wait passed is read from the log, never stored: each run is
+  a job whose `job-launched` names its `hookId` and the version of what it reads (`readsVersion`), so a hook runs once
+  for each version of what it reads, and its count of returns is read from `hook-point-left` `returned`
+  (`HookRunUtil.ts`). A script hook's secret is the name of a machine variable that Talos copies into the child at the
+  spawn, never a value in a frame, record, file or log, and only a hook that reads no code gets one; its program comes
+  from the main line or the machine, never the ticket's branch. A hook's agent gets no secret, its instructions from the
+  main line, its Context through `readFilesForRun`, and, when it reads code, a read-only detached checkout of the commit
+  handed over in its session folder; nothing it writes reaches the ticket's worktree. With "May change the code"
+  (`codeAccess: worktree`, only after the build and after the review) its agent works in the ticket's worktree instead,
+  confined as a worker and judged by its own Customs column (`hook-agent-in-worktree`), and its commits pass its hook
+  point's gates again by the gate run outside a slot (`HookCommitGates.ts`) while the ticket waits: a green hands them
+  over (`handedOver`, and the run ends with their commit, so the hook is not due again on them), a red resumes the
+  hook's agent with a red handoff until its resumes are spent, then it could not run. A worktree no run of its wait
+  holds is put back at the commit handed over, so nothing ungated stays behind.
 - The spec and the plan are artifacts of their steps on the storage port: each version an `artifact-version` entry of
   `meta.json`, each of User's approvals a `sign-off` entry, written at the file's step only. Their edit session (the
   messages, proposals, proposal mode, the version the agent called ready and the counters, by file) is

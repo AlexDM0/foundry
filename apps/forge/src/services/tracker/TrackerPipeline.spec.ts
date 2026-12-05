@@ -550,7 +550,7 @@ describe('the pipeline a hold hands the Board', () => {
     ['no version', () => undefined, null],
     ['a stored pipeline.json, of any text', (stored) => { writeFileSync(localStoreLayoutOf(stored).pipelineRecordPath, '{}\n'); }, 'older'],
     ['a version of a lower format', (stored) => { writePipelineVersionText(stored, 1, '{ "formatVersion": 5 }\n'); }, 'older'],
-    ['a malformed version', (stored) => { writePipelineVersionText(stored, 1, '{ "formatVersion": 9, "versionNumber": 1 }\n'); }, 'malformed'],
+    ['a malformed version', (stored) => { writePipelineVersionText(stored, 1, '{ "formatVersion": 10, "versionNumber": 1 }\n'); }, 'malformed'],
   ])('%s gives the Board no pipeline, as unset, and names the unreadable verdict to the change', async (_case, storeThePipeline, verdict) => {
     writeReadableTracker(workspace);
     storeThePipeline(workspace);
@@ -674,7 +674,7 @@ describe('the setup record a hold reads and writes', () => {
     expect(existsSync(localStoreLayoutOf(workspace).pipelineSetupRecordPath)).toBe(false);
     expect(existsSync(layout.pipelineRecordPath)).toBe(false);
     expect(JSON.parse(readFileSync(join(layout.pipelineVersionRecordsFolder, '1.json'), 'utf8'))).toMatchObject({
-      formatVersion: 9, versionNumber: 1, application: 'apply-pipeline', appliedThrough: 'command-line', appliedAt: CHANGED_AT
+      formatVersion: 10, versionNumber: 1, application: 'apply-pipeline', appliedThrough: 'command-line', appliedAt: CHANGED_AT
     });
     expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toMatchObject({ formatVersion: 1, agent: EXAMPLE_PIPELINE_AGENT });
     expect(JSON.parse(readFileSync(localStoreLayoutOf(workspace).constitutionSourcesRecordPath, 'utf8'))).toMatchObject({ formatVersion: 1, blob: constitution.blob });

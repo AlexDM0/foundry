@@ -71,7 +71,7 @@ export function writeNextPipelineVersion(workspace: Workspace, edit: DraftEdit):
   const applied = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) : undefined;
   if (applied === undefined) throw new Error('No version is applied to edit.');
   const edited = PipelineDefinitionEditUtil.definitionAfterEdit(applied.definition, applied.identifiersIssued, edit);
-  const problem = definitionProblemOf(edited.definition);
+  const problem = edited.problem ?? definitionProblemOf(edited.definition);
   if (problem !== null) throw new Error(`pipeline update would refuse this version: ${JSON.stringify(problem)}`);
   writePipelineVersion(workspace, {
     ...applied,

@@ -1,17 +1,14 @@
 /**
  * What an approval and a hook done by User may hold in their two lists: a file to sign off, never the constitution there, no entry in both
- * lists, and only files a row before them delivers; and an edit that would take away the one deliverer of a file they name.
+ * lists, and only files a row before them delivers.
  */
 import type { ApprovalEntry, ApprovalLists, PipelineDefinition } from '../@types/Pipeline.ts';
 import type { ApprovalStepKey }                                  from '../@types/PipelineDraftEdit.ts';
 import type { PipelineProblem }                                  from '../@types/PipelineProblem.ts';
-import { PipelineDefinitionUtil }                                from './PipelineDefinitionUtil.ts';
 import { type RunPosition, RunPositionsUtil }                    from './RunPositionsUtil.ts';
 
 /** A reader of files that an approval's lists make: its row's name, the path of its lists and the rows before it on each route. */
 interface ApprovalReader {
-  /** The step's key or the hook's id, which an edit never changes, unlike the path of a hook's place. */
-  readerKey:          string;
   readerName:         string;
   field:              string;
   lists:              Readonly<ApprovalLists<ApprovalEntry>>;
@@ -52,26 +49,11 @@ function listsProblemOf(lists: Readonly<ApprovalLists<ApprovalEntry>>, field: st
 /** Every approval step with the rows that run before it; a step a route does not run is judged on the other. */
 function stepReadersOf(definition: Readonly<PipelineDefinition>): ApprovalReader[] {
   return APPROVAL_STEP_PATHS.map(([stepKey, stepPath]): ApprovalReader => ({
-    readerKey:          stepKey,
     readerName:         RunPositionsUtil.stepNameOf(definition, stepKey),
     field:              `definition.${stepPath}`,
     lists:              RunPositionsUtil.approvalStepOf(definition, stepKey),
     earlierOnEachRoute: RunPositionsUtil.positionsBeforeStepOnEachRoute(definition, stepKey),
   }));
-}
-
-/** Every approval step and every hook done by User, with the rows that run before it. */
-function readersOf(definition: Readonly<PipelineDefinition>): ApprovalReader[] {
-  const hooks = PipelineDefinitionUtil.placedHooksOf(definition).flatMap((placed): ApprovalReader[] => (placed.hook.workDoneBy === 'you'
-    ? [{
-      readerKey:          placed.hook.hookId,
-      readerName:         placed.hook.name,
-      field:              placed.field,
-      lists:              placed.hook,
-      earlierOnEachRoute: RunPositionsUtil.positionsBeforeHookOnEachRoute(definition, placed.hook.hookId),
-    }]
-    : []));
-  return [...stepReadersOf(definition), ...hooks];
 }
 
 /** The first file of a reader's lists that no row before it delivers, with the path of its entry. */
@@ -99,24 +81,6 @@ function updateProblemOf(definition: Readonly<PipelineDefinition>): PipelineProb
 }
 
 /**
- * An edit that leaves a file an approval or a hook done by User names with no deliverer before it, where one delivered it before the edit:
- * a Delivers entry an approval names cannot be removed. Readers whose file was already undelivered are left to "Update pipeline".
- */
-function deliveryStillReadProblemOf(before: Readonly<PipelineDefinition>, after: Readonly<PipelineDefinition>): PipelineProblem | null {
-  const readersBefore = readersOf(before);
-  for (const reader of readersOf(after)) {
-    const undelivered = undeliveredEntryOf(reader);
-    if (undelivered === null) continue;
-    const earlier = readersBefore.find((candidate) => candidate.readerKey === reader.readerKey);
-    if (earlier === undefined || !RunPositionsUtil.deliveredBefore(earlier.earlierOnEachRoute, undelivered.fileName)) continue;
-    return {
-      code: 'delivery-still-read', field: undelivered.field, fileName: undelivered.fileName, readerName: reader.readerName,
-    };
-  }
-  return null;
-}
-
-/**
  * The lists a saved dialog sends, read against the stored ones: an entry picked into one list that the other stored list held leaves that
  * list, so picking a file of the other list moves it. An entry new to both lists is left for the lists' own check to refuse.
  */
@@ -133,7 +97,6 @@ function movedListsOf<Entry extends ApprovalEntry>(
 }
 
 export const ApprovalRulesUtil = Object.freeze({
-  deliveryStillReadProblemOf,
   listsProblemOf,
   movedListsOf,
   updateProblemOf,

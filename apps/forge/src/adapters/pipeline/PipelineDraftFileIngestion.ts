@@ -4,9 +4,18 @@
  */
 import {
   APPLIED_THROUGH_CHANNELS,
+  BOARD_DOCUMENT_CHANGE_OF_TEXT_KINDS,
+  BOARD_DOCUMENT_KINDS,
+  type BoardDocument,
+  type BoardDocumentChange,
+  type BoardDocumentChangeOfText,
+  COPYABLE_AGENT_STEPS,
   DRAFT_EDIT_KINDS,
   type DraftAuthor,
   type DraftChange,
+  LEFT_DIALOG_ORIGIN_KINDS,
+  type LeftDialog,
+  type LeftDialogOrigin,
   PIPELINE_DEFINITION_FORMAT_VERSION,
   PIPELINE_DRAFT_FORMAT_VERSION,
   type PhaseWithASwitch,
@@ -17,6 +26,7 @@ import {
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineProblem }                     from '../../domain/tracker-model/@types/PipelineProblem.ts';
 import type { PipelineDraftReading }                from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import { HOOK_POINT_NAMES }                         from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
 import { PipelineDefinitionUtil }                   from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
 import { JsonRecordUtil }                           from '../../lib/json-record/JsonRecordUtil.ts';
 import { StoredValueUtil }                          from '../utils/StoredValueUtil.ts';
@@ -32,6 +42,8 @@ const DRAFT_KEYS = [
   'identifiersIssued',
   'definition',
   'changes',
+  'boardDocumentChanges',
+  'leftDialogs',
 ] as const satisfies readonly (keyof PipelineDraftRecord)[];
 
 const CHANGE_KEYS = ['changeNumber', 'by', 'through', 'editKinds', 'rows', 'at'] as const satisfies readonly (keyof DraftChange)[];
@@ -40,6 +52,9 @@ const PURPOSES: readonly PipelineDraftPurpose[] = ['edit', 'setup'];
 const AUTHORS: readonly DraftAuthor[] = ['user', 'pipeline-agent'];
 const ROW_KINDS: readonly RowReference['kind'][] = ['step', 'hook', 'gate', 'prepare-step', 'phase'];
 const PHASES_WITH_A_SWITCH: readonly PhaseWithASwitch[] = ['ticket', 'review', 'merge'];
+const GATE_STEP_KEYS = ['build-gates', 'review-gates', 'airlock-merge'] as const;
+const BOARD_DOCUMENT_CHANGE_KEYS = ['document', 'change', 'mainBlobWhenStarted'] as const satisfies readonly (keyof BoardDocumentChange)[];
+const LEFT_DIALOG_KEYS = ['dialog', 'unsavedEdit'] as const satisfies readonly (keyof LeftDialog)[];
 
 const LOWEST_VERSION_NUMBER = 1;
 const LOWEST_CHANGE_NUMBER  = 1;
@@ -100,6 +115,119 @@ function rowReferenceOf(value: unknown, field: string): MappedField<RowReference
   }
 }
 
+function boardDocumentOf(value: unknown, field: string): MappedField<BoardDocument> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return { problem: { code: 'not-an-object', field } };
+  const kind = PipelineRecordFileUtil.wordOf(value['kind'], `${field}.kind`, BOARD_DOCUMENT_KINDS);
+  if ('problem' in kind) return kind;
+  switch (kind.value) {
+    case 'constitution': {
+      const record = closedRecordOf(value, field, ['kind']);
+      return 'problem' in record ? record : { value: { kind: 'constitution' } };
+    }
+    case 'instructions-copy': {
+      const record = closedRecordOf(value, field, ['kind', 'agentStep']);
+      if ('problem' in record) return record;
+      const agentStep = PipelineRecordFileUtil.wordOf(record.value['agentStep'], `${field}.agentStep`, COPYABLE_AGENT_STEPS);
+      return 'problem' in agentStep ? agentStep : { value: { kind: 'instructions-copy', agentStep: agentStep.value } };
+    }
+    case 'hook-instructions': {
+      const record = closedRecordOf(value, field, ['kind', 'hookId']);
+      if ('problem' in record) return record;
+      const hookId = identifierOf(record.value['hookId'], `${field}.hookId`, 'hooks');
+      return 'problem' in hookId ? hookId : { value: { kind: 'hook-instructions', hookId: hookId.value as `hook-${number}` } };
+    }
+  }
+}
+
+function markdownOf(value: unknown, field: string): MappedField<string> {
+  return typeof value === 'string' ? { value } : { problem: { code: 'not-a-text', field } };
+}
+
+function changeOfTextOf(value: unknown, field: string): MappedField<BoardDocumentChangeOfText> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return { problem: { code: 'not-an-object', field } };
+  const kind = PipelineRecordFileUtil.wordOf(value['kind'], `${field}.kind`, BOARD_DOCUMENT_CHANGE_OF_TEXT_KINDS);
+  if ('problem' in kind) return kind;
+  switch (kind.value) {
+    case 'remove': {
+      const record = closedRecordOf(value, field, ['kind']);
+      return 'problem' in record ? record : { value: { kind: 'remove' } };
+    }
+    case 'write': {
+      const record = closedRecordOf(value, field, ['kind', 'markdown']);
+      if ('problem' in record) return record;
+      const markdown = markdownOf(record.value['markdown'], `${field}.markdown`);
+      return 'problem' in markdown ? markdown : { value: { kind: 'write', markdown: markdown.value } };
+    }
+    case 'copy-from-default': {
+      const record = closedRecordOf(value, field, ['kind', 'markdown', 'copiedFromDefaultHash']);
+      if ('problem' in record) return record;
+      const markdown = markdownOf(record.value['markdown'], `${field}.markdown`);
+      if ('problem' in markdown) return markdown;
+      const copiedFromDefaultHash = PipelineRecordFileUtil.nonBlankTextOf(record.value['copiedFromDefaultHash'], `${field}.copiedFromDefaultHash`);
+      return 'problem' in copiedFromDefaultHash
+        ? copiedFromDefaultHash
+        : { value: { kind: 'copy-from-default', markdown: markdown.value, copiedFromDefaultHash: copiedFromDefaultHash.value } };
+    }
+  }
+}
+
+function boardDocumentChangeOf(value: unknown, field: string): MappedField<BoardDocumentChange> {
+  const record = closedRecordOf(value, field, BOARD_DOCUMENT_CHANGE_KEYS);
+  if ('problem' in record) return record;
+  const document = boardDocumentOf(record.value['document'], `${field}.document`);
+  if ('problem' in document) return document;
+  const change = changeOfTextOf(record.value['change'], `${field}.change`);
+  if ('problem' in change) return change;
+  const mainBlobWhenStarted = PipelineRecordFileUtil.gitObjectNameOrNullOf(record.value['mainBlobWhenStarted'], `${field}.mainBlobWhenStarted`);
+  return 'problem' in mainBlobWhenStarted ? mainBlobWhenStarted : { value: { document: document.value, change: change.value, mainBlobWhenStarted: mainBlobWhenStarted.value } };
+}
+
+function leftDialogOriginOf(value: unknown, field: string): MappedField<LeftDialogOrigin> {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) return { problem: { code: 'not-an-object', field } };
+  const kind = PipelineRecordFileUtil.wordOf(value['kind'], `${field}.kind`, LEFT_DIALOG_ORIGIN_KINDS);
+  if ('problem' in kind) return kind;
+  switch (kind.value) {
+    case 'row': {
+      const record = closedRecordOf(value, field, ['kind', 'row']);
+      if ('problem' in record) return record;
+      const row = rowReferenceOf(record.value['row'], `${field}.row`);
+      return 'problem' in row ? row : { value: { kind: 'row', row: row.value } };
+    }
+    case 'add-a-hook': {
+      const record = closedRecordOf(value, field, ['kind', 'hookPoint', 'reservedHookId']);
+      if ('problem' in record) return record;
+      const hookPoint = PipelineRecordFileUtil.wordOf(record.value['hookPoint'], `${field}.hookPoint`, HOOK_POINT_NAMES);
+      if ('problem' in hookPoint) return hookPoint;
+      const reservedHookId = identifierOf(record.value['reservedHookId'], `${field}.reservedHookId`, 'hooks');
+      if ('problem' in reservedHookId) return reservedHookId;
+      return { value: { kind: 'add-a-hook', hookPoint: hookPoint.value, reservedHookId: reservedHookId.value as `hook-${number}` } };
+    }
+    case 'new-gate': {
+      const record = closedRecordOf(value, field, ['kind', 'placeInGateStep']);
+      if ('problem' in record) return record;
+      if (record.value['placeInGateStep'] === null) return { value: { kind: 'new-gate', placeInGateStep: null } };
+      const placeInGateStep = PipelineRecordFileUtil.wordOf(record.value['placeInGateStep'], `${field}.placeInGateStep`, GATE_STEP_KEYS);
+      return 'problem' in placeInGateStep ? placeInGateStep : { value: { kind: 'new-gate', placeInGateStep: placeInGateStep.value } };
+    }
+    case 'add-a-prepare-step': {
+      const record = closedRecordOf(value, field, ['kind']);
+      return 'problem' in record ? record : { value: { kind: 'add-a-prepare-step' } };
+    }
+  }
+}
+
+/** The unsaved values are checked only when the dialog's primary sends them; here only their kind of edit is. */
+function leftDialogOf(value: unknown, field: string): MappedField<LeftDialog> {
+  const record = closedRecordOf(value, field, LEFT_DIALOG_KEYS);
+  if ('problem' in record) return record;
+  const dialog = leftDialogOriginOf(record.value['dialog'], `${field}.dialog`);
+  if ('problem' in dialog) return dialog;
+  const { unsavedEdit } = record.value;
+  if (!JsonRecordUtil.valueIsAPlainObject(unsavedEdit)) return { problem: { code: 'not-an-object', field: `${field}.unsavedEdit` } };
+  const kind = PipelineRecordFileUtil.wordOf(unsavedEdit['kind'], `${field}.unsavedEdit.kind`, DRAFT_EDIT_KINDS);
+  return 'problem' in kind ? kind : { value: { dialog: dialog.value, unsavedEdit } };
+}
+
 function changeOf(value: unknown, field: string): MappedField<DraftChange> {
   const record = closedRecordOf(value, field, CHANGE_KEYS);
   if ('problem' in record) return record;
@@ -144,6 +272,10 @@ function draftOf(document: Record<string, unknown>): { value: PipelineDraftRecor
   if (identifiersIssued.verdict === 'malformed') return { problem: identifiersIssued.problem };
   const changes = PipelineRecordFileUtil.listOf(document['changes'], 'changes', changeOf);
   if ('problem' in changes) return changes;
+  const boardDocumentChanges = PipelineRecordFileUtil.listOf(document['boardDocumentChanges'], 'boardDocumentChanges', boardDocumentChangeOf);
+  if ('problem' in boardDocumentChanges) return boardDocumentChanges;
+  const leftDialogs = PipelineRecordFileUtil.listOf(document['leftDialogs'], 'leftDialogs', leftDialogOf);
+  if ('problem' in leftDialogs) return leftDialogs;
   return {
     value: {
       formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
@@ -154,6 +286,8 @@ function draftOf(document: Record<string, unknown>): { value: PipelineDraftRecor
       identifiersIssued:       identifiersIssued.identifiersIssued,
       definition:              definition.definition,
       changes:                 changes.value,
+      boardDocumentChanges:    boardDocumentChanges.value,
+      leftDialogs:             leftDialogs.value,
     },
   };
 }

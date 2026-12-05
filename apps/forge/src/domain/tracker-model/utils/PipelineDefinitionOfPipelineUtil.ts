@@ -61,10 +61,9 @@ function prepareStepOf(step: Readonly<PipelineStep>, kept: Readonly<PrepareStep>
   };
 }
 
-function agentStepOf(settings: Readonly<AgentStepSettings> | undefined, base: Readonly<AgentStep>): AgentStep {
-  return {
-    name: base.name, model: settings?.model ?? base.model, effort: settings?.effort ?? base.effort, delivers: structuredClone(base.delivers)
-  };
+/** Today's pipeline says only an agent's model and effort; every other field of the step is kept from the base. */
+function agentStepOf<Step extends AgentStep>(settings: Readonly<AgentStepSettings> | undefined, base: Readonly<Step>): Step {
+  return { ...structuredClone(base) as Step, model: settings?.model ?? base.model, effort: settings?.effort ?? base.effort };
 }
 
 interface KeptRow<Row> {

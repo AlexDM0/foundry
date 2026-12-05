@@ -3,8 +3,14 @@
  * `cli/adoption/constants/AgentInstall.ts` with the agent's installer, and reports per part whether its bytes changed: that is how an
  * orchestrator that read the brief earlier learns its copy is stale.
  */
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { dirname, join }                   from 'node:path';
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { createInstallManifestWriter }                      from '../../src/adapters/install/InstallManifestWriter.ts';
 import type { AgentInstaller }                              from '../../src/lib/agent-launch/AgentInstaller.ts';
@@ -20,6 +26,7 @@ import type { InstalledFileTexts, InstalledSkillFileTexts } from './InstalledFil
 import {
   AGENT_INSTALL,
   INSTALL_OPT_OUT_FLAGS,
+  RETIRED_INSTALLED_FOLDERS,
   type InstalledFile,
   type InstalledFileName,
   type InstalledPart,
@@ -63,7 +70,11 @@ export interface TrackerRefreshReport {
   briefFilePath: string;
   /** In the table's order. */
   partLines:     readonly RefreshedPartLine[];
+  /** What the refresh removed of an earlier version's folders and what it left there; `null` where no such folder was found. */
+  retiredLine:   string | null;
 }
+
+const RETIRED_REPORT_LABEL = 'retired';
 
 export function optOutFlagsGiven(flagIsGiven: (flagName: string) => boolean): ReadonlySet<InstallOptOutFlag> {
   return new Set(INSTALL_OPT_OUT_FLAGS.filter((flagName) => flagIsGiven(flagName)));
@@ -74,7 +85,40 @@ export function reportLineOf(reportLabel: string, value: string): string {
 }
 
 export function refreshReportLinesOf(report: TrackerRefreshReport): string[] {
-  return report.partLines.map(({ reportLabel, line }) => reportLineOf(reportLabel, line));
+  const partLines = report.partLines.map(({ reportLabel, line }) => reportLineOf(reportLabel, line));
+  return report.retiredLine === null ? partLines : [...partLines, reportLineOf(RETIRED_REPORT_LABEL, report.retiredLine)];
+}
+
+function fileNamesIn(folderPath: string): string[] | null {
+  try {
+    return readdirSync(folderPath).sort();
+  } catch {
+    return null;
+  }
+}
+
+function removeFolderIfEmpty(folderPath: string): void {
+  if (fileNamesIn(folderPath)?.length === 0) rmdirSync(folderPath);
+}
+
+/**
+ * Removes, by its known name, each file an earlier version installed in a folder this version no longer writes, then the folders once empty. A
+ * file it does not know stays, and the line names it, so nothing a person put there is lost.
+ */
+function retireEarlierFolders(rootDirectory: string): string | null {
+  const lines = RETIRED_INSTALLED_FOLDERS.flatMap(({ folder, parentFolder, fileNames }) => {
+    const folderPath = join(rootDirectory, folder);
+    const foundNames = fileNamesIn(folderPath);
+    if (foundNames === null) return [];
+    const removed = foundNames.filter((fileName) => fileNames.includes(fileName));
+    for (const fileName of removed) rmSync(join(folderPath, fileName), { force: true });
+    removeFolderIfEmpty(folderPath);
+    removeFolderIfEmpty(join(rootDirectory, parentFolder));
+    const left = foundNames.filter((fileName) => !fileNames.includes(fileName)).map((fileName) => join(folderPath, fileName));
+    const removedPart = `removed ${removed.length} file${removed.length === 1 ? '' : 's'} of ${folderPath}`;
+    return [left.length === 0 ? removedPart : `${removedPart}; left ${left.join(', ')}, which no version installed`];
+  });
+  return lines.length === 0 ? null : lines.join('; ');
 }
 
 function fileBytesOrNothing(filePath: string): Buffer | null {
@@ -189,6 +233,7 @@ export function refreshTrackedRepository(request: TrackerRefreshRequest): Tracke
   ];
   const lineByPart = new Map<InstalledPart, string>();
   for (const part of writeOrder) lineByPart.set(part, refreshedLineOf(part));
+  const retiredLine = retireEarlierFolders(workspace.rootDirectory);
 
   return {
     briefFilePath: installedFilePaths[lastFileOf(briefsPart.files).name],
@@ -197,6 +242,7 @@ export function refreshTrackedRepository(request: TrackerRefreshRequest): Tracke
       line:            lineByPart.get(part) ?? '',
       marksTheInstall: part === briefsPart,
     })),
+    retiredLine,
   };
 }
 

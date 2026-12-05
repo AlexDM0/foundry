@@ -1,16 +1,16 @@
 /**
  * The first message of a ticket's last worker resumed into its Airlock, and of a conflict re-reviewer: the conflict or red tree it must fix, that
- * it cannot ask, its call budget, and for a fresh agent its role's instruction files and the ticket.
+ * it cannot ask, its call budget, and for a fresh agent its role's job and the ticket. Its instructions are its role brief, never in a message.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                          from '../../src/domain/tracker-model/@types/Job.ts';
-import type { NextGateStep }                 from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
-import type { AirlockFacts, JobLaunchFacts } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
-import { DISPATCH_PROTOCOL }                 from '../../src/shared/constants/DispatchProtocol.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }    from '../../src/shared/constants/HephaestusLimits.ts';
-import { fakeAgentAdapter }                  from '../../src/testing/FakeAgentAdapter.ts';
-import { HephaestusWording }                 from './HephaestusWording.ts';
+import type { Job }                                         from '../../src/domain/tracker-model/@types/Job.ts';
+import type { NextGateStep }                                from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
+import type { AirlockFacts, JobLaunchFacts, JobLaunchText } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
+import { DISPATCH_PROTOCOL }                                from '../../src/shared/constants/DispatchProtocol.ts';
+import { RED_HANDOFF_RESUME_CALL_BUDGET }                   from '../../src/shared/constants/HephaestusLimits.ts';
+import { fakeAgentAdapter }                                 from '../../src/testing/FakeAgentAdapter.ts';
+import { HephaestusWording }                                from './HephaestusWording.ts';
 
 const PROMPT_FILLS = fakeAgentAdapter().promptFills;
 
@@ -49,7 +49,7 @@ const TICKET_BODY = '## Acceptance\nA1. Example basket adds up.\n\n## Handoff\nE
 /** The merge's gates run after a conflict resolved at the Airlock. */
 const AIRLOCK_GATE_STEP: NextGateStep['gateStep'] = 'airlock-merge';
 
-function messageOf(airlock: AirlockFacts, role: Job['role'] = 'reviewer', instructions = '', promptFills = PROMPT_FILLS): string {
+function launchTextOf(airlock: AirlockFacts, role: Job['role'] = 'reviewer', instructions = '', promptFills = PROMPT_FILLS): JobLaunchText {
   const facts = {
     tickets: [{
       id: '012', title: 'Example basket total', body: TICKET_BODY, branch: 'ticket-012'
@@ -65,7 +65,11 @@ function messageOf(airlock: AirlockFacts, role: Job['role'] = 'reviewer', instru
   const job = {
     id: 'J9', kind: 'merge-agent', role, ticketIds: ['012'], parentJobId: 'J8', attempt: 1, target: 'main'
   } as unknown as Readonly<Job>;
-  return HephaestusWording.launchTextOf(job, facts, promptFills).firstMessage;
+  return HephaestusWording.launchTextOf(job, facts, promptFills);
+}
+
+function messageOf(airlock: AirlockFacts, role: Job['role'] = 'reviewer', instructions = '', promptFills = PROMPT_FILLS): string {
+  return launchTextOf(airlock, role, instructions, promptFills).firstMessage;
 }
 
 describe('a resumed agent on a conflict', () => {
@@ -102,33 +106,43 @@ describe('a fresh agent in place of a session that could not resume', () => {
   );
 });
 
-describe('the instruction files of the role an Airlock agent stands in for', () => {
-  const instructions = 'You work on ticket #{{ticketId}} as job {{jobId}}, with {{callBudget}} calls.';
+describe('the role an Airlock agent stands in for', () => {
+  const instructions = '# Example instructions\n\nWork on #{{ticketId}} with care.\n';
 
-  test.each([['builder', DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET], ['reviewer', DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET]] as const)(
-    'a fresh agent as %s reads them first, filled with its role\'s budget of %d calls',
-    (role, callBudget) => {
-      const message = messageOf({ ...CONFLICT, resumesSession: false }, role, instructions);
-      expect(message.startsWith(`You work on ticket #012 as job J9, with ${callBudget} calls.`)).toBe(true);
-      expect(message).not.toMatch(/\{\{\w+\}\}/);
-    },
-  );
+  test.each([
+    ['builder', 'You build ticket #012', DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET],
+    ['reviewer', 'You review ticket #012', DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET],
+  ] as const)('a fresh agent as %s reads its role\'s job first, filled with its budget, and its instructions as its role brief', (role, opening, callBudget) => {
+    const text = launchTextOf({ ...CONFLICT, resumesSession: false }, role, instructions);
 
-  test('a resumed session is not given them again: it read them at its own launch', () => {
-    expect(messageOf(CONFLICT, 'builder', instructions)).not.toContain('You work on ticket');
+    expect(text.firstMessage.startsWith(opening)).toBe(true);
+    expect(text.firstMessage).toContain(`You have ${callBudget} calls`);
+    expect(text.firstMessage).not.toContain('Example instructions');
+    expect(text.firstMessage).not.toMatch(/\{\{\w+\}\}/);
+    expect(text.roleBrief).toBe(instructions);
+  });
+
+  test('a resumed session is not given its job again: it read it at its own launch', () => {
+    expect(messageOf(CONFLICT, 'builder', instructions)).not.toContain('You build ticket');
   });
 });
 
 describe('a conflict re-reviewer in the Airlock', () => {
-  const instructions = 'You review ticket #{{ticketId}}, round {{round}}, as job {{jobId}}, with {{callBudget}} calls.\n\n{{ticketBody}}';
-  const message = messageOf({ ...CONFLICT, phase: 're-reviewing', resumesSession: false }, 'conflict-re-reviewer', instructions);
+  const instructions = '# Example re-review\n\nReview #{{ticketId}} again.\n';
+  const text = launchTextOf({ ...CONFLICT, phase: 're-reviewing', resumesSession: false }, 'conflict-re-reviewer', instructions);
+  const message = text.firstMessage;
 
-  test('reads its instruction files filled as a first review round\'s, the ticket among them, then the re-review of the resolution', () => {
-    expect(message).toContain(`You review ticket #012, round 1, as job J9, with ${DISPATCH_PROTOCOL.REVIEWER_API_CALL_BUDGET} calls.`);
+  test('reads the reviewer\'s job filled as a first review round\'s, the ticket among it, then the re-review of the resolution', () => {
+    expect(message).toContain('You review ticket #012, "Example basket total", as job J9, review round 1.');
     expect(message).toContain('Example basket adds up.');
     expect(message.indexOf('Example basket adds up.')).toBeLessThan(message.indexOf('conflict re-reviewer, job J9'));
     for (const fact of [CONFLICT.targetTip, CONFLICT.branchTip, CONFLICT.worktree, '- basket.ts', '- checkout.ts']) expect(message).toContain(fact);
     expect(message).not.toMatch(/\{\{\w+\}\}/);
+  });
+
+  test('reads Re-review\'s document as its role brief, as written, and examines only the merge', () => {
+    expect(text.roleBrief).toBe(instructions);
+    expect(message).toContain('Examine only the merge commit at HEAD and the lines that the resolution changed.');
   });
 
   test('is told it cannot ask User, proposes no waiver, and has the reviewer\'s budget', () => {
