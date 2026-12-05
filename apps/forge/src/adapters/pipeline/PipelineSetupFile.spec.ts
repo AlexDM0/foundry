@@ -19,7 +19,7 @@ import { PipelineSetupFile }                              from './PipelineSetupF
 import { PipelineSetupProblemWording }                    from './PipelineSetupProblemWording.ts';
 
 const EXAMPLE_SETUP: PipelineSetup = {
-  formatVersion: 6,
+  formatVersion: 7,
   setupId:       'S2',
   stepStates:    {
     billing: 'done', research: 'done', constitution: 'needs-recheck', pipeline: 'in-progress', apply: 'not-started'
@@ -194,10 +194,13 @@ describe('a readable record', () => {
 describe('a malformed record', () => {
   test.each<[string, (document: Record<string, unknown>) => unknown, string]>([
     ['not an object', () => [], 'the document is not a JSON object'],
-    ['an older format version', (document) => ({ ...document, formatVersion: 1 }), 'formatVersion is 1, and this build reads 6'],
-    ['a record of the format whose billing came before the agent', (document) => ({ ...document, formatVersion: 3 }), 'formatVersion is 3, and this build reads 6'],
-    ['a record of the format that kept entities and tracks', (document) => ({ ...document, formatVersion: 4 }), 'formatVersion is 4, and this build reads 6'],
-    ['a record of the format that held its own draft and six steps', (document) => ({ ...document, formatVersion: 5 }), 'formatVersion is 5, and this build reads 6'],
+    ['an older format version', (document) => ({ ...document, formatVersion: 1 }), 'formatVersion is 1, and this build reads 7'],
+    ['a record of the format whose billing came before the agent', (document) => ({ ...document, formatVersion: 3 }), 'formatVersion is 3, and this build reads 7'],
+    ['a record of the format that kept entities and tracks', (document) => ({ ...document, formatVersion: 4 }), 'formatVersion is 4, and this build reads 7'],
+    ['a record of the format that held its own draft and six steps', (document) => ({ ...document, formatVersion: 5 }), 'formatVersion is 5, and this build reads 7'],
+    ['a record of the format whose Apply could not be refused for a board document on main',
+      (document) => ({ ...document, formatVersion: 6 }),
+      'formatVersion is 6, and this build reads 7'],
     ['a shown step that is no step',
       (document) => ({ ...document, shownStep: 'design' }),
       'shownStep is "design", which is not one of billing, research, constitution, pipeline, apply'],

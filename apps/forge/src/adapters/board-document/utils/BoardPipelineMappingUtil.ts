@@ -1,46 +1,27 @@
-/** The board's pipeline facts mapped into the contract's board document: the stored pipeline, the open setup record and the gates' runs. */
+/** The board's pipeline facts mapped into the contract's board document: the board settings, the open setup record and the gates' runs. */
 import type {
   AgentPairDocument,
-  AgentStepSettingsDocument,
   ApplyRequestDocument,
-  BoardAppliedPipelineDocument,
   BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
+  BoardSettingsDocument,
   InstructionEntryDocument,
-  PipelineAirlockDocument,
   PipelineBillingDocument,
   PipelineCheckDocument,
-  PipelineDefinitionDocument,
-  PipelineGateDocument,
-  PipelinePhaseOrdersDocument,
-  PipelineReviewDocument,
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
-  PipelineStepDocument,
   SetupContinueHoldDocument,
   ResearchFindingDocument,
   SetupQuestionDocument
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument';
 
-import type { DraftAnswer } from '../../../domain/tracker-model/@types/Draft.ts';
-import type { GatePhase }   from '../../../domain/tracker-model/@types/GatePhase.ts';
-import {
-  PIPELINE_AGENT_ROLES,
-  type AgentStepSettings,
-  type InstructionEntry,
-  type Pipeline,
-  type PipelineAirlock,
-  type PipelineBilling,
-  type PipelineGate,
-  type PipelinePhaseOrders,
-  type PipelineReview,
-  type PipelineStep
-} from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftAnswer }                                            from '../../../domain/tracker-model/@types/Draft.ts';
+import type { GatePhase }                                              from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { BoardSettingsRecord, InstructionEntry, PipelineBilling } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type {
-  AppliedPipelineFacts,
   ApplyRefusalFacts,
   ApplyStateFacts,
   GateCacheMarkFacts,
@@ -57,44 +38,14 @@ import type {
   SetupContinueHold,
   SetupQuestion
 } from '../../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { AgentPair }         from '../../../domain/tracker-model/@types/Ticket.ts';
-import type { ToolFacts }         from '../../../shared/@types/AgentFacts.ts';
-import { OperationRefusal }       from '../../../shared/OperationRefusal.ts';
-import { PipelineProblemWording } from '../../pipeline/PipelineProblemWording.ts';
-import { RefusalDocumentUtil }    from '../../utils/RefusalDocumentUtil.ts';
-import { BoardAgentMappingUtil }  from './BoardAgentMappingUtil.ts';
-
-function stepOf(step: PipelineStep): PipelineStepDocument {
-  return { name: step.name, run: step.run, ...(step.in === undefined ? {} : { in: step.in }) };
-}
-
-function gateOf(gate: PipelineGate): PipelineGateDocument {
-  return {
-    name: gate.name,
-    run:  gate.run,
-    ...(gate.fix === undefined ? {} : { fix: gate.fix }),
-    ...(gate.in === undefined ? {} : { in: gate.in }),
-    ...(gate.definedBy === undefined ? {} : { definedBy: [...gate.definedBy] }),
-    ...(gate.network === undefined ? {} : { network: [...gate.network] }),
-    ...(gate.writes === undefined ? {} : { writes: [...gate.writes] }),
-    ...(gate.forgeOnly === undefined ? {} : { forgeOnly: gate.forgeOnly }),
-  };
-}
+import type { AgentPair }        from '../../../domain/tracker-model/@types/Ticket.ts';
+import type { ToolFacts }        from '../../../shared/@types/AgentFacts.ts';
+import { OperationRefusal }      from '../../../shared/OperationRefusal.ts';
+import { RefusalDocumentUtil }   from '../../utils/RefusalDocumentUtil.ts';
+import { BoardAgentMappingUtil } from './BoardAgentMappingUtil.ts';
 
 function byPhaseOf<Value, Mapped>(values: Readonly<Record<GatePhase, Value>>, map: (value: Value) => Mapped): Record<GatePhase, Mapped> {
   return { build: map(values.build), review: map(values.review), merge: map(values.merge) };
-}
-
-function phasesOf(phases: PipelinePhaseOrders): PipelinePhaseOrdersDocument {
-  return byPhaseOf(phases, (names) => [...names]);
-}
-
-function reviewOf(review: PipelineReview): PipelineReviewDocument {
-  return { name: review.name, ...(review.reReview === undefined ? {} : { reReview: { thresholdLines: review.reReview.thresholdLines } }) };
-}
-
-function airlockOf(airlock: PipelineAirlock): PipelineAirlockDocument {
-  return airlock.reReview === undefined ? {} : { reReview: { thresholdLines: airlock.reReview.thresholdLines } };
 }
 
 function instructionEntryOf(entry: InstructionEntry): InstructionEntryDocument {
@@ -108,86 +59,9 @@ function instructionEntryOf(entry: InstructionEntry): InstructionEntryDocument {
   }
 }
 
-function documentsOf(documents: NonNullable<AgentStepSettings['documents']>): NonNullable<AgentStepSettingsDocument['documents']> {
-  return {
-    ...(documents.spec === undefined ? {} : { spec: documents.spec }),
-    ...(documents.plan === undefined ? {} : { plan: documents.plan }),
-  };
-}
-
-function agentSettingsOf(settings: AgentStepSettings): AgentStepSettingsDocument {
-  return {
-    ...(settings.model === undefined ? {} : { model: settings.model }),
-    ...(settings.effort === undefined ? {} : { effort: settings.effort }),
-    ...(settings.instructions === undefined ? {} : { instructions: settings.instructions.map(instructionEntryOf) }),
-    ...(settings.documents === undefined ? {} : { documents: documentsOf(settings.documents) }),
-  };
-}
-
-function agentsOf<Role extends string>(agents: Partial<Record<Role, AgentStepSettings>>, roles: readonly Role[]): Partial<Record<Role, AgentStepSettingsDocument>> {
-  const mapped: Partial<Record<Role, AgentStepSettingsDocument>> = {};
-  for (const role of roles) {
-    const settings = agents[role];
-    if (settings !== undefined) mapped[role] = agentSettingsOf(settings);
-  }
-  return mapped;
-}
-
 function billingOf(billing: PipelineBilling): PipelineBillingDocument {
   if (billing.mode === 'subscription') return { mode: 'subscription' };
   return { mode: 'api', ...(billing.maxBudgetUsd === undefined ? {} : { maxBudgetUsd: billing.maxBudgetUsd }) };
-}
-
-function pipelineDefinitionOf(pipeline: Pipeline): PipelineDefinitionDocument {
-  const { approvals } = pipeline;
-  return {
-    version: pipeline.version,
-    prepare: pipeline.prepare.map(stepOf),
-    gates:   pipeline.gates.map(gateOf),
-    phases:  phasesOf(pipeline.phases),
-    ...(pipeline.review === undefined ? {} : { review: reviewOf(pipeline.review) }),
-    ...(pipeline.airlock === undefined ? {} : { airlock: airlockOf(pipeline.airlock) }),
-    ...(pipeline.constitution === undefined ? {} : { constitution: { path: pipeline.constitution.path } }),
-    ...(pipeline.agents === undefined ? {} : { agents: agentsOf(pipeline.agents, PIPELINE_AGENT_ROLES) }),
-    ...(approvals === undefined ? {} : {
-      approvals: {
-        ...(approvals.tickets === undefined ? {} : { tickets: approvals.tickets }),
-        ...(approvals.merge === undefined ? {} : { merge: approvals.merge }),
-        ...(approvals.spec === undefined ? {} : { spec: approvals.spec }),
-        ...(approvals.plan === undefined ? {} : { plan: approvals.plan }),
-      }
-    }),
-    ...(pipeline.billing === undefined ? {} : { billing: billingOf(pipeline.billing) }),
-    ...(pipeline.reach === undefined ? {} : { reach: [...pipeline.reach] }),
-    ...(pipeline.assistant === undefined ? {} : { assistant: pipeline.assistant }),
-    ...(pipeline.ticketWriting === undefined ? {} : { ticketWriting: pipeline.ticketWriting }),
-    ...(pipeline.agent === undefined ? {} : { agent: BoardAgentMappingUtil.pipelineAgentOf(pipeline.agent) }),
-    ...(pipeline.tools === undefined ? {} : { tools: pipeline.tools.map(BoardAgentMappingUtil.pipelineToolOf) }),
-  };
-}
-
-function appliedPipelineOf(applied: AppliedPipelineFacts): BoardAppliedPipelineDocument {
-  switch (applied.readingVerdict) {
-    case 'absent':
-      return { readingVerdict: 'absent' };
-    case 'older':
-      return { readingVerdict: 'older', fileText: applied.fileText };
-    case 'malformed':
-      return { readingVerdict: 'malformed', reason: PipelineProblemWording.sentenceOf(applied.problem), fileText: applied.fileText };
-    case 'readable':
-      return {
-        readingVerdict: 'readable',
-        pipeline:       pipelineDefinitionOf(applied.pipeline),
-        contentHash:    applied.contentHash,
-        fileText:       applied.fileText,
-        application:    applied.application === null ? null : {
-          appliedRevision:    applied.application.appliedRevision,
-          appliedAt:          applied.application.appliedAt,
-          appliedBy:          applied.application.appliedBy,
-          constitutionCommit: applied.application.constitutionCommit,
-        },
-      };
-  }
 }
 
 function findingOf(finding: ResearchFinding): ResearchFindingDocument {
@@ -341,8 +215,14 @@ function pipelineSetupOf(setup: PipelineSetupFacts | null, tools: readonly ToolF
     apply:                {
       committedPaths:        [...setup.committedPaths],
       ticketArtifactStorage: setup.storageAdapterId === null ? null : { adapterId: setup.storageAdapterId },
+      versionNumber:         setup.applyVersionNumber,
     },
   };
+}
+
+/** The board settings as stored, or none where they cannot be read: a job then launches under no billing, and the Assistant stays off. */
+function boardSettingsOf(settings: Readonly<BoardSettingsRecord> | null): BoardSettingsDocument {
+  return { billing: settings?.billing === undefined ? null : billingOf(settings.billing), assistantIsOn: settings?.assistant === true };
 }
 
 function agentPairOf(pair: AgentPair): AgentPairDocument {
@@ -375,17 +255,15 @@ function stepRunTimeOf(runTime: PipelineStepRunTimeFacts): BoardPipelineStepRunT
     stepName:        runTime.stepName,
     ...(runTime.phase === undefined ? {} : { phase: runTime.phase }),
     runMilliseconds: runTime.runMilliseconds,
-    // The contract serves no `cannot-run` yet: a step stopped at its bound could not run either, and neither is ever red.
-    ending:          runTime.ending === 'cannot-run' ? 'time-bound' : runTime.ending,
+    ending:          runTime.ending,
     at:              runTime.at,
   };
 }
 
 export const BoardPipelineMappingUtil = Object.freeze({
-  pipelineDefinitionOf,
   instructionEntryOf,
-  appliedPipelineOf,
   pipelineSetupOf,
+  boardSettingsOf,
   profileRunOf,
   gateCacheMarkOf,
   stepRunTimeOf,

@@ -176,11 +176,11 @@ describe('the editor of the spec', () => {
   test('reads them again on the board and on its documents part, and not on another part', async () => {
     const { relay, fire } = renderDocuments(DOCUMENT_STATES.specWorking);
     await settled();
-    fire({ boardVersion: 5, kind: 'part-changed', part: 'job' });
+    fire({ boardVersion: 6, kind: 'part-changed', part: 'job' });
     await settled();
-    fire({ boardVersion: 5, kind: 'board-changed' });
+    fire({ boardVersion: 6, kind: 'board-changed' });
     await settled();
-    fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
+    fire({ boardVersion: 6, kind: 'part-changed', part: 'documents' });
     await settled();
     expect(relay.reads).toEqual(['004', '004', '004']);
   });
@@ -237,11 +237,11 @@ describe('the editor of the spec', () => {
     const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' });
     fireEvent.change(editor, { target: { value: `${editor.value}\n- Typed.` } });
     relay.answers.push({ verdict: 'unreachable' });
-    fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
+    fire({ boardVersion: 6, kind: 'part-changed', part: 'documents' });
     await settled();
     expect(screen.getByRole('status').textContent).toBe('Gaia could not be reached. The file is read again once it answers.');
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' }).value.endsWith('\n- Typed.')).toBe(true);
-    fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
+    fire({ boardVersion: 6, kind: 'part-changed', part: 'documents' });
     await settled();
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -252,7 +252,7 @@ describe('the editor of the spec', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Code' }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     relay.fixture = withNewerSpec(DOCUMENT_STATES.specWorking, `${SPEC_MARKDOWN}\n- Applied by the agent.`);
-    fire({ boardVersion: 5, kind: 'part-changed', part: 'documents' });
+    fire({ boardVersion: 6, kind: 'part-changed', part: 'documents' });
     await settled();
     expect(screen.getByText('5e09')).toBeTruthy();
     expect((screen.getByRole<HTMLButtonElement>('button', { name: 'Sign off spec.md' })).disabled).toBe(false);

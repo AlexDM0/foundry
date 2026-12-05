@@ -386,7 +386,7 @@ describe('a start over', () => {
     });
 
     expect(fixture.records.map((record) => record.kind).slice(0, 2)).toEqual(['pipeline-setup-discarded', 'pipeline-setup-opened']);
-    expect(fixture.board.pipelineSetup()?.formatVersion).toBe(6);
+    expect(fixture.board.pipelineSetup()?.formatVersion).toBe(7);
   });
 });
 

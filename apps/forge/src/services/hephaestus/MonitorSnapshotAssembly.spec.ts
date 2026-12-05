@@ -24,7 +24,7 @@ const NOW = new Date(2026, 10, 12, 12, 0, 0);
 const IDLE_LIVE_FACTS: JobLiveFactsWithSilence = {
   jobId:                  '',
   calls:                  0,
-  callBudget:             null,
+  boundTurns:             null,
   tokens:                 0,
   toolCalls:              0,
   lastToolCall:           null,
@@ -46,7 +46,7 @@ function jobWith(job: Parameters<typeof liveJobFixture>[0], live: Partial<JobLiv
 const JOBS: JobWithLiveFacts[] = [
   jobWith({ id: 'J1', ticketIds: ['001'], state: 'waiting-for-answer' }, {
     calls:        12,
-    callBudget:   200,
+    boundTurns:   200,
     tokens:       48_000,
     toolCalls:    30,
     lastToolCall: { toolName: 'Edit', startedAt: '2026-11-12T11:58:00+01:00', running: false } as JobLiveFactsWithSilence['lastToolCall'],
@@ -160,9 +160,9 @@ const STATE = {
     installVersion: 17,
     restartWarning: { successorCodeVersion: 'code-newer', step: 'read-jobs', error: 'Example error' },
   },
-  usage:         { resetsAt: null, window: null },
-  pipeline:      { readingVerdict: 'readable' },
-  pipelineSetup: null,
+  usage:          { resetsAt: null, window: null },
+  pipelineRecord: { appliedVersion: { verdict: 'readable' } },
+  pipelineSetup:  null,
 } as unknown as BoardState;
 
 const LOG_RECORDS = [
@@ -343,7 +343,8 @@ describe('a forge without Flint\'s brain', () => {
 
 function pipelineOfAStateWith(readingVerdict: 'absent' | 'malformed', setupStep: PipelineSetupStep | null): MonitorSnapshot['pipeline'] {
   const pipelineSetup = setupStep === null ? null : { record: { currentStep: setupStep } };
-  return MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, state: { ...STATE, pipeline: { readingVerdict }, pipelineSetup } as unknown as BoardState }).pipeline;
+  const state = { ...STATE, pipelineRecord: { appliedVersion: { verdict: readingVerdict } }, pipelineSetup } as unknown as BoardState;
+  return MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, state }).pipeline;
 }
 
 describe('the pipeline in the monitor snapshot', () => {

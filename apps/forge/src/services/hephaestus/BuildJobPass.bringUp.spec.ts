@@ -47,6 +47,9 @@ import { RedHandoff }                                     from './RedHandoff.ts'
 import { BUILD_JOB_CAUSES }                               from './constants/BuildJobCauses.ts';
 import { keptRedHandoffOf }                               from './testing/KeptRedHandoff.ts';
 
+/** The version a scene's edit of a gate step applies; the ticket is filed under it, so its gates and their counts read the edit. */
+const EDITED_VERSION_NUMBER = 2;
+
 const AT = '2026-12-05T10:00:00+01:00';
 const TARGET = 'master';
 const START_TIP = '3'.repeat(40);
@@ -97,7 +100,11 @@ function bringUpScene(state: 'in-customs' | 'gating' | 'stopping', projectFolder
   const worktree = join(rootDirectory, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001');
   mkdirSync(worktree, { recursive: true });
   const trackerDirectory = join(rootDirectory, '.example-tracker');
-  const { progress, tickets } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-review', task: 1 })] });
+  const { progress, tickets } = boardFixture({
+    tickets: [ticketFixture({
+      id: '001', status: 'in-review', task: 1, pipelineVersion: EDITED_VERSION_NUMBER
+    })]
+  });
   const board = new Board({
     progress, tickets, epics: [], logger: createLogger(() => undefined), pipelineRecords: pipelineRecordsOf(REVIEW_PIPELINE)
   });

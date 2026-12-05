@@ -444,7 +444,7 @@ live Hephaestus it does nothing more.
 |---|---|
 | `status [--json] [--full] [--tickets-only]` | The project, the counts, the rows that are not delivered or abandoned, and the last five log entries newest first, then the Next line. Above the board it prints Hephaestus's process facts: the newest Hephaestus lock, the URL, the runtime state, whether the board is paused, the code version on disk against the live Hephaestus's, Hephaestus's notices, the warning of a failed restart, and the forge's presence: down, whether it is [off after a crash](#after-a-crash) and its crash log's path; live, its last start, heartbeat, supervision and abandoned passes. `--json` carries them under `hephaestus`. Read-only, no lock, no install-version check. [The states and JSON](#the-hephaestusProcesses-facts-in-status) are below. [The flags](#status-flags) and [the `--json` documents](#what-status---json-holds) are below. |
 | `ticket list [--status <s>] [--priority <p>] [--json]` | The tickets with their status, priority, type and row id, the model and effort after the title where the ticket names them, and "waiting on #003" where a dependency is unsettled. `--status` and `--priority` narrow the listing. `--json` carries no bodies. |
-| `ticket show <id> [--json]` | One ticket: its state, its priority, its model and effort where it names them, its last recorded commit (the last commit entry of its `meta.json` that names one, or the last sign-off of the code where that is later), each move User made by hand with by whom, why and when, its text (its own document once one is delivered) and its request, what the filer wrote (`--json`: the key `request`); never where it is kept, since a ticket changes only through its verbs (`ticket edit` for its title and request, `artifact edit` for one of its files). |
+| `ticket show <id> [--json]` | One ticket: its state, its priority, its model and effort where it names them, its last recorded commit (the last commit entry of its `meta.json` that names one, or the last sign-off of the code where that is later), each move User made by hand with by whom, why and when, then each move by hand the Board takes now with its command (`moves by hand offered:`: past the approval the ticket waits at, and each hook's `rerun-hook`, `move-past-hook` and `accept-red`; git is not asked, so at Approve the code the branch reads as unknown), its text (its own document once one is delivered) and its request, what the filer wrote (`--json`: the key `request`); never where it is kept, since a ticket changes only through its verbs (`ticket edit` for its title and request, `artifact edit` for one of its files). |
 
 #### `status` flags
 
@@ -563,7 +563,7 @@ model and effort are stored and shown, and no launch reads them.
 | `ticket rerun-hook <id> <hook-id> --reason <text> [--at <when>] [--json]` | Run again a hook the ticket waits on at its hook point whose run ended with no yes: one that could not run, or one whose no halts for User. One `hook-run-again-asked` line names the hook, `by` (`USER`) and the reason; Hephaestus launches the hook's next run at its next pass, a new job, so a new run identity. Refused at exit 1 with nothing written without `--reason` (`hook-move-without-reason`) and at a ticket that does not wait on that hook: at no hook point, a hook not of its wait, one that runs, passed or has no run to repeat (`hook-not-waiting`). No agent may relay it. |
 | `ticket move-past-hook <id> <hook-id> --reason <text> [--at <when>] [--json]` | Move the ticket past a hook it waits on that is due, could not run or is done by User, which then counts as passed for the version of what it reads: one `hook-moved-past` line with `by` and the reason. The next hook runs, or the ticket leaves its hook point once the last passed. Refused as `ticket rerun-hook` is, and at a hook that runs, passed or said no: a no is passed by `ticket accept-red`. |
 | `ticket accept-red <id> <hook-id> --reason <text> [--at <when>] [--json]` | Accept the red of a hook the ticket waits on whose no halts for User: the flow goes on past the no, which then counts as passed for the version of what the hook read, so a change of the work first runs the hook again on the new version. One `hook-red-accepted` line names the hook, the run whose no was accepted (`jobId`), `by` (`USER`) and the reason. Refused as `ticket rerun-hook` is, at a hook whose newest run did not say no, and at a no that returns the work by itself until its count parks the ticket. No agent may relay it. |
-| `ticket move-past-approval <id> --reason <text> [--at <when>] [--json]` | Move the ticket by hand past the approval it waits at, with no sign-off: ticket review readies it, a hook done by User is moved past as `ticket move-past-hook` does, and Approve the code is passed at the branch's commit as forge's repository has it. One `approval-moved-past` line names the approval, `by` (`USER`), the reason and, at Approve the code, the commit; the ticket enters the hook point after the approval. A ticket moved past Approve the code counts no review, merges in the order of its move, is taken at its branch's commit when the Airlock claims it, and its code is never asked again. Refused at exit 1 with nothing written without `--reason` (`approval-move-without-reason`), at a ticket that waits at no approval (`no-approval-waits`), at the approval of a spec or a plan, which only its sign-off passes (`approval-move-not-offered`), while a bring-up works on the branch (`code-bring-up-running`), and where git cannot read the branch (`code-branch-unreadable`). No agent may relay it. |
+| `ticket move-past-approval <id> --reason <text> [--at <when>] [--json]` | Move the ticket by hand past the approval it waits at, with no sign-off: ticket review readies it, Approve the spec or Approve the plan approves that document at its version at the move whatever else its "You must sign off" names, a hook done by User is moved past as `ticket move-past-hook` does, and Approve the code is passed at the branch's commit as forge's repository has it. The move is an `approval-moved-past` entry of the ticket's `meta.json` (the approval, at a spec or a plan the document's file and its version, the reason, `USER`), and one `approval-moved-past` line names the approval, `by` (`USER`), the reason and, at Approve the code, the commit; the ticket enters the hook point after the approval. A ticket moved past Approve the code counts no review, merges in the order of its move, is taken at its branch's commit when the Airlock claims it, and its code is never asked again. Refused at exit 1 with nothing written without `--reason` (`approval-move-without-reason`), at a ticket that waits at no approval (`no-approval-waits`), while a bring-up works on the branch (`code-bring-up-running`), and where git cannot read the branch (`code-branch-unreadable`). No agent may relay it. |
 | `ticket sign-off <id> [<file>...] [--code] \| --all [--at <when>] [--json]` | Sign off files, or the code with `--code`, at the approval or the hook done by User the ticket waits at, each at its current version: one `sign-off` entry in the ticket's `meta.json` (with the version and `USER`) and one `sign-off` line per file. `--all` signs every file not yet signed off at its current version. The ticket waits at ticket review while it is ready for review, at Approve the spec or Approve the plan while that document waits for its approval, at Approve the code while it is queued under merge approval (the code itself is signed by `code approve`), and at a hook done by User when that hook is next at its hook point. The approval passes once every file of its "You must sign off" that the ticket holds has a sign-off at its current version; a file whose version changed after its sign-off is asked again. A file signed off already at its current version is signed again by nothing. Refused at exit 1 with nothing written at a ticket that waits at no approval (`no-approval-waits`), for a file the approval does not ask for (`not-a-file-to-sign-off`), at a held ticket (`ticket-record-unusable`), and without a file, `--code` or `--all`. No agent may relay it. |
 | `ticket agent <id> [--model <m>] [--effort <e>] [--at <when>]` | Change the model or effort stored on a ticket, or both, with one log line such as `Ticket #003 agents opus/medium → sonnet/medium`. No launch reads them (see above). Refused at exit 1, writing nothing, on a delivered or abandoned ticket, with neither option, with a value outside the lists, and when the resolved pair would not change. |
 | `ticket priority <id> low\|normal\|high [--at <when>]` | Change a ticket's priority, with one log line. Lowering to low is refused unless the ticket is a draft ticket or committed, and keeps its row: priority only orders the ready tickets. A draft ticket has none at any priority; raising a low ticket that has no row gives it one at once. A low ticket with no row gets its row when it starts, and keeps it; abandoning a low ticket that has none creates none. |
@@ -1139,9 +1139,9 @@ FNV-1a hash over a canonical form, so key order and a gate list option written o
   agent settings, instructions, the constitution, re-review, approvals and billing leave it as it was.
 
 A row's `pipelineHash` is the phase hash of its `greenPhase`, taken at its last gate run. A green is current in a phase
-while the row has a `greenPhase` and its `pipelineHash` equals that phase's hash now: an edit outside a phase's prepare
-steps and gates never makes a green stale. A row with a `pipelineHash` and no `greenPhase` has no current green, so
-Hephaestus gates its ticket again.
+while the row has a `greenPhase` and its `pipelineHash` equals that phase's hash in the version the ticket was filed
+under: an edit outside a phase's prepare steps and gates never makes a green stale, and a later version never does. A
+row with a `pipelineHash` and no `greenPhase` has no current green, so Hephaestus gates its ticket again.
 
 #### `gate add`
 
@@ -1841,7 +1841,8 @@ resumes its session by id in the same folder with the text as its first line.
   `agent-question`, and `job-is-product-owner` for User's product-owner session.
 - A spec or plan agent takes no `job message`, `job wind-down` or `job stop` (`job-is-document-agent`): a message to it
   goes through its document's queue, and its running turn stops with `artifact-session-turn-stop` on its file, so every
-  line it takes is counted against its turns.
+  line it takes is counted against its turns. An agent of a file that is no spec or plan is refused the three the same
+  way (`job-is-file-agent`).
 
 #### `resume`
 
@@ -1870,6 +1871,8 @@ argument that starts with `J` is a job, any other a ticket. Under a job the Boun
 - `stop` and `wind-down` hold the job's ticket `stopped by User (J<n>)` or `wound down by User (J<n>)` in the same hold
   (an already held ticket keeps its hold), which the policy never undoes. `ticket unhold` lets a fresh agent take it.
 - A job with no session yet (launching, preparing, interrupted, awaiting an answer) ends `stopped` in the same hold.
+  A bring-up with no session ends `bring-up-abandoned` with cause `stopped-by-user` instead, holds no ticket, and its
+  branch goes back to where the job started.
 - A stopped product owner is finished: its open decisions are withdrawn (`decision-withdrawn`), its draft tickets stay
   draft tickets, and it resumes only when User sends it a `job message`.
 - A stopped pipeline agent ends `closed`, also one with no session yet, and a `job message` or User's next setup move
@@ -1908,6 +1911,8 @@ The agent's first message holds its current step's instructions and the facts of
 findings, the questions with their answers, the setup draft's constitution, its pipeline and its changes. A fresh
 session in place of a replaced one gets the same message, built again from the record and the draft, which are the
 agent's memory. User's Continue sends the next step's instructions as a message.
+When a gate profile of a gate of the setup's draft ends by itself, Hephaestus messages the open setup's agent
+(`profile-ended`: the gate's id and name, the phase, the ending and the time); the start of a profile stays User's.
 
 #### `intake close`
 
@@ -1947,7 +1952,13 @@ document ready [--json]
 document ask [-- <json>] [--json]
 ```
 
-A spec or plan agent's moves on the document its job writes, in the spec-then-plan route. They run only in the agent's
+A spec or plan agent's moves on the document its job writes, in the spec-then-plan route. The Ticket step's agent and
+the editing agent of a hook's markdown file use them on their file the same way, held to the turn's end as a spec's
+agent's are: in ask-first an edit waits for User's Apply, in auto-apply it applies at once, and a version is stamped
+`edit-session`; `ready` names the current version and approves nothing, and the answer to `ask` is the file's next
+message. Such an agent's moves are refused `file-agent-not-live` unless it is its file's one live agent, and
+`file-snapshot-touched` when its snapshot changed; a question on a version the board holds no text of is refused
+`artifact-version-moved`. They run only in the agent's
 own session, where they are relayed through its Hatch and stamped with its job and the commit of its snapshot; outside
 a job each is refused at exit 1. A job's role names the document: `spec-agent` the spec, `plan-agent` the plan.
 
@@ -2296,21 +2307,21 @@ threshold; from round 3 on, the findings must also converge.
 | otherwise | the job ends `reviewed`, the ticket is marked `mergeQueued` and `merge-queued` is logged with its target; with merge approval on, it is queued whatever its green and waits at Approve the code ([Merge approval](#merge-approval)) |
 
 Review done is `mergeQueued`. Hephaestus sets it only when the last job's report cleared Customs and the row's
-`greenTree` is the tree of the branch HEAD and its `pipelineHash` the current hash of its `greenPhase` ([the pipeline
-hashes](#the-pipeline-hashes)); with no review phase the same rule applies to the builder's report. A reviewer that left
-the tree as it was skips its gate run only while that green is current for the review phase's gates; under changed gates
-its gates run first. The Airlock admits a queued ticket only while its `greenTree` is its branch HEAD's tree and its
-`pipelineHash` the current hash of its `greenPhase`, and lands a merged tree ungated only when it is that green tree and
-that green is current in the merge phase. Before each allocation the Airlocks gate a stale green (the tree or the
-pipeline changed) in the ticket's worktree with no slot held, in the phase of its green. The gate runs beside
-Hephaestus's pass, as the merged tree's does; a stale green is no candidate, so the ticket keeps `mergeQueued` until a
-later sweep reads the outcome, and then loses it: green records the tree and queues the ticket again; red leaves it
-unqueued with no `greenTree`, writes the red handoff in the `stale-green` folder of the job folder of the last session
-that passed (its reviewer, or with no review phase its builder, whose ticket goes `in-progress`), and the next session
-of that kind takes it over; past that session's resumes, or when its `red-handoff.json` cannot be read, the ticket parks
-`parked:red-resumes-spent` instead; a gate that cannot run opens its incident on the ticket. A worktree that cannot be
-gated clears `mergeQueued` at once. With no review phase, a ticket in review that is not queued is queued there once its
-green is current.
+`greenTree` is the tree of the branch HEAD and its `pipelineHash` the hash of its `greenPhase` in the ticket's version
+([the pipeline hashes](#the-pipeline-hashes)); with no review phase the same rule applies to the builder's report. A
+reviewer that left the tree as it was skips its gate run only while that green is current for the review phase's gates;
+under gates other than its version's its gates run first. The Airlock admits a queued ticket only while its `greenTree`
+is its branch HEAD's tree and its `pipelineHash` the hash of its `greenPhase` in the ticket's version, and lands a
+merged tree ungated only when it is that green tree and that green is current in the merge phase. Before each allocation
+the Airlocks gate a stale green (its tree changed, or its green was judged by gates other than its version's) in the
+ticket's worktree with no slot held, in the phase of its green. The gate runs beside Hephaestus's pass, as the merged
+tree's does; a stale green is no candidate, so the ticket keeps `mergeQueued` until a later sweep reads the outcome, and
+then loses it: green records the tree and queues the ticket again; red leaves it unqueued with no `greenTree`, writes
+the red handoff in the `stale-green` folder of the job folder of the last session that passed (its reviewer, or with no
+review phase its builder, whose ticket goes `in-progress`), and the next session of that kind takes it over; past that
+session's resumes, or when its `red-handoff.json` cannot be read, the ticket parks `parked:red-resumes-spent` instead; a
+gate that cannot run opens its incident on the ticket. A worktree that cannot be gated clears `mergeQueued` at once.
+With no review phase, a ticket in review that is not queued is queued there once its green is current.
 
 ### The Assistant
 
@@ -3181,7 +3192,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 | `gate-key-command-set` | none | `command` (or `null` when cleared); retired: still read, never logged |
 | `gate-cache-paths-set` | none | `paths` (empty when cleared); retired: still read, never logged |
 | `gate-ran` | none | `tree` (the gated tree's object id), `outcome` (`passed`, `failed`, `cannot-run`), `cached` (false, since no gate result is kept; true only in older logs), and `cacheReports` only once a gate reported: `{phase, gates}`, each gate run `{gateName, cacheReport}` (`hit`, `partial`, `miss` or `null`), in run order |
-| `pipeline-step-ran` | none | One step line that ran, recorded and shown only: `stepKind` (`prepare` or `gate`), `stepName`, `phase` (the gate run's phase; absent for a job's install step), `runMilliseconds` (awake time, a sleep not counted), `ending` (`passed`, `failed` or `time-bound`). Written in the hold that consumes the step: a job's install as it leaves `preparing`, a gate run of a job or a merged tree at its settlement, a gate profile's gate at its end; a pipeline check writes none |
+| `pipeline-step-ran` | none | One step line that ran, recorded and shown only: `stepKind` (`prepare` or `gate`), `stepName`, `gateId` (the gate's id by its run name, newest version first; absent for a prepare step and in older logs), `phase` (the gate run's phase; absent for a job's install step), `runMilliseconds` (awake time, a sleep not counted), `ending` (`passed`, `failed`, `time-bound` or `cannot-run`: the step's exit says it could not run, for want of a shell or a command, or by a signal). Written in the hold that consumes the step: a job's install as it leaves `preparing`, a gate run of a job or a merged tree at its settlement, a gate profile's gate at its end; a pipeline check writes none |
 
 #### Hephaestus records
 
@@ -3227,7 +3238,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 
 | kind | ids | fields |
 |---|---|---|
-| `decision-opened` | `decisionId` | `kind`, `ticketIds` |
+| `decision-opened` | `decisionId` | `kind`, `ticketIds`, `jobId` (the job the decision was opened for; absent where it names none) |
 | `decision-answered` | `decisionId` | `answer`: one answer per question, keyed by the question's text; `requestId`: the question request it answers, when one |
 | `decision-withdrawn` | `decisionId` | `reason` |
 
@@ -3235,7 +3246,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 
 | kind | ids | fields |
 |---|---|---|
-| `incident-opened` | `incidentId` | `kind`, `ticketIds` |
+| `incident-opened` | `incidentId` | `kind`, `ticketIds`, `jobId` (the job the incident was opened for; absent where it names none) |
 | `incident-handled` | `incidentId` | `move`: the move that closed it |
 | `incident-defaulted` | `incidentId` | `move`: its default move, `cause`: `turn-closed`, `turn-budget`, `no-assistant` or `assistant-off` |
 | `incident-escalated` | `incidentId` | `decisionId`: the `agent-question` decision it became |
@@ -3486,7 +3497,8 @@ stamp `resetsAt` is malformed: it shows no window, never stops Hephaestus, and t
 A ticket's state in the board store, never edited by hand: its title and request change with `{{program}} ticket edit`,
 each other field with its own `ticket` verb, and the board refuses what it does not allow. The file is named by the
 ticket's number and holds none of its files: they are stored in the ticket's storage under `<data>/tickets/003/` with
-the ticket's record `meta.json`.
+the ticket's record `meta.json`. That record is of format 2, raised for its `approval-moved-past` entry; a record of
+format 1 is older, and its ticket is held (`ticket-record-unusable`, "is of an older format").
 
 #### A ticket
 

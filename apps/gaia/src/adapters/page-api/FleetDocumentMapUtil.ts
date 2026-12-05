@@ -69,7 +69,7 @@ function agentRowOut(row: AgentRow): FleetDocumentAgentRow {
     attempt:             row.attempt,
     startedAt:           row.startedAt,
     calls:               row.calls,
-    callBudget:          row.callBudget,
+    boundTurns:          row.boundTurns,
     toolCalls:           row.toolCalls,
     lastToolCall:        row.lastToolCall,
     runningSubagents:    row.runningSubagents,

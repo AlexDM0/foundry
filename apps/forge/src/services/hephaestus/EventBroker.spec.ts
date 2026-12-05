@@ -27,10 +27,11 @@ function exampleState(changes: ExampleChanges = {}): BoardState {
     hephaestus: {
       state: 'serving', paused: changes.paused ?? false, url: null, generation: 3, codeVersion: 'code-example', installVersion: 17, restartWarning: null
     },
-    usage:         { resetsAt: changes.resetsAt ?? null, window: null },
-    pipeline:      { readingVerdict: 'absent' },
-    pipelineSetup: changes.draftRevision === undefined ? null : { record: { setupId: 'S1', draftRevision: changes.draftRevision } },
-    profileRuns:   changes.profileRuns ?? [],
+    usage:          { resetsAt: changes.resetsAt ?? null, window: null },
+    boardSettings:  null,
+    pipelineRecord: { appliedVersion: { verdict: 'absent' } },
+    pipelineSetup:  changes.draftRevision === undefined ? null : { record: { setupId: 'S1', draftRevision: changes.draftRevision } },
+    profileRuns:    changes.profileRuns ?? [],
   } as unknown as BoardState;
 }
 
@@ -109,7 +110,8 @@ describe('EventBroker', () => {
     broker.publishState(exampleState({ draftRevision: 2, decisions: [{ id: 'D1' }] }));
     broker.publishState(exampleState({ draftRevision: 2, decisions: [{ id: 'D1' }], paused: true }));
     expect(events.slice(1).map((event) => event.kind)).toEqual(['decision', 'pipeline', 'board', 'hephaestus', 'board']);
-    expect(events[2]?.data).toEqual({ pipeline: { readingVerdict: 'absent' }, pipelineSetup: { record: { setupId: 'S1', draftRevision: 2 } } });
+    const appliedNone = { appliedVersion: { verdict: 'absent' } };
+    expect(events[2]?.data).toEqual({ boardSettings: null, pipelineRecord: appliedNone, pipelineSetup: { record: { setupId: 'S1', draftRevision: 2 } } });
   });
 
   test('a changed gate profile run sends profile with that run alone', () => {

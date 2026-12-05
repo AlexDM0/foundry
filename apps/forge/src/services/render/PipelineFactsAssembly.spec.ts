@@ -120,7 +120,7 @@ const NO_TEXTS: MainLineTexts = { textOf: () => null, mainConstitution: () => ({
 
 function setupRecordOf(changes: Partial<PipelineSetup> = {}): PipelineSetup {
   return {
-    formatVersion: 6,
+    formatVersion: 7,
     setupId:       'S1',
     stepStates:    {
       billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started'
@@ -184,7 +184,6 @@ function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoar
   return {
     board,
     pipelineRecords:      recordsOfPipeline(FULL_PIPELINE),
-    pipelineFileText:     '{"version": 2}\n',
     pipelineSetupReading: { verdict: 'absent' },
     gateProfilesReading:  { verdict: 'absent' },
     logRecords,
@@ -195,57 +194,29 @@ function inputOf(changes: Partial<PipelineFactsInput> = {}, example: ExampleBoar
   };
 }
 
-describe('the stored pipeline', () => {
-  const applied = (constitutionCommit: string | null, at: string): LogRecord => ({
-    kind:    'pipeline-applied',
-    at,
-    setupId: 'S1',
-    fields:  {
-      revision: 3, resumesBoard: false, changedFields: [], newFields: [], removedFields: [], constitutionCommit
-    },
-  });
-  const APPLY_LOG = [applied(null, '2026-11-11T09:00:00+01:00'), applied('a'.repeat(40), '2026-11-11T10:00:00+01:00')];
-
-  test('a readable pipeline carries its content hash, its text, the applied version\'s number and the commit of the Apply that wrote it', () => {
+describe('the applied version and the board settings', () => {
+  test('a readable record carries its newest version, and readable board settings carry themselves', () => {
     const pipelineRecords = {
       ...noStoredPipelineRecords(),
-      versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 4, appliedAt: AT })] },
+      versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 4, appliedAt: AT })] },
+      boardSettingsReading: { verdict: 'readable', boardSettings: { formatVersion: 1, assistant: true } },
     } as const;
-    const facts = pipelineFactsOf(inputOf({ pipelineRecords }, { logRecords: APPLY_LOG }));
-    expect(facts.pipeline).toMatchObject({
-      readingVerdict: 'readable',
-      fileText:       '{"version": 2}\n',
-      application:    {
-        appliedRevision: 4, appliedAt: AT, appliedBy: 'user', constitutionCommit: 'a'.repeat(40)
-      },
-    });
+    const facts = pipelineFactsOf(inputOf({ pipelineRecords }));
     expect(facts.pipelineRecord).toEqual({ appliedVersion: { verdict: 'readable', version: pipelineRecords.versionsReading.versions[1] }, draft: { verdict: 'absent' } });
-    expect(facts.pipeline.readingVerdict === 'readable' && facts.pipeline.contentHash.length > 0).toBe(true);
+    expect(facts.boardSettings).toEqual({ formatVersion: 1, assistant: true });
   });
 
-  test('a version an Update or a rollback wrote names no constitution commit', () => {
-    for (const application of ['update-pipeline', 'rollback'] as const) {
-      const pipelineRecords = {
-        ...noStoredPipelineRecords(),
-        versionsReading: { verdict: 'readable', versions: [pipelineVersionFixture(), pipelineVersionFixture({ versionNumber: 2, application })] },
-      } as const;
-      const facts = pipelineFactsOf(inputOf({ pipelineRecords }, { logRecords: APPLY_LOG }));
-      expect(facts.pipeline).toMatchObject({ readingVerdict: 'readable', application: { appliedRevision: 2, constitutionCommit: null } });
-    }
-  });
-
-  test('no stored version is no pipeline; older or malformed versions or board settings carry the text', () => {
+  test('no stored version is absent; older versions are their verdict, and settings that cannot be read are none', () => {
     const recordsWith = (changes: Partial<StoredPipelineRecords>) => pipelineFactsOf(inputOf({ pipelineRecords: { ...noStoredPipelineRecords(), ...changes } }));
-    expect(recordsWith({}).pipeline).toEqual({ readingVerdict: 'absent' });
+    expect(recordsWith({}).pipelineRecord.appliedVersion).toEqual({ verdict: 'absent' });
     const older = recordsWith({ versionsReading: { verdict: 'older', location: '/example/versions/1.json' } });
-    expect(older.pipeline).toEqual({ readingVerdict: 'older', fileText: '{"version": 2}\n' });
     expect(older.pipelineRecord.appliedVersion).toEqual({ verdict: 'older' });
     const problem = { code: 'not-a-list', field: 'gates' } as const;
     const malformedSettings = recordsWith({
       versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture()] },
       boardSettingsReading: { verdict: 'malformed', location: '/example/board-settings.json', problem },
     });
-    expect(malformedSettings.pipeline).toEqual({ readingVerdict: 'malformed', problem, fileText: '{"version": 2}\n' });
+    expect(malformedSettings.boardSettings).toBeNull();
   });
 });
 

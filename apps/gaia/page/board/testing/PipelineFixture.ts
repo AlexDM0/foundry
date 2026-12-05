@@ -269,13 +269,15 @@ function setupFacts(record: BoardSetupRecordDocument, changes: Partial<BoardPipe
     applyRefusal:        null,
     continueHold:        null,
     billingKey:          null,
-    apply:               { committedPaths: ['forge/constitution.md'], storageAdapterId: 'files' },
+    apply:               { committedPaths: ['forge/constitution.md'], storageAdapterId: 'files', versionNumber: 1 },
     ...changes,
   };
 }
 
 /** The record's rules of a new hook beside no gate's statistics, as a board with no version applied has them. */
-const RULES_BEFORE_ANY_RUN = { hookRules: EXAMPLE_HOOK_RULES, gateStatistics: NO_GATE_STATISTICS, prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN } as const;
+const RULES_BEFORE_ANY_RUN = {
+  hookRules: EXAMPLE_HOOK_RULES, gateStatistics: NO_GATE_STATISTICS, prepareStepStatistics: [], prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN
+} as const;
 
 /** The pipeline facts of a board with no pipeline, no stored billing and no setup, unless the changes say otherwise. */
 function pipelineFactsOf(changes: Partial<BoardPipelineFactsDocument>): BoardPipelineFactsDocument {
@@ -637,8 +639,11 @@ function pipelineRecordOf(version: BoardPipelineVersionDocument, draftChangeCoun
           purpose: 'edit', baseVersionNumber: version.versionNumber, revision: draftChangeCount, changeCount: draftChangeCount, differs: true,
         },
       },
-    hookRules:       EXAMPLE_HOOK_RULES,
-    gateStatistics:  gateStatisticsBeforeAnyRunOf(version.definition),
+    hookRules:             EXAMPLE_HOOK_RULES,
+    gateStatistics:        gateStatisticsBeforeAnyRunOf(version.definition),
+    prepareStepStatistics: version.definition.prepareSteps.map(({ prepareStepId }) => ({
+      prepareStepId, source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0
+    })),
     prepareStepsRun: EXAMPLE_PREPARE_STEPS_RUN,
   };
 }

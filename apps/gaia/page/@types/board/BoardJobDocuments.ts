@@ -50,7 +50,7 @@ export interface BoardLostLineDocument {
 
 export interface BoardJobLiveFactsDocument {
   readonly calls:                  number;
-  readonly callBudget:             number | null;
+  readonly boundTurns:             number | null;
   readonly tokens:                 number;
   readonly toolCalls:              number;
   readonly lastToolCall:           BoardLastToolCallDocument | null;

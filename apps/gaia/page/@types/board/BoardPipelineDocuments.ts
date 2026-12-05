@@ -214,6 +214,8 @@ export interface BoardSetupApplyFactsDocument {
   readonly committedPaths:   readonly string[];
   /** The storage's id, which the installed storages name and describe; `null` while no setup's draft can be read. */
   readonly storageAdapterId: string | null;
+  /** The number of the version Apply stores the setup's draft under; `null` while no setup's draft can be read. */
+  readonly versionNumber:    number | null;
 }
 
 export interface BoardPipelineSetupDocument {

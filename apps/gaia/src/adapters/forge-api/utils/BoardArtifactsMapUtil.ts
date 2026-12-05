@@ -57,7 +57,9 @@ function textOf(text: BoardDocumentTextDocument): BoardArtifactText {
 
 function versionApplierOf(applier: Exclude<BoardDocumentApplierDocument, { by: 'none' }>): Exclude<BoardArtifactApplier, { by: 'none' }> {
   return applier.by === 'commit'
-    ? { by: 'commit', commit: applier.commit }
+    ? {
+      by: 'commit', commit: applier.commit, authorName: applier.author.name, authorEmail: applier.author.email, committedAt: applier.at
+    }
     : {
       by: 'version', versionNumber: applier.versionNumber, appliedAt: applier.appliedAt, commit: applier.commit
     };

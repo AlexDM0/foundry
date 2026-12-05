@@ -31,10 +31,10 @@ import type {
   BoardViewRangeDocument,
   TicketDocumentSummaryDocument,
 } from 'forge-contracts/BoardPageDocuments';
-import type { AgentPairDocument, BoardAppliedPipelineDocument, InstructionEntryDocument } from 'forge-contracts/BoardPipelineDocuments';
-import type { BoardAttentionEntryDocument, BoardNoticeDocument }                          from 'forge-contracts/BoardReadingDocuments';
-import type { ForgeBoardDocument }                                                        from 'forge-contracts/ForgeBoardDocument';
-import type { ForgeRefusalDocument }                                                      from 'forge-contracts/ForgeRefusalDocument';
+import type { AgentPairDocument, InstructionEntryDocument }      from 'forge-contracts/BoardPipelineDocuments';
+import type { BoardAttentionEntryDocument, BoardNoticeDocument } from 'forge-contracts/BoardReadingDocuments';
+import type { ForgeBoardDocument }                               from 'forge-contracts/ForgeBoardDocument';
+import type { ForgeRefusalDocument }                             from 'forge-contracts/ForgeRefusalDocument';
 
 import type { BoardDecision, BoardQuestionHistoryEntry }      from '../../../shared/@types/board/BoardDecision.ts';
 import type { BoardAttentionEntry, BoardLimits, BoardNotice } from '../../../shared/@types/board/BoardFacts.ts';
@@ -382,7 +382,7 @@ function lastToolCallOf(call: BoardLastToolCallDocument | null): BoardLastToolCa
 function jobLiveFactsOf(live: BoardJobLiveFactsDocument): BoardJobLiveFacts {
   return {
     calls:        live.calls,
-    callBudget:   live.callBudget,
+    boundTurns:   live.boundTurns,
     tokens:       live.tokens,
     toolCalls:    live.toolCalls,
     lastToolCall: lastToolCallOf(live.lastToolCall),
@@ -625,10 +625,6 @@ function limitsOf(limits: BoardLimitsDocument): BoardLimits {
 }
 
 /** The switch is the stored pipeline's `assistant` key, which the forge writes only while it is on. */
-function assistantIsOnIn(applied: BoardAppliedPipelineDocument): boolean {
-  return applied.readingVerdict === 'readable' && applied.pipeline.assistant === true;
-}
-
 /**
  * The board without its pipeline facts, which the caller maps with `PipelineMapUtil` and hands in, and with what each waiting job follows,
  * which the forge serves in its presence rather than its board.
@@ -667,7 +663,7 @@ function boardOf(trackerId: string, document: ForgeBoardDocument, pipeline: Boar
     questionHistory: document.questionHistory.map(questionHistoryEntryOf),
     ticketForecasts: document.ticketForecasts.map(ticketForecastOf),
     pipeline,
-    assistantIsOn:   assistantIsOnIn(document.pipeline),
+    assistantIsOn:   document.boardSettings.assistantIsOn,
     agent:           BoardAgentMapUtil.agentOf(document.agent),
     pictureLimits:   document.pictureLimits === null ? null : {
       perMessage:     document.pictureLimits.perMessage,

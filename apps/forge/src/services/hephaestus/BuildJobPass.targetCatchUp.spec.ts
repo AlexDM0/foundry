@@ -49,6 +49,9 @@ import { TargetCatchUps }                                        from './TargetC
 import { BUILD_JOB_CAUSES }                                      from './constants/BuildJobCauses.ts';
 import { keptRedHandoffOf }                                      from './testing/KeptRedHandoff.ts';
 
+/** The version a scene's edit of a gate step applies; the ticket is filed under it, so its gates and their counts read the edit. */
+const EDITED_VERSION_NUMBER = 2;
+
 const AT = '2026-11-02T10:00:00+01:00';
 const PIPELINE: Pipeline = {
   version: 5, prepare: [], gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'], review: ['tests'], merge: ['tests'] }, review: { name: 'Review' },
@@ -107,7 +110,11 @@ function catchUpScene(pipeline: Pipeline = PIPELINE, whenBuildGatesFail?: GateFa
   const worktree = join(repository, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001');
   mkdirSync(worktree, { recursive: true });
   const trackerDirectory = join(repository, '.example-tracker');
-  const { progress, tickets } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-review', task: 1 })] });
+  const { progress, tickets } = boardFixture({
+    tickets: [ticketFixture({
+      id: '001', status: 'in-review', task: 1, pipelineVersion: EDITED_VERSION_NUMBER
+    })]
+  });
   const logRecords: LogRecord[] = [];
   const board = new Board({
     progress, tickets, epics: [], logger: createLogger((record) => logRecords.push(record)), pipelineRecords: pipelineRecordsOf(pipeline)

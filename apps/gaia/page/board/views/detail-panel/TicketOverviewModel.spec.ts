@@ -131,7 +131,7 @@ describe('the live job', () => {
     const { live } = exampleDetailJob('J4', '004');
     const job = exampleDetailJob('J4', '004', {
       live: {
-        ...live, calls: 12, callBudget: null, lastToolCall: { toolName: 'Bash', startedAt: null, running: true }
+        ...live, calls: 12, boundTurns: null, lastToolCall: { toolName: 'Bash', startedAt: null, running: true }
       }
     });
     const { now } = overviewOf(exampleDetailBoard({ tickets: [BUILDING], jobs: [job] }), '004');

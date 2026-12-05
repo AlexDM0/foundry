@@ -656,6 +656,8 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'unknown-pipeline-version':
       return `There is no pipeline version ${detail.versionNumber}: `
         + `${detail.versionNumbers.length === 0 ? 'none is applied' : `the versions are ${detail.versionNumbers.join(', ')}`}. ${NOTHING_WAS_WRITTEN}`;
+    case 'unknown-board-document-version':
+      return `${detail.commit} is no version of ${detail.path} on the main line: none of its commits changed that file. ${NOTHING_WAS_WRITTEN}`;
     case 'rollback-to-the-applied-version':
       return `Version ${detail.versionNumber} is the applied pipeline already. ${NOTHING_WAS_WRITTEN}`;
     case 'names-more-than-one-gate':

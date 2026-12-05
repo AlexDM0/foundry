@@ -121,7 +121,9 @@ describe('artifactsOf, on the recorded answers', () => {
     if (reading.verdict !== 'read' || reading.reading.readingVerdict !== 'readable') throw new Error('the recorded board documents do not read');
     const { artifacts } = reading.reading;
     const reviewer = artifacts.stepInstructions.find(({ agentStep }) => agentStep === 'reviewer');
-    expect(reviewer?.copy.onMainLine?.applier).toEqual({ by: 'commit', commit: RECORDED_HAND_COMMIT });
+    expect(reviewer?.copy.onMainLine?.applier).toEqual({
+      by: 'commit', commit: RECORDED_HAND_COMMIT, authorName: expect.any(String), authorEmail: expect.any(String), committedAt: expect.any(String)
+    });
     expect(artifacts.applied?.instructions.map(({ agent, inUse, source }) => [agent.kind === 'step' ? agent.stepKey : agent.hookId, inUse, source])).toEqual([
       ['ticket', true, 'forge-default'],
       ['builder', true, 'forge-default'],
@@ -155,9 +157,10 @@ describe('artifactVersionsOf and artifactVersionOf, on the recorded answers', ()
     expect(INGESTION.artifactVersionOf(version.status, version.body)).toMatchObject({ verdict: 'read', reading: { readingVerdict: 'readable', commit: RECORDED_HAND_COMMIT } });
   });
 
-  test('read the forge\'s bare 404 of a commit of no version and of a document no path names as not found', async () => {
+  test('read the forge\'s refusal of a commit of no version with its sentence, and its bare 404 of a document no path names as not found', async () => {
     const version = await recordedBoardDocumentVersionAnswerOf('board-document-version-unknown');
-    expect(INGESTION.artifactVersionOf(version.status, version.body)).toEqual({ verdict: 'not-found' });
+    const refusal = { code: 'unknown-board-document-version', fields: { path: 'forge/agents/reviewer.md', commit: expect.any(String) } };
+    expect(INGESTION.artifactVersionOf(version.status, version.body)).toMatchObject({ verdict: 'refused', refusal });
     const versions = await recordedBoardDocumentVersionsAnswerOf('board-document-unknown');
     expect(INGESTION.artifactVersionsOf(versions.status, versions.body)).toEqual({ verdict: 'not-found' });
   });

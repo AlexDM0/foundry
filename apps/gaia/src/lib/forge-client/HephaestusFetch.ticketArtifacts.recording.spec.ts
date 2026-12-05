@@ -276,7 +276,7 @@ describe('Example Atelier\'s ticket artifacts and storages, read as the relay re
 
   test('holds the ticket whose meta.json was changed by hand, with the forge\'s sentence', async () => {
     const listed = bodyOf(await realHephaestusFetch().request(requestOf('GET', artifactsPathOf(ticketId))));
-    writeFileSync(join(String(listed['folder']), RECORD_FILE_NAME), '{"formatVersion": 1}\n');
+    writeFileSync(join(String(listed['folder']), RECORD_FILE_NAME), '{"formatVersion": 2}\n');
     const answer = await keptRequest('ticket-artifacts-held', artifactsPathOf(ticketId));
     expect(bodyOf(answer)).toMatchObject({ ticketId, listing: { verdict: 'held', record: { verdict: 'damaged', reason: expect.any(String) } } });
   });

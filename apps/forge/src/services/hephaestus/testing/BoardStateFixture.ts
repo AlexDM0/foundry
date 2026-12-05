@@ -44,7 +44,7 @@ export const BOARD_STATE_FIXTURE_DRAFT: PipelineDraftRecord = pipelineDraftFixtu
 });
 
 const SETUP: PipelineSetup = {
-  formatVersion: 6,
+  formatVersion: 7,
   setupId:       'S1',
   stepStates:    {
     billing: 'done', research: 'done', constitution: 'done', pipeline: 'in-progress', apply: 'not-started'
@@ -165,7 +165,7 @@ const LOG_RECORDS: LogRecord[] = [
 const LIVE_FACTS: JobLiveFactsWithSilence = {
   jobId:                  'J1',
   calls:                  12,
-  callBudget:             200,
+  boundTurns:             200,
   tokens:                 48_000,
   toolCalls:              30,
   lastToolCall:           { toolName: 'Edit', startedAt: AT, running: true },
@@ -237,7 +237,6 @@ export function boardDocumentSourceFixture(): BoardDocumentSource {
         draftReading:         { verdict: 'readable', draft: BOARD_STATE_FIXTURE_DRAFT },
         boardSettingsReading: { verdict: 'absent' },
       },
-      pipelineFileText:     `${JSON.stringify(BOARD_STATE_FIXTURE_APPLIED_VERSION)}\n`,
       pipelineSetupReading: { verdict: 'readable', setup: SETUP },
       gateProfilesReading:  { verdict: 'absent' },
       mainLine:             null,

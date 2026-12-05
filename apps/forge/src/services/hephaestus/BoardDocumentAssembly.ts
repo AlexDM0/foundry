@@ -25,6 +25,7 @@ import type { LogRecord }                                                from '.
 import { answeredQuestionsByTicketOf }                                   from '../../domain/tracker-model/AnsweredQuestions.ts';
 import type { Board }                                                    from '../../domain/tracker-model/Board.ts';
 import type { HookWait }                                                 from '../../domain/tracker-model/HookRuns.ts';
+import { approvalMovePastIsOffered }                                     from '../../domain/tracker-model/MoveOffers.ts';
 import { HookPointStateUtil }                                            from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { TicketHookPointViewUtil }                                       from '../../domain/tracker-model/utils/TicketHookPointViewUtil.ts';
 import type { PageTicket }                                               from '../../shared/@types/PagePayload.ts';
@@ -88,20 +89,19 @@ function draftOf(source: BoardDocumentSource, ticket: PageTicket): BoardTicketDr
 
 /** The ticket's wait at its hook point with the hooks of the list it entered with; `null` at no hook point. */
 function hookPointOf(source: BoardDocumentSource, hookWaits: readonly HookWait[], ticket: PageTicket): BoardTicketHookPointDocument | null {
-  const { state, board } = source;
+  const { board } = source;
   const waitState = ticket.hookPoint;
   if (waitState === undefined) return null;
   const enteredVersion = board.pipelineVersions().find((version) => version.versionNumber === waitState.pipelineVersion) ?? null;
   const hooks = HookPointStateUtil.hooksAtHookPointOf(enteredVersion, waitState.hookPoint)
     .flatMap((hookId) => board.hookOfRun({ ticketIds: [ticket.id], hookId }) ?? []);
   return BoardJobMappingUtil.ticketHookPointOf(TicketHookPointViewUtil.hookPointViewOf({
-    ticketId:      ticket.id,
-    state:         waitState,
+    ticketId:   ticket.id,
+    state:      waitState,
     hooks,
-    forecastSteps: state.ticketForecasts.find((forecast) => forecast.ticketId === ticket.id)?.steps ?? [],
-    wait:          hookWaits.find((wait) => wait.ticketId === ticket.id) ?? null,
-    logRecords:    source.logRecords,
-    standings:     board.hookRunStandingsOf(ticket.id),
+    wait:       hookWaits.find((wait) => wait.ticketId === ticket.id) ?? null,
+    logRecords: source.logRecords,
+    standings:  board.hookRunStandingsOf(ticket.id),
   }));
 }
 
@@ -114,7 +114,7 @@ function approvalOf(
 ): BoardTicketApprovalDocument | null {
   const wait = board.approvalWaitOf(ticket.id);
   if (wait === null) return null;
-  const movePastOffered = CodeApprovalAssembly.movePastIsOffered(wait.approvalRowId, codeStage);
+  const movePastOffered = approvalMovePastIsOffered(wait.approvalRowId, codeStage);
   return BoardPageMappingUtil.ticketApprovalOf(wait, signOffSinceByTicket.get(ticket.id) ?? ticket.updated, movePastOffered);
 }
 
@@ -169,8 +169,8 @@ function boardDocumentOf(source: BoardDocumentSource): ForgeBoardDocument {
     incidents:             state.incidents.map(BoardConversationMappingUtil.incidentOf),
     questionHistory:       state.questionHistory.map(BoardConversationMappingUtil.questionHistoryEntryOf),
     ticketForecasts:       state.ticketForecasts.map(BoardJobMappingUtil.ticketForecastOf),
-    pipeline:              BoardPipelineMappingUtil.appliedPipelineOf(state.pipeline),
-    pipelineRecord:        PipelineRecordMappingUtil.boardPipelineRecordOf(state.pipelineRecord, state.gateStatistics),
+    pipelineRecord:        PipelineRecordMappingUtil.boardPipelineRecordOf(state.pipelineRecord, state.gateStatistics, state.prepareStepStatistics),
+    boardSettings:         BoardPipelineMappingUtil.boardSettingsOf(state.boardSettings),
     pipelineSetup:         BoardPipelineMappingUtil.pipelineSetupOf(state.pipelineSetup, state.agent.setupTools),
     profileRuns:           state.profileRuns.map(BoardPipelineMappingUtil.profileRunOf),
     gateCacheMarks:        state.gateCacheMarks.map(BoardPipelineMappingUtil.gateCacheMarkOf),

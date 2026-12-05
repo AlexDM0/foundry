@@ -425,7 +425,8 @@ export type BoardDocumentsCommitReasonDocument =
   | 'git-failed'
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
-  | 'constitution-moved';
+  | 'constitution-moved'
+  | 'board-document-on-main';
 
 /**
  * "Update pipeline" of a draft whose board documents differ from the main line: `waiting` for the main line's Airlock to commit them,
@@ -541,6 +542,19 @@ export interface GatesStatisticsDocument {
   readonly gates:             readonly GateStatisticsDocument[];
 }
 
+/**
+ * One prepare step of the applied version over its newest runs, a job's install included, as many as a gate's figures read: `none` before
+ * any run. A run that did not pass is a failed setup, never a red gate. From forge 7.8.
+ */
+export interface PrepareStepStatisticsDocument {
+  readonly prepareStepId:       PrepareStepIdDocument;
+  readonly source:              'runs' | 'none';
+  /** The median time of the runs counted; `null` with none. Recorded and shown only. */
+  readonly typicalMilliseconds: number | null;
+  readonly failedCount:         number;
+  readonly runsCounted:         number;
+}
+
 /** When each prepare step runs: once per worktree, and again after each merge of the main line into it. From forge 7.4. */
 export type PrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
 
@@ -558,11 +572,13 @@ export interface BoardPipelineRecordDocument {
     | { readonly readingVerdict: 'readable'; readonly draft: PipelineDraftSummaryDocument }
     | UnreadablePipelineRecordDocument;
   /** From forge 6.2. */
-  readonly hookRules:       HookRulesDocument;
+  readonly hookRules:             HookRulesDocument;
   /** From forge 7.4. */
-  readonly gateStatistics:  GatesStatisticsDocument;
+  readonly gateStatistics:        GatesStatisticsDocument;
+  /** From forge 7.8: each prepare step of the applied version in its order, none with no version applied. */
+  readonly prepareStepStatistics: readonly PrepareStepStatisticsDocument[];
   /** From forge 7.4. */
-  readonly prepareStepsRun: PrepareStepsRunDocument;
+  readonly prepareStepsRun:       PrepareStepsRunDocument;
 }
 
 export type GateFieldsDocument = Omit<GateDefinitionDocument, 'gateId' | 'forgeOnly'>;

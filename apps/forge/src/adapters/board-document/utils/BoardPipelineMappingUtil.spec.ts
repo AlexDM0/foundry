@@ -1,87 +1,25 @@
 /**
- * The board's pipeline facts against the contract's pipeline documents: the pipeline, the stored pipeline and the setup record with its
- * hold, its key and Apply's files map field by field; an absent optional field stays absent, and stored bookkeeping stays out.
+ * The board's pipeline facts against the contract's pipeline documents: the board settings and the setup record with its hold, its key and
+ * Apply's files and version map field by field; an absent optional field stays absent, and stored bookkeeping stays out.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Pipeline }            from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetupFacts }  from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import { BoardPipelineMappingUtil } from './BoardPipelineMappingUtil.ts';
 
-const AT = '2026-11-19T10:00:00+01:00';
-
-const PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [{ name: 'install', run: 'bun install', in: 'apps/web' }],
-  gates:   [{ name: 'test', run: 'bun test' }, {
-    name: 'lint', run: 'bun run lint', fix: 'bun run lint:fix', forgeOnly: true, network: ['registry.example.com']
-  }],
-  phases:    { build: ['test', 'lint'], review: ['test'], merge: [] },
-  review:    { name: 'review' },
-  airlock:   { reReview: { thresholdLines: 30 } },
-  agents:    { reviewer: { effort: 'max' }, builder: { model: 'opus', instructions: [{ kind: 'default-brief', role: 'builder' }, { kind: 'file', path: 'docs/brief.md' }] } },
-  approvals: { merge: true },
-  billing:   { mode: 'api' },
-  agent:     { vendor: 'example-agent', program: { follows: 'machine' } },
-};
-
-describe('BoardPipelineMappingUtil.pipelineDefinitionOf', () => {
-  test('maps a pipeline field by field, its absent fields absent', () => {
-    expect(BoardPipelineMappingUtil.pipelineDefinitionOf(PIPELINE)).toEqual(PIPELINE);
+describe('BoardPipelineMappingUtil.boardSettingsOf', () => {
+  test('serves the stored billing and the Assistant\'s switch, and none with no settings stored', () => {
+    expect(BoardPipelineMappingUtil.boardSettingsOf({ formatVersion: 1, billing: { mode: 'api', maxBudgetUsd: 4 }, assistant: true }))
+      .toEqual({ billing: { mode: 'api', maxBudgetUsd: 4 }, assistantIsOn: true });
+    expect(BoardPipelineMappingUtil.boardSettingsOf({ formatVersion: 1 })).toEqual({ billing: null, assistantIsOn: false });
+    expect(BoardPipelineMappingUtil.boardSettingsOf(null)).toEqual({ billing: null, assistantIsOn: false });
   });
-
-  test('maps the ticket writing route, the spec and plan approvals, the document agents and the documents each role reads', () => {
-    const specThenPlan: Pipeline = {
-      ...PIPELINE,
-      agents: {
-        specAgent: { model: 'sonnet', effort: 'medium' },
-        planAgent: { instructions: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'planAgent' }] },
-        builder:   { documents: { plan: 'never' } },
-        reviewer:  { documents: { spec: 'always', plan: 'if-person-approved' } },
-      },
-      approvals: {
-        tickets: true, merge: true, spec: false, plan: true
-      },
-      ticketWriting: 'spec-then-plan',
-    };
-
-    expect(BoardPipelineMappingUtil.pipelineDefinitionOf(specThenPlan)).toEqual(specThenPlan);
-  });
-
-  test('names no field the pipeline leaves absent', () => {
-    const minimal: Pipeline = {
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    };
-    expect(Object.keys(BoardPipelineMappingUtil.pipelineDefinitionOf(minimal))).toEqual(['version', 'prepare', 'gates', 'phases']);
-  });
-});
-
-describe('BoardPipelineMappingUtil.appliedPipelineOf', () => {
-  test('maps each reading verdict with the fields it carries', () => {
-    expect(BoardPipelineMappingUtil.appliedPipelineOf({ readingVerdict: 'absent' })).toEqual({ readingVerdict: 'absent' });
-    const notJson = { code: 'not-json', parserError: 'Unexpected end' } as const;
-    expect(BoardPipelineMappingUtil.appliedPipelineOf({ readingVerdict: 'malformed', problem: notJson, fileText: '{' }))
-      .toEqual({ readingVerdict: 'malformed', reason: 'it is not valid JSON (Unexpected end)', fileText: '{' });
-    const application = {
-      appliedRevision: 2, appliedAt: AT, appliedBy: 'user', constitutionCommit: null
-    } as const;
-    expect(BoardPipelineMappingUtil.appliedPipelineOf({
-      readingVerdict: 'readable', pipeline: PIPELINE, contentHash: 'example-hash', fileText: '{}', application
-    })).toEqual({
-      readingVerdict: 'readable',
-      pipeline:       PIPELINE,
-      contentHash:    'example-hash',
-      fileText:       '{}',
-      application,
-    });
-  });
-
 });
 
 describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
   const setup: PipelineSetupFacts = {
     record: {
-      formatVersion: 6,
+      formatVersion: 7,
       setupId:       'S2',
       stepStates:    {
         billing: 'done', research: 'done', constitution: 'done', pipeline: 'done', apply: 'in-progress'
@@ -123,11 +61,12 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
       blockingFiles:       ['README.md'],
       ticketIdHoldingMain: null,
     },
-    applyRefusal:     null,
-    continueHold:     null,
-    billingKey:       null,
-    committedPaths:   [],
-    storageAdapterId: 'files',
+    applyRefusal:       null,
+    continueHold:       null,
+    billingKey:         null,
+    committedPaths:     [],
+    storageAdapterId:   'files',
+    applyVersionNumber: 3,
   };
 
   test('maps the record with no check as null, and none of its stored bookkeeping', () => {
@@ -171,10 +110,12 @@ describe('BoardPipelineMappingUtil.pipelineSetupOf', () => {
     expect(document?.billingKey).toEqual({ keyVariableName: 'EXAMPLE_API_KEY', isSet: false });
   });
 
-  test('serves the paths Apply commits in the draft\'s order and the storage the draft names, or none without a draft', () => {
+  test('serves the paths Apply commits in the draft\'s order, the storage the draft names and the version Apply stores, or none without a draft', () => {
     const committedPaths = ['forge/constitution.md', 'forge/agents/builder.md'];
-    expect(BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, committedPaths })?.apply).toEqual({ committedPaths, ticketArtifactStorage: { adapterId: 'files' } });
-    expect(BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, storageAdapterId: null })?.apply).toEqual({ committedPaths: [], ticketArtifactStorage: null });
+    const served = BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, committedPaths })?.apply;
+    expect(served).toEqual({ committedPaths, ticketArtifactStorage: { adapterId: 'files' }, versionNumber: 3 });
+    expect(BoardPipelineMappingUtil.pipelineSetupOf({ ...setup, storageAdapterId: null, applyVersionNumber: null })?.apply)
+      .toEqual({ committedPaths: [], ticketArtifactStorage: null, versionNumber: null });
   });
 
   test('maps the facts around the record field by field', () => {

@@ -83,12 +83,12 @@ interface OutcomeCase {
 
 /** What a forge at the version this client supports answers at `/api/versions`. */
 const FIRST_OF_THE_SUPPORTED_MAJOR = { major: SUPPORTED_FORGE_VERSION.major, minor: 0 };
-const SUPPORTED_FORGE_VERSIONS = { current: SUPPORTED_FORGE_VERSION, minimumSupported: FIRST_OF_THE_SUPPORTED_MAJOR };
+const SUPPORTED_FORGE_VERSIONS = { current: SUPPORTED_FORGE_VERSION, minimumSupported: SUPPORTED_FORGE_VERSION };
 /** The version the ahead forge was recorded at: one minor past the one this client supports. */
 const ONE_MINOR_AHEAD = { major: SUPPORTED_FORGE_VERSION.major, minor: SUPPORTED_FORGE_VERSION.minor + 1 };
 
 /** Example Storefront's setup at its research step, of the five steps, beside no pipeline applied. */
-const STOREFRONT_PIPELINE_AT_RESEARCH = { readingVerdict: 'absent', setup: { mode: 'setup', currentStep: 'research', stepCount: 5 } } as const;
+const STOREFRONT_PIPELINE_AT_RESEARCH = { readingVerdict: 'absent', setup: { currentStep: 'research', stepCount: 5 } } as const;
 
 const OUTCOME_CASES: readonly OutcomeCase[] = [
   ...(['serving', 'serving-every-contract', 'starting'] as const).map((situation): OutcomeCase => ({
@@ -568,12 +568,8 @@ interface BoardOutcomeCase {
 
 const BOARD_STREAM_EVENT_OF_THE_HANDSHAKE = { id: null, eventName: 'handshake', data: JSON.stringify({ systemVersion: SUPPORTED_FORGE_VERSION }) };
 
-const APPLIED_PIPELINE = expect.objectContaining({
-  readingVerdict: 'readable',
-  contentHash:    expect.any(String),
-  fileText:       expect.any(String),
-  application:    expect.objectContaining({ appliedRevision: 1, appliedBy: 'user' }),
-});
+const FIRST_VERSION = expect.objectContaining({ versionNumber: 1 });
+const APPLIED_VERSION = expect.objectContaining({ appliedVersion: expect.objectContaining({ readingVerdict: 'readable', version: FIRST_VERSION }) });
 
 const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
   {
@@ -589,7 +585,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
         escalatedDecisionIds: ['E2'],
         incidents:            [expect.objectContaining({ id: 'I1', kind: 'system-question' })],
         notices:              [expect.objectContaining({ kind: 'incident-defaulted', causeSentence: expect.any(String) })],
-        pipeline:             APPLIED_PIPELINE,
+        pipelineRecord:       APPLIED_VERSION,
         pipelineSetup:        expect.objectContaining({ applyRefusal: expect.objectContaining({ code: 'setup-question-open', fields: { setupId: 'S2', questionIds: ['Q1'] } }), }),
       }),
     },
@@ -621,7 +617,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
-      document: expect.objectContaining({ pipeline: expect.objectContaining({ pipeline: expect.not.objectContaining({ assistant: expect.anything() }) }) }),
+      document: expect.objectContaining({ boardSettings: expect.objectContaining({ assistantIsOn: false }) }),
     },
   },
   {
@@ -631,7 +627,7 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardOf(ACCESS),
     expected:  {
       verdict:  'answered',
-      document: expect.objectContaining({ pipeline: expect.objectContaining({ pipeline: expect.objectContaining({ assistant: true }) }) }),
+      document: expect.objectContaining({ boardSettings: expect.objectContaining({ assistantIsOn: true }) }),
     },
   },
   {
@@ -789,7 +785,6 @@ const BOARD_OUTCOME_CASES: readonly BoardOutcomeCase[] = [
     ['board-approval-move-past-refused', 'no-approval-waits'],
     ['board-code-approve-refused', 'code-branch-unreadable'],
     ['board-code-bring-up-refused', 'code-approval-off'],
-    ['board-setup-mode-retired', 'setup-mode-retired'],
   ] as const).map(([situation, refusal]): BoardOutcomeCase => ({
     call:      'sendBoardCommand',
     situation,
@@ -955,6 +950,7 @@ interface TicketDocumentsOutcomeCase {
 }
 
 const SPEC_TICKET_ID = '001';
+const SIGN_OFF_OF_THE_SPEC = { kind: 'ticket-sign-off', ticketReference: SPEC_TICKET_ID, signOffs: [{ file: 'spec.md' }] } as const;
 const TICKET_WITHOUT_DOCUMENTS_ID = '002';
 const UNKNOWN_TICKET_ID = '999';
 const SPEC_FILE_NAME = 'spec.md';
@@ -1031,10 +1027,8 @@ const TICKET_DOCUMENTS_OUTCOME_CASES: readonly TicketDocumentsOutcomeCase[] = [
     call:      'sendBoardCommand',
     situation: 'ticket-documents-question-open',
     callShape: 'POST /api/v3/commands with bearer',
-    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, {
-      kind: 'ticket-document-approve', ticketReference: SPEC_TICKET_ID, document: 'spec', version: 1,
-    }),
-    expected: { verdict: 'answered', status: 409, body: expect.objectContaining({ refusal: 'document-has-open-questions' }) },
+    answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).sendBoardCommand(ACCESS, SIGN_OFF_OF_THE_SPEC),
+    expected:  { verdict: 'answered', status: 409, body: expect.objectContaining({ refusal: 'no-approval-waits' }) },
   },
   {
     call:      'sendBoardCommand',
@@ -1260,7 +1254,11 @@ const PIPELINE_RECORD_OUTCOME_CASES: readonly PipelineRecordOutcomeCase[] = [
     situation: 'board-document-version-unknown',
     callShape: `GET /api/v1/pipeline/board-documents/reviewer/versions/${COMMIT_OF_NO_VERSION} with bearer`,
     answerOf:  (hephaestusFetch) => clientOf(hephaestusFetch).boardDocumentVersionOf(ACCESS, 'reviewer', COMMIT_OF_NO_VERSION),
-    expected:  { verdict: 'answered', status: 404, body: { refusal: 'not-found' } },
+    expected:  {
+      verdict: 'answered',
+      status:  404,
+      body:    expect.objectContaining({ refusal: 'unknown-board-document-version', fields: { path: 'forge/agents/reviewer.md', commit: COMMIT_OF_NO_VERSION } }),
+    },
   },
   {
     call:      'boardDocumentVersionsOf',

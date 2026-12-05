@@ -92,7 +92,13 @@ const GATE_STATISTICS: GatesStatisticsDocument = {
 const PREPARE_STEPS_RUN = 'once-per-worktree-and-after-each-merge-of-the-main-line';
 
 /** The board's part beside the record's own verdicts. */
-const BESIDE_THE_VERDICTS = { hookRules: HOOK_RULES, gateStatistics: GATE_STATISTICS, prepareStepsRun: PREPARE_STEPS_RUN } as const;
+const PREPARE_STEP_STATISTICS = [{
+  prepareStepId: 'prepare-1', source: 'runs', typicalMilliseconds: 4200, failedCount: 1, runsCounted: 12
+}] as const;
+
+const BESIDE_THE_VERDICTS = {
+  hookRules: HOOK_RULES, gateStatistics: GATE_STATISTICS, prepareStepStatistics: PREPARE_STEP_STATISTICS, prepareStepsRun: PREPARE_STEPS_RUN
+} as const;
 
 const DRAFT_SUMMARY = {
   purpose: 'edit', baseVersionNumber: 2, revision: 5, changeCount: 3, differs: true

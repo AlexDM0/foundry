@@ -703,7 +703,8 @@ export type BoardDocumentsCommitReason =
   | 'git-failed'
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
-  | 'constitution-moved';
+  | 'constitution-moved'
+  | 'board-document-on-main';
 
 export const BOARD_DOCUMENTS_COMMIT_REASONS: readonly BoardDocumentsCommitReason[] = Object.freeze([
   'not-on-target-branch',
@@ -713,6 +714,7 @@ export const BOARD_DOCUMENTS_COMMIT_REASONS: readonly BoardDocumentsCommitReason
   'constitution-commit-unsigned',
   'constitution-commit-unexpected-paths',
   'constitution-moved',
+  'board-document-on-main',
 ]);
 
 /** `waiting` for the main line's Airlock, `held` while the main checkout stops the commit's landing, `refused` once the commit could not be made. */

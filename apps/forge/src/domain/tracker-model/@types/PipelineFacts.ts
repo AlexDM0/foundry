@@ -104,6 +104,8 @@ export interface PipelineSetupFacts {
   committedPaths:       string[];
   /** The tickets' storage the setup's draft names; null while no setup's draft can be read. */
   storageAdapterId:     string | null;
+  /** The number of the version Apply stores the setup's draft under; null while no setup's draft can be read. */
+  applyVersionNumber:   number | null;
 }
 
 export type GateProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'cannot-run' | 'timed-out' | 'stopped';

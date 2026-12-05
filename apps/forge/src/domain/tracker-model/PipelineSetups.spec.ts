@@ -63,7 +63,7 @@ describe('opening a record', () => {
     const { board, setupId } = openedBoard();
 
     expect(openSetupOf(board)).toMatchObject({
-      formatVersion: 6,
+      formatVersion: 7,
       setupId,
       stepStates:    {
         billing: 'done', research: 'in-progress', constitution: 'not-started', pipeline: 'not-started', apply: 'not-started'

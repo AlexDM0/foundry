@@ -49,8 +49,13 @@ describe('the panel\'s groups', () => {
       ...EXAMPLE_BOARD_ARTIFACTS,
       constitution: {
         ...constitution,
-        onMainLine: constitution.onMainLine === null ? null : { ...constitution.onMainLine, applier: { by: 'commit', commit: '5e6f7a8b' } },
-        inDraft:    { change: 'write', text: { markdown: '# New\n', contentHash: 'c0de'.padEnd(64, '0') } },
+        onMainLine: constitution.onMainLine === null ? null : {
+          ...constitution.onMainLine,
+          applier: {
+            by: 'commit', commit: '5e6f7a8b', authorName: 'Alex Example', authorEmail: 'alex@example.com', committedAt: '2026-11-30T09:15:00+01:00'
+          }
+        },
+        inDraft: { change: 'write', text: { markdown: '# New\n', contentHash: 'c0de'.padEnd(64, '0') } },
       },
     };
     expect(appliedOf(pulled, 'view', 'constitution.md')).toBe('committed outside a version');

@@ -410,7 +410,8 @@ export type BoardArtifactsCommitReason =
   | 'git-failed'
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
-  | 'constitution-moved';
+  | 'constitution-moved'
+  | 'board-document-on-main';
 
 /** "Update pipeline" waiting for the main line's Airlock to commit the board artifacts, held while the main checkout stops it, or refused. */
 export interface BoardPipelineUpdateRequest {
@@ -490,6 +491,16 @@ export interface BoardGatesStatistics {
   readonly gates:             readonly BoardGateStatistics[];
 }
 
+/** One prepare step of the applied version over its newest runs, a job's install included; a run that did not pass is a failed setup. */
+export interface BoardPrepareStepStatistics {
+  readonly prepareStepId:       BoardPrepareStepId;
+  readonly source:              'runs' | 'none';
+  /** The median time of the runs counted; `null` with none. */
+  readonly typicalMilliseconds: number | null;
+  readonly failedCount:         number;
+  readonly runsCounted:         number;
+}
+
 /** When each prepare step runs: once per worktree, and again after each merge of the main line into it. */
 export type BoardPrepareStepsRun = 'once-per-worktree-and-after-each-merge-of-the-main-line';
 
@@ -498,11 +509,13 @@ export type BoardPrepareStepsRun = 'once-per-worktree-and-after-each-merge-of-th
  * statistics and when the prepare steps run.
  */
 export interface BoardPipelineRecord {
-  readonly appliedVersion:  BoardAppliedPipelineVersion;
-  readonly draft:           BoardPipelineDraftStanding;
-  readonly hookRules:       BoardHookRules;
-  readonly gateStatistics:  BoardGatesStatistics;
-  readonly prepareStepsRun: BoardPrepareStepsRun;
+  readonly appliedVersion:        BoardAppliedPipelineVersion;
+  readonly draft:                 BoardPipelineDraftStanding;
+  readonly hookRules:             BoardHookRules;
+  readonly gateStatistics:        BoardGatesStatistics;
+  /** Each prepare step of the applied version in its order. */
+  readonly prepareStepStatistics: readonly BoardPrepareStepStatistics[];
+  readonly prepareStepsRun:       BoardPrepareStepsRun;
 }
 
 export type BoardGateFields = Omit<BoardGateDefinition, 'gateId' | 'forgeOnly'>;

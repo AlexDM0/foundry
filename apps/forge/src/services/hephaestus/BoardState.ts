@@ -28,7 +28,7 @@ import type { Incident }                                                        
 import type { Job }                                                                           from '../../domain/tracker-model/@types/Job.ts';
 import type { LaunchSlots }                                                                   from '../../domain/tracker-model/@types/LaunchSlots.ts';
 import type { LogRecord }                                                                     from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { GatesStatisticsFacts }                                                          from '../../domain/tracker-model/@types/PipelineFacts.ts';
+import type { GatesStatisticsFacts, PrepareStepStatisticsFacts }                              from '../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { StoredPipelineRecords }                                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import type { BillingKeyReadingOf, PipelineSetupReading }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Ticket }                                                                        from '../../domain/tracker-model/@types/Ticket.ts';
@@ -91,8 +91,6 @@ export interface BoardStateReading {
 /** The stored pipeline files as read, and what the main line holds, for the pipeline facts. */
 export interface PipelineSources {
   pipelineRecords:      StoredPipelineRecords;
-  /** The applied version's stored text, or an older `pipeline.json`'s; null when it could not be read. */
-  pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;
   gateProfilesReading:  GateProfilesReading;
   mainLine:             string | null;
@@ -102,30 +100,32 @@ export interface PipelineSources {
 }
 
 export interface BoardState extends Omit<FullStatusDocument, 'jobs' | 'decisions' | 'incidents'>, PipelineFacts {
-  page:            AssembledPagePayload;
-  jobs:            JobWithLiveFacts[];
-  decisions:       Decision[];
-  incidents:       Incident[];
-  notices:         unknown[];
-  mergeQueue:      MergeQueueFacts;
-  hephaestus:      HephaestusFacts;
-  usage:           UsageFacts;
+  page:                  AssembledPagePayload;
+  jobs:                  JobWithLiveFacts[];
+  decisions:             Decision[];
+  incidents:             Incident[];
+  notices:               unknown[];
+  mergeQueue:            MergeQueueFacts;
+  hephaestus:            HephaestusFacts;
+  usage:                 UsageFacts;
   /** What an open decision or incident leaves behind once it is settled, and the sessions a client shows after they end: see `questionHistoryOf`. */
-  questionHistory: LogRecord[];
+  questionHistory:       LogRecord[];
   /** The newest jobs that left the board, oldest first, so a job launched and ended between two states still reaches the stream as `ended`. */
-  endedJobs:       EndedJob[];
+  endedJobs:             EndedJob[];
   /** Each open ticket's steps to its landing and the tickets waiting on it; never in `status --json`. */
-  ticketForecasts: TicketForecast[];
+  ticketForecasts:       TicketForecast[];
   /** The jobs `concurrency.agentsInFlight` counts, and the in-progress tickets no job works on; never in `status --json`. */
-  launchSlots:     LaunchSlots;
+  launchSlots:           LaunchSlots;
   /** `null` when the agent adapter cannot send a session pictures. */
-  pictureLimits:   PictureLimits | null;
+  pictureLimits:         PictureLimits | null;
   /** The forge's agent, its program and its tools; never in `status --json`. */
-  agent:           AgentFacts;
+  agent:                 AgentFacts;
   /** Each open ticket whose record cannot be used, so no run of it starts; never in `status --json`. */
-  heldTickets:     HeldTicketFacts[];
+  heldTickets:           HeldTicketFacts[];
   /** Each gate of the applied version over its newest runs, or its benchmark before any run; never in `status --json`. */
-  gateStatistics:  GatesStatisticsFacts;
+  gateStatistics:        GatesStatisticsFacts;
+  /** Each prepare step of the applied version over its newest runs, a job's install included. */
+  prepareStepStatistics: PrepareStepStatisticsFacts[];
 }
 
 /** A held ticket: why its record cannot be used, and since when the log says so, `null` before a pass logged it. */
@@ -329,9 +329,10 @@ function boardStateOf(reading: BoardStateReading): BoardState {
     pictureLimits:   reading.agentTakesPictures
       ? { perMessage: PICTURES_PER_MESSAGE_LIMIT, sizeLimitBytes: PICTURE_SIZE_LIMIT_BYTES, mediaTypes: [...ACCEPTED_PICTURE_MEDIA_TYPES] }
       : null,
-    agent:          reading.agent,
-    heldTickets:    heldTicketsOf(board, reading.logRecords),
-    gateStatistics: { runsCountedAtMost: GATE_STATISTICS_RUNS_COUNTED, gates: gateStatisticsOf(board, reading.logRecords) },
+    agent:                 reading.agent,
+    heldTickets:           heldTicketsOf(board, reading.logRecords),
+    gateStatistics:        { runsCountedAtMost: GATE_STATISTICS_RUNS_COUNTED, gates: gateStatisticsOf(board, reading.logRecords) },
+    prepareStepStatistics: GateStatistics.prepareStepStatisticsOf({ definition: board.appliedPipelineDefinition(), logRecords: reading.logRecords }),
   };
 }
 

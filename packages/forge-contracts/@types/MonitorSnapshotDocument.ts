@@ -4,9 +4,10 @@
  */
 import type { SystemVersion } from 'system-versions/VersionsDocument';
 
-import type { MONITOR_INTERRUPTION_CAUSES }                     from '../constants/MonitorInterruptionCauses.ts';
-import type { BoardAppliedPipelineDocument, PipelineSetupStep } from './BoardPipelineDocuments.ts';
-import type { BoardTarget }                                     from './BoardReadingDocuments.ts';
+import type { MONITOR_INTERRUPTION_CAUSES } from '../constants/MonitorInterruptionCauses.ts';
+import type { PipelineSetupStep }           from './BoardPipelineDocuments.ts';
+import type { BoardTarget }                 from './BoardReadingDocuments.ts';
+import type { BoardPipelineRecordDocument } from './PipelineRecordDocuments.ts';
 
 
 /**
@@ -85,7 +86,7 @@ export interface MonitorJobDocument {
   /** `''` when the forge lost the job's launch stamp. */
   readonly startedAt:           string;
   readonly calls:               number;
-  readonly callBudget:          number | null;
+  readonly boundTurns:          number | null;
   readonly tokens:              number;
   readonly toolCalls:           number;
   readonly lastToolCall:        string | null;
@@ -141,8 +142,8 @@ export interface MonitorPipelineSetupDocument {
 
 /** Where the board's pipeline stands, so a reader of every forge words one with no pipeline without its board. From forge 7.7. */
 export interface MonitorPipelineDocument {
-  /** The applied pipeline's reading, as the board's `pipeline.readingVerdict`. */
-  readonly readingVerdict: BoardAppliedPipelineDocument['readingVerdict'];
+  /** The applied version's reading, as the board's `pipelineRecord.appliedVersion.readingVerdict`. */
+  readonly readingVerdict: BoardPipelineRecordDocument['appliedVersion']['readingVerdict'];
   /** `null` while no setup record is open. */
   readonly setup:          MonitorPipelineSetupDocument | null;
 }

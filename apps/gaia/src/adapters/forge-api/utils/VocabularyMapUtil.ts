@@ -552,6 +552,7 @@ const APPLY_REQUEST_REASON = {
   'constitution-commit-unsigned':         'constitution-commit-unsigned',
   'constitution-commit-unexpected-paths': 'constitution-commit-unexpected-paths',
   'constitution-moved':                   'constitution-moved',
+  'board-document-on-main':               'board-document-on-main',
   'pipeline-moved':                       'pipeline-moved',
 } as const satisfies Record<ApplyRequestReason, Gaia.BoardApplyRequestReason>;
 
@@ -584,7 +585,9 @@ const CACHE_REPORT = { hit: 'hit', partial: 'partial', miss: 'miss' } as const s
 
 const STEP_KIND = { prepare: 'prepare', gate: 'gate' } as const satisfies Record<BoardPipelineStepRunTimeDocument['stepKind'], Gaia.BoardStepKind>;
 
-const STEP_ENDING = { 'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound' } as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
+const STEP_ENDING = {
+  'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound', 'cannot-run': 'cannot-run'
+} as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
 
 /** Every value list of the board Gaia reads, each by the name of its union. */
 const BOARD_VOCABULARIES = {

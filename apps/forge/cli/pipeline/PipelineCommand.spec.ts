@@ -350,7 +350,7 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
 
     const printed = JSON.parse(context.outputText()) as { setup: PipelineSetup; logged: { kind: string }[] };
     expect(printed.logged.map((record) => record.kind)).toEqual(['pipeline-setup-discarded', 'pipeline-setup-opened', 'job-launched']);
-    expect(storedSetup()).toMatchObject({ setupId: printed.setup.setupId, formatVersion: 6, agentJobId: 'J1' });
+    expect(storedSetup()).toMatchObject({ setupId: printed.setup.setupId, formatVersion: 7, agentJobId: 'J1' });
   });
 
   test('pipeline start-over removes the record and its draft, and pipeline update then refuses with no draft to apply', async () => {

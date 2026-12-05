@@ -53,7 +53,7 @@ const AGENTS_MOVED: BoardTabViewTable = stubTabViewsWith({
   agents: ({ route }) => (
     <section aria-label={MOVED_VIEW_TEXT}>
       <span>{`${MOVED_VIEW_TEXT} at ${route.item ?? 'no item'}`}</span>
-      <CommandButton label="Pause" command={{ boardCommandVersion: 5, kind: 'hephaestus-pause' }} />
+      <CommandButton label="Pause" command={{ boardCommandVersion: 6, kind: 'hephaestus-pause' }} />
     </section>
   ),
 });
@@ -316,9 +316,9 @@ describe('the connection', () => {
     expect(fake.reads()).toBe(1);
     await fake.answerReads(servingBoard({ project: 'Example Agency at first' }));
     liveWith(fake);
-    act(() => fake.stream().onEvent({ boardVersion: 5, kind: 'part-changed', part: 'job' }));
+    act(() => fake.stream().onEvent({ boardVersion: 6, kind: 'part-changed', part: 'job' }));
     expect(fake.reads()).toBe(1);
-    act(() => fake.stream().onEvent({ boardVersion: 5, kind: 'board-changed' }));
+    act(() => fake.stream().onEvent({ boardVersion: 6, kind: 'board-changed' }));
     expect(fake.reads()).toBe(2);
     await fake.answerReads(servingBoard({ project: 'Example Agency renamed' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Example Agency renamed');

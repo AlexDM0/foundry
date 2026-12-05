@@ -32,7 +32,7 @@ function lastToolCallOf(lastToolCall: LastToolCall | null): BoardLastToolCallDoc
 function liveFactsOf(live: JobWithLiveFacts['live']): BoardJobLiveFactsDocument {
   return {
     calls:        live.calls,
-    callBudget:   live.callBudget,
+    boundTurns:   live.boundTurns,
     tokens:       live.tokens,
     toolCalls:    live.toolCalls,
     lastToolCall: lastToolCallOf(live.lastToolCall),

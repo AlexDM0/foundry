@@ -5,10 +5,9 @@
  */
 import type {
   AgentPairDocument,
-  BoardAppliedPipelineDocument,
   BoardPipelineSetupDocument,
   PipelineCheckDocument,
-  PipelineDefinitionDocument,
+  PipelineBillingDocument,
   PipelineSetupRecordDocument,
   PipelineSetupSummaryDocument,
   ResearchFindingDocument,
@@ -41,7 +40,7 @@ function agentPairOf(pair: AgentPairDocument): BoardAgentPair {
   return { model: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.agentModel, pair.model), effort: VocabularyMapUtil.gaiaValueOf(VOCABULARIES.agentEffort, pair.effort) };
 }
 
-function billingOf(billing: NonNullable<PipelineDefinitionDocument['billing']>): BoardBilling {
+function billingOf(billing: PipelineBillingDocument): BoardBilling {
   if (billing.mode === 'subscription') return { mode: 'subscription' };
   return { mode: 'api', maximumBudgetDollars: billing.maxBudgetUsd ?? null };
 }
@@ -174,19 +173,14 @@ function pipelineSetupOf(setup: BoardPipelineSetupDocument | null): BoardPipelin
     applyRefusal: setup.applyRefusal === null ? null : BoardMapUtil.refusalOf(setup.applyRefusal),
     continueHold: continueHoldOf(setup.continueHold),
     billingKey:   setup.billingKey === null ? null : { keyVariableName: setup.billingKey.keyVariableName, isSet: setup.billingKey.isSet },
-    apply:        { committedPaths: setup.apply.committedPaths, storageAdapterId: setup.apply.ticketArtifactStorage?.adapterId ?? null },
+    apply:        { committedPaths: setup.apply.committedPaths, storageAdapterId: setup.apply.ticketArtifactStorage?.adapterId ?? null, versionNumber: setup.apply.versionNumber },
   };
-}
-
-/** Of the forge's stored pipeline only its billing is read: the billing its settings keep, which every job launches under. */
-function storedBillingOf(stored: BoardAppliedPipelineDocument): BoardBilling | null {
-  return stored.readingVerdict === 'readable' && stored.pipeline.billing !== undefined ? billingOf(stored.pipeline.billing) : null;
 }
 
 function pipelineFactsOf(document: ForgeBoardDocument): BoardPipelineFacts {
   return {
     record:        PipelineRecordMapUtil.boardRecordOf(document.pipelineRecord),
-    storedBilling: storedBillingOf(document.pipeline),
+    storedBilling: document.boardSettings.billing === null ? null : billingOf(document.boardSettings.billing),
     setup:         pipelineSetupOf(document.pipelineSetup),
     profileRuns:   document.profileRuns.map((run) => ({
       profileRunId:        run.profileRunId,

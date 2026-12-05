@@ -381,7 +381,7 @@ const PIPELINE_SCREENS: readonly SetupScreen[] = [
 /** Every step before Apply finished, and the files Apply commits. */
 function atApply(setupChanges: Partial<BoardPipelineSetupDocument> = {}): BoardDocument {
   return atThePipelineStep(
-    { continueHold: null, apply: { committedPaths: THREE_COMMITTED_FILES, storageAdapterId: 'files' }, ...setupChanges },
+    { continueHold: null, apply: { committedPaths: THREE_COMMITTED_FILES, storageAdapterId: 'files', versionNumber: 1 }, ...setupChanges },
     {
       currentStep: 'apply',
       shownStep:   'apply',

@@ -207,7 +207,7 @@ function pipelineSetupOut(setup: BoardPipelineSetup | null, renderMarkdown: Mark
     applyRefusal:        setup.applyRefusal === null ? null : refusalOut(setup.applyRefusal),
     continueHold:        setup.continueHold === null ? null : { ...setup.continueHold },
     billingKey:          setup.billingKey === null ? null : { keyVariableName: setup.billingKey.keyVariableName, isSet: setup.billingKey.isSet },
-    apply:               { committedPaths: setup.apply.committedPaths, storageAdapterId: setup.apply.storageAdapterId },
+    apply:               { committedPaths: setup.apply.committedPaths, storageAdapterId: setup.apply.storageAdapterId, versionNumber: setup.apply.versionNumber },
   };
 }
 

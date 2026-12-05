@@ -1930,12 +1930,12 @@ export class Board {
   }
 
   /**
-   * The times a red of the ticket's gate step in `phase` returns the work before the ticket waits for User, read from the pipeline the ticket
-   * runs on: none where the step halts for you.
+   * The times a red of the ticket's gate step in `phase` returns the work before the ticket waits for User, read from the version the ticket
+   * was filed under, as its gates are: none where the step halts for you.
    */
   redResumesAllowedOf(ticketId: string, phase: GatePhase): number {
-    const phases = this.ticketPipelineViewOfJob({ ticketIds: [ticketId] }) ?? PipelineDefinitionUtil.defaultDefinitionOf();
-    return PipelineDefinitionUtil.redResumesAllowedOf(PipelineDefinitionUtil.gateStepOfPhase(phases, phase).whenAGateFails);
+    const definition = this.records.pipelineOfTicket(ticketId)?.definition ?? PipelineDefinitionUtil.defaultDefinitionOf();
+    return PipelineDefinitionUtil.redResumesAllowedOf(PipelineDefinitionUtil.gateStepOfPhase(definition, phase).whenAGateFails);
   }
 
   /** The name of the ticket's own document in the version it was filed under; `null` when its first step delivers nothing. */

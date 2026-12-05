@@ -61,12 +61,12 @@ describe('the board\'s documents', () => {
 });
 
 describe('a board document\'s versions', () => {
-  test('carry each commit with its version, none at a removal, and the commit as the applier where no version made it', () => {
+  test('carry each commit with its version, none at a removal, and the commit with its author and time as the applier where no version made it', () => {
     const applier = {
       by: 'commit', commit: COMMIT, author: { name: 'Alex Example', email: 'alex@example.com' }, at: '2026-11-30T09:15:00+01:00'
     } as const;
     expect(BoardDocumentsMappingUtil.versionsReadingOf({ verdict: 'read', path: 'forge/agents/hook-3.md', versions: [{ commit: COMMIT, contentHash: null, applier }] }))
-      .toEqual({ readingVerdict: 'readable', path: 'forge/agents/hook-3.md', versions: [{ commit: COMMIT, contentHash: null, applier: { by: 'commit', commit: COMMIT } }] });
+      .toEqual({ readingVerdict: 'readable', path: 'forge/agents/hook-3.md', versions: [{ commit: COMMIT, contentHash: null, applier }] });
   });
 
   test('give one version\'s text, and no document for a commit of no version', () => {

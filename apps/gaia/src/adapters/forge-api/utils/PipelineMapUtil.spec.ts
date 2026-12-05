@@ -1,6 +1,6 @@
 /**
- * The pipeline mapper against its own contract, on parts the recorded board does not hold: of the stored pipeline only its billing is kept,
- * an API billing with its budget and none where the pipeline names none or cannot be read; a step's choices are every model and effort; and
+ * The pipeline mapper against its own contract, on parts the recorded board does not hold: the board settings' billing is the stored billing,
+ * an API billing with its budget and none where none is stored; a step's choices are every model and effort; and
  * the spec-then-plan route keeps its route in the applied version, as the single-ticket route keeps its own.
  */
 import { describe, expect, test }  from 'bun:test';
@@ -15,34 +15,11 @@ async function recordedDocument(): Promise<ForgeBoardDocument> {
 }
 
 describe('pipelineFactsOf', () => {
-  test('keeps the stored pipeline\'s billing alone, an API billing with its budget', async () => {
+  test('keeps the board settings\' billing as the stored billing, an API billing with its budget, and none where none is stored', async () => {
     const document = await recordedDocument();
-    const pipeline = {
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, billing: { mode: 'api', maxBudgetUsd: 2.5 }
-    } as const;
-    const stored = {
-      readingVerdict: 'readable', pipeline, contentHash: 'example-hash', fileText: '{}', application: null
-    } as const;
-    const facts = PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: stored });
-    expect([facts.storedBilling, Object.hasOwn(facts, 'applied')]).toEqual([{ mode: 'api', maximumBudgetDollars: 2.5 }, false]);
-  });
-
-  test('keeps no billing for a stored pipeline that names none, or that the forge cannot read', async () => {
-    const document = await recordedDocument();
-    const unbilled = {
-      readingVerdict: 'readable',
-      pipeline:       {
-        version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-      },
-      contentHash: 'example-hash',
-      fileText:    '{}',
-      application: null
-    } as const;
-    const unreadable = { readingVerdict: 'malformed', reason: 'example reason', fileText: 'example' } as const;
-    expect([
-      PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: unbilled }).storedBilling,
-      PipelineMapUtil.pipelineFactsOf({ ...document, pipeline: unreadable }).storedBilling,
-    ]).toEqual([null, null]);
+    const billed = { billing: { mode: 'api', maxBudgetUsd: 2.5 }, assistantIsOn: false } as const;
+    expect(PipelineMapUtil.pipelineFactsOf({ ...document, boardSettings: billed }).storedBilling).toEqual({ mode: 'api', maximumBudgetDollars: 2.5 });
+    expect(PipelineMapUtil.pipelineFactsOf({ ...document, boardSettings: { billing: null, assistantIsOn: false } }).storedBilling).toBeNull();
   });
 
   test('maps the recorded pipeline facts: the profile run and the pipeline agent\'s defaults, and none of the old flow or history', async () => {

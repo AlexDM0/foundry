@@ -80,7 +80,6 @@ export const BOARD_SITUATIONS = [
   'assistant-switched-on',
   'setup-choosing-billing',
   'setup-step-left',
-  'board-setup-mode-retired',
   'job-not-launched',
 ] as const;
 

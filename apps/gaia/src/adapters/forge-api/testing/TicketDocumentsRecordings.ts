@@ -49,9 +49,9 @@ export async function recordedQuestionBoardDocumentOf(situation: Extract<TicketD
   return answer.document;
 }
 
-/** A board command's answer in one situation of the spec agent's question: the refused approval, or the answer to the question. */
+/** A board command's answer in one situation of the spec agent's question: the refused sign-off, or the answer to the question. */
 export async function recordedQuestionCommandAnswerOf(
-  situation: Extract<TicketDocumentsSituation, `ticket-documents-question-${string}`>, kind: 'ticket-document-approve' | 'decision-answer'
+  situation: Extract<TicketDocumentsSituation, `ticket-documents-question-${string}`>, kind: 'ticket-sign-off' | 'decision-answer'
 ): Promise<{ readonly status: number; readonly body: unknown }> {
   const answer = await recordedForgeClientOf(situation).sendBoardCommand(EXAMPLE_ACCESS, { kind });
   if (answer.verdict !== 'answered') throw new Error(`The ${situation} answers hold no command answer: ${answer.verdict}.`);

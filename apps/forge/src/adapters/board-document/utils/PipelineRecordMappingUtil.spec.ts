@@ -207,7 +207,7 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-    }, NO_GATE_STATISTICS);
+    }, NO_GATE_STATISTICS, []);
 
     expect(record).toEqual({
       appliedVersion: { readingVerdict: 'readable', version: PipelineRecordMappingUtil.versionOf(ROLLED_BACK) },
@@ -217,28 +217,46 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-      hookRules:       PipelineRecordMappingUtil.hookRulesOf(),
-      gateStatistics:  NO_GATE_STATISTICS,
-      prepareStepsRun: PREPARE_STEPS_RUN,
+      hookRules:             PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:        NO_GATE_STATISTICS,
+      prepareStepStatistics: [],
+      prepareStepsRun:       PREPARE_STEPS_RUN,
     });
   });
 
   test('a draft that cannot be read is its verdict, beside no version', () => {
-    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } }, NO_GATE_STATISTICS);
+    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } }, NO_GATE_STATISTICS, []);
 
     expect(record).toEqual({
-      appliedVersion:  { readingVerdict: 'absent' },
-      draft:           { readingVerdict: 'older' },
-      hookRules:       PipelineRecordMappingUtil.hookRulesOf(),
-      gateStatistics:  NO_GATE_STATISTICS,
-      prepareStepsRun: PREPARE_STEPS_RUN,
+      appliedVersion:        { readingVerdict: 'absent' },
+      draft:                 { readingVerdict: 'older' },
+      hookRules:             PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:        NO_GATE_STATISTICS,
+      prepareStepStatistics: [],
+      prepareStepsRun:       PREPARE_STEPS_RUN,
     });
+  });
+});
+
+describe('the prepare steps\' statistics', () => {
+  test('serve each prepare step as read, one with no run counted as none', () => {
+    const prepareStepStatistics = [
+      {
+        prepareStepId: 'prepare-1', source: 'runs', typicalMilliseconds: 4200, failedCount: 1, runsCounted: 12
+      },
+      {
+        prepareStepId: 'prepare-2', source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0
+      },
+    ] as const;
+    const noVersion = { appliedVersion: { verdict: 'absent' }, draft: { verdict: 'absent' } } as const;
+    const record = PipelineRecordMappingUtil.boardPipelineRecordOf(noVersion, NO_GATE_STATISTICS, prepareStepStatistics);
+    expect(record.prepareStepStatistics).toEqual(prepareStepStatistics);
   });
 });
 
 describe('the gates\' statistics', () => {
   function gateStatisticsServedOf(gates: GatesStatisticsFacts['gates']): unknown {
-    return PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'absent' } }, { runsCountedAtMost: 30, gates })
+    return PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'absent' } }, { runsCountedAtMost: 30, gates }, [])
       .gateStatistics;
   }
 

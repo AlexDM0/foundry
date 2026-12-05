@@ -67,7 +67,7 @@ describe('the fleet document mapper', () => {
 
   test('stamps the fleet contract version it was built for', () => {
     expect(FleetDocumentMapUtil.fleetDocumentOf(FLEET_SNAPSHOT_EMPTY).fleetVersion).toBe(PAGE_CONTRACT_VERSIONS.gaiaFleetDocument);
-    expect(PAGE_CONTRACT_VERSIONS.gaiaFleetDocument).toBe(12);
+    expect(PAGE_CONTRACT_VERSIONS.gaiaFleetDocument).toBe(13);
   });
 
   test('leaves out a key of the internal model that the contract does not name', () => {
@@ -112,7 +112,7 @@ describe('the fleet document mapper', () => {
     expect(countsOnly?.today).toBeNull();
     expect(countsOnly?.attentionCount).toBe(1);
     expect(countsOnly?.agents[0]?.calls).toBeNull();
-    expect(countsOnly?.agents[0]?.callBudget).toBeNull();
+    expect(countsOnly?.agents[0]?.boundTurns).toBeNull();
     expect(countsOnly?.agents[0]?.quiet).toBeNull();
   });
 

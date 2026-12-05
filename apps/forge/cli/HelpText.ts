@@ -254,7 +254,8 @@ never carries it.
       [--json]                \`ticket show\` for one ticket's prose.
 
   ticket show <id> [--json]   One ticket: its state, its priority, its model and effort where it
-                              names them, and its request, what the filer wrote (--json: the key
+                              names them, the moves by hand the Board takes now with their
+                              commands, and its request, what the filer wrote (--json: the key
                               request). A ticket changes only through its verbs: \`ticket edit\`
                               for its title and request, \`artifact edit\` for one of its files.
 
@@ -400,13 +401,15 @@ never carries it.
 
   ticket move-past-approval <id> --reason <text> [--at <when>] [--json]
                               Move a ticket by hand past the approval it waits at: ticket review,
-                              Approve the code or a hook done by User. The log keeps who and why
-                              (approval-moved-past, with the branch's commit at Approve the code).
+                              Approve the spec or the plan, Approve the code or a hook done by
+                              User. The log keeps who and why (approval-moved-past, with the
+                              branch's commit at Approve the code); at a spec or a plan the move
+                              approves that document at its version.
                               A ticket moved past Approve the code merges in the order of its move,
                               taken at its branch's commit when the Airlock claims it, and its
                               code is never asked again. Refused at exit 1 without a reason, at a
-                              ticket that waits at no approval, at the approval of a spec or a
-                              plan, and while a bring-up works on the branch.
+                              ticket that waits at no approval, and while a bring-up works on the
+                              branch.
 
   ticket abandon|reopen <id> [--branch <b>] [--commit <sha>]
       [--reason <text>] [--tokens <n>] [--at <when>]
@@ -893,7 +896,8 @@ never carries it.
                               Logged job-stop-requested with the mode. stop and wind-down hold the
                               ticket "stopped by User (J<n>)" or "wound down by User (J<n>)" in the
                               same hold, with Hephaestus up or down; a stopped product owner is
-                              finished and its open decisions withdrawn. fresh stops the job so the
+                              finished and its open decisions withdrawn; a bring-up with no session
+                              is abandoned and holds no ticket. fresh stops the job so the
                               next attempt starts on its worktree (job-has-no-ticket otherwise).
   job stop --all [--wind-down] [--json]
                               pause, then stop or wind down every build, review and

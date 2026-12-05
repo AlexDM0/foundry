@@ -208,11 +208,10 @@ export function readBoardState(source: BoardStateSource): BoardStateRead {
     }),
     pipelineSources: {
       pipelineRecords,
-      pipelineFileText: boardReads.storedPipelineText(),
       pipelineSetupReading,
       gateProfilesReading,
-      mainLine:         source.mainLine ?? null,
-      mainLineTexts:    BoardStateAssembly.mainLineTextsOf(source.mainLineReads ?? new MainLineReads(workspace.rootDirectory), workspace.rootDirectory, source.mainLine ?? null),
+      mainLine:      source.mainLine ?? null,
+      mainLineTexts: BoardStateAssembly.mainLineTextsOf(source.mainLineReads ?? new MainLineReads(workspace.rootDirectory), workspace.rootDirectory, source.mainLine ?? null),
       ...billingKeyReadingInsideHephaestusOf(context),
     },
   });

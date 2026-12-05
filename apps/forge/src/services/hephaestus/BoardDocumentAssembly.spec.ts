@@ -84,11 +84,11 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
     expect(document.decisions.map((decision) => decision.questions[0]?.options.map((option) => option.recommended))).toEqual([[true, false]]);
     expect(document.incidents.map((incident) => incident.facts)).toEqual([{ reason: 'The registry is down.' }]);
     expect(document.pipelineSetup?.record.setupId).toBe('S1');
-    expect(document.pipeline.readingVerdict).toBe('readable');
+    expect(document.pipelineRecord.appliedVersion.readingVerdict).toBe('readable');
   });
 
-  test('fills the stored pipeline from the applied version and carries that version with where the draft stands', () => {
-    expect(document.pipeline).toMatchObject({ readingVerdict: 'readable', application: { appliedRevision: 2, constitutionCommit: null } });
+  test('carries the applied version with where the draft stands, and the board settings beside it', () => {
+    expect(document.boardSettings).toEqual({ billing: null, assistantIsOn: false });
     expect(document.pipelineRecord).toEqual({
       appliedVersion: { readingVerdict: 'readable', version: PipelineRecordMappingUtil.versionOf(BOARD_STATE_FIXTURE_APPLIED_VERSION) },
       draft:          {
@@ -104,6 +104,9 @@ describe('BoardDocumentAssembly.boardDocumentOf', () => {
           gateId, source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
         })),
       },
+      prepareStepStatistics: BOARD_STATE_FIXTURE_APPLIED_VERSION.definition.prepareSteps.map(({ prepareStepId }) => ({
+        prepareStepId, source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0
+      })),
       prepareStepsRun: 'once-per-worktree-and-after-each-merge-of-the-main-line',
     });
     expect(document.pipelineRecord.appliedVersion).toMatchObject({ version: { application: 'rollback', appliedThrough: 'api', rolledBackTo: 1 } });

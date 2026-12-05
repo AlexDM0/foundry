@@ -111,7 +111,7 @@ describe('the header in setup', () => {
   test('the indicator shows the step the record shows, and every other reached step opens at its route with its move', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live');
     const openMove = (step: BoardSetupStep): BoardCommandDocument => ({
-      boardCommandVersion: 5, kind: 'pipeline-setup-step', setupId: 'S1', step, move: 'open'
+      boardCommandVersion: 6, kind: 'pipeline-setup-step', setupId: 'S1', step, move: 'open'
     });
     expect(model.setupSteps?.map(({
       key, isShown, reach, opening

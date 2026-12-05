@@ -42,7 +42,7 @@ const WIKI_COUNTS_ONLY_J2: AgentRow = {
   attempt:             null,
   startedAt:           null,
   calls:               null,
-  callBudget:          null,
+  boundTurns:          null,
   toolCalls:           null,
   lastToolCall:        null,
   runningSubagents:    null,

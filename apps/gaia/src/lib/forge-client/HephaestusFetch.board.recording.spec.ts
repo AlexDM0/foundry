@@ -92,8 +92,6 @@ function gateFieldsOf(name: string): Record<string, unknown> {
 const VANISHING_AGENT_PROGRAM_PATH = ['.local', 'bin', 'example-agent'] as const;
 /** The refusal Apply meets while a setup question is open. */
 const SETUP_QUESTION_OPEN = 'setup-question-open';
-/** The refusal of a command of the setup's retired modes, such as `pipeline-update-start`. */
-const SETUP_MODE_RETIRED = 'setup-mode-retired';
 const PROGRESS_STORE_PATH = ['.forge', 'progress.json'] as const;
 /** A job of an earlier Hephaestus's Assistant, gone from this board, whose turn the left incidents went out in. */
 const ENDED_ASSISTANT_TURN = { jobId: 'J90', chatSequence: 1 } as const;
@@ -248,18 +246,18 @@ function applyRefusalCodeOf(board: Record<string, unknown>): unknown {
   return recordOf(recordOf(board['pipelineSetup'])['applyRefusal'])['code'];
 }
 
-function appliedPipelineOf(board: Record<string, unknown>): Record<string, unknown> {
-  return recordOf(board['pipeline']);
+function appliedVersionOf(board: Record<string, unknown>): Record<string, unknown> {
+  return recordOf(recordOf(board['pipelineRecord'])['appliedVersion']);
 }
 
-function assistantKeyOf(board: Record<string, unknown>): unknown {
-  return recordOf(appliedPipelineOf(board)['pipeline'])['assistant'];
+function assistantIsOnOf(board: Record<string, unknown>): unknown {
+  return recordOf(board['boardSettings'])['assistantIsOn'];
 }
 
-/** Sends the Assistant's switch, waits until the stored pipeline the board serves shows it, and keeps the command's answer and that board. */
+/** Sends the Assistant's switch, waits until the board's settings show it, and keeps the command's answer and that board. */
 async function keepTheAssistantSwitched(situation: BoardSituation, on: boolean): Promise<Record<string, unknown>> {
   expect(await keepCommand(situation, { kind: 'pipeline-assistant-set', on })).toMatchObject({ status: SUCCESS_STATUS });
-  await boardOnceItShows(`the Assistant switched ${on ? 'on' : 'off'}`, (board) => (assistantKeyOf(board) === true) === on);
+  await boardOnceItShows(`the Assistant switched ${on ? 'on' : 'off'}`, (board) => assistantIsOnOf(board) === on);
   const boardRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION));
   const answer = await realHephaestusFetch().request(boardRequest);
   keep(situation, requestCallShapeOf(boardRequest), answer);
@@ -426,8 +424,7 @@ async function applyAPipelineOverTheApps(): Promise<void> {
   expect(await sendCommand({
     kind: 'pipeline-apply', setupId: firstSetupId, draftRevision: draftRevisionToApply, resumesBoard: false
   })).toMatchObject({ status: SUCCESS_STATUS });
-  await boardOnceItShows('the applied pipeline', (board) => appliedPipelineOf(board)['readingVerdict'] === 'readable'
-    && appliedPipelineOf(board)['application'] !== null && board['pipelineSetup'] === null);
+  await boardOnceItShows('the applied pipeline', (board) => appliedVersionOf(board)['readingVerdict'] === 'readable' && board['pipelineSetup'] === null);
 }
 
 /**
@@ -535,12 +532,6 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     await boardOnceItShows('the constitution shown again', (board) => setupRecordOfBoard(board)['shownStep'] === 'constitution');
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('refuses a command of a retired setup mode with forge\'s sentence, which names edit mode', async () => {
-    const refused = await keepCommand('board-setup-mode-retired', { kind: 'pipeline-update-start' });
-    expect(refused).toMatchObject({ status: CONFLICT_STATUS });
-    expect(bodyOf(refused)).toMatchObject({ refusal: SETUP_MODE_RETIRED, text: expect.stringContaining('edit mode') });
-  });
-
   test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline, a setup at its constitution '
     + 'whose new gate shows its benchmark and whose open question holds Continue and Apply refuses, and 401 to another token', async () => {
     await boardOnceItShows('the profiled gate\'s benchmark in the gates\' statistics', (shown) => gateStatisticsSourcesOf(shown).includes('benchmark'));
@@ -555,10 +546,8 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     expect(listOf(board['incidents']).length).toBeGreaterThan(0);
     expect(listOf(board['notices']).some((notice) => typeof notice['causeSentence'] === 'string')).toBe(true);
     expect(applyRefusalCodeOf(board)).toBe(SETUP_QUESTION_OPEN);
-    const appliedPipeline = appliedPipelineOf(board);
-    expect(appliedPipeline).toMatchObject({
-      readingVerdict: 'readable', contentHash: expect.any(String), fileText: expect.any(String), application: expect.any(Object),
-    });
+    expect(appliedVersionOf(board)).toMatchObject({ readingVerdict: 'readable', version: { versionNumber: 1 } });
+    expect(Object.keys(recordOf(board['boardSettings']))).toEqual(['billing', 'assistantIsOn']);
     keep('board-at-work', requestCallShapeOf(boardRequest), answer);
     const wrongTokenRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION), { bearerToken: WRONG_TOKEN });
     const wrongToken = await realHephaestusFetch().request(wrongTokenRequest);
@@ -680,15 +669,15 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     }
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('switches the Assistant off, which takes the key out of the stored pipeline, and on again, which writes it true', async () => {
+  test('switches the Assistant off and on again, which the board\'s settings show', async () => {
     // The install hold refuses every command and outlasts the manifest put back, so User's stop and start come first, as after an update.
     await scratchForge.runForDocument(repository, ['stop', '--now', '--json']);
     await scratchForge.runForDocument(repository, ['start', '--json']);
     followTheLiveHephaestusWithItsExamples();
     const switchedOff = await keepTheAssistantSwitched('assistant-switched-off', false);
-    expect(Object.hasOwn(recordOf(appliedPipelineOf(switchedOff)['pipeline']), 'assistant')).toBe(false);
+    expect(assistantIsOnOf(switchedOff)).toBe(false);
     const switchedOn = await keepTheAssistantSwitched('assistant-switched-on', true);
-    expect(assistantKeyOf(switchedOn)).toBe(true);
+    expect(assistantIsOnOf(switchedOn)).toBe(true);
   }, STEP_TIMEOUT_MILLISECONDS);
 
   test('stands an intake\'s product owner not launched once the program its agent is pinned to is gone, and looks again', async () => {

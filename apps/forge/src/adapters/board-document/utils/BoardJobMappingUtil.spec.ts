@@ -33,7 +33,7 @@ function jobWith(changes: Partial<JobWithLiveFacts>): JobWithLiveFacts {
     live:               {
       jobId:        'J1',
       calls:        4,
-      callBudget:   null,
+      boundTurns:   null,
       tokens:       900,
       toolCalls:    2,
       lastToolCall: { toolName: 'Read', startedAt: null, running: false },
@@ -77,7 +77,7 @@ describe('BoardJobMappingUtil.jobOf', () => {
       notLaunched:   null,
       live:          {
         calls:        4,
-        callBudget:   null,
+        boundTurns:   null,
         tokens:       900,
         toolCalls:    2,
         lastToolCall: { toolName: 'Read', startedAt: null, running: false },

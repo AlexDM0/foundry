@@ -249,7 +249,7 @@ function jobOut(job: BoardJob): BoardJobDocument {
     notLaunched:   BoardAgentDocumentMapUtil.notLaunchedOut(job.notLaunched),
     live:          {
       calls:        live.calls,
-      callBudget:   live.callBudget,
+      boundTurns:   live.boundTurns,
       tokens:       live.tokens,
       toolCalls:    live.toolCalls,
       lastToolCall: lastToolCallOut(live.lastToolCall),

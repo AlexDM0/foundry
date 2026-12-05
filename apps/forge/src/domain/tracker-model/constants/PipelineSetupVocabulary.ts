@@ -48,6 +48,7 @@ export const APPLY_REQUEST_REASONS = [
   'constitution-commit-unsigned',
   'constitution-commit-unexpected-paths',
   'constitution-moved',
+  'board-document-on-main',
   'pipeline-moved',
 ] as const satisfies readonly ApplyRequestReason[];
 

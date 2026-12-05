@@ -167,6 +167,7 @@ const COMMIT_REASON_WORDS: Readonly<Record<BoardArtifactsCommitReasonDocument, s
   'constitution-commit-unsigned':         'the commit of the board artifacts could not be signed',
   'constitution-commit-unexpected-paths': 'the commit would hold files besides the board artifacts',
   'constitution-moved':                   'the constitution moved on the main line',
+  'board-document-on-main':               'a board artifact the draft changes moved on the main line',
 };
 
 /**

@@ -25,7 +25,8 @@ import {
   type PipelineDraftRecord,
   type PipelineGate,
   type PipelineStep,
-  type PipelineTool
+  type PipelineTool,
+  type PipelineVersionRecord
 } from './@types/Pipeline.ts';
 import type {
   DraftEdit,
@@ -101,6 +102,15 @@ function savedGateStepOf(definition: Readonly<PipelineDefinition>, phase: GatePh
 function boardSettingsAreTheSame(first: Readonly<BoardSettingsRecord>, second: Readonly<BoardSettingsRecord>): boolean {
   const canonicalOf = (boardSettings: Readonly<BoardSettingsRecord>): string => JSON.stringify(BOARD_SETTINGS_KEYS.map((key) => boardSettings[key] ?? null));
   return canonicalOf(first) === canonicalOf(second);
+}
+
+/**
+ * The number Apply stores the setup's draft under: the applied version's own where that version already is the draft, else the next one;
+ * over versions that cannot be read, which Apply replaces, the first.
+ */
+export function applyVersionNumberOf(appliedVersion: Readonly<PipelineVersionRecord> | null, draft: Readonly<PipelineDraftRecord>): number {
+  if (appliedVersion === null) return 1;
+  return PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, draft.definition) ? appliedVersion.versionNumber : appliedVersion.versionNumber + 1;
 }
 
 export class TrackerChanges {
@@ -270,7 +280,7 @@ export class TrackerChanges {
     if (appliedVersion === null || !PipelineDefinitionUtil.definitionsAreEqual(appliedVersion.definition, draft.definition)) {
       writes.appliedVersion = {
         formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
-        versionNumber:        (appliedVersion?.versionNumber ?? 0) + 1,
+        versionNumber:        applyVersionNumberOf(appliedVersion, draft),
         appliedAt:            at,
         appliedBy:            'USER',
         application:          'apply-pipeline',

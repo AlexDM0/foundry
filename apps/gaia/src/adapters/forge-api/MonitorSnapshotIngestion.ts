@@ -91,7 +91,7 @@ const JOB_SHAPE = {
   attempt:             'whole-number',
   startedAt:           'text',
   calls:               'whole-number',
-  callBudget:          NULLABLE_WHOLE_NUMBER,
+  boundTurns:          NULLABLE_WHOLE_NUMBER,
   tokens:              'whole-number',
   toolCalls:           'whole-number',
   lastToolCall:        NULLABLE_TEXT,

@@ -151,7 +151,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   the record of every ticket neither delivered nor abandoned before the Board opens; a ticket whose record cannot be
   used, or whose storage is not installed or cannot be reached, is held: every change to its files is refused
   `ticket-record-unusable`, dispatch starts no run of it, and an answered waiver on it waits. Filing starts a ticket's
-  record, and `clear --all` removes it after the hold's own write.
+  record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
+  for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
   number, title, request, status and every other field the board keeps, never its content. The request is what the
   filer wrote. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
@@ -164,8 +165,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 - The pipeline definition's format is 10, raised for the agent steps' and the gate steps' fields; a version or a draft
   of format 9 is older and set up again. The draft's own format is 3, raised for its `purpose` (`edit` or `setup`) and
   for a board document's change counted with its edit kind and row; a draft of format 2 is older, which `pipeline
-  discard` drops. The setup record's format is 6, raised when its pipeline and constitution moved into the setup's
-  draft and its steps became billing, research, constitution, pipeline and apply; a record of format 5 is set up again.
+  discard` drops. The setup record's format is 7, raised for its Apply request's reason `board-document-on-main`; a
+  record of format 6 is set up again. Its steps are billing, research, constitution, pipeline and apply, and its
+  pipeline and constitution are the setup's draft.
   Its Apply request keeps the channel it was asked through (`through`), which the version records.
   A version records its `boardDocumentsCommit`, null where it changed no board document; the draft
   holds `updateRequest` only while "Update pipeline" waits for the board documents' commit, or was refused it. Every
@@ -618,7 +620,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `forge/agents/<file>.md` at the main line's tip, else forge's default `<data>/agents/<file>.md`; a hook's own
   `forge/agents/<hookId>.md`; the product owner's, the pipeline agent's and the Assistant's the program's own text.
   Git is asked for a copy only where the main checkout shows one or a version committed the board's documents; a main
-  line git cannot read refuses the launch `instructions-missing`, naming the copy. Forge fills nothing in an
+  line git cannot read refuses the launch `instructions-missing`, naming the copy; the notice names its three causes: a
+  missing instructions document, a missing constitution, a main line git cannot read. Forge fills nothing in an
   instructions document; the job's facts are in the launch message. The constitution is no part of any instructions:
   it reaches a step's agent whose Context names it, and the pipeline agent, as data in its first message
   (`ConstitutionSection.md`), and again in the message that resumes it once it changed since the session was given it
@@ -636,7 +639,8 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `forge/agents/copied-from/<file>.md` in the one commit, and `return-instructions-to-default` removes both there. The
   origin's blob on the main line is not compared; the copy's own blob guards the pair (`ConstitutionCommits.ts`,
   `baseIsCompared: false`). Forge's default instructions are read only; a rollback changes no document; who
-  applied a document is the version whose commit last changed it, else that commit (`BoardDocumentVersions.ts`). It is
+  applied a document is the version whose commit last changed it, else that commit (`BoardDocumentVersions.ts`), with
+  its author and the time it was committed, which git is asked only for such a commit. It is
   the one tracked write of the product to a tracked
   repository's main line outside a ticket's landing. The commit runs no gates, because it changes only those documents,
   and one that changes another path never lands. Customs V20 (`CustomsBoardDocumentsCheck.ts`) refuses a build's or a

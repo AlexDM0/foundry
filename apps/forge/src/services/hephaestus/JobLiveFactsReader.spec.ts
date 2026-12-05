@@ -186,7 +186,7 @@ describe('JobLiveFactsReader', () => {
     expect(facts.toolCallsWithSubagents).toBe(5);
     expect(facts.lastToolCall).toEqual({ toolName: 'Agent', startedAt: '2026-10-29T12:00:04Z', running: true });
     expect(facts.calls).toBe(1);
-    expect(facts.callBudget).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
+    expect(facts.boundTurns).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
     expect(facts.tokens).toBe(30);
   });
 
@@ -194,9 +194,9 @@ describe('JobLiveFactsReader', () => {
     const trackerDirectory = scratchDirectoryFor('live-facts');
     const jobFolder = writeEventLogs(trackerDirectory, EXAMPLE_JOB.id, [[assistantTurn('message-1', null)]]);
     const source = liveFactsSourceOf(trackerDirectory);
-    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).callBudget).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
+    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).boundTurns).toBe(DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET);
     SessionBounds.recordSessionBound(jobFolder, 120);
-    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).callBudget).toBe(120);
+    expect(JobLiveFactsReader.liveFactsOf(source, EXAMPLE_JOB, EXAMPLE_SESSION).boundTurns).toBe(120);
   });
 
   test('a call whose result arrived reads not running, and a job that called no tool has no last call', () => {

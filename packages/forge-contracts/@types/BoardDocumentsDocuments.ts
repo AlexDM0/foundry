@@ -19,13 +19,20 @@ export interface BoardDocumentTextDocument {
   readonly contentHash: string;
 }
 
+/** Who made a commit, as git names its author. From forge 7.8. */
+export interface CommitAuthorDocument {
+  readonly name:  string;
+  readonly email: string;
+}
+
 /**
  * Who applied a board document as the main line holds it: the version whose "Update pipeline" commit last changed its file, or, for a change
- * no version made (a pull, a merge, a commit by hand), that commit. `none`: the main line never held it. No board document is signed off.
+ * no version made (a pull, a merge, a commit by hand), that commit with its author and from forge 7.8 the time it was committed. `none`: the
+ * main line never held it. No board document is signed off.
  */
 export type BoardDocumentApplierDocument =
   | { readonly by: 'version'; readonly versionNumber: number; readonly appliedBy: 'USER'; readonly appliedAt: string; readonly commit: string }
-  | { readonly by: 'commit'; readonly commit: string }
+  | { readonly by: 'commit'; readonly commit: string; readonly author: CommitAuthorDocument; readonly at: string }
   | { readonly by: 'none' };
 
 /** A board document on the main line and in the draft. */

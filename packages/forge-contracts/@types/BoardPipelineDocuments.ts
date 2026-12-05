@@ -5,16 +5,13 @@
 import type {
   AgentEffort,
   AgentModel,
-  DocumentReadingRule,
   GatePhase,
   JobState,
   PipelineAgentRole,
-  TicketDocumentKind,
-  TicketWritingRoute
 } from '../constants/BoardVocabulary.ts';
-import type { AgentToolDocument, PipelineAgentDocument, PipelineToolDocument } from './BoardAgentDocuments.ts';
-import type { ForgeRefusalDocument }                                           from './ForgeRefusalDocument.ts';
-import type { GateIdDocument, TicketArtifactStorageChoiceDocument }            from './PipelineRecordDocuments.ts';
+import type { AgentToolDocument, PipelineAgentDocument }            from './BoardAgentDocuments.ts';
+import type { ForgeRefusalDocument }                                from './ForgeRefusalDocument.ts';
+import type { GateIdDocument, TicketArtifactStorageChoiceDocument } from './PipelineRecordDocuments.ts';
 
 
 export interface AgentPairDocument {
@@ -22,64 +19,10 @@ export interface AgentPairDocument {
   readonly effort: AgentEffort;
 }
 
-export interface PipelineStepDocument {
-  readonly name: string;
-  readonly run:  string;
-  /** The folder the step runs in; absent runs it in the project's folder. */
-  readonly in?:  string;
-}
-
-export interface PipelineGateDocument {
-  readonly name:       string;
-  readonly run:        string;
-  /** The shell line that repairs what the gate reports, such as a formatter. */
-  readonly fix?:       string;
-  /** The folder the gate runs in, relative to the project's folder, or to the repository's root when it leads with `/`. */
-  readonly in?:        string;
-  /** The pathspec patterns of the files that define the gate. */
-  readonly definedBy?: readonly string[];
-  /** The domains the gate may reach. */
-  readonly network?:   readonly string[];
-  /** The folders the gate may write besides the worktree and temp. */
-  readonly writes?:    readonly string[];
-  /** Run by the forge alone, never by an agent in its worktree. */
-  readonly forgeOnly?: true;
-}
-
-/** The gate names of each phase, in run order. */
-export type PipelinePhaseOrdersDocument = Readonly<Record<GatePhase, readonly string[]>>;
-
 export type InstructionEntryDocument =
   | { readonly kind: 'constitution' }
   | { readonly kind: 'default-brief'; readonly role: PipelineAgentRole }
   | { readonly kind: 'file'; readonly path: string };
-
-export interface AgentStepSettingsDocument {
-  readonly model?:        AgentModel;
-  readonly effort?:       AgentEffort;
-  /** Read top to bottom; absent is the role's default list. */
-  readonly instructions?: readonly InstructionEntryDocument[];
-  /** On the builder and the reviewer only: which version of each ticket document the role reads; absent is the role's default. */
-  readonly documents?:    Readonly<Partial<Record<TicketDocumentKind, DocumentReadingRule>>>;
-}
-
-/** Present means on: a re-review runs when the fixes change more than `thresholdLines` lines. */
-export interface ConditionalReReviewDocument {
-  readonly thresholdLines: number;
-}
-
-export interface PipelineReviewDocument {
-  readonly name:      string;
-  readonly reReview?: ConditionalReReviewDocument;
-}
-
-export interface PipelineAirlockDocument {
-  readonly reReview?: ConditionalReReviewDocument;
-}
-
-export interface PipelineConstitutionDocument {
-  readonly path: string;
-}
 
 /**
  * A human gate: `tickets` is the ticket review before an agent can pick a ticket up; `merge` the user's accept before the Airlock; `spec`
@@ -91,57 +34,6 @@ export type PipelineApproval = 'tickets' | 'merge' | 'spec' | 'plan';
 export type PipelineBillingDocument =
   | { readonly mode: 'subscription' }
   | { readonly mode: 'api'; readonly maxBudgetUsd?: number };
-
-/** A pipeline as the forge holds it. */
-export interface PipelineDefinitionDocument {
-  readonly version:        number;
-  readonly prepare:        readonly PipelineStepDocument[];
-  /** Every gate, defined once; an empty list is no gates on purpose. */
-  readonly gates:          readonly PipelineGateDocument[];
-  readonly phases:         PipelinePhaseOrdersDocument;
-  readonly review?:        PipelineReviewDocument;
-  readonly airlock?:       PipelineAirlockDocument;
-  readonly constitution?:  PipelineConstitutionDocument;
-  readonly agents?:        Readonly<Partial<Record<PipelineAgentRole, AgentStepSettingsDocument>>>;
-  /** An absent `tickets`, `spec` or `plan` approval is on; an absent `merge` approval is off. */
-  readonly approvals?:     Readonly<Partial<Record<PipelineApproval, boolean>>>;
-  /** Absent bills by subscription. */
-  readonly billing?:       PipelineBillingDocument;
-  readonly reach?:         readonly string[];
-  /** Present: the board turned the Assistant on; absent is off. */
-  readonly assistant?:     true;
-  /** Absent is `one-ticket`. */
-  readonly ticketWriting?: TicketWritingRoute;
-  /** Absent: no agent is chosen, and no job launches. */
-  readonly agent?:         PipelineAgentDocument;
-  /** Absent: the tools follow the pipeline's programs, found at each launch. */
-  readonly tools?:         readonly PipelineToolDocument[];
-}
-
-/** The applied version, from forge 6.0; the newest Apply before it. */
-export interface BoardPipelineApplicationDocument {
-  /** The applied version's number. */
-  readonly appliedRevision:    number;
-  readonly appliedAt:          string;
-  readonly appliedBy:          'user';
-  /** The constitution commit the Apply that wrote the applied version landed on main; `null` when it made none, or an Update or rollback wrote it. */
-  readonly constitutionCommit: string | null;
-}
-
-/** The stored pipeline as read: none, one an older forge wrote, one the forge cannot read, or the pipeline. */
-export type BoardAppliedPipelineDocument =
-  | { readonly readingVerdict: 'absent' }
-  | { readonly readingVerdict: 'older'; readonly fileText: string }
-  | { readonly readingVerdict: 'malformed'; readonly reason: string; readonly fileText: string }
-  | {
-    readonly readingVerdict: 'readable';
-    readonly pipeline:       PipelineDefinitionDocument;
-    readonly contentHash:    string;
-    /** The stored text, to show as it is. */
-    readonly fileText:       string;
-    /** `null` only while no version is stored. */
-    readonly application:    BoardPipelineApplicationDocument | null;
-  };
 
 /** From forge 7.7 a setup walks `billing`, `research`, `constitution`, `pipeline` and `apply`, its agent chosen behind Billing. */
 export type PipelineSetupStep = 'billing' | 'research' | 'constitution' | 'pipeline' | 'apply';
@@ -222,6 +114,7 @@ export type ApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'pipeline-moved';
 
 /** An Apply waiting for the Airlock's commit of the constitution before the pipeline is stored. */
@@ -362,6 +255,15 @@ export interface SetupApplyFactsDocument {
   readonly committedPaths:        readonly string[];
   /** The storage the setup's draft names, which `GET /api/v1/artifact-storages` describes; `null` while no setup's draft can be read. */
   readonly ticketArtifactStorage: TicketArtifactStorageChoiceDocument | null;
+  /** From forge 7.8: the number of the version Apply stores the setup's draft under; `null` while no setup's draft can be read. */
+  readonly versionNumber:         number | null;
+}
+
+/** The settings the board keeps beside its pipeline's versions, which every job launches under. From forge 7.8. */
+export interface BoardSettingsDocument {
+  /** `null` while the board stores none. */
+  readonly billing:       PipelineBillingDocument | null;
+  readonly assistantIsOn: boolean;
 }
 
 /** The pending Apply, with what holds it: the files that block the main checkout and the ticket whose Airlock holds the main line. */
@@ -420,8 +322,11 @@ export interface BoardGateCacheMarkDocument {
   readonly cacheReport: GateCacheReport;
 }
 
-/** How a step line ended: `time-bound` when it was stopped at its bound, else as its run was judged. */
-export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound';
+/**
+ * How a step line ended: `time-bound` when it was stopped at its bound, from forge 7.8 `cannot-run` when its exit says it could not run, else
+ * as its run was judged.
+ */
+export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound' | 'cannot-run';
 
 /** The newest run of one step line, by step kind, step name and phase, so a slow step can be found and made faster. */
 export interface BoardPipelineStepRunTimeDocument {

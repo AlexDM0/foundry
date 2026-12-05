@@ -15,11 +15,11 @@ import type { BoardMergeQueueDocument }                                         
 import type { BoardPageDocument }                                                    from './BoardPageDocuments.ts';
 import type {
   AgentPairDocument,
-  BoardAppliedPipelineDocument,
   BoardGateCacheMarkDocument,
   BoardGateProfileRunDocument,
   BoardPipelineSetupDocument,
-  BoardPipelineStepRunTimeDocument
+  BoardPipelineStepRunTimeDocument,
+  BoardSettingsDocument
 } from './BoardPipelineDocuments.ts';
 import type { BoardAttentionEntryDocument, BoardNoticeDocument, BoardTodayDocument } from './BoardReadingDocuments.ts';
 import type { BoardPipelineRecordDocument }                                          from './PipelineRecordDocuments.ts';
@@ -97,9 +97,10 @@ export interface ForgeBoardDocument {
   readonly questionHistory:       readonly BoardQuestionHistoryEntryDocument[];
   /** Each open ticket's steps to its landing and the tickets waiting on it. */
   readonly ticketForecasts:       readonly BoardTicketForecastDocument[];
-  readonly pipeline:              BoardAppliedPipelineDocument;
   /** From forge 6.0: the applied version with its definition, and where the one draft stands with its count of changes. */
   readonly pipelineRecord:        BoardPipelineRecordDocument;
+  /** From forge 7.8: the billing and the Assistant's switch the board keeps beside its pipeline. */
+  readonly boardSettings:         BoardSettingsDocument;
   /** `null` with no open setup record. */
   readonly pipelineSetup:         BoardPipelineSetupDocument | null;
   /** The newest profile run of each gate in each phase. */

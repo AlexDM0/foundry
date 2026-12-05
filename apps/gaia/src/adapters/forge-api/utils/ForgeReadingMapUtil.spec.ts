@@ -128,7 +128,7 @@ const INTERRUPTED_MONITOR_JOB = {
   attempt:             1,
   startedAt:           '2026-11-12T08:00:00.000Z',
   calls:               3,
-  callBudget:          null,
+  boundTurns:          null,
   tokens:              1200,
   toolCalls:           2,
   lastToolCall:        null,

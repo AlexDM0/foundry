@@ -15,9 +15,9 @@ describe('the board artifacts\' read client', () => {
   test('reads the artifacts, an artifact\'s versions and its text at a commit, each at its route\'s version', async () => {
     const relay = fakeRelayRequests();
     const client = BoardArtifactsClient.create('example-tracker', relay.sendRequest);
-    relay.answerWith(Response.json({ boardArtifactsVersion: 1, artifacts: UNREADABLE_MAIN_LINE }));
-    relay.answerWith(Response.json({ boardArtifactsVersion: 1, versions: UNREADABLE_MAIN_LINE }));
-    relay.answerWith(Response.json({ boardArtifactsVersion: 1, version: UNREADABLE_MAIN_LINE }));
+    relay.answerWith(Response.json({ boardArtifactsVersion: 2, artifacts: UNREADABLE_MAIN_LINE }));
+    relay.answerWith(Response.json({ boardArtifactsVersion: 2, versions: UNREADABLE_MAIN_LINE }));
+    relay.answerWith(Response.json({ boardArtifactsVersion: 2, version: UNREADABLE_MAIN_LINE }));
     const read = { verdict: 'read', reading: UNREADABLE_MAIN_LINE } as const;
     expect([
       await client.readArtifacts(),
@@ -34,7 +34,7 @@ describe('the board artifacts\' read client', () => {
   test('an answer of another version is unreadable, and Gaia\'s not found reads as its sentence', async () => {
     const relay = fakeRelayRequests();
     const client = BoardArtifactsClient.create('example-tracker', relay.sendRequest);
-    relay.answerWith(Response.json({ boardArtifactsVersion: 2, artifacts: UNREADABLE_MAIN_LINE }));
+    relay.answerWith(Response.json({ boardArtifactsVersion: 3, artifacts: UNREADABLE_MAIN_LINE }));
     relay.answerWith(Response.json({ refusedBy: 'gaia', code: 'not-found', text: 'Gaia serves nothing at this address.' }, { status: 404 }));
     expect([await client.readArtifacts(), await client.readVersion({ kind: 'constitution' }, COMMIT)]).toEqual([
       { verdict: 'unreadable' },

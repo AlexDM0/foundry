@@ -235,6 +235,7 @@ export type BoardApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'pipeline-moved';
 
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
@@ -247,7 +248,7 @@ export type BoardCacheReport = 'hit' | 'partial' | 'miss';
 
 export type BoardStepKind = 'prepare' | 'gate';
 
-export type BoardStepEnding = 'passed' | 'failed' | 'time-bound';
+export type BoardStepEnding = 'passed' | 'failed' | 'time-bound' | 'cannot-run';
 
 export type BoardTicketWritingRoute = 'one-ticket' | 'spec-then-plan';
 

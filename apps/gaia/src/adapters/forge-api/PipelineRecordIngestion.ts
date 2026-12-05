@@ -20,7 +20,7 @@ import { PipelineRecordMapUtil }                                                
 export type PipelineRecordReading<Reading> =
   | { readonly verdict: 'read'; readonly reading: Reading }
   | { readonly verdict: 'refused'; readonly refusal: BoardRefusal }
-  /** The forge's bare 404, which names no refusal of its own: a board document or a commit of it the forge holds no such thing of. */
+  /** The forge's bare 404, which names no refusal of its own: a board document the forge holds no such thing of; a commit of none is refused. */
   | { readonly verdict: 'not-found' }
   | { readonly verdict: 'unreadable'; readonly invalidKeys: readonly string[] };
 

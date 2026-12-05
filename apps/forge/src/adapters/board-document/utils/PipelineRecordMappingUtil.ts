@@ -43,6 +43,7 @@ import type {
   PipelineVersionSummaryDocument,
   PlanAgentStepDocument,
   PrepareStepDefinitionDocument,
+  PrepareStepStatisticsDocument,
   PrepareStepsRunDocument,
   ReviewerStepDocument,
   RowReferenceDocument,
@@ -102,6 +103,7 @@ import type {
   GatesStatisticsFacts,
   PipelineDraftSummaryFacts,
   PipelineRecordFacts,
+  PrepareStepStatisticsFacts,
   UnreadablePipelineRecordFacts
 } from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type {
@@ -560,7 +562,21 @@ function gatesStatisticsOf(statistics: Readonly<GatesStatisticsFacts>): GatesSta
 /** Forge runs each prepare step once in a worktree, and again after each merge of the main line into it. */
 const PREPARE_STEPS_RUN: PrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
 
-function boardPipelineRecordOf(record: PipelineRecordFacts, gateStatistics: Readonly<GatesStatisticsFacts>): BoardPipelineRecordDocument {
+function prepareStepStatisticsOf(statistics: Readonly<PrepareStepStatisticsFacts>): PrepareStepStatisticsDocument {
+  return {
+    prepareStepId:       statistics.prepareStepId,
+    source:              statistics.source,
+    typicalMilliseconds: statistics.typicalMilliseconds,
+    failedCount:         statistics.failedCount,
+    runsCounted:         statistics.runsCounted,
+  };
+}
+
+function boardPipelineRecordOf(
+  record: PipelineRecordFacts,
+  gateStatistics: Readonly<GatesStatisticsFacts>,
+  prepareStepStatistics: readonly Readonly<PrepareStepStatisticsFacts>[],
+): BoardPipelineRecordDocument {
   const { appliedVersion, draft } = record;
   return {
     appliedVersion: appliedVersion.verdict === 'readable'
@@ -569,9 +585,10 @@ function boardPipelineRecordOf(record: PipelineRecordFacts, gateStatistics: Read
     draft: draft.verdict === 'readable'
       ? { readingVerdict: 'readable', draft: draftSummaryDocumentOf(draft.summary) }
       : draft.verdict === 'absent' ? { readingVerdict: 'absent' } : unreadableOf(draft),
-    hookRules:       hookRulesOf(),
-    gateStatistics:  gatesStatisticsOf(gateStatistics),
-    prepareStepsRun: PREPARE_STEPS_RUN,
+    hookRules:             hookRulesOf(),
+    gateStatistics:        gatesStatisticsOf(gateStatistics),
+    prepareStepStatistics: prepareStepStatistics.map(prepareStepStatisticsOf),
+    prepareStepsRun:       PREPARE_STEPS_RUN,
   };
 }
 

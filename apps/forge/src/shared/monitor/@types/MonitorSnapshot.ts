@@ -72,7 +72,7 @@ export interface MonitorJob extends MonitorJobDocument {
   /** The newest launch's stamp; empty when the log lost it. */
   readonly startedAt:           string;
   readonly calls:               number;
-  readonly callBudget:          number | null;
+  readonly boundTurns:          number | null;
   readonly tokens:              number;
   readonly toolCalls:           number;
   /** The newest tool call's tool name. */

@@ -17,10 +17,13 @@ export interface BoardArtifactTextDocument {
   readonly contentHash: string;
 }
 
-/** The version whose "Update pipeline" commit last changed the file, else that commit, as a pull brings one; `none`: never on the main line. */
+/**
+ * The version whose "Update pipeline" commit last changed the file, else that commit, as a pull brings one, with its author's name and email
+ * and when it was committed; `none`: never on the main line.
+ */
 export type BoardArtifactApplierDocument =
   | { readonly by: 'version'; readonly versionNumber: number; readonly appliedAt: string; readonly commit: string }
-  | { readonly by: 'commit'; readonly commit: string }
+  | { readonly by: 'commit'; readonly commit: string; readonly authorName: string; readonly authorEmail: string; readonly committedAt: string }
   | { readonly by: 'none' };
 
 /** A board artifact on the main line and in the draft. */

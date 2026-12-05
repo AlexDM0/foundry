@@ -1,5 +1,5 @@
 /**
- * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the stored pipeline, the pipeline's record, the
+ * The pipeline facts of the board state (`docs/reference/hephaestus-api.md`, "BoardState"): the board settings, the pipeline's record, the
  * open setup record and the gates' runs. It runs no git and reads no file: the main line's texts arrive as a parameter, read by Hephaestus,
  * since the render service cannot reach the hephaestus service.
  */
@@ -8,19 +8,19 @@ import type { GateProfilesReading } from '../../domain/tracker-model/@types/Gate
 import type { GateCacheReport }     from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }           from '../../domain/tracker-model/@types/LogRecord.ts';
 import type {
+  BoardDocument,
   BoardSettingsRecord,
   PipelineAgentRole,
   PipelineDefinition,
-  PipelineVersionRecord
+  PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { BoardDocumentOnTheMainLine } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
-  AppliedPipelineFacts,
   ApplyRefusalFacts,
   ApplyStateFacts,
   ConstitutionOutline,
   GateCacheMarkFacts,
   GateProfileRunFacts,
-  PipelineApplication,
   PipelineRecordFacts,
   PipelineSetupFacts,
   PipelineSetupSummary,
@@ -36,12 +36,11 @@ import type {
   ResearchFinding,
   SetupQuestion
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { AgentPair }             from '../../domain/tracker-model/@types/Ticket.ts';
-import type { Board }                 from '../../domain/tracker-model/Board.ts';
-import { PipelineDefinitionUtil }     from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil } from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
-import { PipelineUtil }               from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { boardDocumentPathOf }        from '../../shared/constants/BoardDocuments.ts';
+import type { AgentPair }         from '../../domain/tracker-model/@types/Ticket.ts';
+import type { Board }             from '../../domain/tracker-model/Board.ts';
+import { applyVersionNumberOf }   from '../../domain/tracker-model/TrackerChanges.ts';
+import { PipelineDefinitionUtil } from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { boardDocumentPathOf }    from '../../shared/constants/BoardDocuments.ts';
 
 /** What Hephaestus read on the main line for one state read; every git answer the facts carry comes through here. */
 export interface MainLineTexts {
@@ -56,8 +55,6 @@ export interface PipelineFactsInput {
   board:                Board;
   /** The applied versions, the one draft and the board settings, as the store read them: the one source of the stored pipeline. */
   pipelineRecords:      StoredPipelineRecords;
-  /** The applied version's stored text, or an older `pipeline.json`'s; null when it could not be read. */
-  pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;
   gateProfilesReading:  GateProfilesReading;
   logRecords:           readonly LogRecord[];
@@ -73,7 +70,8 @@ export interface PipelineFactsInput {
 const NO_BILLING_KEY_READ: BillingKeyReadingOf = () => null;
 
 export interface PipelineFacts {
-  pipeline:              AppliedPipelineFacts;
+  /** The board settings as stored; `null` while none are stored or they cannot be read. */
+  boardSettings:         BoardSettingsRecord | null;
   pipelineRecord:        PipelineRecordFacts;
   pipelineSetup:         PipelineSetupFacts | null;
   profileRuns:           GateProfileRunFacts[];
@@ -81,56 +79,6 @@ export interface PipelineFacts {
   stepRunTimes:          PipelineStepRunTimeFacts[];
   /** The pipeline agent's model and effort while no draft names them, which the setup steps show. */
   pipelineAgentDefaults: AgentPair;
-}
-
-/** The applied version with the board settings, or why there is none: unreadable settings were part of `pipeline.json`, so they count. */
-type AppliedRecordReading =
-  | { verdict: 'absent' }
-  | { verdict: 'readable'; appliedVersion: PipelineVersionRecord; boardSettings: BoardSettingsRecord | null }
-  | UnreadablePipelineRecordReading;
-
-function appliedRecordReadingOf(records: StoredPipelineRecords): AppliedRecordReading {
-  const { versionsReading, boardSettingsReading } = records;
-  if (versionsReading.verdict === 'older' || versionsReading.verdict === 'malformed') return versionsReading;
-  if (boardSettingsReading.verdict === 'older' || boardSettingsReading.verdict === 'malformed') return boardSettingsReading;
-  const appliedVersion = versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) : undefined;
-  if (appliedVersion === undefined) return { verdict: 'absent' };
-  return { verdict: 'readable', appliedVersion, boardSettings: boardSettingsReading.verdict === 'readable' ? boardSettingsReading.boardSettings : null };
-}
-
-/** The constitution commit belongs to the applied version only when an Apply wrote it; an Update or a rollback made none. */
-function applicationOf(input: PipelineFactsInput, appliedVersion: Readonly<PipelineVersionRecord>): PipelineApplication {
-  const newestApply = input.logRecords.findLast((record) => record.kind === 'pipeline-applied');
-  const writtenByAnApply = appliedVersion.application === 'apply-pipeline' && newestApply?.kind === 'pipeline-applied';
-  return {
-    appliedRevision:    appliedVersion.versionNumber,
-    appliedAt:          appliedVersion.appliedAt,
-    appliedBy:          'user',
-    constitutionCommit: writtenByAnApply ? newestApply.fields.constitutionCommit : null,
-  };
-}
-
-function appliedPipelineOf(input: PipelineFactsInput): AppliedPipelineFacts {
-  const reading  = appliedRecordReadingOf(input.pipelineRecords);
-  const fileText = input.pipelineFileText ?? '';
-  switch (reading.verdict) {
-    case 'absent':
-      return { readingVerdict: 'absent' };
-    case 'older':
-      return { readingVerdict: 'older', fileText };
-    case 'malformed':
-      return { readingVerdict: 'malformed', problem: reading.problem, fileText };
-    case 'readable': {
-      const pipeline = PipelineFromDefinitionUtil.pipelineOf(reading.appliedVersion.definition, reading.boardSettings);
-      return {
-        readingVerdict: 'readable',
-        pipeline,
-        contentHash:    PipelineUtil.contentHashOf(pipeline),
-        fileText,
-        application:    applicationOf(input, reading.appliedVersion),
-      };
-    }
-  }
 }
 
 function unreadableRecordFactsOf(reading: UnreadablePipelineRecordReading): UnreadablePipelineRecordFacts {
@@ -233,15 +181,37 @@ function agentJobStateOf(input: PipelineFactsInput, agentJobId: string | null): 
   return input.board.jobs().find((job) => job.id === agentJobId)?.state ?? null;
 }
 
+/** Main's text of each board document the setup's draft changes but the constitution, as the Apply reads them, or the first git cannot read. */
+function otherBoardDocumentsOf(input: PipelineFactsInput): BoardDocumentOnTheMainLine[] | BoardDocument {
+  const documents = (input.board.pipelineSetupDraft()?.boardDocumentChanges ?? []).map(({ document }) => document).filter((document) => document.kind !== 'constitution');
+  const read: BoardDocumentOnTheMainLine[] = [];
+  for (const document of documents) {
+    const reading = input.mainLineTexts.mainConstitution(boardDocumentPathOf(document));
+    if (reading.verdict === 'unreadable') return document;
+    read.push({ document, onMainLine: reading.verdict === 'read' ? { markdown: reading.constitution.markdown, blob: reading.constitution.blob } : null });
+  }
+  return read;
+}
+
 /**
- * The refusal an Apply of the draft would meet, judged by the Board's own stage 1 against main's `forge/constitution.md` as this state read it,
- * as the command reads it. A file git could not read refuses, as the command does.
+ * The refusal an Apply of the draft would meet, judged by the Board's own stage 1 against main's text of every board document the draft
+ * changes as this state read it, as the command reads them. A file git could not read refuses, as the command does.
  */
 function applyRefusalOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): ApplyRefusalFacts | null {
   const forgeConstitution = input.mainLineTexts.mainConstitution();
   if (forgeConstitution.verdict === 'unreadable') return { kind: 'main-constitution-unreadable', problem: forgeConstitution.problem };
-  const refusal = input.board.applyRefusalOf(setup.setupId, { mainConstitution: forgeConstitution.verdict === 'read' ? forgeConstitution.constitution : null });
+  const otherBoardDocuments = otherBoardDocumentsOf(input);
+  if (!Array.isArray(otherBoardDocuments)) return { kind: 'board-refusal', boardRefusal: { reason: 'board-document-unread-on-the-main-line', document: otherBoardDocuments } };
+  const mainConstitution = forgeConstitution.verdict === 'read' ? forgeConstitution.constitution : null;
+  const refusal = input.board.applyRefusalOf(setup.setupId, { mainConstitution, otherBoardDocuments });
   return refusal === null ? null : { kind: 'board-refusal', boardRefusal: refusal };
+}
+
+/** The number Apply would store the setup's draft under, read as the Apply reads the applied version; `null` while no setup's draft can be read. */
+function applyVersionNumberOfDraft(input: PipelineFactsInput, setupDraft: Readonly<PipelineDraftRecord> | null): number | null {
+  if (setupDraft === null) return null;
+  const { versionsReading } = input.pipelineRecords;
+  return applyVersionNumberOf(versionsReading.verdict === 'readable' ? versionsReading.versions.at(-1) ?? null : null, setupDraft);
 }
 
 function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>): PipelineSetupFacts {
@@ -265,6 +235,7 @@ function setupFactsOf(input: PipelineFactsInput, setup: Readonly<PipelineSetup>)
     billingKey:         setup.agent === null || setup.billing === null ? null : billingKeyReadingOf(setup.agent, setup.billing),
     committedPaths:     setupDraft?.boardDocumentChanges.map((change) => boardDocumentPathOf(change.document)) ?? [],
     storageAdapterId:   setupDraft?.definition.ticketArtifactStorage.adapterId ?? null,
+    applyVersionNumber: applyVersionNumberOfDraft(input, setupDraft),
   };
 }
 
@@ -331,7 +302,7 @@ export function pipelineFactsOf(input: PipelineFactsInput): PipelineFacts {
   const setup = input.pipelineSetupReading.verdict === 'readable' ? input.pipelineSetupReading.setup : null;
   const profileRuns = profileRunsOf(input.gateProfilesReading);
   return {
-    pipeline:              appliedPipelineOf(input),
+    boardSettings:         input.pipelineRecords.boardSettingsReading.verdict === 'readable' ? input.pipelineRecords.boardSettingsReading.boardSettings : null,
     pipelineRecord:        pipelineRecordOf(input),
     pipelineSetup:         setup === null ? null : setupFactsOf(input, setup),
     profileRuns,

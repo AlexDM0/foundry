@@ -40,7 +40,7 @@ function setupAtApply(changes: Partial<BoardPipelineSetupDocument> = {}): BoardP
       ...SETUP.record, currentStep: 'apply', shownStep: 'apply', questions: []
     },
     continueHold: null,
-    apply:        { committedPaths: THREE_FILES, storageAdapterId: 'files' },
+    apply:        { committedPaths: THREE_FILES, storageAdapterId: 'files', versionNumber: 1 },
     ...changes,
   };
 }
@@ -84,7 +84,7 @@ describe('the Apply step', () => {
   });
 
   test('counts one file as one', async () => {
-    await renderApplyStep(setupAtApply({ apply: { committedPaths: ['forge/constitution.md'], storageAdapterId: 'files' } }));
+    await renderApplyStep(setupAtApply({ apply: { committedPaths: ['forge/constitution.md'], storageAdapterId: 'files', versionNumber: 1 } }));
     expect(factOf('Commits')).toBe('1 file, as one commit to mainforge/constitution.md');
   });
 

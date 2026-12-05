@@ -276,7 +276,7 @@ function jobOf(job: JobWithLiveFacts, decisions: readonly Decision[], incidents:
     attempt:             job.attempt,
     startedAt:           job.launchedAt ?? '',
     calls:               live.calls,
-    callBudget:          live.callBudget,
+    boundTurns:          live.boundTurns,
     tokens:              live.tokens,
     toolCalls:           live.toolCalls,
     lastToolCall:        live.lastToolCall?.toolName ?? null,
@@ -311,11 +311,11 @@ function currentUsageWindowOf(jobs: readonly JobWithLiveFacts[]): Pick<MonitorUs
   return { currentWindow: newest?.window ?? null, currentWindowResetsAt: newest?.resetsAt ?? null };
 }
 
-/** The applied pipeline's reading and, while a setup is open, the step it stands at of the steps it walks. */
+/** The applied version's reading and, while a setup is open, the step it stands at of the steps it walks. */
 function pipelineOf(state: BoardState): MonitorPipelineDocument {
   const setup = state.pipelineSetup?.record ?? null;
   return {
-    readingVerdict: state.pipeline.readingVerdict,
+    readingVerdict: state.pipelineRecord.appliedVersion.verdict,
     setup:          setup === null ? null : { currentStep: setup.currentStep, stepCount: PIPELINE_SETUP_STEPS.length },
   };
 }

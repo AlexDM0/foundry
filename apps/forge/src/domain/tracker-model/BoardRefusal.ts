@@ -218,6 +218,8 @@ export type BoardRefusalDetail =
   /** An added or left "Add a hook" named an id no left "Add a hook" was given, or that a hook holds already. */
   | { reason: 'hook-identifier-not-reserved'; hookId: HookId }
   | { reason: 'unknown-pipeline-version'; versionNumber: number; versionNumbers: readonly number[] }
+  /** A board document's text asked at a commit that is none of its versions on the main line. */
+  | { reason: 'unknown-board-document-version'; path: string; commit: string }
   | { reason: 'rollback-to-the-applied-version'; versionNumber: number }
   | { reason: 'names-more-than-one-gate'; name: string; gateIds: readonly string[] }
   | { reason: 'names-more-than-one-prepare-step'; name: string; prepareStepIds: readonly string[] }
