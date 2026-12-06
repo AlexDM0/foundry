@@ -830,7 +830,8 @@ job's bound in turns recorded at its first launch. Every change adds, so the min
 Forge 7.7 serves a setup of five steps: the step value `pipeline` beside `agent` and `design`, which it no longer names as a step a setup
 stands at (its step states keep both keys for older clients: `agent` done once the record holds an agent, `design` the Pipeline step's);
 the record's `shownStep`, `leftAt` and `agentNotFound`; beside the record `continueHold`, `billingKey` and `apply` (`committedPaths` and
-`ticketArtifactStorage`); the monitor's `pipeline`; a draft change's row of a board document (`DraftChangeRowDocument`) and the draft's
+`ticketArtifactStorage`); the monitor's `pipeline`; in `gateStatistics`, after the applied version's gates, each gate of the setup's
+draft that the applied version lacks; a draft change's row of a board document (`DraftChangeRowDocument`) and the draft's
 `documentAgent`; `pipeline-setup-start` with no agent, `pipeline-setup-step` with the move `open`, and the commands
 `pipeline-document-agent-start`, `-message`, `-writes` and `-proposal`. The retired kinds `pipeline-agent-advise`,
 `pipeline-update-start`, `pipeline-constitution-edit`, `pipeline-draft-edit`, `-undo` and `-discard` stay in the contract and are refused
