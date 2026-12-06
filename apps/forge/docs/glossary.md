@@ -864,8 +864,8 @@ lands the named ticket on the track, so no green of the other gate set lands.
 ### pipeline
 
 The board's four phases with their steps, hooks, gates, prepare steps and their settings, stored as [pipeline
-versions](#pipeline-version); the applied one is what runs. Today's readers still read it in the shape of the retired
-`pipeline.json` (`Pipeline`), made from the applied version and the [board settings](#board-settings). Fields: [CLI
+versions](#pipeline-version); the applied one is what runs, with the [board settings](#board-settings) beside it. A gate
+run reads a version's gates and prepare steps in its run shape (`PipelineGate`, `PipelineStep`). Fields: [CLI
 reference](cli.md).
 
 ### pipeline version
@@ -910,13 +910,14 @@ The pure function that derives what runs next from the board and Hephaestus's ob
 
 ### pipeline-step-ran
 
-The [log](#log) record of one pipeline step line that ran: its kind, name, phase, run time and ending. It is
+The [log](#log) record of one pipeline step line that ran: its kind, name, phase, run time and ending, and a gate's
+id, so a renamed gate keeps its runs. The ending may be `cannot-run`, when the line's exit says it could not run. It is
 recorded and shown only, as the pipeline facts' `stepRunTimes`.
 
 ### prepare step
 
-A step of the pipeline that sets a tree up before the gates run (`PrepareStep`, `prepare-<n>`; `PipelineStep` to today's readers).
-Like a gate line it has no time limit in use: one that hangs past Talos's hidden bound could not run.
+A step of the pipeline that sets a tree up before the gates run (`PrepareStep`, `prepare-<n>`; `PipelineStep` in a gate
+run's shape). Like a gate line it has no time limit in use: one that hangs past Talos's hidden bound could not run.
 
 ### processless state
 
