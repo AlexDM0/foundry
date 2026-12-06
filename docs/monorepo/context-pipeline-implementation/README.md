@@ -25,6 +25,11 @@ fully merged, the draft cut's branch was merged before (`9995b6f9d`), and what s
 and merged its small fixes (`9bf3b3e92` to `a9b56d64e`), checked green (`stage-4-leftovers.md`, items 26 to 31). It
 changes nothing above: resume in stage 9 with 9.M.
 
+The same restart then cut stage 5 again. `cut-stage-5.md` is kept as it was committed (`d5c94202c`, with decision 183
+in 5.G and 5.I and the dependency graph of its section 2): the draft cut's branch was merged before (`1d40b41ae`), every
+branch `claude/forge-context-pipeline-eb2941-5-A` to `-5-O` is fully merged, and what stage 5 left has its owner in
+`stage-5-leftovers.md`. It changes nothing above: resume in stage 9 with 9.M.
+
 ## Status
 
 One line per package. "Open" is not started; "Waits" names the questions of the handoff's section 9 it waits for.
