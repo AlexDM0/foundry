@@ -592,7 +592,8 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   both frozen tables and the install recording; Customs reads no list of instruction files; `BoardDocuments.ts` paths
   beside the old. Readings in [`run-readings.md`](run-readings.md), "6.A"; lines to 6.G, 6.P, 6.M, 6.K, 6.C and
   [`lines/6-A-unowned.md`](lines/6-A-unowned.md). `bun run verify:forge` green; the frozen route spec held in twenty
-  separate runs.
+  separate runs. Reviewed again after the restart of 6 December ([`reviews/6-A.md`](reviews/6-A.md), 6.A-R2-1 to
+  6.A-R2-3): a dead read of the fixed agents' text removed, two exports made private, the note's section 14 added.
 - 6.B Steps and gate steps in the record and the draft: built on `claude/forge-context-pipeline-eb2941-6-B`, cut from
   C6. Every agent step's Context, Spec's, Ticket's and Plan's turns until the first delivery (75), Plan's way of making
   the plan, the builder's and the reviewers' bounds in turns (150, 75, 75) and the reviewers' `readsTheCode`; each gate
