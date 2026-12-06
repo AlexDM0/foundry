@@ -135,7 +135,7 @@ import {
   type TicketWritingRoute
 } from './@types/Pipeline.ts';
 import type { BoardDocumentOnTheMainLine, LeftDialogMove, PipelineDraftEditRequest } from './@types/PipelineDraftEdit.ts';
-import type { PipelineDraftReading, PipelineRecordWrites, StoredPipelineRecords }    from './@types/PipelineRecordReadings.ts';
+import type { PipelineRecordWrites, StoredPipelineRecords }                          from './@types/PipelineRecordReadings.ts';
 import type {
   ApplyFinishing,
   ApplyHolding,
@@ -1848,16 +1848,6 @@ export class Board {
   /** The pipeline's one draft; `null` while none is open. A draft that cannot be read is refused `pipeline-draft-unreadable`. */
   pipelineDraft(): PipelineDraftRecord | null {
     return this.pipelineDraftMoves.draft();
-  }
-
-  /** The versions, the draft and the board settings as the store read them, each unreadable one naming the file it judged. */
-  pipelineRecordReadings(): StoredPipelineRecords {
-    return this.records.pipelineRecords;
-  }
-
-  /** The pipeline's one draft as the store read it: absent, readable, older or malformed. */
-  pipelineDraftReading(): PipelineDraftReading {
-    return this.records.pipelineRecords.draftReading;
   }
 
   /** Whether the draft differs from the version it was made on: only then can it be applied or discarded on screen. */

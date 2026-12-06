@@ -24,7 +24,6 @@ import type {
   SetupContinueHold
 } from './PipelineSetup.ts';
 
-export type PipelineReadingVerdict = 'absent' | 'readable' | 'older' | 'malformed';
 
 /** What A0bResume summarises each step with, as counts. */
 export interface PipelineSetupSummary {

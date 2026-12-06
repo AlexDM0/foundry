@@ -1,16 +1,14 @@
 /**
  * What the applied pipeline means to the jobs that run on it: its gates and prepare steps as a run executes and records them, the review
- * and re-reviews it runs, its switches, each agent step's model and effort, and the hashes that say whether a green still holds. `null` is no
- * pipeline applied, read as it always was: no gates set and every default.
+ * and re-reviews it runs, its switches, and the hashes that say whether a green still holds. `null` is no pipeline applied, read as it always
+ * was: no gates set and every default.
  */
-import type { TicketDocumentKind }                        from '../@types/EditedDocument.ts';
-import { GATE_PHASES, type GatePhase, type GateRunStamp } from '../@types/GatePhase.ts';
+import type { TicketDocumentKind }           from '../@types/EditedDocument.ts';
+import { type GatePhase, type GateRunStamp } from '../@types/GatePhase.ts';
 import type {
-  AgentStep,
   AppliedPipeline,
   BoardSettingsRecord,
   ConditionalReReview,
-  PipelineAgentRole,
   PipelineApproval,
   PipelineGate,
   PipelineReview,
@@ -26,18 +24,10 @@ import { TRACK_MERGE_REVIEW }                                 from '../constants
 import { GateRunShapeUtil }                                   from './GateRunShapeUtil.ts';
 import { PipelineDefinitionUtil }                             from './PipelineDefinitionUtil.ts';
 
-/** A gate as a run executes it, with the phases that place it, in the phases' order. */
-export interface CataloguedRunGate {
-  gate:   PipelineGate;
-  phases: GatePhase[];
-}
-
 const TICKET_WRITING_ROUTE_OF_ROUTE: Readonly<Record<TicketRoute, TicketWritingRoute>> = Object.freeze({
   'single-ticket':  'one-ticket',
   'spec-then-plan': 'spec-then-plan',
 });
-
-const NO_BOARD_SETTINGS: Readonly<BoardSettingsRecord> = Object.freeze({ formatVersion: BOARD_SETTINGS_FORMAT_VERSION });
 
 /** The applied version with the board settings; an older file of either is judged before a damaged one. */
 function readingOf(records: Readonly<StoredPipelineRecords>): AppliedPipelineReading {
@@ -50,10 +40,6 @@ function readingOf(records: Readonly<StoredPipelineRecords>): AppliedPipelineRea
   if (appliedVersion === null) return { verdict: 'absent' };
   const boardSettings: BoardSettingsRecord = boardSettingsReading.verdict === 'readable' ? boardSettingsReading.boardSettings : { formatVersion: BOARD_SETTINGS_FORMAT_VERSION };
   return { verdict: 'readable', appliedPipeline: { definition: appliedVersion.definition, boardSettings } };
-}
-
-function boardSettingsOf(applied: Readonly<AppliedPipeline> | null): Readonly<BoardSettingsRecord> {
-  return applied?.boardSettings ?? NO_BOARD_SETTINGS;
 }
 
 /** Every gate as a run executes it; a repeated name is given its id beside it, so a run's name stands for one gate. */
@@ -74,16 +60,6 @@ function gatesOfPhase(applied: Readonly<AppliedPipeline>, phase: GatePhase): Pip
     const index = applied.definition.gates.findIndex((gate) => gate.gateId === gateId);
     const runGate = runGates[index];
     return runGate === undefined ? [] : [runGate];
-  });
-}
-
-/** Every gate in definition order, each once, whatever phases place it. */
-function gateCatalogueOf(applied: Readonly<AppliedPipeline>): CataloguedRunGate[] {
-  const runGates = runGatesOf(applied);
-  return applied.definition.gates.flatMap((gate, index) => {
-    const runGate = runGates[index];
-    if (runGate === undefined) return [];
-    return [{ gate: runGate, phases: GATE_PHASES.filter((phase) => PipelineDefinitionUtil.gateStepOfPhase(applied.definition, phase).placedGateIds.includes(gate.gateId)) }];
   });
 }
 
@@ -143,30 +119,10 @@ function documentReviewIsOn(applied: Readonly<AppliedPipeline> | null, document:
   return approvalIsOn(applied, document);
 }
 
-/** The agent step a role launches on; the product owner, the pipeline agent and the Assistant run on forge's fixed pair. */
-function agentStepOfRole(applied: Readonly<AppliedPipeline> | null, role: PipelineAgentRole): Readonly<AgentStep> | null {
-  if (applied === null) return null;
-  const { ticketPhase, buildPhase, reviewPhase } = applied.definition;
-  switch (role) {
-    case 'specAgent':          return ticketPhase.spec;
-    case 'planAgent':          return ticketPhase.plan;
-    case 'builder':            return buildPhase.builder;
-    case 'reviewer':           return reviewPhase.reviewer;
-    case 'reReviewer':         return reviewPhase.reReview;
-    case 'conflictReReviewer': return reviewPhase.reReview;
-    case 'productOwner':
-    case 'pipelineAgent':
-    case 'assistant':          return null;
-  }
-}
-
 export const AppliedPipelineUtil = Object.freeze({
-  agentStepOfRole,
   approvalIsOn,
-  boardSettingsOf,
   conflictReReviewOf,
   documentReviewIsOn,
-  gateCatalogueOf,
   gateRunStampOf,
   gatesOfPhase,
   phaseHashOf,
