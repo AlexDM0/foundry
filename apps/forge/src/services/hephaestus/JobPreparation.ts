@@ -53,13 +53,18 @@ function worktreeIsPreparedFor(worktree: string, prepare: readonly PipelineStep[
   }
 }
 
-/** The job's line merge brought the main line in, or may yet; a branch that already held the main tip settles merged on its own start. */
+/**
+ * The job's line merge brought the main line in, or may yet; a branch that already held the main tip settles merged on its own start, and a
+ * conflicted merge is undone, leaving the merge to the builder and the prepare steps to its gate run.
+ */
 function lineMergeBroughtTheMainLineIn(context: JobLaunchContext, job: Readonly<Job>): boolean {
   const record = LineMerge.lineMergeRecordOf(context, job);
   if (record === null) return false;
   if (StoredFileUnreadable.isUnreadableFile(record)) return true;
   const settlement = MergeIntoTree.mergeSettlementOf(context.workspace.trackerDirectory, join(WorktreeJobs.jobFolderOf(context.workspace, job), JOB_FILES.lineMergeSettlement));
-  return settlement === null || StoredFileUnreadable.isUnreadableFile(settlement) || settlement.verdict !== 'merged' || settlement.mergeCommit !== record.startTip;
+  if (settlement === null || StoredFileUnreadable.isUnreadableFile(settlement)) return true;
+  if (settlement.verdict === 'conflicted') return false;
+  return settlement.verdict !== 'merged' || settlement.mergeCommit !== record.startTip;
 }
 
 /** A track build whose line merge conflicted: the merge was undone, so its builder merges the main line in after the job's install. */

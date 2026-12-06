@@ -272,6 +272,18 @@ describe('a worktree\'s install', () => {
     expect(laterJobSetupOf(scene)).toBe('installed');
   });
 
+  test('runs none again in a job whose line merge conflicted, since the merge was undone and its gate run prepares after the builder\'s', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    installOfJ2Passed(scene);
+    const laterJobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J3');
+    mkdirSync(laterJobFolder, { recursive: true });
+    createMergeSidesWriter(join(laterJobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(laterJobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
+
+    expect(laterJobSetupOf(scene)).toBe('installed');
+  });
+
   test('is left to the gate run after a review\'s merge of the target, never kept by that review\'s own install', () => {
     const scene = gatingScene();
     linkWorktree(scene);

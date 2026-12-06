@@ -2632,10 +2632,11 @@ here: the package, the question, the options, the reading built, and why.
   own gate run (the build's, the review's) runs no prepare step; the review's catch-up run and every bring-up run
   prepare first; a track build's line merge makes its install run again, unless the branch already held the main tip
   and the merge merged nothing; a track build whose line merge conflicted (undone, the builder merges the main line in
-  after the install) prepares first in every round of its own gate run. Why: [108], [163] (D12); a bring-up's agent
-  merges the main line in each round it is resumed for, so each of its runs follows a merge; the conflicted build's
-  install ran on the tree before the merge, and every round prepares, as a bring-up's does, since a builder resumed on a
-  red gate may merge again and fail closed means a second install rather than a gate on an unprepared tree.
+  after the install) installs again only where the worktree is not prepared, and prepares first in every round of its
+  own gate run. Why: [108], [163] (D12); a bring-up's agent merges the main line in each round it is resumed for, so
+  each of its runs follows a merge; the undone merge leaves the tree an earlier install prepared, so an install there
+  would prepare no merge; every round prepares, as a bring-up's does, since a builder resumed on a red gate may merge
+  again and fail closed means a second install rather than a gate on an unprepared tree.
 - **The profile's key with the setup's draft (6.H).** Options: read the gate from the board's one draft; keep the setup's
   draft and give its gate the id its Apply would give it. Built: the second
   (`PipelineDefinitionOfPipelineUtil.definitionOf` over the applied version), `fromDraft` true whenever a setup is
