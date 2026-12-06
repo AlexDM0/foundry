@@ -554,7 +554,7 @@ export type BoardPipelineDraftEditDocument =
     readonly boundTurns:              number | null;
     readonly readsTheCode:            boolean | null;
   }
-  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only; a `null` keeps the stored value. */
+  /** `reReviewAfterConflictThresholdLines` is required on `airlock-merge` and `null` on the other gate steps; forge refuses either otherwise. */
   | {
     readonly kind:                                'save-gate-step';
     readonly stepKey:                             BoardGateStepKeyDocument;

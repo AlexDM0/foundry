@@ -712,9 +712,9 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   commands; an Update waiting for its board documents' commit answers the draft. Gaia 4.18 relays them (three routes under
   `gaiaBoardArtifacts`, `BoardArtifactsClient.ts`); contracts 7.5.0; Gaia's forge recordings retaken at 7.5, with the new
   `hephaestus-fetch-board-documents`. Readings in [`run-readings.md`](run-readings.md), "6.K"; lines in `lines/6-K-to-6-J.md`
-  and `lines/6-K-unowned.md`. Open: the author and time of a board document's commit no version made (the git recording, 6.C);
-  a board document's change names no edit kind and no row (`lines/6-D-to-6-K.md` item 6, unowned); nothing starts the pipeline
-  agent beside a board document (`lines/6-K-unowned.md` item 6).
+  and `lines/6-K-unowned.md`. Reviewed again on the run's branch after stage 9 (`reviews/6-K.md`): the page's `save-gate-step`
+  words the Airlock merge threshold as forge takes it (`lines/6-I-unowned.md` item 2); the opens of the build were since closed by
+  6.D, 8.A, 9.E and 9.I. Open: a forge spec of an Update that waits, at the route (`lines/6-K-unowned.md` item 7, proposed 9.C).
 - 6.C Gate steps in the flow, and the stage's end to end: built on `claude/forge-context-pipeline-eb2941-6-C`, cut after 6.G
   and 6.M. Each gate step runs its gates only with its switch on (the phase hash counts what a run runs), "Run merge gates"
   off lands the merged tree with no gate run, the agents' change still measured; a red gate returns the work at most its
