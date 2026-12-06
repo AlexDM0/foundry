@@ -1117,7 +1117,8 @@ version is the highest stored number.
   judged runs of the board's jobs, at most `runsCountedAtMost`, in any phase: `typicalMilliseconds` is their median and `redCount` the
   reds among them; a run that could not run, and a profile run's own step run, count for nothing. Before any such run `source` is
   `benchmark`, the time of the gate's newest profile run that ended by itself, with no red; with neither it is `none` and
-  `typicalMilliseconds` is `null`. With no version applied `gates` is empty. Beside it `prepareStepsRun`,
+  `typicalMilliseconds` is `null`. From forge 7.7 each gate of the setup's draft that the applied version lacks follows, by its id,
+  with its benchmark or `none`; with no version applied and no setup's draft `gates` is empty. Beside it `prepareStepsRun`,
   `once-per-worktree-and-after-each-merge-of-the-main-line`: forge runs each prepare step once in a worktree, and again after each merge
   of the main line into it.
 - `GET /api/pipeline/versions` lists every version without its definition, `GET /api/pipeline/versions/<n>` serves one
