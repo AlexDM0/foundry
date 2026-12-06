@@ -124,7 +124,7 @@ export interface PipelineStepRunTimeFacts {
   at:              string;
 }
 
-/** One gate of the applied version over its newest judged runs, or before any run its benchmark; `none` with neither. */
+/** One gate over its newest judged runs, or before any run its benchmark; `none` with neither. */
 export interface GateStatisticsFacts {
   gateId:              GateId;
   source:              'runs' | 'benchmark' | 'none';
@@ -147,7 +147,7 @@ export interface PrepareStepStatisticsFacts {
   runsCounted:         number;
 }
 
-/** Each gate of the applied version in its order, and how many of a gate's newest runs its figures read at most. */
+/** Each gate of the applied version in its order, then each gate of the setup's draft it lacks, and how many newest runs a gate's figures read at most. */
 export interface GatesStatisticsFacts {
   runsCountedAtMost: number;
   gates:             GateStatisticsFacts[];
