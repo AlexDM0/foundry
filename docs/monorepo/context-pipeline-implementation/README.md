@@ -21,7 +21,9 @@ checked green (`stage-3-leftovers.md`, items 14 to 17). It changes nothing above
 The same restart then cut stage 4 again. `cut-stage-4.md` is kept as it was committed (`c690853ef`, with decision 183
 in 4.E and the dependency graph of its section 2): every branch `claude/forge-context-pipeline-eb2941-4-A` to `-4-J` is
 fully merged, the draft cut's branch was merged before (`9995b6f9d`), and what stage 4 left is owned by stage 9
-(`stage-4-leftovers.md`, the agent hook's end to end by 9.N). A second pass of 4.A to 4.J builds and merges nothing.
+(`stage-4-leftovers.md`, the agent hook's end to end by 9.N). The second pass of 4.A to 4.J reviewed each package again
+and merged its small fixes (`9bf3b3e92` to `a9b56d64e`), checked green (`stage-4-leftovers.md`, items 26 to 31). It
+changes nothing above: resume in stage 9 with 9.M.
 
 ## Status
 
@@ -265,8 +267,8 @@ below is merged, and none is run again.
   `FrozenPipelineProblems.json` retaken with its reason; `bun run verify:forge` green. Readings in
   [`run-readings.md`](run-readings.md), "4.A"; lines in [`lines/4-A-to-4-D.md`](lines/4-A-to-4-D.md),
   [`lines/4-A-to-4-F.md`](lines/4-A-to-4-F.md) and [`lines/4-A-unowned.md`](lines/4-A-unowned.md). Took
-  `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`. Open: the stage 3 interleavings specs still read the list
-  `HookPointWorld.ts` hands in, not a version's (`lines/4-A-to-4-D.md` item 9). Review: [`reviews/4-A.md`](reviews/4-A.md).
+  `lines/3-B-to-4-A.md` and `lines/1-B-to-spine.md`. The stage 3 interleavings specs read a version's list since 4.D
+  took `lines/4-A-to-4-D.md` item 9 (`ffb0a14e0`). Review: [`reviews/4-A.md`](reviews/4-A.md).
 - 4.B A script hook: built on `claude/forge-context-pipeline-eb2941-4-B`, cut from C4. A run of a script
   hook as a line child of Talos from its own launch request (`ScriptHookLines.ts`): the program and every word with a
   `/` from the main line, a bare or absolute program from the machine; its Reads through `readFilesForRun` as read-only
