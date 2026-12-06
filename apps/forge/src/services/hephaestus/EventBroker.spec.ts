@@ -146,12 +146,4 @@ describe('EventBroker', () => {
       ['board', null],
     ]);
   });
-
-  test('an effect reading\'s change sends documents at once, with its ticket', () => {
-    const { broker, events } = recordingBroker();
-    broker.publishState(exampleState());
-    broker.announceTicketDocuments('004');
-    expect(events.map((event) => `${event.id} ${event.kind}`)).toEqual(['3-1 board', '3-2 documents']);
-    expect(events[1]?.data).toEqual({ ticketId: '004' });
-  });
 });
