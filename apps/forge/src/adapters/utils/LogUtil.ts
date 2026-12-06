@@ -20,6 +20,7 @@ import type {
 } from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { TrackKind, TrackKindPendingCause, TrackMergeKind } from '../../domain/tracker-model/@types/Track.ts';
 import type { ViewRange }                                        from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import { VocabularyUtil }                                        from '../../domain/tracker-model/utils/VocabularyUtil.ts';
 import { TokenCountUtil }                                        from '../../lib/token-count/TokenCountUtil.ts';
 import type { IdentifiedLogEntry, WordedLogEntry }               from '../../shared/@types/WordedLogEntry.ts';
 import { HookPointPhraseUtil }                                   from './HookPointPhraseUtil.ts';
@@ -55,8 +56,14 @@ const TRACK_KIND_PENDING_CAUSE_TEXT: Readonly<Record<TrackKindPendingCause, stri
   'track-merged':           'the track merges to main',
 };
 
+/** The status a move by hand set, worded as the log words a status; a stored word no status spells is printed as it is. */
+function statusSetByHandTextOf(status: string | undefined): string {
+  if (status === undefined) return '';
+  return `, so it is now ${VocabularyUtil.ticketStatusIsKnown(status) ? StatusWordingUtil.statusTextFor(status) : status}`;
+}
+
 function hookPointLeftTextOf(ticketId: string, left: LogRecordFieldsOf<'hook-point-left'>): string {
-  const status = left.status === undefined ? '' : ` to ${left.status}`;
+  const status = statusSetByHandTextOf(left.status);
   const reason = left.reason === undefined || left.reason === '' ? '' : ` (${left.reason})`;
   return `Ticket #${ticketId} left the hook point ${HookPointPhraseUtil.hookPointTextOf(left.hookPoint)}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
 }

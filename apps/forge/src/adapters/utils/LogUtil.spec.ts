@@ -281,6 +281,26 @@ test('the reach and the branch namespace read as what they set, an empty reach a
   expect(wordedEntryOf({ at, kind: 'branch-namespace-set', fields: { namespace: 'web' } }).text).toBe('Branch namespace set to web');
 });
 
+// No earlier binary logged a hook point, so these words are this suite's own; a status set by hand reads as the log words a status.
+describe('a ticket at a hook point', () => {
+  test('its entry names the hook point and the path it came by', () => {
+    const entered = sentenceOf({ kind: 'hook-point-entered', ticketId: '006', fields: { hookPoint: 'after-the-build', entry: 'built', pipelineVersion: 2 } });
+    expect(entered).toBe('Ticket #006 waits at the hook point after the build: its build ended');
+  });
+
+  test('its leave names how it left, and a status set by hand in the words of a status, with the reason given', () => {
+    expect(sentenceOf({ kind: 'hook-point-left', ticketId: '006', fields: { hookPoint: 'after-the-review', how: 'passed' } }))
+      .toBe('Ticket #006 left the hook point after the review: its hooks passed');
+    expect(sentenceOf({
+      kind:     'hook-point-left',
+      ticketId: '006',
+      fields:   {
+        hookPoint: 'after-the-spec-or-ticket-step', how: 'set-by-hand', status: 'ready-for-review', reason: 'Example reason'
+      }
+    })).toBe('Ticket #006 left the hook point after the spec or ticket step: User set its status by hand, so it is now ready for review (Example reason)');
+  });
+});
+
 test('a worded entry keeps the record\'s stamp and carries its sentence', () => {
   const at = '2026-09-18T20:11:03+02:00';
   const record: LogRecord = {
