@@ -18,6 +18,11 @@ the prompt of the next session.
 On 6 December the stage workflow started again from stage 3 by mistake; its second pass of 3.B is merged and
 checked green (`stage-3-leftovers.md`, items 14 to 17). It changes nothing above: resume in stage 9 with 9.M.
 
+The same restart then cut stage 4 again. `cut-stage-4.md` is kept as it was committed (`c690853ef`, with decision 183
+in 4.E and the dependency graph of its section 2): every branch `claude/forge-context-pipeline-eb2941-4-A` to `-4-J` is
+fully merged, the draft cut's branch was merged before (`9995b6f9d`), and what stage 4 left is owned by stage 9
+(`stage-4-leftovers.md`, the agent hook's end to end by 9.N). A second pass of 4.A to 4.J builds and merges nothing.
+
 ## Status
 
 One line per package. "Open" is not started; "Waits" names the questions of the handoff's section 9 it waits for.
@@ -249,7 +254,8 @@ The cut of stage 3 into packages, with their worktrees, files, lines and merge o
 
 The cut of stage 4 into packages, with their worktrees, files, lines and dependencies, is
 [`cut-stage-4.md`](cut-stage-4.md); the owners of stage 3's leftovers are in its section 6. The owner's questions D3,
-D5, D7, D15, A2 and B2 are settled by decisions 163 and 167.
+D5, D7, D15, A2 and B2 are settled by decisions 163 and 167. Checked again on 6 December, at the restart: every package
+below is merged, and none is run again.
 
 - 4.A Hooks in the record: built on `claude/forge-context-pipeline-eb2941-4-A`, cut from C4. Each hook point's hooks in
   the definition and the draft (`Hook`, agent or script, with a stable `hook-<n>`), the edits `add-hook`, `save-hook`,
