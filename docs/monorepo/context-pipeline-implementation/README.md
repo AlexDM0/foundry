@@ -608,7 +608,7 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `6-B-to-6-C.md`. Open then: nothing ran the new fields until 6.G and 6.C; the contract carried none until 6.E. Reviewed
   again at `7f8e7f04d` on the stage's merged work (`reviews/6-B.md`, second pass): no finding; the new fields now have
   their readers in 6.G, 6.C and 6.E, and the draft's format is 3 since 6.D. `bun run verify:forge` green.
-- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
+- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`. Reviewed again after the stage's close: a track build whose line merge conflicted prepares its merged tree before its own gates (`reviews/6-H.md`, R2-1).
 - 6.D Board documents in the draft: built on `claude/forge-context-pipeline-eb2941-6-D`, cut from S6-B; took
   `lines/6-B-to-6-D.md`, `stage-4-leftovers.md` item 5 with `lines/4-A-unowned.md` items 3 and 6 and
   `lines/4-H-unowned.md` item 2. The constitution and an agent hook's own instructions are written in the draft
