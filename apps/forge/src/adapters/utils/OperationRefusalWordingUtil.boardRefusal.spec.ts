@@ -522,16 +522,6 @@ test.each<[BoardRefusalDetail, string]>([
   expect(messageOf(detail)).toBe(message);
 });
 
-test('the moved constitution Apply refusal words as its sentence on the command line and through the API', () => {
-  const detail: BoardRefusalDetail = {
-    reason: 'constitution-moved', setupId: 'S1', baseBlob: 'a1', mainBlob: 'b2'
-  };
-  const message = 'The constitution forge/constitution.md on the main line changed since pipeline setup S1 opened (blob b2, not a1), '
-    + 'so the Apply would overwrite that change. Nothing was written. Start the update again.';
-  expect(messageOf(detail)).toBe(message);
-  expect(OperationRefusalWordingUtil.apiMessageOf(new OperationRefusal('refused', { kind: 'board-refusal', boardRefusal: detail }))).toBe(message);
-});
-
 test.each<[BoardRefusalDetail, string]>([
   [
     {

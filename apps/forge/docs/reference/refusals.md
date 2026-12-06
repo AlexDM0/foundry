@@ -402,10 +402,6 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `prepare steps are named` | `names-more-than-one-prepare-step` | `gate prepare` named a prepare step by a name more than one holds. | Edit the draft by id with `pipeline edit`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 | `cannot be read as a pipeline version, so nothing is built on the versions` | `pipeline-versions-unreadable` | A move of the draft over versions of an earlier format or damaged; the commands refuse `older-pipeline` or `malformed-pipeline` before it, so it is printed only from a move the store did not guard. | Set the pipeline up again over them. | [pipeline-versions](../cli.md#datapipeline-versionsnjson) |
 | `No gate pipeline is stored, so approval <approval> was not set` | `approval-without-pipeline` | `gate approval` on a board with no version applied: a version holding only the switch would read as no gates on purpose. | Set the gates first with `gate add` or `gate none`. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored, so the Assistant was not switched` | `assistant-without-pipeline` | Raised by nothing: the board settings take this setting with no version applied too. The code stays until the retired refusals go. | None. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored and no pipeline setup is open, so the agent was not set` | `agent-without-pipeline` | Raised by nothing: the board settings take this setting with no version applied too. The code stays until the retired refusals go. | None. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored, so the tools were not set` | `tools-without-pipeline` | Raised by nothing: the board settings take this setting with no version applied too. The code stays until the retired refusals go. | None. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
-| `No gate pipeline is stored, so the reach was not set` | `reach-without-pipeline` | Raised by nothing: the board settings take this setting with no version applied too. The code stays until the retired refusals go. | None. | [Concurrency and gates](../cli.md#concurrency-and-gates) |
 
 </details>
 
@@ -428,7 +424,6 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `changed its snapshot, so its findings cannot be trusted` | `setup-snapshot-touched` | An Apply after a turn end of the pipeline agent found its snapshot changed. | Resume the setup, then apply. | [Apply](../cli.md#apply) |
 | `of the pipeline was applied since pipeline setup <id> opened` | `pipeline-moved` | An Apply after a version was applied, by `pipeline update`, a rollback or a `gate` verb, since the setup's draft was made on another. | Start the setup over, or change the pipeline in edit mode. | [Apply](../cli.md#apply) |
 | `Pipeline setup <id> was not applied: <path> already exists on the main line` (or `changed on the main line since the setup read it`, or `was removed from the main line`) | `board-document-on-main` | An Apply of a board document main holds as another file than the one the setup's draft started from, or no longer holds, to a text other than the draft's. | Move or remove the file on the main line, then apply again; for a removed one, restore it or start the setup over. | [Apply](../cli.md#apply) |
-| `The constitution forge/constitution.md on the main line changed since pipeline setup <id> opened` | `constitution-moved` | Nothing raises it any more: `board-document-on-main` took its place. | Start the setup over. | [Apply](../cli.md#apply) |
 | `The constitution forge/constitution.md on the main line could not be read` | `main-constitution-unreadable` | An Apply or `pipeline update` whose read of main's `forge/constitution.md` git could not answer; exit 2. | Check the repository with git, then run it again. | [Apply](../cli.md#apply) |
 | `has no agent yet, and the billing is one of the agent's ways to bill` | `setup-billing-before-agent` | `pipeline billing <S>`, or `pipeline setup --billing`, on a record that names no agent: none was named and the machine's program was not found. | Choose the agent first. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no billing yet, so its pipeline agent was not resumed` | `setup-resume-before-billing` | `pipeline resume <S>` on a first setup whose billing is `null`, which no pipeline agent starts under. | Choose one of the agent's ways to bill with `pipeline billing`, then `pipeline continue <S> billing`, which starts the pipeline agent. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
@@ -439,7 +434,6 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `A budget cap of <n> USD is not above 0` | `billing-cap-not-positive` | A setup's API billing cap is 0 or below. | Give a positive cap, or none. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `so <step> was not continued` | `setup-step-not-current` | Continue, or the pipeline agent's `pipeline ready`, named a step other than the current one. | Name the current step. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `did not continue the <step> step:` | `setup-continue-held` | User's Continue of a step that is not finished: at billing the record has no agent, no billing, a cap of 0 or below, or the API key's variable is not set; at research, constitution and pipeline a question of the step is open, or the pipeline agent has not said the step is done, has not started or ended. The tail names the hold. | Do what the tail names: choose the agent or the billing, set the key, answer the questions, or wait for the agent. | [Pipeline setup](../cli.md#pipeline-setup) |
-| `is retired: change an applied pipeline in edit mode` | `setup-mode-retired` | An update or advise record, `advise`, or the setup record's own constitution and draft edits, Undo and discard: each is retired. | Change an applied pipeline with `pipeline edit`, `pipeline write` and `pipeline update`, and a setup through its one draft. | [Pipeline setup](../cli.md#pipeline-setup) |
 | `has not reached the <step> step` | `setup-step-not-reached` | `pipeline open <S> <step>`, Back or a step's link named a step the walk has not reached; an edit reopens only an earlier step. | Go back only to a step at or before the current one. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `ends with an Apply, not a Continue` | `setup-step-not-continued` | Continue named the `apply` step. | Apply instead. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
 | `has no question <id>` | `unknown-setup-question` | An answer named a question the record does not hold. | Read the record's questions again. | [pipeline-setup.json](../cli.md#datapipeline-setupjson) |
@@ -482,7 +476,6 @@ Words here: [gate](../glossary.md#gate), [pipeline](../glossary.md#pipeline).
 | `The gate profile runs cannot be read` | `gate-profiles-unreadable` | `gate-profiles.json` is malformed; nothing writes over it. | Repair or remove the file. | [gate-profiles.json](../cli.md#datagate-profilesjson) |
 | `has profile <id> in the <phase> phase not ended yet` | `gate-profile-running` | A second profile press on a gate and phase whose run is `queued` or `running`. | Wait for the run, or stop it. | [Gate profiles](../cli.md#gate-profiles) |
 | `There is no gate profile <id>` | `unknown-profile-run` | A Stop named a run `gate-profiles.json` does not hold. | Read the runs again. | [gate-profiles.json](../cli.md#datagate-profilesjson) |
-| `draft a pipeline that cannot be stored` | `pipeline-draft-invalid` | Raised by nothing: the pipeline agent's proposal edits the one draft and is refused `pipeline-draft-refused` as User's edit is. The code stays until the retired refusals go. | None. | [Pipeline setup](../cli.md#pipeline-setup) |
 
 </details>
 
@@ -506,7 +499,6 @@ Words here: [Airlock](../glossary.md#airlock), [Pass](../glossary.md#pass), [swe
 | `was not approved:` | `code-approval-needs-a-confirm` | `code approve` with uncommitted changes in the ticket's worktree, or a commit that does not descend from the review's start, not confirmed. | Confirm each fact with `--confirm`, or commit the changes first. | [cli.md](../cli.md#merge-approval) |
 | `so it was not brought up to date` | `code-bring-up-with-uncommitted-changes` | `code bring-up` with uncommitted changes in the ticket's worktree. | Commit or drop them, then ask again. | [cli.md](../cli.md#merge-approval) |
 | `which going back drops` | `code-bring-up-abandon-needs-a-confirm` | `code bring-up-abandon` with uncommitted changes in the worktree, not confirmed. | Confirm with `--confirm drops-uncommitted-changes`. | [cli.md](../cli.md#merge-approval) |
-| `is gone:` | `command-replaced` | A client's `merge-accept` or `merge-update`, whose commands are gone. | Use the verb the sentence names: `code approve` or `code bring-up`. | |
 | `holds the <target> Airlock, and a target merges one ticket at a time` | `airlock-held` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `is not queued to merge into <target>` | `merge-candidate-not-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
 | `queued to merge first` | `higher-priority-queued` | Never printed: the Airlock sweep in a Pass tries this claim, drops a refusal, and derives the claim again later in the sweep or in the next Pass. | Nothing to do. | |
@@ -540,7 +532,6 @@ Words here: [Hephaestus](../glossary.md#hephaestus), [Hephaestus lock](../glossa
 | `is still live after being asked to stop` | `hephaestus-still-live` | The Hephaestus lock stayed live through `HEPHAESTUS_STOP_TRIES` tries. | Run `status`, then stop it again. | |
 | `The restart to code <code version> failed at <step>` | `restart-failed` | `update` or `restart` sent a restart whose preflight failed: at one of its steps (`read-board`, `read-jobs`, `read-child-records`, `install-version`), at `spawn` when it could not be started, or at `preflight` when it left no report within `RESTART_PREFLIGHT_TIMEOUT_MILLISECONDS`. The old Hephaestus keeps driving (`keeps driving at <url>`). At step `serve` of code `unknown` either the old Hephaestus had let go and no successor served (`no Hephaestus is on the board`), or it never let go (`still holds the board at <url>`). | Run `status` and read the Hephaestus log; fix the step and run `restart` again. If no Hephaestus is on the board, run `start`. What `update` installed stands. | [cli.md](../cli.md#restart) |
 | `is sent to the live Hephaestus, never applied to the board` | `hephaestus-control-is-runtime-only` | Never printed: the API route, `stop` and the Bouncer each stop `hephaestus-stop` and `hephaestus-restart` earlier, and the API route and the command line `talos-restart`. | Nothing to do. | |
-| `effect readings are gone` | `effect-readings-gone` | A client's `ticket-document-effect-read`: nothing reads what a version names in the main line any more. | Nothing: read the files the version names. | |
 | `so only it delivers tickets` | `hephaestus-owns-the-lifecycle` | `ticket deliver --by-hand` with a live Hephaestus. | Send `ticket-deliver-by-hand` through the API, as a client's control does, or run `stop` first. | [cli.md](../cli.md) |
 | `speaks protocol version <answered>, and this Hephaestus speaks <required>` | `talos-protocol-differs` | The Talos Hephaestus started from the program on disk answered another protocol version, so no Talos starts again while this Hephaestus lives. **Exit 2.** | Update the program checkout, then start Hephaestus again. | |
 | `so Hephaestus did not start and no agent runs` | `talos-unavailable` | The Talos Hephaestus started never served: its endpoint does not fit this platform, it refused its start, or it did not serve within its start wait. **Exit 2.** | For the endpoint, move the home folder to a shorter path; otherwise read the board's Talos log, then start Hephaestus again. | |
@@ -584,7 +575,6 @@ Words here: [Hatch](../glossary.md#hatch), [Bouncer](../glossary.md#bouncer), [r
 | `this job has already filed as many findings as one job may` | `worker-filing-limit` | `WORKER_FILINGS_PER_JOB` (10) reached. | Put the rest in the Handoff. | |
 | `it changes only a draft ticket this job filed` | `not-own-draft` | A product owner reached for a ticket it did not file, or one past `draft`. | Touch only its own draft tickets. | |
 | `this job is the agent of no open pipeline setup record` | `job-serves-no-setup` | A pipeline agent relayed a setup move while no open record names its job as the agent. | Nothing to do from the job: the record was started over or applied. | |
-| `only User sets the tools agents run` | `tools-set-by-user-only` | Raised by nothing: the tools are board settings, which no proposal of the pipeline agent edits. The reason stays until the retired refusals go. | Nothing to do from the job: forge finds each program the pipeline runs by itself, and User keeps the list. | [cli.md](../cli.md#the-pipeline-agents-verbs) |
 | `it is legal only as a move the named delivered incident allows` | `incident-move-not-allowed` | The incident was not delivered to this Assistant, or does not allow the move. A terminal move under `--incident` prints it too, and so do `incident answer`, `incident note` and `incident escalate` on a kind that does not list them, with no `--incident` flag involved. Some listed moves cannot succeed. | Use a move the incident allows. | |
 | `a request may not name a job, a role or an admission` | `hatch-identity-mismatch` | A pipeline agent's request names a `setupId`; Hephaestus stamps the record the agent serves. A `jobId`, `role` or `admission` never gets here: the Hatch format check below catches these fields first. | Send the verb with no setup id under the job. | |
 | `names a job or role of its own` | `hatch-identity-mismatch` | A request carries `jobId`, `role` or `admission`, or a body id unlike its file name. The Assistant's job-targeting moves fall here. | The verb cannot be sent from a session. An Assistant settles the incident by another allowed move such as `ticket park <id> --incident <I> -- <reason>`, or leaves it for its default move; User can run the job move at a terminal with `--incident <I>`. A builder or reviewer reports it in the Handoff. | |
@@ -698,15 +688,15 @@ At commit e408bd50 a one-off script, not kept in the repository, matched every `
 `src/adapters/utils/OperationRefusalWordingUtil.ts`, every `reason` in `src/domain/tracker-model/BoardRefusal.ts` and every
 key of `RoleCommandRefusalReason` to a `Code` cell here, and every code here to the source. No spec keeps this page in
 step; rerun the comparison after changing a wording.
-The counts below were taken again by hand when the agents of any file of a ticket got their moves: the code's from the
-types, the page's from its tables. The comparison of each code to a row has not run since e408bd50.
+The counts below were taken again when the refusals nothing raised were removed: the code's from the types, the page's
+from its tables. The comparison of each code to a row has not run since e408bd50.
 
 | Measure | Count |
 | --- | --- |
-| `reason` values in `BoardRefusalDetail` | 230 |
-| `case` labels in the wording util: Board reasons, detail kinds, install mismatches | 324 (230, 89, 5) |
-| `RoleCommandRefusalReason` values | 9 |
-| Sentences with a code, in the families above | 323 |
+| `reason` values in `BoardRefusalDetail` | 226 |
+| `case` labels in the wording util: Board reasons, detail kinds, install mismatches | 316 (226, 85, 5) |
+| `RoleCommandRefusalReason` values | 8 |
+| Sentences with a code, in the families above | 314 |
 | Of those, marked "Never printed" | 24 |
 | Sentences with no code, under [Refusals with no code](#refusals-with-no-code) | 8 |
 

@@ -155,7 +155,6 @@ function abandonTicket(command: CommandOf<'ticket-abandon'>, change: BoardTransa
   const moved    = change.board.moveTicket(ticketId, 'abandoned', {
     checksLegality: true,
     ...(command.branch === undefined ? {} : { branch: command.branch }),
-    ...(command.commit === undefined ? {} : { commit: command.commit }),
     ...(command.reason === undefined ? {} : { reason: command.reason }),
     ...(command.tokens === undefined ? {} : { tokens: command.tokens }),
   }, change.at);
@@ -185,9 +184,8 @@ function deliverTicketByHand(command: CommandOf<'ticket-deliver-by-hand'>, chang
     checksLegality: false,
     byHand:         true,
     ...(command.branch === undefined ? {} : { branch: command.branch }),
-    ...(command.commit === undefined ? {} : { commit: command.commit }),
   }, change.at);
-  // Forge never saw the code land, so nothing is handed over; the command's commit stays on the move's record.
+  // Forge never saw the code land, so nothing is handed over; the command's commit is the ticket record's by-hand end.
   const entered = change.board.enterHookPoint(ticketId, { hookPoint: 'after-the-merge', entry: 'delivered-by-hand', handedOver: null }, change.at).logged;
   return { ...moved, logged: [...cleared, ...moved.logged, ...entered] };
 }

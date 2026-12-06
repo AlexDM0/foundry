@@ -17,24 +17,24 @@ import {
   expect,
   test
 }                                             from 'bun:test';
-import type { Pipeline, PipelineDefinition, PipelineVersionRecord }           from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import { PipelineDefinitionUtil }                                             from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil }                                         from '../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
-import { platformPortsFor }                                                   from '../../src/lib/platform-ports/PlatformPortsFor.ts';
-import { localStoreLayoutOf }                                                 from '../../src/services/tracker/LocalStoreLayout.ts';
-import { pipelineVersionFilePathOf, readBoardSettings, readPipelineVersions } from '../../src/services/tracker/PipelineRecordStore.ts';
-import { workspacePathsFor }                                                  from '../../src/services/tracker/Workspace.ts';
-import { PLATFORM_HOST_FACTS }                                                from '../../src/shared/PlatformHostFacts.ts';
-import { defaultSpecPlatformPorts }                                           from '../../src/testing/DefaultSpecPlatformPorts.ts';
-import { useRecordedGit }                                                     from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                                             from '../../src/testing/ScratchWorkspace.ts';
-import { writePipelineVersion, writePipelineVersionText }                     from '../../src/testing/StoredPipelineRecords.ts';
-import { describeWhenGitIsRecorded }                                          from '../../src/testing/ToolGuard.ts';
-import { createCapturedCommandContext }                                       from '../testing/CapturedCommandContext.ts';
-import { runCommandLineWithHephaestusMoves }                                  from '../testing/HephaestusTicketMoves.ts';
-import { createInitializedRecordedGitRepository }                             from '../testing/InitializedScratchRepository.ts';
-import { fileReadyTicket }                                                    from '../testing/ReadyTicketFiling.ts';
-import { storedLogTextOf }                                                    from '../testing/StoredLogText.ts';
+import { type AppliedPipelineDocument, AppliedPipelineDocumentUtil }                          from '../../src/adapters/pipeline/utils/AppliedPipelineDocumentUtil.ts';
+import { BOARD_SETTINGS_FORMAT_VERSION, type PipelineDefinition, type PipelineVersionRecord } from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import { PipelineDefinitionUtil }                                                             from '../../src/domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { platformPortsFor }                                                                   from '../../src/lib/platform-ports/PlatformPortsFor.ts';
+import { localStoreLayoutOf }                                                                 from '../../src/services/tracker/LocalStoreLayout.ts';
+import { pipelineVersionFilePathOf, readBoardSettings, readPipelineVersions }                 from '../../src/services/tracker/PipelineRecordStore.ts';
+import { workspacePathsFor }                                                                  from '../../src/services/tracker/Workspace.ts';
+import { PLATFORM_HOST_FACTS }                                                                from '../../src/shared/PlatformHostFacts.ts';
+import { defaultSpecPlatformPorts }                                                           from '../../src/testing/DefaultSpecPlatformPorts.ts';
+import { useRecordedGit }                                                                     from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                                                             from '../../src/testing/ScratchWorkspace.ts';
+import { writePipelineVersion, writePipelineVersionText }                                     from '../../src/testing/StoredPipelineRecords.ts';
+import { describeWhenGitIsRecorded }                                                          from '../../src/testing/ToolGuard.ts';
+import { createCapturedCommandContext }                                                       from '../testing/CapturedCommandContext.ts';
+import { runCommandLineWithHephaestusMoves }                                                  from '../testing/HephaestusTicketMoves.ts';
+import { createInitializedRecordedGitRepository }                                             from '../testing/InitializedScratchRepository.ts';
+import { fileReadyTicket }                                                                    from '../testing/ReadyTicketFiling.ts';
+import { storedLogTextOf }                                                                    from '../testing/StoredLogText.ts';
 
 const FROZEN_NOW = new Date('2026-10-30T09:00:00Z');
 
@@ -72,11 +72,14 @@ function storedBoardSettings(): Record<string, unknown> {
   return reading.verdict === 'readable' ? { ...reading.boardSettings } : {};
 }
 
-/** The pipeline the verbs print and every reader still reads, made from the applied version and the board settings. */
-function storedPipeline(): Pipeline | null {
+/** The pipeline the verbs print, made from the applied version and the board settings. */
+function storedPipeline(): AppliedPipelineDocument | null {
   const settings = readBoardSettings(workspace());
   const version = appliedVersion();
-  return version === null ? null : PipelineFromDefinitionUtil.pipelineOf(version.definition, settings.verdict === 'readable' ? settings.boardSettings : null);
+  return version === null ? null : AppliedPipelineDocumentUtil.documentOf({
+    definition:    version.definition,
+    boardSettings: settings.verdict === 'readable' ? settings.boardSettings : { formatVersion: BOARD_SETTINGS_FORMAT_VERSION },
+  });
 }
 
 /** The names of the gates a phase places, in its order. */
@@ -244,7 +247,7 @@ describeWhenGitIsRecorded('the gate pipeline verbs', () => {
 
     const switchedOn = JSON.parse((await run(['gate', 'assistant', 'on', '--json'])).outputText()) as { pipeline: unknown; contentHash: string; phaseHashes: unknown };
     expect(switchedOn.pipeline).toMatchObject({ gates: [], phases: { build: [], review: [], merge: [] }, assistant: true });
-    expect(storedPipeline()).toEqual(switchedOn.pipeline as Pipeline);
+    expect(storedPipeline()).toEqual(switchedOn.pipeline as AppliedPipelineDocument);
     expect(storedBoardSettings()).toEqual({ formatVersion: 1, assistant: true });
     expect(versionFileNames()).toEqual(['1.json']);
     expect((await run(['gate', 'list'])).outputText()).toContain('Assistant: on');

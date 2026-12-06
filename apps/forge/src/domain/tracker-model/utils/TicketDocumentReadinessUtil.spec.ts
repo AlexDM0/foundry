@@ -1,7 +1,7 @@
 /**
  * The readiness of a ticket by its documents. What matters: a ticket whose documents are not opened is judged by its text alone; with them,
  * the spec's head is read for a numbered Acceptance while the Brief is not judged, a spec without a version lacks its Acceptance, and each
- * document not approved at its head is a gap, a plan written for an older spec none; the hold judges the plan only when asked.
+ * document not approved at its head is a gap, a plan written for an older spec none; the hold judges the plan as the readiness does.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -59,9 +59,8 @@ describe('readinessGapsOf', () => {
 });
 
 describe('documentGapsOf', () => {
-  test('judges the plan only when asked, as the hold of a builder that never reads it', () => {
+  test('judges the spec and the plan, as the builder reads both', () => {
     const documents = editedDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_V1], approvals: [1] }, { kind: 'plan', texts: [PLAN] }]);
-    expect(TicketDocumentReadinessUtil.documentGapsOf(documents, true)).toEqual(['plan-unapproved']);
-    expect(TicketDocumentReadinessUtil.documentGapsOf(documents, false)).toEqual([]);
+    expect(TicketDocumentReadinessUtil.documentGapsOf(documents)).toEqual(['plan-unapproved']);
   });
 });

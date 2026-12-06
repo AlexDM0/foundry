@@ -52,14 +52,6 @@ const SERVED_FIELDS_OF_EACH_CHANGED_KIND: readonly (readonly [OperationRefusalDe
     { hephaestusLockFilePath: '/example/hephaestus/lock-1.json', reason: 'EPERM' },
   ],
   [
-    { kind: 'pipeline-draft-invalid', setupId: 'S2', problem: { code: 'not-a-json-object' } },
-    { setupId: 'S2', reason: 'the document is not a JSON object' },
-  ],
-  [
-    { kind: 'pipeline-draft-invalid', setupId: 'S2', problem: null },
-    { setupId: 'S2', reason: 'older' },
-  ],
-  [
     { kind: 'main-constitution-unreadable', problem: { code: 'main-line-unresolved', mainLine: 'main' } },
     { reason: 'the main line main does not resolve to a commit' },
   ],

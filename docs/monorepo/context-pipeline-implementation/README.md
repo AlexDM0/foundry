@@ -886,7 +886,17 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   `lines/9-H-to-9-N.md` (items 2, 3 and 5 built; 1 and 4 a reading), `9-I-to-9-N.md` (all; the authorship's playback in
   `BoardDocumentVersions.spec.ts` stays 9.I's file), `9-J-to-9-N.md` (item 3; 1 and 2 left in `lines/9-N-unowned.md`),
   `9-K-to-9-N.md` and `9-Q-to-9-N.md` (all).
-- 9.A Forge: the old record and the last retired values removed: open, after 9.E and 9.N.
+- 9.A Forge: the old record and the last retired values removed: built on `claude/forge-context-pipeline-eb2941-9-A`, cut after 9.E
+  and 9.N. The old `Pipeline` record, `PipelineFromDefinitionUtil`, `PipelineDefinitionOfPipelineUtil`, `PipelineUtil`,
+  `TicketWritingUtil`, `PipelineChangeUtil`, the old file's reader and its problems, the old lists and reading rules are gone; every
+  spec's pipeline is built from the definition (`src/testing/PipelineRecordsOfDefinition.ts`); a definition's run shape is
+  `GateRunShapeUtil`, and the `gate` verbs print the applied version and the board settings (`AppliedPipelineDocumentUtil`). The ticket
+  state's `commit` is retired (read past, never written), `reopen` and `status` take no `--commit`; the retired sources file, the stored
+  pipeline text, the refusals nothing raises and the old step-run functions are gone; a ticket's review switch and gate stamp read its
+  own version; the job's bound is named in turns. Took `lines/9-E-to-9-A.md` (item 2 handed on), `9-H-to-9-A.md` (item 3 kept as a
+  guard), `9-J-to-9-A.md` (item 4 handed on), `9-N-to-9-A.md` and `9-Q-to-9-A.md`; readings in [`run-readings.md`](run-readings.md),
+  "9.A"; lines in `lines/9-A-to-9-C.md` and `lines/9-A-unowned.md`. Open: the contract's old lists and `out-of-date`, and
+  `TicketDocuments.approve` (`lines/9-A-unowned.md`).
 - 9.D The by-eye pass: the pipeline page and the setup: built on `claude/forge-context-pipeline-eb2941-9-D`, cut after 9.E and 9.F. Every
   Pipeline tab, setup and board document screen painted in both themes (evidence in the main checkout's `.claude/.evidence/stage-9-9D/`)
   and compared with `pipeline.md` and `dark-mapping.md`. "Help" in Gaia's top bar opens the help panel through `page/shared/HelpPanelChannel.ts`;

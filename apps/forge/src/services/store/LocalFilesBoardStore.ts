@@ -5,7 +5,6 @@
 import { createHash }   from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { storedFileTextOf }                                                   from '../../adapters/StoredFileText.ts';
 import { LogFileIngestion }                                                   from '../../adapters/log/LogFileIngestion.ts';
 import { LogRecordMappingUtil }                                               from '../../adapters/log/utils/LogRecordMappingUtil.ts';
 import { GateProfilesFile }                                                   from '../../adapters/pipeline/GateProfilesFile.ts';
@@ -27,8 +26,6 @@ import { readHoldJournal }        from '../tracker/HoldJournal.ts';
 import { singleRecordFilePathOf } from '../tracker/LocalRecordAllocation.ts';
 import { localStoreLayoutOf }     from '../tracker/LocalStoreLayout.ts';
 import {
-  highestStoredVersionNumberOf,
-  pipelineVersionFilePathOf,
   readBoardSettings,
   readPipelineDraft,
   readPipelineVersion,
@@ -78,15 +75,6 @@ function storedBoardReadingOf(workspace: Workspace): StoredBoardReading {
   const reading = readTracker(workspace);
   if (reading.verdict !== 'readable') return reading;
   return { verdict: 'readable', contents: reading.contents, unfinishedWrite: unfinishedWriteOf(workspace) };
-}
-
-function storedPipelineTextOf(workspace: Workspace): string | null {
-  const olderPipeline = storedFileTextOf(localStoreLayoutOf(workspace).pipelineRecordPath);
-  if (olderPipeline.verdict !== 'absent') return olderPipeline.verdict === 'readable' ? olderPipeline.text : null;
-  const highestVersionNumber = highestStoredVersionNumberOf(workspace);
-  if (highestVersionNumber === 0) return null;
-  const appliedVersion = storedFileTextOf(pipelineVersionFilePathOf(workspace, highestVersionNumber));
-  return appliedVersion.verdict === 'readable' ? appliedVersion.text : null;
 }
 
 function logRecordsReadingOf(workspace: Workspace): LogRecordsReading {
@@ -167,7 +155,6 @@ export function createLocalFilesBoardStore(options: LocalFilesBoardStoreOptions)
     requireBoard:               () => requireTracker(workspace),
     requireProgress:            () => requireProgressFile(workspace),
     readAppliedPipeline:        () => appliedPipelineReadingOf(workspace),
-    storedPipelineText:         () => storedPipelineTextOf(workspace),
     readPipelineVersions:       () => readPipelineVersions(workspace),
     readPipelineVersion:        (versionNumber: number) => readPipelineVersion(workspace, versionNumber),
     readPipelineDraft:          () => readPipelineDraft(workspace),

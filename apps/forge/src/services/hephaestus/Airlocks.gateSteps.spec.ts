@@ -175,7 +175,7 @@ describe('a stale green\'s re-gate that goes red', () => {
 
 describe('"Re-review after a conflict" with the Review phase off', () => {
   test('runs no conflict re-reviewer for a resolution above its threshold: the merged tree goes straight to the gates and lands', async () => {
-    harness = createRecordedAirlocksHarness([{ id: '001' }], {}, false, { reReview: { thresholdLines: EXAMPLE_THRESHOLD_LINES } });
+    harness = createRecordedAirlocksHarness([{ id: '001' }], {}, false, EXAMPLE_THRESHOLD_LINES);
     const build = harness.board.launchJob({
       kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
     }, HARNESS_AT);

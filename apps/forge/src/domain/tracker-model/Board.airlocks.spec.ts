@@ -50,7 +50,7 @@ describe('admitting only a current green to the Airlock', () => {
     board.setTicketMergeQueued('001', false, AT);
     const refusal = refusalDetailOf(() => board.queueTicketForMerge('001', 'main', OTHER_TREE, AT));
     expect(refusal).toEqual({ reason: 'merge-queue-without-a-current-green', ticketId: '001', headTree: OTHER_TREE });
-    board.recordPipelineJudgedBy('001', null, board.gateRunStampOf('review'), AT);
+    board.recordPipelineJudgedBy('001', null, board.gateRunStampOf('001', 'review'), AT);
     expect(board.greenIsCurrent('001', EXAMPLE_GREEN_TREE, 'review')).toBe(false);
     expect(refusalDetailOf(() => board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT))).toMatchObject({ reason: 'merge-queue-without-a-current-green' });
   });
@@ -63,7 +63,7 @@ describe('the phase of a green', () => {
     if (pipeline === null) throw new Error('the fixture stores a pipeline');
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'review', pipelineHash: AppliedPipelineUtil.phaseHashOf(pipeline, 'review'), greenTree: EXAMPLE_GREEN_TREE });
 
-    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, board.gateRunStampOf('merge'), AT);
+    board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, board.gateRunStampOf('001', 'merge'), AT);
     expect(progress.tasks[0]).toMatchObject({ greenPhase: 'merge', pipelineHash: AppliedPipelineUtil.phaseHashOf(pipeline, 'merge') });
   });
 
@@ -71,7 +71,7 @@ describe('the phase of a green', () => {
     const { board, progress } = queuedFixture();
     board.addGate({ name: 'tests', run: 'bun test' }, AT, ['review']);
     board.addGate({ name: 'lint', run: 'bun run lint' }, AT, ['review']);
-    const stampAtTheStart = board.gateRunStampOf('review');
+    const stampAtTheStart = board.gateRunStampOf('001', 'review');
     if (stampAtTheStart === null) throw new Error('the fixture stores a pipeline');
     board.orderPhaseGates('review', ['lint', 'tests'], AT);
 

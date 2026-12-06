@@ -75,6 +75,8 @@ function boardOf(jobs: readonly Readonly<Job>[], reviewRuns = true, wait: StubWa
       hookPoint: wait.hookPoint, entry: 'built', pipelineVersion: 1, enteredAt: '', handedOver: null
     }),
     ticketPipelineViewOfJob: () => applied.definition,
+    pipelineOfTicket:        () => applied,
+    ticketByReference:       () => undefined,
   } as unknown as StubBoard;
 }
 

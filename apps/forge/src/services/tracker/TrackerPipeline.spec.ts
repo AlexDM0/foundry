@@ -20,15 +20,14 @@ import {
   expect,
   test,
 } from 'bun:test';
-import type { Pipeline }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }                                           from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineRecordWrites }                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
 import { noPipelineRecordWrites }                                            from '../../domain/tracker-model/BoardRecords.ts';
 import { OperationRefusal, refusalIsOperationRefusal }                       from '../../shared/OperationRefusal.ts';
 import { pipelineDraftFixture }                                              from '../../testing/BoardFixtures.ts';
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                from '../../testing/ExamplePipelineAgent.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                                           from '../../testing/LockTakers.ts';
-import { pipelineRecordsChanged }                                            from '../../testing/PipelineRecordsOfPipeline.ts';
-import { appliedPipelineShapeOf }                                            from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedRunShapeOf, definitionWith, pipelineRecordsChanged }         from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createScratchDirectory, removeScratchDirectory }                    from '../../testing/ScratchWorkspace.ts';
 import { constitutionWrittenInto }                                           from '../../testing/SetupDraftFixtures.ts';
 import { pipelineVersionOf, writePipelineVersion, writePipelineVersionText } from '../../testing/StoredPipelineRecords.ts';
@@ -424,9 +423,7 @@ describe('writeTracker', () => {
 describe('the pipeline record a hold writes', () => {
   test('a changed pipeline is written as the next version beside the applied one, which is never rewritten', async () => {
     writeReadableTracker(workspace);
-    writePipelineVersion(workspace, pipelineVersionOf({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    }));
+    writePipelineVersion(workspace, pipelineVersionOf(definitionWith()));
     const appliedText = readFileSync(join(localStoreLayoutOf(workspace).pipelineVersionRecordsFolder, '1.json'), 'utf8');
 
     await writeTracker({
@@ -447,9 +444,7 @@ describe('the pipeline record a hold writes', () => {
     writePipelineVersionText(workspace, 2, '{ "formatVersion": 6 }\n');
     writePipelineVersionText(workspace, 7, 'damaged');
     writeFileSync(join(layout.pipelineVersionRecordsFolder, 'notes.txt'), 'Example notes\n');
-    const emptyPipeline: Pipeline = {
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    };
+    const emptyPipeline: PipelineDefinition = definitionWith();
     const setUpAgain: PipelineRecordWrites = {
       ...noPipelineRecordWrites(), appliedVersion: pipelineVersionOf(emptyPipeline), removesUnreadablePipeline: true, boardSettings: { formatVersion: 1 }
     };
@@ -460,18 +455,6 @@ describe('the pipeline record a hold writes', () => {
     expect(readdirSync(layout.pipelineVersionRecordsFolder)).toEqual(['8.json']);
     expect(JSON.parse(readFileSync(join(layout.pipelineVersionRecordsFolder, '8.json'), 'utf8'))).toMatchObject({ versionNumber: 8 });
     expect(JSON.parse(readFileSync(layout.boardSettingsRecordPath, 'utf8'))).toEqual({ formatVersion: 1 });
-  });
-
-  test('an Apply removes a constitution-sources.json an older setup stored in the one hold, and one never stored asks nothing', async () => {
-    writeReadableTracker(workspace);
-    const layout = localStoreLayoutOf(workspace);
-    writeFileSync(layout.retiredConstitutionSourcesPath, '{ "sources": [] }\n');
-    const applied: PipelineRecordWrites = { ...noPipelineRecordWrites(), removesConstitutionSources: true };
-
-    await withLock(workspace, (hold) => { commitHold(workspace, pipelineRecordFilesOf(workspace, applied), hold, () => undefined); }, now, LIVE_HOLDERS_LOCK_TAKER);
-    await withLock(workspace, (hold) => { commitHold(workspace, pipelineRecordFilesOf(workspace, applied), hold, () => undefined); }, now, LIVE_HOLDERS_LOCK_TAKER);
-
-    expect(existsSync(layout.retiredConstitutionSourcesPath)).toBe(false);
   });
 
   test('a gate verb over unreadable versions is refused and writes nothing', async () => {
@@ -490,9 +473,7 @@ describe('the pipeline record a hold writes', () => {
 
   test('a setting alone writes the board settings and applies no version', async () => {
     writeReadableTracker(workspace);
-    writePipelineVersion(workspace, pipelineVersionOf({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    }));
+    writePipelineVersion(workspace, pipelineVersionOf(definitionWith()));
 
     await writeTracker({
       lockTaker: LIVE_HOLDERS_LOCK_TAKER, workspace, at: CHANGED_AT, now, mutate: (change) => { change.board.setAssistant(true, change.at); },
@@ -503,9 +484,7 @@ describe('the pipeline record a hold writes', () => {
   });
   test('a gate verb over damaged board settings applies its version and leaves the settings file as it was', async () => {
     writeReadableTracker(workspace);
-    writePipelineVersion(workspace, pipelineVersionOf({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    }));
+    writePipelineVersion(workspace, pipelineVersionOf(definitionWith()));
     const layout = localStoreLayoutOf(workspace);
     const appliedText = readFileSync(join(layout.pipelineVersionRecordsFolder, '1.json'), 'utf8');
     writeFileSync(layout.boardSettingsRecordPath, 'damaged');
@@ -521,9 +500,7 @@ describe('the pipeline record a hold writes', () => {
 
   test('a gate verb\'s move writes the next version as the hold\'s write', () => {
     writeReadableTracker(workspace);
-    writePipelineVersion(workspace, pipelineVersionOf({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    }));
+    writePipelineVersion(workspace, pipelineVersionOf(definitionWith()));
     const { contents } = requireLocalTracker(workspace);
     const board = readingBoardOfContents(contents);
     board.addGate({ name: 'Example lint', run: 'bun run lint' }, CHANGED_AT);
@@ -534,9 +511,7 @@ describe('the pipeline record a hold writes', () => {
 
   test('an update writes version N+1 and removes the draft in one hold, the version first; an edit writes the draft', async () => {
     writeReadableTracker(workspace);
-    const emptyPipeline: Pipeline = {
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    };
+    const emptyPipeline: PipelineDefinition = definitionWith();
     writePipelineVersion(workspace, pipelineVersionOf(emptyPipeline));
     const layout = localStoreLayoutOf(workspace);
     const commitPipelineRecordWrites = (writes: PipelineRecordWrites): Promise<string[]> => withLock(workspace, (hold) => {
@@ -573,7 +548,7 @@ describe('the pipeline a hold hands the Board', () => {
       workspace,
       at:        CHANGED_AT,
       now,
-      mutate:    (change) => ({ pipeline: appliedPipelineShapeOf(change.board), unreadableVerdict: change.unreadablePipeline?.verdict ?? null }),
+      mutate:    (change) => ({ pipeline: appliedRunShapeOf(change.board), unreadableVerdict: change.unreadablePipeline?.verdict ?? null }),
     });
 
     expect(written.result).toEqual({ pipeline: null, unreadableVerdict: verdict });
@@ -581,21 +556,17 @@ describe('the pipeline a hold hands the Board', () => {
 
   test('an applied version of the default definition gives the Board that pipeline, which counts as set', async () => {
     writeReadableTracker(workspace);
-    writePipelineVersion(workspace, pipelineVersionOf({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-    }));
+    writePipelineVersion(workspace, pipelineVersionOf(definitionWith()));
 
     const written = await writeTracker({
       lockTaker: LIVE_HOLDERS_LOCK_TAKER,
       workspace,
       at:        CHANGED_AT,
       now,
-      mutate:    (change) => appliedPipelineShapeOf(change.board)
+      mutate:    (change) => change.board.appliedPipeline()?.definition
     });
 
-    expect(written.result).toMatchObject({
-      version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, ticketWriting: 'one-ticket'
-    });
+    expect(written.result).toEqual(definitionWith());
   });
 });
 

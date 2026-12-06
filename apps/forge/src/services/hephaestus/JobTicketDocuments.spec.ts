@@ -5,9 +5,9 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { Job }                                            from '../../domain/tracker-model/@types/Job.ts';
-import { PipelineUtil }                                        from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { boardWithAppliedVersions }                            from '../../testing/AppliedPipelineBoard.ts';
 import { boardFixture, pipelineVersionFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { switchedDefinitionOf }                                from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ticketDocumentsFixture }                              from '../../testing/TicketDocumentFixtures.ts';
 import { JobTicketDocuments }                                  from './JobTicketDocuments.ts';
 
@@ -25,7 +25,7 @@ function boardWithDocuments(planApprover: 'person' | 'pipeline'): ReturnType<typ
   ticket.request = '## Report\n\nEmpty basket.\n';
   return boardFixture({
     tickets:         [ticket],
-    pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', approvals: { plan: planApprover === 'person' } },
+    definition:      switchedDefinitionOf({ route: 'spec-then-plan', planApprovalIsOn: planApprover === 'person' }),
     ticketDocuments: [ticketDocumentsFixture('004', [
       { kind: 'spec', texts: [SPEC], approvals: [1] },
       {

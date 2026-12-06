@@ -87,11 +87,6 @@ function stepRunsOfLineWithOutcome(step: Pick<GateStep, 'kind' | 'stepName'>, en
   return GateRun.stepRunsWithOutcome(step.kind, step.stepName, { endReason: end.reason, runMilliseconds: end.runMilliseconds }, outcome);
 }
 
-/** As `stepRunsOfLineWithOutcome`, judged by a pass alone, so a line that could not run reads `failed`. */
-function stepRunsOfLine(step: Pick<GateStep, 'kind' | 'stepName'>, end: ChildEnd, passed: boolean): PipelineStepRun[] {
-  return stepRunsOfLineWithOutcome(step, end, passed ? 'passed' : 'failed');
-}
-
 /** What the newest instance of the line printed; a line stopped at its time bound gets one more line naming the bound. */
 function lineOutputOf(children: BoardChildren, lineFolder: string): string {
   const newestInstance = children.newestInstanceIn(lineFolder) ?? FIRST_LINE_INSTANCE;
@@ -219,7 +214,6 @@ export const JobLines = Object.freeze({
   lineInstanceDueOf,
   stepExitReportOf,
   stepPassed,
-  stepRunsOfLine,
   stepRunsOfLineWithOutcome,
   stepExitMeaningOf,
   lineOutputOf,

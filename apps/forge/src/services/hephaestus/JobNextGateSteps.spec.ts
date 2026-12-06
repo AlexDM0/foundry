@@ -1,7 +1,6 @@
 /**
  * The gates each code agent is told are its own ticket's version's: a builder of a ticket filed under version 1 gets version 1's Build gates
- * after version 2 moved them, a reviewer version 1's Review gates that version 2 switched off; a ticket of version 2 gets version 2's, and a
- * board that cannot answer a ticket's version reads the applied one.
+ * after version 2 moved them, a reviewer version 1's Review gates that version 2 switched off, and a ticket of version 2 gets version 2's.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -44,19 +43,5 @@ describe('the next gate step of a code agent over two versions', () => {
 
     expect(JobNextGateSteps.nextGateStepOfJob(board, jobOf('review', '001'))).toMatchObject({ gateStep: 'review-gates', switchedOff: false });
     expect(JobNextGateSteps.nextGateStepOfJob(board, jobOf('review', '002'))).toMatchObject({ gateStep: 'review-gates', switchedOff: true, gates: [] });
-  });
-
-  test('a board that cannot answer a ticket\'s version reads the applied one', () => {
-    const board = boardOfBothVersions();
-    const boardOfTheAppliedVersion = {
-      appliedPipeline:         () => board.appliedPipeline(),
-      jobs:                    () => board.jobs(),
-      reviewIsSetFor:          (ticketId: string) => board.reviewIsSetFor(ticketId),
-      hookOfRun:               (job: Readonly<Job>) => board.hookOfRun(job),
-      hookPointOfTicket:       (ticketId: string) => board.hookPointOfTicket(ticketId),
-      ticketPipelineViewOfJob: (job: Readonly<Pick<Job, 'ticketIds'>>) => board.ticketPipelineViewOfJob(job),
-    };
-
-    expect(gateNamesOf(boardOfTheAppliedVersion, jobOf('build', '001'))).toEqual(['Example tests']);
   });
 });

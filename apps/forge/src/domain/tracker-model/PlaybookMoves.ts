@@ -31,7 +31,6 @@ import {
 import type { TicketSettings }                         from './TicketSettings.ts';
 import type { TrackerChanges }                         from './TrackerChanges.ts';
 import { PARKED_HOLD_PREFIX, RETIRED_DECISION_REASON } from './constants/DecisionAndIncidentVocabulary.ts';
-import { AppliedPipelineUtil }                         from './utils/AppliedPipelineUtil.ts';
 
 export interface PlaybookMovesInput {
   records:           BoardRecords;
@@ -109,7 +108,6 @@ export class PlaybookMoves {
       hephaestusState:             this.input.dispatchQueries.hephaestusState(),
       pipelineIsSet:               this.input.records.appliedPipeline() !== null,
       assistantIsOn:               this.input.records.assistantIsOn(),
-      reviewIsSet:                 AppliedPipelineUtil.reviewOf(this.input.records.appliedPipeline()) !== null,
       ticketDocuments:             Playbook.ticketDocumentFactsOf(this.input.records.everyEditedDocuments()),
       fileAgentMessages:           this.input.artifactSessions.fileAgentsWithAQueuedMessage(),
       recordHeldTicketIds:         this.input.records.ticketRecords
@@ -140,9 +138,10 @@ export class PlaybookMoves {
     };
     return {
       ...frontmatter,
-      line:        this.input.records.lineOfTicket(ticket),
+      line:            this.input.records.lineOfTicket(ticket),
+      reviewPhaseIsOn: this.input.records.reviewPhaseIsOnFor(frontmatter.id),
       ...derivedHold,
-      mergeQueued: this.input.mergeQueueMarks.ticketIsMergeQueued(frontmatter.id),
+      mergeQueued:     this.input.mergeQueueMarks.ticketIsMergeQueued(frontmatter.id),
       ...waitsAt,
       ...this.codeApprovalFactsOf(frontmatter.id, observations),
     };

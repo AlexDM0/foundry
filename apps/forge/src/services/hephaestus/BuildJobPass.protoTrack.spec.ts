@@ -13,16 +13,22 @@ import {
   test
 } from 'bun:test';
 
-import { createJobStartWriter }                                  from '../../adapters/job-start/JobStartWriter.ts';
-import type { Job }                                              from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                         from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                                            from '../../domain/tracker-model/Board.ts';
-import { AppliedPipelineUtil }                                   from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { branchNamesOf }                                         from '../../shared/BranchNames.ts';
-import { PRODUCT_NAMES }                                         from '../../shared/constants/ProductNames.ts';
-import { boardFixture, epicFixture, ticketFixture }              from '../../testing/BoardFixtures.ts';
-import { nativePlatformPorts }                                   from '../../testing/NativePlatformPorts.ts';
-import { appliedPipelineOf }                                     from '../../testing/PipelineRecordsOfPipeline.ts';
+import { createJobStartWriter }                     from '../../adapters/job-start/JobStartWriter.ts';
+import type { Job }                                 from '../../domain/tracker-model/@types/Job.ts';
+import type { PipelineDefinition }                  from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                               from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                      from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { branchNamesOf }                            from '../../shared/BranchNames.ts';
+import { PRODUCT_NAMES }                            from '../../shared/constants/ProductNames.ts';
+import { boardFixture, epicFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { nativePlatformPorts }                      from '../../testing/NativePlatformPorts.ts';
+import {
+  appliedPipelineOf,
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  runShapeOf,
+  switchedDefinitionOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
 import { GIT_CALL_SHAPES, useRecordedGit, type RecordedGitStep } from '../../testing/RecordedGit.ts';
 import { createScratchDirectory, removeScratchDirectory }        from '../../testing/ScratchWorkspace.ts';
 import { EVERY_TALOS_IS_LIVE, talosChildReadingsWith }           from '../../testing/TalosChildReadings.ts';
@@ -42,13 +48,10 @@ const START_COMMIT = 'example-start-commit';
 const SETTLED_AT = '2026-11-28T10:00:00+01:00';
 const EXAMPLE_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
-const PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [{ name: 'tests', run: 'bun test' }, { name: 'lint', run: 'bun run lint' }],
-  phases:  { build: ['tests', 'lint'], review: ['tests', 'lint'], merge: ['tests', 'lint'] },
-  review:  { name: 'Review' },
-};
+const PIPELINE: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGatesInEveryPhase([
+  exampleGateOf('gate-1', 'tests', 'bun test'),
+  exampleGateOf('gate-2', 'lint', 'bun run lint'),
+]));
 
 const recordedGit = useRecordedGit();
 const folders: string[] = [];
@@ -102,19 +105,19 @@ async function buildManifestOf(target: string): Promise<unknown> {
 describe('a build job\'s gate run', () => {
   testWhenGitIsRecorded('on a proto-track runs the board\'s build gates', async () => {
     expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${PROTO_TRACK_KEY}`)).toEqual({
-      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: runShapeOf(PIPELINE).gates
     });
   });
 
   testWhenGitIsRecorded('on a normal track runs the board\'s build gates', async () => {
     expect(await buildManifestOf(`${TRACK_BRANCH_PREFIX}${NORMAL_TRACK_KEY}`)).toEqual({
-      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: runShapeOf(PIPELINE).gates
     });
   });
 
   testWhenGitIsRecorded('on the main line runs the board\'s build gates', async () => {
     expect(await buildManifestOf('main')).toEqual({
-      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: PIPELINE.gates
+      version: 1, phase: 'build', phaseHash: AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'build'), prepare: [], gates: runShapeOf(PIPELINE).gates
     });
   });
 });
@@ -127,14 +130,14 @@ interface ReviewScene {
 /** Ticket `001` on `epicKey` (none: the main line) green under the set its line runs, and its reviewer gating. */
 function reviewSceneOn(epicKey: string | null, target: string): ReviewScene {
   const { board } = boardFixture({
-    pipeline: PIPELINE,
-    epics:    [
+    definition: PIPELINE,
+    epics:      [
       epicFixture({ key: PROTO_TRACK_KEY, slot: 1, track: { kind: 'proto' } }),
       epicFixture({ key: NORMAL_TRACK_KEY, slot: 2, track: { kind: 'normal' } }),
     ],
     tickets: [ticketFixture({ id: '001', status: 'in-review', ...(epicKey === null ? {} : { epics: [epicKey] }) })],
   });
-  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('review'), SETTLED_AT);
+  board.recordPipelineJudgedBy('001', EXAMPLE_TREE, board.gateRunStampOf('001', 'review'), SETTLED_AT);
   const { job } = board.launchJob({
     kind: 'review', role: 'reviewer', ticketIds: ['001'], parentJobId: null, attempt: 1, target
   }, SETTLED_AT);
@@ -166,7 +169,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
+    expect(scene.board.gateRunStampOf('001', 'review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 
@@ -175,7 +178,7 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
+    expect(scene.board.gateRunStampOf('001', 'review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 
@@ -184,13 +187,13 @@ describe('a review that ran no gate', () => {
 
     settleAReviewThatRanNothing(scene);
 
-    expect(scene.board.gateRunStampOf('review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
+    expect(scene.board.gateRunStampOf('001', 'review')?.phaseHash).toBe(AppliedPipelineUtil.phaseHashOf(appliedPipelineOf(PIPELINE), 'review'));
     expect(scene.board.greenIsCurrent('001', EXAMPLE_TREE, 'review')).toBe(true);
   });
 });
 
 describe('a review whose gates ran and reported their cache', () => {
-  const ranAndReported = (pipeline: Readonly<Pipeline>): JudgedGate => ({
+  const ranAndReported = (pipeline: Readonly<PipelineDefinition>): JudgedGate => ({
     ...RAN_NOTHING,
     ran:          true,
     manifest:     { ...AppliedPipelineUtil.gateRunStampOf(appliedPipelineOf(pipeline), 'review'), prepare: [], gates: [] },

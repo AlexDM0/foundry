@@ -13,21 +13,27 @@ import {
   type BoardDocumentChange,
   PIPELINE_DEFINITION_FORMAT_VERSION,
   PIPELINE_DRAFT_FORMAT_VERSION,
-  type Pipeline,
+  type PipelineDefinition,
   type PipelineDraftRecord
 } from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { StoredPipelineRecords }                                   from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import type { PipelineSetup, SetupQuestion }                            from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Task }                                                    from '../../domain/tracker-model/@types/Task.ts';
-import type { Ticket }                                                  from '../../domain/tracker-model/@types/Ticket.ts';
-import { Board }                                                        from '../../domain/tracker-model/Board.ts';
-import { noStoredPipelineRecords }                                      from '../../domain/tracker-model/BoardRecords.ts';
-import { createLogger }                                                 from '../../domain/tracker-model/Logger.ts';
-import { NO_IDENTIFIERS_ISSUED }                                        from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { PipelineDefinitionOfPipelineUtil, type DefinitionBase }        from '../../domain/tracker-model/utils/PipelineDefinitionOfPipelineUtil.ts';
-import { PipelineDefinitionUtil }                                       from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { boardDocumentPathOf }                                          from '../../shared/constants/BoardDocuments.ts';
-import { pipelineVersionFixture }                                       from '../../testing/BoardFixtures.ts';
+import type { StoredPipelineRecords }        from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { PipelineSetup, SetupQuestion } from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Task }                         from '../../domain/tracker-model/@types/Task.ts';
+import type { Ticket }                       from '../../domain/tracker-model/@types/Ticket.ts';
+import { Board }                             from '../../domain/tracker-model/Board.ts';
+import { noStoredPipelineRecords }           from '../../domain/tracker-model/BoardRecords.ts';
+import { createLogger }                      from '../../domain/tracker-model/Logger.ts';
+import { boardDocumentPathOf }               from '../../shared/constants/BoardDocuments.ts';
+import { pipelineVersionFixture }            from '../../testing/BoardFixtures.ts';
+import {
+  boardSettingsOf,
+  definitionWith,
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  examplePrepareStepOf,
+  identifiersIssuedOf,
+  switchedDefinitionOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
 import { pipelineFactsOf, type MainLineTexts, type PipelineFactsInput } from './PipelineFactsAssembly.ts';
 
 const AT = '2026-11-12T10:00:00+01:00';
@@ -50,47 +56,35 @@ function jobFixture(changes: Partial<Job> & Pick<Job, 'id'>): Job {
   };
 }
 
-const GATE_PHASES_ALL = { build: ['test'], review: ['test'], merge: ['test'] };
-
 /** Review with its re-review, the merge train's re-review and gates in every phase, merge approval off. */
-const FULL_PIPELINE: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [{ name: 'test', run: 'bun test' }],
-  phases:  GATE_PHASES_ALL,
-  review:  { name: 'review', reReview: { thresholdLines: 200 } },
-  airlock: { reReview: { thresholdLines: 200 } },
-};
+const FULL_PIPELINE: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGatesInEveryPhase([
+  exampleGateOf('gate-1', 'test', 'bun test'),
+], (definition) => {
+  definition.reviewPhase.reviewer.name = 'review';
+  definition.reviewPhase.reReview.thresholdLines = 200;
+  definition.mergePhase.airlockMerge.reReviewAfterConflictThresholdLines = 200;
+}));
 
+const MINIMAL_PIPELINE: PipelineDefinition = definitionWith();
 
-const MINIMAL_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }
-};
-
-function defaultDefinitionBaseOf(): DefinitionBase {
-  return { definition: PipelineDefinitionUtil.defaultDefinitionOf(), identifiersIssued: { ...NO_IDENTIFIERS_ISSUED } };
-}
-
-/** The records of a board whose one applied version is the pipeline, with the board settings it names. */
-function recordsOfPipeline(pipeline: Pipeline): StoredPipelineRecords {
-  const { definition, identifiersIssued } = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, defaultDefinitionBaseOf());
+/** The records of a board whose one applied version is the definition. */
+function recordsOfPipeline(definition: PipelineDefinition): StoredPipelineRecords {
   return {
     ...noStoredPipelineRecords(),
-    versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture({ identifiersIssued, definition })] },
-    boardSettingsReading: { verdict: 'readable', boardSettings: PipelineDefinitionOfPipelineUtil.boardSettingsOf(pipeline) },
+    versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture({ identifiersIssued: identifiersIssuedOf(definition), definition })] },
+    boardSettingsReading: { verdict: 'readable', boardSettings: boardSettingsOf() },
   };
 }
 
 /** A setup's draft holding the pipeline's definition, with the changes and board documents a case gives it. */
-function setupDraftOf(pipeline: Pipeline, changes: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
-  const { definition, identifiersIssued } = PipelineDefinitionOfPipelineUtil.definitionOf(pipeline, defaultDefinitionBaseOf());
+function setupDraftOf(definition: PipelineDefinition, changes: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
   return {
     formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
     definitionFormatVersion: PIPELINE_DEFINITION_FORMAT_VERSION,
     purpose:                 'setup',
     baseVersionNumber:       null,
     revision:                3,
-    identifiersIssued,
+    identifiersIssued:       identifiersIssuedOf(definition),
     definition,
     changes:                 [],
     boardDocumentChanges:    [],
@@ -244,7 +238,7 @@ describe('the setup facts', () => {
       ],
       questions: [questionOf('Q1', null, true), questionOf('Q2', null), { ...questionOf('Q3', null, true), step: 'research' }],
     });
-    const setupDraft = setupDraftOf({ ...FULL_PIPELINE, prepare: [{ name: 'install', run: 'bun install' }] }, {
+    const setupDraft = setupDraftOf({ ...FULL_PIPELINE, prepareSteps: [examplePrepareStepOf('prepare-1', 'install', 'bun install')] }, {
       changes: [
         {
           changeNumber: 1, by: 'user', through: 'api', editKinds: ['set-review-phase'], rows: [{ kind: 'phase', phase: 'review' }], at: AT

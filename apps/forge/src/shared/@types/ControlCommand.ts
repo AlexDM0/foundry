@@ -387,11 +387,11 @@ export type ControlCommand =
   /** With a review bar, the next reviewer's bar opens in the same hold. */
   | { kind: 'ticket-rereview'; ticketReference: string; reviewBar: AgentAssignment | null }
   /** Back to `committed` through the legality matrix. */
-  | { kind: 'ticket-reopen'; ticketReference: string; branch?: string; commit?: string; reason?: string; tokens?: number }
+  | { kind: 'ticket-reopen'; ticketReference: string; branch?: string; reason?: string; tokens?: number }
   /** A committed ticket no job has taken goes back into `draft`, to be edited there. */
   | { kind: 'ticket-unready'; ticketReference: string }
   /** The documented override: any status, skipping the legality matrix. */
-  | { kind: 'ticket-status-set'; ticketReference: string; status: TicketStatus; branch?: string; commit?: string; reason?: string; tokens?: number }
+  | { kind: 'ticket-status-set'; ticketReference: string; status: TicketStatus; branch?: string; reason?: string; tokens?: number }
   | { kind: 'epic-edit'; key: string; title?: string; body?: { text: string; appends: boolean } }
   | { kind: 'epic-remove'; key: string };
 

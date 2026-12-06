@@ -46,9 +46,7 @@ type TicketMoveCommand = CommandOf<'ticket-reopen'> | CommandOf<'ticket-status-s
  * the hook point after the ticket, as every commit does.
  */
 function moveTicket(command: TicketMoveCommand, targetStatus: TicketStatus, checksLegality: boolean, change: BoardTransaction) {
-  const {
-    branch, commit, reason, tokens
-  } = command;
+  const { branch, reason, tokens } = command;
   const ticketId = ticketIdOfReference(change, command.ticketReference);
   const reopens  = command.kind === 'ticket-reopen';
   const clearing: HookPointClearing = reopens ? { how: 'reopened' } : { how: 'set-by-hand', status: targetStatus, ...(reason === undefined ? {} : { reason }) };
@@ -56,7 +54,6 @@ function moveTicket(command: TicketMoveCommand, targetStatus: TicketStatus, chec
   const moved    = change.board.moveTicket(ticketId, targetStatus, {
     checksLegality,
     ...(branch === undefined ? {} : { branch }),
-    ...(commit === undefined ? {} : { commit }),
     ...(reason === undefined ? {} : { reason }),
     ...(tokens === undefined ? {} : { tokens }),
   }, change.at);

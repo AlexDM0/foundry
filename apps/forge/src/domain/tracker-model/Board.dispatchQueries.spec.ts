@@ -12,7 +12,12 @@ import {
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
-import { pipelineRecordsOf }                                   from '../../testing/PipelineRecordsOfPipeline.ts';
+import {
+  definitionWith,
+  pipelineRecordsOf,
+  switchedDefinitionOf,
+  verifiedDefinitionOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ticketDocumentsFixture, type TicketDocumentsFixture } from '../../testing/TicketDocumentFixtures.ts';
 import { Board }                                               from './Board.ts';
 import { createLogger }                                        from './Logger.ts';
@@ -23,7 +28,6 @@ import {
   LIVE_ASSISTANT,
   jobFixture
 } from './testing/LifecycleFixtures.ts';
-import { PipelineUtil } from './utils/PipelineUtil.ts';
 
 describe('the ticket ids in flight', () => {
   test('come once each in row order, from in-progress rows that belong to a ticket only', () => {
@@ -343,13 +347,7 @@ describe('the concurrency figure', () => {
       ],
       epics:           [],
       logger:          createLogger(() => undefined),
-      pipelineRecords: pipelineRecordsOf({
-        version: 5,
-        prepare: [],
-        gates:   [{ name: 'verify', run: 'bun run verify' }],
-        phases:  { build: ['verify'], review: ['verify'], merge: ['verify'] },
-        review:  { name: 'Review' },
-      }),
+      pipelineRecords: pipelineRecordsOf(verifiedDefinitionOf({ reviewPhaseIsOn: true })),
     });
 
     const { freeSlots } = board.concurrency();
@@ -387,11 +385,11 @@ describe('the hold a committed ticket\'s documents put on it', () => {
   const SPEC_V2 = '## Acceptance\n\nA1. The basket shows.\nA2. The total shows.\n';
   const PLAN    = '## Files\n\nWork belongs in: apps/web/src/Basket.ts\n';
 
-  function committedTicketWith(record: TicketDocumentsFixture, pipeline = PipelineUtil.minimalPipelineOf()): Board {
+  function committedTicketWith(record: TicketDocumentsFixture, definition = definitionWith()): Board {
     return boardFixture({
       tickets:         [ticketFixture({ id: '004', status: 'committed', task: 1 })],
       tasks:           [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
-      pipeline:        { ...pipeline, ticketWriting: 'spec-then-plan' },
+      definition:      switchedDefinitionOf({ route: 'spec-then-plan' }, definition),
       ticketDocuments: [record],
     }).board;
   }
@@ -419,7 +417,7 @@ describe('the hold a committed ticket\'s documents put on it', () => {
     const fixture = boardFixture({
       tickets:                      [ticketFixture({ id: '004', status: 'committed', task: 1 }), ticketFixture({ id: '005', status: 'draft' })],
       tasks:                        [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
-      pipeline:                     { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' },
+      definition:                   switchedDefinitionOf({ route: 'spec-then-plan' }),
       unreadableArtifactSessionIds: ['004', '005'],
     });
     expect(fixture.board.readyTickets()).toEqual([]);
@@ -442,16 +440,10 @@ describe('the hold a committed ticket\'s documents put on it', () => {
           jobs:            [{ ...LIVE_ASSISTANT }],
           tasks:           [taskFixture({ id: 1, status: 'committed', ticket: '004' })],
         },
-        tickets:         [ticketFixture({ id: '004', status: 'committed', task: 1 })],
-        epics:           [],
-        logger:          createLogger(() => undefined),
-        pipelineRecords: pipelineRecordsOf({
-          version:       5,
-          prepare:       [],
-          gates:         [{ name: 'verify', run: 'bun run verify' }],
-          phases:        { build: ['verify'], review: ['verify'], merge: ['verify'] },
-          ticketWriting: 'spec-then-plan',
-        }),
+        tickets:                [ticketFixture({ id: '004', status: 'committed', task: 1 })],
+        epics:                  [],
+        logger:                 createLogger(() => undefined),
+        pipelineRecords:        pipelineRecordsOf(verifiedDefinitionOf({ route: 'spec-then-plan' })),
         artifactSessionRecords: [record.sessionRecord],
         ticketRecordReadings:   new Map([['004', record.ticketRecordReading]]),
       });

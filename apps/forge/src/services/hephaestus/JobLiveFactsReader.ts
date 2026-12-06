@@ -232,7 +232,7 @@ function lostSubagentsOf(source: JobLiveFactsSource, session: JobSession, tally:
 
 /** The bound in turns the job's first launch recorded, its step's default where none is recorded. */
 function boundTurnsOf(source: JobLiveFactsSource, job: Readonly<Job>): number {
-  return SessionBounds.recordedBoundTurnsOf(source.boardChildren.jobFolderOf(job.id)) ?? BuildJobSessions.callBudgetOf(job);
+  return SessionBounds.recordedBoundTurnsOf(source.boardChildren.jobFolderOf(job.id)) ?? BuildJobSessions.boundTurnsOf(job);
 }
 
 function liveFactsOf(source: JobLiveFactsSource, job: Readonly<Job>, session: JobSession): JobLiveFacts {

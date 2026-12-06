@@ -8,10 +8,9 @@ import { describe, expect, test } from 'bun:test';
 import type { CodeApprovalStanding }                        from '../../domain/tracker-model/@types/CodeApproval.ts';
 import type { Decision }                                    from '../../domain/tracker-model/@types/Decision.ts';
 import type { LogRecord }                                   from '../../domain/tracker-model/@types/LogRecord.ts';
-import { PipelineUtil }                                     from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { PageTicket }                                  from '../../shared/@types/PagePayload.ts';
 import { attentionEntriesOf }                               from '../../shared/monitor/AttentionEntries.ts';
-import { appliedPipelineOf }                                from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedPipelineOf, switchedDefinitionOf }          from '../../testing/PipelineRecordsOfDefinition.ts';
 import { documentAgentJobFixture, editedDocumentsFixture }  from '../../testing/TicketDocumentFixtures.ts';
 import type { BoardState }                                  from './BoardState.ts';
 import { DraftProgressReading, type AttentionReadingBoard } from './DraftProgressReading.ts';
@@ -48,7 +47,7 @@ function stateWith(decisions: readonly Decision[]): BoardState {
 function boardOn(route: 'spec-then-plan' | 'one-ticket', hookWaits: ReturnType<AttentionReadingBoard['hookWaitsOf']> = []): AttentionReadingBoard {
   const documents = editedDocumentsFixture('012', [{ kind: 'spec', texts: ['# Basket\n'] }]);
   return {
-    pipelineOfTicket:  () => appliedPipelineOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: route }),
+    pipelineOfTicket:  () => appliedPipelineOf(switchedDefinitionOf({ route: route === 'one-ticket' ? 'single-ticket' : 'spec-then-plan' })),
     editedDocumentsOf: () => documents,
     signOffWaitsOf:    () => [],
     hookWaitsOf:       () => hookWaits,

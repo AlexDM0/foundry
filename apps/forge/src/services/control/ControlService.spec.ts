@@ -302,7 +302,7 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     kind: 'ticket-reopen', ticketReference: '3', reason: 'The basket total is wrong', tokens: 400
   },
   'ticket-status-set': {
-    kind: 'ticket-status-set', ticketReference: '3', status: 'in-review', branch: 'ticket-003', commit: 'abc1234'
+    kind: 'ticket-status-set', ticketReference: '3', status: 'in-review', branch: 'ticket-003'
   },
   'ticket-unready': { kind: 'ticket-unready', ticketReference: '3' },
   'epic-edit':      {

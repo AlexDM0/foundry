@@ -12,16 +12,16 @@ import {
   refusalDetailOf,
   ticketFixture
 }                            from '../../testing/BoardFixtures.ts';
+import { definitionWith }    from '../../testing/PipelineRecordsOfDefinition.ts';
 import type { TicketStatus } from './@types/Ticket.ts';
-import { PipelineUtil }      from './utils/PipelineUtil.ts';
 
 const MOVED_AT = '2026-10-03T11:00:00+02:00';
 const TRACK    = 'example-shop';
 
 function trackFixture(tickets: ReturnType<typeof ticketFixture>[]): BoardFixture {
   return boardFixture({
-    pipeline: PipelineUtil.minimalPipelineOf(),
-    epics:    [epicFixture({ key: TRACK, title: 'Example shop', track: { kind: 'normal' } })],
+    definition: definitionWith(),
+    epics:      [epicFixture({ key: TRACK, title: 'Example shop', track: { kind: 'normal' } })],
     tickets,
   });
 }

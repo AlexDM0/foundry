@@ -48,7 +48,7 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   Airlock, Assistant, Hephaestus lock, Regrouping and Bouncer, in code, stored values, wording and docs alike;
   `architecture/ComponentNames.spec.ts` holds that no tracked file names one by its retired name.
 - The role that designs a board's pipeline is the pipeline agent: `pipeline-agent` as a job kind and role,
-  `pipelineAgent` as a `pipeline.json` role key.
+  `pipelineAgent` as a role key of the board document's limits.
 - The pipeline is written only through its one draft (`PipelineDraftMoves.ts`): an edit, Gaia's or a `gate` verb's,
   changes the draft, and an update, a `gate` verb or a rollback applies it as the next version file, written once and
   never rewritten. No move writes a version but through the draft: a setup's draft is the one draft of purpose `setup`,
@@ -154,11 +154,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
   for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
-  number, title, request, status and every other field the board keeps, never its content. The request is what the
-  filer wrote. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
+  number, title, request, status and every other field the board keeps, never its content. The request is what the filer
+  wrote; a `commit` key an earlier build wrote is read past and left out at the next write, as a ticket's commits are in
+  its record. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
   it was filed under (`ticket.md` or `spec.md`), once one is delivered, and its request until then. A board that still
-  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or
-  a `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
+  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or a
+  `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
   while the ticket waits at a hook point (`HookPointMoves.ts`): each path enters where the step before ends and leaves,
   by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
@@ -471,6 +472,7 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
 | Only the current stored format is read. | A stored open `pipeline-proposal` decision is read, and the Playbook withdraws it at the next pass. | Stored files are never rewritten. The one-shot proposal that the decision accepts is retired. |
 | Only the current stored format is read. | A `log.jsonl` record with the job kind or role `onboarder` reads as `pipeline-agent`. | The log is append-only and is never rewritten. |
 | Only the current stored format is read. | A `log.jsonl` record of a retired kind (`ticket-grouped`, `ticket-release-marked`, `ticket-release-cleared`), or of the job kind `refresh` or outcome `refreshed`, reads, and nothing logs it. | The log is append-only and is never rewritten. |
+| Only the current stored format is read. | A ticket state of format 1 that holds the retired key `commit` reads, and the next write leaves the key out (`TICKET_STATE_FORMAT.RETIRED_KEYS`). | The format did not change, only a key nothing writes left it; refusing such a state as malformed would hold every abandoned or hand-delivered ticket an earlier build wrote. |
 | Only the current stored format is read. | A lock or slot record (a lock generation, the Hephaestus lock, an agent slot, a gate run slot) of today's fields reads whatever its version, and is judged by the process it names; one whose process is gone, or that cannot be read, is taken over and logged (`docs/cli.md`, "Lock and slot records"). | Such a record is a holding by a live process, not stored data: refusing it would show a running Hephaestus as down, or stop every command until User removes it. Nothing is converted, so it is no migration. |
 | Only `agent-progress.ts` exits. | `talos.ts`, the Talos binary, exits with the code `runTalos` in `talos/` returns, and imports nothing else, held by `architecture/ImportDirection.spec.ts` and `architecture/TalosClosure.spec.ts`. `setup.ts` exits with the code `runSetup` in `cli/setup/` returns, and imports only `cli/`. | It is a second entry point: Hephaestus spawns it, detached, once per board. |
 | Every write of a file a reader may hold open goes through the atomic-file package. | Talos appends a child's `events-<instance>.ndjson` in place, fsynced before the child's `end` is written. | An append-only log is never replaced; a reader ignores an unterminated last line. |

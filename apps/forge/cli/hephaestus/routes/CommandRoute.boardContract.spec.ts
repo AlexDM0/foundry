@@ -13,13 +13,13 @@ import {
 import type { ForgeArtifactSessionCommand, ForgeBoardCommand } from 'forge-contracts/BoardCommand';
 import type { ForgePipelineRecordCommand }                     from 'forge-contracts/PipelineRecordDocuments';
 
-import { PipelineUtil }                                                        from '../../../src/domain/tracker-model/utils/PipelineUtil.ts';
 import { installedArtifactStoragesFor }                                        from '../../../src/services/artifact-storage/InstalledArtifactStorages.ts';
 import { localStoreLayoutOf }                                                  from '../../../src/services/tracker/LocalStoreLayout.ts';
 import { ticketArtifactsOfContents }                                           from '../../../src/services/tracker/TrackerPipeline.ts';
 import { requireTracker }                                                      from '../../../src/services/tracker/TrackerReader.ts';
 import { requireWorkspace }                                                    from '../../../src/services/tracker/Workspace.ts';
 import { BOARD_COMMAND_CONTRACT_KINDS, CONTROL_CONTRACT_KINDS }                from '../../../src/shared/constants/HephaestusApiContracts.ts';
+import { switchedDefinitionOf }                                                from '../../../src/testing/PipelineRecordsOfDefinition.ts';
 import { useRecordedGit }                                                      from '../../../src/testing/RecordedGit.ts';
 import { removeScratchDirectory }                                              from '../../../src/testing/ScratchWorkspace.ts';
 import { pipelineVersionOf, writePipelineVersion }                             from '../../../src/testing/StoredPipelineRecords.ts';
@@ -264,7 +264,7 @@ describeWhenGitIsRecorded('the board commands of the contract', () => {
     });
     expect(progressText()).toBe(progressBefore);
     const workspace = requireWorkspace(repositoryDirectory);
-    writePipelineVersion(workspace, pipelineVersionOf({ ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan' }));
+    writePipelineVersion(workspace, pipelineVersionOf(switchedDefinitionOf({ route: 'spec-then-plan' })));
     await answerOf({
       kind: 'ticket-add', title: 'Example spec ticket', type: 'ticket', dependsOn: [], epics: [], network: [], introducedBy: null, foundInReview: null, bodyText: null
     });

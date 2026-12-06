@@ -16,7 +16,6 @@ import {
 import type { RedHandoffFacts }                                            from '../../adapters/red-handoff/RedHandoffIngestion.ts';
 import type { Job }                                                        from '../../domain/tracker-model/@types/Job.ts';
 import { DEFAULT_BOUND_TURNS_OF_STEP }                                     from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { DISPATCH_PROTOCOL }                                               from '../../shared/constants/DispatchProtocol.ts';
 import { RED_HANDOFF_RESUME_CALL_BUDGET, SESSION_STOP_GRACE_MILLISECONDS } from '../../shared/constants/HephaestusLimits.ts';
 import { type FrameRecordingTalos, frameRecordingTalos }                   from '../../testing/FrameRecordingTalos.ts';
 import { nativePlatformPorts }                                             from '../../testing/NativePlatformPorts.ts';
@@ -123,7 +122,7 @@ describe('a build job\'s frames to its session', () => {
   test('a job over its call budget is sent its wind-down turn on the pass after a refused one', async () => {
     const job = buildJob();
     plantLiveSession(job);
-    const calls = DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET;
+    const calls = DEFAULT_BOUND_TURNS_OF_STEP.builder;
     talos.answers(false);
     await BuildJobSessions.deliverBuildJobFrames(request, job, calls);
     talos.answers(true);
@@ -152,7 +151,7 @@ describe('a build job\'s frames to its session', () => {
     ['merge-agent', 'reviewer', DEFAULT_BOUND_TURNS_OF_STEP.reviewer],
     ['merge-agent', 'conflict-re-reviewer', DEFAULT_BOUND_TURNS_OF_STEP.reviewer],
   ] as const)('a %s job as %s with no recorded bound has the default bound of the step it stands for, %d turns', (kind, role, boundTurns) => {
-    expect(BuildJobSessions.attemptCallBudgetOf(trackerDirectory, buildJob({ kind, role }))).toBe(boundTurns);
+    expect(BuildJobSessions.attemptBoundTurnsOf(trackerDirectory, buildJob({ kind, role }))).toBe(boundTurns);
   });
 
   test('a session resumed after a red handoff is sent its own wind-down at the resume budget, counted from the resume', async () => {

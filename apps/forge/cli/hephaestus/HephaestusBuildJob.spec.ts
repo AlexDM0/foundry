@@ -13,6 +13,7 @@ import {
 } from 'bun:test';
 
 import type { ChildLaunch }                                        from '../../src/domain/talos/ChildLaunch.ts';
+import { DEFAULT_BOUND_TURNS_OF_STEP }                             from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
 import type { AgentLaunchRequest }                                 from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
 import type { NetworkDomainGuard }                                 from '../../src/lib/agent-launch/WorkerProfile.ts';
 import { SANDBOX_EXEC_PATH }                                       from '../../src/lib/gate-confinement/DarwinSeatbelt.ts';
@@ -22,7 +23,6 @@ import { localStoreLayoutOf }                                      from '../../s
 import { highestStoredVersionNumberOf, pipelineVersionFilePathOf } from '../../src/services/tracker/PipelineRecordStore.ts';
 import { requireWorkspace }                                        from '../../src/services/tracker/Workspace.ts';
 import { JOB_ID_VARIABLE }                                         from '../../src/shared/Environment.ts';
-import { DISPATCH_PROTOCOL }                                       from '../../src/shared/constants/DispatchProtocol.ts';
 import { LINE_TIME_BOUND_MILLISECONDS, WIND_DOWN_GRACE_CALLS }     from '../../src/shared/constants/HephaestusLimits.ts';
 import { createScratchDrivePass, seatbeltThatApplies }             from '../../src/testing/DrivePassHarness.ts';
 import {
@@ -604,7 +604,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'failed passes', () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     const turnLine = (index: number): FakeAgentStep => ({ kind: 'print', line: fakeAssistantTurnLine(`message-${index}`) });
     const turns = (from: number, count: number): FakeAgentStep[] => Array.from({ length: count }, (_unused, i) => turnLine(from + i));
-    const budget = DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET;
+    const budget = DEFAULT_BOUND_TURNS_OF_STEP.builder;
     const drivePass = await drivePassPlaying([
       { kind: 'print', line: fakeStartedLine('fake-session') },
       { kind: 'await-line' },

@@ -448,6 +448,11 @@ function definitionsAreEqual(first: Readonly<PipelineDefinition>, second: Readon
   return canonicalDefinitionOf(first) === canonicalDefinitionOf(second);
 }
 
+/** Moves with any change of the definition, whatever key order it was built in. */
+function contentHashOf(definition: Readonly<PipelineDefinition>): string {
+  return TicketBodyHashUtil.bodyHashOf(canonicalDefinitionOf(definition));
+}
+
 /** The next identifier of a counter and the counters after issuing it; the number issued is never given again. */
 function nextIdentifierOf<Counter extends keyof IssuedIdentifiers>(
   identifiersIssued: Readonly<IssuedIdentifiers>,
@@ -474,6 +479,7 @@ function numberOfIdentifier(identifier: string, counter: keyof IssuedIdentifiers
 }
 
 export const PipelineDefinitionUtil = Object.freeze({
+  contentHashOf,
   defaultDefinitionOf,
   definitionsAreEqual,
   gateRunStampOf,

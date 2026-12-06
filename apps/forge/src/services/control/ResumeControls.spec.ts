@@ -7,22 +7,21 @@ import { describe, expect, test } from 'bun:test';
 
 import type { InterruptionCause }                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }                      from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                   from '../../domain/tracker-model/Board.ts';
 import type { ResumeTarget }                            from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                             from '../../shared/OperationRefusal.ts';
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                       from '../../testing/EchoedControlContext.ts';
 import { NO_UNREADABLE_RECORDS }                        from '../../testing/FixtureRecordAllocation.ts';
+import { verifiedDefinitionOf }                         from '../../testing/PipelineRecordsOfDefinition.ts';
 import { setupWithAConstitutionOf }                     from '../../testing/SetupDraftFixtures.ts';
 import type { BoardTransaction }                        from '../tracker/BoardTransaction.ts';
 import { ControlService }                               from './ControlService.ts';
 
 const AT = '2026-11-19T02:15:00+01:00';
 
-const VERIFIED_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-};
+const VERIFIED_PIPELINE: PipelineDefinition = verifiedDefinitionOf({ reviewPhaseIsOn: true });
 
 interface ResumeFixture {
   board:   Board;
@@ -31,8 +30,8 @@ interface ResumeFixture {
 
 function boardWithTickets(tickets: readonly { id: string; hold?: string }[]): ResumeFixture {
   const { board, records } = boardFixture({
-    tickets:  tickets.map((ticket) => ticketFixture({ ...ticket, status: 'in-progress' })),
-    pipeline: VERIFIED_PIPELINE,
+    tickets:    tickets.map((ticket) => ticketFixture({ ...ticket, status: 'in-progress' })),
+    definition: VERIFIED_PIPELINE,
   });
   return { board, records };
 }

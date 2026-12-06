@@ -315,6 +315,8 @@ describe('a red handoff\'s resume', () => {
       hookOfRun:               () => null,
       hookPointOfTicket:       () => null,
       ticketPipelineViewOfJob: () => null,
+      pipelineOfTicket:        () => null,
+      ticketByReference:       () => undefined,
     };
 
     const placeOf = (): typeof ROOT_PLACE => ROOT_PLACE;

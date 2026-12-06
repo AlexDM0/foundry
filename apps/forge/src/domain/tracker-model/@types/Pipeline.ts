@@ -1,15 +1,11 @@
 /**
- * The board's pipeline record: the applied versions of a definition, the one draft and the board settings. Beside it, the shape a setup
- * record's draft keeps, whose gates and steps are also the shape a gate run executes and records.
+ * The board's pipeline record: the applied versions of a definition, the one draft and the board settings; beside it, the shape a gate run
+ * executes and records a definition's gates and prepare steps in.
  */
-import type { TicketDocumentKind }      from './EditedDocument.ts';
 import type { GatePhase }               from './GatePhase.ts';
 import type { HookPointName }           from './HookPoint.ts';
 import type { AgentEffort, AgentModel } from './Ticket.ts';
 import type { StorageAdapterId }        from './TicketArtifact.ts';
-
-/** The format of a setup record's draft; a draft of any other is refused. */
-export const PIPELINE_FORMAT_VERSION = 5;
 
 export interface PipelineStep {
   name: string;
@@ -57,24 +53,6 @@ export const PIPELINE_AGENT_ROLES: readonly PipelineAgentRole[] = Object.freeze(
   'productOwner', 'specAgent', 'planAgent', 'builder', 'reviewer', 'reReviewer', 'conflictReReviewer', 'pipelineAgent', 'assistant',
 ]);
 
-export type InstructionEntry =
-  | { kind: 'constitution' }
-  | { kind: 'default-brief'; role: PipelineAgentRole }
-  /** A tracked path, or a path under the data folder. */
-  | { kind: 'file'; path: string };
-
-/** Which version of a ticket document a role reads: `always` the approved head; `never` none. A stored `if-person-approved` reads as `always`. */
-export type DocumentReadingRule = 'always' | 'if-person-approved' | 'never';
-
-export interface AgentStepSettings {
-  model?:        AgentModel;
-  effort?:       AgentEffort;
-  /** Read top to bottom; absent is the role's default list. */
-  instructions?: InstructionEntry[];
-  /** On the builder and the reviewer only; absent is the role's default (`DEFAULT_DOCUMENTS_OF_ROLE`). */
-  documents?:    Partial<Record<TicketDocumentKind, DocumentReadingRule>>;
-}
-
 /** Present means on: a re-review runs when the fixes change more than `thresholdLines` lines. */
 export interface ConditionalReReview {
   thresholdLines: number;
@@ -83,14 +61,6 @@ export interface ConditionalReReview {
 export interface PipelineReview {
   name:      string;
   reReview?: ConditionalReReview;
-}
-
-export interface PipelineAirlock {
-  reReview?: ConditionalReReview;
-}
-
-export interface PipelineConstitution {
-  path: string;
 }
 
 /**
@@ -125,37 +95,6 @@ export interface PipelineAgent {
 export interface PipelineTool {
   name: string;
   path: string;
-}
-
-export interface Pipeline {
-  version:        typeof PIPELINE_FORMAT_VERSION;
-  prepare:        PipelineStep[];
-  /** Every gate, defined once; an empty list is no gates on purpose, which counts as set. */
-  gates:          PipelineGate[];
-  phases:         PipelinePhaseOrders;
-  /** Present: the review phase is on. */
-  review?:        PipelineReview;
-  /** The merge train. */
-  airlock?:       PipelineAirlock;
-  constitution?:  PipelineConstitution;
-  agents?:        Partial<Record<PipelineAgentRole, AgentStepSettings>>;
-  /** An absent `tickets`, `spec` or `plan` approval is on; an absent `merge` approval is off. */
-  approvals?:     Partial<Record<PipelineApproval, boolean>>;
-  /** Absent bills by subscription; not part of the pipeline hash, as `approvals` is not. */
-  billing?:       PipelineBilling;
-  /** The repository paths besides the project a ticket may change, each leading with `/`; absent reaches none. */
-  reach?:         string[];
-  /** Present: the board turned the Assistant on. Absent is off; not part of the pipeline hash, as `approvals` is not. */
-  assistant?:     true;
-  /** Absent: no agent is chosen, and no job launches. Not part of the pipeline hash, as `billing` is not. */
-  agent?:         PipelineAgent;
-  /**
-   * The programs whose folders an agent's search path holds; absent follows the pipeline, each program its gates, prepare steps and
-   * merge train run, found at each launch. Not part of the pipeline hash, as `billing` is not.
-   */
-  tools?:         PipelineTool[];
-  /** Absent is `one-ticket`. */
-  ticketWriting?: TicketWritingRoute;
 }
 
 /** The format of a pipeline version and of the definition a draft holds; a stored file of any other is refused. */

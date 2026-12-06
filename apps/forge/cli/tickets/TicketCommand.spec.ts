@@ -354,9 +354,8 @@ describeWhenGitIsRecorded('moving a ticket', () => {
     expect(storedTicketText()).toContain('"status": "in-review"');
     expect(storedTicketText()).not.toContain('\"finished\": null');
 
-    await run(['ticket', 'approve', '1', '--commit', 'abc1234']);
+    await run(['ticket', 'approve', '1']);
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('reviewed');
-    expect(storedTicketText()).toContain('"commit": "abc1234"');
 
     await run(['ticket', 'deliver', '1']);
     expect(storedProgressOf(repositoryDirectory).tasks[0]?.status).toBe('delivered');

@@ -7,7 +7,6 @@ import type {
   BoardPipelineSetupDocument,
   BoardPipelineStepRunTimeDocument,
   BoardSettingsDocument,
-  InstructionEntryDocument,
   PipelineBillingDocument,
   PipelineCheckDocument,
   PipelineSetupRecordDocument,
@@ -18,9 +17,9 @@ import type {
 } from 'forge-contracts/BoardPipelineDocuments';
 import type { ForgeRefusalDocument } from 'forge-contracts/ForgeRefusalDocument';
 
-import type { DraftAnswer }                                            from '../../../domain/tracker-model/@types/Draft.ts';
-import type { GatePhase }                                              from '../../../domain/tracker-model/@types/GatePhase.ts';
-import type { BoardSettingsRecord, InstructionEntry, PipelineBilling } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftAnswer }                          from '../../../domain/tracker-model/@types/Draft.ts';
+import type { GatePhase }                            from '../../../domain/tracker-model/@types/GatePhase.ts';
+import type { BoardSettingsRecord, PipelineBilling } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   ApplyRefusalFacts,
   ApplyStateFacts,
@@ -46,17 +45,6 @@ import { BoardAgentMappingUtil } from './BoardAgentMappingUtil.ts';
 
 function byPhaseOf<Value, Mapped>(values: Readonly<Record<GatePhase, Value>>, map: (value: Value) => Mapped): Record<GatePhase, Mapped> {
   return { build: map(values.build), review: map(values.review), merge: map(values.merge) };
-}
-
-function instructionEntryOf(entry: InstructionEntry): InstructionEntryDocument {
-  switch (entry.kind) {
-    case 'constitution':
-      return { kind: 'constitution' };
-    case 'default-brief':
-      return { kind: 'default-brief', role: entry.role };
-    case 'file':
-      return { kind: 'file', path: entry.path };
-  }
 }
 
 function billingOf(billing: PipelineBilling): PipelineBillingDocument {
@@ -261,7 +249,6 @@ function stepRunTimeOf(runTime: PipelineStepRunTimeFacts): BoardPipelineStepRunT
 }
 
 export const BoardPipelineMappingUtil = Object.freeze({
-  instructionEntryOf,
   pipelineSetupOf,
   boardSettingsOf,
   profileRunOf,

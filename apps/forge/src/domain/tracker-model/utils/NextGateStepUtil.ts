@@ -10,10 +10,10 @@ import type {
   RunOrderRow,
   TicketRoute
 } from '../@types/Pipeline.ts';
-import type { GateStepKey }           from '../@types/PipelineDraftEdit.ts';
-import { PipelineDefinitionUtil }     from './PipelineDefinitionUtil.ts';
-import { PipelineFromDefinitionUtil } from './PipelineFromDefinitionUtil.ts';
-import { PipelineRunOrderUtil }       from './PipelineRunOrderUtil.ts';
+import type { GateStepKey }       from '../@types/PipelineDraftEdit.ts';
+import { GateRunShapeUtil }       from './GateRunShapeUtil.ts';
+import { PipelineDefinitionUtil } from './PipelineDefinitionUtil.ts';
+import { PipelineRunOrderUtil }   from './PipelineRunOrderUtil.ts';
 
 /**
  * A run whose agent may change the code. `builder` is also each round of work returned to it before the review; `reviewer` is a reviewer,
@@ -89,9 +89,7 @@ function gateStepIsSwitchedOff(definition: Readonly<PipelineDefinition>, gateSte
 }
 
 function runGatesOfStep(definition: Readonly<PipelineDefinition>, gateStep: GateStepKey): PipelineGate[] {
-  const { gateNameOfId } = PipelineFromDefinitionUtil.runNamesOf(definition);
-  return PipelineDefinitionUtil.gatesOfPhase(definition, GATE_PHASE_OF_GATE_STEP[gateStep])
-    .map((gate) => PipelineFromDefinitionUtil.gateOf(gate, gateNameOfId.get(gate.gateId) ?? gate.name));
+  return GateRunShapeUtil.runGatesOf(definition, PipelineDefinitionUtil.gatesOfPhase(definition, GATE_PHASE_OF_GATE_STEP[gateStep]));
 }
 
 function nextGateStepOf(definition: Readonly<PipelineDefinition>, run: CodeChangingRun, ticketRunsAReview: boolean): NextGateStep {

@@ -8,33 +8,31 @@ import { join }                    from 'node:path';
 
 import { afterEach, expect, test } from 'bun:test';
 
-import { createMergeSettlementWriter }                            from '../../adapters/merge-settlement/MergeSettlementWriter.ts';
-import { createMergeSidesWriter }                                 from '../../adapters/merge-sides/MergeSidesWriter.ts';
-import type { Job }                                               from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                          from '../../domain/tracker-model/@types/Pipeline.ts';
-import { Board }                                                  from '../../domain/tracker-model/Board.ts';
-import { createLogger }                                           from '../../domain/tracker-model/Logger.ts';
-import { branchNamesOf }                                          from '../../shared/BranchNames.ts';
-import { PRODUCT_NAMES }                                          from '../../shared/constants/ProductNames.ts';
-import { boardFixture, ticketFixture }                            from '../../testing/BoardFixtures.ts';
-import { frameRecordingTalos }                                    from '../../testing/FrameRecordingTalos.ts';
-import { nativePlatformPorts }                                    from '../../testing/NativePlatformPorts.ts';
-import { pipelineRecordsOf }                                      from '../../testing/PipelineRecordsOfPipeline.ts';
-import { ancestryAsked, commitResolved, stepIn }                  from '../../testing/RecordedAirlockGit.ts';
-import { useRecordedGit }                                         from '../../testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
-import { testWhenGitIsRecorded }                                  from '../../testing/ToolGuard.ts';
-import type { BoardTransaction }                                  from '../tracker/BoardTransaction.ts';
-import type { BuildJobObservation, LineMergeStep, SetupProgress } from './@types/BuildJobObservation.ts';
-import type { JobLaunchContext }                                  from './@types/JobLaunchContext.ts';
-import { BuildJobPass }                                           from './BuildJobPass.ts';
-import { LineMerge }                                              from './LineMerge.ts';
-import { JOB_FILES, WorktreeJobs }                                from './WorktreeJobs.ts';
+import { createMergeSettlementWriter }                             from '../../adapters/merge-settlement/MergeSettlementWriter.ts';
+import { createMergeSidesWriter }                                  from '../../adapters/merge-sides/MergeSidesWriter.ts';
+import type { Job }                                                from '../../domain/tracker-model/@types/Job.ts';
+import type { PipelineDefinition }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import { Board }                                                   from '../../domain/tracker-model/Board.ts';
+import { createLogger }                                            from '../../domain/tracker-model/Logger.ts';
+import { branchNamesOf }                                           from '../../shared/BranchNames.ts';
+import { PRODUCT_NAMES }                                           from '../../shared/constants/ProductNames.ts';
+import { boardFixture, ticketFixture }                             from '../../testing/BoardFixtures.ts';
+import { frameRecordingTalos }                                     from '../../testing/FrameRecordingTalos.ts';
+import { nativePlatformPorts }                                     from '../../testing/NativePlatformPorts.ts';
+import { definitionWith, pipelineRecordsOf, switchedDefinitionOf } from '../../testing/PipelineRecordsOfDefinition.ts';
+import { ancestryAsked, commitResolved, stepIn }                   from '../../testing/RecordedAirlockGit.ts';
+import { useRecordedGit }                                          from '../../testing/RecordedGit.ts';
+import { createScratchDirectory, removeScratchDirectory }          from '../../testing/ScratchWorkspace.ts';
+import { testWhenGitIsRecorded }                                   from '../../testing/ToolGuard.ts';
+import type { BoardTransaction }                                   from '../tracker/BoardTransaction.ts';
+import type { BuildJobObservation, LineMergeStep, SetupProgress }  from './@types/BuildJobObservation.ts';
+import type { JobLaunchContext }                                   from './@types/JobLaunchContext.ts';
+import { BuildJobPass }                                            from './BuildJobPass.ts';
+import { LineMerge }                                               from './LineMerge.ts';
+import { JOB_FILES, WorktreeJobs }                                 from './WorktreeJobs.ts';
 
 const AT = '2026-11-28T10:00:00+01:00';
-const PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, review: { name: 'Review' }
-};
+const PIPELINE: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWith());
 const TRACK_KEY = 'example';
 const TRACK_TIP = '5'.repeat(40);
 const MAIN_TIP = '1'.repeat(40);

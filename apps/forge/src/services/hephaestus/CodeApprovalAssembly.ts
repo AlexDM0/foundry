@@ -103,7 +103,4 @@ function codeApprovalFactsOf(
   };
 }
 
-export const CodeApprovalAssembly = Object.freeze({
-  codeApprovalFactsOf,
-  movePastIsOffered: approvalMovePastIsOffered,
-});
+export const CodeApprovalAssembly = Object.freeze({ codeApprovalFactsOf });
