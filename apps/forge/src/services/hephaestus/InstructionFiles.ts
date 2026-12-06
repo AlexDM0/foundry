@@ -7,12 +7,7 @@ import { createHash }               from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join }                     from 'node:path';
 
-import {
-  FIXED_AGENTS,
-  type FixedAgent,
-  type InstructionsAgent,
-  type InstructionsSource
-} from '../../domain/tracker-model/@types/AgentInstructions.ts';
+import type { FixedAgent, InstructionsAgent, InstructionsSource }                     from '../../domain/tracker-model/@types/AgentInstructions.ts';
 import type { Job, JobRole }                                                          from '../../domain/tracker-model/@types/Job.ts';
 import type { CopyableAgentStep, PipelineDraftRecord }                                from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading, PipelineSetup }                                from '../../domain/tracker-model/@types/PipelineSetup.ts';
@@ -90,7 +85,7 @@ export function defaultInstructionsPathOf(agentStep: CopyableAgentStep): string 
   return `${INSTALLED_AGENTS_FOLDER}/${INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]}.md`;
 }
 
-export function boardCopyPathOfStep(agentStep: CopyableAgentStep): string {
+function boardCopyPathOfStep(agentStep: CopyableAgentStep): string {
   return boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
 }
 
@@ -132,16 +127,10 @@ function isDataFolderPath(path: string): boolean {
 type InstructionFileText = { verdict: 'read'; text: string } | { verdict: 'missing' } | { verdict: 'unreadable' };
 
 /**
- * A path leaving the repository on any host, a backslash included, is read as missing, never followed; a fixed agent's program text, which an
- * old record's entry names, is read from the program. `mainRevision` is the main line's name or a commit of it. A git that could not be
- * started is `unreadable`, never `missing`, so a caller keeps no answer of it.
+ * A path leaving the repository on any host, a backslash included, is read as missing, never followed. `mainRevision` is the main line's name
+ * or a commit of it. A git that could not be started is `unreadable`, never `missing`, so a caller keeps no answer of it.
  */
 function fileTextReadingOf(projectDirectory: string, mainRevision: string, path: string): InstructionFileText {
-  const fixedAgent = FIXED_AGENTS.find((agent) => fixedInstructionsPathOf(agent) === path);
-  if (fixedAgent !== undefined) {
-    const fixedReading = fixedInstructionsReadingOf(fixedAgent);
-    return fixedReading.verdict === 'read' ? { verdict: 'read', text: fixedReading.markdown } : { verdict: 'missing' };
-  }
   if (!PathNestingUtil.relativeWirePathStaysInside(path)) return { verdict: 'missing' };
   if (isDataFolderPath(path)) {
     try {
@@ -340,7 +329,6 @@ export const InstructionFiles = Object.freeze({
   instructionsReadingOf,
   defaultInstructionsReadingOf,
   instructionsAgentOf,
-  getsTheConstitution,
   contentHashOf,
   projectFileOf,
   isDataFolderPath,

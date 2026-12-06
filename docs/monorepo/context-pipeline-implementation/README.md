@@ -592,7 +592,8 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   both frozen tables and the install recording; Customs reads no list of instruction files; `BoardDocuments.ts` paths
   beside the old. Readings in [`run-readings.md`](run-readings.md), "6.A"; lines to 6.G, 6.P, 6.M, 6.K, 6.C and
   [`lines/6-A-unowned.md`](lines/6-A-unowned.md). `bun run verify:forge` green; the frozen route spec held in twenty
-  separate runs.
+  separate runs. Reviewed again after the restart of 6 December ([`reviews/6-A.md`](reviews/6-A.md), 6.A-R2-1 to
+  6.A-R2-3): a dead read of the fixed agents' text removed, two exports made private, the note's section 14 added.
 - 6.B Steps and gate steps in the record and the draft: built on `claude/forge-context-pipeline-eb2941-6-B`, cut from
   C6. Every agent step's Context, Spec's, Ticket's and Plan's turns until the first delivery (75), Plan's way of making
   the plan, the builder's and the reviewers' bounds in turns (150, 75, 75) and the reviewers' `readsTheCode`; each gate
@@ -604,7 +605,9 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `delivery-still-read` for every reader in the draft (`ReaderRulesUtil.ts`), and an edit's refusal returned beside the
   definition it made, so a refusal inside a hook's move or save is placed at its row. Readings in
   [`run-readings.md`](run-readings.md), "6.B"; lines in `lines/6-B-to-6-D.md`, `6-B-to-6-E.md`, `6-B-to-6-G.md` and
-  `6-B-to-6-C.md`. Open: nothing runs the new fields until 6.G and 6.C; the contract carries none until 6.E.
+  `6-B-to-6-C.md`. Open then: nothing ran the new fields until 6.G and 6.C; the contract carried none until 6.E. Reviewed
+  again at `7f8e7f04d` on the stage's merged work (`reviews/6-B.md`, second pass): no finding; the new fields now have
+  their readers in 6.G, 6.C and 6.E, and the draft's format is 3 since 6.D. `bun run verify:forge` green.
 - 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`. Reviewed again after the stage's close: a track build whose line merge conflicted prepares its merged tree before its own gates (`reviews/6-H.md`, R2-1).
 - 6.D Board documents in the draft: built on `claude/forge-context-pipeline-eb2941-6-D`, cut from S6-B; took
   `lines/6-B-to-6-D.md`, `stage-4-leftovers.md` item 5 with `lines/4-A-unowned.md` items 3 and 6 and
@@ -626,7 +629,9 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `set-step-switch` on a gate step take them; a refusal raised inside an edit and a refused `pipeline-update` carry their
   place. Gaia 4.16 reads and relays them; contracts 7.3.0; every forge recording of Gaia retaken at 7.3. Readings in
   [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
-  documents' keys reach the contract with 6.K.
+  documents' keys reach the contract with 6.K. Reviewed again at `d11980132` on the stage's merged work (`reviews/6-E.md`,
+  second pass): one stale docblock fixed in `PipelineDraftRefusalMappingUtil.ts`; `bun run verify` green with no
+  supported-forge warning.
 - 6.P The Ticket step's agent and a session of any markdown file: built on `claude/forge-context-pipeline-eb2941-6-P`, cut
   after 6.A and 6.H. A document agent's job is named by its file (`Job.fileName`, stored in `progress.json`) beside
   `TicketDocumentKind`; the Playbook's `launch-document-agent` starts the agent of `ticket.md` in the route "Single

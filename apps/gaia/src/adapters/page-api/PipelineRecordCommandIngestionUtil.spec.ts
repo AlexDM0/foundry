@@ -53,12 +53,13 @@ describe('shapes', () => {
   test('refuse a file the forge keeps in an agent step\'s Context, a switch of an agent step and a red that never blocks at a gate step', () => {
     const reviewer = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'save-agent-step' && edit.stepKey === 're-review');
     const buildGates = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'save-gate-step' && edit.stepKey === 'build-gates');
+    expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([reviewer, buildGates]), shapes['pipeline-edit'])).toEqual([]);
     const refusedEdits = [
       { ...reviewer, context: [{ kind: 'kept-by-forge', file: 'meta.json' }] },
       { kind: 'set-step-switch', stepKey: 'builder', enabled: false },
       { ...buildGates, whenAGateFails: { kind: 'never-blocks' } },
     ];
-    for (const edit of refusedEdits) expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([edit]), shapes['pipeline-edit'])).not.toEqual([]);
+    for (const edit of refusedEdits) expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([edit]), shapes['pipeline-edit'])).toEqual(['edits[0]']);
   });
 
   test('refuse an edit of a kind no shape holds, and a rollback with a worded number', () => {

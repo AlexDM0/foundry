@@ -413,3 +413,21 @@ Every finding was checked against the code and the documents; all hold.
 - **6.A-N1-5** (`InstalledFilePaths`): right. `constitutionDefault` kept, all nine entries listed,
   `defaultInstructionPathOf` added to the removals.
 - **6.A-N1-6** (where the instructions sit today): right. Section 4 cites `:305`, `:554`, `:559`, `:313-314` and `:541`.
+
+## 14. What the cut and the build changed
+
+The cut of stage 6 (`cut-stage-6.md`, 6.A) and the build settle these differently from sections 1 to 12; where they
+differ, the cut and the readings in `run-readings.md` ("The cut of stage 6" and "6.A") hold.
+
+- **The launch's half is 6.A's**, not 6.B's (section 4, section 11): 6.A made the instructions document the role brief
+  in the three places, took the craft out of `BuildPrompt.md` and `ReviewPrompt.md`, and moved what
+  `ConflictReReviewerBrief.md` added into `AirlockReReviewMessage.md`. `HumanCodeReviewReReviewMessage.md` (section 3)
+  was gone with 5.G before stage 6, so one conflict message remains.
+- **The constitution came in two steps** (section 7): 6.A gave it as labelled data to a fixed list of agents, and 6.G
+  replaced the list by each step's Context entry.
+- **A main line git cannot read** (section 3) is `main-line-unreadable` in the reading, and the launch refuses it as
+  `instructions-missing` naming the copy, as for the constitution.
+- **Git is asked for a copy** only where the main checkout shows one (6.A) or a version committed the board's
+  documents (6.G, on 6.M's line), so a launch with no copy makes no git call.
+- **The old instruction lists** (section 11) stayed, read by no launch, until 9.A removed the old record.
+- **`INSTALL_VERSION`** rose once in 6.A, from 56 to 57 (section 10); later stages raised it again.
