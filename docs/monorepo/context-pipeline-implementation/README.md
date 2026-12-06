@@ -11,13 +11,9 @@ before a package changes it.
 
 ## Next
 
-Stage 8 is closed on 5 December: its nine packages are merged on the run's branch in the order of the cut's graph,
-the last 8.I (`0e289243c`); `bun run verify` is green, 19 of 19, and `verify:integration` green (892 pass, 1 skip) with no
-fix needed. What the stage left, each with its owner, is in [`stage-8-leftovers.md`](stage-8-leftovers.md). Stage 7 is
-not built in this run (decision 154). Next: stage 9, closing, cut into seventeen packages in
-[`cut-stage-9.md`](cut-stage-9.md): ten start at once (9.B, 9.F, 9.G, 9.H, 9.I, 9.J, 9.K, 9.L, 9.O, 9.Q); then 9.E, the
-contract, beside 9.N, forge's recordings and the stage's end to end; then 9.A, 9.D and 9.M; then 9.C and 9.P. The
-state, User's standing instructions and the review loop are in [`continuation.md`](continuation.md).
+Paused on 6 December 2026 in stage 9, with 9.M's by-eye pass unfinished on its branch and 9.P not started. Go on
+from [`continuation.md`](continuation.md), which holds the state, User's standing instructions, the review loop and
+the prompt of the next session.
 
 ## Status
 
