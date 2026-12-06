@@ -4101,3 +4101,57 @@ here: the package, the question, the options, the reading built, and why.
 - **A record changed by hand in the ticket artifacts recording (9.E).** Built: the recording writes a record of format 2 with nothing
   in it, read as damaged. Why: 9.H raised `meta.json` to format 2, so the old text of format 1 now reads as an older format, not as a
   record changed by hand.
+
+## 9.A
+
+- **The specs' pipelines (9.A).** Options: keep a test-only shape that maps to a definition, as the old record did; build each spec's
+  pipeline from the definition. Built: from the definition, in `src/testing/PipelineRecordsOfDefinition.ts`: forge's default definition
+  changed in place (`definitionWith`), gates and prepare steps by id (`exampleGateOf`, `examplePrepareStepOf`) placed per phase
+  (`definitionWithGates`), the switches named as the definition names them (`switchedDefinitionOf`), and the board settings beside it.
+  Where a spec compares what a gate run executes, it reads the run shape (`runShapeOf`, `appliedRunShapeOf`). Why: the old shape's
+  names, phases by name and approvals map were the record the stage removes; a second mapping of it in the tests would keep it alive.
+- **A definition's run shape (9.A).** Built: `GateRunShapeUtil` (`runNamesOf`, `runGatesOf`, `runPrepareStepsOf`) holds what
+  `PipelineFromDefinitionUtil` held for the gate run: each gate and prepare step under its run name. `PipelineGate`, `PipelineStep` and
+  `PipelinePhaseOrders` stay, as the gate run's manifest and the `gate` verbs' output keep them. Why: they are the run's shape, not the
+  record's.
+- **What the `gate` verbs print (9.A).** Options: keep the old record's document; print the definition; print the run shape with the
+  switches and the board settings. Built: `AppliedPipelineDocumentUtil` prints `prepare`, `gates`, `phases` (the placed gates by run
+  name), `review` and `airlock` while the review phase is on, all four `approvals`, `ticketWriting`, the board settings and `assistant`
+  as a boolean; the format version, `constitution` and `agents` are gone. `contentHash` covers the definition (its canonical form) and
+  the board settings but billing. The API's answer to a `gate` command carries the same `pipeline`. Why: every reader of the old keys is
+  gone, and the hashes keep their meaning: a change moves `contentHash`, a phase's gates move its phase hash.
+- **The served old lists (9.A).** Options: remove `defaultInstructionsOfRole`, `defaultDocumentsOfRole` and `fixedDocumentsOfRole` from
+  the contract's limits with Gaia's mirrors; keep serving them. Built: kept, as fixed figures in `BoardReadingMappingUtil.ts` typed by
+  the contract; forge's model holds none of them (`InstructionEntry`, `DEFAULT_INSTRUCTIONS_OF_ROLE`, `DEFAULT_DOCUMENTS_OF_ROLE`,
+  `FIXED_DOCUMENTS_OF_ROLE` and `DocumentReadingRule` are gone, and the builder always reads the plan). Why: the contract is 9.E's and is
+  closed, and Gaia's `PipelineFixture.ts`, 9.D's while 9.A runs, names the limits; the contract's drop goes as a line
+  (`lines/9-A-unowned.md`).
+- **`out-of-date` (9.A).** Built: `plan-out-of-date` is gone from the readiness gaps; the document standing `out-of-date` stays in
+  forge's `DocumentStanding`, judged by nothing. Why: the parity spec holds forge's standing equal to the contract's
+  `DOCUMENT_STANDINGS`, and Gaia's `TicketOverviewModel.ts` (9.M's while 9.A runs) words it; its removal goes as a line with the
+  contract's.
+- **The ticket state's `commit` (9.A).** Options: raise the state's format, so a state that holds it is refused and set up again;
+  leave it unknown, so such a state reads malformed; read it past. Built: the format stays 1, `commit` is a retired key a read passes
+  over and the next write leaves out; nothing writes it, the landing included. `ticket abandon --commit` and `ticket deliver --by-hand
+  --commit` stay, as they record a `by-hand` end in the ticket's record; `reopen --commit` and `status --commit` are refused as unknown
+  options. Why: a board of abandoned or hand-delivered tickets would lose every such ticket to a malformed read, and the two options
+  still record the commit where it is read now.
+- **The retired sources file (9.A).** Built: no Apply removes `constitution-sources.json` any more, and nothing names its path. Why:
+  no stored format holds it; a file an older build left is never read.
+- **The refusals nothing raises (9.A).** Built: `assistant-`, `agent-`, `tools-` and `reach-without-pipeline`, the `BoardRefusal`
+  `constitution-moved`, `command-replaced`, `setup-mode-retired`, `effect-readings-gone`, `pipeline-draft-invalid` and the role reason
+  `tools-set-by-user-only` removed, and the pipeline problems only the old file raised; `approval-move-not-offered` kept as the guard it
+  is. Why: `refusals.md` marked `pipeline-draft-invalid` and `tools-set-by-user-only` as staying until the retired refusals go.
+- **A ticket's review switch and gate stamp (9.A).** Built: `Board.reviewIsSetFor` and its readers (the hook points, the Playbook per
+  ticket, the Airlock's green sweep and landing, the forecast) read the ticket's own version, and `gateRunStampOf(ticketId, phase)`
+  stamps from it; `gateWritablePaths` had no reader and is gone. Why: 9.J's reading of the version a ticket was filed under, so a
+  bring-up's next gate step and its gate run name the same phase.
+- **The job's call budget (9.A).** Built: `BuildJobSessions.boundTurnsOf` and `attemptBoundTurnsOf`; `DISPATCH_PROTOCOL`'s call budgets
+  are gone. The Assistant's `ASSISTANT_TURN_CALL_BUDGET` and its brief's `{{callBudget}}` stay. Why: a step's agent is bound in turns,
+  while the Assistant's limit is of calls in one turn.
+- **`TicketDocuments.approve` (9.A).** Options: remove the move and rewrite its cases on the sign-off at an approval; keep it.
+  Built: kept, handed on (`lines/9-A-unowned.md`). Why: its specs hold the person's approval guards (a moved version, the review off,
+  an unnumbered Acceptance, open questions, the draft readied when both are approved), which run through `signOffAtApproval` now and
+  need the approval's wait set up to move; a removal that drops those cases is not one this package may make.
+- **`TicketDocumentKind` (9.A).** Built: kept. Why: 121 places read it beside the file's name, and it is the document's kind, not an
+  old list.
