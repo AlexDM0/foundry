@@ -42,6 +42,14 @@ function ownGateRunOf(job: Readonly<Job>): GateRunPlace {
   };
 }
 
+/**
+ * A job's own gate run as it runs: a track build whose builder merges the main line in after the install prepares the merged tree first,
+ * in every round, as a bring-up does.
+ */
+function ownGateRunOfJob(context: JobLaunchContext, job: Readonly<Job>): GateRunPlace {
+  return { ...ownGateRunOf(job), preparesFirst: JobPreparation.builderMergesTheMainLineIn(context, job) };
+}
+
 function instanceSuffixOf(childInstance: number): string {
   return childInstance === FIRST_CHILD_INSTANCE ? '' : `-${childInstance}`;
 }
@@ -192,7 +200,7 @@ function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline:
   if (leftAsItWas) return {
     verdict: 'judged', treeId, outcome: 'passed', step: null, output: '', ran: false, manifest: null, cacheReports: [], stepRuns: []
   };
-  return gateRunProgressOf(context, job, treeId, ownGateRunOf(job), pipeline);
+  return gateRunProgressOf(context, job, treeId, ownGateRunOfJob(context, job), pipeline);
 }
 
 /** Judged by the run's manifest alone, written at its first read; a manifest that cannot be read is a run that cannot go on. */
@@ -259,7 +267,7 @@ function gatePhaseOfJob(job: Readonly<Job>): GatePhase {
 /** Read afresh, since the hold may have moved the job into gating this pass; a gate waits for a free slot of the machine, a prepare step never. */
 async function spawnNextGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   const progress = gateProgressOf(context, job, pipeline);
-  if (progress.verdict === 'running') await spawnGateRunStep(context, job, { place: ownGateRunOf(job), pipeline, stepIndex: progress.stepIndex });
+  if (progress.verdict === 'running') await spawnGateRunStep(context, job, { place: ownGateRunOfJob(context, job), pipeline, stepIndex: progress.stepIndex });
 }
 
 /** The step at `stepIndex` of the run's manifest, never of the pipeline now, so a reorder since the run started spawns no other gate. */
@@ -298,6 +306,7 @@ async function spawnGateStep(context: JobLaunchContext, job: Readonly<Job>, pipe
 
 export const JobGateRuns = Object.freeze({
   ownGateRunOf,
+  ownGateRunOfJob,
   gateRunManifestFileOf,
   stepVerdictFileOf,
   instanceSuffixOf,

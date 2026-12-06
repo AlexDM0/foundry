@@ -608,7 +608,7 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `6-B-to-6-C.md`. Open then: nothing ran the new fields until 6.G and 6.C; the contract carried none until 6.E. Reviewed
   again at `7f8e7f04d` on the stage's merged work (`reviews/6-B.md`, second pass): no finding; the new fields now have
   their readers in 6.G, 6.C and 6.E, and the draft's format is 3 since 6.D. `bun run verify:forge` green.
-- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`.
+- 6.H A gate line that hangs, prepare steps, and the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-H`; lines to 6.L and 6.C, `lines/6-H-unowned.md`. Reviewed again after the stage's close: a track build whose line merge conflicted prepares its merged tree before its own gates (`reviews/6-H.md`, R2-1).
 - 6.D Board documents in the draft: built on `claude/forge-context-pipeline-eb2941-6-D`, cut from S6-B; took
   `lines/6-B-to-6-D.md`, `stage-4-leftovers.md` item 5 with `lines/4-A-unowned.md` items 3 and 6 and
   `lines/4-H-unowned.md` item 2. The constitution and an agent hook's own instructions are written in the draft
@@ -622,7 +622,11 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `refusals.md` with it; no frozen table moved. Readings in [`run-readings.md`](run-readings.md), "6.D"; lines in
   `lines/6-D-to-6-M.md`, `6-D-to-6-G.md`, `6-D-to-6-K.md`, `6-D-to-6-C.md` and `6-D-unowned.md`. Open: the role
   policy's admission of the pipeline agent's write and its wording (6.G); the contract (6.K); a copy's path and removal
-  (6.M); the author of a commit no version made needs the git recording (6.C).
+  (6.M); the author of a commit no version made needs the git recording (6.C). Reviewed again at `a15ad2f91` on the
+  stage's merged work (`reviews/6-D.md`, second pass): a `gate` verb during a setup met the update's checks and refused
+  a hook whose instructions only the setup's draft wrote; it now meets an edit's check there, and every check of
+  "Update pipeline" otherwise, the steps' wildcard clash included. Those opens are closed by 6.G, 6.K, 6.M and 6.C.
+  `bun run verify:forge` green.
 - 6.E Contract and Gaia's server, steps and gate steps in the record: built on `claude/forge-context-pipeline-eb2941-6-E`,
   cut after 6.B. Forge 7.3 serves each agent step's Context and bounds, Plan's way, the reviewers' `readsTheCode`, each gate
   step's `whenAGateFails`, its switch and Airlock merge's "Run merge gates"; `save-agent-step`, `save-gate-step` and

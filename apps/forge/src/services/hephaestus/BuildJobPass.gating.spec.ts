@@ -272,11 +272,34 @@ describe('a worktree\'s install', () => {
     expect(laterJobSetupOf(scene)).toBe('installed');
   });
 
+  test('runs none again in a job whose line merge conflicted, since the merge was undone and its gate run prepares after the builder\'s', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    installOfJ2Passed(scene);
+    const laterJobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J3');
+    mkdirSync(laterJobFolder, { recursive: true });
+    createMergeSidesWriter(join(laterJobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(laterJobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
+
+    expect(laterJobSetupOf(scene)).toBe('installed');
+  });
+
   test('is left to the gate run after a review\'s merge of the target, never kept by that review\'s own install', () => {
     const scene = gatingScene();
     linkWorktree(scene);
     const targetMerge = { startTip: START_COMMIT, mergedTip: 'example-target-tip' };
     createMergeSidesWriter(join(jobFolderIn(scene.context.workspace.trackerDirectory, 'J2'), 'target-merge.json')).write(targetMerge);
+    installOfJ2Passed(scene);
+
+    expect(laterJobSetupOf(scene)).toBe('installing');
+  });
+
+  test('is left to the gate run after a conflicted line merge, which the builder merges in after the install', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+    createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(jobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
     installOfJ2Passed(scene);
 
     expect(laterJobSetupOf(scene)).toBe('installing');
@@ -366,6 +389,37 @@ describe('the prepare steps of a gate run', () => {
     expect([stepKindsOf(TARGET_GATE_RUN), stepKindsOf(BringUps.gateRunOf(bringUp, appliedPipelineOf(TWO_PREPARE_STEPS)))]).toEqual([
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+    ]);
+  });
+
+  test('run before the first gate of a track build in every round once its line merge conflicted, since its builder merges the main line in', () => {
+    const scene = gatingScene();
+    const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+    createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(jobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
+    const resumed = { ...scene.jobOf('build'), childInstance: 2 } as Job;
+
+    expect([scene.jobOf('build'), resumed].map((job) => stepKindsOf(JobGateRuns.ownGateRunOfJob(scene.context, job)))).toEqual([
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+    ]);
+  });
+
+  test('run before the first gate of a track build whose line merge cannot be read, and never of one whose line merge went clean', () => {
+    const lineMergeSettledAs = (settle: (settlementPath: string) => void): string[] => {
+      const scene = gatingScene();
+      const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+      createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+      settle(join(jobFolder, 'line-merge-settlement.json'));
+      return stepKindsOf(JobGateRuns.ownGateRunOfJob(scene.context, scene.jobOf('build')));
+    };
+
+    expect([
+      lineMergeSettledAs((settlementPath) => writeFileSync(settlementPath, 'not json')),
+      lineMergeSettledAs((settlementPath) => createMergeSettlementWriter(settlementPath).write({ verdict: 'merged', mergeCommit: 'example-merge-commit' })),
+    ]).toEqual([
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+      ['gate:tests', 'gate:lint'],
     ]);
   });
 

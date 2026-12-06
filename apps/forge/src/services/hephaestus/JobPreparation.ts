@@ -53,13 +53,28 @@ function worktreeIsPreparedFor(worktree: string, prepare: readonly PipelineStep[
   }
 }
 
-/** The job's line merge brought the main line in, or may yet; a branch that already held the main tip settles merged on its own start. */
+/**
+ * The job's line merge brought the main line in, or may yet; a branch that already held the main tip settles merged on its own start, and a
+ * conflicted merge is undone, leaving the merge to the builder and the prepare steps to its gate run.
+ */
 function lineMergeBroughtTheMainLineIn(context: JobLaunchContext, job: Readonly<Job>): boolean {
   const record = LineMerge.lineMergeRecordOf(context, job);
   if (record === null) return false;
   if (StoredFileUnreadable.isUnreadableFile(record)) return true;
   const settlement = MergeIntoTree.mergeSettlementOf(context.workspace.trackerDirectory, join(WorktreeJobs.jobFolderOf(context.workspace, job), JOB_FILES.lineMergeSettlement));
-  return settlement === null || StoredFileUnreadable.isUnreadableFile(settlement) || settlement.verdict !== 'merged' || settlement.mergeCommit !== record.startTip;
+  if (settlement === null || StoredFileUnreadable.isUnreadableFile(settlement)) return true;
+  if (settlement.verdict === 'conflicted') return false;
+  return settlement.verdict !== 'merged' || settlement.mergeCommit !== record.startTip;
+}
+
+/**
+ * A track build whose line merge conflicted: the merge was undone, so its builder merges the main line in after the job's install. A line
+ * merge that cannot be read is taken as conflicted, since preparing again is the safe verdict.
+ */
+function builderMergesTheMainLineIn(context: JobLaunchContext, job: Readonly<Job>): boolean {
+  if (job.kind !== 'build') return false;
+  const lineMerge = LineMerge.lineMergeOf(context, job);
+  return StoredFileUnreadable.isUnreadableFile(lineMerge) || lineMerge.verdict === 'conflicted';
 }
 
 /** The job ran an install of its own: a first step launched, or the job merged the main line in first, after which the worktree prepares again. */
@@ -151,9 +166,9 @@ function prepareWorktree(context: JobLaunchContext, board: Board, job: Readonly<
   return GitWorktrees.worktreeIsCheckoutOf(repositoryRoot, worktree);
 }
 
-/** A bring-up's agent merges the main line in after the job's install, and a review may merge its target in. */
-function jobMergesAfterItsInstall(jobFolder: string, job: Readonly<Job>): boolean {
-  return job.kind === 'bring-up' || existsSync(join(jobFolder, JOB_FILES.targetMerge));
+/** A bring-up's agent merges the main line in after the job's install, a review may merge its target in, and a builder a conflicted line merge. */
+function jobMergesAfterItsInstall(context: JobLaunchContext, jobFolder: string, job: Readonly<Job>): boolean {
+  return job.kind === 'bring-up' || existsSync(join(jobFolder, JOB_FILES.targetMerge)) || builderMergesTheMainLineIn(context, job);
 }
 
 /**
@@ -164,7 +179,7 @@ function markWorktreePrepared(context: JobLaunchContext, job: Readonly<Job>, pip
   const prepare = AppliedPipelineUtil.prepareStepsOf(pipeline);
   const worktree = WorktreeJobs.worktreeOf(context.workspace, job);
   const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
-  if (prepare.length === 0 || jobMergesAfterItsInstall(jobFolder, job) || worktreeIsPreparedFor(worktree, prepare)) return;
+  if (prepare.length === 0 || jobMergesAfterItsInstall(context, jobFolder, job) || worktreeIsPreparedFor(worktree, prepare)) return;
   const everyStepPassed = prepare.every((_step, stepIndex) => {
     const folderName = JobLines.stepFolderOf(INSTALL_CHILD_FOLDER, stepIndex);
     const end = JobLines.lineEndOf(context.boardChildren, join(jobFolder, folderName));
@@ -217,5 +232,6 @@ export const JobPreparation = Object.freeze({
   spawnNextInstallStep,
   markWorktreePrepared,
   recordPreparationAfterAMerge,
+  builderMergesTheMainLineIn,
   worktreeIsPreparedFor,
 });
