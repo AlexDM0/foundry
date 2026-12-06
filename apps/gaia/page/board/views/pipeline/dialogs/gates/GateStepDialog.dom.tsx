@@ -74,6 +74,7 @@ describe('a gate step\'s dialog', () => {
     expect(within(dialog()).getByText('Hephaestus')).toBeDefined();
     expect(placedNames()).toEqual(['lint', 'typecheck', 'test']);
     expect(within(dialog()).getAllByText('Typical time here: No runs yet')).toHaveLength(3);
+    expect(within(dialog()).getByText('Typical time, last 30 runs')).toBeDefined();
     expect(within(dialog()).getByRole('radio', { name: 'Returns the work' })).toHaveProperty('checked', true);
     expect(within(dialog()).queryByText('Re-review after a conflict')).toBeNull();
   });
@@ -116,11 +117,14 @@ describe('a gate step\'s dialog', () => {
     expect(sent[0]?.[1]).toEqual({ kind: 'set-step-switch', stepKey: 'review-gates', enabled: false });
   });
 
-  test('an empty name holds Save with its reason', () => {
+  test('an empty name holds Save with its reason and marks the field with its message', () => {
     renderGateStepDialog('build-gates');
-    fireEvent.change(within(dialog()).getByRole('textbox', { name: 'Name' }), { target: { value: '' } });
+    const nameField = within(dialog()).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(nameField, { target: { value: '' } });
     expect(save().disabled).toBe(true);
     expect(within(dialog()).getByText('Give it a name')).toBeDefined();
+    expect(nameField.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(nameField.getAttribute('aria-describedby') ?? '')?.textContent).toBe('A name is needed.');
   });
 
   test('a refusal of the forge stands under the gates and holds Save until they change', async () => {

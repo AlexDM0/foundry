@@ -107,6 +107,14 @@ describe('"Edit gate"', () => {
     expect(within(dialog('Edit gate')).getByRole('alert').textContent).toBe('Not a folder a gate may write.');
     expect(within(dialog('Edit gate')).getByText('Change what was refused to save')).toBeDefined();
   });
+
+  test('a refusal of the forge at the fix command marks that field with its message', async () => {
+    renderDialog({ kind: 'edit-gate', gateId: 'gate-1' }, { verdict: 'refused', refusal: 'Not a command Hephaestus can run.', field: 'fixCommand' });
+    await clickSettled(primary('Edit gate', 'Save'));
+    const fixCommandField = field('Edit gate', 'Fix command');
+    expect(fixCommandField.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(fixCommandField.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Not a command Hephaestus can run.');
+  });
 });
 
 describe('"New gate"', () => {

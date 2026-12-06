@@ -85,6 +85,7 @@ export function GateDefinitionDialog({
   const nameRefusalId = useId();
   const folderRefusalId = useId();
   const commandRefusalId = useId();
+  const fixCommandRefusalId = useId();
   const local = GateDefinitionDialogModel.localRefusalsOf(form, words.isNew);
   const refusalAt = (field: GateDefinitionField): string | undefined => (forgeRefusal?.field === field ? forgeRefusal.text : undefined);
   const change = (field: GateDefinitionField, changed: Partial<GateDefinitionForm>): void => {
@@ -122,6 +123,7 @@ export function GateDefinitionDialog({
   const folderRefusal = local.folder ?? refusalAt('folder');
   const commandRefusal = local.command ?? refusalAt('command');
   const networkRefusal = local.network ?? refusalAt('network');
+  const fixCommandRefusal = refusalAt('fixCommand');
   return (
     <PipelineDialogFrame
       title={words.title}
@@ -156,8 +158,15 @@ export function GateDefinitionDialog({
         {words.isGate
           ? (
             <LabelledField label="Fix command" aside="Optional" about={['About the fix command', ABOUT_THE_FIX_COMMAND]}>
-              <TextField label="Fix command" labelHidden mono value={form.fixCommand} onChange={(fixCommand) => change('fixCommand', { fixCommand })} />
-              <FieldRefusal refusal={refusalAt('fixCommand')} />
+              <TextField
+                label="Fix command"
+                labelHidden
+                mono
+                value={form.fixCommand}
+                onChange={(fixCommand) => change('fixCommand', { fixCommand })}
+                {...invalidWhere(fixCommandRefusal, fixCommandRefusalId)}
+              />
+              <FieldRefusal refusal={fixCommandRefusal} elementId={fixCommandRefusalId} />
             </LabelledField>
           )
           : null}
