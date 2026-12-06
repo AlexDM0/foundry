@@ -624,7 +624,10 @@ export type DraftEditDocument =
     readonly boundTurns?:              number;
     readonly readsTheCode?:            boolean;
   }
-  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only; from forge 7.3 an absent `whenAGateFails` keeps the stored choice. */
+  /**
+   * `reReviewAfterConflictThresholdLines` is required on `airlock-merge` and absent on the other gate steps; from forge 7.3 an absent
+   * `whenAGateFails` keeps the stored choice.
+   */
   | {
     readonly kind:                                 'save-gate-step';
     readonly stepKey:                              GateStepKeyDocument;
