@@ -1,5 +1,6 @@
 /** Why the Board refused a change: a reason code and the facts, never a sentence. The caller words it. */
 import type { DocumentMessageState, DocumentProposalState } from './@types/ArtifactSession.ts';
+import type { CodeApprovalStage }                           from './@types/CodeApproval.ts';
 import type { TicketDocumentKind }                          from './@types/EditedDocument.ts';
 import type { GatePhase }                                   from './@types/GatePhase.ts';
 import type { GateProfilesProblem }                         from './@types/GateProfilesProblem.ts';
@@ -10,11 +11,17 @@ import type {
   JobState,
   RetiredJobKind
 } from './@types/Job.ts';
-import type { StepKey }                                                    from './@types/Pipeline.ts';
-import type { PipelineProblem }                                            from './@types/PipelineProblem.ts';
-import type { PipelineSetupMode, PipelineSetupStep, SourceAnnotationKind } from './@types/PipelineSetup.ts';
-import type { PipelineSetupProblem }                                       from './@types/PipelineSetupProblem.ts';
-import type { TaskStatus }                                                 from './@types/Task.ts';
+import type {
+  BoardDocument,
+  CopyableAgentStep,
+  HookId,
+  PipelineUpdateRequestState,
+  StepKey
+} from './@types/Pipeline.ts';
+import type { PipelineProblem }                      from './@types/PipelineProblem.ts';
+import type { PipelineSetupStep, SetupContinueHold } from './@types/PipelineSetup.ts';
+import type { PipelineSetupProblem }                 from './@types/PipelineSetupProblem.ts';
+import type { TaskStatus }                           from './@types/Task.ts';
 import type {
   IncompleteTicket,
   AgentPair,
@@ -35,8 +42,13 @@ export type HookPointGuardedMove =
   | 'move-status'
   | 'approve-document'
   | 'claim'
-  | 'merge-update'
   | 'enter-hook-point';
+
+/** User's two moves on a hook a ticket waits on: run it again, or move the ticket past it. */
+export type HookMoveByHand = 'run-again' | 'move-past';
+
+/** Every move User makes on a hook a ticket waits on: the two moves by hand and the accept of the red of a hook that halts for User. */
+export type HookMoveOfUser = HookMoveByHand | 'accept-red';
 
 export type BoardRefusalDetail =
   | { reason: 'unknown-task'; taskId: number }
@@ -82,6 +94,16 @@ export type BoardRefusalDetail =
   | { reason: 'content-of-a-committed-ticket'; ticketId: string; status: TicketStatus }
   | { reason: 'artifact-not-at-its-step'; ticketId: string; fileName: string; standing: 'before-its-step' | 'past-its-step' }
   | { reason: 'artifact-delivered-by-another-row'; ticketId: string; fileName: string; deliveringRowId: string }
+  /** The edit session holds markdown files only. */
+  | { reason: 'artifact-not-markdown'; ticketId: string; fileName: string }
+  /** `version` is what the command named, `currentNumber` the file's current version; either is `null` for no version. */
+  | { reason: 'artifact-version-moved'; ticketId: string; fileName: string; version: number | null; currentNumber: number | null }
+  | { reason: 'artifact-session-unknown-message'; ticketId: string; fileName: string; messageId: string }
+  | { reason: 'artifact-session-message-not-queued'; ticketId: string; fileName: string; messageId: string; state: DocumentMessageState }
+  | { reason: 'artifact-session-unknown-proposal'; ticketId: string; fileName: string; proposalId: string }
+  | { reason: 'artifact-session-proposal-not-open'; ticketId: string; fileName: string; proposalId: string; state: DocumentProposalState }
+  /** Findings go only to the agent of a ticket's document: `madeBy` names who makes the file instead, forge, a hook or a step's worker. */
+  | { reason: 'findings-without-their-agent'; ticketId: string; fileName: string; madeBy: string }
   | { reason: 'ticket-record-unusable'; ticketId: string; verdict: 'absent' | 'damaged' | 'older-format' | 'unreachable' }
   | { reason: 'network-of-a-ticket-past-committed'; ticketId: string; status: TicketStatus }
   | { reason: 'network-domain-not-public'; ticketId: string; domains: readonly string[] }
@@ -122,14 +144,9 @@ export type BoardRefusalDetail =
   | { reason: 'unknown-gate-phase'; phase: string; phases: readonly GatePhase[] }
   | { reason: 'phase-order-not-a-reorder'; phase: GatePhase; names: readonly string[]; phaseGateNames: readonly string[] }
   | { reason: 'approval-without-pipeline'; approval: string }
-  | { reason: 'assistant-without-pipeline' }
-  | { reason: 'agent-without-pipeline' }
-  | { reason: 'tools-without-pipeline' }
-  | { reason: 'reach-without-pipeline' }
   | { reason: 'setup-in-progress'; setupId: string }
   | { reason: 'no-setup-open'; setupId: string }
   | { reason: 'pipeline-setup-unreadable'; problem: PipelineSetupProblem }
-  | { reason: 'no-pipeline-to-update'; mode: PipelineSetupMode }
   | { reason: 'pipeline-apply-pending'; setupId: string }
   | { reason: 'no-apply-pending'; setupId: string }
   | { reason: 'pipeline-check-running'; setupId: string }
@@ -137,11 +154,10 @@ export type BoardRefusalDetail =
   | { reason: 'setup-question-open'; setupId: string; questionIds: readonly string[] }
   | { reason: 'setup-step-needs-recheck'; setupId: string; steps: readonly PipelineSetupStep[] }
   | { reason: 'setup-snapshot-touched'; setupId: string }
-  | { reason: 'pipeline-moved'; setupId: string; baseContentHash: string | null; contentHash: string | null }
-  | { reason: 'constitution-moved'; setupId: string; baseBlob: string | null; mainBlob: string | null }
+  | { reason: 'pipeline-moved'; setupId: string; appliedVersionNumber: number }
+  /** A board document Apply would write that main holds as another file than the setup's draft started from, or no longer holds. */
+  | { reason: 'board-document-on-main'; setupId: string; document: BoardDocument; baseBlob: string | null; mainBlob: string | null }
   | { reason: 'billing-cap-not-positive'; maxBudgetUsd: number }
-  | { reason: 'setup-agent-not-chosen'; setupId: string }
-  | { reason: 'setup-billing-not-chosen'; setupId: string }
   | { reason: 'setup-resume-before-billing'; setupId: string }
   /** Billing is one of the agent's ways to bill, so a record that names no agent takes none. */
   | { reason: 'setup-billing-before-agent'; setupId: string }
@@ -150,6 +166,11 @@ export type BoardRefusalDetail =
   | { reason: 'setup-step-not-current'; setupId: string; step: PipelineSetupStep; currentStep: PipelineSetupStep }
   | { reason: 'setup-step-not-reached'; setupId: string; step: PipelineSetupStep }
   | { reason: 'setup-step-not-continued'; setupId: string; step: PipelineSetupStep }
+  /** What holds back the step's Continue: the agent has not finished its work there, a question of it is open, or Billing lacks a part. */
+  | { reason: 'setup-continue-held'; setupId: string; step: PipelineSetupStep; hold: SetupContinueHold }
+  | { reason: 'pipeline-agent-already-beside-a-document'; jobId: string; document: BoardDocument }
+  | { reason: 'no-pipeline-agent-beside-a-document' }
+  | { reason: 'no-proposed-document-edit'; jobId: string }
   | { reason: 'unknown-setup-question'; setupId: string; questionId: string }
   | { reason: 'empty-setup-answer'; setupId: string; questionId: string }
   | { reason: 'setup-question-option-count'; optionCount: number; minimum: number; maximum: number }
@@ -158,15 +179,7 @@ export type BoardRefusalDetail =
   | { reason: 'several-letters-on-single-select-setup-question'; letters: readonly string[] }
   | { reason: 'constitution-empty' }
   | { reason: 'constitution-too-long'; characterCount: number; limit: number }
-  | { reason: 'constitution-source-unanchored'; lineText: string; occurrence: number }
-  | { reason: 'constitution-source-repeated'; lineText: string; occurrence: number }
-  | { reason: 'constitution-source-not-ticked'; lineText: string; occurrence: number; kind: SourceAnnotationKind }
-  | { reason: 'constitution-draft-stale'; setupId: string; revision: number; currentRevision: number }
   | { reason: 'pipeline-draft-stale'; setupId: string; revision: number; currentRevision: number }
-  | { reason: 'no-draft-edits'; setupId: string }
-  | { reason: 'draft-edit-name-mismatch'; field: string; name: string }
-  | { reason: 'prepare-order-not-a-reorder'; names: readonly string[]; prepareNames: readonly string[] }
-  | { reason: 'unknown-setup-edit'; setupId: string; editId: string }
   | { reason: 'draft-edit-field-not-of-its-step'; stepKey: StepKey; field: string }
   | { reason: 'unknown-gate-identifier'; gateId: string; gateIds: readonly string[] }
   | { reason: 'unknown-prepare-step-identifier'; prepareStepId: string; prepareStepIds: readonly string[] }
@@ -183,11 +196,28 @@ export type BoardRefusalDetail =
   | { reason: 'pipeline-draft-unchanged' }
   | { reason: 'pipeline-draft-base-stale'; baseVersionNumber: number | null; appliedVersionNumber: number | null }
   | { reason: 'pipeline-draft-refused'; problem: PipelineProblem }
+  /** Forge's default is read only: its copy is written only once the draft holds one. */
+  | { reason: 'instructions-of-forge-default'; agentStep: CopyableAgentStep }
+  /** "Copy and change" of a step the draft or the main line holds a copy of already: a second copy would drop the board's text. */
+  | { reason: 'instructions-already-copied'; agentStep: CopyableAgentStep }
+  /** The caller read no installed default of a step an edit copies, so the copy would have no text and no origin. */
+  | { reason: 'default-instructions-unread'; agentStep: CopyableAgentStep }
+  | { reason: 'board-document-of-no-agent-hook'; hookId: HookId }
+  /** The caller read no main line text of a document an edit writes, so its first save would have no base. */
+  | { reason: 'board-document-unread-on-the-main-line'; document: BoardDocument }
+  /** "Update pipeline" waits for the board documents' commit: the draft takes no edit, no other update and no `gate` verb meanwhile. */
+  | { reason: 'pipeline-update-waiting'; state: PipelineUpdateRequestState }
+  /** The draft's board documents reach the main line only through "Update pipeline", which a `gate` verb is not. */
+  | { reason: 'pipeline-draft-holds-board-documents'; documentCount: number }
+  | { reason: 'no-pipeline-update-waiting' }
+  /** An added or left "Add a hook" named an id no left "Add a hook" was given, or that a hook holds already. */
+  | { reason: 'hook-identifier-not-reserved'; hookId: HookId }
   | { reason: 'unknown-pipeline-version'; versionNumber: number; versionNumbers: readonly number[] }
+  /** A board document's text asked at a commit that is none of its versions on the main line. */
+  | { reason: 'unknown-board-document-version'; path: string; commit: string }
   | { reason: 'rollback-to-the-applied-version'; versionNumber: number }
   | { reason: 'names-more-than-one-gate'; name: string; gateIds: readonly string[] }
   | { reason: 'names-more-than-one-prepare-step'; name: string; prepareStepIds: readonly string[] }
-  | { reason: 'setup-edit-already-undone'; setupId: string; editId: string }
   | { reason: 'gate-profiles-unreadable'; problem: GateProfilesProblem }
   | { reason: 'gate-profile-running'; gateName: string; phase: GatePhase; profileRunId: string }
   | { reason: 'unknown-profile-run'; profileRunId: string }
@@ -213,11 +243,21 @@ export type BoardRefusalDetail =
   | { reason: 'job-move-illegal'; jobId: string; state: JobState; targetState: JobMoveTarget }
   | { reason: 'merge-queue-of-a-ticket-not-in-review'; ticketId: string; status: TicketStatus }
   | { reason: 'merge-queue-without-a-current-green'; ticketId: string; headTree: string | null }
-  | { reason: 'merge-approval-off'; ticketId: string }
-  | { reason: 'merge-accept-of-a-ticket-not-waiting'; ticketId: string; status: TicketStatus }
-  | { reason: 'merge-update-of-a-ticket-not-waiting'; ticketId: string; status: TicketStatus }
+  /** A move of Approve the code where merge approval does not hold the ticket, or the ticket is not at Approve the code. */
+  | { reason: 'code-approval-off'; ticketId: string }
+  /** User approves the code only once its review started; `stage` is where the ticket stands. */
+  | { reason: 'code-review-not-started'; ticketId: string; stage: CodeApprovalStage }
+  /** The code is signed off last: the files of Approve the code's list must be signed off first. */
+  | { reason: 'code-approval-files-not-signed-off'; ticketId: string; fileNames: readonly string[] }
+  /** A choice of the approval of the code offered at another stage only. */
+  | { reason: 'code-bring-up-not-offered'; ticketId: string; move: 'bring-up' | 'review-as-it-is' | 'bring-up-abandon'; stage: CodeApprovalStage }
+  /** Git cannot read the commit of the ticket's branch. */
+  | { reason: 'code-branch-unreadable'; ticketId: string }
   /** Never a wait User sees: a path that reaches a choke point while the ticket waits has missed its check. */
   | { reason: 'ticket-at-a-hook-point'; ticketId: string; hookPoint: HookPointName; move: HookPointGuardedMove }
+  /** User's run again or move past names a hook the ticket does not wait on: not of its wait, passed, running, or with no run to repeat. */
+  | { reason: 'hook-not-waiting'; ticketId: string; hookId: string; move: HookMoveOfUser; hookPoint: HookPointName | null }
+  | { reason: 'hook-move-without-reason'; ticketId: string; hookId: string; move: HookMoveOfUser }
   | { reason: 'airlock-held'; target: string; jobId: string }
   | { reason: 'merge-candidate-not-queued'; ticketId: string; target: string }
   | { reason: 'higher-priority-queued'; ticketId: string; queuedTicketIds: readonly string[] }
@@ -236,8 +276,21 @@ export type BoardRefusalDetail =
   | { reason: 'job-awaits-user-answer'; jobId: string }
   | { reason: 'job-is-product-owner'; jobId: string }
   | { reason: 'job-is-document-agent'; jobId: string; ticketId: string; document: TicketDocumentKind }
+  /** The agent of a ticket's file that is no spec or plan takes its messages and its stop through that file's session alone. */
+  | { reason: 'job-is-file-agent'; jobId: string; ticketId: string; fileName: string }
   | { reason: 'worktree-in-use'; ticketId: string; jobIds: readonly string[] }
   | { reason: 'ticket-has-no-documents'; ticketId: string }
+  /** A sign-off of a ticket that waits at no approval and at no hook done by User. */
+  | { reason: 'no-approval-waits'; ticketId: string }
+  /** A move by hand past an approval is logged with why, so one without a reason moves nothing. */
+  | { reason: 'approval-move-without-reason'; ticketId: string; approval: string }
+  /** An approval no move by hand passes: a document with no version to move past. */
+  | { reason: 'approval-move-not-offered'; ticketId: string; approval: string }
+  /** A bring-up's agent works on the branch, so the ticket is not moved past Approve the code under it. */
+  | { reason: 'code-bring-up-running'; ticketId: string }
+  /** `file` is `null` for the code. */
+  | { reason: 'not-a-file-to-sign-off'; ticketId: string; approval: string; file: string | null }
+  | { reason: 'sign-off-of-an-older-version'; ticketId: string; approval: string; file: string | null; version: string; currentVersion: string }
   /** An agent picked the ticket up, or the document's review is off, which leaves it to its agent. */
   | { reason: 'document-not-editable'; ticketId: string; document: TicketDocumentKind; status: TicketStatus }
   /** `version` is what the command named, `headNumber` the head now; either is `null` for a document with no version. */
@@ -256,6 +309,8 @@ export type BoardRefusalDetail =
   | { reason: 'document-has-open-questions'; ticketId: string; document: TicketDocumentKind; decisionIds: readonly string[] }
   | { reason: 'document-agent-not-live'; ticketId: string; document: TicketDocumentKind; jobId: string }
   | { reason: 'document-snapshot-touched'; ticketId: string; document: TicketDocumentKind; jobId: string; checks: readonly string[] }
+  | { reason: 'file-agent-not-live'; ticketId: string; fileName: string; jobId: string }
+  | { reason: 'file-snapshot-touched'; ticketId: string; fileName: string; jobId: string; checks: readonly string[] }
   | { reason: 'document-run-short-of-files'; ticketId: string; document: TicketDocumentKind; jobId: string; fileNames: readonly string[] };
 
 export class BoardRefusal extends Error {

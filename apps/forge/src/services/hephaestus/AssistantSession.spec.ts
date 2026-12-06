@@ -17,7 +17,7 @@ import type { ControlCommand }                                               fro
 import { ASSISTANT_CONTEXT_TOKENS_BEFORE_FRESH, ASSISTANT_TURN_CALL_BUDGET } from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                                  from '../../shared/constants/LifecycleLimits.ts';
 import { ticketFixture }                                                     from '../../testing/BoardFixtures.ts';
-import { pipelineRecordsOf }                                                 from '../../testing/PipelineRecordsOfPipeline.ts';
+import { pipelineRecordsOf, verifiedDefinitionOf }                           from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createScratchDirectory, removeScratchDirectory }                    from '../../testing/ScratchWorkspace.ts';
 import { Bouncer }                                                           from '../control/Bouncer.ts';
 import { type AssistantReading, AssistantSession }                           from './AssistantSession.ts';
@@ -102,9 +102,7 @@ function assistantBoard(storedLogRecords: LogRecord[] = [], jobs: Job[] = [{ ...
     epics:           [],
     logger:          createLogger((record) => records.push(record)),
     storedLogRecords,
-    pipelineRecords: pipelineRecordsOf({
-      version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, assistant: true
-    }),
+    pipelineRecords: pipelineRecordsOf(verifiedDefinitionOf(), { assistant: true }),
   });
   return { board, records };
 }

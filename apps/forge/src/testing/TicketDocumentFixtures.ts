@@ -103,14 +103,15 @@ export function ticketDocumentsFixture(ticketId: string, documents: readonly Doc
 export function editedDocumentsFixture(ticketId: string, documents: readonly DocumentFixture[], reviewIsOff: readonly TicketDocumentKind[] = []): EditedDocuments {
   const fixture = ticketDocumentsFixture(ticketId, documents);
   const record = fixture.ticketRecordReading.verdict === 'read' ? fixture.ticketRecordReading.record : null;
+  const textOfContentHash = Object.fromEntries(fixture.texts.map((text) => [text.version, text.text]));
   return EditedDocumentUtil.editedDocumentsOf({
     ticketId,
-    sessionRecord:     fixture.sessionRecord,
-    recordOf:          () => record,
-    textOfContentHash: Object.fromEntries(fixture.texts.map((text) => [text.version, text.text])),
-    ticketPhase:       PipelineDefinitionUtil.defaultDefinitionOf().ticketPhase,
-    reviewIsOnOf:      (kind) => !reviewIsOff.includes(kind),
-  });
+    sessionRecord: fixture.sessionRecord,
+    recordOf:      () => record,
+    textOfContentHash,
+    ticketPhase:   PipelineDefinitionUtil.defaultDefinitionOf().ticketPhase,
+    reviewIsOnOf:  (kind) => !reviewIsOff.includes(kind),
+  }) ?? { ticketId, documents: [], textOfContentHash };
 }
 
 /** The empty record filing starts for each ticket, so a document move may queue its versions and sign-offs. */

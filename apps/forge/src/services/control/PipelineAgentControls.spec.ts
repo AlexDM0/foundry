@@ -1,14 +1,14 @@
 /**
- * The pipeline agent's setup kinds, applied as the Bouncer admitted and stamped them: a misshapen payload, a malformed question, an edit outside the
- * field union or a bad constitution is refused naming the field. Every refusal leaves the record and the log untouched, since a relayed command
- * shares Hephaestus's hold, which a refusal does not undo.
+ * The pipeline agent's setup kinds, applied as the Bouncer admitted and stamped them: a misshapen payload, a malformed question, an edit
+ * outside the draft's kinds or a bad constitution is refused naming the field. Its constitution and edits land on the setup's draft as the
+ * agent's changes. Every refusal leaves the record and the log untouched, since a relayed command shares Hephaestus's hold.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { PipelineSetup }                                    from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import { BoardRefusal }                                          from '../../domain/tracker-model/BoardRefusal.ts';
 import { CONSTITUTION_LIMIT_CHARACTERS }                         from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import type { ControlCommand, ControlCommandOf }                 from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                                   from '../../shared/@types/ControlContext.ts';
 import { OperationRefusal }                                      from '../../shared/OperationRefusal.ts';
 import { boardFixture, type BoardFixture }                       from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                                from '../../testing/EchoedControlContext.ts';
@@ -28,7 +28,7 @@ const UNPORTABLE_TREE: RecordedGitStep = { gitArguments: ['ls-tree', '-r', '-z',
 
 const recordedGit = useRecordedGit();
 
-const CONSTITUTION_TEXT = '# Example Agency\r\n\r\n- Keep it small.\r\n- Keep it small.\r\n';
+const CONSTITUTION_TEXT = '# Example Agency\r\n\r\n- Keep it small.\r\n';
 
 function changeOf(fixture: BoardFixture, projectDirectory = '/example-agency/storefront'): BoardTransaction {
   return {
@@ -44,14 +44,24 @@ function changeOf(fixture: BoardFixture, projectDirectory = '/example-agency/sto
   };
 }
 
+/** The echoed context, reading main as holding no board document, so a write of one has its base. */
+const READS_NO_BOARD_DOCUMENT: ControlContext = Object.freeze({ ...ECHOED_CONTROL_CONTEXT, mainBoardDocumentOf: () => ({ verdict: 'absent' as const }) });
+
 function apply(fixture: BoardFixture, command: ControlCommand): unknown {
-  return ControlService.apply(command, changeOf(fixture), ECHOED_CONTROL_CONTEXT).result;
+  return ControlService.apply(command, changeOf(fixture), READS_NO_BOARD_DOCUMENT).result;
+}
+
+/** The record and draft each board stood at when `boardAt` handed it over. */
+const HANDED_OVER = new WeakMap<BoardFixture, unknown>();
+
+function standingOf(fixture: BoardFixture): unknown {
+  return structuredClone([fixture.board.pipelineSetup(), fixture.board.pipelineDraft()]);
 }
 
 /** A relayed refusal is caught inside Hephaestus's hold, which goes on to write: the Board must be as it was. */
 function expectUntouched(fixture: BoardFixture): void {
   expect(fixture.records).toEqual([]);
-  expect(fixture.board.pipelineSetupWrite()).toEqual({ write: 'unchanged' });
+  expect(standingOf(fixture)).toEqual(HANDED_OVER.get(fixture));
 }
 
 function refusalDetailOf(attempt: () => unknown): unknown {
@@ -64,26 +74,28 @@ function refusalDetailOf(attempt: () => unknown): unknown {
   throw new Error('the command was not refused');
 }
 
-/** A board whose open first setup `S1` is at `step`, its agent `J4`. */
-function boardAt(step: 'research' | 'design'): BoardFixture {
-  const opened = boardFixture();
-  apply(opened, {
+/** A board whose open first setup `S1` is at `step`, its agent `J1` launched, its draft as the setup opened it. */
+function boardAt(step: 'research' | 'pipeline'): BoardFixture {
+  const fixture = boardFixture();
+  apply(fixture, {
     kind: 'pipeline-setup-start', billing: { mode: 'subscription' }, replacesUnreadablePipeline: false, agent: EXAMPLE_PIPELINE_AGENT
   });
   const continued = step === 'research' ? [] : ['research', 'constitution'] as const;
   for (const doneStep of continued) {
-    apply(opened, {
+    fixture.board.suggestSetupStepReady('S1', doneStep, CHANGED_AT);
+    apply(fixture, {
       kind: 'pipeline-setup-step', setupId: 'S1', step: doneStep, move: 'continue'
     });
   }
-  const setup = { ...structuredClone(opened.board.pipelineSetup()), agentJobId: 'J4' } as PipelineSetup;
-  return boardFixture({ pipelineSetup: { verdict: 'readable', setup } });
+  fixture.records.length = 0;
+  HANDED_OVER.set(fixture, standingOf(fixture));
+  return fixture;
 }
 
 function question(overrides: Partial<ControlCommandOf<'pipeline-question-ask'>> = {}): ControlCommandOf<'pipeline-question-ask'> {
   return {
     kind:        'pipeline-question-ask',
-    jobId:       'J4',
+    jobId:       'J1',
     setupId:     'S1',
     step:        'research',
     subject:     null,
@@ -96,35 +108,41 @@ function question(overrides: Partial<ControlCommandOf<'pipeline-question-ask'>> 
   };
 }
 
-function constitution(markdown: string, sources: ControlCommandOf<'pipeline-constitution-draft'>['sources']): ControlCommandOf<'pipeline-constitution-draft'> {
+function constitution(markdown: string): ControlCommandOf<'pipeline-constitution-draft'> {
   return {
-    kind: 'pipeline-constitution-draft', jobId: 'J4', setupId: 'S1', markdown, sources
+    kind: 'pipeline-constitution-draft', jobId: 'J1', setupId: 'S1', markdown
   };
+}
+
+const TEST_GATE = {
+  name: 'test', folder: null, command: 'bun test', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+} as const;
+
+function proposal(edits: readonly unknown[]): ControlCommand {
+  return {
+    kind: 'pipeline-draft-propose', jobId: 'J1', setupId: 'S1', edits
+  } as unknown as ControlCommand;
 }
 
 describe('a misshapen command', () => {
   test.each([
-    ['setupId', { kind: 'pipeline-step-ready', jobId: 'J4', step: 'research' }],
+    ['setupId', { kind: 'pipeline-step-ready', jobId: 'J1', step: 'research' }],
     ['step', {
-      kind: 'pipeline-step-ready', jobId: 'J4', setupId: 'S1', step: 'apply'
+      kind: 'pipeline-step-ready', jobId: 'J1', setupId: 'S1', step: 'apply'
     }],
     ['label', {
-      kind: 'pipeline-finding-record', jobId: 'J4', setupId: 'S1', topic: 'note'
+      kind: 'pipeline-finding-record', jobId: 'J1', setupId: 'S1', topic: 'note'
     }],
     ['options[1]', question({ options: ['Yes', 'Other'] })],
-    ['edits[0].field', {
-      kind: 'pipeline-draft-propose', jobId: 'J4', setupId: 'S1', edits: [{ field: 'phases', value: {}, summary: 'Every phase.' }]
-    }],
-    ['sources[0].path', constitution(CONSTITUTION_TEXT, [{
-      lineText: '- Keep it small.', occurrence: 1, kind: 'research', path: '../elsewhere.md'
-    }])],
+    ['edits[0].kind', proposal([{ kind: 'set-phases', phases: {} }])],
+    ['edits', proposal([])],
+    ['sources', { ...constitution(CONSTITUTION_TEXT), sources: [] }],
   ])('refuses malformed-setup-command naming %s, with the Board untouched', (field, body) => {
-    const fixture = boardAt('design');
+    const fixture = boardAt('pipeline');
     const command = body as unknown as ControlCommand;
 
     expect(refusalDetailOf(() => apply(fixture, command))).toEqual({ kind: 'malformed-setup-command', commandKind: command.kind, field });
-    expect(fixture.records).toEqual([]);
-    expect(fixture.board.pipelineSetupWrite()).toEqual({ write: 'unchanged' });
+    expectUntouched(fixture);
   });
 });
 
@@ -132,7 +150,7 @@ describe('a finding', () => {
   test('is recorded as F1 on the setup the Bouncer stamped', () => {
     const fixture = boardAt('research');
     apply(fixture, {
-      kind: 'pipeline-finding-record', jobId: 'J4', setupId: 'S1', topic: 'scripts', label: 'Unit tests', value: 'bun test', sourcePaths: ['package.json'], script: null
+      kind: 'pipeline-finding-record', jobId: 'J1', setupId: 'S1', topic: 'scripts', label: 'Unit tests', value: 'bun test', sourcePaths: ['package.json'], script: null
     });
     expect(fixture.board.pipelineSetup()?.findings).toEqual([{
       findingId: 'F1', topic: 'scripts', label: 'Unit tests', value: 'bun test', sourcePaths: ['package.json'], script: null, needsRecheck: false
@@ -169,91 +187,62 @@ describe('a question', () => {
 });
 
 describe('a proposal', () => {
-  test('lands as the agent\'s edits, each with its own summary, at the next revision', () => {
-    const fixture = boardAt('design');
-    apply(fixture, {
-      kind:    'pipeline-draft-propose',
-      jobId:   'J4',
-      setupId: 'S1',
-      edits:   [
-        { field: 'gate:test', value: { name: 'test', run: 'bun test' }, summary: 'Run the unit tests.' },
-        { field: 'phase-order:build', value: ['test'], summary: 'Run them while building.' },
-      ],
+  test('lands on the setup\'s draft as one change by the pipeline agent, naming its kinds and rows, at the next revision', () => {
+    const fixture = boardAt('pipeline');
+    apply(fixture, proposal([{ kind: 'define-gate', gate: TEST_GATE, placeInGateStep: 'build-gates' }, { kind: 'set-review-phase', enabled: true }]));
+
+    expect(fixture.board.pipelineDraft()).toMatchObject({
+      purpose:  'setup',
+      revision: 1,
+      changes:  [{ changeNumber: 1, by: 'pipeline-agent', editKinds: ['define-gate', 'set-review-phase'] }],
     });
-    const setup = fixture.board.pipelineSetup();
-    expect(setup?.draftRevision).toBe(1);
-    expect(setup?.edits).toEqual([
-      {
-        editId: 'E1', by: 'agent', field: 'gate:test', summary: 'Run the unit tests.', undone: false
-      },
-      {
-        editId: 'E2', by: 'agent', field: 'phase-order:build', summary: 'Run them while building.', undone: false
-      },
-    ]);
+    expect(fixture.board.pipelineDraft()?.definition.gates.map((gate) => gate.name)).toContain('test');
   });
 
   testWhenGitIsRecorded('the first records what the snapshot\'s tree cannot hold on every OS, read from git\'s index; a later one reads nothing', async () => {
-    const fixture = boardAt('design');
-    const pinned  = { ...structuredClone(fixture.board.pipelineSetup()), snapshotCommit: SNAPSHOT_COMMIT } as PipelineSetup;
-    const pinnedFixture = boardFixture({ pipelineSetup: { verdict: 'readable', setup: pinned } });
-    const proposal = (gateName: string, buildGates: readonly string[]): ControlCommand => ({
-      kind:    'pipeline-draft-propose',
-      jobId:   'J4',
-      setupId: 'S1',
-      edits:   [
-        { field: `gate:${gateName}`, value: { name: gateName, run: 'bun test' }, summary: 'Run the unit tests.' },
-        { field: 'phase-order:build', value: buildGates, summary: 'Run them while building.' },
-      ],
-    });
+    const fixture = boardAt('pipeline');
+    fixture.board.attachSetupAgent('S1', 'J1', SNAPSHOT_COMMIT);
 
-    await recordedGit.playStage([UNPORTABLE_TREE], () => Promise.resolve(apply(pinnedFixture, proposal('test', ['test']))));
-    await recordedGit.playStage([], () => Promise.resolve(apply(pinnedFixture, proposal('unit', ['test', 'unit']))));
+    await recordedGit.playStage([UNPORTABLE_TREE], () => Promise.resolve(apply(fixture, proposal([{ kind: 'set-review-phase', enabled: true }]))));
+    await recordedGit.playStage([], () => Promise.resolve(apply(fixture, proposal([{ kind: 'set-review-phase', enabled: false }]))));
 
-    const findings = pinnedFixture.board.pipelineSetup()?.findings ?? [];
+    const findings = fixture.board.pipelineSetup()?.findings ?? [];
     expect(findings.map((finding) => [finding.topic, finding.label])).toEqual(expect.arrayContaining([
       ['note', 'reserved-name'], ['note', 'symbolic-link'], ['note', 'case-collision'],
     ]));
     expect(findings.every((finding) => finding.topic === 'note' && finding.sourcePaths.length > 0 && finding.value === null)).toBe(true);
   });
 
-  test.each([
-    ['a gate in no phase', [{ field: 'gate:test', value: { name: 'test', run: 'bun test' }, summary: 'Run the unit tests.' }]],
-    ['a re-review threshold under its step', [{ field: 'review', value: { name: 'review', reReview: { thresholdLines: 30 } }, summary: 'Review again.' }]],
-  ])('a proposal leaving a draft the validator refuses, %s, is refused pipeline-draft-invalid, with the record and the log untouched', (_what, edits) => {
-    const fixture = boardAt('design');
-    const detail  = refusalDetailOf(() => apply(fixture, {
-      kind: 'pipeline-draft-propose', jobId: 'J4', setupId: 'S1', edits
-    } as unknown as ControlCommand));
-    expect(detail).toMatchObject({ kind: 'pipeline-draft-invalid', setupId: 'S1' });
+  test('a proposal leaving a draft forge cannot run is refused pipeline-draft-refused, with the record, its draft and the log untouched', () => {
+    const fixture = boardAt('pipeline');
+    const detail  = refusalDetailOf(() => apply(fixture, proposal([{ kind: 'save-approval-step', stepKey: 'approve-the-code', name: '' }])));
+    expect(detail).toMatchObject({ reason: 'pipeline-draft-refused', problem: { code: 'has-no-name' } });
     expectUntouched(fixture);
-    expect(fixture.board.pipelineSetup()).toMatchObject({
-      draft: null, draftRevision: 0, edits: [], nextNumbers: { edit: 1 }
-    });
+  });
+
+  test('a proposal stamped with a record that is not the open one is refused no-setup-open', () => {
+    const fixture = boardAt('pipeline');
+    const stampedElsewhere = { ...proposal([{ kind: 'set-review-phase', enabled: true }]), setupId: 'S9' } as unknown as ControlCommand;
+    expect(refusalDetailOf(() => apply(fixture, stampedElsewhere))).toEqual({ reason: 'no-setup-open', setupId: 'S9' });
+    expectUntouched(fixture);
   });
 });
 
 describe('the constitution', () => {
-  const source = {
-    lineText: '- Keep it small.', occurrence: 2, kind: 'contributing', path: 'CONTRIBUTING.md'
-  } as const;
-
-  test('is stored byte for byte with its sources, line endings kept', () => {
-    const fixture = boardAt('design');
-    apply(fixture, constitution(CONSTITUTION_TEXT, [source]));
-    expect(fixture.board.pipelineSetup()?.constitution).toMatchObject({ markdown: CONSTITUTION_TEXT, annotations: [source], revision: 1 });
+  test('is written into the setup\'s draft as its constitution board document, byte for byte, line endings kept', () => {
+    const fixture = boardAt('pipeline');
+    apply(fixture, constitution(CONSTITUTION_TEXT));
+    expect(fixture.board.pipelineDraft()?.boardDocumentChanges).toMatchObject([{ document: { kind: 'constitution' }, change: { kind: 'write', markdown: CONSTITUTION_TEXT } }]);
+    const constitutionRow = { kind: 'board-document', document: { kind: 'constitution' } };
+    expect(fixture.board.pipelineDraft()?.changes).toMatchObject([{ by: 'pipeline-agent', editKinds: ['write-board-document'], rows: [constitutionRow] }]);
   });
 
   test.each([
-    ['an empty text', constitution(' \n', []), { reason: 'constitution-empty' }],
-    ['an overlong text', constitution('x'.repeat(CONSTITUTION_LIMIT_CHARACTERS + 1), []), { reason: 'constitution-too-long' }],
-    ['a line the text does not hold', constitution(CONSTITUTION_TEXT, [{ ...source, lineText: '- Keep it big.' }]), { reason: 'constitution-source-unanchored' }],
-    ['a line held fewer times than named', constitution(CONSTITUTION_TEXT, [{ ...source, occurrence: 3 }]), { reason: 'constitution-source-unanchored' }],
-    ['two sources on one line', constitution(CONSTITUTION_TEXT, [source, { ...source, kind: 'research' }]), { reason: 'constitution-source-repeated' }],
-    ['a source the SOURCES ticks do not select', constitution(CONSTITUTION_TEXT, [{ ...source, kind: 'installed-default' }]), { reason: 'constitution-source-not-ticked' }],
+    ['an empty text', constitution(' \n'), { reason: 'constitution-empty' }],
+    ['an overlong text', constitution('x'.repeat(CONSTITUTION_LIMIT_CHARACTERS + 1)), { reason: 'constitution-too-long' }],
   ])('%s is refused, with the Board untouched', (_what, command, detail) => {
-    const fixture = boardAt('design');
+    const fixture = boardAt('pipeline');
     expect(refusalDetailOf(() => apply(fixture, command))).toMatchObject(detail);
-    expect(fixture.board.pipelineSetup()?.constitution).toBeNull();
     expectUntouched(fixture);
   });
 });
@@ -262,7 +251,7 @@ describe('a ready step', () => {
   test('is kept as a suggestion once, logged once, and moves no step', () => {
     const fixture = boardAt('research');
     const command: ControlCommand = {
-      kind: 'pipeline-step-ready', jobId: 'J4', setupId: 'S1', step: 'research'
+      kind: 'pipeline-step-ready', jobId: 'J1', setupId: 'S1', step: 'research'
     };
     apply(fixture, command);
     apply(fixture, command);
@@ -275,9 +264,9 @@ describe('a ready step', () => {
   test('a step that is not the current one is refused setup-step-not-current, with the Board untouched', () => {
     const fixture = boardAt('research');
     expect(refusalDetailOf(() => apply(fixture, {
-      kind: 'pipeline-step-ready', jobId: 'J4', setupId: 'S1', step: 'design'
+      kind: 'pipeline-step-ready', jobId: 'J1', setupId: 'S1', step: 'pipeline'
     }))).toEqual({
-      reason: 'setup-step-not-current', setupId: 'S1', step: 'design', currentStep: 'research'
+      reason: 'setup-step-not-current', setupId: 'S1', step: 'pipeline', currentStep: 'research'
     });
     expectUntouched(fixture);
   });

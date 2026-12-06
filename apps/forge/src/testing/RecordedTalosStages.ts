@@ -3,8 +3,13 @@
  * that stage of a child, as `talos/Talos.stages.integration.spec.ts` records it. A stage with no recorded answer fails the case; what the
  * child does is not Talos's: a session plays its `FakeAgentAdapter` scenario, and a line ends as `scriptLine` said.
  */
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join }                       from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach } from 'bun:test';
 
@@ -22,6 +27,7 @@ import type { PlatformPorts }                                              from 
 import type { ProcessIdentity }                                            from '../lib/process-identity/ProcessIdentity.ts';
 import type { ProcessTreeMember }                                          from '../lib/process-identity/ProcessSupervision.ts';
 import type { ProcessStarts }                                              from '../services/hephaestus/ProcessStarts.ts';
+import { SCRIPT_HOOK_VARIABLES }                                           from '../services/hephaestus/ScriptHookLines.ts';
 import type { TalosConnection, TalosFrameRequest }                         from '../services/hephaestus/TalosConnection.ts';
 import type { BoundaryRecording }                                          from './BoundaryRecordings.ts';
 import { recordCommandOf, recordingPathOf }                                from './BoundaryRecordings.ts';
@@ -215,13 +221,16 @@ function recordedAnswersOfThisOs(): ReadonlyMap<string, unknown> {
 
 /**
  * How a scripted line ends: `exitCode` 0 and no output unless said; `runsUntilStopped` keeps it live until a stop ends it, and
- * `endsAtItsTimeBound` has Talos stop it at its bound.
+ * `endsAtItsTimeBound` has Talos stop it at its bound. `deliveredFiles` are written into a script hook's deliveries folder before it ends.
  */
 export interface ScriptedLineEnd {
   readonly exitCode?:           number;
   readonly output?:             string;
   readonly runsUntilStopped?:   boolean;
   readonly endsAtItsTimeBound?: boolean;
+  readonly deliveredFiles?:     Readonly<Record<string, string>>;
+  /** Called as the line runs with the paths of the read copies its program was given, while they still stand. */
+  readonly readsSeen?:          (readPaths: readonly string[]) => void;
 }
 
 export interface RecordedTalosStages {
@@ -427,11 +436,21 @@ export function createRecordedTalosStages(nativePorts: PlatformPorts, answers?: 
   }
 
   function runLine(host: MockedChild): void {
-    const line = host.launch.argv.at(-1) ?? '';
+    // A script hook's read copies follow its command's words, so its key is the last word a spec scripted.
+    const { argv } = host.launch;
+    const keyIndex = argv.findLastIndex((word) => lineEnds.has(word));
+    const line = keyIndex === -1 ? argv.at(-1) ?? '' : argv[keyIndex] ?? '';
     linesRun.push(line);
     const lineEnd = lineEnds.get(line);
     if (lineEnd === undefined) throw new Error(`no end is scripted for the line ${line}`);
+    lineEnd.readsSeen?.(keyIndex === -1 ? [] : argv.slice(keyIndex + 1));
     const exitCode = lineEnd.exitCode ?? 0;
+    const deliveriesFolder = host.launch.environment[SCRIPT_HOOK_VARIABLES.deliveriesFolder];
+    for (const [fileName, text] of Object.entries(lineEnd.deliveredFiles ?? {})) {
+      if (deliveriesFolder === undefined) throw new Error(`the line ${line} has no deliveries folder to write ${fileName} into`);
+      mkdirSync(deliveriesFolder, { recursive: true });
+      writeFileSync(join(deliveriesFolder, fileName), text);
+    }
     const stage = exitCode === 0 ? TALOS_STAGES.LINE_GREEN : TALOS_STAGES.LINE_RED;
     const origin = originOf(stage, TALOS_STAGE_PLACEHOLDERS.CHILD_LINE);
     for (const outputLine of (lineEnd.output ?? '').split('\n').filter((text) => text !== '')) host.eventLog.append(origin, outputLine);

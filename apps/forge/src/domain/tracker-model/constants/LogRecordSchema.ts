@@ -66,6 +66,7 @@ export type LogFieldShape =
   | 'optional-cost-usd'
   | 'optional-pictures'
   | 'optional-ticket-ids'
+  | 'optional-findings'
   | 'optional-refusal-status'
   | 'optional-refusal-detail'
   | 'optional-cache-reports'
@@ -91,7 +92,10 @@ export type LogFieldShape =
   | 'made-from'
   | 'hook-point'
   | 'hook-point-entry'
-  | 'hook-point-leaving';
+  | 'hook-point-leaving'
+  | 'code-review-start'
+  | 'bring-up-abandon-cause'
+  | 'code-asked-again-cause';
 
 export interface LogRecordKindSchema {
   subject: LogRecordSubject;
@@ -124,11 +128,52 @@ export const LOG_RECORD_SCHEMA = {
     },
   },
   // A passing review queued the ticket to land on `target`.
-  'merge-queued':                   { subject: 'ticket', fields: { target: 'text' } },
-  // With merge approval on: User accepted the ticket for its Airlock (`accepted`), or the Airlock or a lost review took it back (`cleared`).
-  'merge-acceptance-set':           { subject: 'ticket', fields: { state: 'text' } },
-  // `merge update`: the target merged into the ticket's worktree (`merged`), or conflicted and was aborted (`conflicted`).
-  'merge-updated':                  { subject: 'ticket', fields: { target: 'text', outcome: 'text' } },
+  'merge-queued':             { subject: 'ticket', fields: { target: 'text' } },
+  // User signed off `file`, or the code where it is `null`, at its `version`, at the approval or the hook done by User `approval`.
+  'sign-off':                 { subject: 'ticket', fields: { approval: 'text', file: 'nullable-text', version: 'text' } },
+  // A recorded commit, or `null` for a dropped ticket's refs, whose kept ref git did not make or drop; the next sweep keeps what is left.
+  'recorded-commit-not-kept': { subject: 'ticket', fields: { commit: 'nullable-text', gitMessage: 'text' } },
+  // A review of the code `review` started on the branch's `commit`: at once, as it is, brought up to date, or after an abandoned bring-up.
+  'code-review-started':      {
+    subject: 'ticket',
+    fields:  {
+      review: 'count', commit: 'text', how: 'code-review-start', commitsBehind: 'optional-count'
+    },
+  },
+  // User asked for the branch to be brought up to date: its agent merges `mainLineCommit` into the branch at `branchCommit`.
+  'code-bring-up-asked': {
+    subject: 'ticket',
+    fields:  {
+      review: 'count', branchCommit: 'text', commitsBehind: 'optional-count', mainLineCommit: 'text'
+    },
+  },
+  // The branch goes back from `leftAt` to `resetTo`; the commits taken off are kept, and `droppedPaths` names the changes User let go.
+  'code-bring-up-abandoned': {
+    subject: 'ticket',
+    fields:  {
+      review:          'count',
+      jobId:           'text',
+      because:         'bring-up-abandon-cause',
+      resetTo:         'text',
+      leftAt:          'text',
+      commitsTakenOff: 'count',
+      droppedPaths:    'file-paths',
+    },
+  },
+  // The code `putBeforeUser` is asked again as review `review`; an agent's change at the merge names its lines and the threshold they passed.
+  'code-asked-again': {
+    subject: 'ticket',
+    fields:  {
+      review:         'count',
+      because:        'code-asked-again-cause',
+      signedCommit:   'text',
+      putBeforeUser:  'text',
+      mergeCommit:    'nullable-text',
+      changedLines:   'optional-count',
+      thresholdLines: 'optional-count',
+      jobId:          'nullable-text',
+    },
+  },
   'ticket-committed':               { subject: 'ticket', fields: NO_FIELDS },
   // The ticket waits for User's `ticket ready`: its filer closed it while ticket review is on, its finder was abandoned, or it is a v16 leftover.
   'ticket-submitted-for-review':    { subject: 'ticket', fields: NO_FIELDS },
@@ -204,11 +249,40 @@ export const LOG_RECORD_SCHEMA = {
     subject: 'ticket',
     fields:  { hookPoint: 'hook-point', entry: 'hook-point-entry', pipelineVersion: 'optional-count' },
   },
-  // `status` and `reason` are set only by a move by hand that set the ticket's status, with the reason its command gave.
+  // `status` and `reason` are set only by a move by hand that set the ticket's status, with the reason its command gave; `hookId` only on a
+  // return, naming the hook whose no returned the work, which its count reads.
   'hook-point-left': {
     subject: 'ticket',
     fields:  {
-      hookPoint: 'hook-point', how: 'hook-point-leaving', status: 'optional-text', reason: 'optional-text'
+      hookPoint: 'hook-point', how: 'hook-point-leaving', status: 'optional-text', reason: 'optional-text', hookId: 'optional-text'
+    },
+  },
+  // User asked a hook of the ticket's wait to run again, or moved the ticket past it, saying why; `readsVersion` is the version of what the
+  // hook reads then, absent for a hook that reads nothing, which runs once for each pass through its hook point.
+  'hook-run-again-asked': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', hookId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
+    },
+  },
+  'hook-moved-past': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', hookId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
+    },
+  },
+  // User accepted the red of a hook whose no halts for User, saying why: `jobId` is the run whose no was accepted, at its `readsVersion`.
+  'hook-red-accepted': {
+    subject: 'ticket',
+    fields:  {
+      hookPoint: 'hook-point', hookId: 'text', jobId: 'text', by: 'text', reason: 'text', readsVersion: 'optional-text'
+    },
+  },
+  // User moved the ticket past the approval it waited at, saying why; `commit` is the branch's commit then, named only at Approve the code.
+  'approval-moved-past': {
+    subject: 'ticket',
+    fields:  {
+      approval: 'text', by: 'text', reason: 'text', commit: 'optional-text'
     },
   },
   'epic-added':                 { subject: 'epic', fields: { title: 'text' } },
@@ -234,6 +308,7 @@ export const LOG_RECORD_SCHEMA = {
   'draft-question-answered':    { subject: 'draft', fields: { questionId: 'text', answer: 'text' } },
   // A dropped question's follow-ups are dropped too, one record each after it.
   'draft-item-dropped':         { subject: 'draft', fields: { itemId: 'text' } },
+  // `mode` is `setup` since the update and advise records were retired; an earlier release's log may name either.
   'pipeline-setup-opened':      { subject: 'pipeline-setup', fields: { mode: 'setup-mode', replacesUnreadablePipeline: 'flag' } },
   // `maxBudgetUsd` is set only on API billing with a cap.
   'pipeline-setup-billing-set': { subject: 'pipeline-setup', fields: { mode: 'billing-mode', maxBudgetUsd: 'optional-cost-usd' } },
@@ -246,6 +321,8 @@ export const LOG_RECORD_SCHEMA = {
       step: 'setup-step', state: 'setup-step-state', currentStep: 'setup-step', needsRecheck: 'setup-steps'
     },
   },
+  // "Back" or a finished step's link: `step` is shown from now on; no step's state moves.
+  'pipeline-setup-step-opened':    { subject: 'pipeline-setup', fields: { step: 'setup-step' } },
   // The pipeline agent suggests User may continue `step`; no step moves.
   'pipeline-step-ready-suggested': { subject: 'pipeline-setup', fields: { step: 'setup-step' } },
   // The snapshot moved to `snapshotCommit`; `changedPaths` changed on main since the earlier one.
@@ -256,7 +333,8 @@ export const LOG_RECORD_SCHEMA = {
   'pipeline-question-asked':       { subject: 'pipeline-setup', fields: { questionId: 'text', step: 'setup-step' } },
   // `answer` is the option letters joined by commas, or the free text.
   'pipeline-question-answered':    { subject: 'pipeline-setup', fields: { questionId: 'text', answer: 'text' } },
-  // `by` is `agent` or `user`; `revision` is the constitution's new revision.
+  // This kind and the three after it are in `RETIRED_LOG_RECORD_KINDS`: the setup's draft became the one draft, which logs its changes
+  // itself; read, never logged. `by` is `agent` or `user`; `revision` is the constitution's new revision.
   'pipeline-constitution-set':     { subject: 'pipeline-setup', fields: { by: 'text', revision: 'count' } },
   // One record for the edits of one move, in order; `revision` is the draft's new revision.
   'pipeline-draft-edited':         {
@@ -374,12 +452,17 @@ export const LOG_RECORD_SCHEMA = {
       tree: 'text', outcome: 'gate-outcome', cached: 'flag', cacheReports: 'optional-cache-reports'
     }
   },
-  // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only, never compared or waited on.
-  // `phase` is absent for a job's install step.
+  // One pipeline step line that ran and its run time, a sleep not counted: recorded and shown only. `gateId` is a gate's id by its run name,
+  // absent for a prepare step and in older logs; `phase` is absent for a job's install step.
   'pipeline-step-ran': {
     subject: 'board',
     fields:  {
-      stepKind: 'pipeline-step-kind', stepName: 'text', phase: 'optional-gate-phase', runMilliseconds: 'count', ending: 'pipeline-step-ending'
+      stepKind:        'pipeline-step-kind',
+      stepName:        'text',
+      gateId:          'optional-text',
+      phase:           'optional-gate-phase',
+      runMilliseconds: 'count',
+      ending:          'pipeline-step-ending'
     }
   },
   'tracker-cleared':    { subject: 'board', fields: NO_FIELDS },
@@ -416,6 +499,11 @@ export const LOG_RECORD_SCHEMA = {
       intakeText:     'optional-text',
       // Set only when the request came with pictures.
       intakePictures: 'optional-pictures',
+      // Set only on a hook's run: the hook of the ticket's version it runs, and the version of what it reads when it reads something.
+      hookId:         'optional-text',
+      readsVersion:   'optional-text',
+      // Set only on the launch of a file's agent: the ticket's file it works on.
+      fileName:       'optional-text',
     },
   },
   'job-interrupted':       { subject: 'job', fields: { cause: 'interruption-cause', childInstance: 'child-instance' } },
@@ -446,7 +534,7 @@ export const LOG_RECORD_SCHEMA = {
   },
   // The product owner's short title for its intake; a later record replaces an earlier one.
   'intake-titled': { subject: 'job', fields: { title: 'text' } },
-  // `cause` and `commit` are set only when Hephaestus names them.
+  // `cause` and `commit` are set only when Hephaestus names them; `findings` only when a hook's agent reported some with its verdict.
   'job-ended':     {
     subject: 'job',
     fields:  {
@@ -454,13 +542,16 @@ export const LOG_RECORD_SCHEMA = {
       cause:             'optional-text',
       commit:            'optional-text',
       deniedPermissions: 'permission-names',
+      findings:          'optional-findings',
     },
   },
-  'decision-opened':    { subject: 'decision', fields: { kind: 'decision-kind', ticketIds: 'ticket-ids' } },
+  // `jobId` names the job the decision was opened for, the asking agent's for its question; absent where it names none, as in older logs.
+  'decision-opened':    { subject: 'decision', fields: { kind: 'decision-kind', ticketIds: 'ticket-ids', jobId: 'optional-text' } },
   // The question request it answered, so Hephaestus delivers the answer to that request, however long after the answering hold.
   'decision-answered':  { subject: 'decision', fields: { answer: 'decision-answer', requestId: 'optional-text' } },
   'decision-withdrawn': { subject: 'decision', fields: { reason: 'text' } },
-  'incident-opened':    { subject: 'incident', fields: { kind: 'incident-kind', ticketIds: 'ticket-ids' } },
+  // `jobId` names the job the incident was opened for, the asking agent's for its question; absent where it names none, as in older logs.
+  'incident-opened':    { subject: 'incident', fields: { kind: 'incident-kind', ticketIds: 'ticket-ids', jobId: 'optional-text' } },
   'incident-handled':   { subject: 'incident', fields: { move: 'incident-move' } },
   'incident-defaulted': { subject: 'incident', fields: { move: 'incident-move', cause: 'incident-default-cause' } },
   'incident-escalated': { subject: 'incident', fields: { decisionId: 'text' } },
@@ -526,4 +617,8 @@ export const RETIRED_LOG_RECORD_KINDS = [
   'checks-definition-files-set',
   'gate-key-command-set',
   'gate-cache-paths-set',
+  'pipeline-constitution-set',
+  'pipeline-draft-edited',
+  'pipeline-draft-undone',
+  'pipeline-draft-discarded',
 ] as const satisfies readonly (keyof typeof LOG_RECORD_SCHEMA)[];

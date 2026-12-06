@@ -7,16 +7,13 @@ import { StoredJsonDocumentUtil } from '../utils/StoredJsonDocumentUtil.ts';
 import { StoredValueUtil }        from '../utils/StoredValueUtil.ts';
 import type { RedHandoffProblem } from './@types/RedHandoffProblem.ts';
 
-export const RED_HANDOFF_FORMAT_VERSION = 1;
+export const RED_HANDOFF_FORMAT_VERSION = 2;
 
 /** What went red, and which resume of how many fixes it: the resume message and a fresh session's first message are worded from it. */
 export interface RedHandoffFacts {
-  /**
-   * `gate` for a red gate, `customs` for a refused Customs check (a dirty worktree, no commit, missing or stale gate claims),
-   * `merge-conflict` for a merge of the target into the worktree that conflicted before User's Merge.
-   */
-  kind:                'gate' | 'customs' | 'merge-conflict';
-  /** The gate's name, the Customs check's id, or the target the merge took its tip from. */
+  /** `gate` for a red gate, `customs` for a refused Customs check (a dirty worktree, no commit, missing or stale gate claims). */
+  kind:                'gate' | 'customs';
+  /** The gate's name, or the Customs check's id. */
   name:                string;
   /** The gate's shell line; `null` for a Customs check. */
   command:             string | null;
@@ -30,9 +27,6 @@ export interface RedHandoffFacts {
   resumesAllowed:      number;
   /** The child instance that went red: the resume's calls are counted from the next one. A fresh session taking over stores 0. */
   interruptedInstance: number;
-  callBudget:          number;
-  /** On a `merge-conflict` only: the target tip the session merges in again. */
-  mergedTip?:          string;
 }
 
 export type RedHandoffReading =
@@ -40,14 +34,13 @@ export type RedHandoffReading =
   | { verdict: 'absent' }
   | { verdict: 'unreadable'; problem: RedHandoffProblem };
 
-const RED_HANDOFF_KINDS: readonly RedHandoffFacts['kind'][] = ['gate', 'customs', 'merge-conflict'];
+const RED_HANDOFF_KINDS: readonly RedHandoffFacts['kind'][] = ['gate', 'customs'];
 
 function valueIsACount(value: unknown): boolean {
   return StoredValueUtil.wholeNumberIsAtLeast(value, 0);
 }
 
 function factsOf(document: Readonly<Record<string, unknown>>): RedHandoffFacts {
-  const mergedTip = document['mergedTip'] as string | undefined;
   return {
     kind:                document['kind'] as RedHandoffFacts['kind'],
     name:                document['name'] as string,
@@ -60,8 +53,6 @@ function factsOf(document: Readonly<Record<string, unknown>>): RedHandoffFacts {
     resume:              document['resume'] as number,
     resumesAllowed:      document['resumesAllowed'] as number,
     interruptedInstance: document['interruptedInstance'] as number,
-    callBudget:          document['callBudget'] as number,
-    ...(mergedTip === undefined ? {} : { mergedTip }),
   };
 }
 
@@ -85,8 +76,6 @@ export class RedHandoffIngestion {
       resume:              [valueIsACount, 'a-count'],
       resumesAllowed:      [valueIsACount, 'a-count'],
       interruptedInstance: [valueIsACount, 'a-child-instance'],
-      callBudget:          [valueIsACount, 'a-count'],
-      mergedTip:           [JobFileShapeUtil.optional(JobFileShapeUtil.valueIsText), 'a-commit'],
     });
     if (problem !== null) return { verdict: 'unreadable', problem };
     return { verdict: 'readable', facts: factsOf(document) };

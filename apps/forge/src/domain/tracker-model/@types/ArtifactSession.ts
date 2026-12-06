@@ -7,7 +7,7 @@ export const ARTIFACT_SESSION_FORMAT_VERSION = 1;
 
 export type ProposalMode = 'ask-first' | 'auto-apply';
 
-/** `board`: forge itself tells the agent, such as an effect reading's result or an edit that conflicted. */
+/** `board`: forge itself tells the agent, such as an edit that conflicted. */
 export type DocumentMessageSender = 'person' | 'board';
 
 export type DocumentMessageState = 'queued' | 'sent' | 'applied' | 'withdrawn';
@@ -85,6 +85,13 @@ export interface LineEdit {
   replacementLines: string[];
 }
 
+/** A hook's new file, made from changed inputs, offered in place of a person's pinned version: its bytes are stored, its entry waits. */
+export interface OfferedVersion {
+  version:     string;
+  byteCount:   number;
+  deliveredBy: { kind: 'agent'; rowId: string; runIdentity: string; jobId: string } | { kind: 'script'; rowId: string; runIdentity: string };
+}
+
 export interface DocumentProposal {
   /** `P<n>`. */
   proposalId:        string;
@@ -97,8 +104,13 @@ export interface DocumentProposal {
   forSpecNumber?:    number;
   state:             DocumentProposalState;
   appliedNumber?:    number;
+  /** Only on a hook's offer, whose Apply makes the offered version current; it has no edits. */
+  offer?:            OfferedVersion;
   at:                string;
 }
+
+/** How the file's next agent starts after User's Compact or Clear: with the conversation so far, or with the file alone. */
+export type FreshStart = 'compact' | 'clear';
 
 /** One file's edit session. */
 export interface ArtifactSessionOfFile {
@@ -107,14 +119,18 @@ export interface ArtifactSessionOfFile {
   proposalMode:       ProposalMode;
   /** The version the agent called ready. */
   readyAtNumber?:     number;
+  /** Written only while the agent User compacted or cleared ends its session; its end drops it. */
+  freshStart?:        FreshStart;
   nextMessageNumber:  number;
   nextCommentNumber:  number;
   nextProposalNumber: number;
 }
 
-/** A ticket's edit sessions, keyed by file name; the record's being there opens the ticket's documents to their agents. */
+/** A ticket's edit sessions, keyed by file name; the record's being there opens the ticket's documents to their agents, unless it says not. */
 export interface ArtifactSessionRecord {
-  formatVersion: typeof ARTIFACT_SESSION_FORMAT_VERSION;
-  ticketNumber:  string;
-  files:         Record<string, ArtifactSessionOfFile>;
+  formatVersion:    typeof ARTIFACT_SESSION_FORMAT_VERSION;
+  ticketNumber:     string;
+  /** Written `false` only by the session of a file that is no spec or plan, so the record opens no document; the documents' opening drops it. */
+  documentsOpened?: false;
+  files:            Record<string, ArtifactSessionOfFile>;
 }

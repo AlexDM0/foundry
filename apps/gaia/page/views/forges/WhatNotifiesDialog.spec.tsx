@@ -57,7 +57,7 @@ describe('"What notifies" (C2)', () => {
     expect(labels).toEqual([
       'Escalated questions',
       'Questions',
-      'Reviews and merge accepts',
+      'Reviews and approvals of the code',
       'A forge holds its launches or stops answering',
       'A quiet agent',
       'The machine is at its agent limit',

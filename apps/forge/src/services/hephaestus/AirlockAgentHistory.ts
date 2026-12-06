@@ -25,7 +25,10 @@ export const MERGE_AGENT_STATES_HOLDING_NO_SLOT: ReadonlySet<Job['state']> = new
  */
 function homeWorkerScopeOf(board: Board, ticketId: string): AirlockAgentScope {
   const lastWorker = JobResumption.lastWorkerOf(board.logRecordsSoFar(), ticketId);
-  return { role: lastWorker?.role ?? (board.reviewIsSetFor(ticketId) ? 'reviewer' : 'builder') };
+  const roleOfTheFlow = board.reviewIsSetFor(ticketId) ? 'reviewer' : 'builder';
+  // A conflict re-reviewer kept as the last worker after the code was asked again stands in for the reviewer, or the builder with no review.
+  if (lastWorker === null || lastWorker.role === 'conflict-re-reviewer') return { role: roleOfTheFlow };
+  return { role: lastWorker.role };
 }
 
 /** The conflict re-reviewer a resolution too large to merge unread still needs; `null` once one was launched, or when none is needed. */

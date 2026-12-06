@@ -273,6 +273,11 @@ function buildingSession(report = builderReport()): FakeAgentStep[] {
   ];
 }
 
+/** Filed once a case has set its gates up, so the version it was filed under holds them. */
+async function fileTheTicket(): Promise<void> {
+  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+}
+
 /** The launch sent to Talos for the line folder's first instance. */
 function lineLaunchIn(lineFolder: string): ChildLaunch {
   const launch = boardTalos?.launchOf(lineFolder, 1) ?? null;
@@ -292,7 +297,6 @@ beforeEach(async () => {
   launchRequests = [];
   jobsNotingStateAssignments = new WeakSet<object>();
   await run(['unpause']);
-  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
 });
 
 afterEach(async () => {
@@ -312,6 +316,7 @@ describe('a build job end to end, on the real Talos', () => {
     await run(['gate', 'assistant', 'on']);
     await run(['gate', 'prepare', 'install', '--', 'true']);
     await setReviewPhase('Security pass', { model: 'sonnet', effort: 'high' });
+    await fileTheTicket();
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, () => storedProgressOf(repositoryDirectory).jobs?.some((job) => job.kind === 'review') === true, 'the review launch');
     const launchedKindOf = (request: AgentLaunchRequest): unknown => loggedEntries('job-launched')
@@ -332,7 +337,7 @@ describe('a build job end to end, on the real Talos', () => {
     expect(recordedGit.flowCalls()).toContainEqual(['worktree', 'add', '-b', RECORDED_FLOW_TICKET_BRANCH, recordedWorktree, RECORDED_FLOW_MAIN_LINE]);
     const jobFolder = jobFolderOf(firstBuildJobId());
     const sandboxApplies = ports.gateConfinement.availability().verdict === 'confined';
-    for (const [folder, networkDenied] of [['install', false], ['gate-prepare', false], ['gate-1', true]] as const) {
+    for (const [folder, networkDenied] of [['install', false], ['gate-1', true]] as const) {
       const launch = lineLaunchIn(join(jobFolder, folder));
       expect(launch.kind).toBe('line');
       expect(launch.timeBoundMilliseconds).toBe(LINE_TIME_BOUND_MILLISECONDS);
@@ -352,6 +357,7 @@ describe('a merge gate on the real Talos', () => {
     const longPathsSetting = 'test "${GIT_CONFIG_KEY_0-}" = core.longpaths && test "${GIT_CONFIG_VALUE_0-}" = true';
     await run(['gate', 'add', 'checks', '--', `test "$LANG" = example-narrowed && test -z "\${ANTHROPIC_API_KEY-}" && ${longPathsSetting}`]);
     await run(['gate', 'assistant', 'on']);
+    await fileTheTicket();
     const hephaestusEnvironment = { ...inheritedEnvironment(), LANG: 'example-narrowed', ANTHROPIC_API_KEY: 'planted' };
     afterEachHoldPhase = (board) => {
       if (!board.logRecordsSoFar().some((record) => record.kind === 'merge-queued')) return;
@@ -373,6 +379,7 @@ describe('operational failures on the real Talos', () => {
   test.each(cannotRunLines)('a checks process that %s opens gate-cannot-run, never a failed pass', async (_name, cannotRun) => {
     await run(['gate', 'add', 'checks', '--', `test ! -f built.txt || ${cannotRun}`]);
     await run(['gate', 'assistant', 'on']);
+    await fileTheTicket();
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, () => openIncidentKinds().includes('gate-cannot-run'), 'the gate-cannot-run incident');
     expect(buildJobEnding()).toMatchObject({ outcome: 'stopped', cause: 'gate-cannot-run' });
@@ -381,6 +388,7 @@ describe('operational failures on the real Talos', () => {
   test('a worktree that cannot be created opens setup-failed', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     await run(['gate', 'assistant', 'on']);
+    await fileTheTicket();
     // The branch is checked out elsewhere already, so `git worktree add` refuses it.
     recordedGit.enterFlowStage('ticket branch checked out elsewhere', repositoryDirectory);
     const drivePass = await drivePassPlaying(buildingSession());
@@ -392,6 +400,7 @@ describe('operational failures on the real Talos', () => {
   test('a worktree dirty straight after checkout opens one setup-failed naming normalisation, and runs no install line or gate', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     await run(['gate', 'assistant', 'on']);
+    await fileTheTicket();
     recordedGit.enterFlowStage('line endings normalised', repositoryDirectory);
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, () => openIncidentKinds().includes('setup-failed'), 'the setup-failed incident');

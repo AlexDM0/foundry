@@ -16,6 +16,10 @@ function canonicalEntryOf(entry: TicketRecordEntry): Record<string, unknown> {
   const ordered = inKeyOrder(entry, TICKET_RECORD_FORMAT.ENTRY_KEYS_BY_KIND[entry.entry]);
   if (entry.entry === 'artifact-version') ordered['deliveredBy'] = inKeyOrder(entry.deliveredBy, TICKET_RECORD_FORMAT.DELIVERER_KEYS_BY_KIND[entry.deliveredBy.kind]);
   if (entry.entry === 'sign-off') ordered['subject'] = inKeyOrder(entry.subject, TICKET_RECORD_FORMAT.SUBJECT_KEYS_BY_KIND[entry.subject.kind]);
+  if (entry.entry === 'commit-recorded') {
+    ordered['madeBy'] = inKeyOrder(entry.madeBy, TICKET_RECORD_FORMAT.MAKER_KEYS_BY_KIND[entry.madeBy.kind]);
+    ordered['returnedBy'] = entry.returnedBy === null ? null : inKeyOrder(entry.returnedBy, TICKET_RECORD_FORMAT.RETURNED_BY_KEYS_BY_KIND[entry.returnedBy.kind]);
+  }
   return ordered;
 }
 

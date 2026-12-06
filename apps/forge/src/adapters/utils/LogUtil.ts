@@ -3,7 +3,8 @@
  * the page through `identifiedEntryOf`, which also carries every task and ticket id the record concerns, so a detail panel never reads ids
  * out of the sentence.
  */
-import type { IncidentDefaultCause } from '../../domain/tracker-model/@types/Incident.ts';
+import type { BringUpAbandonCause, CodeReviewStart } from '../../domain/tracker-model/@types/CodeApproval.ts';
+import type { IncidentDefaultCause }                 from '../../domain/tracker-model/@types/Incident.ts';
 import type {
   JobStopMode,
   PipelineStepEnding,
@@ -20,6 +21,7 @@ import type {
 } from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { TrackKind, TrackKindPendingCause, TrackMergeKind } from '../../domain/tracker-model/@types/Track.ts';
 import type { ViewRange }                                        from '../../domain/tracker-model/@types/TrackerProgress.ts';
+import { VocabularyUtil }                                        from '../../domain/tracker-model/utils/VocabularyUtil.ts';
 import { TokenCountUtil }                                        from '../../lib/token-count/TokenCountUtil.ts';
 import type { IdentifiedLogEntry, WordedLogEntry }               from '../../shared/@types/WordedLogEntry.ts';
 import { HookPointPhraseUtil }                                   from './HookPointPhraseUtil.ts';
@@ -55,10 +57,18 @@ const TRACK_KIND_PENDING_CAUSE_TEXT: Readonly<Record<TrackKindPendingCause, stri
   'track-merged':           'the track merges to main',
 };
 
+/** The status a move by hand set, worded as the log words a status; a stored word no status spells is printed as it is. */
+function statusSetByHandTextOf(status: string | undefined): string {
+  if (status === undefined) return '';
+  return `, so it is now ${VocabularyUtil.ticketStatusIsKnown(status) ? StatusWordingUtil.statusTextFor(status) : status}`;
+}
+
 function hookPointLeftTextOf(ticketId: string, left: LogRecordFieldsOf<'hook-point-left'>): string {
-  const status = left.status === undefined ? '' : ` to ${left.status}`;
+  const status = statusSetByHandTextOf(left.status);
+  const hookPoint = HookPointPhraseUtil.hookPointTextOf(left.hookPoint);
+  if (left.hookId !== undefined) return `Ticket #${ticketId} left the hook point ${hookPoint}: hook ${left.hookId} said no and returned the work`;
   const reason = left.reason === undefined || left.reason === '' ? '' : ` (${left.reason})`;
-  return `Ticket #${ticketId} left the hook point ${HookPointPhraseUtil.hookPointTextOf(left.hookPoint)}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
+  return `Ticket #${ticketId} left the hook point ${hookPoint}: ${HookPointPhraseUtil.leavingTextOf(left.how)}${status}${reason}`;
 }
 
 /** Why a ticket's record holds it, as the hold logged the record's verdict. */
@@ -142,12 +152,21 @@ function sentenceOf(record: LogRecordContent): string {
       return `Ticket #${record.ticketId} unreadied`;
     case 'merge-queued':
       return `Ticket #${record.ticketId} queued to merge into ${record.fields.target}`;
-    case 'merge-acceptance-set':
-      return record.fields.state === 'accepted' ? `Ticket #${record.ticketId} accepted to merge` : `Ticket #${record.ticketId} waits for merge approval again`;
-    case 'merge-updated':
-      return record.fields.outcome === 'merged'
-        ? `Ticket #${record.ticketId} updated: ${record.fields.target} merged into its branch`
-        : `Ticket #${record.ticketId} not updated: ${record.fields.target} conflicts with its branch, so its reviewer takes it back`;
+    case 'sign-off':
+      return `Ticket #${record.ticketId}: User signed off ${record.fields.file ?? 'the code'} at ${record.fields.version} for ${record.fields.approval}`;
+    case 'recorded-commit-not-kept':
+      return record.fields.commit === null
+        ? `Ticket #${record.ticketId}: its kept commits were not dropped (${record.fields.gitMessage || 'git did not start'})`
+        : `Ticket #${record.ticketId}: commit ${record.fields.commit} is recorded but not kept yet; the next sweep keeps it (${record.fields.gitMessage || 'git did not start'})`;
+    case 'code-review-started':
+      return `Ticket #${record.ticketId}: review ${record.fields.review} of the code started ${CODE_REVIEW_START_WORDS[record.fields.how]} at ${record.fields.commit}`;
+    case 'code-bring-up-asked':
+      return `Ticket #${record.ticketId}: its branch at ${record.fields.branchCommit} is to be brought up to date with ${record.fields.mainLineCommit} before review `
+        + `${record.fields.review} of the code`;
+    case 'code-bring-up-abandoned':
+      return codeBringUpAbandonedTextOf(record.ticketId, record.fields);
+    case 'code-asked-again':
+      return codeAskedAgainTextOf(record.ticketId, record.fields);
     case 'ticket-reopened':
     case 'ticket-started':
     case 'ticket-finished':
@@ -229,6 +248,18 @@ function sentenceOf(record: LogRecordContent): string {
         + `${HookPointPhraseUtil.entryTextOf(record.fields.entry)}`;
     case 'hook-point-left':
       return hookPointLeftTextOf(record.ticketId, record.fields);
+    case 'hook-run-again-asked':
+      return `User asked hook ${record.fields.hookId} of #${record.ticketId} to run again `
+        + `${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'hook-moved-past':
+      return `User moved #${record.ticketId} past hook ${record.fields.hookId} ${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'hook-red-accepted':
+      return `User accepted the red of hook ${record.fields.hookId} of #${record.ticketId}, run ${record.fields.jobId}, `
+        + `${HookPointPhraseUtil.hookPointTextOf(record.fields.hookPoint)} (${record.fields.reason})`;
+    case 'approval-moved-past': {
+      const commitText = record.fields.commit === undefined ? '' : ` at ${record.fields.commit}`;
+      return `User moved #${record.ticketId} past ${record.fields.approval} by hand${commitText} (${record.fields.reason})`;
+    }
     case 'artifact-handed-over': {
       const storedText = record.fields.stored.length === 0 ? 'no new version' : record.fields.stored.join(', ');
       return `Job ${record.fields.jobId} handed over the files of the ${record.fields.rowId} step of #${record.ticketId}: ${storedText}`;
@@ -289,6 +320,8 @@ function sentenceOf(record: LogRecordContent): string {
     case 'pipeline-setup-step-moved':
       return `Pipeline setup ${record.setupId} step ${record.fields.step} ${record.fields.state}, now at ${record.fields.currentStep}`
         + `${record.fields.needsRecheck.length === 0 ? '' : `; ${record.fields.needsRecheck.join(', ')} need a recheck`}`;
+    case 'pipeline-setup-step-opened':
+      return `Pipeline setup ${record.setupId} shows the ${record.fields.step} step`;
     case 'pipeline-step-ready-suggested':
       return `Pipeline setup ${record.setupId} agent suggests the ${record.fields.step} step is ready to continue`;
     case 'pipeline-setup-resumed':
@@ -444,13 +477,13 @@ function sentenceOf(record: LogRecordContent): string {
     case 'worktree-repaired':
       return `Worktree of #${record.ticketId} repaired: ${record.fields.step}${record.fields.patchPath === null ? '' : `, its changes saved to ${record.fields.patchPath}`}`;
     case 'decision-opened':
-      return `Decision ${record.decisionId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}`;
+      return `Decision ${record.decisionId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}${jobSuffixOf(record.fields.jobId)}`;
     case 'decision-answered':
       return decisionAnsweredTextOf(record.decisionId, record.fields.answer);
     case 'decision-withdrawn':
       return `Decision ${record.decisionId} withdrawn: ${record.fields.reason}`;
     case 'incident-opened':
-      return `Incident ${record.incidentId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}`;
+      return `Incident ${record.incidentId} opened: ${record.fields.kind}${ticketsSuffixOf(record.fields.ticketIds)}${jobSuffixOf(record.fields.jobId)}`;
     case 'incident-handled':
       return `Incident ${record.incidentId} handled by ${record.fields.move}`;
     case 'incident-defaulted':
@@ -513,6 +546,7 @@ function startClassifiedTextOf(start: LogRecordFieldsOf<'start-classified'>): st
 const PIPELINE_STEP_ENDING_PHRASES: Readonly<Record<PipelineStepEnding, string>> = {
   'passed':     'passed',
   'failed':     'failed',
+  'cannot-run': 'could not run',
   'time-bound': 'was stopped at its time bound',
 };
 
@@ -534,6 +568,10 @@ function ticketsSuffixOf(ticketIds: readonly string[]): string {
   return ticketIds.length === 0 ? '' : ` for ${TicketPhraseUtil.ticketReferencesText(ticketIds)}`;
 }
 
+function jobSuffixOf(jobId: string | undefined): string {
+  return jobId === undefined ? '' : ` (job ${jobId})`;
+}
+
 /** Answers are quoted as given, after the question they answer, in the order the decision asked them. */
 function decisionAnsweredTextOf(decisionId: string, answer: Readonly<Record<string, string>>): string {
   const answers = Object.entries(answer).map(([question, text]) => `${JSON.stringify(question)}: ${JSON.stringify(text)}`);
@@ -545,20 +583,50 @@ function mergeStartedTextOf(jobId: string, started: LogRecordFieldsOf<'merge-sta
   return `Job ${jobId} took the ${started.target} Airlock at ${started.target} ${started.targetTip}, branch ${started.branchTip}, ${conflicts}`;
 }
 
+/** How a review of the code started, as a phrase after "started". */
+const CODE_REVIEW_START_WORDS: Readonly<Record<CodeReviewStart, string>> = {
+  'up-to-date':         'on a branch up to date',
+  'as-it-is':           'on the branch as it is',
+  'brought-up-to-date': 'on the branch brought up to date',
+  'bring-up-abandoned': 'on the branch as it was before its bring-up',
+};
+
+const BRING_UP_ABANDON_CAUSE_WORDS: Readonly<Record<BringUpAbandonCause, string>> = {
+  'red-past-its-count':      'a gate stayed red past its count',
+  'cannot-resolve':          'its agent could not resolve the merge',
+  'review-as-it-was-before': 'User chose to review it as it was before',
+  'stopped-by-user':         'User stopped it',
+};
+
+function codeBringUpAbandonedTextOf(ticketId: string, abandoned: LogRecordFieldsOf<'code-bring-up-abandoned'>): string {
+  const dropped = abandoned.droppedPaths.length === 0 ? '' : `; dropped ${abandoned.droppedPaths.join(', ')}`;
+  return `Ticket #${ticketId}: bring-up ${abandoned.jobId} abandoned, ${BRING_UP_ABANDON_CAUSE_WORDS[abandoned.because]}; the branch goes back from `
+    + `${abandoned.leftAt} to ${abandoned.resetTo}, ${abandoned.commitsTakenOff} commits taken off and kept${dropped}`;
+}
+
+function codeAskedAgainTextOf(ticketId: string, asked: LogRecordFieldsOf<'code-asked-again'>): string {
+  const why = asked.because === 'agent-change-at-the-merge'
+    ? `an agent changed ${asked.changedLines === undefined ? 'lines git cannot count' : `${asked.changedLines} lines`} at the merge`
+    : `the branch moved after the sign-off of ${asked.signedCommit}`;
+  return `Ticket #${ticketId}: the code at ${asked.putBeforeUser} is asked again as review ${asked.review}, since ${why}`;
+}
+
 function jobLaunchedTextOf(jobId: string, launch: LogRecordFieldsOf<'job-launched'>): string {
   const role    = launch.role === null ? '' : ` (${launch.role})`;
   const tickets = launch.ticketIds.length === 0 ? '' : ` for ${TicketPhraseUtil.ticketReferencesText(launch.ticketIds)}`;
   const target  = launch.target === null ? '' : ` onto ${launch.target}`;
   const parent  = launch.parentJobId === null ? '' : ` under job ${launch.parentJobId}`;
   const request = launch.intakeText === undefined ? '' : ` for User's request: ${launch.intakeText}`;
-  return `Job ${jobId} launched: ${launch.kind}${role}${tickets}${target}${parent}, attempt ${launch.attempt}${request}`;
+  const hook    = launch.hookId === undefined ? '' : ` to run ${launch.hookId}`;
+  return `Job ${jobId} launched: ${launch.kind}${role}${tickets}${target}${parent}${hook}, attempt ${launch.attempt}${request}`;
 }
 
 function jobEndedTextOf(jobId: string, ending: LogRecordFieldsOf<'job-ended'>): string {
   const cause  = ending.cause === undefined ? '' : ` (${ending.cause})`;
   const commit = ending.commit === undefined ? '' : ` at ${ending.commit}`;
   const denied = ending.deniedPermissions.length === 0 ? '' : `; denied ${ending.deniedPermissions.join(', ')}`;
-  return `Job ${jobId} ended ${ending.outcome}${cause}${commit}${denied}`;
+  const findings = ending.findings === undefined || ending.findings.length === 0 ? '' : `; findings: ${ending.findings.join('; ')}`;
+  return `Job ${jobId} ended ${ending.outcome}${cause}${commit}${denied}${findings}`;
 }
 
 function wordedEntryOf(record: LogRecord): WordedLogEntry {

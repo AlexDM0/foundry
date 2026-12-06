@@ -1,6 +1,7 @@
 /**
  * The help panel in a happy-dom document: the key "?" opens it on every pipeline screen with its terms, its marks and the keys for moving a
- * hook, and closes it again; "?" typed into a field does neither; its × and Escape close it.
+ * hook, and closes it again; "?" typed into a field does neither; its × and Escape close it. "Help" in the brand bar asks through the
+ * help channel, which hears whether the panel is open.
  */
 import {
   act,
@@ -16,6 +17,7 @@ import {
   test
 } from 'bun:test';
 
+import { helpPanelChannelOf }                   from '../../../../shared/HelpPanelChannel.ts';
 import { clickSettled }                         from '../../../testing/FakeControls.ts';
 import { pipelineBoardStateOf, renderViewMode } from '../../../testing/PipelineFixture.ts';
 
@@ -81,6 +83,16 @@ describe('the help panel', () => {
     expect(screen.queryByRole('complementary', { name: 'Help' })).toBeNull();
   });
 
+  test('the bar\'s "Help" opens and closes it, and the bar hears whether it is open', async () => {
+    const channel = helpPanelChannelOf();
+    await renderViewMode(pipelineBoardStateOf('view-mode'), null, undefined, undefined, undefined, channel);
+    act(() => channel.ask());
+    expect([screen.getByRole('complementary', { name: 'Help' }) !== null, channel.panelIsOpen()]).toEqual([true, true]);
+    act(() => channel.ask());
+    await panelSlidOut();
+    expect([screen.queryByRole('complementary', { name: 'Help' }), channel.panelIsOpen()]).toEqual([null, false]);
+  });
+
   test('it opens on an earlier version too', async () => {
     await renderViewMode(pipelineBoardStateOf('view-mode'), 'version/2');
     pressKey('?');
@@ -88,8 +100,8 @@ describe('the help panel', () => {
   });
 
   test('it opens in edit mode and in setup', async () => {
-    for (const fixtureName of ['A6', 'A0', 'A0b-at-billing'] as const) {
-      await renderViewMode(pipelineBoardStateOf(fixtureName));
+    for (const [fixtureName, item] of [['view-mode', 'edit'], ['A0', null], ['A0b-at-billing', null]] as const) {
+      await renderViewMode(pipelineBoardStateOf(fixtureName), item);
       expect(document.querySelector('[data-screen]')?.getAttribute('data-screen')).not.toBe('view');
       pressKey('?');
       expect(screen.getByRole('complementary', { name: 'Help' })).toBeDefined();

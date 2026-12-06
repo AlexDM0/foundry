@@ -18,4 +18,6 @@ export interface GateRunPlace {
   phase:         GatePhase;
   childInstance: number;
   folderPrefix:  string;
+  /** The run follows a merge of the main line into the worktree, so the prepare steps run again before its first gate. */
+  preparesFirst: boolean;
 }

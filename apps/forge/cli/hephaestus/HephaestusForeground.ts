@@ -754,7 +754,6 @@ async function serveInTheForeground(request: ForegroundRunRequest, crashPathReac
         mergeForecastCache,
         mainLineReads,
         silentSweepsOf:   (jobId: string) => current?.drivePass.silentSweepsOf(jobId) ?? 0,
-        effectReadings:   () => drivePass?.effectReadings ?? null,
         agentProgramChecks,
         onRuntimeCommand: async (command: RuntimeHephaestusCommand): Promise<RuntimeCommandOutcome> => {
           log({ kind: 'runtime-command-received', command: command.kind, now: 'now' in command && command.now });
@@ -905,6 +904,7 @@ async function serveInTheForeground(request: ForegroundRunRequest, crashPathReac
         windDownMessage:           HephaestusWording.windDownMessage(),
         resumeMessage:             HephaestusWording.resumeMessage(),
         redHandoffMessageOf:       HephaestusWording.redHandoffMessageOf,
+        nextGatesLinesOf:          HephaestusWording.nextGatesLinesOf,
         answerMessageOf:           HephaestusWording.answerMessageOf,
         setupMessageWordingOf:     (message) => PipelineAgentWording.setupMessageWordingOf(message, context.agentAdapter.promptFills),
         homeDirectory:             context.homeDirectory,
@@ -920,7 +920,6 @@ async function serveInTheForeground(request: ForegroundRunRequest, crashPathReac
         ...(fakeAgentIsOn() ? { agentProgramWhenNoneIsChosen: process.execPath } : {}),
       });
       const startedPass = drivePass;
-      startedPass.effectReadings.onChanged(ownBroker.announceTicketDocuments);
       dataFolderWatch = DataFolderWatch.startWatching({
         trackerDirectory: workspace.trackerDirectory,
         repositoryRoot:   workspace.rootDirectory,

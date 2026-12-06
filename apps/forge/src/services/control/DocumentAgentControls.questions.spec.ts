@@ -6,7 +6,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { DecisionOpened } from '../../domain/tracker-model/@types/BoardChanges.ts';
-import { PipelineUtil }        from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand } from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }    from '../../shared/OperationRefusal.ts';
 import {
@@ -17,6 +16,7 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { switchedDefinitionOf }                                 from '../../testing/PipelineRecordsOfDefinition.ts';
 import {
   documentAgentJobFixture,
   SNAPSHOT_COMMIT_FIXTURE,
@@ -37,7 +37,7 @@ function questionBoard(reviewIsOn = true): BoardFixture {
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' })],
     ticketDocuments: [record],
-    ...(reviewIsOn ? {} : { pipeline: { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } } }),
+    ...(reviewIsOn ? {} : { definition: switchedDefinitionOf({ specApprovalIsOn: false, planApprovalIsOn: false }) }),
   });
   fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
   return fixture;
@@ -202,9 +202,7 @@ describe('User\'s answer', () => {
     const fixture = questionBoard();
     apply(fixture, QUESTION);
     fixture.board.answerDecisionInForm('E1', { form: 'letters', choices: ['a'] }, CHANGED_AT);
-    expect(refusalDetailOf(() => apply(fixture, {
-      kind: 'ticket-document-comment-withdraw', ticketReference: '004', document: 'spec', messageId: 'M1'
-    } as ControlCommand))).toEqual({
+    expect(refusalDetailOf(() => fixture.board.ticketDocuments().withdrawComment('004', 'spec', 'M1'))).toEqual({
       reason: 'document-answer-not-withdrawn', ticketId: '004', document: 'spec', messageId: 'M1', decisionId: 'E1'
     });
     expect(fixture.board.ticketDocuments().documentOf('004', 'spec')?.session.messages[0]?.state).toBe('queued');

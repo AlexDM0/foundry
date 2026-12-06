@@ -2,7 +2,7 @@
   {
     "case": "a key the format does not know",
     "stored": "{\"formatVersion\":1,\"ticketNumber\":\"007\",\"title\":\"Example basket page\",\"request\":\"A basket.\\n\",\"type\":\"ticket\",\"status\":\"draft\",\"filed\":\"2026-12-02T09:00:00+01:00\",\"updated\":\"2026-12-02T09:00:00+01:00\",\"started\":null,\"finished\":null,\"delivered\":null,\"abandonedAt\":null,\"task\":null,\"pipelineVersion\":null,\"body\":\"A body.\"}",
-    "sentence": "ticket.body is not a key of ticket; the keys are formatVersion, ticketNumber, title, request, type, status, filed, updated, started, finished, delivered, abandonedAt, task, pipelineVersion, priority, size, model, effort, hold, trackProposal, trackMerge, branch, commit, reason, dependsOn, epics, network, introducedBy, foundInReview, filedByJob, hookPoint"
+    "sentence": "ticket.body is not a key of ticket; the keys are formatVersion, ticketNumber, title, request, type, status, filed, updated, started, finished, delivered, abandonedAt, task, pipelineVersion, priority, size, model, effort, hold, trackProposal, trackMerge, branch, reason, dependsOn, epics, network, introducedBy, foundInReview, filedByJob, hookPoint"
   },
   {
     "case": "a required key missing",

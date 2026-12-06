@@ -18,6 +18,7 @@ import type {
   JobStopMode,
   AirlockPhase
 }                                             from '../../../domain/tracker-model/@types/Job.ts';
+import type { HookId }                        from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { TaskStatus }                    from '../../../domain/tracker-model/@types/Task.ts';
 import type { HephaestusState, ViewRange }    from '../../../domain/tracker-model/@types/TrackerProgress.ts';
 import type { CURRENT_PROGRESS_FILE_VERSION } from '../constants/ProgressFileVersions.ts';
@@ -47,7 +48,6 @@ export interface StoredTask {
   greenPhase?:     GatePhase;
   greenTree?:      string;
   mergeQueued?:    true;
-  mergeAccepted?:  true;
 }
 
 export interface StoredJobEventCursor {
@@ -94,6 +94,8 @@ export interface StoredJob {
   pendingOptionNotes?: StoredQuestionOptionNotes[];
   outcome?:            JobOutcome;
   notLaunched?:        JobNotLaunched;
+  hookId?:             HookId;
+  fileName?:           string;
 }
 
 export interface StoredProgressFile {

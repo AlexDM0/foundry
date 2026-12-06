@@ -138,11 +138,41 @@ describeWhenGitIsRecorded('updating a tracked repository', () => {
     expect(second.exitCode).toBe(0);
     expect(second.context.outputText()).toContain('brief:       unchanged');
 
-    rmSync(installedFilePathsIn(repositoryDirectory).assistantDefault);
+    rmSync(installedFilePathsIn(repositoryDirectory).builderInstructions);
     const third = await update(repositoryDirectory);
     expect(third.exitCode).toBe(0);
     expect(third.context.outputText()).toContain('brief:       updated');
-    expect(existsSync(installedFilePathsIn(repositoryDirectory).assistantDefault)).toBe(true);
+    expect(existsSync(installedFilePathsIn(repositoryDirectory).builderInstructions)).toBe(true);
+  });
+
+  test('moves a data folder of the earlier layout: the files it installed under briefs/defaults go, and one it did not write stays, named', async () => {
+    const repositoryDirectory = await trackedRepositoryWithStaleFiles();
+    const earlierFolder = join(realpathSync(repositoryDirectory), PRODUCT_NAMES.DATA_FOLDER, 'briefs', 'defaults');
+    mkdirSync(earlierFolder, { recursive: true });
+    for (const fileName of ['constitution.md', 'builder.md', 'reviewer.md', 'assistant.md']) writeFileSync(join(earlierFolder, fileName), 'Example earlier default.\n');
+    writeFileSync(join(earlierFolder, 'example-notes.md'), 'Example notes of a person.\n');
+
+    const { exitCode, context } = await update(repositoryDirectory);
+    expect(exitCode, context.errorText()).toBe(0);
+
+    expect(readdirSync(earlierFolder)).toEqual(['example-notes.md']);
+    expect(existsSync(installedFilePathsIn(repositoryDirectory).builderInstructions)).toBe(true);
+    expect(existsSync(installedFilePathsIn(repositoryDirectory).constitutionDefault)).toBe(true);
+    expect(context.outputText()).toContain(`  retired:     removed 4 files of ${earlierFolder}; left ${join(earlierFolder, 'example-notes.md')}, which no version installed`);
+  });
+
+  test('removes the earlier folders once nothing is left in them, and a second update names none', async () => {
+    const repositoryDirectory = await trackedRepositoryWithStaleFiles();
+    const earlierFolder = join(realpathSync(repositoryDirectory), PRODUCT_NAMES.DATA_FOLDER, 'briefs', 'defaults');
+    mkdirSync(earlierFolder, { recursive: true });
+    writeFileSync(join(earlierFolder, 'builder.md'), 'Example earlier default.\n');
+
+    const first = await update(repositoryDirectory);
+    expect(first.context.outputText()).toContain(`  retired:     removed 1 file of ${earlierFolder}`);
+    expect(existsSync(join(repositoryDirectory, PRODUCT_NAMES.DATA_FOLDER, 'briefs'))).toBe(false);
+
+    const second = await update(repositoryDirectory);
+    expect(second.context.outputText()).not.toMatch(/^ {2}retired:/m);
   });
 
   test('a CLAUDE.md and the files an earlier install version wrote stay where they are, and the report names neither', async () => {

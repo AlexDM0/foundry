@@ -1,43 +1,55 @@
 /**
- * An untrusted body of a board kind read into the contract's `ForgeBoardCommand` or `ForgeTicketDocumentCommand`, field by field, or `null`
- * when a field is missing or of the wrong shape. A key the kind does not name is left behind; inside a comment's anchor, an unknown key
- * does not read. Whether a value fits the board (a ticket that exists, a revision still current) is the applier's.
+ * An untrusted body of a board kind read into the contract's board, pipeline record or edit session command, field by field, or `null` when
+ * a field is missing or of the wrong shape; an unknown key is left behind, but inside a comment's anchor it does not read. Whether a value
+ * fits the board (a ticket that exists, a revision still current) is the applier's.
  */
-import type { PipelineAgentDocument, PipelineToolRequestDocument } from 'forge-contracts/BoardAgentDocuments';
-import type {
-  BoardTicketLineChoiceDocument,
-  ChartRangeRequest,
-  DecisionAnswerFormDocument,
-  ForgeBoardCommand,
-  ForgeTicketDocumentCommand,
-  PictureReferenceDocument
-} from 'forge-contracts/BoardCommand';
-import type { ConstitutionSourcesDocument, PipelineBillingDocument, PipelineDraftEditDocument } from 'forge-contracts/BoardPipelineDocuments';
-import { PROPOSAL_MODES, TICKET_DOCUMENT_KINDS }                                                from 'forge-contracts/BoardVocabulary';
-import type { DraftEditDocument, ForgePipelineRecordCommand }                                   from 'forge-contracts/PipelineRecordDocuments';
 import type {
   ColumnRangeDocument,
   CommentAnchorDocument,
   CommentView,
   DiagramAnchorDocument,
   LineRangeDocument
-} from 'forge-contracts/TicketDocumentsDocument';
+} from 'forge-contracts/ArtifactSessionDocuments';
+import type { PipelineAgentDocument, PipelineToolRequestDocument } from 'forge-contracts/BoardAgentDocuments';
+import type {
+  BoardTicketLineChoiceDocument,
+  ChartRangeRequest,
+  DecisionAnswerFormDocument,
+  ForgeArtifactSessionCommand,
+  ForgeBoardCommand,
+  PictureReferenceDocument,
+  TicketSignOffDocument
+} from 'forge-contracts/BoardCommand';
+import type { PipelineBillingDocument, PipelineSetupStep as PipelineSetupStepDocument } from 'forge-contracts/BoardPipelineDocuments';
+import { BRING_UP_ABANDON_CONFIRMS, CODE_APPROVAL_CONFIRMS, PROPOSAL_MODES }            from 'forge-contracts/BoardVocabulary';
+import type {
+  BoardDocumentDocument,
+  DocumentAgentWritesDocument,
+  DraftEditDocument,
+  ForgePipelineRecordCommand,
+  GateIdDocument,
+  GateStepKeyDocument,
+  HookIdDocument,
+  LeftDialogLeaveDocument,
+  LeftDialogOriginDocument,
+  PrepareStepIdDocument,
+  RowReferenceDocument
+} from 'forge-contracts/PipelineRecordDocuments';
 
-import { GATE_PHASES }                  from '../../../domain/tracker-model/@types/GatePhase.ts';
-import type { DraftEdit }               from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { PIPELINE_SETUP_STEPS }         from '../../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { TICKET_PRIORITIES }            from '../../../domain/tracker-model/constants/TicketFields.ts';
-import { TRACK_KINDS }                  from '../../../domain/tracker-model/constants/TrackFields.ts';
-import { JsonRecordUtil }               from '../../../lib/json-record/JsonRecordUtil.ts';
-import { BOARD_COMMAND_CONTRACT_KINDS } from '../../../shared/constants/HephaestusApiContracts.ts';
-import { DraftEditPayloadSchemas }      from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
-import { SetupPayloadSchemas }          from '../../pipeline-setup/SetupPayloadSchemas.ts';
+import { GATE_PHASES }                     from '../../../domain/tracker-model/@types/GatePhase.ts';
+import { COPYABLE_AGENT_STEPS, STEP_KEYS } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import { HOOK_POINT_NAMES }                from '../../../domain/tracker-model/constants/HookPointVocabulary.ts';
+import { TICKET_PRIORITIES }               from '../../../domain/tracker-model/constants/TicketFields.ts';
+import { TRACK_KINDS }                     from '../../../domain/tracker-model/constants/TrackFields.ts';
+import { JsonRecordUtil }                  from '../../../lib/json-record/JsonRecordUtil.ts';
+import { BOARD_COMMAND_CONTRACT_KINDS }    from '../../../shared/constants/HephaestusApiContracts.ts';
+import { DraftEditPayloadSchemas }         from '../../pipeline-setup/DraftEditPayloadSchemas.ts';
 
 /**
- * Every command a view sends of the contract's board kinds: the board's own, from forge 4.2 the user's moves on a ticket's documents, and
- * from forge 6.0 the one draft's.
+ * Every command a view sends of the contract's board kinds: the board's own, from forge 6.0 the one draft's, and from forge 7.0 the user's
+ * moves in the edit session of a ticket's file.
  */
-export type BoardContractCommand = ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand;
+export type BoardContractCommand = ForgeBoardCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand;
 
 type BoardCommandKind = BoardContractCommand['kind'];
 
@@ -51,7 +63,15 @@ const TRACKER_CLEAR_SCOPES = ['tasks-and-log', 'everything'] as const;
 
 const BILLING_KEYS: readonly string[] = ['mode', 'maxBudgetUsd'];
 
-const CONSTITUTION_SOURCE_KEYS = ['contributing', 'research', 'installedDefault'] as const;
+
+/** The setup steps the contract names. */
+const CONTRACT_SETUP_STEPS = ['billing', 'research', 'constitution', 'pipeline', 'apply'] as const satisfies readonly PipelineSetupStepDocument[];
+
+const SETUP_STEP_MOVES = ['continue', 'open'] as const;
+
+const DOCUMENT_AGENT_WRITES = ['ask-first', 'auto-apply'] as const satisfies readonly DocumentAgentWritesDocument[];
+
+const DOCUMENT_AGENT_PROPOSAL_MOVES = ['apply', 'discard'] as const;
 
 const COMMENT_VIEWS = ['preview', 'code'] as const satisfies readonly CommentView[];
 
@@ -102,6 +122,14 @@ function oneOf<Word extends string>(words: readonly Word[], record: BodyRecord, 
   return word;
 }
 
+/** A list of words of one closed list, each at most once, in the order sent. */
+function wordListOf<Word extends string>(words: readonly Word[], value: unknown): Word[] {
+  if (!Array.isArray(value)) malformed();
+  const listed = value.map((item: unknown) => words.find((candidate) => candidate === item) ?? malformed());
+  if (new Set(listed).size !== listed.length) malformed();
+  return listed;
+}
+
 function recordOf(value: unknown): BodyRecord {
   if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed();
   return value;
@@ -130,6 +158,20 @@ function lineChoiceOf(value: unknown): BoardTicketLineChoiceDocument {
     default:
       return malformed();
   }
+}
+
+const EVERY_OPEN_FILE = 'every-open-file';
+
+/** Each file by its name, `null` for the code, with the version the user saw where it names one; or every file still open. */
+function signOffsOf(value: unknown): TicketSignOffDocument[] | typeof EVERY_OPEN_FILE {
+  if (value === EVERY_OPEN_FILE) return EVERY_OPEN_FILE;
+  if (!Array.isArray(value) || value.length === 0) malformed();
+  return value.map((item: unknown) => {
+    const signOff = recordOf(item);
+    const file = valueAt(signOff, 'file');
+    if (file !== null && typeof file !== 'string') malformed();
+    return { file, ...optionalTextAt(signOff, 'version') };
+  });
 }
 
 function ticketReferenceOrNullAt(record: BodyRecord, key: string): string | null {
@@ -212,45 +254,31 @@ function toolRequestsOf(value: unknown): PipelineToolRequestDocument[] | null {
   });
 }
 
-/** The three ticks, each a boolean, and nothing else. */
-function constitutionSourcesOf(record: BodyRecord): { draftedFrom?: ConstitutionSourcesDocument } {
-  if (!Object.hasOwn(record, 'draftedFrom')) return {};
-  const sources = recordOf(record['draftedFrom']);
-  if (Object.keys(sources).length !== CONSTITUTION_SOURCE_KEYS.length) malformed();
-  return { draftedFrom: { contributing: booleanAt(sources, 'contributing'), research: booleanAt(sources, 'research'), installedDefault: booleanAt(sources, 'installedDefault') }, };
-}
-
-/** Each edit read by its target, as forge reads a typed edit; a field string is no typed edit. */
-function draftEditsOf(value: unknown): PipelineDraftEditDocument[] {
-  if (!Array.isArray(value) || value.length === 0) malformed();
-  return value.map((edit: unknown, index) => {
-    const reading = SetupPayloadSchemas.typedDraftEditReadingOf(edit, index);
-    if (reading.verdict === 'malformed') malformed();
-    return reading.value;
-  });
-}
-
-type HookEdit = Extract<DraftEdit, { kind: 'add-hook' | 'save-hook' | 'move-hook' | 'remove-hook' }>;
-
-const HOOK_EDIT_KINDS: readonly DraftEdit['kind'][] = ['add-hook', 'save-hook', 'move-hook', 'remove-hook'];
-
-/** The contract serves no hook yet, so a hook's edit is not one of its commands. */
-function editIsServed(edit: DraftEdit): edit is Exclude<DraftEdit, HookEdit> {
-  return !HOOK_EDIT_KINDS.includes(edit.kind);
-}
-
-/** Each edit of the one draft read into its closed shape, as forge's applier reads it. */
+/** Each edit of the one draft read into its closed shape, as forge's applier reads it, a board document's edit among them. */
 function oneDraftEditsOf(value: unknown): DraftEditDocument[] {
   if (!Array.isArray(value) || value.length === 0) malformed();
   return value.map((edit: unknown, index) => {
-    const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
-    if (reading.verdict === 'malformed' || !editIsServed(reading.value)) malformed();
+    const reading = DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, index);
+    if (reading.verdict === 'malformed') malformed();
     return reading.value;
   });
 }
 
 function optionalBooleanAt<Key extends string>(record: BodyRecord, key: Key): { [Field in Key]?: boolean } {
   return Object.hasOwn(record, key) ? { [key]: booleanAt(record, key) } as { [Field in Key]?: boolean } : {};
+}
+
+/** The constitution, a step's copy of forge's default instructions, or an agent hook's own, each with no other key. */
+function boardDocumentAt(body: BodyRecord): BoardDocumentDocument {
+  const value = valueAt(body, 'document');
+  const kind = valueAt(recordOf(value), 'kind');
+  if (kind === 'constitution') {
+    recordOfKeys(value, ['kind']);
+    return { kind };
+  }
+  if (kind === 'instructions-copy') return { kind, agentStep: oneOf(COPYABLE_AGENT_STEPS, recordOfKeys(value, ['kind', 'agentStep']), 'agentStep') };
+  if (kind === 'hook-instructions') return { kind, hookId: issuedIdAt<HookIdDocument>(recordOfKeys(value, ['kind', 'hookId']), 'hookId', 'hook') };
+  return malformed();
 }
 
 function draftSetsOf(value: unknown): string[][] {
@@ -263,6 +291,69 @@ function recordOfKeys(value: unknown, keys: readonly string[]): BodyRecord {
   const record = recordOf(value);
   if (Object.keys(record).some((key) => !keys.includes(key))) malformed();
   return record;
+}
+
+const GATE_STEP_KEYS: readonly GateStepKeyDocument[] = ['build-gates', 'review-gates', 'airlock-merge'];
+
+const PHASES_WITH_A_SWITCH = ['ticket', 'review', 'merge'] as const;
+
+/** An id forge issues, `<prefix>-<n>` with `n` a whole number from 1. */
+function issuedIdAt<Identifier extends string>(record: BodyRecord, key: string, prefix: string): Identifier {
+  const value = textAt(record, key);
+  if (!new RegExp(`^${prefix}-[1-9][0-9]*$`).test(value)) malformed();
+  return value as Identifier;
+}
+
+function rowReferenceOf(value: unknown): RowReferenceDocument {
+  const row = recordOf(value);
+  switch (valueAt(row, 'kind')) {
+    case 'step':         return { kind: 'step', stepKey: oneOf(STEP_KEYS, row, 'stepKey') };
+    case 'hook':         return { kind: 'hook', hookId: issuedIdAt<HookIdDocument>(row, 'hookId', 'hook') };
+    case 'gate':         return { kind: 'gate', gateId: issuedIdAt<GateIdDocument>(row, 'gateId', 'gate') };
+    case 'prepare-step': return { kind: 'prepare-step', prepareStepId: issuedIdAt<PrepareStepIdDocument>(row, 'prepareStepId', 'prepare') };
+    case 'phase':        return { kind: 'phase', phase: oneOf(PHASES_WITH_A_SWITCH, row, 'phase') };
+    default:             return malformed();
+  }
+}
+
+/** A left dialog's origin; "Add a hook" without its reserved id only where `reservedHookIdMayBeAbsent`, the first time it is left. */
+function leftDialogOriginOf(value: unknown, reservedHookIdMayBeAbsent: boolean): LeftDialogLeaveDocument['dialog'] {
+  const dialog = recordOf(value);
+  switch (valueAt(dialog, 'kind')) {
+    case 'row':
+      return { kind: 'row', row: rowReferenceOf(valueAt(dialog, 'row')) };
+    case 'add-a-hook': {
+      const hookPoint = oneOf(HOOK_POINT_NAMES, dialog, 'hookPoint');
+      if (valueAt(dialog, 'reservedHookId') === undefined && reservedHookIdMayBeAbsent) return { kind: 'add-a-hook', hookPoint };
+      return { kind: 'add-a-hook', hookPoint, reservedHookId: issuedIdAt<HookIdDocument>(dialog, 'reservedHookId', 'hook') };
+    }
+    case 'new-gate':
+      return { kind: 'new-gate', placeInGateStep: valueAt(dialog, 'placeInGateStep') === null ? null : oneOf(GATE_STEP_KEYS, dialog, 'placeInGateStep') };
+    case 'add-a-prepare-step':
+      return { kind: 'add-a-prepare-step' };
+    default:
+      return malformed();
+  }
+}
+
+/** The unsaved values are the edit the dialog's primary would send, checked only then; here only their kind of edit is. */
+function unsavedEditOf(value: unknown): LeftDialogLeaveDocument['unsavedEdit'] {
+  const unsavedEdit = recordOf(value);
+  oneOf(DraftEditPayloadSchemas.DRAFT_EDIT_KINDS, unsavedEdit, 'kind');
+  return { ...unsavedEdit };
+}
+
+function leftDialogLeaveOf(value: unknown): LeftDialogLeaveDocument {
+  const move = recordOf(value);
+  if (valueAt(move, 'kind') !== 'leave') malformed();
+  return { kind: 'leave', dialog: leftDialogOriginOf(valueAt(move, 'dialog'), true), unsavedEdit: unsavedEditOf(valueAt(move, 'unsavedEdit')) };
+}
+
+function leftDialogDropOf(value: unknown): { kind: 'drop'; dialog: LeftDialogOriginDocument } {
+  const move = recordOf(value);
+  if (valueAt(move, 'kind') !== 'drop') malformed();
+  const dialog = leftDialogOriginOf(valueAt(move, 'dialog'), false);
+  return dialog.kind === 'add-a-hook' && !('reservedHookId' in dialog) ? malformed() : { kind: 'drop', dialog };
 }
 
 function versionNumberOrNullAt(record: BodyRecord, key: string): number | null {
@@ -312,16 +403,29 @@ function replacementLinesOf(record: BodyRecord): { replacementLines?: string[][]
   return { replacementLines: lists.map(textListOf) };
 }
 
-/** The ticket and the document every ticket document kind names. */
-function documentAddressOf(body: BodyRecord): Pick<ForgeTicketDocumentCommand, 'ticketReference' | 'document'> {
-  return { ticketReference: textAt(body, 'ticketReference'), document: oneOf(TICKET_DOCUMENT_KINDS, body, 'document') };
+/** The ticket and the file every edit session kind names. */
+function fileAddressOf(body: BodyRecord): Pick<ForgeArtifactSessionCommand, 'ticketReference' | 'fileName'> {
+  return { ticketReference: textAt(body, 'ticketReference'), fileName: textAt(body, 'fileName') };
 }
 
 const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
-  'agent-look-again':   () => ({ kind: 'agent-look-again' }),
-  'chart-range-set':    (body) => ({ kind: 'chart-range-set', range: chartRangeOf(valueAt(body, 'range')) }),
-  'decision-answer':    (body) => ({ kind: 'decision-answer', decisionId: textAt(body, 'decisionId'), answer: answerOf(valueAt(body, 'answer')) }),
-  'gate-profile-start': (body) => {
+  'agent-look-again': () => ({ kind: 'agent-look-again' }),
+  'chart-range-set':  (body) => ({ kind: 'chart-range-set', range: chartRangeOf(valueAt(body, 'range')) }),
+  'code-approve':     (body) => ({
+    kind:            'code-approve',
+    ticketReference: textAt(body, 'ticketReference'),
+    notes:           textAt(body, 'notes'),
+    confirmed:       wordListOf(CODE_APPROVAL_CONFIRMS, valueAt(body, 'confirmed')),
+  }),
+  'code-bring-up':         (body) => ({ kind: 'code-bring-up', ticketReference: textAt(body, 'ticketReference') }),
+  'code-bring-up-abandon': (body) => ({
+    kind:            'code-bring-up-abandon',
+    ticketReference: textAt(body, 'ticketReference'),
+    confirmed:       wordListOf(BRING_UP_ABANDON_CONFIRMS, valueAt(body, 'confirmed')),
+  }),
+  'code-review-as-it-is': (body) => ({ kind: 'code-review-as-it-is', ticketReference: textAt(body, 'ticketReference') }),
+  'decision-answer':      (body) => ({ kind: 'decision-answer', decisionId: textAt(body, 'decisionId'), answer: answerOf(valueAt(body, 'answer')) }),
+  'gate-profile-start':   (body) => {
     const setupId = valueAt(body, 'setupId');
     if (setupId !== null && typeof setupId !== 'string') malformed();
     return {
@@ -335,33 +439,15 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'job-message':       (body) => ({
     kind: 'job-message', jobId: textAt(body, 'jobId'), text: textAt(body, 'text'), ...picturesOf(body), ...optionalTextAt(body, 'incidentId')
   }),
-  'job-stop':              (body) => ({ kind: 'job-stop', jobId: textAt(body, 'jobId'), mode: oneOf(JOB_STOP_MODES, body, 'mode') }),
-  'merge-accept':          (body) => ({ kind: 'merge-accept', ticketReference: textAt(body, 'ticketReference') }),
-  'merge-update':          (body) => ({ kind: 'merge-update', ticketReference: textAt(body, 'ticketReference') }),
-  'pipeline-agent-advise': () => ({ kind: 'pipeline-agent-advise' }),
-  'pipeline-apply':        (body) => ({
+  'job-stop':       (body) => ({ kind: 'job-stop', jobId: textAt(body, 'jobId'), mode: oneOf(JOB_STOP_MODES, body, 'mode') }),
+  'pipeline-apply': (body) => ({
     kind: 'pipeline-apply', setupId: textAt(body, 'setupId'), draftRevision: wholeNumberAt(body, 'draftRevision'), resumesBoard: booleanAt(body, 'resumesBoard')
   }),
-  'pipeline-apply-cancel':      (body) => ({ kind: 'pipeline-apply-cancel', setupId: textAt(body, 'setupId') }),
-  'pipeline-assistant-set':     (body) => ({ kind: 'pipeline-assistant-set', on: booleanAt(body, 'on') }),
-  'pipeline-agent-set':         (body) => ({ kind: 'pipeline-agent-set', agent: agentOf(valueAt(body, 'agent')), ...optionalBillingAt(body) }),
-  'pipeline-check':             (body) => ({ kind: 'pipeline-check', setupId: textAt(body, 'setupId') }),
-  'pipeline-constitution-edit': (body) => ({
-    kind:     'pipeline-constitution-edit',
-    setupId:  textAt(body, 'setupId'),
-    revision: wholeNumberAt(body, 'revision'),
-    ...optionalTextAt(body, 'markdown'),
-    ...constitutionSourcesOf(body),
-  }),
-  'pipeline-draft-discard': (body) => ({ kind: 'pipeline-draft-discard', setupId: textAt(body, 'setupId') }),
-  'pipeline-draft-edit':    (body) => ({
-    kind:          'pipeline-draft-edit',
-    setupId:       textAt(body, 'setupId'),
-    draftRevision: wholeNumberAt(body, 'draftRevision'),
-    edits:         draftEditsOf(valueAt(body, 'edits')),
-  }),
-  'pipeline-draft-undo':   (body) => ({ kind: 'pipeline-draft-undo', setupId: textAt(body, 'setupId'), editId: textAt(body, 'editId') }),
-  'pipeline-setup-answer': (body) => ({
+  'pipeline-apply-cancel':  (body) => ({ kind: 'pipeline-apply-cancel', setupId: textAt(body, 'setupId') }),
+  'pipeline-assistant-set': (body) => ({ kind: 'pipeline-assistant-set', on: booleanAt(body, 'on') }),
+  'pipeline-agent-set':     (body) => ({ kind: 'pipeline-agent-set', agent: agentOf(valueAt(body, 'agent')), ...optionalBillingAt(body) }),
+  'pipeline-check':         (body) => ({ kind: 'pipeline-check', setupId: textAt(body, 'setupId') }),
+  'pipeline-setup-answer':  (body) => ({
     kind: 'pipeline-setup-answer', setupId: textAt(body, 'setupId'), questionId: textAt(body, 'questionId'), answer: answerOf(valueAt(body, 'answer'))
   }),
   'pipeline-setup-agent':   (body) => ({ kind: 'pipeline-setup-agent', setupId: textAt(body, 'setupId'), agent: agentOf(valueAt(body, 'agent')) }),
@@ -369,34 +455,47 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'pipeline-setup-resume':  (body) => ({ kind: 'pipeline-setup-resume', setupId: textAt(body, 'setupId') }),
   'pipeline-setup-start':   (body) => ({
     kind:                       'pipeline-setup-start',
-    agent:                      agentOf(valueAt(body, 'agent')),
+    ...(Object.hasOwn(body, 'agent') ? { agent: agentOf(valueAt(body, 'agent')) } : {}),
     replacesUnreadablePipeline: booleanAt(body, 'replacesUnreadablePipeline'),
     ...optionalBillingAt(body),
   }),
   'pipeline-setup-start-over': (body) => ({ kind: 'pipeline-setup-start-over', setupId: textAt(body, 'setupId') }),
-  'pipeline-setup-step':       (body) => {
-    if (valueAt(body, 'move') !== 'continue') malformed();
-    return {
-      kind: 'pipeline-setup-step', setupId: textAt(body, 'setupId'), step: oneOf(PIPELINE_SETUP_STEPS, body, 'step'), move: 'continue'
-    };
-  },
-  'pipeline-tools-set':     (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
-  'pipeline-update-start':  () => ({ kind: 'pipeline-update-start' }),
-  'pipeline-edit':          (body) => ({ kind: 'pipeline-edit', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
-  'pipeline-edit-check':    (body) => ({ kind: 'pipeline-edit-check', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
-  'pipeline-update':        () => ({ kind: 'pipeline-update' }),
-  'pipeline-discard':       () => ({ kind: 'pipeline-discard' }),
-  'pipeline-rollback':      (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
-  'ticket-deliver-by-hand': (body) => ({
+  'pipeline-setup-step':       (body) => ({
+    kind: 'pipeline-setup-step', setupId: textAt(body, 'setupId'), step: oneOf(CONTRACT_SETUP_STEPS, body, 'step'), move: oneOf(SETUP_STEP_MOVES, body, 'move')
+  }),
+  'pipeline-document-agent-start':    (body) => ({ kind: 'pipeline-document-agent-start', document: boardDocumentAt(body), writes: oneOf(DOCUMENT_AGENT_WRITES, body, 'writes') }),
+  'pipeline-document-agent-message':  (body) => ({ kind: 'pipeline-document-agent-message', text: textAt(body, 'text') }),
+  'pipeline-document-agent-writes':   (body) => ({ kind: 'pipeline-document-agent-writes', writes: oneOf(DOCUMENT_AGENT_WRITES, body, 'writes') }),
+  'pipeline-document-agent-proposal': (body) => ({ kind: 'pipeline-document-agent-proposal', move: oneOf(DOCUMENT_AGENT_PROPOSAL_MOVES, body, 'move') }),
+  'pipeline-tools-set':               (body) => ({ kind: 'pipeline-tools-set', tools: toolRequestsOf(valueAt(body, 'tools')) }),
+  'pipeline-edit':                    (body) => ({ kind: 'pipeline-edit', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-edit-check':              (body) => ({ kind: 'pipeline-edit-check', revision: wholeNumberAt(body, 'revision'), edits: oneDraftEditsOf(valueAt(body, 'edits')) }),
+  'pipeline-update':                  () => ({ kind: 'pipeline-update' }),
+  'pipeline-discard':                 () => ({ kind: 'pipeline-discard' }),
+  'pipeline-rollback':                (body) => ({ kind: 'pipeline-rollback', versionNumber: wholeNumberAt(body, 'versionNumber'), ...optionalBooleanAt(body, 'discardsDraft') }),
+  'pipeline-dialog-leave':            (body) => ({ kind: 'pipeline-dialog-leave', move: leftDialogLeaveOf(valueAt(body, 'move')) }),
+  'pipeline-dialog-drop':             (body) => ({ kind: 'pipeline-dialog-drop', move: leftDialogDropOf(valueAt(body, 'move')) }),
+  'ticket-approval-move-past':        (body) => ({ kind: 'ticket-approval-move-past', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
+  'ticket-deliver-by-hand':           (body) => ({
     kind: 'ticket-deliver-by-hand', ticketReference: textAt(body, 'ticketReference'), ...optionalTextAt(body, 'branch'), ...optionalTextAt(body, 'commit')
   }),
-  'ticket-hold':    (body) => ({ kind: 'ticket-hold', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
+  'ticket-hold':           (body) => ({ kind: 'ticket-hold', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason') }),
+  'ticket-hook-move-past': (body) => ({
+    kind: 'ticket-hook-move-past', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')
+  }),
+  'ticket-hook-red-accept': (body) => ({
+    kind: 'ticket-hook-red-accept', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')
+  }),
+  'ticket-hook-run-again': (body) => ({
+    kind: 'ticket-hook-run-again', ticketReference: textAt(body, 'ticketReference'), hookId: textAt(body, 'hookId'), reason: textAt(body, 'reason')
+  }),
   'ticket-network': (body) => ({ kind: 'ticket-network', ticketReference: textAt(body, 'ticketReference'), domains: textListOf(valueAt(body, 'domains')) }),
   'ticket-park':    (body) => ({
     kind: 'ticket-park', ticketReference: textAt(body, 'ticketReference'), reason: textAt(body, 'reason'), ...optionalTextAt(body, 'incidentId')
   }),
   'ticket-priority':     (body) => ({ kind: 'ticket-priority', ticketReference: textAt(body, 'ticketReference'), priority: oneOf(TICKET_PRIORITIES, body, 'priority') }),
   'ticket-ready':        (body) => ({ kind: 'ticket-ready', ticketReferences: textListOf(valueAt(body, 'ticketReferences')) }),
+  'ticket-sign-off':     (body) => ({ kind: 'ticket-sign-off', ticketReference: textAt(body, 'ticketReference'), signOffs: signOffsOf(valueAt(body, 'signOffs')) }),
   'ticket-unhold':       (body) => ({ kind: 'ticket-unhold', ticketReference: textAt(body, 'ticketReference') }),
   'ticket-track-set':    (body) => ({ kind: 'ticket-track-set', ticketReferences: textListOf(valueAt(body, 'ticketReferences')), line: lineChoiceOf(valueAt(body, 'line')) }),
   'track-bring-main-in': (body) => ({ kind: 'track-bring-main-in', epicKey: textAt(body, 'epicKey') }),
@@ -409,21 +508,22 @@ const READER_OF_KIND: Readonly<Record<BoardCommandKind, BoardCommandReader>> = {
   'track-kind-switch-cancel': (body) => ({ kind: 'track-kind-switch-cancel', epicKey: textAt(body, 'epicKey') }),
   'track-merge-to-main':      (body) => ({ kind: 'track-merge-to-main', epicKey: textAt(body, 'epicKey') }),
   'tracker-clear':            (body) => ({ kind: 'tracker-clear', scope: oneOf(TRACKER_CLEAR_SCOPES, body, 'scope') }),
-  'ticket-document-save':     (body) => ({
-    kind: 'ticket-document-save', ...documentAddressOf(body), baseVersion: versionNumberOrNullAt(body, 'baseVersion'), markdown: textAt(body, 'markdown')
+  'artifact-session-save':    (body) => ({
+    kind: 'artifact-session-save', ...fileAddressOf(body), baseVersion: versionNumberOrNullAt(body, 'baseVersion'), markdown: textAt(body, 'markdown')
   }),
-  'ticket-document-comment': (body) => ({
-    kind: 'ticket-document-comment', ...documentAddressOf(body), anchor: anchorOrNullOf(valueAt(body, 'anchor')), text: textAt(body, 'text')
+  'artifact-session-comment': (body) => ({
+    kind: 'artifact-session-comment', ...fileAddressOf(body), anchor: anchorOrNullOf(valueAt(body, 'anchor')), text: textAt(body, 'text')
   }),
-  'ticket-document-comment-withdraw': (body) => ({ kind: 'ticket-document-comment-withdraw', ...documentAddressOf(body), messageId: textAt(body, 'messageId') }),
-  'ticket-document-proposal-apply':   (body) => ({
-    kind: 'ticket-document-proposal-apply', ...documentAddressOf(body), proposalId: textAt(body, 'proposalId'), ...replacementLinesOf(body)
+  'artifact-session-comment-withdraw': (body) => ({ kind: 'artifact-session-comment-withdraw', ...fileAddressOf(body), messageId: textAt(body, 'messageId') }),
+  'artifact-session-proposal-apply':   (body) => ({
+    kind: 'artifact-session-proposal-apply', ...fileAddressOf(body), proposalId: textAt(body, 'proposalId'), ...replacementLinesOf(body)
   }),
-  'ticket-document-proposal-discard': (body) => ({ kind: 'ticket-document-proposal-discard', ...documentAddressOf(body), proposalId: textAt(body, 'proposalId') }),
-  'ticket-document-mode-set':         (body) => ({ kind: 'ticket-document-mode-set', ...documentAddressOf(body), mode: oneOf(PROPOSAL_MODES, body, 'mode') }),
-  'ticket-document-approve':          (body) => ({ kind: 'ticket-document-approve', ...documentAddressOf(body), version: wholeNumberAt(body, 'version') }),
-  'ticket-document-effect-read':      (body) => ({ kind: 'ticket-document-effect-read', ...documentAddressOf(body), version: wholeNumberAt(body, 'version') }),
-  'ticket-document-turn-stop':        (body) => ({ kind: 'ticket-document-turn-stop', ...documentAddressOf(body) }),
+  'artifact-session-proposal-discard': (body) => ({ kind: 'artifact-session-proposal-discard', ...fileAddressOf(body), proposalId: textAt(body, 'proposalId') }),
+  'artifact-session-mode-set':         (body) => ({ kind: 'artifact-session-mode-set', ...fileAddressOf(body), mode: oneOf(PROPOSAL_MODES, body, 'mode') }),
+  'artifact-session-turn-stop':        (body) => ({ kind: 'artifact-session-turn-stop', ...fileAddressOf(body) }),
+  'artifact-session-compact':          (body) => ({ kind: 'artifact-session-compact', ...fileAddressOf(body) }),
+  'artifact-session-clear':            (body) => ({ kind: 'artifact-session-clear', ...fileAddressOf(body) }),
+  'artifact-findings-send':            (body) => ({ kind: 'artifact-findings-send', ...fileAddressOf(body), text: textAt(body, 'text') }),
 };
 
 function isBoardCommandKind(kind: string): kind is BoardCommandKind {

@@ -1,35 +1,32 @@
 /**
  * Where a hook may stand and what it may read and deliver: the refusals of a hook at its hook point, of its Delivers against every other
- * row, of what it reads against the rows that run before it, and of a move past an approval that signs off what it delivers.
+ * row, of what it reads against the rows that run before it, and of a move past an approval or a hook done by User that signs off what it
+ * delivers or the code it changes.
  */
 import type { HookPointName } from '../@types/HookPoint.ts';
 import {
+  type ApprovalEntry,
+  type ContextEntry,
   type DeliversEntry,
-  type Hook,
+  type HookAtAHookPoint,
   type HookId,
   type PipelineDefinition,
-  type RunOrderRow,
   type StepKey,
-  TICKET_ROUTES,
-  type TicketRoute
+  TICKET_ROUTES
 } from '../@types/Pipeline.ts';
-import type { PipelineProblem }                                                                                from '../@types/PipelineProblem.ts';
-import { HOOK_POINTS_BEFORE_THE_CODE, HOOK_POINTS_WHERE_A_HOOK_MAY_CHANGE_THE_CODE, KEPT_BY_FORGE_FILE_NAMES } from '../constants/PipelineDefaults.ts';
-import { DeliveringRowsUtil, KEPT_BY_FORGE_ROW_ID }                                                            from './DeliveringRowsUtil.ts';
-import { DeliversMatchingUtil }                                                                                from './DeliversMatchingUtil.ts';
-import { type PlacedHook, PipelineDefinitionUtil }                                                             from './PipelineDefinitionUtil.ts';
-import { PipelineRunOrderUtil }                                                                                from './PipelineRunOrderUtil.ts';
-
-type PipelinePhaseName = 'ticket' | 'build' | 'review' | 'merge';
-
-/** One row a ticket meets on a route, a step or one hook of a hook point, with what it delivers and whether it may change the code. */
-interface RunPosition {
-  phase:            PipelinePhaseName;
-  rowName:          string;
-  hookId:           HookId | null;
-  delivers:         readonly DeliversEntry[];
-  mayChangeTheCode: boolean;
-}
+import type { PipelineProblem } from '../@types/PipelineProblem.ts';
+import {
+  FILE_NAME_OF_KEPT_BY_FORGE_FILE,
+  HOOK_POINTS_BEFORE_THE_CODE,
+  HOOK_POINTS_THAT_MAY_READ_THE_CODE_APPROVAL_NOTES,
+  HOOK_POINTS_WHERE_A_HOOK_MAY_CHANGE_THE_CODE,
+  KEPT_BY_FORGE_FILE_NAMES
+} from '../constants/PipelineDefaults.ts';
+import { DeliveringRowsUtil, KEPT_BY_FORGE_ROW_ID } from './DeliveringRowsUtil.ts';
+import { DeliversMatchingUtil }                     from './DeliversMatchingUtil.ts';
+import { type PlacedHook, PipelineDefinitionUtil }  from './PipelineDefinitionUtil.ts';
+import { PipelineRunOrderUtil }                     from './PipelineRunOrderUtil.ts';
+import { RunPositionsUtil }                         from './RunPositionsUtil.ts';
 
 /** Another row's Delivers, which a hook's entries are judged against; `null` names forge's own files. */
 interface OtherDeliveringRow {
@@ -46,123 +43,24 @@ interface DeliveringStep {
   delivers: readonly DeliversEntry[];
 }
 
-const PHASE_OF_STEP: Readonly<Record<StepKey, PipelinePhaseName>> = Object.freeze({
-  'spec':                               'ticket',
-  'approve-the-spec':                   'ticket',
-  'plan':                               'ticket',
-  'approve-the-plan-and-test-criteria': 'ticket',
-  'ticket':                             'ticket',
-  'approve-the-ticket':                 'ticket',
-  'builder':                            'build',
-  'build-gates':                        'build',
-  'review-gates':                       'review',
-  'reviewer':                           'review',
-  're-review':                          'review',
-  'approve-the-code':                   'merge',
-  'airlock-merge':                      'merge',
-});
-
-const PHASE_OF_HOOK_POINT: Readonly<Record<HookPointName, PipelinePhaseName>> = Object.freeze({
-  'after-the-spec-or-ticket-step': 'ticket',
-  'after-the-plan':                'ticket',
-  'after-the-ticket':              'ticket',
-  'after-the-build':               'build',
-  'after-the-review':              'review',
-  'after-approve-the-code':        'merge',
-  'after-the-merge':               'merge',
-});
-
-/** The steps that may change the code, as the code counts as delivered by each of them. */
-const STEPS_THAT_MAY_CHANGE_THE_CODE: readonly StepKey[] = ['builder', 'reviewer', 're-review', 'approve-the-code'];
-
-/** Until an approval's own lists are stored, each approval of the Ticket phase signs off what its step delivers. */
-const SIGNED_OFF_STEP_OF_APPROVAL: Readonly<Partial<Record<StepKey, Extract<StepKey, 'spec' | 'plan' | 'ticket'>>>> = Object.freeze({
-  'approve-the-spec':                   'spec',
-  'approve-the-plan-and-test-criteria': 'plan',
-  'approve-the-ticket':                 'ticket',
-});
-
-function stepNameOf(definition: Readonly<PipelineDefinition>, stepKey: StepKey): string {
-  const {
-    ticketPhase, buildPhase, reviewPhase, mergePhase
-  } = definition;
-  switch (stepKey) {
-    case 'spec':                               return ticketPhase.spec.name;
-    case 'approve-the-spec':                   return ticketPhase.specApproval.name;
-    case 'plan':                               return ticketPhase.plan.name;
-    case 'approve-the-plan-and-test-criteria': return ticketPhase.planApproval.name;
-    case 'ticket':                             return ticketPhase.ticket.name;
-    case 'approve-the-ticket':                 return ticketPhase.ticketApproval.name;
-    case 'builder':                            return buildPhase.builder.name;
-    case 'build-gates':                        return buildPhase.buildGates.name;
-    case 'review-gates':                       return reviewPhase.reviewGates.name;
-    case 'reviewer':                           return reviewPhase.reviewer.name;
-    case 're-review':                          return reviewPhase.reReview.name;
-    case 'approve-the-code':                   return mergePhase.codeApproval.name;
-    case 'airlock-merge':                      return mergePhase.airlockMerge.name;
-  }
+function hookDeliversOf(hook: Readonly<HookAtAHookPoint>): readonly DeliversEntry[] {
+  return hook.workDoneBy === 'you' ? [] : hook.delivers;
 }
 
-function stepDeliversOf(definition: Readonly<PipelineDefinition>, stepKey: StepKey): readonly DeliversEntry[] {
-  switch (stepKey) {
-    case 'spec':      return definition.ticketPhase.spec.delivers;
-    case 'plan':      return definition.ticketPhase.plan.delivers;
-    case 'ticket':    return definition.ticketPhase.ticket.delivers;
-    case 'builder':   return definition.buildPhase.builder.delivers;
-    case 'reviewer':  return definition.reviewPhase.reviewer.delivers;
-    case 're-review': return definition.reviewPhase.reReview.delivers;
-    default:          return [];
-  }
-}
-
-function hookPositionOf(hook: Readonly<Hook>, hookPoint: HookPointName): RunPosition {
-  return {
-    phase: PHASE_OF_HOOK_POINT[hookPoint], rowName: hook.name, hookId: hook.hookId, delivers: hook.delivers, mayChangeTheCode: hook.codeAccess === 'worktree',
-  };
-}
-
-/** The positions of one run order row: a step, the fixed row where the builder fixes a merge, or each hook of a hook point. */
-function positionsOfRow(definition: Readonly<PipelineDefinition>, row: Readonly<RunOrderRow>): RunPosition[] {
-  switch (row.kind) {
-    case 'step':
-      return [{
-        phase:            PHASE_OF_STEP[row.stepKey],
-        rowName:          stepNameOf(definition, row.stepKey),
-        hookId:           null,
-        delivers:         stepDeliversOf(definition, row.stepKey),
-        mayChangeTheCode: STEPS_THAT_MAY_CHANGE_THE_CODE.includes(row.stepKey),
-      }];
-    case 'fixed-row':
-      return row.fixedRowKey === 'builder-fixes-the-merge'
-        ? [{
-          phase: 'build', rowName: definition.buildPhase.builder.name, hookId: null, delivers: [], mayChangeTheCode: true,
-        }]
-        : [];
-    case 'hook-point':
-      return definition.hookPoints[row.hookPoint].map((hook) => hookPositionOf(hook, row.hookPoint));
-  }
-}
-
-/** Every position a ticket on the route meets, in run order; a dormant row is kept, as a switch may wake it. */
-function positionsOfRoute(definition: Readonly<PipelineDefinition>, route: TicketRoute): RunPosition[] {
-  return PipelineRunOrderUtil.runOrderOf(route).flatMap((row) => positionsOfRow(definition, row));
-}
-
-/** The positions before the hook on each route that runs its hook point; none for a route that does not. */
-function positionsBeforeHookOnEachRoute(definition: Readonly<PipelineDefinition>, hookId: HookId): RunPosition[][] {
-  return TICKET_ROUTES.flatMap((route) => {
-    const positions = positionsOfRoute(definition, route);
-    const index = positions.findIndex((position) => position.hookId === hookId);
-    return index === -1 ? [] : [positions.slice(0, index)];
-  });
-}
-
-function deliversMatch(delivers: readonly DeliversEntry[], fileName: string): boolean {
-  return delivers.some((entry) => DeliversMatchingUtil.patternMatches(entry.fileName, fileName));
+/** The code a hook done by User names where it does not exist yet. */
+function signOffPlacementProblemOf(entries: readonly ApprovalEntry[], hookPoint: HookPointName, field: string): PipelineProblem | null {
+  if (!HOOK_POINTS_BEFORE_THE_CODE.includes(hookPoint)) return null;
+  const index = entries.findIndex((entry) => entry.kind === 'the-code');
+  return index === -1 ? null : { code: 'reads-the-code-before-it-exists', field: `${field}[${index}]`, hookPoint };
 }
 
 /** A hook's place: its secret beside the code, the code before it exists, a change of the code or a block where none may stand. */
-function placementProblemOf(hook: Readonly<Hook>, hookPoint: HookPointName, field: string): PipelineProblem | null {
+function placementProblemOf(hook: Readonly<HookAtAHookPoint>, hookPoint: HookPointName, field: string): PipelineProblem | null {
+  if (hook.workDoneBy === 'you') {
+    // A hook done by User halts the ticket until it is signed off, and after the merge no hook may hold a ticket already on main.
+    if (hookPoint === 'after-the-merge') return { code: 'blocks-after-the-merge', field: `${field}.workDoneBy` };
+    return signOffPlacementProblemOf(hook.mustSignOff, hookPoint, `${field}.mustSignOff`) ?? signOffPlacementProblemOf(hook.alsoSee, hookPoint, `${field}.alsoSee`);
+  }
   if (hook.workDoneBy === 'script' && hook.secrets.length > 0 && hook.codeAccess !== 'none') return { code: 'secret-beside-code', field: `${field}.secrets` };
   if (hook.codeAccess !== 'none' && HOOK_POINTS_BEFORE_THE_CODE.includes(hookPoint)) return { code: 'reads-the-code-before-it-exists', field: `${field}.codeAccess`, hookPoint };
   if (hook.codeAccess === 'worktree' && !HOOK_POINTS_WHERE_A_HOOK_MAY_CHANGE_THE_CODE.includes(hookPoint)) {
@@ -187,7 +85,7 @@ function stepRunsAfterHookPoint(stepKey: StepKey, hookPoint: HookPointName): boo
 function deliveringStepsOf(definition: Readonly<PipelineDefinition>): DeliveringStep[] {
   const steps = TICKET_ROUTES.flatMap((route) => DeliveringRowsUtil.deliveringRowsOf(definition, route))
     .flatMap((row): DeliveringStep[] => (row.rowId === KEPT_BY_FORGE_ROW_ID ? [] : [{
-      stepKey: row.rowId, rowName: stepNameOf(definition, row.rowId), field: row.field, delivers: row.delivers,
+      stepKey: row.rowId, rowName: RunPositionsUtil.stepNameOf(definition, row.rowId), field: row.field, delivers: row.delivers,
     }]));
   return steps.filter((step, index) => steps.findIndex((other) => other.stepKey === step.stepKey) === index);
 }
@@ -201,7 +99,7 @@ function otherDeliveringRowsOf(definition: Readonly<PipelineDefinition>, placed:
     .map((step): OtherDeliveringRow => ({ rowName: step.rowName, hookId: null, delivers: step.delivers }));
   const hooks = PipelineDefinitionUtil.placedHooksOf(definition)
     .filter((other) => other.hook.hookId !== placed.hook.hookId)
-    .map((other): OtherDeliveringRow => ({ rowName: other.hook.name, hookId: other.hook.hookId, delivers: other.hook.delivers }));
+    .map((other): OtherDeliveringRow => ({ rowName: other.hook.name, hookId: other.hook.hookId, delivers: hookDeliversOf(other.hook) }));
   return [keptByForge, ...steps, ...hooks];
 }
 
@@ -228,7 +126,7 @@ function clashOf(
  * `wildcardClashes`, also two entries with `*` that one name could match, which only "Update pipeline" judges.
  */
 function deliversProblemOfHook(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>, options: { wildcardClashes: boolean }): PipelineProblem | null {
-  const { delivers } = placed.hook;
+  const delivers = hookDeliversOf(placed.hook);
   for (const [index, entry] of delivers.entries()) {
     const covering = DeliversMatchingUtil.coveringEntryOf(delivers, index);
     if (covering !== null) {
@@ -268,20 +166,34 @@ function deliversProblemOf(definition: Readonly<PipelineDefinition>): PipelinePr
   return null;
 }
 
+/** The entries a hook reads, by the path of their list: an agent's Context, a script's Reads, both lists of a hook done by User. */
+function readListsOf(hook: Readonly<HookAtAHookPoint>): { listName: string; entries: readonly (ContextEntry | ApprovalEntry)[] }[] {
+  switch (hook.workDoneBy) {
+    case 'agent':  return [{ listName: 'context', entries: hook.context }];
+    case 'script': return [{ listName: 'reads', entries: hook.reads }];
+    case 'you':    return [{ listName: 'mustSignOff', entries: hook.mustSignOff }, { listName: 'alsoSee', entries: hook.alsoSee }];
+  }
+}
+
 /**
- * A name a hook reads that no row before it delivers on any route that runs its hook point. A deliverer on the route not taken or a step that
- * is off still counts, so such a name is kept dormant; only a name nothing delivers, or delivers only later, is refused.
+ * A name a hook reads that no row before it delivers on any route that runs its hook point; a deliverer on the route not taken or a step
+ * that is off still counts. Of forge's own files, `meta.json` is there at every hook point, and the notes of the reviews of the code only
+ * once the code was approved.
  */
 function readerProblemOfHook(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>): PipelineProblem | null {
-  const earlierOnEachRoute = positionsBeforeHookOnEachRoute(definition, placed.hook.hookId);
-  const entries = placed.hook.workDoneBy === 'agent' ? placed.hook.context : placed.hook.reads;
-  const listName = placed.hook.workDoneBy === 'agent' ? 'context' : 'reads';
-  for (const [index, entry] of entries.entries()) {
-    if (entry.kind !== 'delivered-file') continue;
-    const delivered = earlierOnEachRoute.some((earlier) => earlier.some((position) => deliversMatch(position.delivers, entry.fileName)));
-    if (!delivered) {
+  const earlierOnEachRoute = RunPositionsUtil.positionsBeforeHookOnEachRoute(definition, placed.hook.hookId);
+  for (const { listName, entries } of readListsOf(placed.hook)) {
+    for (const [index, entry] of entries.entries()) {
+      const field = `${placed.field}.${listName}[${index}]`;
+      if (entry.kind === 'kept-by-forge') {
+        if (entry.file === 'meta.json' || HOOK_POINTS_THAT_MAY_READ_THE_CODE_APPROVAL_NOTES.includes(placed.hookPoint)) continue;
+        return {
+          code: 'reads-what-nothing-earlier-delivers', field, readerName: placed.hook.name, fileName: FILE_NAME_OF_KEPT_BY_FORGE_FILE[entry.file],
+        };
+      }
+      if (entry.kind !== 'delivered-file' || RunPositionsUtil.deliveredBefore(earlierOnEachRoute, entry.fileName)) continue;
       return {
-        code: 'reads-what-nothing-earlier-delivers', field: `${placed.field}.${listName}[${index}]`, hookName: placed.hook.name, fileName: entry.fileName,
+        code: 'reads-what-nothing-earlier-delivers', field, readerName: placed.hook.name, fileName: entry.fileName,
       };
     }
   }
@@ -291,13 +203,13 @@ function readerProblemOfHook(definition: Readonly<PipelineDefinition>, placed: R
 /** A hook that returns the work and reads nothing the rows of its phase before it deliver; the code counts for every row that may change it. */
 function returnsProblemOfHook(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>): PipelineProblem | null {
   const { hook } = placed;
-  if (hook.whenItSaysNo.kind !== 'returns-the-work') return null;
-  const phase = PHASE_OF_HOOK_POINT[placed.hookPoint];
+  if (hook.workDoneBy === 'you' || hook.whenItSaysNo.kind !== 'returns-the-work') return null;
+  const phase = RunPositionsUtil.phaseOfHookPoint(placed.hookPoint);
   const entries = hook.workDoneBy === 'agent' ? hook.context : hook.reads;
   const readNames = entries.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : []));
-  const phaseCanChangeWhatItReads = positionsBeforeHookOnEachRoute(definition, hook.hookId).some((earlier) => earlier
+  const phaseCanChangeWhatItReads = RunPositionsUtil.positionsBeforeHookOnEachRoute(definition, hook.hookId).some((earlier) => earlier
     .filter((position) => position.phase === phase)
-    .some((position) => (hook.codeAccess !== 'none' && position.mayChangeTheCode) || readNames.some((fileName) => deliversMatch(position.delivers, fileName))));
+    .some((position) => (hook.codeAccess !== 'none' && position.mayChangeTheCode) || readNames.some((fileName) => RunPositionsUtil.deliveredBefore([[position]], fileName))));
   return phaseCanChangeWhatItReads ? null : { code: 'returns-what-its-phase-cannot-change', field: `${placed.field}.whenItSaysNo`, hookName: hook.name };
 }
 
@@ -312,20 +224,27 @@ function updateProblemOf(definition: Readonly<PipelineDefinition>): PipelineProb
   return null;
 }
 
-/** A hook placed after an approval, on any route that runs its hook point, that signs off a file the hook could deliver; checked at a move. */
+/** What a hook may deliver or change of what an entry signs off: its Delivers entry that could name the file, or the code it changes. */
+function changedEntryOf(hook: Readonly<HookAtAHookPoint>, signed: Readonly<ApprovalEntry>): ApprovalEntry | null {
+  if (hook.workDoneBy === 'you') return null;
+  if (signed.kind === 'the-code') return hook.codeAccess === 'worktree' ? signed : null;
+  if (signed.kind !== 'delivered-file') return null;
+  const delivered = hook.delivers.find((entry) => DeliversMatchingUtil.exampleOfTwoPatterns(entry.fileName, signed.fileName) !== null);
+  return delivered === undefined ? null : { kind: 'delivered-file', fileName: delivered.fileName };
+}
+
+/**
+ * A hook placed after an approval or a hook done by User, on any route that runs its hook point, that signs off a file the hook could deliver
+ * or the code it changes; checked at a move.
+ */
 function signOffProblemOf(definition: Readonly<PipelineDefinition>, placed: Readonly<PlacedHook>): PipelineProblem | null {
-  for (const route of TICKET_ROUTES) {
-    const order = PipelineRunOrderUtil.runOrderOf(route);
-    const hookPointIndex = order.findIndex((row) => row.kind === 'hook-point' && row.hookPoint === placed.hookPoint);
-    for (const row of order.slice(0, Math.max(hookPointIndex, 0))) {
-      if (row.kind !== 'step') continue;
-      const signedStep = SIGNED_OFF_STEP_OF_APPROVAL[row.stepKey];
-      if (signedStep === undefined) continue;
-      for (const signed of stepDeliversOf(definition, signedStep)) {
-        const delivered = placed.hook.delivers.find((entry) => DeliversMatchingUtil.exampleOfTwoPatterns(entry.fileName, signed.fileName) !== null);
-        if (delivered !== undefined) {
+  for (const earlier of RunPositionsUtil.positionsBeforeHookOnEachRoute(definition, placed.hook.hookId)) {
+    for (const position of earlier) {
+      for (const signed of position.signsOff) {
+        const changedEntry = changedEntryOf(placed.hook, signed);
+        if (changedEntry !== null) {
           return {
-            code: 'moved-after-its-sign-off', field: placed.field, hookName: placed.hook.name, fileName: delivered.fileName, approvalName: stepNameOf(definition, row.stepKey),
+            code: 'moved-after-its-sign-off', field: placed.field, hookName: placed.hook.name, changedEntry, approvalName: position.rowName,
           };
         }
       }

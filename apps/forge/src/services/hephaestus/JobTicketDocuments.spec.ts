@@ -1,14 +1,15 @@
 /**
- * What a build or a review reads of its ticket's documents: a builder the spec and plan at their approved heads, a reviewer the plan once a
- * person approved it, and Customs reads the ticket's text, the approved spec and the plan.
+ * What a build or a review reads of its ticket's documents: the spec and plan its step's Context names, each at its approved head, whoever
+ * approved it, and Customs reads the ticket's text, the approved spec and the plan.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Job }                    from '../../domain/tracker-model/@types/Job.ts';
-import { PipelineUtil }                from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
-import { ticketDocumentsFixture }      from '../../testing/TicketDocumentFixtures.ts';
-import { JobTicketDocuments }          from './JobTicketDocuments.ts';
+import type { Job }                                            from '../../domain/tracker-model/@types/Job.ts';
+import { boardWithAppliedVersions }                            from '../../testing/AppliedPipelineBoard.ts';
+import { boardFixture, pipelineVersionFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { switchedDefinitionOf }                                from '../../testing/PipelineRecordsOfDefinition.ts';
+import { ticketDocumentsFixture }                              from '../../testing/TicketDocumentFixtures.ts';
+import { JobTicketDocuments }                                  from './JobTicketDocuments.ts';
 
 const SPEC = '## Acceptance\n\nA1. The basket shows.\n';
 const PLAN = '## Files\n\nWork belongs in: src/Basket.ts\n';
@@ -24,7 +25,7 @@ function boardWithDocuments(planApprover: 'person' | 'pipeline'): ReturnType<typ
   ticket.request = '## Report\n\nEmpty basket.\n';
   return boardFixture({
     tickets:         [ticket],
-    pipeline:        { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', approvals: { plan: planApprover === 'person' } },
+    definition:      switchedDefinitionOf({ route: 'spec-then-plan', planApprovalIsOn: planApprover === 'person' }),
     ticketDocuments: [ticketDocumentsFixture('004', [
       { kind: 'spec', texts: [SPEC], approvals: [1] },
       {
@@ -35,13 +36,26 @@ function boardWithDocuments(planApprover: 'person' | 'pipeline'): ReturnType<typ
 }
 
 describe('the documents a job reads', () => {
-  test('a builder reads both approved heads; a reviewer the plan only once a person approved it', () => {
+  test('a builder and a reviewer read both approved heads, whoever approved the plan', () => {
     const readBy = (kind: Job['kind'], planApprover: 'person' | 'pipeline'): string[] => JobTicketDocuments
       .ticketDocumentReadingsOf(boardWithDocuments(planApprover), jobOf(kind), '004')
       .map((reading) => `${reading.document} ${reading.versionNumber}`);
     expect(readBy('build', 'pipeline')).toEqual(['spec 1', 'plan 1']);
-    expect(readBy('review', 'pipeline')).toEqual(['spec 1']);
+    expect(readBy('review', 'pipeline')).toEqual(['spec 1', 'plan 1']);
     expect(readBy('review', 'person')).toEqual(['spec 1', 'plan 1']);
+  });
+
+  test('a builder whose Context names plan.md and not spec.md reads the plan alone', () => {
+    const version = pipelineVersionFixture();
+    version.definition.ticketPhase.route = 'spec-then-plan';
+    version.definition.buildPhase.builder.context = [{ kind: 'delivered-file', fileName: 'plan.md' }, { kind: 'constitution' }];
+    const { board } = boardWithAppliedVersions([version], {
+      tickets:         [ticketFixture({ id: '004', status: 'committed', pipelineVersion: 1 })],
+      ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC], approvals: [1] }, { kind: 'plan', texts: [PLAN], approvals: [1] }])],
+    });
+
+    expect(JobTicketDocuments.ticketDocumentReadingsOf(board, jobOf('build'), '004').map((reading) => reading.document)).toEqual(['plan']);
+    expect(JobTicketDocuments.ticketDocumentReadingsOf(board, jobOf('review'), '004').map((reading) => reading.document)).toEqual(['spec', 'plan']);
   });
 
   test('another job, and a ticket without documents, read none', () => {

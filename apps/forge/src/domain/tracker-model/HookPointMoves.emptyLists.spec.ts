@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { epicFixture, taskFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { approveTheCodeOf }                        from '../../testing/CodeApprovalQueue.ts';
 import { EXAMPLE_GREEN_TREE }                      from '../../testing/GreenQueue.ts';
 import { versionOfTextFixture }                    from '../../testing/TicketDocumentFixtures.ts';
 import type { LogRecord }                          from './@types/LogRecord.ts';
@@ -130,12 +131,12 @@ const EMPTY_LIST_CASES: EmptyListCase[] = [
     recordedKinds: ['merge-queued'],
   },
   {
-    name:          'User\'s accept records the acceptance',
+    name:          'User\'s approval of the code records its review\'s start and the sign-off',
     ticket:        { status: 'in-review', task: 1 },
     world:         { mergeApprovalIsOn: true },
     queued:        true,
-    enter:         (board) => board.setTicketMergeAccepted('001', true, AT),
-    recordedKinds: ['merge-acceptance-set'],
+    enter:         (board) => approveTheCodeOf(board, '001', AT),
+    recordedKinds: ['code-review-started', 'sign-off'],
   },
   {
     name:          'a delivery by hand moves nothing further',
@@ -159,7 +160,9 @@ describe.each(EMPTY_LIST_CASES)('with no hooks, $name', (emptyListCase) => {
       tasks:   fields.task === undefined ? [] : [taskFixture({ id: 1, ticket: '001', status: status === 'draft' || status === 'ready-for-review' ? 'committed' : status })],
       ...(emptyListCase.world ?? {}),
     });
-    if (emptyListCase.green === true || emptyListCase.queued === true) world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('review'), AT);
+    if (emptyListCase.green === true || emptyListCase.queued === true) {
+      world.board.recordPipelineJudgedBy('001', EXAMPLE_GREEN_TREE, world.board.gateRunStampOf('001', 'review'), AT);
+    }
     if (emptyListCase.queued === true) world.board.queueTicketForMerge('001', 'main', EXAMPLE_GREEN_TREE, AT);
     const recordsBefore = world.records.length;
     emptyListCase.enter(world.board);
@@ -192,7 +195,7 @@ describe('with no hooks, a document its agent called ready', () => {
     ticket.request = '## Report\n\nThe basket is empty.\n';
     const world = hookPointWorldOf({
       tickets:              [ticket],
-      ticketWriting:        'spec-then-plan',
+      route:                'spec-then-plan',
       specReviewIsOn,
       ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
     });
@@ -231,7 +234,7 @@ describe('with no hooks, a document its agent called ready', () => {
     ticket.request = '## Report\n\nThe basket is empty.\n';
     const world = hookPointWorldOf({
       tickets:              [ticket],
-      ticketWriting:        'spec-then-plan',
+      route:                'spec-then-plan',
       specReviewIsOn:       false,
       ticketRecordReadings: new Map([['004', { verdict: 'read', record: { formatVersion: 1, ticketNumber: '004', entries: [] } }]]),
     });

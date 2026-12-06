@@ -1,18 +1,19 @@
 /**
- * What a spec or plan agent and an effect reader are told at launch: the document agent's prompt with its ticket, its documents numbered
- * by line, its job folder and its task now, and the effect reader's prompt with the version and the main line's paths. Its role's instruction files are
- * the agent's role brief; the effect reader has none.
+ * What a document agent is told at launch: the document agent's prompt with its ticket, its documents numbered by line, its job folder and
+ * its task now, then the constitution as data. The agent of any other file's session gets the file agent's prompt with the file instead.
+ * Its instructions document is its role brief, sent as read.
  */
 import { readFileSync } from 'node:fs';
 
+import type { TicketDocumentKind }            from '../../src/domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                           from '../../src/domain/tracker-model/@types/Job.ts';
 import type { JobLaunchFacts, JobLaunchText } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import type { DocumentAgentFacts }            from '../../src/services/hephaestus/DocumentAgentSessions.ts';
 import { DocumentAgentWording }               from '../../src/services/hephaestus/DocumentAgentWording.ts';
-import type { EffectReadingFacts }            from '../../src/services/hephaestus/EffectReadings.ts';
 import { filledTemplateOf }                   from '../../src/shared/FilledTemplate.ts';
 import { resourceFilePathOf }                 from '../../src/shared/ResourceFilePath.ts';
 import { PRODUCT_NAMES }                      from '../../src/shared/constants/ProductNames.ts';
+import { constitutionSectionOf }              from './ConstitutionText.ts';
 import { deliveredFilesSentenceOf }           from './DeliveredFilesText.ts';
 import { runContextSectionOf }                from './RunContextText.ts';
 
@@ -25,16 +26,19 @@ function promptOf(fileName: string): string {
   return readFileSync(resourceFilePathOf('prompts', fileName), 'utf8');
 }
 
+/** A plan made alone is written whole with no question to User, who reads it when it is done; in a conversation User leads and the planner drafts. */
+const PLAN_MADE_ALONE_REQUEST = 'You work alone on the plan: User reads it when it is done. Do not ask User a question. Write the complete plan, send '
+  + 'it with baseVersion null, then send document ready.';
+
 function requestTextOf(facts: DocumentAgentFacts): string {
+  if (facts.request === 'write' && facts.howThePlanIsMade === 'the-planner-works-alone') return PLAN_MADE_ALONE_REQUEST;
   if (facts.request === 'write') return `Write the first version of the ${facts.document}. Send it with baseVersion null, then send document ready.`;
-  if (facts.request === 'update') {
-    return `The spec changed after the plan was approved. Change the plan for spec version ${facts.approvedSpec?.versionNumber ?? 0}, then send document ready.`;
-  }
   return `Read the ${facts.document}. Then wait: the messages of User come as the next turns.`;
 }
 
 function headSectionOf(facts: DocumentAgentFacts): string {
   if (facts.head === null) return 'There is no version yet.';
+  if (facts.head.text === null) return `Version ${facts.head.versionNumber}. The board does not hold its text, so it is not shown here.`;
   return `Version ${facts.head.versionNumber}, with line numbers:\n\n${DocumentAgentWording.numberedTextOf(facts.head.text)}`;
 }
 
@@ -50,40 +54,56 @@ function otherDeliveredFilesSentenceOf(launch: Readonly<JobLaunchFacts>): string
   return deliveredFilesSentenceOf(otherFiles, 'Your step delivers no other file, so you hand over no file.', 'Your step also delivers these files');
 }
 
-function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, launch: Readonly<JobLaunchFacts>): JobLaunchText {
+const SPEAKER_OF_LINE = { person: 'User', board: 'The board', agent: 'You' } as const;
+
+/** After User's Compact the agent starts afresh, given the conversation so far in place of the session it had. */
+function conversationSectionOf(facts: DocumentAgentFacts): string {
+  if (facts.conversation === null) return '';
+  const lines = facts.conversation.map((line) => `- ${SPEAKER_OF_LINE[line.from]}: ${line.text.replaceAll('\n', ' ')}`);
+  const said = lines.length === 0 ? ['Nobody said a thing yet.'] : lines;
+  return ['## The conversation so far', '', 'User made your earlier session shorter. These are its messages, in order.', '', ...said, '', ''].join('\n');
+}
+
+function documentAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, document: TicketDocumentKind, launch: Readonly<JobLaunchFacts>): JobLaunchText {
   const { instructions, confinement } = launch;
   const fills = { jobId: job.id, ticketId: facts.ticket.id, program: PRODUCT_NAMES.PROGRAM };
   const firstMessage = filledTemplateOf(promptOf('DocumentAgentPrompt.md'), {
     ...fills,
-    document:            facts.document,
+    document,
     documentAgentLimits: DOCUMENT_AGENT_LIMITS[confinement],
     ticketTitle:         facts.ticket.title,
     ticketBody:          facts.ticket.body.trim(),
     specSection:         specSectionOf(facts),
+    conversationSection: conversationSectionOf(facts),
     headSection:         headSectionOf(facts),
     requestText:         requestTextOf(facts),
     artifactFolder:      launch.handOver?.artifactFolder ?? '',
     deliveredFiles:      otherDeliveredFilesSentenceOf(launch),
-  }) + runContextSectionOf(launch);
-  return { firstMessage, roleBrief: filledTemplateOf(instructions, fills) };
+  }) + constitutionSectionOf(launch) + runContextSectionOf(launch);
+  return { firstMessage, roleBrief: instructions };
 }
 
-function effectReaderTextOf(job: Readonly<Job>, facts: EffectReadingFacts): JobLaunchText {
-  const firstMessage = filledTemplateOf(promptOf('EffectReadingPrompt.md'), {
-    jobId:         job.id,
-    ticketId:      facts.ticketId,
-    document:      facts.document,
-    versionNumber: String(facts.versionNumber),
-    versionText:   DocumentAgentWording.numberedTextOf(facts.versionText),
-    pathsNote:     facts.pathsCut ? `The list holds the first ${facts.paths.length} paths of the tree.` : `The list holds all ${facts.paths.length} paths of the tree.`,
-    paths:         facts.paths.join('\n'),
-  });
-  return { firstMessage, roleBrief: `You are the effect reader of job ${job.id}.` };
+/** The agent of a file that is no spec or plan proposes, readies and asks on its file alone: it has no step's files to hand over. */
+function fileAgentTextOf(job: Readonly<Job>, facts: DocumentAgentFacts, fileName: string, launch: Readonly<JobLaunchFacts>): JobLaunchText {
+  const firstMessage = filledTemplateOf(promptOf('FileAgentPrompt.md'), {
+    jobId:               job.id,
+    ticketId:            facts.ticket.id,
+    program:             PRODUCT_NAMES.PROGRAM,
+    fileName,
+    documentAgentLimits: DOCUMENT_AGENT_LIMITS[launch.confinement],
+    ticketTitle:         facts.ticket.title,
+    ticketBody:          facts.ticket.body.trim(),
+    conversationSection: conversationSectionOf(facts),
+    headSection:         headSectionOf(facts),
+  }) + constitutionSectionOf(launch) + runContextSectionOf(launch);
+  const roleBrief = launch.instructions.trim() === '' ? `You are the ${job.role ?? job.kind} of job ${job.id}.` : launch.instructions;
+  return { firstMessage, roleBrief };
 }
 
-/** `null` for a job that is neither, which the other launch texts word. */
+/** `null` for a job that is no document agent, which the other launch texts word. */
 export function documentLaunchTextOf(job: Readonly<Job>, facts: JobLaunchFacts): JobLaunchText | null {
-  if (facts.documentAgent !== undefined && facts.documentAgent !== null) return documentAgentTextOf(job, facts.documentAgent, facts);
-  if (facts.effectReading !== undefined && facts.effectReading !== null) return effectReaderTextOf(job, facts.effectReading);
-  return null;
+  const { documentAgent } = facts;
+  if (documentAgent === undefined || documentAgent === null) return null;
+  if (documentAgent.document === null) return fileAgentTextOf(job, documentAgent, documentAgent.fileName, facts);
+  return documentAgentTextOf(job, documentAgent, documentAgent.document, facts);
 }

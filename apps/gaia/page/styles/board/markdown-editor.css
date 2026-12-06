@@ -51,8 +51,16 @@
   user-select: none;
 }
 
-/* The marker, then the number; the line's + stands over its number while the pointer is on the line. */
-.board-markdown-editor-gutter-line { position: relative; display: grid; grid-template-columns: 52px 40px; align-items: center; height: 22px; }
+/* The change's sign, the marker, then the number; the line's + stands over its number while the pointer is on the line. */
+.board-markdown-editor-gutter-line { position: relative; display: grid; grid-template-columns: 16px 52px 40px; align-items: center; height: 22px; }
+
+.board-markdown-editor-sign { font-weight: 700; text-align: center; color: var(--ink); }
+
+.board-markdown-editor-sign[data-sign="added"] { color: var(--pass-ink); }
+
+.board-markdown-editor-sign[data-sign="removed"] { color: var(--err-ink); }
+
+.board-markdown-editor-mirror-line[data-sign="added"] { background: var(--pass-tint); }
 
 .board-markdown-editor-marker-place { display: flex; justify-content: flex-end; padding-right: 8px; }
 

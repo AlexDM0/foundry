@@ -1,14 +1,21 @@
 /**
- * The pipeline agent's kinds of the setup record: a finding, a question, the constitution, draft edits and a ready step, stamped by the
- * Bouncer with the setup the agent serves. Every refusal is found before the Board changes, since a relayed command shares Hephaestus's
- * hold, which a refusal does not undo. None of them messages the agent: it made the move.
+ * The pipeline agent's setup kinds, stamped by the Bouncer with the setup it serves: its constitution and edits land on the setup's draft as
+ * its changes. Every refusal is found before the Board changes, since a relayed command shares Hephaestus's hold, which a refusal does not
+ * undo. None of them messages the agent: it made the move.
  */
-import { type PayloadReading, SetupPayloadSchemas }                       from '../../adapters/pipeline-setup/SetupPayloadSchemas.ts';
-import type { PipelineSetupChanged }                                      from '../../domain/tracker-model/@types/BoardChanges.ts';
-import type { ControlCommandKind, ControlCommandOf }                      from '../../shared/@types/ControlCommand.ts';
-import { TreePortability }                                                from '../lifecycle/TreePortability.ts';
-import type { BoardTransaction }                                          from '../tracker/BoardTransaction.ts';
-import { refuseMalformedSetupCommand, requireStorableDraft, textFieldOf } from './PipelineSetupControls.ts';
+import { type PayloadReading, SetupPayloadSchemas }        from '../../adapters/pipeline-setup/SetupPayloadSchemas.ts';
+import type { PipelineDraftChanged, PipelineSetupChanged } from '../../domain/tracker-model/@types/BoardChanges.ts';
+import type { DraftEdit }                                  from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { BoardRefusal }                                    from '../../domain/tracker-model/BoardRefusal.ts';
+import { CONSTITUTION_LIMIT_CHARACTERS }                   from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
+import { BoardDocumentChangesUtil }                        from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
+import type { ControlCommandKind, ControlCommandOf }       from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                             from '../../shared/@types/ControlContext.ts';
+import { TreePortability }                                 from '../lifecycle/TreePortability.ts';
+import type { BoardTransaction }                           from '../tracker/BoardTransaction.ts';
+import { boardDocumentsOnTheMainLineOf }                   from './BoardDocumentsOnTheMainLine.ts';
+import { refuseMalformedSetupCommand, textFieldOf }        from './PipelineSetupControls.ts';
+import { commandChannelOf, definitionProblemOf }           from './SettingControls.ts';
 
 /** Who sent the command and which record it serves are Hephaestus's stamps, not part of the payload. */
 const STAMPED_KEYS: readonly string[] = ['kind', 'jobId', 'setupId'];
@@ -34,41 +41,49 @@ function askQuestion(command: ControlCommandOf<'pipeline-question-ask'>, change:
   return change.board.askSetupQuestion(setupId, asking, change.at);
 }
 
-function draftConstitution(command: ControlCommandOf<'pipeline-constitution-draft'>, change: BoardTransaction): PipelineSetupChanged {
+/** The agent's edits of the setup's draft as one change: the stamped setup must be the open one, whose draft they land on. */
+function editedSetupDraftOf(setupId: string, edits: readonly DraftEdit[], change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
+  change.board.openSetupOf(setupId);
+  const changedDocuments = edits.filter(BoardDocumentChangesUtil.isBoardDocumentEdit).map(BoardDocumentChangesUtil.documentOfEdit);
+  return change.board.editPipelineDraft({
+    by:                          'pipeline-agent',
+    through:                     commandChannelOf(context),
+    revision:                    null,
+    edits,
+    boardDocumentsOnTheMainLine: boardDocumentsOnTheMainLineOf(changedDocuments, change, context),
+  }, definitionProblemOf, change.at);
+}
+
+/** The whole constitution, the setup draft's `forge/constitution.md`; an empty or overlong text is refused. */
+function draftConstitution(command: ControlCommandOf<'pipeline-constitution-draft'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
   const setupId = textFieldOf(command, 'setupId');
-  const setting = readPayload(command.kind, SetupPayloadSchemas.constitutionReadingOf(payloadOf(command)));
-  return change.board.setConstitution(setupId, setting, change.at);
+  const { markdown } = readPayload(command.kind, SetupPayloadSchemas.constitutionReadingOf(payloadOf(command)));
+  if (markdown.trim() === '') throw new BoardRefusal({ reason: 'constitution-empty' });
+  if (markdown.length > CONSTITUTION_LIMIT_CHARACTERS) {
+    throw new BoardRefusal({ reason: 'constitution-too-long', characterCount: markdown.length, limit: CONSTITUTION_LIMIT_CHARACTERS });
+  }
+  return editedSetupDraftOf(setupId, [{ kind: 'write-board-document', document: { kind: 'constitution' }, markdown }], change, context);
 }
 
 /**
  * What the snapshot's tree cannot hold on every OS, read once from git's index at the agent's first proposal: each finding a note of the
  * record, its kind the label and its paths the sources. It runs no script.
  */
-function withTreeFindings(changed: PipelineSetupChanged, change: BoardTransaction): PipelineSetupChanged {
-  const { setupId, snapshotCommit } = changed.setup;
-  if (snapshotCommit === null) return changed;
-  let latest = changed;
-  for (const finding of TreePortability.treeFindingsAt(change.workspace.rootDirectory, snapshotCommit)) {
-    const recorded = change.board.recordFinding(setupId, {
-      topic: 'note', label: finding.kind, value: null, sourcePaths: [...finding.paths], script: null
-    }, change.at);
-    latest = { setup: recorded.setup, logged: [...latest.logged, ...recorded.logged] };
-  }
-  return latest;
+function recordTreeFindings(setupId: string, change: BoardTransaction): PipelineSetupChanged['logged'] {
+  const { snapshotCommit } = change.board.openSetupOf(setupId);
+  if (snapshotCommit === null) return [];
+  return TreePortability.treeFindingsAt(change.workspace.rootDirectory, snapshotCommit).flatMap((finding) => change.board.recordFinding(setupId, {
+    topic: 'note', label: finding.kind, value: null, sourcePaths: [...finding.paths], script: null
+  }, change.at).logged);
 }
 
-/**
- * The agent's edits never race a form, so they carry no revision; the draft they leave must still pass the validator, checked before the
- * Board is touched.
- */
-function proposeDraftEdits(command: ControlCommandOf<'pipeline-draft-propose'>, change: BoardTransaction): PipelineSetupChanged {
+/** The agent's edits are the draft's closed kinds, refused at their row as User's are; they carry no revision, so they never race a form. */
+function proposeDraftEdits(command: ControlCommandOf<'pipeline-draft-propose'>, change: BoardTransaction, context: ControlContext): PipelineDraftChanged {
   const setupId = textFieldOf(command, 'setupId');
   const edits   = readPayload(command.kind, SetupPayloadSchemas.proposalReadingOf(payloadOf(command)));
-  const isFirstProposal = !(change.board.pipelineSetup()?.edits.some((edit) => edit.by === 'agent') ?? false);
-  const request = { by: 'agent' as const, revision: null, edits };
-  requireStorableDraft(setupId, change.board.draftAfterEdits(setupId, request));
-  const changed = change.board.editDraft(setupId, request, change.at);
-  return isFirstProposal ? withTreeFindings(changed, change) : changed;
+  const isFirstProposal = !(change.board.pipelineDraft()?.changes.some((draftChange) => draftChange.by === 'pipeline-agent') ?? false);
+  const changed = editedSetupDraftOf(setupId, edits, change, context);
+  return isFirstProposal ? { ...changed, logged: [...changed.logged, ...recordTreeFindings(setupId, change)] } : changed;
 }
 
 function suggestStepReady(command: ControlCommandOf<'pipeline-step-ready'>, change: BoardTransaction): PipelineSetupChanged {

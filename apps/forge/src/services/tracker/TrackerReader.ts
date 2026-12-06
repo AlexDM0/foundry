@@ -7,7 +7,6 @@ import { join }       from 'node:path';
 
 import { LogFileIngestion }                                from '../../adapters/log/LogFileIngestion.ts';
 import { LogRecordMappingUtil }                            from '../../adapters/log/utils/LogRecordMappingUtil.ts';
-import { ConstitutionSourcesFile }                         from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
 import { GateProfilesFile }                                from '../../adapters/pipeline/GateProfilesFile.ts';
 import { PipelineSetupFile }                               from '../../adapters/pipeline/PipelineSetupFile.ts';
 import { ProgressFileIngestion, type ProgressFileReading } from '../../adapters/progress/ProgressFileIngestion.ts';
@@ -78,17 +77,16 @@ function readLocalTracker(workspace: Workspace): LocalTrackerReading {
   return {
     verdict:  'readable',
     contents: {
-      progress:                   progressReading.progress,
+      progress:               progressReading.progress,
       pipelineRecords,
-      pipelineSetupReading:       PipelineSetupFile.read(layout.pipelineSetupRecordPath),
-      gateProfilesReading:        GateProfilesFile.read(layout.gateProfilesRecordPath),
-      constitutionSourcesReading: ConstitutionSourcesFile.read(layout.constitutionSourcesRecordPath),
-      constitutionInCheckout:     existsSync(join(workspace.rootDirectory, BOARD_CONSTITUTION_PATH)),
-      storedLog:                  { records: storedLog.records },
-      listing:                    listTickets(workspace),
-      epicListing:                listEpics(workspace),
-      draftListing:               listDrafts(workspace),
-      artifactSessionListing:     listArtifactSessions(workspace),
+      pipelineSetupReading:   PipelineSetupFile.read(layout.pipelineSetupRecordPath),
+      gateProfilesReading:    GateProfilesFile.read(layout.gateProfilesRecordPath),
+      constitutionInCheckout: existsSync(join(workspace.rootDirectory, BOARD_CONSTITUTION_PATH)),
+      storedLog:              { records: storedLog.records },
+      listing:                listTickets(workspace),
+      epicListing:            listEpics(workspace),
+      draftListing:           listDrafts(workspace),
+      artifactSessionListing: listArtifactSessions(workspace),
     },
   };
 }

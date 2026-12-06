@@ -6,11 +6,12 @@
 import type { TicketDocumentKind }  from './EditedDocument.ts';
 import type { GatePhase }           from './GatePhase.ts';
 import type { QuestionOptionNotes } from './OptionConsequences.ts';
+import type { GateId, HookId }      from './Pipeline.ts';
 
 /**
- * `pipeline-agent` proposes or advises on the pipeline and never touches a ticket; `constitution-commit` lands an Apply's `forge/constitution.md`
- * through the Airlock with no gate; `document-agent` writes one ticket document in a read-only snapshot of the main line; `effect-reading`
- * reads what a document version names in the main line's tree, outside the agent slots.
+ * `pipeline-agent` proposes or advises on the pipeline; `constitution-commit` lands an Apply's `forge/constitution.md` through the Airlock
+ * with no gate; `document-agent` writes a ticket document in a snapshot of the main line; `agent-hook` and `script-hook` run a hook;
+ * `bring-up` resumes the last worker to merge the main line in before User's code review.
  */
 export type JobKind =
   | 'build'
@@ -22,7 +23,9 @@ export type JobKind =
   | 'product-owner'
   | 'pipeline-agent'
   | 'document-agent'
-  | 'effect-reading';
+  | 'agent-hook'
+  | 'script-hook'
+  | 'bring-up';
 
 /**
  * A `merge-agent` job runs as its ticket's last worker (`builder`, `reviewer` or `re-reviewer`), resumed into the Airlock, or as a
@@ -38,7 +41,18 @@ export type JobRole =
   | 'pipeline-agent'
   | 'spec-agent'
   | 'plan-agent'
-  | 'effect-reader';
+  | 'ticket-writer'
+  | 'editing-agent'
+  | 'hook-agent';
+
+/** The roles a document agent runs as: a ticket document's agent, the Ticket step's agent, or the editing agent of a hook's file. */
+export type DocumentAgentRole = Extract<JobRole, 'spec-agent' | 'plan-agent' | 'ticket-writer' | 'editing-agent'>;
+
+/** A ticket's file whose session starts turns of an agent, and the role that agent runs as. */
+export interface DocumentAgentFile {
+  fileName: string;
+  role:     DocumentAgentRole;
+}
 
 export type JobState =
   | 'launching'
@@ -49,11 +63,6 @@ export type JobState =
   | 'awaiting-answer'
   | 'in-customs'
   | 'gating'
-  /**
-   * A build or review job whose gates passed, with merge approval on: Hephaestus merges the target into the ticket's worktree and gates
-   * the merged tree before the ticket waits for User's Merge.
-   */
-  | 'merging-main'
   | 'merging'
   | 'landing'
   | 'stopping';
@@ -77,7 +86,14 @@ export type JobOutcome =
   | 'blocked'
   | 'replaced'
   | 'stopped'
-  | 'closed';
+  | 'closed'
+  /** A hook's run: it said yes, it said no, or it could not run (no verdict, its bound reached, or a run that could not start). */
+  | 'said-yes'
+  | 'said-no'
+  | 'could-not-run'
+  /** A bring-up's merge passed its gates, or no gate ran; or it was abandoned and the branch goes back to where it started. */
+  | 'brought-up-to-date'
+  | 'bring-up-abandoned';
 
 export type RetiredJobKind    = 'refresh';
 export type RetiredJobOutcome = 'refreshed';
@@ -208,16 +224,24 @@ export interface Job {
   outcome?:            JobOutcome;
   /** Written only while the job's launch stands refused for its agent's program; the job keeps its state and no pass launches it. */
   notLaunched?:        JobNotLaunched;
+  /** On an `agent-hook` or `script-hook` job only: the hook of its ticket's version that the job runs. */
+  hookId?:             HookId;
+  /** On a `document-agent` job only: the ticket's file its session is on. A job launched before forge wrote it is named by its role. */
+  fileName?:           string;
 }
 
 export interface JobLaunch {
-  kind:        JobKind;
-  role:        JobRole | null;
-  ticketIds:   readonly string[];
-  parentJobId: string | null;
-  attempt:     number;
-  target:      string | null;
-  intake?:     JobIntake;
+  kind:          JobKind;
+  role:          JobRole | null;
+  ticketIds:     readonly string[];
+  parentJobId:   string | null;
+  attempt:       number;
+  target:        string | null;
+  intake?:       JobIntake;
+  hookId?:       HookId;
+  fileName?:     string;
+  /** On a hook's run that reads something: the version of what it reads, which its log record keeps so the hook runs once per version. */
+  readsVersion?: string;
 }
 
 export interface JobEnding {
@@ -227,6 +251,8 @@ export interface JobEnding {
   /** The commit the job's work ended on, when it made one. */
   commit?:            string;
   deniedPermissions?: readonly string[];
+  /** A hook agent's findings from its verdict, which the work it returns names; absent with none. */
+  findings?:          readonly string[];
 }
 
 export type HephaestusStopReason = 'stopped' | 'handed-over';
@@ -264,13 +290,18 @@ export type PipelineStepKind = 'prepare' | 'gate';
 /** The kind of a job's line a crash or a reboot cut short: an install step or a step of a gate run, its prepare steps included. */
 export type LostLineKind = 'gate' | 'install';
 
-/** How a step line that ran ended: `time-bound` when Talos stopped it at its bound, else as its run was judged. */
-export type PipelineStepEnding = 'passed' | 'failed' | 'time-bound';
+/**
+ * How a step line that ran ended: `time-bound` when Talos stopped it at its bound, `cannot-run` when its exit says it could not run (no
+ * shell, no command, a signal), else as its run was judged.
+ */
+export type PipelineStepEnding = 'passed' | 'failed' | 'cannot-run' | 'time-bound';
 
 /** One step line that ran, with its run time in the measure of its bound, a sleep not counted: recorded and shown only. */
 export interface PipelineStepRun {
   stepKind:        PipelineStepKind;
   stepName:        string;
+  /** The gate's id where the run knew it, as a benchmark does; else the log names the gate by its run name. */
+  gateId?:         GateId;
   runMilliseconds: number;
   ending:          PipelineStepEnding;
 }

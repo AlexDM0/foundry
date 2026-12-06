@@ -15,6 +15,11 @@ export interface TalosDidNotLaunch {
   readonly talosDidNotLaunch: string;
 }
 
+/** A hook's run whose snapshot of the code git could not make: nothing spawns, and the pass's hold ends the run could not run. */
+export interface HookSnapshotUnmade {
+  readonly hookSnapshotUnmadeFor: string;
+}
+
 /** API billing is set and Hephaestus's environment holds no API key: nothing starts until User sets it. */
 export interface ApiBillingKeyMissing {
   readonly apiBillingKeyMissingFor: string;

@@ -1,6 +1,7 @@
 /** Whether one parsed log.jsonl line is a well-formed record of a known kind, and if not, the problem naming the offending field. */
-import { GATE_PHASES }        from '../../domain/tracker-model/@types/GatePhase.ts';
-import type { LogRecordKind } from '../../domain/tracker-model/@types/LogRecord.ts';
+import { GATE_PHASES }                                                          from '../../domain/tracker-model/@types/GatePhase.ts';
+import type { LogRecordKind }                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
+import { BRING_UP_ABANDON_CAUSES, CODE_ASKED_AGAIN_CAUSES, CODE_REVIEW_STARTS } from '../../domain/tracker-model/constants/CodeApprovalVocabulary.ts';
 import {
   DECISION_KINDS,
   INCIDENT_DEFAULT_CAUSES,
@@ -38,9 +39,9 @@ import {
 } from '../../domain/tracker-model/constants/LogRecordSchema.ts';
 import {
   PIPELINE_BILLING_MODES,
-  PIPELINE_SETUP_MODES,
+  LOGGED_SETUP_MODES,
   PIPELINE_SETUP_STEP_STATES,
-  PIPELINE_SETUP_STEPS
+  LOGGED_SETUP_STEPS
 } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import { FIRST_REPEAT_REVIEW_ROUND, FIRST_REVIEW_BAR_ROUND }         from '../../domain/tracker-model/constants/ReviewRounds.ts';
 import { TICKET_PRIORITIES, TICKET_SIZES }                           from '../../domain/tracker-model/constants/TicketFields.ts';
@@ -94,7 +95,7 @@ function earlierReleaseVocabularyProblem(value: unknown, path: string, vocabular
 }
 
 function setupStepsProblem(value: unknown, path: string): LogRecordProblem | null {
-  const steps: readonly unknown[] = PIPELINE_SETUP_STEPS;
+  const steps: readonly unknown[] = LOGGED_SETUP_STEPS;
   const isListOfSteps = Array.isArray(value) && value.every((item) => steps.includes(item));
   return isListOfSteps ? null : { code: 'field-not-setup-steps', field: path };
 }
@@ -230,6 +231,7 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'optional-cost-usd':        (value, path) => (value === undefined || costIsWellFormed(value) ? null : { code: 'field-not-a-cost', field: path }),
   'optional-pictures':        picturesProblem,
   'optional-ticket-ids':      (value, path) => (value === undefined ? null : listOfTextProblem(value, path, 'ticket-ids')),
+  'optional-findings':        (value, path) => (value === undefined ? null : listOfTextProblem(value, path, 'findings')),
   'optional-refusal-status':  (value, path) => (value === undefined ? null : vocabularyProblem(value, path, HATCH_REFUSAL_STATUSES)),
   'optional-refusal-detail':  refusalDetailProblem,
   'optional-cache-reports':   gateCacheReportsProblem,
@@ -237,9 +239,9 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'lost-line-kind':           (value, path) => vocabularyProblem(value, path, LOST_LINE_KINDS),
   'optional-gate-phase':      (value, path) => (value === undefined ? null : vocabularyProblem(value, path, GATE_PHASES)),
   'pipeline-step-ending':     (value, path) => vocabularyProblem(value, path, PIPELINE_STEP_ENDINGS),
-  'setup-mode':               (value, path) => vocabularyProblem(value, path, PIPELINE_SETUP_MODES),
+  'setup-mode':               (value, path) => vocabularyProblem(value, path, LOGGED_SETUP_MODES),
   'billing-mode':             (value, path) => vocabularyProblem(value, path, PIPELINE_BILLING_MODES),
-  'setup-step':               (value, path) => vocabularyProblem(value, path, PIPELINE_SETUP_STEPS),
+  'setup-step':               (value, path) => vocabularyProblem(value, path, LOGGED_SETUP_STEPS),
   'setup-step-state':         (value, path) => vocabularyProblem(value, path, PIPELINE_SETUP_STEP_STATES),
   'setup-steps':              setupStepsProblem,
   'setup-item-ids':           (value, path) => listOfTextProblem(value, path, 'setup-item-ids'),
@@ -254,6 +256,9 @@ const CHECK_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, FieldShapeCheck>> = 
   'hook-point':               (value, path) => vocabularyProblem(value, path, HOOK_POINT_NAMES),
   'hook-point-entry':         (value, path) => vocabularyProblem(value, path, HOOK_POINT_ENTRIES),
   'hook-point-leaving':       (value, path) => vocabularyProblem(value, path, HOOK_POINT_LEAVINGS),
+  'code-review-start':        (value, path) => vocabularyProblem(value, path, CODE_REVIEW_STARTS),
+  'bring-up-abandon-cause':   (value, path) => vocabularyProblem(value, path, BRING_UP_ABANDON_CAUSES),
+  'code-asked-again-cause':   (value, path) => vocabularyProblem(value, path, CODE_ASKED_AGAIN_CAUSES),
 };
 
 function kindIsKnown(kind: unknown): kind is LogRecordKind {

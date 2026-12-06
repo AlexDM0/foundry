@@ -18,11 +18,11 @@ import {
   type SkillSourceFolderName
 } from './constants/AgentInstall.ts';
 
-/** Each installed file's text; a placeholder the product's names do not fill, such as the Assistant brief's job id, is left for its reader. */
+/** Each installed file's text; a placeholder neither the product's names nor the adapter's fill stays as written. */
 export type InstalledFileTexts = Readonly<Partial<Record<InstalledFileName, string>>>;
 
 function templateTextOf(file: InstalledFile): string {
-  return readFileSync(resourceFilePathOf(file.resourceFolder ?? 'templates', file.templateFileName), 'utf8');
+  return readFileSync(resourceFilePathOf('templates', file.templateFileName), 'utf8');
 }
 
 /** Each installed skill's files under its installed name, keyed by their path inside the skill folder written with `/`, in path order. */

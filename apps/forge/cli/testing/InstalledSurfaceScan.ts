@@ -33,17 +33,14 @@ const STATUS_FIELDS_SPEC_PATH = 'cli/InstalledSurface.status.spec.ts';
 
 export const INSTALLED_TEMPLATE_PATHS = [
   'resources/templates/SessionInstructions.md',
-  'resources/templates/AssistantBrief.md',
   'resources/templates/Reference.md',
   'resources/templates/Constitution.md',
-  'resources/templates/PipelineAgentBrief.md',
-  'resources/templates/SpecAgentBrief.md',
-  'resources/templates/PlanAgentBrief.md',
-  'resources/templates/ReReviewerBrief.md',
-  'resources/templates/ConflictReReviewerBrief.md',
-  'resources/prompts/BuildPrompt.md',
-  'resources/prompts/ReviewPrompt.md',
-  'resources/prompts/ProductOwnerPrompt.md',
+  'resources/templates/SpecWriterInstructions.md',
+  'resources/templates/TicketWriterInstructions.md',
+  'resources/templates/PlannerInstructions.md',
+  'resources/templates/BuilderInstructions.md',
+  'resources/templates/ReviewerInstructions.md',
+  'resources/templates/ReReviewerInstructions.md',
   // The session-start command `init` and `update` have the agent's installer write.
   'cli/adoption/constants/AgentInstall.ts',
 ];

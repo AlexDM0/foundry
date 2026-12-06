@@ -56,9 +56,6 @@ function applyKind(status: TicketStatus, holdState: HoldState, kind: TicketOffer
         if (board.liveJobOfTicket('001') !== undefined) return false;
         board.moveTicket('001', 'delivered', { checksLegality: false, byHand: true }, AT);
         break;
-      case 'merge-accept':
-      case 'merge-update':
-        return board.mergeApprovalIsOn();
     }
     return true;
   } catch {
@@ -75,7 +72,7 @@ describe('the offered ticket moves against the Board', () => {
   for (const holdState of HOLD_STATES) {
     for (const status of TICKET_STATUSES) {
       test(`a ${holdState} ${status} ticket: each offered kind is accepted and each other refused`, () => {
-        const offered = boardOf(status, holdState).ticketOffersOf('001', null).kinds;
+        const offered = boardOf(status, holdState).ticketOffersOf('001').kinds;
         const accepted = TICKET_OFFER_KINDS.filter((kind) => kindIsAccepted(status, holdState, kind));
         expect(offered).toEqual(accepted);
       });
@@ -85,7 +82,7 @@ describe('the offered ticket moves against the Board', () => {
   test('each offered priority is accepted and each other refused', () => {
     for (const holdState of HOLD_STATES) {
       for (const status of TICKET_STATUSES) {
-        const { priorityChoices } = boardOf(status, holdState).ticketOffersOf('001', null);
+        const { priorityChoices } = boardOf(status, holdState).ticketOffersOf('001');
         const accepted = [...TICKET_PRIORITIES].reverse().filter((priority) => applyKind(status, holdState, 'ticket-priority', priority));
         expect(priorityChoices, `${holdState} ${status}`).toEqual(accepted);
       }

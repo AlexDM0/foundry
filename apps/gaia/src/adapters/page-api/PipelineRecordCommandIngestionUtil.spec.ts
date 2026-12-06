@@ -1,7 +1,7 @@
 /**
  * The page's commands of the pipeline's one draft, read in, against their own contract: each kind's example body fits its shape and each edit
- * kind refuses a field of the wrong type; a checked body maps key by key into Gaia's command; an edit naming a gate or prepare step id the
- * forge never issues maps to nothing.
+ * kind refuses a field of the wrong type; a checked body maps key by key into Gaia's command, a hook's by its kind of work; an edit naming
+ * a gate, prepare step or hook id the forge never issues maps to nothing.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -50,6 +50,17 @@ describe('shapes', () => {
     }
   });
 
+  test('refuse a file the forge keeps in an agent step\'s Context, a switch of an agent step and a red that never blocks at a gate step', () => {
+    const reviewer = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'save-agent-step' && edit.stepKey === 're-review');
+    const buildGates = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'save-gate-step' && edit.stepKey === 'build-gates');
+    const refusedEdits = [
+      { ...reviewer, context: [{ kind: 'kept-by-forge', file: 'meta.json' }] },
+      { kind: 'set-step-switch', stepKey: 'builder', enabled: false },
+      { ...buildGates, whenAGateFails: { kind: 'never-blocks' } },
+    ];
+    for (const edit of refusedEdits) expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([edit]), shapes['pipeline-edit'])).not.toEqual([]);
+  });
+
   test('refuse an edit of a kind no shape holds, and a rollback with a worded number', () => {
     expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([{ kind: 'rename-pipeline' }]), shapes['pipeline-edit'])).not.toEqual([]);
     const wordedRollback = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-rollback'], versionNumber: 'two' };
@@ -58,7 +69,7 @@ describe('shapes', () => {
 });
 
 describe('commandIn', () => {
-  test('maps every edit kind key by key, a null model, effort, threshold or forge-only kept as null', () => {
+  test('maps every edit kind key by key, a null step field, threshold or forge-only kept as null', () => {
     expect(commandIn(EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit'])).toStrictEqual({ kind: 'pipeline-edit', revision: 3, edits: EXAMPLE_PIPELINE_DRAFT_EDITS });
     expect(commandIn(EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit-check']))
       .toStrictEqual({ kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] });
@@ -78,10 +89,22 @@ describe('commandIn', () => {
       wireEditOf({ kind: 'remove-gate', gateId: 'gate-one' }),
       wireEditOf({ kind: 'remove-prepare-step', prepareStepId: 'install' }),
       wireEditOf({ kind: 'order-prepare-steps', prepareStepIds: ['prepare-1', 'prepare-'] }),
+      wireEditOf({ kind: 'remove-hook', hookId: 'gate-1' }),
+      wireEditOf({ kind: 'move-hook', hookId: 'hook-', toHookPoint: 'after-the-build' }),
     ];
     for (const edit of unissuedIdentifierEdits) {
       expect(commandIn(editCommandDocumentOf([{ kind: 'set-review-phase', enabled: true }, edit]))).toBeNull();
     }
     expect(commandIn(editCommandDocumentOf([{ kind: 'remove-gate', gateId: 'gate-12' }]))).not.toBeNull();
+    expect(commandIn(editCommandDocumentOf([{ kind: 'remove-hook', hookId: 'hook-12' }]))).not.toBeNull();
+  });
+
+  test('carries an agent hook\'s keys and no secret, which only a script hook holds', () => {
+    const agentHook = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'add-hook');
+    if (agentHook?.kind !== 'add-hook') throw new Error('The examples hold no added hook.');
+    const withASecret = wireEditOf({ ...agentHook, hook: { ...agentHook.hook, secrets: ['EXAMPLE_TOKEN'] } });
+
+    expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([withASecret]), shapes['pipeline-edit'])).toEqual([]);
+    expect(commandIn(editCommandDocumentOf([withASecret]))).toStrictEqual({ kind: 'pipeline-edit', revision: 1, edits: [agentHook] });
   });
 });

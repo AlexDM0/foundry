@@ -20,7 +20,6 @@ import { writeFileAtomically }                           from '../../lib/atomic-
 import type { HandedOverFolder, HandOverAnswer }         from '../../shared/@types/ArtifactHandOver.ts';
 import type { ControlCommand }                           from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext, SetupMessage }             from '../../shared/@types/ControlContext.ts';
-import type { EffectReadingSource }                      from '../../shared/@types/EffectReading.ts';
 import { OperationRefusal, type OperationRefusalDetail } from '../../shared/OperationRefusal.ts';
 import { WorktreesFolder }                               from '../../shared/WorktreesFolder.ts';
 import { Bouncer, type RelayingJob }                     from '../control/Bouncer.ts';
@@ -50,9 +49,9 @@ const HATCH_READABLE_STATES: ReadonlySet<JobState> = new Set([
 ]);
 
 /**
- * The Bouncer admits no User setup command from a session, so a relayed command never words a setup message, reads main's constitution or
- * judges a billing; one that did is a Bouncer defect, which fails the hold rather than send a message nobody worded. A relayed command is applied inside
- * the live Hephaestus's own hold, so no other Hephaestus owns its board.
+ * A relayed command never words a setup message, reads main's constitution or judges a billing, and one that did fails the hold. The
+ * pipeline agent's write of a board document reads that document on the main line as its change's base. It applies in the live
+ * Hephaestus's own hold.
  */
 const RELAYED_COMMAND_CONTEXT: ControlContext = Object.freeze({
   setupMessageWordingOf: (message: SetupMessage): string => {
@@ -61,16 +60,12 @@ const RELAYED_COMMAND_CONTEXT: ControlContext = Object.freeze({
   mainConstitutionOf: (): never => {
     throw new OperationRefusal('unrepaired', { kind: 'relayed-command-read-main-constitution' });
   },
+  mainBoardDocumentOf:   PipelineAgentSessions.mainBoardDocumentOf,
   liveHephaestusOf:      () => null,
   offeredBillingModesOf: (vendor: string): never => {
     throw new OperationRefusal('unrepaired', { kind: 'relayed-command-judged-billing', vendor });
   },
 });
-
-/** The relayed context with the live Hephaestus's effect readings, which a document agent's turn-end requests may ask for. */
-function relayedContextWith(effectReadings: EffectReadingSource): ControlContext {
-  return Object.freeze({ ...RELAYED_COMMAND_CONTEXT, effectReadings });
-}
 
 const REQUEST_FILE_PATTERN = /^(.+)\.json$/;
 
@@ -264,14 +259,14 @@ function replyRebuiltFrom(applied: HatchAppliedRecord): HatchReply | null {
 function applyPendingRequests(change: BoardTransaction, repositoryRoot: string, pending: readonly PendingHatchRequest[]): HatchReplyToWrite[] {
   const heldUntilTurnEnd = (request: PendingHatchRequest): boolean => {
     const job = change.board.jobById(request.jobId);
-    return job !== undefined && DocumentAgentJobUtil.documentOf(job) !== null;
+    return job !== undefined && DocumentAgentJobUtil.isDocumentAgent(job);
   };
   return applyEach(change, repositoryRoot, pending.filter((request) => !heldUntilTurnEnd(request)), (job, request) => replyOf(change, job, request));
 }
 
 /**
- * A document agent's requests, held until its turn ended and Customs found its snapshot clean: applied as any request is, with the live
- * Hephaestus's context and its snapshot's commit stamped on its document moves.
+ * The requests of the agent of any file of a ticket, held until its turn ended and Customs found its snapshot clean: applied as any request
+ * is, with the live Hephaestus's context and its snapshot's commit stamped on its moves of its file.
  */
 function applyTurnEndRequests(
   change: BoardTransaction, repositoryRoot: string, pending: readonly PendingHatchRequest[], context: ControlContext, snapshotCommit: string | null,
@@ -322,5 +317,5 @@ function writeReplies(replies: readonly HatchReplyToWrite[]): void {
 }
 
 export const HatchInbox = Object.freeze({
-  hatchDirectoryOf, relayedContextWith, pendingRequestsOf, applyPendingRequests, applyTurnEndRequests, refuseRequests, writeReplies
+  RELAYED_COMMAND_CONTEXT, hatchDirectoryOf, pendingRequestsOf, applyPendingRequests, applyTurnEndRequests, refuseRequests, writeReplies
 });

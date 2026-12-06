@@ -31,7 +31,7 @@ const BOARD = {
     tickets:    [exampleProgressTicket('5', { title: 'Build the example', status: 'delivered', delivered: '2026-10-29T11:00:00' })],
     ticketRows: { 5: { ownTaskId: 1 } },
   }),
-  pipeline: pipelineBoardStateOf('A5').pipeline,
+  pipeline: pipelineBoardStateOf('view-mode').pipeline,
 };
 
 function servicesAnswering(board: BoardDocument): BoardServices {

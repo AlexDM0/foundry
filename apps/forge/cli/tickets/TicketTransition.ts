@@ -12,7 +12,10 @@ import { OptionValueUtil }                    from '../utils/OptionValueUtil.ts'
 import { OutputUtil }                         from '../utils/OutputUtil.ts';
 import { ReviewBarOutputUtil }                from './utils/ReviewBarOutputUtil.ts';
 
-export const TRANSITION_OPTION_NAMES = ['branch', 'commit', 'reason', 'at', 'tokens', 'json'];
+export const TRANSITION_OPTION_NAMES = ['branch', 'reason', 'at', 'tokens', 'json'];
+
+/** An abandon may name the commit the work ended on, which the ticket's record keeps as its end. */
+export const ABANDON_OPTION_NAMES = [...TRANSITION_OPTION_NAMES, 'commit'];
 
 type TicketMoveCommand = ControlCommandOf<'ticket-abandon'> | ControlCommandOf<'ticket-reopen'> | ControlCommandOf<'ticket-status-set'>;
 
@@ -21,12 +24,15 @@ function moveCommandOf(
   targetStatus: TicketStatus,
   ticketReference: string,
   checksLegality: boolean,
-  moveDetails: { branch?: string; commit?: string; reason?: string; tokens?: number },
+  moveDetails: { branch?: string; reason?: string; tokens?: number },
+  commit: string | undefined,
 ): TicketMoveCommand {
   if (!checksLegality) return {
     kind: 'ticket-status-set', ticketReference, status: targetStatus, ...moveDetails
   };
-  if (targetStatus === 'abandoned') return { kind: 'ticket-abandon', ticketReference, ...moveDetails };
+  if (targetStatus === 'abandoned') return {
+    kind: 'ticket-abandon', ticketReference, ...moveDetails, ...(commit === undefined ? {} : { commit })
+  };
   if (targetStatus === 'committed') return { kind: 'ticket-reopen', ticketReference, ...moveDetails };
   throw new OperationRefusal('unrepaired', `No ticket verb moves a ticket to ${targetStatus} through the legality matrix.`);
 }
@@ -39,18 +45,19 @@ export async function transitionOneTicket(
   checksLegality: boolean,
 ): Promise<void> {
   const branch = commandArguments.option('branch');
-  const commit = commandArguments.option('commit');
+  const commit = targetStatus === 'abandoned' && checksLegality ? commandArguments.option('commit') : undefined;
   const reason = commandArguments.option('reason');
   const tokens = OptionValueUtil.tokenCountFrom(commandArguments);
   const moveDetails = {
     ...(branch === undefined ? {} : { branch }),
-    ...(commit === undefined ? {} : { commit }),
     ...(reason === undefined ? {} : { reason }),
     ...(tokens === undefined ? {} : { tokens }),
   };
-  if (targetStatus === 'abandoned' && checksLegality) await hatchWhenUnderJob(context, { kind: 'ticket-abandon', ticketReference: reference, ...moveDetails });
+  if (targetStatus === 'abandoned' && checksLegality) await hatchWhenUnderJob(context, {
+    kind: 'ticket-abandon', ticketReference: reference, ...moveDetails, ...(commit === undefined ? {} : { commit })
+  });
 
-  const command = moveCommandOf(targetStatus, reference, checksLegality, moveDetails);
+  const command = moveCommandOf(targetStatus, reference, checksLegality, moveDetails, commit);
   const { written, nextLine } = await applyCommandOfVerbThenReadNextLine(commandArguments, context, command);
   const move      = written.result;
   // Read from the board this write left, only to print.

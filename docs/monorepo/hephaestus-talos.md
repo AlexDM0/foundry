@@ -1,6 +1,10 @@
 # Hephaestus, Talos and Gaia: the forge core apart from its interface
 
-Nothing here is built. Statements about today's code come from forge at `ddeb7707`.
+This design is built, and its names changed as it was built: the Overseer is Hephaestus, the Watchers are Talos, and
+the Bridge's views are Gaia's own board. Every "today" below speaks of forge at `ddeb7707`, before it was built; where
+such a sentence and the code differ, the code and `apps/forge/docs/` are right. The context pipeline
+([`context-pipeline.md`](context-pipeline.md), section 2) changed decisions 22, 29, 36, 37, 44 and 48 and the storage
+paragraph of section 4; each says so where it stands.
 
 **As built since.** The Baton of this design is the Hephaestus lock, and the Baton pass is a restart with a preflight:
 the code on disk proves itself while the old Hephaestus still drives, then the old one ends `handed-over` and its
@@ -106,7 +110,9 @@ packages/system-versions/   version comparison, for both apps and the contract
 21. Gaia warns when a forge goes down.
 22. Outside Hephaestus, state changes through a command: a CLI verb, as with agent-progress, or the forge's command
     endpoint. Nobody hand-edits a ticket file: forge takes an edit of a ticket's content as a command. Gaia's screen
-    for that edit comes after this run; this run builds the command and no editing screen.
+    for that edit comes after this run; this run builds the command and no editing screen. Since the context pipeline
+    a ticket's text is its delivered file, `ticket.md` or `spec.md`, and a file is edited by its ticket and file name
+    at its step, with no command kind of its own for the ticket, the spec or the plan (decisions 77 and 140 there).
 23. Intake and pipeline setup are sessions the forge hosts, and both can also be invoked as a skill in the user's own
     agent. They deliver files or call CLI commands.
 24. The Assistant is a switch per board, off by default. Switching it off stops a running Assistant at the end of its
@@ -119,8 +125,10 @@ packages/system-versions/   version comparison, for both apps and the contract
     a browser tab of its own. Nothing is embedded by iframe.
 28. `apps/forge` stays the home of the core. The Bridge's views move into Gaia's page, which renders them from Gaia's
     own model and imports no forge code (decision 51).
-29. The lease stops agents only: an install or gate line runs to its end. A gate line or an install line runs for at
-    most 15 minutes and is then stopped (decisions 36 and 37).
+29. The lease stops agents only: an install or gate line runs to its end. Changed by the context pipeline (decision 143
+    there): a gate line, a prepare step or an install line has no time limit in use; one that hangs ends past a stop no
+    screen shows and no board sets, 60 minutes of awake time (`LINE_TIME_BOUND_MILLISECONDS`), as could not run, never
+    as red (decisions 36 and 37).
 30. An agent that crashed while the forge did not is resumed twice. After that its job waits for an instruction;
     nothing starts it again by itself. A user's resume gives it its two automatic restarts back (decision 40).
 31. Gaia shows the running and the newest version of Hephaestus and of Talos, and offers to restart each cleanly.
@@ -137,9 +145,9 @@ packages/system-versions/   version comparison, for both apps and the contract
 35. An agent that ends on a network outage, a provider overload after the retries are spent included, leaves its job
     waiting, never counted as a failure or a crash, and Gaia alerts the user. One control in Gaia, shown while any job
     waits this way, resumes every job that ended this way across all forges; a job that ends on an outage again waits again.
-36. An install line is stopped after 15 minutes and ends as a bounded gate does. Every line's run time is recorded, in
-    the measure the bound uses, and shown in the pipeline overview.
-37. The 15-minute bound of a gate line or an install line does not count a sleep.
+36. An install line that hangs is stopped at the same hidden bound as a gate line (decision 29) and could not run. Every
+    line's run time is recorded, in the measure the bound uses, and shown.
+37. The hidden bound of a gate line, a prepare step or an install line does not count a sleep.
 38. A hung Hephaestus counts as gone. After a minute without progress, Talos stops the board's agents at the end of
     their turn; they wait for the user's resume, and Gaia shows that the forge stopped supervising them.
 39. A crash suspected before a reboot keeps the forge off, as after a crash: Gaia alerts with the crash log, and
@@ -152,8 +160,11 @@ packages/system-versions/   version comparison, for both apps and the contract
     Hephaestus is the component's name, not a word the user types.
 43. No forge command opens the board. The user opens Gaia and picks the forge. `forge open` and the `progress.html`
     stub go, and forge's help and its agents' instructions name no board page.
-44. The forge keeps an unfinished entities draft in pipeline setup. It survives a reload, the pipeline agent sees it,
-    and Continue and Apply are refused while any refusal stands. No shared pipeline-editing package exists.
+44. The forge keeps an unfinished setup draft. It survives a reload and the pipeline agent sees it. No shared
+    pipeline-editing package exists. Changed by the context pipeline: setting up has no Entities step until the round of
+    a pipeline per app and package (decision 139 there); Continue waits until the pipeline agent has finished its work
+    for the step and none of its questions about it is open (decision 94 there); "Apply pipeline" is enabled but while
+    it applies, and a refusal shows after the attempt.
 45. A refusal reads as the forge's own sentence, the one the command line prints. Forge serves each refusal as its
     reason code, its structured fields and its sentence; Gaia shows the sentence.
 46. Every in-flight ticket is dropped. Both trackers stop and stay stopped until their boards are set up anew.
@@ -169,6 +180,9 @@ packages/system-versions/   version comparison, for both apps and the contract
     has picked up can be put back into `draft` and is edited there. It becomes committed again by the path any draft
     takes: reviewed again first where the pipeline definition requires a human review for it, committed without one
     where it requires none. Once an agent has picked it up, its work is stopped first, by the moves the Board has today.
+    Since the context pipeline the ticket's text is its delivered file and is read only past its step for everyone
+    (decision 149 there), and a ticket's state is kept in the board store; rewinding a ticket to a chosen step is parked
+    (decision 154 there), and `ticket reopen` stays as it is. A version of that file is known by its content hash.
 49. Forge and Gaia share only `forge-contracts` and `system-versions`, and neither app imports the other. The tracker
     model, its spec helpers, the readings and the refusal wording stay in `apps/forge`.
 50. The contract's types stand on their own. Forge maps its model into the contract's documents and the contract's
@@ -183,8 +197,8 @@ packages/system-versions/   version comparison, for both apps and the contract
 
 ### 3.1 Hephaestus
 
-One process per board, started by `forge start`: from the user, the forge's own login item, or Gaia on request. It
-keeps what the Overseer does today, minus everything that serves a client.
+One process per board, started by `forge start`: from the user, or Gaia on request; no forge starts at login. It
+keeps what the Overseer did, minus everything that serves a client.
 
 ![Inside Hephaestus. Gaia reaches it through the API server; hosted agents reach it through the Hatch inbox,
 which relays their CLI verbs. One control service applies every command. The pipeline loop runs one pass at a time and drives the
@@ -330,7 +344,7 @@ types it:
 
 - the user, or a skill in the user's own agent, runs a verb and it writes through the store;
 - an agent hosted under Talos runs the same verb, which relays through the Hatch and passes the Bouncer's role policy;
-- machine setup (`init`, `update`, the login item, the machine limit) stays CLI, and Gaia forwards to it as it does today.
+- machine setup (`init`, `update`, the machine limit) stays CLI, and Gaia forwards to it as it does today.
 
 Rule: outside Hephaestus, state changes only through a command. No skill and no agent writes a record file itself. This
 is close to today: the build and review prompts carry the ticket's text and forbid editing the ticket file, the product
@@ -344,7 +358,7 @@ crash log, starting it again and resuming interrupted work.
 | Agent | In this plan |
 | --- | --- |
 | Builder, reviewer, merge agent | Pipeline jobs under Talos, as today |
-| Intake (product owner) and pipeline setup (pipeline agent) | Each has one definition, a skill. The forge can host it under Talos, confined, on a command; the user can invoke the same skill in an agent of their own. Records leave it only through CLI commands; files are inputs to a command or repository files. Intake already works this way: its hosted session starts by invoking the product owner's skill. Pipeline setup has no skill today, only the prompts under `resources/prompts/` |
+| Intake (product owner) and pipeline setup (pipeline agent) | Each has one definition, a skill. The forge can host it under Talos, confined, on a command; the user can invoke the same skill in an agent of their own. Records leave it only through CLI commands; files are inputs to a command or repository files. Intake works this way: its hosted session starts by invoking the product owner's skill. Pipeline setup does too: its skill is `apps/forge/skills/agent-pipeline/SKILL.md`, and its prompts are under `resources/prompts/` |
 | Assistant | Stays in the code behind a switch per board, off by default. Switching it off stops a running Assistant at the end of its turn, and an incident it has not settled takes its default with the reason recorded and shown. This needs two changes: today a pass boots one whenever none is live and nothing holds it (`Playbook.ts`), and the `no-assistant` default fires only when no Assistant can come up (a usage limit, a failed authentication, a reached budget, repeated failed boots), not when one is switched off |
 | Flint's brain | Left out of the new core. Its only transport is an HTTP endpoint that goes away, and its log records stay readable. Flint the sprite is interface: it shows only inside a forge's board in Gaia, one per forge, with no brain |
 
@@ -359,8 +373,9 @@ The forge has one contract with three parts. It is shaped so that it can cross a
   them over the read API, so derived state is built once, on the forge's side. This is what the Overseer does today for
   the Bridge. The board document carries finished facts that no client recomputes: attention entries with a typed
   target, worded notices and warnings, today's figures, open decisions in answering order, the moves and controls each
-  ticket and job offers, resolved priority, stop holds, repeat-review facts, effective pipelines per entity, the
-  unfinished entities draft with its refusals, limits and defaults. Each refusal arrives as its reason code, its
+  ticket and job offers, resolved priority, stop holds, repeat-review facts, the pipeline with its draft and its
+  refusals, limits and defaults; since the context pipeline a board has one pipeline and no entities (decision 139
+  there). Each refusal arrives as its reason code, its
   structured fields and the sentence the command line prints.
 - **A subscription** to changes: the event and job streams of the read API.
 
@@ -372,9 +387,10 @@ The store sits inside the forge, behind a port that the CLI and Hephaestus use i
 - **Remote adapter**, not built: a client of a forge's API. The forge behind it owns the database; no client holds
   database credentials, and validation runs in one place.
 
-Under the store, the content of artifacts and their sign-offs get a storage adapter of their own, which a board
-selects and a person can write ([`context-pipeline.md`](context-pipeline.md), decisions 72 to 78). It holds no board
-state, and only the one writer of the board calls it.
+Under the store, the content of tickets' artifacts and their sign-offs get a storage adapter of their own, which a board
+selects and a person can write ([`context-pipeline.md`](context-pipeline.md), decisions 72 to 78). It has the ticket
+scope only (decisions 100 and 173 there): the board's documents stay under `forge/`, whatever is selected, and forge
+reads and writes them itself, through git. It holds no board state, and only the one writer of the board calls it.
 
 One limit of this port: **Hephaestus's own pass is not made of commands.** It changes the board
 directly inside one hold (`endJob`, `interruptJob`, `openIncident`) and runs git inside that hold. So the port has two
@@ -396,14 +412,13 @@ Consequences:
   builds that command and no editing screen in Gaia (decision 22).
 - **Version.** The read API keeps the system versions and the compatibility registry it has today, so an endpoint can be
   served at two versions side by side. The stored formats keep their own versions inside the local adapter.
-- **`packages/forge-contracts`** already holds 9 command kinds, the summary and monitor documents and the versions, and
-  Gaia's server imports it. The board and ticket documents that the Bridge's views read are not in it. They join it
-  with types of their own that import nothing from forge's model, and forge fills them in typed adapters of its own;
-  adding them is a change of the system version.
+- **`packages/forge-contracts`** holds the command kinds, the summary, monitor, board and ticket documents and the
+  versions, and Gaia's server imports it (`packages/forge-contracts/README.md`). Its types import nothing from forge's
+  model, and forge fills them in typed adapters of its own; a change of them is a change of the system version.
 - **Gaia's commands stay under the system versions.** The command endpoint keeps what it has today: the token, and the
-  refusal of commands while an install change holds launches. The contract package holds 9 of the 76 command kinds; the
-  board's command kinds join it with payload types declared in the contract, which only adds and so raises the minor
-  version. Forge maps each command into its model.
+  refusal of commands while an install change holds launches. The board's command kinds are in the contract with
+  payload types declared there; a kind added only adds and so raises the minor version. Forge maps each command into
+  its model.
 
 ## 5. Ports and adapters
 
@@ -523,7 +538,8 @@ still runs. They move under Talos, whose persisted record names every child.
 - *Hephaestus silent or without progress for the lease:* it counts as gone. Talos stops its agents at the end of their
   turn; they count as interrupted, not as crashed, wait for the user's resume, and Gaia shows that the forge stopped
   supervising them.
-- *An install or gate line past 15 minutes, a sleep not counted:* stopped, and it ends as a bounded gate does.
+- *An install, prepare or gate line past the hidden bound (60 minutes), a sleep not counted:* stopped, and it could
+  not run, never red.
 - *Talos at another protocol version:* a clean quit, the right Talos starts, and the paused agents resume by themselves.
 - *Talos crash:* a bug, like a crash of Hephaestus. Everything of the board stops and the forge stays off.
 - *A pass that fails on an expected condition,* for example because another process held the lock past its five
@@ -632,7 +648,7 @@ end to end on a scratch board.
 | --- | --- | --- | --- |
 | 0. Trace and decide | Trace recovery from what exists (`CrashMatrix.integration.spec.ts`, `Regrouping.ts`, `JobResumption.ts`) and what an Airlock leaves half done. The owner records a real session that ends on an outage. The owner's answers about behaviour are decisions 35 to 48; the run settles where code lives (decisions 49 to 52) | The repository | M |
 | 1. Close the monorepo migration | Whatever `docs/monorepo/migration.md` still has open, so this work does not start on a moving base | The repository | S |
-| 2. Talos, the commander | One Talos per board in place of the Watcher fleet: its protocol version and the handshake, the persisted state, the clean quit, the lease with an end of its own, and every child under it, the Overseer's own gate runs among them. The fleet, the pinned bundles and the legacy reader go. A gate line and an install line are each bounded at 15 minutes, a sleep not counted, and every line's run time is recorded. The ending patterns and the ending on a network outage. No mixed fleet is supported: existing boards are set up anew | forge | L |
+| 2. Talos, the commander | One Talos per board in place of the Watcher fleet: its protocol version and the handshake, the persisted state, the clean quit, the lease with an end of its own, and every child under it, the Overseer's own gate runs among them. The fleet, the pinned bundles and the legacy reader go. A gate line and an install line are each bounded by a hidden stop, 60 minutes since the context pipeline, a sleep not counted, and every line's run time is recorded. The ending patterns and the ending on a network outage. No mixed fleet is supported: existing boards are set up anew | forge | L |
 | 3. Presence and recovery | The heartbeat and the completed stop and handover on record; reconcile, then resume on instruction; the crash log and the forge that stays off; two resumes of a crashed agent and no more; the CLI path to see a crash, start again and resume | forge | L |
 | 4. The standing contract and the served facts | `forge-contracts` declares the board and ticket documents and the board's command kinds with types of its own, importing nothing from forge's model. Forge maps its model into the documents and each command into its model in typed adapters of its own, and serves the finished facts of section 4 in the board document, each refusal with its reason code, fields and sentence. The forge keeps the unfinished entities draft. The tracker model, its spec helpers, the readings and the wording stay in `apps/forge`; no package is extracted | forge and `forge-contracts` | L |
 | 5. Store port | The port's two faces and the local adapter with its contract spec, around today's stores, lock and hold. The CLI and Hephaestus go through it; nothing else names a record path. Then the committed ticket (decision 48): `pending` takes the name, its content is fixed and kept by content hash, it can be put back into draft, and the lock is taken over only from a holder whose process is gone | forge | L |
@@ -670,7 +686,7 @@ there and committed again by the path any draft takes.
 1. **The lease can stop a healthy forge's agents** unless every condition of section 3.2 holds. It is the riskiest
    single piece.
 2. **The lease renews only on progress, so a slow pass looks hung.** A pass that waits through a merged-tree gate, for
-   up to its 15 minutes, would stop the board's agents after a minute; the pass hands every gate line to Talos and
+   up to its hidden bound, would stop the board's agents after a minute; the pass hands every gate line to Talos and
    carries on, and every synchronous step is bounded well below the lease.
 3. **Recovery on instruction reverses tested behaviour** and stalls where today's forge carries on. Which interruption
    causes wait is listed in section 7.

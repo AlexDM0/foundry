@@ -63,7 +63,7 @@ export class Decisions {
     const logged = this.records.logger.log({
       kind:       'decision-opened',
       decisionId: decision.id,
-      fields:     { kind: decision.kind, ticketIds: [...decision.ticketIds] },
+      fields:     { kind: decision.kind, ticketIds: [...decision.ticketIds], ...(decision.jobId === null ? {} : { jobId: decision.jobId }) },
     }, at);
     return { decision, logged: [logged] };
   }

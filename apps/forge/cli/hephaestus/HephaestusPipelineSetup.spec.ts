@@ -2,7 +2,7 @@
  * One pipeline setup end to end, in-process: User's `pipeline` verbs, a DrivePass launching the pipeline agent under the fake agent, and the
  * agent's verbs relayed under its job, from the first snapshot to Apply.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   afterEach,
   beforeEach,
@@ -11,6 +11,7 @@ import {
 } from 'bun:test';
 
 import { PipelineSetupFile }                                         from '../../src/adapters/pipeline/PipelineSetupFile.ts';
+import type { PipelineDraftRecord }                                  from '../../src/domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                                        from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
 import type { DrivePass }                                            from '../../src/services/hephaestus/DrivePass.ts';
 import { HatchInbox }                                                from '../../src/services/hephaestus/HatchInbox.ts';
@@ -87,6 +88,10 @@ function setupRecord(): PipelineSetup {
   return reading.setup;
 }
 
+function setupDraft(): PipelineDraftRecord {
+  return JSON.parse(readFileSync(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).pipelineDraftRecordPath, 'utf8')) as PipelineDraftRecord;
+}
+
 async function untilTheAgentSessionIsLive(jobId: string): Promise<void> {
   const jobFolder = jobFolderIn(requireWorkspace(repositoryDirectory).trackerDirectory, jobId);
   await waitUntil(async () => {
@@ -139,38 +144,35 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'one setup end to end', () => 
       step: 'research', question: 'Is the test run a gate?', options: ['Yes', 'No'], recommended: ['a']
     })]);
     await run(['pipeline', 'answer', 'S1', 'Q1', 'a']);
+    await relayAsTheAgent(agentJobId, ['pipeline', 'ready', 'research']);
     await run(['pipeline', 'continue', 'S1', 'research']);
-    await relayAsTheAgent(agentJobId, ['pipeline', 'draft-constitution', '--', JSON.stringify({
-      markdown: CONSTITUTION_TEXT,
-      sources:  [{
-        lineText: '- Keep the basket page fast.', occurrence: 1, kind: 'research', path: 'package.json'
-      }]
-    })]);
+    await relayAsTheAgent(agentJobId, ['pipeline', 'draft-constitution', '--', JSON.stringify({ markdown: CONSTITUTION_TEXT })]);
+    await relayAsTheAgent(agentJobId, ['pipeline', 'ready', 'constitution']);
     await run(['pipeline', 'continue', 'S1', 'constitution']);
     await relayAsTheAgent(agentJobId, ['pipeline', 'propose', '--', JSON.stringify({
-      edits: [
-        { field: 'gate:test', value: { name: 'test', run: 'bun test' }, summary: 'Run the tests.' },
-        { field: 'phase-order:build', value: ['test'], summary: 'Run the tests before the review.' },
-      ]
+      edits: [{
+        kind: 'define-gate',
+        gate: {
+          name: 'test', folder: null, command: 'bun test', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+        },
+        placeInGateStep: 'build-gates',
+      }],
     })]);
-    await run(['pipeline', 'continue', 'S1', 'design']);
+    await relayAsTheAgent(agentJobId, ['pipeline', 'ready', 'pipeline']);
+    await run(['pipeline', 'continue', 'S1', 'pipeline']);
 
     const beforeApply = setupRecord();
+    const draft = setupDraft();
     expect(beforeApply.findings.map((finding) => finding.label)).toEqual(['Tests']);
     expect(beforeApply.questions.map((question) => question.answer)).toEqual([expect.objectContaining({ letters: ['a'] })]);
-    expect(beforeApply.constitution).toMatchObject({
-      markdown:    CONSTITUTION_TEXT,
-      annotations: [{
-        lineText: '- Keep the basket page fast.', occurrence: 1, kind: 'research', path: 'package.json'
-      }]
-    });
-    expect(beforeApply.draft?.phases.build).toEqual(['test']);
+    expect(draft.boardDocumentChanges).toMatchObject([{ document: { kind: 'constitution' }, change: { kind: 'write', markdown: CONSTITUTION_TEXT } }]);
+    expect(draft.definition.gates.map((gate) => gate.name)).toContain('test');
     expect(beforeApply.currentStep).toBe('apply');
 
-    await run(['pipeline', 'apply', 'S1', '--revision', String(beforeApply.draftRevision), '--resume']);
+    await run(['pipeline', 'apply', 'S1', '--revision', String(draft.revision), '--resume']);
 
     expect(setupRecord().applyRequest).toEqual({
-      draftRevision: beforeApply.draftRevision, resumesBoard: true, commitJobId: null, state: 'committing', reason: null
+      draftRevision: draft.revision, resumesBoard: true, through: 'command-line', commitJobId: null, state: 'committing', reason: null
     });
     expect(existsSync(localStoreLayoutOf(requireWorkspace(repositoryDirectory)).pipelineRecordPath)).toBe(false);
     expect((storedProgressOf(repositoryDirectory).jobs ?? []).find((job) => job.id === agentJobId)?.kind).toBe('pipeline-agent');

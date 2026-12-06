@@ -10,20 +10,27 @@ import {
   Tag,
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { CommandButton }       from '../../../shared/commands/CommandButton.tsx';
-import { useBoardHrefOf }      from '../../../shared/routing/BoardRouteLinks.ts';
-import type { NotLaunchedFix } from '../PipelineViewModel.ts';
-import { AgentChoiceModel }    from './AgentChoiceModel.ts';
+import { CommandButton }                      from '../../../shared/commands/CommandButton.tsx';
+import { useBoardHrefOf, useBoardNavigation } from '../../../shared/routing/BoardRouteLinks.ts';
+import type { NotLaunchedFix }                from '../PipelineViewModel.ts';
+import { AgentChoiceModel }                   from './AgentChoiceModel.ts';
 
 export interface NotLaunchedJobProps {
   readonly jobId:       string | null;
   readonly notLaunched: BoardJobNotLaunchedDocument;
-  /** Where the cause is fixed (`PipelineViewModel.notLaunchedFixOf`). */
-  readonly fix:         NotLaunchedFix;
+  /** Where the cause is fixed (`PipelineViewModel.notLaunchedFixOf`); `null` where the page shown fixes it, as Billing's "Change the agent". */
+  readonly fix:         NotLaunchedFix | null;
+}
+
+/** The way to a fix: a link, or, while an open setup shows another step, the move that shows the step the fix is made at. */
+export function NotLaunchedFixControl({ fix, compact = false }: { readonly fix: NotLaunchedFix; readonly compact?: boolean }) {
+  const hrefOf = useBoardHrefOf();
+  const navigateTo = useBoardNavigation();
+  if (fix.opening === null) return <Button label={fix.label} compact={compact} href={hrefOf(fix.route)} />;
+  return <CommandButton label={fix.label} compact={compact} command={fix.opening} onApplied={() => navigateTo(fix.route)} />;
 }
 
 export function NotLaunchedJob({ jobId, notLaunched, fix }: NotLaunchedJobProps) {
-  const hrefOf = useBoardHrefOf();
   const jobName = jobId ?? 'the job';
   const fixedThing = notLaunched.cause === 'billing-not-offered' ? 'billing' : 'program';
   return (
@@ -35,7 +42,7 @@ export function NotLaunchedJob({ jobId, notLaunched, fix }: NotLaunchedJobProps)
       </Row>
       <Text>{notLaunched.text}</Text>
       <Row centerY gap="eight" wrap>
-        <Button label={fix.label} href={hrefOf(fix.route)} />
+        {fix === null ? null : <NotLaunchedFixControl fix={fix} />}
         <CommandButton label="Look again" command={AgentChoiceModel.lookAgainCommand()} wait={AgentChoiceModel.lookAgainWait} />
       </Row>
     </section>

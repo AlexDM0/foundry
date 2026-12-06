@@ -13,11 +13,12 @@ export const STRIP_FLINT_SLOT = Object.freeze({
   HEIGHT_PIXELS: 50,
 } as const);
 
-/** The habitats a strip's slot registers: the pipeline setup steps' and the ticket documents' agents. */
+/** The habitats a strip's slot registers: the pipeline setup steps' agents and the agents of a ticket's files. */
 export const STRIP_FLINT_SLOT_HABITATS = Object.freeze([
   FLINT_SLOT_HABITATS.research,
   FLINT_SLOT_HABITATS.constitution,
   FLINT_SLOT_HABITATS.pipelineDesign,
   FLINT_SLOT_HABITATS.specAgent,
   FLINT_SLOT_HABITATS.planAgent,
+  FLINT_SLOT_HABITATS.editingAgent,
 ]);

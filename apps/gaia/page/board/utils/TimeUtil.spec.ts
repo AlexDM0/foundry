@@ -11,6 +11,7 @@ import { TimeUtil }                                      from './TimeUtil.ts';
 const {
   calendarDateOf,
   clockOf,
+  dayAndMonthTextOf,
   formatDuration,
   fullInstantText,
   fullStampText,
@@ -28,6 +29,13 @@ const EXAMPLE_TODAY = '2026-09-18';
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 const LOCAL_CLOCK = /^\d\d:\d\d$/;
+
+describe('dayAndMonthTextOf', () => {
+  test('names the day and the month of a calendar date, and nothing for text that names no month and day', () => {
+    expect([dayAndMonthTextOf('2026-11-28'), dayAndMonthTextOf('2026-01-05'), dayAndMonthTextOf('2026-13-05'), dayAndMonthTextOf('not a date')])
+      .toEqual(['28 November', '5 January', null, null]);
+  });
+});
 
 describe('stampIsFromDay', () => {
   test('compares the date the stamp was written on, whatever offset it carries', () => {
