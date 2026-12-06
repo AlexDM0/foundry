@@ -1,7 +1,7 @@
 /**
- * The merge forecasting a board read runs, counted through a planted predictor. What matters is that a publish over an unmoved tip set runs
- * no second prediction, that moving the target or any candidate predicts afresh, and that a candidate whose branch does not resolve, or a
- * prediction that failed, is never cached, so it is retried on the next read. The tips are the recorded answers of `src/testing/RecordedGit.ts`.
+ * The merge forecasting a board read runs, counted through a planted predictor: an unmoved tip set predicts once, a moved target or
+ * candidate predicts afresh, a branch that does not resolve or a failed prediction is never cached, and a branch's commit is read for
+ * Approve the code. The tips are the recorded answers of `src/testing/RecordedGit.ts`.
  */
 import { afterAll, expect, test } from 'bun:test';
 
@@ -133,6 +133,21 @@ describeWhenGitIsRecorded('caching the merge forecasts across board reads', () =
       const runsAfterFirstRead = predictor.runCount();
       forecasting.forecastsOf(MAIN_LINE, ['1', '2']);
       expect(predictor.runCount()).toBe(runsAfterFirstRead * 2);
+    });
+  });
+
+  test('reads a ticket\'s branch commit, which a candidate under Approve the code must still be at, and none for a branch that does not resolve', async () => {
+    const forecasting = mergeForecastingIn(repositoryDirectory, MAIN_LINE, branchNamesOf(null), null, countingPredictor().predict);
+    const resolving: RecordedGitStep[] = [
+      {
+        gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', 'refs/heads/ticket-1^{commit}'],
+        answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
+        filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: FIRST_TICKET_TIP },
+      },
+      { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', 'refs/heads/ticket-3^{commit}'], answeredAs: GIT_CALL_SHAPES.RESOLVED_MISSING_REVISION },
+    ];
+    await recordedGit.playStage(resolving, async () => {
+      expect([forecasting.branchCommitOf?.('1'), forecasting.branchCommitOf?.('3')]).toEqual([FIRST_TICKET_TIP, null]);
     });
   });
 });

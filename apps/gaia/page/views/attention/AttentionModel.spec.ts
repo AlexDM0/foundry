@@ -77,7 +77,7 @@ describe('what waits on User (A1)', () => {
       ['Invoice Service', 'Escalated', 'warn', 'E4', 'The VAT gate cannot run in the sandbox. Allow network for it?', 'from incident I2 · opened 21m', 'Answer'],
       ['Example Storefront', 'Draft', 'warn', '#015', 'Search suggestions', 'filed by intake · 2h 04m', 'Ready'],
       ['Research Wiki', 'Question', 'warn', 'E1', 'Two gates are proposed for this repository. Accept them?', 'pipeline-proposal · opened 26m', 'Answer'],
-      ['Invoice Service', 'Accept', 'pass', '#031', 'Round VAT per line, not per invoice', 'merges clean into main · reviewed 12m', 'Accept'],
+      ['Invoice Service', 'Asked again', 'pass', '#031', 'Round VAT per line, not per invoice', 'merges clean into main · waiting since 12m', 'Open'],
       ['Example Storefront', 'Question', 'warn', 'E2', 'How long should a password reset link stay valid?', 'asked by J3 builder · opened 4m', 'Answer'],
     ]);
   });
@@ -85,7 +85,7 @@ describe('what waits on User (A1)', () => {
   test('a meta line that already opens with the stamp\'s word prints the age alone after it, and any other prints the word before the age', () => {
     const metaTexts = fleetContentOf(FLEET_FIVE_FORGES).rows.map((row) => row.metaText);
     expect(metaTexts.filter((metaText) => metaText.startsWith('filed '))).toEqual(['filed by intake · 2h 04m']);
-    expect(metaTexts.filter((metaText) => !metaText.startsWith('filed ')).every((metaText) => /· (opened|reviewed) \d/.test(metaText))).toBe(true);
+    expect(metaTexts.filter((metaText) => !metaText.startsWith('filed ')).every((metaText) => /· (opened|waiting since) \d/.test(metaText))).toBe(true);
   });
 
   test('each row shows its forge\'s dot and condition word, and only the first row\'s button is primary', () => {
@@ -119,12 +119,60 @@ describe('what waits on User (A1)', () => {
     expect([waitingRow?.kindText, waitingRow?.kindTone, waitingRow?.href]).toEqual(['Hook', 'error', `#forge/${TRACKER_IDS.exampleStorefront}/artifacts/ticket/143`]);
   });
 
+  test('a hook\'s wait or a held ticket that names no ticket opens the artifacts of the ticket its served place opens', () => {
+    const [question] = FLEET_FIVE_FORGES.attention.filter((item) => item.idText === 'E2');
+    if (question === undefined) throw new Error('no E2 in the fixture');
+    const servedAsForgeServesIt = {
+      ...question, idText: '#143', ticketIds: [], actionLabel: 'Open' as const, boardRoute: { tab: 'tickets' as const, item: 'ticket/143' }
+    };
+    const { rows } = fleetContentOf({
+      ...FLEET_FIVE_FORGES,
+      attention: [
+        { ...servedAsForgeServesIt, key: 'hook-wait:143', kind: 'hook-wait' as const },
+        { ...servedAsForgeServesIt, key: 'ticket-held:143', kind: 'ticket-held' as const },
+      ],
+    });
+    expect(rows.map((row) => row.href)).toEqual([
+      `#forge/${TRACKER_IDS.exampleStorefront}/artifacts/ticket/143`,
+      `#forge/${TRACKER_IDS.exampleStorefront}/artifacts/ticket/143`,
+    ]);
+  });
+
+  test('a sign-off opens on the ticket\'s artifacts, where User signs off its files, as on the board', () => {
+    const [question] = FLEET_FIVE_FORGES.attention.filter((item) => item.idText === 'E2');
+    if (question === undefined) throw new Error('no E2 in the fixture');
+    const signOff = {
+      ...question,
+      key:         'sign-off:144',
+      kind:        'sign-off' as const,
+      idText:      '#144',
+      ticketIds:   [],
+      actionLabel: 'Open' as const,
+      boardRoute:  { tab: 'tickets' as const, item: 'ticket/144' },
+    };
+    const [signOffRow] = fleetContentOf({ ...FLEET_FIVE_FORGES, attention: [signOff] }).rows;
+    expect([signOffRow?.kindText, signOffRow?.href]).toEqual(['Sign off', `#forge/${TRACKER_IDS.exampleStorefront}/artifacts/ticket/144`]);
+  });
+
+  test('an entry of a ticket whose served place is not the ticket\'s, or none, opens that place', () => {
+    const [question] = FLEET_FIVE_FORGES.attention.filter((item) => item.idText === 'E2');
+    if (question === undefined) throw new Error('no E2 in the fixture');
+    const hookWait = {
+      ...question, key: 'hook-wait:143', kind: 'hook-wait' as const, idText: '#143', ticketIds: [], actionLabel: 'Open' as const
+    };
+    const { rows } = fleetContentOf({
+      ...FLEET_FIVE_FORGES,
+      attention: [{ ...hookWait, boardRoute: { tab: 'questions' as const, item: 'E2' } }, { ...hookWait, key: 'hook-wait:144', boardRoute: null }],
+    });
+    expect(rows.map((row) => row.href)).toEqual([`#forge/${TRACKER_IDS.exampleStorefront}/questions/E2`, `#forge/${TRACKER_IDS.exampleStorefront}`]);
+  });
+
   test('an age is printed from the page\'s clock, and the order is the document\'s whatever the clock reads', () => {
     const anHourLater: ClockReading = { ...ARTBOARD_CLOCK, nowEpochMilliseconds: ARTBOARD_CLOCK.nowEpochMilliseconds + 3_600_000 };
     const atTheArtboard = fleetContentOf(FLEET_FIVE_FORGES).rows;
     const later = fleetContentOf(FLEET_FIVE_FORGES, anHourLater).rows;
     expect(later.map((row) => row.key)).toEqual(atTheArtboard.map((row) => row.key));
-    expect(later.map((row) => row.metaText.split(' · ').at(-1))).toEqual(['opened 1h 21m', '3h 04m', 'opened 1h 26m', 'reviewed 1h 12m', 'opened 1h 04m']);
+    expect(later.map((row) => row.metaText.split(' · ').at(-1))).toEqual(['opened 1h 21m', '3h 04m', 'opened 1h 26m', 'waiting since 1h 12m', 'opened 1h 04m']);
     const reversed = { ...FLEET_FIVE_FORGES, attention: [...FLEET_FIVE_FORGES.attention].reverse() };
     expect(fleetContentOf(reversed).rows.map((row) => row.idText)).toEqual(['E2', '#031', 'E1', '#015', 'E4']);
   });
@@ -291,7 +339,7 @@ describe('forges Gaia cannot fully read (B3)', () => {
     expect(rows.map((row) => [row.idText, row.isStale, row.isPrimary, row.metaText])).toEqual([
       ['E4', true, false, 'as last reported 13:14 · opened 12:58'],
       ['#015', false, true, 'filed by intake · 2h 04m'],
-      ['#031', true, false, 'as last reported 13:14 · reviewed 13:07'],
+      ['#031', true, false, 'as last reported 13:14 · waiting since 13:07'],
       ['E2', false, false, 'asked by J3 builder · opened 4m'],
     ]);
   });
@@ -431,7 +479,7 @@ describe('forges Gaia cannot fully read (B3)', () => {
     expect(content.rows.map((row) => [row.idText, row.isStale, row.isPrimary, row.metaText])).toEqual([
       ['E4', false, true, 'from incident I2 · opened 21m'],
       ['#015', false, false, 'filed by intake · 2h 04m'],
-      ['#031', false, false, 'merges clean into main · reviewed 12m'],
+      ['#031', false, false, 'merges clean into main · waiting since 12m'],
       ['E2', false, false, 'asked by J3 builder · opened 4m'],
     ]);
   });

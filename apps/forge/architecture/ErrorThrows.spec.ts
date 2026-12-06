@@ -29,8 +29,6 @@ const ALLOWED_THROWS: readonly string[] = [
   'src/domain/tracker-model/TicketMoves.ts: throw new Error(`Ticket #${unreleasable.frontmatter.id} is ${unreleasable.frontmatter.status}; '
     + 'a caller refuses such a release before asking for it.`);',
   // Hephaestus moves a ticket only along the stage table, and a second package return goes through `returnTicketToThePackage`.
-  // The setup payload reading admits only known draft fields, so a field no base edit restores is a programming error.
-  'src/domain/tracker-model/utils/PipelineDraftEditUtil.ts: throw new Error(`${field} is not a draft field.`);',
   // Its string-answering path rules feed `AgentAdapter.planOf`, which takes no verdict yet: that is a change of the agent port.
   'src/lib/claude-code/AgentHostFactsFor.ts: throw new Error(`no Claude Code host facts exist for the platform ${platform}`);',
   // Reached only on a platform with no host facts or by a planted adapter; it goes with the agent port's planning verdict.

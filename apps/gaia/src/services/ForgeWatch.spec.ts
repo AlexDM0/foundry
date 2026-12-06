@@ -655,7 +655,7 @@ describe('a forge\'s system version', () => {
   test('of a forge at the version this Gaia supports is current, and it is read in full at the versioned paths', async () => {
     const { reading, callShapes } = await onlyReadingOfAnswers(answersOf('serving-every-contract'));
     expect([reading.fidelity, reading.condition, reading.versions])
-      .toEqual(['full', 'live', { verdict: 'current', current: SUPPORTED_FORGE_VERSION, minimumSupported: FIRST_OF_THE_SUPPORTED_MAJOR }]);
+      .toEqual(['full', 'live', { verdict: 'current', current: SUPPORTED_FORGE_VERSION, minimumSupported: SUPPORTED_FORGE_VERSION }]);
     expect(callShapes()).toEqual(VERSIONED_PATHS_ASKED);
   });
 

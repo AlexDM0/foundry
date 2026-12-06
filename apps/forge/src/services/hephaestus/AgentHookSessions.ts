@@ -12,15 +12,17 @@ import type { HookPointName }                                                   
 import type { Job, JobEnding, JobState }                                                  from '../../domain/tracker-model/@types/Job.ts';
 import type { DeliversEntry, HookId }                                                     from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { AgentEffort, AgentModel }                                                   from '../../domain/tracker-model/@types/Ticket.ts';
+import type { TicketRecordFileName }                                                      from '../../domain/tracker-model/@types/TicketArtifact.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
 import { AppliedPipelineUtil }                                                            from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
+import { HookReadsUtil }                                                                  from '../../domain/tracker-model/utils/HookReadsUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
 import type { WorktreeRemovalProblem }                                                    from '../../lib/git/@types/GitProblem.ts';
 import { GitProcess }                                                                     from '../../lib/git/GitProcess.ts';
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import { WorktreesFolder }                                                                from '../../shared/WorktreesFolder.ts';
-import { BOARD_CONSTITUTION_PATH, BOARD_DOCUMENTS_FOLDER }                                from '../../shared/constants/BoardDocuments.ts';
+import { BOARD_CONSTITUTION_PATH, hookInstructionsPathOf }                                from '../../shared/constants/BoardDocuments.ts';
 import type { CustomsSubject }                                                            from '../lifecycle/@types/CustomsSubject.ts';
 import type { CustomsVerdict }                                                            from '../lifecycle/@types/CustomsVerdict.ts';
 import type { RefMovesAllowed }                                                           from '../lifecycle/@types/RefMoves.ts';
@@ -52,21 +54,18 @@ const SNAPSHOT_START_FILE = 'hook-agent-start.json';
 
 const FIRST_CHILD_INSTANCE = 1;
 
-/** The board's agents' instructions: `forge/agents/<name>.md` on the main line, never a ticket's branch. */
-const AGENT_INSTRUCTIONS_FOLDER = `${BOARD_DOCUMENTS_FOLDER}/agents`;
-
 /** What an agent hook's run launches with, read from the hook of its ticket's version: no secret, since an agent hook never gets one. */
 export interface AgentHookRun {
   hookId:            HookId;
   name:              string;
-  /** Its instructions' name under `forge/agents/`, without `.md`. */
-  instructionsName:  string;
   model:             AgentModel;
   effort:            AgentEffort;
   /** Its bound in turns: the top-level turns its session may take; once it starts one more, it is stopped as could not run. */
   turnBound:         number;
-  /** The names of its Context's delivered files, `*` any run of characters, read when the run starts. */
+  /** The names of its Context's delivered files and the notes of the reviews of the code, `*` any run of characters, read when the run starts. */
   context:           readonly string[];
+  /** Its Context names the ticket's record, served as it stands when the run starts. */
+  keptByForge?:      readonly TicketRecordFileName[];
   /** Its Context names the board's constitution, read at the main line beside the ticket's files. */
   readsConstitution: boolean;
   /** It gets a read-only snapshot of the commit its hook point handed over, or the ticket's worktree when it may change the code. */
@@ -89,11 +88,11 @@ export const RECORDED_AGENT_HOOK_RUNS: AgentHookRunOf = (board, job) => {
   return {
     hookId:            hook.hookId,
     name:              hook.name,
-    instructionsName:  hook.hookId,
     model:             hook.model,
     effort:            hook.effort,
     turnBound:         hook.boundTurns,
-    context:           hook.context.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])),
+    context:           HookReadsUtil.storedFileNamesOf(hook.context),
+    keptByForge:       HookReadsUtil.keptRecordNamesOf(hook.context),
     readsConstitution: hook.context.some((entry) => entry.kind === 'constitution'),
     readsCode:         hook.codeAccess !== 'none',
     changesCode:       hook.codeAccess === 'worktree',
@@ -155,19 +154,15 @@ function codeSnapshotOf(worktreesRoot: string, jobId: string): string {
   return join(sessionFolderOf(worktreesRoot, jobId), CODE_SNAPSHOT_FOLDER);
 }
 
-/** The instructions' project path: forge reads it at the main line, so a ticket or a branch can never rewrite it. */
-function instructionsPathOf(run: Pick<AgentHookRun, 'instructionsName'>): string {
-  return `${AGENT_INSTRUCTIONS_FOLDER}/${run.instructionsName}.md`;
-}
-
 /** The documents a run reads at the main line, or the one it cannot: its instructions, and the board's constitution when its Context names it. */
 export type AgentHookDocuments =
   | { verdict: 'read'; instructions: string; constitution: string | null }
   | { verdict: 'instructions-missing'; path: string };
 
 /** A main line git cannot read refuses the launch as a missing document does, naming the file, so no run starts on a guess. */
-function documentsOf(projectDirectory: string, mainLine: string, run: Pick<AgentHookRun, 'instructionsName' | 'readsConstitution'>): AgentHookDocuments {
-  const instructionsPath = instructionsPathOf(run);
+function documentsOf(projectDirectory: string, mainLine: string, run: Pick<AgentHookRun, 'hookId' | 'readsConstitution'>): AgentHookDocuments {
+  // Read at the main line, so a ticket or a branch can never rewrite a hook's own instructions.
+  const instructionsPath = hookInstructionsPathOf(run.hookId);
   const instructions = InstructionFiles.fileTextReadingOf(projectDirectory, mainLine, instructionsPath);
   if (instructions.verdict !== 'read') return { verdict: 'instructions-missing', path: instructionsPath };
   if (!run.readsConstitution) return { verdict: 'read', instructions: instructions.text, constitution: null };
@@ -178,6 +173,12 @@ function documentsOf(projectDirectory: string, mainLine: string, run: Pick<Agent
 
 function handedOverCommitOf(board: Board, job: Readonly<Job>): string | null {
   return board.hookPointOfTicket(job.ticketIds[0] ?? '')?.handedOver?.commit ?? null;
+}
+
+/** Why a run that reads code found none: its wait handed none over, or handed code over whose commit it does not name. */
+function noCodeCauseOf(board: Board, job: Readonly<Job>): string {
+  const handedOver = board.hookPointOfTicket(job.ticketIds[0] ?? '')?.handedOver ?? null;
+  return handedOver === null ? HOOK_RUN_CAUSES.noCodeHandedOver : HOOK_RUN_CAUSES.handedOverNoCommit;
 }
 
 /** Whether the snapshot holds a change or a file of its own; one git cannot read counts, so it is reset. */
@@ -269,9 +270,11 @@ export interface HookAgentProfileFacts {
 
 /**
  * It writes only its Hatch folder: its own folder, which an agent writes by default and which holds its snapshot, and the ticket's worktree
- * are denied. It has no network, asks nothing and loads no skill, and no instruction file from its folder up to the root reaches it.
+ * are denied. It has no network, asks nothing and loads no skill, and no instruction file from its folder up to the root reaches it, nor one
+ * at any depth of its snapshot, which its agent would load on reading the code below it.
  */
 function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfileFacts): WorkerProfile {
+  const everyFolderOfTheSnapshot = join(facts.sessionFolder, CODE_SNAPSHOT_FOLDER, '**');
   const foldersUpToTheRepositoryRoot: string[] = [];
   for (let folder = facts.sessionFolder; !foldersUpToTheRepositoryRoot.includes(folder); folder = dirname(folder)) {
     foldersUpToTheRepositoryRoot.push(folder);
@@ -283,7 +286,7 @@ function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfi
     deniedWritableRoots:     [...new Set([...sessionProfile.deniedWritableRoots, facts.sessionFolder, facts.ticketWorktree])],
     deniedReadableRoots:     [...new Set([...sessionProfile.deniedReadableRoots, facts.ticketWorktree])],
     instructionsRoot:        facts.sessionFolder,
-    nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot])],
+    nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot, everyFolderOfTheSnapshot])],
     shellNetworkDomains:     [],
     webNetworkDomains:       'none',
     askUser:                 false,
@@ -366,7 +369,7 @@ function worktreeRefMovesAllowedOf(context: TurnEndContext, board: Board, job: R
   ));
 }
 
-/** As a reviewer's fix is judged: the ticket's text, the gate catalogue and the instruction files, the scope of the project and its target. */
+/** As a reviewer's fix is judged: the ticket's text, the gate catalogue, the scope of the project and its target. */
 function worktreeSubjectFieldsOf(context: TurnEndContext, board: Board, job: Readonly<Job>): Partial<CustomsSubject> {
   const ticket = board.tickets().find((candidate) => candidate.frontmatter.id === job.ticketIds[0]);
   const { projectPrefix } = projectLocationOf(context.workspace.rootDirectory);
@@ -374,10 +377,9 @@ function worktreeSubjectFieldsOf(context: TurnEndContext, board: Board, job: Rea
   const projectScope = JobPipelines.projectScopeOf(projectPrefix, pipeline);
   return {
     ...(ticket === undefined ? {} : JobTicketDocuments.ticketTextOfCustoms(board, ticket)),
-    refMovesAllowed:  worktreeRefMovesAllowedOf(context, board, job),
-    gates:            pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
-    instructionFiles: InstructionFiles.trackedInstructionPathsOf(InstructionFiles.trackedConstitutionPathOf(board), projectPrefix),
-    target:           job.target ?? context.mainLine,
+    refMovesAllowed: worktreeRefMovesAllowedOf(context, board, job),
+    gates:           pipeline === null ? [] : AppliedPipelineUtil.runGatesOf(pipeline),
+    target:          job.target ?? context.mainLine,
     ...(projectScope === null ? {} : { projectScope }),
   };
 }
@@ -459,7 +461,7 @@ function settleRuns(change: Pick<BoardTransaction, 'board' | 'at'>, settling: Ag
       continue;
     }
     if (job.state === 'launching' && run.readsCode && handedOverCommitOf(board, job) === null) {
-      board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noCodeHandedOver }, at);
+      board.endJob(job.id, { outcome: 'could-not-run', cause: noCodeCauseOf(board, job) }, at);
       continue;
     }
     const reading = settling.readings.find((candidate) => candidate.jobId === job.id);
@@ -520,9 +522,13 @@ function removeUnheldSnapshots(
   return leftOvers;
 }
 
-/** The first launch of a run that has not spawned yet has changed nothing, so its worktree is put back for it too. */
-function runHasTouchedTheWorktree(job: Readonly<Job>): boolean {
-  return !(job.state === 'launching' && job.childInstance === FIRST_CHILD_INSTANCE);
+/**
+ * A first instance whose launch has not recorded its start has changed nothing, so its worktree is put back for it too. Once recorded, its
+ * session may work there before its start event moves it out of `launching`.
+ */
+function runHasTouchedTheWorktree(trackerDirectory: string, job: Readonly<Job>): boolean {
+  if (job.state !== 'launching' || job.childInstance !== FIRST_CHILD_INSTANCE) return true;
+  return existsSync(join(jobFolderIn(trackerDirectory, job.id), SNAPSHOT_START_FILE));
 }
 
 /**
@@ -535,7 +541,7 @@ function restoreWorktreesAtHandedOverCode(board: Board, workspace: Workspace): v
     const ticketId = ticket.frontmatter.id;
     const commit = board.hookPointOfTicket(ticketId)?.handedOver?.commit ?? null;
     if (commit === null || !board.waitMayChangeTheCode(ticketId)) continue;
-    if (board.jobs().some((job) => isAgentHookJob(job) && job.ticketIds[0] === ticketId && runHasTouchedTheWorktree(job))) continue;
+    if (board.jobs().some((job) => isAgentHookJob(job) && job.ticketIds[0] === ticketId && runHasTouchedTheWorktree(workspace.trackerDirectory, job))) continue;
     const worktree = WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, ticketId);
     if (!existsSync(worktree) || worktreeStandsAt(worktree, commit)) continue;
     GitProcess.run(worktree, ['reset', '--hard', '--quiet', commit], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktree));
@@ -545,9 +551,9 @@ function restoreWorktreesAtHandedOverCode(board: Board, workspace: Workspace): v
 
 export const AgentHookSessions = Object.freeze({
   isAgentHookJob,
+  noCodeCauseOf,
   sessionFolderOf,
   codeSnapshotOf,
-  instructionsPathOf,
   documentsOf,
   placeOf,
   hookAgentProfileOf,

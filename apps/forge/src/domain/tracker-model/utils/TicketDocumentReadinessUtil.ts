@@ -14,8 +14,7 @@ function specGapOf(standing: DocumentStanding): ReadinessGap[] {
 }
 
 function planGapOf(standing: DocumentStanding): ReadinessGap[] {
-  if (standing === 'approved') return [];
-  return standing === 'out-of-date' ? ['plan-out-of-date'] : ['plan-unapproved'];
+  return standing === 'approved' ? [] : ['plan-unapproved'];
 }
 
 /** The spec's head text, or none while the spec has no version. */
@@ -26,10 +25,10 @@ function specHeadTextOf(documents: Readonly<EditedDocuments>): string | null {
   return documents.textOfContentHash[head.contentHash] ?? null;
 }
 
-/** The gaps of the documents alone: the spec, and the plan only when `judgesPlan`, as the hold of a builder that never reads it. */
-function documentGapsOf(documents: Readonly<EditedDocuments>, judgesPlan: boolean): ReadinessGap[] {
+/** The gaps of the documents alone: the spec and the plan, both of which the builder reads. */
+function documentGapsOf(documents: Readonly<EditedDocuments>): ReadinessGap[] {
   const standings = TicketDocumentStandingUtil.standingsOf(documents);
-  return [...specGapOf(standings.spec), ...(judgesPlan ? planGapOf(standings.plan) : [])];
+  return [...specGapOf(standings.spec), ...planGapOf(standings.plan)];
 }
 
 /** A record that could not be read approves neither document, so a ticket that has one is never judged ready by its body. */
@@ -38,14 +37,14 @@ const UNREADABLE_RECORD_GAPS: readonly ReadinessGap[] = Object.freeze(['spec-una
 /**
  * A ticket whose documents are not opened is judged by its text: its own document once delivered, its request until then. With them, the
  * spec's head must hold a numbered Acceptance (the Brief is the plan's, so `brief-missing` is not judged), and both documents must be
- * approved, the plan on the spec's approved head. With `unreadable` ones, neither document stands approved.
+ * approved. With `unreadable` ones, neither document stands approved.
  */
 function readinessGapsOf(ticketText: string, documents: Readonly<EditedDocuments> | 'unreadable' | undefined, bodyGapsOf: BodyGapsOf): ReadinessGap[] {
   if (documents === 'unreadable') return [...UNREADABLE_RECORD_GAPS];
   if (documents === undefined) return [...bodyGapsOf(ticketText)];
   const specText = specHeadTextOf(documents);
   const specGaps = specText === null ? ['acceptance-unnumbered' as const] : bodyGapsOf(specText).filter((gap) => gap === 'acceptance-unnumbered');
-  return [...specGaps, ...documentGapsOf(documents, true)];
+  return [...specGaps, ...documentGapsOf(documents)];
 }
 
 export const TicketDocumentReadinessUtil = Object.freeze({ readinessGapsOf, documentGapsOf, specHeadTextOf });

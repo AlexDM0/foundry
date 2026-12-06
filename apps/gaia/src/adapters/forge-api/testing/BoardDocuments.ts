@@ -21,7 +21,15 @@ function clientOf(situation: BoardSituation): ForgeClient {
 
 type BoardDocumentSituation = Extract<
   BoardSituation,
-  'board-at-work' | 'board-install-held' | 'assistant-switched-off' | 'assistant-switched-on' | 'setup-choosing-billing' | 'job-not-launched'
+  | 'board-at-work'
+  | 'board-install-held'
+  | 'assistant-switched-off'
+  | 'assistant-switched-on'
+  | 'setup-choosing-billing'
+  | 'setup-step-left'
+  | 'job-not-launched'
+  | 'board-at-code-approval'
+  | 'board-approval-moved-past'
 >;
 
 /** The parsed board document the forge answered in one situation; a spec fails when it answered none. */
@@ -42,7 +50,8 @@ export async function recordedCalendarDateOf(situation: BoardDocumentSituation):
 type CommandAnswerSituation = Extract<
   BoardSituation,
   'board-command-applied' | 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held' | 'intake-conversation'
-  | 'board-hook-run-again-refused' | 'board-hook-move-past-refused'
+  | 'board-hook-run-again-refused' | 'board-hook-move-past-refused' | 'board-sign-off-refused'
+  | 'board-red-accept-refused' | 'board-approval-move-past-refused' | 'board-code-approve-refused' | 'board-code-bring-up-refused'
   | 'assistant-switched-off' | 'assistant-switched-on'
 >;
 

@@ -69,6 +69,10 @@ function saysNoLineOf(hookPoint: BoardHookPointNameDocument): string {
 
 /** Whether every choice of a hook is offered at a hook point, by the forge's rules of a new hook there. */
 function hookFitsOffers(hook: BoardHookFieldsDocument, offers: BoardHookPointOffersDocument): boolean {
+  if (hook.workDoneBy === 'you') {
+    const namesTheCode = [...hook.mustSignOff, ...hook.alsoSee].some((entry) => entry.kind === 'the-code');
+    return offers.doneByYou && (!namesTheCode || offers.signsOffTheCode);
+  }
   if (hook.codeAccess !== 'none' && !offers.readsTheCode) return false;
   if (hook.codeAccess === 'worktree' && !offers.changesTheCode) return false;
   if (hook.whenItSaysNo.kind === 'returns-the-work' && !offers.returnsTheWork) return false;

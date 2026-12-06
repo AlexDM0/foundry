@@ -1,5 +1,5 @@
 import { GATE_CACHE_REPORTS }                                  from '../../domain/tracker-model/constants/GateProfileVocabulary.ts';
-import { PIPELINE_SETUP_STEPS }                                from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
+import { LOGGED_SETUP_STEPS }                                  from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
 import type { LogFileProblem, LogListItems, LogRecordProblem } from '../../shared/@types/LogFileProblem.ts';
 import type { BaseStoredFileProblem }                          from '../../shared/@types/StoredFileProblem.ts';
 import { StoredFileProblemWording }                            from '../StoredFileProblemWording.ts';
@@ -44,7 +44,7 @@ function recordSentenceOf(problem: BaseStoredFileProblem | LogRecordProblem): st
     case 'field-not-a-check-command':  return `${problem.field} is neither null nor a shell line that is not blank`;
     case 'field-not-a-run-id':         return `${problem.field} is neither null nor a run id`;
     case 'field-not-answers':          return `${problem.field} is not an object of at least one answer keyed by its question`;
-    case 'field-not-setup-steps':      return `${problem.field} is not a list of setup steps, each one of ${PIPELINE_SETUP_STEPS.join(', ')}`;
+    case 'field-not-setup-steps':      return `${problem.field} is not a list of setup steps, each one of ${LOGGED_SETUP_STEPS.join(', ')}`;
     case 'field-not-pictures':         return `${problem.field} is not a list of at least one picture, each a pictureId of 64 hex digits and a name`;
     case 'field-not-a-refusal-detail': return `${problem.field} is not a refusal detail, an object naming its kind`;
     case 'field-not-cache-reports':

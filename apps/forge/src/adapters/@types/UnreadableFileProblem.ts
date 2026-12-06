@@ -7,8 +7,6 @@ import type { GateRunManifestProblem }        from '../gate-manifest/@types/Gate
 import type { JobStartProblem }               from '../job-start/@types/JobStartProblem.ts';
 import type { LaunchRegistryProblem }         from '../launch-registry/@types/LaunchRegistryProblem.ts';
 import type { LaunchSettingsProblem }         from '../launch-settings/@types/LaunchSettingsProblem.ts';
-import type { MainMergeConflictProblem }      from '../main-conflict/@types/MainMergeConflictProblem.ts';
-import type { MainMergeResolutionProblem }    from '../main-resolution/@types/MainMergeResolutionProblem.ts';
 import type { MergeSettlementProblem }        from '../merge-settlement/@types/MergeSettlementProblem.ts';
 import type { MergeSidesProblem }             from '../merge-sides/@types/MergeSidesProblem.ts';
 import type { PresenceProblem }               from '../presence/@types/PresenceProblem.ts';
@@ -34,8 +32,6 @@ export type UnreadableFileProblem =
   | DeliveryBaseProblem
   | GateRunManifestProblem
   | JobStartProblem
-  | MainMergeConflictProblem
-  | MainMergeResolutionProblem
   | MergeSettlementProblem
   | MergeSidesProblem
   | RedHandoffProblem

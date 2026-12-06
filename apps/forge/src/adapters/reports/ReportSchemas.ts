@@ -1,5 +1,5 @@
 /**
- * The builder, reviewer, Airlock agent, effect reader and hook agent report schemas, each one draft-07 document: handed to the agent's
+ * The builder, reviewer, Airlock agent and hook agent report schemas, each one draft-07 document: handed to the agent's
  * command line as written and checked by `reportVerdictOf`, so the two never disagree. No report carries a round, a rework count or a
  * release, and only a hook's agent reports a verdict, which is the hook's own.
  */
@@ -143,24 +143,6 @@ export const AIRLOCK_AGENT_REPORT_SCHEMA: JsonSchema = {
   ...closedObject(AIRLOCK_AGENT_REPORT_PROPERTIES, requiredPropertiesOf(AIRLOCK_AGENT_REPORT_PROPERTIES)),
   if:      { properties: { outcome: { const: 'resolved' } } },
   then:    { properties: { reportKind: { const: null } } },
-};
-
-/** A line or reference number; that it is at least 1 is Hephaestus's check, which the schema type has no keyword for. */
-const LINE_NUMBER: JsonSchema = { type: 'integer' };
-
-/**
- * An effect reader's report: each sentence of the document it resolved, numbered as its marks read, and each place in the tree such a
- * sentence names. A path it cannot place is `unresolved`, with the candidates it found; Hephaestus checks every path against the tree.
- */
-export const EFFECT_READING_REPORT_SCHEMA: JsonSchema = {
-  $schema: DRAFT_07,
-  title:   'effect reading report',
-  ...closedObject({
-    references: listOf(closedObject({ reference: LINE_NUMBER, lines: closedObject({ from: LINE_NUMBER, to: LINE_NUMBER }), quote: TEXT })),
-    entries:    listOf(closedObject({
-      reference: LINE_NUMBER, path: TEXT, change: { enum: ['adds', 'changes', 'removes', 'unresolved'] }, detail: TEXT, candidates: listOf(TEXT)
-    })),
-  }),
 };
 
 /** A finding of a hook's agent: one sentence a later agent can act on. */

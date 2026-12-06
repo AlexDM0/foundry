@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
+import { verifiedDefinitionOf }        from '../../testing/PipelineRecordsOfDefinition.ts';
 import {
   documentAgentJobFixture,
   documentMessageFixture,
@@ -13,17 +14,15 @@ import {
   type TicketDocumentsFixture
 } from '../../testing/TicketDocumentFixtures.ts';
 import type { Job }                             from './@types/Job.ts';
-import type { Pipeline }                        from './@types/Pipeline.ts';
+import type { PipelineDefinition }              from './@types/Pipeline.ts';
 import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS } from './testing/LifecycleFixtures.ts';
 
 const SPEC_TEXT = '# Basket\n\n## Acceptance\n\n1. Alex Example sees the total.\n';
 
-const PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }
-};
+const PIPELINE: PipelineDefinition = verifiedDefinitionOf();
 
 function followedBoard(record: TicketDocumentsFixture, jobs: Job[] = []): ReturnType<typeof boardFixture> {
-  const fixture = boardFixture({ tickets: [ticketFixture({ id: '004', status: 'draft' })], pipeline: PIPELINE, ticketDocuments: [record] });
+  const fixture = boardFixture({ tickets: [ticketFixture({ id: '004', status: 'draft' })], definition: PIPELINE, ticketDocuments: [record] });
   fixture.progress.jobs = jobs;
   fixture.progress.hephaestusState = 'running';
   fixture.board.followPlaybook(FIXTURE_LIMITS, FIXTURE_OBSERVATIONS, () => ({ questions: [], context: '' }));

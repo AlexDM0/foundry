@@ -1,20 +1,19 @@
 /**
- * The setup landing of a forge with no pipeline: what a pipeline is, the steps the setup walks and the one way in, Start with the agent, beside
- * whether forge found this machine's program of the agent.
+ * The setup landing of a forge with no pipeline: what a pipeline is, the steps the setup walks and the one way in, Start with the agent,
+ * which opens the setup at Billing, beside whether forge found this machine's program of the agent.
  */
 import {
   Banner,
-  Button,
   PageHead,
   StateDot,
   Text,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { useBoardHrefOf }                                                     from '../../../shared/routing/BoardRouteLinks.ts';
+import { CommandButton }                                                      from '../../../shared/commands/CommandButton.tsx';
+import { useBoardNavigation }                                                 from '../../../shared/routing/BoardRouteLinks.ts';
 import { PipelineViewModel, type PipelineViewFacts, type UnreadablePipeline } from '../PipelineViewModel.ts';
 import { ProgramPathText }                                                    from '../agent/ProgramPathText.tsx';
-import { PIPELINE_WHAT_IT_IS }                                                from './SetupIntro.tsx';
-import { SetupWelcomeModel, type WelcomeAgentLine }                           from './SetupWelcomeModel.ts';
+import { PIPELINE_WHAT_IT_IS, SetupWelcomeModel, type WelcomeAgentLine }      from './SetupWelcomeModel.ts';
 
 export interface SetupWelcomeProps {
   readonly facts:      PipelineViewFacts;
@@ -34,7 +33,7 @@ function AgentProgramLine({ line }: { readonly line: WelcomeAgentLine }) {
 }
 
 export function SetupWelcome({ facts, unreadable }: SetupWelcomeProps) {
-  const hrefOf = useBoardHrefOf();
+  const navigateTo = useBoardNavigation();
   const waitingTicketsText = SetupWelcomeModel.waitingTicketsTextOf(facts.page?.tickets ?? []);
   return (
     <div className="board-pipeline-welcome">
@@ -60,7 +59,13 @@ export function SetupWelcome({ facts, unreadable }: SetupWelcomeProps) {
         ))}
       </ol>
       <div className="board-pipeline-welcome-start">
-        <Button label="Start with the agent" emphasis="primary" attention href={hrefOf(PipelineViewModel.setupStartRoute)} />
+        <CommandButton
+          label="Start with the agent"
+          command={SetupWelcomeModel.startCommandOf(unreadable !== null)}
+          primary
+          attention
+          onApplied={() => navigateTo(PipelineViewModel.setupStepRouteOf('billing'))}
+        />
         <AgentProgramLine line={SetupWelcomeModel.agentLineOf(facts.agent)} />
       </div>
       {waitingTicketsText === null ? null : <Text typeRole="small" muted element="p">{waitingTicketsText}</Text>}

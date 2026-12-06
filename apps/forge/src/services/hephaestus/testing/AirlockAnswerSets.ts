@@ -3,6 +3,7 @@
  * `createRecordedAirlocksHarness`. Test-only.
  */
 
+import { DIFF_OPTIONS } from '../../../lib/git/BranchDiffs.ts';
 import {
   ancestryAsked,
   commitResolved,
@@ -214,7 +215,38 @@ function mainLineAnswersOf(landing: MainLineLanding): MainLineAnswers {
   return { beforeTheMergeIn: beforeTheMerge, mergedIn: merged };
 }
 
+/** The tree git's own merge of the branch tip and the main tip writes, conflict markers and all. */
+const AUTOMATIC_MERGE_TREE = 'e'.repeat(40);
+
+/**
+ * What the Airlock asks to measure the agents' change at the merge of `MERGED_TIP`: its resolution against git's own merge of its parents,
+ * three lines, and no commit after it.
+ */
+const agentChangeOfThreeLines: RecordedGitStage = [
+  commitResolved(MERGED_TIP, MERGED_TIP),
+  {
+    gitArguments: ['rev-list', '--parents', '--max-count=1', MERGED_TIP],
+    answeredAs:   GIT_CALL_SHAPES.PARENTS_OF_THE_MEASURED_MERGE,
+    filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MERGED_TIP, [RECORDED_PLACEHOLDERS.FIRST_TIP]: TICKET_TIP, [RECORDED_PLACEHOLDERS.SECOND_TIP]: MAIN_TIP },
+  },
+  {
+    gitArguments: ['-c', 'merge.conflictStyle=merge', 'merge-tree', '--write-tree', '--no-messages', '--name-only', TICKET_TIP, MAIN_TIP],
+    answeredAs:   GIT_CALL_SHAPES.AUTOMATIC_MERGE_OF_THE_PARENTS,
+    filledIn:     { [RECORDED_PLACEHOLDERS.TREE]: AUTOMATIC_MERGE_TREE },
+  },
+  { gitArguments: ['diff', ...DIFF_OPTIONS, AUTOMATIC_MERGE_TREE, MERGED_TIP], answeredAs: GIT_CALL_SHAPES.RESOLUTION_AGAINST_THE_AUTOMATIC },
+  ancestryAsked(MERGED_TIP, 'HEAD', true),
+  { gitArguments: ['rev-list', '--merges', `${MERGED_TIP}..HEAD`], answeredAs: GIT_CALL_SHAPES.MERGES_OF_AN_EMPTY_RANGE },
+  { gitArguments: ['rev-list', '--reverse', `${MERGED_TIP}..HEAD`], answeredAs: GIT_CALL_SHAPES.COMMITS_OF_AN_EMPTY_RANGE },
+  {
+    gitArguments: ['log', '--patch', '--format=', '--no-show-signature', ...DIFF_OPTIONS, `${MERGED_TIP}..HEAD`],
+    answeredAs:   GIT_CALL_SHAPES.PATCH_OF_AN_EMPTY_RANGE,
+  },
+];
+
 export const AirlockAnswerSets = {
+  /** The agents' change at the merge measured as three lines, beside the answers of `resolvedAndMerged`. */
+  agentChangeOfThreeLines,
   mainLineAnswersOf,
 
   /** The merge-in stands stopped on its conflict, as an Airlock agent leaves it before it commits: it can be checked or aborted. */

@@ -5,10 +5,14 @@
 import type { BoardHookPointListsDocument, BoardHookPointOffersDocument, BoardHookRulesDocument } from '../../@types/board/BoardPipelineRecordDocuments.ts';
 
 const OFFERS_AFTER_THE_BUILD: BoardHookPointOffersDocument = {
-  readsTheCode: true, changesTheCode: true, returnsTheWork: true, haltsForYou: true
+  readsTheCode: true, changesTheCode: true, returnsTheWork: true, haltsForYou: true, doneByYou: true, signsOffTheCode: true, keptByForgeFiles: ['meta.json'],
 };
 
-const OFFERS_BEFORE_THE_CODE: BoardHookPointOffersDocument = { ...OFFERS_AFTER_THE_BUILD, readsTheCode: false, changesTheCode: false };
+const OFFERS_BEFORE_THE_CODE: BoardHookPointOffersDocument = {
+  ...OFFERS_AFTER_THE_BUILD, readsTheCode: false, changesTheCode: false, signsOffTheCode: false
+};
+
+const KEPT_BY_FORGE_FILES_ONCE_THE_CODE_IS_APPROVED: BoardHookPointOffersDocument['keptByForgeFiles'] = ['meta.json', 'code-approval-notes'];
 
 export const EXAMPLE_HOOK_RULES: BoardHookRulesDocument = {
   newAgentHook: {
@@ -33,6 +37,9 @@ export const EXAMPLE_HOOK_RULES: BoardHookRulesDocument = {
     secrets:      [],
     whenItSaysNo: { kind: 'never-blocks' },
   },
+  newSignOffHook: {
+    workDoneBy: 'you', mustSignOff: [], alsoSee: [], showMe: 'what-changed-since-signed-off'
+  },
   returnCount:       2,
   offersAtHookPoint: {
     'after-the-spec-or-ticket-step': OFFERS_BEFORE_THE_CODE,
@@ -40,9 +47,15 @@ export const EXAMPLE_HOOK_RULES: BoardHookRulesDocument = {
     'after-the-ticket':              { ...OFFERS_BEFORE_THE_CODE, returnsTheWork: false },
     'after-the-build':               OFFERS_AFTER_THE_BUILD,
     'after-the-review':              OFFERS_AFTER_THE_BUILD,
-    'after-approve-the-code':        { ...OFFERS_AFTER_THE_BUILD, changesTheCode: false },
+    'after-approve-the-code':        { ...OFFERS_AFTER_THE_BUILD, changesTheCode: false, keptByForgeFiles: KEPT_BY_FORGE_FILES_ONCE_THE_CODE_IS_APPROVED },
     'after-the-merge':               {
-      readsTheCode: true, changesTheCode: false, returnsTheWork: false, haltsForYou: false
+      readsTheCode:     true,
+      changesTheCode:   false,
+      returnsTheWork:   false,
+      haltsForYou:      false,
+      doneByYou:        false,
+      signsOffTheCode:  false,
+      keptByForgeFiles: KEPT_BY_FORGE_FILES_ONCE_THE_CODE_IS_APPROVED,
     },
   },
 };

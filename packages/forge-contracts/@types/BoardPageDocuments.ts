@@ -4,6 +4,13 @@
  */
 import type {
   BoardTicketGateSetDocument,
+  BringUpAbandonCause,
+  BringUpGateStanding,
+  CodeApprovalStage,
+  CodeAskedAgainCause,
+  CodeReviewStart,
+  CommitDescentDocument,
+  GatePhase,
   BoardTrackCommandKindDocument,
   BoardTrackKindDocument,
   BoardTrackMergeKindDocument,
@@ -75,6 +82,209 @@ export interface BoardTicketDraftDocument {
   readonly waitingSince: string | null;
 }
 
+/** `asked-again`: signed off at a version that is no longer the file's current one. */
+export type BoardApprovalFileStandingDocument = 'to-sign-off' | 'signed-off' | 'asked-again';
+
+/** What a sign-off names: a file of the ticket by its name, or the ticket's code. */
+export type BoardSignOffSubjectDocument = { readonly kind: 'artifact'; readonly fileName: string } | { readonly kind: 'code' };
+
+/**
+ * A file the approval asks User to sign off, at its current version: a file's hex SHA-256, or the commit of the code. What changed since
+ * the version signed off is the difference of the two versions' bytes, which `GET /api/v1/tickets/{ticketId}/artifacts/{fileName}` serves.
+ */
+export interface BoardApprovalFileDocument {
+  readonly subject:        BoardSignOffSubjectDocument;
+  readonly currentVersion: string;
+  /** The newest version signed off at this approval in this pass; `null` for none. */
+  readonly signedVersion:  string | null;
+  readonly standing:       BoardApprovalFileStandingDocument;
+}
+
+/**
+ * From forge 7.1: the approval, or the hook done by User, a ticket waits at for User's sign-off of each file of "You must sign off", and
+ * since when it waits, which is only ever shown.
+ */
+export interface BoardTicketApprovalDocument {
+  /** The approval's step key, or the hook's id. */
+  readonly approvalRowId:   string;
+  readonly waitingSince:    string;
+  readonly files:           readonly BoardApprovalFileDocument[];
+  /** From forge 7.2: forge takes `ticket-approval-move-past` now; never at the approval of a spec or a plan, nor during a bring-up. */
+  readonly movePastOffered: boolean;
+}
+
+/**
+ * From forge 7.2: one commit of a change, as git names it; `authorName` is the commit's author, an agent's or a person's. Who in the run made
+ * it is `GET /api/v1/tickets/{ticketId}/code-change`'s, from forge 7.6.
+ */
+export interface BoardCodeCommitDocument {
+  readonly commit:     string;
+  readonly subject:    string;
+  readonly authorName: string;
+}
+
+/** From forge 7.2: one file a change touches, with its lines added and removed; both `null` for a binary file. */
+export interface BoardCodeFileChangeDocument {
+  readonly path:         string;
+  readonly linesAdded:   number | null;
+  readonly linesRemoved: number | null;
+}
+
+/** From forge 7.2: a change of the code between two commits, its commits oldest first and the files it touches in path order. */
+export interface BoardCodeChangeDocument {
+  readonly fromCommit: string;
+  readonly toCommit:   string;
+  readonly commits:    readonly BoardCodeCommitDocument[];
+  readonly files:      readonly BoardCodeFileChangeDocument[];
+}
+
+/**
+ * From forge 7.2: what the user reviews at Approve the code, read from git when the board is read: the branch and its commit as forge's
+ * repository has it, the change against the line it lands on, how far behind that line it is, and the worktree's uncommitted paths. Each
+ * fact is `null` where git cannot tell.
+ */
+export interface BoardCodeSummaryDocument {
+  readonly branch:                  string;
+  /** The line the ticket lands on. */
+  readonly target:                  string;
+  readonly branchCommit:            string | null;
+  readonly commitsBehind:           number | null;
+  /** From where the branch left the target to the branch's commit. */
+  readonly change:                  BoardCodeChangeDocument | null;
+  /** The uncommitted paths of forge's worktree of the ticket, untracked files not ignored included; approving them asks a confirm. */
+  readonly uncommittedPaths:        readonly string[] | null;
+  /** Whether the branch's commit descends from the commit the review started at; one that does not asks a confirm. `null` before a review starts. */
+  readonly descendsFromReviewStart: CommitDescentDocument | null;
+}
+
+/** From forge 7.2: the gates the code last passed: the phase of the ticket's newest green run and whether it judged the branch's tree as it is now. */
+export interface BoardCodeGatesDocument {
+  /** `null` before any gate run passed. */
+  readonly greenPhase:     GatePhase | null;
+  /** `null` where git cannot read the branch's tree, or no run passed. */
+  readonly greenIsCurrent: boolean | null;
+}
+
+/** From forge 7.2: the review of the code under way, how it started, on which commit and when; the stamp is only ever shown. */
+export interface BoardCodeReviewStartDocument {
+  readonly how:       CodeReviewStart;
+  readonly commit:    string;
+  readonly startedAt: string;
+}
+
+/**
+ * From forge 7.2: why the code is put before the user again. An agent's change at the merge names its merge commit and its lines against the
+ * board's threshold; `resolution` is that change, from the commit signed off to the one put before the user, with the merge's own
+ * resolution measured against git's automatic merge.
+ */
+export interface BoardCodeAskedAgainDocument {
+  readonly because:        CodeAskedAgainCause;
+  readonly signedCommit:   string;
+  readonly putBeforeUser:  string;
+  readonly mergeCommit:    string | null;
+  readonly changedLines:   number | null;
+  readonly thresholdLines: number | null;
+  readonly resolution:     BoardCodeChangeDocument | null;
+}
+
+/** From forge 7.2: a bring-up that was abandoned: why, where the branch went back to and from, the commits taken off and kept, and the paths dropped. */
+export interface BoardAbandonedBringUpDocument {
+  readonly because:         BringUpAbandonCause;
+  readonly resetTo:         string;
+  readonly leftAt:          string;
+  readonly commitsTakenOff: number;
+  readonly droppedPaths:    readonly string[];
+}
+
+/** From forge 7.2: a bring-up whose agent could not run, so it stalled: its job and how the job ended. */
+export interface BoardBringUpStallDocument {
+  readonly jobId:   string;
+  readonly outcome: string;
+  readonly cause:   string | null;
+}
+
+/** From forge 7.6: one gate a bring-up runs once its agent merged the main line in, by its name. */
+export interface BoardBringUpGateDocument {
+  readonly name:     string;
+  readonly standing: BringUpGateStanding;
+}
+
+/** From forge 7.6: the gates a bring-up runs again, its phase's gates in run order as its run fixed them, or the pipeline's before it starts. */
+export interface BoardBringUpGatesDocument {
+  readonly phase: GatePhase;
+  readonly gates: readonly BoardBringUpGateDocument[];
+}
+
+/** From forge 7.2: the notes of an earlier review of the code, kept as `code-approval-notes-<review>.md`, and the sign-off that wrote them. */
+export interface BoardCodeReviewNotesDocument {
+  readonly review:       number;
+  readonly fileName:     string;
+  readonly signedCommit: string;
+  /** Only ever shown. */
+  readonly signedAt:     string;
+}
+
+/** From forge 7.2: the user's moves forge takes at Approve the code now, in the order a view lists them. */
+export type BoardCodeApprovalOfferDocument = 'code-approve' | 'code-review-as-it-is' | 'code-bring-up' | 'code-bring-up-abandon' | 'ticket-approval-move-past';
+
+/**
+ * From forge 7.2: a ticket at Approve the code, which `approval` also names for its files. `review` is N, the number of the review open or
+ * last signed off; the stage's facts are set only in their stage, `abandonedBringUp` in the review it started and `askedAgain` in the pass
+ * it started.
+ */
+export interface BoardTicketCodeApprovalDocument {
+  readonly stage:            CodeApprovalStage;
+  readonly review:           number;
+  /** The bring-up's job while `bringing-up` or `bring-up-stalled`; `null` until the pass launches the job asked for. */
+  readonly bringUpJobId:     string | null;
+  readonly stall:            BoardBringUpStallDocument | null;
+  /** From forge 7.6: the bring-up's gates while `bringing-up` or `bring-up-stalled`; `null` in every other stage. */
+  readonly bringUpGates:     BoardBringUpGatesDocument | null;
+  readonly reviewStart:      BoardCodeReviewStartDocument | null;
+  readonly askedAgain:       BoardCodeAskedAgainDocument | null;
+  readonly abandonedBringUp: BoardAbandonedBringUpDocument | null;
+  readonly signedCommit:     string | null;
+  /** When the user moved the ticket past Approve the code by hand; only ever shown. */
+  readonly movedByHandAt:    string | null;
+  readonly gates:            BoardCodeGatesDocument;
+  /** `null` while forge reads no git for the board. */
+  readonly summary:          BoardCodeSummaryDocument | null;
+  /** The notes of every earlier review, oldest first. */
+  readonly earlierNotes:     readonly BoardCodeReviewNotesDocument[];
+  readonly offers:           readonly BoardCodeApprovalOfferDocument[];
+}
+
+/** From forge 7.2: one move the user made by hand on a ticket, with who and why: past a hook, a hook's red accepted, or past an approval. */
+export type BoardTicketMoveByHandDocument =
+  | { readonly move: 'move-past-hook'; readonly hookId: string; readonly by: string; readonly reason: string; readonly at: string }
+  | { readonly move: 'accept-red'; readonly hookId: string; readonly jobId: string; readonly by: string; readonly reason: string; readonly at: string }
+  | {
+    readonly move:     'move-past-approval';
+    readonly approval: string;
+    /** The branch's commit the move handed on at Approve the code; `null` at any other approval. */
+    readonly commit:   string | null;
+    readonly by:       string;
+    readonly reason:   string;
+    readonly at:       string;
+  };
+
+/** From forge 7.1: a waiver of an Acceptance item User granted, kept in the ticket's `meta.json`; `acceptanceItem` is n of `A<n>`. */
+export interface BoardTicketWaiverDocument {
+  readonly acceptanceItem: number;
+  readonly reason:         string;
+}
+
+/** From forge 7.1: one question an agent asked on the ticket, with User's answer as the log keeps it once the question is settled. */
+export interface BoardAnsweredQuestionDocument {
+  /** The decision or the incident the question was asked in. */
+  readonly askedIn:        string;
+  readonly question:       string;
+  readonly answer:         string;
+  /** The kind of the job that asked; `null` for a question no job asked, or one whose job the log no longer names. */
+  readonly askedByJobKind: string | null;
+  readonly answeredAt:     string;
+}
+
 export interface BoardTicketTrackProposalDocument {
   readonly epicKey: string;
   readonly title:   string;
@@ -84,57 +294,66 @@ export interface BoardTicketTrackProposalDocument {
 
 /** A ticket as filed. An optional field is absent where the ticket names nothing; an absent `priority` reads as `normal`. */
 export interface BoardTicketDocument {
-  readonly id:              string;
-  readonly title:           string;
-  readonly type:            TicketType;
-  readonly status:          TicketStatus;
-  readonly priority?:       TicketPriority;
-  readonly size?:           TicketSize;
+  readonly id:                string;
+  readonly title:             string;
+  readonly type:              TicketType;
+  readonly status:            TicketStatus;
+  readonly priority?:         TicketPriority;
+  readonly size?:             TicketSize;
   /** Present while a hold holds the ticket, holding its reason, empty when none was given. */
-  readonly hold?:           string;
+  readonly hold?:             string;
   /** The keys of the epics the ticket belongs to, its primary epic first. */
-  readonly epics?:          readonly string[];
+  readonly epics?:            readonly string[];
   /** The key of the track epic the ticket lands on; absent on the main line. */
-  readonly track?:          string;
+  readonly track?:            string;
   /** Present only on a ticket a track's Merge to main or Bring main in filed. */
-  readonly trackMerge?:     BoardTrackMergeKindDocument;
+  readonly trackMerge?:       BoardTrackMergeKindDocument;
   /** A filer's proposed new track, present until the ticket is made ready. */
-  readonly trackProposal?:  BoardTicketTrackProposalDocument;
+  readonly trackProposal?:    BoardTicketTrackProposalDocument;
   /** The ids of the tickets this one waits on, in the order written. */
-  readonly dependsOn?:      readonly string[];
-  readonly branch?:         string;
-  readonly commit?:         string;
+  readonly dependsOn?:        readonly string[];
+  readonly branch?:           string;
   /** Why an abandoned ticket was abandoned. */
-  readonly reason?:         string;
+  readonly reason?:           string;
   /** The public domains the ticket's agents may reach. */
-  readonly network?:        readonly string[];
+  readonly network?:          readonly string[];
   /** On a bug only: the delivered ticket whose change introduced it. */
-  readonly introducedBy?:   string;
+  readonly introducedBy?:     string;
   /** The ticket whose review found this one. */
-  readonly foundInReview?:  string;
+  readonly foundInReview?:    string;
   /** The job that filed the ticket. */
-  readonly filedByJob?:     string;
+  readonly filedByJob?:       string;
   /** The id of the ticket's own task row; `null` while it has none. */
-  readonly task:            number | null;
-  readonly filed:           string;
-  readonly updated:         string;
-  readonly started:         string | null;
-  readonly finished:        string | null;
-  readonly delivered:       string | null;
-  readonly abandonedAt:     string | null;
+  readonly task:              number | null;
+  readonly filed:             string;
+  readonly updated:           string;
+  readonly started:           string | null;
+  readonly finished:          string | null;
+  readonly delivered:         string | null;
+  readonly abandonedAt:       string | null;
   /** The body's Markdown as stored, its acceptance items separated by blank lines: agent-written, so a reader renders it with raw HTML escaped. */
-  readonly bodyMarkdown:    string;
-  readonly sections:        readonly BoardTicketSectionDocument[];
+  readonly bodyMarkdown:      string;
+  readonly sections:          readonly BoardTicketSectionDocument[];
   /** Empty when the body has no `## Acceptance` or it numbers no item. */
-  readonly acceptanceItems: readonly BoardAcceptanceItemDocument[];
-  readonly facts:           BoardTicketFactsDocument;
-  readonly offers:          BoardTicketOffersDocument;
+  readonly acceptanceItems:   readonly BoardAcceptanceItemDocument[];
+  readonly facts:             BoardTicketFactsDocument;
+  readonly offers:            BoardTicketOffersDocument;
   /** Present only on a ticket with a documents record. */
-  readonly documents?:      BoardTicketDocumentsSummaryDocument;
+  readonly documents?:        BoardTicketDocumentsSummaryDocument;
   /** From forge 4.4: present on a draft of the spec-then-plan route and on a ticket in `ready-for-review`. */
-  readonly draft?:          BoardTicketDraftDocument;
+  readonly draft?:            BoardTicketDraftDocument;
   /** From forge 6.3: present only while the ticket waits at a hook point, with its hooks and their runs. */
-  readonly hookPoint?:      BoardTicketHookPointDocument;
+  readonly hookPoint?:        BoardTicketHookPointDocument;
+  /** From forge 7.1: present only while the ticket waits at an approval, or a hook done by User, for User's sign-off of its files. */
+  readonly approval?:         BoardTicketApprovalDocument;
+  /** From forge 7.1, in the order granted. */
+  readonly waivers:           readonly BoardTicketWaiverDocument[];
+  /** From forge 7.1, oldest answer first. */
+  readonly answeredQuestions: readonly BoardAnsweredQuestionDocument[];
+  /** From forge 7.2: present only while the ticket is at Approve the code. */
+  readonly codeApproval?:     BoardTicketCodeApprovalDocument;
+  /** From forge 7.2: every move the user made by hand on the ticket, oldest first. */
+  readonly movesByHand:       readonly BoardTicketMoveByHandDocument[];
 }
 
 /** One status a row reached, and when. */

@@ -34,8 +34,8 @@ export interface HookRunReading {
   logRecords:   readonly LogRecord[];
 }
 
-/** What stands for the commit of a hook that reads code where none was handed over, so its version still names the code. */
-const NO_COMMIT = 'none';
+/** What stands for the code of a hook that reads code where neither a commit nor a tree was handed over, so its version still names the code. */
+const NO_CODE = 'none';
 
 /** The part of a version that names the code a hook reads, before its commit. */
 const CODE_PART_PREFIX = 'code ';
@@ -61,14 +61,22 @@ function couldNotRunPassesOn(hook: Readonly<Hook>): boolean {
   return !hookBlocks(hook) && hook.delivers.length === 0;
 }
 
+/** The code handed over as a version names it: the commit, else the green tree that Approve the code hands over without one. */
+function codeVersionOf(handedOver: Readonly<HandedOverCode> | null): string {
+  const commit = handedOver?.commit ?? null;
+  const tree = handedOver?.tree ?? null;
+  if (commit !== null) return `${CODE_PART_PREFIX}${commit}`;
+  return tree === null ? `${CODE_PART_PREFIX}${NO_CODE}` : `${CODE_PART_PREFIX}tree ${tree}`;
+}
+
 /**
- * The version of what a hook reads: each delivered file it names, at the version the ticket's record holds now, and the commit handed over
+ * The version of what a hook reads: each delivered file it names, at the version the ticket's record holds now, and the code handed over
  * when it reads code. `null` for a hook that reads nothing of the ticket, which runs once for each pass through its hook point; the
  * constitution is read at the main line and is no file of the ticket.
  */
 function readsVersionOf(hook: Readonly<Hook>, handedOver: Readonly<HandedOverCode> | null, record: Readonly<TicketRecord> | null): string | null {
   const parts: string[] = [];
-  if (hook.codeAccess !== 'none') parts.push(`${CODE_PART_PREFIX}${handedOver?.commit ?? NO_COMMIT}`);
+  if (hook.codeAccess !== 'none') parts.push(codeVersionOf(handedOver));
   const recordFileNames = record === null ? [] : [...new Set(record.entries.flatMap((entry) => (entry.entry === 'artifact-version' ? [entry.fileName] : [])))];
   for (const entry of readEntriesOf(hook)) {
     if (entry.kind !== 'delivered-file') continue;
@@ -96,7 +104,7 @@ function endedStandingOf(hook: Readonly<Hook>, ended: Extract<LogRecord, { kind:
 }
 
 /**
- * The newest event of the hook at its present version decides: a run's launch or end, User's run again, User's move past. A hook that
+ * The newest event of the hook at its present version decides: a run's launch or end, User's run again, move past or accept of its red. A hook that
  * reads something counts every event of the same version, from any earlier wait too; one that reads nothing only those of this wait. A run
  * whose own commits were handed over ends with its commit, and counts at the version it handed over too, so it is not due again on them.
  */
@@ -121,9 +129,10 @@ function standingOf(reading: HookRunReading): HookRunStanding {
       && versionWithHandedOverCodeOf(launchedVersion, record.fields.commit) === readsVersion;
     if (handedOverItsCode) countedRunIds.add(record.jobId);
     if (record.kind === 'job-ended' && countedRunIds.has(record.jobId)) standing = endedStandingOf(hook, record);
-    const byHand = (record.kind === 'hook-run-again-asked' || record.kind === 'hook-moved-past') && record.ticketId === ticketId && record.fields.hookId === hook.hookId;
-    if (!byHand || !countsNow(index, record.fields.readsVersion ?? null)) continue;
-    standing = record.kind === 'hook-moved-past' ? { standing: 'passed' } : { standing: 'due' };
+    const byUser = (record.kind === 'hook-run-again-asked' || record.kind === 'hook-moved-past' || record.kind === 'hook-red-accepted')
+      && record.ticketId === ticketId && record.fields.hookId === hook.hookId;
+    if (!byUser || !countsNow(index, record.fields.readsVersion ?? null)) continue;
+    standing = record.kind === 'hook-run-again-asked' ? { standing: 'due' } : { standing: 'passed' };
   }
   return standing;
 }

@@ -11,9 +11,11 @@ import {
 } from 'react';
 
 import { MarkdownBlocks }                    from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
-import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentMessageDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
+import type { LineChange }                   from '../../utils/LineChangesUtil.ts';
 import type { CommentDraft }                 from './CommentPopover.tsx';
 import { DocumentBlocks }                    from './DocumentBlocks.tsx';
+import { changePartsOf }                     from './DocumentChangeMarks.tsx';
 import { DocumentCodeEditor }                from './DocumentCodeEditor.tsx';
 import type { DocumentPlace }                from './TicketDocumentCommands.ts';
 
@@ -30,7 +32,11 @@ export interface DocumentSplitViewProps {
   readonly caretLineAtMount?: number | null;
   /** Told the line the caret stands on each time it moves. */
   readonly onCaretLine?:      (lineNumber: number) => void;
+  /** The changes since the version signed off: signs in Code's gutter, and marks in the preview as Preview draws them. */
+  readonly changes?:          readonly LineChange[];
 }
+
+const NO_CHANGES: readonly LineChange[] = [];
 
 /**
  * Brings the caret's block, the innermost one marked `data-caret`, to the middle of the preview once it is out of view, scrolling the
@@ -46,9 +52,11 @@ export function followCaretIn(preview: HTMLElement | null): void {
 }
 
 export function DocumentSplitView({
-  place, markdown, versionNumber, messages, readOnly, draft, onDraft, onTextChange, caretLineAtMount = null, onCaretLine
+  place, markdown, versionNumber, messages, readOnly, draft, onDraft, onTextChange, caretLineAtMount = null, onCaretLine, changes = NO_CHANGES
 }: DocumentSplitViewProps) {
   const [shownText, setShownText] = useState(markdown);
+  // The changes are numbered on the saved text, so the preview drops them while User's text differs from it.
+  const changeParts = useMemo(() => (shownText === markdown ? changePartsOf(changes) : []), [changes, shownText, markdown]);
   const [caretLine, setCaretLine] = useState<number | null>(caretLineAtMount);
   const preview = useRef<HTMLElement>(null);
   const blocks = useMemo(() => MarkdownBlocks.blocksOf(shownText), [shownText]);
@@ -77,6 +85,7 @@ export function DocumentSplitView({
         onDraft={onDraft}
         onTextChange={followText}
         onCaretLine={followCaret}
+        changes={changes}
         headLine={caretLine === null ? 'Select lines, then ⌘⇧M to comment' : `You are typing on line ${caretLine}`}
       />
       <section ref={preview} className="board-document-split-preview" aria-label="Live preview">
@@ -85,7 +94,7 @@ export function DocumentSplitView({
           <span className="board-document-note">Follows the cursor</span>
         </div>
         <div className="board-document-article" data-follows-caret="">
-          <DocumentBlocks blocks={blocks} caretLine={caretLine} />
+          <DocumentBlocks blocks={blocks} caretLine={caretLine} parts={changeParts} />
         </div>
       </section>
     </div>

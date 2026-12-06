@@ -12,7 +12,6 @@ import type { Board }                                                 from '../.
 import { PARKED_HOLD_PREFIX }                                         from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { HookPointStateUtil }                                         from '../../domain/tracker-model/utils/HookPointStateUtil.ts';
 import { GitProcess }                                                 from '../../lib/git/GitProcess.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }                             from '../../shared/constants/HephaestusLimits.ts';
 import { MergeRun }                                                   from '../lifecycle/MergeRun.ts';
 import type { AirlockSlots, StaleGreenRed, StaleGreenRegates }        from './@types/AirlockParts.ts';
 import type { AirlockHold, AirlocksContext }                          from './@types/Airlocks.ts';
@@ -20,7 +19,8 @@ import { AirlockReadings }                                            from './Ai
 import { createHookCommitGates }                                      from './HookCommitGates.ts';
 import { gateRanFieldsOf, MERGE_GATE_INCIDENT_KINDS, recordStepRuns } from './MergedTreeGating.ts';
 import { RED_HANDOFF_FILES, RedHandoff }                              from './RedHandoff.ts';
-import { RED_RESUMES_SPENT_CAUSE }                                    from './constants/AirlockCauses.ts';
+import { TicketGatePipelines }                                        from './TicketGatePipelines.ts';
+import { GATE_HALTS_FOR_YOU_CAUSE, RED_RESUMES_SPENT_CAUSE }          from './constants/AirlockCauses.ts';
 
 const STALE_GREEN_LOG_FILE = 'gate.log';
 
@@ -55,16 +55,16 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
    * The red handoff the next session of that agent's kind takes over, kept in the ended job's folder. It is one more resume of that job's own
    * ladder; past the resumes allowed, or on a ladder whose facts cannot be read, nothing is written, and the answer is false.
    */
-  function writeStaleGreenHandoff(board: Board, ticketId: string, red: StaleGreenRed): boolean {
+  function writeStaleGreenHandoff(board: Board, ticketId: string, red: StaleGreenRed, resumesAllowed: number): boolean {
     const jobId = newestAgentJobIdOf(board, ticketId);
     if (jobId === null) return true;
     const ended = RedHandoff.redHandoffReadingOf(context.jobFolderOfId(jobId));
     // No live job holds the facts, so no incident can: a ladder that cannot be counted fails closed as one spent, and the ticket parks.
     if (ended.verdict === 'unreadable') return false;
     const resume = (ended.verdict === 'readable' ? ended.facts.resume : 0) + 1;
-    if (resume > context.redHandoffResumes) return false;
+    if (resume > resumesAllowed) return false;
     const folder = join(context.jobFolderOfId(jobId), RED_HANDOFF_FILES.staleGreenFolder);
-    const pipelineGate = AirlockReadings.redGateOf(board.appliedPipeline(), red.step);
+    const pipelineGate = AirlockReadings.redGateOf(TicketGatePipelines.pipelineOfTicketOnBoard(board, ticketId), red.step);
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, STALE_GREEN_LOG_FILE), `${red.step}\n${red.output}`);
     RedHandoff.writeRedHandoff(folder, {
@@ -77,17 +77,21 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       gateFailureNotePath: RedHandoff.gateFailureNotePathOf(folder),
       fullLogPath:         join(folder, STALE_GREEN_LOG_FILE),
       resume,
-      resumesAllowed:      context.redHandoffResumes,
-      callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
+      resumesAllowed,
       interruptedInstance: 0,
     }, red.output);
     return true;
   }
 
-  /** A stale green that turned red goes back to the agent that made it while its ladder has resumes left; past them the ticket parks. */
-  function returnStaleGreenRed(hold: AirlockHold, ticketId: string, red: StaleGreenRed): void {
-    if (!writeStaleGreenHandoff(hold.board, ticketId, red)) {
-      hold.board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}${RED_RESUMES_SPENT_CAUSE}`, hold.at);
+  /**
+   * A stale green that turned red goes back to the agent that made it while its ladder has the resumes of the phase's gate step left; past
+   * them, or at once where the step halts for User, the ticket parks.
+   */
+  function returnStaleGreenRed(hold: AirlockHold, ticketId: string, red: StaleGreenRed, phase: GatePhase): void {
+    const resumesAllowed = hold.board.redResumesAllowedOf(ticketId, phase);
+    if (resumesAllowed === 0 || !writeStaleGreenHandoff(hold.board, ticketId, red, resumesAllowed)) {
+      const cause = resumesAllowed === 0 ? GATE_HALTS_FOR_YOU_CAUSE : RED_RESUMES_SPENT_CAUSE;
+      hold.board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}${cause}`, hold.at);
       openDecision(hold, 'parked', [ticketId], AirlockReadings.tailOf(red.output, context.limits.CHECK_OUTPUT_TAIL_LINES));
       return;
     }
@@ -123,7 +127,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
         output: gate.output,
         commit: GitProcess.resolvedCommitOf(context.repositoryRoot, branchRef) ?? '',
       };
-      returnStaleGreenRed(hold, ticketId, red);
+      returnStaleGreenRed(hold, ticketId, red, gate.stamp?.phase ?? regatePhaseOf(hold.board, ticketId));
       return;
     }
     hold.board.openIncident({
@@ -135,6 +139,36 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     }, hold.at);
   }
 
+  /** Each queued ticket of the target whose code User approved in this pass, no slot holding it, with the commit approved last. */
+  function signedTicketsOf(board: Board, target: string): { ticketId: string; signedCommit: string }[] {
+    const heldBySlot = board.airlockHolderOf(target)?.ticketIds ?? [];
+    return board.tickets().flatMap(({ frontmatter }) => {
+      const ticketId = frontmatter.id;
+      if (frontmatter.status !== 'in-review' || heldBySlot.includes(ticketId) || !board.ticketIsMergeQueued(ticketId) || !board.codeApprovalAppliesTo(ticketId)) return [];
+      if (targetOf(board.ticketLineOf(ticketId)) !== target) return [];
+      const signedCommit = board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit;
+      return signedCommit === undefined ? [] : [{ ticketId, signedCommit }];
+    });
+  }
+
+  /**
+   * Nobody is called back: a ticket whose code User approved is never gated again here. Where its branch no longer holds the commit
+   * approved, the code is asked again, its place kept; a branch git cannot read is left for the next sweep.
+   */
+  async function askAgainWhereTheBranchMoved(target: string): Promise<boolean> {
+    const signed = await context.hold((hold) => (hold.board.appliedPipeline() === null ? [] : signedTicketsOf(hold.board, target)));
+    let asked = false;
+    for (const { ticketId, signedCommit } of signed) {
+      const branchCommit = GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${context.branchNames.ticketBranchOf(ticketId)}`);
+      if (branchCommit === null || branchCommit === signedCommit) continue;
+      const logged = await context.hold((hold) => hold.board.askTheCodeAgain(ticketId, {
+        because: 'changed-after-the-sign-off', signedCommit, putBeforeUser: branchCommit, mergeCommit: null, jobId: null
+      }, hold.at).logged);
+      asked = asked || logged.length > 0;
+    }
+    return asked;
+  }
+
   /**
    * Outside any slot: a queued ticket whose green went stale loses its mark and its worktree is gated again; a ticket whose green is current
    * but which is not queued (no review phase) is queued. While the re-gate runs beside the pass the ticket keeps its mark: a stale green
@@ -144,6 +178,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     // A hook's run finishes its own work while dispatch is stopped, as a slot already open does.
     const hookCommitsMoved = await settleHookCommits(target);
     if (context.dispatchIsStopped()) return hookCommitsMoved;
+    const askedAgain = await askAgainWhereTheBranchMoved(target);
     // With no stored pipeline only a constitution commit uses the Airlock: no ticket is gated or queued.
     const awaiting = await context.hold((hold) => (hold.board.appliedPipeline() === null ? [] : hold.board.ticketsAwaitingGreenOf(target, targetOf, branchTreeOf)));
     let moved = false;
@@ -167,7 +202,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       const treeId   = MergeRun.treeOf(worktree);
       const gate     = treeId === null || treeId !== branchTreeOf(ticketId)
         ? null
-        : context.mergedTreeGateOf(worktree, treeId, settled.phase, null);
+        : context.mergedTreeGateOf(worktree, treeId, settled.phase, null, ticketId);
       if (gate === 'running') continue;
       const unqueued = await context.hold((hold) => {
         const wasQueued = hold.board.ticketIsMergeQueued(ticketId);
@@ -178,7 +213,7 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
       moved = moved || unqueued || gate !== null;
       if (gate !== null && treeId !== null) context.mergedTreeGateSettled(worktree, treeId, settled.phase, gate);
     }
-    return moved || hookCommitsMoved;
+    return moved || hookCommitsMoved || askedAgain;
   }
 
   return { settleTicketsAwaitingGreen };

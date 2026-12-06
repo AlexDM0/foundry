@@ -7,10 +7,17 @@ import { describe, expect, test } from 'bun:test';
 
 import { GAIA_ENDPOINT_VERSIONS }       from '../../../src/shared/constants/GaiaSystemVersions.ts';
 import { fakeRelayRequests, headersOf } from '../testing/FakeRelay.ts';
+import { exampleTicketPipeline }        from '../testing/TicketPipelineFixture.ts';
 import { TicketArtifactsClient }        from './TicketArtifactsClient.ts';
 
 const ARTIFACTS = {
-  ticketArtifactsVersion: 1, ticketId: '004', storageAdapterId: 'files', folder: null, listing: { verdict: 'listed', artifacts: [] }
+  ticketArtifactsVersion: 1,
+  ticketId:               '004',
+  storageAdapterId:       'files',
+  folder:                 null,
+  currentStep:            'builder',
+  pipeline:               exampleTicketPipeline(),
+  listing:                { verdict: 'listed', artifacts: [] },
 } as const;
 const STORAGES = { ticketArtifactsVersion: 1, storages: [], boardChoice: null } as const;
 const FILE_BYTES = Uint8Array.from([0x3c, 0x68, 0x31, 0x3e, 0x00, 0xff]);
@@ -34,6 +41,18 @@ describe('the ticket artifacts\' read client', () => {
     ]);
     const [request] = relay.sent;
     expect([request?.requestOptions.method, request?.requestOptions.credentials, headersOf(request).has('authorization')]).toEqual(['GET', 'same-origin', false]);
+  });
+
+  test('reads a ticket\'s code change at its route, and one of another version as unreadable', async () => {
+    const relay = fakeRelayRequests();
+    const client = TicketArtifactsClient.create('example-tracker', relay.sendRequest);
+    const codeChange = {
+      ticketCodeChangeVersion: 1, ticketId: '004', branch: 'ticket-004', target: 'main', reading: { verdict: 'no-branch' }
+    } as const;
+    relay.answerWith(Response.json(codeChange));
+    relay.answerWith(Response.json({ ...codeChange, ticketCodeChangeVersion: 2 }));
+    expect([await client.readCodeChange('004'), await client.readCodeChange('004')]).toEqual([{ verdict: 'read', reading: codeChange }, { verdict: 'unreadable' }]);
+    expect(relay.sent[0]?.path).toBe(`/api/v${GAIA_ENDPOINT_VERSIONS.forgeTicketCodeChange}/forges/example-tracker/tickets/004/code-change`);
   });
 
   test('a document of another version is unreadable', async () => {

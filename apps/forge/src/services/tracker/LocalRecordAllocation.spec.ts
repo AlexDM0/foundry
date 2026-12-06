@@ -23,7 +23,6 @@ const EVERY_SINGLE_RECORD: readonly RecordReference['record'][] = [
   'pipeline',
   'pipeline-setup',
   'gate-profiles',
-  'constitution-sources',
   'log',
   'unfinished-write',
 ];

@@ -148,7 +148,7 @@ describe('"What notifies" (C2)', () => {
     expect(kinds.map((kind) => [kind.label, kind.checked])).toEqual([
       ['Escalated questions', true],
       ['Questions', true],
-      ['Reviews and merge accepts', true],
+      ['Reviews and approvals of the code', true],
       ['A forge holds its launches or stops answering', true],
       ['A quiet agent', true],
       ['The machine is at its agent limit', false],

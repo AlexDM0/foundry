@@ -47,7 +47,6 @@ const GUARDED_MOVE_TEXT: Readonly<Record<HookPointGuardedMove, string>> = {
   'move-status':      'its status was not changed',
   'approve-document': 'its document was not approved',
   'claim':            'it was not claimed',
-  'merge-update':     'its branch was not updated',
   'enter-hook-point': 'it did not enter another',
 };
 

@@ -1,16 +1,16 @@
 /**
- * A spec or plan agent's requests through the Hatch inbox: held during the turn so Customs can check the snapshot first, applied at the
- * turn end with the snapshot's commit stamped; a request naming its own commit or another kind is refused, and a refused turn refuses each
- * request once with the Board's refusal.
+ * The requests of the agent of a ticket's file through the Hatch inbox: held during the turn so Customs can check the snapshot first, the
+ * Ticket step's and a hook file's agent's as a spec's, applied at the turn end with the snapshot's commit stamped; a request naming its own
+ * commit or another kind is refused, and a refused turn refuses each request once with the Board's refusal.
  */
 import { describe, expect, test } from 'bun:test';
 
 import { HatchFormatUtil }                                 from '../../adapters/hatch/utils/HatchFormatUtil.ts';
 import type { BoardRefusalDetail }                         from '../../domain/tracker-model/BoardRefusal.ts';
-import { PipelineUtil }                                    from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand }                             from '../../shared/@types/ControlCommand.ts';
 import { boardFixture, ticketFixture, type BoardFixture }  from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                          from '../../testing/EchoedControlContext.ts';
+import { switchedDefinitionOf }                            from '../../testing/PipelineRecordsOfDefinition.ts';
 import { documentAgentJobFixture, ticketDocumentsFixture } from '../../testing/TicketDocumentFixtures.ts';
 import type { BoardTransaction }                           from '../tracker/BoardTransaction.ts';
 import { HatchInbox, type PendingHatchRequest }            from './HatchInbox.ts';
@@ -28,7 +28,7 @@ function documentAgentBoard(): BoardFixture & { change: BoardTransaction } {
   const fixture = boardFixture({
     tickets:         [ticketFixture({ id: '004', status: 'draft' })],
     ticketDocuments: [ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }])],
-    pipeline:        { ...PipelineUtil.minimalPipelineOf(), approvals: { spec: false, plan: false } },
+    definition:      switchedDefinitionOf({ specApprovalIsOn: false, planApprovalIsOn: false }),
   });
   fixture.progress.jobs = [documentAgentJobFixture('004', 'spec')];
   // The cast: applying a request reads only the Board and the stamp of the hold.
@@ -55,6 +55,15 @@ describe('during the turn', () => {
   });
 });
 
+describe('the agent of a file that is no spec or plan', () => {
+  test.each(['ticket-writer', 'editing-agent'] as const)('a %s\'s request is held to its turn end too', (role) => {
+    const fixture = documentAgentBoard();
+    fixture.progress.jobs = [documentAgentJobFixture('004', 'spec', { role, fileName: 'notes.md' })];
+    expect(HatchInbox.applyPendingRequests(fixture.change, REPOSITORY_ROOT, [READY])).toEqual([]);
+    expect(fixture.board.hatchAppliedRecordOf('R1')).toBeNull();
+  });
+});
+
 describe('at the turn end', () => {
   test('the request applies, its ready approving the spec for the pipeline', () => {
     const fixture = documentAgentBoard();
@@ -67,7 +76,7 @@ describe('at the turn end', () => {
 
   test.each([
     ['names its own snapshot commit', { kind: 'ticket-document-agent-ready', constitutionCommit: SNAPSHOT_COMMIT }, 'hatch-identity-mismatch'],
-    ['asks a move outside its three', { kind: 'ticket-document-turn-stop', ticketReference: '4', document: 'spec' }, 'command-not-allowed-for-role'],
+    ['asks a move outside its three', { kind: 'artifact-session-turn-stop', ticketReference: '4', fileName: 'spec.md' }, 'command-not-allowed-for-role'],
   ] as const)('a request that %s is refused and reaches no document', (_caseName, command, reason) => {
     const fixture = documentAgentBoard();
     const [refused] = HatchInbox.applyTurnEndRequests(fixture.change, REPOSITORY_ROOT, [requestOf('R2', command)], ECHOED_CONTROL_CONTEXT, SNAPSHOT_COMMIT);

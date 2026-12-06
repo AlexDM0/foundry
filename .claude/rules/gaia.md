@@ -141,7 +141,9 @@ its Deviations from them, each with why.
     holds, a ring changes, dashed waits; no shadow at rest; mono for machine values. Gaia draws Flint only in the forge
     route, one per forge, and calls no model (a forge's own figure, such as its tokens today, is passed on as the forge
     reports it). `apps/gaia/page/Screens.visual.spec.ts` paints every artboard from
-    `apps/gaia/page/testing/ArtboardScreens.tsx` in light and dark for the by-eye pass against the artboards
+    `apps/gaia/page/testing/ArtboardScreens.tsx`, with the track's screen list beside it (`TrackArtboards.tsx`), and
+    `apps/gaia/page/PipelineScreens.visual.spec.ts` the pipeline's, the setup's and a board document's editor's from
+    `PipelineArtboards.tsx` and `SetupArtboards.ts`, in light and dark for the by-eye pass against the artboards
     (`apps/gaia/docs/design/README.md`).
 13. **Code documents itself.** `apps/gaia/architecture/CommentRuns.spec.ts` holds, over the server, the page and each
     library, that an inline comment outside a docblock is one or two lines, that no comment runs past five lines, and
@@ -180,7 +182,8 @@ page/@types/board/ the page's board contract, Gaia's own, never the forge's
 page/board/        the board's views, Gaia's own; a page view may draw the board, the board imports no page view (`page/views/`) and
                    not the page shell (`page/shell/`) (rule 10)
 page/board/shell/  the board's frame, which composes every tab's view; only `page/board/Board.tsx` and `page/board/testing/` import it
-page/board/views/  one folder per tab or panel; no view imports another
+page/board/views/  one folder per tab or panel; no view imports another, and the shell hands one view's part to another (the
+                   setup's constitution editor, the documents view's, to the Pipeline tab)
 page/board/shared/ what the board's views and its shell read alike, hoisted once a second of them needs it; imports no view and no
                    shell
 ```
@@ -213,20 +216,35 @@ Verify fails on a stale stamp and on a forge recording stamped `authored`, and l
 the OS as not finished. One recording is stamped `authored`, and verify lists it as a warning: a dialog only a person
 can answer. `bun run record path-chooser` asks the person at a Mac's screen to choose a folder and cancel a file, and
 until someone has, its recording stays authored beside its spec. Every forge recording is recorded. From this
-repository's forge, at `SUPPORTED_FORGE_VERSION` (6.3): `hephaestus-fetch-supported-forge`, the forge in each situation;
-`hephaestus-fetch-ticket-documents`, a ticket's documents in the spec-then-plan route, opened by a save of its spec;
+repository's forge, at `SUPPORTED_FORGE_VERSION` (7.9): `forge-program-done` and `forge-program-refused`, each verb Gaia
+runs done and refused; `forge-registry`, the registry of five boards in the presences Gaia shows;
+`hephaestus-fetch-supported-forge`, the forge in each
+situation, one with no pipeline and no setup record and one at work with its setup at its research step;
+`hephaestus-fetch-ticket-documents`, a ticket's spec and plan in the spec-then-plan route read from its artifacts,
+opened by the edit session's save of its spec, with the session's comment, Compact and Clear and a comment on a file
+that is no markdown refused;
 `hephaestus-fetch-presence`, a forge's presence while it serves and after User started it again after a kill, with the
-crash log it wrote; `hephaestus-fetch-board`, the board document and a command's call shapes, a hook's run again and
-move past refused among them, at `GET /api/v6/board`;
+crash log it wrote; `hephaestus-fetch-board`, the board document with a first setup at Billing held for its
+billing, a second setup at its Constitution with an open question that holds Continue and a step left for an
+earlier one, the benchmark of a gate the setup's draft adds in the gates' statistics and a command's call shapes,
+a hook's run again and
+move past refused, a sign-off refused, a red's accept and a move by hand refused, and an approval of the code and a
+bring-up refused among them, at `GET /api/v6/board`, and a second board a run drove past a build and a review, its two
+tickets at Approve the code, one approved and delivered, the other moved past it by hand;
 `hephaestus-fetch-versions`, older, ahead and newer through forge's test setting `FORGE_VERSIONS_ANSWER`, and from a
 forge from before system versions that `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM` names (a scratch clone's
 `agent-progress.ts`); and one per endpoint of the pipeline's record: `hephaestus-fetch-pipeline-versions`, its versions,
 none and three; `hephaestus-fetch-pipeline-version`, one version and a number with none; and
-`hephaestus-fetch-pipeline-draft`, its draft with the five commands that change it, an edit refused at its row and a
-hook added and one refused at its row among them; and `hephaestus-fetch-ticket-artifacts`, the installed storages
-before and after an Apply, a filed ticket's artifacts, a file not delivered yet, an unknown ticket, the own document
-handed over twice by hand with its bytes served now and at the earlier version, and a ticket held for a `meta.json`
-changed by hand.
+`hephaestus-fetch-pipeline-draft`, its draft with the five commands that change it, an edit refused at its row, a
+hook added and one refused at its row, an approval saved and one refused at its field, a hook done by User added, the
+steps' and gate steps' fields saved and a step refused at its field, a refusal raised inside an edit placed at its hook,
+and Update refused at its row among them; `hephaestus-fetch-board-documents`, the board documents with a copy
+committed by hand, its versions and its text, a commit of no version and a document no path names, a copy and a write
+in the draft with their refusals, a dialog left and dropped, and Update waiting for the documents' commit; and
+`hephaestus-fetch-ticket-artifacts`, the installed storages before and after an Apply, a filed ticket's artifacts, a
+file not delivered yet, an unknown ticket, the own document handed over twice by hand with its bytes served now and at
+the earlier version, its code change with no branch, with a commit on its branch made by hand and for an unknown
+ticket, and a ticket held for a `meta.json` changed by hand.
 `apps/gaia/architecture/ForgeRecordingsListed.spec.ts` holds that this list names every forge
 recording stamped with the newest install version. macOS's programs are stamped with the Darwin release. The forge's
 version is read only by running it: `GAIA_RECORDING_FORGE_PROGRAM=<a forge's agent-progress.ts> bun run record <name>`

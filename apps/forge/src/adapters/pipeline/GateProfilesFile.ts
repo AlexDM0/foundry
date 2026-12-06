@@ -10,8 +10,8 @@ import type {
   GateProfilesReading,
   ProfiledGate
 } from '../../domain/tracker-model/@types/GateProfile.ts';
-import type { GateProfilesProblem } from '../../domain/tracker-model/@types/GateProfilesProblem.ts';
-import type { PipelineStep }        from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateProfilesProblem }  from '../../domain/tracker-model/@types/GateProfilesProblem.ts';
+import type { GateId, PipelineStep } from '../../domain/tracker-model/@types/Pipeline.ts';
 import {
   FIRST_GATE_PROFILE_RUN_NUMBER,
   GATE_CACHE_REPORTS,
@@ -26,9 +26,11 @@ import { StoredValueUtil }  from '../utils/StoredValueUtil.ts';
 const OWNED_KEYS = ['formatVersion', 'nextRunNumber', 'runs'] as const;
 
 const RUN_KEYS = [
-  'profileRunId', 'setupId', 'phase', 'gate', 'gateHash', 'prepare', 'state', 'stopRequested', 'elapsedMilliseconds', 'cacheReport',
+  'profileRunId', 'gateId', 'fromDraft', 'phase', 'gate', 'gateHash', 'prepare', 'state', 'stopRequested', 'elapsedMilliseconds', 'cacheReport',
 ] as const;
-const RUN_REQUIRED = ['profileRunId', 'setupId', 'phase', 'gate', 'gateHash', 'prepare', 'state', 'stopRequested', 'elapsedMilliseconds'] as const;
+const RUN_REQUIRED = [
+  'profileRunId', 'gateId', 'fromDraft', 'phase', 'gate', 'gateHash', 'prepare', 'state', 'stopRequested', 'elapsedMilliseconds',
+] as const;
 
 const GATE_KEYS      = ['name', 'run', 'in', 'network'] as const;
 const GATE_REQUIRED  = ['name', 'run'] as const;
@@ -36,7 +38,7 @@ const STEP_KEYS      = ['name', 'run', 'in'] as const;
 const STEP_REQUIRED  = ['name', 'run'] as const;
 
 const PROFILE_RUN_ID_PATTERN = /^P[1-9][0-9]*$/u;
-const SETUP_ID_PATTERN       = /^S[1-9][0-9]*$/u;
+const GATE_ID_PATTERN        = /^gate-[1-9][0-9]*$/u;
 
 type Mapped<Value> = { value: Value } | { problem: GateProfilesProblem };
 
@@ -126,8 +128,10 @@ function runOf(value: unknown, path: string): Mapped<GateProfileRun> {
   const fields = record.value;
   const profileRunId = idOf(fields['profileRunId'], `${path}.profileRunId`, PROFILE_RUN_ID_PATTERN, 'P1');
   if ('problem' in profileRunId) return profileRunId;
-  const setupId = fields['setupId'] === null ? { value: null } : idOf(fields['setupId'], `${path}.setupId`, SETUP_ID_PATTERN, 'S1');
-  if ('problem' in setupId) return setupId;
+  const gateId = idOf(fields['gateId'], `${path}.gateId`, GATE_ID_PATTERN, 'gate-1');
+  if ('problem' in gateId) return gateId;
+  const { fromDraft } = fields;
+  if (typeof fromDraft !== 'boolean') return problemOf({ code: 'not-true-or-false', field: `${path}.fromDraft` });
   const phase = wordOf(fields['phase'], `${path}.phase`, GATE_PHASES);
   if ('problem' in phase) return phase;
   const gate = gateOf(fields['gate'], `${path}.gate`);
@@ -147,7 +151,8 @@ function runOf(value: unknown, path: string): Mapped<GateProfileRun> {
   return {
     value: {
       profileRunId:        profileRunId.value,
-      setupId:             setupId.value,
+      gateId:              gateId.value as GateId,
+      fromDraft,
       phase:               phase.value,
       gate:                gate.value,
       gateHash:            gateHash.value,
@@ -214,7 +219,8 @@ function gateDocumentOf(gate: Readonly<ProfiledGate>): Record<string, unknown> {
 function runDocumentOf(run: Readonly<GateProfileRun>): Record<string, unknown> {
   return {
     profileRunId:        run.profileRunId,
-    setupId:             run.setupId,
+    gateId:              run.gateId,
+    fromDraft:           run.fromDraft,
     phase:               run.phase,
     gate:                gateDocumentOf(run.gate),
     gateHash:            run.gateHash,

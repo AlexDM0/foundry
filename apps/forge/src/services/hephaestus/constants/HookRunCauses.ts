@@ -2,6 +2,10 @@
 export const HOOK_RUN_CAUSES = {
   hookUnknown:        'hook-unknown',
   noCodeHandedOver:   'no-code-handed-over',
+  /** The wait handed code over whose commit it does not name, as a regated or requeued ticket's hand-over does. */
+  handedOverNoCommit: 'handed-over-code-has-no-commit',
+  /** Its commits waited for its hook point's gates after its ticket left that hook point, so no gate of it could judge them. */
+  ticketLeftTheWait:  'ticket-left-the-hook-point',
   snapshotUnmade:     'code-snapshot-unmade',
   /** A run that may change the code found the ticket's worktree away from the commit handed over, or with a change of its own. */
   worktreeUnready:    'worktree-not-at-handed-over-code',

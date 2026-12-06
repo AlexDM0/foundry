@@ -96,27 +96,20 @@ describe('builder and reviewer', () => {
     expect(Bouncer.verdictOf(jobOf('builder'), EDIT_OF_TICKET_7)).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
     expect(Bouncer.verdictOf(jobOf('reviewer'), { kind: 'ticket-ready', ticketReferences: ['7'] }).verdict).toBe('refused');
   });
-
-  // Merge approval is User's: no agent accepts its own branch or updates it past the Airlock.
-  test('merge accept and merge update are refused for every role', () => {
-    for (const role of ['builder', 'reviewer', 'product-owner', 'assistant'] as const) {
-      for (const kind of ['merge-accept', 'merge-update'] as const) {
-        expect(Bouncer.verdictOf(jobOf(role), { kind, ticketReference: '7' }).verdict, `${role} ${kind}`).toBe('refused');
-      }
-    }
-  });
 });
 
-describe('spec and plan agents', () => {
+describe('the agents of a ticket\'s files', () => {
   const DOCUMENT_AGENT_COMMANDS: readonly ControlCommand[] = [
     {
       kind: 'ticket-document-agent-propose', baseVersion: 2, edits: [], summary: 'Name the basket total'
     },
     { kind: 'ticket-document-agent-ready' },
-    { kind: 'ticket-document-agent-effect-read', version: 2 },
+    {
+      kind: 'ticket-document-agent-ask', version: 2, lines: { from: 1, to: 1 }, question: 'Which currency?', options: []
+    },
   ];
 
-  test.each(['spec-agent', 'plan-agent'] as const)('a %s\'s document moves are admitted, stamped with its own job', (role) => {
+  test.each(['spec-agent', 'plan-agent', 'ticket-writer', 'editing-agent'] as const)('a %s\'s moves on its file are admitted, stamped with its own job', (role) => {
     for (const command of DOCUMENT_AGENT_COMMANDS) {
       const stamped = { ...command, jobId: 'J12' } as ControlCommand;
       expect(Bouncer.verdictOf(jobOf(role), command), command.kind).toEqual({ verdict: 'admitted', command: stamped });
@@ -128,8 +121,14 @@ describe('spec and plan agents', () => {
     expect(Bouncer.verdictOf(jobOf('plan-agent'), EDIT_OF_TICKET_7)).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
   });
 
-  test.each(['builder', 'reviewer', 'product-owner', 'assistant', 'pipeline-agent', 'effect-reader'] as const)('a %s is refused every document move', (role) => {
+  test.each(['builder', 'reviewer', 'product-owner', 'assistant', 'pipeline-agent'] as const)('a %s is refused every document move', (role) => {
     for (const command of DOCUMENT_AGENT_COMMANDS) expect(Bouncer.verdictOf(jobOf(role, { setupId: 'S1' }), command).verdict, command.kind).toBe('refused');
+  });
+
+  test('a hand-over is admitted only from an agent whose step delivers files, never from the agent of a file a hook made', () => {
+    expect(Bouncer.verdictOf(jobOf('spec-agent'), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'admitted', command: { kind: 'artifact-hand-over', jobId: 'J12' } });
+    expect(Bouncer.verdictOf(jobOf('editing-agent'), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
+    expect(Bouncer.verdictOf(jobOf('ticket-writer'), { kind: 'artifact-hand-over' })).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
   });
 
   test('a document move naming its own job or snapshot commit is a forgery', () => {
@@ -251,11 +250,11 @@ describe('pipeline agent', () => {
       recommended: ['a'],
       multiple:    false,
     },
-    { kind: 'pipeline-constitution-draft', markdown: '# Example Agency\n\n- Keep it small.\n', sources: [] },
-    { kind: 'pipeline-draft-propose', edits: [{ field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' }] },
+    { kind: 'pipeline-constitution-draft', markdown: '# Example Agency\n\n- Keep it small.\n' },
+    { kind: 'pipeline-draft-propose', edits: [{ kind: 'set-review-phase', enabled: true }] },
     { kind: 'pipeline-step-ready', step: 'research' },
   ];
-  const ADMITTED_KINDS = new Set<string>([...PIPELINE_AGENT_COMMANDS.map((command) => command.kind), 'question-options']);
+  const ADMITTED_KINDS = new Set<string>([...PIPELINE_AGENT_COMMANDS.map((command) => command.kind), 'question-options', 'pipeline-board-document-write']);
   const agent = jobOf('pipeline-agent', { ticketIds: [], setupId: 'S2' });
 
   test.each(PIPELINE_AGENT_COMMANDS.map((command) => [command.kind, command] as const))('%s is admitted, stamped with its job and its setup', (_kind, command) => {
@@ -265,11 +264,19 @@ describe('pipeline agent', () => {
   test('every other kind, each ticket verb among them, is refused command-not-allowed-for-role', () => {
     const otherKinds = CONTROL_COMMAND_KINDS.filter((kind) => !ADMITTED_KINDS.has(kind));
     expect(otherKinds).toContain('ticket-add');
-    expect(otherKinds).toContain('pipeline-draft-edit');
+    expect(otherKinds).toContain('pipeline-edit');
     for (const kind of otherKinds) {
       const command = { kind } as unknown as ControlCommand;
       expect(Bouncer.verdictOf(agent, command), kind).toEqual({ verdict: 'refused', reason: 'command-not-allowed-for-role' });
     }
+  });
+
+  test('its write beside a board document is admitted stamped with its job alone, as it edits the one draft and no setup, with or without one', () => {
+    const write: ControlCommand = { kind: 'pipeline-board-document-write', document: { kind: 'constitution' }, markdown: '# Example rules\n' };
+
+    expect(Bouncer.verdictOf(agent, write)).toEqual({ verdict: 'admitted', command: { ...write, jobId: 'J12' } });
+    expect(Bouncer.verdictOf(jobOf('pipeline-agent'), write)).toEqual({ verdict: 'admitted', command: { ...write, jobId: 'J12' } });
+    expect(Bouncer.verdictOf(agent, { ...write, jobId: 'J3' })).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
   });
 
   test('a request naming a setup of its own choosing is refused hatch-identity-mismatch', () => {
@@ -277,16 +284,6 @@ describe('pipeline agent', () => {
     expect(Bouncer.verdictOf(agent, command)).toEqual({ verdict: 'refused', reason: 'hatch-identity-mismatch' });
   });
 
-  test('a proposal that names the tools agents run is refused tools-set-by-user-only, whatever else it proposes', () => {
-    const command: ControlCommand = {
-      kind:  'pipeline-draft-propose',
-      edits: [
-        { field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' },
-        { field: 'tools', value: [{ name: 'bun', path: '/opt/example/bin/bun' }], summary: 'Run bun from here.' },
-      ],
-    };
-    expect(Bouncer.verdictOf(agent, command)).toEqual({ verdict: 'refused', reason: 'tools-set-by-user-only' });
-  });
 
   test('an agent whose job serves no open setup record is refused job-serves-no-setup', () => {
     expect(Bouncer.verdictOf(jobOf('pipeline-agent'), { kind: 'pipeline-step-ready', step: 'research' })).toEqual({ verdict: 'refused', reason: 'job-serves-no-setup' });

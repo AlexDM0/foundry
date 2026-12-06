@@ -87,7 +87,7 @@ import { HatchInbox }                                               from './Hatc
 import { hephaestusFilesIn, type HephaestusFiles }                  from './HephaestusFiles.ts';
 import { jobFolderIn }                                              from './HephaestusFiles.ts';
 import { HephaestusLock }                                           from './HephaestusLock.ts';
-import { CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf }      from './InstructionFiles.ts';
+import { CONSTITUTION_DEFAULT_PATH, defaultInstructionsPathOf }     from './InstructionFiles.ts';
 import { type LeaseRenewal, startLeaseRenewal }                     from './LeaseRenewal.ts';
 import { Presence }                                                 from './Presence.ts';
 import { Regrouping }                                               from './Regrouping.ts';
@@ -124,6 +124,7 @@ interface SessionScenario {
 
 const SESSION_STAMP          = '2026-09-18T22:11:03+02:00';
 const RESUME_MESSAGE         = 'Example resume message';
+const BUILD_RESUME_MESSAGE   = `${RESUME_MESSAGE}\n\nExample gates: checks`;
 const ASSISTANT_CHAT_PREFIX  = 'Example chat';
 const EARLIER_SESSION_NOTE   = 'Example earlier-session note.';
 const ANSWER_MESSAGE_PREFIX  = 'Example answers';
@@ -661,7 +662,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
     crashPathOutcomes  = [];
     mkdirSync(localStoreLayoutOf(sessionWorkspace).ticketStateRecordsFolder, { recursive: true });
     writeReadableTracker(sessionWorkspace);
-    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer', 'productOwner', 'assistant'] as const).map(defaultInstructionPathOf)];
+    const instructionDefaults = [CONSTITUTION_DEFAULT_PATH, ...(['builder', 'reviewer'] as const).map(defaultInstructionsPathOf)];
     for (const path of instructionDefaults) {
       mkdirSync(join(repository, path, '..'), { recursive: true });
       writeFileSync(join(repository, path), 'Example instructions.\n');
@@ -763,7 +764,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
     });
     const [freshLaunch, resumeLaunch] = launches;
     expect(resumeLaunch).toEqual({
-      jobId: job.id, resume: true, firstMessage: RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
+      jobId: job.id, resume: true, firstMessage: BUILD_RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
     });
     await passUntil(restarted, () => eventLogTextOf(job.id, 2).includes('after-the-line'), 'the resumed session never took its first line');
     expect(existsSync(join(sessionJobFolder(job.id), 'resume-message-2.sent'))).toBe(true);
@@ -835,7 +836,7 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
     await passUntil(restarted.drivePass, () => eventLogTextOf(job.id, 2).includes('after-the-line'), 'the resumed session never took its first line');
     const [freshLaunch, resumeLaunch] = launches;
     expect(resumeLaunch).toEqual({
-      jobId: job.id, resume: true, firstMessage: RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
+      jobId: job.id, resume: true, firstMessage: BUILD_RESUME_MESSAGE, workingDirectory: freshLaunch?.workingDirectory ?? '', sessionId: freshLaunch?.sessionId ?? '',
     });
     expect(resumedRecordsOf(job.id).map((record) => record.fields)).toEqual([{ childInstance: 2, cause: 'forge-crashed', instructed: true }]);
   }, CHILD_PROCESS_CASE_TIMEOUT_MILLISECONDS);
@@ -1312,13 +1313,11 @@ describe('the session, Talos, Hephaestus and reboot rows', () => {
       mutate:    (change) => {
         change.board.setHephaestusState('paused', change.at);
         const opening = {
-          mode:                       'setup',
-          billing:                    { mode: 'subscription' },
           agent:                      EXAMPLE_PIPELINE_AGENT,
+          agentNotFound:              null,
+          billing:                    { mode: 'subscription' },
           offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
           replacesUnreadablePipeline: false,
-          mainConstitution:           null,
-          storedAnnotations:          [],
         } as const;
         openSetupId = change.board.openSetup(opening, change.at).setup.setupId;
       },

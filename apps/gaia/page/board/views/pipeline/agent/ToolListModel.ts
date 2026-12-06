@@ -10,9 +10,6 @@ import type { ForgeRefusalFacts }                                               
 
 const COMMAND_VERSION = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } as const;
 
-/** The draft a setup's tools are an edit of, or the forge's stored pipeline. */
-export type ToolListTarget = { readonly kind: 'draft'; readonly setupId: string; readonly draftRevision: number } | { readonly kind: 'pipeline' };
-
 export interface ToolRow {
   readonly name:      string;
   readonly foundAt:   string;
@@ -97,14 +94,10 @@ function editsAreEqual(first: ToolListEdit, second: ToolListEdit): boolean {
     && first.approvedNames.length === second.approvedNames.length && first.approvedNames.every((name) => second.approvedNames.includes(name));
 }
 
-/** `null` while the edit is the list as served: there is nothing to keep. */
-function keepCommandOf(target: ToolListTarget, tools: readonly BoardAgentToolDocument[], edit: ToolListEdit): BoardCommandDocument | null {
+/** The forge's own tool list; `null` while the edit is the list as served: there is nothing to keep. */
+function keepCommandOf(tools: readonly BoardAgentToolDocument[], edit: ToolListEdit): BoardCommandDocument | null {
   if (editsAreEqual(edit, editOf(tools))) return null;
-  const value = requestsOf(tools, edit);
-  if (target.kind === 'pipeline') return { ...COMMAND_VERSION, kind: 'pipeline-tools-set', tools: value };
-  return {
-    ...COMMAND_VERSION, kind: 'pipeline-draft-edit', setupId: target.setupId, draftRevision: target.draftRevision, edits: [{ target: 'tools', value }]
-  };
+  return { ...COMMAND_VERSION, kind: 'pipeline-tools-set', tools: requestsOf(tools, edit) };
 }
 
 /** "4 tools · 1 missing", the footer's and the settings' summary. */

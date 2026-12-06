@@ -78,7 +78,7 @@ describe('messageOf', () => {
 describe('profileLineOf', () => {
   test('maps the recorded profile line', async () => {
     const line = (await recordedProfileStreamEventsOf(RECORDED_PROFILE_RUN_ID)).find((event) => event.eventName === 'line');
-    expect(INGESTION.profileLineOf(parsedDataOf(line?.data ?? 'null'))).toEqual({ line: { text: 'Example gate passed\n' } });
+    expect(INGESTION.profileLineOf(parsedDataOf(line?.data ?? 'null'))).toEqual({ line: { text: 'Example e2e passed\n' } });
   });
 
   test('names a line with no text', () => {

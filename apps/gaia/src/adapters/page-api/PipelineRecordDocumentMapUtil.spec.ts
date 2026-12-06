@@ -1,7 +1,7 @@
 /**
  * The pipeline record mapped out to the page's contract, on the recorded record: every value of the board's part, the versions, one version,
- * the draft with a hook and each command's result reaches its page field, a board with an open draft reads where that draft stands, the
- * three answers carry the page's contract version, and a refused edit's place keeps its row and field.
+ * the draft with a hook and each command's result, a hook done by User's among them, reaches its page field, a board with an open draft
+ * reads where that draft stands, the three answers carry the page's contract version, and a refused edit's place keeps its row and field.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -63,9 +63,33 @@ describe('the pipeline record, out to the page', () => {
     const versionsDocument = PipelineRecordDocumentMapUtil.versionsAnswerOf(versions);
     const versionDocument = PipelineRecordDocumentMapUtil.versionAnswerOf(version);
     const draftDocument = PipelineRecordDocumentMapUtil.draftAnswerOf(draft);
-    expect([versionsDocument, versionDocument, draftDocument].map((answer) => answer.pipelineRecordVersion)).toEqual([1, 1, 1]);
+    expect([versionsDocument, versionDocument, draftDocument].map((answer) => answer.pipelineRecordVersion)).toEqual([2, 2, 2]);
     expect(Object.fromEntries(pageLeavesOf(versionsDocument.versions))).toEqual(Object.fromEntries(modelLeavesOf(versions)));
     expect(Object.fromEntries(pageLeavesOf(versionDocument.version))).toEqual(Object.fromEntries(modelLeavesOf(version)));
+    expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
+  });
+
+  test('carries every value of a change\'s artifact row and of the pipeline agent beside an artifact with its held write', async () => {
+    const draftAnswer = await recordedPipelineDraftAnswerOf('pipeline-draft-edited');
+    const recorded = readOf(INGESTION.draftOf(draftAnswer.status, draftAnswer.body));
+    if (recorded.readingVerdict !== 'readable') throw new Error('The recorded draft does not read.');
+    const artifact = { kind: 'instructions-copy', agentStep: 'builder' } as const;
+    const proposedEdit = { markdown: '# Builder\n\nExample rule.\n', at: '2026-12-02T10:00:00+01:00' };
+    const change = {
+      changeNumber: 1, by: 'pipeline-agent', through: 'command-line', editKinds: ['write-board-document'], rows: [{ kind: 'artifact', artifact }], at: proposedEdit.at,
+    } as const;
+    const draft = {
+      readingVerdict: 'readable',
+      draft:          {
+        ...recorded.draft,
+        changes:       [change],
+        artifactAgent: {
+          jobId: 'J7', artifact, writes: 'ask-first', proposedEdit
+        }
+      },
+    } as const;
+    const draftDocument = PipelineRecordDocumentMapUtil.draftAnswerOf(draft);
+    expect(draftDocument.draft).toMatchObject({ draft: { changes: [{ rows: [{ kind: 'artifact', artifact }] }], artifactAgent: { artifact, proposedEdit } } });
     expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
   });
 
@@ -78,8 +102,16 @@ describe('the pipeline record, out to the page', () => {
     expect(Object.fromEntries(pageLeavesOf(draftDocument.draft))).toEqual(Object.fromEntries(modelLeavesOf(draft)));
   });
 
-  test('carries every value of a command\'s draft or version', async () => {
-    for (const situation of ['pipeline-draft-edited', 'pipeline-draft-hook-added', 'pipeline-draft-updated', 'pipeline-draft-discarded'] as const) {
+  test('carries every value of a command\'s draft or version, an approval\'s lists, a hook done by User and a file the forge keeps among them', async () => {
+    const situations = [
+      'pipeline-draft-edited',
+      'pipeline-draft-hook-added',
+      'pipeline-draft-approval-saved',
+      'pipeline-draft-sign-off-hook-added',
+      'pipeline-draft-updated',
+      'pipeline-draft-discarded',
+    ] as const;
+    for (const situation of situations) {
       const result = await commandResultOf(recordedPipelineCommandAnswerOf(situation));
       expect(Object.fromEntries(pageLeavesOf(PipelineRecordDocumentMapUtil.commandResultOut(result)))).toEqual(Object.fromEntries(modelLeavesOf(result)));
     }

@@ -1,6 +1,6 @@
 /**
- * The `pipeline` verbs over a scratch tracker: each builds its command and writes the setup record through the lock, the constitution arrives
- * byte for byte, and a usage mistake or a Board refusal exits 1 with every file as it was.
+ * The `pipeline` verbs over a scratch tracker: each builds its command and writes the setup record and its draft through the lock, the
+ * constitution arrives in the setup's draft byte for byte, and a usage mistake or a Board refusal exits 1 with every file as it was.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join }                                    from 'node:path';
@@ -11,16 +11,18 @@ import {
   expect,
   test
 }                                             from 'bun:test';
-import type { PipelineSetup }                     from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
-import { localStoreLayoutOf }                     from '../../src/services/tracker/LocalStoreLayout.ts';
-import { workspacePathsFor }                      from '../../src/services/tracker/Workspace.ts';
-import { useRecordedGit }                         from '../../src/testing/RecordedGit.ts';
-import { removeScratchDirectory }                 from '../../src/testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }              from '../../src/testing/ToolGuard.ts';
-import { runCommandLine }                         from '../Main.ts';
-import { createCapturedCommandContext }           from '../testing/CapturedCommandContext.ts';
-import { createInitializedRecordedGitRepository } from '../testing/InitializedScratchRepository.ts';
-import { MAIN_WITHOUT_A_CONSTITUTION }            from '../testing/RecordedGitStages.ts';
+import type { PipelineDraftRecord }                 from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                       from '../../src/domain/tracker-model/@types/PipelineSetup.ts';
+import { localStoreLayoutOf }                       from '../../src/services/tracker/LocalStoreLayout.ts';
+import { workspacePathsFor }                        from '../../src/services/tracker/Workspace.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf } from '../../src/shared/constants/BoardDocuments.ts';
+import { type RecordedGitStage, useRecordedGit }    from '../../src/testing/RecordedGit.ts';
+import { removeScratchDirectory }                   from '../../src/testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                from '../../src/testing/ToolGuard.ts';
+import { runCommandLine }                           from '../Main.ts';
+import { createCapturedCommandContext }             from '../testing/CapturedCommandContext.ts';
+import { createInitializedRecordedGitRepository }   from '../testing/InitializedScratchRepository.ts';
+import { MAIN_WITHOUT_A_CONSTITUTION }              from '../testing/RecordedGitStages.ts';
 
 const FROZEN_NOW = new Date('2026-11-12T09:00:00Z');
 
@@ -34,7 +36,8 @@ function setupFilePath(): string {
 
 function storedFiles(): string[] {
   const workspace = workspacePathsFor(repositoryDirectory);
-  return [localStoreLayoutOf(workspace).progressRecordPath, localStoreLayoutOf(workspace).logRecordPath, localStoreLayoutOf(workspace).pipelineSetupRecordPath]
+  const layout = localStoreLayoutOf(workspace);
+  return [layout.progressRecordPath, layout.logRecordPath, layout.pipelineSetupRecordPath, layout.pipelineDraftRecordPath]
     .map((filePath) => (existsSync(filePath) ? readFileSync(filePath, 'utf8') : ''));
 }
 
@@ -53,19 +56,37 @@ async function run(commandLineArguments: readonly string[], standardInputText?: 
   return context;
 }
 
-/** `pipeline setup` reads main's `CONSTITUTION.md`, which the scratch repository's main line does not hold. */
-async function runSetup(commandLineArguments: readonly string[]): Promise<ReturnType<typeof createCapturedCommandContext>> {
-  return recordedGit.playStage(MAIN_WITHOUT_A_CONSTITUTION, async () => run(commandLineArguments));
+/** A write of the constitution reads main's, which the scratch repository's main line does not hold. */
+async function runReadingMain(commandLineArguments: readonly string[], standardInputText?: string): Promise<ReturnType<typeof createCapturedCommandContext>> {
+  return recordedGit.playStage(MAIN_WITHOUT_A_CONSTITUTION, async () => run(commandLineArguments, standardInputText));
 }
 
 function storedSetup(): PipelineSetup {
   return JSON.parse(readFileSync(setupFilePath(), 'utf8')) as PipelineSetup;
 }
 
-async function setupAtDesign(): Promise<void> {
-  await runSetup(['pipeline', 'setup', '--agent', process.execPath, '--billing', 'subscription']);
-  for (const step of ['research', 'constitution']) await run(['pipeline', 'continue', 's1', step]);
+function storedDraft(): PipelineDraftRecord {
+  return JSON.parse(readFileSync(localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).pipelineDraftRecordPath, 'utf8')) as PipelineDraftRecord;
 }
+
+/** The agent's word that a step is done is what lets User's Continue past it; outside a job its verb names the record. */
+async function setupAtPipeline(): Promise<void> {
+  await run(['pipeline', 'setup', '--agent', process.execPath, '--billing', 'subscription']);
+  for (const step of ['research', 'constitution']) {
+    await run(['pipeline', 'ready', 'S1', step]);
+    await run(['pipeline', 'continue', 's1', step]);
+  }
+}
+
+const TEST_GATE_PROPOSAL = JSON.stringify({
+  edits: [{
+    kind: 'define-gate',
+    gate: {
+      name: 'test', folder: null, command: 'bun test', fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: []
+    },
+    placeInGateStep: 'build-gates',
+  }],
+});
 
 const recordedGit = useRecordedGit();
 
@@ -79,51 +100,66 @@ afterEach(() => {
 
 describeWhenGitIsRecorded('the pipeline verbs', () => {
   test('pipeline setup opens S1 billed as named, launches its pipeline agent, prints the record under --json, and logs both', async () => {
-    const context = await runSetup(['pipeline', 'setup', '--billing', 'api', '--max-budget-usd', '15', '--agent', process.execPath, '--json']);
+    // A subscription reads no key, so the start passes Billing whatever this machine's environment holds.
+    const context = await run(['pipeline', 'setup', '--billing', 'subscription', '--agent', process.execPath, '--json']);
 
     const printed = JSON.parse(context.outputText()) as { setup: PipelineSetup; logged: { kind: string }[] };
     expect(printed.setup).toMatchObject({
-      setupId: 'S1', mode: 'setup', billing: { mode: 'api', maxBudgetUsd: 15 }, agentJobId: 'J1'
+      setupId: 'S1', billing: { mode: 'subscription' }, agentJobId: 'J1', currentStep: 'research'
     });
+    expect(storedDraft()).toMatchObject({ purpose: 'setup', revision: 0 });
     expect(printed.logged.map((record) => record.kind)).toEqual(['pipeline-setup-opened', 'job-launched']);
     expect(storedSetup().setupId).toBe('S1');
   });
 
-  test('pipeline setup with the agent alone opens at billing, and pipeline billing and pipeline continue move the stored record', async () => {
-    await runSetup(['pipeline', 'setup', '--agent', process.execPath]);
+  test('pipeline billing names an API billing with its cap per launch, which the stored record keeps', async () => {
+    await run(['pipeline', 'setup', '--agent', process.execPath]);
+
+    await run(['pipeline', 'billing', 'S1', 'api', '--max-budget-usd', '15']);
+
+    expect(storedSetup()).toMatchObject({ billing: { mode: 'api', maxBudgetUsd: 15 }, currentStep: 'billing', agentJobId: null });
+  });
+
+  test('pipeline setup with the agent alone opens at billing, pipeline billing and pipeline continue move the stored record, and Continue waits for the agent', async () => {
+    await run(['pipeline', 'setup', '--agent', process.execPath]);
     expect(storedSetup()).toMatchObject({ billing: null, currentStep: 'billing', agentJobId: null });
 
-    await run(['pipeline', 'billing', 'S1', 'api', '--max-budget-usd', '30']);
+    await run(['pipeline', 'billing', 'S1', 'subscription']);
     await run(['pipeline', 'continue', 'S1', 'billing']);
+    const before = storedFiles();
+    const held = await runWithExitCode(['pipeline', 'continue', 'S1', 'research']);
+    expect([held.exitCode, held.context.errorText()]).toEqual([1, expect.stringContaining('research')]);
+    expect(storedFiles()).toEqual(before);
+
+    await run(['pipeline', 'ready', 'S1', 'research']);
     await run(['pipeline', 'continue', 'S1', 'research']);
+    await run(['pipeline', 'open', 'S1', 'billing']);
 
     const stepStates = {
-      agent: 'done', billing: 'done', research: 'done', constitution: 'in-progress'
+      billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started'
     };
-    expect(storedSetup()).toMatchObject({ billing: { mode: 'api', maxBudgetUsd: 30 }, currentStep: 'constitution', stepStates });
+    expect(storedSetup()).toMatchObject({
+      billing: { mode: 'subscription' }, currentStep: 'constitution', shownStep: 'billing', stepStates
+    });
   });
 
-  test('pipeline constitution stores the text of a file byte for byte, and of standard input with --file -', async () => {
-    await setupAtDesign();
-    const constitutionFile = join(repositoryDirectory, 'constitution-draft.md');
-    writeFileSync(constitutionFile, CONSTITUTION_TEXT);
-
-    await run(['pipeline', 'constitution', 'S1', '--revision', '0', '--file', 'constitution-draft.md']);
-    expect(storedSetup().constitution?.markdown).toBe(CONSTITUTION_TEXT);
-
-    await run(['pipeline', 'constitution', 'S1', '--revision', '1', '--file', '-', '--sources', 'installed-default'], '# Piped\n');
-    expect(storedSetup().constitution).toMatchObject({ markdown: '# Piped\n', revision: 2, draftedFrom: { contributing: false, research: false, installedDefault: true } });
-  });
-
-  test('--file - in a terminal is refused at exit 1 with nothing written, for User\'s text and the agent\'s payload; an empty file still clears the text', async () => {
-    await setupAtDesign();
+  test('pipeline write constitution during a setup writes the text of a file into the setup\'s draft byte for byte, and of standard input with --file -', async () => {
+    await setupAtPipeline();
     writeFileSync(join(repositoryDirectory, 'constitution-draft.md'), CONSTITUTION_TEXT);
-    writeFileSync(join(repositoryDirectory, 'empty.md'), '');
-    await run(['pipeline', 'constitution', 'S1', '--revision', '0', '--file', 'constitution-draft.md']);
+
+    await runReadingMain(['pipeline', 'write', 'constitution', '--file', 'constitution-draft.md']);
+    expect(storedDraft().boardDocumentChanges).toMatchObject([{ document: { kind: 'constitution' }, change: { kind: 'write', markdown: CONSTITUTION_TEXT } }]);
+
+    await runReadingMain(['pipeline', 'write', 'constitution', '--file', '-'], '# Piped\n');
+    expect(storedDraft()).toMatchObject({ purpose: 'setup', revision: 2, boardDocumentChanges: [{ change: { kind: 'write', markdown: '# Piped\n' } }] });
+  });
+
+  test('--file - in a terminal is refused at exit 1 with nothing written, for User\'s text and the agent\'s payload', async () => {
+    await setupAtPipeline();
     const before = storedFiles();
 
     for (const commandLine of [
-      ['pipeline', 'constitution', 'S1', '--revision', '1', '--file', '-'],
+      ['pipeline', 'write', 'constitution', '--file', '-'],
       ['pipeline', 'draft-constitution', 'S1', '--file', '-'],
     ]) {
       const context = createCapturedCommandContext({ currentDirectory: repositoryDirectory, now: () => FROZEN_NOW, standardInputIsTerminal: true });
@@ -131,9 +167,6 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
       expect(context.errorText()).toContain('--file - reads standard input, and standard input is a terminal');
     }
     expect(storedFiles()).toEqual(before);
-
-    await run(['pipeline', 'constitution', 'S1', '--revision', '1', '--file', 'empty.md']);
-    expect(storedSetup().constitution).toMatchObject({ markdown: '', revision: 2 });
   });
 
   test('edit opens the draft on the applied version, update applies it next, discard drops one, and rollback applies an earlier version next', async () => {
@@ -171,19 +204,46 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
     expect([toTheApplied.exitCode, toTheApplied.context.errorText()]).toEqual([1, expect.stringContaining('Version 3 is the applied pipeline already')]);
   });
 
-  test('pipeline edit is refused beside an open setup record, whose draft its own Apply applies', async () => {
-    await setupAtDesign();
+  test('pipeline update of a constitution main lacks says it waits for the Airlock\'s commit, and applies no version yet', async () => {
+    await run(['gate', 'none']);
+    await recordedGit.playStage(MAIN_WITHOUT_A_CONSTITUTION, async () => run(['pipeline', 'write', 'constitution', '--', '# Example Agency']));
+
+    const update = await recordedGit.playStage(MAIN_WITHOUT_A_CONSTITUTION, async () => run(['pipeline', 'update']));
+
+    expect(update.outputText()).toContain('waits for the main line\'s Airlock to commit its board documents');
+    expect(JSON.parse((await run(['pipeline', 'versions', '--json'])).outputText())).toMatchObject({ versions: [{ versionNumber: 1 }] });
+  });
+
+  test('pipeline write names a step\'s copy by its step, which forge\'s default refuses until the draft holds a copy', async () => {
+    await run(['gate', 'none']);
+    const argumentOfTheCopy = (argument: string): string => argument.replace(BOARD_CONSTITUTION_PATH, boardCopyPathOf('builder'));
+    const mainWithoutACopy: RecordedGitStage = MAIN_WITHOUT_A_CONSTITUTION.map((step) => ({ ...step, gitArguments: step.gitArguments.map(argumentOfTheCopy) }));
     const before = storedFiles();
 
-    const refused = await runWithExitCode(['pipeline', 'edit', '--revision', '0', '--', '{"kind": "set-review-phase", "enabled": true}']);
+    const refused = await recordedGit.playStage(mainWithoutACopy, async () => runWithExitCode(['pipeline', 'write', 'builder', '--', '# Example Agency']));
+    const unnamed = await runWithExitCode(['pipeline', 'write', 'merger', '--', '# Example Agency']);
 
-    expect(refused.exitCode).toBe(1);
-    expect(refused.context.errorText()).toContain('S1');
+    expect([refused.exitCode, refused.context.errorText()]).toEqual([1, expect.stringContaining('are forge\'s default, which is read only')]);
+    expect([unnamed.exitCode, unnamed.context.errorText()]).toEqual([1, expect.stringContaining('a step\'s copy (spec, ticket, plan, builder, reviewer, re-review)')]);
+    expect(storedFiles()).toEqual(before);
+  });
+
+  test('pipeline edit beside an open setup edits the setup\'s draft, whose Apply applies it, and update, discard and rollback are refused', async () => {
+    await setupAtPipeline();
+
+    await run(['pipeline', 'edit', '--revision', '0', '--', '{"kind": "set-review-phase", "enabled": true}']);
+    expect(storedDraft()).toMatchObject({ purpose: 'setup', revision: 1, changes: [{ by: 'user', editKinds: ['set-review-phase'] }] });
+
+    const before = storedFiles();
+    for (const commandLine of [['pipeline', 'update'], ['pipeline', 'discard'], ['pipeline', 'rollback', '1']]) {
+      const refused = await runWithExitCode(commandLine);
+      expect([refused.exitCode, refused.context.errorText()], commandLine.join(' ')).toEqual([1, expect.stringContaining('S1')]);
+    }
     expect(storedFiles()).toEqual(before);
   });
 
   test('pipeline check queues the gates the draft adds, and with none refuses no-gate-to-check at exit 1 with nothing written', async () => {
-    await setupAtDesign();
+    await setupAtPipeline();
     const before = storedFiles();
 
     const refused = await runWithExitCode(['pipeline', 'check', 's1']);
@@ -191,13 +251,7 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
     expect(refused.context.errorText()).toContain('nothing to check');
     expect(storedFiles()).toEqual(before);
 
-    const gateAdded = {
-      edits: [
-        { field: 'gate:test', value: { name: 'test', run: 'bun test' }, summary: 'Adds the test gate' },
-        { field: 'phase-order:build', value: ['test'], summary: 'Runs it in the build phase' },
-      ],
-    };
-    await run(['pipeline', 'propose', 'S1', '--', JSON.stringify(gateAdded)]);
+    await run(['pipeline', 'propose', 'S1', '--', TEST_GATE_PROPOSAL]);
     await run(['pipeline', 'check', 's1']);
     expect(storedSetup().check).toEqual({
       draftRevision: 1, gateNames: ['test'], state: 'queued', result: null, reason: null
@@ -205,7 +259,7 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
   });
 
   test('pipeline answer refuses a question the record does not hold, at exit 1 with nothing written', async () => {
-    await setupAtDesign();
+    await setupAtPipeline();
     const before = storedFiles();
 
     const { exitCode, context } = await runWithExitCode(['pipeline', 'answer', 'S1', 'Q4', 'a']);
@@ -216,7 +270,7 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
   });
 
   test('usage mistakes exit 1 with nothing written', async () => {
-    await setupAtDesign();
+    await setupAtPipeline();
     const before = storedFiles();
 
     for (const commandLine of [
@@ -225,7 +279,9 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
       ['pipeline', 'setup', '--agent', process.execPath, '--max-budget-usd', '5'],
       ['pipeline', 'continue', 'S1', 'deploy'],
       ['pipeline', 'answer', 'S1', 'Q1'],
-      ['pipeline', 'constitution', 'S1', '--revision', '1'],
+      ['pipeline', 'constitution', 'S1', '--file', 'constitution-draft.md'],
+      ['pipeline', 'advise'],
+      ['pipeline', 'open', 'S1', 'design'],
       ['pipeline', 'edit', '--revision', '0', '--', '{"kind": "rename-gate"}'],
       ['pipeline', 'edit', '--revision', '0', '--', '{not json'],
       ['pipeline', 'edit', '--', '{"kind": "set-review-phase", "enabled": true}'],
@@ -242,31 +298,25 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
   });
 
   test('outside a job the pipeline agent\'s verbs name the record first and apply its moves; a misshapen payload writes nothing', async () => {
-    await setupAtDesign();
-    const constitution = JSON.stringify({
-      markdown: CONSTITUTION_TEXT,
-      sources:  [{
-        lineText: '- Keep the basket page fast.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-      }],
+    await setupAtPipeline();
+
+    await runReadingMain(['pipeline', 'draft-constitution', 's1', '--file', '-'], JSON.stringify({ markdown: CONSTITUTION_TEXT }));
+    await run(['pipeline', 'propose', 'S1', '--', '{"edits": [{"kind": "set-review-phase", "enabled": true}]}']);
+    await run(['pipeline', 'ready', 'S1', 'pipeline']);
+
+    expect(storedDraft()).toMatchObject({
+      revision:             2,
+      boardDocumentChanges: [{ document: { kind: 'constitution' }, change: { kind: 'write', markdown: CONSTITUTION_TEXT } }],
+      changes:              [{ by: 'pipeline-agent', editKinds: ['write-board-document'] }, { by: 'pipeline-agent', editKinds: ['set-review-phase'] }],
     });
-    const proposal = '{"edits": [{"field": "review", "value": {"name": "Review"}, "summary": "Review every ticket."}]}';
-
-    await run(['pipeline', 'draft-constitution', 's1', '--file', '-'], constitution);
-    await run(['pipeline', 'propose', 'S1', '--', proposal]);
-    await run(['pipeline', 'ready', 'S1', 'design']);
-
-    const setup = storedSetup();
-    expect(setup.constitution?.markdown).toBe(CONSTITUTION_TEXT);
-    expect(setup.edits).toMatchObject([{
-      editId: 'E1', by: 'agent', field: 'review', summary: 'Review every ticket.'
-    }]);
-    expect(setup.readyToContinue).toEqual(['design']);
+    expect(storedSetup().readyToContinue).toEqual(['pipeline']);
 
     const before = storedFiles();
     for (const commandLine of [
       ['pipeline', 'finding', 'S1', '--', '{"topic": "note"}'],
       ['pipeline', 'ask', 'S1', '--', '{"step": "design", "question": "Which?", "options": ["Bun", "Other"], "recommended": ["a"]}'],
       ['pipeline', 'propose', 'S1', '--', '{"edits": [{"field": "phases", "value": {}, "summary": "All."}]}'],
+      ['pipeline', 'draft-constitution', 'S1', '--', '{"markdown": "# Rules", "sources": []}'],
       ['pipeline', 'ready', 'S1', 'apply'],
       ['pipeline', 'finding', '--', '{"topic": "note", "label": "No CI"}'],
     ]) {
@@ -294,20 +344,21 @@ describeWhenGitIsRecorded('the pipeline verbs', () => {
 
   test('pipeline setup over a record of an older format starts it over first, then opens and launches the new one', async () => {
     writeFileSync(setupFilePath(), `${JSON.stringify({
-      formatVersion: 2, setupId: 'S1', mode: 'setup', currentStep: 'research'
+      formatVersion: 5, setupId: 'S1', mode: 'setup', currentStep: 'research'
     })}\n`);
-    const context = await runSetup(['pipeline', 'setup', '--agent', process.execPath, '--billing', 'subscription', '--json']);
+    const context = await run(['pipeline', 'setup', '--agent', process.execPath, '--billing', 'subscription', '--json']);
 
     const printed = JSON.parse(context.outputText()) as { setup: PipelineSetup; logged: { kind: string }[] };
     expect(printed.logged.map((record) => record.kind)).toEqual(['pipeline-setup-discarded', 'pipeline-setup-opened', 'job-launched']);
-    expect(storedSetup()).toMatchObject({ setupId: printed.setup.setupId, mode: 'setup', agentJobId: 'J1' });
+    expect(storedSetup()).toMatchObject({ setupId: printed.setup.setupId, formatVersion: 7, agentJobId: 'J1' });
   });
 
-  test('pipeline start-over removes the record, and pipeline update then refuses with no draft to apply', async () => {
-    await runSetup(['pipeline', 'setup', '--agent', process.execPath]);
+  test('pipeline start-over removes the record and its draft, and pipeline update then refuses with no draft to apply', async () => {
+    await run(['pipeline', 'setup', '--agent', process.execPath]);
 
     await run(['pipeline', 'start-over', 'S1']);
     expect(existsSync(setupFilePath())).toBe(false);
+    expect(existsSync(localStoreLayoutOf(workspacePathsFor(repositoryDirectory)).pipelineDraftRecordPath)).toBe(false);
 
     const { exitCode, context } = await runWithExitCode(['pipeline', 'update']);
     expect(exitCode).toBe(1);

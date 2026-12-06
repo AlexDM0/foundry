@@ -20,7 +20,6 @@ export type VerificationRefusalReason =
   | 'merge-unresolved'
   | 'checks-definition-changed'
   | 'changed-outside-home-and-reach'
-  | 'instruction-file-changed'
   | 'finding-not-filed-by-job'
   | 'branch-touches-agent-config'
   | 'foreign-ref-moved'

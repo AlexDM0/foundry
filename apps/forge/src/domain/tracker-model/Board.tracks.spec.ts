@@ -13,7 +13,7 @@ import {
   taskFixture,
   ticketFixture
 }                                  from '../../testing/BoardFixtures.ts';
-import { appliedPipelineShapeOf }  from '../../testing/PipelineRecordsOfPipeline.ts';
+import { appliedRunShapeOf }       from '../../testing/PipelineRecordsOfDefinition.ts';
 import type { LogRecord }          from './@types/LogRecord.ts';
 import type { TrackProposal }      from './@types/Track.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
@@ -231,7 +231,7 @@ describe('a proposal realised at the move to committed', () => {
     withPipeline.board.setNoGates(CHANGED_AT);
     withPipeline.board.readyDraftTickets(['001'], () => [], CHANGED_AT);
     expect(withPipeline.board.trackFactsOf(PROPOSAL.epicKey)?.kind).toBe('proto');
-    expect(appliedPipelineShapeOf(withPipeline.board)).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
+    expect(appliedRunShapeOf(withPipeline.board)).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
   });
 });
 
@@ -296,7 +296,7 @@ describe('a frozen track', () => {
     const targetOf = (line: Parameters<typeof TicketLineUtil.targetBranchOf>[0]): string => TicketLineUtil.targetBranchOf(line, { mainLine: 'main', trackBranchPrefix: 'track-' });
     expect(refusalDetailOf(() => fixture.board.claimAirlock({
       ticketId: '002', target: `track-${TRACK}`, targetTip: 'a'.repeat(40), branchTip: 'b'.repeat(40), predictedConflictFiles: [],
-    }, targetOf, () => null, CHANGED_AT))).toEqual({ reason: 'track-is-merging-to-main', epicKey: TRACK, mergeTicketId: '009' });
+    }, targetOf, () => null, () => null, CHANGED_AT))).toEqual({ reason: 'track-is-merging-to-main', epicKey: TRACK, mergeTicketId: '009' });
   });
 });
 

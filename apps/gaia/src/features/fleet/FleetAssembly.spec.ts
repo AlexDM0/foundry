@@ -156,7 +156,7 @@ describe('a forge whose snapshot still carries a `flintBrain` key', () => {
     const reading = new MonitorSnapshotIngestion(facts, RECORDED_FORGE_IDENTITY).readingOf({ ...recorded, flintBrain }, EXAMPLE_READ_STAMP);
     if (reading.verdict !== 'readable') throw new Error(`The snapshot does not read: ${reading.verdict}.`);
     const snapshot = fleetSnapshotOf(inputBehind(FLEET_SNAPSHOT_FIVE_FORGES, [reading.reading]));
-    expect(snapshot.agents.map((row) => [row.jobId, row.role])).toEqual([['J1', 'product-owner']]);
+    expect(snapshot.agents.map((row) => [row.jobId, row.role])).toEqual([['J1', 'pipeline-agent'], ['J2', 'product-owner']]);
   });
 
   test('no fixture\'s fleet holds a row of the role brain', () => {

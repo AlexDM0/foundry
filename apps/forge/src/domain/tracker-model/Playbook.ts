@@ -3,7 +3,8 @@
  * which decisions and incidents open and which incidents take their default. Pure: it reads no clock, file or process, and every count it
  * acts on is read from the log, so a restart derives the same steps.
  */
-import type { Decision } from './@types/Decision.ts';
+import type { CodeReviewStart } from './@types/CodeApproval.ts';
+import type { Decision }        from './@types/Decision.ts';
 import type {
   DocumentStanding,
   EditedDocuments,
@@ -13,6 +14,7 @@ import type {
 import type { HookPointName } from './@types/HookPoint.ts';
 import type { Incident }      from './@types/Incident.ts';
 import type {
+  DocumentAgentFile,
   InterruptionCause,
   Job,
   JobKind,
@@ -42,21 +44,33 @@ import { TicketDocumentVersionUtil }                                            
 import { TicketLineUtil }                                                                        from './utils/TicketLineUtil.ts';
 
 export interface PlaybookTicket {
-  id:           string;
-  status:       TicketStatus;
-  priority?:    TicketPriority;
-  dependsOn?:   readonly string[];
-  hold?:        string;
+  id:              string;
+  status:          TicketStatus;
+  priority?:       TicketPriority;
+  dependsOn?:      readonly string[];
+  hold?:           string;
   /** Where it lands, derived from its epics and their track marks. */
-  line:         TicketLine;
+  line:            TicketLine;
   /** Present on a track-merge ticket, which is always reviewed. */
-  trackMerge?:  TrackMergeKind;
+  trackMerge?:     TrackMergeKind;
+  /** Its version has a review phase; without one no reviewer is launched for it, and its gated build queues to merge. */
+  reviewPhaseIsOn: boolean;
   /** A passed review queued it to land: it waits for its Airlock, never for another review. */
-  mergeQueued?: boolean;
+  mergeQueued?:    boolean;
   /** The job that filed it. */
-  filedByJob?:  string;
+  filedByJob?:     string;
   /** Present while it waits at a hook point: nothing launches on it, and it leaves once the hooks it entered with have passed. */
-  waitsAt?:     PlaybookHookPoint;
+  waitsAt?:        PlaybookHookPoint;
+  /** Present while it stands at Approve the code with its branch read. */
+  codeApproval?:   PlaybookCodeApproval;
+}
+
+/** What the Playbook reads of a ticket at Approve the code: a review to start now, or a bring-up User asked for and no job runs yet. */
+export interface PlaybookCodeApproval {
+  reviewToStart:  CodeReviewStart | null;
+  bringUpIsAsked: boolean;
+  branchCommit:   string | null;
+  commitsBehind:  number | null;
 }
 
 export interface PlaybookHookPoint {
@@ -95,10 +109,10 @@ export interface PlaybookFacts {
   pipelineIsSet:               boolean;
   /** The board's switch: off boots no Assistant, and every incident no open turn holds takes its default. */
   assistantIsOn:               boolean;
-  /** The pipeline has a `review` phase; without one no reviewer is ever launched, and a gated build queues to merge. */
-  reviewIsSet:                 boolean;
   /** The spec and plan of each ticket in the spec-then-plan route, as their agents' launches read them; absent reads as none. */
   ticketDocuments?:            readonly PlaybookTicketDocuments[];
+  /** Each ticket's file that is no spec or plan whose session holds a message queued for its agent; absent reads as none. */
+  fileAgentMessages?:          readonly PlaybookFileAgentMessage[];
   /** The tickets whose record cannot be used or reached; absent reads as none. */
   recordHeldTicketIds?:        readonly string[];
   observations:                PlaybookObservations;
@@ -106,12 +120,10 @@ export interface PlaybookFacts {
 
 /** What a document agent's launch reads of one document. */
 export interface PlaybookDocumentFacts {
-  hasVersion:                  boolean;
-  standing:                    DocumentStanding;
+  hasVersion:   boolean;
+  standing:     DocumentStanding;
   /** A message waits in its queue for the document's agent. */
-  messageWaits:                boolean;
-  /** For a plan: an edit its agent proposed for the spec's approved version is still open. */
-  openProposalForApprovedSpec: boolean;
+  messageWaits: boolean;
 }
 
 export interface PlaybookTicketDocuments {
@@ -120,6 +132,12 @@ export interface PlaybookTicketDocuments {
   plan:               PlaybookDocumentFacts;
   /** The spec version approved at its head; `null` while none is. */
   approvedSpecNumber: number | null;
+}
+
+/** A message waiting in the session of a ticket's file for the file's agent. */
+export interface PlaybookFileAgentMessage {
+  ticketId: string;
+  agent:    DocumentAgentFile;
 }
 
 /** The jobs whose spent red resumes park their ticket; an Airlock agent's Airlock parks its own, aborting the merge. */
@@ -574,12 +592,16 @@ function waiverAnswerStepsOf(facts: PlaybookFacts): PlaybookStep[] {
     });
 }
 
-/** A red handoff resumes the same session while its cycle has resumes left; the next red ends it and parks its ticket for User. */
+/**
+ * A red handoff resumes the same session while its cycle has resumes left; the next red ends it and parks its ticket for User. A red that
+ * allows none is of a gate step that halts for User.
+ */
 function redHandoffStepsOf(job: Readonly<Job>, facts: IndexedPlaybookFacts, limits: LifecycleLimits, resumesAreHeld: boolean): PlaybookStep[] {
   const ticketId = job.ticketIds[0];
-  if (redHandoffResumesOf(job, facts) >= limits.RED_HANDOFF_RESUMES_BEFORE_PARKING && ticketId !== undefined && TICKET_WORK_JOB_KINDS.includes(job.kind)) {
+  const resumesAllowed = facts.observations.redResumesAllowedByJobId?.get(job.id) ?? limits.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+  if (redHandoffResumesOf(job, facts) >= resumesAllowed && ticketId !== undefined && TICKET_WORK_JOB_KINDS.includes(job.kind)) {
     return [{
-      kind: 'park', ticketId, cause: 'red-resumes-spent', jobId: job.id
+      kind: 'park', ticketId, cause: resumesAllowed === 0 ? 'gate-halts-for-you' : 'red-resumes-spent', jobId: job.id
     }];
   }
   return resumeStepsOf(job, facts, limits, resumesAreHeld || jobResumeIsHeld(job, facts) || jobAwaitsAnAnswer(job, facts));
@@ -642,16 +664,16 @@ function jobLostStepsOf(facts: IndexedPlaybookFacts, limits: LifecycleLimits): P
     }));
 }
 
-/** A track-merge ticket is always reviewed; any other is when the pipeline has a review phase. */
-function reviewIsSetFor(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): boolean {
-  return ticket.trackMerge !== undefined || facts.reviewIsSet;
+/** A track-merge ticket is always reviewed; any other is when its version has a review phase. */
+function reviewIsSetFor(ticket: PlaybookTicket): boolean {
+  return ticket.trackMerge !== undefined || ticket.reviewPhaseIsOn;
 }
 
 function candidateOf(ticket: PlaybookTicket, facts: IndexedPlaybookFacts): Candidate | null {
   if (ticket.status !== 'in-review' && ticket.status !== 'in-progress' && ticket.status !== 'committed') return null;
   const { base, target } = lineBranchesOf(ticket, facts.observations);
   if (ticket.status === 'in-review') {
-    if (!reviewIsSetFor(ticket, facts)) return null;
+    if (!reviewIsSetFor(ticket)) return null;
     return {
       ticket,
       phase: 'review',
@@ -696,13 +718,11 @@ function freeSlotsOf(facts: PlaybookFacts): number {
 
 const DOCUMENT_AGENT_KIND: JobKind = 'document-agent';
 
-function documentFactsOf(document: Readonly<EditedDocument> | undefined, standing: DocumentStanding, approvedSpecNumber: number | null): PlaybookDocumentFacts {
+function documentFactsOf(document: Readonly<EditedDocument> | undefined, standing: DocumentStanding): PlaybookDocumentFacts {
   return {
-    hasVersion:                  document !== undefined && document.versions.length > 0,
+    hasVersion:   document !== undefined && document.versions.length > 0,
     standing,
-    messageWaits:                document?.session.messages.some((message) => message.state === 'queued') ?? false,
-    openProposalForApprovedSpec: approvedSpecNumber !== null
-      && (document?.session.proposals.some((proposal) => proposal.state === 'proposed' && proposal.forSpecNumber === approvedSpecNumber) ?? false),
+    messageWaits: document?.session.messages.some((message) => message.state === 'queued') ?? false,
   };
 }
 
@@ -715,8 +735,8 @@ function ticketDocumentFactsOf(everyEditedDocuments: readonly Readonly<EditedDoc
     const approvedSpecNumber = spec === undefined ? null : TicketDocumentVersionUtil.approvedHeadNumberOf(spec);
     return {
       ticketId: editedDocuments.ticketId,
-      spec:     documentFactsOf(spec, standings.spec, null),
-      plan:     documentFactsOf(documentOfKind('plan'), standings.plan, approvedSpecNumber),
+      spec:     documentFactsOf(spec, standings.spec),
+      plan:     documentFactsOf(documentOfKind('plan'), standings.plan),
       approvedSpecNumber,
     };
   });
@@ -736,9 +756,8 @@ function documentAgentLaunchesOf(
 }
 
 /**
- * Whether a document's agent starts by itself: the spec's first write, the plan's first write once the spec is approved, or the plan again
- * once a newer spec version is approved and no edit for it is open. Each starts once per spec version a plan is written for, and never
- * after its agent failed: only a message User queues starts it then.
+ * Whether a document's agent starts by itself: the spec's first write, or the plan's first write once the spec is approved. Each starts once
+ * per spec version a plan is written for, and never after its agent failed: only a message User queues starts it then.
  */
 function documentAgentIsDue(documents: PlaybookTicketDocuments, document: TicketDocumentKind, facts: IndexedPlaybookFacts): boolean {
   const launches = documentAgentLaunchesOf(documents.ticketId, document, facts);
@@ -747,19 +766,17 @@ function documentAgentIsDue(documents: PlaybookTicketDocuments, document: Ticket
   const { approvedSpecNumber, plan } = documents;
   if (documents.spec.standing !== 'approved' || approvedSpecNumber === null) return false;
   if (launches.some((launch) => launch.attempt === approvedSpecNumber)) return false;
-  return !plan.hasVersion || (plan.standing === 'out-of-date' && !plan.openProposalForApprovedSpec);
+  return !plan.hasVersion;
 }
 
 /**
  * A ticket no agent picked up whose document needs its agent: a queued message, or a first write or a newer spec, with no agent working it.
  * A waiting agent is started again only by a message, but for a waiting plan agent given an older spec than the approved one, which a fresh
- * agent replaces once the plan is due for the newer spec.
+ * agent replaces once the plan is due for the newer spec. A ticket whose record cannot be used starts no turn: its files cannot be judged.
  */
 function documentAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
-  return (facts.ticketDocuments ?? []).flatMap((documents) => {
-    const status = facts.statusById.get(documents.ticketId);
-    if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return [];
-    if (facts.ticketById.get(documents.ticketId)?.waitsAt !== undefined) return [];
+  const documentSteps = (facts.ticketDocuments ?? []).flatMap((documents) => {
+    if (!documentAgentMayStartFor(documents.ticketId, facts)) return [];
     return (['spec', 'plan'] as const).flatMap((document): PlaybookStep[] => {
       const agent = DocumentAgentJobUtil.liveAgentOf(facts.jobs, documents.ticketId, document);
       if (agent !== null && agent.state !== 'awaiting-answer') return [];
@@ -767,6 +784,29 @@ function documentAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] 
       const due = documents[document].messageWaits || ((agent === null || agentHoldsAnOlderSpec) && documentAgentIsDue(documents, document, facts));
       return due ? [{ kind: 'launch-document-agent', ticketId: documents.ticketId, document }] : [];
     });
+  });
+  return [...documentSteps, ...fileAgentCandidatesOf(facts)];
+}
+
+/** A document agent's turn starts only for a ticket no agent picked up, waiting at no hook point, whose record can be used. */
+function documentAgentMayStartFor(ticketId: string, facts: IndexedPlaybookFacts): boolean {
+  const status = facts.statusById.get(ticketId);
+  if (status === undefined || !TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status)) return false;
+  return facts.ticketById.get(ticketId)?.waitsAt === undefined && !(facts.recordHeldTicketIds ?? []).includes(ticketId);
+}
+
+/**
+ * A message queued in the session of a file that is no spec or plan starts its agent's turn: a fresh one, or the one waiting for it. The
+ * facts hold only a file at its step, which a hook's file is also while its ticket waits at the hook's point, picked up or not.
+ */
+function fileAgentCandidatesOf(facts: IndexedPlaybookFacts): PlaybookStep[] {
+  return (facts.fileAgentMessages ?? []).flatMap(({ ticketId, agent }): PlaybookStep[] => {
+    if ((facts.recordHeldTicketIds ?? []).includes(ticketId)) return [];
+    const live = DocumentAgentJobUtil.liveAgentOfFile(facts.jobs, ticketId, agent.fileName, null);
+    if (live !== null && live.state !== 'awaiting-answer') return [];
+    return [{
+      kind: 'launch-document-agent', ticketId, document: null, agent: { fileName: agent.fileName, role: agent.role }
+    }];
   });
 }
 
@@ -871,6 +911,24 @@ function hookRunStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookS
   });
 }
 
+/**
+ * A ticket at Approve the code starts its review once the branch is not behind, or once its bring-up ended; a bring-up User asked for
+ * launches unless new work is held, and never for a held ticket.
+ */
+function codeApprovalStepsOf(facts: PlaybookFacts, newWorkIsHeld: boolean): PlaybookStep[] {
+  return facts.tickets.flatMap((ticket): PlaybookStep[] => {
+    const { codeApproval } = ticket;
+    if (codeApproval === undefined) return [];
+    if (codeApproval.reviewToStart !== null && codeApproval.branchCommit !== null) {
+      return [{
+        kind: 'start-code-review', ticketId: ticket.id, how: codeApproval.reviewToStart, commit: codeApproval.branchCommit, commitsBehind: codeApproval.commitsBehind
+      }];
+    }
+    const held = ticketHasAHold(ticket, facts) || (facts.recordHeldTicketIds ?? []).includes(ticket.id);
+    return codeApproval.bringUpIsAsked && !newWorkIsHeld && !held ? [{ kind: 'launch-bring-up', ticketId: ticket.id }] : [];
+  });
+}
+
 function ticketIdsOfStep(step: PlaybookStep): readonly string[] {
   if (step.kind === 'park') return [step.ticketId];
   return step.kind === 'open-incident' ? step.incident.ticketIds : [];
@@ -902,7 +960,7 @@ function nextStepsOf(playbookFacts: PlaybookFacts, limits: LifecycleLimits): Pla
   if (!assistantIsLive && facts.assistantIsOn && assistantMayBoot && !facts.observations.installVersionChanged) steps.push({ kind: 'boot-assistant' });
   const parkSteps    = parkStepsOf(facts, limits);
   const jobLostSteps = jobLostStepsOf(facts, limits);
-  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts), ...hookRunStepsOf(facts, newWorkIsHeld));
+  steps.push(...parkSteps, ...jobLostSteps, ...leaveHookPointStepsOf(facts), ...hookRunStepsOf(facts, newWorkIsHeld), ...codeApprovalStepsOf(facts, newWorkIsHeld));
   const ticketIdsSettledThisPass = new Set([...parkSteps, ...jobLostSteps].flatMap(ticketIdsOfStep));
   // Without a review phase the Airlocks queue a ticket in review once its branch HEAD's tree is gated green, so no step queues one.
   if (!newWorkIsHeld) steps.push(...launchStepsOf(facts, ticketIdsSettledThisPass));
