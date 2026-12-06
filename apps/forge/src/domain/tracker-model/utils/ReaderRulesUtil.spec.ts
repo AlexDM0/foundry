@@ -151,4 +151,16 @@ describe('a Delivers entry a later row reads', () => {
     });
     expect(ReaderRulesUtil.deliveryStillReadProblemOf(before, structuredClone(before))).toBeNull();
   });
+
+  test('a file already undelivered does not hide a later entry of the same reader that loses its deliverer', () => {
+    const before = definitionWith((edited) => {
+      edited.buildPhase.builder.delivers = [exactlyOne('build-notes.md')];
+      edited.reviewPhase.reviewer.context.push(fileEntry('design.md'), fileEntry('build-notes.md'));
+    });
+    const after = structuredClone(before);
+    after.buildPhase.builder.delivers = [];
+    expect(ReaderRulesUtil.deliveryStillReadProblemOf(before, after)).toEqual({
+      code: 'delivery-still-read', field: 'definition.reviewPhase.reviewer.context[5]', fileName: 'build-notes.md', readerName: 'Reviewer',
+    });
+  });
 });
