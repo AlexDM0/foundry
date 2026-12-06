@@ -102,6 +102,20 @@ describe('an approval\'s dialog', () => {
     expect(within(openMenuOf('You also see')).getByRole('button', { name: /constitution\.md/ })).toBeDefined();
   });
 
+  test('an emptied name holds Save, and the switch turned off is sent with the approval in the same Save', async () => {
+    const { sent } = renderApprovalDialog('approve-the-spec');
+    const name = within(dialog()).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: ' ' } });
+    expect(save().disabled).toBe(true);
+    expect(within(dialog()).getByText('Give it a name')).toBeDefined();
+    fireEvent.change(name, { target: { value: 'Read the spec' } });
+    await clickSettled(within(dialog()).getByRole('switch', { name: 'Ask for this approval' }));
+    await clickSettled(save());
+    expect(sent.map((edits) => edits.map((edit) => edit.kind))).toEqual([['save-approval-step', 'set-step-switch']]);
+    expect(sent[0]?.[0]).toMatchObject({ name: 'Read the spec' });
+    expect(sent[0]?.[1]).toEqual({ kind: 'set-step-switch', stepKey: 'approve-the-spec', enabled: false });
+  });
+
   test('removing the last file to sign off waits with its reason before Cancel', async () => {
     const { sent } = renderApprovalDialog('approve-the-spec');
     fireEvent.click(within(list('You must sign off')).getByRole('button', { name: 'Remove spec.md' }));

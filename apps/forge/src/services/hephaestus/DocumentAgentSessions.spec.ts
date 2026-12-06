@@ -265,6 +265,22 @@ describe('the messages', () => {
     }]);
   });
 
+  test('an idle agent of a held ticket takes no queued message and has its input closed, so no turn starts while the ticket is held', async () => {
+    const job     = documentAgentJobFixture('004', 'spec');
+    const held    = { ...structuredClone(SPEC_WITH_MESSAGES), ticketRecordReading: { verdict: 'damaged', problem: { code: 'seal-differs' } } } as const;
+    const fixture = sessionFixture(held, [job]);
+    launched(fixture, job);
+
+    DocumentAgentSessions.deliverWhenIdle(fixture.board, [{
+      jobId: 'J9', instance: 1, results: 1, turns: 1
+    }], fixture.trackerDirectory, [], AT);
+    await DocumentAgentSessions.sendDeliveries(fixture.children, fixture.trackerDirectory, fixture.board, CHAT_ADAPTER, fixture.log);
+
+    expect(fixture.board.ticketDocuments().nextQueuedMessageOf('004', 'spec')?.messageId).toBe('M2');
+    expect(fixture.sentLines()).toEqual([]);
+    expect(fixture.board.jobById('J9')?.state).toBe('stopping');
+  });
+
   test('an idle agent with nothing queued has its input closed, then waits for its next message', () => {
     const job     = documentAgentJobFixture('004', 'spec');
     const fixture = sessionFixture(ticketDocumentsFixture('004', [{ kind: 'spec', texts: [SPEC_TEXT] }]), [job]);
