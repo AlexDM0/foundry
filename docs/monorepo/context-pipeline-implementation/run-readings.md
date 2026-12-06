@@ -2345,6 +2345,9 @@ here: the package, the question, the options, the reading built, and why.
   screen. Built: the second. Why: [80] signs what User looked at; a file that changed while the screen stood open is then refused
   `sign-off-of-an-older-version` and shown as changed (TK3), where `null` would sign a version User never saw. A file the page already
   shows as changed while open is left out of "Sign off all" (review 5.M-D1): it is not signed off until its own "Sign off".
+  Where each file still open changed, "Sign off all" has nothing to send. Options: hide it; leave it enabled, sending nothing; disable
+  it with the reason beside it. Built: disabled, "Each file still open changed: look at it and sign it off by itself" beside it (review
+  5.M-D3). Why: a disabled primary button says why, as "Every file is signed off" does, and the page's rule table says so.
 - **How a file changed while the screen stood open is known.** Built: the page keeps the version of each file it first showed; a file
   whose current version differs and is not signed off shows "This file changed." under its row, which describes its "Sign off", and that
   "Sign off" names the version now shown. The list is read again whenever a file of the approval moves. Why: the board brings the new
