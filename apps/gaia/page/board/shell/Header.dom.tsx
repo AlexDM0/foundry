@@ -58,7 +58,7 @@ const NO_NOTIFIER: QuestionNotifier = {
 
 /** The fixture board with a readable pipeline, so the header is out of setup, and the changes given. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
-  return boardStateFixture({ pipeline: pipelineBoardStateOf('A5').pipeline, ...changes });
+  return boardStateFixture({ pipeline: pipelineBoardStateOf('view-mode').pipeline, ...changes });
 }
 
 function tickingClock(startsAt: Date = FIXTURE_NOW): { clock: BoardClock; advance: (milliseconds: number) => void } {
@@ -415,7 +415,7 @@ describe('waiting on User', () => {
   test('the pill names the total and the escalated, rose with the red dot while an escalated item waits', () => {
     renderedWaitingHeader(waitingOnUserBoard(), { clock: STILL_CLOCK });
     expect([pill().getAttribute('aria-label'), pill().textContent, pill().getAttribute('data-state'), pill().getAttribute('aria-expanded')])
-      .toEqual(['Waiting on User: 8, 1 escalated', 'Waiting on User·8', 'ready-for-review', 'false']);
+      .toEqual(['Waiting on User: 7, 1 escalated', 'Waiting on User·7', 'ready-for-review', 'false']);
     expect(pill().querySelector('.board-attention-pill-dot')).not.toBeNull();
     cleanup();
     renderedWaitingHeader(waitingOnUserBoard({ attention: WAITING_ATTENTION.filter((entry) => entry.kind !== 'escalated-question') }));
@@ -435,7 +435,6 @@ describe('waiting on User', () => {
       ['E2', 'Answer', boardHrefOf('questions/E2')],
       ['#009', 'Ready', boardHrefOf('tickets/ticket/009')],
       ['#006', 'Review', boardHrefOf('tickets/ticket/006')],
-      ['#005', 'Accept', boardHrefOf('tickets/ticket/005')],
       ['#015', 'Ready', boardHrefOf('tickets/ticket/015')],
       ['E4', 'Answer', boardHrefOf('questions/E4')],
     ]);
@@ -523,9 +522,9 @@ describe('the tab counts', () => {
     return screen.getAllByRole('link').find((link) => link.classList.contains('design-system-tab') && name.test(link.textContent ?? '')) ?? document.body;
   }
 
-  test('Questions shows the escalated count with its dot, Tickets and Progress the rose count and the Assistant the grey one, each naming what it counts', () => {
+  test('Questions shows the escalated count with its dot, Tickets the rose count and the Assistant the grey one, each naming what it counts', () => {
     renderedWaitingHeader(waitingOnUserBoard());
-    const badges = [/^Tickets/u, /^Progress/u, /^Questions/u, /^Assistant/u].map((name) => {
+    const badges = [/^Tickets/u, /^Questions/u, /^Assistant/u].map((name) => {
       const badge = tab(name).querySelector('.design-system-count-badge');
       return [tab(name).getAttribute('aria-label'),
         badge?.textContent,
@@ -535,7 +534,6 @@ describe('the tab counts', () => {
     });
     expect(badges).toEqual([
       ['Tickets, 4 wait on User', '4', 'state', 'accent-outline', false],
-      ['Progress Kanban, 1 waits on User', '1', 'state', 'accent-outline', false],
       ['Questions, 3 questions wait on User, 1 escalated', '3', 'error', null, true],
       ['Assistant, 1 incident the Assistant is settling', '1', 'neutral', null, false],
     ]);
@@ -561,7 +559,7 @@ describe('the header in setup', () => {
 
 describe('the header with a pipeline set', () => {
   test('the Pipeline tab is last', () => {
-    renderedHeader(pipelineBoardStateOf('A5'), { shownTabs: BoardRouter.shownTabsOf(true, true, true) });
+    renderedHeader(pipelineBoardStateOf('view-mode'), { shownTabs: BoardRouter.shownTabsOf(true, true, true) });
     const tabs = [...within(screen.getByRole('navigation', { name: 'Views' })).getAllByRole('link')].map((tab) => tab.textContent);
     expect(tabs.at(-1)).toBe('Pipeline');
     expect(screen.queryByRole('list', { name: 'Setup steps' })).toBeNull();

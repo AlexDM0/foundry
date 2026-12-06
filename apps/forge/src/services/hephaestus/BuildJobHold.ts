@@ -9,7 +9,6 @@ import { FRESH_AGENT_CAUSE, STOPPED_BY_USER_CAUSE }                from '../../d
 import { HANDOFF_RED_INTERRUPTION }                                from '../../domain/tracker-model/constants/JobStates.ts';
 import { GitProcess }                                              from '../../lib/git/GitProcess.ts';
 import { GitWorktrees }                                            from '../../lib/git/GitWorktrees.ts';
-import { RED_HANDOFF_RESUME_CALL_BUDGET }                          from '../../shared/constants/HephaestusLimits.ts';
 import { LIFECYCLE_LIMITS }                                        from '../../shared/constants/LifecycleLimits.ts';
 import type { BuildJobIncidentKind, HoldContext, RedHandoffCause } from './@types/HoldContext.ts';
 import type { JobLaunchContext }                                   from './@types/JobLaunchContext.ts';
@@ -46,9 +45,11 @@ function endJob(hold: HoldContext, job: Readonly<Job>, ending: Parameters<Board[
 
 /**
  * A red gate or Customs check never ends the job: the restart is written in its folder and the job interrupted `handoff-red`, which the
- * lifecycle resumes in the same session while its cycle has resumes left and parks after.
+ * lifecycle resumes in the same session while its cycle has resumes left and parks after. A red gate allows the resumes of its gate step.
  */
-function interruptOnRedHandoff(hold: HoldContext, job: Readonly<Job>, cause: RedHandoffCause): void {
+function interruptOnRedHandoff(
+  hold: HoldContext, job: Readonly<Job>, cause: RedHandoffCause, resumesAllowed: number = LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING
+): void {
   const jobFolder = WorktreeJobs.jobFolderOf(hold.context.workspace, job);
   const earlier = ownRedHandoffInTheHoldOf(hold.context, job);
   const { output, ...named } = cause;
@@ -60,8 +61,7 @@ function interruptOnRedHandoff(hold: HoldContext, job: Readonly<Job>, cause: Red
     ) ?? '',
     gateFailureNotePath: RedHandoff.gateFailureNotePathOf(jobFolder),
     resume:              (earlier?.resume ?? 0) + 1,
-    resumesAllowed:      LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
-    callBudget:          RED_HANDOFF_RESUME_CALL_BUDGET,
+    resumesAllowed,
     interruptedInstance: job.childInstance,
   }, output);
   hold.logged.push(...hold.change.board.interruptJob(job.id, HANDOFF_RED_INTERRUPTION, hold.change.at).logged);
@@ -84,6 +84,11 @@ function redHandoffCauseOf(context: Pick<JobLaunchContext, 'workspace'>, job: Re
   };
 }
 
+/** The resumes the last red handoff allowed, which a red of the same cause keeps; the lifecycle's own where none was written. */
+function keptResumesAllowedOf(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>): number {
+  return ownRedHandoffInTheHoldOf(context, job)?.resumesAllowed ?? LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+}
+
 /** A job User stopped ends `stopped`; one User freshened ends `replaced`, so the next attempt starts on the same worktree. */
 function userStopEndingOf(job: Readonly<Job>): Parameters<Board['endJob']>[1] | null {
   if (job.stopRequest === 'fresh') return { outcome: 'replaced', cause: FRESH_AGENT_CAUSE };
@@ -98,5 +103,6 @@ export const BuildJobHold = Object.freeze({
   interruptOnRedHandoff,
   workingOffARedHandoff,
   redHandoffCauseOf,
+  keptResumesAllowedOf,
   userStopEndingOf,
 });

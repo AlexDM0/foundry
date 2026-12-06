@@ -17,17 +17,31 @@ export interface BoardTarget {
   readonly id:      string;
 }
 
-/** `ticket-held` from forge 6.1. */
-export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
+/**
+ * `ticket-held` from forge 6.1; `hook-wait`, a ticket that waits on User at a hook of its hook point, from forge 6.3; `sign-off`, a ticket
+ * at an approval that waits for User's sign-off of its files, from forge 7.1; `code-asked-again`, a ticket whose code is put before User
+ * again, and `bring-up-stalled`, a ticket whose bring-up's agent could not run, from forge 7.2.
+ */
+export type BoardAttentionKind =
+  | 'escalated-question'
+  | 'question'
+  | 'draft-ticket'
+  | 'filing-draft'
+  | 'review'
+  | 'ticket-held'
+  | 'hook-wait'
+  | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled';
 
-/** The word a view puts before the entry's age. */
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
+/** The word a view puts before the entry's age; `waiting since` from forge 7.1. */
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 /** One thing that waits on the user, worded by forge, with the thing it opens; escalated entries lead, then the rest oldest first. */
 export interface BoardAttentionEntryDocument {
-  /** `decision:E3`, `ticket:009`, `draft:D2`, `merge-accept:005`. */
+  /** `decision:E3`, `ticket:009`, `draft:D2`, `sign-off:005`. */
   readonly key:                     string;
   readonly kind:                    BoardAttentionKind;
   /** `E3`, `#009`, `D2`. */

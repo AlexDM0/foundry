@@ -13,6 +13,7 @@ import type {
   BoardTicketOffersDocument,
   BoardTodayDocument
 } from 'forge-contracts/BoardReadingDocuments';
+import type { PipelineAgentRole as ServedAgentRole } from 'forge-contracts/BoardVocabulary';
 
 import type { PipelineAgentRole }                                                                              from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { Task }                                                                                           from '../../../domain/tracker-model/@types/Task.ts';
@@ -20,29 +21,20 @@ import type { TicketLine }                                                      
 import type { JobOffers, TicketOffers }                                                                        from '../../../domain/tracker-model/MoveOffers.ts';
 import { CONCURRENCY_LIMIT_CEILING_AGENTS, DEFAULT_CONCURRENCY_LIMIT_AGENTS, LOWEST_CONCURRENCY_LIMIT_AGENTS } from '../../../domain/tracker-model/constants/ConcurrencyLimits.ts';
 import { jobStopHoldOf }                                                                                       from '../../../domain/tracker-model/constants/JobStopHolds.ts';
-import {
-  DEFAULT_APPROVALS,
-  DEFAULT_DOCUMENTS_OF_ROLE,
-  DEFAULT_INSTRUCTIONS_OF_ROLE,
-  DEFAULT_TICKET_WRITING_ROUTE,
-  type DocumentReadingRole,
-  FIXED_DOCUMENTS_OF_ROLE,
-  RE_REVIEW_THRESHOLD_STEP_LINES
-} from '../../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { FIRST_REPEAT_REVIEW_ROUND }                                                   from '../../../domain/tracker-model/constants/ReviewRounds.ts';
-import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP, TICKET_STATUSES_THAT_CLOSE_A_TICKET } from '../../../domain/tracker-model/constants/Statuses.ts';
-import { DEFAULT_TICKET_PRIORITY }                                                     from '../../../domain/tracker-model/constants/TicketFields.ts';
-import { TicketDefaultsUtil }                                                          from '../../../domain/tracker-model/utils/TicketDefaultsUtil.ts';
-import { TicketDependencyUtil }                                                        from '../../../domain/tracker-model/utils/TicketDependencyUtil.ts';
-import type { PageTicket, PageTicketFacts }                                            from '../../../shared/@types/PagePayload.ts';
-import { DISPATCH_PROTOCOL }                                                           from '../../../shared/constants/DispatchProtocol.ts';
-import { DEFAULT_AGENT_PAIR_OF_ROLE, WORKER_EFFORT, WORKER_MODEL }                     from '../../../shared/constants/HephaestusLimits.ts';
-import type { AttentionEntry }                                                         from '../../../shared/monitor/AttentionEntries.ts';
-import type { TodayFigures }                                                           from '../../../shared/monitor/TodayFigures.ts';
-import { type HeaderWarningFacts, NoticeWordingUtil }                                  from '../../../shared/monitor/utils/NoticeWordingUtil.ts';
-import { RefusalDocumentUtil }                                                         from '../../utils/RefusalDocumentUtil.ts';
-import { UnreadableFileProblemWordingUtil }                                            from '../../utils/UnreadableFileProblemWordingUtil.ts';
-import { BoardPipelineMappingUtil }                                                    from './BoardPipelineMappingUtil.ts';
+import { DEFAULT_APPROVALS, DEFAULT_TICKET_WRITING_ROUTE, RE_REVIEW_THRESHOLD_STEP_LINES }                     from '../../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { FIRST_REPEAT_REVIEW_ROUND }                                                                           from '../../../domain/tracker-model/constants/ReviewRounds.ts';
+import { TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP, TICKET_STATUSES_THAT_CLOSE_A_TICKET }                         from '../../../domain/tracker-model/constants/Statuses.ts';
+import { DEFAULT_TICKET_PRIORITY }                                                                             from '../../../domain/tracker-model/constants/TicketFields.ts';
+import { TicketDefaultsUtil }                                                                                  from '../../../domain/tracker-model/utils/TicketDefaultsUtil.ts';
+import { TicketDependencyUtil }                                                                                from '../../../domain/tracker-model/utils/TicketDependencyUtil.ts';
+import type { PageTicket, PageTicketFacts }                                                                    from '../../../shared/@types/PagePayload.ts';
+import { DISPATCH_PROTOCOL }                                                                                   from '../../../shared/constants/DispatchProtocol.ts';
+import { DEFAULT_AGENT_PAIR_OF_ROLE, WORKER_EFFORT, WORKER_MODEL }                                             from '../../../shared/constants/HephaestusLimits.ts';
+import type { AttentionEntry }                                                                                 from '../../../shared/monitor/AttentionEntries.ts';
+import type { TodayFigures }                                                                                   from '../../../shared/monitor/TodayFigures.ts';
+import { type HeaderWarningFacts, NoticeWordingUtil }                                                          from '../../../shared/monitor/utils/NoticeWordingUtil.ts';
+import { RefusalDocumentUtil }                                                                                 from '../../utils/RefusalDocumentUtil.ts';
+import { UnreadableFileProblemWordingUtil }                                                                    from '../../utils/UnreadableFileProblemWordingUtil.ts';
 
 /** The limits forge's rules apply, beside the page's figures in `limits`. */
 export type BoardRuleLimitsDocument = Pick<BoardLimitsDocument,
@@ -141,18 +133,24 @@ function jobStopHoldsOf(jobId: string): BoardJobStopHoldsDocument {
   return { stop: jobStopHoldOf('stop', jobId), windDown: jobStopHoldOf('wind-down', jobId) };
 }
 
+/**
+ * The instruction lists and reading rules of the retired pipeline file, which the contract's limits still carry: no version holds them and
+ * forge reads none of them, so they are served as the figures they always were.
+ */
 function defaultInstructionsOfRoleOf(): BoardLimitsDocument['defaultInstructionsOfRole'] {
-  const instructionsOf = (role: PipelineAgentRole) => DEFAULT_INSTRUCTIONS_OF_ROLE[role].map(BoardPipelineMappingUtil.instructionEntryOf);
+  const constitutionAnd = (...roles: readonly ServedAgentRole[]): Array<BoardLimitsDocument['defaultInstructionsOfRole'][ServedAgentRole][number]> => [
+    { kind: 'constitution' }, ...roles.map((role) => ({ kind: 'default-brief' as const, role })),
+  ];
   return {
-    productOwner:       instructionsOf('productOwner'),
-    specAgent:          instructionsOf('specAgent'),
-    planAgent:          instructionsOf('planAgent'),
-    builder:            instructionsOf('builder'),
-    reviewer:           instructionsOf('reviewer'),
-    reReviewer:         instructionsOf('reReviewer'),
-    conflictReReviewer: instructionsOf('conflictReReviewer'),
-    pipelineAgent:      instructionsOf('pipelineAgent'),
-    assistant:          instructionsOf('assistant'),
+    productOwner:       [{ kind: 'default-brief', role: 'productOwner' }],
+    specAgent:          constitutionAnd('specAgent'),
+    planAgent:          constitutionAnd('planAgent'),
+    builder:            constitutionAnd('builder'),
+    reviewer:           constitutionAnd('reviewer'),
+    reReviewer:         constitutionAnd('reviewer', 'reReviewer'),
+    conflictReReviewer: constitutionAnd('reviewer', 'conflictReReviewer'),
+    pipelineAgent:      constitutionAnd('pipelineAgent'),
+    assistant:          [{ kind: 'default-brief', role: 'assistant' }],
   };
 }
 
@@ -172,12 +170,11 @@ function defaultAgentPairOfRoleOf(): BoardLimitsDocument['defaultAgentPairOfRole
 }
 
 function defaultDocumentsOfRoleOf(): BoardLimitsDocument['defaultDocumentsOfRole'] {
-  const rulesOf = (role: DocumentReadingRole) => ({ spec: DEFAULT_DOCUMENTS_OF_ROLE[role].spec, plan: DEFAULT_DOCUMENTS_OF_ROLE[role].plan });
-  return { builder: rulesOf('builder'), reviewer: rulesOf('reviewer') };
+  return { builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'always' } };
 }
 
 function fixedDocumentsOfRoleOf(): BoardLimitsDocument['fixedDocumentsOfRole'] {
-  return { builder: [...FIXED_DOCUMENTS_OF_ROLE.builder], reviewer: [...FIXED_DOCUMENTS_OF_ROLE.reviewer] };
+  return { builder: [], reviewer: ['spec'] };
 }
 
 function defaultApprovalsOf(): BoardLimitsDocument['defaultApprovals'] {

@@ -71,7 +71,8 @@ Read the row that fits the context. Component names are capitalised, like the el
 | **pass** | the [Pass](#pass), Hephaestus's loop | capitalised; `runOnePass`, `passes` |
 | | a [failed pass](#failed-pass), a bound on a ticket's jobs | only in "failed pass"; `FailedPassUtil`, `FAILED_PASSES_BEFORE_PARKING` |
 | | a review pass, the same thing as a [review round](#review-round) | code comments, `reviewPassCount`; this documentation says review round |
-| **phase** | a [gate phase](#gate-phase): `build`, `review` or `merge` | `phases` in `pipeline.json`, `greenPhase` on a row, `GatePhase` |
+| **phase** | a pipeline phase: Ticket, Build, Review or Merge, each a list of steps | the pipeline version's `ticketPhase` … `mergePhase` |
+| | a [gate phase](#gate-phase): `build`, `review` or `merge` | a gate's `phases`, `greenPhase` on a row, `GatePhase` |
 | | an Airlock phase, how far a merge or constitution commit job is | `airlock.phase`: `merge-in` … `landing`, `AirlockPhase` |
 | | a setup step of a [setup record](#setup-record) | `stepStates`, `currentStep`: `billing` … `apply` |
 | **draft** | a [filing draft](#filing-draft), `D<n>` | `draft` verbs; no status, no [row](#row) |
@@ -95,7 +96,7 @@ Read the row that fits the context. Component names are capitalised, like the el
 | **alive** | a live Hephaestus lock | `HephaestusLockReading` verdict `live`: the newest generation names a running process |
 | | a live child | `ChildLiveness`: `unlaunched` before Talos launched it, `live` while its child record says it runs, `ended` once Talos recorded its end, `lost` when its record cannot be read or says ended with no end |
 | | an agent | no verdict of its own: read through its child, and `agent-crashed` or `talos-lost` says which died |
-| **hold** | a [ticket hold](#ticket-hold) | frontmatter `hold`, such as `parked:<cause>` |
+| **hold** | a [ticket hold](#ticket-hold) | the ticket state's `hold`, such as `parked:<cause>` |
 | | a [lock hold](#lock-hold) | one write of the store's local adapter (one `writeTracker` run), as in "in the same hold" |
 | | an [install hold](#install-hold) | the runtime state `held-by-install-change` |
 | | a review that does not hold | job outcome `does-not-hold`: the review sent the build back; nothing is held |
@@ -124,7 +125,7 @@ These are different words for neighbouring things. Each row says what separates 
 
 | Words | Which is which | How to recognise it |
 | --- | --- | --- |
-| **gate**, **checks line** | a gate is one named check; the checks line is the gates joined into one shell line | `pipeline.json` entries, the word to use; `PipelineUtil`, surviving comments and prompts |
+| **gate**, **gate step** | a gate is one named check; a gate step (Build gates, Review gates, Airlock merge) places gates in its order and says what a red does | `PipelineGate`; a code agent is told its next gate step's gates as `{{nextGates}}` (`NextGateStepUtil`) |
 | **job** | the board's unit of work; it can span child instances | `J<n>`; settled by a `job-ended` log record |
 | **child instance** | one launch of a job's child under Talos; a resume launches the next | `child-<n>.json`, `Job.childInstance` |
 | **session** | the conversation with Claude Code; it can span jobs | `sessionIdOf`; a build sent back by review resumes it under a further job |
@@ -132,8 +133,6 @@ These are different words for neighbouring things. Each row says what separates 
 | **reviewed**, **delivered** | `reviewed` is not yet on the main line; a ticket that is `delivered` is on it | shown `Awaiting merge` and `Done`; a track ticket's `reviewed` is `Awaiting merge with main` |
 | **handoff**, **red handoff** | a handoff is the moment a session ends and Hephaestus verifies what it left; a red handoff is one whose verification failed | `handoff-red`, and the same session is resumed |
 | **landing**, **landed** | landing is any move onto a target; landed is that outcome on the main line only | `src/services/lifecycle/Landing.ts`; `LandingKind`, whose outcome on a track is `integrated` |
-
-> **As built.** Agent-facing text says checks line.
 
 ## Status words
 
@@ -163,7 +162,7 @@ client's board view prints. Rules are in [Ticket lifecycle](concepts/ticket-life
 
 ### Acceptance
 
-The `## Acceptance` section of a ticket body, numbered `A1.`, `A2.` and so on. Home: [CLI reference](cli.md).
+The `## Acceptance` section of a ticket's text, or of its spec on "Spec, then plan", numbered `A1.`, `A2.` and so on. Home: [CLI reference](cli.md).
 
 ### admin folder
 
@@ -245,18 +244,27 @@ The pure table of which command, sent through the [Hatch](#hatch), each job role
 
 ### bound
 
-A `SCREAMING_CASE` constant that limits a count, such as `FAILED_PASSES_BEFORE_PARKING`. A resume bound ends in a
-[park](#park), a replacement or an incident; a [call budget](#call-budget) stops a session.
+A `SCREAMING_CASE` constant that limits a count, such as `FAILED_PASSES_BEFORE_PARKING`, or a step's setting that does,
+such as a gate step's count. A resume bound ends in a [park](#park), a replacement or an incident; a [turn
+bound](#turn-bound) stops a step's agent, and the [call budget](#call-budget) an Assistant's turn.
 
 ### Brief
 
-The `## Brief` section of a ticket body, which is what its builder reads. Home: [CLI reference](cli.md).
+The `## Brief` section of a ticket's text, which is what its builder reads; on "Spec, then plan" the approved plan takes its place. Home: [CLI reference](cli.md).
 
 ### Bring main in
 
 User's command that files a track's bring-main-in ticket (`trackMerge: bring-main-in`): its build merges the main
 line's tip into the [track](#track) through a [line merge](#line-merge), and it lands on the track. Nothing else brings
 the main line into a track. Home: [CLI reference](cli.md#tracks).
+
+### bring-up
+
+A job of [kind](#job-kind) `bring-up`, asked by User before Approve the code when the ticket's branch is behind the
+main line ("Bring up to date first"); forge never runs one unasked. The agent that last had the code merges the main line
+into the branch and clears up what that breaks, then the review's gates run again. It ends `brought-up-to-date`, or
+`bring-up-abandoned` when a red gate passes its count or the agent cannot resolve a conflict; the approval then starts on
+the branch as it was. A ticket that lands on its track has none.
 
 ### build job
 
@@ -269,14 +277,13 @@ The job role that does a ticket's work and reports.
 ### call
 
 One top-level assistant turn of a session, however many tool calls it holds. `sessionReadingOf` counts distinct message
-ids and leaves out subagents' turns. [Call budgets](#call-budget) spend these.
+ids and leaves out subagents' turns. A [turn bound](#turn-bound) and the [call budget](#call-budget) count these.
 
 ### call budget
 
-The API turns of its own session, not its subagents', that a builder, reviewer or [merge agent](#merge-agent) may
-spend, or an Assistant per turn (`DISPATCH_PROTOCOL`, `ASSISTANT_TURN_CALL_BUDGET`). A turn with several tool calls
-counts once. Product-owner and pipeline agent sessions have none. What follows differs by role: a builder or reviewer
-receives the [wind-down](#wind-down) message, a merge agent's merge is aborted, and an Assistant's turn ends.
+The [calls](#call) an [Assistant](#assistant) may spend in one turn (`ASSISTANT_TURN_CALL_BUDGET`); past it the turn
+ends. The Assistant is no step of the pipeline, so its brief keeps this limit. No step's agent has a call budget, and no
+prompt states one: a step's agent has a [turn bound](#turn-bound).
 
 ### candidate
 
@@ -290,8 +297,8 @@ differs from the ticket's `size` field, which is the filer's estimate.
 
 ### checks line
 
-The gates joined into one shell line by `PipelineUtil`. Prefer [gate](#gate). See [Words that mean several
-things](#words-that-mean-several-things).
+Retired. No launch, prompt or template names one: every agent that changes the code is told the gates of its next
+[gate step](#gate-step) (`NextGateStepUtil`, `{{nextGates}}`). Say [gate](#gate) or gate step.
 
 ### child instance
 
@@ -341,23 +348,24 @@ slots](#launch-slot).
 
 ### conditional re-review
 
-A re-review the [pipeline](#pipeline) asks for only past a size: `review.reReview` grants one more review round, run by
-a fresh `re-reviewer`, when the review's fixes changed more than `thresholdLines` lines, and `airlock.reReview` runs a
-fresh `conflict-re-reviewer` on a conflict resolution of more lines, or one git cannot measure. With no `reReview` key
-none runs.
+A re-review the [pipeline](#pipeline) asks for only past a size: the Re-review step grants one more review round, run by
+a fresh `re-reviewer`, when the review's fixes changed more than its `thresholdLines` lines, and Airlock merge's
+"Re-review after a conflict" runs a fresh `conflict-re-reviewer` on a conflict resolution of more lines, or one git
+cannot measure. With the review phase off none runs.
 
 ### constitution
 
-The repository's own rules, which an agent that changes or reviews code reads first: the [pipeline](#pipeline)'s
-`constitution.path`, which an Apply sets to the tracked `CONSTITUTION.md` at the repository root, read from the
-[main line](#main-line); with no key, `<data>/briefs/defaults/constitution.md`. `DEFAULT_INSTRUCTIONS_OF_ROLE` names it
-for `builder`, `reviewer`, `reReviewer` and `conflictReReviewer`.
+The repository's own rules, a board document: `forge/constitution.md` at the tracker's own folder, committed by Apply
+or `pipeline update` and read from the [main line](#main-line) at each launch; where git confirms the main line holds
+none, the installed default `<data>/default-constitution.md`. It reaches an agent whose Context names it, and the
+pipeline agent, as data in its first message, never as its instructions. Home: [CLI reference](cli.md#board-documents).
 
 ### constitution commit
 
-The job of kind `constitution-commit` that commits an Apply's `CONSTITUTION.md` to the [main line](#main-line) through
-its [Airlock](#airlock): no role, no agent, no gate, and no path but that file. It is the one write of the program to
-the main line outside a ticket's [landing](#landing). Home: [CLI reference](cli.md#the-constitution-commit).
+The job of kind `constitution-commit` that commits the board documents an Apply or a `pipeline update` changed
+(`forge/constitution.md`, the copies under `forge/agents/`) to the [main line](#main-line) through its
+[Airlock](#airlock), in one commit: no role, no agent, no gate, and no path but those files. It is the one write of the
+program to the main line outside a ticket's [landing](#landing). Home: [CLI reference](cli.md#the-constitution-commit).
 
 ### context roll-over
 
@@ -508,7 +516,7 @@ An epic with `mergedToMainAt`: its track merged to main, and it is a plain epic 
 
 ### foundInReview
 
-The ticket frontmatter field naming the ticket whose review found this one.
+The ticket state's field naming the ticket whose review found this one.
 
 ### frame
 
@@ -528,8 +536,16 @@ ticket is delivered or abandoned (`track-is-merging-to-main`). Derived, never st
 
 ### gate
 
-One named check in the [pipeline](#pipeline) (`PipelineGate`), run on a tree by `GateRun`. Its outcome is `passed`,
-`failed` or `cannot-run`.
+One named check in the [pipeline](#pipeline) (`PipelineGate`), placed in one or more [gate steps](#gate-step) and run
+on a tree by `GateRun`. Its outcome is `passed`, `failed` or `cannot-run`: a line past Talos's hidden bound could not
+run, never red.
+
+### gate step
+
+A step of the pipeline that Hephaestus runs: Build gates, Review gates or Airlock merge. It places gates in its order
+and says what a red does, "When a gate fails": return the work, at most its count (2 by default), or halt for User,
+which parks the ticket `parked:gate-halts-for-you`. A code agent is told the gates of its next gate step
+(`NextGateStepUtil`).
 
 ### gate failure note
 
@@ -538,9 +554,10 @@ One named check in the [pipeline](#pipeline) (`PipelineGate`), run on a tree by 
 
 ### gate phase
 
-One of `build`, `review` and `merge`: which [gates](#gate) a tree runs at one place. `build` gates a builder's work and
-the [merge before review](#merge-before-review), `review` a reviewer's work and the merge before User's Merge, `merge`
-the [Airlock](#airlock)'s merged tree. A gate runs in one or more phases.
+One of `build`, `review` and `merge`: which [gates](#gate) a tree runs at one place, the gates of Build gates, Review
+gates and Airlock merge. `build` gates a builder's work and the [merge before review](#merge-before-review), `review` a
+reviewer's work and a [bring-up](#bring-up), `merge` the [Airlock](#airlock)'s merged tree. A gate runs in one or more
+phases.
 
 ### gate profile
 
@@ -593,6 +610,20 @@ things](#words-that-mean-several-things).
 `<data>/hold-journal.json`, the redo journal of a [lock hold](#lock-hold). The next lock holder replays a lock hold cut
 short.
 
+### hook
+
+A board's own work at a [hook point](#hook-point), in the order listed: done by an agent (`agent-hook`), a script
+(`script-hook`) or User (a sign-off). It declares what it reads, what it delivers and what its no does: never blocks,
+returns the work at most its count, or halts for User. It runs once for each version of what it reads, and ends yes,
+no or could not run. Home: [CLI reference](cli.md).
+
+### hook point
+
+One of seven places between steps where a ticket waits while its hooks run: after the spec (after the ticket step on
+"Single ticket"), after the plan, after the ticket, after the build, after the review, after Approve the code and after
+the merge. A ticket keeps the hooks it entered a hook point with. A hook point whose step is off is dormant and keeps its
+hooks.
+
 ### incident
 
 Operational trouble addressed to the Assistant, `I<n>`, with a default move if nobody settles it (`Incident`,
@@ -616,15 +647,18 @@ Compare [code version](#code-version).
 
 ### installed brief
 
-One of the nine instruction files the install's `briefs` part writes into `<data>`. It differs from a ticket's
-[Brief](#brief).
+One of the six step agents' default instructions that `init` and `update` install into `<data>/agents/<file>.md`
+(`spec-writer`, `ticket-writer`, `planner`, `builder`, `reviewer`, `re-reviewer`), replaced at each update and written by
+no board. It differs from a ticket's [Brief](#brief).
 
 ### instruction file
 
-A file that tells a session how to work: a [constitution](#constitution) file or a [role brief](#role-brief).
-`InstructionFiles` reads them from `<data>` or the main line, never from the branch. Customs check V11 refuses a branch
-that changes a tracked one unless its ticket names it. It counts only a change the branch made itself: a change that a
-merge of the job's target brought in, such as a constitution commit, does not.
+The one document that tells an agent how to work, read whole at each launch by `InstructionFiles`: a step agent's
+board copy `forge/agents/<file>.md` at the main line's tip, else forge's [installed brief](#installed-brief) under
+`<data>/agents/`; a hook's agent its own `forge/agents/<hookId>.md`; the product owner, the pipeline agent and the
+Assistant the program's own text, never installed. It is never read from a branch, a worktree or a draft. The
+[constitution](#constitution) is context, not instructions. No branch lands a change under `forge/`: Customs V20
+refuses it whatever the ticket names. V11 judges only gate definition files.
 
 ### intake
 
@@ -638,7 +672,7 @@ with main: it is delivered when its track merges to main.
 
 ### introducedBy
 
-The frontmatter field on a bug naming the delivered ticket whose change introduced it.
+The ticket state's field on a bug naming the delivered ticket whose change introduced it.
 
 ### job
 
@@ -648,14 +682,19 @@ merge job runs no agent of its own.
 ### job kind
 
 `JobKind`: `build`, `review`, `merge`, `merge-agent`, `constitution-commit`, `assistant`, `product-owner`,
-`pipeline-agent`, `document-agent` or `effect-reading`. It differs from a job's [role](#role). The retired `refresh` is
-read in old logs only.
+`pipeline-agent`, `document-agent`, `agent-hook`, `script-hook` or `bring-up`. It differs from a job's [role](#role). The
+retired `refresh` is read in old logs only.
 
 ### job state
 
 `JobState`: `launching`, `preparing`, `running`, `waiting-for-answer`, `interrupted`, `awaiting-answer`, `in-customs`,
-`gating`, `merging-main`, `merging`, `landing` or `stopping`, and `ended` once it leaves the board. `merging-main` is a
-build or review job's merge of the target's tip before User's Merge, with merge approval on.
+`gating`, `merging`, `landing` or `stopping`, and `ended` once it leaves the board.
+
+### job outcome
+
+How a job ended (`JobOutcome`): among them `built`, `reviewed`, `round-granted`, `does-not-hold`, `landed`,
+`integrated`, `committed`, `failed`, `stopped`, a hook's `said-yes`, `said-no` and `could-not-run`, and a
+[bring-up](#bring-up)'s `brought-up-to-date` or `bring-up-abandoned`. The retired `refreshed` is read in old logs only.
 
 ### landing
 
@@ -716,8 +755,8 @@ things](#words-that-mean-several-things).
 A job of kind `merge-agent`, with the role of the ticket's [last worker](#last-worker), `builder`, `reviewer` or
 `re-reviewer`, working under a merge job (`parentJobId`). It resolves a conflict or fixes a red merged tree in the
 [Airlock](#airlock), and resumes that worker's session when it can. A `conflict-re-reviewer` is a merge agent too: a
-fresh session that re-reviews a large conflict resolution as a [conditional re-review](#conditional-re-review), in the
-Airlock, or under its build or review job before User's Merge.
+fresh session that re-reviews a large conflict resolution as a [conditional re-review](#conditional-re-review) in the
+Airlock.
 
 ### merge before review
 
@@ -738,7 +777,8 @@ A job of [kind](#job-kind) `merge`, with no role and no agent of its own, that c
 ### merge queue
 
 The tickets whose review passed, waiting per target to land (`mergeQueued` on the row, `MergeQueueFacts`). They stay
-`in-review` while they wait.
+`in-review` while they wait. With "You approve the code", a ticket waits at Approve the code in the queue, and the order
+of approving is the order of merging; the code's sign-off is an entry of the ticket's `meta.json`.
 
 ### Merge to main
 
@@ -823,9 +863,10 @@ lands the named ticket on the track, so no green of the other gate set lands.
 
 ### pipeline
 
-The board's steps, hooks, gates, prepare steps and their settings, stored as [pipeline versions](#pipeline-version); the
-applied one is what runs. Today's readers still read it in the shape of `pipeline.json` (`Pipeline`), made from the
-applied version and the [board settings](#board-settings). Fields: [CLI reference](cli.md).
+The board's four phases with their steps, hooks, gates, prepare steps and their settings, stored as [pipeline
+versions](#pipeline-version); the applied one is what runs, with the [board settings](#board-settings) beside it. A gate
+run reads a version's gates and prepare steps in its run shape (`PipelineGate`, `PipelineStep`). Fields: [CLI
+reference](cli.md).
 
 ### pipeline version
 
@@ -852,9 +893,10 @@ The forge's settings that no [pipeline version](#pipeline-version) holds, `<data
 
 ### pipeline agent
 
-The job kind and role (`pipeline-agent`; `pipelineAgent` in `pipeline.json`) of the session that reads a repository and
-designs its [pipeline](#pipeline) and constitution with User, through a [setup record](#setup-record), or advises on
-the pipeline it has. It runs no script, files no ticket and writes nothing but its relayed verbs.
+The job kind and role (`pipeline-agent`) of the session that reads a repository and designs its [pipeline](#pipeline)
+and constitution with User, through a [setup record](#setup-record), or helps User beside one board document of the
+edit draft (`pipeline document-agent`). It runs on forge's own model and effort, runs no script, files no ticket and
+writes nothing but its relayed verbs.
 
 ### pipeline check
 
@@ -868,12 +910,14 @@ The pure function that derives what runs next from the board and Hephaestus's ob
 
 ### pipeline-step-ran
 
-The [log](#log) record of one pipeline step line that ran: its kind, name, phase, run time and ending. It is
+The [log](#log) record of one pipeline step line that ran: its kind, name, phase, run time and ending, and a gate's
+id, so a renamed gate keeps its runs. The ending may be `cannot-run`, when the line's exit says it could not run. It is
 recorded and shown only, as the pipeline facts' `stepRunTimes`.
 
 ### prepare step
 
-A step of the pipeline that sets a tree up before the gates run (`PrepareStep`, `prepare-<n>`; `PipelineStep` to today's readers).
+A step of the pipeline that sets a tree up before the gates run (`PrepareStep`, `prepare-<n>`; `PipelineStep` in a gate
+run's shape). Like a gate line it has no time limit in use: one that hangs past Talos's hidden bound could not run.
 
 ### processless state
 
@@ -1004,19 +1048,21 @@ constitution and the code, and reports.
 ### rework
 
 The code lines a reviewer's own fixes changed, counted by `ReworkCountUtil` from the review's start commit to its head.
-It decides the [round verdict](#round-verdict), against the pipeline's `review.reReview.thresholdLines`
+It decides the [round verdict](#round-verdict), against the Re-review step's `thresholdLines`
 (`REWORK_ROUND_THRESHOLD_LINES` only with no pipeline).
 
 ### role
 
 `JobRole`, what an agent is in a job: `builder`, `reviewer`, `re-reviewer`, `conflict-re-reviewer`, `assistant`,
-`product-owner`, `pipeline-agent`, `spec-agent`, `plan-agent` or `effect-reader`. A [merge agent](#merge-agent) takes
-its [last worker](#last-worker)'s role, or `conflict-re-reviewer`; a `document-agent` job's role names its document.
+`product-owner`, `pipeline-agent`, `spec-agent`, `plan-agent`, `ticket-writer`, `editing-agent` or `hook-agent`. A
+[merge agent](#merge-agent) or a [bring-up](#bring-up) takes its [last worker](#last-worker)'s role, or
+`conflict-re-reviewer`; a `document-agent` job's role names its document.
 
 ### role brief
 
-The instruction file for one [role](#role), by default `<data>/briefs/defaults/<role>.md`, or what the
-[pipeline](#pipeline)'s `agents` array names. It differs from a ticket's [Brief](#brief).
+The [instruction file](#instruction-file) a step's agent reads: the board's copy `forge/agents/<file>.md` at the main
+line's tip, else the [installed brief](#installed-brief) `<data>/agents/<file>.md`. A conflict re-reviewer reads
+Re-review's. It differs from a ticket's [Brief](#brief).
 
 ### root override
 
@@ -1039,6 +1085,17 @@ that is abandoned before it started stays without one. Code says `task`.
 
 The canonical `tmpdir()`, the only place specs may work; `src/testing/TrackerIsolation.ts` refuses every way out of it.
 Home: [Architecture tests and testing](development/architecture-tests-and-testing.md).
+
+### script hook
+
+A [hook](#hook) done by a script (`script-hook`), which Hephaestus runs as a line under [Talos](#talos), from the main
+line or the machine, never from the ticket's branch, with a bound in time (one minute for a new one). It may get secrets
+the board names, as environment variables of the machine; one that gets a secret reads artifacts only, never code. Its
+own risks: a script that prints its secret puts it in its own event log, which forge cannot redact, since it never holds
+the value; the line sandbox's network is all or nothing, so a hook given one domain can reach any; and a file of the
+main line reaches it as a read-only text copy (`main-line/` in its hatch folder): it finds only the files its command's
+words name, a word naming a folder is copied as git's tree listing, and a program run from its copy needs a shebang
+(POSIX only).
 
 ### seam
 
@@ -1076,9 +1133,11 @@ A wake that observes the same one skips the Pass, unless forced.
 
 ### setup record
 
-`<data>/pipeline-setup.json`, the one open pipeline setup, update or advise session (`PipelineSetup`, `S<n>`): its
-steps, findings, questions, constitution draft, draft pipeline and edits, saved as each happens. Only User's Apply
-turns it into `pipeline.json`.
+`<data>/pipeline-setup.json`, the one open setup of a board's first pipeline (`PipelineSetup`, `S<n>`): its five steps,
+Billing, Research, Constitution, Pipeline and Apply, with the findings and questions, saved as each happens, beside the
+setup's draft in `<data>/pipeline-draft.json`. Only User's Apply turns it into version 1, committing the board documents
+in one [constitution commit](#constitution-commit) first; the record is then removed. The modes `update` and `advise`
+are retired: an applied pipeline changes in edit mode.
 
 ### side-by-side build
 
@@ -1087,7 +1146,7 @@ machine. Each keeps its own data folder and ignores the other's, so both may tra
 
 ### spec agent, plan agent
 
-The `document-agent` jobs (roles `spec-agent` and `plan-agent`; `specAgent` and `planAgent` in `pipeline.json`) that
+The `document-agent` jobs (roles `spec-agent` and `plan-agent`, the agents of the Spec and Plan steps) that
 write a ticket's [ticket documents](#ticket-documents) in the spec-then-plan route, each in a read-only snapshot of the
 main line of its own, through its relayed `document` verbs. The plan agent writes for one approved spec version, its
 job's attempt.
@@ -1136,7 +1195,8 @@ The board's one detached supervisor of children, `talos.ts` and `talos/Talos.ts`
 own (`TALOS_PROTOCOL_VERSION`). Hephaestus starts it once per board and talks to it over a local socket in
 [frames](#frame); it runs every agent session and every install, prepare, gate and merge line, records each in a [child
 record](#child-record) and an event log, and outlives Hephaestus. It holds the [supervision
-lease](#supervision-lease), bounds every install, prepare and gate line to 15 minutes of awake time, recognises an
+lease](#supervision-lease), bounds every install, prepare and gate line by a stop no screen shows and no board sets (60
+minutes of awake time, `LINE_TIME_BOUND_MILLISECONDS`), past which the line could not run, never red, recognises an
 agent's ending on a network outage, and ends by a [clean quit](#clean-quit). Its files are in `<data>/talos/`.
 
 ### target
@@ -1150,7 +1210,10 @@ The code's name for a [row](#row).
 
 ### ticket
 
-A Markdown work item, `<data>/tickets/`, known by its frontmatter `id` such as `#003`, never by its file name.
+A work item, known by its number such as `#003`. Its state is in the board store, `<data>/ticket-states/003.json`:
+title, the filer's request, status, epics, hold, its place in the merge order and the version it was filed under. Its
+text is its own document, `ticket.md`, or `spec.md` on "Spec, then plan", an artifact in its storage under
+`<data>/tickets/003/` beside its record `meta.json`. Nothing is written into a ticket past its own step.
 
 ### ticket documents
 
@@ -1161,7 +1224,7 @@ place of the Brief; a ticket with documents is judged by them ever after. Home: 
 
 ### ticket hold
 
-The frontmatter field `hold`, whose presence stops launches on that ticket.
+The ticket state's field `hold`, whose presence stops launches on that ticket.
 
 ### track
 
@@ -1175,6 +1238,13 @@ The epic file keys `track`, `pendingTrackKind` and `pendingTrackKindAfter`; abse
 ### tracker
 
 The `<data>` folder and its files, the on-disk form of a [board](#board). Commands find it from the working directory.
+
+### turn bound
+
+The top-level [calls](#call) a step's or a hook's agent may spend, set on its step or hook in the pipeline (the builder
+150, the reviewer and the second reviewer 75, a new agent hook 20). At the bound the agent gets the
+[wind-down](#wind-down) message. The Spec, Ticket and Plan agents are bound only until they first deliver their
+document (75).
 
 ### twice-run
 

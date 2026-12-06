@@ -1,7 +1,7 @@
 /**
  * A red handoff's ladder, read from the log: a job interrupted `handoff-red` resumes its own session while its cycle has resumes left, a
  * builder and a reviewer alike, and the red after the last resume parks its ticket; a fresh build after an unresumable session keeps the
- * count.
+ * count. The resumes are those the red handoff allows, its gate step's count, and none where the step halts for User.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -13,6 +13,7 @@ import {
   factsWith,
   FIXTURE_AT,
   FIXTURE_LIMITS,
+  FIXTURE_OBSERVATIONS,
   interruptedRecord,
   jobFixture,
   launchedRecord,
@@ -67,6 +68,34 @@ describe('a red handoff', () => {
     const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-progress')], jobs: [LIVE_ASSISTANT, crashed], logRecords }), FIXTURE_LIMITS);
 
     expect(steps).toEqual([{ kind: 'resume-job', jobId: 'J1', instructed: false }]);
+  });
+});
+
+function stepsAllowing(resumesAllowed: number, resumesSoFar: number): ReturnType<typeof Playbook.nextStepsOf> {
+  const { job, logRecords } = redInterruptedJob('build', resumesSoFar);
+  const observations = { ...FIXTURE_OBSERVATIONS, redResumesAllowedByJobId: new Map([['J1', resumesAllowed]]) };
+  return Playbook.nextStepsOf(factsWith({
+    tickets: [ticketOf('001', 'in-progress')], jobs: [LIVE_ASSISTANT, job], logRecords, observations
+  }), FIXTURE_LIMITS);
+}
+
+describe('a red handoff of a gate step with its own count', () => {
+  test('returns the work once with a count of 1, and parks the ticket at the second red', () => {
+    expect(stepsAllowing(1, 0)).toEqual([{ kind: 'resume-job', jobId: 'J1', instructed: false }]);
+    expect(stepsAllowing(1, 1)).toEqual([{
+      kind: 'park', ticketId: '001', cause: 'red-resumes-spent', jobId: 'J1'
+    }]);
+  });
+
+  test('returns the work three times with a count of 3, past the lifecycle\'s own count', () => {
+    expect(stepsAllowing(3, FIXTURE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING)).toEqual([{ kind: 'resume-job', jobId: 'J1', instructed: false }]);
+    expect(stepKindsOf(stepsAllowing(3, 3))).toEqual(['park']);
+  });
+
+  test('parks the ticket at the first red of a step that halts for User, returning no work', () => {
+    expect(stepsAllowing(0, 0)).toEqual([{
+      kind: 'park', ticketId: '001', cause: 'gate-halts-for-you', jobId: 'J1'
+    }]);
   });
 });
 

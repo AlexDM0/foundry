@@ -13,6 +13,8 @@ import { TicketRecordWriter }         from './TicketRecordWriter.ts';
 const TICKET = '003';
 const AT = '2026-12-02T09:00:00+01:00';
 const PLAN_VERSION = ArtifactVersionUtil.versionOfText('plan');
+const START_COMMIT = 'a'.repeat(40);
+const END_COMMIT = 'b'.repeat(64);
 
 const EVERY_KIND_OF_ENTRY: readonly TicketRecordEntry[] = [
   {
@@ -49,6 +51,72 @@ const EVERY_KIND_OF_ENTRY: readonly TicketRecordEntry[] = [
   {
     entry: 'waiver-granted', acceptanceItem: 2, reason: 'Covered by the gate.', userId: 'USER', reviewRound: 1, at: AT
   },
+  {
+    entry:  'commit-recorded',
+    moment: 'start',
+    madeBy: {
+      kind: 'step', rowId: 'builder', runIdentity: 'run-4', round: 2, jobId: 'job-4'
+    },
+    commit:     START_COMMIT,
+    returnedBy: { kind: 'row', rowId: 'build-gates' },
+    at:         AT,
+  },
+  {
+    entry:  'commit-recorded',
+    moment: 'end',
+    madeBy: {
+      kind: 'hook', rowId: 'after-build/format', runIdentity: 'run-5', round: 1, jobId: 'job-5'
+    },
+    commit:     null,
+    returnedBy: null,
+    at:         AT,
+  },
+  {
+    entry:  'commit-recorded',
+    moment: 'start',
+    madeBy: {
+      kind: 'bring-up', rowId: 'approve-the-code', runIdentity: 'run-6', round: 1, jobId: 'job-6'
+    },
+    commit:     END_COMMIT,
+    returnedBy: { kind: 'customs' },
+    at:         AT,
+  },
+  {
+    entry:  'commit-recorded',
+    moment: 'end',
+    madeBy: {
+      kind: 'airlock', rowId: 'airlock-merge', part: 'landing', runIdentity: 'run-7', round: 1, jobId: 'job-7'
+    },
+    commit:     END_COMMIT,
+    returnedBy: null,
+    at:         AT,
+  },
+  {
+    entry:  'commit-recorded',
+    moment: 'start',
+    madeBy: {
+      kind: 'person', rowId: 'approve-the-code', review: 1, userId: 'USER'
+    },
+    commit:     START_COMMIT,
+    returnedBy: null,
+    at:         AT,
+  },
+  {
+    entry:  'commit-recorded',
+    moment: 'start',
+    madeBy: {
+      kind: 'person', rowId: 'after-review/approve', review: null, userId: 'USER'
+    },
+    commit:     START_COMMIT,
+    returnedBy: null,
+    at:         AT,
+  },
+  {
+    entry: 'commit-recorded', moment: 'end', madeBy: { kind: 'by-hand', move: 'abandoned', userId: 'USER' }, commit: END_COMMIT, returnedBy: null, at: AT,
+  },
+  {
+    entry: 'approval-moved-past', approvalRowId: 'approve-plan', fileName: 'plan.md', version: PLAN_VERSION, reason: 'Read in the meeting.', userId: 'USER', at: AT,
+  },
 ];
 
 const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
@@ -67,7 +135,7 @@ const STORED_TEXT = textOf(TicketRecordWriter.contentsOf(TICKET, EVERY_KIND_OF_E
 
 describe('a sound record', () => {
   test('reads back every kind of entry as written, in order', () => {
-    expect(readingOf(STORED_TEXT)).toEqual({ verdict: 'read', record: { formatVersion: 1, ticketNumber: TICKET, entries: [...EVERY_KIND_OF_ENTRY] } });
+    expect(readingOf(STORED_TEXT)).toEqual({ verdict: 'read', record: { formatVersion: 2, ticketNumber: TICKET, entries: [...EVERY_KIND_OF_ENTRY] } });
   });
 
   test('is written back byte for byte, whatever order the entries\' keys came in', () => {
@@ -84,7 +152,7 @@ describe('a sound record', () => {
   });
 
   test('with no entry is sound too', () => {
-    expect(readingOf(textOf(TicketRecordWriter.contentsOf(TICKET, [])))).toEqual({ verdict: 'read', record: { formatVersion: 1, ticketNumber: TICKET, entries: [] } });
+    expect(readingOf(textOf(TicketRecordWriter.contentsOf(TICKET, [])))).toEqual({ verdict: 'read', record: { formatVersion: 2, ticketNumber: TICKET, entries: [] } });
   });
 });
 
@@ -103,16 +171,26 @@ describe('a damaged record', () => {
   });
 
   test('an entry kind and a key this build does not know are refused', () => {
-    expect(sentenceOf(STORED_TEXT.replace('"waiver-granted"', '"commit-recorded"'))).toBe(
-      'entries[8].entry is "commit-recorded", which is not one of artifact-version, artifact-withdrawn, sign-off, waiver-granted',
+    expect(sentenceOf(STORED_TEXT.replace('"waiver-granted"', '"note-added"'))).toBe(
+      'entries[8].entry is "note-added", which is not one of artifact-version, artifact-withdrawn, sign-off, waiver-granted, commit-recorded, approval-moved-past',
     );
     expect(sentenceOf(STORED_TEXT.replace('"reason":', '"extra": 1, "reason":'))).toBe(
       'entries[8].extra is not a key of entries[8]; the keys are entry, acceptanceItem, reason, userId, reviewRound, at',
     );
   });
 
-  test('a format before the first is older, and one after it is not read', () => {
-    expect(readingOf(STORED_TEXT.replace('"formatVersion": 1', '"formatVersion": 0'))).toEqual({ verdict: 'older-format', formatVersion: 0 });
-    expect(sentenceOf(STORED_TEXT.replace('"formatVersion": 1', '"formatVersion": 2'))).toBe('formatVersion is 2, and this build reads 1');
+  test('a commit that is not a full object name, and a start made by hand, are refused', () => {
+    expect(sentenceOf(STORED_TEXT.replace(`"commit": "${START_COMMIT}"`, '"commit": "a1b2c3d"'))).toBe(
+      'entries[9].commit is not the full name of a commit, 40 or 64 lower-case hexadecimal digits',
+    );
+    const byHandMoment = (moment: string): string => `"moment": "${moment}",\n      "madeBy": {\n        "kind": "by-hand"`;
+    expect(sentenceOf(STORED_TEXT.replace(byHandMoment('end'), byHandMoment('start')))).toBe(
+      'entries[15].moment is "start", which is not one of end',
+    );
+  });
+
+  test('a format before this one is older, and one after it is not read', () => {
+    expect(readingOf(STORED_TEXT.replace('"formatVersion": 2', '"formatVersion": 1'))).toEqual({ verdict: 'older-format', formatVersion: 1 });
+    expect(sentenceOf(STORED_TEXT.replace('"formatVersion": 2', '"formatVersion": 3'))).toBe('formatVersion is 3, and this build reads 2');
   });
 });

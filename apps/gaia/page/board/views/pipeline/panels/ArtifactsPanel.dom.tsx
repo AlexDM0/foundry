@@ -54,7 +54,9 @@ describe('the Artifacts panel in view mode', () => {
       'With the ticket',
       'Delivered by Spec',
       'Delivered by Plan',
-      'Delivered by Builder',
+      'Delivered by Test criteria',
+      'Delivered by Architecture check',
+      'Delivered by Changelog note',
     ]);
     expect(within(panel()).getByText('Stored in: Files')).toBeDefined();
     expect(within(panel()).queryByRole('button', { name: 'Change' })).toBeNull();

@@ -112,7 +112,7 @@ describe('the spec, planted in memory', () => {
 
   test('a reworded template or prompt sentence and a changed number trip nothing', () => {
     const rewordedInstructions = withTextReplaced(INSTALLED_TEXTS, 'resources/templates/SessionInstructions.md', 'no session drives', 'no session runs');
-    const rewordedBrief = withTextReplaced(rewordedInstructions, 'resources/templates/AssistantBrief.md', 'booted clean', 'started clean');
+    const rewordedBrief = withTextReplaced(rewordedInstructions, 'resources/templates/BuilderInstructions.md', 'while you work', 'as you work');
     const renumbered = withTextReplaced(rewordedBrief, 'resources/templates/Reference.md', 'other than 1 makes', 'other than 2 makes');
     expect(sentencesWith(renumbered, HELP_SURFACE)).toEqual([]);
   });

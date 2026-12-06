@@ -61,6 +61,14 @@ function nonBlankTextOf(value: unknown, field: string): MappedField<string> {
   return typeof value === 'string' && value.trim() !== '' ? { value } : { problem: { code: 'not-a-non-blank-text', field } };
 }
 
+/** A git object's name as git writes it: forty hex digits, or sixty-four in a repository of the longer hash. */
+const GIT_OBJECT_NAME_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+
+function gitObjectNameOrNullOf(value: unknown, field: string): MappedField<string | null> {
+  if (value === null) return { value: null };
+  return typeof value === 'string' && GIT_OBJECT_NAME_PATTERN.test(value) ? { value } : { problem: { code: 'not-a-git-object-name', field } };
+}
+
 function listOf<Item>(value: unknown, field: string, itemOf: (item: unknown, itemField: string) => MappedField<Item>): MappedField<Item[]> {
   if (!Array.isArray(value)) return { problem: { code: 'not-a-list', field } };
   const items: Item[] = [];
@@ -79,5 +87,6 @@ export const PipelineRecordFileUtil = Object.freeze({
   wordOf,
   wholeNumberOf,
   nonBlankTextOf,
+  gitObjectNameOrNullOf,
   listOf,
 });

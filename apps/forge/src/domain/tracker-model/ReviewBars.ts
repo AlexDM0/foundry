@@ -24,7 +24,7 @@ export class ReviewBars {
 
   /**
    * Closes the ticket's in-progress review bars and starts the next one in the same change, so the ticket never shows two running bars or
-   * none between two rounds. The round is the caller's to count from the ticket's body, so the Board reads no markdown; it names the bar
+   * none between two rounds. The round is the caller's to read from the log (`Playbook`), so the Board reads no markdown; it names the bar
    * and is stored on it.
    */
   startReviewBar(ticketId: string, request: ReviewBarRequest, at: string): ReviewBarStarted {

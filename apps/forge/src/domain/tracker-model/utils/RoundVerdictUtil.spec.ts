@@ -4,9 +4,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { appliedPipelineOf }       from '../../../testing/PipelineRecordsOfPipeline.ts';
-import type { Pipeline }           from '../@types/Pipeline.ts';
-import type { ReviewFindingClass } from '../@types/ReviewRecord.ts';
+import { appliedPipelineOf, definitionWith, switchedDefinitionOf } from '../../../testing/PipelineRecordsOfDefinition.ts';
+import type { PipelineDefinition }                                 from '../@types/Pipeline.ts';
+import type { ReviewFindingClass }                                 from '../@types/ReviewRecord.ts';
 import type {
   ReviewedRound,
   ReviewedRoundWithRework,
@@ -146,15 +146,13 @@ describe('round 3 and later', () => {
 });
 
 describe('the threshold the pipeline sets', () => {
-  const pipelineWithoutReReview: Pipeline = {
-    version: 5, prepare: [], gates: [], phases: { build: [], review: [], merge: [] }, review: { name: 'Review' }
-  };
-  const pipelineWithThreshold = (thresholdLines: number): Pipeline => ({ ...pipelineWithoutReReview, review: { name: 'Review', reReview: { thresholdLines } } });
+  const pipelineWithThreshold = (thresholdLines: number): PipelineDefinition => switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWith((definition) => {
+    definition.reviewPhase.reReview.thresholdLines = thresholdLines;
+  }));
   const roundOneWith = (reworkedLines: number): ReviewedRoundWithRework => ({ round: 1, findings: ROUND_ONE_FINDINGS, reworkedLines });
 
   test('a pipeline with no review step grants no round either', () => {
-    const { review: _review, ...pipelineWithoutReview } = pipelineWithoutReReview;
-    expect(RoundVerdictUtil.roundLimitsOf(appliedPipelineOf(pipelineWithoutReview), ROUND_LIMITS).REWORK_ROUND_THRESHOLD_LINES).toBeNull();
+    expect(RoundVerdictUtil.roundLimitsOf(appliedPipelineOf(definitionWith()), ROUND_LIMITS).REWORK_ROUND_THRESHOLD_LINES).toBeNull();
   });
 
   test('a re-review threshold of 800 is honoured: 800 lines are refused and 801 granted', () => {

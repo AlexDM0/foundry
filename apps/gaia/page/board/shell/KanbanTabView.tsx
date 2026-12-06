@@ -22,7 +22,7 @@ export function KanbanTabView({
     return (
       <MergeQueueView
         targets={MergeQueueModel.mergeQueueModelOf(board.mergeQueue, board.notices, { tickets: board.page.tickets, epics: board.page.facts.epics })}
-        orderText={MergeQueueModel.orderTextOf(board.pipeline.applied, board.limits)}
+        orderText={MergeQueueModel.orderTextOf(board.pipeline.record.appliedVersion, board.limits)}
       />
     );
   }

@@ -43,8 +43,7 @@ function launchFactsWith(
 ): JobLaunchFacts {
   return {
     tickets:                [],
-    checksLine:             null,
-    gates:                  null,
+    nextGateStep:           null,
     earlierSessionReplaced: false,
     intake,
     airlock:                null,
@@ -92,7 +91,7 @@ describe('the product owner launch', () => {
     expect(text.firstMessage).toContain('- Which currency?\n  Answer: Euro');
   });
 
-  test.each(['ProductOwnerPrompt.md', 'BuiltInBriefProductOwner.md'])('%s claims shell commands reach no network where a sandbox enforces it', (templateName) => {
+  test.each(['ProductOwnerPrompt.md'])('%s claims shell commands reach no network where a sandbox enforces it', (templateName) => {
     const template = readFileSync(resourceFilePathOf('prompts', templateName), 'utf8');
     const text = HephaestusWording.launchTextOf(PRODUCT_OWNER_JOB, launchFactsWith(intakeOf('A basket'), 'confined', template), PROMPT_FILLS);
 
@@ -101,7 +100,7 @@ describe('the product owner launch', () => {
     expect(text.roleBrief).not.toContain('{{productOwnerShellNetwork}}');
   });
 
-  test.each(['ProductOwnerPrompt.md', 'BuiltInBriefProductOwner.md'])('%s gives the shell network limit as a rule in a session unconfined by design', (templateName) => {
+  test.each(['ProductOwnerPrompt.md'])('%s gives the shell network limit as a rule in a session unconfined by design', (templateName) => {
     const template = readFileSync(resourceFilePathOf('prompts', templateName), 'utf8');
     const text = HephaestusWording.launchTextOf(PRODUCT_OWNER_JOB, launchFactsWith(intakeOf('A basket'), 'unconfined-by-design', template), PROMPT_FILLS);
 

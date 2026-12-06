@@ -47,9 +47,14 @@ function mergeInOnce(worktreePath: string, sides: Readonly<MergeSides>): MergeOu
   return mergeIn(worktreePath, sides.mergedTip);
 }
 
+/** Stops a merge in progress, leaving the worktree as it was before the merge started, but for changes made beside it. */
+function abortMerge(worktreePath: string): void {
+  if (mergeIsInProgress(worktreePath)) GitProcess.run(worktreePath, ['merge', '--abort'], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktreePath));
+}
+
 /** An unfinished merge is aborted first, then the worktree is reset to the tip the slot recorded, so the next attempt holds one merge-in. */
 function restoreBranchTip(worktreePath: string, branchTip: string): TipRestoreOutcome {
-  if (mergeIsInProgress(worktreePath)) GitProcess.run(worktreePath, ['merge', '--abort'], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktreePath));
+  abortMerge(worktreePath);
   return resetTo(worktreePath, branchTip);
 }
 
@@ -158,14 +163,15 @@ function reReviewVerdictOf(worktreePath: string, resolutionCommit: string, repor
   return acceptanceItems.length === 0 ? { verdict: 'holds' } : { verdict: 'claims-refused', acceptanceItems };
 }
 
-/** The lines the merge commit at HEAD changed against git's automatic merge of its parents; `null` when git cannot tell. */
-function resolutionLinesOf(worktreePath: string): number | null {
-  const reading = readMergeResolutionDiff(worktreePath, 'HEAD');
+/** The lines the merge commit, HEAD unless named, changed against git's automatic merge of its parents; `null` when git cannot tell. */
+function resolutionLinesOf(worktreePath: string, mergeCommit = 'HEAD'): number | null {
+  const reading = readMergeResolutionDiff(worktreePath, mergeCommit);
   if (reading.verdict !== 'read') return null;
   return reading.diffText.split('\n').filter((line) => CHANGED_LINE.test(line) && !DIFF_FILE_HEADER.test(line)).length;
 }
 
 export const MergeRun = Object.freeze({
+  abortMerge,
   headHoldsCommit,
   headOf,
   mergeInOnce,

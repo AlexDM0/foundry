@@ -98,18 +98,24 @@ describe('a target only a notice names', () => {
 });
 
 describe('the order text', () => {
-  test('names the five keys, and User\'s press order only when the applied pipeline turns merge approval on', () => {
-    const approving = pipelineBoardStateOf('flow-human-code-review-live').pipeline.applied;
-    if (approving.readingVerdict !== 'readable') throw new Error('the fixture has no readable pipeline');
-    const notApproving = { ...approving, pipeline: { ...approving.pipeline, approvals: { tickets: true, merge: false } } };
+  test('names the five keys, and User\'s press order only while User approves the code of the applied version', () => {
+    const applied = pipelineBoardStateOf('view-mode').pipeline.record.appliedVersion;
+    if (applied.readingVerdict !== 'readable') throw new Error('the fixture has no readable version');
+    const { definition } = applied.version;
+    const approvedBy = (codeApprover: 'you-approve-the-code' | 'airlock-only') => {
+      const mergePhase = { ...definition.mergePhase, codeApprover };
+      return { ...applied, version: { ...applied.version, definition: { ...definition, mergePhase } } };
+    };
     expect([
-      MergeQueueModel.orderTextOf(approving, EXAMPLE_BOARD_LIMITS),
-      MergeQueueModel.orderTextOf(notApproving, EXAMPLE_BOARD_LIMITS),
+      MergeQueueModel.orderTextOf(approvedBy('you-approve-the-code'), EXAMPLE_BOARD_LIMITS),
+      MergeQueueModel.orderTextOf(approvedBy('airlock-only'), EXAMPLE_BOARD_LIMITS),
       MergeQueueModel.orderTextOf({ readingVerdict: 'absent' }, EXAMPLE_BOARD_LIMITS),
+      MergeQueueModel.orderTextOf({ readingVerdict: 'absent' }, { defaultApprovals: { ...EXAMPLE_BOARD_LIMITS.defaultApprovals, merge: true } }),
     ]).toEqual([
       'Ordered by User\'s Merge presses, earliest first, then ticket id.',
       'Ordered by priority, clean before conflicting, fewest conflicts caused, readiness, then ticket id.',
       'Ordered by priority, clean before conflicting, fewest conflicts caused, readiness, then ticket id.',
+      'Ordered by User\'s Merge presses, earliest first, then ticket id.',
     ]);
   });
 });

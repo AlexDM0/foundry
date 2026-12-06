@@ -67,6 +67,7 @@ const RETYPED_KINDS: Partial<Record<HephaestusLogKind, RetypedKind>> = {
   'pipeline-check-worktree-left-over': WORKTREE_REMOVAL_RETYPED,
   'document-agent-snapshot-left-over': WORKTREE_REMOVAL_RETYPED,
   'pipeline-agent-snapshot-left-over': WORKTREE_REMOVAL_RETYPED,
+  'hook-agent-snapshot-left-over':     WORKTREE_REMOVAL_RETYPED,
 };
 
 function currentRowOf(row: FrozenRow): FrozenRow {
@@ -155,6 +156,8 @@ const EVERY_KIND: Readonly<Record<HephaestusLogKind, true>> = {
   'seen-head-unreadable':                     true,
   'document-agent-snapshot-left-over':        true,
   'pipeline-agent-snapshot-left-over':        true,
+  'hook-agent-snapshot-left-over':            true,
+  'script-hook-reads-left-out':               true,
   'child-event-log-malformed':                true,
   'usage-marker-malformed':                   true,
   'session-confinement-refused':              true,

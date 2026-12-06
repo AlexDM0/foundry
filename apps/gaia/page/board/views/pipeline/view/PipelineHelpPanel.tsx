@@ -1,9 +1,15 @@
 /**
  * The pipeline page's help panel, in the column of the panels: what a step, a hook, a hook point, an approval, a gate, a prepare step and an
- * artifact are, the screen's marks each beside its words, and the keys for moving a hook. The key "?" opens and closes it from anywhere on
- * the page but a field; its × and Escape close it.
+ * artifact are, the screen's marks each beside its words, and the keys for moving a hook. "Help" in the brand bar and the key "?" open and
+ * close it, the key from anywhere on the page but a field; its × and Escape close it.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ReactNode
+} from 'react';
 
 import { ForgeMark } from '../../../../lib/brand/BrandInterface.ts';
 import {
@@ -14,6 +20,7 @@ import {
   Tag,
   Text
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
+import { HelpPanelChannelContext } from '../../../../shared/HelpPanelChannel.ts';
 
 export const HELP_KEY = '?';
 
@@ -135,15 +142,24 @@ export interface HelpPanelToggle {
   readonly onClosed: () => void;
 }
 
-/** The help panel's state, opened and closed by the key "?" and closed by Escape, as well as by its ×. */
+function toggledStateOf(before: HelpPanelState): HelpPanelState {
+  return before === 'open' ? 'closing' : 'open';
+}
+
+/** The help panel's state, opened and closed by the bar's "Help" and the key "?", and closed by Escape, as well as by its ×. */
 export function useHelpPanel(isOpenAtMount: boolean): HelpPanelToggle {
   const [state, setState] = useState<HelpPanelState>(isOpenAtMount ? 'open' : 'closed');
+  const channel = useContext(HelpPanelChannelContext);
+  // Before the first paint, so "Help" stands in the brand bar as the page shows.
+  useLayoutEffect(() => channel?.followAsks(() => setState(toggledStateOf)), [channel]);
+  useEffect(() => channel?.showPanelIsOpen(state === 'open'), [channel, state]);
+  useEffect(() => () => channel?.showPanelIsOpen(false), [channel]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || keyIsTyped(event.target)) return;
       if (event.key === HELP_KEY) {
         event.preventDefault();
-        setState((before) => (before === 'open' ? 'closing' : 'open'));
+        setState(toggledStateOf);
       }
       if (event.key === 'Escape') setState((before) => (before === 'open' ? 'closing' : before));
     };

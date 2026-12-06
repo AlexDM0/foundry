@@ -1,6 +1,6 @@
 /**
  * A review job brings its branch up to the target's tip before its reviewer starts: a merge under Talos with every hook off, gated by the
- * build phase's gates, and a red gate or conflict sent back to the builder.
+ * build phase's gates, and a red gate or conflict sent back to the builder, or the ticket parked at a red where Build gates halt for User.
  * Git answers from recorded answer sets, one for each state of the worktree, and the launcher is fake.
  */
 import {
@@ -17,7 +17,8 @@ import { afterEach, expect } from 'bun:test';
 
 import type { Job }                                      from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { GateFailureAction, PipelineDefinition }    from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftEdit }                                from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import { Board }                                         from '../../domain/tracker-model/Board.ts';
 import { createLogger }                                  from '../../domain/tracker-model/Logger.ts';
 import { Playbook }                                      from '../../domain/tracker-model/Playbook.ts';
@@ -26,9 +27,15 @@ import { PRODUCT_NAMES }                                 from '../../shared/cons
 import { boardFixture, ticketFixture }                   from '../../testing/BoardFixtures.ts';
 import { type FrameRecordingTalos, frameRecordingTalos } from '../../testing/FrameRecordingTalos.ts';
 import { nativePlatformPorts }                           from '../../testing/NativePlatformPorts.ts';
-import { appliedPipelineOf }                             from '../../testing/PipelineRecordsOfPipeline.ts';
-import { pipelineRecordsOf }                             from '../../testing/PipelineRecordsOfPipeline.ts';
-import { PlantedChild }                                  from '../../testing/PlantedChild.ts';
+import {
+  appliedPipelineOf,
+  definitionWithGates,
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  pipelineRecordsOf,
+  switchedDefinitionOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
+import { PlantedChild } from '../../testing/PlantedChild.ts';
 import {
   ancestryAsked,
   commitResolved,
@@ -48,10 +55,11 @@ import { TargetCatchUps }                                        from './TargetC
 import { BUILD_JOB_CAUSES }                                      from './constants/BuildJobCauses.ts';
 import { keptRedHandoffOf }                                      from './testing/KeptRedHandoff.ts';
 
+/** The version a scene's edit of a gate step applies; the ticket is filed under it, so its gates and their counts read the edit. */
+const EDITED_VERSION_NUMBER = 2;
+
 const AT = '2026-11-02T10:00:00+01:00';
-const PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'tests', run: 'bun test' }], phases: { build: ['tests'], review: ['tests'], merge: ['tests'] }, review: { name: 'Review' },
-};
+const PIPELINE: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGatesInEveryPhase([exampleGateOf('gate-1', 'tests', 'bun test')]));
 const TARGET = 'master';
 const TARGET_TIP = '1'.repeat(40);
 const BRANCH_TIP = '3'.repeat(40);
@@ -80,8 +88,24 @@ interface CatchUpScene {
   jobFolder:      () => string;
 }
 
-/** The builder of #001 built on `ticket-001`, ended `built`, and its review job stands installed in `preparing`, its reviewer not started. */
-function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
+/** Build gates saved with their placed gates kept and `whenAGateFails` as given, applied as the next version. */
+function setBuildGatesFailing(board: Board, whenAGateFails: GateFailureAction): void {
+  const buildGates = board.appliedPipeline()?.definition.buildPhase.buildGates;
+  if (buildGates === undefined) throw new Error('No version is applied to edit.');
+  const edit: DraftEdit = {
+    kind: 'save-gate-step', stepKey: 'build-gates', name: buildGates.name, placedGateIds: [...buildGates.placedGateIds], whenAGateFails
+  };
+  board.editPipelineDraft({
+    by: 'user', through: 'api', revision: null, edits: [edit]
+  }, () => null, AT);
+  board.updatePipeline({ through: 'api', appliesUnchangedFirstDraft: false }, AT);
+}
+
+/**
+ * The builder of #001 built on `ticket-001`, ended `built`, and its review job stands installed in `preparing`, its reviewer not started.
+ * Build gates fail as `whenBuildGatesFail` says where given.
+ */
+function catchUpScene(pipeline: PipelineDefinition = PIPELINE, whenBuildGatesFail?: GateFailureAction): CatchUpScene {
   const repository = realpathSync(createScratchDirectory('catch-up'));
   const monitorFolder = createScratchDirectory('m');
   folders.push(repository, monitorFolder);
@@ -90,11 +114,16 @@ function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
   const worktree = join(repository, PRODUCT_NAMES.WORKTREES_FOLDER, 'ticket-001');
   mkdirSync(worktree, { recursive: true });
   const trackerDirectory = join(repository, '.example-tracker');
-  const { progress, tickets } = boardFixture({ tickets: [ticketFixture({ id: '001', status: 'in-review', task: 1 })] });
+  const { progress, tickets } = boardFixture({
+    tickets: [ticketFixture({
+      id: '001', status: 'in-review', task: 1, pipelineVersion: EDITED_VERSION_NUMBER
+    })]
+  });
   const logRecords: LogRecord[] = [];
   const board = new Board({
     progress, tickets, epics: [], logger: createLogger((record) => logRecords.push(record)), pipelineRecords: pipelineRecordsOf(pipeline)
   });
+  if (whenBuildGatesFail !== undefined) setBuildGatesFailing(board, whenBuildGatesFail);
   const build = board.launchJob({
     kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: TARGET
   }, AT);
@@ -129,7 +158,7 @@ function catchUpScene(pipeline: Pipeline = PIPELINE): CatchUpScene {
   } as unknown as JobLaunchContext;
   const change = { board, at: AT } as unknown as BoardTransaction;
   const pass = async (): Promise<void> => {
-    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), board.appliedPipeline());
+    const observations = BuildJobPass.observeBuildJobs(context, board.jobs(), () => board.appliedPipeline());
     BuildJobPass.applyBuildJobObservations(change, context, observations);
     await BuildJobPass.runBuildJobEffects(context, board, observations);
   };
@@ -203,8 +232,8 @@ function handoffCycleResumes(scene: CatchUpScene): number {
 }
 
 /** The branch behind the target, its merge launched and ended clean, and the passes that follow up to the gate. */
-async function cleanlyMergedScene(pipeline: Pipeline = PIPELINE): Promise<CatchUpScene> {
-  const scene = catchUpScene(pipeline);
+async function cleanlyMergedScene(pipeline: PipelineDefinition = PIPELINE, whenBuildGatesFail?: GateFailureAction): Promise<CatchUpScene> {
+  const scene = catchUpScene(pipeline, whenBuildGatesFail);
   recordedGit.answerFrom(branchBeforeTheMerge(scene, false));
   await scene.pass();
   endMergeLine(scene, CLEAN_EXIT_CODE);
@@ -240,7 +269,7 @@ testWhenGitIsRecorded('a branch behind the target gets the tip merged in by a li
 testWhenGitIsRecorded('after a clean merge the reviewer starts only once the gates on the merged tree are green', async () => {
   const scene = await cleanlyMergedScene();
   expect(scene.reviewJob()?.state).toBe('preparing');
-  expect(BuildJobPass.observeBuildJobs(scene.context, scene.board.jobs(), appliedPipelineOf(PIPELINE))[0]?.targetCatchUp).toEqual({ verdict: 'gating', stepIndex: 0 });
+  expect(BuildJobPass.observeBuildJobs(scene.context, scene.board.jobs(), () => appliedPipelineOf(PIPELINE))[0]?.targetCatchUp).toEqual({ verdict: 'gating', stepIndex: 0 });
   expect(JSON.parse(readFileSync(join(scene.jobFolder(), 'target-gate-run.json'), 'utf8'))).toMatchObject({ phase: 'build' });
 
   endLine(join(scene.jobFolder(), 'target-gate-1'), 0);
@@ -265,6 +294,23 @@ testWhenGitIsRecorded('a red gate on the merged tree sends the builder the red h
   writeFileSync(join(scene.jobFolder(), 'red-handoff.json'), '{"kind": ');
   const handover = TargetCatchUps.targetCatchUpHandoverOf(scene.context.workspace.trackerDirectory, scene.board.logRecordsSoFar(), '001');
   expect(handover).toMatchObject({ verdict: 'unreadable-file', file: `jobs/${scene.reviewJobId}/red-handoff.json` });
+});
+
+testWhenGitIsRecorded('a red gate on the merged tree parks the ticket at once where Build gates halt for User, returning no work', async () => {
+  const scene = await cleanlyMergedScene(PIPELINE, { kind: 'halts-for-you' });
+
+  endLine(join(scene.jobFolder(), 'target-gate-1'), 1);
+  await scene.pass();
+
+  const [ticket] = scene.board.tickets();
+  expect(scene.reviewJob()).toBeUndefined();
+  expect(ticket?.frontmatter.status).toBe('in-review');
+  expect(ticket?.frontmatter.hold).toBe('parked:gate-halts-for-you');
+  expect(scene.board.decisions().map((decision) => decision.kind)).toEqual(['parked']);
+  expect(handoffCycleResumes(scene)).toBe(0);
+  expect(existsSync(join(scene.jobFolder(), 'red-handoff.json'))).toBe(false);
+  expect(readFileSync(join(scene.jobFolder(), 'gate.log'), 'utf8')).toStartWith('tests\n');
+  expect(TargetCatchUps.targetCatchUpHandoverOf(scene.context.workspace.trackerDirectory, scene.board.logRecordsSoFar(), '001')).toBeNull();
 });
 
 testWhenGitIsRecorded('a conflict aborts the merge, resets the worktree to the branch tip and sends the builder the conflicted files', async () => {
@@ -334,11 +380,10 @@ testWhenGitIsRecorded('a merge settlement that cannot be read is never settled o
 });
 
 /** The review phase's gate comes first in the gate list, so a catch-up that ran it would name it. */
-const BUILD_AND_REVIEW_GATES_APART: Pipeline = {
-  ...PIPELINE,
-  gates:  [{ name: 'lint', run: 'bun run lint' }, { name: 'tests', run: 'bun test' }],
-  phases: { build: ['tests'], review: ['lint'], merge: ['lint'] },
-};
+const BUILD_AND_REVIEW_GATES_APART: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGates(
+  [exampleGateOf('gate-1', 'lint', 'bun run lint'), exampleGateOf('gate-2', 'tests', 'bun test')],
+  { build: ['gate-2'], review: ['gate-1'], merge: ['gate-1'] },
+));
 
 testWhenGitIsRecorded('the merged tree is gated with the build phase\'s gates, whose red one goes back to the builder', async () => {
   const scene = await cleanlyMergedScene(BUILD_AND_REVIEW_GATES_APART);
@@ -351,7 +396,9 @@ testWhenGitIsRecorded('the merged tree is gated with the build phase\'s gates, w
 });
 
 testWhenGitIsRecorded('with no build gates the reviewer starts once the merge is clean, with no gate run', async () => {
-  const noBuildGates: Pipeline = { ...BUILD_AND_REVIEW_GATES_APART, phases: { ...BUILD_AND_REVIEW_GATES_APART.phases, build: [] } };
+  const noBuildGates = definitionWithGates(BUILD_AND_REVIEW_GATES_APART.gates, { review: ['gate-1'], merge: ['gate-1'] }, (definition) => {
+    definition.reviewPhase.enabled = true;
+  });
   const scene = await cleanlyMergedScene(noBuildGates);
 
   expect(scene.reviewJob()?.state).toBe('running');

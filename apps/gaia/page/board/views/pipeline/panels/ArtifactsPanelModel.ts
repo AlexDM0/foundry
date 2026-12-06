@@ -1,20 +1,24 @@
 /**
- * The Artifacts panel's model, pure: the two files forge keeps, then a group per step that delivers, one row per Delivers entry. Until the
- * record names Context and sign-offs, a file is used by every later agent step and signed off at the approval after its step; the ticket's
- * own document is also available at Approve the code.
+ * The Artifacts panel's model, pure: the two files forge keeps, then a group per step or hook that delivers, in run order. A step or hook
+ * uses what its Context or Reads names, and a file is signed off at, or available at, each approval and hook done by User whose lists name it.
  */
 import type {
-  BoardAgentStepDocument,
-  BoardAgentStepKeyDocument,
+  BoardContextEntryDocument,
+  BoardKeptByForgeFileDocument,
+  BoardSignOffHookEntryDocument,
   BoardDeliversEntryDocument,
+  BoardHookPointNameDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardStepKeyDocument
 } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { HookPointNameUtil }        from '../../../utils/HookPointNameUtil.ts';
+import { KEPT_BY_FORGE_FILE_NAMES } from '../constants/ArtifactFileNames.ts';
 
-/** A step the panel names, by its row in the pipeline, which a name's link folds open. */
+/** A step or hook the panel names, by its row in the pipeline, which a name's link shows. */
 export interface ArtifactsPanelName {
   readonly name:   string;
-  readonly rowKey: BoardStepKeyDocument;
+  /** A step's key, or a hook's id. */
+  readonly rowKey: string;
 }
 
 export interface ArtifactsPanelRow {
@@ -34,39 +38,98 @@ export interface ArtifactsPanelGroup {
   readonly rows:    readonly ArtifactsPanelRow[];
 }
 
-/** One step of the run order the panel reads: an agent step that may deliver, or an approval that is on. */
-type OrderedStep =
-  | { readonly kind: 'agent'; readonly stepKey: BoardAgentStepKeyDocument; readonly step: BoardAgentStepDocument }
-  | { readonly kind: 'approval'; readonly stepKey: BoardStepKeyDocument; readonly name: string };
+/** One row of the run order the panel reads: an agent step, an approval that is on, or a hook at a hook point that is not dormant. */
+type OrderedRow =
+  | {
+    readonly kind:     'agent';
+    readonly rowKey:   BoardStepKeyDocument;
+    readonly name:     string;
+    readonly delivers: readonly BoardDeliversEntryDocument[];
+    readonly reads:    readonly BoardContextEntryDocument[];
+  }
+  /** An approval that is on, or a hook done by User: what it signs off and what it shows, Approve the code with its notes always. */
+  | {
+    readonly kind:          'approval';
+    readonly rowKey:        string;
+    readonly name:          string;
+    readonly mustSignOff:   readonly BoardSignOffHookEntryDocument[];
+    readonly alsoSee:       readonly BoardSignOffHookEntryDocument[];
+    readonly showsTheNotes: boolean;
+  }
+  | {
+    readonly kind:     'hook';
+    readonly rowKey:   string;
+    readonly name:     string;
+    readonly delivers: readonly BoardDeliversEntryDocument[];
+    readonly reads:    readonly BoardContextEntryDocument[];
+  };
 
 const USED_BY_NOBODY_YET = 'Used by nobody yet';
 
-const OWN_DOCUMENT_STEP_KEYS: ReadonlySet<BoardStepKeyDocument> = new Set(['spec', 'ticket']);
-
-function agent(stepKey: BoardAgentStepKeyDocument, step: BoardAgentStepDocument): OrderedStep {
-  return { kind: 'agent', stepKey, step };
+interface AgentStepLists {
+  readonly name:     string;
+  readonly delivers: readonly BoardDeliversEntryDocument[];
+  readonly context:  readonly BoardContextEntryDocument[];
 }
 
-function approval(stepKey: BoardStepKeyDocument, step: { readonly name: string; readonly enabled?: boolean }): readonly OrderedStep[] {
-  return step.enabled === false ? [] : [{ kind: 'approval', stepKey, name: step.name }];
+function agent(rowKey: BoardStepKeyDocument, step: AgentStepLists): OrderedRow {
+  return {
+    kind: 'agent', rowKey, name: step.name, delivers: step.delivers, reads: step.context,
+  };
 }
 
-/** The steps a ticket passes, in order, that deliver a file or sign one off. */
-function runOrderOf(definition: BoardPipelineRecordDefinitionDocument): readonly OrderedStep[] {
+interface ApprovalLists {
+  readonly name:        string;
+  readonly enabled?:    boolean;
+  readonly mustSignOff: readonly BoardSignOffHookEntryDocument[];
+  readonly alsoSee:     readonly BoardSignOffHookEntryDocument[];
+}
+
+function approval(rowKey: string, step: ApprovalLists, showsTheNotes = false): readonly OrderedRow[] {
+  return step.enabled === false ? [] : [{
+    kind: 'approval', rowKey, name: step.name, mustSignOff: step.mustSignOff, alsoSee: step.alsoSee, showsTheNotes,
+  }];
+}
+
+function hooksAt(hookPoint: BoardHookPointNameDocument, definition: BoardPipelineRecordDefinitionDocument): readonly OrderedRow[] {
+  if (HookPointNameUtil.hookPointIsDormant(hookPoint, definition)) return [];
+  return definition.hookPoints[hookPoint].flatMap((hook): readonly OrderedRow[] => {
+    if (hook.workDoneBy === 'you') return approval(hook.hookId, hook);
+    return [{
+      kind: 'hook', rowKey: hook.hookId, name: hook.name, delivers: hook.delivers, reads: hook.workDoneBy === 'agent' ? hook.context : hook.reads,
+    }];
+  });
+}
+
+/** The rows a ticket passes, in order, that deliver a file, read one or sign one off. */
+function runOrderOf(definition: BoardPipelineRecordDefinitionDocument): readonly OrderedRow[] {
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
   } = definition;
-  const ticketSteps = ticketPhase.route === 'single-ticket'
-    ? [agent('ticket', ticketPhase.ticket), ...approval('approve-the-ticket', ticketPhase.ticketApproval)]
+  const ticketRows = ticketPhase.route === 'single-ticket'
+    ? [agent('ticket', ticketPhase.ticket), ...hooksAt('after-the-spec-or-ticket-step', definition), ...approval('approve-the-ticket', ticketPhase.ticketApproval)]
     : [
       agent('spec', ticketPhase.spec),
+      ...hooksAt('after-the-spec-or-ticket-step', definition),
       ...approval('approve-the-spec', ticketPhase.specApproval),
       agent('plan', ticketPhase.plan),
+      ...hooksAt('after-the-plan', definition),
       ...approval('approve-the-plan-and-test-criteria', ticketPhase.planApproval),
     ];
-  const reviewSteps = reviewPhase.enabled ? [agent('reviewer', reviewPhase.reviewer), agent('re-review', reviewPhase.reReview)] : [];
-  const mergeSteps = mergePhase.codeApprover === 'you-approve-the-code' ? approval('approve-the-code', mergePhase.codeApproval) : [];
-  return [...ticketSteps, agent('builder', buildPhase.builder), ...reviewSteps, ...mergeSteps];
+  const reviewRows = reviewPhase.enabled
+    ? [agent('reviewer', reviewPhase.reviewer), agent('re-review', reviewPhase.reReview), ...hooksAt('after-the-review', definition)]
+    : [];
+  const codeApprovalRows = mergePhase.codeApprover === 'you-approve-the-code' ? approval('approve-the-code', mergePhase.codeApproval, true) : [];
+  return [
+    ...ticketRows,
+    ...hooksAt('after-the-ticket', definition),
+    agent('builder', buildPhase.builder),
+    ...hooksAt('after-the-build', definition),
+    ...reviewRows,
+    ...codeApprovalRows,
+    ...hooksAt('after-approve-the-code', definition),
+    ...hooksAt('after-the-merge', definition),
+  ];
 }
 
 function expectsTextOf(entry: BoardDeliversEntryDocument): string {
@@ -91,24 +154,37 @@ function lineOf(usedBy: readonly ArtifactsPanelName[], signedOffAt: readonly Art
   return [`${first.charAt(0).toUpperCase()}${first.slice(1)}`, ...rest].join(' · ');
 }
 
-function nameOf(step: OrderedStep): ArtifactsPanelName {
-  return { name: step.kind === 'agent' ? step.step.name : step.name, rowKey: step.stepKey };
+function nameOf(row: OrderedRow): ArtifactsPanelName {
+  return { name: row.name, rowKey: row.rowKey };
 }
 
-function rowsOfStep(order: readonly OrderedStep[], position: number): ArtifactsPanelRow[] {
+function rowReads(row: OrderedRow, fileName: string): boolean {
+  return row.kind !== 'approval' && row.reads.some((entry) => entry.kind === 'delivered-file' && entry.fileName === fileName);
+}
+
+function namesFile(entries: readonly BoardSignOffHookEntryDocument[], fileName: string): boolean {
+  return entries.some((entry) => entry.kind === 'delivered-file' && entry.fileName === fileName);
+}
+
+/** Who gets a file: each later step or hook whose Context or Reads names it. */
+function usersOf(later: readonly OrderedRow[], fileName: string): ArtifactsPanelName[] {
+  return later.filter((row) => rowReads(row, fileName)).map(nameOf);
+}
+
+function signersOf(later: readonly OrderedRow[], fileName: string, list: 'mustSignOff' | 'alsoSee'): ArtifactsPanelName[] {
+  return later.filter((row) => row.kind === 'approval' && namesFile(row[list], fileName)).map(nameOf);
+}
+
+function rowsOfDeliverer(order: readonly OrderedRow[], position: number): ArtifactsPanelRow[] {
   const deliverer = order[position];
-  if (deliverer?.kind !== 'agent') return [];
+  if (deliverer === undefined || deliverer.kind === 'approval') return [];
   const later = order.slice(position + 1);
-  const usedBy = later.filter((step) => step.kind === 'agent').map(nameOf);
-  const nextStep = later[0];
-  const inTicketPhase = deliverer.stepKey === 'spec' || deliverer.stepKey === 'plan' || deliverer.stepKey === 'ticket';
-  const signedOffAt = inTicketPhase && nextStep?.kind === 'approval' ? [nameOf(nextStep)] : [];
-  const codeApproval = later.find((step) => step.stepKey === 'approve-the-code');
-  return deliverer.step.delivers.map((entry, entryIndex) => {
-    const isOwnDocument = OWN_DOCUMENT_STEP_KEYS.has(deliverer.stepKey) && entryIndex === 0;
-    const alsoAvailableAt = isOwnDocument && codeApproval !== undefined ? [nameOf(codeApproval)] : [];
+  return deliverer.delivers.map((entry) => {
+    const usedBy = usersOf(later, entry.fileName);
+    const signedOffAt = signersOf(later, entry.fileName, 'mustSignOff');
+    const alsoAvailableAt = signersOf(later, entry.fileName, 'alsoSee');
     return {
-      id:          `${deliverer.stepKey}:${entry.fileName}`,
+      id:          `${deliverer.rowKey}:${entry.fileName}`,
       fileName:    entry.fileName,
       expectsText: expectsTextOf(entry),
       line:        lineOf(usedBy, signedOffAt, alsoAvailableAt),
@@ -119,9 +195,13 @@ function rowsOfStep(order: readonly OrderedStep[], position: number): ArtifactsP
   });
 }
 
-function keptByForgeRow(fileName: string): ArtifactsPanelRow {
+/** A file the forge keeps is used by each hook that names it, and the notes are always shown at Approve the code. */
+function keptByForgeRow(file: BoardKeptByForgeFileDocument, order: readonly OrderedRow[]): ArtifactsPanelRow {
+  const fileName = KEPT_BY_FORGE_FILE_NAMES[file];
+  const usedBy = order.filter((row) => row.kind !== 'approval' && row.reads.some((entry) => entry.kind === 'kept-by-forge' && entry.file === file)).map(nameOf);
+  const alsoAvailableAt = file === 'code-approval-notes' ? order.filter((row) => row.kind === 'approval' && row.showsTheNotes).map(nameOf) : [];
   return {
-    id: `kept:${fileName}`, fileName, expectsText: 'Kept by forge', line: USED_BY_NOBODY_YET, usedBy: [], signedOffAt: [], alsoAvailableAt: [],
+    id: `kept:${fileName}`, fileName, expectsText: 'Kept by forge', line: lineOf(usedBy, [], alsoAvailableAt), usedBy, signedOffAt: [], alsoAvailableAt,
   };
 }
 
@@ -130,17 +210,15 @@ function groupsOf(definition: BoardPipelineRecordDefinitionDocument): ArtifactsP
   const codeIsApproved = definition.mergePhase.codeApprover === 'you-approve-the-code';
   const withTheTicket: ArtifactsPanelGroup = {
     heading: 'With the ticket',
-    rows:    [keptByForgeRow('meta.json'), ...(codeIsApproved ? [keptByForgeRow('code-approval-notes-*.md')] : [])],
+    rows:    [keptByForgeRow('meta.json', order), ...(codeIsApproved ? [keptByForgeRow('code-approval-notes', order)] : [])],
   };
-  const delivered = order.flatMap((step, position) => {
-    if (step.kind !== 'agent') return [];
-    const rows = rowsOfStep(order, position);
-    return rows.length === 0 ? [] : [{ heading: `Delivered by ${step.step.name}`, rows }];
+  const delivered = order.flatMap((row, position) => {
+    const rows = rowsOfDeliverer(order, position);
+    return rows.length === 0 ? [] : [{ heading: `Delivered by ${row.name}`, rows }];
   });
   return [withTheTicket, ...delivered];
 }
 
-/** The open row's name a link folds open: the row the pipeline shows the step at. */
 function rowOfId(groups: readonly ArtifactsPanelGroup[], rowId: string | null): ArtifactsPanelRow | null {
   return groups.flatMap((group) => group.rows).find((row) => row.id === rowId) ?? null;
 }

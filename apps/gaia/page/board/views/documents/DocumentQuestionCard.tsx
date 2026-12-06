@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 
-import type { BoardLineRangeDocument }                 from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardLineRangeDocument }                 from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { DecisionAnswerUtil }                          from '../../conversation/DecisionAnswerUtil.ts';
 import { DecisionOptionList, type DecisionOptionLook } from '../../conversation/DecisionOptionList.tsx';
 import { useDecisionAnswer }                           from '../../conversation/UseDecisionAnswer.ts';

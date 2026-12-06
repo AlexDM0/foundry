@@ -49,6 +49,11 @@
   animation: design-system-drop var(--motion-base) var(--ease-out) both;
 }
 .design-system-menu-popover[data-align="end"] { right: 0; left: auto; }
+/* Above the trigger, for a trigger in a bar at the foot of a page: it rises in and sinks away. */
+.design-system-menu-popover[data-placement="above"] { top: auto; bottom: calc(100% + var(--space-6)); animation-name: design-system-rise; }
+/* In the top layer the place is the trigger's, set on the popover itself, so no scrolling area around the menu cuts it off. */
+.design-system-menu-popover[data-overlays] { position: fixed; inset: auto; margin: var(--space-6) 0 0; overflow: visible; color: var(--ink); }
+.design-system-menu-popover[data-overlays][data-placement="above"] { margin: 0 0 var(--space-6); }
 .design-system-menu-popover[data-wide] { width: min(356px, calc(100vw - 2 * var(--sp-4))); }
 .design-system-menu-popover[hidden] { display: none; }
 .design-system-menu-item {
@@ -99,6 +104,7 @@
   animation: design-system-menu var(--motion-fade) var(--ease-out) both;
 }
 .design-system-menu-popover[data-motion="out"] { animation: design-system-drop var(--motion-fast) var(--ease-out) reverse both; }
+.design-system-menu-popover[data-placement="above"][data-motion="out"] { animation-name: design-system-rise; }
 .design-system-menu-popover[data-trigger="insert"][data-motion="out"] { animation: design-system-menu var(--motion-fast) var(--ease-out) reverse both; }
 /* The caret trigger: a 20px quiet chevron, ink-muted until hovered or open. */
 .design-system-menu-button[data-trigger="caret"] {
@@ -136,6 +142,8 @@
   .design-system-menu-popover[data-trigger="insert"],
   .design-system-menu-popover[data-motion],
   .design-system-menu-popover[data-trigger][data-motion] { animation: none; }
+  .design-system-menu-popover[data-placement="above"],
+  .design-system-menu-popover[data-placement="above"][data-motion="out"] { animation: none; }
   .design-system-menu-button:not([data-trigger="button"]):active { transform: none; }
 }
 @keyframes design-system-menu { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }

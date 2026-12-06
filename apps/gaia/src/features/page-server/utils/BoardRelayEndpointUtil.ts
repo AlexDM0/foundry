@@ -5,7 +5,7 @@
  */
 import { GAIA_ENDPOINTS } from '../../../shared/constants/GaiaCompatibilityRegistry.ts';
 
-/** The relay's endpoints are the registry's endpoints of one forge, `forgeBoard` to `forgeTicketDocuments`. */
+/** The relay's endpoints are the registry's endpoints of one forge, `forgeBoard` to `forgeTicketCodeChange`. */
 export type BoardRelayEndpointName = Extract<keyof typeof GAIA_ENDPOINTS, `forge${string}`>;
 
 export interface BoardRelayEndpointValues {

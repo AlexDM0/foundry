@@ -25,7 +25,6 @@ import { boardFixture }                                                         
 import { EVERY_BILLING_MODE_OFFERED, EXAMPLE_PIPELINE_AGENT }                               from '../../testing/ExamplePipelineAgent.ts';
 import { fakeAgentAdapter, fakeResultLine }                                                 from '../../testing/FakeAgentAdapter.ts';
 import { detailsLoggerOf }                                                                  from '../../testing/LoggedDetails.ts';
-import { appliedPipelineShapeOf }                                                           from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { RecordedGitStep }                                                             from '../../testing/RecordedGit.ts';
 import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                           from '../../testing/RecordedGit.ts';
 import { PIPELINE_AGENT_SNAPSHOT_FOLDER_NAME }                                              from '../../testing/RecordedGitScenarioCalls.ts';
@@ -90,13 +89,11 @@ function changeOf(board: Board): BoardTransaction {
 function boardWithSetupAgent(): { board: Board; jobId: string } {
   const { board } = boardFixture();
   board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'api', maxBudgetUsd: 5 },
     agent:                      EXAMPLE_PIPELINE_AGENT,
+    agentNotFound:              null,
+    billing:                    { mode: 'api', maxBudgetUsd: 5 },
     offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
     replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
   }, AT);
   const { job } = board.startPipelineAgent(AT);
   board.attachSetupAgent(SETUP_ID, job.id, START_COMMIT);
@@ -264,22 +261,20 @@ test('the record gives its agent the billing, before any pipeline is stored, and
   const facts = PipelineAgentSessions.pipelineAgentFactsOf(board, job, factsLaunch());
 
   expect(PipelineAgentSessions.launchBillingOf(board, job)).toEqual({ verdict: 'chosen', billing: { mode: 'api', maxBudgetUsd: 5 } });
-  expect(facts?.mode).toBe('setup');
   expect(facts?.setup).toEqual(board.pipelineSetup());
+  expect(facts?.setupDraft).toMatchObject({ purpose: 'setup' });
   expect(facts?.installedConstitution).toBe('# Constitution\n');
   expect(facts?.firstLine).toBe(fakeAgentAdapter().instructionBundleLineOf(PRODUCT_NAMES.PIPELINE_SETUP_SKILL, ''));
 });
 
-test('a first setup\'s agent whose record holds no billing launches under none, never the vendor\'s default, until one is chosen', () => {
+test('a setup\'s agent whose record holds no billing launches under none, never the vendor\'s default, until one is chosen', () => {
   const { board } = boardFixture();
   board.openSetup({
-    mode:                       'setup',
-    billing:                    null,
     agent:                      EXAMPLE_PIPELINE_AGENT,
+    agentNotFound:              null,
+    billing:                    null,
     offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
     replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
   }, AT);
   const { job } = board.startPipelineAgent(AT);
   board.attachSetupAgent(SETUP_ID, job.id, null);
@@ -289,46 +284,38 @@ test('a first setup\'s agent whose record holds no billing launches under none, 
   expect(PipelineAgentSessions.launchBillingOf(board, job)).toEqual({ verdict: 'chosen', billing: { mode: 'subscription' } });
 });
 
-test('an update\'s agent over a pipeline that stores no billing launches under the stored pipeline\'s none', () => {
-  const { board } = boardFixture();
-  board.setNoGates(AT);
-  board.openSetup({
-    mode:                       'update',
-    billing:                    null,
-    agent:                      null,
-    replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
-  }, AT);
-  const { job } = board.startPipelineAgent(AT);
-  board.attachSetupAgent(SETUP_ID, job.id, null);
-
-  expect(PipelineAgentSessions.launchBillingOf(board, job)).toEqual({ verdict: 'chosen', billing: undefined });
-});
-
-test('an agent no record names advises on the stored pipeline, and a missing installed constitution is no fact', () => {
+test('an agent no record names reads no setup and no setup draft, and a missing installed constitution is no fact', () => {
   const { board } = boardFixture();
   board.setNoGates(AT);
   const { job } = board.startPipelineAgent(AT);
 
   const facts = PipelineAgentSessions.pipelineAgentFactsOf(board, job, factsLaunch());
 
-  expect(facts?.mode).toBe('advise');
-  expect(facts?.setup).toBeNull();
-  expect(facts?.storedPipeline).toEqual(appliedPipelineShapeOf(board));
-  expect(facts?.installedConstitution).toBeNull();
+  expect([facts?.setup, facts?.setupDraft, facts?.installedConstitution]).toEqual([null, null, null]);
+});
+
+test('an agent beside a board document in edit mode reads each document the draft changes, by its path, as the draft holds it', () => {
+  const { board } = boardFixture();
+  board.setNoGates(AT);
+  const edits = [{ kind: 'write-board-document' as const, document: { kind: 'constitution' as const }, markdown: '# Example Agency, edited\n' }];
+  board.editPipelineDraft({
+    by: 'user', through: 'api', revision: null, edits, boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: null }]
+  }, () => null, AT);
+  const { job } = board.startPipelineAgent(AT);
+
+  const facts = PipelineAgentSessions.pipelineAgentFactsOf(board, job, factsLaunch());
+
+  expect(facts?.boardDocumentsInTheDraft).toEqual([{ path: 'forge/constitution.md', markdown: '# Example Agency, edited\n' }]);
 });
 
 testWhenGitIsRecorded('a record whose agent has no snapshot commit takes main\'s tip, once', async () => {
   const { board } = boardFixture();
   board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'subscription' },
     agent:                      EXAMPLE_PIPELINE_AGENT,
+    agentNotFound:              null,
+    billing:                    { mode: 'subscription' },
     offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
     replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
   }, AT);
   const { job } = board.startPipelineAgent(AT);
   board.attachSetupAgent(SETUP_ID, job.id, null);
@@ -347,13 +334,11 @@ testWhenGitIsRecorded('a record whose agent has no snapshot commit takes main\'s
 testWhenGitIsRecorded('a snapshot no open record holds is removed once with no agent running, and one the removal leaves is a leftover', async () => {
   const { board } = boardFixture();
   board.openSetup({
-    mode:                       'setup',
-    billing:                    { mode: 'subscription' },
     agent:                      EXAMPLE_PIPELINE_AGENT,
+    agentNotFound:              null,
+    billing:                    { mode: 'subscription' },
     offeredBillingModesOf:      EVERY_BILLING_MODE_OFFERED,
     replacesUnreadablePipeline: false,
-    mainConstitution:           null,
-    storedAnnotations:          [],
   }, AT);
   const snapshotsFolder = join(repositoryDirectory, PIPELINE_AGENT_SNAPSHOT_FOLDER);
   const discardedSnapshot = join(snapshotsFolder, 'S0');

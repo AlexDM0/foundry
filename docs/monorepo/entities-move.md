@@ -1,5 +1,10 @@
 # Moving this repository to one top-level forge
 
+> **Background.** This plan was never carried out and is kept as background. It moves the repository from "two folder
+> forges"; no forge tracks this repository now (`CLAUDE.md`). The entities it relies on are taken out of forge until a
+> later round (decision 139 of [`context-pipeline.md`](context-pipeline.md)): a board has one pipeline, and a tracker
+> in a folder is no entity and keeps working, with its `forge/` at the tracker's own folder.
+
 > **Question:** What does this repository look like as one forge at the root with entities, and what does the owner do to get
 > there from today's two folder forges?  
 > **Time:** 15 minutes.  

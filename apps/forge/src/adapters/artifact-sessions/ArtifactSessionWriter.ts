@@ -68,6 +68,7 @@ function proposalOf(proposal: Readonly<DocumentProposal>): Record<string, unknow
     ...(proposal.forSpecNumber === undefined ? {} : { forSpecNumber: proposal.forSpecNumber }),
     state:      proposal.state,
     ...(proposal.appliedNumber === undefined ? {} : { appliedNumber: proposal.appliedNumber }),
+    ...(proposal.offer === undefined ? {} : { offer: { version: proposal.offer.version, byteCount: proposal.offer.byteCount, deliveredBy: { ...proposal.offer.deliveredBy } } }),
     at:         proposal.at,
   };
 }
@@ -78,6 +79,7 @@ function sessionOfFileOf(session: Readonly<ArtifactSessionOfFile>): Record<strin
     proposals:          session.proposals.map(proposalOf),
     proposalMode:       session.proposalMode,
     ...(session.readyAtNumber === undefined ? {} : { readyAtNumber: session.readyAtNumber }),
+    ...(session.freshStart === undefined ? {} : { freshStart: session.freshStart }),
     nextMessageNumber:  session.nextMessageNumber,
     nextCommentNumber:  session.nextCommentNumber,
     nextProposalNumber: session.nextProposalNumber,
@@ -86,7 +88,9 @@ function sessionOfFileOf(session: Readonly<ArtifactSessionOfFile>): Record<strin
 
 function contentsOf(record: Readonly<ArtifactSessionRecord>): string {
   const files = Object.fromEntries(Object.entries(record.files).map(([fileName, session]) => [fileName, sessionOfFileOf(session)]));
-  const stored = { formatVersion: record.formatVersion, ticketNumber: record.ticketNumber, files };
+  const stored = {
+    formatVersion: record.formatVersion, ticketNumber: record.ticketNumber, ...(record.documentsOpened === false ? { documentsOpened: false } : {}), files
+  };
   return `${JSON.stringify(stored, null, INDENTATION_SPACES)}\n`;
 }
 

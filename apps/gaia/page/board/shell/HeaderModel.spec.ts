@@ -5,8 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardDocument }       from '../../@types/board/BoardDocument.ts';
-import type { BoardNoticeDocument } from '../../@types/board/BoardFactDocuments.ts';
+import type { BoardCommandDocument } from '../../@types/board/BoardCommandDocument.ts';
+import type { BoardDocument }        from '../../@types/board/BoardDocument.ts';
+import type { BoardNoticeDocument }  from '../../@types/board/BoardFactDocuments.ts';
+import type { BoardSetupStep }       from '../../@types/board/BoardVocabulary.ts';
 import {
   boardStateFixture,
   examplePageTicketFacts,
@@ -15,12 +17,12 @@ import {
   FIXTURE_ASSISTANT_JOB,
   FIXTURE_NOW
 } from '../testing/BoardStateFixture.ts';
-import { pipelineBoardStateOf }                         from '../testing/PipelineFixture.ts';
-import { headerModelOf, setupProgressOnStartingStepOf } from './HeaderModel.ts';
+import { pipelineBoardStateOf } from '../testing/PipelineFixture.ts';
+import { headerModelOf }        from './HeaderModel.ts';
 
 /** The fixture board with a readable pipeline, so the header is out of setup, and the changes given. */
 function servingBoard(changes: Partial<BoardDocument> = {}): BoardDocument {
-  return boardStateFixture({ pipeline: pipelineBoardStateOf('A5').pipeline, ...changes });
+  return boardStateFixture({ pipeline: pipelineBoardStateOf('view-mode').pipeline, ...changes });
 }
 
 function noticeOf(kind: string, text: string): BoardNoticeDocument {
@@ -93,34 +95,44 @@ describe('the status details', () => {
 });
 
 describe('the header in setup', () => {
-  test('a board with no pipeline is in setup with Agent current and the rest upcoming', () => {
+  test('a board with no pipeline is in setup with Billing shown and reached, the rest not reached, and nothing opens', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live');
-    expect(model.setupSteps?.map(({ label, status }) => [label, status])).toEqual([
-      ['Agent', 'current'], ['Billing', 'upcoming'], ['Research', 'upcoming'], ['Constitution', 'upcoming'], ['Pipeline design', 'upcoming'], ['Apply', 'upcoming'],
+    expect(model.setupSteps?.map(({
+      label, isShown, reach, opening
+    }) => [label, isShown, reach, opening])).toEqual([
+      ['Billing', true, 'reached', null],
+      ['Research', false, 'later', null],
+      ['Constitution', false, 'later', null],
+      ['Pipeline', false, 'later', null],
+      ['Apply', false, 'later', null],
     ]);
   });
 
-  test('the stepper shows the record\'s statuses, and only a done or recheck step reopens at its route', () => {
+  test('the indicator shows the step the record shows, and every other reached step opens at its route with its move', () => {
     const model = headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live');
-    expect(model.setupSteps?.map(({ key, status, reopensAt }) => [key, status, reopensAt])).toEqual([
-      ['agent', 'done', { tab: 'pipeline', item: 'setup/agent' }],
-      ['billing', 'done', { tab: 'pipeline', item: 'setup/billing' }],
-      ['research', 'current', null],
-      ['constitution', 'recheck', { tab: 'pipeline', item: 'setup/constitution' }],
-      ['design', 'recheck', { tab: 'pipeline', item: 'setup/design' }],
-      ['apply', 'upcoming', null],
+    const openMove = (step: BoardSetupStep): BoardCommandDocument => ({
+      boardCommandVersion: 6, kind: 'pipeline-setup-step', setupId: 'S1', step, move: 'open'
+    });
+    expect(model.setupSteps?.map(({
+      key, isShown, reach, opening
+    }) => [key, isShown, reach, opening])).toEqual([
+      ['billing', false, 'done', { route: { tab: 'pipeline', item: 'setup/billing' }, command: openMove('billing') }],
+      ['research', true, 'reached', null],
+      ['constitution', false, 'reached', { route: { tab: 'pipeline', item: 'setup/constitution' }, command: openMove('constitution') }],
+      ['pipeline', false, 'reached', { route: { tab: 'pipeline', item: 'setup/pipeline' }, command: openMove('pipeline') }],
+      ['apply', false, 'later', null],
     ]);
+  });
+
+  test('while an Apply is under way no step opens', () => {
+    const model = headerModelOf(pipelineBoardStateOf('A0b-apply-pending'), FIXTURE_NOW, 'live');
+    expect(model.setupSteps?.map(({ opening }) => opening)).toEqual([null, null, null, null, null]);
   });
 
   test('the setup stands at the record\'s current step among the steps it walks, and has not started before a record opens', () => {
-    expect(headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 3, stepCount: 6 });
+    expect(headerModelOf(pipelineBoardStateOf('A0b-recheck'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'setting-up', stepNumber: 2, stepCount: 5 });
     expect(headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupProgress).toEqual({ stage: 'not-started' });
-    expect(headerModelOf(pipelineBoardStateOf('A5'), FIXTURE_NOW, 'live').setupProgress).toBeNull();
-  });
-
-  test('on the agent step that starts a setup, before a record opens, the setup stands at its first step', () => {
-    const setupSteps = headerModelOf(pipelineBoardStateOf('A0'), FIXTURE_NOW, 'live').setupSteps ?? [];
-    expect(setupProgressOnStartingStepOf(setupSteps)).toEqual({ stage: 'setting-up', stepNumber: 1, stepCount: 6 });
+    expect(headerModelOf(pipelineBoardStateOf('view-mode'), FIXTURE_NOW, 'live').setupProgress).toBeNull();
   });
 
   test('a job not launched for want of an agent is no notice in setup; new code and every other notice are listed', () => {
@@ -137,7 +149,7 @@ describe('the header in setup', () => {
 
   test('an unreadable pipeline is setup too, a readable one is not, and before the first board the header is not in setup', () => {
     expect(headerModelOf(pipelineBoardStateOf('A0-unreadable'), FIXTURE_NOW, 'live').setupSteps).not.toBeNull();
-    expect(headerModelOf(pipelineBoardStateOf('A5'), FIXTURE_NOW, 'live').setupSteps).toBeNull();
+    expect(headerModelOf(pipelineBoardStateOf('view-mode'), FIXTURE_NOW, 'live').setupSteps).toBeNull();
     expect(headerModelOf(null, FIXTURE_NOW, 'connecting').setupSteps).toBeNull();
   });
 });

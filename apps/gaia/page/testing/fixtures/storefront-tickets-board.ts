@@ -1,5 +1,5 @@
 /**
- * Example Storefront's board as the Tickets artboard draws it (`docs/design/tickets.md`), over the pipeline view's live flow, at the five
+ * Example Storefront's board as the Tickets artboard draws it (`docs/design/tickets.md`), over the pipeline's view mode, at the five
  * forges' read moment: the spec-then-plan route with its intake questions, tickets waiting on User, under way and finished, and the
  * one-ticket route with one ticket in review and one waiting to be made ready. Test-only.
  */
@@ -171,7 +171,7 @@ function storefrontBoardOf(tickets: readonly BoardTicketDocument[], decisions: B
   return {
     ...board,
     project:   'Example Storefront',
-    pipeline:  pipelineBoardStateOf('A5').pipeline,
+    pipeline:  pipelineBoardStateOf('view-mode').pipeline,
     attention: tickets.filter((ticket) => ticket.draft !== undefined && ticket.draft.waitsOnUser !== null).map(draftAttention),
   };
 }

@@ -2,7 +2,7 @@
  * Allocation of a free target's slot: a waiting constitution commit first on the main line, then the first ticket in the Airlock's
  * order, each claimed in a hold that checks the tips did not move.
  */
-import type { MergeCandidate }                                             from '../../domain/tracker-model/AirlockClaims.ts';
+import type { BranchCommitOf, MergeCandidate }                             from '../../domain/tracker-model/AirlockClaims.ts';
 import { MERGE_PRIORITY_RANK }                                             from '../../domain/tracker-model/AirlockClaims.ts';
 import { MergeQueueUtil }                                                  from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
 import { GitProcess }                                                      from '../../lib/git/GitProcess.ts';
@@ -16,6 +16,7 @@ export function createAirlockAllocation(
 ): AirlockAllocation {
   const { mainLine } = context;
   const { branchTreeOf, heldTargets, targetOf } = slots;
+  const branchCommitOf: BranchCommitOf = (ticketId) => GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${context.branchNames.ticketBranchOf(ticketId)}`);
   const { allocateConstitutionCommit } = constitutionCommits;
 
   function predictionOf(target: string, candidate: MergeCandidate): { candidate: MergeCandidate; branchTip: string | null; conflictedFiles: string[] | null } {
@@ -62,7 +63,7 @@ export function createAirlockAllocation(
     const queue = await context.hold((hold) => {
       if (hold.board.airlockHolderOf(target) !== undefined || hold.board.appliedPipeline() === null) return null;
       return {
-        candidates:        hold.board.mergeCandidatesOf(target, targetOf, branchTreeOf),
+        candidates:        hold.board.mergeCandidatesOf(target, targetOf, branchTreeOf, branchCommitOf),
         followsPressOrder: hold.board.mergeApprovalAppliesTo(target, mainLine),
       };
     });
@@ -77,7 +78,7 @@ export function createAirlockAllocation(
         || GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${context.branchNames.ticketBranchOf(first.candidate.ticketId)}`) !== branchTip;
       return tipsMoved || AirlockReadings.claimed(() => hold.board.claimAirlock({
         ticketId: first.candidate.ticketId, target, targetTip, branchTip, predictedConflictFiles: first.conflictedFiles ?? [],
-      }, targetOf, branchTreeOf, hold.at));
+      }, targetOf, branchTreeOf, branchCommitOf, hold.at));
     });
   }
 

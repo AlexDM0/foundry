@@ -4,11 +4,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Pipeline }               from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { ExecutableResolver }     from '../../lib/executable-resolver/ExecutableResolver.ts';
-import type { ToolSearch }             from '../../lib/program-folders/utils/ProgramSearchUtil.ts';
-import { createPosixShellLine }        from '../../lib/shell-line/PosixShellLine.ts';
-import { AgentTools, type ToolPlaces } from './AgentTools.ts';
+import type { ExecutableResolver }                           from '../../lib/executable-resolver/ExecutableResolver.ts';
+import type { ToolSearch }                                   from '../../lib/program-folders/utils/ProgramSearchUtil.ts';
+import { createPosixShellLine }                              from '../../lib/shell-line/PosixShellLine.ts';
+import { AgentTools, type ToolNamingSteps, type ToolPlaces } from './AgentTools.ts';
 
 const SHELL_LINE = createPosixShellLine({ userShell: () => '/bin/sh' });
 
@@ -31,14 +30,12 @@ const PLACES: ToolPlaces = {
 
 const FORBIDDEN_ROOT = '/home/example/repository';
 
-const PIPELINE: Pipeline = {
-  version: 5,
+const PIPELINE: ToolNamingSteps = {
   prepare: [{ name: 'install', run: 'cd web && bun install --frozen-lockfile' }],
   gates:   [
     { name: 'types', run: 'bun run typecheck', fix: 'make fix' },
     { name: 'integration', run: 'EXAMPLE=1 docker compose up && ./scripts/check.sh && echo done' },
   ],
-  phases: { build: ['types', 'integration'], review: [], merge: [] },
 };
 
 describe('toolUsesOf', () => {
@@ -66,7 +63,7 @@ describe('toolFactsOf', () => {
   });
 
   test('with a list only what it lists is approved, at its kept path, a listed tool no step runs included, and git always', () => {
-    const listed: Pipeline = { ...PIPELINE, tools: [{ name: 'bun', path: '/home/example/.bun/bin/bun' }, { name: 'gh', path: '/opt/example/bin/gh' }] };
+    const listed: ToolNamingSteps = { ...PIPELINE, tools: [{ name: 'bun', path: '/home/example/.bun/bin/bun' }, { name: 'gh', path: '/opt/example/bin/gh' }] };
     expect(AgentTools.toolFactsOf(listed, PLACES).map(({ name, path, approved }) => [name, path, approved])).toEqual([
       ['git', '/usr/bin/git', true],
       ['bun', '/home/example/.bun/bin/bun', true],
@@ -105,7 +102,7 @@ describe('launchToolsOf', () => {
         : path === plantedPath ? { verdict: 'found', path } : RESOLVER.programAt(path, [])),
     };
     const places: ToolPlaces = { ...PLACES, resolver, forbiddenRoots: [FORBIDDEN_ROOT] };
-    const planted: Pipeline = { ...PIPELINE, tools: [{ name: 'git', path: '/usr/bin/git' }, { name: 'bun', path: plantedPath }] };
+    const planted: ToolNamingSteps = { ...PIPELINE, tools: [{ name: 'git', path: '/usr/bin/git' }, { name: 'bun', path: plantedPath }] };
     expect(AgentTools.launchToolsOf(planted, places)).toEqual({
       tools:        [{ name: 'git', path: '/usr/bin/git' }],
       refusedTools: [{ name: 'bun', path: plantedPath, forbiddenRoot: FORBIDDEN_ROOT }],

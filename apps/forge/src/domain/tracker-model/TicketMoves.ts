@@ -31,7 +31,7 @@ import { TICKET_STATUSES_USER_READIES }                 from './constants/Status
 import { type BodyGapsOf, TicketDocumentReadinessUtil } from './utils/TicketDocumentReadinessUtil.ts';
 import { TicketMoveUtil }                               from './utils/TicketMoveUtil.ts';
 
-type TicketMoveFields = Pick<TicketMoveRequest, 'branch' | 'commit' | 'reason' | 'byHand'>;
+type TicketMoveFields = Pick<TicketMoveRequest, 'branch' | 'reason' | 'byHand'>;
 
 /** The statuses a move into checks the hook point for: each is a later step, which a waiting ticket reaches only by its exit. */
 const STATUSES_PAST_A_HOOK_POINT: readonly TicketStatus[] = ['ready-for-review', 'committed', 'in-progress', 'in-review', 'reviewed', 'delivered'];
@@ -298,7 +298,6 @@ export class TicketMoves {
     frontmatter.abandonedAt = stamps.abandonedAt;
     if (stamps.clearsReason) delete frontmatter.reason;
     if (fields.branch !== undefined) frontmatter.branch = fields.branch;
-    if (fields.commit !== undefined) frontmatter.commit = fields.commit;
     if (fields.reason !== undefined) frontmatter.reason = fields.reason;
 
     const task = this.records.ensureTaskForTicketOnTheChart(ticket, at);

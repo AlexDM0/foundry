@@ -57,29 +57,14 @@ function outputExcerptOf(output: string): string {
 }
 
 const GATE_FAILURE_NOTE_HEADINGS: Readonly<Record<RedHandoffFacts['kind'], (name: string) => string>> = {
-  'gate':           (name) => `Gate \`${name}\` is red`,
-  'customs':        (name) => `Customs check ${name} is red`,
-  'merge-conflict': (name) => `The merge of \`${name}\` conflicts`,
+  'gate':    (name) => `Gate \`${name}\` is red`,
+  'customs': (name) => `Customs check ${name} is red`,
 };
 
 const OUTPUT_BOUNDS_TEXT = `first ${GATE_FAILURE_NOTE_OUTPUT_LIMITS.HEAD_LINES} and last ${GATE_FAILURE_NOTE_OUTPUT_LIMITS.TAIL_LINES} lines, `
   + `at most ${GATE_FAILURE_NOTE_OUTPUT_LIMITS.BYTES} bytes`;
 
-/** A conflicted merge names the tip it took, and its output is the conflicted files. */
 function gateFailureNoteTextOf(facts: Readonly<RedHandoffFacts>, output: string): string {
-  if (facts.kind === 'merge-conflict') {
-    return [
-      `# ${GATE_FAILURE_NOTE_HEADINGS[facts.kind](facts.name)}`,
-      '',
-      `- Merged tip: ${facts.mergedTip ?? '-'}`,
-      `- Branch tip: ${facts.commit}`,
-      '',
-      '## Conflicted files',
-      '',
-      ...output.split('\n').filter((path) => path !== '').map((path) => `- ${path}`),
-      '',
-    ].join('\n');
-  }
   return [
     `# ${GATE_FAILURE_NOTE_HEADINGS[facts.kind](facts.name)}`,
     '',
