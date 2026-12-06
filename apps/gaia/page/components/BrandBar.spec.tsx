@@ -1,10 +1,11 @@
 /**
  * The brand bar: the home link is one link named "Gaia, Attention"; the fleet's pill is the orange pulsing badge while a forge runs and the
- * neutral ringed one when dormant, then its sentence, neither before Gaia knows the fleet; the update button with its note, the theme
- * button and Gaia's menu with Reboot Gaia and Quit Gaia show only when given, in that order, and hand their presses on.
+ * neutral ringed one when dormant, then its sentence, neither before Gaia knows the fleet; the update button with its note, "Help", the theme
+ * button and Gaia's menu show only when given, in that order, and hand their presses on, "Help" saying whether its panel is open.
  */
 import { describe, expect, test } from 'bun:test';
 import {
+  Button,
   Menu,
   MenuItem,
   StateBadge,
@@ -134,5 +135,19 @@ describe('the brand bar', () => {
     expect(ReactElementTree.hostElementsIn(unfolded, ReactElementTree.withComponent(StatusButton))).toEqual([]);
     expect(ReactElementTree.hostElementsIn(unfolded, ReactElementTree.withComponent(Menu))).toEqual([]);
     expect(ReactElementTree.hostElementsIn(unfolded, (element) => element.props['className'] === 'gaia-brand-bar-update-note')).toEqual([]);
+  });
+
+  test('"Help" stands before the theme button only where it is given, says whether the panel is open, and hands its press on', () => {
+    const presses: string[] = [];
+    const helpButton = { isExpanded: true, onPress: () => presses.push('help') };
+    const unfolded = ReactElementTree.unfolded(<BrandBar status={RUNNING} themeButton={{ choice: 'auto', onCycle: () => undefined }} helpButton={helpButton} />);
+    const help = ReactElementTree.onlyOfComponent(unfolded, Button);
+    expect([help.props['label'], help.props['expanded']]).toEqual(['Help', true]);
+    const theme = ReactElementTree.onlyOfComponent(unfolded, ThemeCycleButton);
+    expect(ReactElementTree.hostElementsIn(unfolded, (element) => element === help || element === theme)).toEqual([help, theme]);
+    (help.props['onPress'] as () => void)();
+    expect(presses).toEqual(['help']);
+    const withoutHelp = ReactElementTree.unfolded(<BrandBar status={RUNNING} themeButton={null} />);
+    expect(ReactElementTree.hostElementsIn(withoutHelp, ReactElementTree.withComponent(Button))).toEqual([]);
   });
 });

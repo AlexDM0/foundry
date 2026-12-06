@@ -10,7 +10,9 @@ Paths are from `apps/forge/`. 4.A changed each file its change broke, only where
 3. `src/shared/@types/ControlContext.ts` and `cli/CommandControlContext.ts`: the optional `mainBoardDocumentOf`, the main
    line's reading of a board document for [178] through `InstructionFiles.mainConstitutionOf`, which reads any path. A
    context without it (`EchoedControlContext.ts`, the Hatch's) reads no instructions, so "Update pipeline" refuses an
-   agent hook there as `instructions-unreadable`. Proposed owner: 4.D, the command files' owner.
+   agent hook there as `instructions-unreadable`. The header of `cli/CommandControlContext.ts` still names only
+   main's `forge/constitution.md`; add the board document an agent hook's instructions are read from. Proposed owner: 4.D,
+   the command files' owner.
 4. `cli/hephaestus/routes/HephaestusRoutes.pipelineRecord.spec.ts` (4.F's) and `src/services/tracker/TrackerPipeline.spec.ts`:
    a stored version's `formatVersion` 7 written as 8. Proposed owner: 4.F for the first, none for the second.
 5. `src/domain/tracker-model/utils/DeliveringRowsUtil.ts` is not changed: a hook's Delivers are judged in

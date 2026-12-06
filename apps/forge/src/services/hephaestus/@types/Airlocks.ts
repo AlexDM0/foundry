@@ -27,7 +27,8 @@ export interface MergeAgentReading {
   report: unknown;
 }
 
-export type MergedTreeGateAsk = (worktreePath: string, treeId: string, phase: GatePhase, ownerJobId: string | null) => MergedTreeGate | 'running';
+/** `ticketId` names the ticket whose own version's gates the tree passes. */
+export type MergedTreeGateAsk = (worktreePath: string, treeId: string, phase: GatePhase, ownerJobId: string | null, ticketId: string) => MergedTreeGate | 'running';
 
 export interface AirlocksContext {
   /** The main checkout's root, where the main line is fast-forwarded and git runs: never a project folder, as git runs at a toplevel only. */
@@ -52,9 +53,9 @@ export interface AirlocksContext {
   refDeniesHold:           boolean;
   hold:                    AirlockHoldRunner;
   /**
-   * The gate of the tree with the gates of `phase` (`merge` for an Airlock's merged tree, the row's own phase for a stale green), read afresh
-   * as the run starts, and `running` until a later ask finds its outcome. `ownerJobId` is the merge job whose slot waits on the run, `null`
-   * for a stale green's: a run whose owner left the board stops.
+   * The gate of the tree with the gates of `phase` (`merge` for an Airlock's merged tree, the row's own phase for a stale green) in the
+   * version its ticket was filed under, read afresh as the run starts, and `running` until a later ask finds its outcome. `ownerJobId` is
+   * the merge job whose slot waits on the run, `null` for a stale green's: a run whose owner left the board stops.
    */
   mergedTreeGateOf:        MergedTreeGateAsk;
   /** The agent's configuration names, which a resolution may not change, and its attribution. */
@@ -85,8 +86,6 @@ export interface AirlocksContext {
   jobFolderOf:             (job: Readonly<Job>) => string;
   /** An ended job's folder, where a stale green turned red is written for the next session of its kind. */
   jobFolderOfId:           (jobId: string) => string;
-  /** How often a fixer whose fix left the merged tree red is resumed before the merge parks. */
-  redHandoffResumes:       number;
   /** `pause` opens no new slot; a slot already open finishes. */
   dispatchIsStopped:       () => boolean;
   /** A removal git declined after a track's Merge to main: Hephaestus logs it and shows it as a notice while the leftover stands. */

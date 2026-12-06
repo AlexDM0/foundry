@@ -1,7 +1,7 @@
 /**
  * The `GET /api/monitor` document: for a board with one entry of every attention kind and one job of every role, `monitorSnapshotOf` answers
- * `monitorVersion: 6` exactly as `testing/fixtures/monitor-v6.json` holds it, so a shape change fails here; a new shape is a new version and
- * a new fixture, never an edit of a frozen one. Beside it: the activity feed, the usage window and a job's `interruption`.
+ * `monitorVersion: 6` exactly as `testing/fixtures/monitor-v6.json` holds it, so a shape change fails here; a key a minor adds joins it, and
+ * a changed shape is a new version and a new fixture. Beside it: the activity feed, the usage window, a job's `interruption` and `pipeline`.
  */
 import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { JobLiveFactsWithSilence, JobWithLiveFacts }                                   from '../../adapters/@types/BoardStateParts.ts';
 import type { LogRecord }                                                                   from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { PipelineSetupStep }                                                           from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { MonitorSnapshot }                                                             from '../../shared/monitor/@types/MonitorSnapshot.ts';
 import type { BoardState }                                                                  from './BoardState.ts';
 import { MonitorSnapshotAssembly, type MonitorHephaestusFacts, type MonitorSnapshotSource } from './MonitorSnapshotAssembly.ts';
@@ -23,7 +24,7 @@ const NOW = new Date(2026, 10, 12, 12, 0, 0);
 const IDLE_LIVE_FACTS: JobLiveFactsWithSilence = {
   jobId:                  '',
   calls:                  0,
-  callBudget:             null,
+  boundTurns:             null,
   tokens:                 0,
   toolCalls:              0,
   lastToolCall:           null,
@@ -45,7 +46,7 @@ function jobWith(job: Parameters<typeof liveJobFixture>[0], live: Partial<JobLiv
 const JOBS: JobWithLiveFacts[] = [
   jobWith({ id: 'J1', ticketIds: ['001'], state: 'waiting-for-answer' }, {
     calls:        12,
-    callBudget:   200,
+    boundTurns:   200,
     tokens:       48_000,
     toolCalls:    30,
     lastToolCall: { toolName: 'Edit', startedAt: '2026-11-12T11:58:00+01:00', running: false } as JobLiveFactsWithSilence['lastToolCall'],
@@ -159,7 +160,9 @@ const STATE = {
     installVersion: 17,
     restartWarning: { successorCodeVersion: 'code-newer', step: 'read-jobs', error: 'Example error' },
   },
-  usage: { resetsAt: null, window: null },
+  usage:          { resetsAt: null, window: null },
+  pipelineRecord: { appliedVersion: { verdict: 'readable' } },
+  pipelineSetup:  null,
 } as unknown as BoardState;
 
 const LOG_RECORDS = [
@@ -202,8 +205,14 @@ const HEPHAESTUS: MonitorHephaestusFacts = {
 };
 
 const BOARD = {
-  pipelineOfTicket:    () => null,
-  editedDocumentsOf:   () => null,
+  pipelineOfTicket:       () => null,
+  editedDocumentsOf:      () => null,
+  signOffWaitsOf:         () => [],
+  hookWaitsOf:            () => [],
+  codeApprovalStandingOf: () => ({
+    stage: 'choosing', review: 1, commitsBehind: null, branchCommit: null
+  }),
+  logRecordsSoFar:     () => [{ kind: 'merge-queued', ticketId: '005', at: '2026-11-12T08:30:00+01:00' }],
   concurrency:         () => ({ limit: 3, agentsInFlight: 2, freeSlots: 1 }),
   readyTicketEntries:  () => [{ id: '003' }, { id: '004' }],
   ticketCountByStatus: () => ({
@@ -231,7 +240,7 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
 
   test('the attention list holds every kind once', () => {
     expect(MonitorSnapshotAssembly.monitorSnapshotOf(SOURCE).attention.map((entry) => entry.kind).toSorted()).toEqual([
-      'draft-ticket', 'escalated-question', 'filing-draft', 'merge-accept', 'question', 'review',
+      'draft-ticket', 'escalated-question', 'filing-draft', 'question', 'review', 'sign-off',
     ]);
   });
 
@@ -239,7 +248,7 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
     const { attention, jobs, activity } = MonitorSnapshotAssembly.monitorSnapshotOf(SOURCE);
     expect(attention.map((entry) => [entry.key, entry.target])).toEqual([
       ['decision:E1', { subject: 'decision', id: 'E1' }],
-      ['merge-accept:005', { subject: 'ticket', id: '005' }],
+      ['sign-off:005', { subject: 'ticket', id: '005' }],
       ['ticket:009', { subject: 'ticket', id: '009' }],
       ['decision:E2', { subject: 'decision', id: 'E2' }],
       ['ticket:006', { subject: 'ticket', id: '006' }],
@@ -250,6 +259,18 @@ describe('MonitorSnapshotAssembly.monitorSnapshotOf', () => {
       null, { subject: 'ticket', id: '009' }, { subject: 'ticket', id: '002' }, { subject: 'job', id: 'J1' }, { subject: 'decision', id: 'E1' }, null,
     ]);
     expect([...attention, ...jobs, ...activity].filter((entry) => Object.hasOwn(entry, 'route'))).toEqual([]);
+  });
+
+  test('a ticket that waits on User at a hook it could not run is a hook-wait entry opening the ticket', () => {
+    const board = {
+      ...BOARD,
+      signOffWaitsOf: () => [],
+      hookWaitsOf:    () => [{
+        ticketId: '006', hookPoint: 'after-the-build', hookId: 'hook-1', hookName: 'Example check', waitsFor: 'could-not-run', cause: 'time-bound', findings: [], since: ''
+      }],
+    } as unknown as MonitorSnapshotSource['board'];
+    const hookWaits = MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, board }).attention.filter((entry) => entry.kind === 'hook-wait');
+    expect(hookWaits.map((entry) => [entry.key, entry.target])).toEqual([['hook-wait:006', { subject: 'ticket', id: '006' }]]);
   });
 });
 
@@ -283,13 +304,13 @@ describe('a job\'s interruption in the monitor snapshot', () => {
 });
 
 describe('the jobs of a ticket\'s documents in the monitor snapshot', () => {
-  test('a document agent and an effect reading are left out, every other job kept in order', () => {
+  test('a document agent and a hook\'s run are left out, every other job kept in order', () => {
     const documentJobs: JobWithLiveFacts[] = [
       jobWith({
         id: 'J7', kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], state: 'running'
       }, {}, '2026-11-12T10:00:00+01:00'),
       jobWith({
-        id: 'J8', kind: 'effect-reading', role: 'effect-reader', ticketIds: ['004'], state: 'running'
+        id: 'J8', kind: 'agent-hook', role: 'hook-agent', ticketIds: ['004'], state: 'running'
       }, {}, '2026-11-12T10:00:00+01:00'),
     ];
     const source: MonitorSnapshotSource = { ...SOURCE, state: { ...STATE, jobs: [...documentJobs, ...JOBS] } as unknown as BoardState };
@@ -317,6 +338,28 @@ describe('a forge without Flint\'s brain', () => {
   test('adds no tokens to today\'s figures for a stored run that ended today', () => {
     const tokensWith = (logRecords: readonly LogRecord[]) => MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, logRecords }).today.tokens;
     expect(tokensWith([...LOG_RECORDS, FLINT_BRAIN_ENDED_RECORD])).toBe(tokensWith(LOG_RECORDS));
+  });
+});
+
+function pipelineOfAStateWith(readingVerdict: 'absent' | 'malformed', setupStep: PipelineSetupStep | null): MonitorSnapshot['pipeline'] {
+  const pipelineSetup = setupStep === null ? null : { record: { currentStep: setupStep } };
+  const state = { ...STATE, pipelineRecord: { appliedVersion: { verdict: readingVerdict } }, pipelineSetup } as unknown as BoardState;
+  return MonitorSnapshotAssembly.monitorSnapshotOf({ ...SOURCE, state }).pipeline;
+}
+
+describe('the pipeline in the monitor snapshot', () => {
+  test('a board with no pipeline and no setup record reads absent with no setup', () => {
+    expect(pipelineOfAStateWith('absent', null)).toEqual({ readingVerdict: 'absent', setup: null });
+  });
+
+  test('an open setup names the step it stands at, and its five steps, at each step', () => {
+    for (const step of ['billing', 'research', 'constitution', 'pipeline', 'apply'] as const) {
+      expect(pipelineOfAStateWith('absent', step)).toEqual({ readingVerdict: 'absent', setup: { currentStep: step, stepCount: 5 } });
+    }
+  });
+
+  test('an unreadable pipeline reads malformed, beside a setup that replaces it', () => {
+    expect(pipelineOfAStateWith('malformed', 'research')).toEqual({ readingVerdict: 'malformed', setup: { currentStep: 'research', stepCount: 5 } });
   });
 });
 

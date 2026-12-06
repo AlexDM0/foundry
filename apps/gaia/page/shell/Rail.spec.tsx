@@ -166,8 +166,7 @@ describe('the rail', () => {
   test('a forge with no pipeline says so under its name and offers the dashed Set up in its count\'s place', () => {
     const storefront = FLEET_FIVE_FORGES.forges[0];
     if (storefront === undefined) throw new Error('The fixture has no forge.');
-    const noPipelineQuestion = { ...storefront.attention[0], decisionKind: 'checks-not-set' } as (typeof storefront.attention)[number];
-    const fleetDocument = { ...FLEET_FIVE_FORGES, forges: [{ ...storefront, attention: [noPipelineQuestion] }] };
+    const fleetDocument = { ...FLEET_FIVE_FORGES, forges: [{ ...storefront, attention: [], pipeline: { readingVerdict: 'absent', setup: null } as const }] };
     const row = tree.hostElementsIn(unfoldedRail(fleetDocument, DEFAULT_ROUTE), tree.withClass('gaia-rail-row')).slice(4)[0];
     if (row === undefined) throw new Error('The rail has no forge row.');
     expect(row.props['data-setup']).toBe('');

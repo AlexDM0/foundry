@@ -5,12 +5,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { boardFixture, ticketFixture } from '../../testing/BoardFixtures.ts';
-import { pipelineRecordsOf }           from '../../testing/PipelineRecordsOfPipeline.ts';
-import type { DecisionDraft }          from './@types/PlaybookStep.ts';
-import type { TicketFrontmatter }      from './@types/Ticket.ts';
-import { Board }                       from './Board.ts';
-import { createLogger }                from './Logger.ts';
+import { boardFixture, ticketFixture }             from '../../testing/BoardFixtures.ts';
+import { pipelineRecordsOf, verifiedDefinitionOf } from '../../testing/PipelineRecordsOfDefinition.ts';
+import type { DecisionDraft }                      from './@types/PlaybookStep.ts';
+import type { TicketFrontmatter }                  from './@types/Ticket.ts';
+import { Board }                                   from './Board.ts';
+import { createLogger }                            from './Logger.ts';
 import {
   FIXTURE_AT,
   FIXTURE_LIMITS,
@@ -50,9 +50,7 @@ function boardWithFinding(ticketReviewIsOn: boolean, findingOverrides: Partial<T
     tickets:         [ticketFixture({ id: '001', status: 'in-review', task: 1 })],
     epics:           [],
     logger:          createLogger(() => undefined),
-    pipelineRecords: pipelineRecordsOf({
-      version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    }),
+    pipelineRecords: pipelineRecordsOf(verifiedDefinitionOf({ reviewPhaseIsOn: true })),
   });
   board.setApproval('tickets', ticketReviewIsOn, AT);
   const builder = board.launchJob({

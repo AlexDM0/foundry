@@ -9,15 +9,14 @@ export const LEGAL_SOURCE_STATES_FOR_JOB_MOVE: Readonly<Record<JobMoveTarget, re
   'preparing':          ['launching'],
   'running':            ['launching', 'preparing', 'waiting-for-answer', 'interrupted', 'awaiting-answer'],
   'waiting-for-answer': ['running'],
-  // From `in-customs`, `gating` or `merging-main`: a handoff whose Customs check, gate or merge of the target went red waits there for its
-  // session's resume.
-  'interrupted':        ['preparing', 'running', 'waiting-for-answer', 'stopping', 'in-customs', 'gating', 'merging-main'],
+  // From `in-customs` or `gating`: a handoff whose Customs check or gate went red waits there for its session's resume.
+  'interrupted':        ['preparing', 'running', 'waiting-for-answer', 'stopping', 'in-customs', 'gating'],
   // From `gating`: a review whose gate passed waits there, with no process, for User's answer to its waiver proposals. From `stopping`: a
   // document agent whose input closed waits there, with no process, for its next message.
   'awaiting-answer':    ['interrupted', 'gating', 'stopping'],
   'in-customs':         ['running'],
   'gating':             ['in-customs', 'merging'],
-  'merging-main':       ['gating'],
+  // A state the contract still lists, which no job enters.
   'merging':            ['launching'],
   'landing':            ['gating'],
   'stopping':           [
@@ -29,7 +28,6 @@ export const LEGAL_SOURCE_STATES_FOR_JOB_MOVE: Readonly<Record<JobMoveTarget, re
     'awaiting-answer',
     'in-customs',
     'gating',
-    'merging-main',
     'merging',
     'landing',
   ],
@@ -42,7 +40,6 @@ export const LEGAL_SOURCE_STATES_FOR_JOB_MOVE: Readonly<Record<JobMoveTarget, re
     'awaiting-answer',
     'in-customs',
     'gating',
-    'merging-main',
     'merging',
     'landing',
     'stopping',

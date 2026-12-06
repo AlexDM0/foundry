@@ -6,7 +6,7 @@ import type { PipelineGate } from '../../src/domain/tracker-model/@types/Pipelin
 import type { GateStepKey }  from '../../src/domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type { NextGateStep } from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
 
-/** The placeholder an instruction file names the gates by; a file without it gets them after its text. */
+/** The placeholder a launch message names the gates by; a launch message without it gets them after its text. */
 const NEXT_GATES_PLACEHOLDER = '{{nextGates}}';
 
 /** `claims-each-gate`: the builder, whose report claims each gate it ran with its commit. */
@@ -69,7 +69,7 @@ function nextGatesSectionOf(nextGateStep: Readonly<NextGateStep> | null, claims:
   ].join('\n');
 }
 
-/** The instruction files with the placeholder where they do not name it, after their text, so each code agent is told the gates once. */
+/** A launch message with the placeholder where it does not name it, after its text, so each code agent is told the gates once. */
 function instructionsNamingTheGatesOf(instructions: string): string {
   return instructions.includes(NEXT_GATES_PLACEHOLDER) ? instructions : `${instructions.trimEnd()}\n\n## The gates\n\n${NEXT_GATES_PLACEHOLDER}\n`;
 }

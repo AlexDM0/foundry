@@ -66,6 +66,24 @@ const RETIRED_RECORDS: readonly LogRecord[] = [
   {
     at: RECORDED_AT, kind: 'job-ended', jobId: 'J9', fields: { outcome: 'refreshed', commit: 'a1b2c3d', deniedPermissions: [] }
   },
+  // The setup record's own constitution and draft became the one draft, whose changes log `pipeline-draft-changed`.
+  {
+    at: RECORDED_AT, kind: 'pipeline-constitution-set', setupId: 'S1', fields: { by: 'agent', revision: 1 }
+  },
+  {
+    at:      RECORDED_AT,
+    kind:    'pipeline-draft-edited',
+    setupId: 'S1',
+    fields:  {
+      by: 'agent', revision: 2, editIds: ['E1'], fields: ['review']
+    }
+  },
+  {
+    at: RECORDED_AT, kind: 'pipeline-draft-undone', setupId: 'S1', fields: { editId: 'E1', field: 'review', revision: 3 }
+  },
+  {
+    at: RECORDED_AT, kind: 'pipeline-draft-discarded', setupId: 'S1', fields: { revision: 4 }
+  },
 ];
 
 const RECORDS_THE_BOARD_LOGS = [...everyRecordKindTheBoardLogs(RECORDED_AT), ...RETIRED_RECORDS];
@@ -125,7 +143,7 @@ const EXACT_REASONS: readonly (readonly [string, Record<string, unknown>, string
   ],
   ['pipeline step kind', withFields('pipeline-step-ran', { stepKind: 'install' }), 'fields.stepKind is "install", which is not one of prepare, gate'],
   ['optional gate phase', withFields('pipeline-step-ran', { phase: 'deploy' }), 'fields.phase is "deploy", which is not one of build, review, merge'],
-  ['pipeline step ending', withFields('pipeline-step-ran', { ending: 'cancelled' }), 'fields.ending is "cancelled", which is not one of passed, failed, time-bound'],
+  ['pipeline step ending', withFields('pipeline-step-ran', { ending: 'cancelled' }), 'fields.ending is "cancelled", which is not one of passed, failed, cannot-run, time-bound'],
   ['start kind', withFields('start-classified', { kind: 'rebooted' }), `fields.kind is "rebooted", which is not one of ${START_KINDS.join(', ')}`],
   ['start origin', withFields('start-classified', { startOrigin: 'gaia' }), 'fields.startOrigin is "gaia", which is not one of user, successor'],
   ['decision id', withKeys('decision-answered', { decisionId: 7 }), 'decisionId is not a string'],

@@ -4,19 +4,20 @@
  * `ContractVersions.ts`.
  */
 export const PAGE_CONTRACT_VERSIONS = {
-  gaiaFleetDocument:       12,
+  gaiaFleetDocument:       13,
   gaiaCommand:             5,
   gaiaCommandAnswer:       3,
   gaiaHealth:              1,
-  gaiaBoard:               5,
-  gaiaBoardCommand:        4,
+  gaiaBoard:               6,
+  gaiaBoardCommand:        6,
   gaiaBoardStream:         2,
-  gaiaTicketDocuments:     1,
   gaiaDiagramFrame:        1,
   gaiaArtifactFrame:       1,
   gaiaBoardCommandAnswer:  1,
   gaiaPictureUploadAnswer: 1,
   gaiaCrashLog:            1,
-  gaiaPipelineRecord:      1,
+  gaiaPipelineRecord:      2,
   gaiaTicketArtifacts:     1,
+  gaiaBoardArtifacts:      2,
+  gaiaTicketCodeChange:    1,
 } as const satisfies Readonly<Record<string, number>>;

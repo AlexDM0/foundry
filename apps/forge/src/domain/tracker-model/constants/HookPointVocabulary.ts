@@ -29,7 +29,7 @@ export const HOOK_POINT_ENTRIES = [
   'delivered-by-hand',
 ] as const satisfies readonly HookPointEntry[];
 
-export const HOOK_POINT_LEAVINGS = ['passed', 'abandoned', 'reopened', 'unreadied', 'moved-back', 'set-by-hand'] as const satisfies readonly HookPointLeaving[];
+export const HOOK_POINT_LEAVINGS = ['passed', 'returned', 'abandoned', 'reopened', 'unreadied', 'moved-back', 'set-by-hand'] as const satisfies readonly HookPointLeaving[];
 
 /** The hook points of the Ticket phase, which read the ticket's own version: a ticket in its Ticket phase finishes its own route. */
 export const TICKET_PHASE_HOOK_POINTS = ['after-the-spec-or-ticket-step', 'after-the-plan'] as const satisfies readonly HookPointName[];

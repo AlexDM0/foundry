@@ -1,8 +1,9 @@
 /**
- * An agent hook's run as Hephaestus runs it, with its session's events given as values: its confinement (it writes only its Hatch, so
- * nothing it writes reaches the ticket's worktree, and it gets no network, question or skill), its folder, its turns against its bound,
- * and its verdict through its own Customs column: yes, no with its findings, and could not run for every other end.
+ * An agent hook's run as Hephaestus runs it, its session's events given as values: its confinement, folder, turns against its bound and
+ * verdict through its own Customs column; nothing a read-only hook writes reaches the ticket's worktree, and a hook that may change the
+ * code works there instead, but only from the code handed over.
  */
+import { mkdirSync }  from 'node:fs';
 import path, { join } from 'node:path';
 
 import {
@@ -12,9 +13,18 @@ import {
   test
 } from 'bun:test';
 
-import type { EventLogEntry }                                          from '../../domain/talos/EventLog.ts';
-import type { Job }                                                    from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                                              from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { EventLogEntry } from '../../domain/talos/EventLog.ts';
+import type { Job }           from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }     from '../../domain/tracker-model/@types/LogRecord.ts';
+import {
+  agentHookOf,
+  HANDED_OVER_COMMIT,
+  handedOverAt,
+  HOOK_RUN_AT,
+  hookRunWorldOf,
+  versionWithHooks,
+  type HookRunWorld
+} from '../../domain/tracker-model/testing/HookRunWorld.ts';
 import type { WorkerProfile }                                          from '../../lib/agent-launch/WorkerProfile.ts';
 import { branchNamesOf }                                               from '../../shared/BranchNames.ts';
 import { WorktreesFolder }                                             from '../../shared/WorktreesFolder.ts';
@@ -30,13 +40,13 @@ const TICKET_ID = '001';
 const NO_CODE_RUN: AgentHookRun = {
   hookId:            'hook-1',
   name:              'Example copy check',
-  instructionsName:  'copy-check',
   model:             'sonnet',
   effort:            'medium',
   turnBound:         20,
   context:           ['ticket.md'],
   readsConstitution: false,
   readsCode:         false,
+  changesCode:       false,
   delivers:          [],
 };
 
@@ -135,7 +145,7 @@ describe('the profile of a hook\'s agent', () => {
     expect(profile.deniedReadableRoots).toEqual(['/home/example/.ssh', facts.ticketWorktree]);
   });
 
-  test('has no network, asks nothing, loads no skill, and keeps every instruction file from its folder up to the root away', () => {
+  test('has no network, asks nothing, loads no skill, and keeps every instruction file from its folder up to the root away and every one of its snapshot', () => {
     expect(AgentHookSessions.hookAgentProfileOf(sessionProfile, facts)).toMatchObject({
       shellNetworkDomains:     [],
       webNetworkDomains:       'none',
@@ -148,6 +158,7 @@ describe('the profile of a hook\'s agent', () => {
         '/example/repository/.claude/worktrees',
         '/example/repository/.claude',
         '/example/repository',
+        join(facts.sessionFolder, 'code', '**'),
       ],
     });
   });
@@ -172,10 +183,6 @@ describe('where a hook\'s agent works', () => {
     const workspace = workspacePathsFor(scratchRoot());
     const { board } = worldWith([hookJob({ state: 'launching' })], null);
     expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'launching' }), { readsCode: true })).toEqual({ verdict: 'no-code-handed-over' });
-  });
-
-  test('reads its instructions from the board\'s agents folder, which the main line holds', () => {
-    expect(AgentHookSessions.instructionsPathOf(NO_CODE_RUN)).toBe('forge/agents/copy-check.md');
   });
 
   test('keeps its code in the code folder of its own', () => {
@@ -238,10 +245,37 @@ describe('the verdict of a hook\'s agent', () => {
     expect(endedFieldsOf(fixture)).toBeNull();
   });
 
-  test('a run of a hook that reads code could not run where no commit was handed over, before it launched', () => {
+  test('a run of a hook that reads code could not run where the code handed over names no commit, before it launched, and says so', () => {
     const fixture = worldWith([hookJob({ state: 'launching' })], null);
     settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'handed-over-code-has-no-commit', deniedPermissions: [] });
+  });
+
+  test('a run of a hook that reads code could not run where its wait handed no code over at all', () => {
+    const fixture = worldWith([hookJob({ state: 'launching' })]);
+    const ticket = fixture.board.tickets()[0];
+    if (ticket?.frontmatter.hookPoint !== undefined) ticket.frontmatter.hookPoint = { ...ticket.frontmatter.hookPoint, handedOver: null };
+    settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
     expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'no-code-handed-over', deniedPermissions: [] });
+  });
+
+  test('a run whose snapshot git could not make could not run, so the ticket waits for User and nothing tries it again by itself', () => {
+    const fixture = worldWith([hookJob({ state: 'launching' })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, [{ jobId: 'J7', childInstance: 1 }]);
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'code-snapshot-unmade', deniedPermissions: [] });
+  });
+
+  test('a resumed run whose new instance found no snapshot could not run either, so no pass tries it again unseen', () => {
+    const fixture = worldWith([hookJob({ state: 'running', childInstance: 2 })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, [{ jobId: 'J7', childInstance: 2 }]);
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'code-snapshot-unmade', deniedPermissions: [] });
+  });
+
+  test('a run whose instance moved on since its snapshot was refused is left to that instance', () => {
+    const fixture = worldWith([hookJob({ state: 'running', childInstance: 2 })]);
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: fixture.board, at: AT }, [{ jobId: 'J7', childInstance: 1 }]);
+    expect(fixture.board.jobById('J7')?.state).toBe('running');
+    expect(endedFieldsOf(fixture)).toBeNull();
   });
 });
 
@@ -259,5 +293,64 @@ describe('the bound in turns of a hook\'s agent', () => {
   test('a stopped run could not run: past its bound, or stopped by User', () => {
     expect(AgentHookSessions.stoppedRunEndingOf(hookJob({ state: 'stopping' }))).toEqual({ outcome: 'could-not-run', cause: 'turn-bound-reached' });
     expect(AgentHookSessions.stoppedRunEndingOf(hookJob({ state: 'stopping', stopRequest: 'stop' }))).toEqual({ outcome: 'could-not-run', cause: 'stopped' });
+  });
+});
+
+describe('a hook that may change the code', () => {
+  const IN_THE_WORKTREE: AgentHookRun = { ...NO_CODE_RUN, readsCode: true, changesCode: true };
+
+  /** Ticket `001` waits after the build at a version whose one hook may change the code, its run launched. */
+  function worktreeHookWorld(): HookRunWorld {
+    const world = hookRunWorldOf({ version: versionWithHooks({ 'after-the-build': [agentHookOf('hook-1', { codeAccess: 'worktree' })] }), ticket: { status: 'in-progress' } });
+    world.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, HOOK_RUN_AT);
+    world.follow();
+    return world;
+  }
+
+  test('a resumed run carries on in the ticket\'s worktree with the commits it made, which no start of its own puts back', () => {
+    const workspace = workspacePathsFor(scratchRoot());
+    const { board } = worldWith([hookJob({ state: 'running', childInstance: 2 })], HANDED_OVER_COMMIT);
+    const worktree = WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, TICKET_ID);
+    mkdirSync(worktree, { recursive: true });
+    expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'running', childInstance: 2 }), IN_THE_WORKTREE)).toEqual({
+      verdict: 'ready',
+      place:   {
+        checkout: worktree, workingDirectory: worktree, holdsRepository: true, projectFolderFromStart: ''
+      },
+      code: { commit: HANDED_OVER_COMMIT, folder: worktree, changesCode: true },
+    });
+  });
+
+  test('cannot start where the ticket has no worktree to change', () => {
+    const workspace = workspacePathsFor(scratchRoot());
+    const { board } = worldWith([hookJob({ state: 'running', childInstance: 2 })], HANDED_OVER_COMMIT);
+    expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'running', childInstance: 2 }), IN_THE_WORKTREE)).toEqual({ verdict: 'code-snapshot-unmade' });
+  });
+
+  test('cannot start where no commit was handed over', () => {
+    const workspace = workspacePathsFor(scratchRoot());
+    const { board } = worldWith([hookJob({ state: 'launching' })], null);
+    expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'launching' }), IN_THE_WORKTREE)).toEqual({ verdict: 'no-code-handed-over' });
+  });
+
+  test('could not run when its worktree did not stand at the code handed over, so the ticket waits for User', () => {
+    const world = worktreeHookWorld();
+    const run = world.board.jobs().find((job) => job.kind === 'agent-hook');
+    AgentHookSessions.endRunsWithUnmadeSnapshots({ board: world.board, at: HOOK_RUN_AT }, [{ jobId: run?.id ?? '', childInstance: 1 }]);
+    const ended = world.records.findLast((record) => record.kind === 'job-ended');
+    expect(ended).toMatchObject({ fields: { outcome: 'could-not-run', cause: 'worktree-not-at-handed-over-code' } });
+  });
+
+  test('ends with its report\'s verdict and findings once its commits passed their gates', () => {
+    expect(AgentHookSessions.verdictEndingOf({ verdict: 'yes', findings: [] })).toEqual({ outcome: 'said-yes' });
+    expect(AgentHookSessions.verdictEndingOf({ verdict: 'no', findings: ['The page has no title.'] })).toEqual({ outcome: 'said-no', findings: ['The page has no title.'] });
+  });
+
+  test('is a run of its wait that changes the code, which a hook that only reads it is not', () => {
+    expect(worktreeHookWorld().board.waitMayChangeTheCode(TICKET_ID)).toBe(true);
+    const snapshotHook = agentHookOf('hook-1', { codeAccess: 'snapshot' });
+    const onASnapshot = hookRunWorldOf({ version: versionWithHooks({ 'after-the-build': [snapshotHook] }), ticket: { status: 'in-progress' } });
+    onASnapshot.board.enterHookPoint(TICKET_ID, { hookPoint: 'after-the-build', entry: 'built', handedOver: handedOverAt(HANDED_OVER_COMMIT) }, HOOK_RUN_AT);
+    expect(onASnapshot.board.waitMayChangeTheCode(TICKET_ID)).toBe(false);
   });
 });

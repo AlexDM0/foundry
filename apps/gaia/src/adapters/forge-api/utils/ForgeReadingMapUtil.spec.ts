@@ -93,6 +93,7 @@ function snapshotWith(changes: Partial<MonitorSnapshotDocument>): MonitorSnapsho
       currentWindowResetsAt: null,
     },
     activity: [],
+    pipeline: { readingVerdict: 'readable', setup: null },
     ...changes,
   };
 }
@@ -127,7 +128,7 @@ const INTERRUPTED_MONITOR_JOB = {
   attempt:             1,
   startedAt:           '2026-11-12T08:00:00.000Z',
   calls:               3,
-  callBudget:          null,
+  boundTurns:          null,
   tokens:              1200,
   toolCalls:           2,
   lastToolCall:        null,
@@ -141,6 +142,22 @@ const INTERRUPTED_MONITOR_JOB = {
   interruption:        'network-outage',
   target:              { subject: 'job', id: 'J4' },
 } as const satisfies MonitorSnapshotDocument['jobs'][number];
+
+describe('the pipeline of a snapshot read in full', () => {
+  test('words every forge from the monitor alone: no pipeline and no record, a setup at its step of five, and an unreadable pipeline', () => {
+    const pipelineOf = (pipeline: MonitorSnapshotDocument['pipeline']): unknown => {
+      return ForgeReadingMapUtil.fullReadingOf(snapshotWith({ pipeline }), REGISTRY_FACTS, IDENTITY, 'stamp').pipeline;
+    };
+    expect(pipelineOf({ readingVerdict: 'absent', setup: null })).toEqual({ readingVerdict: 'absent', setup: null });
+    expect(pipelineOf({ readingVerdict: 'absent', setup: { currentStep: 'constitution', stepCount: 5 } }))
+      .toEqual({ readingVerdict: 'absent', setup: { currentStep: 'constitution', stepCount: 5 } });
+    expect(pipelineOf({ readingVerdict: 'malformed', setup: null })).toEqual({ readingVerdict: 'malformed', setup: null });
+  });
+
+  test('is none for a forge read through its summary', () => {
+    expect(ForgeReadingMapUtil.countsOnlyReadingOf(summaryAt('serving', false), REGISTRY_FACTS, IDENTITY, 'stamp').pipeline).toBeNull();
+  });
+});
 
 describe('the interruption of a job', () => {
   test('is the monitor job\'s cause on its agent row, and null on the row of a summary\'s job, which carries none', () => {

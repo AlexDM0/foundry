@@ -4,6 +4,7 @@
  */
 
 import type { HookPointName } from './HookPoint.ts';
+import type { HookId }        from './Pipeline.ts';
 
 /**
  * A step of the ticket's journey. A `jobId` names the live job doing the step, `null` while none is (a build's `null`: a builder takes it
@@ -12,6 +13,8 @@ import type { HookPointName } from './HookPoint.ts';
 export type TicketForecastStep =
   /** A ticket waiting at a hook point: nothing else starts on it until it leaves. */
   | { kind: 'at-hook-point'; hookPoint: HookPointName }
+  /** A hook of that wait still to pass, in the order the hooks run; `jobId` names its live run. */
+  | { kind: 'hook-run'; hookPoint: HookPointName; hookId: HookId; jobId: string | null }
   | { kind: 'build'; attempt: number; jobId: string | null }
   /** `gateNames`: the build phase's gates in run order, which judge a build. */
   | { kind: 'customs-and-gates'; gateNames: string[]; jobId: string | null }

@@ -6,13 +6,13 @@ import { posix } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import { createPosixLaunchEnvironment }                   from '../../lib/agent-launch/PosixLaunchEnvironment.ts';
 import { createPosixExecutableResolver }                  from '../../lib/executable-resolver/PosixExecutableResolver.ts';
 import type { ProgramFolders }                            from '../../lib/program-folders/ProgramFolders.ts';
 import { createPosixShellLine }                           from '../../lib/shell-line/PosixShellLine.ts';
 import { defaultSpecPlatformPorts }                       from '../../testing/DefaultSpecPlatformPorts.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import type { ToolNamingSteps }                           from '../control/AgentTools.ts';
 import { JobSandbox }                                     from './JobSandbox.ts';
 
 const REPOSITORY = '/home/example/repository';
@@ -27,14 +27,12 @@ const PROGRAM_FOLDERS: ProgramFolders = {
   programFileNamesOf:   (name) => [name],
 };
 
-const PIPELINE: Pipeline = {
-  version: 5,
+const PIPELINE: ToolNamingSteps = {
   prepare: [{ name: 'install', run: 'bun install --frozen-lockfile' }],
   gates:   [{ name: 'test', run: 'bun test', fix: 'lint --fix' }],
-  phases:  { build: ['test'], review: [], merge: [] },
 };
 
-function gateSearchPathOf(steps: Pipeline): string | undefined {
+function gateSearchPathOf(steps: ToolNamingSteps): string | undefined {
   const monitorFolder = createScratchDirectory('gate-environment');
   try {
     const context = {
@@ -66,7 +64,7 @@ describe('a gate\'s environment', () => {
   });
 
   test('leaves off a kept tool inside the forge\'s repository', () => {
-    const planted: Pipeline = { ...PIPELINE, tools: [{ name: 'git', path: '/usr/bin/git' }, { name: 'lint', path: `${REPOSITORY}/bin/lint` }] };
+    const planted: ToolNamingSteps = { ...PIPELINE, tools: [{ name: 'git', path: '/usr/bin/git' }, { name: 'lint', path: `${REPOSITORY}/bin/lint` }] };
     expect(gateSearchPathOf(planted)).toBe('/usr/bin:/bin');
   });
 });

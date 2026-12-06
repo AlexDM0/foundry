@@ -39,15 +39,6 @@ export interface CommentedQuote {
   readonly applied:    boolean;
 }
 
-export interface ReferenceMark {
-  readonly reference:  number;
-  readonly line:       number;
-  readonly unresolved: boolean;
-  /** The words of the plan the reference reads, and the lines they stand on. */
-  readonly quote:      string;
-  readonly quoteLines: SourceLines;
-}
-
 /** A part of the caller's, placed after the innermost paragraph, heading, list item or other block that holds its line. */
 export interface PlacedPart {
   readonly key:          string;
@@ -60,7 +51,6 @@ export interface PlacedPart {
 export interface DocumentBlocksProps {
   readonly blocks:           readonly MarkdownBlock[];
   readonly chips?:           readonly CommentChip[];
-  readonly referenceMarks?:  readonly ReferenceMark[];
   /** Lines an open comment points at, drawn with the comment's tint, for a comment that quotes no text. */
   readonly commentedLines?:  readonly SourceLines[];
   /** The words a comment quotes and the lines they stand on: an open comment's tinted, an applied one's dotted. */
@@ -89,12 +79,9 @@ function commentedPlaceOf(commented: CommentedQuote): QuotedPlace {
   return { quote: commented.quote, quoteLines: commented.quoteLines, look: commented.applied ? 'applied-comment' : 'open-comment' };
 }
 
-/** The quoted words the text draws in a look of their own: an unresolved place of the effect reading, or a comment's quote. */
+/** The quoted words the text draws in a look of their own: a comment's quote. */
 function quotedPlacesOf(props: DocumentBlocksProps): QuotedPlace[] {
-  return [
-    ...(props.referenceMarks ?? []).filter((mark) => mark.unresolved).map((mark): QuotedPlace => ({ quote: mark.quote, quoteLines: mark.quoteLines, look: 'unresolved' })),
-    ...(props.commentedQuotes ?? []).map(commentedPlaceOf),
-  ];
+  return (props.commentedQuotes ?? []).map(commentedPlaceOf);
 }
 
 function overlaps(lines: SourceLines, other: SourceLines): boolean {
@@ -122,7 +109,7 @@ const MarkedRangeContext = createContext<MarkedRange | null>(null);
 
 const QuestionedLinesContext = createContext<readonly SourceLines[]>([]);
 
-type PlaceLook = 'unresolved' | 'open-comment' | 'applied-comment' | 'question';
+type PlaceLook = 'open-comment' | 'applied-comment' | 'question';
 
 interface SourceTextProps {
   readonly text:  string;
@@ -135,8 +122,6 @@ function SourceRun({ text, start, look = null }: SourceTextProps) {
   switch (look) {
     case null:
       return <span {...source}>{text}</span>;
-    case 'unresolved':
-      return <span className="board-document-unresolved-place" {...source}>{text}</span>;
     case 'open-comment':
     case 'applied-comment':
       return <span className="board-document-commented-quote" data-applied={look === 'applied-comment' ? '' : undefined} {...source}>{text}</span>;
@@ -157,7 +142,7 @@ function SourceText({ text, start, look = null }: SourceTextProps) {
     <>
       {marked.from === 0 ? null : <SourceRun text={text.slice(0, marked.from)} start={start} look={look} />}
       <mark
-        className={look === 'unresolved' ? 'board-document-marked board-document-unresolved-place' : 'board-document-marked'}
+        className="board-document-marked"
         data-source-line={markedStart.line}
         data-source-column={markedStart.column}
       >
@@ -222,10 +207,7 @@ function Span({ span, places }: { readonly span: MarkdownSpan; readonly places: 
       return <TextSpan span={span} places={places} />;
     case 'code':
       return (
-        <code
-          className="board-document-inline-code"
-          data-unresolved={placesAt(span.start.line, places).some((place) => place.look === 'unresolved' && span.text.includes(place.quote)) ? '' : undefined}
-        >
+        <code className="board-document-inline-code">
           <SourceText text={span.text} start={span.start} />
         </code>
       );
@@ -246,12 +228,11 @@ function Span({ span, places }: { readonly span: MarkdownSpan; readonly places: 
   }
 }
 
-/** The chips and reference marks of the lines a block holds, outside any list item nested in it. */
+/** The chips of the lines a block holds, outside any list item nested in it. */
 function Marks({ lines, props, nestedItems }: { readonly lines: SourceLines; readonly props: DocumentBlocksProps; readonly nestedItems: readonly SourceLines[] }) {
   const ownLine = (line: number): boolean => lineIsIn(line, lines) && !nestedItems.some((nested) => lineIsIn(line, nested));
   const chips = (props.chips ?? []).filter((chip) => ownLine(chip.line));
-  const marks = (props.referenceMarks ?? []).filter((mark) => ownLine(mark.line));
-  if (chips.length === 0 && marks.length === 0) return null;
+  if (chips.length === 0) return null;
   return (
     <>
       {WORD_JOINER}
@@ -264,16 +245,6 @@ function Marks({ lines, props, nestedItems }: { readonly lines: SourceLines; rea
           title={chip.title}
         >
           {chip.text}
-        </span>
-      ))}
-      {marks.map((mark) => (
-        <span
-          key={mark.reference}
-          className="board-document-reference"
-          data-unresolved={mark.unresolved ? '' : undefined}
-          title={mark.unresolved ? `Place ${mark.reference}, unresolved` : `Place ${mark.reference}`}
-        >
-          {mark.reference}
         </span>
       ))}
     </>

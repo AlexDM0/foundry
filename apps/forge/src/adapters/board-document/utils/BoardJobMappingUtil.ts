@@ -4,21 +4,26 @@
  */
 import type {
   BoardEndedJobDocument,
+  BoardHookMoveKindDocument,
   BoardJobDocument,
   BoardJobLiveFactsDocument,
   BoardLastToolCallDocument,
   BoardTicketForecastDocument,
-  BoardTicketForecastStepDocument
+  BoardTicketForecastStepDocument,
+  BoardTicketHookPointDocument
 } from 'forge-contracts/BoardJobDocuments';
 import type { BoardJobOffersDocument }   from 'forge-contracts/BoardReadingDocuments';
 import type { BoardLaunchSlotsDocument } from 'forge-contracts/ForgeBoardDocument';
 
 import type { LaunchSlots }                              from '../../../domain/tracker-model/@types/LaunchSlots.ts';
 import type { TicketForecast, TicketForecastStep }       from '../../../domain/tracker-model/@types/TicketForecast.ts';
+import type { TicketHookPointView }                      from '../../../domain/tracker-model/@types/TicketHookPointView.ts';
+import type { HookMoveByHand }                           from '../../../domain/tracker-model/BoardRefusal.ts';
 import { AgentProgramWordingUtil }                       from '../../../shared/utils/AgentProgramWordingUtil.ts';
 import type { EndedJob, JobWithLiveFacts, LastToolCall } from '../../@types/BoardStateParts.ts';
 import { MONITOR_INTERRUPTION_CAUSE_OF_CAUSE }           from '../../constants/MonitorInterruptionCauseOfCause.ts';
 import { BoardReadingMappingUtil }                       from './BoardReadingMappingUtil.ts';
+import { PipelineRecordMappingUtil }                     from './PipelineRecordMappingUtil.ts';
 
 function lastToolCallOf(lastToolCall: LastToolCall | null): BoardLastToolCallDocument | null {
   return lastToolCall === null ? null : { toolName: lastToolCall.toolName, startedAt: lastToolCall.startedAt, running: lastToolCall.running };
@@ -27,7 +32,7 @@ function lastToolCallOf(lastToolCall: LastToolCall | null): BoardLastToolCallDoc
 function liveFactsOf(live: JobWithLiveFacts['live']): BoardJobLiveFactsDocument {
   return {
     calls:        live.calls,
-    callBudget:   live.callBudget,
+    boundTurns:   live.boundTurns,
     tokens:       live.tokens,
     toolCalls:    live.toolCalls,
     lastToolCall: lastToolCallOf(live.lastToolCall),
@@ -96,13 +101,14 @@ function launchSlotsOf(launchSlots: LaunchSlots): BoardLaunchSlotsDocument {
   };
 }
 
-/** The board document names no hook point yet, so a forecast's wait at one is left out, its later steps kept. */
-function forecastStepsOf(steps: readonly TicketForecastStep[]): BoardTicketForecastStepDocument[] {
-  return steps.flatMap((step) => (step.kind === 'at-hook-point' ? [] : [forecastStepOf(step)]));
-}
-
-function forecastStepOf(step: Exclude<TicketForecastStep, { kind: 'at-hook-point' }>): BoardTicketForecastStepDocument {
+function forecastStepOf(step: TicketForecastStep): BoardTicketForecastStepDocument {
   switch (step.kind) {
+    case 'at-hook-point':
+      return { kind: 'at-hook-point', hookPoint: step.hookPoint };
+    case 'hook-run':
+      return {
+        kind: 'hook-run', hookPoint: step.hookPoint, hookId: step.hookId, jobId: step.jobId
+      };
     case 'build':
       return { kind: 'build', attempt: step.attempt, jobId: step.jobId };
     case 'customs-and-gates':
@@ -123,14 +129,44 @@ function forecastStepOf(step: Exclude<TicketForecastStep, { kind: 'at-hook-point
 function ticketForecastOf(forecast: TicketForecast): BoardTicketForecastDocument {
   return {
     ticketId:         forecast.ticketId,
-    steps:            forecastStepsOf(forecast.steps),
+    steps:            forecast.steps.map(forecastStepOf),
     currentStepIndex: forecast.currentStepIndex,
     dependents:       forecast.dependents.map((dependent) => ({ ticketId: dependent.ticketId, stillWaitingOnTicketIds: [...dependent.stillWaitingOnTicketIds] })),
   };
 }
 
+const COMMAND_KIND_OF_MOVE: Readonly<Record<HookMoveByHand, BoardHookMoveKindDocument>> = {
+  'run-again': 'ticket-hook-run-again',
+  'move-past': 'ticket-hook-move-past',
+};
+
+function ticketHookPointOf(view: Readonly<TicketHookPointView>): BoardTicketHookPointDocument {
+  return {
+    hookPoint:       view.hookPoint,
+    enteredAt:       view.enteredAt,
+    pipelineVersion: view.pipelineVersion,
+    hooks:           view.hooks.map((hookView) => ({
+      hook:     PipelineRecordMappingUtil.hookOf(hookView.hook),
+      standing: hookView.standing,
+      cause:    hookView.cause,
+      findings: [...hookView.findings],
+      runs:     hookView.runs.map((run) => ({
+        jobId: run.jobId, launchedAt: run.launchedAt, outcome: run.outcome, cause: run.cause, findings: [...run.findings], endedAt: run.endedAt
+      })),
+      movesByHand: hookView.movesByHand.map((move) => ({
+        kind: COMMAND_KIND_OF_MOVE[move.move], by: move.by, reason: move.reason, at: move.at
+      })),
+      offers:       [...hookView.offers.map((move) => COMMAND_KIND_OF_MOVE[move]), ...(hookView.acceptOffered ? ['ticket-hook-red-accept' as const] : [])],
+      redsAccepted: hookView.redsAccepted.map((accept) => ({
+        jobId: accept.jobId, by: accept.by, reason: accept.reason, at: accept.at
+      })),
+    })),
+  };
+}
+
 export const BoardJobMappingUtil = Object.freeze({
   jobOf,
+  ticketHookPointOf,
   endedJobOf,
   launchSlotsOf,
   ticketForecastOf,

@@ -5,17 +5,16 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { pipelineRecordsOf }              from '../../testing/PipelineRecordsOfPipeline.ts';
-import { appliedPipelineShapeOf }         from '../../testing/PipelineRecordsOfPipeline.ts';
-import type { Decision }                  from './@types/Decision.ts';
-import type { Epic }                      from './@types/Epic.ts';
-import type { LogRecord }                 from './@types/LogRecord.ts';
-import type { Pipeline }                  from './@types/Pipeline.ts';
-import type { PlaybookObservations }      from './@types/PlaybookStep.ts';
-import type { Ticket, TicketFrontmatter } from './@types/Ticket.ts';
-import type { TrackerProgress }           from './@types/TrackerProgress.ts';
-import { Board }                          from './Board.ts';
-import { createLogger }                   from './Logger.ts';
+import { appliedRunShapeOf, pipelineRecordsOf, verifiedDefinitionOf } from '../../testing/PipelineRecordsOfDefinition.ts';
+import type { Decision }                                              from './@types/Decision.ts';
+import type { Epic }                                                  from './@types/Epic.ts';
+import type { LogRecord }                                             from './@types/LogRecord.ts';
+import type { PipelineDefinition }                                    from './@types/Pipeline.ts';
+import type { PlaybookObservations }                                  from './@types/PlaybookStep.ts';
+import type { Ticket, TicketFrontmatter }                             from './@types/Ticket.ts';
+import type { TrackerProgress }                                       from './@types/TrackerProgress.ts';
+import { Board }                                                      from './Board.ts';
+import { createLogger }                                               from './Logger.ts';
 import {
   FIXTURE_AT,
   FIXTURE_LIMITS,
@@ -63,7 +62,7 @@ interface LifecycleBoard {
 }
 
 function lifecycleBoardOf(contents: {
-  tickets: Ticket[]; epics?: Epic[]; progress?: Partial<TrackerProgress>; storedLogRecords?: LogRecord[]; pipeline?: Pipeline | null
+  tickets: Ticket[]; epics?: Epic[]; progress?: Partial<TrackerProgress>; storedLogRecords?: LogRecord[]; pipeline?: PipelineDefinition | null
 }): LifecycleBoard {
   const records: LogRecord[] = [];
   const progress: TrackerProgress = {
@@ -85,9 +84,7 @@ function lifecycleBoardOf(contents: {
     epics:            contents.epics ?? [],
     logger:           createLogger((record) => records.push(record)),
     storedLogRecords: contents.storedLogRecords ?? [],
-    pipelineRecords:  pipelineRecordsOf(contents.pipeline === undefined ? {
-      version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-    } : contents.pipeline),
+    pipelineRecords:  pipelineRecordsOf(contents.pipeline === undefined ? verifiedDefinitionOf({ reviewPhaseIsOn: true }) : contents.pipeline),
   });
   return { board, progress, records };
 }
@@ -123,7 +120,7 @@ describe('no pipeline and no gates on purpose are told apart', () => {
     expect(board.decisions()).toEqual([]);
     expect(board.jobs().map((job) => job.kind)).toEqual(['assistant', 'build']);
     expect(records.filter((record) => record.kind === 'pipeline-gates-none')).toHaveLength(1);
-    expect(appliedPipelineShapeOf(board)).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
+    expect(appliedRunShapeOf(board)).toMatchObject({ prepare: [], gates: [], phases: { build: [], review: [], merge: [] } });
   });
 });
 

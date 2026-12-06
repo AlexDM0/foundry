@@ -23,17 +23,19 @@ import {
 import { useArtifactStorages } from './StorageReading.ts';
 
 export interface StorageDialogProps {
-  readonly inUseAdapterId: string;
-  readonly ticketCount:    number;
+  readonly inUseAdapterId:   string;
+  readonly ticketCount:      number;
   /** Puts the storage in the draft; the dialog closes. */
-  readonly onStore:        (adapterId: string) => void;
-  readonly onClose:        () => void;
+  readonly onStore:          (adapterId: string) => void;
+  readonly onClose:          () => void;
+  /** When the choice takes effect, said in the question a board with tickets asks; edit mode's "Update pipeline" by default. */
+  readonly takesEffectLine?: string;
 }
 
 const CHOICE_GROUP_NAME = 'ticket-artifact-storage';
 
 export function StorageDialog({
-  inUseAdapterId, ticketCount, onStore, onClose
+  inUseAdapterId, ticketCount, onStore, onClose, takesEffectLine = CHANGE_TAKES_EFFECT
 }: StorageDialogProps) {
   const painted = usePaintedPipelineScreen().storageDialog;
   const reading = useArtifactStorages();
@@ -47,7 +49,7 @@ export function StorageDialog({
       <div className="board-pipeline-storage-question" role="group" aria-label="Confirm the change of storage">
         <span className="board-pipeline-storage-question-words">
           <Text bold>{question.question}</Text>
-          <Text typeRole="small" muted>{CHANGE_TAKES_EFFECT}</Text>
+          <Text typeRole="small" muted>{takesEffectLine}</Text>
         </span>
         <Button label={question.keepLabel} onPress={() => setPickedAdapterId(inUseAdapterId)} />
         <Button label={question.storeLabel} emphasis="primary" onPress={() => onStore(pickedAdapterId)} />

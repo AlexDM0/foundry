@@ -61,6 +61,19 @@ const STOREFRONT = {
 } as const;
 /** Forge's test setting that keeps each fake agent's session working until it is stopped, so a conversation stays open while it is recorded. */
 const FAKE_AGENT_KEEPS_WORKING_VARIABLE = 'FORGE_FAKE_AGENT_KEEPS_WORKING';
+/** Forge's test setting under which each fake builder commits a line and reports it built, and each fake reviewer finds every item holding. */
+const FAKE_AGENT_REPORTS_VARIABLE = 'FORGE_FAKE_AGENT_REPORTS';
+/** A second board, Example Checkout, which a run drives past a build and a review to Approve the code. */
+const CHECKOUT = {
+  root:              '/Users/alexexample/development/example-checkout',
+  trackerId:         'example-checkout-3b9e',
+  hephaestusAddress: '127.0.0.1:4952',
+  processId:         48_211,
+} as const;
+const RUN_TIMEOUT_MILLISECONDS = 300_000;
+/** The fake agent reports no gate it ran, so only a gate forge runs alone passes. */
+const RUN_GATE_ARGUMENTS = ['gate', 'add', 'unit', '--forge-only', '--json', '--', 'echo Example unit passed'] as const;
+const RUN_TICKET_TITLES = ['Example payment form', 'Example order summary'] as const;
 /** Room for the Assistant, both setups' pipeline agents and the intake's product owner at once. */
 const RAISED_CONCURRENCY_LIMIT = 6;
 const EVENTS_LOOKED_AT_MOST = 60;
@@ -78,9 +91,16 @@ const INSTALL_MANIFEST_PATH = ['.forge', 'version.json'] as const;
 /** The forge's own route a verb calls after a write so a pass runs at once; it carries nothing a recording keeps. */
 const NUDGE_PATH = '/api/nudge';
 const PIPELINE_GATE_NAME = 'unit';
+/** The gate the second setup's draft adds, which no version holds; its benchmark is profiled before any Apply. */
+const DRAFT_GATE_NAME = 'e2e';
 /** Two example apps, the repository the pipeline agent reads. */
 const APP_FOLDERS = ['apps/web', 'apps/api'] as const;
-const EXAMPLE_GATE = { name: PIPELINE_GATE_NAME, run: 'echo Example gate passed' } as const;
+
+function gateFieldsOf(name: string): Record<string, unknown> {
+  return {
+    name, folder: null, command: `echo Example ${name} passed`, fixCommand: null, network: { kind: 'does-not-reach' }, writesOutsideWorktree: [], definedBy: [],
+  };
+}
 /** Where in the scratch home the agent's program is pinned to a link to the program found, which is then taken away. */
 const VANISHING_AGENT_PROGRAM_PATH = ['.local', 'bin', 'example-agent'] as const;
 /** The refusal Apply meets while a setup question is open. */
@@ -104,9 +124,13 @@ const EXAMPLE_AGENT_QUESTION = {
 interface KeptAnswer {
   readonly callShape: string;
   readonly answer:    HephaestusAnswer | RecordedStream;
+  /** The forge that answered, whose drawn values its examples replace. */
+  readonly forge:     ScratchForge;
 }
 
 let scratchForge: ScratchForge;
+let runForge: ScratchForge | null = null;
+let answeringForge: ScratchForge;
 let repository = '';
 let trackerIdDrawn = '';
 let hephaestusUrl = '';
@@ -116,7 +140,7 @@ let committedTicketId = '';
 const keptAnswers: KeptAnswer[] = [];
 
 function keep(situation: BoardSituation, callShape: string, answer: HephaestusAnswer | RecordedStream): void {
-  keptAnswers.push({ callShape: situationCallShapeOf(situation, callShape), answer });
+  keptAnswers.push({ callShape: situationCallShapeOf(situation, callShape), answer, forge: answeringForge });
 }
 
 type RequestOptions = Partial<Pick<HephaestusRequest, 'bearerToken' | 'jsonBody' | 'byteBody' | 'answerAs'>>;
@@ -239,18 +263,18 @@ function applyRefusalCodeOf(board: Record<string, unknown>): unknown {
   return recordOf(recordOf(board['pipelineSetup'])['applyRefusal'])['code'];
 }
 
-function appliedPipelineOf(board: Record<string, unknown>): Record<string, unknown> {
-  return recordOf(board['pipeline']);
+function appliedVersionOf(board: Record<string, unknown>): Record<string, unknown> {
+  return recordOf(recordOf(board['pipelineRecord'])['appliedVersion']);
 }
 
-function assistantKeyOf(board: Record<string, unknown>): unknown {
-  return recordOf(appliedPipelineOf(board)['pipeline'])['assistant'];
+function assistantIsOnOf(board: Record<string, unknown>): unknown {
+  return recordOf(board['boardSettings'])['assistantIsOn'];
 }
 
-/** Sends the Assistant's switch, waits until the stored pipeline the board serves shows it, and keeps the command's answer and that board. */
+/** Sends the Assistant's switch, waits until the board's settings show it, and keeps the command's answer and that board. */
 async function keepTheAssistantSwitched(situation: BoardSituation, on: boolean): Promise<Record<string, unknown>> {
   expect(await keepCommand(situation, { kind: 'pipeline-assistant-set', on })).toMatchObject({ status: SUCCESS_STATUS });
-  await boardOnceItShows(`the Assistant switched ${on ? 'on' : 'off'}`, (board) => (assistantKeyOf(board) === true) === on);
+  await boardOnceItShows(`the Assistant switched ${on ? 'on' : 'off'}`, (board) => assistantIsOnOf(board) === on);
   const boardRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION));
   const answer = await realHephaestusFetch().request(boardRequest);
   keep(situation, requestCallShapeOf(boardRequest), answer);
@@ -300,8 +324,8 @@ interface LiveHephaestus {
 }
 
 /** Points the recording's requests at Hephaestus the registry names now, with its token. */
-function followTheLiveHephaestusOf(trackerId: string): LiveHephaestus {
-  const hephaestus = scratchForge.registryEntryOf(trackerId)?.['hephaestus'] as LiveHephaestus | undefined;
+function followTheLiveHephaestusOf(forge: ScratchForge, trackerId: string): LiveHephaestus {
+  const hephaestus = forge.registryEntryOf(trackerId)?.['hephaestus'] as LiveHephaestus | undefined;
   if (hephaestus === undefined) throw new Error('the registry names no live Hephaestus');
   hephaestusUrl = hephaestus.url;
   bearerToken = readFileSync(hephaestus.tokenPath, 'utf8').trim();
@@ -310,7 +334,7 @@ function followTheLiveHephaestusOf(trackerId: string): LiveHephaestus {
 
 /** Follows Hephaestus a start left, and records the address, process id and token it drew as the Storefront's examples. */
 function followTheLiveHephaestusWithItsExamples(): void {
-  const hephaestus = followTheLiveHephaestusOf(trackerIdDrawn);
+  const hephaestus = followTheLiveHephaestusOf(scratchForge, trackerIdDrawn);
   scratchForge.exampleValueFor({ drawn: new URL(hephaestus.url).host, example: STOREFRONT.hephaestusAddress });
   scratchForge.exampleValueFor({ drawn: `"processId":${hephaestus.processId}`, example: `"processId":${STOREFRONT.processId}` });
   scratchForge.exampleValueFor({ drawn: `process ${hephaestus.processId}`, example: `process ${STOREFRONT.processId}` });
@@ -321,34 +345,32 @@ function noticeKindsOf(board: Record<string, unknown>): unknown[] {
   return listOf(board['notices']).map((notice) => notice['kind']);
 }
 
-async function commitTheApps(): Promise<void> {
+async function commitTheApps(forge: ScratchForge, appsRepository: string): Promise<void> {
   for (const appFolder of APP_FOLDERS) {
     const appPackage = { name: appFolder.replace('apps/', 'example-'), version: '1.0.0' };
-    await Bun.write(join(repository, appFolder, 'package.json'), `${JSON.stringify(appPackage)}\n`);
+    await Bun.write(join(appsRepository, appFolder, 'package.json'), `${JSON.stringify(appPackage)}\n`);
   }
   const gitIdentity = ['-c', 'user.name=Alex Example', '-c', 'user.email=alex@example.com'];
   for (const gitArguments of [['add', '.'], [...gitIdentity, 'commit', '--quiet', '-m', 'Add the example apps']]) {
-    const answer = await scratchForge.processRun.run({
-      program: 'git', programArguments: gitArguments, workingDirectory: repository, timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
+    const answer = await forge.processRun.run({
+      program: 'git', programArguments: gitArguments, workingDirectory: appsRepository, timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
     });
     if (answer.verdict !== 'finished' || answer.exitCode !== 0) throw new Error(`git ${gitArguments.join(' ')} answered ${JSON.stringify(answer)}`);
   }
 }
 
-/** Edits the draft at the revision the previous edit left, and answers the revision this one leaves. */
-async function draftRevisionAfterEditing(draftRevision: number, edits: readonly Record<string, unknown>[]): Promise<number> {
-  const edited = await sendCommand({
-    kind: 'pipeline-draft-edit', setupId, draftRevision, edits,
-  });
+/** Edits the one draft, the setup's, at the revision the previous edit left, and answers the revision this one leaves. */
+async function draftRevisionAfterEditing(revision: number, edits: readonly Record<string, unknown>[]): Promise<number> {
+  const edited = await sendCommand({ kind: 'pipeline-edit', revision, edits });
   expect(edited).toMatchObject({ status: SUCCESS_STATUS });
-  return Number(setupOfAnswer(edited)['draftRevision']);
+  return Number(recordOf(recordOf(bodyOf(edited)['result'])['draft'])['revision']);
 }
 
-/** The edits that set one gate in the build phase. */
-const ONE_GATE_EDITS: readonly Record<string, unknown>[] = [
-  { target: 'gate', name: PIPELINE_GATE_NAME, value: EXAMPLE_GATE },
-  { target: 'phase-order', phase: 'build', names: [PIPELINE_GATE_NAME] },
-];
+/** The setup's draft revision as the board serves it, which an edit and an Apply name. */
+function setupDraftRevisionOf(board: Record<string, unknown>): number {
+  const draft = recordOf(recordOf(recordOf(board['pipelineRecord'])['draft'])['draft']);
+  return typeof draft['revision'] === 'number' ? draft['revision'] : 0;
+}
 
 /** Keeps the board as it shows `wanted`, read once the board's event stream brought it there. */
 async function keepTheBoardOnceItShows(situation: BoardSituation, wanted: string, boardShows: (board: Record<string, unknown>) => boolean): Promise<Record<string, unknown>> {
@@ -361,23 +383,42 @@ async function keepTheBoardOnceItShows(situation: BoardSituation, wanted: string
   return board;
 }
 
+function gateStatisticsSourcesOf(board: Record<string, unknown>): unknown[] {
+  return listOf(recordOf(recordOf(board['pipelineRecord'])['gateStatistics'])['gates']).map((gate) => gate['source']);
+}
+
 function agentOf(board: Record<string, unknown>): Record<string, unknown> {
   return recordOf(board['agent']);
 }
 
+function setupRecordOfBoard(board: Record<string, unknown>): Record<string, unknown> {
+  return recordOf(recordOf(board['pipelineSetup'])['record']);
+}
+
+/** The pipeline agent's word that its research is done, through the command line, as its relayed verb gives it. */
+async function readyTheResearch(atSetupId: string): Promise<void> {
+  await scratchForge.runForDocument(repository, ['pipeline', 'ready', atSetupId, 'research', '--json']);
+  const researchIsReady = (board: Record<string, unknown>): boolean => {
+    const { readyToContinue } = setupRecordOfBoard(board);
+    return Array.isArray(readyToContinue) && readyToContinue.includes('research');
+  };
+  await boardOnceItShows('the research ready to continue', researchIsReady);
+}
+
 /**
- * Starts pipeline setup with the agent the board offers, which leaves the record at its billing step with no billing chosen, which the
- * recording keeps; chooses the subscription and continues, which launches the pipeline agent; has a note of each app found as the pipeline
- * agent reports it, drafts one gate and applies it.
+ * Starts pipeline setup with the agent the board offers, which leaves the record at Billing with no billing chosen, which the recording
+ * keeps; chooses the subscription and continues, which launches the pipeline agent; has a note of each app found as the pipeline agent
+ * reports it and its word that the research is done, continues, adds one gate to the setup's draft and applies it as version 1.
  */
 async function applyAPipelineOverTheApps(): Promise<void> {
   const boardBeforeTheSetup = await boardOnceItShows('a board with no setup record', (board) => board['pipelineSetup'] === null);
   const opened = await sendCommand({ kind: 'pipeline-setup-start', agent: agentAtTheFoundPlaceOf(boardBeforeTheSetup), replacesUnreadablePipeline: false });
   const firstSetupId = String(setupOfAnswer(opened)['setupId']);
   setupId = firstSetupId;
-  await keepTheBoardOnceItShows('setup-choosing-billing', 'a setup record at its billing step with no billing chosen', (board) => {
-    const record = recordOf(recordOf(board['pipelineSetup'])['record']);
-    return record['currentStep'] === 'billing' && record['billing'] === null && record['agent'] !== null;
+  await keepTheBoardOnceItShows('setup-choosing-billing', 'a setup record at Billing with no billing chosen, held for it', (board) => {
+    const record = setupRecordOfBoard(board);
+    return record['currentStep'] === 'billing' && record['billing'] === null && record['agent'] !== null
+      && recordOf(recordOf(board['pipelineSetup'])['continueHold'])['kind'] === 'billing-not-chosen';
   });
   expect(await sendCommand({ kind: 'pipeline-setup-billing', setupId: firstSetupId, billing: { mode: 'subscription' } })).toMatchObject({ status: SUCCESS_STATUS });
   expect(await sendCommand({
@@ -389,39 +430,98 @@ async function applyAPipelineOverTheApps(): Promise<void> {
     };
     await scratchForge.runForDocument(repository, ['pipeline', 'finding', firstSetupId, '--json', '--', JSON.stringify(finding)]);
   }
+  await readyTheResearch(firstSetupId);
   expect(await sendCommand({
     kind: 'pipeline-setup-step', setupId: firstSetupId, step: 'research', move: 'continue'
   })).toMatchObject({ status: SUCCESS_STATUS });
-  const firstDraftRevision = 0;
-  const draftRevisionToApply = await draftRevisionAfterEditing(firstDraftRevision, ONE_GATE_EDITS);
+  const draftRevision = setupDraftRevisionOf(await boardDocument());
+  const draftRevisionToApply = await draftRevisionAfterEditing(draftRevision, [
+    { kind: 'define-gate', gate: gateFieldsOf(PIPELINE_GATE_NAME), placeInGateStep: 'build-gates' },
+  ]);
   expect(await sendCommand({
     kind: 'pipeline-apply', setupId: firstSetupId, draftRevision: draftRevisionToApply, resumesBoard: false
   })).toMatchObject({ status: SUCCESS_STATUS });
-  await boardOnceItShows('the applied pipeline', (board) => appliedPipelineOf(board)['readingVerdict'] === 'readable'
-    && appliedPipelineOf(board)['application'] !== null && board['pipelineSetup'] === null);
+  await boardOnceItShows('the applied pipeline', (board) => appliedVersionOf(board)['readingVerdict'] === 'readable' && board['pipelineSetup'] === null);
 }
 
-/** Opens an update of the stored pipeline, whose agent the recording then has ask a question. */
-async function openAnUpdateOfThePipeline(): Promise<void> {
-  const update = await sendCommand({ kind: 'pipeline-update-start' });
-  expect(update).toMatchObject({ status: SUCCESS_STATUS });
-  setupId = String(setupOfAnswer(update)['setupId']);
+/**
+ * Sets the applied pipeline up again with the subscription, which opens the record at its research with its pipeline agent launched; the
+ * agent's word that its research is done and a Continue bring it to the constitution, and a new gate goes into the setup's draft.
+ */
+async function openASecondSetupAtItsConstitution(): Promise<void> {
+  const board = await boardDocument();
+  const opened = await sendCommand({
+    kind: 'pipeline-setup-start', agent: agentAtTheFoundPlaceOf(board), billing: { mode: 'subscription' }, replacesUnreadablePipeline: false,
+  });
+  expect(opened).toMatchObject({ status: SUCCESS_STATUS });
+  setupId = String(setupOfAnswer(opened)['setupId']);
+  await readyTheResearch(setupId);
+  expect(await sendCommand({
+    kind: 'pipeline-setup-step', setupId, step: 'research', move: 'continue'
+  })).toMatchObject({ status: SUCCESS_STATUS });
+  const draftRevision = setupDraftRevisionOf(await boardDocument());
+  await draftRevisionAfterEditing(draftRevision, [{ kind: 'define-gate', gate: gateFieldsOf(DRAFT_GATE_NAME), placeInGateStep: 'build-gates' }]);
 }
 
-/** Has the update's pipeline agent ask a question at the design step, which Apply refuses while it is open. */
-async function leaveTheUpdateWithAnOpenQuestion(): Promise<void> {
+/** Has the setup's pipeline agent ask a question at the constitution, which holds its Continue and which Apply refuses while it is open. */
+async function leaveTheSetupWithAnOpenQuestion(): Promise<void> {
   const question = {
-    step: 'design', question: 'Run the example gate in the merge phase too?', options: ['Yes', 'No'], recommended: ['a'],
+    step: 'constitution', question: 'Name the example test runner in the constitution?', options: ['Yes', 'No'], recommended: ['a'],
   };
   await scratchForge.runForDocument(repository, ['pipeline', 'ask', setupId, '--json', '--', JSON.stringify(question)]);
-  await boardOnceItShows('an open setup question, which Apply refuses', (board) => applyRefusalCodeOf(board) === SETUP_QUESTION_OPEN);
+  await boardOnceItShows('an open setup question, which holds Continue and which Apply refuses', (board) => applyRefusalCodeOf(board) === SETUP_QUESTION_OPEN
+    && recordOf(recordOf(board['pipelineSetup'])['continueHold'])['kind'] === 'questions-open');
+}
+
+function ticketsOf(board: Record<string, unknown>): Record<string, unknown>[] {
+  return listOf(recordOf(board['page'])['tickets']);
+}
+
+function ticketOf(board: Record<string, unknown>, ticketId: string): Record<string, unknown> {
+  return ticketsOf(board).find((ticket) => ticket['id'] === ticketId) ?? {};
+}
+
+function codeApprovalStageOf(board: Record<string, unknown>, ticketId: string): unknown {
+  return recordOf(ticketOf(board, ticketId)['codeApproval'])['stage'];
+}
+
+/**
+ * Example Checkout: a board whose one gate forge runs alone and whose code User approves, with two tickets readied, served by a Hephaestus
+ * that runs every builder and reviewer as the fake agent that reports. Answers the two tickets' ids.
+ */
+async function startExampleCheckoutWithTwoTickets(forge: ScratchForge): Promise<readonly string[]> {
+  const checkoutRepository = await forge.createRepository('example-checkout');
+  forge.exampleValueFor({ drawn: checkoutRepository, example: CHECKOUT.root });
+  await commitTheApps(forge, checkoutRepository);
+  const initialised = await forge.runForDocument(checkoutRepository, ['init', '--project', 'Example Checkout', '--no-hooks', '--json']);
+  const checkoutTrackerId = String(initialised['trackerId']);
+  forge.exampleValueFor({ drawn: checkoutTrackerId, example: CHECKOUT.trackerId });
+  await forge.runForDocument(checkoutRepository, [...RUN_GATE_ARGUMENTS]);
+  await forge.runForDocument(checkoutRepository, ['gate', 'approval', 'merge', 'on', '--json']);
+  const ticketIds: string[] = [];
+  for (const title of RUN_TICKET_TITLES) {
+    const added = await forge.runForDocument(checkoutRepository, ['ticket', 'add', title, '--type', 'ticket', '--body', READY_TICKET_BODY, '--json']);
+    const ticketId = String(recordOf(added['ticket'])['id'] ?? added['id']);
+    await forge.runForDocument(checkoutRepository, ['ticket', 'ready', ticketId, '--json']);
+    ticketIds.push(ticketId);
+  }
+  await forge.runForDocument(checkoutRepository, ['start', '--json']);
+  const hephaestus = followTheLiveHephaestusOf(forge, checkoutTrackerId);
+  forge.exampleValueFor({ drawn: new URL(hephaestus.url).host, example: CHECKOUT.hephaestusAddress });
+  forge.exampleValueFor({ drawn: `"processId":${hephaestus.processId}`, example: `"processId":${CHECKOUT.processId}` });
+  forge.exampleValueFor({ drawn: `process ${hephaestus.processId}`, example: `process ${CHECKOUT.processId}` });
+  forge.exampleValueFor({ drawn: bearerToken, example: 'example-checkout-token' });
+  expect(await sendCommand({ kind: 'pipeline-agent-set', agent: agentAtTheFoundPlaceOf(await boardDocument()) })).toMatchObject({ status: SUCCESS_STATUS });
+  expect(await sendCommand({ kind: 'hephaestus-unpause' })).toMatchObject({ status: SUCCESS_STATUS });
+  return ticketIds;
 }
 
 beforeAll(async () => {
   scratchForge = createScratchForge(RECORDING_NAME, { forgeVariables: { [FAKE_AGENT_KEEPS_WORKING_VARIABLE]: '1' } });
+  answeringForge = scratchForge;
   repository = await scratchForge.createRepository('example-storefront');
   scratchForge.exampleValueFor({ drawn: repository, example: STOREFRONT.root });
-  await commitTheApps();
+  await commitTheApps(scratchForge, repository);
   const initialised = await scratchForge.runForDocument(repository, ['init', '--project', 'Example Storefront', '--no-hooks', '--json']);
   trackerIdDrawn = String(initialised['trackerId']);
   scratchForge.exampleValueFor({ drawn: trackerIdDrawn, example: STOREFRONT.trackerId });
@@ -444,33 +544,35 @@ beforeAll(async () => {
   expect(await sendCommand({ kind: 'hephaestus-unpause' })).toMatchObject({ status: SUCCESS_STATUS });
   await boardOnceItShows('its first question, an escalated question and a defaulted incident\'s notice', (board) => listOf(board['openDecisionIds']).length > 0
     && listOf(board['escalatedDecisionIds']).length > 0 && noticeKindsOf(board).includes('incident-defaulted'));
-  await openAnUpdateOfThePipeline();
+  await openASecondSetupAtItsConstitution();
   const { installVersion, codeVersion } = await scratchForge.runForDocument(repository, ['version', '--json']);
   recordSystemVersion(RECORDING_NAME, `install version ${String(installVersion)}, code ${String(codeVersion)}`);
 }, SETUP_TIMEOUT_MILLISECONDS);
 
 afterAll(async () => {
-  const recorded = keptAnswers.splice(0).map(({ callShape, answer }) => {
+  const recorded = keptAnswers.splice(0).map(({ callShape, answer, forge }) => {
     const recordedAnswer = recordedFormOf(answer);
-    if (recordedAnswer.verdict === 'answered') return { callShape, answer: { ...recordedAnswer, bodyText: scratchForge.exampleTextOf(recordedAnswer.bodyText) } };
+    if (recordedAnswer.verdict === 'answered') return { callShape, answer: { ...recordedAnswer, bodyText: forge.exampleTextOf(recordedAnswer.bodyText) } };
     if (recordedAnswer.verdict === 'streaming') {
-      return { callShape, answer: { ...recordedAnswer, chunks: recordedAnswer.chunks.map((chunk) => scratchForge.exampleTextOf(chunk)) } };
+      return { callShape, answer: { ...recordedAnswer, chunks: recordedAnswer.chunks.map((chunk) => forge.exampleTextOf(chunk)) } };
     }
     return { callShape, answer: recordedAnswer };
   });
   const scratchPathsLeft = recorded.filter(({ answer }) => JSON.stringify(answer).includes(scratchRoot()));
   for (const { callShape, answer } of scratchPathsLeft.length === 0 ? recorded : []) recordAnswer(RECORDING_NAME, callShape, answer);
+  await runForge?.remove();
   await scratchForge.remove();
   if (scratchPathsLeft.length > 0) throw new Error(`A scratch path is left in ${scratchPathsLeft.map(({ callShape }) => callShape).join(', ')}: nothing is recorded.`);
 }, SETUP_TIMEOUT_MILLISECONDS);
 
 describe('Example Storefront\'s board, read as the relay reads it', () => {
-  test('starts a profile of the draft\'s gate, and streams its output lines', async () => {
+  test('starts a profile of the setup draft\'s new gate, and streams its output lines', async () => {
     const started = await keepCommand('gate-profile-run', {
-      kind: 'gate-profile-start', setupId, gateName: PIPELINE_GATE_NAME, phase: 'build'
+      kind: 'gate-profile-start', setupId, gateName: DRAFT_GATE_NAME, phase: 'build'
     });
     expect(started).toMatchObject({ status: SUCCESS_STATUS });
     const board = await boardOnceItShows('a profile run', (shown) => listOf(shown['profileRuns']).length > 0);
+    expect(listOf(board['profileRuns'])[0]?.['gateId']).toMatch(/^gate-\d+$/);
     const profileRunId = String(listOf(board['profileRuns'])[0]?.['profileRunId'] ?? listOf(board['profileRuns'])[0]?.['id']);
     const profileStreamRequest = streamRequestOf(forgeEndpointPathOf('profileStream', SUPPORTED_FORGE_VERSION, { profileRunId }));
     const profileStream = await openedStream(profileStreamRequest);
@@ -478,9 +580,24 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     keep('gate-profile-run', streamCallShapeOf(profileStreamRequest), { verdict: 'streaming', chunks, ending: 'stays-open' });
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline and an update whose open '
-    + 'question Apply refuses, and 401 to another token', async () => {
-    await leaveTheUpdateWithAnOpenQuestion();
+  test('shows a setup step left and opened again: "Back" to the research, then the constitution, each with when it was shown', async () => {
+    expect(await sendCommand({
+      kind: 'pipeline-setup-step', setupId, step: 'research', move: 'open'
+    })).toMatchObject({ status: SUCCESS_STATUS });
+    await keepTheBoardOnceItShows('setup-step-left', 'the research shown while the setup stands at its constitution', (board) => {
+      const record = setupRecordOfBoard(board);
+      return record['shownStep'] === 'research' && record['currentStep'] === 'constitution' && typeof record['leftAt'] === 'string';
+    });
+    expect(await sendCommand({
+      kind: 'pipeline-setup-step', setupId, step: 'constitution', move: 'open'
+    })).toMatchObject({ status: SUCCESS_STATUS });
+    await boardOnceItShows('the constitution shown again', (board) => setupRecordOfBoard(board)['shownStep'] === 'constitution');
+  }, STEP_TIMEOUT_MILLISECONDS);
+
+  test('answers its board with a recommended question, an open incident, a default\'s notice, an applied pipeline, a setup at its constitution '
+    + 'whose new gate shows its benchmark and whose open question holds Continue and Apply refuses, and 401 to another token', async () => {
+    await boardOnceItShows('the profiled gate\'s benchmark in the gates\' statistics', (shown) => gateStatisticsSourcesOf(shown).includes('benchmark'));
+    await leaveTheSetupWithAnOpenQuestion();
     const boardRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION));
     const answer = await realHephaestusFetch().request(boardRequest);
     const board = bodyOf(answer);
@@ -491,10 +608,8 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     expect(listOf(board['incidents']).length).toBeGreaterThan(0);
     expect(listOf(board['notices']).some((notice) => typeof notice['causeSentence'] === 'string')).toBe(true);
     expect(applyRefusalCodeOf(board)).toBe(SETUP_QUESTION_OPEN);
-    const appliedPipeline = appliedPipelineOf(board);
-    expect(appliedPipeline).toMatchObject({
-      readingVerdict: 'readable', contentHash: expect.any(String), fileText: expect.any(String), application: expect.any(Object),
-    });
+    expect(appliedVersionOf(board)).toMatchObject({ readingVerdict: 'readable', version: { versionNumber: 1 } });
+    expect(Object.keys(recordOf(board['boardSettings']))).toEqual(['billing', 'assistantIsOn']);
     keep('board-at-work', requestCallShapeOf(boardRequest), answer);
     const wrongTokenRequest = requestOf('GET', forgeEndpointPathOf('board', SUPPORTED_FORGE_VERSION), { bearerToken: WRONG_TOKEN });
     const wrongToken = await realHephaestusFetch().request(wrongTokenRequest);
@@ -530,6 +645,45 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     expect(bodyOf(refused)).toMatchObject({ refusal: expect.any(String), fields: expect.any(Object), text: expect.any(String) });
     const unknownKind = await keepCommand('board-command-unknown-kind', { kind: 'example-unknown-kind' });
     expect(unknownKind).toMatchObject({ status: BAD_REQUEST_STATUS });
+  });
+
+  test('refuses a hook\'s run again and move past of a ticket at no hook point with the code, fields and sentence of a hook not waiting', async () => {
+    for (const [situation, kind] of [['board-hook-run-again-refused', 'ticket-hook-run-again'], ['board-hook-move-past-refused', 'ticket-hook-move-past']] as const) {
+      const refused = await keepCommand(situation, {
+        kind, ticketReference: committedTicketId, hookId: 'hook-1', reason: 'The example service is back.'
+      });
+      expect(refused).toMatchObject({ status: CONFLICT_STATUS });
+      expect(bodyOf(refused)).toMatchObject({ refusal: 'hook-not-waiting', fields: { hookId: 'hook-1', hookPoint: null }, text: expect.any(String) });
+    }
+  });
+
+  test('refuses a sign-off of a ticket at no approval with the code, fields and sentence of no approval waiting', async () => {
+    const refused = await keepCommand('board-sign-off-refused', { kind: 'ticket-sign-off', ticketReference: committedTicketId, signOffs: 'every-open-file' });
+    expect(refused).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(refused)).toMatchObject({ refusal: 'no-approval-waits', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+  });
+
+  test('refuses a red\'s accept of a ticket at no hook point as a hook not waiting, and a move by hand of it as no approval waiting', async () => {
+    const accept = await keepCommand('board-red-accept-refused', {
+      kind: 'ticket-hook-red-accept', ticketReference: committedTicketId, hookId: 'hook-1', reason: 'The example check fails on an unrelated file.'
+    });
+    expect(accept).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(accept)).toMatchObject({ refusal: 'hook-not-waiting', fields: { hookId: 'hook-1', hookPoint: null }, text: expect.any(String) });
+    const movePastCommand = { kind: 'ticket-approval-move-past', ticketReference: committedTicketId, reason: 'Reviewed outside forge.' };
+    const movePast = await keepCommand('board-approval-move-past-refused', movePastCommand);
+    expect(movePast).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(movePast)).toMatchObject({ refusal: 'no-approval-waits', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+  });
+
+  test('refuses an approval of the code of a ticket with no branch, and a bring-up of a ticket not at Approve the code, each with its sentence', async () => {
+    const approve = await keepCommand('board-code-approve-refused', {
+      kind: 'code-approve', ticketReference: committedTicketId, notes: 'Example notes.', confirmed: []
+    });
+    expect(approve).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(approve)).toMatchObject({ refusal: 'code-branch-unreadable', fields: { ticketId: committedTicketId }, text: expect.any(String) });
+    const bringUp = await keepCommand('board-code-bring-up-refused', { kind: 'code-bring-up', ticketReference: committedTicketId });
+    expect(bringUp).toMatchObject({ status: CONFLICT_STATUS });
+    expect(bodyOf(bringUp)).toMatchObject({ refusal: 'code-approval-off', fields: { ticketId: committedTicketId }, text: expect.any(String) });
   });
 
   test('accepts a picture, and refuses one too large and one that is no picture', async () => {
@@ -577,15 +731,15 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     }
   }, STEP_TIMEOUT_MILLISECONDS);
 
-  test('switches the Assistant off, which takes the key out of the stored pipeline, and on again, which writes it true', async () => {
+  test('switches the Assistant off and on again, which the board\'s settings show', async () => {
     // The install hold refuses every command and outlasts the manifest put back, so User's stop and start come first, as after an update.
     await scratchForge.runForDocument(repository, ['stop', '--now', '--json']);
     await scratchForge.runForDocument(repository, ['start', '--json']);
     followTheLiveHephaestusWithItsExamples();
     const switchedOff = await keepTheAssistantSwitched('assistant-switched-off', false);
-    expect(Object.hasOwn(recordOf(appliedPipelineOf(switchedOff)['pipeline']), 'assistant')).toBe(false);
+    expect(assistantIsOnOf(switchedOff)).toBe(false);
     const switchedOn = await keepTheAssistantSwitched('assistant-switched-on', true);
-    expect(assistantKeyOf(switchedOn)).toBe(true);
+    expect(assistantIsOnOf(switchedOn)).toBe(true);
   }, STEP_TIMEOUT_MILLISECONDS);
 
   test('stands an intake\'s product owner not launched once the program its agent is pinned to is gone, and looks again', async () => {
@@ -602,4 +756,24 @@ describe('Example Storefront\'s board, read as the relay reads it', () => {
     await keepTheBoardOnceItShows('job-not-launched', 'a job not launched and the program looked at again', (board) => listOf(board['jobs'])
       .some((job) => job['notLaunched'] !== null) && recordOf(agentOf(board)['check'])['verdict'] === 'does-not-run');
   }, STEP_TIMEOUT_MILLISECONDS);
+
+  test('drives a second board\'s two tickets past a build and a review to Approve the code, approves one, and moves the other past by hand', async () => {
+    runForge = createScratchForge(RECORDING_NAME, { forgeVariables: { [FAKE_AGENT_REPORTS_VARIABLE]: '1' } });
+    answeringForge = runForge;
+    const [approvedTicketId = '', movedTicketId = ''] = await startExampleCheckoutWithTwoTickets(runForge);
+    const atApproveTheCode = await keepTheBoardOnceItShows('board-at-code-approval', 'both tickets at Approve the code after a build and a review', (board) => (
+      codeApprovalStageOf(board, approvedTicketId) === 'in-review' && codeApprovalStageOf(board, movedTicketId) === 'in-review'
+    ));
+    expect(recordOf(ticketOf(atApproveTheCode, approvedTicketId)['codeApproval'])['offers']).toContain('code-approve');
+    expect(await keepCommand('board-code-approved', {
+      kind: 'code-approve', ticketReference: approvedTicketId, notes: 'Example notes: the payment form reads well.', confirmed: []
+    })).toMatchObject({ status: SUCCESS_STATUS });
+    await boardOnceItShows('the approved ticket delivered', (board) => ticketOf(board, approvedTicketId)['status'] === 'delivered');
+    const movePastCommand = { kind: 'ticket-approval-move-past', ticketReference: movedTicketId, reason: 'Example: reviewed outside forge.' };
+    expect(await keepCommand('board-approval-moved-past', movePastCommand)).toMatchObject({ status: SUCCESS_STATUS });
+    const movedPast = await keepTheBoardOnceItShows('board-approval-moved-past', 'the other ticket moved past Approve the code by hand', (board) => (
+      listOf(ticketOf(board, movedTicketId)['movesByHand']).some((move) => move['move'] === 'move-past-approval')
+    ));
+    expect(listOf(ticketOf(movedPast, movedTicketId)['movesByHand'])[0]).toMatchObject({ move: 'move-past-approval', commit: expect.any(String) });
+  }, RUN_TIMEOUT_MILLISECONDS);
 });

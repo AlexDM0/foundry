@@ -18,12 +18,13 @@ import { GateProfilesFile }                               from './GateProfilesFi
 import { GateProfilesProblemWording }                     from './GateProfilesProblemWording.ts';
 
 const EXAMPLE_PROFILES: GateProfiles = {
-  formatVersion: 1,
+  formatVersion: 2,
   nextRunNumber: 4,
   runs:          [
     {
       profileRunId: 'P2',
-      setupId:      'S1',
+      gateId:       'gate-2',
+      fromDraft:    true,
       phase:        'merge',
       gate:         {
         name: 'browser-tests', run: 'bun run test:browser', in: 'web', network: ['registry.npmjs.org']
@@ -37,7 +38,8 @@ const EXAMPLE_PROFILES: GateProfiles = {
     },
     {
       profileRunId:        'P3',
-      setupId:             null,
+      gateId:              'gate-1',
+      fromDraft:           false,
       phase:               'build',
       gate:                { name: 'typecheck', run: 'bun run typecheck' },
       gateHash:            'another-gate-hash',
@@ -105,13 +107,15 @@ describe('a well-formed file', () => {
 describe('a file nobody can trust whole is malformed, never a throw', () => {
   const runOf = (change: Record<string, unknown>): unknown => ({ ...EXAMPLE_PROFILES.runs[0], ...change });
   const documentWith = (change: Record<string, unknown>): string => JSON.stringify({
-    formatVersion: 1, nextRunNumber: 4, runs: [], ...change
+    formatVersion: 2, nextRunNumber: 4, runs: [], ...change
   });
 
   test.each([
-    ['text that is not JSON', '{ "formatVersion": 1,', 'JSON'],
-    ['another format version', documentWith({ formatVersion: 2 }), 'formatVersion is 2'],
-    ['a missing run list', JSON.stringify({ formatVersion: 1, nextRunNumber: 1 }), 'runs is missing'],
+    ['text that is not JSON', '{ "formatVersion": 2,', 'JSON'],
+    ['the format before runs were kept by the gate\'s id', documentWith({ formatVersion: 1 }), 'formatVersion is 1'],
+    ['a gate id that is no gate id', documentWith({ runs: [runOf({ gateId: 'tests' })] }), 'runs[0].gateId is "tests"'],
+    ['a run that names a setup instead of whether it came from the draft', documentWith({ runs: [runOf({ setupId: 'S1' })] }), 'runs[0].setupId is not a key'],
+    ['a missing run list', JSON.stringify({ formatVersion: 2, nextRunNumber: 1 }), 'runs is missing'],
     ['a run number below 1', documentWith({ nextRunNumber: 0 }), 'nextRunNumber'],
     ['a key in a run the read does not know', documentWith({ runs: [runOf({ startedAt: 'now' })] }), 'runs[0].startedAt is not a key'],
     ['a run of an entity', documentWith({ runs: [runOf({ entity: 'web' })] }), 'runs[0].entity is not a key'],

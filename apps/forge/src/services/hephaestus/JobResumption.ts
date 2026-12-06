@@ -23,20 +23,25 @@ import type {
   LoggedJobKind,
   PictureReference
 }                                                              from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord, LogRecordFieldsOf }        from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Board }                               from '../../domain/tracker-model/Board.ts';
-import { HANDOFF_RED_INTERRUPTION }                 from '../../domain/tracker-model/constants/JobStates.ts';
-import type { NextGateStep }                        from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
-import type { AgentAdapter }                        from '../../lib/agent-launch/AgentAdapter.ts';
-import { writeFileAtomically }                      from '../../lib/atomic-file/AtomicFile.ts';
-import { PictureStore }                             from '../tracker/PictureStore.ts';
-import type { BoardChildren }                       from './BoardChildren.ts';
-import { jobFileInDataFolderOf, jobFolderIn }       from './HephaestusFiles.ts';
-import { IntakeSessions }                           from './IntakeSessions.ts';
-import { JobNextGateSteps, type NextGateStepBoard } from './JobNextGateSteps.ts';
-import { RED_HANDOFF_FILES, RedHandoff }            from './RedHandoff.ts';
-import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
-import type { UnreadableJobFile }                   from './UnreadableJobFileIncident.ts';
+import type { LogRecord, LogRecordFieldsOf }                         from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { Board }                                                from '../../domain/tracker-model/Board.ts';
+import { FRESH_AGENT_CAUSE }                                         from '../../domain/tracker-model/JobControls.ts';
+import { HANDOFF_RED_INTERRUPTION, REVIEWED_WITHOUT_THE_CODE_CAUSE } from '../../domain/tracker-model/constants/JobStates.ts';
+import type { NextGateStep }                                         from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
+import type { AgentAdapter }                                         from '../../lib/agent-launch/AgentAdapter.ts';
+import { writeFileAtomically }                                       from '../../lib/atomic-file/AtomicFile.ts';
+import { PictureStore }                                              from '../tracker/PictureStore.ts';
+import { type ProjectLocation, projectLocationOf }                   from '../tracker/ProjectLocation.ts';
+import type { Workspace }                                            from '../tracker/Workspace.ts';
+import type { BoardChildren }                                        from './BoardChildren.ts';
+import { jobFileInDataFolderOf, jobFolderIn }                        from './HephaestusFiles.ts';
+import { IntakeSessions }                                            from './IntakeSessions.ts';
+import { JobNextGateSteps, type NextGateStepBoard }                  from './JobNextGateSteps.ts';
+import { RED_HANDOFF_FILES, RedHandoff }                             from './RedHandoff.ts';
+import { SessionLabelledData }                                       from './SessionLabelledData.ts';
+import { SessionPlaces, type SessionPlace }                          from './SessionPlace.ts';
+import { StoredFileUnreadable }                                      from './StoredFileUnreadable.ts';
+import type { UnreadableJobFile }                                    from './UnreadableJobFileIncident.ts';
 
 const FIRST_CHILD_INSTANCE = 1;
 
@@ -54,12 +59,13 @@ export type SessionOwnerAnswer<SessionOwner> =
 
 /**
  * What a resumed session is told, worded by the command line: the plain resume line, or the red handoff it was resumed to fix, then the
- * gates of its next gate step. Without `nextGatesLinesOf` no gate follows.
+ * gates of its next gate step.
  */
 export interface ResumeMessages {
+  workspace:           Workspace;
   resumeMessage:       string;
-  redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>) => string;
-  nextGatesLinesOf?:   (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
+  redHandoffMessageOf: (facts: Readonly<RedHandoffFacts>, jobKind: JobKind) => string;
+  nextGatesLinesOf:    (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
 }
 
 /** Only a resume increments a job's child instance, so every instance past the first runs a resumed session. */
@@ -177,58 +183,89 @@ type SessionOwnerSubject = Readonly<Pick<Job, 'id' | 'kind' | 'role' | 'ticketId
  */
 const SESSION_CARRYING_OUTCOME: Readonly<Partial<Record<JobKind, string>>> = { 'build': 'built', 'review': 'does-not-hold' };
 
+/** A review that held carries its session on too when a hook's no returned the work after it: the reviewer has the newest knowledge. */
+const REVIEW_ENDED_REVIEWED = 'reviewed';
+
 /**
- * The job whose session a build or review job carries on: the same attempt's job of its kind that ended with the carrying outcome. A review
- * that sent the work back to the builder, the ticket going back in progress, or an unhold since, carries no reviewer's session on. The job
- * itself for every other job.
+ * The job whose session a build or review job carries on: the same attempt's job of its kind that ended with the carrying outcome, or a
+ * review of the same round that held, when a hook's no returned the work since. A review that sent the work back to the builder, the
+ * ticket going back in progress, or an unhold since, carries no reviewer's session on. The job itself for every other job.
  */
 function sessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: SessionOwnerSubject): string {
-  if (job.kind === 'merge-agent') return airlockSessionOwnerJobIdOf(logRecords, job);
+  if (job.kind === 'merge-agent' || job.kind === 'bring-up') return airlockSessionOwnerJobIdOf(logRecords, job);
   const carryingOutcome = SESSION_CARRYING_OUTCOME[job.kind];
   if (carryingOutcome === undefined) return job.id;
   const sessionOwnerByJobId = new Map<string, string>();
   const attemptByJobId = new Map<string, number>();
   let newestEnded: { jobId: string; outcome: string } | null = null;
+  let workReturnedSince = false;
   for (const record of logRecords) {
     const ticketMovedOn = (record.kind === 'ticket-started' || record.kind === 'ticket-unheld') && job.ticketIds.includes(record.ticketId);
     if (job.kind === 'review' && ticketMovedOn) newestEnded = null;
+    if (record.kind === 'hook-point-left' && record.fields.how === 'returned' && job.ticketIds.includes(record.ticketId)) workReturnedSince = true;
     if (record.kind === 'job-launched' && record.fields.kind === job.kind && record.fields.ticketIds.some((ticketId) => job.ticketIds.includes(ticketId))) {
       const sameAttempt = newestEnded !== null && attemptByJobId.get(newestEnded.jobId) === record.fields.attempt;
-      const carriesOn = newestEnded !== null && sameAttempt && newestEnded.outcome === carryingOutcome
-        ? sessionOwnerByJobId.get(newestEnded.jobId)
-        : undefined;
+      const carryingEnd = newestEnded?.outcome === carryingOutcome || (workReturnedSince && newestEnded?.outcome === REVIEW_ENDED_REVIEWED);
+      const carriesOn = newestEnded !== null && sameAttempt && carryingEnd ? sessionOwnerByJobId.get(newestEnded.jobId) : undefined;
       sessionOwnerByJobId.set(record.jobId, carriesOn ?? record.jobId);
       attemptByJobId.set(record.jobId, record.fields.attempt);
     }
-    if (record.kind === 'job-ended' && sessionOwnerByJobId.has(record.jobId)) newestEnded = { jobId: record.jobId, outcome: record.fields.outcome };
+    if (record.kind === 'job-ended' && sessionOwnerByJobId.has(record.jobId)) {
+      newestEnded = { jobId: record.jobId, outcome: record.fields.outcome };
+      workReturnedSince = false;
+    }
   }
   return sessionOwnerByJobId.get(job.id) ?? job.id;
 }
 
-/** The ticket's newest ended build or review job, whatever the pipeline says now: the worker that last changed the branch's code. */
+/**
+ * The ticket's newest ended job that last had its code, whatever the pipeline says now: a build, a review, a bring-up, or an Airlock agent
+ * whose slot was given up keeping the branch it changed.
+ */
 export interface LastWorker {
-  jobId: string;
-  kind:  Extract<JobKind, 'build' | 'review'>;
-  role:  JobRole;
+  jobId:       string;
+  kind:        Extract<JobKind, 'build' | 'review' | 'bring-up' | 'merge-agent'>;
+  role:        JobRole;
+  parentJobId: string | null;
+}
+
+/** The cause an Airlock agent ends with when its slot is given up keeping the branch, so the code it changed goes before User again. */
+export const CODE_ASKED_AGAIN_CAUSE = 'code-asked-again';
+
+const LAST_WORKER_JOB_KINDS: readonly LoggedJobKind[] = ['build', 'review', 'bring-up', 'merge-agent'];
+
+function isLastWorkerKind(kind: LoggedJobKind): kind is LastWorker['kind'] {
+  return LAST_WORKER_JOB_KINDS.includes(kind);
 }
 
 /**
- * Read from history, never from the pipeline, so a review step removed since still gives the reviewer. A conflict re-reviewer is never
- * the last worker of a later merge: a freed Airlock slot puts the branch back at its own tip, so its fixes are gone with the merge.
+ * Read from history, never from the pipeline, so a review step removed since still gives the reviewer. An Airlock agent counts only when
+ * its slot was given up keeping the branch, as a freed slot drops its fixes. A review ended as one without the code voids its role's reviews
+ * since the last other worker, one ended at its bound included: that reviewer never had the code, while a reviewer of another role may have.
  */
 function lastWorkerOf(logRecords: readonly LogRecord[], ticketId: string): LastWorker | null {
   const launchedWorkers = new Map<string, Omit<LastWorker, 'jobId'>>();
-  let lastWorker: LastWorker | null = null;
+  let lastOtherWorker: LastWorker | null = null;
+  let reviewsSinceTheLastOtherWorker: LastWorker[] = [];
   for (const record of logRecords) {
     if (record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId) && record.fields.role !== null) {
-      const { kind, role } = record.fields;
-      if (kind === 'build' || kind === 'review') launchedWorkers.set(record.jobId, { kind, role });
+      const { kind, role, parentJobId } = record.fields;
+      if (isLastWorkerKind(kind)) launchedWorkers.set(record.jobId, { kind, role, parentJobId });
     }
     if (record.kind !== 'job-ended') continue;
     const launched = launchedWorkers.get(record.jobId);
-    if (launched !== undefined) lastWorker = { jobId: record.jobId, ...launched };
+    if (launched === undefined) continue;
+    const worker: LastWorker = { jobId: record.jobId, ...launched };
+    if (launched.kind === 'review' && record.fields.cause === REVIEWED_WITHOUT_THE_CODE_CAUSE) {
+      reviewsSinceTheLastOtherWorker = reviewsSinceTheLastOtherWorker.filter((review) => review.role !== launched.role);
+    } else if (launched.kind === 'review') {
+      reviewsSinceTheLastOtherWorker.push(worker);
+    } else if (launched.kind !== 'merge-agent' || record.fields.cause === CODE_ASKED_AGAIN_CAUSE) {
+      lastOtherWorker = worker;
+      reviewsSinceTheLastOtherWorker = [];
+    }
   }
-  return lastWorker;
+  return reviewsSinceTheLastOtherWorker.at(-1) ?? lastOtherWorker;
 }
 
 interface AirlockAgentPredecessors {
@@ -252,15 +289,21 @@ function airlockAgentPredecessorsOf(logRecords: readonly LogRecord[], job: Omit<
   return { newestWorker, siblingWasReplaced };
 }
 
+/** User asked for a fresh agent in place of the bring-up's session, so no later job carries that session on. */
+function bringUpWasReplacedByAFreshAgent(logRecords: readonly LogRecord[], worker: Readonly<LastWorker>): boolean {
+  return worker.kind === 'bring-up' && logRecords.some((record) => record.kind === 'job-ended' && record.jobId === worker.jobId
+    && record.fields.outcome === 'replaced' && record.fields.cause === FRESH_AGENT_CAUSE);
+}
+
 /**
- * An Airlock agent carries on the session of its ticket's last worker: the reviewer's, or the builder's (itself perhaps carried on). After
- * an Airlock agent of the same merge job ended `replaced`, with no last worker, or as a conflict re-reviewer, it is a fresh session of its own.
+ * An Airlock agent or a bring-up carries on the session of its ticket's last worker (itself perhaps carried on). After an Airlock agent of
+ * the same merge job ended `replaced`, with no last worker, or as a conflict re-reviewer, it is a fresh session of its own.
  */
 function airlockSessionOwnerJobIdOf(logRecords: readonly LogRecord[], job: Omit<SessionOwnerSubject, 'kind'>): string {
   const { newestWorker, siblingWasReplaced } = airlockAgentPredecessorsOf(logRecords, job);
-  if (siblingWasReplaced || newestWorker === null) return job.id;
+  if (siblingWasReplaced || newestWorker === null || bringUpWasReplacedByAFreshAgent(logRecords, newestWorker)) return job.id;
   return sessionOwnerJobIdOf(logRecords, {
-    id: newestWorker.jobId, kind: newestWorker.kind, role: newestWorker.role, ticketIds: job.ticketIds, parentJobId: null
+    id: newestWorker.jobId, kind: newestWorker.kind, role: newestWorker.role, ticketIds: job.ticketIds, parentJobId: newestWorker.parentJobId
   });
 }
 
@@ -345,20 +388,42 @@ function launchSessionOwnerJobIdOf(
   return { verdict: 'answered', sessionOwnerJobId: staleGreenSessionOwner.sessionOwnerJobId ?? sessionOwnerJobIdOf(logRecords, job) };
 }
 
+/** The gates of the next gate step as the session reads them, each folder from where it starts. */
+function nextGateStepFromStartOf(nextGateStep: NextGateStep | null, place: SessionPlace): NextGateStep | null {
+  return nextGateStep === null ? null : { ...nextGateStep, gates: [...SessionPlaces.gatesFromStartOf(place, nextGateStep.gates)] };
+}
+
 /**
- * The message a resumed instance opens with: User's reopening text, the red handoff it resumes to fix, or the plain resume message; a session
- * that changes the code is told the gates of its next gate step after it, each folder from the project's folder.
+ * The message a resumed instance opens with: User's reopening text, the red handoff it was resumed to fix, or the plain resume message; a
+ * session that changes the code is told the gates of its next gate step, each folder from where `placeOf` starts it, read only then, and
+ * the labelled data its launch found changed follows.
  */
 function resumeLineOf(
-  trackerDirectory: string, board: Pick<Board, 'logRecordsSoFar'> & NextGateStepBoard, job: Readonly<Job>, messages: ResumeMessages
+  trackerDirectory: string, board: Pick<Board, 'logRecordsSoFar'> & NextGateStepBoard, job: Readonly<Job>, messages: Omit<ResumeMessages, 'workspace'>,
+  placeOf: () => SessionPlace,
 ): string | StoredFileUnreadable {
   const reopenText = reopenTextOf(board.logRecordsSoFar(), job);
   if (reopenText !== null) return reopenText;
   const redHandoff = job.interruption === HANDOFF_RED_INTERRUPTION ? RedHandoff.redHandoffFactsOf(trackerDirectory, jobFolderIn(trackerDirectory, job.id)) : null;
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
-  const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff);
-  const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job, redHandoff?.kind === 'merge-conflict');
-  return message + (messages.nextGatesLinesOf?.(job, nextGateStep) ?? '');
+  const message = redHandoff === null ? messages.resumeMessage : messages.redHandoffMessageOf(redHandoff, job.kind);
+  const nextGateStep = JobNextGateSteps.nextGateStepOfJob(board, job);
+  const gatesLines = messages.nextGatesLinesOf(job, nextGateStep === null ? null : nextGateStepFromStartOf(nextGateStep, placeOf()));
+  return message + gatesLines + SessionLabelledData.resumeNoticeOf(jobFolderIn(trackerDirectory, job.id), job.childInstance);
+}
+
+/**
+ * Where a resumed session of the job starts, as its launch placed it: its ticket's worktree, or the folder its session first started in
+ * where its agent finds a session by folder. Its session owner's record that cannot be read leaves the job's own.
+ */
+function resumedSessionPlaceOf(
+  children: BoardChildren, messages: Pick<ResumeMessages, 'workspace'>, location: ProjectLocation, logRecords: readonly LogRecord[], job: Readonly<Job>,
+  adapter: AgentAdapter,
+): SessionPlace {
+  const owner = launchSessionOwnerJobIdOf(children, messages.workspace.trackerDirectory, logRecords, job, adapter);
+  const sessionOwnerJobId = owner.verdict === 'answered' ? owner.sessionOwnerJobId : job.id;
+  const place = SessionPlaces.ticketSessionPlaceOf(messages.workspace, location, job);
+  return SessionPlaces.resumedSessionPlaceOf(place, children.jobFolderOf(sessionOwnerJobId), adapter.capabilities);
 }
 
 function resumeMessageMarkerOf(jobFolder: string, instance: number): string {
@@ -416,18 +481,30 @@ async function deliverResumeMessages(
   messages: ResumeMessages,
   answerAwaitsDelivery: (job: Readonly<Job>) => boolean,
 ): Promise<void> {
+  const location = projectLocationOf(messages.workspace.rootDirectory);
   for (const job of board.jobs()) {
     if (job.state !== 'running' || !isResumedInstance(job) || job.interruption === 'answer-delivery' || answerAwaitsDelivery(job)) continue;
     const jobFolder = children.jobFolderOf(job.id);
     const marker    = resumeMessageMarkerOf(jobFolder, job.childInstance);
     if (existsSync(marker) || children.livenessOf(jobFolder, job.childInstance).verdict !== 'live') continue;
     const pictures = PictureStore.attachmentsOf(trackerDirectory, reopenPicturesOf(board.logRecordsSoFar(), job));
-    const resumeLine = resumeLineOf(trackerDirectory, board, job, messages);
+    const placeOf = (): SessionPlace => resumedSessionPlaceOf(children, messages, location, board.logRecordsSoFar(), job, adapter);
+    const resumeLine = resumeLineOf(trackerDirectory, board, job, messages, placeOf);
     // Its launch refused on red handoff facts that cannot be read, so no session waits for this line.
     if (StoredFileUnreadable.isUnreadableFile(resumeLine)) continue;
     const line = adapter.chatLineOf(resumeLine, pictures);
-    if (await children.sendInput(jobFolder, job.childInstance, { act: 'write-line', line })) writeFileSync(marker, '');
+    if (!await children.sendInput(jobFolder, job.childInstance, { act: 'write-line', line })) continue;
+    writeFileSync(marker, '');
+    recordNoticeGiven(children, trackerDirectory, board, job, adapter);
   }
+}
+
+/** The labelled data a resumed instance's line carried counts as given only once the line went out: an answer in its place gives none. */
+function recordNoticeGiven(children: BoardChildren, trackerDirectory: string, board: Board, job: Readonly<Job>, adapter: AgentAdapter): void {
+  const notice = SessionLabelledData.resumeNoticeOf(children.jobFolderOf(job.id), job.childInstance);
+  if (notice === '') return;
+  const owner = launchSessionOwnerJobIdOf(children, trackerDirectory, board.logRecordsSoFar(), job, adapter);
+  if (owner.verdict === 'answered') SessionLabelledData.recordGiven(children.jobFolderOf(owner.sessionOwnerJobId), notice);
 }
 
 export const JobResumption = Object.freeze({
@@ -445,6 +522,7 @@ export const JobResumption = Object.freeze({
   staleGreenSessionOwnerOf,
   recordStaleGreenSessionOwner,
   launchSessionOwnerJobIdOf,
+  nextGateStepFromStartOf,
   resumeLineOf,
   storeFirstMessage,
   recordAnswerAsResumeLine,

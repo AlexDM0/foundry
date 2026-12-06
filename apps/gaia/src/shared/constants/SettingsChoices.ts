@@ -6,7 +6,7 @@ const THEMES: readonly ThemeChoice[] = ['auto', 'light', 'dark'];
 const NOTIFICATION_KINDS: readonly NotificationKind[] = [
   'escalated-questions',
   'questions',
-  'reviews-and-merge-accepts',
+  'reviews-and-code-approvals',
   'forges-held-or-unreachable',
   'quiet-agents',
   'machine-at-agent-limit',

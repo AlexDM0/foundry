@@ -9,10 +9,6 @@ import type { OperationRefusalDetail } from '../../shared/OperationRefusal.ts';
 import { OperationRefusal }            from '../../shared/OperationRefusal.ts';
 import { RefusalDocumentUtil }         from './RefusalDocumentUtil.ts';
 
-const MERGE_TREE_FAILURE = {
-  code: 'git-exited', gitArguments: ['merge-tree', 'main', 'ticket-4'], exitCode: 128, gitMessage: 'fatal: bad object'
-} as const;
-
 const SERVED_FIELDS_OF_EACH_CHANGED_KIND: readonly (readonly [OperationRefusalDetail, Record<string, ForgeJsonValue>])[] = [
   [
     { kind: 'malformed-hold-journal', journalFilePath: '/example/hold-journal.json', problem: { code: 'files-not-a-list', field: 'files' } },
@@ -56,14 +52,6 @@ const SERVED_FIELDS_OF_EACH_CHANGED_KIND: readonly (readonly [OperationRefusalDe
     { hephaestusLockFilePath: '/example/hephaestus/lock-1.json', reason: 'EPERM' },
   ],
   [
-    { kind: 'pipeline-draft-invalid', setupId: 'S2', problem: { code: 'not-a-json-object' } },
-    { setupId: 'S2', reason: 'the document is not a JSON object' },
-  ],
-  [
-    { kind: 'pipeline-draft-invalid', setupId: 'S2', problem: null },
-    { setupId: 'S2', reason: 'older' },
-  ],
-  [
     { kind: 'main-constitution-unreadable', problem: { code: 'main-line-unresolved', mainLine: 'main' } },
     { reason: 'the main line main does not resolve to a commit' },
   ],
@@ -74,30 +62,6 @@ const SERVED_FIELDS_OF_EACH_CHANGED_KIND: readonly (readonly [OperationRefusalDe
   [
     { kind: 'machine-config-unwritable', filePath: '/example/config.json', problem: { code: 'version-newer', field: 'version', version: 9 } },
     { filePath: '/example/config.json', reason: 'its version 9 is newer than this program reads' },
-  ],
-  [
-    {
-      kind: 'merge-accept-prediction-failed', ticketId: '4', target: 'main', problem: MERGE_TREE_FAILURE
-    },
-    { ticketId: '4', target: 'main', gitReason: 'git merge-tree main ticket-4 exited with 128: fatal: bad object' },
-  ],
-  [
-    {
-      kind: 'merge-update-failed', ticketId: '4', target: 'main', problem: { code: 'worktree-head-unreadable', worktree: '/example/worktrees/4' }
-    },
-    { ticketId: '4', target: 'main', gitReason: '/example/worktrees/4 has no readable HEAD' },
-  ],
-  [
-    {
-      kind: 'merge-update-failed', ticketId: '4', target: 'main', problem: { code: 'target-unresolved' }
-    },
-    { ticketId: '4', target: 'main', gitReason: 'main does not resolve' },
-  ],
-  [
-    {
-      kind: 'merge-update-failed', ticketId: '4', target: 'main', problem: { code: 'unknown-commit' }
-    },
-    { ticketId: '4', target: 'main', gitReason: 'unknown commit' },
   ],
   [
     {

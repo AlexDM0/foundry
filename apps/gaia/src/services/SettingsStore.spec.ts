@@ -21,9 +21,12 @@ import {
 import { SettingsFile, settingsFilePathIn }          from '../adapters/gaia-files/SettingsFile.ts';
 import { createSettingsWriter }                      from '../adapters/gaia-files/SettingsWriter.ts';
 import type { GaiaSettings }                         from '../shared/@types/GaiaSettings.ts';
+import { CONTRACT_VERSIONS }                         from '../shared/constants/ContractVersions.ts';
 import { GAIA_SETTINGS_DEFAULTS }                    from '../shared/constants/GaiaSettingsDefaults.ts';
 import { createScratchDirectory, removeScratchPath } from '../testing/ScratchRoot.ts';
 import { createSettingsStore, type SettingsStore }   from './SettingsStore.ts';
+
+const NEWER_MAJOR = CONTRACT_VERSIONS.gaiaSettings.major + 1;
 
 const DARK_AND_ONE_HIDDEN: GaiaSettings = { ...GAIA_SETTINGS_DEFAULTS, theme: 'dark', hiddenTrackerIds: ['example-hidden-forge'] };
 
@@ -70,7 +73,7 @@ describe('reading', () => {
   });
 
   test('runs on the defaults and says so when the file is newer than this Gaia', async () => {
-    writeStoredFile({ version: 2, theme: 'dark' });
+    writeStoredFile({ version: NEWER_MAJOR, theme: 'dark' });
     const store = storeInHome();
     await store.load();
     expect(store.settings()).toEqual(GAIA_SETTINGS_DEFAULTS);
@@ -93,14 +96,14 @@ describe('changing', () => {
   });
 
   test('keeps a newer file untouched and Gaia on the defaults', async () => {
-    writeStoredFile({ version: 2, theme: 'dark' });
+    writeStoredFile({ version: NEWER_MAJOR, theme: 'dark' });
     const storedBefore = readFileSync(settingsFilePathIn(homeDirectory), 'utf8');
     const store = storeInHome();
     await store.load();
     const heard: GaiaSettings[] = [];
     store.subscribe((settings) => heard.push(settings));
 
-    expect(await store.change(DARK_AND_ONE_HIDDEN)).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: 2, minor: 0 } });
+    expect(await store.change(DARK_AND_ONE_HIDDEN)).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: NEWER_MAJOR, minor: 0 } });
     expect(store.settings()).toEqual(GAIA_SETTINGS_DEFAULTS);
     expect(store.fileState()).toBe('newer-version');
     expect(heard).toEqual([]);
@@ -166,11 +169,11 @@ describe('updating', () => {
   });
 
   test('keeps a newer file untouched and answers so', async () => {
-    writeStoredFile({ version: 2, theme: 'dark' });
+    writeStoredFile({ version: NEWER_MAJOR, theme: 'dark' });
     const store = storeInHome();
     await store.load();
 
-    expect(await store.update(hiding('research-wiki-2b90'))).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: 2, minor: 0 } });
+    expect(await store.update(hiding('research-wiki-2b90'))).toEqual({ verdict: 'kept-newer-version', storedVersion: { major: NEWER_MAJOR, minor: 0 } });
     expect(store.settings()).toEqual(GAIA_SETTINGS_DEFAULTS);
   });
 });

@@ -13,6 +13,7 @@ import {
 } from 'bun:test';
 
 import type { ChildLaunch }                                        from '../../src/domain/talos/ChildLaunch.ts';
+import { DEFAULT_BOUND_TURNS_OF_STEP }                             from '../../src/domain/tracker-model/constants/PipelineDefaults.ts';
 import type { AgentLaunchRequest }                                 from '../../src/lib/agent-launch/AgentLaunchRequest.ts';
 import type { NetworkDomainGuard }                                 from '../../src/lib/agent-launch/WorkerProfile.ts';
 import { SANDBOX_EXEC_PATH }                                       from '../../src/lib/gate-confinement/DarwinSeatbelt.ts';
@@ -22,7 +23,6 @@ import { localStoreLayoutOf }                                      from '../../s
 import { highestStoredVersionNumberOf, pipelineVersionFilePathOf } from '../../src/services/tracker/PipelineRecordStore.ts';
 import { requireWorkspace }                                        from '../../src/services/tracker/Workspace.ts';
 import { JOB_ID_VARIABLE }                                         from '../../src/shared/Environment.ts';
-import { DISPATCH_PROTOCOL }                                       from '../../src/shared/constants/DispatchProtocol.ts';
 import { LINE_TIME_BOUND_MILLISECONDS, WIND_DOWN_GRACE_CALLS }     from '../../src/shared/constants/HephaestusLimits.ts';
 import { createScratchDrivePass, seatbeltThatApplies }             from '../../src/testing/DrivePassHarness.ts';
 import {
@@ -33,7 +33,7 @@ import {
   fakeStartedLine
 } from '../../src/testing/FakeAgentAdapter.ts';
 import { FAKE_CONFINER_ARGV, FAKE_MISSING_TOOLS_REASON, fakeGateConfinement } from '../../src/testing/FakeGateConfinement.ts';
-import { type LoggedGitCall, startGitCallLog }                                from '../../src/testing/GitCallLog.ts';
+import { type LoggedGitCall, callsBesideTheKeptRefs, startGitCallLog }        from '../../src/testing/GitCallLog.ts';
 import { inheritedEnvironment }                                               from '../../src/testing/InheritedEnvironment.ts';
 import { detailsLoggerOf }                                                    from '../../src/testing/LoggedDetails.ts';
 import { nativePlatformPorts }                                                from '../../src/testing/NativePlatformPorts.ts';
@@ -64,7 +64,6 @@ const {
   setReviewPhase,
   setAgentSettings,
   setAgentStepPairNow,
-  drivePassPlaying,
   passUntil,
   jobFolderOf,
   loggedEntries,
@@ -75,8 +74,27 @@ const {
   buildingSession,
   airlockAgentResolvingTheConflict,
   launchCapturingAdapterOf,
-  passUntilLanded
 } = drive;
+
+let ticketIsFiled = false;
+
+/** Filed once a case has set its pipeline up, as it first drives a pass, so the ticket's own version holds the case's gates. */
+async function fileTheTicketOnce(): Promise<void> {
+  if (ticketIsFiled) return;
+  ticketIsFiled = true;
+  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+}
+
+async function drivePassPlaying(...parameters: Parameters<typeof drive.drivePassPlaying>): ReturnType<typeof drive.drivePassPlaying> {
+  await fileTheTicketOnce();
+  return await drive.drivePassPlaying(...parameters);
+}
+
+async function passUntilLanded(gateVerb: readonly string[]): Promise<void> {
+  await run(gateVerb);
+  const drivePass = await drivePassPlaying(buildingSession());
+  await passUntil(drivePass, () => loggedEntries('job-ended').some((entry) => entry.fields['outcome'] === 'landed'), 'the landing');
+}
 
 const WORKTREES_FOLDER = '.forge-worktrees';
 const FROZEN_ROOT_TRACKER_GIT_CALLS_PATH = join(import.meta.dir, 'FrozenRootTrackerGitCalls.json');
@@ -104,7 +122,7 @@ function lineLaunchIn(lineFolder: string): ChildLaunch {
 beforeEach(async () => {
   await drive.reset();
   await run(['unpause']);
-  await fileReadyTicket(run, ['ticket', 'add', '--type', 'ticket', 'Export the example roles']);
+  ticketIsFiled = false;
 });
 
 afterEach(() => {
@@ -172,7 +190,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     }
 
     const frozenCalls = JSON.parse(readFileSync(FROZEN_ROOT_TRACKER_GIT_CALLS_PATH, 'utf8')) as Record<string, LoggedGitCall[]>;
-    expect(gitCalls.distinctCalls()).toEqual(frozenCalls[flowName] ?? []);
+    expect(callsBesideTheKeptRefs(gitCalls.distinctCalls())).toEqual(frozenCalls[flowName] ?? []);
   });
 
   test('prepares, installs, launches, verifies, gates, finishes the ticket with nothing written into it and gets a review job launched', async () => {
@@ -200,7 +218,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     const recordedWorktree = join(RECORDED_FLOW_PLACEHOLDERS.REPOSITORY, WORKTREES_FOLDER, RECORDED_FLOW_TICKET_BRANCH);
     expect(recordedGit.flowCalls()).toContainEqual(['worktree', 'add', '-b', RECORDED_FLOW_TICKET_BRANCH, recordedWorktree, RECORDED_FLOW_MAIN_LINE]);
     const jobFolder = jobFolderOf(firstBuildJobId());
-    for (const [folder, networkDenied] of [['install', false], ['gate-prepare', false], ['gate-1', true]] as const) {
+    for (const [folder, networkDenied] of [['install', false], ['gate-1', true]] as const) {
       const launch = lineLaunchIn(join(jobFolder, folder));
       expect(launch.kind).toBe('line');
       expect(launch.timeBoundMilliseconds).toBe(LINE_TIME_BOUND_MILLISECONDS);
@@ -212,7 +230,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
     expect(existsSync(join(requireWorkspace(buildCase.repositoryDirectory).trackerDirectory, 'gates'))).toBe(false);
   });
 
-  test('installs and gates each prepare step as a process of its own, in list order, never as one joined line', async () => {
+  test('installs each prepare step once as a process of its own, in list order, never as one joined line, and gates with none again', async () => {
     world.scriptLine('echo first-step', { exitCode: 0 });
     world.scriptLine('echo second-step', { exitCode: 0 });
     await run(['gate', 'add', 'checks', '--', 'true']);
@@ -223,10 +241,11 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
 
     expect(buildJobEnding()).toMatchObject({ outcome: 'built' });
     const jobFolder = jobFolderOf(firstBuildJobId());
-    for (const folder of ['install', 'install2', 'gate-prepare', 'gate-prepare2']) {
+    for (const folder of ['install', 'install2']) {
       expect(childReadings().livenessOf(join(jobFolder, folder), 1)).toMatchObject({ verdict: 'ended', end: { reason: 'exited', exitCode: 0 } });
     }
-    expect(world.linesRun().filter((line) => line.endsWith('-step'))).toEqual(['echo first-step', 'echo second-step', 'echo first-step', 'echo second-step']);
+    expect(childReadings().livenessOf(join(jobFolder, 'gate-prepare'), 1)).toMatchObject({ verdict: 'unlaunched' });
+    expect(world.linesRun().filter((line) => line.endsWith('-step'))).toEqual(['echo first-step', 'echo second-step']);
   });
 
   test('runs the gates in order, the first red one stopping the rest, each in its in folder with its own network and writes', async () => {
@@ -356,6 +375,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a build job end to end', () =
 describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'Hatch folder watches', () => {
   test('each launch asks for a watch of the Hatch folder it made, the build job\'s included', async () => {
     await run(['gate', 'none']);
+    await fileTheTicketOnce();
     const watchedHatchFolders: string[] = [];
     const drivePass = createScratchDrivePass({
       platformPorts:        { ...buildCase.ports, gateConfinement: seatbeltThatApplies() },
@@ -390,6 +410,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a network guard that cannot s
   ];
   test.each(unstartableCases)('with %s launches the builder with no guard path and logs one line naming the job, the ticket and why', async (_name, commandOf, reason) => {
     await run(['gate', 'none']);
+    await fileTheTicketOnce();
     await run(['ticket', 'network', '001', 'registry.example.com']);
     const { trackerDirectory } = requireWorkspace(buildCase.repositoryDirectory);
     writeFileSync(join(trackerDirectory, 'example-entry.ts'), '');
@@ -417,6 +438,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a network guard that cannot s
 
   test('a startable guard logs nothing about the guard and runs the runtime with the entry script first', async () => {
     await run(['gate', 'none']);
+    await fileTheTicketOnce();
     await run(['ticket', 'network', '001', 'registry.example.com']);
     const drivePass = await drivePassPlaying(buildingSession());
     await passUntil(drivePass, builderLaunched, 'the build launch');
@@ -432,6 +454,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'unforced wakes', () => {
   // Steps a pass makes possible by itself change nothing a later observation sees, so only the pass itself can carry them on.
   test('with no install line and the Assistant quiet, unforced wakes carry a readied ticket\'s job from launching to running', async () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
+    await fileTheTicketOnce();
     await run(['ticket', 'hold', '001']);
     const drivePass = await drivePassPlaying([{ kind: 'print', line: fakeStartedLine('fake-session') }, { kind: 'await-line' }, { kind: 'await-line' }]);
     const assistantIsQuiet = (): boolean => storedProgressOf(buildCase.repositoryDirectory).jobs?.some((job) => job.kind === 'assistant' && job.eventCursor.sequence > 0) === true;
@@ -581,7 +604,7 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'failed passes', () => {
     await run(['gate', 'add', 'checks', '--', 'true']);
     const turnLine = (index: number): FakeAgentStep => ({ kind: 'print', line: fakeAssistantTurnLine(`message-${index}`) });
     const turns = (from: number, count: number): FakeAgentStep[] => Array.from({ length: count }, (_unused, i) => turnLine(from + i));
-    const budget = DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET;
+    const budget = DEFAULT_BOUND_TURNS_OF_STEP.builder;
     const drivePass = await drivePassPlaying([
       { kind: 'print', line: fakeStartedLine('fake-session') },
       { kind: 'await-line' },

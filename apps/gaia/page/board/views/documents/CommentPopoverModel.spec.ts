@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import { MarkdownBlocks }       from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import { SENT_COMMAND_VERSION } from '../../testing/FakeControls.ts';
 import {
-  DOCUMENT_STATES,
+  EDITED_SPECS,
   SPEC_ANCHOR_OF_C2,
   SPEC_MARKDOWN,
   lineOf
@@ -20,12 +20,14 @@ const BLOCKS = MarkdownBlocks.blocksOf(SPEC_MARKDOWN);
 
 const LINE_COUNT = SPEC_MARKDOWN.split('\n').length;
 
-const PLACE = { ticketId: '004', document: 'spec' } as const;
+const PLACE = {
+  ticketId: '004', fileName: 'spec.md', document: 'spec', agentName: 'Spec agent'
+} as const;
 
 describe('the comment popover', () => {
   test('numbers the next comment after the highest the document holds', () => {
-    const [spec] = DOCUMENT_STATES.specWorking.documents;
-    expect(CommentPopoverModel.nextCommentNumberOf(spec?.messages ?? [])).toBe(3);
+    const spec = EDITED_SPECS.specWorking.session;
+    expect(CommentPopoverModel.nextCommentNumberOf(spec.messages)).toBe(3);
     expect(CommentPopoverModel.nextCommentNumberOf([])).toBe(1);
   });
 
@@ -57,9 +59,9 @@ describe('the comment popover', () => {
     expect(CommentPopoverModel.commandOf(PLACE, SPEC_ANCHOR_OF_C2, '  ')).toBeNull();
     expect(CommentPopoverModel.commandOf(PLACE, SPEC_ANCHOR_OF_C2, ' Name the check. ')).toEqual({
       ...SENT_COMMAND_VERSION,
-      kind:     'ticket-document-comment',
+      kind:     'artifact-session-comment',
       ticketId: '004',
-      document: 'spec',
+      fileName: 'spec.md',
       anchor:   SPEC_ANCHOR_OF_C2,
       text:     'Name the check.',
     });

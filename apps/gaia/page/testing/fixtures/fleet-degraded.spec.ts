@@ -42,6 +42,6 @@ describe('the fleet-degraded fixture', () => {
       state:     'running',
       tokens:    103_490,
     });
-    expect([countsOnlyJob?.calls, countsOnlyJob?.callBudget, countsOnlyJob?.startedAt, countsOnlyJob?.lastToolCall]).toEqual([null, null, null, null]);
+    expect([countsOnlyJob?.calls, countsOnlyJob?.boundTurns, countsOnlyJob?.startedAt, countsOnlyJob?.lastToolCall]).toEqual([null, null, null, null]);
   });
 });

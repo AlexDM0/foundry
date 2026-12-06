@@ -1,13 +1,14 @@
 /**
- * Every command kind a client may send to `POST /api/v3/commands`: the kinds of `ForgeControlCommand`, `ForgeBoardCommand`,
- * `ForgeTicketDocumentCommand` (forge 4.2) and `ForgePipelineRecordCommand` (forge 6.0), each in its contract's order. A kind the forge
- * takes only from its own command line is in none of them.
+ * Every command kind a client may send to `POST /api/v3/commands`: the kinds of the control, board, pipeline record (6.0) and edit session
+ * (7.0) unions, each in its contract's order. A kind only forge's own command line takes is in none of them.
  */
-import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from '../@types/BoardCommand.ts';
-import type { ForgeControlCommand }                           from '../@types/ForgeControlCommand.ts';
-import type { ForgePipelineRecordCommand }                    from '../@types/PipelineRecordDocuments.ts';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand } from '../@types/BoardCommand.ts';
+import type { ForgeControlCommand }                            from '../@types/ForgeControlCommand.ts';
+import type { ForgePipelineRecordCommand }                     from '../@types/PipelineRecordDocuments.ts';
 
-export type ForgeClientCommandKind = (ForgeControlCommand | ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand)['kind'];
+export type ForgeClientCommandKind = (
+  ForgeControlCommand | ForgeBoardCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand
+)['kind'];
 
 export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Object.freeze([
   'hephaestus-pause',
@@ -22,6 +23,10 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'machine-agent-program-set',
   'agent-look-again',
   'chart-range-set',
+  'code-approve',
+  'code-bring-up',
+  'code-bring-up-abandon',
+  'code-review-as-it-is',
   'decision-answer',
   'gate-profile-start',
   'gate-profile-stop',
@@ -30,18 +35,11 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'job-fresh',
   'job-message',
   'job-stop',
-  'merge-accept',
-  'merge-update',
-  'pipeline-agent-advise',
   'pipeline-agent-set',
   'pipeline-apply',
   'pipeline-apply-cancel',
   'pipeline-assistant-set',
   'pipeline-check',
-  'pipeline-constitution-edit',
-  'pipeline-draft-discard',
-  'pipeline-draft-edit',
-  'pipeline-draft-undo',
   'pipeline-setup-agent',
   'pipeline-setup-answer',
   'pipeline-setup-billing',
@@ -49,14 +47,22 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'pipeline-setup-start',
   'pipeline-setup-start-over',
   'pipeline-setup-step',
+  'pipeline-document-agent-start',
+  'pipeline-document-agent-message',
+  'pipeline-document-agent-writes',
+  'pipeline-document-agent-proposal',
   'pipeline-tools-set',
-  'pipeline-update-start',
+  'ticket-approval-move-past',
   'ticket-deliver-by-hand',
   'ticket-hold',
+  'ticket-hook-move-past',
+  'ticket-hook-run-again',
+  'ticket-hook-red-accept',
   'ticket-network',
   'ticket-park',
   'ticket-priority',
   'ticket-ready',
+  'ticket-sign-off',
   'ticket-track-set',
   'ticket-unhold',
   'track-bring-main-in',
@@ -64,18 +70,21 @@ export const FORGE_CONTROL_COMMAND_KINDS: readonly ForgeClientCommandKind[] = Ob
   'track-kind-switch-cancel',
   'track-merge-to-main',
   'tracker-clear',
-  'ticket-document-save',
-  'ticket-document-comment',
-  'ticket-document-comment-withdraw',
-  'ticket-document-proposal-apply',
-  'ticket-document-proposal-discard',
-  'ticket-document-mode-set',
-  'ticket-document-approve',
-  'ticket-document-effect-read',
-  'ticket-document-turn-stop',
+  'artifact-session-save',
+  'artifact-session-comment',
+  'artifact-session-comment-withdraw',
+  'artifact-session-proposal-apply',
+  'artifact-session-proposal-discard',
+  'artifact-session-mode-set',
+  'artifact-session-turn-stop',
+  'artifact-session-compact',
+  'artifact-session-clear',
+  'artifact-findings-send',
   'pipeline-edit',
   'pipeline-edit-check',
   'pipeline-update',
   'pipeline-discard',
   'pipeline-rollback',
+  'pipeline-dialog-leave',
+  'pipeline-dialog-drop',
 ]);

@@ -5,7 +5,7 @@
 import type { BoardDocument } from '../../../@types/board/BoardDocument.ts';
 
 function protoTrackIsOfferedOn(board: Pick<BoardDocument, 'pipeline'>): boolean {
-  return board.pipeline.applied.readingVerdict === 'readable';
+  return board.pipeline.record.appliedVersion.readingVerdict === 'readable';
 }
 
 export const ProtoTrackOfferUtil = Object.freeze({ protoTrackIsOfferedOn });

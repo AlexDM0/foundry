@@ -1,4 +1,4 @@
-/** The branch changed no gate's definition file and no instruction file its ticket does not name. */
+/** The branch changed no gate's definition file its ticket does not name; the board's documents are `boardDocumentsUntouched`'s. */
 import { ProjectPathsUtil } from '../../shared/utils/ProjectPathsUtil.ts';
 
 import type { CustomsSubject }                             from './@types/CustomsSubject.ts';
@@ -37,34 +37,17 @@ function definitionFileMatcherOf(pattern: string, projectPrefix: string): (repos
   };
 }
 
-/** The instruction files of `changed` that the branch changed itself; all of them when the subject names no target. */
-function instructionFilesChangedByTheBranch(subject: CustomsSubject, changed: readonly string[]): readonly string[] | null {
-  if (changed.length === 0 || subject.target === undefined) return changed;
-  const ownPaths = CustomsReadings.pathsTheBranchChangedPast(subject, subject.target);
-  if (ownPaths === null) return null;
-  const ownProtectedForms = new Set(ownPaths.map(CustomsReadings.protectedFormOf));
-  return changed.filter((gitPath) => ownProtectedForms.has(CustomsReadings.protectedFormOf(gitPath)));
-}
-
 /** With no gate naming a `definedBy` the board names no definition files, so nothing refuses. */
 /** A ticket names a file as the project's paths do, so `src/x.ts` names the project's file and `/bun.lock` the root's. */
 function checksDefinitionUnchanged(subject: CustomsSubject): CheckVerdict {
   const projectPrefix = CustomsReadings.projectPrefixOf(subject);
   const matchers = (subject.gates ?? []).flatMap((gate) => gate.definedBy ?? []).map((pattern) => definitionFileMatcherOf(pattern, projectPrefix));
-  const instructionFiles = subject.instructionFiles ?? [];
-  if (matchers.length === 0 && instructionFiles.length === 0) return PASSED;
+  if (matchers.length === 0) return PASSED;
   const paths = CustomsReadings.pathsChangedInRange(subject);
   if (paths === null) return CustomsReadings.refused('git-failed', [CustomsReadings.rangeOf(subject)]);
   const unnamed = paths.filter((path) => !subject.ticketBody.includes(ProjectPathsUtil.toProjectPath(projectPrefix, path)));
   const changedDefinitions = unnamed.filter((path) => matchers.some((matches) => matches(path)));
-  if (changedDefinitions.length > 0) return CustomsReadings.refused('checks-definition-changed', changedDefinitions);
-  const protectedInstructionFiles = instructionFiles.map(CustomsReadings.protectedFormOf);
-  const changedInstructions = instructionFilesChangedByTheBranch(
-    subject,
-    unnamed.filter((gitPath) => protectedInstructionFiles.includes(CustomsReadings.protectedFormOf(gitPath))),
-  );
-  if (changedInstructions === null) return CustomsReadings.refused('git-failed', [subject.target ?? CustomsReadings.rangeOf(subject)]);
-  return changedInstructions.length === 0 ? PASSED : CustomsReadings.refused('instruction-file-changed', changedInstructions);
+  return changedDefinitions.length === 0 ? PASSED : CustomsReadings.refused('checks-definition-changed', changedDefinitions);
 }
 
 export const CustomsDefinitionFilesCheck = Object.freeze({
