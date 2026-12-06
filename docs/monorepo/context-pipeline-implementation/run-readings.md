@@ -1872,6 +1872,25 @@ here: the package, the question, the options, the reading built, and why.
   question tool, as an Airlock agent. Built: no question tool (`LaunchProfile.ts`). Why: the bring-up reports as an
   Airlock agent, its message says it cannot ask, and a question would add a wait on User inside the step User chose to
   skip waiting for.
+- **A held ticket at the approval of the code** (note review 5.G-N0-11, the note's reading 14). Options: every move of
+  the note passes over a held ticket until it is released (the four commands refused, `start-code-review` and
+  `launch-bring-up` passing over it, no Airlock claim with its place kept, the sweep passing over it); refuse only what
+  starts a run [182] and let the review start and the ask again go on. Read: the first, handed on 5.B's and 5.I's lines
+  after both were merged, and built only in part (`lines/5-G-unowned.md` item 10). Why:
+  the review's start queues 5.H's entry of the person into a record that cannot take it, an ask again moves a ticket
+  whose head [182] keeps as its state, and every check runs again on the first pass after the release.
+- **The code handed over at the hook point after Approve the code** (`lines/4-D-to-5-G.md`; the note's reading 15,
+  review 5.G-N1-13). Options: the commit signed off, with its tree and target; the commit the review started at, the
+  note's reading 9, as the line names it. Built: the commit signed off (`CodeApprovalMoves.ts`, `handedOver`), and for
+  a move by hand the branch's commit at the move. Why: the hook checks the code User approved, which [24] holds at its
+  version; a commit User made during the review is in the signed commit and not in the review's start, and the signed
+  commit is the one the Airlock lands.
+- **The other files of Approve the code's "You must sign off"** (`lines/5-G-to-5-B.md` item 15, review 5.G-N0-10).
+  Options: the approve signs each open file, as the note's review read it; the approve is refused until each is signed,
+  as 5.B built it. Read: the first, as [80] asks for one button that signs all that are still open, and the code is
+  the fixed row of that list; 5.B's refuses "Approve the code" while a file is open and `ticket sign-off --all` leaves
+  the code out, so no one control signs them all. Built: 5.B's, which was merged before the line was written; the gap
+  is open for stage 9's close (`lines/5-G-unowned.md` item 10, review 5.G-D9). Why: [80] settles it.
 
 ## 5.F
 

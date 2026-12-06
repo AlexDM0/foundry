@@ -37,3 +37,15 @@ entry and why, and proposes the owner of the file's next change.
    it as stalled, against reading "User's stop and a session past its budget" (`run-readings.md`, 5.G). End a
    sessionless bring-up `bring-up-abandoned` with cause `stopped-by-user`, and decide whether its ticket is held, where
    the stop of a bring-up is wired. Proposed owner: 5.B.
+10. **The note review's late lines** (`lines/5-G-to-5-B.md` items 15 and 16, `lines/5-G-to-5-I.md` item 6) were
+    written after 5.B and 5.I were merged, so neither took them. Item 15 is not built: 5.B built "the code last"
+    (`code-approval-files-not-signed-off`, `run-readings.md`, 5.B), so at Approve the code no one control signs all
+    that are still open [80]: `ticket sign-off --all` leaves the code out, and `code approve`, the spec's one primary
+    "Approve the code", is refused while a file is open. Items 16 and 6 are built only in part [182]:
+    `CodeApprovalMoves.approve` refuses a held ticket and the Playbook launches no bring-up for it, but
+    `reviewAsItIs`, `askBringUp` and `abandonStalledBringUp` do not refuse it, the Playbook's `start-code-review`
+    does not pass over it, `AirlockClaims.mergeCandidatesOf` does not leave it out, and the sweep
+    (`StaleGreenRegates.askAgainWhereTheBranchMoved`) asks its code again while it is held. The owners of these files
+    after stage 5 (`cut-stage-9.md` section 3) are merged already: 9.H for `CodeApprovalMoves.ts`, 9.Q for
+    `Playbook.ts`, 9.J for `AirlockClaims.ts` and `StaleGreenRegates.ts`, each with 9.A after it. Proposed owner:
+    stage 9's close, which writes `stage-9-leftovers.md` and gives each item its owner.
