@@ -1887,8 +1887,10 @@ here: the package, the question, the options, the reading built, and why.
   commit is the one the Airlock lands.
 - **The other files of Approve the code's "You must sign off"** (`lines/5-G-to-5-B.md` item 15, review 5.G-N0-10).
   Options: the approve signs each open file, as the note's review read it; the approve is refused until each is signed,
-  as 5.B built it. Built: 5.B's, which was merged before the line was written. Why: both meet [80], and the built,
-  reviewed reading keeps one move per sign-off; the note's step is read as 5.B built it.
+  as 5.B built it. Read: the first, as [80] asks for one button that signs all that are still open, and the code is
+  the fixed row of that list; 5.B's refuses "Approve the code" while a file is open and `ticket sign-off --all` leaves
+  the code out, so no one control signs them all. Built: 5.B's, which was merged before the line was written; the gap
+  is open for stage 9's close (`lines/5-G-unowned.md` item 10, review 5.G-D9). Why: [80] settles it.
 
 ## 5.F
 
