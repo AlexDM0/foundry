@@ -1,7 +1,7 @@
 /**
- * The Airlocks with merge approval on: nothing lands whose code User did not approve; an approved ticket runs the same merge train as with
- * approval off, its approval and queue mark kept through a conflict or a red merged tree; and the train takes the approved tickets in the
- * order User approved them; a ticket held by its record is not asked again until its release. A landing nobody approved is an unrecorded call.
+ * Merge approval on: nothing lands whose code User did not approve; an approved ticket runs the same merge train, its approval and queue mark
+ * kept through a conflict or a red merged tree, in the order User approved; a ticket held by its record, also since the sweep listed it, is
+ * not asked again until its release. A landing nobody approved is an unrecorded call.
  */
 import { existsSync } from 'node:fs';
 import { join }       from 'node:path';
@@ -268,4 +268,20 @@ testWhenGitIsRecorded('an approved ticket held by its record is not asked again 
   expect(askedAgain(harness)).toHaveLength(1);
   expect(mergesStarted(harness)).toBe(0);
   expect(harness.board.ticketIsMergeQueued('001')).toBe(true);
+});
+
+testWhenGitIsRecorded('an approved ticket whose record is held after the sweep listed it is not asked again', async () => {
+  harness = plantedHarness([{ id: '001' }]);
+  const current = harness;
+  approveTheCodeOf(current.board, '001', HARNESS_AT, BRANCH_TIP);
+  recordedGit.answerFrom([commitResolved(`refs/heads/${BRANCH}`, MOVED_BRANCH_TIP), BRANCH_TREE_READ]);
+  let sweepListedTheTicket = false;
+  spyOn(current.board, 'ticketIdsWithAnUnusableRecord').mockImplementation(() => (sweepListedTheTicket ? ['001'] : []));
+  const approvalsOfThisPass = current.board.codeApprovalsOfThisPassOf.bind(current.board);
+  spyOn(current.board, 'codeApprovalsOfThisPassOf').mockImplementation((ticketId) => {
+    sweepListedTheTicket = true;
+    return approvalsOfThisPass(ticketId);
+  });
+  await current.slots.sweep();
+  expect(current.board.logRecordsSoFar().filter((record) => record.kind === 'code-asked-again')).toEqual([]);
 });

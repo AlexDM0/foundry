@@ -79,8 +79,8 @@ type CodeAskedAgain = Omit<LogRecordFieldsOf<'code-asked-again'>, 'review'>;
 
 /**
  * Where User approved the code in this pass and an agent worked in this slot, the agents' change goes before User again when it is over
- * Approve the code's threshold or git cannot measure it; `null` lands the tree. A ticket moved by hand has no approval and lands. A head
- * git cannot read asks nothing, as no commit can be put before User.
+ * Approve the code's threshold or git cannot measure it, unless git cannot read the head, which asks nothing; `null` lands the tree, as for
+ * a ticket moved by hand, which has no approval.
  */
 function codeAskedAgainAtTheMergeOf(board: Board, job: Readonly<Job>, worktree: string): CodeAskedAgain | 'head-unreadable' | null {
   const ticketId = AirlockReadings.ticketIdOf(job);

@@ -166,9 +166,14 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     for (const { ticketId, signedCommit } of signed) {
       const branchCommit = GitProcess.resolvedCommitOf(context.repositoryRoot, `refs/heads/${context.branchNames.ticketBranchOf(ticketId)}`);
       if (branchCommit === null || branchCommit === signedCommit) continue;
-      const logged = await context.hold((hold) => hold.board.askTheCodeAgain(ticketId, {
-        because: 'changed-after-the-sign-off', signedCommit, putBeforeUser: branchCommit, mergeCommit: null, jobId: null
-      }, hold.at).logged);
+      const logged = await context.hold((hold) => {
+        // Git was read outside any hold: a ticket held, taken or signed again since the listing is not asked.
+        const stillSigned = signedTicketsOf(hold.board, target).some((listed) => listed.ticketId === ticketId && listed.signedCommit === signedCommit);
+        if (!stillSigned) return [];
+        return hold.board.askTheCodeAgain(ticketId, {
+          because: 'changed-after-the-sign-off', signedCommit, putBeforeUser: branchCommit, mergeCommit: null, jobId: null
+        }, hold.at).logged;
+      });
       asked = asked || logged.length > 0;
     }
     return asked;
