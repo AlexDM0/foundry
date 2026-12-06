@@ -4211,3 +4211,31 @@ here: the package, the question, the options, the reading built, and why.
   tab. Built: with a channel the bar shows "Help" on a forge's route while a view follows the channel's asks
   (`HelpPanelChannel.panelIsOffered`), so it never stands where a press reaches nothing, and stands on `#forge/<id>`, whose board shows
   its stored tab, when that tab is the Pipeline tab; a painted screen hands no channel and draws it from its route.
+
+## 9.C
+
+- **The release's versions (9.C).** Options: keep forge 7.8, since no client reads a `gate` command's answer; raise the minor for
+  9.A's change of that answer; fix the numbers as forge 8.0. Built: forge 7.9 with minimum supported 7.9, `forge-contracts` 7.9.0,
+  `SUPPORTED_FORGE_VERSION` 7.9; Gaia stays 4.21 (minimum 4.21), the page contracts and every endpoint's version stay, and the
+  registry gains no entry. Why: a changed answer to a command raises the version (`ForgeSystemVersions.ts`), forge 7 is a major not
+  yet released, so the minor rises and no client of an earlier minor is kept (`hephaestus-api.md`, "A major not yet released"), as
+  9.E did; the run releases nothing, so the release's renumbering waits for the release. Gaia changes no route or page contract.
+- **The Talos protocol (9.C).** Built: `TALOS_PROTOCOL_VERSION` stays 2. Why: no file of the Talos code changed in the stage, and no
+  line of 9.N names a changed message.
+- **Which Gaia recordings are retaken (9.C).** Options: every recording; every forge recording. Built: every forge recording from
+  this checkout's forge at install version 59 and one code version, the unversioned part of `hephaestus-fetch-versions` from a
+  scratch clone of `202fd249b^`; not `forge-program`, whose subject is a forge from before versioned answers (install version 27),
+  not the browser's (`browser-window-watch`, `launcher-programs`, which open visible windows), the macOS and Bun recordings, which
+  no forge moves, nor `path-chooser` (a person answers it, the cut's reading). Why: the cut's goal is one forge code-version stamp
+  on what a forge answers; a newer forge cannot stand for one that predates versioned answers.
+- **A run on a recorded board (9.C).** Options: drive the Storefront board past a run; a second scratch forge with the fake agent
+  that reports. Built: the second, Example Checkout, in the board recording: a gate forge runs alone, Approve the code on, two
+  tickets built and reviewed to Approve the code (`board-at-code-approval`), one approved and delivered (`board-code-approved`), the
+  other moved past by hand (`board-approval-moved-past`). Why: the Storefront's sessions keep working by design and report nothing;
+  a hook's no, a hook's file, a run's versions and a bring-up's gates are left with the reason in `lines/9-C-unowned.md`.
+- **The ticket state's retired `commit` in the installed text (9.C).** Built: the key leaves the optional keys and the landing's
+  row, and one sentence says a stored `commit` is read past, a ticket's commits being in `meta.json`. Why: the board still reads
+  such a file, so the reference names what happens to it.
+- **The glossary's sentences 9.A made untrue (9.C).** `lines/9-B-unowned.md` item 1 proposed 9.A; 9.A left them. Built: 9.C, which
+  took the glossary for 9.Q's line, rewrote the entries "pipeline" and "prepare step"; the "dispatch" row stays, as
+  `DISPATCH_PROTOCOL` still exists.

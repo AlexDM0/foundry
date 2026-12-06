@@ -907,5 +907,12 @@ The cut, with each package's files, lines and checks, is [`cut-stage-9.md`](cut-
   `pipeline.md`; took `lines/9-E-to-9-D.md`, `9-F-to-9-D.md` and `9-G-to-9-D.md`; readings in `run-readings.md`, "9.D"; lines in
   `lines/9-D-to-9-P.md` and `9-D-unowned.md`. `bun run verify:gaia` green.
 - 9.M The by-eye pass: the ticket's screens, the shell and the fleet: open, after 9.E.
-- 9.C Versions, Gaia's recordings and the last rule lines: open, after 9.A, 9.B and 9.F.
+- 9.C Versions, Gaia's recordings and the last rule lines: built on `claude/forge-context-pipeline-eb2941-9-C`, cut after 9.A, 9.B
+  and 9.F. Forge 7.9 (minimum 7.9) for 9.A's answer to a `gate` command, Gaia supporting it at 4.21; `INSTALL_VERSION` 59 with the
+  installed reference without the ticket's `commit` and merging main, the pipeline skill told of an ended benchmark, both frozen
+  tables and the install recording retaken; the Talos protocol stays 2. Every forge recording of Gaia retaken at one forge code
+  version, the board recording with a second board driven past a build and a review to Approve the code. `docs/cli.md`, the
+  glossary, `forge.md` and `gaia.md` lines applied. Took `lines/9-A-to-9-C.md`, `9-B-to-9-C.md`, `9-E-to-9-C.md`,
+  `9-F-to-9-C.md` and `9-Q-to-9-C.md`; readings in `run-readings.md`, "9.C"; open: `lines/9-C-unowned.md` (a script hook that never
+  runs its line on a scratch board, and the recordings of a run that need it). `bun run verify` green.
 - 9.P The by-eye pass closed: the shared page files and the deviations: open, after 9.D and 9.M.
