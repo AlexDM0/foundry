@@ -1,7 +1,7 @@
 /**
  * "Update pipeline" over board documents through the main line's Airlock. What matters: the draft's documents are one job's one commit,
  * landed ungated, and the next version records it in the landing's hold; a dirty main checkout holds the update and a moved constitution
- * refuses it, neither writing a version. A copy commits its origin beside it, and its return removes both.
+ * refuses it, neither writing a version. A copy commits its origin beside it, a later write leaves that origin, and its return removes both.
  */
 import { existsSync } from 'node:fs';
 
@@ -173,6 +173,19 @@ describe('an update of a step\'s copy', () => {
 
     expect(recordedGit.flowCalls()).toContainEqual(['add', '--', ...COPY_PATHS]);
     expect(fieldsOf(current, 'job-ended')).toEqual([expect.objectContaining({ outcome: 'committed', commit: COMMITTED_TIP })]);
+    expect(current.board.pipelineRecordWrites().appliedVersion).toMatchObject({ boardDocumentsCommit: COMMITTED_TIP });
+  });
+
+  test('written again once the main line holds it commits the copy alone, and its origin stays as the earlier update committed it', async () => {
+    const [copyPath = '', originPath = ''] = COPY_PATHS;
+    const current = harnessWithACopy(true, [{ kind: 'write-board-document', document: BUILDER_COPY, markdown: `${BOARD_TEXT}- Keep each file small.\n` }]);
+    current.settings.mainConstitution = { verdict: 'read', constitution: { path: copyPath, markdown: BOARD_TEXT, blob: CONSTITUTION_COMMIT_IDS.MAIN_BLOB } };
+    recordedGit.answerFrom(walkOf(current, { constitutionPaths: [copyPath], mainBlob: CONSTITUTION_COMMIT_IDS.MAIN_BLOB }));
+
+    await current.slots.sweep();
+
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', copyPath]);
+    expect(recordedGit.flowCalls().flat().some((argument) => argument.includes(originPath))).toBe(false);
     expect(current.board.pipelineRecordWrites().appliedVersion).toMatchObject({ boardDocumentsCommit: COMMITTED_TIP });
   });
 });

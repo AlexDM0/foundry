@@ -475,7 +475,7 @@ export type BoardPipelineDraftStanding =
 /** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. */
 export type BoardGateStatisticsSource = 'runs' | 'benchmark' | 'none';
 
-/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. */
+/** One gate over its newest runs, or a gate of the setup's draft over its benchmark; a run that could not run counts for nothing. */
 export interface BoardGateStatistics {
   readonly gateId:              BoardGateId;
   readonly source:              BoardGateStatisticsSource;
@@ -485,7 +485,10 @@ export interface BoardGateStatistics {
   readonly runsCounted:         number;
 }
 
-/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read at most. */
+/**
+ * Each gate of the applied version in its order, then each gate of the setup's draft the applied version lacks, and how many newest runs a
+ * gate's figures read at most.
+ */
 export interface BoardGatesStatistics {
   readonly runsCountedAtMost: number;
   readonly gates:             readonly BoardGateStatistics[];
