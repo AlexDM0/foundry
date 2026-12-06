@@ -19,3 +19,7 @@ Paths are from `apps/forge/`. Each item names the owner it proposes.
    owner: 9.A.
 4. **`src/services/hephaestus/RunContextFiles.ts`** (`readingRowOf`, 6.G's): the agent of a file that is no spec or plan
    reads no row's files; the editing agent of a hook's file could read the files its hook read. Proposed owner: 6.G.
+5. **`src/services/control/Bouncer.ts`** (`DOCUMENT_AGENT_ROLES`, 9.H's): a second list of the four document agents'
+   roles beside `DOCUMENT_AGENT_ROLES` in `utils/DocumentAgentJobUtil.ts`. Read the role through `DocumentAgentJobUtil`
+   (for example an exported `roleIsADocumentAgentRole`), so a new file agent's role is named once. Proposed owner: 9.A,
+   its last look at the file.
