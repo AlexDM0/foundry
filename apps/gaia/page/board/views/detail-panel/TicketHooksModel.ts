@@ -149,14 +149,9 @@ function titleOf(hookPoint: BoardHookPointNameDocument, definition: BoardPipelin
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
-function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
-  const { appliedVersion } = board.pipeline.record;
-  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
-}
-
 /** The hook points with hooks, in run order; empty for a closed-off ticket or a board with no applied version and no wait. */
 function hookPointGroupsOf(ticket: BoardTicketDocument, board: BoardDocument, format: DetailFormat): HookPointGroupModel[] {
-  const definition = appliedDefinitionOf(board);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   const wait = ticket.hookPoint ?? null;
   const firstAhead = wait === null ? firstPointAheadOf(ticket, board) : HOOK_POINTS_IN_RUN_ORDER.indexOf(wait.hookPoint);
   if (firstAhead === null) return [];
@@ -180,4 +175,4 @@ function hookPointGroupsOf(ticket: BoardTicketDocument, board: BoardDocument, fo
   });
 }
 
-export const TicketHooksModel = Object.freeze({ hookPointGroupsOf, appliedDefinitionOf });
+export const TicketHooksModel = Object.freeze({ hookPointGroupsOf });

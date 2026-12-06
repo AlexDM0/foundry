@@ -703,7 +703,7 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
   const liveJob = liveJobOf(board.jobs, ticket.id);
   const whereItLands = controls.setsLine ? WhereItLandsModelUtil.whereItLandsOf(ticket, board) : null;
   // Where it lands sends the line it shows before the ready, so a second Ready beside it would ready the ticket on the stored line.
-  const definition = TicketHooksModel.appliedDefinitionOf(board);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   const movePastApproval = ticket.approval?.movePastOffered === true ? TicketMovesByHandModel.approvalNameOf(ticket.approval.approvalRowId, definition) : null;
   const moves = movesOf(controls, ticket.id, liveJob, movePastApproval).filter((move) => whereItLands === null || move.move !== 'ready');
   const lead = leadOf(liveJob, ticket, moves);
