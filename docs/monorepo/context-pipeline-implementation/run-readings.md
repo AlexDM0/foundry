@@ -1854,3 +1854,9 @@ here: the package, the question, the options, the reading built, and why.
   starts a run [182] and let the review start and the ask again go on. Built: the first, on 5.B's and 5.I's lines. Why:
   the review's start queues 5.H's entry of the person into a record that cannot take it, an ask again moves a ticket
   whose head [182] keeps as its state, and every check runs again on the first pass after the release.
+- **The code handed over at the hook point after Approve the code** (`lines/4-D-to-5-G.md`; the note's reading 15,
+  review 5.G-N1-13). Options: the commit signed off, with its tree and target; the commit the review started at, the
+  note's reading 9, as the line names it. Built: the commit signed off (`CodeApprovalMoves.ts`, `handedOver`), and for
+  a move by hand the branch's commit at the move. Why: the hook checks the code User approved, which [24] holds at its
+  version; a commit User made during the review is in the signed commit and not in the review's start, and the signed
+  commit is the one the Airlock lands.
