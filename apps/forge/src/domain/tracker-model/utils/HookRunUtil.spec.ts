@@ -35,6 +35,14 @@ describe('the version of what a hook reads', () => {
     expect(HookRunUtil.readsVersionOf(agentHookOf('hook-1', { codeAccess: 'snapshot' }), handedOverAt('a'.repeat(40)), null)).toBe(`code ${'a'.repeat(40)}`);
   });
 
+  test('names the green tree handed over without a commit, so new code after Approve the code is a new version', () => {
+    const hook = agentHookOf('hook-1', { codeAccess: 'snapshot' });
+    const first = HookRunUtil.readsVersionOf(hook, { commit: null, tree: 'b'.repeat(40), target: 'main' }, null);
+    expect(first).toBe(`code tree ${'b'.repeat(40)}`);
+    expect(HookRunUtil.readsVersionOf(hook, { commit: null, tree: 'c'.repeat(40), target: 'main' }, null)).not.toBe(first);
+    expect(HookRunUtil.readsVersionOf(hook, null, null)).toBe('code none');
+  });
+
   test('changes with a new version of a file it reads, and not with a file it does not read', () => {
     const hook = scriptHookOf('hook-1', { reads: [{ kind: 'delivered-file', fileName: 'plan*.md' }] });
     const first = HookRunUtil.readsVersionOf(hook, null, recordHolding(['plan.md', '1'.repeat(64)], ['notes.md', '2'.repeat(64)]));
