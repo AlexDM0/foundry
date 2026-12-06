@@ -647,7 +647,11 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   [`run-readings.md`](run-readings.md), "6.P"; lines to 6.G, 6.N, 6.C and
   [`lines/6-P-unowned.md`](lines/6-P-unowned.md). `bun run verify:forge` and `verify:gaia` green; the frozen route spec
   held in twenty separate runs. Open: a file agent that is no spec's or plan's changes nothing of its file yet (unowned
-  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1).
+  items 1 and 2); its DrivePass end to end waits for 6.C's git shape (`lines/6-P-to-6-C.md` item 1). Reviewed again
+  after the stage's close ([`reviews/6-P.md`](reviews/6-P.md), 6.P-R2-1 and 6.P-R2-2): every line of 6.P is taken (the
+  file agent's moves by 9.H, its DrivePass turn on `ticket.md` by 9.N); a compacted file agent's successor no longer gets a
+  hook's offer as its own nor the notice to User; `Bouncer.ts`'s second list of the roles is unowned item 5, and a
+  Compact after a Clear giving the pre-Clear conversation is item 6, both for stage 9's close (6.P-D7, 6.P-D8).
 - 6.F Gaia, the steps: built on `claude/forge-context-pipeline-eb2941-6-F`, cut after 6.E. "Edit step" for Spec, Ticket, Plan, Builder,
   Reviewer and Re-review (`dialogs/steps/`): Context with "Add context" offering files delivered before the step, the bound with its
   warning over 200 turns, "A snapshot of the code" on the reviewers, Re-review's threshold, "How the plan is made" on Plan alone;
@@ -700,7 +704,9 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   its reason while Review is off; "Edit gate", "New gate", "Edit prepare step" and "Add a prepare step" with their refusals in place; the
   Gates panel (`views/pipeline/gates/`) with each gate's figure over its last 30 runs, the benchmark before any run, "Stopped", the
   totals and the prepare steps' line. Readings in [`run-readings.md`](run-readings.md), "6.I"; the wiring and the paint in
-  `lines/6-I-to-6-J.md`, which 6.J wired and painted. Open: a prepare step's typical time waits for forge (`lines/6-L-unowned.md` item 2).
+  `lines/6-I-to-6-J.md`, which 6.J wired and painted; a prepare step's typical time is read from forge 7.8's `prepareStepStatistics`.
+  Reviewed again after the restart of 6 December ([`reviews/6-I.md`](reviews/6-I.md), 6.I-R2-1 to 6.I-R2-4): the refused name and fix
+  command marked on their fields, the gate list's count of runs read from the statistics.
 - 6.K Contract and Gaia's server, instructions and board documents: built on `claude/forge-context-pipeline-eb2941-6-K`, cut
   after 6.L and 6.M. Forge 7.5 serves `GET /api/v1/pipeline/board-documents` (the constitution, each of the six steps' default,
   copy, origin and whether the default changed since, each agent hook's own instructions, who applied each, and the Board artifacts

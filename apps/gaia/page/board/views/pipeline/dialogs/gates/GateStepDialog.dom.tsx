@@ -17,11 +17,16 @@ import {
   test
 } from 'bun:test';
 
-import type { BoardGateStepKeyDocument, BoardPipelineDraftEditDocument, BoardPipelineRecordDefinitionDocument } from '../../../../../@types/board/BoardPipelineRecordDocuments.ts';
-import { clickSettled }                                                                                         from '../../../../testing/FakeControls.ts';
-import { NO_GATE_STATISTICS }                                                                                   from '../../../../testing/GateStatisticsFixture.ts';
-import { REVIEW_OFF_DRAFT_DEFINITION, exampleRecordDefinition }                                                 from '../../../../testing/PipelineFixture.ts';
-import { GateStepDialog, type GateStepEditAnswer }                                                              from './GateStepDialog.tsx';
+import type {
+  BoardGatesStatisticsDocument,
+  BoardGateStepKeyDocument,
+  BoardPipelineDraftEditDocument,
+  BoardPipelineRecordDefinitionDocument
+} from '../../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { clickSettled }                                         from '../../../../testing/FakeControls.ts';
+import { NO_GATE_STATISTICS }                                   from '../../../../testing/GateStatisticsFixture.ts';
+import { REVIEW_OFF_DRAFT_DEFINITION, exampleRecordDefinition } from '../../../../testing/PipelineFixture.ts';
+import { GateStepDialog, type GateStepEditAnswer }              from './GateStepDialog.tsx';
 
 afterEach(cleanup);
 
@@ -34,6 +39,7 @@ function renderGateStepDialog(
   stepKey: BoardGateStepKeyDocument,
   definition: BoardPipelineRecordDefinitionDocument = exampleRecordDefinition(),
   answer: GateStepEditAnswer = { verdict: 'applied' },
+  statistics: BoardGatesStatisticsDocument = NO_GATE_STATISTICS,
 ): Rendered {
   const sent: (readonly BoardPipelineDraftEditDocument[])[] = [];
   const opened: string[] = [];
@@ -41,7 +47,7 @@ function renderGateStepDialog(
     <GateStepDialog
       stepKey={stepKey}
       definition={definition}
-      figureSources={{ statistics: NO_GATE_STATISTICS, profileRuns: [], inSetup: false }}
+      figureSources={{ statistics, profileRuns: [], inSetup: false }}
       onSend={(edits) => {
         sent.push(edits);
         return Promise.resolve(answer);
@@ -74,8 +80,14 @@ describe('a gate step\'s dialog', () => {
     expect(within(dialog()).getByText('Hephaestus')).toBeDefined();
     expect(placedNames()).toEqual(['lint', 'typecheck', 'test']);
     expect(within(dialog()).getAllByText('Typical time here: No runs yet')).toHaveLength(3);
+    expect(within(dialog()).getByText('Typical time, last 30 runs')).toBeDefined();
     expect(within(dialog()).getByRole('radio', { name: 'Returns the work' })).toHaveProperty('checked', true);
     expect(within(dialog()).queryByText('Re-review after a conflict')).toBeNull();
+  });
+
+  test('names the count of runs the forge reads its typical times over', () => {
+    renderGateStepDialog('build-gates', exampleRecordDefinition(), { verdict: 'applied' }, { ...NO_GATE_STATISTICS, runsCountedAtMost: 20 });
+    expect(within(dialog()).getByText('Typical time, last 20 runs')).toBeDefined();
   });
 
   test('moves a gate by the keyboard, adds one from "Add a gate", removes one from this step, and Save sends the step whole', async () => {
@@ -116,11 +128,14 @@ describe('a gate step\'s dialog', () => {
     expect(sent[0]?.[1]).toEqual({ kind: 'set-step-switch', stepKey: 'review-gates', enabled: false });
   });
 
-  test('an empty name holds Save with its reason', () => {
+  test('an empty name holds Save with its reason and marks the field with its message', () => {
     renderGateStepDialog('build-gates');
-    fireEvent.change(within(dialog()).getByRole('textbox', { name: 'Name' }), { target: { value: '' } });
+    const nameField = within(dialog()).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(nameField, { target: { value: '' } });
     expect(save().disabled).toBe(true);
     expect(within(dialog()).getByText('Give it a name')).toBeDefined();
+    expect(nameField.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(nameField.getAttribute('aria-describedby') ?? '')?.textContent).toBe('A name is needed.');
   });
 
   test('a refusal of the forge stands under the gates and holds Save until they change', async () => {

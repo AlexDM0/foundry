@@ -678,7 +678,7 @@ describe('Compact and Clear', () => {
     const conversationAfter = (freshStart: 'compact' | 'clear'): unknown => {
       const record = structuredClone(SPEC_WITH_MESSAGES);
       const sent = record.sessionRecord.files['spec.md']?.messages[1];
-      if (sent !== undefined) sent.state = 'sent';
+      if (sent !== undefined) Object.assign(sent, { state: 'sent', deliveryNumber: 1 });
       const fixture = sessionFixture(record, []);
       const { job } = fixture.board.launchJob({
         kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null
@@ -694,7 +694,7 @@ describe('Compact and Clear', () => {
   test('a Compact of one file\'s agent gives the next agent of another file of the same role no conversation', () => {
     const record = structuredClone(SPEC_WITH_MESSAGES);
     const sent = record.sessionRecord.files['spec.md']?.messages[1];
-    if (sent !== undefined) sent.state = 'sent';
+    if (sent !== undefined) Object.assign(sent, { state: 'sent', deliveryNumber: 1 });
     const fixture = sessionFixture(record, []);
     fixture.board.launchJob({
       kind: 'document-agent', role: 'spec-agent', ticketIds: ['004'], parentJobId: null, attempt: 1, target: null, fileName: 'spec.md'

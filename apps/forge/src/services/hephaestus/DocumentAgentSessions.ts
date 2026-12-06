@@ -232,12 +232,14 @@ function previousAgentWasCompacted(board: Board, job: Readonly<Job>): boolean {
   return newestEnd?.kind === 'job-ended' && newestEnd.fields.cause === FRESH_START_CAUSES.compact;
 }
 
-/** User's and the board's messages the agents took, and each proposal's summary, in the order they came. */
+/** User's and the board's messages the agents took, and each of their proposals' summary, in the order they came; a hook's offer is none. */
 function conversationOf(session: Readonly<ArtifactSessionOfFile>): ConversationLine[] {
   const said = session.messages
-    .filter((message) => message.state === 'sent' || message.state === 'applied')
+    .filter((message) => (message.state === 'sent' || message.state === 'applied') && message.deliveryNumber !== undefined)
     .map((message) => ({ at: message.queuedAt, line: { from: message.from, text: message.text } }));
-  const proposed = session.proposals.map((proposal) => ({ at: proposal.at, line: { from: 'agent' as const, text: proposal.summary } }));
+  const proposed = session.proposals
+    .filter((proposal) => proposal.offer === undefined)
+    .map((proposal) => ({ at: proposal.at, line: { from: 'agent' as const, text: proposal.summary } }));
   return [...said, ...proposed].sort((a, b) => a.at.localeCompare(b.at)).map((entry) => entry.line);
 }
 
