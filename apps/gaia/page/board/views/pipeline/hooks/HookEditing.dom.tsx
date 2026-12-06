@@ -331,6 +331,20 @@ describe('"Update pipeline" refused at a hook', () => {
     expect(rowOf('hook-4')?.hasAttribute('data-ring')).toBe(false);
     expect(document.querySelector('[data-row-key="hook-4"] [role="status"]')).toBeNull();
   });
+
+  test('a refusal at a hook kept at a dormant hook point folds that hook point open, so the box under its row shows', async () => {
+    const singleTicket = exampleRecordDefinition({ ticketPhase: { ...exampleRecordDefinition().ticketPhase, route: 'single-ticket' } });
+    const board = pipelineBoardStateOf('view-mode-with-draft');
+    const { controls } = await renderViewMode(board, 'edit', fakePipelineRecordClient(undefined, pipelineDraftReadingOf(board, singleTicket)));
+    const dormant = hookPoint('after the plan');
+    expect(rowOf(TEST_CRITERIA_HOOK.hookId)).toBeNull();
+    const atTestCriteria = { row: { kind: 'hook', hookId: TEST_CRITERIA_HOOK.hookId }, field: null } as const;
+    controls.answerNextWith({ verdict: 'refused', refusal: 'Test criteria has no instructions yet.', draftRefusalPlace: atTestCriteria });
+    await clickSettled(screen.getByRole('button', { name: 'Update pipeline' }));
+    expect(rowOf(TEST_CRITERIA_HOOK.hookId)?.getAttribute('data-ring')).toBe('refused');
+    expect(within(dormant).getByRole('status').textContent).toContain('Test criteria has no instructions yet.');
+    expect(within(dormant).getByRole('button', { name: 'Show the kept hook' }).getAttribute('aria-expanded')).toBe('true');
+  });
 });
 
 describe('the Artifacts panel in edit mode', () => {
