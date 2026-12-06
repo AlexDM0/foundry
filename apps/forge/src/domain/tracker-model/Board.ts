@@ -431,7 +431,7 @@ export class Board {
     this.setupApplies       = new PipelineSetupApplies(this.records, this.setupRecord, this.trackerChanges, this.decisionRules, this.jobRules, this.jobControls);
     this.findings           = new Findings(this.records, this.jobRules, this.ticketDependencies, this.ticketMoves, this.hookPointMoves);
     this.ticketForecasts    = new TicketForecasts(this.records, this.jobRules, this.mergeQueueMarks);
-    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.mergeQueueMarks);
+    this.moveOffers         = new MoveOffers(this.records, this.ticketMoves, this.jobRules, this.mergeQueueMarks, this.hookPointMoves);
     this.incidentMoves      = new IncidentMoves({
       records:        this.records,
       incidentRules:  this.incidentRules,

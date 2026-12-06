@@ -7,6 +7,7 @@ import type { Job }                               from './@types/Job.ts';
 import type { Ticket, TicketPriority }            from './@types/Ticket.ts';
 import type { BoardRecords }                      from './BoardRecords.ts';
 import { BoardRefusal }                           from './BoardRefusal.ts';
+import type { HookPointMoves }                    from './HookPointMoves.ts';
 import type { Jobs }                              from './Jobs.ts';
 import type { MergeQueueMarks }                   from './MergeQueueMarks.ts';
 import type { TicketMoves }                       from './TicketMoves.ts';
@@ -55,6 +56,7 @@ export class MoveOffers {
     private readonly ticketMoves: TicketMoves,
     private readonly jobRules: Jobs,
     private readonly mergeQueueMarks: MergeQueueMarks,
+    private readonly hookPointMoves: HookPointMoves,
   ) {}
 
   /** The live job working on the ticket; delivering it by hand is refused while one is. */
@@ -65,11 +67,7 @@ export class MoveOffers {
   /** `merge update` takes a ticket waiting for merge, merge approval on, while no job works on it and its hooks are not running on its code. */
   mergeUpdateIsOpenTo(ticketId: string): boolean {
     return this.records.mergeApprovalIsOn() && this.mergeQueueMarks.ticketIsMergeQueued(ticketId) && this.liveJobOfTicket(ticketId) === undefined
-      && !this.ticketWaitsAtAHookPoint(ticketId);
-  }
-
-  private ticketWaitsAtAHookPoint(ticketId: string): boolean {
-    return this.records.ticketRecordById(ticketId)?.frontmatter.hookPoint !== undefined;
+      && !this.hookPointMoves.ticketIsAtAHookPoint(ticketId);
   }
 
   /**
@@ -95,10 +93,7 @@ export class MoveOffers {
   }
 
   refuseAMergeUpdateOfATicketNotWaiting(ticketId: string): void {
-    const state = this.records.ticketRecordById(ticketId)?.frontmatter.hookPoint;
-    if (state !== undefined) throw new BoardRefusal({
-      reason: 'ticket-at-a-hook-point', ticketId, hookPoint: state.hookPoint, move: 'merge-update'
-    });
+    this.hookPointMoves.refuseAtAHookPoint(ticketId, 'merge-update');
     if (this.mergeUpdateIsOpenTo(ticketId)) return;
     throw new BoardRefusal({ reason: 'merge-update-of-a-ticket-not-waiting', ticketId, status: this.records.requireTicket(ticketId).frontmatter.status });
   }
@@ -107,7 +102,7 @@ export class MoveOffers {
     const { id: ticketId, status } = ticket.frontmatter;
     const deliveryByHandIsOpen = this.liveJobOfTicket(ticketId) === undefined && TicketMoveUtil.moveVerdictOf(ticketId, status, 'delivered', false).verdict === 'open';
     return {
-      'ticket-ready':           this.ticketMoves.userReadyIsOpenTo(ticket) && !this.ticketWaitsAtAHookPoint(ticketId),
+      'ticket-ready':           this.ticketMoves.userReadyIsOpenTo(ticket) && !this.hookPointMoves.ticketIsAtAHookPoint(ticketId),
       'ticket-hold':            TicketSettingRuleUtil.holdRefusalOf(ticket.frontmatter, 'hold') === null,
       'ticket-unhold':          TicketSettingRuleUtil.holdRefusalOf(ticket.frontmatter, 'unhold') === null,
       // A park lifts any hold and holds the ticket parked, so it takes every ticket whose hold can change.
@@ -117,7 +112,7 @@ export class MoveOffers {
       // Where a frozen or unknown track would refuse, the command itself says so: the offer judges only the ticket.
       'ticket-track-set':       TICKET_STATUSES_NO_AGENT_HAS_PICKED_UP.includes(status) && ticket.frontmatter.trackMerge === undefined,
       'ticket-deliver-by-hand': deliveryByHandIsOpen,
-      'merge-accept':           this.records.mergeApprovalIsOn() && mergeWait === 'clean' && !this.ticketWaitsAtAHookPoint(ticketId),
+      'merge-accept':           this.records.mergeApprovalIsOn() && mergeWait === 'clean' && !this.hookPointMoves.ticketIsAtAHookPoint(ticketId),
       'merge-update':           this.mergeUpdateIsOpenTo(ticketId),
     };
   }
