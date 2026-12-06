@@ -16,3 +16,7 @@ Paths are from `apps/forge/`. Each was taken to keep every commit green; the pro
    worktree's `.git` file and its `gitdir:` line itself, a git convention outside the git boundary (conventions section
    13). Move it beside `repositoryRootFromGitFile` as an exported `worktreeGitFolderWithoutGit(worktree)` and call it
    from `JobPreparation.ts`. Proposed owner: 6.C, which takes `JobPreparation.ts` next.
+5. **`.claude/rules/forge.md`** (6.C's last in the stage, closed): the prepare step's sentence named no gate run of a
+   job's own that prepares; after the stage's close, a track build whose line merge conflicted prepares first in each
+   round of its own gate run, so the sentence was made true in the same change. Proposed owner: the next package that
+   takes `forge.md`.

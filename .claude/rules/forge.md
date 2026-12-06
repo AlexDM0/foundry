@@ -200,8 +200,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   run's own stop, 60 minutes of awake time (`LINE_TIME_BOUND_MILLISECONDS`), which no screen shows and no board sets; a
   line past it could not run (`gate-cannot-run`, `gate-retry`), never red, and counts against nothing. A gate step as a
   whole has no limit. A prepare step runs once per worktree, kept in the worktree's own git folder as the hash of the
-  steps it ran, and again before the gates of a run that follows a merge of the main line: the review's catch-up and a
-  bring-up's; a track build's line merge installs again. A job's own gate run runs no prepare step.
+  steps it ran, and again before the gates of a run that follows a merge of the main line: the review's catch-up, a
+  bring-up's, and each round of a track build whose line merge conflicted, which its builder merges; a track build's
+  line merge that merged the main line in installs again. Any other job's own gate run runs no prepare step.
   Each approval holds "You must sign off" (`mustSignOff`), "You also see" (`alsoSee`) and `showMe`; no entry
   is in both lists, the constitution is never signed off, and every approval signs off at least one file, Approve the
   code's fixed rows (the code, and the notes of earlier reviews) counting, which no list stores. Approve the code alone
