@@ -47,10 +47,10 @@ describe('the command table', () => {
 
   test('the table holds exactly the commands the plan names', () => {
     expect([...COMMAND_NAMES].sort()).toEqual([
-      'advise',
       'artifact',
       'await',
       'clear',
+      'code',
       'concurrency',
       'crash-log',
       'decide',
@@ -70,7 +70,6 @@ describe('the command table', () => {
       'jobs',
       'log',
       'machine',
-      'merge',
       'merges',
       'namespace',
       'pause',

@@ -245,7 +245,9 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'billing', () => {
   });
 
   test('a first setup billed api with no key keeps its one decision open pass after pass, though the stored pipeline needs no key', async () => {
-    await run(['pipeline', 'setup', '--agent', process.execPath, '--billing', 'api']);
+    // A start billed api with no key stays at Billing, so the billing changes to api past it, before the agent's first launch.
+    await run(['pipeline', 'setup', '--agent', process.execPath, '--billing', 'subscription']);
+    await run(['pipeline', 'billing', 'S1', 'api']);
     const drivePass = drivePassWith(false);
     for (let pass = 0; pass < 4; pass += 1) await passOnce(drivePass);
 

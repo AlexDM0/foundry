@@ -263,9 +263,11 @@ export interface ForgeActionsMenuProps extends ForgeBarControlsProps {
   readonly menuIsOpen:       boolean;
   /** Opens or closes the menu; a close also puts Stop's question away. */
   readonly onMenuOpenChange: (isOpen: boolean) => void;
+  /** The setup's own items, "Stop the setup" and "Start over", which the board hands while a setup record is open. */
+  readonly setupItems?:      ReactNode;
 }
 
-const FORGE_ACTIONS_LABEL = 'Forge actions';
+const FORGE_ACTIONS_LABEL = 'More for this forge';
 
 /** The trigger's three dots, hidden since the trigger's name says what it opens. */
 const MORE_GLYPH = '⋯';
@@ -290,12 +292,12 @@ function RestartItem({ restart, pair, onCommand }: RestartItemProps) {
 }
 
 /**
- * The setup bar's one menu: Open in new tab, Pause or Unpause, Stop, whose question opens in its place, and a restart of Hephaestus and of
- * Talos with the versions each runs; a control that cannot act now is left out, and a newer installed version marks the trigger.
+ * The setup bar's one menu, "More for this forge": Open in new tab, Pause or Unpause, Stop with its question in its place, a restart of
+ * Hephaestus and of Talos with the versions each runs, then the setup's own items; a control that cannot act now is left out.
  */
 export function ForgeActionsMenu(props: ForgeActionsMenuProps) {
   const {
-    bar, commandIsOnItsWay, stopIsOpen, onCommand, onOpenStop, onOpenInNewTab, menuIsOpen, onMenuOpenChange
+    bar, commandIsOnItsWay, stopIsOpen, onCommand, onOpenStop, onOpenInNewTab, menuIsOpen, onMenuOpenChange, setupItems = null
   } = props;
   const controlsMayAct = bar.controlContractIsKnown && !commandIsOnItsWay;
   const { pauseOrUnpause, stop, versions } = bar;
@@ -308,7 +310,7 @@ export function ForgeActionsMenu(props: ForgeActionsMenuProps) {
       align="end"
       wide
       triggerContent={<span aria-hidden="true">{MORE_GLYPH}</span>}
-      triggerName={`${FORGE_ACTIONS_LABEL} of ${bar.project}`}
+      triggerName={FORGE_ACTIONS_LABEL}
       triggerTitle={FORGE_ACTIONS_LABEL}
       marked={versions?.pairs.some((pair) => pair.newerIsInstalled) ?? false}
       isOpen={menuIsOpen}
@@ -328,6 +330,12 @@ export function ForgeActionsMenu(props: ForgeActionsMenuProps) {
           <RestartItem restart={versions.restartTalos} pair={pairOf('Talos')} onCommand={onCommand} />
         </>
       ) : null}
+      {setupItems === null ? null : (
+        <>
+          <MenuSeparator />
+          {setupItems}
+        </>
+      )}
     </Menu>
   );
 }

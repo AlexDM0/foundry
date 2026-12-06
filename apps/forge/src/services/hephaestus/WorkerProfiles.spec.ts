@@ -12,14 +12,19 @@ import {
 } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
-import { talosSecretPathOf }                              from '../../domain/talos/TalosFiles.ts';
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import { dataFoldersFor }                                 from '../../lib/data-folders/DataFoldersFor.ts';
-import { createPosixShellLine }                           from '../../lib/shell-line/PosixShellLine.ts';
-import { createWindowsCommandLine }                       from '../../lib/shell-line/WindowsCommandLine.ts';
-import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
-import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
-import { appliedPipelineOf }                              from '../../testing/PipelineRecordsOfPipeline.ts';
+import { talosSecretPathOf }        from '../../domain/talos/TalosFiles.ts';
+import type { PipelineDefinition }  from '../../domain/tracker-model/@types/Pipeline.ts';
+import { dataFoldersFor }           from '../../lib/data-folders/DataFoldersFor.ts';
+import { createPosixShellLine }     from '../../lib/shell-line/PosixShellLine.ts';
+import { createWindowsCommandLine } from '../../lib/shell-line/WindowsCommandLine.ts';
+import { branchNamesOf }            from '../../shared/BranchNames.ts';
+import { PRODUCT_NAMES }            from '../../shared/constants/ProductNames.ts';
+import {
+  appliedPipelineOf,
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  examplePrepareStepOf
+} from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import FROZEN_DARWIN_WORKER_PROFILES                      from './FrozenDarwinWorkerProfiles.json';
 import { GpgDirectories }                                 from './GpgDirectories.ts';
@@ -65,19 +70,18 @@ function profileOf(role: ProfiledRole, networkDomains: readonly string[] = [], f
 }
 
 describe('the pipeline\'s toolchain', () => {
-  const pipeline: Pipeline = {
-    version: 5,
-    prepare: [{ name: 'install', run: 'uv sync' }],
-    gates:   [
-      {
-        name: 'tests', run: 'uv run pytest', in: 'service', network: ['pypi.example.org'], writes: ['~/.cache/example-uv']
-      },
-      {
-        name: 'deploy-check', run: 'terraform plan', network: ['cloud.example.com'], writes: ['/example/terraform-cache'], forgeOnly: true
-      },
-    ],
-    phases: { build: ['tests', 'deploy-check'], review: ['tests', 'deploy-check'], merge: ['tests', 'deploy-check'] },
-  };
+  const pipeline: PipelineDefinition = definitionWithGatesInEveryPhase([
+    exampleGateOf('gate-1', 'tests', 'uv run pytest', {
+      folder:                'service',
+      network:               { kind: 'reaches', domains: ['pypi.example.org'] },
+      writesOutsideWorktree: ['~/.cache/example-uv'],
+    }),
+    exampleGateOf('gate-2', 'deploy-check', 'terraform plan', {
+      network:               { kind: 'reaches', domains: ['cloud.example.com'] },
+      writesOutsideWorktree: ['/example/terraform-cache'],
+      forgeOnly:             true,
+    }),
+  ], (definition) => { definition.prepareSteps = [examplePrepareStepOf('prepare-1', 'install', 'uv sync')]; });
 
   test('gives a builder the network and writes of every gate but an forgeOnly one, its ticket\'s line added, and their executables', () => {
     const toolchain = WorkerProfiles.workerToolchainOf(appliedPipelineOf(pipeline), ['docs.example.org'], POSIX_SHELL_LINE);
@@ -91,12 +95,9 @@ describe('the pipeline\'s toolchain', () => {
 
   test('splits the lines in the grammar they run in: on cmd, a & b grants both, and a caret-escaped & grants neither word after it', () => {
     const windowsShellLine = createWindowsCommandLine({ commandInterpreter: () => 'C:\\Windows\\system32\\cmd.exe', systemRoot: () => undefined });
-    const cmdPipeline: Pipeline = {
-      version: 5,
-      prepare: [{ name: 'install', run: 'npm ci & npx playwright install' }],
-      gates:   [{ name: 'tests', run: 'echo a ^& b' }],
-      phases:  { build: ['tests'], review: ['tests'], merge: ['tests'] },
-    };
+    const cmdPipeline: PipelineDefinition = definitionWithGatesInEveryPhase([
+      exampleGateOf('gate-1', 'tests', 'echo a ^& b'),
+    ], (definition) => { definition.prepareSteps = [examplePrepareStepOf('prepare-1', 'install', 'npm ci & npx playwright install')]; });
 
     expect(WorkerProfiles.workerToolchainOf(appliedPipelineOf(cmdPipeline), [], windowsShellLine).executables).toEqual(['npm', 'npx', 'echo']);
   });

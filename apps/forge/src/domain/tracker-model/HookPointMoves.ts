@@ -12,12 +12,17 @@ import type {
   HookPointName,
   TicketAtHookPoint
 } from './@types/HookPoint.ts';
-import type { LogRecord }                           from './@types/LogRecord.ts';
-import type { Hook, HookId, PipelineVersionRecord } from './@types/Pipeline.ts';
+import type { LogRecord } from './@types/LogRecord.ts';
+import type {
+  Hook,
+  HookId,
+  PipelineVersionRecord,
+  SignOffHook
+} from './@types/Pipeline.ts';
 import type { TicketStatus }                        from './@types/Ticket.ts';
 import type { BoardRecords }                        from './BoardRecords.ts';
 import { BoardRefusal, type HookPointGuardedMove }  from './BoardRefusal.ts';
-import { AppliedPipelineUtil }                      from './utils/AppliedPipelineUtil.ts';
+import { ApprovalWaitUtil, type SignOffOfThisPass } from './utils/ApprovalWaitUtil.ts';
 import type { TicketHookPointList }                 from './utils/ArtifactStepUtil.ts';
 import { HookPointStateUtil }                       from './utils/HookPointStateUtil.ts';
 import { HookRunUtil, type HookRunStanding }        from './utils/HookRunUtil.ts';
@@ -53,16 +58,50 @@ export function hookRunStandingOf(records: BoardRecords, ticketId: string, state
   });
 }
 
-/** The lists of the record's versions, and the hooks the log says passed at the ticket's present wait. */
+/** The sign-offs at a hook done by User in the ticket's present wait: those logged since it last entered a hook point. */
+export function signOffsOfTheWaitOf(logRecords: readonly LogRecord[], ticketId: string, hookId: HookId): SignOffOfThisPass[] {
+  const entered = logRecords.findLastIndex((record) => record.kind === 'hook-point-entered' && record.ticketId === ticketId);
+  return logRecords.slice(entered + 1).flatMap((record) => (record.kind === 'sign-off' && record.ticketId === ticketId && record.fields.approval === hookId
+    ? [{ subject: ApprovalWaitUtil.subjectOfLoggedFile(record.fields.file), version: record.fields.version }]
+    : []));
+}
+
+/** User moved the ticket past the hook done by User in its present wait: a `hook-moved-past` logged since it last entered a hook point. */
+function signOffHookWasMovedPastIn(logRecords: readonly LogRecord[], ticketId: string, hookId: HookId): boolean {
+  const entered = logRecords.findLastIndex((record) => record.kind === 'hook-point-entered' && record.ticketId === ticketId);
+  return logRecords.slice(entered + 1).some((record) => record.kind === 'hook-moved-past' && record.ticketId === ticketId && record.fields.hookId === hookId);
+}
+
+/**
+ * A hook done by User halts the ticket until every file and the code it names are signed off at their current version in this wait, or
+ * until User moves the ticket past it by hand.
+ */
+export function signOffHookHasPassedIn(records: BoardRecords, ticketId: string, state: Readonly<TicketAtHookPoint>, hook: Readonly<SignOffHook>): boolean {
+  if (signOffHookWasMovedPastIn([...records.storedLogRecords, ...records.loggedRecords], ticketId, hook.hookId)) return true;
+  const record = records.ticketRecordOf(ticketId);
+  // A record that cannot be read holds the ticket: its files are unknown, so the hook does not pass without a move by hand.
+  if (record === null) return false;
+  return ApprovalWaitUtil.hasPassed(ApprovalWaitUtil.filesOf({
+    mustSignOff: hook.mustSignOff,
+    record,
+    codeVersion: state.handedOver?.commit ?? null,
+    signOffs:    signOffsOfTheWaitOf([...records.storedLogRecords, ...records.loggedRecords], ticketId, hook.hookId),
+  }));
+}
+
+/** The lists of the record's versions, and the hooks the log says passed at the ticket's present wait, a hook done by User by its sign-offs. */
 export function recordedHookPointHooksOf(records: BoardRecords): HookPointHooks {
   return Object.freeze({
     hooksAtHookPointOf: HookPointStateUtil.hooksAtHookPointOf,
-    hooksPassedOf:      (ticketId: string, state: Readonly<TicketAtHookPoint>) => HookPointStateUtil
-      .hooksAtHookPointOf(versionOfNumberIn(records, state.pipelineVersion), state.hookPoint)
-      .filter((hookId) => {
+    hooksPassedOf:      (ticketId: string, state: Readonly<TicketAtHookPoint>) => {
+      const version = versionOfNumberIn(records, state.pipelineVersion);
+      return HookPointStateUtil.hooksAtHookPointOf(version, state.hookPoint).filter((hookId) => {
+        const placed = version === null ? null : PipelineDefinitionUtil.placedHookAtAHookPointOf(version.definition, hookId);
+        if (placed?.hook.workDoneBy === 'you') return signOffHookHasPassedIn(records, ticketId, state, placed.hook);
         const hook = enteredHookOf(records, state, hookId);
         return hook !== null && hookRunStandingOf(records, ticketId, state, hook).standing === 'passed';
-      }),
+      });
+    },
   });
 }
 
@@ -149,6 +188,28 @@ export class HookPointMoves {
     delete ticket.frontmatter.hookPoint;
     this.records.markChanged(ticket);
     return { state, logged: [this.logLeft(ticketId, state.hookPoint, { how: 'returned', hookId }, at)] };
+  }
+
+  /**
+   * A person's edit of the ticket's text while it waits is a return that enters again: the wait is left `returned`, naming no hook, so no
+   * hook's count of returns grows, and entered anew by the same path, so every hook of it runs on the new version.
+   */
+  enterAgainAfterAnEdit(ticketId: string, at: string): Logged {
+    const state = this.hookPointOfTicket(ticketId);
+    if (state === null) return { logged: [] };
+    const left = this.leaveAfterAnEdit(ticketId, at);
+    const entered = this.enterHookPoint(ticketId, { hookPoint: state.hookPoint, entry: state.entry, handedOver: state.handedOver }, at);
+    return { logged: [...left.logged, ...entered.logged] };
+  }
+
+  /** A person's edit of a document while it waits at its hook point leaves the wait `returned`; the document's next ready enters again. */
+  leaveAfterAnEdit(ticketId: string, at: string): Logged {
+    const ticket = this.records.requireTicket(ticketId);
+    const state = ticket.frontmatter.hookPoint;
+    if (state === undefined) return { logged: [] };
+    delete ticket.frontmatter.hookPoint;
+    this.records.markChanged(ticket);
+    return { logged: [this.logLeft(ticketId, state.hookPoint, { how: 'returned' }, at)] };
   }
 
   /**
@@ -272,7 +333,7 @@ export class HookPointMoves {
   }
 
   private reviewIsSetFor(ticketId: string): boolean {
-    return AppliedPipelineUtil.ticketReviewOf(this.records.appliedPipeline(), this.records.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
+    return this.records.reviewIsSetFor(ticketId);
   }
 
   private versionAt(ticketId: string, hookPoint: HookPointName): Readonly<PipelineVersionRecord> | null {

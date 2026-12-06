@@ -89,11 +89,6 @@ export interface StoreReadFace {
   requireProgress():     TrackerProgress;
   /** The pipeline the board runs, the applied version with the board settings, as the store judges it: what every write's Board reads. */
   readAppliedPipeline(): AppliedPipelineReading;
-  /**
-   * The pipeline as stored, for display: an older board's `pipeline.json`, else the applied version's file; `null` when none is stored or it
-   * cannot be read as text.
-   */
-  storedPipelineText():  string | null;
   /** Every readable applied version, lowest number first; an older file or a damaged applied version makes the pipeline unreadable. */
   readPipelineVersions(): PipelineVersionsReading;
   /** One version by its number, the applied one or an earlier one a ticket names. */

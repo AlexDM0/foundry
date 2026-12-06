@@ -14,7 +14,7 @@ import { RepositoryLandings }                                from '../../../adap
 import type { GatePhase }                                    from '../../../domain/tracker-model/@types/GatePhase.ts';
 import type { HookPointName }                                from '../../../domain/tracker-model/@types/HookPoint.ts';
 import type { GateRunCacheReports, GateRunStepRuns, Job }    from '../../../domain/tracker-model/@types/Job.ts';
-import type { HookId, PipelineAirlock }                      from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { HookId }                                       from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { MainConstitutionReading }                      from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { TicketPriority }                               from '../../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackMergeKind }                               from '../../../domain/tracker-model/@types/Track.ts';
@@ -27,12 +27,14 @@ import { boardFixture, ticketFixture }                       from '../../../test
 import { fakeAgentAdapter }                                  from '../../../testing/FakeAgentAdapter.ts';
 import { queueOnCurrentGreen }                               from '../../../testing/GreenQueue.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                           from '../../../testing/LockTakers.ts';
+import { definitionWith, switchedDefinitionOf }              from '../../../testing/PipelineRecordsOfDefinition.ts';
 import { createPlantedRepository }                           from '../../../testing/RecordedAirlockGit.ts';
 import { removeScratchDirectory }                            from '../../../testing/ScratchWorkspace.ts';
 import type { ProjectScope }                                 from '../../lifecycle/@types/CustomsSubject.ts';
 import type { SharedRepositoryLanding }                      from '../../lifecycle/Landing.ts';
 import type { Airlocks, DeclinedCleanup, MergeAgentReading } from '../@types/Airlocks.ts';
 import { createAirlocks }                                    from '../Airlocks.ts';
+import { TicketGatePipelines }                               from '../TicketGatePipelines.ts';
 import { TrackWorktrees }                                    from '../TrackWorktrees.ts';
 
 export const HARNESS_AT = '2026-10-28T10:00:00+01:00';
@@ -62,18 +64,20 @@ function recordAccountingReview(board: Board, ticketId: string): void {
 }
 
 export interface HarnessTicket {
-  id:          string;
-  priority?:   TicketPriority;
-  body?:       string;
+  id:               string;
+  priority?:        TicketPriority;
+  body?:            string;
   /** A track ticket's branch forks off `track-<track>`, whose worktree folder the harness makes; its epic is a normal track unless set. */
-  track?:      string;
-  trackMerge?: TrackMergeKind;
-  dependsOn?:  string[];
+  track?:           string;
+  trackMerge?:      TrackMergeKind;
+  dependsOn?:       string[];
   /**
    * `in-review` and queued unless set; a ticket landed on its track already is `reviewed`; a `committed` one is not built yet, and an
    * `in-progress` one is still in its build.
    */
-  status?:     'committed' | 'in-progress' | 'in-review' | 'reviewed';
+  status?:          'committed' | 'in-progress' | 'in-review' | 'reviewed';
+  /** The version it was filed under: the lowest until a case applies that version, whose gates it then runs. */
+  pipelineVersion?: number;
 }
 
 export interface AirlocksHarness {
@@ -163,7 +167,7 @@ export function createRecordedAirlocksHarness(
   tickets: readonly HarnessTicket[],
   limits: Partial<AirlockLimits> = {},
   hasReviewPhase = true,
-  airlock: PipelineAirlock | null = null,
+  conflictReReviewThresholdLines: number | null = null,
   besideSiblings = false,
   projectScope: ProjectScope | null = null,
 ): AirlocksHarness {
@@ -184,15 +188,10 @@ export function createRecordedAirlocksHarness(
   const worktreeOf = (ticketId: string): string => join(worktreesRoot, `ticket-${ticketId}`);
   const hookPointLists = new Map<HookPointName, HookId[]>();
   const { board } = boardFixture({
-    pipeline: {
-      version: 5,
-      prepare: [],
-      gates:   [],
-      phases:  { build: [], review: [], merge: [] },
-      ...hasReviewPhase ? { review: { name: 'Review' } } : {},
-      ...airlock === null ? {} : { airlock },
-      ...projectScope === null ? {} : { reach: [...projectScope.reach] },
-    },
+    definition: switchedDefinitionOf({ reviewPhaseIsOn: hasReviewPhase }, definitionWith((definition) => {
+      if (conflictReReviewThresholdLines !== null) definition.mergePhase.airlockMerge.reReviewAfterConflictThresholdLines = conflictReReviewThresholdLines;
+    })),
+    ...projectScope === null ? {} : { boardSettings: { reach: [...projectScope.reach] } },
     epics: trackKeys.map((key, index) => ({
       frontmatter: {
         key, title: `Example track ${key}`, slot: index + 1, track: { kind: 'normal' }, extra: [],
@@ -207,6 +206,7 @@ export function createRecordedAirlocksHarness(
         ...(ticket.track === undefined ? {} : { epics: [ticket.track] }),
         ...(ticket.trackMerge === undefined ? {} : { trackMerge: ticket.trackMerge }),
         ...(ticket.dependsOn === undefined ? {} : { dependsOn: ticket.dependsOn }),
+        ...(ticket.pipelineVersion === undefined ? {} : { pipelineVersion: ticket.pipelineVersion }),
       }),
       request: ticket.body ?? ACCOUNTED_BODY,
     })),
@@ -262,11 +262,11 @@ export function createRecordedAirlocksHarness(
       if (phase !== undefined && phases.at(-1) !== phase) phases.push(phase);
       return Promise.resolve(result);
     },
-    mergedTreeGateOf: (worktreePath, treeId, phase) => {
+    mergedTreeGateOf: (worktreePath, treeId, phase, _ownerJobId, ticketId) => {
       gatedTrees.push(treeId);
       gatedPhases.push(phase);
       if (settings.gateIsRunningIn(worktreePath)) return 'running';
-      const pipeline = board.appliedPipeline();
+      const pipeline = TicketGatePipelines.pipelineOfTicketOnBoard(board, ticketId);
       const stamp = pipeline === null ? null : AppliedPipelineUtil.gateRunStampOf(pipeline, phase);
       settings.beforeGate();
       return {
@@ -299,7 +299,6 @@ export function createRecordedAirlocksHarness(
     keepAirlockFacts:       (mergeJob, facts) => keptAirlockFacts.set(mergeJob.id, facts),
     jobFolderOf:            (job) => join(repository, '.example-tracker', 'jobs', job.id),
     jobFolderOfId:          (jobId) => join(repository, '.example-tracker', 'jobs', jobId),
-    redHandoffResumes:      2,
     dispatchIsStopped:      () => settings.dispatchIsStopped,
     reportDeclinedCleanup:  (declined) => declinedCleanups.push(declined),
     mainConstitutionOf:     () => settings.mainConstitution,

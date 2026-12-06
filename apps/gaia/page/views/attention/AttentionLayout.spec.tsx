@@ -108,7 +108,7 @@ describe('the list of what waits on User', () => {
       ['link', 'primary', 'Answer'],
       ['link', 'quiet', 'Ready'],
       ['link', 'quiet', 'Answer'],
-      ['link', 'quiet', 'Accept'],
+      ['link', 'quiet', 'Open'],
       ['link', 'quiet', 'Answer'],
     ]);
     expect(buttons[4]?.props['href']).toBe(`#forge/${TRACKER_IDS.exampleStorefront}/questions/E2`);

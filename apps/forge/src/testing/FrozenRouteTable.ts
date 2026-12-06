@@ -1,6 +1,7 @@
 /**
  * The frozen route of a board with the plan off and no hook: per variant, its points, each a status with its distinct git calls and records.
- * The base is taken once and amended in order; a lost, added or changed call, point, status or record fails, an added record or field passes.
+ * The base is taken once and amended in order, a variant renamed among them; a lost, added or changed call, point, status or record fails, an
+ * added record or field passes.
  */
 import { createHash } from 'node:crypto';
 
@@ -34,19 +35,31 @@ export interface ObservedRoutePoint {
 
 export type FrozenRouteVariants = Readonly<Record<string, readonly FrozenRoutePoint[]>>;
 
-export type FrozenRouteAmendmentEntry = 'git call' | 'record' | 'status' | 'point';
+export type FrozenRoutePointAmendmentEntry = 'git call' | 'record' | 'status' | 'point';
 
 /** A later package's change to what the table holds, by a decision; `before` absent adds the entry, `after` absent removes it. */
-export interface FrozenRouteAmendment {
+export interface FrozenRoutePointAmendment {
   readonly package:  string;
   readonly decision: string;
   readonly reason:   string;
   readonly variants: readonly string[];
   readonly point:    { readonly number: number; readonly status: string };
-  readonly entry:    FrozenRouteAmendmentEntry;
+  readonly entry:    FrozenRoutePointAmendmentEntry;
   readonly before?:  unknown;
   readonly after?:   unknown;
 }
+
+/** A variant named anew where a decision retired the move it was named for; its points stay as the amendments before left them. */
+export interface FrozenRouteVariantRenaming {
+  readonly package:  string;
+  readonly decision: string;
+  readonly reason:   string;
+  readonly entry:    'variant name';
+  readonly before:   string;
+  readonly after:    string;
+}
+
+export type FrozenRouteAmendment = FrozenRoutePointAmendment | FrozenRouteVariantRenaming;
 
 export interface FrozenRouteLeftOut {
   readonly move:     string;
@@ -103,7 +116,7 @@ function closedValuesText(record: FrozenRouteRecord): string {
   return values.length === 0 ? record.kind : `${record.kind} {${values.join(', ')}}`;
 }
 
-function amendedPoint(point: FrozenRoutePoint, amendment: FrozenRouteAmendment): FrozenRoutePoint | string {
+function amendedPoint(point: FrozenRoutePoint, amendment: FrozenRoutePointAmendment): FrozenRoutePoint | string {
   const { before, after } = amendment;
   if (amendment.entry === 'git call') {
     if (before !== undefined && !point.gitCalls.includes(String(before))) return `holds no git call ${String(before)}`;
@@ -122,7 +135,7 @@ function amendedPoint(point: FrozenRoutePoint, amendment: FrozenRouteAmendment):
   return { ...point, status: String(after) };
 }
 
-function amendedVariant(points: readonly FrozenRoutePoint[], amendment: FrozenRouteAmendment): readonly FrozenRoutePoint[] | string {
+function amendedVariant(points: readonly FrozenRoutePoint[], amendment: FrozenRoutePointAmendment): readonly FrozenRoutePoint[] | string {
   const index = amendment.point.number - 1;
   if (!Number.isInteger(index) || index < 0) return `has no place for a point ${amendment.point.number}`;
   const point = points[index];
@@ -140,6 +153,12 @@ function amendedVariant(points: readonly FrozenRoutePoint[], amendment: FrozenRo
   return [...points.slice(0, index), amended, ...points.slice(index + 1)];
 }
 
+function renamingFailureOf(variants: FrozenRouteVariants, renaming: FrozenRouteVariantRenaming): string | null {
+  if (!Object.hasOwn(variants, renaming.before)) return `${renaming.before} is no variant of the table`;
+  if (Object.hasOwn(variants, renaming.after)) return `${renaming.after} is a variant of the table already`;
+  return null;
+}
+
 /** The base with every amendment applied in order, and a failure for a changed base and for each amendment that no longer applies. */
 export function appliedFrozenRouteOf(table: FrozenRouteTableFile, tableName: string): AppliedFrozenRoute {
   const failures: string[] = [];
@@ -148,6 +167,16 @@ export function appliedFrozenRouteOf(table: FrozenRouteTableFile, tableName: str
   }
   const variants: Record<string, readonly FrozenRoutePoint[]> = { ...table.base };
   table.amendments.forEach((amendment, index) => {
+    if (amendment.entry === 'variant name') {
+      const renamingFailure = renamingFailureOf(variants, amendment);
+      if (renamingFailure !== null) {
+        failures.push(`amendment ${index + 1} (${amendment.package}, ${amendment.decision}) no longer applies: ${renamingFailure}`);
+        return;
+      }
+      variants[amendment.after] = variants[amendment.before] ?? [];
+      delete variants[amendment.before];
+      return;
+    }
     for (const variant of amendment.variants) {
       const points = Object.hasOwn(variants, variant) ? variants[variant] ?? [] : null;
       const where = `${variant}, point ${amendment.point.number} (${amendment.point.status})`;

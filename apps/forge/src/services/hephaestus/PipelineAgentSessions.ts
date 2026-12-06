@@ -16,11 +16,18 @@ import { SnapshotStartIngestion, type SnapshotStart } from '../../adapters/snaps
 import { createSnapshotStartWriter }                  from '../../adapters/snapshot-start/SnapshotStartWriter.ts';
 import { clientEntryOf }                              from '../../domain/talos/TalosFrames.ts';
 
-import type { InterruptionCause, Job }                                                    from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline, PipelineAgent, PipelineBilling }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup, PipelineSetupMode }                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { InterruptionCause, Job } from '../../domain/tracker-model/@types/Job.ts';
+import type {
+  DocumentAgentWrites,
+  PipelineAgent,
+  PipelineBilling,
+  PipelineDraftRecord
+} from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                                                             from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { MainConstitutionReading }                                                   from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Board }                                                                     from '../../domain/tracker-model/Board.ts';
-import { PipelineFromDefinitionUtil }                                                     from '../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
+import { BoardRefusal }                                                                   from '../../domain/tracker-model/BoardRefusal.ts';
+import { BoardDocumentChangesUtil }                                                       from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
 import type { AgentAdapter }                                                              from '../../lib/agent-launch/AgentAdapter.ts';
 import type { WorkerProfile }                                                             from '../../lib/agent-launch/WorkerProfile.ts';
 import { type GitPathStyle }                                                              from '../../lib/git/GitPaths.ts';
@@ -28,6 +35,7 @@ import { GitProcess }                                                           
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import type { ShellLineGrammar }                                                          from '../../lib/shell-line/ShellLine.ts';
 import type { BranchNames }                                                               from '../../shared/BranchNames.ts';
+import { boardDocumentPathOf }                                                            from '../../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                                                                  from '../../shared/constants/ProductNames.ts';
 import type { AgentNaming }                                                               from '../lifecycle/@types/CustomsSubject.ts';
 import type { CustomsVerdict }                                                            from '../lifecycle/@types/CustomsVerdict.ts';
@@ -36,13 +44,14 @@ import { clearCustoms }                                                         
 import { launchSnapshotOf }                                                               from '../lifecycle/CustomsLaunchSnapshot.ts';
 import { CustomsRefMovesCheck }                                                           from '../lifecycle/CustomsRefMovesCheck.ts';
 import type { SharedRepositoryLanding }                                                   from '../lifecycle/Landing.ts';
+import { mainLineOf }                                                                     from '../lifecycle/MergeTargets.ts';
 import type { BoardTransaction }                                                          from '../tracker/BoardTransaction.ts';
 import { projectLocationOf }                                                              from '../tracker/ProjectLocation.ts';
 import type { Workspace }                                                                 from '../tracker/Workspace.ts';
 import type { BoardChildren }                                                             from './BoardChildren.ts';
 import { ConstitutionCommits }                                                            from './ConstitutionCommits.ts';
 import { jobFileInDataFolderOf, jobFolderIn }                                             from './HephaestusFiles.ts';
-import { CONSTITUTION_DEFAULT_PATH }                                                      from './InstructionFiles.ts';
+import { CONSTITUTION_DEFAULT_PATH, InstructionFiles }                                    from './InstructionFiles.ts';
 import { JobControlDelivery }                                                             from './JobControlDelivery.ts';
 import { TrackBranches }                                                                  from './TrackBranches.ts';
 import { UnreadableJobFileIncident }                                                      from './UnreadableJobFileIncident.ts';
@@ -154,7 +163,7 @@ function closeAgentsInterruptedWhileIdle(board: Board, readings: readonly Pipeli
   }
 }
 
-/** The open setup record whose agent the job is; `null` for an `advise` job that no record names. */
+/** The open setup record whose agent the job is; `null` for an agent no record names, such as one beside a board document. */
 function servedSetupOf(board: Board, jobId: string): Readonly<PipelineSetup> | null {
   const setup = board.pipelineSetup();
   return setup !== null && setup.agentJobId === jobId ? setup : null;
@@ -170,7 +179,7 @@ function launchAgentOf(board: Board, job: Readonly<Job>): PipelineAgent | null {
   return (isPipelineAgentJob(job) ? servedSetupOf(board, job.id)?.agent : null) ?? board.agentOfForge();
 }
 
-/** `not-chosen`: a first setup's pipeline agent before its billing step chose one, which launches under no billing. */
+/** `not-chosen`: a setup's pipeline agent before its billing step chose one, which launches under no billing. */
 export type LaunchBilling =
   | { readonly verdict: 'chosen'; readonly billing: PipelineBilling | undefined }
   | { readonly verdict: 'not-chosen' };
@@ -181,7 +190,7 @@ export type LaunchBilling =
  */
 function launchBillingOf(board: Board, job: Readonly<Job>): LaunchBilling {
   const setup = isPipelineAgentJob(job) ? servedSetupOf(board, job.id) : null;
-  if (setup?.mode === 'setup' && setup.billing === null) return { verdict: 'not-chosen' };
+  if (setup !== null && setup.billing === null) return { verdict: 'not-chosen' };
   return { verdict: 'chosen', billing: setup?.billing ?? board.appliedPipeline()?.boardSettings.billing };
 }
 
@@ -222,27 +231,76 @@ function prepareSnapshot(context: SnapshotContext, board: Board, job: Readonly<J
 }
 
 /**
- * What a pipeline agent's first message is filled from: the record it serves, which a fresh session in place of a replaced one reads again,
- * and the stored pipeline and gate runs so far, which an agent no record names advises on.
+ * What a pipeline agent's first message is filled from: the record it serves and the record's draft, which a fresh session in place of a
+ * replaced one reads again.
  */
 export interface PipelineAgentFacts {
-  /** The record's mode; with no record, `setup` while no pipeline is stored and `advise` on a stored one. */
-  mode:                  PipelineSetupMode;
   /** The line that runs the pipeline setup skill, as the agent adapter writes it; the first message starts with it. */
-  firstLine:             string;
+  firstLine:                 string;
   /** Null for an agent no record names. */
-  setup:                 Readonly<PipelineSetup> | null;
-  /** In the shape of the setup's draft, which the agent proposes edits of. */
-  storedPipeline:        Readonly<Pipeline> | null;
-  /** The installed default constitution, one of the sources the constitution is drafted from; null when the file is missing. */
-  installedConstitution: string | null;
-  gateHistory:           string[];
+  setup:                     Readonly<PipelineSetup> | null;
+  /** The setup's draft, the one draft of purpose `setup`, which the agent proposes edits of; null with no record. */
+  setupDraft:                Readonly<PipelineDraftRecord> | null;
+  /** The installed default constitution, which the constitution may start from; null when the file is missing. */
+  installedConstitution:     string | null;
   /** The grammar the proposed lines must be written in: the one they run in on this machine. */
-  lineGrammar:           ShellLineGrammar;
+  lineGrammar:               ShellLineGrammar;
+  /**
+   * The board documents the pipeline's edit draft changes, each by its path with the draft's text: the agent beside a document's editor
+   * reads them as labelled data. Absent where no edit draft changes one.
+   */
+  boardDocumentsInTheDraft?: readonly BoardDocumentInTheDraft[];
+  /** The board document User started this agent beside, with its text as the draft or the main line holds it; absent for any other agent. */
+  besideDocument?:           DocumentBesideTheAgent;
 }
 
-/** The newest gate runs `advise` reads its optimisations from. */
-const GATE_HISTORY_RECORDS = 200;
+/** The one board document the pipeline agent works beside: its path and name, its text (`null`: none yet) and how its writes land. */
+export interface DocumentBesideTheAgent {
+  path:         string;
+  documentName: string;
+  markdown:     string | null;
+  writes:       DocumentAgentWrites;
+}
+
+/** A board document as the edit draft holds it: its project path and its text there. */
+export interface BoardDocumentInTheDraft {
+  path:     string;
+  markdown: string;
+}
+
+/** The one draft as it stands; a draft that cannot be read reads as none. */
+function readableDraftOf(board: Board): PipelineDraftRecord | null {
+  try {
+    return board.pipelineDraft();
+  } catch (refusal) {
+    if (refusal instanceof BoardRefusal) return null;
+    throw refusal;
+  }
+}
+
+/** The documents an edit draft writes; a draft that cannot be read, a setup's, or one changing none gives none. */
+function boardDocumentsInTheDraftOf(board: Board): BoardDocumentInTheDraft[] {
+  const draft = readableDraftOf(board);
+  if (draft === null || draft.purpose !== 'edit') return [];
+  return draft.boardDocumentChanges.flatMap(({ document, change }) => {
+    return change.kind === 'remove' ? [] : [{ path: boardDocumentPathOf(document), markdown: change.markdown }];
+  });
+}
+
+/** The document beside which User started this job, its text the draft's change or else the main line's, read at each launch. */
+function documentBesideTheAgentOf(board: Board, job: Readonly<Job>, rootDirectory: string): DocumentBesideTheAgent | null {
+  const documentAgent = board.pipelineDocumentAgentOf(job.id);
+  if (documentAgent === null) return null;
+  const path = boardDocumentPathOf(documentAgent.document);
+  const onMainLine = InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), path);
+  const mainLineText = onMainLine.verdict === 'read' ? onMainLine.constitution.markdown : null;
+  return {
+    path,
+    documentName: BoardDocumentChangesUtil.documentNameOf(documentAgent.document),
+    markdown:     BoardDocumentChangesUtil.documentTextOf(readableDraftOf(board), documentAgent.document, mainLineText),
+    writes:       documentAgent.writes,
+  };
+}
 
 function installedConstitutionOf(rootDirectory: string): string | null {
   try {
@@ -258,20 +316,18 @@ function pipelineAgentFactsOf(
   launch: { lineGrammar: ShellLineGrammar; rootDirectory: string; agentAdapter: Pick<AgentAdapter, 'instructionBundleLineOf'> },
 ): PipelineAgentFacts | null {
   if (!isPipelineAgentJob(job)) return null;
-  const gateHistory = board.logRecordsSoFar()
-    .flatMap((record) => (record.kind === 'gate-ran' ? [`${record.at} ${record.fields.outcome}${record.fields.cached ? ' (cached)' : ''} tree ${record.fields.tree}`] : []))
-    .slice(-GATE_HISTORY_RECORDS);
   const setup = servedSetupOf(board, job.id);
-  const storedPipeline = PipelineFromDefinitionUtil.setupShapeOf(board.appliedPipeline());
-  const mode = setup?.mode ?? (storedPipeline === null ? 'setup' : 'advise');
+  const draft = setup === null ? null : readableDraftOf(board);
+  const boardDocumentsInTheDraft = boardDocumentsInTheDraftOf(board);
+  const besideDocument = setup === null ? documentBesideTheAgentOf(board, job, launch.rootDirectory) : null;
   return {
-    mode,
     firstLine:             launch.agentAdapter.instructionBundleLineOf(PRODUCT_NAMES.PIPELINE_SETUP_SKILL, ''),
     setup,
-    storedPipeline,
+    setupDraft:            draft?.purpose === 'setup' ? draft : null,
     installedConstitution: installedConstitutionOf(launch.rootDirectory),
-    gateHistory,
     lineGrammar:           launch.lineGrammar,
+    ...(boardDocumentsInTheDraft.length === 0 ? {} : { boardDocumentsInTheDraft }),
+    ...(besideDocument === null ? {} : { besideDocument }),
   };
 }
 
@@ -384,8 +440,14 @@ function removeUnheldSnapshots(
   }
 }
 
+/** A board document on the main line, which the pipeline agent's relayed write of one records as the base of its change. */
+function mainBoardDocumentOf(rootDirectory: string, documentPath: string): MainConstitutionReading {
+  return InstructionFiles.mainConstitutionOf(rootDirectory, mainLineOf(rootDirectory), documentPath);
+}
+
 export const PipelineAgentSessions = Object.freeze({
   isPipelineAgentJob,
+  mainBoardDocumentOf,
   readingsOf,
   closeInputWhenIdle,
   closeAgentsInterruptedWhileIdle,

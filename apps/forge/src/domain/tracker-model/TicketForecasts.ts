@@ -10,9 +10,9 @@ import type { TicketDependent, TicketForecast, TicketForecastStep } from './@typ
 import type { TicketLine }                                          from './@types/Track.ts';
 import type { MergeTargetOf }                                       from './AirlockClaims.ts';
 import type { BoardRecords }                                        from './BoardRecords.ts';
+import type { CodeApprovalMoves }                                   from './CodeApprovalMoves.ts';
 import type { HookPointMoves }                                      from './HookPointMoves.ts';
 import type { Jobs }                                                from './Jobs.ts';
-import type { MergeQueueMarks }                                     from './MergeQueueMarks.ts';
 import type { NextLaunchNumbers }                                   from './Playbook.ts';
 import { Playbook }                                                 from './Playbook.ts';
 import { AppliedPipelineUtil }                                      from './utils/AppliedPipelineUtil.ts';
@@ -26,8 +26,8 @@ const FORECAST_TICKET_STATUSES: readonly TicketStatus[] = ['committed', 'in-prog
 /** A filed ticket no builder can take yet, which can neither start nor be said to wait. */
 const UNREADY_TICKET_STATUSES: readonly TicketStatus[] = ['draft', 'ready-for-review'];
 
-/** The states in which a build job's handoff is in Customs or its gates run, the target's merge before User's Merge included. */
-const CUSTOMS_JOB_STATES: readonly JobState[] = ['in-customs', 'gating', 'merging-main'];
+/** The states in which a build job's handoff is in Customs or its gates run. */
+const CUSTOMS_JOB_STATES: readonly JobState[] = ['in-customs', 'gating'];
 
 /** The round of a review after a build still to come: finishing the ticket again starts its rounds over. */
 const FIRST_REVIEW_ROUND = 1;
@@ -48,7 +48,7 @@ export class TicketForecasts {
   constructor(
     private readonly records: BoardRecords,
     private readonly jobRules: Jobs,
-    private readonly mergeQueueMarks: MergeQueueMarks,
+    private readonly codeApprovalMoves: CodeApprovalMoves,
     private readonly hookPointMoves: HookPointMoves,
   ) {}
 
@@ -88,11 +88,13 @@ export class TicketForecasts {
   private stepsOf(ticket: Readonly<TicketFrontmatter>, line: TicketLine, reading: ForecastReading): ForecastSteps {
     if (line.kind === 'track' && ticket.status === 'reviewed') return { steps: [{ kind: 'await-merge-with-main', track: line.epicKey }], currentStepIndex: null };
     const launchNumbers = reading.launchNumbers.get(ticket.id) ?? { buildAttempt: 1, reviewRound: FIRST_REVIEW_ROUND };
-    const gateNames     = AppliedPipelineUtil.gatesOfPhase(reading.pipeline, 'build').map((gate) => gate.name);
-    const reviewIsSet   = AppliedPipelineUtil.ticketReviewOf(reading.pipeline, ticket.trackMerge) !== null;
+    const ticketPipeline = this.records.pipelineOfTicket(ticket.id) ?? reading.pipeline;
+    const gateNames     = AppliedPipelineUtil.gatesOfPhase(ticketPipeline, 'build').map((gate) => gate.name);
+    const reviewIsSet   = AppliedPipelineUtil.ticketReviewOf(ticketPipeline, ticket.trackMerge) !== null;
     const target        = reading.targetOf === null ? null : reading.targetOf(line);
     const landsOnMain   = line.kind === 'main-line' || line.merge === 'merge-to-main';
-    const approvalSteps: TicketForecastStep[] = landsOnMain && AppliedPipelineUtil.approvalIsOn(reading.pipeline, 'merge') && !this.mergeQueueMarks.ticketIsMergeAccepted(ticket.id)
+    const codeIsApproved = this.codeApprovalMoves.approvalsOfThisPassOf(ticket.id).length > 0 || this.codeApprovalMoves.moveByHandOfThisPassOf(ticket.id) !== null;
+    const approvalSteps: TicketForecastStep[] = landsOnMain && AppliedPipelineUtil.approvalIsOn(reading.pipeline, 'merge') && !codeIsApproved
       ? [{ kind: 'merge-approval', target }]
       : [];
     const landingSteps    = [...approvalSteps, ...landingStepsOf(line, target)];
@@ -121,7 +123,9 @@ export class TicketForecasts {
       };
     }
     // A passed review queued the ticket to land: it waits for its Airlock, never for another review.
-    const reviewSteps = this.mergeQueueMarks.ticketIsMergeQueued(ticket.id) ? [] : reviewStepsOf(launchNumbers.reviewRound);
+    const record = this.records.ticketRecordById(ticket.id);
+    const queued = record !== undefined && this.records.linkedTaskRecordOf(record)?.mergeQueued === true;
+    const reviewSteps = queued ? [] : reviewStepsOf(launchNumbers.reviewRound);
     return { steps: [...reviewSteps, ...landingSteps], currentStepIndex: null };
   }
 

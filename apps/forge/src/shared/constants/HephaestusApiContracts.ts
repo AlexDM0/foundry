@@ -3,11 +3,11 @@
  * `SERVED_CONTRACT_VERSIONS` as `contracts`; a contract this program does not serve has no entry. A change of shape in a contract raises
  * its number in the package in the same change.
  */
-import type { ForgeBoardCommand, ForgeTicketDocumentCommand } from 'forge-contracts/BoardCommand';
-import type { ForgeControlCommand }                           from 'forge-contracts/ForgeControlCommand';
-import { HEPHAESTUS_CONTRACT_VERSIONS }                       from 'forge-contracts/HephaestusContractVersions';
-import type { ServedContractName }                            from 'forge-contracts/IdentityDocument';
-import type { ForgePipelineRecordCommand }                    from 'forge-contracts/PipelineRecordDocuments';
+import type { ForgeArtifactSessionCommand, ForgeBoardCommand } from 'forge-contracts/BoardCommand';
+import type { ForgeControlCommand }                            from 'forge-contracts/ForgeControlCommand';
+import { HEPHAESTUS_CONTRACT_VERSIONS }                        from 'forge-contracts/HephaestusContractVersions';
+import type { ServedContractName }                             from 'forge-contracts/IdentityDocument';
+import type { ForgePipelineRecordCommand }                     from 'forge-contracts/PipelineRecordDocuments';
 
 export const IDENTITY_VERSION = HEPHAESTUS_CONTRACT_VERSIONS.identity;
 
@@ -38,13 +38,16 @@ export const CONTROL_CONTRACT_KINDS = [
 ] as const satisfies readonly ForgeControlCommand['kind'][];
 
 /**
- * The board's kinds of the contract, under the same control version: what a view sends to `POST /api/commands`, each body the package's
- * `ForgeBoardCommand`, from forge 4.2 its `ForgeTicketDocumentCommand`, or from forge 6.0 its `ForgePipelineRecordCommand`, read and
- * mapped into forge's command by `src/adapters/board-commands/`, and pinned by `cli/hephaestus/routes/CommandRoute.boardContract.spec.ts`.
+ * The board's kinds of the contract under the same control version: the board's, pipeline record (6.0) and edit session (7.0) commands a
+ * view sends, mapped by `src/adapters/board-commands/` and pinned by `CommandRoute.boardContract.spec.ts`.
  */
 export const BOARD_COMMAND_CONTRACT_KINDS = [
   'agent-look-again',
   'chart-range-set',
+  'code-approve',
+  'code-bring-up',
+  'code-bring-up-abandon',
+  'code-review-as-it-is',
   'decision-answer',
   'gate-profile-start',
   'gate-profile-stop',
@@ -53,18 +56,11 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'job-fresh',
   'job-message',
   'job-stop',
-  'merge-accept',
-  'merge-update',
-  'pipeline-agent-advise',
   'pipeline-agent-set',
   'pipeline-apply',
   'pipeline-apply-cancel',
   'pipeline-assistant-set',
   'pipeline-check',
-  'pipeline-constitution-edit',
-  'pipeline-draft-discard',
-  'pipeline-draft-edit',
-  'pipeline-draft-undo',
   'pipeline-setup-agent',
   'pipeline-setup-answer',
   'pipeline-setup-billing',
@@ -72,21 +68,29 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'pipeline-setup-start',
   'pipeline-setup-start-over',
   'pipeline-setup-step',
+  'pipeline-document-agent-start',
+  'pipeline-document-agent-message',
+  'pipeline-document-agent-writes',
+  'pipeline-document-agent-proposal',
   'pipeline-tools-set',
-  'pipeline-update-start',
   'pipeline-edit',
   'pipeline-edit-check',
   'pipeline-update',
   'pipeline-discard',
   'pipeline-rollback',
+  'pipeline-dialog-leave',
+  'pipeline-dialog-drop',
+  'ticket-approval-move-past',
   'ticket-deliver-by-hand',
   'ticket-hold',
   'ticket-hook-move-past',
+  'ticket-hook-red-accept',
   'ticket-hook-run-again',
   'ticket-network',
   'ticket-park',
   'ticket-priority',
   'ticket-ready',
+  'ticket-sign-off',
   'ticket-unhold',
   'tracker-clear',
   'ticket-track-set',
@@ -94,13 +98,14 @@ export const BOARD_COMMAND_CONTRACT_KINDS = [
   'track-bring-main-in',
   'track-kind-set',
   'track-kind-switch-cancel',
-  'ticket-document-save',
-  'ticket-document-comment',
-  'ticket-document-comment-withdraw',
-  'ticket-document-proposal-apply',
-  'ticket-document-proposal-discard',
-  'ticket-document-mode-set',
-  'ticket-document-approve',
-  'ticket-document-effect-read',
-  'ticket-document-turn-stop',
-] as const satisfies readonly (ForgeBoardCommand | ForgeTicketDocumentCommand | ForgePipelineRecordCommand)['kind'][];
+  'artifact-session-save',
+  'artifact-session-comment',
+  'artifact-session-comment-withdraw',
+  'artifact-session-proposal-apply',
+  'artifact-session-proposal-discard',
+  'artifact-session-mode-set',
+  'artifact-session-turn-stop',
+  'artifact-session-compact',
+  'artifact-session-clear',
+  'artifact-findings-send',
+] as const satisfies readonly (ForgeBoardCommand | ForgeArtifactSessionCommand | ForgePipelineRecordCommand)['kind'][];

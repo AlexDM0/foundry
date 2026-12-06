@@ -12,6 +12,7 @@ function sentenceOf(problem: ArtifactSessionProblem): string {
     case 'field-not-a-list':               return `${problem.field} is not a list`;
     case 'field-not-one-of':               return `${problem.field} is not one of ${problem.allowedValues.join(', ')}`;
     case 'field-not-true':                 return `${problem.field} is not true`;
+    case 'field-not-false':                return `${problem.field} is not false`;
     case 'file-name-names-another-ticket': return `the file name says ${problem.numberInFileName} but its \`${problem.field}\` is ${problem.storedNumber}`;
     case 'file-name-not-a-ticket-number':  return `the file name ${problem.fileName} is not a ticket number`;
     default:                               return StoredFileProblemWording.sentenceOf(problem);

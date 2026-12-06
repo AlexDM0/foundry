@@ -297,6 +297,26 @@ test('the reach and the branch namespace read as what they set, an empty reach a
   expect(wordedEntryOf({ at, kind: 'branch-namespace-set', fields: { namespace: 'web' } }).text).toBe('Branch namespace set to web');
 });
 
+// No earlier binary logged a hook point, so these words are this suite's own; a status set by hand reads as the log words a status.
+describe('a ticket at a hook point', () => {
+  test('its entry names the hook point and the path it came by', () => {
+    const entered = sentenceOf({ kind: 'hook-point-entered', ticketId: '006', fields: { hookPoint: 'after-the-build', entry: 'built', pipelineVersion: 2 } });
+    expect(entered).toBe('Ticket #006 waits at the hook point after the build: its build ended');
+  });
+
+  test('its leave names how it left, and a status set by hand in the words of a status, with the reason given', () => {
+    expect(sentenceOf({ kind: 'hook-point-left', ticketId: '006', fields: { hookPoint: 'after-the-review', how: 'passed' } }))
+      .toBe('Ticket #006 left the hook point after the review: its hooks passed');
+    expect(sentenceOf({
+      kind:     'hook-point-left',
+      ticketId: '006',
+      fields:   {
+        hookPoint: 'after-the-spec-or-ticket-step', how: 'set-by-hand', status: 'ready-for-review', reason: 'Example reason'
+      }
+    })).toBe('Ticket #006 left the hook point after the spec or ticket step: User set its status by hand, so it is now ready for review (Example reason)');
+  });
+});
+
 test('a worded entry keeps the record\'s stamp and carries its sentence', () => {
   const at = '2026-09-18T20:11:03+02:00';
   const record: LogRecord = {
@@ -500,6 +520,11 @@ describe('decisions, incidents and triage', () => {
     ],
     [{ kind: 'decision-opened', decisionId: 'E4', fields: { kind: 'outage', ticketIds: [] } }, 'Decision E4 opened: outage', []],
     [
+      { kind: 'decision-opened', decisionId: 'E5', fields: { kind: 'agent-question', ticketIds: ['001'], jobId: 'J7' } },
+      'Decision E5 opened: agent-question for #001 (job J7)',
+      ['001'],
+    ],
+    [
       { kind: 'decision-answered', decisionId: 'E3', fields: { answer: { 'Ship it?': 'Yes', 'Which "columns"?': 'Name, Total' } } },
       'Decision E3 answered: "Ship it?": "Yes"; "Which \\"columns\\"?": "Name, Total"',
       [],
@@ -509,6 +534,11 @@ describe('decisions, incidents and triage', () => {
       { kind: 'incident-opened', incidentId: 'I2', fields: { kind: 'malformed-ticket', ticketIds: ['001'] } },
       'Incident I2 opened: malformed-ticket for #001',
       ['001'],
+    ],
+    [
+      { kind: 'incident-opened', incidentId: 'I3', fields: { kind: 'system-question', ticketIds: [], jobId: 'J7' } },
+      'Incident I3 opened: system-question (job J7)',
+      [],
     ],
     [{ kind: 'incident-handled', incidentId: 'I2', fields: { move: 'job-fresh' } }, 'Incident I2 handled by job-fresh', []],
     [
@@ -601,6 +631,15 @@ test.each<[LogRecordContent, string]>([
       }
     },
     'Install step codegen was stopped at its time bound after 900000 ms',
+  ],
+  [
+    {
+      kind:   'pipeline-step-ran',
+      fields: {
+        stepKind: 'gate', stepName: 'tests', phase: 'review', runMilliseconds: 40, ending: 'cannot-run'
+      }
+    },
+    'Gate tests in the review phase could not run after 40 ms',
   ],
 ])('the pipeline step record %o names the step, its phase, its ending and its run time', (record, sentence) => {
   expect(sentenceOf(record)).toBe(sentence);

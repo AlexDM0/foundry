@@ -88,6 +88,7 @@ export interface TicketBlock {
   /** The source text of the ticket's `## Wanted` and `## Brief`; `null` when the board serves no such section. */
   readonly wantedText:      string | null;
   readonly briefText:       string | null;
+  /** Each item waived where the ticket's text marks it or User granted its waiver. */
   readonly acceptanceItems: readonly BoardAcceptanceItemDocument[];
   readonly bodyHtml:        string | null;
 }
@@ -210,6 +211,12 @@ function sectionTextOf(ticket: QuestionPanelTicket, heading: string): string | n
   return text === '' ? null : text;
 }
 
+/** An item is waived where the ticket's text marks it so or where User granted its waiver. */
+function acceptanceItemsOf(ticket: QuestionPanelTicket): BoardAcceptanceItemDocument[] {
+  const grantedLabels = new Set(ticket.waivers.map((waiver) => `A${String(waiver.acceptanceItem)}`));
+  return ticket.acceptanceItems.map((item) => ({ ...item, waived: item.waived || grantedLabels.has(item.label) }));
+}
+
 function ticketBlockOf(board: QuestionPanelBoard, ticketId: string, askingJob: QuestionPanelJob | null): TicketBlock | null {
   const { page } = board;
   const ticket = page.tickets.find((candidate) => candidate.id === ticketId);
@@ -226,7 +233,7 @@ function ticketBlockOf(board: QuestionPanelBoard, ticketId: string, askingJob: Q
     callsText:       askingJob === null ? null : `${askingJob.id}, call ${JobLiveFactsUtil.callsAgainstBudgetOf(askingJob)}`,
     wantedText:      sectionTextOf(ticket, WANTED_HEADING),
     briefText:       sectionTextOf(ticket, BRIEF_HEADING),
-    acceptanceItems: ticket.acceptanceItems,
+    acceptanceItems: acceptanceItemsOf(ticket),
     bodyHtml:        ticket.bodyHtml === '' ? null : ticket.bodyHtml,
   };
 }

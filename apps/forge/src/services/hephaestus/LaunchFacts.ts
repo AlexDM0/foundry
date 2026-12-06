@@ -1,29 +1,35 @@
-import type { RedHandoffFacts }          from '../../adapters/red-handoff/RedHandoffIngestion.ts';
-import type { DecisionAnswer }           from '../../domain/tracker-model/@types/Decision.ts';
-import type { HookPointName }            from '../../domain/tracker-model/@types/HookPoint.ts';
-import type { Job }                      from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { HookId }                   from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { Board }                    from '../../domain/tracker-model/Board.ts';
-import { Playbook }                      from '../../domain/tracker-model/Playbook.ts';
-import { ArtifactStepUtil }              from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
-import { ExpectedArtifactsUtil }         from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import type { NextGateStep }             from '../../domain/tracker-model/utils/NextGateStepUtil.ts';
-import { PipelineDefinitionUtil }        from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { LIFECYCLE_LIMITS }              from '../../shared/constants/LifecycleLimits.ts';
-import type { UnreadableJobFileRefusal } from './@types/AgentLaunchRefusal.ts';
-import type { DrivePassRequest }         from './@types/DrivePassRequest.ts';
+import type { RedHandoffFacts }            from '../../adapters/red-handoff/RedHandoffIngestion.ts';
+import type { DecisionAnswer }             from '../../domain/tracker-model/@types/Decision.ts';
+import type { HookPointName }              from '../../domain/tracker-model/@types/HookPoint.ts';
+import type { Job }                        from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                  from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { HookId }                     from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                      from '../../domain/tracker-model/Board.ts';
+import { Playbook }                        from '../../domain/tracker-model/Playbook.ts';
+import { REVIEWED_WITHOUT_THE_CODE_CAUSE } from '../../domain/tracker-model/constants/JobStates.ts';
+import { ArtifactStepUtil }                from '../../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { ExpectedArtifactsUtil }           from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { JobAgentStepUtil }                from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
+import { PipelineDefinitionUtil }          from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { GitProcess }                      from '../../lib/git/GitProcess.ts';
+import { GitWorktrees }                    from '../../lib/git/GitWorktrees.ts';
+import { LIFECYCLE_LIMITS }                from '../../shared/constants/LifecycleLimits.ts';
+import type { UnreadableJobFileRefusal }   from './@types/AgentLaunchRefusal.ts';
+import type { DrivePassRequest }           from './@types/DrivePassRequest.ts';
 import type {
   AirlockFacts,
+  BringUpFacts,
   HandOverFacts,
   JobLaunchFacts,
   LineMergeConflictFacts,
   ReturnedWorkFacts,
   ReviewFindingsFacts,
+  ReviewWithoutTheCodeFacts,
   TargetCatchUpFacts
 } from './@types/JobLaunchFacts.ts';
 import { AirlockFactsFile, type AirlockAgentPhase } from './AirlockFactsFile.ts';
 import { AssistantBoot }                            from './AssistantBoot.ts';
+import { BringUps }                                 from './BringUps.ts';
 import { DocumentAgentSessions }                    from './DocumentAgentSessions.ts';
 import { HatchInbox }                               from './HatchInbox.ts';
 import { jobFolderIn }                              from './HephaestusFiles.ts';
@@ -33,22 +39,18 @@ import { JobNextGateSteps }                         from './JobNextGateSteps.ts'
 import { JobResumption }                            from './JobResumption.ts';
 import { JobTicketDocuments }                       from './JobTicketDocuments.ts';
 import { LineMerge }                                from './LineMerge.ts';
-import { MainMergeRounds }                          from './MainMergeRounds.ts';
 import { PipelineAgentSessions }                    from './PipelineAgentSessions.ts';
 import { RedHandoff }                               from './RedHandoff.ts';
 import { RunContextFiles, type RunContextFacts }    from './RunContextFiles.ts';
 import { SessionConfinement }                       from './SessionConfinement.ts';
-import { SessionPlaces, type SessionPlace }         from './SessionPlace.ts';
+import type { SessionPlace }                        from './SessionPlace.ts';
 import { StoredFileUnreadable }                     from './StoredFileUnreadable.ts';
 import { TargetCatchUps }                           from './TargetCatchUps.ts';
+import { WorktreeJobs }                             from './WorktreeJobs.ts';
 
-/**
- * The Airlock phase an agent is launched or resumed in, read from its merge job's slot. Under a build or review job in `merging-main`, the
- * agent is the conflict re-reviewer of the merge before User's code review.
- */
+/** The Airlock phase an agent is launched or resumed in, read from its merge job's slot. */
 function airlockAgentPhaseOf(board: Board, job: Readonly<Job>): AirlockAgentPhase {
   const parent = board.jobs().find((candidate) => candidate.id === job.parentJobId);
-  if (parent?.state === 'merging-main') return 're-reviewing';
   const phase = parent?.airlock?.phase;
   return phase === 'fixing' || phase === 're-reviewing' ? phase : 'resolving';
 }
@@ -63,20 +65,6 @@ function airlockFactsOf(
   if (job.kind !== 'merge-agent' || job.parentJobId === null) return null;
   const mergeJob       = board.jobs().find((candidate) => candidate.id === job.parentJobId);
   const resumesSession = JobResumption.sessionOwnerJobIdOf(board.logRecordsSoFar(), job) !== job.id;
-  if (mergeJob?.state === 'merging-main') {
-    const conflict = MainMergeRounds.mainMergeConflictOf(trackerDirectory, mergeJob);
-    if (StoredFileUnreadable.isUnreadableFile(conflict)) return { unreadableJobFile: StoredFileUnreadable.unreadableJobFileOn(mergeJob.id, conflict) };
-    return {
-      mergePlacement:  'before-human-code-review',
-      worktree:        checkout,
-      branchTip:       conflict?.branchTip ?? '',
-      targetTip:       conflict?.targetTip ?? '',
-      phase:           're-reviewing',
-      conflictedFiles: conflict?.conflictedFiles ?? [],
-      redHandoff:      null,
-      resumesSession,
-    };
-  }
   const mergeJobFolder = jobFolderIn(trackerDirectory, job.parentJobId);
   const phase          = airlockAgentPhaseOf(board, job);
   const kept           = AirlockFactsFile.keptFactsOf(mergeJobFolder, job.parentJobId);
@@ -87,7 +75,6 @@ function airlockFactsOf(
   const redHandoff = RedHandoff.redHandoffFactsOf(trackerDirectory, mergeJobFolder);
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return { unreadableJobFile: StoredFileUnreadable.unreadableJobFileOn(job.parentJobId, redHandoff) };
   return {
-    mergePlacement:  'airlock',
     worktree:        checkout,
     branchTip:       mergeJob?.airlock?.branchTip ?? '',
     targetTip:       mergeJob?.airlock?.targetTip ?? '',
@@ -114,6 +101,42 @@ function reviewFindingsOf(board: Board, job: Readonly<Job>): ReviewFindingsFacts
     resume:          Playbook.handoffCycleResumesOf(job, logRecords),
     resumesAllowed:  LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
   };
+}
+
+/**
+ * What a builder whose session is carried on is told when a review by a reviewer without the code did not hold since the ticket's last
+ * build launched: that review's items and findings, from its record. Only the first build after such a review answers it.
+ */
+function returnedReviewOf(logRecords: readonly LogRecord[], job: Readonly<Job>): ReviewFindingsFacts | null {
+  const [ticketId] = job.ticketIds;
+  if (job.kind !== 'build' || ticketId === undefined || JobResumption.sessionOwnerJobIdOf(logRecords, job) === job.id) return null;
+  const reviewJobIds = new Set<string>();
+  let newestReviewEnding: Extract<LogRecord, { kind: 'job-ended' }> | null = null;
+  for (const record of logRecords) {
+    if (record.kind === 'job-launched' && record.jobId === job.id) break;
+    const launchedForTheTicket = record.kind === 'job-launched' && record.fields.ticketIds.includes(ticketId);
+    if (launchedForTheTicket && record.fields.kind === 'build') newestReviewEnding = null;
+    if (launchedForTheTicket && record.fields.kind === 'review') reviewJobIds.add(record.jobId);
+    if (record.kind === 'job-ended' && reviewJobIds.has(record.jobId)) newestReviewEnding = record;
+  }
+  if (newestReviewEnding?.fields.outcome !== 'does-not-hold' || newestReviewEnding.fields.cause !== REVIEWED_WITHOUT_THE_CODE_CAUSE) return null;
+  const newestRecord = logRecords.findLast((record) => record.kind === 'review-recorded' && record.ticketId === ticketId);
+  const recorded = newestRecord?.kind === 'review-recorded' ? newestRecord.fields : null;
+  const claimsToFix = (recorded?.claims ?? []).filter((claim) => CLAIM_RESULTS_TO_FIX.includes(claim.result));
+  return {
+    round:           recorded?.round ?? job.attempt,
+    itemsNotHolding: claimsToFix.map((claim) => claim.item),
+    findings:        recorded?.findings ?? [],
+    resume:          Playbook.handoffCycleResumesOf(job, logRecords),
+    resumesAllowed:  LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
+  };
+}
+
+/** The commit a reviewer without the code is told, its worktree's HEAD, which it never gets; absent for every other job. */
+function reviewWithoutTheCodeOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>): { reviewWithoutTheCode?: ReviewWithoutTheCodeFacts } {
+  if (!JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job)) return {};
+  const worktree = WorktreeJobs.worktreeOf(request.workspace, job);
+  return { reviewWithoutTheCode: { headCommit: GitProcess.resolvedCommitOf(worktree, 'HEAD', GitWorktrees.ceilingOf(worktree)) ?? '' } };
 }
 
 /** What a builder whose session is carried on is told of why it is back: bringing its branch up to the target before its review failed. */
@@ -205,11 +228,6 @@ function outlivedAnswersOf(logRecords: readonly LogRecord[], job: Readonly<Job>)
   return answers;
 }
 
-/** The gates of the next gate step as the session reads them, each folder from where it starts. */
-function nextGateStepFromStartOf(nextGateStep: NextGateStep | null, place: SessionPlace): NextGateStep | null {
-  return nextGateStep === null ? null : { ...nextGateStep, gates: [...SessionPlaces.gatesFromStartOf(place, nextGateStep.gates)] };
-}
-
 type LaunchFactsSource = Pick<DrivePassRequest, 'workspace' | 'platformPorts' | 'branchNames' | 'mainLine' | 'agentAdapter' | 'boardChildren'>;
 
 /** The conflict a track-merge ticket's build left its builder to resolve; `null` for every other job and a line merge that went clean. */
@@ -226,15 +244,24 @@ function lineMergeConflictOf(board: Board, request: LaunchFactsSource, job: Read
   };
 }
 
+function bringUpFactsOf(board: Board, request: LaunchFactsSource, job: Readonly<Job>, place: SessionPlace): BringUpFacts {
+  return {
+    mainLineCommit: BringUps.mainLineTipToMergeOf(board.logRecordsSoFar(), job, request.mainLine),
+    branch:         request.branchNames.ticketBranchOf(job.ticketIds[0] ?? ''),
+    worktree:       place.checkout,
+  };
+}
+
 /** What a job's launch text is filled from, read off the board and the tracker's job folders; a job file it reads that cannot be read stops the launch. */
 function launchFactsOf(
   board: Board,
   request: LaunchFactsSource,
   job: Readonly<Job>,
-  launch: { instructions: string; airlock: AirlockFacts | null; place: SessionPlace; runContext?: RunContextFacts },
+  launch: { instructions: string; constitution?: string | null; airlock: AirlockFacts | null; place: SessionPlace; runContext?: RunContextFacts },
 ): JobLaunchFacts | StoredFileUnreadable {
   const { trackerDirectory } = request.workspace;
   const { instructions, airlock, place } = launch;
+  const constitution = launch.constitution ?? null;
   const pipelineAgentLaunch = { lineGrammar: request.platformPorts.shellLine.lineGrammar, rootDirectory: request.workspace.rootDirectory, agentAdapter: request.agentAdapter };
   const targetCatchUp = targetCatchUpOf(board, trackerDirectory, job);
   if (StoredFileUnreadable.isUnreadableFile(targetCatchUp)) return targetCatchUp;
@@ -243,9 +270,10 @@ function launchFactsOf(
   if (StoredFileUnreadable.isUnreadableFile(redHandoff)) return redHandoff;
   const lineMergeConflict = lineMergeConflictOf(board, request, job);
   if (StoredFileUnreadable.isUnreadableFile(lineMergeConflict)) return lineMergeConflict;
-  const fixesAMerge = lineMergeConflict !== null || targetCatchUp?.handover?.kind === 'conflict' || redHandoff?.kind === 'merge-conflict';
+  const fixesAMerge = lineMergeConflict !== null || targetCatchUp?.handover?.kind === 'conflict';
   return {
     instructions,
+    constitution,
     confinement: SessionConfinement.launchConfinementOf(request.agentAdapter.capabilities, request.platformPorts.gateConfinement),
     airlock,
     tickets:     board.tickets()
@@ -260,14 +288,17 @@ function launchFactsOf(
           ...(documents.length === 0 ? {} : { documents }),
         };
       }),
-    nextGateStep:           nextGateStepFromStartOf(JobNextGateSteps.nextGateStepOfJob(board, job, fixesAMerge), place),
+    nextGateStep:           JobResumption.nextGateStepFromStartOf(JobNextGateSteps.nextGateStepOfJob(board, job, fixesAMerge), place),
     ...place.projectFolderFromStart === '' ? {} : { projectFolder: place.projectFolderFromStart },
     mergeApprovalIsOn:      board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine),
     earlierSessionReplaced: JobResumption.earlierSessionWasReplaced(board.logRecordsSoFar(), job),
     redHandoff,
     reviewFindings:         reviewFindingsOf(board, job),
     targetCatchUp,
+    returnedReview:         returnedReviewOf(board.logRecordsSoFar(), job),
+    ...reviewWithoutTheCodeOf(board, request, job),
     returnedWork:           returnedWorkOf(board, job),
+    ...(BringUps.isBringUp(job) ? { bringUp: bringUpFactsOf(board, request, job, place) } : {}),
     ...(outlivedAnswers.length === 0 ? {} : { outlivedAnswers }),
     ...(lineMergeConflict === null ? {} : { lineMergeConflict }),
     intake:                 IntakeSessions.intakeFactsOf(board, job, request.agentAdapter),
@@ -332,6 +363,7 @@ export const LaunchFacts = Object.freeze({
   airlockFactsOf,
   launchFactsOf,
   outlivedAnswersOf,
+  returnedReviewOf,
   returnedWorkOf,
   reviewFindingsOf,
   sessionPredecessorJobIdOf,

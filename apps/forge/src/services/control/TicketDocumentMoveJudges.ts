@@ -6,13 +6,12 @@ import { readFileSync } from 'node:fs';
 
 import { TicketAcceptanceUtil }    from '../../adapters/tickets/utils/TicketAcceptanceUtil.ts';
 import type { DocumentProposal }   from '../../domain/tracker-model/@types/ArtifactSession.ts';
-import type { TicketDocumentKind } from '../../domain/tracker-model/@types/EditedDocument.ts';
 import type { DocumentMoveJudges } from '../../domain/tracker-model/TicketDocuments.ts';
 import { filledTemplateOf }        from '../../shared/FilledTemplate.ts';
 import { resourceFilePathOf }      from '../../shared/ResourceFilePath.ts';
 import { ArtifactVersionUtil }     from '../../shared/utils/ArtifactVersionUtil.ts';
 
-function conflictNoticeOf(document: TicketDocumentKind, proposal: Readonly<DocumentProposal>): string {
+function conflictNoticeOf(document: string, proposal: Readonly<DocumentProposal>): string {
   return filledTemplateOf(readFileSync(resourceFilePathOf('prompts', 'DocumentConflictNotice.md'), 'utf8'), {
     proposalId: proposal.proposalId,
     document,
@@ -20,8 +19,8 @@ function conflictNoticeOf(document: TicketDocumentKind, proposal: Readonly<Docum
   }).trim();
 }
 
-/** The judges of one document's moves: its name goes into the conflict notice. */
-export function ticketDocumentMoveJudgesOf(document: TicketDocumentKind): DocumentMoveJudges {
+/** The judges of one document's moves, or of one file's: the document's kind or the file's name goes into the conflict notice. */
+export function ticketDocumentMoveJudgesOf(document: string): DocumentMoveJudges {
   return {
     bodyGapsOf:       TicketAcceptanceUtil.readinessGapsOf,
     conflictNoticeOf: (proposal) => conflictNoticeOf(document, proposal),

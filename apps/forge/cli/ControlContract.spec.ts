@@ -9,6 +9,7 @@ import { CONTROL_COMMAND_KINDS }                 from '../src/services/control/C
 import type { ControlCommandKind, ResumeTarget } from '../src/shared/@types/ControlCommand.ts';
 import { COMMAND_NAMES }                         from './CommandTable.ts';
 import { ARTIFACT_SUBCOMMAND_NAMES }             from './artifacts/ArtifactCommand.ts';
+import { CODE_SUBCOMMAND_NAMES }                 from './code/CodeCommand.ts';
 import {
   BY_HAND_VERB_OF_CONTROL_KIND,
   CLIENT_ONLY_CONTROL_KINDS,
@@ -27,7 +28,6 @@ import { GATE_SUBCOMMAND_NAMES }     from './gates/GateCommand.ts';
 import { INCIDENT_SUBCOMMAND_NAMES } from './incidents/IncidentCommand.ts';
 import { INTAKE_SUBCOMMAND_NAMES }   from './intake/IntakeCommand.ts';
 import { JOB_SUBCOMMAND_NAMES }      from './jobs/JobCommand.ts';
-import { MERGE_SUBCOMMAND_NAMES }    from './merges/MergeCommand.ts';
 import { PIPELINE_SUBCOMMAND_NAMES } from './pipeline/PipelineCommand.ts';
 import { TICKET_SUBCOMMAND_NAMES }   from './tickets/TicketCommand.ts';
 import { TRACK_SUBCOMMAND_NAMES }    from './tracks/TrackCommand.ts';
@@ -86,7 +86,7 @@ function tableVerbsOf(commandNames: readonly string[]): string[] {
     if (command === 'job') return subcommandVerbsOf(command, JOB_SUBCOMMAND_NAMES);
     if (command === 'incident') return subcommandVerbsOf(command, INCIDENT_SUBCOMMAND_NAMES);
     if (command === 'worktree') return subcommandVerbsOf(command, WORKTREE_SUBCOMMAND_NAMES);
-    if (command === 'merge') return subcommandVerbsOf(command, MERGE_SUBCOMMAND_NAMES);
+    if (command === 'code') return subcommandVerbsOf(command, CODE_SUBCOMMAND_NAMES);
     if (command === 'gate') return subcommandVerbsOf(command, GATE_SUBCOMMAND_NAMES);
     if (command === 'intake') return [command, ...subcommandVerbsOf(command, INTAKE_SUBCOMMAND_NAMES)];
     if (command === 'question') return subcommandVerbsOf(command, QUESTION_SUBCOMMAND_NAMES);
@@ -157,7 +157,8 @@ describe('the control contract', () => {
   });
 
   test('every kind the service applies has a verb here but a client-only kind, and every verb here a kind the service applies', () => {
-    const kindsWithAVerb = CONTROL_COMMAND_KINDS.filter((kind) => !(CLIENT_ONLY_CONTROL_KINDS as readonly string[]).includes(kind));
+    const kindsWithNoVerb: readonly string[] = CLIENT_ONLY_CONTROL_KINDS;
+    const kindsWithAVerb = CONTROL_COMMAND_KINDS.filter((kind) => !kindsWithNoVerb.includes(kind));
     expect([...kindsWithAVerb].sort() as string[]).toEqual(Object.keys(VERB_OF_KIND).sort());
     expect(CLIENT_ONLY_CONTROL_KINDS.filter((kind) => !CONTROL_COMMAND_KINDS.includes(kind))).toEqual([]);
   });

@@ -53,7 +53,7 @@ export class Incidents {
     const logged = this.records.logger.log({
       kind:       'incident-opened',
       incidentId: incident.id,
-      fields:     { kind: incident.kind, ticketIds: [...incident.ticketIds] },
+      fields:     { kind: incident.kind, ticketIds: [...incident.ticketIds], ...(incident.jobId === null ? {} : { jobId: incident.jobId }) },
     }, at);
     return { incident, logged: [logged] };
   }

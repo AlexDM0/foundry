@@ -45,7 +45,6 @@ const HOOK_AGENT_START_FILE = 'hook-agent-start.json';
 const NO_CODE_RUN: AgentHookRun = {
   hookId:            'hook-1',
   name:              'Example copy check',
-  instructionsName:  'copy-check',
   model:             'sonnet',
   effort:            'medium',
   turnBound:         20,
@@ -151,7 +150,7 @@ describe('the profile of a hook\'s agent', () => {
     expect(profile.deniedReadableRoots).toEqual(['/home/example/.ssh', facts.ticketWorktree]);
   });
 
-  test('has no network, asks nothing, loads no skill, and keeps every instruction file from its folder up to the root away', () => {
+  test('has no network, asks nothing, loads no skill, and keeps every instruction file from its folder up to the root away and every one of its snapshot', () => {
     expect(AgentHookSessions.hookAgentProfileOf(sessionProfile, facts)).toMatchObject({
       shellNetworkDomains:     [],
       webNetworkDomains:       'none',
@@ -164,6 +163,7 @@ describe('the profile of a hook\'s agent', () => {
         '/example/repository/.claude/worktrees',
         '/example/repository/.claude',
         '/example/repository',
+        join(facts.sessionFolder, 'code', '**'),
       ],
     });
   });
@@ -188,10 +188,6 @@ describe('where a hook\'s agent works', () => {
     const workspace = workspacePathsFor(scratchRoot());
     const { board } = worldWith([hookJob({ state: 'launching' })], null);
     expect(AgentHookSessions.placeOf(workspace, board, hookJob({ state: 'launching' }), { readsCode: true })).toEqual({ verdict: 'no-code-handed-over' });
-  });
-
-  test('reads its instructions from the board\'s agents folder, which the main line holds', () => {
-    expect(AgentHookSessions.instructionsPathOf(NO_CODE_RUN)).toBe('forge/agents/copy-check.md');
   });
 
   test('keeps its code in the code folder of its own', () => {
@@ -254,8 +250,16 @@ describe('the verdict of a hook\'s agent', () => {
     expect(endedFieldsOf(fixture)).toBeNull();
   });
 
-  test('a run of a hook that reads code could not run where no commit was handed over, before it launched', () => {
+  test('a run of a hook that reads code could not run where the code handed over names no commit, before it launched, and says so', () => {
     const fixture = worldWith([hookJob({ state: 'launching' })], null);
+    settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
+    expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'handed-over-code-has-no-commit', deniedPermissions: [] });
+  });
+
+  test('a run of a hook that reads code could not run where its wait handed no code over at all', () => {
+    const fixture = worldWith([hookJob({ state: 'launching' })]);
+    const ticket = fixture.board.tickets()[0];
+    if (ticket?.frontmatter.hookPoint !== undefined) ticket.frontmatter.hookPoint = { ...ticket.frontmatter.hookPoint, handedOver: null };
     settle(fixture, [], { ...NO_CODE_RUN, readsCode: true });
     expect(endedFieldsOf(fixture)).toEqual({ outcome: 'could-not-run', cause: 'no-code-handed-over', deniedPermissions: [] });
   });

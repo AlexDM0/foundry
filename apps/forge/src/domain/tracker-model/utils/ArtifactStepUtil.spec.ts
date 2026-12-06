@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ticketPipelineViewFixture }                 from '../../../testing/BoardFixtures.ts';
-import type { TicketRecord }                         from '../@types/TicketRecord.ts';
-import { ArtifactStepUtil, type TicketPipelineView } from './ArtifactStepUtil.ts';
-import { PipelineDefinitionUtil }                    from './PipelineDefinitionUtil.ts';
+import { ticketPipelineViewFixture }                                  from '../../../testing/BoardFixtures.ts';
+import type { TicketRecord }                                          from '../@types/TicketRecord.ts';
+import { ArtifactStepUtil, type FlowRowKey, type TicketPipelineView } from './ArtifactStepUtil.ts';
+import { PipelineDefinitionUtil }                                     from './PipelineDefinitionUtil.ts';
 
 const AT = '2026-12-02T10:00:00.000Z';
 
@@ -136,5 +136,47 @@ describe('a ticket waiting at a hook point', () => {
       'done-on-main',
       'after-the-merge',
     ]);
+  });
+});
+
+describe('what a run of a row reads', () => {
+  function viewOnRoute(route: 'single-ticket' | 'spec-then-plan'): TicketPipelineView {
+    const definition = PipelineDefinitionUtil.defaultDefinitionOf();
+    definition.ticketPhase.route = route;
+    return ticketPipelineViewFixture(definition);
+  }
+
+  test('is the delivered files its step\'s Context names, and none it does not name', () => {
+    const view = viewOnRoute('spec-then-plan');
+    view.buildPhase.builder.context = [{ kind: 'delivered-file', fileName: 'plan.md' }];
+
+    expect(ArtifactStepUtil.namesReadByRowOf(view, 'builder')).toEqual(['plan.md']);
+  });
+
+  test('leaves out an entry only the route not taken delivers', () => {
+    const view = viewOnRoute('single-ticket');
+    view.buildPhase.builder.context = [{ kind: 'delivered-file', fileName: 'spec.md' }, { kind: 'delivered-file', fileName: 'ticket.md' }];
+
+    expect(ArtifactStepUtil.namesReadByRowOf(view, 'builder')).toEqual(['ticket.md']);
+  });
+
+  test('of a Ticket phase row is read on that row\'s own route, whichever route the ticket took', () => {
+    const view = viewOnRoute('single-ticket');
+    view.ticketPhase.plan.context = [{ kind: 'delivered-file', fileName: 'spec.md' }];
+
+    expect(ArtifactStepUtil.namesReadByRowOf(view, 'plan')).toEqual(['spec.md']);
+  });
+
+  test('is nothing for a row no agent step runs', () => {
+    expect(ArtifactStepUtil.namesReadByRowOf(viewOnRoute('spec-then-plan'), 'build-gates')).toEqual([]);
+  });
+
+  test('takes the constitution only where the step\'s Context names it, and for no row an agent step does not run', () => {
+    const view = viewOnRoute('spec-then-plan');
+    view.reviewPhase.reviewer.context = [{ kind: 'delivered-file', fileName: 'plan.md' }];
+    view.buildPhase.builder.context = [{ kind: 'constitution' }];
+
+    const rows: readonly FlowRowKey[] = ['builder', 'reviewer', 'build-gates'];
+    expect(rows.map((rowId) => ArtifactStepUtil.rowReadsTheConstitution(view, rowId))).toEqual([true, false, false]);
   });
 });

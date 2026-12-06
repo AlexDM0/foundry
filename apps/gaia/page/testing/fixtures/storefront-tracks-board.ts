@@ -9,7 +9,7 @@ import type { BoardTicketDocument, BoardTrackProposalDocument } from '../../@typ
 import type { BoardTicketStatus, BoardTrackKind }               from '../../@types/board/BoardVocabulary.ts';
 import { exampleAgentJob }                                      from '../../board/testing/BoardStateFixture.ts';
 import { productOwnerJob }                                      from '../../board/testing/IntakeBoardFixture.ts';
-import { exampleLivePipelineBoard }                             from '../../board/testing/PipelineFixture.ts';
+import { pipelineBoardStateOf }                                 from '../../board/testing/PipelineFixture.ts';
 import {
   exampleDraft,
   exampleTicketsBoard,
@@ -232,7 +232,7 @@ function storefrontTracksBoardOf(tickets: readonly BoardTicketDocument[], pipeli
   };
 }
 
-const LIVE_PIPELINE_BOARD = exampleLivePipelineBoard();
+const LIVE_PIPELINE_BOARD = pipelineBoardStateOf('view-mode');
 
 const EVERY_TRACK_TICKET = [...TRACK_TICKETS, ...MAIN_LINE_TICKETS];
 

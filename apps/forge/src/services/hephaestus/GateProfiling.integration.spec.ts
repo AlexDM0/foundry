@@ -100,12 +100,13 @@ function realProfiling(): ReturnType<typeof GateProfiling.createGateProfiling> {
       now,
       mutate:    (change) => mutate({ board: change.board, at: change.at })
     })).result,
-    wake:               () => undefined,
-    log:                () => undefined,
-    runGateLines:       (request) => GateLineRun.runOnce(request),
-    runLine:            spawnedLineRunner,
-    stopLiveLinesUnder: () => Promise.resolve(),
-    findingSentenceOf:  TurboConfigurationProblemWording.sentenceOf,
+    wake:                  () => undefined,
+    log:                   () => undefined,
+    runGateLines:          (request) => GateLineRun.runOnce(request),
+    runLine:               spawnedLineRunner,
+    stopLiveLinesUnder:    () => Promise.resolve(),
+    findingSentenceOf:     TurboConfigurationProblemWording.sentenceOf,
+    setupMessageWordingOf: ECHOED_CONTROL_CONTEXT.setupMessageWordingOf,
   });
 }
 
@@ -119,7 +120,7 @@ testWhenGitIsRecorded('a profile runs its prepare step and its gate as real proc
   await applied({ kind: 'pipeline-prepare-step-set', step: { name: 'install', run: 'echo prepared > prepared.txt' } });
   await applied({ kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'cat prepared.txt; echo profiled' } });
   await applied({
-    kind: 'gate-profile-start', setupId: null, gateName: 'tests', phase: 'build'
+    kind: 'gate-profile-start', fromDraft: false, gateName: 'tests', phase: 'build'
   });
   const profiling = realProfiling();
 
@@ -136,7 +137,7 @@ testWhenGitIsRecorded('a profile runs its prepare step and its gate as real proc
 testWhenGitIsRecorded('a Stop ends the real line and every process it started, and the run is recorded stopped with no duration', async () => {
   await applied({ kind: 'pipeline-gate-add', gate: { name: 'slow', run: 'echo started; sleep 600 & wait' } });
   await applied({
-    kind: 'gate-profile-start', setupId: null, gateName: 'slow', phase: 'merge'
+    kind: 'gate-profile-start', fromDraft: false, gateName: 'slow', phase: 'merge'
   });
   const profiling = realProfiling();
 

@@ -6,6 +6,7 @@ import type { Job, JobEnding }   from '../../domain/tracker-model/@types/Job.ts'
 import type { ScriptHook }       from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }            from '../../domain/tracker-model/Board.ts';
 import { BoardRefusal }          from '../../domain/tracker-model/BoardRefusal.ts';
+import { HookReadsUtil }         from '../../domain/tracker-model/utils/HookReadsUtil.ts';
 import { OperationRefusal }      from '../../shared/OperationRefusal.ts';
 import { ArtifactHandOvers }     from '../control/ArtifactControls.ts';
 import type { BoardTransaction } from '../tracker/BoardTransaction.ts';
@@ -67,7 +68,8 @@ function requestOf(
     timeBoundMilliseconds: hook.boundMinutes * MILLISECONDS_PER_MINUTE,
     networkDomains:        hook.network.kind === 'reaches' ? [...hook.network.domains] : [],
     secretNames:           [...hook.secrets],
-    readNames:             hook.reads.flatMap((entry) => (entry.kind === 'delivered-file' ? [entry.fileName] : [])),
+    readNames:             HookReadsUtil.storedFileNamesOf(hook.reads),
+    readsKeptByForge:      HookReadsUtil.keptRecordNamesOf(hook.reads),
     readsConstitution:     hook.reads.some((entry) => entry.kind === 'constitution'),
     codeSnapshot:          launch.codeSnapshot,
     mainLineTip:           launch.mainLineTip,
@@ -79,10 +81,18 @@ function observe(context: Pick<ScriptHookRunsContext, 'lineContext'>, jobs: read
   return new Map(jobs.filter(isScriptHookJob).map((job) => [job.id, ScriptHookLines.lineStateOf(context.lineContext, job.id)]));
 }
 
-function endingOf(verdict: ScriptHookVerdict): JobEnding {
+/** The last lines of a script's output a no carries as its findings, which User reads where the hook halts the ticket. */
+const NO_OUTPUT_TAIL_LINES = 20;
+
+/** A no's findings are the tail of what the script printed, so a hook that halts for User shows its output. */
+function outputTailOf(output: string): string[] {
+  return output.split('\n').filter((line) => line.trim() !== '').slice(-NO_OUTPUT_TAIL_LINES);
+}
+
+function endingOf(verdict: ScriptHookVerdict, output: string): JobEnding {
   switch (verdict.verdict) {
     case 'yes':           return { outcome: 'said-yes' };
-    case 'no':            return { outcome: 'said-no', cause: `exit-status-${verdict.exitCode}` };
+    case 'no':            return { outcome: 'said-no', cause: `exit-status-${verdict.exitCode}`, findings: outputTailOf(output) };
     case 'could-not-run': return { outcome: 'could-not-run', cause: verdict.failure.cause };
   }
 }
@@ -120,7 +130,7 @@ function settle(change: BoardTransaction, context: Pick<ScriptHookRunsContext, '
     const shortfall = ScriptHookEnding.handsOverAt(line.end)
       ? board.hookRunShortfallOf(ticketId, hook.hookId, hook.delivers, JobArtifactFolder.tooLargeFileNamesIn(deliveriesFolder))
       : { missing: [], tooLarge: [] };
-    board.endJob(job.id, endingOf(ScriptHookEnding.verdictOf(line.end, shortfall)), at);
+    board.endJob(job.id, endingOf(ScriptHookEnding.verdictOf(line.end, shortfall), line.output), at);
     ended.push(job);
   }
   return ended;
@@ -152,14 +162,18 @@ async function launchDue(context: ScriptHookRunsContext, board: Board, lines: Re
   return launched;
 }
 
-/** In a hold after the launches: a run that started runs, one that could not start ends could not run, and the rest are tried again. */
+/**
+ * In a hold after the launches: a run that started runs, its job taking the instance its line was launched as, so a paused line launched
+ * again keeps its new instance's read copies; one that could not start ends could not run, and the rest are tried again.
+ */
 function recordLaunches(change: Pick<BoardTransaction, 'board' | 'at'>, launched: readonly ScriptHookLaunched[]): void {
   for (const { jobId, outcome } of launched) {
     const job = change.board.jobById(jobId);
     if (job === undefined) continue;
     if (outcome.verdict === 'launched' && job.state === 'launching') change.board.moveJob(jobId, 'running', change.at);
+    if (outcome.verdict === 'launched') change.board.recordLaunchedInstance(jobId, outcome.instance);
     if (outcome.verdict === 'could-not-run') change.board.endJob(jobId, { outcome: 'could-not-run', cause: outcome.failure.cause }, change.at);
-    if (outcome.verdict === 'no-code-handed-over') change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noCodeHandedOver }, change.at);
+    if (outcome.verdict === 'no-code-handed-over') change.board.endJob(jobId, { outcome: 'could-not-run', cause: AgentHookSessions.noCodeCauseOf(change.board, job) }, change.at);
     if (outcome.verdict === 'code-snapshot-unmade') change.board.endJob(jobId, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.snapshotUnmade }, change.at);
   }
 }

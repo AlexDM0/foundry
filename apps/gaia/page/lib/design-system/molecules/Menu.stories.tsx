@@ -38,6 +38,12 @@ export const IconTrigger: Story = {
   }
 };
 export const ButtonTrigger: Story = { args: { trigger: 'button', triggerContent: 'More' } };
+export const AboveTheTrigger: Story = {
+  args: {
+    trigger: 'button', triggerContent: 'More', align: 'end', placement: 'above'
+  }
+};
+export const Overlaying: Story = { args: { trigger: 'button', triggerContent: 'More', overlays: true } };
 export const InsertSolid: Story = { args: { trigger: 'insert', insertStyle: 'solid', triggerName: 'Insert an example step' } };
 export const InsertDashed: Story = { args: { trigger: 'insert', insertStyle: 'dashed', triggerName: 'Insert an example step' } };
 export const Caret: Story = { args: { trigger: 'caret', triggerName: 'Example views', align: 'start' } };

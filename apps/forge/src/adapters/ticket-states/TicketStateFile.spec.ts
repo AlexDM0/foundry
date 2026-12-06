@@ -1,6 +1,6 @@
 /**
- * A ticket's state read and written: a round trip in the writer's fixed key order, an optional key kept only when held, the hook point a
- * waiting ticket carries in its own key order, and each problem.
+ * A ticket's state read and written: a round trip in the writer's fixed key order, an optional key kept only when held, a retired key read
+ * past and never written again, the hook point a waiting ticket carries in its own key order, and each problem.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -36,6 +36,12 @@ describe('a ticket\'s state', () => {
     const withoutHold = { ...storedTicket(), frontmatter: { ...storedTicket().frontmatter } };
     delete withoutHold.frontmatter.hold;
     expect(Object.keys(JSON.parse(TicketStateFile.contentsOf(withoutHold)) as object)).toEqual([...TICKET_STATE_FORMAT.REQUIRED_KEYS]);
+  });
+
+  test('a stored commit an earlier build wrote is read past, and the next write leaves it out', () => {
+    const reading = TicketStateFile.readingOfBytes(bytesOf(JSON.stringify({ ...storedDocument(), commit: 'b'.repeat(40) })), '007');
+    expect(reading).toEqual({ verdict: 'read', ticket: storedTicket() });
+    if (reading.verdict === 'read') expect(Object.keys(JSON.parse(TicketStateFile.contentsOf(reading.ticket)) as object)).not.toContain('commit');
   });
 });
 

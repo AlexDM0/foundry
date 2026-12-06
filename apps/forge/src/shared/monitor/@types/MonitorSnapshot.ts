@@ -37,7 +37,7 @@ export type MonitorJobTurn = MonitorJobTurnDocument;
 
 /** One thing that waits on User: the board document's attention holds the same entries. */
 export interface MonitorAttentionEntry extends MonitorAttentionEntryDocument {
-  /** `decision:E3`, `ticket:009`, `draft:D2`, `merge-accept:005`. */
+  /** `decision:E3`, `ticket:009`, `draft:D2`, `sign-off:005`. */
   readonly key:                     string;
   readonly kind:                    AttentionKind;
   /** `E3`, `#009`, `D2`. */
@@ -72,7 +72,7 @@ export interface MonitorJob extends MonitorJobDocument {
   /** The newest launch's stamp; empty when the log lost it. */
   readonly startedAt:           string;
   readonly calls:               number;
-  readonly callBudget:          number | null;
+  readonly boundTurns:          number | null;
   readonly tokens:              number;
   readonly toolCalls:           number;
   /** The newest tool call's tool name. */

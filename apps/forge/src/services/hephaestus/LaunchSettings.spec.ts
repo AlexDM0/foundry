@@ -1,13 +1,13 @@
 /**
- * The model and effort each role's session launches on: every role reads its own pipeline step, and falls back field by field to its
- * role's default; an Airlock agent takes the pair its last worker recorded; and the effect reader, no pipeline role, launches on haiku and
- * low. That a resume keeps the recorded pair is held by `cli/hephaestus/HephaestusBuildJob.spec.ts`.
+ * The model and effort each role's session launches on: a step's agent, the Ticket step's included, its own step; the agents of no step
+ * forge's pair whatever a version holds; an Airlock agent its last worker's pair. A resume keeping the recorded pair is
+ * `cli/hephaestus/HephaestusBuildJob.spec.ts`'s.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { JobKind, JobRole }                      from '../../domain/tracker-model/@types/Job.ts';
 import type { PipelineAgentRole }                     from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { AgentStep, AppliedPipeline }            from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { AgentStep, PipelineDefinition }         from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { AgentEffort, AgentModel }               from '../../domain/tracker-model/@types/Ticket.ts';
 import type { AgentPair }                             from '../../domain/tracker-model/@types/Ticket.ts';
 import { AGENT_EFFORTS, AGENT_MODELS }                from '../../domain/tracker-model/constants/AgentSettings.ts';
@@ -18,7 +18,7 @@ import { LaunchSettings, type SessionLaunchSettings } from './LaunchSettings.ts'
 const LAST_WORKER_SETTINGS: SessionLaunchSettings = { model: 'haiku', effort: 'low' };
 
 /** A version whose agent steps hold the pairs given, forge's default definition otherwise. */
-function appliedWith(pairOfStep: Readonly<Partial<Record<AgentStepKey, AgentPair>>>): AppliedPipeline {
+function appliedWith(pairOfStep: Readonly<Partial<Record<AgentStepKey, AgentPair>>>): PipelineDefinition {
   const definition = PipelineDefinitionUtil.defaultDefinitionOf();
   const stepOfKey: Readonly<Record<AgentStepKey, AgentStep>> = {
     'spec':      definition.ticketPhase.spec,
@@ -29,7 +29,7 @@ function appliedWith(pairOfStep: Readonly<Partial<Record<AgentStepKey, AgentPair
     're-review': definition.reviewPhase.reReview,
   };
   for (const [stepKey, pair] of Object.entries(pairOfStep)) Object.assign(stepOfKey[stepKey as AgentStepKey], pair);
-  return { definition, boardSettings: { formatVersion: 1 } };
+  return definition;
 }
 
 /** Each step names a pair no other step shares, so a row that reads the wrong step fails. */
@@ -39,6 +39,7 @@ const EVERY_STEP_APPLIED = appliedWith({
   're-review': { model: 'haiku', effort: 'high' },
   'spec':      { model: 'opus', effort: 'max' },
   'plan':      { model: 'sonnet', effort: 'high' },
+  'ticket':    { model: 'haiku', effort: 'max' },
 });
 
 describe('one row per role', () => {
@@ -53,6 +54,8 @@ describe('one row per role', () => {
     ['assistant', 'assistant', 'sonnet', 'medium', 'sonnet', 'medium'],
     ['document-agent', 'spec-agent', 'sonnet', 'medium', 'opus', 'max'],
     ['document-agent', 'plan-agent', 'opus', 'high', 'sonnet', 'high'],
+    ['document-agent', 'ticket-writer', 'opus', 'medium', 'haiku', 'max'],
+    ['document-agent', 'editing-agent', 'sonnet', 'medium', 'sonnet', 'medium'],
   ];
 
   test.each(rows)('a %s job as %s launches on %s %s with no pipeline', (kind, role, model, effort) => {
@@ -63,15 +66,10 @@ describe('one row per role', () => {
     expect(LaunchSettings.launchSettingsOf(appliedWith({}), { kind, role }, null)).toEqual({ model, effort });
   });
 
-  test.each(rows)('a %s job as %s launches on its own step, never another role\'s; the product owner, the pipeline agent and the Assistant on forge\'s pair', (
+  test.each(rows)('a %s job as %s launches on its own step, never another role\'s; an agent of no step on forge\'s pair', (
     kind, role, _model, _effort, stepModel, stepEffort,
   ) => {
     expect(LaunchSettings.launchSettingsOf(EVERY_STEP_APPLIED, { kind, role }, null)).toEqual({ model: stepModel, effort: stepEffort });
-  });
-
-  test('the effect reader launches on haiku and low whatever the pipeline names, being no pipeline role', () => {
-    expect(LaunchSettings.launchSettingsOf(EVERY_STEP_APPLIED, { kind: 'effect-reading', role: 'effect-reader' }, null)).toEqual({ model: 'haiku', effort: 'low' });
-    expect(LaunchSettings.pipelineRoleOf({ role: 'effect-reader' })).toBeNull();
   });
 
   test('every role the pipeline names has a default, and the pipeline agent\'s is opus and high', () => {
@@ -104,5 +102,22 @@ describe('an Airlock agent', () => {
   test('as a conflict re-reviewer reads its own step, never its last worker\'s pair', () => {
     expect(LaunchSettings.launchSettingsOf(EVERY_STEP_APPLIED, { kind: 'merge-agent', role: 'conflict-re-reviewer' }, LAST_WORKER_SETTINGS))
       .toEqual({ model: 'haiku', effort: 'high' });
+  });
+});
+
+describe('the product owner, the pipeline agent and the Assistant', () => {
+  const fixedRows: readonly [JobKind, JobRole][] = [['product-owner', 'product-owner'], ['pipeline-agent', 'pipeline-agent'], ['assistant', 'assistant']];
+
+  test.each(fixedRows)('a %s job as %s launches on forge\'s pair, however the pipeline sets every step', (kind, role) => {
+    const everyStepOnHaiku = appliedWith({
+      'spec':      { model: 'haiku', effort: 'low' },
+      'plan':      { model: 'haiku', effort: 'low' },
+      'ticket':    { model: 'haiku', effort: 'low' },
+      'builder':   { model: 'haiku', effort: 'low' },
+      'reviewer':  { model: 'haiku', effort: 'low' },
+      're-review': { model: 'haiku', effort: 'low' },
+    });
+
+    expect(LaunchSettings.launchSettingsOf(everyStepOnHaiku, { kind, role }, null)).toEqual(LaunchSettings.launchSettingsOf(null, { kind, role }, null));
   });
 });

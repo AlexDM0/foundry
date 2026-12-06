@@ -124,9 +124,9 @@ const TWIN_CASES: readonly TwinCase[] = [
   {
     name:    'ticket-status-set past the legality matrix',
     command: {
-      kind: 'ticket-status-set', ticketReference: '3', status: 'reviewed', branch: 'ticket-003', commit: 'abc1234'
+      kind: 'ticket-status-set', ticketReference: '3', status: 'reviewed', branch: 'ticket-003'
     },
-    verbBoardCall: (board) => board.moveTicket('003', 'reviewed', { checksLegality: false, branch: 'ticket-003', commit: 'abc1234' }, CHANGED_AT),
+    verbBoardCall: (board) => board.moveTicket('003', 'reviewed', { checksLegality: false, branch: 'ticket-003' }, CHANGED_AT),
   },
   {
     name:          'ticket-unready of a committed ticket no job has taken',

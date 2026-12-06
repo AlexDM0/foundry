@@ -4,7 +4,7 @@ export type ThemeChoice = 'auto' | 'light' | 'dark';
 export type NotificationKind =
   | 'escalated-questions'
   | 'questions'
-  | 'reviews-and-merge-accepts'
+  | 'reviews-and-code-approvals'
   | 'forges-held-or-unreachable'
   | 'quiet-agents'
   | 'machine-at-agent-limit'

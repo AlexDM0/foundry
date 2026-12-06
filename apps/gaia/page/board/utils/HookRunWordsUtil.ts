@@ -28,8 +28,9 @@ const OUTCOME_TEXTS: Readonly<Record<BoardHookRunOutcome, string>> = {
 const RUNNING_TEXT = 'Running';
 
 const MOVE_TEXTS: Readonly<Record<BoardHookMoveKind, string>> = {
-  'ticket-hook-run-again': 'Run again',
-  'ticket-hook-move-past': 'Moved past',
+  'ticket-hook-run-again':  'Run again',
+  'ticket-hook-move-past':  'Moved past',
+  'ticket-hook-red-accept': 'Red accepted',
 };
 
 /** Why a run could not run, by the cause forge stores, where the sentence needs nothing of the hook. */
@@ -77,7 +78,7 @@ function words(text: string): HookWordPart {
 
 /** "It ended without delivering `test-criteria.md`.", each file the hook delivers in mono. */
 function notDeliveredPartsOf(hook: BoardHookDocument): HookWordPart[] {
-  const fileNames = hook.delivers.map((entry) => entry.fileName);
+  const fileNames = hook.workDoneBy === 'you' ? [] : hook.delivers.map((entry) => entry.fileName);
   if (fileNames.length === 0) return [words(UNKNOWN_CAUSE_SENTENCE)];
   const fileParts = fileNames.flatMap((fileName, index): HookWordPart[] => {
     if (index === 0) return [{ kind: 'mono', text: fileName }];

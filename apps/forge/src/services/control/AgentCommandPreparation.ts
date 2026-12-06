@@ -5,7 +5,6 @@
  */
 import { MachineConfigFile }                            from '../../adapters/machine-config/MachineConfigFile.ts';
 import type { PipelineAgent, PipelineTool }             from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineDraftEdit }                       from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { ToolSearch }                              from '../../lib/program-folders/utils/ProgramSearchUtil.ts';
 import type { AgentProgramCheck }                       from '../../shared/@types/AgentProgramCheck.ts';
 import type { ControlCommand }                          from '../../shared/@types/ControlCommand.ts';
@@ -57,22 +56,34 @@ function foundToolsOf(tools: readonly PipelineTool[], context: AgentCommandPrepa
   });
 }
 
-function draftEditWithFoundTools(edit: PipelineDraftEdit, context: AgentCommandPreparationContext): PipelineDraftEdit {
-  return edit.target === 'tools' && edit.value !== null ? { target: 'tools', value: foundToolsOf(edit.value, context) } : edit;
+/**
+ * A setup started with no agent takes the machine's program of this forge's agent, run once first; one that does not run leaves the setup
+ * with no agent and why, which Billing shows, rather than refusing the start.
+ */
+async function setupStartWithItsAgentOf(command: Extract<ControlCommand, { kind: 'pipeline-setup-start' }>, context: AgentCommandPreparationContext): Promise<ControlCommand> {
+  if (command.agent !== undefined) {
+    await requireRunningChoice(command.agent, context);
+    return command;
+  }
+  const machineAgent: PipelineAgent = { vendor: context.check.adapter.vendor, program: { follows: 'machine' } };
+  const machineProgramPath = MachineConfigFile.programPathOf(MachineConfigFile.read(context.monitorFolder), machineAgent.vendor);
+  const check = await AgentPrograms.choiceCheckOf(machineAgent, machineProgramPath, context.check);
+  context.recordCheck?.(check);
+  if (check.verdict === 'runs') return { ...command, agent: machineAgent };
+  return { ...command, agentNotFound: { cause: check.cause, programPath: check.programPath } };
 }
 
 /** The command as the board takes it, or a refusal; a command of no other kind passes as it came. */
 async function preparedCommandOf(command: ControlCommand, context: AgentCommandPreparationContext): Promise<ControlCommand> {
   switch (command.kind) {
     case 'pipeline-setup-start':
+      return setupStartWithItsAgentOf(command, context);
     case 'pipeline-setup-agent':
     case 'pipeline-agent-set':
       await requireRunningChoice(command.agent, context);
       return command;
     case 'pipeline-tools-set':
       return command.tools === null ? command : { ...command, tools: foundToolsOf(command.tools, context) };
-    case 'pipeline-draft-edit':
-      return { ...command, edits: command.edits.map((edit) => draftEditWithFoundTools(edit, context)) };
     default:
       return command;
   }

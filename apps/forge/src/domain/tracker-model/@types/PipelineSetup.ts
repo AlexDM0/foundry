@@ -1,40 +1,35 @@
 /**
- * The setup record, `<data>/pipeline-setup.json`: one open setup, update or advise session of the pipeline agent, saved as each answer,
- * edit and finding happens so every step can resume. Only an Apply writes `pipeline.json` from it.
+ * The setup record, `<data>/pipeline-setup.json`: one open setup of a board's pipeline, saved as each answer, finding and move happens so
+ * every step can resume. The pipeline it sets up is the one draft of purpose `setup`; only an Apply writes a version from that draft.
  */
 import type { DraftAnswer, DraftQuestionOption } from './Draft.ts';
-import type { GatePhase }                        from './GatePhase.ts';
 import type { GateOutcome }                      from './Job.ts';
 import type {
-  AgentStepSettings,
-  Pipeline,
+  AppliedThrough,
   PipelineAgent,
-  PipelineAgentRole,
-  PipelineAirlock,
-  PipelineApproval,
   PipelineBilling,
-  PipelineConstitution,
   PipelineGate,
-  PipelineReview,
-  PipelineStep,
-  PipelineTool,
-  TicketWritingRoute
+  PipelineStep
 } from './Pipeline.ts';
-import type { ConstitutionSourcesProblem, PipelineSetupProblem } from './PipelineSetupProblem.ts';
+import type { BoardDocumentOnTheMainLine } from './PipelineDraftEdit.ts';
+import type { PipelineSetupProblem }       from './PipelineSetupProblem.ts';
 
 /** The setup record's stored format, the only one read: an older record is set up anew. */
-export const PIPELINE_SETUP_FORMAT_VERSION = 5;
+export const PIPELINE_SETUP_FORMAT_VERSION = 7;
 
-/** The agent comes before billing, since the agent's vendor decides the ways it can bill. */
-export type PipelineSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'apply';
+/** The steps a setup walks; the agent is chosen behind Billing, so no step is the agent's own. */
+export type PipelineSetupStep = 'billing' | 'research' | 'constitution' | 'pipeline' | 'apply';
 
-/** A later `done` step becomes `needs-recheck` when an earlier one reopens, never `not-started`. */
+/** A later `done` step becomes `needs-recheck` when an earlier one changes, never `not-started`. */
 export type PipelineSetupStepState = 'not-started' | 'in-progress' | 'done' | 'needs-recheck';
 
 export type PipelineSetupStepStates = Record<PipelineSetupStep, PipelineSetupStepState>;
 
-/** `setup` designs the first pipeline; `update` changes an applied one; `advise` is an update the pipeline agent starts on. */
-export type PipelineSetupMode = 'setup' | 'update' | 'advise';
+/** A step a log record may name: the steps of today, and `agent` and `design`, which earlier setups walked. */
+export type LoggedSetupStep = PipelineSetupStep | 'agent' | 'design';
+
+/** The mode a setup's opening logged: `setup` today, and `update` and `advise`, which earlier releases opened too. */
+export type LoggedSetupMode = 'setup' | 'update' | 'advise';
 
 export type ResearchFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
@@ -62,7 +57,7 @@ export interface ResearchFinding {
 }
 
 /** The steps the pipeline agent works on, where it asks and suggests a Continue. */
-export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'constitution' | 'design'>;
+export type SetupQuestionStep = Extract<PipelineSetupStep, 'research' | 'constitution' | 'pipeline'>;
 
 export type SetupQuestionSubjectKind = 'node' | 'gate' | 'rule' | 'finding';
 
@@ -86,65 +81,6 @@ export interface SetupQuestion {
   answer:      DraftAnswer | null;
 }
 
-export type SourceAnnotationKind = 'contributing' | 'research' | 'installed-default';
-
-/** A source the agent named for one line: anchored to that line's exact text and its occurrence among equal lines. */
-export interface SourceAnnotation {
-  /** One whole line of the markdown, without its line ending. */
-  lineText:   string;
-  /** 1 for the first line with that text, 2 for the second, and so on. */
-  occurrence: number;
-  kind:       SourceAnnotationKind;
-  /** The repository-relative source path, such as `CONTRIBUTING.md`; null when the source has no file. */
-  path:       string | null;
-}
-
-/** What User asked the agent to draft the constitution from: the SOURCES ticks, which steer the next draft and are not the tags. */
-export interface ConstitutionSources {
-  contributing:     boolean;
-  research:         boolean;
-  installedDefault: boolean;
-}
-
-/** A free markdown document, stored and committed byte for byte; its sources live beside it and never in the text. */
-export interface ConstitutionDraft {
-  markdown:    string;
-  annotations: SourceAnnotation[];
-  draftedFrom: ConstitutionSources;
-  /** Main's blob of `forge/constitution.md` when the record opened; null when main had no such file. */
-  baseBlob:    string | null;
-  revision:    number;
-}
-
-/** A field of the pipeline's steps: a gate, a phase's order, a prepare step, the prepare order, the review, the constitution. */
-export type PipelineStepsDraftField =
-  | `gate:${string}`
-  | `phase-order:${GatePhase}`
-  | `prepare:${string}`
-  | 'prepare-order'
-  | 'review'
-  | 'constitution';
-
-/** An addressable part of the draft pipeline: an edit names one, and a `null` value on a gate, prepare step, review or airlock removes it. */
-export type PipelineDraftField =
-  | PipelineStepsDraftField
-  | `role:${PipelineAgentRole}`
-  | 'airlock'
-  | 'tools'
-  | `approval:${PipelineApproval}`
-  | 'ticket-writing';
-
-export type SetupEditAuthor = 'agent' | 'user';
-
-/** `E1`, `E2`, …: who changed which field, for attribution and Undo; the summary is the author's own sentence. */
-export interface SetupEdit {
-  editId:  string;
-  by:      SetupEditAuthor;
-  field:   PipelineDraftField;
-  summary: string;
-  undone:  boolean;
-}
-
 export type ApplyRequestState = 'committing' | 'held' | 'refused';
 
 /**
@@ -161,6 +97,7 @@ export type ApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'pipeline-moved';
 
 /** Why the main line holds the constitution commit: the reason and the files of the main checkout that stop the fast-forward. */
@@ -175,10 +112,13 @@ export interface ApplyRefusal {
   gitFailure: string | null;
 }
 
-/** Stage 1 of an Apply, waiting for the Airlock's commit of `forge/constitution.md` before the pipeline is stored. */
+/** Stage 1 of an Apply, waiting for the Airlock's commit of the board documents the setup's draft changes before the pipeline is stored. */
 export interface ApplyRequest {
+  /** The revision of the setup's draft the request applies. */
   draftRevision: number;
   resumesBoard:  boolean;
+  /** The channel the Apply was asked through, which the version records. */
+  through:       AppliedThrough;
   /** The Airlock's constitution commit job; null when no job holds the commit yet. */
   commitJobId:   string | null;
   state:         ApplyRequestState;
@@ -229,7 +169,7 @@ export type PipelineCheckEnding =
   | { state: 'checked'; result: PipelineCheckResult }
   | { state: 'cannot-run'; reason: string };
 
-/** What a check runs, read from the draft in the hold that marks it running. */
+/** What a check runs, read from the setup's draft in the hold that marks it running, as a run executes its steps and gates. */
 export interface PipelineCheckStart {
   draftRevision: number;
   prepare:       PipelineStep[];
@@ -239,34 +179,39 @@ export interface PipelineCheckStart {
 export interface SetupNextNumbers {
   finding:  number;
   question: number;
-  edit:     number;
+}
+
+/** Why the setup holds no agent: the machine's program of the agent was not found or did not run, as the check before the hold found it. */
+export interface SetupAgentNotFound {
+  /** The check's stored code, such as `not-there`. */
+  cause:       string;
+  programPath: string | null;
 }
 
 export interface PipelineSetup {
   formatVersion:              typeof PIPELINE_SETUP_FORMAT_VERSION;
   /** `S1`, `S2`, …: never reused. */
   setupId:                    string;
-  mode:                       PipelineSetupMode;
-  /** The stored pipeline's content hash when an update or advise record opened; null for a first setup. */
-  baseContentHash:            string | null;
   stepStates:                 PipelineSetupStepStates;
+  /** The step the walk stands at: the one its Continue moves on. */
   currentStep:                PipelineSetupStep;
+  /** The step a client shows, which "Back" and a finished step's link move, so coming back on any client opens the step left. */
+  shownStep:                  PipelineSetupStep;
+  /** When the shown step was opened, recorded and shown only: the resume line's date. */
+  leftAt:                     string;
   /** Null until User chose one of the agent's ways to bill, and again once a change of agent to a vendor that does not bill that way cleared it. */
   billing:                    PipelineBilling | null;
-  /** The agent the record's pipeline agent runs on and Apply stores; a first setup starts with it, an update over a pipeline without one has none. */
+  /** The agent the record's pipeline agent runs on and Apply stores; null while none was found or chosen. */
   agent:                      PipelineAgent | null;
+  /** Why no agent was found when the setup opened; null once an agent is chosen, or when one was found. */
+  agentNotFound:              SetupAgentNotFound | null;
   agentJobId:                 string | null;
   /** The main commit the agent's snapshot holds; how far main moved since is computed, never stored. */
   snapshotCommit:             string | null;
-  /** The agent's suggestion to continue; it never moves a step. */
-  readyToContinue:            PipelineSetupStep[];
+  /** The steps the agent finished its work on; a later finding, edit or question of the step takes it back. */
+  readyToContinue:            SetupQuestionStep[];
   findings:                   ResearchFinding[];
   questions:                  SetupQuestion[];
-  constitution:               ConstitutionDraft | null;
-  /** The full pipeline being designed. */
-  draft:                      Pipeline | null;
-  draftRevision:              number;
-  edits:                      SetupEdit[];
   replacesUnreadablePipeline: boolean;
   applyRequest:               ApplyRequest | null;
   /** Absent until User first asks for a check; then the newest check, written only once set. */
@@ -275,6 +220,27 @@ export interface PipelineSetup {
   /** Keys this build does not know, kept in order so a round trip stays byte-identical. */
   extra:                      Array<[string, unknown]>;
 }
+
+/**
+ * What holds back a step's Continue: the agent has not finished its work for the step, or a question of it is open; on Billing, what the
+ * agent's launch would lack. A client shows it before a press, and the press is refused with it.
+ */
+export type SetupContinueHold =
+  | { kind: 'agent-not-started' }
+  | { kind: 'agent-reading' }
+  | { kind: 'agent-writing' }
+  | { kind: 'agent-proposing' }
+  | { kind: 'questions-open'; count: number }
+  | { kind: 'agent-stopped' }
+  | { kind: 'no-agent-program' }
+  | { kind: 'billing-not-chosen' }
+  | { kind: 'api-key-not-set'; keyVariableName: string }
+  | { kind: 'cap-invalid' };
+
+export type SetupContinueHoldKind = SetupContinueHold['kind'];
+
+/** What the Board cannot read itself to judge a hold: whether the billing's API key is set in Hephaestus's environment, by its variable. */
+export type BillingKeyReadingOf = (agent: Readonly<PipelineAgent>, billing: Readonly<PipelineBilling>) => { keyVariableName: string; isSet: boolean } | null;
 
 /** What a turn end's Customs refused in the pipeline agent's snapshot: the check and its reason, as stored values. */
 export interface SnapshotRefusal {
@@ -307,99 +273,47 @@ export type MainConstitutionReading =
   | { verdict: 'read'; constitution: MainConstitution }
   | { verdict: 'unreadable'; problem: MainConstitutionProblem };
 
-/** What main holds when an Apply reads it: its `forge/constitution.md`. */
+/** What main holds when an Apply reads it: its `forge/constitution.md`, and the other board documents the setup's draft changes. */
 export interface ApplyMainReading {
   /** Null when main holds no `forge/constitution.md`. */
-  mainConstitution: MainConstitution | null;
+  mainConstitution:     MainConstitution | null;
+  /** Each other board document the draft changes; one left out was not read, so main is not taken to hold its text, and only the commit judges it. */
+  otherBoardDocuments?: readonly BoardDocumentOnTheMainLine[];
 }
 
-/** Stage 1 of an Apply: the draft revision User saw, whether the board resumes, and main as the caller read it. */
+/** Stage 1 of an Apply: the draft revision User saw, whether the board resumes, its channel, and main as the caller read it. */
 export interface ApplyRequesting extends ApplyMainReading {
   draftRevision: number;
   resumesBoard:  boolean;
+  through:       AppliedThrough;
 }
 
-/** Stage 2 of an Apply: what main holds once the constitutions are there, and the commit that put them there, null when none was made. */
+/**
+ * Stage 2 of an Apply: what main holds once the board documents are there, the channel the version records, and the commit that put them
+ * there, null when none was made.
+ */
 export interface ApplyFinishing extends ApplyMainReading {
   draftRevision:      number;
   resumesBoard:       boolean;
+  through:            AppliedThrough;
   constitutionCommit: string | null;
 }
-
-/** `<data>/constitution-sources.json`: the agent's sources of the constitution main holds, valid only for the text whose blob id is `blob`. */
-export interface StoredConstitutionSources {
-  formatVersion: 1;
-  blob:          string;
-  annotations:   SourceAnnotation[];
-  /** Keys this build does not know, kept in order so a round trip stays byte-identical. */
-  extra:         Array<[string, unknown]>;
-}
-
-/** `constitution-sources.json` as read: none stored, the sources, or a file that shows no tags and that only an Apply writes over. */
-export type ConstitutionSourcesReading =
-  | { verdict: 'absent' }
-  | { verdict: 'readable'; sources: StoredConstitutionSources }
-  | { verdict: 'malformed'; problem: ConstitutionSourcesProblem };
 
 /** The ways a vendor's agent bills, its default first, as the caller's agent adapters name them; none for a vendor no adapter runs. */
 export type OfferedBillingModesOf = (vendor: string) => readonly PipelineBilling['mode'][];
 
 /**
- * What opens a record; the caller read main and the stored annotations, so the Board does no I/O. A first setup starts with its agent, and
- * with no billing opens at the billing step; an update or advise over a pipeline without an agent has none.
+ * What opens a record: the agent the check before the hold found, or none with why, and the billing sent with it. A setup opens at Billing
+ * while Billing holds its Continue; one whose agent and billing hold nothing opens at the research, its pipeline agent launched.
  */
-export type PipelineSetupOpening =
-  & PipelineSetupOpeningFacts
-  & (
-    /** A first setup's billing must be one of the ways its agent's vendor bills. */
-    | { mode: Extract<PipelineSetupMode, 'setup'>; agent: PipelineAgent; offeredBillingModesOf: OfferedBillingModesOf }
-    | { mode: Exclude<PipelineSetupMode, 'setup'>; agent: PipelineAgent | null }
-  );
-
-export interface PipelineSetupOpeningFacts {
+export interface PipelineSetupOpening {
+  agent:                      PipelineAgent | null;
+  agentNotFound:              SetupAgentNotFound | null;
   billing:                    PipelineBilling | null;
+  offeredBillingModesOf:      OfferedBillingModesOf;
+  /** Absent reads every billing's key as set. */
+  billingKeyReadingOf?:       BillingKeyReadingOf;
   replacesUnreadablePipeline: boolean;
-  /** Null when main holds no `forge/constitution.md`. */
-  mainConstitution:           MainConstitution | null;
-  /** The stored annotations of main's text, only when their blob id is main's; else empty. */
-  storedAnnotations:          readonly SourceAnnotation[];
-}
-
-/** An edit of the pipeline's steps; a `null` value removes what the field names. */
-export type PipelineStepsDraftEdit =
-  | { target: 'gate'; name: string; value: PipelineGate | null }
-  | { target: 'phase-order'; phase: GatePhase; names: string[] }
-  | { target: 'prepare'; name: string; value: PipelineStep | null }
-  | { target: 'prepare-order'; names: string[] }
-  | { target: 'review'; value: PipelineReview | null }
-  | { target: 'constitution'; value: PipelineConstitution | null };
-
-/** The draft's tools; `null` removes the list, so the tools follow the pipeline's programs again. */
-export interface ToolsDraftEdit {
-  target: 'tools';
-  value:  PipelineTool[] | null;
-}
-
-/** One edit of the draft, addressed as its field names it; a `null` value removes what the field names, or writes its default back. */
-export type PipelineDraftEdit =
-  | PipelineStepsDraftEdit
-  | { target: 'role'; role: PipelineAgentRole; value: AgentStepSettings | null }
-  | { target: 'airlock'; value: PipelineAirlock | null }
-  | ToolsDraftEdit
-  | { target: 'approval'; approval: PipelineApproval; value: boolean | null }
-  | { target: 'ticket-writing'; value: TicketWritingRoute | null };
-
-/** One edit with its author's own sentence, which the edit list and the Changes tab show. */
-export interface SummarisedDraftEdit {
-  edit:    PipelineDraftEdit;
-  summary: string;
-}
-
-/** `revision` is the draft revision the author saw; null for the agent, whose edits never race a form. */
-export interface DraftEditRequest {
-  by:       SetupEditAuthor;
-  revision: number | null;
-  edits:    readonly SummarisedDraftEdit[];
 }
 
 export type ResearchFindingRecording = Omit<ResearchFinding, 'findingId' | 'needsRecheck'>;
@@ -416,16 +330,3 @@ export interface SetupQuestionAsking {
 
 /** The chosen option letters, or free text. */
 export type SetupQuestionReply = { letters: readonly string[] } | { text: string };
-
-/** The agent's whole document and its sources, sent whole each time. */
-export interface ConstitutionSetting {
-  markdown:    string;
-  annotations: readonly SourceAnnotation[];
-}
-
-/** User's edit: the revision User saw, and the whole markdown, the SOURCES ticks, or both. */
-export interface ConstitutionEdit {
-  revision:     number;
-  markdown?:    string;
-  draftedFrom?: ConstitutionSources;
-}

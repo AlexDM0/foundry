@@ -1,6 +1,6 @@
 /**
  * A track's kind: an immediate switch is refused while the track is landing, and a waiting switch fires only inside the landing hold of its
- * ticket. A proto-track's tickets run the board's gates, so their stamp and green are judged against the board's set.
+ * ticket. A proto-track's tickets run the gates of the version each was filed under, so their stamp and green are judged against that set.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -12,23 +12,22 @@ import {
   taskFixture,
   ticketFixture
 }                       from '../../testing/BoardFixtures.ts';
-import { appliedPipelineShapeOf }  from '../../testing/PipelineRecordsOfPipeline.ts';
-import { storedShapeOf }           from '../../testing/PipelineRecordsOfPipeline.ts';
-import type { Pipeline }           from './@types/Pipeline.ts';
+import { verifiedDefinitionOf }    from '../../testing/PipelineRecordsOfDefinition.ts';
+import type { PipelineDefinition } from './@types/Pipeline.ts';
 import type { BoardRefusalDetail } from './BoardRefusal.ts';
-import { PipelineUtil }            from './utils/PipelineUtil.ts';
+import { AppliedPipelineUtil }     from './utils/AppliedPipelineUtil.ts';
 
 const CHANGED_AT = '2026-10-02T09:00:00+02:00';
 const TRACK      = 'example-shop';
 const GREEN_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
-function pipelineWithAGate(): Pipeline {
-  return { ...PipelineUtil.minimalPipelineOf(), gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] } };
+function pipelineWithAGate(): PipelineDefinition {
+  return verifiedDefinitionOf();
 }
 
-function trackFixture(pipeline: Pipeline | null = pipelineWithAGate()): BoardFixture {
+function trackFixture(pipeline: PipelineDefinition | null = pipelineWithAGate()): BoardFixture {
   return boardFixture({
-    ...(pipeline === null ? {} : { pipeline }),
+    ...(pipeline === null ? {} : { definition: pipeline }),
     epics:   [epicFixture({ key: TRACK, title: 'Example shop', track: { kind: 'normal' } })],
     tasks:   [taskFixture({ id: 1, ticket: '001', status: 'in-review' }), taskFixture({ id: 2, ticket: '002', status: 'in-review' })],
     tickets: [
@@ -48,7 +47,7 @@ describe('an immediate kind switch', () => {
     const { board, records } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
     expect(board.trackFactsOf(TRACK)?.kind).toBe('proto');
-    expect(appliedPipelineShapeOf(board)).toEqual(storedShapeOf(pipelineWithAGate()));
+    expect(board.appliedPipeline()?.definition).toEqual(pipelineWithAGate());
 
     board.setTrackKind(TRACK, 'normal', null, CHANGED_AT);
     expect(board.trackFactsOf(TRACK)?.kind).toBe('normal');
@@ -118,15 +117,21 @@ describe('a waiting kind switch', () => {
 });
 
 describe('the gate set a proto-track\'s ticket is judged by', () => {
-  test('is the board\'s: the stamp and the green follow the board\'s gates, and a change to them makes the green stale', () => {
+  test('is its own version\'s: a later version\'s gates leave its green current, and a green stamped with them is an earlier set', () => {
     const { board } = trackFixture();
     board.setTrackKind(TRACK, 'proto', null, CHANGED_AT);
 
-    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('review'), CHANGED_AT);
+    board.recordPipelineJudgedBy('001', GREEN_TREE, board.gateRunStampOf('001', 'review'), CHANGED_AT);
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(true);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets).toEqual([{ ticketId: '001', gateSet: 'current' }, { ticketId: '002', gateSet: 'none-yet' }]);
 
     board.addGate({ name: 'smoke', run: 'bun run smoke' }, CHANGED_AT, ['review']);
+    expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(true);
+    expect(board.trackFactsOf(TRACK)?.ticketGateSets[0]).toEqual({ ticketId: '001', gateSet: 'current' });
+
+    const appliedNow = board.appliedPipeline();
+    if (appliedNow === null) throw new Error('the board holds a pipeline');
+    board.recordPipelineJudgedBy('001', GREEN_TREE, AppliedPipelineUtil.gateRunStampOf(appliedNow, 'review'), CHANGED_AT);
     expect(board.greenIsCurrent('001', GREEN_TREE, 'review')).toBe(false);
     expect(board.trackFactsOf(TRACK)?.ticketGateSets[0]).toEqual({ ticketId: '001', gateSet: 'an-earlier-set' });
   });

@@ -13,12 +13,12 @@ import { TicketAcceptanceUtil }                           from '../../adapters/t
 import { OperationRefusalWordingUtil }                    from '../../adapters/utils/OperationRefusalWordingUtil.ts';
 import type { Ticket }                                    from '../../domain/tracker-model/@types/Ticket.ts';
 import type { Board }                                     from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand, ControlCommandOf }          from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                               from '../../shared/OperationRefusal.ts';
 import { PICTURES_PER_MESSAGE_LIMIT }                     from '../../shared/constants/HephaestusLimits.ts';
 import { boardFixture, refusalDetailOf, ticketFixture }   from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                         from '../../testing/EchoedControlContext.ts';
+import { switchedDefinitionOf }                           from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { documentAgentJobFixture }                        from '../../testing/TicketDocumentFixtures.ts';
 import type { BoardTransaction }                          from '../tracker/BoardTransaction.ts';
@@ -245,8 +245,8 @@ describe('intake', () => {
   test('in the spec-then-plan route, intake-close leaves each draft with a Report and a Wanted a draft and opens its documents', () => {
     const reportAndWanted = '## Report\nThe basket is empty.\n\n## Wanted\nThe basket shows its items.\n';
     const { board } = boardFixture({
-      pipeline: { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', approvals: { tickets: false } },
-      tickets:  [draftFiledBy('004', 'J1', reportAndWanted), draftFiledBy('005', 'J1', '## Report\nThe basket is empty.\n')],
+      definition: switchedDefinitionOf({ route: 'spec-then-plan', ticketApprovalIsOn: false }),
+      tickets:    [draftFiledBy('004', 'J1', reportAndWanted), draftFiledBy('005', 'J1', '## Report\nThe basket is empty.\n')],
     });
     apply(board, { kind: 'intake-start', text: 'A basket' });
 

@@ -7,7 +7,6 @@ import { afterEach, expect } from 'bun:test';
 
 import type { TrackMergeKind }        from '../../domain/tracker-model/@types/Track.ts';
 import type { Board }                 from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }               from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import type { ControlCommand }        from '../../shared/@types/ControlCommand.ts';
 import type { ControlContext }        from '../../shared/@types/ControlContext.ts';
 import type { TrackMergeTicketFacts } from '../../shared/@types/TrackMergeTicketWording.ts';
@@ -21,6 +20,7 @@ import {
 } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
+import { definitionWith }                                       from '../../testing/PipelineRecordsOfDefinition.ts';
 import { createPlantedRepository, currentBranchRead }           from '../../testing/RecordedAirlockGit.ts';
 import { type RecordedGitStage, useRecordedGit }                from '../../testing/RecordedGit.ts';
 import { removeScratchDirectory }                               from '../../testing/ScratchWorkspace.ts';
@@ -56,8 +56,8 @@ function scenario(): Scenario {
   const root = createPlantedRepository('track-controls');
   repository = root;
   const { board } = boardFixture({
-    pipeline: PipelineUtil.minimalPipelineOf(),
-    tickets:  [
+    definition: definitionWith(),
+    tickets:    [
       ticketFixture({ id: '001', status: 'reviewed', epics: ['checkout'] }),
       ticketFixture({ id: '002', status: 'abandoned', epics: ['checkout'] }),
       ticketFixture({ id: '003', status: 'in-progress', epics: ['checkout', 'example-labels'] }),

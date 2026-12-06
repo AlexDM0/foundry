@@ -1,6 +1,6 @@
 /**
  * Example Storefront's board as the in-place artboard draws it, matching the five forges' fleet: one job builds #014 Password reset flow
- * and asked a question that waits on User, while another builds #016, over the pipeline view's live flow. Test-only.
+ * and asked a question that waits on User, while another builds #016, over the pipeline's view mode. Test-only.
  */
 import type { BoardDecisionDocument } from '../../@types/board/BoardDecisionDocuments.ts';
 import type { BoardDocument }         from '../../@types/board/BoardDocument.ts';
@@ -104,7 +104,7 @@ export function storefrontBoardOf(trackerId: string): BoardDocument {
     }],
     questionHistory: [],
     mergeQueue:      { queuedTicketIds: [], targets: [] },
-    pipeline:        pipelineBoardStateOf('A5').pipeline,
+    pipeline:        pipelineBoardStateOf('view-mode').pipeline,
     page:            {
       ...fixture.page,
       progress: { ...fixture.page.progress, tasks },

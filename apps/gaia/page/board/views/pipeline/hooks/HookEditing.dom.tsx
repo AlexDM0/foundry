@@ -19,6 +19,7 @@ import {
 import type { BoardCommandDocument }                                                                   from '../../../../@types/board/BoardCommandDocument.ts';
 import type { BoardDocument }                                                                          from '../../../../@types/board/BoardDocument.ts';
 import type { BoardHookIdDocument, BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument } from '../../../../@types/board/BoardPipelineRecordDocuments.ts';
+import { BoardDocumentRoute }                                                                          from '../../../shared/routing/BoardDocumentRoute.ts';
 import { ARCHITECTURE_CHECK_HOOK, TEST_CRITERIA_HOOK }                                                 from '../../../testing/ExampleHooksFixture.ts';
 import { clickSettled, SENT_COMMAND_VERSION }                                                          from '../../../testing/FakeControls.ts';
 import {
@@ -274,10 +275,21 @@ describe('moving a hook', () => {
     await clickSettled(screen.getByRole('button', { name: 'Add a hook after the merge' }));
     expect(within(hookPoint('after the ticket')).queryByRole('status')).toBeNull();
   });
+
+  test('a refused move leaves as an approval\'s dialog opens', async () => {
+    const { controls } = await renderEditMode();
+    controls.answerNextWith({ verdict: 'refused', refusal: MOVE_REFUSAL, draftRefusalPlace: { row: { kind: 'hook', hookId: 'hook-1' }, field: null } });
+    const handle = screen.getByRole('button', { name: 'Move Test criteria' });
+    await pressKey(handle, ' ');
+    await pressKey(handle, 'ArrowDown');
+    await pressKey(handle, 'Enter');
+    await clickSettled(screen.getByRole('button', { name: 'Edit Approve the spec' }));
+    expect(within(hookPoint('after the ticket')).queryByRole('status')).toBeNull();
+  });
 });
 
 describe('"Update pipeline" refused at a hook', () => {
-  test('an agent hook with no instructions shows the forge\'s sentence at its row, outlined, with no Write, and the footer names the row', async () => {
+  test('an agent hook with no instructions shows the forge\'s sentence at its row, outlined, with "Write", and the footer names the row', async () => {
     const board = pipelineBoardStateOf('view-mode-with-draft');
     const { controls } = await renderViewMode(board, 'edit', fakePipelineRecordClient(undefined, pipelineDraftReadingOf(board)));
     const refusal = 'The pipeline cannot be updated: definition.hookPoints.after-the-merge[0]: Changelog note has no instructions yet; write '
@@ -288,8 +300,23 @@ describe('"Update pipeline" refused at a hook', () => {
     if (!(item instanceof HTMLElement)) throw new Error('Changelog note is drawn.');
     expect(within(item).getByRole('status').textContent).toContain(refusal);
     expect(rowOf('hook-4')?.getAttribute('data-ring')).toBe('refused');
-    expect(within(item).queryByRole('button', { name: /Write/ })).toBeNull();
+    expect(within(item).queryByRole('button', { name: 'Edit hook' })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'The draft' })).getByRole('status').textContent).toBe('Not updated: 1 problem, at Changelog note');
+    await clickSettled(within(item).getByRole('button', { name: 'Write changelog note instructions' }));
+    const route = BoardDocumentRoute.editorRouteOf({
+      document: { kind: 'hook-instructions', hookId: 'hook-4' }, mode: 'edit', origin: { kind: 'hook', hookId: 'hook-4' }, comparesTheDefaults: false, earlierCommit: null,
+    });
+    expect(window.location.hash).toBe(`#forge/example-tracker/${route.tab}/${route.item ?? ''}`);
+  });
+
+  test('a hook whose instructions exist offers "Edit hook" in the box of a refused update', async () => {
+    const board = pipelineBoardStateOf('view-mode-with-draft');
+    const { controls } = await renderViewMode(board, 'edit', fakePipelineRecordClient(undefined, pipelineDraftReadingOf(board)));
+    const atArchitectureCheck = { row: { kind: 'hook', hookId: 'hook-2' }, field: null } as const;
+    controls.answerNextWith({ verdict: 'refused', refusal: 'Architecture check reads a file nothing delivers.', draftRefusalPlace: atArchitectureCheck });
+    await clickSettled(screen.getByRole('button', { name: 'Update pipeline' }));
+    const item = document.querySelector('[data-row-key="hook-2"]');
+    if (!(item instanceof HTMLElement)) throw new Error('Architecture check is drawn.');
     await clickSettled(within(item).getByRole('button', { name: 'Edit hook' }));
     expect(screen.getByRole('dialog', { name: 'Edit hook' })).toBeDefined();
   });
@@ -303,6 +330,20 @@ describe('"Update pipeline" refused at a hook', () => {
     await clickSettled(screen.getByRole('switch', { name: 'Run the review phase' }));
     expect(rowOf('hook-4')?.hasAttribute('data-ring')).toBe(false);
     expect(document.querySelector('[data-row-key="hook-4"] [role="status"]')).toBeNull();
+  });
+
+  test('a refusal at a hook kept at a dormant hook point folds that hook point open, so the box under its row shows', async () => {
+    const singleTicket = exampleRecordDefinition({ ticketPhase: { ...exampleRecordDefinition().ticketPhase, route: 'single-ticket' } });
+    const board = pipelineBoardStateOf('view-mode-with-draft');
+    const { controls } = await renderViewMode(board, 'edit', fakePipelineRecordClient(undefined, pipelineDraftReadingOf(board, singleTicket)));
+    const dormant = hookPoint('after the plan');
+    expect(rowOf(TEST_CRITERIA_HOOK.hookId)).toBeNull();
+    const atTestCriteria = { row: { kind: 'hook', hookId: TEST_CRITERIA_HOOK.hookId }, field: null } as const;
+    controls.answerNextWith({ verdict: 'refused', refusal: 'Test criteria has no instructions yet.', draftRefusalPlace: atTestCriteria });
+    await clickSettled(screen.getByRole('button', { name: 'Update pipeline' }));
+    expect(rowOf(TEST_CRITERIA_HOOK.hookId)?.getAttribute('data-ring')).toBe('refused');
+    expect(within(dormant).getByRole('status').textContent).toContain('Test criteria has no instructions yet.');
+    expect(within(dormant).getByRole('button', { name: 'Show the kept hook' }).getAttribute('aria-expanded')).toBe('true');
   });
 });
 

@@ -17,13 +17,14 @@ import type { FleetDocument }                                from '../@types/Fle
 import { type CommandSender, CommandSenderContext }          from '../api/CommandSender.ts';
 import { FleetStreamClient, type FleetStreamState }          from '../api/FleetStreamClient.ts';
 import { browserBoardServicesOf }                            from '../board/Board.tsx';
-import { BrandBar }                                          from '../components/BrandBar.tsx';
+import { BrandBar, type BrandBarHelpButton }                 from '../components/BrandBar.tsx';
 import { PageHead }                                          from '../lib/design-system/DesignSystemInterface.ts';
 import type { ClockReading }                                 from '../shared/@types/ClockReading.ts';
 import type { SetupProgress }                                from '../shared/@types/SetupProgress.ts';
 import type { ThemeChoice }                                  from '../shared/@types/ThemeChoice.ts';
 import type { ViewParts }                                    from '../shared/@types/ViewParts.ts';
 import { type GaiaRoute, HashRouter, type HashSurroundings } from '../shared/HashRouter.ts';
+import { HelpPanelChannelContext, helpPanelChannelOf }       from '../shared/HelpPanelChannel.ts';
 import { FigureLookUtil }                                    from '../shared/utils/FigureLookUtil.ts';
 import { activityViewPartsOf }                               from '../views/activity/ActivityView.tsx';
 import { agentsViewPartsOf }                                 from '../views/agents/AgentsView.tsx';
@@ -61,6 +62,17 @@ export interface GaiaShellProps {
   readonly onGaiaUpdateCommand?: ((command: CommandBody) => void) | null;
   /** Where each forge was left on this page, so its rail row leads back there. */
   readonly forgePlaces?:         ForgePlaces;
+  /**
+   * Whether a view shown offers the help panel, whether it is open, and the press of "Help" that asks for it; without it "Help" shows
+   * closed, from the route.
+   */
+  readonly helpPanel?:           ShellHelpPanel | null;
+}
+
+export interface ShellHelpPanel {
+  readonly isOffered: boolean;
+  readonly isOpen:    boolean;
+  readonly ask:       () => void;
 }
 
 /** The browser around the page, so a spec can stand in for each part. */
@@ -124,8 +136,29 @@ export function themeChoiceHandlerOf(showChoice: (choice: ThemeChoice) => void, 
   };
 }
 
+function doNothing(): void {
+  return undefined;
+}
+
+/** A forge's Pipeline tab, and a forge whose setup shows in place, have the help panel that "Help" opens. */
+function helpPanelIsOfferedIn(route: GaiaRoute, openForgeSetup: OpenForgeSetup | null): boolean {
+  if (route.view !== 'forge') return false;
+  return route.boardRoute?.tab === 'pipeline' || openForgeSetup?.trackerId === route.trackerId;
+}
+
+/**
+ * "Help" while the view shown offers its panel; a forge's address with no tab shows the board's stored tab, so only the view knows. A
+ * painted screen, which hands no channel, draws it closed from its route.
+ */
+function helpButtonOf(route: GaiaRoute, openForgeSetup: OpenForgeSetup | null, helpPanel: ShellHelpPanel | null): BrandBarHelpButton | null {
+  if (route.view !== 'forge') return null;
+  if (helpPanel === null) return helpPanelIsOfferedIn(route, openForgeSetup) ? { isExpanded: false, onPress: doNothing } : null;
+  return helpPanel.isOffered ? { isExpanded: helpPanel.isOpen, onPress: helpPanel.ask } : null;
+}
+
 export function GaiaShell({
-  fleetDocument, streamState, route, view, themeChoice, onThemeChoice, openForgeSetup = null, onGaiaUpdateCommand = null, forgePlaces = NO_FORGE_PLACES
+  fleetDocument, streamState, route, view, themeChoice, onThemeChoice, openForgeSetup = null, onGaiaUpdateCommand = null, forgePlaces = NO_FORGE_PLACES,
+  helpPanel = null
 }: GaiaShellProps) {
   return (
     <div className="gaia-shell">
@@ -139,6 +172,7 @@ export function GaiaShell({
           menu={onGaiaUpdateCommand !== null
             ? GaiaUpdateButtonModel.menuOf(fleetDocument?.gaia.update ?? null, onGaiaUpdateCommand)
             : null}
+          helpButton={helpButtonOf(route, openForgeSetup, helpPanel)}
         />
         <div className="gaia-shell-body">
           <Rail content={RailModel.railContentOf(fleetDocument, route, openForgeSetup, forgePlaces)} />
@@ -213,6 +247,10 @@ export function GaiaApp({
     void commandSender.send(command);
   }, [commandSender]);
 
+  const [helpPanelChannel] = useState(helpPanelChannelOf);
+  const helpPanelIsOpen = useSyncExternalStore(helpPanelChannel.followPanel, helpPanelChannel.panelIsOpen, helpPanelChannel.panelIsOpen);
+  const helpPanelIsOffered = useSyncExternalStore(helpPanelChannel.followPanel, helpPanelChannel.panelIsOffered, helpPanelChannel.panelIsOffered);
+
   const motionMayStart = MotionReadiness.motionMayStartWith(fleetDocument);
   useEffect(() => {
     if (motionMayStart) markMotionReady();
@@ -220,22 +258,25 @@ export function GaiaApp({
 
   return (
     <CommandSenderContext value={commandSender}>
-      <GaiaShell
-        fleetDocument={fleetDocument}
-        streamState={streamState}
-        route={route}
-        view={viewPartsOf(route, fleetDocument, {
-          readAtMilliseconds,
-          timeZone:  clock.timeZone,
-          goTo:      hash.goTo,
-          forgeView: forgeViewSurroundings,
-        })}
-        themeChoice={shownThemeChoice}
-        onThemeChoice={onThemeChoice}
-        openForgeSetup={openForgeSetup}
-        onGaiaUpdateCommand={onGaiaUpdateCommand}
-        forgePlaces={forgePlacesForRoute}
-      />
+      <HelpPanelChannelContext value={helpPanelChannel}>
+        <GaiaShell
+          fleetDocument={fleetDocument}
+          streamState={streamState}
+          route={route}
+          view={viewPartsOf(route, fleetDocument, {
+            readAtMilliseconds,
+            timeZone:  clock.timeZone,
+            goTo:      hash.goTo,
+            forgeView: forgeViewSurroundings,
+          })}
+          themeChoice={shownThemeChoice}
+          onThemeChoice={onThemeChoice}
+          openForgeSetup={openForgeSetup}
+          onGaiaUpdateCommand={onGaiaUpdateCommand}
+          forgePlaces={forgePlacesForRoute}
+          helpPanel={{ isOffered: helpPanelIsOffered, isOpen: helpPanelIsOpen, ask: helpPanelChannel.ask }}
+        />
+      </HelpPanelChannelContext>
     </CommandSenderContext>
   );
 }

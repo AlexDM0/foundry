@@ -25,7 +25,7 @@ export type ScriptHookReading =
   | { verdict: 'ticket-held' }
   | { verdict: 'unwritable'; reason: string };
 
-type ReadsRequest = Pick<ScriptHookLaunchRequest, 'runIdentity' | 'ticketNumber' | 'readNames' | 'readsConstitution' | 'mainLineTip'>;
+type ReadsRequest = Pick<ScriptHookLaunchRequest, 'runIdentity' | 'ticketNumber' | 'readNames' | 'readsKeptByForge' | 'readsConstitution' | 'mainLineTip'>;
 
 /** One folder per instance of a run, named as a run of any other job is, so the sweep of a job's launch keeps a live one. */
 function readCopiesNameOf(runIdentity: string, instance: number): string {
@@ -37,11 +37,12 @@ async function readsOf(source: ScriptHookReadsSource, request: ReadsRequest, ins
   if (source.board.ticketIdsWithAnUnusableRecord().includes(ticketNumber)) return { verdict: 'ticket-held' };
   const otherLiveRuns = source.board.jobs().filter((job) => job.ticketIds.includes(ticketNumber) && job.id !== request.runIdentity);
   ReadCopyFolders.removeReadCopiesOfEndedRuns(source.trackerDataFolder, ticketNumber, otherLiveRuns.map((job) => readCopiesNameOf(job.id, job.childInstance)));
-  const reading = request.readNames.length === 0
+  const keptByForge = request.readsKeptByForge ?? [];
+  const reading = request.readNames.length === 0 && keptByForge.length === 0
     ? {
       files: [], damaged: [], unmatched: [], heldBy: null
     }
-    : await source.ticketArtifacts.readFilesForRun({ ticketNumber, namedFiles: request.readNames });
+    : await source.ticketArtifacts.readFilesForRun({ ticketNumber, namedFiles: request.readNames, ...(keptByForge.length === 0 ? {} : { keptByForge }) });
   if (reading.heldBy !== null) return { verdict: 'ticket-held' };
   const copies = reading.files.map((file) => ({ fileName: file.fileName, content: file.content }));
   const damaged = [...reading.damaged];

@@ -11,7 +11,6 @@ import type { Incident }                                   from '../../../domain
 import type { LogRecord }                                  from '../../../domain/tracker-model/@types/LogRecord.ts';
 import type { PipelineDraftRecord, PipelineVersionRecord } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineSetup }                              from '../../../domain/tracker-model/@types/PipelineSetup.ts';
-import { PipelineFromDefinitionUtil }                      from '../../../domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
 import {
   boardFixture,
   epicFixture,
@@ -33,9 +32,10 @@ export const BOARD_STATE_FIXTURE_APPLIED_VERSION: PipelineVersionRecord = pipeli
   versionNumber: 2, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1,
 });
 
-/** An open draft on version 2 with one change: the review phase turned off. */
+/** The open setup's draft, made on version 1 before version 2 was applied, with one change: the review phase turned off. */
 export const BOARD_STATE_FIXTURE_DRAFT: PipelineDraftRecord = pipelineDraftFixture({
-  baseVersionNumber: 2,
+  purpose:           'setup',
+  baseVersionNumber: 1,
   revision:          1,
   definition:        { ...pipelineDefinitionFixture(), reviewPhase: { ...pipelineDefinitionFixture().reviewPhase, enabled: false } },
   changes:           [{
@@ -43,23 +43,21 @@ export const BOARD_STATE_FIXTURE_DRAFT: PipelineDraftRecord = pipelineDraftFixtu
   }],
 });
 
-/** The applied version in the shape the setup record's draft still has, which the setup's draft adds a gate to. */
-const APPLIED_PIPELINE_OF_THE_SETUP = PipelineFromDefinitionUtil.pipelineOf(BOARD_STATE_FIXTURE_APPLIED_VERSION.definition, null);
-
 const SETUP: PipelineSetup = {
-  formatVersion:   5,
-  setupId:         'S1',
-  mode:            'update',
-  baseContentHash: 'example-content-hash',
-  stepStates:      {
-    agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'in-progress', apply: 'not-started'
+  formatVersion: 7,
+  setupId:       'S1',
+  stepStates:    {
+    billing: 'done', research: 'done', constitution: 'done', pipeline: 'in-progress', apply: 'not-started'
   },
-  currentStep:     'design',
+  currentStep:     'pipeline',
+  shownStep:       'pipeline',
+  leftAt:          AT,
   billing:         { mode: 'api', maxBudgetUsd: 12 },
   agent:           { vendor: 'example-agent', program: { follows: 'machine' } },
+  agentNotFound:   null,
   agentJobId:      null,
   snapshotCommit:  '1'.repeat(40),
-  readyToContinue: ['design'],
+  readyToContinue: ['pipeline'],
   findings:        [{
     findingId:   'F1',
     topic:       'scripts',
@@ -73,7 +71,7 @@ const SETUP: PipelineSetup = {
   }],
   questions: [{
     questionId:  'Q1',
-    step:        'design',
+    step:        'pipeline',
     subject:     { kind: 'gate', reference: 'test' },
     question:    'Does the test gate need the network?',
     context:     'It installs packages.',
@@ -82,23 +80,9 @@ const SETUP: PipelineSetup = {
     multiple:    false,
     answer:      { letters: ['a'], answeredAt: AT },
   }],
-  constitution: {
-    markdown:    '## Names\n- Write full names.',
-    annotations: [{
-      lineText: '- Write full names.', occurrence: 1, kind: 'research', path: 'CONTRIBUTING.md'
-    }],
-    draftedFrom: { contributing: true, research: true, installedDefault: false },
-    baseBlob:    null,
-    revision:    2,
-  },
-  draft:         { ...APPLIED_PIPELINE_OF_THE_SETUP, gates: [...APPLIED_PIPELINE_OF_THE_SETUP.gates, { name: 'lint', run: 'bun run lint' }] },
-  draftRevision: 3,
-  edits:         [{
-    editId: 'E1', by: 'user', field: 'gate:lint', summary: 'Adds the lint gate.', undone: false
-  }],
   replacesUnreadablePipeline: false,
   applyRequest:               null,
-  nextNumbers:                { finding: 2, question: 2, edit: 2 },
+  nextNumbers:                { finding: 2, question: 2 },
   extra:                      [],
 };
 
@@ -168,7 +152,7 @@ const LOG_RECORDS: LogRecord[] = [
   },
   { kind: 'pipeline-gate-added', at: AT, fields: { name: 'test', run: 'bun test' } },
   {
-    kind: 'pipeline-setup-opened', at: AT, setupId: 'S1', fields: { mode: 'update', replacesUnreadablePipeline: false }
+    kind: 'pipeline-setup-opened', at: AT, setupId: 'S1', fields: { mode: 'setup', replacesUnreadablePipeline: false }
   },
   {
     kind:       'decision-opened',
@@ -181,7 +165,7 @@ const LOG_RECORDS: LogRecord[] = [
 const LIVE_FACTS: JobLiveFactsWithSilence = {
   jobId:                  'J1',
   calls:                  12,
-  callBudget:             200,
+  boundTurns:             200,
   tokens:                 48_000,
   toolCalls:              30,
   lastToolCall:           { toolName: 'Edit', startedAt: AT, running: true },
@@ -211,9 +195,13 @@ export function boardDocumentSourceFixture(): BoardDocumentSource {
         id: '002', status: 'in-progress', dependsOn: ['001'], task: 1, started: AT
       }),
     ],
-    epics:         [epicFixture()],
-    drafts:        [DRAFT],
-    pipeline:      APPLIED_PIPELINE_OF_THE_SETUP,
+    epics:           [epicFixture()],
+    drafts:          [DRAFT],
+    pipelineRecords: {
+      versionsReading:      { verdict: 'readable', versions: [pipelineVersionFixture(), BOARD_STATE_FIXTURE_APPLIED_VERSION] },
+      draftReading:         { verdict: 'readable', draft: BOARD_STATE_FIXTURE_DRAFT },
+      boardSettingsReading: { verdict: 'absent' },
+    },
     pipelineSetup: { verdict: 'readable', setup: SETUP },
   });
   progress.jobs = [liveJobFixture({ id: 'J1', ticketIds: ['002'], interruption: 'network-outage' })];
@@ -249,7 +237,6 @@ export function boardDocumentSourceFixture(): BoardDocumentSource {
         draftReading:         { verdict: 'readable', draft: BOARD_STATE_FIXTURE_DRAFT },
         boardSettingsReading: { verdict: 'absent' },
       },
-      pipelineFileText:     `${JSON.stringify(BOARD_STATE_FIXTURE_APPLIED_VERSION)}\n`,
       pipelineSetupReading: { verdict: 'readable', setup: SETUP },
       gateProfilesReading:  { verdict: 'absent' },
       mainLine:             null,

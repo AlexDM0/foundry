@@ -1,7 +1,7 @@
 /**
  * The Artifacts panel: which files a ticket travels with and who gets them, read beside the pipeline in view and edit mode. It edits
- * nothing. Each name in an open row folds that step's Details open in the pipeline; the foot says where the files are stored, and in edit
- * mode "Change" opens the storage dialog.
+ * nothing. Each name in an open row shows that row: its dialog in edit mode, its Details folded open in view mode. The foot says where
+ * the files are stored, and in edit mode "Change" opens the storage dialog. In setup the head leads back to the pipeline agent.
  */
 import { useState } from 'react';
 
@@ -12,35 +12,11 @@ import {
   TextButton,
   type DisclosureGroup
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { usePaintedPipelineScreen }                     from '../PipelineRecordReading.ts';
-import { PipelineSidePanel }                            from '../parts/PipelineSidePanel.tsx';
-import { storageNameOf, useArtifactStorages }           from '../storage/StorageReading.ts';
-import { ArtifactsPanelModel, type ArtifactsPanelName } from './ArtifactsPanelModel.ts';
-
-export type ArtifactsPanelState = 'closed' | 'open' | 'closing';
-
-export interface ArtifactsPanelToggle {
-  readonly state:    ArtifactsPanelState;
-  readonly toggle:   () => void;
-  readonly close:    () => void;
-  readonly onClosed: () => void;
-}
-
-export function useArtifactsPanel(): ArtifactsPanelToggle {
-  const painted = usePaintedPipelineScreen().artifactsPanel;
-  const [state, setState] = useState<ArtifactsPanelState>(painted === undefined ? 'closed' : 'open');
-  return {
-    state,
-    toggle:   () => setState((before) => (before === 'open' ? 'closing' : 'open')),
-    close:    () => setState((before) => (before === 'open' ? 'closing' : before)),
-    onClosed: () => setState('closed'),
-  };
-}
-
-/** "Artifacts" beside the page title, pressed while the panel is open. */
-export function ArtifactsPanelButton({ panel }: { readonly panel: ArtifactsPanelToggle }) {
-  return <Button label="Artifacts" compact pressed={panel.state === 'open'} onPress={panel.toggle} />;
-}
+import { usePaintedPipelineScreen }                            from '../PipelineRecordReading.ts';
+import { PipelineSidePanel, type PipelineSidePanelBackAction } from '../parts/PipelineSidePanel.tsx';
+import { storageNameOf, useArtifactStorages }                  from '../storage/StorageReading.ts';
+import { ArtifactsPanelModel, type ArtifactsPanelName }        from './ArtifactsPanelModel.ts';
+import type { SidePanelToggle }                                from './PipelineSidePanels.tsx';
 
 function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPanelName[]; readonly onShowRow: (rowKey: string) => void }) {
   return (
@@ -54,15 +30,17 @@ function NameLinks({ names, onShowRow }: { readonly names: readonly ArtifactsPan
 
 export interface ArtifactsPanelProps {
   readonly definition:       BoardPipelineRecordDefinitionDocument;
-  readonly panel:            ArtifactsPanelToggle;
-  /** Folds the named step's Details open in the pipeline. */
+  readonly panel:            SidePanelToggle;
+  /** Shows the named row: opens its dialog in edit mode, folds its Details open in view mode. */
   readonly onShowRow:        (rowKey: string) => void;
-  /** Opens the storage dialog; absent in view mode, which changes nothing. */
+  /** Opens the storage dialog; absent in view mode, which changes nothing, and in setup, where Apply chooses the storage. */
   readonly onChangeStorage?: () => void;
+  /** In setup: the way back to the pipeline agent, in place of the ×. */
+  readonly backAction?:      PipelineSidePanelBackAction;
 }
 
 export function ArtifactsPanel({
-  definition, panel, onShowRow, onChangeStorage
+  definition, panel, onShowRow, onChangeStorage, backAction
 }: ArtifactsPanelProps) {
   const painted = usePaintedPipelineScreen().artifactsPanel;
   const [openRowId, setOpenRowId] = useState<string | null>(painted?.openRowId ?? null);
@@ -95,7 +73,7 @@ export function ArtifactsPanel({
       onOpenRow={setOpenRowId}
       isClosing={panel.state === 'closing'}
       onClosed={panel.onClosed}
-      onClose={panel.close}
+      {...(backAction === undefined ? { onClose: panel.close } : { backAction })}
       closeLabel="Close the artifacts"
       foot={(
         <span className="board-pipeline-artifacts-foot">
