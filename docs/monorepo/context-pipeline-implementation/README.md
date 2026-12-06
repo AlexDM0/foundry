@@ -412,7 +412,9 @@ owner's questions the stage waited for (B15 to B20, D11, D21 to D26) are answere
   runs. Lines: [`lines/5-G-to-5-B.md`](lines/5-G-to-5-B.md) (the queue whatever the green, the logging moves, the
   rule file, `docs/cli.md`, the installed reference), [`lines/5-G-to-5-L.md`](lines/5-G-to-5-L.md),
   [`lines/5-G-to-5-I.md`](lines/5-G-to-5-I.md), [`lines/5-G-unowned.md`](lines/5-G-unowned.md); readings in
-  [`run-readings.md`](run-readings.md), 5.G.
+  [`run-readings.md`](run-readings.md), 5.G. The note was reviewed again after the merge, against the decisions and
+  in code and rules; the lines of that review came after 5.B and 5.I were merged, and what of them is not built is
+  open for the close of stage 9 ([`lines/5-G-unowned.md`](lines/5-G-unowned.md) item 10).
 - 5.H The commits of a ticket: the record, the refs, `meta.json` served: built on
   [`5H-commits-of-a-ticket.md`](5H-commits-of-a-ticket.md): the entry `commit-recorded`, `TicketCommits.recordCommit`,
   the kept refs (`KeptCommitRefs.ts`, `TicketCommitRefs.ts`) made, dropped and swept, the Customs exemption, and

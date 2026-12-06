@@ -3,11 +3,10 @@
  * in Split, and its agent asking User; read only past its step; and the hook Test criteria's file changed since it was signed off. Each
  * state is the ticket's artifacts Gaia's relay serves with each version's text, beside the agent's transcript. Test-only.
  */
-import type { BoardDecisionDocument }                 from '../../@types/board/BoardDecisionDocuments.ts';
-import type { BoardDocument }                         from '../../@types/board/BoardDocument.ts';
-import type { BoardPipelineRecordDefinitionDocument } from '../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketDocument }                   from '../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTranscriptEntryDocument }          from '../../@types/board/ConversationDocument.ts';
+import type { BoardDecisionDocument }        from '../../@types/board/BoardDecisionDocuments.ts';
+import type { BoardDocument }                from '../../@types/board/BoardDocument.ts';
+import type { BoardTicketDocument }          from '../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTranscriptEntryDocument } from '../../@types/board/ConversationDocument.ts';
 import type {
   BoardArtifactDelivererDocument,
   BoardArtifactSessionDocument,
@@ -18,13 +17,15 @@ import type {
   BoardDocumentMessageDocument,
   BoardDocumentProposalDocument,
   BoardTicketArtifactDocument,
+  BoardTicketFlowPositionDocument,
+  BoardTicketPipelineDocument,
   GaiaTicketArtifactsDocument
 } from '../../@types/board/TicketArtifactsDocuments.ts';
-import { ArtifactEditorModel, type EditedArtifact }          from '../views/documents/ArtifactEditorModel.ts';
-import { boardStateFixture, exampleTicket }                  from './BoardStateFixture.ts';
-import { exampleRecordDefinition, pipelineVersionReadingOf } from './PipelineFixture.ts';
-import { exampleTicketPipeline }                             from './TicketPipelineFixture.ts';
-import { exampleTranscriptEntry }                            from './TranscriptEntryFixture.ts';
+import { ArtifactEditorModel, type EditedArtifact } from '../views/documents/ArtifactEditorModel.ts';
+import { boardStateFixture, exampleTicket }         from './BoardStateFixture.ts';
+import { pipelineVersionReadingOf }                 from './PipelineFixture.ts';
+import { exampleTicketPipelineAt }                  from './TicketPipelineFixture.ts';
+import { exampleTranscriptEntry }                   from './TranscriptEntryFixture.ts';
 
 export const DOCUMENTS_TICKET_ID = '004';
 
@@ -283,14 +284,14 @@ const NOT_DELIVERED_PLAN: BoardTicketArtifactDocument = {
   session:          null,
 };
 
-function artifactsOf(artifacts: readonly BoardTicketArtifactDocument[]): GaiaTicketArtifactsDocument {
+function artifactsOf(artifacts: readonly BoardTicketArtifactDocument[], currentStep: BoardTicketFlowPositionDocument): GaiaTicketArtifactsDocument {
   return {
     ticketArtifactsVersion: 1,
     ticketId:               DOCUMENTS_TICKET_ID,
     storageAdapterId:       'files',
     folder:                 null,
-    currentStep:            'spec',
-    pipeline:               exampleTicketPipeline(),
+    currentStep,
+    pipeline:               exampleTicketPipelineAt(currentStep),
     listing:                { verdict: 'listed', artifacts },
   };
 }
@@ -323,13 +324,13 @@ function specState({
       proposals:     proposals.map((proposal) => ({ ...proposal, offer: null })),
     },
   };
-  return { artifacts: artifactsOf([spec, NOT_DELIVERED_PLAN]), fileName: 'spec.md', texts: { [head.version]: markdown } };
+  return { artifacts: artifactsOf([spec, NOT_DELIVERED_PLAN], 'spec'), fileName: 'spec.md', texts: { [head.version]: markdown } };
 }
 
-/** The file as the editor holds it, under the example pipeline, and the text of its version signed off where it differs from the head. */
+/** The file as the editor holds it, under the ticket's own pipeline, and the text of its version signed off where it differs from the head. */
 export function editedFileOf(
   fixture: EditedFileFixture,
-  definition: BoardPipelineRecordDefinitionDocument | null = exampleRecordDefinition(),
+  pipeline: BoardTicketPipelineDocument | null = fixture.artifacts.pipeline,
 ): { readonly artifact: EditedArtifact; readonly signedOffText: string | null } {
   const listed = fixture.artifacts.listing.verdict === 'listed' ? fixture.artifacts.listing.artifacts : [];
   const artifact = listed.find((candidate) => candidate.fileName === fixture.fileName);
@@ -337,7 +338,7 @@ export function editedFileOf(
   const signedOffVersion = artifact.signOffs.at(-1)?.version ?? null;
   return {
     artifact: ArtifactEditorModel.editedArtifactOf({
-      ticketId: DOCUMENTS_TICKET_ID, artifact, markdown: fixture.texts[artifact.currentVersion.version] ?? '', definition
+      ticketId: DOCUMENTS_TICKET_ID, artifact, markdown: fixture.texts[artifact.currentVersion.version] ?? '', pipeline
     }),
     signedOffText: signedOffVersion === null || signedOffVersion === artifact.currentVersion.version ? null : fixture.texts[signedOffVersion] ?? null,
   };
@@ -585,7 +586,7 @@ function testCriteriaState(session: Partial<BoardArtifactSessionDocument>): Edit
     },
   };
   return {
-    artifacts: artifactsOf([testCriteria]),
+    artifacts: artifactsOf([testCriteria], 'approve-the-plan-and-test-criteria'),
     fileName:  'test-criteria.md',
     texts:     { [signedOff.version]: TEST_CRITERIA_SIGNED_OFF, [head.version]: TEST_CRITERIA_MARKDOWN },
   };
@@ -642,7 +643,7 @@ export function documentsTicketOf(status: BoardTicketDocument['status'] = 'draft
   });
 }
 
-/** The board with the ticket, under Example Storefront's applied pipeline, whose approvals ask User to sign off the spec and the test criteria. */
+/** The board with the ticket, under Example Storefront's applied pipeline version 3, the version the ticket's own pipeline is read from. */
 export function documentsBoardOf(ticket: BoardTicketDocument = documentsTicketOf()): BoardDocument {
   const board = boardStateFixture({ project: DOCUMENTS_PROJECT });
   const { pipeline } = board;
