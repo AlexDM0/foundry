@@ -20,3 +20,6 @@ at a hook point needed it; each item says why and proposes the owner of the file
 6. `src/services/hephaestus/testing/AirlocksHarness.ts`: it takes the hook point lists a spec sets (`hookPointLists`),
    so `StaleGreenRegates.spec.ts` can enter a hook point during a regate. Proposed owner: the next package that changes
    the Airlocks.
+7. `apps/forge/cli/BinarySmoke.integration.spec.ts`: taken by the integrating step of 3.B, so that
+   `bun run verify:integration` is green. The ticket state no longer keeps a commit, so the smoke passes no `--commit`
+   to `ticket status` and does not expect one in the JSON. Proposed owner: the next package that changes the smoke.
