@@ -67,10 +67,12 @@ Then stage 9's close: `bun run verify`, `verify:integration`, `stage-9-leftovers
 
 **Why it was slow overnight.** From 00:18 to 07:29 (local time) 9.M's builder waited on a permission prompt for access
 to the evidence folder, `.claude/.evidence/` of the main checkout, which lies outside the package's worktree; nobody
-was there to answer it. It cost time, not tokens: nothing else ran after 02:40. Before 9.M and 9.P paint again, User
-allows that folder (for example a permission rule for `/Users/alexdemulder/development/forge/.claude/.evidence/**` in
-the project's or User's Claude settings), or a painting agent is told to answer "the folder is not allowed" by keeping
-its probes in its own worktree's `.claude/.evidence/` (gitignored there too) and naming that path in its report.
+was there to answer it. It cost time, not tokens: nothing else ran after 02:40. User chose on 6 December to allow that
+folder in Claude's settings (`additionalDirectories` and Read, Edit and Write rules for
+`//Users/alexdemulder/development/forge/.claude/.evidence/**`); User adds the rule, since Claude does not change its
+own permission settings. Before 9.M and 9.P paint again, check that a write there goes through without a prompt; a
+painting agent that is still refused keeps its probes in its own worktree's `.claude/.evidence/` (gitignored there
+too) and names that path in its report.
 
 **To go on**, either:
 
