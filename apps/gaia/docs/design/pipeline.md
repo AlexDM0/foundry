@@ -1299,7 +1299,7 @@ The page's help panel behind "Help" holds the terms and the keys for moving a ho
 | "Continue to …" | The pipeline agent finished its work for the step and none of its questions about the step is open; Billing: its choice is valid |
 | "Apply pipeline" | Always, but while it applies; "Back" is disabled then too |
 | "Roll back" | Always; it applies an earlier version as the next. With a draft it is the crimson confirming button of the danger strip |
-| "Sign off all" | A file of "You must sign off" is still open |
+| "Sign off all" | A file of "You must sign off" is still open and did not change while the screen stood open. Disabled where each file still open changed: "Each file still open changed: look at it and sign it off by itself" beside it |
 | "Sign off test-criteria.md" | No edit of the editing agent waits |
 
 ### Names and limits
@@ -1509,7 +1509,8 @@ draw it (decision 163); the panel's name "Board artifacts" (decision 171); and t
   · main at `3e1b77`", read from the first file to sign off that a run made; an approval of files no run made shows no line.
 - **"Sign off all" names each open file at the version on screen,** not every open file at whatever version is current, so a file
   that changed before the board brought it is refused as "Sign off" refuses it, and one the page already shows as changed is left out:
-  it waits for its own "Sign off" once you looked at the new version.
+  it waits for its own "Sign off" once you looked at the new version. Where each file still open changed, "Sign off all" is disabled
+  and says so beside it.
 - **The tag's age is the inbox's, "Waiting on you · 2h 0m",** in its two largest units, not "2h".
 - **The findings go to the agent that made the first file the approval signs off:** "Send findings to the planner" for the plan, "the spec
   writer" for the spec and "the ticket writer" for a ticket; an approval of files no agent step made has no findings control.
