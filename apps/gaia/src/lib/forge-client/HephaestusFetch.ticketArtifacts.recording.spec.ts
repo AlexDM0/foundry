@@ -1,7 +1,7 @@
 /**
  * The real-system spec of hephaestus-fetch against a ticket's artifacts and the installed storages, run only by
  * `GAIA_RECORDING_FORGE_PROGRAM=<program> bun run record hephaestus-fetch-ticket-artifacts`: Example Atelier through each of
- * `TICKET_ARTIFACTS_SITUATIONS`, its own document handed over and its `meta.json` changed, each by hand.
+ * `TICKET_ARTIFACTS_SITUATIONS`, its own document handed over, a commit on its branch and its `meta.json` changed, each by hand.
  */
 import { createHash }                             from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,6 +35,8 @@ const NOT_FOUND_STATUS = 404;
 const UNKNOWN_TICKET_REFERENCE = '999';
 const OWN_DOCUMENT_NAME = 'ticket.md';
 const RECORD_FILE_NAME = 'meta.json';
+const BRANCH_FILE_NAME = 'fitting-rooms.ts';
+const EXAMPLE_IDENTITY = ['-c', 'user.name=Example Builder', '-c', 'user.email=builder@example.com'] as const;
 /** Two versions of the ticket's own document, the second with bytes no text decoding keeps, so the bytes are recorded as served. */
 const FIRST_DELIVERED_BYTES = new TextEncoder().encode('# Example fitting room\r\n\r\nA fitting room with a mirror of caf\u00e9 glass.\n');
 const SECOND_DELIVERED_BYTES = Uint8Array.from([0x23, 0x20, 0x46, 0x69, 0x74, 0x0d, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x0a]);
@@ -115,6 +117,32 @@ function deliverTheOwnDocumentByHand(folder: string): void {
   const unsealed = { formatVersion: record.formatVersion, ticketNumber: record.ticketNumber, entries };
   const seal = versionOf(new TextEncoder().encode(storedJsonTextOf(unsealed)));
   writeFileSync(join(folder, RECORD_FILE_NAME), storedJsonTextOf({ ...unsealed, seal }));
+}
+
+async function git(gitArguments: readonly string[]): Promise<string> {
+  const answer = await scratchForge.processRun.run({
+    program: 'git', programArguments: gitArguments, workingDirectory: repository, timeoutMilliseconds: GENEROUS_BOUND_MILLISECONDS,
+  });
+  if (answer.verdict !== 'finished' || answer.exitCode !== 0) throw new Error(`git ${gitArguments.join(' ')} answered ${JSON.stringify(answer)}`);
+  return answer.standardOutput.trim();
+}
+
+/**
+ * The main line's first commit, then a commit on the ticket's branch made by hand off it, as a builder would leave it, with the main
+ * checkout back on the main line.
+ */
+async function commitOnTheBranchByHand(branch: string): Promise<void> {
+  const mainLine = await git(['symbolic-ref', '--short', 'HEAD']);
+  await git([...EXAMPLE_IDENTITY, 'commit', '--quiet', '--allow-empty', '-m', 'Open the atelier']);
+  await git(['checkout', '--quiet', '-b', branch]);
+  writeFileSync(join(repository, BRANCH_FILE_NAME), 'export const fittingRooms = 2;\n');
+  await git(['add', BRANCH_FILE_NAME]);
+  await git([...EXAMPLE_IDENTITY, 'commit', '--quiet', '-m', 'Add the fitting rooms']);
+  await git(['checkout', '--quiet', mainLine]);
+}
+
+function codeChangePathOf(reference: string): string {
+  return forgeEndpointPathOf('ticketCodeChange', SUPPORTED_FORGE_VERSION, { ticketId: reference });
 }
 
 function artifactsPathOf(reference: string): string {
@@ -227,9 +255,28 @@ describe('Example Atelier\'s ticket artifacts and storages, read as the relay re
     expect(atVersion).toMatchObject({ verdict: 'answered', status: SUCCESS_STATUS, bodyBytes: FIRST_DELIVERED_BYTES });
   });
 
+  test('answers no branch for the ticket before one exists, then its change with its commit and diff, and an unknown ticket 404', async () => {
+    const noBranch = await keptRequest('ticket-code-change-no-branch', codeChangePathOf(ticketId));
+    const noBranchBody = bodyOf(noBranch);
+    const branch = String(noBranchBody['branch']);
+    expect(noBranchBody).toMatchObject({ ticketId, target: expect.any(String), reading: { verdict: 'no-branch' } });
+    await commitOnTheBranchByHand(branch);
+    const read = await keptRequest('ticket-code-change-read', codeChangePathOf(ticketId));
+    expect(bodyOf(read)).toMatchObject({
+      reading: {
+        verdict:  'read',
+        commits:  [{ subject: 'Add the fitting rooms', authorName: 'Example Builder', madeBy: null }],
+        files:    [{ path: BRANCH_FILE_NAME, linesAdded: 1, linesRemoved: 0 }],
+        diffText: expect.stringContaining('+export const fittingRooms = 2;'),
+      },
+    });
+    const unknown = await keptRequest('ticket-code-change-unknown-ticket', codeChangePathOf(UNKNOWN_TICKET_REFERENCE));
+    expect([statusOf(unknown), bodyOf(unknown)]).toMatchObject([NOT_FOUND_STATUS, { refusal: 'no-readable-ticket', fields: { reference: UNKNOWN_TICKET_REFERENCE } }]);
+  });
+
   test('holds the ticket whose meta.json was changed by hand, with the forge\'s sentence', async () => {
     const listed = bodyOf(await realHephaestusFetch().request(requestOf('GET', artifactsPathOf(ticketId))));
-    writeFileSync(join(String(listed['folder']), RECORD_FILE_NAME), '{"formatVersion": 1}\n');
+    writeFileSync(join(String(listed['folder']), RECORD_FILE_NAME), '{"formatVersion": 2}\n');
     const answer = await keptRequest('ticket-artifacts-held', artifactsPathOf(ticketId));
     expect(bodyOf(answer)).toMatchObject({ ticketId, listing: { verdict: 'held', record: { verdict: 'damaged', reason: expect.any(String) } } });
   });

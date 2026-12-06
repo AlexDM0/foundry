@@ -6,7 +6,7 @@
 import type { MarkdownBlock }                                                                    from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardCommandDocument }                                                             from '../../../@types/board/BoardCommandDocument.ts';
 import type { BoardCommentView }                                                                 from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardCommentAnchorDocument, BoardDocumentMessageDocument, BoardLineRangeDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument, BoardDocumentMessageDocument, BoardLineRangeDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { DocumentSelectionModel }                                                                from './DocumentSelectionModel.ts';
 import { TicketDocumentCommands, type DocumentPlace }                                            from './TicketDocumentCommands.ts';
 

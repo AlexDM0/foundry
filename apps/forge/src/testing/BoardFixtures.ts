@@ -10,32 +10,33 @@ import {
   type BoardSettingsRecord,
   type GateDefinition,
   PIPELINE_DEFINITION_FORMAT_VERSION,
-  type Pipeline,
+  PIPELINE_DRAFT_FORMAT_VERSION,
   type PipelineDefinition,
   type PipelineDraftRecord,
   type PipelineVersionRecord,
   type PrepareStep
 } from '../domain/tracker-model/@types/Pipeline.ts';
-import type { ConstitutionSourcesReading, PipelineSetupReading } from '../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Task }                                             from '../domain/tracker-model/@types/Task.ts';
+import type { StoredPipelineRecords } from '../domain/tracker-model/@types/PipelineRecordReadings.ts';
+import type { PipelineSetupReading }  from '../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Task }                  from '../domain/tracker-model/@types/Task.ts';
 import type {
   RowedTicketStatus,
   Ticket,
   TicketFrontmatter,
   TicketStatus
 } from '../domain/tracker-model/@types/Ticket.ts';
-import type { TicketRecordReading }    from '../domain/tracker-model/@types/TicketRecord.ts';
-import type { TrackerProgress }        from '../domain/tracker-model/@types/TrackerProgress.ts';
-import { Board }                       from '../domain/tracker-model/Board.ts';
-import type { BoardRefusalDetail }     from '../domain/tracker-model/BoardRefusal.ts';
-import { refusalIsBoardRefusal }       from '../domain/tracker-model/BoardRefusal.ts';
-import type { HookPointHooks }         from '../domain/tracker-model/HookPointMoves.ts';
-import { createLogger }                from '../domain/tracker-model/Logger.ts';
-import type { TicketPipelineView }     from '../domain/tracker-model/utils/ArtifactStepUtil.ts';
-import { HookPointStateUtil }          from '../domain/tracker-model/utils/HookPointStateUtil.ts';
-import { PipelineDefinitionUtil }      from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import { pipelineRecordsOf }           from './PipelineRecordsOfPipeline.ts';
-import type { TicketDocumentsFixture } from './TicketDocumentFixtures.ts';
+import type { TicketRecordReading }                     from '../domain/tracker-model/@types/TicketRecord.ts';
+import type { TrackerProgress }                         from '../domain/tracker-model/@types/TrackerProgress.ts';
+import { Board }                                        from '../domain/tracker-model/Board.ts';
+import type { BoardRefusalDetail }                      from '../domain/tracker-model/BoardRefusal.ts';
+import { refusalIsBoardRefusal }                        from '../domain/tracker-model/BoardRefusal.ts';
+import type { HookPointHooks }                          from '../domain/tracker-model/HookPointMoves.ts';
+import { createLogger }                                 from '../domain/tracker-model/Logger.ts';
+import type { TicketPipelineView }                      from '../domain/tracker-model/utils/ArtifactStepUtil.ts';
+import { HookPointStateUtil }                           from '../domain/tracker-model/utils/HookPointStateUtil.ts';
+import { PipelineDefinitionUtil }                       from '../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import { type ExampleBoardSettings, pipelineRecordsOf } from './PipelineRecordsOfDefinition.ts';
+import type { TicketDocumentsFixture }                  from './TicketDocumentFixtures.ts';
 
 const FIXTURE_STARTED_AT = '2026-09-18T09:00:00+02:00';
 
@@ -102,10 +103,13 @@ export function boardFixture(contents: {
   epics?:                        Epic[];
   drafts?:                       Draft[];
   concurrencyLimit?:             number;
-  pipeline?:                     Pipeline;
+  /** Stored as version 1, as Apply stores it, with `boardSettings`. */
+  definition?:                   PipelineDefinition;
+  boardSettings?:                ExampleBoardSettings;
+  /** The stored versions, draft and settings; absent, those of `definition`. */
+  pipelineRecords?:              StoredPipelineRecords;
   pipelineSetup?:                PipelineSetupReading;
   gateProfiles?:                 GateProfilesReading;
-  constitutionSources?:          ConstitutionSourcesReading;
   ticketDocuments?:              readonly TicketDocumentsFixture[];
   unreadableArtifactSessionIds?: readonly string[];
   ticketRecordReadings?:         ReadonlyMap<string, TicketRecordReading>;
@@ -131,10 +135,10 @@ export function boardFixture(contents: {
     epics,
     drafts:                 contents.drafts ?? [],
     logger:                 createLogger((record) => records.push(record)),
-    ...(contents.pipeline === undefined ? {} : { pipelineRecords: pipelineRecordsOf(contents.pipeline) }),
+    ...(contents.pipelineRecords !== undefined ? { pipelineRecords: contents.pipelineRecords } : {}),
+    ...(contents.pipelineRecords === undefined && contents.definition !== undefined ? { pipelineRecords: pipelineRecordsOf(contents.definition, contents.boardSettings) } : {}),
     ...(contents.pipelineSetup === undefined ? {} : { pipelineSetup: contents.pipelineSetup }),
     ...(contents.gateProfiles === undefined ? {} : { gateProfiles: contents.gateProfiles }),
-    ...(contents.constitutionSources === undefined ? {} : { constitutionSources: contents.constitutionSources }),
     artifactSessionRecords: (contents.ticketDocuments ?? []).map((fixture) => fixture.sessionRecord),
     ...(contents.unreadableArtifactSessionIds === undefined ? {} : { unreadableArtifactSessionIds: contents.unreadableArtifactSessionIds }),
     ...(contents.hookPointHooks === undefined ? {} : { hookPointHooks: contents.hookPointHooks }),
@@ -170,7 +174,7 @@ function statusHasARow(status: TicketStatus): status is RowedTicketStatus {
 }
 
 /** One ticket `001` in the status, held or not, with its row where the status has one, and no job on it. */
-export function ticketInStatusFixture(status: TicketStatus, hold: string | null, contents: { pipeline?: Pipeline } = {}): BoardFixture {
+export function ticketInStatusFixture(status: TicketStatus, hold: string | null, contents: { definition?: PipelineDefinition } = {}): BoardFixture {
   const hasARow = statusHasARow(status);
   const ticket  = ticketFixture({ status, task: hasARow ? 1 : null, ...(hold === null ? {} : { hold }) });
   return boardFixture({
@@ -224,14 +228,15 @@ export function pipelineDefinitionFixture(): PipelineDefinition {
 
 export function pipelineVersionFixture(overrides: Partial<PipelineVersionRecord> = {}): PipelineVersionRecord {
   return {
-    formatVersion:     PIPELINE_DEFINITION_FORMAT_VERSION,
-    versionNumber:     1,
-    appliedAt:         FIXTURE_STARTED_AT,
-    appliedBy:         'USER',
-    application:       'apply-pipeline',
-    appliedThrough:    'command-line',
-    identifiersIssued: { hooks: 0, gates: 2, prepareSteps: 1 },
-    definition:        pipelineDefinitionFixture(),
+    formatVersion:        PIPELINE_DEFINITION_FORMAT_VERSION,
+    versionNumber:        1,
+    appliedAt:            FIXTURE_STARTED_AT,
+    appliedBy:            'USER',
+    application:          'apply-pipeline',
+    appliedThrough:       'command-line',
+    identifiersIssued:    { hooks: 0, gates: 2, prepareSteps: 1 },
+    definition:           pipelineDefinitionFixture(),
+    boardDocumentsCommit: null,
     ...overrides,
   };
 }
@@ -242,7 +247,7 @@ export function boardSettingsFixture(overrides: Partial<BoardSettingsRecord> = {
 
 export function pipelineDraftFixture(overrides: Partial<PipelineDraftRecord> = {}): PipelineDraftRecord {
   return {
-    formatVersion:           1,
+    formatVersion:           PIPELINE_DRAFT_FORMAT_VERSION,
     definitionFormatVersion: PIPELINE_DEFINITION_FORMAT_VERSION,
     purpose:                 'edit',
     baseVersionNumber:       1,
@@ -250,6 +255,8 @@ export function pipelineDraftFixture(overrides: Partial<PipelineDraftRecord> = {
     identifiersIssued:       { hooks: 0, gates: 2, prepareSteps: 1 },
     definition:              pipelineDefinitionFixture(),
     changes:                 [],
+    boardDocumentChanges:    [],
+    leftDialogs:             [],
     ...overrides,
   };
 }

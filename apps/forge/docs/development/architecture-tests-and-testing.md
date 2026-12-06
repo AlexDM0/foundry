@@ -594,7 +594,7 @@ of its own; every other testing folder keeps the layer of its parent.*
 | folder | admits specs of | what lives there |
 | --- | --- | --- |
 | `src/testing/` | `src/`, `cli/`, `architecture/`, and the file `cli/CommandContext.ts` | `ScratchWorkspace`, `TrackerIsolation`, `ToolGuard`, `TestRunReport`, the program traps, the fake agent, `ImportGraph`, `RepositorySources`, `SourceMutant`, Talos protocol clients, planted children, Board and tracker fixtures |
-| `src/domain/tracker-model/testing/` | `src/domain/tracker-model/` | `LifecycleFixtures`, `LifecycleWorld`, `TupleCoversTheUnion` |
+| `src/domain/tracker-model/testing/` | `src/domain/tracker-model/`, `src/services/hephaestus/`, `cli/hephaestus/` | `LifecycleFixtures`, `LifecycleWorld`, `TupleCoversTheUnion`, `HookRunWorld` |
 | `src/adapters/progress/testing/` | `src/adapters/` | `ProgressFileFixtures` |
 | `src/services/tracker/testing/` | `src/services/tracker/` | `ThrownFailure` |
 | `src/services/hephaestus/testing/` | `src/services/hephaestus/` | `AirlocksHarness`, `LiveJobFixture`, the frozen monitor and summary documents |

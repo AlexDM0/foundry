@@ -111,7 +111,6 @@ function ToolsCard({ facts }: ForgeSettingsProps) {
         ? (
           <ToolListDialog
             tools={agent.tools}
-            target={{ kind: 'pipeline' }}
             title={project === '' ? 'The tools this forge\'s agents use' : `The tools ${project}'s agents use`}
             isOpen
             onClose={() => setToolsAreOpen(false)}

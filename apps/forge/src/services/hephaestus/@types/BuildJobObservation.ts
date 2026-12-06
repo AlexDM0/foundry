@@ -1,16 +1,24 @@
 import type { GateRunManifest }                                      from '../../../adapters/gate-manifest/GateRunManifestIngestion.ts';
-import type { MainMergeResolution }                                  from '../../../adapters/main-resolution/MainMergeResolutionIngestion.ts';
 import type { RedHandoffFacts }                                      from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
 import type { SandboxRefusal }                                       from '../../../adapters/sandbox-refusal/SandboxRefusalIngestion.ts';
 import type { GateStepOutcome }                                      from '../../../adapters/step-verdict/StepVerdictIngestion.ts';
 import type { ChildEnd }                                             from '../../../domain/talos/ChildRecord.ts';
 import type { GateCacheReportOfGate, LostLineKind, PipelineStepRun } from '../../../domain/tracker-model/@types/Job.ts';
 import type { MergeStepProblem }                                     from '../../../shared/@types/MergeStepProblem.ts';
-import type { ReReviewVerdict }                                      from '../../lifecycle/MergeRun.ts';
 import type { StoredFileUnreadable }                                 from '../StoredFileUnreadable.ts';
 
-/** `worktree-unnormalised`: the fresh checkout already differs from its commit, as line-ending normalisation leaves it, so every gate would fail. */
-export type SetupProgress = 'creating-worktree' | 'worktree-failed' | 'worktree-unnormalised' | 'installing' | 'install-failed' | 'installed';
+/**
+ * `worktree-unnormalised`: the fresh checkout already differs from its commit, as line-ending normalisation leaves it, so every gate would
+ * fail. `install-cannot-run`: a prepare step ran past the run's own stop, which is no failure of the setup.
+ */
+export type SetupProgress =
+  | 'creating-worktree'
+  | 'worktree-failed'
+  | 'worktree-unnormalised'
+  | 'installing'
+  | 'install-failed'
+  | 'install-cannot-run'
+  | 'installed';
 
 export type GateProgress =
   | { verdict: 'pending' }
@@ -53,10 +61,6 @@ export interface BuildJobObservation {
   targetCatchUp:         TargetCatchUp;
   /** Where a preparing build job stands in merging the main line in, which only a track-merge ticket's build waits on. */
   lineMerge:             LineMergeStep;
-  /** Where a job in `merging-main` stands; `null` for a job in any other state. */
-  mainMerge:             MainMergeReading | null;
-  /** The conflict re-reviewer working under the job; `null` while none is. */
-  conflictReReview:      ConflictReReviewReading | null;
   /** The install or gate line the job waits on whose newest instance reads `lost`; absent while none does. */
   lostLine?:             LostLineKind;
   /** The job's own red handoff facts, which its hold's steps read, when they cannot be read; absent otherwise. */
@@ -95,37 +99,3 @@ export type TargetCatchUp =
 export type TargetCatchUpHandover =
   | { kind: 'conflict'; targetTip: string; conflictedFiles: string[] }
   | { kind: 'gate-red'; redHandoff: RedHandoffFacts };
-
-/**
- * One round of a job in `merging-main`, the job's child instance: the target's tip checked against the worktree, merged in by a process
- * line child when the branch lacks it, then the merged tree gated in the job's own phase once the hold asks for it. `up-to-date` and `merged`
- * carry the tree the hold settles: a green current on it finishes the job, any other is gated first.
- */
-export type MainMergeStep =
-  /** A conflict re-reviewer works in the worktree: nothing else of the round is read until it ended. */
-  | { verdict: 're-reviewing' }
-  | { verdict: 'up-to-date'; treeId: string }
-  | { verdict: 'behind'; targetTip: string; branchTip: string }
-  | { verdict: 'merging' }
-  | { verdict: 'merge-ended' }
-  | { verdict: 'merge-failed'; problem: MergeStepProblem }
-  | { verdict: 'conflicted'; targetTip: string; branchTip: string; conflictedFiles: string[] }
-  | { verdict: 'merged'; treeId: string }
-  | { verdict: 'gating'; stepIndex: number }
-  | { verdict: 'gated'; gate: Extract<GateProgress, { verdict: 'judged' }> }
-  | StoredFileUnreadable;
-
-/** The conflict re-reviewer working under a job in `merging-main`, read like a session; its report is judged once it reached Customs. */
-export interface ConflictReReviewReading {
-  jobId:        string;
-  calls:        number;
-  sessionEnded: boolean;
-  /** The resolution it is judged against cannot be read: it is judged by nothing until a move on the file's incident. */
-  verdict:      ReReviewVerdict | StoredFileUnreadable | null;
-}
-
-export interface MainMergeReading {
-  step:       MainMergeStep;
-  /** Read only while the pipeline has `airlock.reReview`, which alone asks for a conflict re-review. */
-  resolution: MainMergeResolution | null;
-}

@@ -75,7 +75,18 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'track-kind-switch-cancel': { kind: 'track-kind-switch-cancel', epicKey: 'checkout-redesign' },
   'ticket-hold':              { kind: 'ticket-hold', ticketReference: '3', reason: '' },
   'ticket-unhold':            { kind: 'ticket-unhold', ticketReference: '3' },
-  'epic-add':                 {
+  'ticket-sign-off':          { kind: 'ticket-sign-off', ticketReference: '3', signOffs: [{ file: 'notes.md' }] },
+  'ticket-hook-run-again':    {
+    kind: 'ticket-hook-run-again', ticketReference: '3', hookId: 'hook-1', reason: 'The network is back'
+  },
+  'ticket-hook-move-past': {
+    kind: 'ticket-hook-move-past', ticketReference: '3', hookId: 'hook-1', reason: 'Checked by hand'
+  },
+  'ticket-hook-red-accept': {
+    kind: 'ticket-hook-red-accept', ticketReference: '3', hookId: 'hook-1', reason: 'The finding does not apply'
+  },
+  'ticket-approval-move-past': { kind: 'ticket-approval-move-past', ticketReference: '3', reason: 'Reviewed outside forge' },
+  'epic-add':                  {
     kind: 'epic-add', key: 'checkout-redesign', title: 'Checkout redesign', bodyText: ''
   },
   'draft-open': {
@@ -109,12 +120,11 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'worktree-repair': {
     kind: 'worktree-repair', ticketReference: '1', step: 'prune', incidentId: 'I1'
   },
-  'gate-retry':            { kind: 'gate-retry', jobId: 'J2', incidentId: 'I1' },
-  'intake-start':          { kind: 'intake-start', text: 'Alex Example asks for a basket.' },
-  'pipeline-agent-advise': { kind: 'pipeline-agent-advise' },
-  'intake-close':          { kind: 'intake-close', jobId: 'J3', proposedDraftSets: [['4', '5']] },
-  'intake-title':          { kind: 'intake-title', jobId: 'J3', title: 'Example basket' },
-  'question-options':      {
+  'gate-retry':       { kind: 'gate-retry', jobId: 'J2', incidentId: 'I1' },
+  'intake-start':     { kind: 'intake-start', text: 'Alex Example asks for a basket.' },
+  'intake-close':     { kind: 'intake-close', jobId: 'J3', proposedDraftSets: [['4', '5']] },
+  'intake-title':     { kind: 'intake-title', jobId: 'J3', title: 'Example basket' },
+  'question-options': {
     kind: 'question-options', jobId: 'J3', question: 'Which basket?', options: [{ label: 'Wicker', tradeOff: 'Lighter, less sturdy.' }]
   },
   'hephaestus-pause':          { kind: 'hephaestus-pause' },
@@ -137,9 +147,13 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-tools-set':        { kind: 'pipeline-tools-set', tools: [{ name: 'bun', path: '/opt/example/bin/bun' }] },
   'agent-look-again':          { kind: 'agent-look-again' },
   'pipeline-reach-set':        { kind: 'pipeline-reach-set', paths: ['/packages/shared'] },
-  'merge-accept':              { kind: 'merge-accept', ticketReference: '1' },
-  'merge-update':              { kind: 'merge-update', ticketReference: '1' },
-  'pipeline-setup-start':      {
+  'code-approve':              {
+    kind: 'code-approve', ticketReference: '1', notes: '', confirmed: []
+  },
+  'code-bring-up':         { kind: 'code-bring-up', ticketReference: '1' },
+  'code-review-as-it-is':  { kind: 'code-review-as-it-is', ticketReference: '1' },
+  'code-bring-up-abandon': { kind: 'code-bring-up-abandon', ticketReference: '1', confirmed: [] },
+  'pipeline-setup-start':  {
     kind: 'pipeline-setup-start', billing: { mode: 'api', maxBudgetUsd: 20 }, replacesUnreadablePipeline: false, agent: { vendor: 'example-agent', program: { follows: 'machine' } }
   },
   'pipeline-setup-billing': { kind: 'pipeline-setup-billing', setupId: 'S1', billing: { mode: 'subscription' } },
@@ -152,26 +166,20 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'pipeline-setup-answer':     {
     kind: 'pipeline-setup-answer', setupId: 'S1', questionId: 'Q1', answer: { form: 'letters', choices: ['a'] }
   },
-  'pipeline-constitution-edit': {
-    kind:        'pipeline-constitution-edit',
-    setupId:     'S1',
-    revision:    2,
-    markdown:    '# Example Agency\n\n- Keep the basket page fast.\n',
-    draftedFrom: { contributing: true, research: false, installedDefault: false },
-  },
-  'pipeline-update-start': { kind: 'pipeline-update-start' },
-  'pipeline-draft-edit':   {
-    kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 3, edits: [{ target: 'gate', name: 'test', value: { name: 'test', run: 'bun test' } }]
-  },
-  'pipeline-draft-undo':    { kind: 'pipeline-draft-undo', setupId: 'S1', editId: 'E1' },
-  'pipeline-draft-discard': { kind: 'pipeline-draft-discard', setupId: 'S1' },
-  'pipeline-edit':          { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
-  'pipeline-edit-check':    { kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
-  'pipeline-update':        { kind: 'pipeline-update' },
-  'pipeline-discard':       { kind: 'pipeline-discard' },
-  'pipeline-rollback':      { kind: 'pipeline-rollback', versionNumber: 1 },
-  'gate-profile-start':     {
-    kind: 'gate-profile-start', setupId: 'S1', gateName: 'test', phase: 'merge'
+  'pipeline-edit':                    { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
+  'pipeline-edit-check':              { kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] },
+  'pipeline-update':                  { kind: 'pipeline-update' },
+  'pipeline-board-document-write':    { kind: 'pipeline-board-document-write', document: { kind: 'constitution' }, markdown: '# Example Agency\n' },
+  'pipeline-document-agent-start':    { kind: 'pipeline-document-agent-start', document: { kind: 'constitution' }, writes: 'ask-first' },
+  'pipeline-document-agent-message':  { kind: 'pipeline-document-agent-message', text: 'Keep the rules short.' },
+  'pipeline-document-agent-writes':   { kind: 'pipeline-document-agent-writes', writes: 'auto-apply' },
+  'pipeline-document-agent-proposal': { kind: 'pipeline-document-agent-proposal', move: 'discard' },
+  'pipeline-dialog-leave':            { kind: 'pipeline-dialog-leave', move: { kind: 'leave', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build' }, unsavedEdit: {} } },
+  'pipeline-dialog-drop':             { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'add-a-prepare-step' } } },
+  'pipeline-discard':                 { kind: 'pipeline-discard' },
+  'pipeline-rollback':                { kind: 'pipeline-rollback', versionNumber: 1 },
+  'gate-profile-start':               {
+    kind: 'gate-profile-start', fromDraft: true, gateName: 'test', phase: 'merge'
   },
   'gate-profile-stop': { kind: 'gate-profile-stop', profileRunId: 'P1' },
   'pipeline-apply':    {
@@ -208,12 +216,9 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     jobId:    'J4',
     setupId:  'S1',
     markdown: '# Example Agency\n\n- Keep the basket page fast.\n',
-    sources:  [{
-      lineText: '- Keep the basket page fast.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-    }],
   },
   'pipeline-draft-propose': {
-    kind: 'pipeline-draft-propose', jobId: 'J4', setupId: 'S1', edits: [{ field: 'review', value: { name: 'Review' }, summary: 'Review every ticket.' }]
+    kind: 'pipeline-draft-propose', jobId: 'J4', setupId: 'S1', edits: [{ kind: 'set-review-phase', enabled: true }]
   },
   'pipeline-step-ready': {
     kind: 'pipeline-step-ready', jobId: 'J4', setupId: 'S1', step: 'research'
@@ -228,37 +233,30 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
   'ticket-deliver-by-hand': {
     kind: 'ticket-deliver-by-hand', ticketReference: '1', branch: 'ticket-001', commit: 'abc1234'
   },
-  'ticket-document-save': {
-    kind: 'ticket-document-save', ticketReference: '3', document: 'spec', baseVersion: 4, markdown: '# Example spec\n'
+  'artifact-session-save': {
+    kind: 'artifact-session-save', ticketReference: '3', fileName: 'review-notes.md', baseVersion: 1, markdown: '# Notes\n'
   },
-  'ticket-document-comment': {
-    kind:            'ticket-document-comment',
-    ticketReference: '3',
-    document:        'spec',
-    anchor:          {
-      view: 'code', versionNumber: 4, lines: { from: 2, to: 3 }, sectionPath: ['Example spec'], quote: 'Alex Example', surroundingLines: { from: 1, to: 5 }
-    },
-    text: 'Name the basket total here.',
+  'artifact-session-comment': {
+    kind: 'artifact-session-comment', ticketReference: '3', fileName: 'review-notes.md', anchor: null, text: 'Name the owner.'
   },
-  'ticket-document-comment-withdraw': {
-    kind: 'ticket-document-comment-withdraw', ticketReference: '3', document: 'spec', messageId: 'M2'
+  'artifact-session-comment-withdraw': {
+    kind: 'artifact-session-comment-withdraw', ticketReference: '3', fileName: 'review-notes.md', messageId: 'M1'
   },
-  'ticket-document-proposal-apply': {
-    kind: 'ticket-document-proposal-apply', ticketReference: '3', document: 'plan', proposalId: 'P1', replacementLines: [['Example line.']]
+  'artifact-session-proposal-apply': {
+    kind: 'artifact-session-proposal-apply', ticketReference: '3', fileName: 'review-notes.md', proposalId: 'P1'
   },
-  'ticket-document-proposal-discard': {
-    kind: 'ticket-document-proposal-discard', ticketReference: '3', document: 'plan', proposalId: 'P1'
+  'artifact-session-proposal-discard': {
+    kind: 'artifact-session-proposal-discard', ticketReference: '3', fileName: 'review-notes.md', proposalId: 'P1'
   },
-  'ticket-document-mode-set': {
-    kind: 'ticket-document-mode-set', ticketReference: '3', document: 'plan', mode: 'auto-apply'
+  'artifact-session-mode-set': {
+    kind: 'artifact-session-mode-set', ticketReference: '3', fileName: 'review-notes.md', mode: 'auto-apply'
   },
-  'ticket-document-approve': {
-    kind: 'ticket-document-approve', ticketReference: '3', document: 'spec', version: 4
+  'artifact-session-turn-stop': { kind: 'artifact-session-turn-stop', ticketReference: '3', fileName: 'spec.md' },
+  'artifact-session-compact':   { kind: 'artifact-session-compact', ticketReference: '3', fileName: 'spec.md' },
+  'artifact-session-clear':     { kind: 'artifact-session-clear', ticketReference: '3', fileName: 'spec.md' },
+  'artifact-findings-send':     {
+    kind: 'artifact-findings-send', ticketReference: '3', fileName: 'spec.md', text: 'The total is missing.'
   },
-  'ticket-document-effect-read': {
-    kind: 'ticket-document-effect-read', ticketReference: '3', document: 'plan', version: 2
-  },
-  'ticket-document-turn-stop':     { kind: 'ticket-document-turn-stop', ticketReference: '3', document: 'spec' },
   'ticket-document-agent-propose': {
     kind:        'ticket-document-agent-propose',
     baseVersion: 2,
@@ -268,9 +266,8 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     summary: 'Name the basket total',
     answers: 'M2',
   },
-  'ticket-document-agent-ready':       { kind: 'ticket-document-agent-ready' },
-  'ticket-document-agent-effect-read': { kind: 'ticket-document-agent-effect-read', version: 3 },
-  'ticket-document-agent-ask':         {
+  'ticket-document-agent-ready': { kind: 'ticket-document-agent-ready' },
+  'ticket-document-agent-ask':   {
     kind: 'ticket-document-agent-ask', version: 3, lines: { from: 2, to: 2 }, question: 'Which store?', options: [{ label: 'Per forge' }, { label: 'Per viewer' }]
   },
   'task-add': {
@@ -305,7 +302,7 @@ const EXAMPLE_OF_KIND: { readonly [Kind in ControlCommandKind]: ControlCommandOf
     kind: 'ticket-reopen', ticketReference: '3', reason: 'The basket total is wrong', tokens: 400
   },
   'ticket-status-set': {
-    kind: 'ticket-status-set', ticketReference: '3', status: 'in-review', branch: 'ticket-003', commit: 'abc1234'
+    kind: 'ticket-status-set', ticketReference: '3', status: 'in-review', branch: 'ticket-003'
   },
   'ticket-unready': { kind: 'ticket-unready', ticketReference: '3' },
   'epic-edit':      {

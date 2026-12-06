@@ -1,12 +1,14 @@
 /**
  * The build prompt's gates section: each gate the builder runs with its command and fix in the pipeline's order, `forgeOnly` gates never listed,
- * and no gates said when none are set. Also the branch as the board names it and a folder tracker's project folder.
+ * and no gates said when none are set. Also the branch as the board names it, a folder tracker's project folder, and that no launch message
+ * states a budget of calls: a step's agent is bound in turns, and only the wind-down message says when it reached its bound.
  */
-import { readFileSync }           from 'node:fs';
-import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, test }    from 'bun:test';
 
 import type { Job }            from '../../src/domain/tracker-model/@types/Job.ts';
 import type { PipelineGate }   from '../../src/domain/tracker-model/@types/Pipeline.ts';
+import type { NextGateStep }   from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
 import type { JobLaunchFacts } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import { resourceFilePathOf }  from '../../src/shared/ResourceFilePath.ts';
 import { fakeAgentAdapter }    from '../../src/testing/FakeAgentAdapter.ts';
@@ -27,14 +29,15 @@ const GATES: readonly PipelineGate[] = [
   { name: 'lint', run: 'bun run lint', fix: 'bun run lint --fix' },
 ];
 
+const BUILD_GATE_STEP: NextGateStep = { gateStep: 'build-gates', switchedOff: false, gates: [...GATES] };
+
 function buildMessageOf(gates: readonly PipelineGate[] | null, confinement: JobLaunchFacts['confinement'] = 'confined', branch = 'ticket-012'): string {
   const facts: JobLaunchFacts = {
     confinement,
     tickets: [{
       id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch
     }],
-    checksLine:             'bun test',
-    gates,
+    nextGateStep:           gates === null ? null : { gateStep: 'build-gates', switchedOff: false, gates: [...gates] },
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,
@@ -47,12 +50,14 @@ function buildMessageOf(gates: readonly PipelineGate[] | null, confinement: JobL
 describe('the build prompt\'s gates', () => {
   const message = buildMessageOf(GATES);
 
-  test('lists each gate the builder runs by name, command and fix, in the pipeline\'s order, under the final-commit rule', () => {
-    expect(message).toContain('Pass every gate on your final commit before you report, in this order');
+  test('lists each gate of Build gates by name, command, folder, network and fix, in the step\'s order, as the definition of done', () => {
+    expect(message).toContain('Build gates runs next on your commits. Its gates are your definition of done');
+    expect(message).toContain('Claim each gate in your report\'s `gates`, with the commit it passed on.');
+    expect(message).toContain('give its name\nand the reason in your report\'s `gatesNotRun`. Hephaestus still runs it.');
     const entries = [
-      '1. `format`: `bun run format:check`\n   Fix: `bun run format`. Run it before you fix anything by hand.',
-      '2. `tests`: `bun test` (in `packages/example`)',
-      '3. `lint`: `bun run lint`\n   Fix: `bun run lint --fix`. Run it before you fix anything by hand.',
+      '1. `format`: `bun run format:check`\n   Fix: `bun run format`. Run it before you fix anything by hand.\n   Network: none.',
+      '2. `tests`: `bun test` (in `packages/example`)\n   Network: none.',
+      '3. `lint`: `bun run lint`\n   Fix: `bun run lint --fix`. Run it before you fix anything by hand.\n   Network: none.',
     ];
     const positions = entries.map((entry) => message.indexOf(entry));
 
@@ -62,25 +67,38 @@ describe('the build prompt\'s gates', () => {
   });
 
   test('names an forgeOnly gate as Hephaestus\'s and never lists it as one to run or claim', () => {
-    expect(message).toContain('Hephaestus alone runs `audit`: never run or claim it.');
+    expect(message).toContain('Hephaestus alone runs `audit`: do not run or claim it.');
     expect(message).not.toContain('`audit`: `bun audit`');
     expect(message).not.toContain('bun audit');
   });
 
-  test('says the repository has no gates after gate none, and with no pipeline stored', () => {
-    for (const gates of [[], null]) {
-      const noGates = buildMessageOf(gates);
-
-      expect(noGates).toContain('This repository has no gates: nothing to pass before you report, and your report\'s `gates` is empty.');
-      expect(noGates).not.toContain('Pass every gate');
-    }
+  test('says Build gates places no gate after gate none, and no pipeline is applied with none stored', () => {
+    expect(buildMessageOf([])).toContain('Build gates places no gate, so no gate runs next on your commits. Nothing must pass before you report. '
+      + 'Your report\'s `gates` is empty.');
+    expect(buildMessageOf(null)).toContain('No pipeline is applied, so no gate runs on your commits. Nothing must pass before you report.');
+    expect(buildMessageOf([])).not.toContain('definition of done');
   });
 
   test('with only forgeOnly gates, says no gate is the builder\'s and names Hephaestus\'s', () => {
     const forgeOnly = buildMessageOf([{ name: 'audit', run: 'bun audit', forgeOnly: true }]);
 
-    expect(forgeOnly).toContain('No gate is yours to run');
+    expect(forgeOnly).toContain('No gate of Build gates is yours to run.');
     expect(forgeOnly).toContain('Hephaestus alone runs `audit`');
+  });
+});
+
+describe('the bound in turns', () => {
+  test('no launch message under resources/prompts states a budget of calls or leaves one to fill', () => {
+    const promptFolder = resourceFilePathOf('prompts');
+    for (const fileName of readdirSync(promptFolder)) {
+      const prompt = readFileSync(`${promptFolder}/${fileName}`, 'utf8');
+      expect(prompt).not.toContain('{{callBudget}}');
+      expect(prompt).not.toMatch(/\b\d+ (?:tool )?calls\b/);
+    }
+  });
+
+  test('the build prompt filled for a job names no number of calls', () => {
+    expect(buildMessageOf([...GATES])).not.toMatch(/\bcalls\b/);
   });
 });
 
@@ -103,8 +121,7 @@ describe('the build prompt\'s branch rule', () => {
       tickets: [{
         id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
       }],
-      checksLine:             'bun test',
-      gates:                  GATES,
+      nextGateStep:           BUILD_GATE_STEP,
       earlierSessionReplaced: false,
       intake:                 null,
       airlock:                null,
@@ -125,8 +142,7 @@ describe('the build prompt\'s branch rule', () => {
       tickets:     [{
         id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
       }],
-      checksLine:             'bun test',
-      gates:                  GATES,
+      nextGateStep:           BUILD_GATE_STEP,
       mergeApprovalIsOn,
       earlierSessionReplaced: false,
       intake:                 null,
@@ -148,8 +164,7 @@ describe('the first line of a reviewer resumed after its own review', () => {
     tickets: [{
       id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
     }],
-    checksLine:             'bun test',
-    gates:                  GATES,
+    nextGateStep:           BUILD_GATE_STEP,
     earlierSessionReplaced: false,
     reviewFindings:         {
       round:           1,
@@ -187,8 +202,7 @@ describe('the first line of a builder resumed before its review', () => {
     tickets: [{
       id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
     }],
-    checksLine:             'bun test',
-    gates:                  GATES,
+    nextGateStep:           BUILD_GATE_STEP,
     earlierSessionReplaced: false,
     targetCatchUp:          {
       handover:       { kind: 'conflict', targetTip: 'example-target-tip', conflictedFiles: ['src/Basket.ts', 'docs/basket.md'] },
@@ -212,7 +226,53 @@ describe('the first line of a builder resumed before its review', () => {
 
   test('with no catch-up kept, is told to carry on with its work', () => {
     const message = HephaestusWording.launchTextOf(BUILD_JOB, { ...facts, targetCatchUp: { handover: null, resume: 1, resumesAllowed: 2 } }, PROMPT_FILLS).firstMessage;
-    expect(message).toBe('Your session on #012 is resumed (resume 1 of 2). Carry on with the work, commit, and end with your report again.');
+    expect(message.startsWith('Your session on #012 is resumed (resume 1 of 2). Carry on with the work, commit, and end with your report again.\n\n'
+      + 'Build gates runs next on your commits.')).toBe(true);
+  });
+});
+
+// A reviewer without the code makes no fix: it is told no worktree and no gates, and the builder resumed in its place fixes what does not hold.
+describe('a reviewer without the code, and the builder its review returns the work to', () => {
+  const ticket = {
+    id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
+  };
+  const baseFacts: JobLaunchFacts = {
+    tickets:                [ticket],
+    nextGateStep:           BUILD_GATE_STEP,
+    earlierSessionReplaced: false,
+    confinement:            'confined',
+    intake:                 null,
+    airlock:                null,
+    assistant:              null,
+    instructions:           '# Example reviewer\n',
+  };
+
+  test('the reviewer is told the commit it reviews, no worktree, no gates and no fix of its own', () => {
+    const reviewJob = { ...BUILD_JOB, kind: 'review', role: 'reviewer' } as unknown as Readonly<Job>;
+    const message = HephaestusWording.launchTextOf(reviewJob, { ...baseFacts, reviewWithoutTheCode: { headCommit: 'example-head-commit' } }, PROMPT_FILLS).firstMessage;
+
+    expect(message).toContain('Your step does not give\nyou the code');
+    expect(message).toContain('`headCommit` `example-head-commit`');
+    expect(message).toContain('You make no fix.');
+    expect(message).not.toContain('worktree');
+    expect(message).not.toContain('`unit-tests`');
+    expect(message).not.toContain('{{');
+  });
+
+  test('the builder is resumed with the items that do not hold and the review\'s findings, then the gates of its next gate step', () => {
+    const returnedReview = {
+      round:           1,
+      itemsNotHolding: ['A1'],
+      findings:        [],
+      resume:          1,
+      resumesAllowed:  2,
+    };
+    const message = HephaestusWording.launchTextOf(BUILD_JOB, { ...baseFacts, returnedReview, instructions: BUILD_INSTRUCTIONS }, PROMPT_FILLS).firstMessage;
+
+    expect(message.startsWith('The review of #012, round 1, does not hold. The reviewer had no snapshot of the code and makes no fix, so the work returns to you'))
+      .toBe(true);
+    expect(message).toContain('These Acceptance items do not hold: A1.');
+    expect(message).toContain('Build gates runs next on your commits.');
   });
 });
 
@@ -223,8 +283,7 @@ describe('the answers to questions an earlier agent asked', () => {
       tickets: [{
         id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
       }],
-      checksLine:             'bun test',
-      gates:                  GATES,
+      nextGateStep:           BUILD_GATE_STEP,
       earlierSessionReplaced: false,
       confinement:            'confined',
       intake:                 null,
@@ -255,8 +314,7 @@ describe('the project\'s folder', () => {
     tickets:     [{
       id: '012', title: 'Example basket total', body: '## Acceptance\nA1. Example basket adds up.\n', branch: 'ticket-012'
     }],
-    checksLine:             'bun test',
-    gates:                  GATES,
+    nextGateStep:           BUILD_GATE_STEP,
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,
@@ -285,8 +343,7 @@ describe('the build prompt of a track-merge ticket whose line merge conflicted',
     tickets:     [{
       id: '012', title: 'Merge checkout to main', body: '## Acceptance\nA1. The track and main both hold.\n', branch: 'ticket-012'
     }],
-    checksLine:             'bun test',
-    gates:                  GATES,
+    nextGateStep:           BUILD_GATE_STEP,
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,
@@ -302,7 +359,7 @@ describe('the build prompt of a track-merge ticket whose line merge conflicted',
 
     expect(message.startsWith('Ticket #012 merges the track `track-checkout` with `main`. Hephaestus merged the tip 4f2a9c1 of `main`')).toBe(true);
     expect(message).toContain('These files had conflicts: `src/Basket.ts`, `src/Checkout.ts`. Merge `4f2a9c1` into your branch.');
-    expect(message.indexOf('Merge `4f2a9c1` into your branch.')).toBeLessThan(message.indexOf('Pass every gate on your final commit'));
+    expect(message.indexOf('Merge `4f2a9c1` into your branch.')).toBeLessThan(message.indexOf('Build gates runs next on your commits'));
     expect(message).not.toMatch(/\{\{\w+\}\}/);
   });
 

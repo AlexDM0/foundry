@@ -257,6 +257,22 @@ describe('Hephaestus and its jobs', () => {
       'Job J4 ended failed (no report); denied WebFetch, Bash(curl:*)',
       [],
     ],
+    [
+      {
+        kind:   'job-launched',
+        jobId:  'J6',
+        fields: {
+          kind: 'agent-hook', role: 'hook-agent', ticketIds: ['001'], attempt: 1, target: null, parentJobId: null, hookId: 'hook-2'
+        },
+      },
+      'Job J6 launched: agent-hook (hook-agent) for #001 to run hook-2, attempt 1',
+      ['001'],
+    ],
+    [
+      { kind: 'job-ended', jobId: 'J6', fields: { outcome: 'said-no', deniedPermissions: [], findings: ['The page has no title.', 'The link is broken.'] } },
+      'Job J6 ended said-no; findings: The page has no title.; The link is broken.',
+      [],
+    ],
   ];
 
   test.each(SENTENCE_AND_TICKET_IDS_FOR_RECORD)('%o reads as its sentence and is claimed by its tickets', (content, sentence, ticketIds) => {
@@ -504,6 +520,11 @@ describe('decisions, incidents and triage', () => {
     ],
     [{ kind: 'decision-opened', decisionId: 'E4', fields: { kind: 'outage', ticketIds: [] } }, 'Decision E4 opened: outage', []],
     [
+      { kind: 'decision-opened', decisionId: 'E5', fields: { kind: 'agent-question', ticketIds: ['001'], jobId: 'J7' } },
+      'Decision E5 opened: agent-question for #001 (job J7)',
+      ['001'],
+    ],
+    [
       { kind: 'decision-answered', decisionId: 'E3', fields: { answer: { 'Ship it?': 'Yes', 'Which "columns"?': 'Name, Total' } } },
       'Decision E3 answered: "Ship it?": "Yes"; "Which \\"columns\\"?": "Name, Total"',
       [],
@@ -513,6 +534,11 @@ describe('decisions, incidents and triage', () => {
       { kind: 'incident-opened', incidentId: 'I2', fields: { kind: 'malformed-ticket', ticketIds: ['001'] } },
       'Incident I2 opened: malformed-ticket for #001',
       ['001'],
+    ],
+    [
+      { kind: 'incident-opened', incidentId: 'I3', fields: { kind: 'system-question', ticketIds: [], jobId: 'J7' } },
+      'Incident I3 opened: system-question (job J7)',
+      [],
     ],
     [{ kind: 'incident-handled', incidentId: 'I2', fields: { move: 'job-fresh' } }, 'Incident I2 handled by job-fresh', []],
     [
@@ -605,6 +631,15 @@ test.each<[LogRecordContent, string]>([
       }
     },
     'Install step codegen was stopped at its time bound after 900000 ms',
+  ],
+  [
+    {
+      kind:   'pipeline-step-ran',
+      fields: {
+        stepKind: 'gate', stepName: 'tests', phase: 'review', runMilliseconds: 40, ending: 'cannot-run'
+      }
+    },
+    'Gate tests in the review phase could not run after 40 ms',
   ],
 ])('the pipeline step record %o names the step, its phase, its ending and its run time', (record, sentence) => {
   expect(sentenceOf(record)).toBe(sentence);

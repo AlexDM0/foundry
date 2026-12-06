@@ -97,6 +97,16 @@ async function deliverJobControls(request: JobControlDeliveryRequest): Promise<v
     if (job.stopRequest === 'wind-down' && job.state === 'running' && job.kind !== 'assistant') {
       sends.push(async () => await sendOnce(children, jobFolder, job, 'wind-down', () => inputOf(adapter.chatLineOf(request.windDownMessage))));
     }
+    // A hook's agent stopped at its bound in turns or by User is stopped after the grace; its run then could not run.
+    if (job.state === 'stopping' && job.kind === 'agent-hook') {
+      sends.push(async () => await sendOnce(
+        children, jobFolder, job, `stop-${job.childInstance}`, () => ({ kind: 'stop', graceMilliseconds: SESSION_STOP_GRACE_MILLISECONDS })
+      ));
+    }
+    // A hook's agent whose commits wait for their gates has reported: its session quits, and a red resumes it as its next instance.
+    if (job.state === 'gating' && job.kind === 'agent-hook') {
+      sends.push(async () => await sendOnce(children, jobFolder, job, `input-closed-${job.childInstance}`, () => ({ kind: 'input', inputs: [{ act: 'quit-at-turn-end' }] })));
+    }
     if (job.state === 'stopping' && SESSION_JOB_KINDS.includes(job.kind)) {
       sends.push(async () => await sendOnce(children, jobFolder, job, `input-closed-${job.childInstance}`, () => ({ kind: 'input', inputs: [{ act: 'quit-at-turn-end' }] })));
       // A document agent's stop ends its running turn: its session stops after the grace, and the session stays to be resumed.

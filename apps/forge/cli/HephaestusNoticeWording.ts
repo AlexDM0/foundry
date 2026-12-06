@@ -63,7 +63,7 @@ function noticeTextOf(notice: ServedHephaestusNotice): string {
     case 'cleanup-declined':
       return `git declined the ${notice.cleanup} cleanup of ${notice.trackBranch}, so it is left in place: ${notice.reason}`;
     case 'instructions-missing':
-      return `job ${notice.jobId} is not launched: the instruction file ${notice.path} its pipeline names is missing`;
+      return `job ${notice.jobId} is not launched: its instructions document or constitution ${notice.path} is missing, or git cannot read the main line that holds it`;
     case 'agent-program-refused':
       return OperationRefusalWordingUtil.agentProgramRefusalTextOf(notice.jobId, notice.reason, notice.repair);
     case 'passes-abandoned':

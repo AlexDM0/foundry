@@ -13,18 +13,25 @@ import {
   test
 } from 'bun:test';
 
-import { createEventLogWriter }                                        from '../../domain/talos/EventLog.ts';
-import type { Job }                                                    from '../../domain/tracker-model/@types/Job.ts';
-import type { LogRecord }                                              from '../../domain/tracker-model/@types/LogRecord.ts';
-import { fakeAgentAdapter, fakeStartedLine }                           from '../../testing/FakeAgentAdapter.ts';
-import { nativePlatformPorts }                                         from '../../testing/NativePlatformPorts.ts';
-import { createScratchDirectory, removeScratchDirectory }              from '../../testing/ScratchWorkspace.ts';
-import { childFilesIn, talosChildReadingsWith }                        from '../../testing/TalosChildReadings.ts';
-import type { BoardChildren }                                          from './BoardChildren.ts';
-import { jobFolderIn }                                                 from './HephaestusFiles.ts';
-import { JobResumption, RESUME_FAILED_CAUSE, type SessionOwnerAnswer } from './JobResumption.ts';
-import { RED_HANDOFF_FILES, RedHandoff }                               from './RedHandoff.ts';
-import { keptRedHandoffOf }                                            from './testing/KeptRedHandoff.ts';
+import { createEventLogWriter }                           from '../../domain/talos/EventLog.ts';
+import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
+import type { LogRecord }                                 from '../../domain/tracker-model/@types/LogRecord.ts';
+import { FRESH_AGENT_CAUSE }                              from '../../domain/tracker-model/JobControls.ts';
+import { REVIEWED_WITHOUT_THE_CODE_CAUSE }                from '../../domain/tracker-model/constants/JobStates.ts';
+import { fakeAgentAdapter, fakeStartedLine }              from '../../testing/FakeAgentAdapter.ts';
+import { nativePlatformPorts }                            from '../../testing/NativePlatformPorts.ts';
+import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
+import { childFilesIn, talosChildReadingsWith }           from '../../testing/TalosChildReadings.ts';
+import type { BoardChildren }                             from './BoardChildren.ts';
+import { jobFolderIn }                                    from './HephaestusFiles.ts';
+import {
+  CODE_ASKED_AGAIN_CAUSE,
+  JobResumption,
+  RESUME_FAILED_CAUSE,
+  type SessionOwnerAnswer
+} from './JobResumption.ts';
+import { RED_HANDOFF_FILES, RedHandoff } from './RedHandoff.ts';
+import { keptRedHandoffOf }              from './testing/KeptRedHandoff.ts';
 
 const AT = '2026-11-04T19:30:00+01:00';
 
@@ -107,7 +114,6 @@ function writeStaleGreenFacts(jobId: string): void {
     fullLogPath:         null,
     resume:              1,
     resumesAllowed:      2,
-    callBudget:          30,
     interruptedInstance: 0,
   }, 'expected 2, received 3');
 }
@@ -294,9 +300,44 @@ describe('the last worker of a ticket', () => {
   });
 
   test('is the newest ended build or review job of the ticket, with the role it ran as, whatever kind ended before it', () => {
-    expect(JobResumption.lastWorkerOf([builderLaunch('J1'), ended('J1')], '001')).toEqual({ jobId: 'J1', kind: 'build', role: 'builder' });
+    expect(JobResumption.lastWorkerOf([builderLaunch('J1'), ended('J1')], '001')).toEqual({
+      jobId: 'J1', kind: 'build', role: 'builder', parentJobId: null
+    });
     expect(JobResumption.lastWorkerOf([builderLaunch('J1'), ended('J1'), launched('J2'), ended('J2'), reReviewerLaunch('J3'), ended('J3')], '001'))
-      .toEqual({ jobId: 'J3', kind: 'review', role: 're-reviewer' });
+      .toEqual({
+        jobId: 'J3', kind: 'review', role: 're-reviewer', parentJobId: null
+      });
+  });
+
+  test('is never a reviewer that had no snapshot of the code: the builder before it stays the last worker, and so gets the bring-up', () => {
+    const reviewedWithoutTheCode: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J2', fields: { outcome: 'reviewed', cause: REVIEWED_WITHOUT_THE_CODE_CAUSE, deniedPermissions: [] }
+    };
+    expect(JobResumption.lastWorkerOf([builderLaunch('J1'), ended('J1'), launched('J2'), reviewedWithoutTheCode], '001')).toMatchObject({ jobId: 'J1', kind: 'build' });
+  });
+
+  test('is never a reviewer without the code that ended at its bound before the review that held: the builder stays the last worker', () => {
+    const woundDown: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J2', fields: { outcome: 'wound-down', deniedPermissions: [] }
+    };
+    const reviewedWithoutTheCode: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J3', fields: { outcome: 'reviewed', cause: REVIEWED_WITHOUT_THE_CODE_CAUSE, deniedPermissions: [] }
+    };
+    const records = [builderLaunch('J1'), ended('J1'), launched('J2'), woundDown, launched('J3'), reviewedWithoutTheCode];
+
+    expect(JobResumption.lastWorkerOf(records, '001')).toMatchObject({ jobId: 'J1', kind: 'build' });
+  });
+
+  test('stays the reviewer that had the code when a re-reviewer without the code ends, at its bound and then as one without the code', () => {
+    const woundDown: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J3', fields: { outcome: 'wound-down', deniedPermissions: [] }
+    };
+    const reviewedWithoutTheCode: LogRecord = {
+      at: AT, kind: 'job-ended', jobId: 'J4', fields: { outcome: 'reviewed', cause: REVIEWED_WITHOUT_THE_CODE_CAUSE, deniedPermissions: [] }
+    };
+    const records = [builderLaunch('J1'), ended('J1'), launched('J2'), ended('J2'), reReviewerLaunch('J3'), woundDown, reReviewerLaunch('J4'), reviewedWithoutTheCode];
+
+    expect(JobResumption.lastWorkerOf(records, '001')).toMatchObject({ jobId: 'J2', kind: 'review', role: 'reviewer' });
   });
 
   test('is none while the ticket\'s workers still run, and for another ticket', () => {
@@ -309,6 +350,64 @@ describe('the last worker of a ticket', () => {
     expect(JobResumption.sessionOwnerJobIdOf(records, reviewJob({
       id: 'A1', kind: 'merge-agent', role: 're-reviewer', parentJobId: 'M1'
     }))).toBe('J2');
+  });
+
+  const airlockAgentLaunch = (jobId: string, role: Job['role']): LogRecord => ({
+    at:     AT,
+    kind:   'job-launched',
+    jobId,
+    fields: {
+      kind: 'merge-agent', role, ticketIds: ['001'], attempt: 1, target: 'main', parentJobId: 'M1'
+    }
+  });
+  const askedAgain = (jobId: string): LogRecord => ({
+    at: AT, kind: 'job-ended', jobId, fields: { outcome: 'stopped', cause: CODE_ASKED_AGAIN_CAUSE, deniedPermissions: [] }
+  });
+  const bringUp = (jobId: string): Job => reviewJob({ id: jobId, kind: 'bring-up', role: 'reviewer' });
+  const bringUpLaunch = (jobId: string): LogRecord => ({
+    at:     AT,
+    kind:   'job-launched',
+    jobId,
+    fields: {
+      kind: 'bring-up', role: 'reviewer', ticketIds: ['001'], attempt: 1, target: 'main', parentJobId: null
+    }
+  });
+
+  test('counts a bring-up, and an Airlock agent only where its slot was given up keeping the branch', () => {
+    expect(JobResumption.lastWorkerOf([launched('J1'), ended('J1'), bringUpLaunch('J2'), ended('J2')], '001')).toMatchObject({ jobId: 'J2', kind: 'bring-up' });
+    const freedSlot = [launched('J1'), ended('J1'), airlockAgentLaunch('A1', 'reviewer'), ended('A1')];
+    expect(JobResumption.lastWorkerOf(freedSlot, '001')).toMatchObject({ jobId: 'J1', kind: 'review' });
+    const keptBranch = [launched('J1'), ended('J1'), airlockAgentLaunch('A1', 'reviewer'), askedAgain('A1')];
+    expect(JobResumption.lastWorkerOf(keptBranch, '001')).toEqual({
+      jobId: 'A1', kind: 'merge-agent', role: 'reviewer', parentJobId: 'M1'
+    });
+  });
+
+  test('a bring-up resumes the session of the ticket\'s last worker, through a bring-up run again', () => {
+    expect(JobResumption.sessionOwnerJobIdOf([launched('J1'), ended('J1'), bringUpLaunch('B1')], bringUp('B1'))).toBe('J1');
+    const runAgain = [launched('J1'), ended('J1'), bringUpLaunch('B1'), replaced('B1', 'no-report'), bringUpLaunch('B2')];
+    expect(JobResumption.sessionOwnerJobIdOf(runAgain, bringUp('B2'))).toBe('J1');
+  });
+
+  test('a bring-up after one User replaced with a fresh agent is a session of its own, and the next one carries that session on', () => {
+    const freshAsked = [launched('J1'), ended('J1'), bringUpLaunch('B1'), replaced('B1', FRESH_AGENT_CAUSE), bringUpLaunch('B2')];
+    expect(JobResumption.sessionOwnerJobIdOf(freshAsked, bringUp('B2'))).toBe('B2');
+    expect(JobResumption.sessionOwnerJobIdOf([...freshAsked, ended('B2'), bringUpLaunch('B3')], bringUp('B3'))).toBe('B2');
+  });
+
+  test('a bring-up after an ask again in which the Airlock agent ran as a fresh session resumes that session', () => {
+    const records = [
+      launched('J1'),
+      ended('J1'),
+      airlockAgentLaunch('A1', 'reviewer'),
+      replaced('A1', RESUME_FAILED_CAUSE),
+      airlockAgentLaunch('A2', 'reviewer'),
+      askedAgain('A2'),
+      bringUpLaunch('B1'),
+    ];
+    expect(JobResumption.sessionOwnerJobIdOf(records, bringUp('B1'))).toBe('A2');
+    const reReviewerRecords = [launched('J1'), ended('J1'), airlockAgentLaunch('A3', 'conflict-re-reviewer'), askedAgain('A3'), bringUpLaunch('B2')];
+    expect(JobResumption.sessionOwnerJobIdOf(reReviewerRecords, bringUp('B2'))).toBe('A3');
   });
 
   test('a conflict re-reviewer is a fresh session of its own and stands in for no worker', () => {

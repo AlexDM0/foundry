@@ -1,11 +1,9 @@
 /**
  * The agent choice's model: every vendor card and line comes from what the forge sends, never from Gaia; which program is kept, pinned or
- * asked about first; Continue waits until the record's program runs; and what the landing's start sends.
+ * asked about first.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardAgentProgramChoiceDocument } from '../../../../@types/board/BoardAgentDocuments.ts';
-import type { BoardCommandDocument }            from '../../../../@types/board/BoardCommandDocument.ts';
 import {
   EXAMPLE_AGENT_PROGRAM_PATH,
   EXAMPLE_AGENT_VENDOR,
@@ -16,7 +14,7 @@ import {
 } from '../../../testing/AgentFixture.ts';
 import { AgentChoiceModel } from './AgentChoiceModel.ts';
 
-const VERSION = { boardCommandVersion: 4 } as const;
+const VERSION = { boardCommandVersion: 6 } as const;
 const SETUP = { kind: 'setup', setupId: 'S1' } as const;
 
 describe('the vendor cards', () => {
@@ -120,48 +118,6 @@ describe('the program\'s run and Continue', () => {
     const refused = exampleBoardAgent({ check: { verdict: 'does-not-run', cause: 'not-there', text: 'the Example Agent at /example is not there' } });
     expect(AgentChoiceModel.programStatusOf(refused, EXAMPLE_PIPELINE_AGENT)).toEqual({ runs: false, text: 'the Example Agent at /example is not there' });
     expect(AgentChoiceModel.programStatusOf(exampleBoardAgent(), null)).toBeNull();
-  });
-
-  test('Continue waits until the record holds an agent whose program runs', () => {
-    expect(AgentChoiceModel.continueCommandOf('S1', null, exampleBoardAgent())).toBeNull();
-    expect(AgentChoiceModel.continueCommandOf('S1', EXAMPLE_PIPELINE_AGENT, exampleBoardAgent({ check: null }))).toBeNull();
-    expect(AgentChoiceModel.continueCommandOf('S1', EXAMPLE_PIPELINE_AGENT, exampleBoardAgent())).toEqual({
-      ...VERSION, kind: 'pipeline-setup-step', setupId: 'S1', step: 'agent', move: 'continue'
-    });
-  });
-});
-
-describe('the landing\'s start', () => {
-  const chosenPath = '/Users/example/tools/example-agent';
-  const startOf = (program: BoardAgentProgramChoiceDocument, replacesUnreadablePipeline = false): BoardCommandDocument => ({
-    ...VERSION, kind: 'pipeline-setup-start', agent: { vendor: EXAMPLE_AGENT_VENDOR, program }, replacesUnreadablePipeline
-  });
-
-  test('follows the program the machine keeps, and keeps one forge only found as the machine\'s first', () => {
-    expect(AgentChoiceModel.startCommandsOf(exampleBoardAgent(), { chosenPath: null, forEveryForge: false }, true))
-      .toEqual([startOf({ follows: 'machine' }, true)]);
-    expect(AgentChoiceModel.startCommandsOf(exampleBoardAgent({ machineProgramPath: null }), { chosenPath: null, forEveryForge: false }, false)).toEqual([
-      {
-        ...VERSION, kind: 'machine-agent-program-set', vendor: EXAMPLE_AGENT_VENDOR, programPath: EXAMPLE_AGENT_PROGRAM_PATH
-      },
-      startOf({ follows: 'machine' }),
-    ]);
-  });
-
-  test('a program chosen in the dialog is kept for every forge and followed, or pinned to this forge', () => {
-    expect(AgentChoiceModel.startCommandsOf(nothingFoundBoardAgent(), { chosenPath, forEveryForge: true }, false)).toEqual([
-      {
-        ...VERSION, kind: 'machine-agent-program-set', vendor: EXAMPLE_AGENT_VENDOR, programPath: chosenPath
-      },
-      startOf({ follows: 'machine' }),
-    ]);
-    expect(AgentChoiceModel.startCommandsOf(nothingFoundBoardAgent(), { chosenPath, forEveryForge: false }, false)).toEqual([startOf({ pinned: chosenPath })]);
-  });
-
-  test('starts nothing while no program is there, or the forge runs no vendor', () => {
-    expect(AgentChoiceModel.startCommandsOf(nothingFoundBoardAgent(), { chosenPath: null, forEveryForge: true }, false)).toBeNull();
-    const noVendorRuns = exampleBoardAgent({ vendors: LATER_EXAMPLE_VENDORS });
-    expect(AgentChoiceModel.startCommandsOf(noVendorRuns, { chosenPath, forEveryForge: false }, false)).toBeNull();
   });
 });
 

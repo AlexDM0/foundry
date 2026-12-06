@@ -105,10 +105,8 @@ const API_SENTENCE_FOR_DETAIL: readonly (readonly [OperationRefusalDetail, strin
     'Draft D2 was not claimed: Alex Example holds it. Nothing was written. Take it over, or wait until it is released.',
   ],
   [
-    {
-      kind: 'merge-accept-would-conflict', ticketId: '004', target: 'main', conflictedFiles: ['README.md']
-    },
-    'Ticket #004 was not accepted: its branch conflicts with main in README.md. Bring it up to date first. Nothing was written.',
+    { kind: 'code-bring-up-abandon-needs-a-confirm', ticketId: '004', paths: ['README.md'] },
+    'The worktree of #004 holds uncommitted changes (README.md), which going back drops: confirm and send it again. Nothing was written.',
   ],
   [
     {

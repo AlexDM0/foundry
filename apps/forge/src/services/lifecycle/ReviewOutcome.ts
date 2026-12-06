@@ -1,7 +1,7 @@
 /**
  * What a verified and gated review pass leads to, computed by code: its rework, its record, the round verdict, and the move it makes: a
- * review that does not hold back to its own reviewer, a fresh reviewer, a waiver for User, or the merge queue, which with merge approval on
- * waits for the merge of the target into the ticket's worktree first. Nothing is written into the ticket but a granted waiver.
+ * review that does not hold back to its own reviewer, a fresh reviewer, a waiver for User, or the merge queue through the hook point after
+ * the review. Nothing merges into the ticket's branch unasked, and nothing is written into the ticket but a granted waiver.
  */
 import { join } from 'node:path';
 
@@ -15,6 +15,8 @@ import type { DecisionDraft, DecisionWording } from '../../domain/tracker-model/
 import type { ReviewClaim, ReviewFinding }     from '../../domain/tracker-model/@types/ReviewRecord.ts';
 import type { RoundLimits }                    from '../../domain/tracker-model/@types/ReviewRound.ts';
 import type { Board }                          from '../../domain/tracker-model/Board.ts';
+import { REVIEWED_WITHOUT_THE_CODE_CAUSE }     from '../../domain/tracker-model/constants/JobStates.ts';
+import { JobAgentStepUtil }                    from '../../domain/tracker-model/utils/JobAgentStepUtil.ts';
 import { RoundVerdictUtil }                    from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
 import { readChangeSize, readCommitsDiff }     from '../../lib/git/BranchDiffs.ts';
 import { GitProcess }                          from '../../lib/git/GitProcess.ts';
@@ -37,8 +39,6 @@ export interface ReviewPassRequest {
   /** The fallback thresholds: the board's pipeline sets the rework threshold (`RoundVerdictUtil.roundLimitsOf`). */
   limits:            RoundLimits;
   decisionWordingOf: (draft: DecisionDraft) => DecisionWording;
-  /** Merge approval holds only a landing on it: a review of a ticket bound for a track queues at once. */
-  mainLine:          string;
 }
 
 export type ReviewPassMove = 'fixer' | 'fresh-reviewer' | 'waiver' | 'merge-queued';
@@ -123,6 +123,23 @@ function waiverProposalsPathOf(jobFolder: string): string {
   return join(jobFolder, WAIVER_PROPOSALS_FILE);
 }
 
+/** The step the review ran as has "A snapshot of the code" off, in the pipeline its ticket runs on. */
+function reviewerHadNoCode(board: Board, job: Readonly<Job>): boolean {
+  return JobAgentStepUtil.reviewIsWithoutTheCode(board.ticketPipelineViewOfJob(job), job);
+}
+
+/**
+ * A reviewer without the code makes no fix: its review that does not hold ends, and the ticket goes back in progress, so the builder's
+ * session is resumed with the review's findings, as the agent with the most recent knowledge of the code.
+ */
+function returnToTheBuilder(board: Board, job: Readonly<Job>, headCommit: string | null, at: string): LogRecord[] {
+  const commit = headCommit === null ? {} : { commit: headCommit };
+  return [
+    ...board.endJob(job.id, { outcome: 'does-not-hold', ...commit, cause: REVIEWED_WITHOUT_THE_CODE_CAUSE }, at).logged,
+    ...board.moveTicket(ticketIdOf(job), 'in-progress', { checksLegality: true }, at).logged,
+  ];
+}
+
 /** In the hold after the reviewer's gate passed. */
 function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
   const {
@@ -164,13 +181,18 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
     findings,
   }, at).logged);
 
+  const withoutTheCode = reviewerHadNoCode(board, job) ? { cause: REVIEWED_WITHOUT_THE_CODE_CAUSE } : {};
   switch (move) {
     // The ticket stays in review: its next review job carries on this reviewer's session to fix its own findings.
     case 'fixer':
+      if (reviewerHadNoCode(board, job)) {
+        logged.push(...returnToTheBuilder(board, job, headCommit, at));
+        break;
+      }
       logged.push(...board.endJob(job.id, { outcome: 'does-not-hold', commit: headCommit }, at).logged);
       break;
     case 'fresh-reviewer':
-      logged.push(...board.endJob(job.id, { outcome: 'round-granted', commit: headCommit }, at).logged);
+      logged.push(...board.endJob(job.id, { outcome: 'round-granted', commit: headCommit, ...withoutTheCode }, at).logged);
       break;
     case 'waiver': {
       createWaiverProposalsWriter(waiverProposalsPathOf(request.jobFolder)).write(proposals);
@@ -183,12 +205,7 @@ function settleReviewPass(request: ReviewPassRequest): ReviewPassOutcome {
       break;
     }
     case 'merge-queued': {
-      // With merge approval on for a main-line landing, the passing review waits in `merging-main`: the target merges in before User's Merge.
-      if (board.mergeApprovalAppliesTo(job.target ?? request.mainLine, request.mainLine)) {
-        logged.push(...board.moveJob(job.id, 'merging-main', at).logged);
-        break;
-      }
-      logged.push(...board.endJob(job.id, { outcome: 'reviewed', commit: headCommit }, at).logged);
+      logged.push(...board.endJob(job.id, { outcome: 'reviewed', commit: headCommit, ...withoutTheCode }, at).logged);
       // The queue is the exit of the hook point after the review. A gate run that read a pipeline changed since leaves a green that is not
       // current: the ticket waits unqueued for its next review.
       const handedOver = { commit: headCommit, tree: request.headTree, target: job.target ?? '' };
@@ -223,7 +240,9 @@ function actOnWaiverAnswer(
     logged.push(...board.endJob(job.id, { outcome: 'does-not-hold', cause }, at).logged);
     return { verdict: 'acted', logged };
   };
-  if (answers.some((answer) => answer.trim().toLowerCase().startsWith(WAIVER_REFUSAL_ANSWER))) return endAsFailedPass('waiver-refused');
+  const refused = answers.some((answer) => answer.trim().toLowerCase().startsWith(WAIVER_REFUSAL_ANSWER));
+  if (refused && reviewerHadNoCode(board, job)) return { verdict: 'acted', logged: returnToTheBuilder(board, job, null, at) };
+  if (refused) return endAsFailedPass('waiver-refused');
   const proposalsPath = waiverProposalsPathOf(jobFolder);
   const reading = new WaiverProposalsIngestion(proposalsPath).read();
   if (reading.verdict === 'unreadable') return { verdict: 'proposals-unreadable', proposalsPath, problem: reading.problem };
@@ -235,7 +254,7 @@ function actOnWaiverAnswer(
       ticketId, acceptanceItem, reason: proposal.reason, reviewRound
     }, at);
   }
-  logged.push(...board.endJob(job.id, { outcome: 'reviewed' }, at).logged);
+  logged.push(...board.endJob(job.id, { outcome: 'reviewed', ...(reviewerHadNoCode(board, job) ? { cause: REVIEWED_WITHOUT_THE_CODE_CAUSE } : {}) }, at).logged);
   // The answer's hold reads the tree alone, so the commit handed over is not known here.
   const handedOver = { commit: null, tree: headTree, target: job.target ?? '' };
   logged.push(...board.enterHookPoint(ticketId, { hookPoint: 'after-the-review', entry: 'reviewed', handedOver }, at).logged);

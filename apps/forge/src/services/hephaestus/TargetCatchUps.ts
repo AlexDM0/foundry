@@ -10,8 +10,9 @@ import { createTargetConflictWriter }                                     from '
 import type { Job }                                                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                                                 from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { AppliedPipeline }                                           from '../../domain/tracker-model/@types/Pipeline.ts';
+import { PARKED_HOLD_PREFIX }                                             from '../../domain/tracker-model/constants/DecisionAndIncidentVocabulary.ts';
 import { FIRST_CHILD_INSTANCE }                                           from '../../domain/tracker-model/constants/JobStates.ts';
-import { DISPATCH_PROTOCOL }                                              from '../../shared/constants/DispatchProtocol.ts';
+import { writeFileAtomically }                                            from '../../lib/atomic-file/AtomicFile.ts';
 import { LIFECYCLE_LIMITS }                                               from '../../shared/constants/LifecycleLimits.ts';
 import { StepProblemFactsUtil }                                           from '../../shared/utils/StepProblemFactsUtil.ts';
 import { MergeRun }                                                       from '../lifecycle/MergeRun.ts';
@@ -29,6 +30,7 @@ import { MergeIntoTree, type MergeIntoTreeFiles, type TargetMergeRecord } from '
 import { RedHandoff }                                                     from './RedHandoff.ts';
 import { StoredFileUnreadable }                                           from './StoredFileUnreadable.ts';
 import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }                       from './WorktreeJobs.ts';
+import { GATE_HALTS_FOR_YOU_CAUSE }                                       from './constants/AirlockCauses.ts';
 import { BUILD_JOB_CAUSES }                                               from './constants/BuildJobCauses.ts';
 
 const TARGET_MERGE_CHILD_FOLDER = 'target-merge';
@@ -38,8 +40,10 @@ const TARGET_GATE_FOLDER_PREFIX = 'target-';
 /** The causes a review job ends `does-not-hold` with when its branch could not be brought up to the target before the reviewer. */
 const TARGET_CATCH_UP_CAUSES: readonly string[] = [BUILD_JOB_CAUSES.targetConflict, BUILD_JOB_CAUSES.targetGateRed];
 
-/** The merge before review gates the merged tree in the build phase, since what it finds goes back to the builder. */
-export const TARGET_GATE_RUN: GateRunPlace = { phase: 'build', childInstance: FIRST_CHILD_INSTANCE, folderPrefix: TARGET_GATE_FOLDER_PREFIX };
+/** The merge before review gates the merged tree in the build phase, since what it finds goes back to the builder, and prepares it first. */
+export const TARGET_GATE_RUN: GateRunPlace = {
+  phase: 'build', childInstance: FIRST_CHILD_INSTANCE, folderPrefix: TARGET_GATE_FOLDER_PREFIX, preparesFirst: true
+};
 
 /** Read from the job folder and the worktree alone, so a restart reads the same step again. */
 function targetCatchUpOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): TargetCatchUp {
@@ -74,6 +78,24 @@ function returnToBuilder(hold: HoldContext, job: Readonly<Job>, cause: string): 
   hold.logged.push(...board.moveTicket(WorktreeJobs.ticketIdOf(job), 'in-progress', { checksLegality: true }, at).logged);
 }
 
+/**
+ * Build gates set to halt for User return no work: the review ends, and its ticket is parked with the red gate's output, its log kept in the
+ * review's job folder.
+ */
+function haltOnRedTargetGate(hold: HoldContext, job: Readonly<Job>, gate: Extract<GateProgress, { verdict: 'judged' }>): void {
+  const { board, at } = hold.change;
+  const ticketId = WorktreeJobs.ticketIdOf(job);
+  const jobFolder = WorktreeJobs.jobFolderOf(hold.context.workspace, job);
+  mkdirSync(jobFolder, { recursive: true });
+  writeFileAtomically(join(jobFolder, GATE_LOG_FILE), `${gate.step ?? ''}\n${gate.output}`);
+  BuildJobHold.endJob(hold, job, { outcome: 'failed', cause: GATE_HALTS_FOR_YOU_CAUSE });
+  hold.logged.push(...board.holdTicket(ticketId, `${PARKED_HOLD_PREFIX}${GATE_HALTS_FOR_YOU_CAUSE}`, at).logged);
+  const parked = { kind: 'parked', ticketIds: [ticketId], jobId: null } as const;
+  hold.logged.push(...board.openDecision({
+    ...parked, askedBy: 'hephaestus', requestId: null, ...hold.context.decisionWordingOf(parked)
+  }, at).logged);
+}
+
 /** The red gate on the merged tree, written as the restart of a red handoff in the review's job folder, which the resumed builder reads. */
 function returnRedTargetGate(hold: HoldContext, job: Readonly<Job>, gate: Extract<GateProgress, { verdict: 'judged' }>): void {
   const jobFolder = WorktreeJobs.jobFolderOf(hold.context.workspace, job);
@@ -90,15 +112,36 @@ function returnRedTargetGate(hold: HoldContext, job: Readonly<Job>, gate: Extrac
     fullLogPath:         join(jobFolder, GATE_LOG_FILE),
     resume:              0,
     resumesAllowed:      LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING,
-    callBudget:          DISPATCH_PROTOCOL.BUILDER_API_CALL_BUDGET,
     interruptedInstance: job.childInstance,
   }, gate.output);
   returnToBuilder(hold, job, BUILD_JOB_CAUSES.targetGateRed);
 }
 
+/**
+ * Forge's merge of the target before the reviewer, recorded as a run of its own in the review's job: from the branch's head before it to
+ * the merge's commit, or to no commit where it conflicted. A merge that never ran records nothing.
+ */
+function recordTheMerge(hold: HoldContext, job: Readonly<Job>, conflicted: boolean): void {
+  const { workspace } = hold.context;
+  const sides = MergeIntoTree.mergeSidesOf(workspace.trackerDirectory, join(WorktreeJobs.jobFolderOf(workspace, job), JOB_FILES.targetMerge));
+  if (sides === null || StoredFileUnreadable.isUnreadableFile(sides)) return;
+  const end = conflicted ? null : MergeRun.headOf(WorktreeJobs.worktreeOf(workspace, job));
+  const madeBy = {
+    kind: 'step', rowId: 'merge-main-into-the-tree-in-review', runIdentity: job.id, round: 1, jobId: job.id
+  } as const;
+  const ticketId = WorktreeJobs.ticketIdOf(job);
+  hold.change.board.recordCommitWhereUsable({
+    ticketId, moment: 'start', madeBy, commit: sides.startTip, returnedBy: null
+  }, hold.change.at);
+  hold.change.board.recordCommitWhereUsable({
+    ticketId, moment: 'end', madeBy, commit: end, returnedBy: null
+  }, hold.change.at);
+}
+
 /** In the hold, once a review job is installed: its reviewer starts only on a branch that holds the target tip it was checked against. */
 function settleTargetCatchUp(hold: HoldContext, job: Readonly<Job>, catchUp: TargetCatchUp): void {
   const { board, at } = hold.change;
+  if (catchUp.verdict === 'conflicted' || catchUp.verdict === 'gated') recordTheMerge(hold, job, catchUp.verdict === 'conflicted');
   switch (catchUp.verdict) {
     case 'up-to-date':
       hold.logged.push(...board.moveJob(job.id, 'running', at).logged);
@@ -124,7 +167,9 @@ function settleTargetCatchUp(hold: HoldContext, job: Readonly<Job>, catchUp: Tar
       }
       if (gate.ran) hold.logged.push(...board.recordGateRan(GateSettlement.gateRanFieldsOf(gate, gate.outcome), at).logged);
       if (gate.outcome === 'passed') hold.logged.push(...board.moveJob(job.id, 'running', at).logged);
-      else if (gate.outcome === 'failed') {
+      else if (gate.outcome === 'failed' && board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), TARGET_GATE_RUN.phase) === 0) {
+        haltOnRedTargetGate(hold, job, gate);
+      } else if (gate.outcome === 'failed') {
         returnRedTargetGate(hold, job, gate);
       } else {
         BuildJobHold.openIncidentFor(hold, job, 'gate-cannot-run', { tree: gate.treeId, gate: gate.step ?? '' });

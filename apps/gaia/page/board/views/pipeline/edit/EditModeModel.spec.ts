@@ -10,12 +10,24 @@ import { EditModeModel }                                                       f
 
 function draftAt(revision: number, changeCount: number): BoardPipelineDraftDocument {
   return {
-    purpose: 'edit', baseVersionNumber: 3, revision, changeCount, differs: changeCount > 0, definition: exampleRecordDefinition(), changes: [],
+    purpose:           'edit',
+    baseVersionNumber: 3,
+    revision,
+    changeCount,
+    differs:           changeCount > 0,
+    definition:        exampleRecordDefinition(),
+    changes:           [],
+    artifactChanges:   [],
+    leftDialogs:       [],
+    updateRequest:     null,
+    artifactAgent:     null,
   };
 }
 
 function standingAt(revision: number, changeCount: number): BoardPipelineDraftStandingDocument {
-  const { definition, changes, ...summary } = draftAt(revision, changeCount);
+  const {
+    definition, changes, artifactChanges, leftDialogs, updateRequest, artifactAgent, ...summary
+  } = draftAt(revision, changeCount);
   return { readingVerdict: 'readable', draft: summary };
 }
 
@@ -104,6 +116,40 @@ describe('the footer\'s buttons', () => {
   });
 });
 
+describe('an update waiting for its board artifacts\' commit', () => {
+  const waiting = {
+    through: 'api', state: 'waiting', reason: null, blockingFiles: [], gitFailure: null,
+  } as const;
+
+  test('holds "Update pipeline" while it waits or is held, and not once it is refused', () => {
+    const shownWith = (updateRequest: BoardPipelineDraftDocument['updateRequest']) => ({ state: 'shown', draft: { ...draftAt(4, 4), updateRequest } } as const);
+    expect(EditModeModel.primaryButtonsOf(shownWith(waiting), false).updateIsEnabled).toBe(false);
+    expect(EditModeModel.primaryButtonsOf(shownWith({ ...waiting, state: 'held', reason: 'dirty-checkout' }), false).updateIsEnabled).toBe(false);
+    expect(EditModeModel.primaryButtonsOf(shownWith({ ...waiting, state: 'refused', reason: 'git-failed' }), false).updateIsEnabled).toBe(true);
+  });
+
+  test('keeps the version it waits on until a draft shows no waiting update, so a later applied version means it landed', () => {
+    const shownWith = (updateRequest: BoardPipelineDraftDocument['updateRequest']) => ({ state: 'shown', draft: { ...draftAt(4, 4), updateRequest } } as const);
+    expect(EditModeModel.versionAnUpdateWaitsOnOf(shownWith(waiting), 3, null)).toBe(3);
+    expect(EditModeModel.versionAnUpdateWaitsOnOf({ state: 'none' }, 4, 3)).toBe(3);
+    expect(EditModeModel.versionAnUpdateWaitsOnOf(shownWith({ ...waiting, state: 'refused', reason: 'git-failed' }), 3, 3)).toBeNull();
+    expect(EditModeModel.versionAnUpdateWaitsOnOf({ state: 'none' }, 3, null)).toBeNull();
+  });
+
+  test('says in the footer why it waits, with the files that hold it, and git\'s own text of a refusal', () => {
+    expect(EditModeModel.updateRequestLineOf(null)).toBeNull();
+    expect(EditModeModel.updateRequestLineOf(waiting)).toBe('The update is on its way: the main line commits the board artifacts first.');
+    expect(EditModeModel.updateRequestLineOf({
+      ...waiting, state: 'held', reason: 'dirty-checkout', blockingFiles: ['src/app.ts']
+    }))
+      .toBe('The update waits: the main checkout has changes not committed (src/app.ts).');
+    expect(EditModeModel.updateRequestLineOf({
+      ...waiting, state: 'refused', reason: 'git-failed', gitFailure: 'fatal: Unable to create index.lock'
+    }))
+      .toBe('Not updated: fatal: Unable to create index.lock.');
+  });
+});
+
 describe('the edits', () => {
   test('the three approvals that can be switched off have their switch\'s name; Approve the code and every other row none', () => {
     expect(EditModeModel.approvalSwitchOf('approve-the-spec')).toEqual({ stepKey: 'approve-the-spec', switchName: 'Ask for approval of the spec' });
@@ -116,8 +162,21 @@ describe('the edits', () => {
 
   test('one direct action is one command carrying one edit and the revision it was made on', () => {
     const edit = { kind: 'set-review-phase', enabled: false } as const;
-    expect(EditModeModel.editCommandOf(4, edit)).toMatchObject({ kind: 'pipeline-edit', revision: 4, edits: [edit] });
+    expect(EditModeModel.editCommandOf(4, [edit])).toMatchObject({ kind: 'pipeline-edit', revision: 4, edits: [edit] });
     expect(EditModeModel.updateCommand).toMatchObject({ kind: 'pipeline-update' });
     expect(EditModeModel.discardCommand).toMatchObject({ kind: 'pipeline-discard' });
+  });
+});
+
+describe('the footer\'s failure line', () => {
+  test('a refused update drawn at its row names the row; any other refusal is the forge\'s sentence', () => {
+    const definition = exampleRecordDefinition();
+    expect(EditModeModel.rowNameOf({ row: { kind: 'hook', hookId: 'hook-4' }, field: null }, definition)).toBe('Changelog note');
+    expect(EditModeModel.rowNameOf({ row: { kind: 'step', stepKey: 'approve-the-code' }, field: null }, definition)).toBe('Approve the code');
+    expect(EditModeModel.rowNameOf({ row: { kind: 'gate', gateId: 'gate-1' }, field: null }, definition)).toBeNull();
+    expect(EditModeModel.footerFailureOf('update', 'No.', 'Changelog note')).toBe('Not updated: 1 problem, at Changelog note');
+    expect(EditModeModel.footerFailureOf('update', 'No.', null)).toBe('Not updated: No.');
+    expect(EditModeModel.footerFailureOf('edit', 'No.', null)).toBe('Not changed: No.');
+    expect(EditModeModel.footerFailureOf('edit', null, null)).toBeNull();
   });
 });

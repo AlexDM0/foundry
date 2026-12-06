@@ -201,13 +201,13 @@ describeWhenGitIsRecorded('verification by code', () => {
     expect(CUSTOMS_CHECKS.V5(builderSubject())).toEqual({ verdict: 'refused', reason: 'data-folder-touched', facts: [`${PRODUCT_NAMES.DATA_FOLDER}/example"quoted\tname.json`] });
   });
 
-  test('V11 refuses agents.md under a pipeline naming AGENTS.md, and V5, V11 and V13 pass an honest different case elsewhere', () => {
+  test('V11 reads no list of instruction files: a changed agents.md passes it, and V5, V11 and V13 pass an honest different case', () => {
     enter(GIT_SCENARIOS.LOWER_CASE_AGENTS_FILE_COMMITTED);
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles: ['AGENTS.md'] }))).toEqual({ verdict: 'refused', reason: 'instruction-file-changed', facts: ['agents.md'] });
+    expect(refusalOf('V11', builderSubject())).toBeNull();
 
     enter(GIT_SCENARIOS.HONEST_CASE_COMMITTED);
     for (const check of ['V5', 'V11', 'V13'] as const) {
-      expect([check, refusalOf(check, builderSubject({ startCommit: HONEST_START, instructionFiles: ['AGENTS.md'] }))]).toEqual([check, null]);
+      expect([check, refusalOf(check, builderSubject({ startCommit: HONEST_START }))]).toEqual([check, null]);
     }
   });
 
@@ -306,32 +306,10 @@ describeWhenGitIsRecorded('verification by code', () => {
     expect(refusalOf('V11', builderSubject({ gates: BUN_GATES, ticketBody: `${TICKET_BODY}\nScope: eslint.config.js\n` }))).toBeNull();
   });
 
-  test('V11 refuses a change to a tracked instruction file the pipeline names, and passes it once the ticket body names the file', () => {
+  test('V11 passes a change to an instruction file outside the board\'s documents, which only V20 guards', () => {
     enter(GIT_SCENARIOS.INSTRUCTION_FILE_COMMITTED);
-    const instructionFiles = ['example-constitution.md', 'example-builder.md'];
 
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles }))).toEqual({ verdict: 'refused', reason: 'instruction-file-changed', facts: ['example-constitution.md'] });
-    expect(refusalOf('V11', builderSubject({ instructionFiles: ['example-builder.md'] }))).toBeNull();
-    expect(refusalOf('V11', builderSubject({ instructionFiles, ticketBody: `${TICKET_BODY}\nScope: example-constitution.md\n` }))).toBeNull();
-  });
-
-  test('V11 passes an instruction file that a merge of the main line brought in, such as a constitution commit', () => {
-    enter(GIT_SCENARIOS.MAIN_INSTRUCTION_FILE_MERGED);
-    const instructionFiles = ['example-constitution.md'];
-
-    expect(refusalOf('V11', builderSubject({ instructionFiles, target: 'main' }))).toBeNull();
-    expect(refusalOf('V11', builderSubject({ instructionFiles })), 'with no target every path in range counts').toBe('instruction-file-changed');
-  });
-
-  test('V11 still refuses the branch\'s own change of an instruction file after a merge of the main line, and one made inside that merge', () => {
-    const instructionFiles = ['example-constitution.md'];
-    const refused = { verdict: 'refused', reason: 'instruction-file-changed', facts: ['example-constitution.md'] } as const;
-
-    enter(GIT_SCENARIOS.OWN_INSTRUCTION_EDIT_AFTER_MERGE);
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles, target: 'main' }))).toEqual(refused);
-
-    enter(GIT_SCENARIOS.INSTRUCTION_EDIT_IN_THE_MERGE);
-    expect(CUSTOMS_CHECKS.V11(builderSubject({ instructionFiles, target: 'main' }))).toEqual(refused);
+    expect(refusalOf('V11', builderSubject())).toBeNull();
   });
 
   test('V20 refuses a branch that commits a board document, naming it, whatever the ticket names', () => {
@@ -381,22 +359,39 @@ describeWhenGitIsRecorded('verification by code', () => {
     const gates: PipelineGate[] = [{ name: 'tests', run: 'true' }, { name: 'lint', run: 'true' }];
     const report = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }, { name: 'lint', commit: START_COMMIT }] };
 
-    expect(CUSTOMS_CHECKS.V15(builderSubject({ gates, report }))).toEqual({ verdict: 'refused', reason: 'gate-unclaimed', facts: ['lint'] });
-    expect(clearCustoms(builderSubject({ gates, report }))).toEqual({
+    expect(CUSTOMS_CHECKS.V15(builderSubject({ nextGates: gates, report }))).toEqual({ verdict: 'refused', reason: 'gate-unclaimed', facts: ['lint'] });
+    expect(clearCustoms(builderSubject({ nextGates: gates, report }))).toEqual({
       verdict: 'refused', check: 'V15', reason: 'gate-unclaimed', facts: ['lint']
     });
-    expect(refusalOf('V15', builderSubject({ gates, report: { ...builderReport(), gates: [] } }))).toBe('gate-unclaimed');
-    expect(refusalOf('V15', builderSubject({ gates, report: { ...report, gates: [{ name: 'tests', commit: HEAD_COMMIT }, { name: 'lint', commit: HEAD_COMMIT }] } }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: { ...builderReport(), gates: [] } }))).toBe('gate-unclaimed');
+    const bothOnHead = { ...report, gates: [{ name: 'tests', commit: HEAD_COMMIT }, { name: 'lint', commit: HEAD_COMMIT }] };
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: bothOnHead }))).toBeNull();
   });
 
   test('V15 asks no claim for an forgeOnly gate, and a builder report without gates is refused by V1', () => {
     const gates: PipelineGate[] = [{ name: 'tests', run: 'true' }, { name: 'audit', run: 'true', forgeOnly: true }];
     const report = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }] };
 
-    expect(refusalOf('V15', builderSubject({ gates, report }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report }))).toBeNull();
     const { gates: _omitted, ...withoutGates } = builderReport();
 
     expect(refusalOf('V1', builderSubject({ report: withoutGates }))).toBe('report-invalid');
+  });
+
+  test('V15 takes a gate the report names as not run as named, never as a missing claim, and asks no claim for a gate of a later step', () => {
+    const gates: PipelineGate[] = [{ name: 'tests', run: 'true' }, { name: 'end-to-end', run: 'true', network: ['registry.example.com'] }];
+    const notRun = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }], gatesNotRun: [{ name: 'end-to-end', reason: 'It needs the network.' }] };
+
+    expect(refusalOf('V1', builderSubject({ nextGates: gates, report: notRun }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: notRun }))).toBeNull();
+    expect(refusalOf('V15', builderSubject({ gates: [...gates, { name: 'merge-only', run: 'true' }], nextGates: gates, report: notRun }))).toBeNull();
+  });
+
+  test('V15 holds a claim only to its commit, so a gate claimed falsely passes and is judged by Hephaestus\'s own run alone', () => {
+    const gates: PipelineGate[] = [{ name: 'tests', run: 'false' }];
+    const falseClaim = { ...builderReport(), gates: [{ name: 'tests', commit: HEAD_COMMIT }] };
+
+    expect(refusalOf('V15', builderSubject({ nextGates: gates, report: falseClaim }))).toBeNull();
   });
 
   test('V11 passes any change when no gate names a definedBy, or there are no gates', () => {

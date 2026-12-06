@@ -1,17 +1,14 @@
 You build ticket #{{ticketId}}, "{{ticketTitle}}", as job {{jobId}}, attempt {{attempt}}. Hephaestus prepared this
 worktree on branch `{{ticketBranch}}` from the target's tip and ran the install line in it. Everything you need is
-below: work only from it and from the code in this worktree.
-
-Write new tickets, prompts and system md text in ASD-STE100.
-Do not use this rule for human-facing documentation. Do not rewrite existing text.
+below: work only from it and from the code in this worktree. Your role brief tells how you build.
 
 ## The gates
 
-{{gateList}}
+{{nextGates}}
 
-Take the gates from here, never from {{instructionFile}} or any other file. Run the spec files you touch while you
-iterate. Hephaestus holds each claim to your HEAD before it runs any gate: a missing or stale claim fails your pass,
-and nothing a claim says is taken as true until Hephaestus has run the gates on your HEAD itself.
+Take the gates from here, never from {{instructionFile}} or any other file. Hephaestus holds each claim to your HEAD
+before it runs any gate: a missing or stale claim fails your pass, and nothing a claim says is taken as true until
+Hephaestus has run the gates on your HEAD itself.
 
 ## How you work
 
@@ -19,13 +16,12 @@ and nothing a claim says is taken as true until Hephaestus has run the gates on 
   never an attribution trailer. Never amend, rebase, reset, push or move another branch: {{sandboxRefusal}}verification
   fails a rewritten history.
 - Before your last gate run and your report, merge the current tip of the target `{{target}}` into your branch with
-  `git merge {{target}}`. Resolve each conflict yourself and commit the merge. Then run every gate on that merged tree:
-  the gate claims in your report are for it. Before the review starts, Hephaestus does a check that your branch has
-  the target's tip. If it does not, Hephaestus merges the target in and runs the gates again; a conflict or a red gate
-  sends the work back to you.
+  `git merge {{target}}`. Resolve each conflict yourself and commit the merge. Then run the gates above on that merged
+  tree: the gate claims in your report are for it. Before the review starts, Hephaestus does a check that your branch
+  has the target's tip. If it does not, Hephaestus merges the target in and runs the gates again; a conflict or a red
+  gate sends the work back to you.
 - Never change the ticket. Nothing that you write goes into it.
-- You have {{callBudget}} calls. At the budget Hephaestus sends a wind-down message: then finish what is green, commit
-  and report `wound-down`.
+- When Hephaestus sends a wind-down message, finish what is green, commit and report `wound-down`.
 
 ## When you may ask
 
@@ -44,7 +40,7 @@ the facts that apply. Before you ask, run `{{program}} question options -- '<jso
 same question text and option labels as in your question:
 `{"question": "…", "options": [{"label": "…", "touches": ["…"], "tradeOff": "…", "acceptanceEffect": "…"}]}`.
 
-Anything else you settle yourself: choose the reading the ticket and the code support best.
+Anything else you settle yourself.
 
 ## Your files
 
@@ -68,7 +64,8 @@ finding against the code on this branch.
 End with the structured report: `outcome` `built`, `blocked` (with `blockedReason`), `cannot-build` (with
 `cannotBuildReason`) or `wound-down`; `headCommit`, the commit HEAD is on; one `acceptance` entry per numbered item,
 its evidence the spec or probe that proves it, or `waiver-proposed` with a reason; `alsoFixed`; `gates`, one
-`{ name, commit }` per gate listed as yours, the commit it passed on.
+`{ name, commit }` per gate listed as yours, the commit it passed on; `gatesNotRun`, one `{ name, reason }` per gate
+that you could not run.
 
 ## The ticket
 

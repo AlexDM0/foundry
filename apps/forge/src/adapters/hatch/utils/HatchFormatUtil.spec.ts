@@ -41,7 +41,7 @@ describe('requestOf and requestReadingOf', () => {
   });
 
   test('the pipeline agent\'s constitution travels beside its command and is restored byte for byte; a body on a bodiless kind is malformed', () => {
-    const draft: ControlCommand = { kind: 'pipeline-constitution-draft', markdown: '# Example Agency\r\n\r\n- Keep it small.\r\n', sources: [] };
+    const draft: ControlCommand = { kind: 'pipeline-constitution-draft', markdown: '# Example Agency\r\n\r\n- Keep it small.\r\n' };
     const request = HatchFormatUtil.requestOf('c', draft);
     expect(request).toEqual({
       hatchFormatVersion: 2, requestId: 'c', command: { ...draft, markdown: '' }, bodyText: '# Example Agency\r\n\r\n- Keep it small.\r\n'

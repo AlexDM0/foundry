@@ -1,9 +1,13 @@
 /**
  * The jobs of a forge's board as the page reads them: each live job with its facts, the stop holds and the offers the forge serves for it, the
- * jobs that left the board, each open ticket's forecast, and the merge queue.
+ * jobs that left the board, each open ticket's forecast, a ticket's wait at a hook point with its hooks' runs, and the merge queue.
  */
-import type { BoardJobNotLaunchedDocument } from './BoardAgentDocuments.ts';
+import type { BoardJobNotLaunchedDocument }                                        from './BoardAgentDocuments.ts';
+import type { BoardHookDocument, BoardHookIdDocument, BoardHookPointNameDocument } from './BoardPipelineRecordDocuments.ts';
 import type {
+  BoardHookMoveKind,
+  BoardHookRunOutcome,
+  BoardHookStanding,
   BoardInterruptionCause,
   BoardJobState,
   BoardJobStopMode,
@@ -46,7 +50,7 @@ export interface BoardLostLineDocument {
 
 export interface BoardJobLiveFactsDocument {
   readonly calls:                  number;
-  readonly callBudget:             number | null;
+  readonly boundTurns:             number | null;
   readonly tokens:                 number;
   readonly toolCalls:              number;
   readonly lastToolCall:           BoardLastToolCallDocument | null;
@@ -113,6 +117,9 @@ export interface BoardEndedJobDocument {
 }
 
 export type BoardForecastStepDocument =
+  | { readonly kind: 'at-hook-point'; readonly hookPoint: BoardHookPointNameDocument }
+  /** A hook of that wait still to pass, in run order; `jobId` names its live run. */
+  | { readonly kind: 'hook-run'; readonly hookPoint: BoardHookPointNameDocument; readonly hookId: BoardHookIdDocument; readonly jobId: string | null }
   | { readonly kind: 'build'; readonly attempt: number; readonly jobId: string | null }
   | { readonly kind: 'customs-and-gates'; readonly gateNames: readonly string[]; readonly jobId: string | null }
   | { readonly kind: 'review'; readonly round: number; readonly jobId: string | null }
@@ -164,4 +171,54 @@ export interface BoardMergeTargetDocument {
 export interface BoardMergeQueueDocument {
   readonly queuedTicketIds: readonly string[];
   readonly targets:         readonly BoardMergeTargetDocument[];
+}
+
+/** One run of a hook, a job of its own whose id is the run's identity; `outcome` and `endedAt` are `null` while it goes on. */
+export interface BoardHookRunDocument {
+  readonly jobId:      string;
+  readonly launchedAt: string;
+  readonly outcome:    BoardHookRunOutcome | null;
+  readonly cause:      string | null;
+  readonly findings:   readonly string[];
+  readonly endedAt:    string | null;
+}
+
+/** User's run again or move past of a hook, with who and why. */
+export interface BoardHookMoveByHandDocument {
+  readonly kind:   BoardHookMoveKind;
+  readonly by:     string;
+  readonly reason: string;
+  readonly at:     string;
+}
+
+/** The user's accept of a hook's red: the run whose no was let through, by whom and why; `at` is only ever shown. */
+export interface BoardHookRedAcceptDocument {
+  readonly jobId:  string;
+  readonly by:     string;
+  readonly reason: string;
+  readonly at:     string;
+}
+
+/** A hook of a ticket's wait as its version holds it, where it stands, its runs and User's moves at this wait, and the moves forge takes now. */
+export interface BoardTicketHookDocument {
+  readonly hook:         BoardHookDocument;
+  readonly standing:     BoardHookStanding;
+  /** Set with `could-not-run`. */
+  readonly cause:        string | null;
+  /** Set with `said-no`. */
+  readonly findings:     readonly string[];
+  readonly runs:         readonly BoardHookRunDocument[];
+  readonly movesByHand:  readonly BoardHookMoveByHandDocument[];
+  readonly offers:       readonly BoardHookMoveKind[];
+  /** The reds the user accepted at this wait, oldest first. */
+  readonly redsAccepted: readonly BoardHookRedAcceptDocument[];
+}
+
+/** A ticket waiting at a hook point, with the hooks of the list it entered with in run order. */
+export interface BoardTicketHookPointDocument {
+  readonly hookPoint:       BoardHookPointNameDocument;
+  readonly enteredAt:       string;
+  /** `null` while no version was applied. */
+  readonly pipelineVersion: number | null;
+  readonly hooks:           readonly BoardTicketHookDocument[];
 }

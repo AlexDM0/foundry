@@ -2,11 +2,18 @@
  * What the Playbook derives from the board and Hephaestus's observations: each step a change `PlaybookMoves.followPlaybook` applies in
  * the hold, so a step lost to a crash is derived again on the next pass.
  */
+import type { CodeBranchReading, CodeReviewStart }                          from './CodeApproval.ts';
 import type { DecisionKind, DecisionQuestion }                              from './Decision.ts';
 import type { TicketDocumentKind }                                          from './EditedDocument.ts';
 import type { IncidentDefaultCause, IncidentDeliveryTurn, IncidentOpening } from './Incident.ts';
+import type { DocumentAgentFile }                                           from './Job.ts';
+import type { HookId }                                                      from './Pipeline.ts';
 
-export type ParkCause = 'failed-passes' | 'red-resumes-spent';
+/**
+ * `hook-returns-spent`: a hook's no past its count; the ticket is parked at its hook point and keeps it. `gate-halts-for-you`: the first red
+ * of a gate step set to halt for User.
+ */
+export type ParkCause = 'failed-passes' | 'red-resumes-spent' | 'gate-halts-for-you' | 'hook-returns-spent';
 
 /** A decision code opens from the facts; its questions are worded by the caller, never by the policy. */
 export interface DecisionDraft {
@@ -45,10 +52,20 @@ export type PlaybookStep =
   | { kind: 'pause-hephaestus'; cause: 'outage' }
   // A ticket a board slot would launch now, which waits because no machine-wide agent slot is free; it changes nothing.
   | { kind: 'await-machine-slot'; ticketId: string }
-  // A ticket in the spec-then-plan route whose document needs its agent: a first write, an out-of-date plan, or a queued message.
+  // A ticket in the spec-then-plan route whose document needs its agent: a first write or a queued message.
   | { kind: 'launch-document-agent'; ticketId: string; document: TicketDocumentKind }
+  // A message queued in the session of a ticket's file that is no spec or plan, which starts a turn of the file's agent.
+  | { kind: 'launch-document-agent'; ticketId: string; document: null; agent: DocumentAgentFile }
   // A ticket whose hooks at its hook point have passed leaves it, its exit's move made in the same change; it launches at the next pass.
-  | { kind: 'leave-hook-point'; ticketId: string; how: 'passed' };
+  | { kind: 'leave-hook-point'; ticketId: string; how: 'passed' }
+  // The next hook of a waiting ticket is due: its run launches, a job whose id is the run's identity.
+  | { kind: 'launch-hook-run'; ticketId: string; hookId: HookId }
+  // The next hook said no and returns the work within its count: the ticket leaves its hook point back to the step before it.
+  | { kind: 'return-hook-work'; ticketId: string; hookId: HookId }
+  // A ticket at Approve the code whose review starts now: its branch not behind, or a bring-up ended; `commit` is the branch's commit.
+  | { kind: 'start-code-review'; ticketId: string; how: CodeReviewStart; commit: string; commitsBehind: number | null }
+  // User asked for the branch to be brought up to date: Hephaestus launches the bring-up in the same hold, as it needs the last worker.
+  | { kind: 'launch-bring-up'; ticketId: string };
 
 /** What Hephaestus saw outside the board, passed in as values so the policy reaches no git, process or file. */
 export interface PlaybookObservations {
@@ -68,4 +85,8 @@ export interface PlaybookObservations {
   assistantBootRetryDue:        boolean;
   /** The machine-wide agent slots this Hephaestus reserved for the pass; absent where no machine limit applies. */
   machineAgentSlotsFree?:       number;
+  /** The branch of each ticket at Approve the code as git reads it; a ticket with none starts no review and launches no bring-up. */
+  codeBranchReadings?:          ReadonlyMap<string, CodeBranchReading>;
+  /** The resumes each job's red handoff allows, as its hold wrote them; a job with none written reads the lifecycle's own. */
+  redResumesAllowedByJobId?:    ReadonlyMap<string, number>;
 }

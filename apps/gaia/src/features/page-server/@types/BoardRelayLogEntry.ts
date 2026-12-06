@@ -23,12 +23,12 @@ export type BoardRelayLogEntry =
   | { readonly kind: 'board-unreadable'; readonly trackerId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'presence-unreadable'; readonly trackerId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'crash-log-unreadable'; readonly trackerId: string; readonly invalidKeys: readonly string[] }
-  | { readonly kind: 'ticket-documents-unreadable'; readonly trackerId: string; readonly ticketId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'pipeline-record-unreadable'; readonly trackerId: string; readonly part: PipelineRecordPart; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'ticket-artifacts-unreadable'; readonly trackerId: string; readonly ticketId: string; readonly invalidKeys: readonly string[] }
+  | { readonly kind: 'ticket-code-change-unreadable'; readonly trackerId: string; readonly ticketId: string; readonly invalidKeys: readonly string[] }
   | { readonly kind: 'artifact-storages-unreadable'; readonly trackerId: string; readonly invalidKeys: readonly string[] };
 
 /** Which read of the pipeline's record: the list of versions, one version, or the draft. */
-export type PipelineRecordPart = 'versions' | 'version' | 'draft';
+export type PipelineRecordPart = 'versions' | 'version' | 'draft' | 'board-documents' | 'board-document-versions' | 'board-document-version';
 
 export type BoardRelayLog = (entry: BoardRelayLogEntry) => void;

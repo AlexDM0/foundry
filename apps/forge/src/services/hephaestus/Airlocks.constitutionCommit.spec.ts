@@ -12,10 +12,11 @@ import {
   test
 } from 'bun:test';
 
-import type { LogRecord }                        from '../../domain/tracker-model/@types/LogRecord.ts';
-import { appliedPipelineShapeOf }                from '../../testing/PipelineRecordsOfPipeline.ts';
-import { useRecordedGit, type RecordedGitStage } from '../../testing/RecordedGit.ts';
-import { AirlockAnswerSets, MOVED_AIRLOCK_IDS }  from './testing/AirlockAnswerSets.ts';
+import type { LogRecord }                                         from '../../domain/tracker-model/@types/LogRecord.ts';
+import { appliedRunShapeOf }                                      from '../../testing/PipelineRecordsOfDefinition.ts';
+import { useRecordedGit, type RecordedGitStage }                  from '../../testing/RecordedGit.ts';
+import { constitutionWrittenInto, copiesMadeInto, openedSetupOf } from '../../testing/SetupDraftFixtures.ts';
+import { AirlockAnswerSets, MOVED_AIRLOCK_IDS }                   from './testing/AirlockAnswerSets.ts';
 import {
   createRecordedAirlocksHarness,
   HARNESS_AT,
@@ -30,11 +31,16 @@ import {
   MAIN_CONSTITUTION,
   PLANTED_MERGE_GATE,
   requestConstitutionApply,
+  SEVERAL_FILES_SUBJECT,
   UPDATE_SUBJECT,
   type ConstitutionCommitWalk
 } from './testing/ConstitutionCommitAnswers.ts';
 
 const recordedGit = useRecordedGit();
+
+const BUILDER_COPY = { kind: 'instructions-copy', agentStep: 'builder' } as const;
+
+const LISTED_PATHS = ['forge/constitution.md', 'forge/agents/builder.md', 'forge/agents/copied-from/builder.md'];
 
 const { MAIN_TIP, TICKET_TIP } = RECORDED_AIRLOCK_IDS;
 const { MOVED_MAIN_TIP } = MOVED_AIRLOCK_IDS;
@@ -81,6 +87,28 @@ function fastForwardsAsked(): string[] {
 }
 
 describe('an Apply whose text main lacks', () => {
+  test('commits every file the setup\'s draft lists, the constitution and a step\'s copy with its origin, in one commit, and stores the version', async () => {
+    const current = createRecordedAirlocksHarness([]);
+    harness = current;
+    const setupId = openedSetupOf(current.board, HARNESS_AT);
+    constitutionWrittenInto(current.board, MAIN_CONSTITUTION.markdown, HARNESS_AT);
+    const draftRevision = copiesMadeInto(current.board, ['builder'], '# Builder\n\n- Compose before you add a part.\n', HARNESS_AT);
+    current.board.requestApply(setupId, {
+      draftRevision, resumesBoard: false, through: 'api', mainConstitution: null, otherBoardDocuments: [{ document: BUILDER_COPY, onMainLine: null }],
+    }, () => null, HARNESS_AT);
+    recordedGit.answerFrom(walkOf(current, { mainBlob: null, constitutionPaths: LISTED_PATHS }));
+
+    await current.slots.sweep();
+
+    expect(recordedGit.flowCalls()).toContainEqual(['add', '--', ...LISTED_PATHS]);
+    expect(commitCallsAsked()).toEqual([['commit', '--no-verify', '-q', '-m', SEVERAL_FILES_SUBJECT]]);
+    expect(recordsOf(current, 'pipeline-applied')).toEqual([expect.objectContaining({ setupId, fields: expect.objectContaining({ constitutionCommit: COMMITTED_TIP }) })]);
+    expect(current.board.pipelineVersions().at(-1)).toMatchObject({
+      application: 'apply-pipeline', appliedThrough: 'api', boardDocumentsCommit: COMMITTED_TIP, definition: { gates: [] }
+    });
+    expect(current.board.pipelineSetup()).toBeNull();
+  });
+
   test('gets one constitution-commit job on the main line that commits only forge/constitution.md, lands it ungated and runs stage 2', async () => {
     const { current, setupId } = harnessWithAnApply();
     current.settings.gateOutcome = 'failed';
@@ -103,7 +131,7 @@ describe('an Apply whose text main lacks', () => {
     expect(tail).toEqual(['merge-landed', 'job-ended', 'pipeline-applied']);
     expect(current.board.pipelineSetup()).toBeNull();
     expect(current.board.constitutionIsTracked()).toBe(true);
-    expect(appliedPipelineShapeOf(current.board)?.phases.merge).toEqual([PLANTED_MERGE_GATE]);
+    expect(appliedRunShapeOf(current.board)?.phases.merge).toEqual([PLANTED_MERGE_GATE]);
     expect(current.board.jobs()).toEqual([]);
     expect(current.board.decisions()).toEqual([]);
     expect(existsSync(commitWorktreeOf(current.repository, 'J1'))).toBe(false);
@@ -125,7 +153,7 @@ describe('an Apply whose text main lacks', () => {
     const { board } = current;
     const holder = board.claimAirlock({
       ticketId: '001', target: 'main', targetTip: MAIN_TIP, branchTip: TICKET_TIP, predictedConflictFiles: []
-    }, () => 'main', current.branchTreeOf, HARNESS_AT).job;
+    }, () => 'main', current.branchTreeOf, () => null, HARNESS_AT).job;
     board.setJobSlot(holder.id, {
       target: 'main', targetTip: MAIN_TIP, branchTip: TICKET_TIP, phase: 'gating'
     });
@@ -273,7 +301,9 @@ describe('a request that changes while its job runs', () => {
         if (!askedAgain) {
           askedAgain = true;
           board.cancelApply(setupId, HARNESS_AT);
-          board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION }, HARNESS_AT);
+          board.requestApply(setupId, {
+            draftRevision: board.pipelineSetupDraft()?.revision ?? 0, resumesBoard: false, mainConstitution: MAIN_CONSTITUTION, through: 'command-line'
+          }, () => null, HARNESS_AT);
         }
         return false;
       },

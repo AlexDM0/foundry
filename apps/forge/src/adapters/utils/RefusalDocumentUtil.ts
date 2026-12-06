@@ -14,7 +14,6 @@ import { reasonCodeOf }                   from '../../shared/OperationRefusal.ts
 import { ConfinementRefusalWording }      from '../ConfinementRefusalWording.ts';
 import { ExecutableRefusalWording }       from '../ExecutableRefusalWording.ts';
 import { GitProblemWording }              from '../GitProblemWording.ts';
-import { MergeUpdateProblemWording }      from '../MergeUpdateProblemWording.ts';
 import { UnreadableRecordProblemWording } from '../UnreadableRecordProblemWording.ts';
 import { HoldJournalProblemWording }      from '../hold-journal/HoldJournalProblemWording.ts';
 import { InstallManifestProblemWording }  from '../install/InstallManifestProblemWording.ts';
@@ -29,9 +28,6 @@ import { OLDER_TICKET_STORE_TEXT }        from './OperationRefusalWordingUtil.ts
 import { OperationRefusalWordingUtil }    from './OperationRefusalWordingUtil.ts';
 
 const REFUSED_WITHOUT_DETAIL_CODE = 'refused';
-
-/** What a draft of an older pipeline version served as its reason. */
-const OLDER_DRAFT_REASON = 'older';
 
 /** A value as JSON would carry it: an absent field or a function is left out, a number JSON cannot write reads `null`. */
 function jsonValueOf(value: unknown): ForgeJsonValue | undefined {
@@ -104,18 +100,12 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
       return { reason: ConfinementRefusalWording.unavailabilitySentenceOf(detail.unavailability) };
     case 'hephaestus-lock-not-created-whole':
       return { hephaestusLockFilePath: detail.hephaestusLockFilePath, reason: detail.systemError };
-    case 'pipeline-draft-invalid':
-      return { setupId: detail.setupId, reason: detail.problem === null ? OLDER_DRAFT_REASON : PipelineProblemWording.sentenceOf(detail.problem) };
     case 'main-constitution-unreadable':
       return { reason: MainConstitutionProblemWording.sentenceOf(detail.problem) };
     case 'tool-refused':
       return { name: detail.name, reason: ExecutableRefusalWording.sentenceOf(detail.refusal) };
     case 'machine-config-unwritable':
       return { filePath: detail.filePath, reason: MachineConfigProblemWording.sentenceOf(detail.problem) };
-    case 'merge-accept-prediction-failed':
-      return { ticketId: detail.ticketId, target: detail.target, gitReason: GitProblemWording.sentenceOf(detail.problem) };
-    case 'merge-update-failed':
-      return { ticketId: detail.ticketId, target: detail.target, gitReason: MergeUpdateProblemWording.sentenceOf(detail.problem, detail.target) };
     case 'worktree-repair-failed':
       return { ticketId: detail.ticketId, step: detail.step, gitReason: GitProblemWording.sentenceOf(detail.problem) };
     case 'namespace-branch-list-failed':
@@ -162,11 +152,15 @@ function servedFactsOf(detail: OperationRefusalDetail): Record<string, ForgeJson
     case 'forge-off-after-crash':
     case 'no-crash-log':
     case 'ticket-has-live-job':
-    case 'merge-accept-would-conflict':
+    case 'commit-does-not-resolve':
+    case 'code-approval-needs-a-confirm':
+    case 'code-bring-up-with-uncommitted-changes':
+    case 'code-bring-up-abandon-needs-a-confirm':
     case 'no-open-incident':
     case 'several-open-incidents':
     case 'worktree-has-uncommitted-work':
     case 'document-agent-not-live':
+    case 'file-agent-not-live':
     case 'chart-range-bound-unreadable':
     case 'chart-range-backwards':
     case 'chart-range-tick-unreadable':

@@ -9,6 +9,7 @@ export type LogListItems =
   | 'file-paths'
   | 'gate-names'
   | 'customs-checks'
+  | 'findings'
   | 'setup-item-ids'
   | 'draft-fields';
 

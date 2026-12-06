@@ -101,6 +101,7 @@ const COPY_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, (value: unknown) => u
   'optional-cost-usd':        sameValue,
   'optional-pictures':        picturesCopyOf,
   'optional-ticket-ids':      listCopyOf,
+  'optional-findings':        listCopyOf,
   'optional-refusal-status':  sameValue,
   'optional-refusal-detail':  (value) => structuredClone(value),
   'optional-cache-reports':   gateCacheReportsCopyOf,
@@ -127,6 +128,9 @@ const COPY_FOR_FIELD_SHAPE: Readonly<Record<LogFieldShape, (value: unknown) => u
   'hook-point':               sameValue,
   'hook-point-entry':         sameValue,
   'hook-point-leaving':       sameValue,
+  'code-review-start':        sameValue,
+  'bring-up-abandon-cause':   sameValue,
+  'code-asked-again-cause':   sameValue,
 };
 
 const OPTIONAL_FIELD_SHAPES: readonly LogFieldShape[] = [
@@ -137,6 +141,7 @@ const OPTIONAL_FIELD_SHAPES: readonly LogFieldShape[] = [
   'optional-cost-usd',
   'optional-pictures',
   'optional-ticket-ids',
+  'optional-findings',
   'optional-refusal-status',
   'optional-refusal-detail',
   'optional-cache-reports',

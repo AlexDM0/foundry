@@ -59,12 +59,6 @@ function slotHabitatOf({
 }
 
 export const FLINT_SLOT_HABITATS = Object.freeze({
-  setup: slotHabitatOf({
-    kind:        'setup-slot',
-    description: 'The pipeline agent on the Setup step, before it starts: Flint meets User.',
-    cues:        [],
-    onArrival:   'greet',
-  }),
   research: slotHabitatOf({
     kind:        'research-slot',
     description: 'The pipeline agent on the Research step: it reads the repository, waits on User\'s answer, is done, or is stopped.',
@@ -119,6 +113,11 @@ export const FLINT_SLOT_HABITATS = Object.freeze({
   planAgent: slotHabitatOf({
     kind:        'plan-agent-slot',
     description: 'The plan agent\'s strip on a ticket\'s plan: it reads the repository, writes the plan, waits on User\'s review, is done, or idles.',
+    cues:        DOCUMENT_AGENT_CUES,
+  }),
+  editingAgent: slotHabitatOf({
+    kind:        'editing-agent-slot',
+    description: 'The editing agent\'s strip on a hook\'s file: it reads the repository, writes the file, waits on User\'s review, is done, or idles.',
     cues:        DOCUMENT_AGENT_CUES,
   }),
   commandWait: slotHabitatOf({

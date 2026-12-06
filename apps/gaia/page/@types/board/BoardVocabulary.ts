@@ -37,7 +37,6 @@ export type BoardJobState =
   | 'awaiting-answer'
   | 'in-customs'
   | 'gating'
-  | 'merging-main'
   | 'merging'
   | 'landing'
   | 'stopping';
@@ -74,11 +73,21 @@ export type BoardHephaestusState = 'serving' | 'held-by-install-change' | 'resta
 /** Where the user left the board: `paused` starts no new job until the user's go. */
 export type BoardHephaestusSetting = 'running' | 'paused';
 
-export type BoardAttentionKind = 'escalated-question' | 'question' | 'draft-ticket' | 'filing-draft' | 'review' | 'merge-accept' | 'ticket-held';
+export type BoardAttentionKind =
+  | 'escalated-question'
+  | 'question'
+  | 'draft-ticket'
+  | 'filing-draft'
+  | 'review'
+  | 'ticket-held'
+  | 'hook-wait'
+  | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled';
 
-export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since';
+export type BoardAttentionStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since';
 
-export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Open';
+export type BoardAttentionActionLabel = 'Answer' | 'Ready' | 'Review' | 'Open';
 
 export type BoardTargetSubject = 'decision' | 'ticket' | 'draft' | 'job' | 'incident';
 
@@ -118,6 +127,10 @@ export type BoardMergePrediction = 'clean' | 'conflicting' | 'prediction-failed'
 export type BoardOfferedCommandKind =
   | 'agent-look-again'
   | 'chart-range-set'
+  | 'code-approve'
+  | 'code-bring-up'
+  | 'code-bring-up-abandon'
+  | 'code-review-as-it-is'
   | 'decision-answer'
   | 'gate-profile-start'
   | 'gate-profile-stop'
@@ -126,18 +139,11 @@ export type BoardOfferedCommandKind =
   | 'job-fresh'
   | 'job-message'
   | 'job-stop'
-  | 'merge-accept'
-  | 'merge-update'
-  | 'pipeline-agent-advise'
   | 'pipeline-agent-set'
   | 'pipeline-apply'
   | 'pipeline-apply-cancel'
   | 'pipeline-assistant-set'
   | 'pipeline-check'
-  | 'pipeline-constitution-edit'
-  | 'pipeline-draft-discard'
-  | 'pipeline-draft-edit'
-  | 'pipeline-draft-undo'
   | 'pipeline-setup-agent'
   | 'pipeline-setup-answer'
   | 'pipeline-setup-billing'
@@ -145,14 +151,22 @@ export type BoardOfferedCommandKind =
   | 'pipeline-setup-start'
   | 'pipeline-setup-start-over'
   | 'pipeline-setup-step'
+  | 'pipeline-document-agent-start'
+  | 'pipeline-document-agent-message'
+  | 'pipeline-document-agent-writes'
+  | 'pipeline-document-agent-proposal'
   | 'pipeline-tools-set'
-  | 'pipeline-update-start'
+  | 'ticket-approval-move-past'
   | 'ticket-deliver-by-hand'
   | 'ticket-hold'
+  | 'ticket-hook-move-past'
+  | 'ticket-hook-red-accept'
+  | 'ticket-hook-run-again'
   | 'ticket-network'
   | 'ticket-park'
   | 'ticket-priority'
   | 'ticket-ready'
+  | 'ticket-sign-off'
   | 'ticket-track-set'
   | 'ticket-unhold'
   | 'track-bring-main-in'
@@ -179,7 +193,8 @@ export type BoardPipelineApproval = 'tickets' | 'merge' | 'spec' | 'plan';
 
 export type BoardBillingMode = 'subscription' | 'api';
 
-export type BoardSetupStep = 'agent' | 'billing' | 'research' | 'constitution' | 'design' | 'apply';
+/** The five steps a setup walks; its agent is chosen behind Billing. */
+export type BoardSetupStep = 'billing' | 'research' | 'constitution' | 'pipeline' | 'apply';
 
 /** Why an agent's program does not run: what the choice names, where the program lies, or how its run with its version arguments ended. */
 export type BoardAgentProgramRefusalCause =
@@ -203,19 +218,29 @@ export type BoardAgentToolUseKind = 'prepare' | 'gate' | 'every-job';
 
 export type BoardSetupStepState = 'not-started' | 'in-progress' | 'done' | 'needs-recheck';
 
-export type BoardSetupMode = 'setup' | 'update' | 'advise';
-
 export type BoardFindingTopic = 'stack' | 'scripts' | 'conventions' | 'continuous-integration' | 'note';
 
 export type BoardGateCandidacy = 'gate' | 'not-a-gate' | 'unsure';
 
-export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'constitution' | 'design'>;
+export type BoardSetupQuestionStep = Extract<BoardSetupStep, 'research' | 'constitution' | 'pipeline'>;
 
 export type BoardSetupQuestionSubjectKind = 'node' | 'gate' | 'rule' | 'finding';
 
-export type BoardSourceAnnotationKind = 'contributing' | 'research' | 'installed-default';
+/** What holds back a setup step's Continue: the agent's work or its open questions, or on Billing what the agent's launch lacks. */
+export type BoardSetupContinueHoldKind =
+  | 'agent-not-started'
+  | 'agent-reading'
+  | 'agent-writing'
+  | 'agent-proposing'
+  | 'questions-open'
+  | 'agent-stopped'
+  | 'no-agent-program'
+  | 'billing-not-chosen'
+  | 'api-key-not-set'
+  | 'cap-invalid';
 
-export type BoardEditAuthor = 'agent' | 'user';
+/** How the pipeline agent beside a board document writes it: each write held for User's word, or saved at once. */
+export type BoardDocumentAgentWrites = 'ask-first' | 'auto-apply';
 
 export type BoardApplyRequestState = 'committing' | 'held' | 'refused';
 
@@ -228,58 +253,12 @@ export type BoardApplyRequestReason =
   | 'constitution-commit-unsigned'
   | 'constitution-commit-unexpected-paths'
   | 'constitution-moved'
+  | 'board-document-on-main'
   | 'pipeline-moved';
 
 export type BoardCheckState = 'queued' | 'running' | 'checked' | 'cannot-run' | 'stopped';
 
 export type BoardCheckedGateVerdict = 'green' | 'red' | 'cannot-run' | 'disagreeing';
-
-export type BoardPipelineNodeKind =
-  | 'ticket-creation'
-  | 'human-ticket-review'
-  | 'spec-writing'
-  | 'human-spec-review'
-  | 'plan-writing'
-  | 'human-plan-review'
-  | 'builder'
-  | 'gates'
-  | 'review'
-  | 're-review'
-  | 'merge-main-into-tree'
-  | 'human-code-review'
-  | 'ready-for-airlock'
-  | 'airlock'
-  | 'fast-forward-main';
-
-export type BoardPipelineNodeMark = 'unchanged' | 'proposed' | 'changed' | 'new' | 'removed';
-
-export type BoardMergePlacement = 'before-review' | 'before-human-code-review' | 'airlock';
-
-export type BoardDerivedSettingsSource = 'last-worker' | 'builder';
-
-export type BoardSwitchState = 'on' | 'off';
-
-export type BoardNodeDialogTarget = 'agent-step' | 'review-step' | 'review-step-re-review' | 'merge-step' | 'merge-step-re-review' | 'gates-tab';
-
-export type BoardEdgeTone = 'forward' | 'rollback' | 'loop';
-
-export type BoardEdgeLabelKind =
-  | 'all-green'
-  | 'red-builder-fixes'
-  | 'conflict-or-red-builder-fixes'
-  | 'red-reviewer-fixes'
-  | 'red-last-worker-fixes'
-  | 'gates-again-after-re-review';
-
-export type BoardInsertableStep = 'build-gates' | 'review' | 'human-code-review' | 'review-gates' | 're-review' | 'merge-gates' | 'airlock-re-review';
-
-export type BoardOccupantKind = 'ticket' | 'draft';
-
-export type BoardGateRowKind = 'prepare' | 'gate';
-
-export type BoardChangeKind = 'changed' | 'new' | 'removed';
-
-export type BoardFlowStage = 'proposal' | 'live' | 'editing';
 
 export type BoardProfileRunState = 'queued' | 'running' | 'passed' | 'red' | 'cannot-run' | 'timed-out' | 'stopped';
 
@@ -287,21 +266,7 @@ export type BoardCacheReport = 'hit' | 'partial' | 'miss';
 
 export type BoardStepKind = 'prepare' | 'gate';
 
-export type BoardStepEnding = 'passed' | 'failed' | 'time-bound';
-
-/** The pipeline records the live view's history shows. */
-export type BoardPipelineHistoryKind =
-  | 'pipeline-gate-added'
-  | 'pipeline-gate-removed'
-  | 'pipeline-gates-none'
-  | 'pipeline-gates-ordered'
-  | 'pipeline-prepare-step-set'
-  | 'pipeline-approval-set'
-  | 'pipeline-assistant-set'
-  | 'pipeline-setup-opened'
-  | 'pipeline-draft-discarded'
-  | 'pipeline-setup-discarded'
-  | 'hephaestus-set';
+export type BoardStepEnding = 'passed' | 'failed' | 'time-bound' | 'cannot-run';
 
 /** In the order a view offers them. */
 export const BOARD_TICKET_WRITING_ROUTES = ['one-ticket', 'spec-then-plan'] as const;
@@ -332,17 +297,41 @@ export type BoardDocumentMessageState = 'queued' | 'sent' | 'applied' | 'withdra
 
 export type BoardDocumentProposalState = 'proposed' | 'applied' | 'discarded' | 'conflicted';
 
-export type BoardDocumentAuthor = 'person' | 'agent';
-
-export type BoardDocumentApprover = 'person' | 'pipeline';
-
-/** `board`: the forge itself told the agent, such as an effect reading's result or an edit that conflicted. */
+/** `board`: the forge itself told the agent, such as an edit that conflicted. */
 export type BoardDocumentMessageSender = 'person' | 'board';
 
 export type BoardCommentView = 'preview' | 'code';
 
-export type BoardEffectChange = 'adds' | 'changes' | 'removes' | 'unresolved';
+/** Where a hook of a ticket's wait stands: due, its run going on, passed, or stopped on a no that halts for User or a run that could not run. */
+export type BoardHookStanding = 'due' | 'running' | 'passed' | 'said-no' | 'could-not-run';
 
-export type BoardEffectReadingState = 'reading' | 'read' | 'failed';
+export type BoardHookRunOutcome = 'said-yes' | 'said-no' | 'could-not-run';
 
-export type BoardEffectUnresolvedReason = 'ambiguous' | 'no-match';
+/** User's moves on a hook a ticket waits on, each a command of its own; a no is passed only by its accept. */
+export type BoardHookMoveKind = 'ticket-hook-run-again' | 'ticket-hook-move-past' | 'ticket-hook-red-accept';
+
+/** Where a ticket at Approve the code stands: the choice before the review, the bring-up, a stalled one, the review, its end. */
+export type BoardCodeApprovalStage = 'choosing' | 'bringing-up' | 'bring-up-stalled' | 'in-review' | 'signed-off' | 'moved-by-hand';
+
+/** How a review of the code started: at once, as it is, after its bring-up, or after an abandoned one. */
+export type BoardCodeReviewStart = 'up-to-date' | 'as-it-is' | 'brought-up-to-date' | 'bring-up-abandoned';
+
+export type BoardBringUpAbandonCause = 'red-past-its-count' | 'cannot-resolve' | 'review-as-it-was-before' | 'stopped-by-user';
+
+/** Where one gate of a bring-up's run stands; a gate after a red one never runs and stays `waiting`. */
+export type BoardBringUpGateStanding = 'waiting' | 'running' | 'passed' | 'failed' | 'cannot-run';
+
+/** Why the code is put before the user again: an agent's change at the merge, or a commit after the sign-off. */
+export type BoardCodeAskedAgainCause = 'agent-change-at-the-merge' | 'changed-after-the-sign-off';
+
+/** Each fact the approval of the code asks the user to confirm before the commit is taken. */
+export type BoardCodeApprovalConfirm = 'uncommitted-changes' | 'not-descending-from-the-review-start';
+
+/** The one fact going back from a stalled bring-up asks to confirm. */
+export type BoardBringUpAbandonConfirm = 'drops-uncommitted-changes';
+
+/** Whether one commit holds another in its history; `unknown` where git cannot tell. */
+export type BoardCommitDescent = 'descends' | 'does-not-descend' | 'unknown';
+
+/** The user's moves the forge takes at Approve the code now, in the order a view lists them. */
+export type BoardCodeApprovalOffer = 'code-approve' | 'code-review-as-it-is' | 'code-bring-up' | 'code-bring-up-abandon' | 'ticket-approval-move-past';

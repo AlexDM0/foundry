@@ -1,4 +1,7 @@
-/** What User reads does not change: each reason a stored `gate-profiles.json` gives stays the sentence its frozen table holds. */
+/**
+ * What User reads does not change: each reason a stored `gate-profiles.json` gives stays the sentence its frozen table holds. The table is
+ * retaken only with a raise of the file's format: each stored row moved to the new format, and its sentence read from the build before it.
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join }                                   from 'node:path';
 import { afterEach, expect, test }                from 'bun:test';

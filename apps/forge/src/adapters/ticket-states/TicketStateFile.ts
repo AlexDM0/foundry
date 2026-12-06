@@ -159,7 +159,7 @@ function optionalFieldsOf(document: Record<string, unknown>): FieldReading<Parti
     if ('problem' in word) return word;
     Object.assign(fields, { [key]: word.value });
   }
-  for (const key of ['hold', 'branch', 'commit', 'reason', 'introducedBy', 'foundInReview', 'filedByJob'] as const) {
+  for (const key of ['hold', 'branch', 'reason', 'introducedBy', 'foundInReview', 'filedByJob'] as const) {
     if (!present(key)) continue;
     const text = textAt(document, key);
     if ('problem' in text) return text;
@@ -197,7 +197,8 @@ function ticketOfDocument(document: Record<string, unknown>, numberInFileName: s
     });
   }
   const knownKeys: readonly string[] = [...TICKET_STATE_FORMAT.REQUIRED_KEYS, ...TICKET_STATE_FORMAT.OPTIONAL_KEYS];
-  const unknownKey = Object.keys(document).find((key) => !knownKeys.includes(key));
+  const retiredKeys: readonly string[] = TICKET_STATE_FORMAT.RETIRED_KEYS;
+  const unknownKey = Object.keys(document).find((key) => !knownKeys.includes(key) && !retiredKeys.includes(key));
   if (unknownKey !== undefined) return unreadable({
     code: 'not-a-key-of', field: 'ticket', key: unknownKey, knownKeys
   });

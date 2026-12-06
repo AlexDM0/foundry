@@ -1,6 +1,7 @@
 /**
  * A ticket runs its Ticket phase under the version it was filed under: its route and its switches stay when a later version changes them,
- * while a ticket filed under the later version reads the later one.
+ * while a ticket filed under the later version reads the later one. Its review switch and its gate run's stamp are its own version's too,
+ * and a ticket the board does not hold reads the applied version.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -11,6 +12,7 @@ import type { PipelineVersionRecord }                             from './@types
 import type { Ticket }                                            from './@types/Ticket.ts';
 import type { DocumentMoveJudges }                                from './TicketDocuments.ts';
 import { AppliedPipelineUtil }                                    from './utils/AppliedPipelineUtil.ts';
+import { PipelineDefinitionUtil }                                 from './utils/PipelineDefinitionUtil.ts';
 
 const AT = '2026-12-02T10:00:00.000Z';
 
@@ -62,5 +64,51 @@ describe('a ticket\'s own pipeline version', () => {
     expect(board.ticketDocuments().save('001', 'spec', null, '# Example spec\n', JUDGES, AT).changed).toBe(true);
     expect(refusalDetailOf(() => board.ticketDocuments().save('002', 'spec', null, '# Example spec\n', JUDGES, AT)))
       .toEqual({ reason: 'ticket-has-no-documents', ticketId: '002' });
+  });
+});
+
+/** Version 1 reviews each build and places a gate in its Review gates; version 2 reviews none and places no Review gate. */
+function versionsWithReviewTurnedOff(): [PipelineVersionRecord, PipelineVersionRecord] {
+  const first = pipelineVersionFixture();
+  first.definition.reviewPhase.enabled = true;
+  const second = pipelineVersionFixture({ versionNumber: 2 });
+  second.definition.reviewPhase.reviewGates.placedGateIds = [];
+  return [first, second];
+}
+
+function boardWithCommittedTicketsOfBothVersions() {
+  return boardWithAppliedVersions(versionsWithReviewTurnedOff(), {
+    tickets:              [ticketFixture({ id: '001', status: 'committed', pipelineVersion: 1 }), ticketFixture({ id: '002', status: 'committed', pipelineVersion: 2 })],
+    ticketRecordReadings: emptyRecordReadingsOf('001', '002'),
+  }).board;
+}
+
+describe('a ticket\'s review and gate stamp by its own version', () => {
+  test('a ticket of version 1 goes on to a review after version 2 turns the review phase off, and one of version 2 does not', () => {
+    const board = boardWithCommittedTicketsOfBothVersions();
+
+    expect([board.reviewIsSetFor('001'), board.reviewIsSetFor('002')]).toEqual([true, false]);
+  });
+
+  test('a ticket the board does not hold reads the applied version, and asking about it throws nothing', () => {
+    const first = pipelineVersionFixture();
+    const second = pipelineVersionFixture({ versionNumber: 2 });
+    second.definition.reviewPhase.enabled = true;
+    const { board } = boardWithAppliedVersions([first, second], {
+      tickets:              [ticketFixture({ id: '001', status: 'committed', pipelineVersion: 1 })],
+      ticketRecordReadings: emptyRecordReadingsOf('001'),
+    });
+
+    expect([board.reviewIsSetFor('001'), board.reviewIsSetFor('099')]).toEqual([false, true]);
+  });
+
+  test('a gate run of the review phase is stamped with the hash of the ticket\'s own version', () => {
+    const [first, second] = versionsWithReviewTurnedOff();
+    const firstStamp = PipelineDefinitionUtil.gateRunStampOf(first.definition, 'review');
+    const secondStamp = PipelineDefinitionUtil.gateRunStampOf(second.definition, 'review');
+    const board = boardWithCommittedTicketsOfBothVersions();
+
+    expect(firstStamp).not.toEqual(secondStamp);
+    expect([board.gateRunStampOf('001', 'review'), board.gateRunStampOf('002', 'review')]).toEqual([firstStamp, secondStamp]);
   });
 });

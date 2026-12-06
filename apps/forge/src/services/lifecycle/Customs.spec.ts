@@ -120,6 +120,20 @@ test('no column checks the ticket\'s text or documents against the launch, and a
   expect(CHECKS_OF_ROLE['document-agent']).toEqual([...CHECKS_OF_ROLE['pipeline-agent'], 'V21']);
 });
 
+test('a hook\'s agent with no code is held to its report and its deliveries; on a snapshot also to the snapshot it was given', () => {
+  expect(CHECKS_OF_ROLE['hook-agent']).toEqual(['V1', 'V21']);
+  expect(CHECKS_OF_ROLE['hook-agent-on-snapshot']).toEqual(['V1', 'V16', 'V4', 'V13', 'V14', 'V21']);
+});
+
+test('V1 holds a hook agent\'s report to its schema alone and reads no head, since a hook commits nothing', () => {
+  for (const role of ['hook-agent', 'hook-agent-on-snapshot'] as const) {
+    expect(refusalOf('V1', builderSubject({ role, report: { verdict: 'no', findings: ['The page has no title.'] } }))).toBeNull();
+    expect(refusalOf('V1', builderSubject({ role, report: { verdict: 'yes', findings: [] } }))).toBeNull();
+    expect(refusalOf('V1', builderSubject({ role, report: { verdict: 'no', findings: [] } }))).toBe('report-invalid');
+    expect(refusalOf('V1', builderSubject({ role, report: undefined }))).toBe('report-invalid');
+  }
+});
+
 test('a definition-file pattern reads as a git pathspec glob: a bare name at any depth, an inner / anchored, a trailing / a folder', () => {
   const matches = (pattern: string, path: string): boolean => CustomsDefinitionFilesCheck.definitionFilePatternExpressionOf(pattern).test(path);
 

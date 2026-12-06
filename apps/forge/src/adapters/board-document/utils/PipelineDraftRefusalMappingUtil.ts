@@ -1,17 +1,20 @@
 /**
  * Where a refused edit of the pipeline's draft falls, as the contract serves it beside the refusal: the row named by its id or step key, and
- * the field under it. A definition problem names its field by path, so a gate's or a prepare step's index is read against the edited draft.
+ * the field under it. A definition problem names its field by path, so a gate's, a prepare step's or a hook's index is read against the
+ * edited draft.
  */
 import type { PipelineDraftRefusalPlaceDocument, RowReferenceDocument } from 'forge-contracts/PipelineRecordDocuments';
 
 import type {
   GateId,
+  HookId,
   PipelineDefinition,
   PrepareStepId,
   StepKey
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type { PipelineProblem }    from '../../../domain/tracker-model/@types/PipelineProblem.ts';
 import type { BoardRefusalDetail } from '../../../domain/tracker-model/BoardRefusal.ts';
+import { HOOK_POINT_NAMES }        from '../../../domain/tracker-model/constants/HookPointVocabulary.ts';
 
 /** The edited definition the problem's path indexes into; `null` when it could not be made again. */
 export type EditedDefinitionOf = () => Readonly<PipelineDefinition> | null;
@@ -40,6 +43,9 @@ const PHASE_OF_SWITCH_FIELD: Readonly<Record<string, RowReferenceDocument>> = Ob
 
 const LISTED_ROW_PATH = /^definition\.(gates|prepareSteps)\[(\d+)\](?:\.(\w+))?/u;
 
+/** A hook by its hook point and index, and its field, or one entry of a list field by its index, as `context[1]`. */
+const HOOK_PATH = /^definition\.hookPoints\.([\w-]+)\[(\d+)\](?:\.(\w+(?:\[\d+\])?))?/u;
+
 /** A step's field, or one of its Delivers entries by its index, as `delivers[2]`. */
 const PHASE_FIELD_PATH = /^definition\.(\w+\.\w+)(?:\.(\w+(?:\[\d+\])?))?/u;
 
@@ -50,6 +56,10 @@ const STORAGE_PLACE: PipelineDraftRefusalPlaceDocument = Object.freeze({ row: nu
 
 function isGateId(identifier: string): identifier is GateId {
   return /^gate-\d+$/u.test(identifier);
+}
+
+function isHookId(identifier: string): identifier is HookId {
+  return /^hook-\d+$/u.test(identifier);
 }
 
 function isPrepareStepId(identifier: string): identifier is PrepareStepId {
@@ -68,11 +78,21 @@ function listedRowPlaceOf(match: RegExpExecArray, editedDefinitionOf: EditedDefi
   return { row, field: row === null ? null : field ?? null };
 }
 
+function hookPlaceOf(match: RegExpExecArray, editedDefinitionOf: EditedDefinitionOf): PipelineDraftRefusalPlaceDocument {
+  const [, hookPoint = '', indexText, field] = match;
+  const hookPointName = HOOK_POINT_NAMES.find((name) => name === hookPoint);
+  const hook = hookPointName === undefined ? undefined : editedDefinitionOf()?.hookPoints[hookPointName][Number(indexText)];
+  return hook === undefined ? NO_PLACE : { row: { kind: 'hook', hookId: hook.hookId }, field: field ?? null };
+}
+
 /** A path into a phase names its step or its switch; a path outside any row is a place with no row. */
 function problemPlaceOf(problem: PipelineProblem, editedDefinitionOf: EditedDefinitionOf): PipelineDraftRefusalPlaceDocument {
+  if (problem.code === 'names-no-hook') return { row: isHookId(problem.hookId) ? { kind: 'hook', hookId: problem.hookId } : null, field: null };
   const path = 'field' in problem && typeof problem.field === 'string' ? problem.field : null;
   if (path === null) return NO_PLACE;
   if (STORAGE_FIELD_PATH.test(path)) return STORAGE_PLACE;
+  const hookPath = HOOK_PATH.exec(path);
+  if (hookPath !== null) return hookPlaceOf(hookPath, editedDefinitionOf);
   const listedRow = LISTED_ROW_PATH.exec(path);
   if (listedRow !== null) return listedRowPlaceOf(listedRow, editedDefinitionOf);
   const phaseField = PHASE_FIELD_PATH.exec(path);
