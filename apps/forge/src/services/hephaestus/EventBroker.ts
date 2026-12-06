@@ -6,7 +6,7 @@
 import type { EndedJob, JobLiveFactsWithSilence } from '../../adapters/@types/BoardStateParts.ts';
 import type { BoardState }                        from './BoardState.ts';
 
-/** `documents` names a ticket whose documents changed, so a reader fetches its documents again. */
+/** `documents` names a ticket whose documents record or effect reading changed, so a reader fetches its documents again. */
 export type HephaestusEventKind = 'board' | 'job' | 'decision' | 'incident' | 'hephaestus' | 'usage' | 'profile' | 'pipeline' | 'documents';
 
 export interface TicketDocumentsEventData {
@@ -26,12 +26,14 @@ export interface EventBroker {
    * Diffs the state and each ticket's documents fingerprint against the last ones published and sends what changed; the first state
    * sends only `board`. A publish that changed only documents sends their events and `board`.
    */
-  publishState: (state: BoardState, ticketDocumentFingerprints?: ReadonlyMap<string, string>) => void;
+  publishState:            (state: BoardState, ticketDocumentFingerprints?: ReadonlyMap<string, string>) => void;
+  /** Sends `documents` for a ticket whose effect reading changed, which no state carries. */
+  announceTicketDocuments: (ticketId: string) => void;
   /** The events a reconnect missed, or `fresh` when it must start from a whole `board`. */
-  replayAfter:  (lastEventId: string | null) => EventReplay;
+  replayAfter:             (lastEventId: string | null) => EventReplay;
   /** The newest state as a `board` event carrying the newest id, for a connect that starts fresh; `null` before the first state. */
-  snapshot:     () => HephaestusEvent | null;
-  subscribe:    (listener: (event: HephaestusEvent) => void) => () => void;
+  snapshot:                () => HephaestusEvent | null;
+  subscribe:               (listener: (event: HephaestusEvent) => void) => () => void;
 }
 
 const REPLAY_BUFFER_EVENTS = 256;
@@ -156,9 +158,10 @@ function createEventBroker(generation: number): EventBroker {
 
   return {
     publishState,
+    announceTicketDocuments: sendTicketDocuments,
     replayAfter,
-    snapshot:  () => (lastState === null ? null : { id: `${generation}-${sequence}`, kind: 'board', data: lastState }),
-    subscribe: (listener) => {
+    snapshot:                () => (lastState === null ? null : { id: `${generation}-${sequence}`, kind: 'board', data: lastState }),
+    subscribe:               (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
