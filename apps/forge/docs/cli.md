@@ -2746,20 +2746,19 @@ its rows' lists from that version; one that names no version file, or `null`, re
 A ticket that waits at a hook point runs the hooks its wait entered with, in order, each after the one before passed;
 each run is a job of its own (`agent-hook` or `script-hook`), whose id is the run's identity, and holds no launch slot.
 A hook runs once for each version of what it reads (each delivered file of its Context or Reads at its version, and the
-commit handed over when it reads code) and once for each pass through its hook point when it reads nothing; which hooks
-passed is read from the log, so a restart reads the same. A yes passes; so do a no of a hook that never blocks and a run
-that could not run of a hook that neither blocks nor delivers. A blocking no that halts for User, and a run that could
-not run, keep the ticket waiting until User runs `ticket rerun-hook`, `ticket accept-red` (a no) or `ticket
-move-past-hook` (a run that could not run); the Board answers each such wait with its cause or findings for what waits
-on User, a script's findings the last lines of its output. A blocking no that returns the work leaves the hook
-point (`hook-point-left` `returned`): after the spec the ticket stays a draft for User, after the plan its planner is
-sent a message, after the build the builder takes it back, after the review the reviewer, and after Approve the code
-the ticket also leaves the merge queue with its acceptance; after the ticket a no can only halt for User. The builder
-or reviewer the work goes back to is resumed in its own session, a reviewer whose review held included, and its
-message names the hook, where the ticket waited, its findings (none for a script's exit status) and the gates of its
-next gate step. Past the
-hook's count of returns since User last unheld it, the ticket is held `parked:hook-returns-spent` at its hook point,
-with a `parked` decision. A held ticket starts no run.
+commit handed over when it reads code, or the green tree where Approve the code hands over no commit) and once for each
+pass through its hook point when it reads nothing; which hooks passed is read from the log, so a restart reads the same.
+A yes passes; so do a no of a hook that never blocks and a run that could not run of a hook that neither blocks nor
+delivers. A blocking no that halts for User, and a run that could not run, keep the ticket waiting until User runs
+`ticket rerun-hook`, `ticket accept-red` (a no) or `ticket move-past-hook` (a run that could not run); the Board answers
+each such wait with its cause or findings for what waits on User, a script's findings the last lines of its output. A
+blocking no that returns the work leaves the hook point (`hook-point-left` `returned`): after the spec the ticket stays
+a draft for User, after the plan its planner is sent a message, after the build the builder takes it back, after the
+review the reviewer, and after Approve the code the ticket also leaves the merge queue with its acceptance; after the
+ticket a no can only halt for User. The builder or reviewer the work goes back to is resumed in its own session, a
+reviewer whose review held included, and its message names the hook, where the ticket waited, its findings (none for a
+script's exit status) and the gates of its next gate step. Past the hook's count of returns since User last unheld it,
+the ticket is held `parked:hook-returns-spent` at its hook point, with a `parked` decision. A held ticket starts no run.
 
 A script hook runs as a line child of Talos, from the main line or the machine, never the ticket's branch: a word of its
 command with a `/` names a file of the main line, read at the main line's tip and handed as the path of a read-only copy
@@ -3199,7 +3198,7 @@ draft](#filing-draft-records), [pipeline setup](#pipeline-setup-records), [gate 
 
 | kind | ids | fields |
 |---|---|---|
-| `job-launched` | `jobId` | `kind`, `role` (or `null`), `ticketIds`, `attempt`, `target` and `parentJobId` (each or `null`), and on a product-owner launch only `intakeText`: User's request, and `intakePictures` (`[{pictureId, name}]`) only when it came with pictures. On a hook's run only, `hookId` and, for a hook that reads something, `readsVersion`: the version of what it reads (each delivered file it reads at its version, and the commit handed over when it reads code), so the hook runs once for each version and once for each pass through its hook point when it reads nothing. A `kind` or `role` `onboarder`, which an earlier release logged, reads as `pipeline-agent`; the file is not rewritten. A `kind` `refresh`, from a log before tracks, reads and is never logged |
+| `job-launched` | `jobId` | `kind`, `role` (or `null`), `ticketIds`, `attempt`, `target` and `parentJobId` (each or `null`), and on a product-owner launch only `intakeText`: User's request, and `intakePictures` (`[{pictureId, name}]`) only when it came with pictures. On a hook's run only, `hookId` and, for a hook that reads something, `readsVersion`: the version of what it reads (each delivered file it reads at its version, and the commit handed over when it reads code, or the green tree where none was), so the hook runs once for each version and once for each pass through its hook point when it reads nothing. A `kind` or `role` `onboarder`, which an earlier release logged, reads as `pipeline-agent`; the file is not rewritten. A `kind` `refresh`, from a log before tracks, reads and is never logged |
 | `job-interrupted` | `jobId` | `cause`, `childInstance`: the instance that was lost |
 | `job-resumed` | `jobId` | `childInstance`: the instance spawned, `cause`: the interruption it resumes from, and `instructed` (`true`) only when User instructed the resume, directly or by answering the job's question: it sets `crashResumes` back to 0 |
 | `job-resume-instructed` | `jobId` | `childInstance`: the job's instance when User asked to resume it |
