@@ -53,7 +53,6 @@ export const JOB_STATES = [
   'awaiting-answer',
   'in-customs',
   'gating',
-  'merging-main',
   'merging',
   'landing',
   'stopping',
@@ -82,8 +81,9 @@ export type PipelineAgentRole = (typeof PIPELINE_AGENT_ROLES)[number];
 export const AGENT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type AgentEffort = (typeof AGENT_EFFORTS)[number];
 
-/** The model tiers an agent runs on; the forge serves the choices in `pipelineChoices`. */
-export type AgentModel = 'haiku' | 'sonnet' | 'opus' | 'fable';
+/** The model tiers an agent runs on, in the order a step offers them. */
+export const AGENT_MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const;
+export type AgentModel = (typeof AGENT_MODELS)[number];
 
 /** How a ticket is written: `one-ticket` is the product owner's ticket body; `spec-then-plan` adds a spec and a plan, each with its agent. */
 export const TICKET_WRITING_ROUTES = ['one-ticket', 'spec-then-plan'] as const;
@@ -124,10 +124,6 @@ export type DocumentMessageState = (typeof DOCUMENT_MESSAGE_STATES)[number];
 export const DOCUMENT_PROPOSAL_STATES = ['proposed', 'applied', 'discarded', 'conflicted'] as const;
 export type DocumentProposalState = (typeof DOCUMENT_PROPOSAL_STATES)[number];
 
-/** What an effect reading says a plan does to a path of the main line's tree. */
-export const EFFECT_CHANGES = ['adds', 'changes', 'removes', 'unresolved'] as const;
-export type EffectChange = (typeof EFFECT_CHANGES)[number];
-
 /** Both kinds run the board's gates. */
 export type BoardTrackKindDocument        = 'normal' | 'proto';
 /** The two tickets a track's own commands file. */
@@ -137,3 +133,34 @@ export type BoardTrackStateDocument       = 'open' | 'merging-to-main';
 /** Whether a ticket's newest green was judged by the gate set its track runs now. */
 export type BoardTicketGateSetDocument    = 'current' | 'an-earlier-set' | 'none-yet';
 export type BoardTrackCommandKindDocument = 'track-merge-to-main' | 'track-bring-main-in' | 'track-kind-set' | 'track-kind-switch-cancel';
+
+/** From forge 7.2, where a ticket at Approve the code stands: the choice before the review, the bring-up, a stalled one, the review, its end. */
+export const CODE_APPROVAL_STAGES = ['choosing', 'bringing-up', 'bring-up-stalled', 'in-review', 'signed-off', 'moved-by-hand'] as const;
+export type CodeApprovalStage = (typeof CODE_APPROVAL_STAGES)[number];
+
+/** From forge 7.2, how a review of the code started: at once, as it is, after its bring-up, or after an abandoned one. */
+export const CODE_REVIEW_STARTS = ['up-to-date', 'as-it-is', 'brought-up-to-date', 'bring-up-abandoned'] as const;
+export type CodeReviewStart = (typeof CODE_REVIEW_STARTS)[number];
+
+/** From forge 7.2, why a bring-up was abandoned. */
+export const BRING_UP_ABANDON_CAUSES = ['red-past-its-count', 'cannot-resolve', 'review-as-it-was-before', 'stopped-by-user'] as const;
+export type BringUpAbandonCause = (typeof BRING_UP_ABANDON_CAUSES)[number];
+
+/** From forge 7.2, why the code is put before the user again: an agent's change at the merge, or a commit after the sign-off. */
+export const CODE_ASKED_AGAIN_CAUSES = ['agent-change-at-the-merge', 'changed-after-the-sign-off'] as const;
+export type CodeAskedAgainCause = (typeof CODE_ASKED_AGAIN_CAUSES)[number];
+
+/** From forge 7.2, each fact the approval of the code asks the user to confirm before the commit is taken. */
+export const CODE_APPROVAL_CONFIRMS = ['uncommitted-changes', 'not-descending-from-the-review-start'] as const;
+export type CodeApprovalConfirm = (typeof CODE_APPROVAL_CONFIRMS)[number];
+
+/** From forge 7.2, the one fact going back from a stalled bring-up asks to confirm: the worktree's uncommitted changes are dropped. */
+export const BRING_UP_ABANDON_CONFIRMS = ['drops-uncommitted-changes'] as const;
+export type BringUpAbandonConfirm = (typeof BRING_UP_ABANDON_CONFIRMS)[number];
+
+/** From forge 7.6, where one gate of a bring-up's run stands; a gate after a red one never runs and stays `waiting`. */
+export const BRING_UP_GATE_STANDINGS = ['waiting', 'running', 'passed', 'failed', 'cannot-run'] as const;
+export type BringUpGateStanding = (typeof BRING_UP_GATE_STANDINGS)[number];
+
+/** From forge 7.2, whether one commit holds another in its history; `unknown` where git cannot tell. */
+export type CommitDescentDocument = 'descends' | 'does-not-descend' | 'unknown';

@@ -11,10 +11,11 @@ import type {
   EditedDocuments,
   TicketDocumentKind
 } from '../@types/EditedDocument.ts';
-import { TICKET_DOCUMENT_KINDS }     from '../@types/EditedDocument.ts';
-import type { StepKey, TicketPhase } from '../@types/Pipeline.ts';
-import type { TicketRecord }         from '../@types/TicketRecord.ts';
-import { DeliversMatchingUtil }      from './DeliversMatchingUtil.ts';
+import { TICKET_DOCUMENT_KINDS }                   from '../@types/EditedDocument.ts';
+import type { ApprovalStep, StepKey, TicketPhase } from '../@types/Pipeline.ts';
+import type { TicketRecord }                       from '../@types/TicketRecord.ts';
+import { ApprovalWaitUtil }                        from './ApprovalWaitUtil.ts';
+import { DeliversMatchingUtil }                    from './DeliversMatchingUtil.ts';
 
 /** The approval that signs each document off in the spec-then-plan route. */
 const APPROVAL_ROW_OF_DOCUMENT: Readonly<Record<TicketDocumentKind, StepKey>> = Object.freeze({
@@ -61,10 +62,26 @@ function versionsOf(record: Readonly<TicketRecord> | null, fileName: string): Do
   return versions;
 }
 
-/** Each sign-off names the version it signed by the newest version entry with that content written before it. */
+/** The other files the document's approval must sign off have each a sign-off there at their current version in the record so far. */
+function otherFilesAreSignedOff(record: Readonly<TicketRecord>, approval: Readonly<ApprovalStep>, approvalRowId: StepKey, fileName: string): boolean {
+  const signOffs = record.entries.flatMap((entry) => (entry.entry === 'sign-off' && entry.approvalRowId === approvalRowId ? [entry] : []));
+  const files = ApprovalWaitUtil.filesOf({
+    mustSignOff: approval.mustSignOff, record, codeVersion: null, signOffs
+  });
+  return ApprovalWaitUtil.hasPassed(files.filter((file) => file.subject.kind !== 'artifact' || !DeliversMatchingUtil.namesAreOne(file.subject.fileName, fileName)));
+}
+
+/**
+ * Each sign-off names the version it signed by the newest version entry with that content written before it. It approves the document only
+ * once every other file of the approval is signed off at its current version; User's move by hand past the approval approves it at once.
+ */
 function approvalsOf(
-  record: Readonly<TicketRecord> | null, kind: TicketDocumentKind, fileName: string, reviewIsOn: boolean, session: Readonly<ArtifactSessionOfFile>,
+  record: Readonly<TicketRecord> | null,
+  document: { kind: TicketDocumentKind; fileName: string; approval: Readonly<ApprovalStep> },
+  reviewIsOn: boolean,
+  session: Readonly<ArtifactSessionOfFile>,
 ): DocumentApproval[] {
+  const { kind, fileName, approval } = document;
   const versions = versionsOf(record, fileName);
   if (!reviewIsOn) {
     const ready = versions.find((version) => version.number === session.readyAtNumber);
@@ -73,16 +90,34 @@ function approvalsOf(
     }];
   }
   const approvals: DocumentApproval[] = [];
+  const entries = record?.entries ?? [];
   let versionsSoFar = 0;
-  for (const entry of record?.entries ?? []) {
+  let awaitingTheOtherFiles: DocumentApproval | null = null;
+  entries.forEach((entry, i) => {
     if (entry.entry === 'artifact-version' && DeliversMatchingUtil.namesAreOne(entry.fileName, fileName)) versionsSoFar += 1;
-    if (entry.entry !== 'sign-off' || entry.subject.kind !== 'artifact' || entry.approvalRowId !== APPROVAL_ROW_OF_DOCUMENT[kind]) continue;
-    if (!DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName)) continue;
-    const signed = versions.slice(0, versionsSoFar).findLast((version) => version.contentHash === entry.version);
-    if (signed !== undefined) approvals.push({
-      number: signed.number, contentHash: signed.contentHash, by: 'person', at: entry.at
-    });
-  }
+    const signsTheDocument = entry.entry === 'sign-off' && entry.subject.kind === 'artifact' && entry.approvalRowId === APPROVAL_ROW_OF_DOCUMENT[kind]
+      && DeliversMatchingUtil.namesAreOne(entry.subject.fileName, fileName);
+    const movesPastTheApproval = entry.entry === 'approval-moved-past' && entry.approvalRowId === APPROVAL_ROW_OF_DOCUMENT[kind]
+      && DeliversMatchingUtil.namesAreOne(entry.fileName, fileName);
+    if (movesPastTheApproval) {
+      const moved = versions.slice(0, versionsSoFar).findLast((version) => version.contentHash === entry.version);
+      awaitingTheOtherFiles = null;
+      if (moved !== undefined) approvals.push({
+        number: moved.number, contentHash: moved.contentHash, by: 'person', at: entry.at
+      });
+      return;
+    }
+    if (signsTheDocument) {
+      const signed = versions.slice(0, versionsSoFar).findLast((version) => version.contentHash === entry.version);
+      awaitingTheOtherFiles = signed === undefined ? null : {
+        number: signed.number, contentHash: signed.contentHash, by: 'person', at: entry.at
+      };
+    }
+    if (awaitingTheOtherFiles === null || record === null) return;
+    if (!otherFilesAreSignedOff({ ...record, entries: entries.slice(0, i + 1) }, approval, APPROVAL_ROW_OF_DOCUMENT[kind], fileName)) return;
+    approvals.push(awaitingTheOtherFiles);
+    awaitingTheOtherFiles = null;
+  });
   return approvals;
 }
 
@@ -90,8 +125,12 @@ function sessionOfFileIn(sessionRecord: Readonly<ArtifactSessionRecord>, fileNam
   return Object.hasOwn(sessionRecord.files, fileName) ? sessionRecord.files[fileName] ?? emptySessionOfFile() : emptySessionOfFile();
 }
 
-/** The documents whose step names a file; each view reads its versions, approvals and session afresh on every access. */
-function editedDocumentsOf(source: EditedDocumentsSource): EditedDocuments {
+/**
+ * The documents whose step names a file, each view reading its versions, approvals and session afresh on every access; `undefined` while
+ * the session record holds only other files' sessions, which open no document.
+ */
+function editedDocumentsOf(source: EditedDocumentsSource): EditedDocuments | undefined {
+  if (source.sessionRecord.documentsOpened === false) return undefined;
   const documents = TICKET_DOCUMENT_KINDS.flatMap((kind): EditedDocument[] => {
     const fileName = documentFileNameOf(source.ticketPhase, kind);
     if (fileName === null) return [];
@@ -107,7 +146,8 @@ function editedDocumentsOf(source: EditedDocumentsSource): EditedDocuments {
         return versionsOf(source.recordOf(), fileName);
       },
       get approvals() {
-        return approvalsOf(source.recordOf(), kind, fileName, reviewIsOn, sessionOfFileIn(source.sessionRecord, fileName));
+        const approval = kind === 'spec' ? source.ticketPhase.specApproval : source.ticketPhase.planApproval;
+        return approvalsOf(source.recordOf(), { kind, fileName, approval }, reviewIsOn, sessionOfFileIn(source.sessionRecord, fileName));
       },
     }];
   });
@@ -126,4 +166,5 @@ export const EditedDocumentUtil = Object.freeze({
   documentOfKind,
   editedDocumentsOf,
   sessionOfFileIn,
+  versionsOfFile: versionsOf,
 });

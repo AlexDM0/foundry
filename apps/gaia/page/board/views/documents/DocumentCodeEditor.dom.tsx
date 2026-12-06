@@ -18,17 +18,17 @@ import {
 } from 'bun:test';
 import { useState } from 'react';
 
-import type { BoardDocumentMessageDocument }                   from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardDocumentMessageDocument }                   from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { BROWSER_BOARD_CLOCK, BoardClockContext }              from '../../shared/BoardClock.ts';
 import { clickSettled, fakeControls, SENT_COMMAND_VERSION }    from '../../testing/FakeControls.ts';
 import { onBoard }                                             from '../../testing/OnBoard.ts';
-import { DOCUMENT_STATES, SPEC_MARKDOWN }                      from '../../testing/TicketDocumentsFixture.ts';
+import { EDITED_SPECS, SPEC_MARKDOWN }                         from '../../testing/TicketDocumentsFixture.ts';
 import type { CommentDraft }                                   from './CommentPopover.tsx';
 import { DOCUMENT_SAVE_IDLE_MILLISECONDS, DocumentCodeEditor } from './DocumentCodeEditor.tsx';
 
 afterEach(cleanup);
 
-const [SPEC] = DOCUMENT_STATES.specWorking.documents;
+const SPEC = EDITED_SPECS.specWorking.session;
 
 interface DocumentHead {
   readonly markdown:      string;
@@ -49,7 +49,9 @@ function CodeHost({
   onHeadRead(setHead);
   return (
     <DocumentCodeEditor
-      place={{ ticketId: '004', document: 'spec' }}
+      place={{
+        ticketId: '004', fileName: 'spec.md', document: 'spec', agentName: 'Spec agent'
+      }}
       markdown={head.markdown}
       versionNumber={head.versionNumber}
       messages={messages}
@@ -77,14 +79,14 @@ function renderCode(markdown = SPEC_MARKDOWN, versionNumber: number | null = 4) 
       <CodeHost
         markdown={markdown}
         versionNumber={versionNumber}
-        messages={SPEC?.messages ?? []}
+        messages={SPEC.messages}
         onHeadRead={(readHead) => {
           showHead = readHead;
         }}
       />
     </BoardClockContext>
   ));
-  const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Spec markdown' });
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'spec.md markdown' });
   /** A new head read from the forge, as the page hands it on. */
   const readHead = (headMarkdown: string, headNumber: number): void => {
     act(() => showHead({ markdown: headMarkdown, versionNumber: headNumber }));
@@ -102,7 +104,7 @@ function renderCode(markdown = SPEC_MARKDOWN, versionNumber: number | null = 4) 
 }
 
 const saveOf = (baseVersion: number | null, markdown: string) => ({
-  ...SENT_COMMAND_VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion, markdown,
+  ...SENT_COMMAND_VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion, markdown,
 });
 
 function selectLines(editor: HTMLTextAreaElement, from: number, to: number): void {
@@ -134,7 +136,7 @@ describe('Code', () => {
       await Promise.resolve();
     });
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion: 4, markdown: `${SPEC_MARKDOWN}\n- More.`,
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion: 4, markdown: `${SPEC_MARKDOWN}\n- More.`,
     }]);
   });
 
@@ -146,7 +148,7 @@ describe('Code', () => {
       await Promise.resolve();
     });
     expect<unknown[]>(controls.sent).toEqual([{
-      ...SENT_COMMAND_VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion: null, markdown: '# First words'
+      ...SENT_COMMAND_VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion: null, markdown: '# First words'
     }]);
   });
 
@@ -251,7 +253,7 @@ describe('Code', () => {
     fireEvent.change(within(popover).getByRole('textbox', { name: 'Your comment' }), { target: { value: 'Put the server path in the flow.' } });
     await clickSettled(within(popover).getByRole('button', { name: 'Send to agent ⌘↵' }));
     expect(controls.sent.at(-1)).toMatchObject({
-      kind:   'ticket-document-comment',
+      kind:   'artifact-session-comment',
       anchor: {
         view:             'code',
         versionNumber:    4,

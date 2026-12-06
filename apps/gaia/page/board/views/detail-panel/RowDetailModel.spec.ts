@@ -16,7 +16,7 @@ import { NO_PHASES_TO_SHOW_NOTE, PHASES_WERE_NOT_RECORDED_NOTE, RowDetailModelUt
 const BOARD = exampleDetailBoard({
   tickets: [
     exampleDetailTicket('012', {
-      status: 'in-review', task: 9, branch: 'ticket-012', commit: 'abc1234', dependsOn: ['003'], epics: ['billing']
+      status: 'in-review', task: 9, branch: 'ticket-012', dependsOn: ['003'], epics: ['billing']
     }),
     exampleDetailTicket('013', {
       status: 'delivered', task: 11, started: exampleStampAt('10:00'), delivered: exampleStampAt('12:00')
@@ -134,7 +134,7 @@ describe('the ticket section', () => {
   test('carries the ticket\'s head and facts, its links opening the row form', () => {
     const { ticket } = taskRowModelOf(9);
     expect([ticket?.idText, ticket?.ticketType, ticket?.status, ticket?.statusLabel]).toEqual(['#012', 'ticket', 'in-review', 'Awaiting review']);
-    expect(ticket?.facts.map((fact) => fact.label)).toEqual(['epics', 'filed', 'branch', 'commit', 'task', 'waits on']);
+    expect(ticket?.facts.map((fact) => fact.label)).toEqual(['epics', 'filed', 'branch', 'task', 'waits on']);
     const links = [{ text: '#003', item: { form: 'ticket-row', ticketId: '003' } as const }];
     expect(ticket?.facts.find((fact) => fact.label === 'waits on')).toEqual({ kind: 'links', label: 'waits on', links });
   });

@@ -234,9 +234,11 @@ const KIND_TEXTS: Readonly<Record<FleetDocumentAttentionKind, string>> = {
   'draft-ticket':           'Draft',
   'filing-draft':           'Draft',
   'review':                 'Review',
-  'merge-accept':           'Accept',
   'ticket-held':            'Held',
   'hook-wait':              'Hook',
+  'sign-off':               'Sign off',
+  'code-asked-again':       'Asked again',
+  'bring-up-stalled':       'Stalled',
   'forge-crashed':          'Crashed',
   'forge-down':             'Down',
   'forge-hung':             'Not supervised',
@@ -272,18 +274,42 @@ function forgeInPlaceHrefOf(trackerId: string, boardRoute: FleetDocumentBoardRou
   return HashRouter.servedBoardFragmentOf(trackerId, boardRoute);
 }
 
-/** A held ticket and one whose hook could not run, the failures of a ticket, which open on its artifacts where the alert says why. */
-const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['ticket-held', 'hook-wait']);
+/**
+ * A held ticket, one whose hook could not run or said no and one whose bring-up stalled, the failures of a ticket, which open where the
+ * alert says why.
+ */
+const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['ticket-held', 'hook-wait', 'bring-up-stalled']);
 
-/** A ticket's failure opens on its artifacts, as on the board; every other entry on its served place. */
+/** A ticket whose code is asked again waits for User's approval on its artifacts page. */
+const CODE_APPROVAL_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['code-asked-again']);
+
+/** A ticket at an approval waits for User's sign-off of its files on its artifacts page. */
+const SIGN_OFF_KIND: FleetDocumentAttentionKind = 'sign-off';
+
+/** The ticket a served place opens, `null` for a place that is not a ticket's. */
+function ticketIdOfRoute(boardRoute: FleetDocumentBoardRoute | null): string | null {
+  const ticketId = boardRoute?.item?.split('/').at(-1);
+  if (boardRoute === null || ticketId === undefined) return null;
+  const ticketRoute = BoardRouter.routeOfTarget({ subject: 'ticket', id: ticketId });
+  return ticketRoute.tab === boardRoute.tab && ticketRoute.item === boardRoute.item ? ticketId : null;
+}
+
+/** The entry's ticket: the first it names, else the one its served place opens, since forge names none on a ticket's own entry. */
+function ticketIdOfItem(item: FleetDocumentAttentionItem): string | null {
+  const [firstTicketId] = item.ticketIds;
+  return firstTicketId ?? ticketIdOfRoute(item.boardRoute);
+}
+
+/** A ticket's failure, its sign-off and its approval of the code open on its artifacts, as on the board; every other entry on its served place. */
 function attentionItemHrefOf(trackerId: string, item: FleetDocumentAttentionItem): string {
-  const [failedTicketId] = item.ticketIds;
-  if (!TICKET_FAILURE_KINDS.has(item.kind) || failedTicketId === undefined) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
-  return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(failedTicketId));
+  const opensOnArtifacts = TICKET_FAILURE_KINDS.has(item.kind) || CODE_APPROVAL_KINDS.has(item.kind) || item.kind === SIGN_OFF_KIND;
+  const ticketId = opensOnArtifacts ? ticketIdOfItem(item) : null;
+  if (ticketId === null) return forgeInPlaceHrefOf(trackerId, item.boardRoute);
+  return BoardRouter.fragmentOf(trackerId, BoardRouter.artifactsRouteOf(ticketId));
 }
 
 function kindToneOf(kind: FleetDocumentAttentionKind): AttentionKindTone {
-  if (kind === 'merge-accept') return 'pass';
+  if (CODE_APPROVAL_KINDS.has(kind)) return 'pass';
   return TICKET_FAILURE_KINDS.has(kind) ? 'error' : 'warn';
 }
 

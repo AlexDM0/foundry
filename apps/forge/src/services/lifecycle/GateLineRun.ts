@@ -141,7 +141,7 @@ async function runOnce(request: GateLineRunRequest): Promise<GateLinesRun | Gate
       stoppedAtTimeBound: run.endReason === 'time-bound',
       cacheReport:        run.cacheReport,
       output:             GateRun.gateErrorOutputOf(request.shellLine, run, trackedChanges),
-      stepRun:            GateRun.stepRunsOf('gate', gate.name, run, outcome === 'passed')[0] ?? null,
+      stepRun:            GateRun.stepRunsWithOutcome('gate', gate.name, run, outcome)[0] ?? null,
     });
   }
   return { failedStep: null, prepareOutput: '', gates };

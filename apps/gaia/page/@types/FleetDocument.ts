@@ -4,6 +4,7 @@
  * older shape cannot read through a new `fleetVersion` and a new version of the fleet and events routes.
  */
 import type { PAGE_CONTRACT_VERSIONS } from '../../src/shared/constants/PageContractVersions.ts';
+import type { BoardSetupStep }         from './board/BoardVocabulary.ts';
 
 /** `newer-contract` and `older-contract`: Gaia reads nothing of the forge; `versions` says why when the forge's system version decided it. */
 export type FleetDocumentFidelity = 'full' | 'counts-only' | 'newer-contract' | 'older-contract' | 'unreachable' | 'dormant' | 'repository-missing';
@@ -82,18 +83,20 @@ export type FleetDocumentAttentionKind =
   | 'draft-ticket'
   | 'filing-draft'
   | 'review'
-  | 'merge-accept'
   | 'ticket-held'
   | 'hook-wait'
+  | 'sign-off'
+  | 'code-asked-again'
+  | 'bring-up-stalled'
   | 'forge-crashed'
   | 'forge-down'
   | 'forge-hung'
   | 'agents-ended-on-outage';
 
-export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'reviewed' | 'held since' | 'crashed' | 'last reported';
+export type FleetDocumentStampWord = 'opened' | 'filed' | 'ready since' | 'held since' | 'waiting since' | 'crashed' | 'last reported';
 
 /** `Start` sends the forge's start; every other label opens the entry's place on the forge's board. */
-export type FleetDocumentActionLabel = 'Answer' | 'Ready' | 'Review' | 'Accept' | 'Start' | 'Open';
+export type FleetDocumentActionLabel = 'Answer' | 'Ready' | 'Review' | 'Start' | 'Open';
 
 export interface FleetDocumentAttentionItem {
   key:                     string;
@@ -125,7 +128,7 @@ export interface FleetDocumentAgentRow {
   attempt:             number | null;
   startedAt:           string | null;
   calls:               number | null;
-  callBudget:          number | null;
+  boundTurns:          number | null;
   toolCalls:           number | null;
   lastToolCall:        string | null;
   runningSubagents:    number | null;
@@ -219,6 +222,12 @@ export interface FleetDocumentRunningVersions {
   talosNewest:       number | null;
 }
 
+/** Where a forge's pipeline stands: the applied pipeline's reading and, while a setup is open, its mode, its step and how many steps it walks. */
+export interface FleetDocumentPipeline {
+  readingVerdict: 'absent' | 'readable' | 'older' | 'malformed';
+  setup:          { currentStep: BoardSetupStep; stepCount: number } | null;
+}
+
 export interface FleetDocumentForge {
   trackerId:           string;
   project:             string;
@@ -258,6 +267,8 @@ export interface FleetDocumentForge {
   /** Its jobs a network outage stopped, which wait for User's resume; none for a forge not answering. */
   outageEndings:       number;
   runningVersions:     FleetDocumentRunningVersions | null;
+  /** From the forge's monitor alone, so the rail words a forge with no pipeline without its board; `null` for a forge not read in full. */
+  pipeline:            FleetDocumentPipeline | null;
 }
 
 /** `trackerId` is `null` only for `agents-ended-on-outage`, the fleet's alert, which names the forges whose `outageEndings` it sums. */
@@ -311,7 +322,7 @@ export type FleetDocumentThemeChoice = 'auto' | 'light' | 'dark';
 export type FleetDocumentNotificationKind =
   | 'escalated-questions'
   | 'questions'
-  | 'reviews-and-merge-accepts'
+  | 'reviews-and-code-approvals'
   | 'forges-held-or-unreachable'
   | 'quiet-agents'
   | 'machine-at-agent-limit'

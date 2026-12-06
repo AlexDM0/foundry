@@ -14,11 +14,11 @@ const LOGGED_AT = '2026-09-26T10:15:00+02:00';
 const RECORD_KIND_COUNT = Object.keys(LOG_RECORD_SCHEMA).length - RETIRED_LOG_RECORD_KINDS.length;
 
 /**
- * Six kinds are logged twice (`draft-claimed`, `draft-opened`, `ticket-held`, `pipeline-approval-set`, `gate-profile-requested`,
- * `pipeline-setup-opened`), four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`) and
+ * Seven kinds are logged twice (`draft-claimed`, `draft-opened`, `ticket-held`, `pipeline-approval-set`, `gate-profile-requested`,
+ * `pipeline-setup-opened`, `pipeline-draft-changed`), four three times (`decision-opened`, `incident-opened`, `job-launched`, `job-ended`) and
  * `pipeline-version-applied` five times, once per `gate` verb that changes the pipeline, each repeat storing different fields.
  */
-const RECORD_COUNT = RECORD_KIND_COUNT + 6 + 8 + 4;
+const RECORD_COUNT = RECORD_KIND_COUNT + 7 + 8 + 4;
 
 const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"note","fields":{"text":"Example note from the orchestrator"}}',
@@ -57,6 +57,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gate-added","fields":{"name":"checks","run":"bun run example-checks"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":2,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gates-ordered","fields":{"phase":"merge","names":["checks"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-step-ran","fields":{"stepKind":"gate","stepName":"checks","gateId":"gate-1","phase":"build",'
+    + '"runMilliseconds":4200,"ending":"passed"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gate-removed","fields":{"name":"checks"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":3,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-gates-none","fields":{}}',
@@ -69,7 +71,6 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-changed","fields":{"by":"user","through":"api","revision":1,"changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-dropped","fields":{"changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"gate-ran","fields":{"tree":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","outcome":"passed","cached":true}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-step-ran","fields":{"stepKind":"gate","stepName":"tests","phase":"build","runMilliseconds":4200,"ending":"passed"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-finished","ticketId":"001","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"review-bar-started","taskId":3,"ticketId":"001","fields":{"name":"Review 1 #001 — Example checkout page"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"review-recorded","taskId":3,"ticketId":"001","fields":{"round":1,"verdict":"round-requested",'
@@ -79,14 +80,12 @@ const FROZEN_STORED_LINES = [
     + '"evidence":"watched-fail","outcome":"fixed","commit":"b2c3d4e"},{"class":"out-of-scope","severity":"nit","file":"docs/example.md",'
     + '"summary":"An example sentence wraps late","evidence":"reading","outcome":"filed","filedTicketId":"004"}]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-queued","ticketId":"001","fields":{"target":"main"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-approval-set","fields":{"approval":"merge","state":"on"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":5,"application":"update-pipeline","through":"command-line","changeCount":1}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-acceptance-set","ticketId":"001","fields":{"state":"accepted"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-updated","ticketId":"001","fields":{"target":"main","outcome":"merged"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"job-launched","jobId":"J1","fields":{"kind":"merge","role":null,"ticketIds":["001"],'
     + '"attempt":1,"target":"main","parentJobId":null}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-started","jobId":"J1","fields":{"target":"main","targetTip":"b2c3d4e5f60718293a4b5c6d7e8f901234567890",'
     + '"branchTip":"c3d4e5f60718293a4b5c6d7e8f90123456789012","predictedConflictFiles":["src/example/ExampleCheckout.ts"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-approval-set","fields":{"approval":"merge","state":"on"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-version-applied","fields":{"versionNumber":5,"application":"update-pipeline","through":"command-line","changeCount":1}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"merge-landed","jobId":"J1","fields":{"target":"main","commit":"d4e5f60718293a4b5c6d7e8f9012345678901234",'
     + '"kind":"landed"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"job-ended","jobId":"J1","fields":{"outcome":"landed","commit":"d4e5f60718293a4b5c6d7e8f9012345678901234",'
@@ -127,18 +126,18 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"job-ended","jobId":"J3","fields":{"outcome":"closed","deniedPermissions":[]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"job-reopened","jobId":"J3","fields":{"childInstance":2,"text":"Add the example import as well.",'
     + `"offeredTicketIds":[],"pictures":[{"pictureId":"${'a'.repeat(64)}","name":"import-mockup.png"}]}}`,
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"decision-opened","decisionId":"E1","fields":{"kind":"agent-question","ticketIds":["002"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"decision-opened","decisionId":"E1","fields":{"kind":"agent-question","ticketIds":["002"],"jobId":"J2"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"decision-answered","decisionId":"E1","fields":{"answer":{"Ship the example export as CSV?":"CSV"},"requestId":"request-1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"decision-opened","decisionId":"E2","fields":{"kind":"outage","ticketIds":[]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"decision-withdrawn","decisionId":"E2","fields":{"reason":"job stopped"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-opened","incidentId":"I1","fields":{"kind":"system-question","ticketIds":["002"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-opened","incidentId":"I1","fields":{"kind":"system-question","ticketIds":["002"],"jobId":"J2"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-handled","incidentId":"I1","fields":{"move":"incident-answer"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-answered","incidentId":"I1","fields":{"answer":{"Incident I1":"Use the example setup script"},"requestId":"request-2"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-opened","incidentId":"I2","fields":{"kind":"system-question","ticketIds":["002"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-opened","incidentId":"I2","fields":{"kind":"system-question","ticketIds":["002"],"jobId":"J2"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-noted","incidentId":"I2","fields":{"text":"Example note"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-defaulted","incidentId":"I2","fields":{"move":"incident-escalate","cause":"turn-closed"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-opened","incidentId":"I3","fields":{"kind":"system-question","ticketIds":["002"]}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"decision-opened","decisionId":"E3","fields":{"kind":"agent-question","ticketIds":["002"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-opened","incidentId":"I3","fields":{"kind":"system-question","ticketIds":["002"],"jobId":"J2"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"decision-opened","decisionId":"E3","fields":{"kind":"agent-question","ticketIds":["002"],"jobId":"J2"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"incident-escalated","incidentId":"I3","fields":{"decisionId":"E3"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"hephaestus-stopped","fields":{"reason":"stopped"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"flint-brain-ended","fields":{"startedBy":"bridge","startedAt":"2026-09-26T08:13:00.000Z",'
@@ -157,16 +156,13 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-resumed","setupId":"S1","fields":{"snapshotCommit":"e5f60718293a4b5c6d7e8f9012345678901234ab",'
     + '"changedPaths":["package.json"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-step-moved","setupId":"S1","fields":{"step":"research","state":"done","currentStep":"constitution","needsRecheck":[]}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-constitution-set","setupId":"S1","fields":{"by":"agent","revision":1}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-edited","setupId":"S1","fields":{"by":"agent","revision":1,"editIds":["E1","E2"],'
-    + '"fields":["review","gate:tests"]}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-undone","setupId":"S1","fields":{"editId":"E1","field":"review","revision":2}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-check-requested","setupId":"S1","fields":{"revision":2,"gateNames":["tests"]}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-discarded","setupId":"S1","fields":{"revision":3}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-requested","setupId":"S1","fields":{"revision":3,"resumesBoard":false}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-step-opened","setupId":"S1","fields":{"step":"research"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-draft-changed","fields":{"by":"pipeline-agent","through":"command-line","revision":1,"changeCount":1}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-check-requested","setupId":"S1","fields":{"revision":1,"gateNames":["tests"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-requested","setupId":"S1","fields":{"revision":1,"resumesBoard":false}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-held","setupId":"S1","fields":{"reason":"dirty-checkout","blockingFiles":["forge/constitution.md"]}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-refused","setupId":"S1","fields":{"reason":"git-failed","gitFailure":"fatal: example failure"}}',
-  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-cancelled","setupId":"S1","fields":{"revision":3,"state":"refused"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-apply-cancelled","setupId":"S1","fields":{"revision":1,"state":"refused"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-discarded","setupId":"S1","fields":{}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-setup-opened","setupId":"S2","fields":{"mode":"setup","replacesUnreadablePipeline":false}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"pipeline-applied","setupId":"S2","fields":{"revision":0,"resumesBoard":false,'
@@ -180,6 +176,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-message-queued","ticketId":"004","fields":{"document":"spec","messageId":"M1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposed","ticketId":"004","fields":{"document":"spec","proposalId":"P1"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-proposal-settled","ticketId":"004","fields":{"document":"spec","proposalId":"P1","state":"discarded"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"sign-off","ticketId":"004","fields":{"approval":"approve-the-spec","file":"spec.md",'
+    + '"version":"62ee7923c0f8ef233a3ce67f7595a484fc50f8c768155740cf5a4ea7ad384633"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-document-approved","ticketId":"004","fields":{"document":"spec","number":1,"by":"person"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"artifact-handed-over","ticketId":"004","fields":{"jobId":"J4","runIdentity":"J4/1","rowId":"spec",'
     + '"stored":["spec.md"],"withdrawn":[],"madeFrom":{"files":[],"mainCommit":"c1"}}}',
@@ -194,6 +192,10 @@ const FROZEN_STORED_LINES = [
     + '"reason":"Example reason"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-moved-past","ticketId":"006","fields":{"hookPoint":"after-the-build","hookId":"hook-1","by":"USER",'
     + '"reason":"Example reason"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"hook-red-accepted","ticketId":"006","fields":{"hookPoint":"after-the-build","hookId":"hook-1","jobId":"J1",'
+    + '"by":"USER","reason":"Example reason"}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"approval-moved-past","ticketId":"006","fields":{"approval":"approve-the-code","by":"USER",'
+    + '"reason":"Example reason","commit":"a1b2c3d"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"ticket-track-proposal-set","ticketId":"010","fields":{"epicKey":"shop","title":"Shop","trackKind":"normal","reason":"At once"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"epic-track-marked","epicKey":"shop","fields":{"trackKind":"normal","byTicketId":"010"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-pending-set","epicKey":"shop","fields":{"trackKind":"proto","afterTicketId":"010"}}',
@@ -201,6 +203,8 @@ const FROZEN_STORED_LINES = [
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-kind-set","epicKey":"shop","fields":{"trackKind":"proto"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merge-filed","epicKey":"shop","fields":{"ticketId":"011","trackMerge":"merge-to-main"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"track-merged-to-main","epicKey":"shop","fields":{"commit":"e5f6071","ticketIds":["011","010"]}}',
+  '{"at":"2026-09-26T10:15:00+02:00","kind":"recorded-commit-not-kept","ticketId":"001","fields":{"commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",'
+    + '"gitMessage":"fatal: example refusal"}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"code-review-started","ticketId":"001","fields":{"review":1,"commit":"a1b2c3d","how":"as-it-is","commitsBehind":2}}',
   '{"at":"2026-09-26T10:15:00+02:00","kind":"code-bring-up-asked","ticketId":"001","fields":{"review":1,"branchCommit":"a1b2c3d","commitsBehind":2,'
     + '"mainLineCommit":"b2c3d4e"}}',

@@ -6,7 +6,7 @@ import type { JobMoveTarget }                                from '../../domain/
 import type { TaskStatus }                                   from '../../domain/tracker-model/@types/Task.ts';
 import type { IncompleteTicket, ReadinessGap, TicketStatus } from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackKind }                                    from '../../domain/tracker-model/@types/Track.ts';
-import type { BoardRefusalDetail }                           from '../../domain/tracker-model/BoardRefusal.ts';
+import type { BoardRefusalDetail, HookMoveOfUser }           from '../../domain/tracker-model/BoardRefusal.ts';
 import { LEGAL_SOURCE_STATES_FOR_JOB_MOVE }                  from '../../domain/tracker-model/constants/JobMoveLegality.ts';
 import { TICKET_STATUSES_WITH_EDITABLE_CONTENT }             from '../../domain/tracker-model/constants/Statuses.ts';
 import { LEGAL_SOURCE_STATUSES_FOR_TICKET_STATUS }           from '../../domain/tracker-model/constants/TicketMoveLegality.ts';
@@ -18,14 +18,13 @@ import type { UnreadableTracker }                            from '../../shared/
 import { type BranchNamespaceRefusal, branchNamesOf }        from '../../shared/BranchNames.ts';
 import type { OperationRefusal }                             from '../../shared/OperationRefusal.ts';
 import type { OperationRefusalDetail }                       from '../../shared/OperationRefusal.ts';
-import { BOARD_CONSTITUTION_PATH }                           from '../../shared/constants/BoardDocuments.ts';
+import { BOARD_CONSTITUTION_PATH, boardDocumentPathOf }      from '../../shared/constants/BoardDocuments.ts';
 import { PRODUCT_NAMES }                                     from '../../shared/constants/ProductNames.ts';
 import { ROOT_OVERRIDE_VARIABLE }                            from '../../shared/constants/RootOverrideVariable.ts';
 import { AgentProgramWordingUtil }                           from '../../shared/utils/AgentProgramWordingUtil.ts';
 import { ConfinementRefusalWording }                         from '../ConfinementRefusalWording.ts';
 import { ExecutableRefusalWording }                          from '../ExecutableRefusalWording.ts';
 import { GitProblemWording }                                 from '../GitProblemWording.ts';
-import { MergeUpdateProblemWording }                         from '../MergeUpdateProblemWording.ts';
 import { UnreadableRecordProblemWording }                    from '../UnreadableRecordProblemWording.ts';
 import { OLDER_FORMAT_ADVICE }                               from '../constants/OlderFormatAdvice.ts';
 import { HoldJournalProblemWording }                         from '../hold-journal/HoldJournalProblemWording.ts';
@@ -59,6 +58,19 @@ const TALOS_UNAVAILABLE_REASON_WORDING: Readonly<Record<Extract<OperationRefusal
 };
 
 const NOTHING_WAS_WRITTEN = 'Nothing was written.';
+
+/** Why a move User made on a hook was not taken, by the move: each is taken only at the standings it fits. */
+const HOOK_NOT_WAITING_TEXT_OF_MOVE: Readonly<Record<HookMoveOfUser, string>> = {
+  'run-again':  'it was not run again: only a hook whose run ended with no yes runs again',
+  'move-past':  'it was not moved past: a hook that runs, passed or said no is not moved past, and a no is accepted instead',
+  'accept-red': 'its red was not accepted: only a hook whose no halts for User has a red to accept',
+};
+
+const HOOK_MOVE_DONE_TEXT_OF_MOVE: Readonly<Record<HookMoveOfUser, string>> = {
+  'run-again':  'run again',
+  'move-past':  'moved past',
+  'accept-red': 'accepted on its red',
+};
 
 const EXAMPLE_TICKET_ID = '<id>';
 
@@ -109,7 +121,6 @@ const READINESS_GAP_TEXT: Readonly<Record<ReadinessGap, string>> = {
   'wanted-missing':        'it has no `## Wanted` with a non-blank line (wanted-missing)',
   'spec-unapproved':       'its spec is not approved (spec-unapproved)',
   'plan-unapproved':       'its plan is not approved (plan-unapproved)',
-  'plan-out-of-date':      'its plan was approved on an older spec (plan-out-of-date)',
 };
 
 function incompleteTicketText(incompleteTicket: IncompleteTicket): string {
@@ -237,6 +248,37 @@ function trackRefusalSentenceOf(detail: TrackRefusalDetail, channel: RefusalChan
       + `\`${PRODUCT_NAMES.PROGRAM} track merge <key>\` or \`${PRODUCT_NAMES.PROGRAM} track bring-main-in <key>\` again instead. ${NOTHING_WAS_WRITTEN}`;
   }
   return sentencesOf(trackRefusalApiSentenceOf(detail), trackRefusalCommandLineAdviceOf(detail), NOTHING_WAS_WRITTEN);
+}
+
+/** How a sentence names a board document: the constitution, a step agent's copy of its instructions, or a hook's own. */
+function boardDocumentNameOf(document: Extract<BoardRefusalDetail, { reason: 'board-document-unread-on-the-main-line' }>['document']): string {
+  if (document.kind === 'constitution') return 'constitution';
+  return document.kind === 'instructions-copy' ? `copy of the instructions of ${document.agentStep}` : `instructions of ${document.hookId}`;
+}
+
+/** The file stays as main holds it: the Apply would overwrite a file forge did not write, or write back one someone removed. */
+function boardDocumentOnMainSentenceOf(detail: Extract<BoardRefusalDetail, { reason: 'board-document-on-main' }>): string {
+  const path = boardDocumentPathOf(detail.document);
+  const notApplied = `Pipeline setup ${detail.setupId} was not applied:`;
+  if (detail.mainBlob === null) return `${notApplied} ${path} was removed from the main line since the setup read it. Restore it, or start the setup over. ${NOTHING_WAS_WRITTEN}`;
+  const found = detail.baseBlob === null ? 'already exists on the main line' : 'changed on the main line since the setup read it';
+  return `${notApplied} ${path} ${found}, and ${PRODUCT_NAMES.PROGRAM} did not write it. Move or remove it on the main line, then apply again. ${NOTHING_WAS_WRITTEN}`;
+}
+
+/** What holds back a setup step's Continue, as the clause after its colon. */
+function continueHoldPhraseOf(hold: Extract<BoardRefusalDetail, { reason: 'setup-continue-held' }>['hold']): string {
+  switch (hold.kind) {
+    case 'agent-not-started':  return 'its pipeline agent has not started; resume the setup to start it';
+    case 'agent-reading':      return 'the pipeline agent is still reading the repository';
+    case 'agent-writing':      return 'the pipeline agent is still writing the constitution';
+    case 'agent-proposing':    return 'the pipeline agent is still proposing the pipeline';
+    case 'questions-open':     return `answer ${hold.count === 1 ? '1 question' : `${hold.count} questions`} of the step first`;
+    case 'agent-stopped':      return 'the pipeline agent stopped before it finished the step; resume the setup to start it again';
+    case 'no-agent-program':   return 'no program of the agent was found on this machine; choose the agent\'s program first';
+    case 'billing-not-chosen': return 'choose how the agent bills first';
+    case 'api-key-not-set':    return `the API key is not set: set ${hold.keyVariableName} where Hephaestus runs, or bill by subscription`;
+    case 'cap-invalid':        return 'the cap per launch is not a positive number of dollars';
+  }
 }
 
 function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChannel): string {
@@ -445,20 +487,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `No gate pipeline is stored, so approval ${detail.approval} was not set: set the gates first`
         + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
         + `. ${NOTHING_WAS_WRITTEN}`;
-    case 'assistant-without-pipeline':
-      return 'No gate pipeline is stored, so the Assistant was not switched: set the gates first'
-        + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
-        + `. ${NOTHING_WAS_WRITTEN}`;
-    case 'agent-without-pipeline':
-      return `No gate pipeline is stored and no pipeline setup is open, so the agent was not set: start the pipeline setup first. ${NOTHING_WAS_WRITTEN}`;
-    case 'tools-without-pipeline':
-      return 'No gate pipeline is stored, so the tools were not set: set the gates first'
-        + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
-        + `. ${NOTHING_WAS_WRITTEN}`;
-    case 'reach-without-pipeline':
-      return 'No gate pipeline is stored, so the reach was not set: set the gates first'
-        + adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate add\` or \`${PRODUCT_NAMES.PROGRAM} gate none\``, ', or state that there are none')
-        + `. ${NOTHING_WAS_WRITTEN}`;
     case 'gate-profiles-unreadable':
       return `The gate profile runs cannot be read: ${GateProfilesProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN} `
         + 'Repair or remove gate-profiles.json in the data folder.';
@@ -475,8 +503,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The pipeline setup record cannot be read: ${PipelineSetupProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN} `
         + 'Start the setup over, which removes the record, '
         + 'or repair pipeline-setup.json in the data folder.';
-    case 'no-pipeline-to-update':
-      return `No pipeline is stored, so there is nothing to ${detail.mode === 'advise' ? 'advise on' : 'update'}: set the pipeline up first. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-apply-pending':
       return `Pipeline setup ${detail.setupId} waits for its Apply to land, so it cannot change now: cancel the Apply first. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-check-running':
@@ -493,17 +519,22 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The pipeline agent of pipeline setup ${detail.setupId} changed its snapshot, so its findings cannot be trusted: resume the setup `
         + `to check the snapshot out again, then apply. ${NOTHING_WAS_WRITTEN}`;
     case 'pipeline-moved':
-      return `The stored pipeline changed since pipeline setup ${detail.setupId} opened (content hash ${detail.contentHash ?? 'none'}, not `
-        + `${detail.baseContentHash ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
-    case 'constitution-moved':
-      return `The constitution ${BOARD_CONSTITUTION_PATH} on the main line changed since pipeline setup ${detail.setupId} opened (blob ${detail.mainBlob ?? 'none'}, not `
-        + `${detail.baseBlob ?? 'none'}), so the Apply would overwrite that change. ${NOTHING_WAS_WRITTEN} Start the update again.`;
+      return `Version ${detail.appliedVersionNumber} of the pipeline was applied since pipeline setup ${detail.setupId} opened, so the Apply would `
+        + `overwrite it. ${NOTHING_WAS_WRITTEN} Start the setup over, or change the pipeline in edit mode.`;
+    case 'setup-continue-held':
+      return `Pipeline setup ${detail.setupId} did not continue the ${detail.step} step: ${continueHoldPhraseOf(detail.hold)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-agent-already-beside-a-document':
+      return `The pipeline agent of job ${detail.jobId} works beside the ${boardDocumentNameOf(detail.document)} already, and one works beside a `
+        + `document at a time. ${NOTHING_WAS_WRITTEN} ${adviceFor(channel, `Stop it with \`${PRODUCT_NAMES.PROGRAM} job stop ${detail.jobId}\` first.`, 'Stop it first.')}`;
+    case 'no-pipeline-agent-beside-a-document':
+      return `No pipeline agent works beside a board document of the pipeline's draft. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` Start one with \`${PRODUCT_NAMES.PROGRAM} pipeline document-agent\`.`, '');
+    case 'no-proposed-document-edit':
+      return `The pipeline agent of job ${detail.jobId} holds no proposed edit. ${NOTHING_WAS_WRITTEN}`;
+    case 'board-document-on-main':
+      return boardDocumentOnMainSentenceOf(detail);
     case 'billing-cap-not-positive':
       return `A budget cap of ${detail.maxBudgetUsd} USD is not above 0: give a positive cap, or none. ${NOTHING_WAS_WRITTEN}`;
-    case 'setup-agent-not-chosen':
-      return `Pipeline setup ${detail.setupId} has no agent yet, so the agent step was not continued: choose the agent's program first. ${NOTHING_WAS_WRITTEN}`;
-    case 'setup-billing-not-chosen':
-      return `Pipeline setup ${detail.setupId} has no billing yet, so the billing step was not continued: choose how the agent bills first. ${NOTHING_WAS_WRITTEN}`;
     case 'setup-resume-before-billing':
       return `Pipeline setup ${detail.setupId} has no billing yet, so its pipeline agent was not resumed: `
         + `choose how the agent bills, then continue the billing step. ${NOTHING_WAS_WRITTEN}`;
@@ -539,30 +570,9 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `The constitution has no text. ${NOTHING_WAS_WRITTEN}`;
     case 'constitution-too-long':
       return `The constitution holds ${detail.characterCount} characters, and it may hold at most ${detail.limit}. ${NOTHING_WAS_WRITTEN}`;
-    case 'constitution-source-unanchored':
-      return `A source names the line ${JSON.stringify(detail.lineText)} (occurrence ${detail.occurrence}), and the constitution does not hold `
-        + `that line that many times. ${NOTHING_WAS_WRITTEN}`;
-    case 'constitution-source-repeated':
-      return `Two sources name the line ${JSON.stringify(detail.lineText)} (occurrence ${detail.occurrence}); a line takes one source. ${NOTHING_WAS_WRITTEN}`;
-    case 'constitution-source-not-ticked':
-      return `A source names the line ${JSON.stringify(detail.lineText)} (occurrence ${detail.occurrence}) as ${detail.kind}, and the SOURCES `
-        + `ticks of the setup do not select ${detail.kind}. ${NOTHING_WAS_WRITTEN} Name only the sources the ticks select.`;
-    case 'constitution-draft-stale':
-      return `The constitution of pipeline setup ${detail.setupId} is at revision ${detail.currentRevision}, not ${detail.revision}: `
-        + `it changed since it was read. ${NOTHING_WAS_WRITTEN} Read it again, then edit.`;
     case 'pipeline-draft-stale':
       return `The draft pipeline of pipeline setup ${detail.setupId} is at revision ${detail.currentRevision}, not ${detail.revision}: `
         + `it changed since it was read. ${NOTHING_WAS_WRITTEN} Read it again, then edit.`;
-    case 'no-draft-edits':
-      return `The edit of pipeline setup ${detail.setupId} names no change. ${NOTHING_WAS_WRITTEN}`;
-    case 'draft-edit-name-mismatch':
-      return `The edit of ${detail.field} names ${detail.name}: a gate or prepare step keeps the name its field gives it. ${NOTHING_WAS_WRITTEN}`;
-    case 'prepare-order-not-a-reorder':
-      return 'The prepare steps were not reordered: '
-        + `${detail.prepareNames.length === 0 ? 'there is none' : `name each of ${detail.prepareNames.join(', ')} once, and no other step`}. `
-        + NOTHING_WAS_WRITTEN;
-    case 'unknown-setup-edit':
-      return `Pipeline setup ${detail.setupId} has no edit ${detail.editId}. ${NOTHING_WAS_WRITTEN}`;
     case 'draft-edit-field-not-of-its-step':
       return `The edit of step ${detail.stepKey} ${detail.field === 'model' || detail.field === 'effort' || detail.field === 'thresholdLines'
         || detail.field === 'reReviewAfterConflictThresholdLines' ? 'gives or leaves out' : 'names'} ${detail.field}, which that step does not take that way. `
@@ -601,9 +611,35 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
         + adviceFor(channel, ` Discard it with \`${PRODUCT_NAMES.PROGRAM} pipeline discard\` and edit again.`, ' Discard the changes and edit again.');
     case 'pipeline-draft-refused':
       return `The pipeline's draft would not be a pipeline the board can run: ${PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'instructions-of-forge-default':
+      return `The instructions of ${detail.agentStep} are ${PRODUCT_NAMES.PROGRAM}'s default, which is read only: copy them into the draft first. ${NOTHING_WAS_WRITTEN}`;
+    case 'instructions-already-copied':
+      return `The board holds a copy of the instructions of ${detail.agentStep} already: change that copy, or take it back to ${PRODUCT_NAMES.PROGRAM}'s default first. `
+        + NOTHING_WAS_WRITTEN;
+    case 'default-instructions-unread':
+      return `${PRODUCT_NAMES.PROGRAM}'s installed default of the instructions of ${detail.agentStep} was not read, so a copy would have no text and no origin: `
+        + `${adviceFor(channel, `run \`${PRODUCT_NAMES.PROGRAM} update\``, 'update the board')} to install it. ${NOTHING_WAS_WRITTEN}`;
+    case 'board-document-of-no-agent-hook':
+      return `${detail.hookId} is no agent hook of the pipeline's draft, so it has no instructions of its own to write. ${NOTHING_WAS_WRITTEN}`;
+    case 'board-document-unread-on-the-main-line':
+      return `The main line's text of the ${boardDocumentNameOf(detail.document)} was not read, so its change would have no base. ${NOTHING_WAS_WRITTEN}`;
+    case 'pipeline-update-waiting':
+      return `The pipeline's update ${detail.state === 'held' ? 'is held while the main checkout stops its commit' : 'waits for the commit of its board documents'}: `
+        + `the draft takes no change until it lands. ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` \`${PRODUCT_NAMES.PROGRAM} pipeline discard\` drops the draft and its update.`, ' Discarding the changes drops the update.');
+    case 'pipeline-draft-holds-board-documents':
+      return `The pipeline's draft changes ${detail.documentCount} board ${detail.documentCount === 1 ? 'document' : 'documents'}, which reach the main line only `
+        + `with "Update pipeline". ${NOTHING_WAS_WRITTEN}`
+        + adviceFor(channel, ` Run \`${PRODUCT_NAMES.PROGRAM} pipeline update\` first.`, ' Update the pipeline first.');
+    case 'no-pipeline-update-waiting':
+      return `No update of the pipeline waits for the commit of its board documents. ${NOTHING_WAS_WRITTEN}`;
+    case 'hook-identifier-not-reserved':
+      return `${detail.hookId} is no hook id the draft reserved for a new hook, or a hook holds it already. ${NOTHING_WAS_WRITTEN}`;
     case 'unknown-pipeline-version':
       return `There is no pipeline version ${detail.versionNumber}: `
         + `${detail.versionNumbers.length === 0 ? 'none is applied' : `the versions are ${detail.versionNumbers.join(', ')}`}. ${NOTHING_WAS_WRITTEN}`;
+    case 'unknown-board-document-version':
+      return `${detail.commit} is no version of ${detail.path} on the main line: none of its commits changed that file. ${NOTHING_WAS_WRITTEN}`;
     case 'rollback-to-the-applied-version':
       return `Version ${detail.versionNumber} is the applied pipeline already. ${NOTHING_WAS_WRITTEN}`;
     case 'names-more-than-one-gate':
@@ -612,8 +648,6 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'names-more-than-one-prepare-step':
       return `${detail.prepareStepIds.length} prepare steps are named ${detail.name}: ${detail.prepareStepIds.join(', ')}. ${NOTHING_WAS_WRITTEN}`
         + adviceFor(channel, ' Edit the draft by id with `' + PRODUCT_NAMES.PROGRAM + ' pipeline edit`.', '');
-    case 'setup-edit-already-undone':
-      return `Edit ${detail.editId} of pipeline setup ${detail.setupId} is already undone. ${NOTHING_WAS_WRITTEN}`;
     case 'dependency-loop':
       return `That would make tickets wait on each other in a circle: ${detail.loopTicketIds.map((ticketId) => `#${ticketId}`).join(' → ')}.`;
     case 'priority-unchanged':
@@ -629,6 +663,23 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'artifact-not-at-its-step':
       return `Ticket #${detail.ticketId}'s ${detail.fileName} was not changed: it is ${detail.standing === 'before-its-step' ? 'before' : 'past'} its step, `
         + `and a file changes only at the step that delivers it. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-not-markdown':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} has no edit session: only a markdown file has one. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-version-moved':
+      return `Ticket #${detail.ticketId}'s ${detail.fileName} was not changed: the change names ${detail.version === null ? 'no version' : `version ${detail.version}`}, `
+        + `and the file is at ${detail.currentNumber === null ? 'no version' : `version ${detail.currentNumber}`}. Read it again and repeat the change. `
+        + NOTHING_WAS_WRITTEN;
+    case 'artifact-session-unknown-message':
+      return `The session of #${detail.ticketId}'s ${detail.fileName} has no message ${detail.messageId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-session-message-not-queued':
+      return `Message ${detail.messageId} on #${detail.ticketId}'s ${detail.fileName} is ${detail.state}, so it can no longer be withdrawn. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-session-unknown-proposal':
+      return `The session of #${detail.ticketId}'s ${detail.fileName} has no proposal ${detail.proposalId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'artifact-session-proposal-not-open':
+      return `Proposal ${detail.proposalId} on #${detail.ticketId}'s ${detail.fileName} is ${detail.state}, so it can no longer be applied or discarded. ${NOTHING_WAS_WRITTEN}`;
+    case 'findings-without-their-agent':
+      return `No findings were sent: ticket #${detail.ticketId}'s ${detail.fileName} is made by ${detail.madeBy}, and findings go only to the agent of a `
+        + `ticket's document that makes it. ${NOTHING_WAS_WRITTEN}`;
     case 'artifact-delivered-by-another-row':
       return `Ticket #${detail.ticketId}'s ${detail.fileName} was not stored: the step ${detail.deliveringRowId} already delivered a file of that name, `
         + `and a name is delivered by one step only. ${NOTHING_WAS_WRITTEN}`;
@@ -700,31 +751,40 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'merge-queue-without-a-current-green':
       return `Ticket #${detail.ticketId} was not queued to merge: Hephaestus's last green gate run was not on its HEAD tree `
         + `${detail.headTree ?? '(unreadable)'} under the current pipeline. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-approval-off':
-      return `Merge approval is off, so ticket #${detail.ticketId} needs no accept: switch it on`
-        + `${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} gate approval merge on\``, ' in the pipeline')}. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-accept-of-a-ticket-not-waiting':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge: only a ticket `
-        + `in review whose review passed on a green tree, with no job on it, does. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-off':
+      return `Ticket #${detail.ticketId} is not at Approve the code: merge approval is off, the ticket does not land on the main line, `
+        + `or it is not queued to merge. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-review-not-started':
+      return `The review of the code of #${detail.ticketId} has not started (${detail.stage}), so its code was not approved. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-files-not-signed-off':
+      return `The code of #${detail.ticketId} is signed off last: sign off ${detail.fileNames.join(', ')} first. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-not-offered':
+      return `Ticket #${detail.ticketId} stands at ${detail.stage} at Approve the code, where ${detail.move} is not offered. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-branch-unreadable':
+      return `Git cannot read the commit of the branch of #${detail.ticketId}, so nothing of its approval moved. ${NOTHING_WAS_WRITTEN}`;
     case 'ticket-at-a-hook-point':
       return `Ticket #${detail.ticketId} waits at its hook point ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}, so `
         + `${HookPointPhraseUtil.guardedMoveTextOf(detail.move)}: it moves on once its hooks have passed. ${NOTHING_WAS_WRITTEN}`;
     case 'hook-not-waiting': {
       const place = detail.hookPoint === null ? 'waits at no hook point' : `does not wait on hook ${detail.hookId} ${HookPointPhraseUtil.hookPointTextOf(detail.hookPoint)}`;
-      const moveText = detail.move === 'run-again'
-        ? 'it was not run again: only a hook whose run ended with no yes runs again'
-        : 'it was not moved past: a hook that runs or passed is not moved past';
-      return `Ticket #${detail.ticketId} ${place}, so ${moveText}. ${NOTHING_WAS_WRITTEN}`;
+      return `Ticket #${detail.ticketId} ${place}, so ${HOOK_NOT_WAITING_TEXT_OF_MOVE[detail.move]}. ${NOTHING_WAS_WRITTEN}`;
     }
     case 'hook-move-without-reason':
       return sentencesOf(
-        `Hook ${detail.hookId} of #${detail.ticketId} was not ${detail.move === 'run-again' ? 'run again' : 'moved past'}: the log keeps why, and no reason was given.`,
+        `Hook ${detail.hookId} of #${detail.ticketId} was not ${HOOK_MOVE_DONE_TEXT_OF_MOVE[detail.move]}: the log keeps why, and no reason was given.`,
         adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
         NOTHING_WAS_WRITTEN,
       );
-    case 'merge-update-of-a-ticket-not-waiting':
-      return `Ticket #${detail.ticketId} is ${StatusWordingUtil.statusTextFor(detail.status)} and does not wait for merge, so its branch `
-        + `was not updated. ${NOTHING_WAS_WRITTEN}`;
+    case 'approval-move-without-reason':
+      return sentencesOf(
+        `Ticket #${detail.ticketId} was not moved past ${detail.approval}: the log keeps who moved it and why, and no reason was given.`,
+        adviceFor(channel, 'Pass --reason with why.', 'Send a reason with why.'),
+        NOTHING_WAS_WRITTEN,
+      );
+    case 'approval-move-not-offered':
+      return `Ticket #${detail.ticketId} waits at ${detail.approval}, which holds no version to move past. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-running':
+      return `The bring-up of #${detail.ticketId} still works on its branch, so the ticket was not moved past Approve the code. ${NOTHING_WAS_WRITTEN}`;
     case 'airlock-held':
       return `Job ${detail.jobId} holds the ${detail.target} Airlock, and a target merges one ticket at a time. ${NOTHING_WAS_WRITTEN}`;
     case 'merge-candidate-not-queued':
@@ -764,6 +824,9 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'job-is-document-agent':
       return `Job ${detail.jobId} is the agent of the ${detail.document} of #${detail.ticketId}; it takes messages and stops through that `
         + `document only. ${NOTHING_WAS_WRITTEN}`;
+    case 'job-is-file-agent':
+      return `Job ${detail.jobId} is the agent of ${detail.fileName} of #${detail.ticketId}; it takes messages and stops through that file's `
+        + `session only. ${NOTHING_WAS_WRITTEN}`;
     case 'worktree-in-use':
       return `Job ${detail.jobIds.join(', ')} still runs on the worktree of #${detail.ticketId}; stop it first. ${NOTHING_WAS_WRITTEN}`;
     case 'ticket-has-no-documents':
@@ -771,6 +834,13 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
     case 'document-not-editable':
       return `The ${detail.document} of #${detail.ticketId} cannot be changed: the ticket is ${StatusWordingUtil.statusTextFor(detail.status)}, `
         + `or its review is off and its agent writes it. ${NOTHING_WAS_WRITTEN}`;
+    case 'no-approval-waits':
+      return `Ticket #${detail.ticketId} waits at no approval and at no hook done by User, so nothing of it is signed off. ${NOTHING_WAS_WRITTEN}`;
+    case 'not-a-file-to-sign-off':
+      return `${detail.file ?? 'The code'} is not asked for at ${detail.approval} of #${detail.ticketId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'sign-off-of-an-older-version':
+      return `${detail.file ?? 'The code'} of #${detail.ticketId} is at ${detail.currentVersion} now, not at ${detail.version}: `
+        + `read it again before you sign it off. ${NOTHING_WAS_WRITTEN}`;
     case 'document-version-moved':
       return `The ${detail.document} of #${detail.ticketId} is at ${documentVersionText(detail.headNumber)}, `
         + `${detail.version === null ? 'not empty' : `not ${documentVersionText(detail.version)}`}: read it again first. ${NOTHING_WAS_WRITTEN}`;
@@ -805,6 +875,11 @@ function boardRefusalSentenceOf(detail: BoardRefusalDetail, channel: RefusalChan
       return `Job ${detail.jobId} is not the live agent of the ${detail.document} of #${detail.ticketId}. ${NOTHING_WAS_WRITTEN}`;
     case 'document-snapshot-touched':
       return `The agent of the ${detail.document} of #${detail.ticketId} changed its read-only snapshot (${detail.checks.join(', ')}), `
+        + `so job ${detail.jobId} ended and its moves of this turn were refused. ${NOTHING_WAS_WRITTEN}`;
+    case 'file-agent-not-live':
+      return `Job ${detail.jobId} is not the live agent of ${detail.fileName} of #${detail.ticketId}. ${NOTHING_WAS_WRITTEN}`;
+    case 'file-snapshot-touched':
+      return `The agent of ${detail.fileName} of #${detail.ticketId} changed its read-only snapshot (${detail.checks.join(', ')}), `
         + `so job ${detail.jobId} ended and its moves of this turn were refused. ${NOTHING_WAS_WRITTEN}`;
     case 'document-run-short-of-files':
       return `The agent of the ${detail.document} of #${detail.ticketId} called it ready without the files its step expects (${detail.fileNames.join(', ')}), `
@@ -1038,9 +1113,6 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return `Only a session under a job hands its job folder over, through its Hatch. ${NOTHING_WAS_WRITTEN}`;
     case 'malformed-setup-command':
       return `The ${detail.commandKind} command's ${detail.field} is missing or is not of its shape. ${NOTHING_WAS_WRITTEN}`;
-    case 'pipeline-draft-invalid':
-      return `The edit would leave pipeline setup ${detail.setupId}'s draft a pipeline that cannot be stored: `
-        + `${detail.problem === null ? 'older' : PipelineProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
     case 'main-constitution-unreadable':
       return `The constitution ${BOARD_CONSTITUTION_PATH} on the main line could not be read: ${MainConstitutionProblemWording.sentenceOf(detail.problem)}. ${NOTHING_WAS_WRITTEN}`;
     case 'agent-program-does-not-run':
@@ -1100,15 +1172,20 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       if (detail.number === null) return 'This board has no crash log: no crash was logged since its crash logs were last removed.';
       return `This board has no crash log ${detail.number}; `
         + adviceFor(channel, `\`${PRODUCT_NAMES.PROGRAM} crash-log\` with no number prints the newest.`, 'ask for none to read the newest.');
-    case 'merge-accept-would-conflict':
-      return `Ticket #${detail.ticketId} was not accepted: its branch conflicts with ${detail.target} in ${detail.conflictedFiles.join(', ')}. `
-        + `Bring it up to date${adviceFor(channel, ` with \`${PRODUCT_NAMES.PROGRAM} merge update ${detail.ticketId}\``, '')} first. ${NOTHING_WAS_WRITTEN}`;
-    case 'merge-accept-prediction-failed':
-      return `Ticket #${detail.ticketId} was not accepted: git could not predict its merge into ${detail.target} (${GitProblemWording.sentenceOf(detail.problem)}). `
-        + `${NOTHING_WAS_WRITTEN}`;
-    case 'merge-update-failed':
-      return `The merge of ${detail.target} into ticket #${detail.ticketId}'s worktree failed: `
-        + `${MergeUpdateProblemWording.sentenceOf(detail.problem, detail.target)}. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-approval-needs-a-confirm': {
+      const facts = [
+        ...(detail.uncommittedPaths.length === 0 ? [] : [`${detail.uncommittedPaths.length} uncommitted paths in ${detail.worktree} are not part of what is signed off`]),
+        ...(detail.reviewStart === null ? [] : [`${detail.commit} does not descend from ${detail.reviewStart}, where the review started`]),
+      ];
+      return `The code of #${detail.ticketId} was not approved: ${facts.join('; ')}. `
+        + `${adviceFor(channel, 'Confirm each with --confirm uncommitted-changes and --confirm not-descending.', 'Confirm each fact and send it again.')} ${NOTHING_WAS_WRITTEN}`;
+    }
+    case 'code-bring-up-with-uncommitted-changes':
+      return `The worktree of #${detail.ticketId} holds uncommitted changes (${detail.paths.join(', ')}), so it was not brought up to date: `
+        + `commit or drop them first. ${NOTHING_WAS_WRITTEN}`;
+    case 'code-bring-up-abandon-needs-a-confirm':
+      return `The worktree of #${detail.ticketId} holds uncommitted changes (${detail.paths.join(', ')}), which going back drops: `
+        + `${adviceFor(channel, 'confirm with --confirm drops-uncommitted-changes.', 'confirm and send it again.')} ${NOTHING_WAS_WRITTEN}`;
     case 'no-open-incident':
       return `${detail.subject} has no open incident that allows ${detail.move}; it is legal only as an incident's move. ${NOTHING_WAS_WRITTEN}`;
     case 'several-open-incidents':
@@ -1123,8 +1200,14 @@ function refusalSentenceOf(refusal: OperationRefusal, channel: RefusalChannel): 
       return boardRefusalSentenceOf({
         reason: 'document-agent-not-live', ticketId: detail.ticketId, document: detail.document, jobId: detail.jobId
       }, channel);
+    case 'file-agent-not-live':
+      return boardRefusalSentenceOf({
+        reason: 'file-agent-not-live', ticketId: detail.ticketId, fileName: detail.fileName, jobId: detail.jobId
+      }, channel);
     case 'ticket-has-live-job':
       return `Ticket #${detail.ticketId} has job ${detail.jobId} live (${detail.state}), so it cannot be recorded delivered by hand. ${NOTHING_WAS_WRITTEN}`;
+    case 'commit-does-not-resolve':
+      return `The repository holds no commit ${detail.commit}, so it cannot go in the record of #${detail.ticketId}. Name a commit the repository holds. ${NOTHING_WAS_WRITTEN}`;
     case 'chart-range-bound-unreadable':
       return `${adviceFor(channel, `--${detail.bound}`, CHART_RANGE_BOUND_TEXT[detail.bound])} "${detail.written}" could not be read as a time, so it is not a range bound. `
         + 'Write an ISO 8601 timestamp, `start`, `now`, or a signed offset from now such as `-2h` or `+30m`.';
@@ -1173,7 +1256,6 @@ const ROLE_COMMAND_REFUSAL_TEXT: Readonly<Record<RoleCommandRefusalReason, strin
   'incident-move-not-allowed':    'it is legal only as a move the named delivered incident allows',
   'incident-target-mismatch':     'the named incident is about another job or ticket',
   'job-serves-no-setup':          'this job is the agent of no open pipeline setup record',
-  'tools-set-by-user-only':       'only User sets the tools agents run; the programs the pipeline runs are found without a list',
 };
 
 /** What a relayed verb prints once Hephaestus answered it, or once it gave up waiting; a refusal is worded by `messageOf`. */

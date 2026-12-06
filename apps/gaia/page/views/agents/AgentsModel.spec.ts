@@ -153,7 +153,7 @@ describe('one row', () => {
   });
 
   test('the Calls meter is absent, not empty, when the forge reports no call budget', () => {
-    const fleetDocument = { ...FLEET_FIVE_FORGES, agents: FLEET_FIVE_FORGES.agents.map((row) => ({ ...row, callBudget: null })) };
+    const fleetDocument = { ...FLEET_FIVE_FORGES, agents: FLEET_FIVE_FORGES.agents.map((row) => ({ ...row, boundTurns: null })) };
     const row = rowOf(contentOf(fleetDocument).rows, 'Invoice Service', 'J12');
     expect(row.calls).toEqual({ text: '58', meter: null });
   });

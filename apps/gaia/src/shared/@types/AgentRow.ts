@@ -18,7 +18,7 @@ export interface AgentRow {
   attempt:             number | null;
   startedAt:           string | null;
   calls:               number | null;
-  callBudget:          number | null;
+  boundTurns:          number | null;
   toolCalls:           number | null;
   lastToolCall:        string | null;
   runningSubagents:    number | null;

@@ -84,8 +84,25 @@ function linesAfterTheMergeOf(worktree: string, mergeCommit: string): number | n
  */
 function agentChangeAtTheMergeOf(worktree: string, mergeCommit: string): number | null {
   const resolutionLines = MergeRun.resolutionLinesOf(worktree, mergeCommit);
+  if (resolutionLines === null) return null;
   const linesAfter = linesAfterTheMergeOf(worktree, mergeCommit);
-  return resolutionLines === null || linesAfter === null ? null : resolutionLines + linesAfter;
+  return linesAfter === null ? null : resolutionLines + linesAfter;
+}
+
+/** The first merge commit the slot made on the branch: in `branchTip..HEAD`, not on the target's tip it merged; `null` for none. */
+function mergeCommitOfTheSlotOf(worktree: string, branchTip: string, targetTip: string): string | null {
+  const run = GitProcess.run(worktree, ['rev-list', '--merges', '--reverse', `${branchTip}..HEAD`, `^${targetTip}`], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktree));
+  if (!GitProcess.succeeded(run)) return null;
+  return run.standardOutput.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? null;
+}
+
+/**
+ * The agents' change in a slot: measured from its merge commit where the slot made one, else every commit after the branch's tip; `null`
+ * lines, which asks again, when git cannot measure it.
+ */
+function agentChangeInTheSlotOf(worktree: string, branchTip: string, targetTip: string): { mergeCommit: string | null; changedLines: number | null } {
+  const mergeCommit = mergeCommitOfTheSlotOf(worktree, branchTip, targetTip);
+  return { mergeCommit, changedLines: mergeCommit === null ? linesAfterTheMergeOf(worktree, branchTip) : agentChangeAtTheMergeOf(worktree, mergeCommit) };
 }
 
 export const CodeApprovalReadings = Object.freeze({
@@ -96,4 +113,5 @@ export const CodeApprovalReadings = Object.freeze({
   uncommittedPathsOf,
   descentOf,
   agentChangeAtTheMergeOf,
+  agentChangeInTheSlotOf,
 });

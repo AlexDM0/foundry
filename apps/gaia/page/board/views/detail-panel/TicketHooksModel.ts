@@ -3,14 +3,15 @@
  * where the ticket stands, with its hooks; at the hook point it waits at, each hook's standing, its runs with their outcomes and User's
  * moves by hand. A hook point the ticket passed reads from the applied version, the one list the board carries outside a wait.
  */
-import type { BoardDocument }                                                     from '../../../@types/board/BoardDocument.ts';
-import type { BoardHookRunDocument, BoardTicketHookDocument }                     from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTicketDocument }                                               from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardDocumentStanding, BoardHookStanding }                          from '../../../@types/board/BoardVocabulary.ts';
-import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                            from '../../utils/HookPointNameUtil.ts';
-import { HookRunWordsUtil }                                                       from '../../utils/HookRunWordsUtil.ts';
-import { DetailFactsModel, type DetailFormat, type StampModel }                   from './DetailFactsModel.ts';
+import type { BoardDocument }                                                              from '../../../@types/board/BoardDocument.ts';
+import type { BoardHookMoveByHandDocument, BoardHookRunDocument, BoardTicketHookDocument } from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardHookPointNameDocument, BoardPipelineRecordDefinitionDocument }          from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTicketDocument }                                                        from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardDocumentStanding, BoardHookStanding }                                   from '../../../@types/board/BoardVocabulary.ts';
+import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                                     from '../../utils/HookPointNameUtil.ts';
+import { HookRunWordsUtil }                                                                from '../../utils/HookRunWordsUtil.ts';
+import { TimeUtil }                                                                        from '../../utils/TimeUtil.ts';
+import { DetailFactsModel, type DetailFormat, type StampModel }                            from './DetailFactsModel.ts';
 
 export type HookPointPlace = 'passed' | 'waiting-here' | 'ahead';
 
@@ -109,6 +110,17 @@ function runLineOf(run: BoardHookRunDocument, hook: BoardTicketHookDocument, for
   };
 }
 
+/** User's moves at the wait, each red accepted among them once, oldest first. */
+function movesOfHook(hook: BoardTicketHookDocument): BoardHookMoveByHandDocument[] {
+  const listed = new Set(hook.movesByHand.map((move) => `${move.kind}@${move.at}`));
+  const redsAccepted = hook.redsAccepted
+    .map((accept): BoardHookMoveByHandDocument => ({
+      kind: 'ticket-hook-red-accept', by: accept.by, reason: accept.reason, at: accept.at
+    }))
+    .filter((move) => !listed.has(`${move.kind}@${move.at}`));
+  return [...hook.movesByHand, ...redsAccepted].sort((a, b) => (TimeUtil.epochMillisecondsOf(a.at) ?? 0) - (TimeUtil.epochMillisecondsOf(b.at) ?? 0));
+}
+
 function waitingRowOf(hook: BoardTicketHookDocument, format: DetailFormat): TicketHookRowModel {
   return {
     hookId:       hook.hook.hookId,
@@ -116,7 +128,7 @@ function waitingRowOf(hook: BoardTicketHookDocument, format: DetailFormat): Tick
     standing:     hook.standing,
     standingText: HookRunWordsUtil.standingTextOf(hook.standing),
     runs:         hook.runs.map((run) => runLineOf(run, hook, format)),
-    moves:        hook.movesByHand.map((move) => ({
+    moves:        movesOfHook(hook).map((move) => ({
       key:    `${move.kind}@${move.at}`,
       text:   `${HookRunWordsUtil.moveTextOf(move.kind)} by ${move.by}`,
       reason: move.reason,
@@ -137,14 +149,9 @@ function titleOf(hookPoint: BoardHookPointNameDocument, definition: BoardPipelin
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
-function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
-  const { appliedVersion } = board.pipeline.record;
-  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
-}
-
 /** The hook points with hooks, in run order; empty for a closed-off ticket or a board with no applied version and no wait. */
 function hookPointGroupsOf(ticket: BoardTicketDocument, board: BoardDocument, format: DetailFormat): HookPointGroupModel[] {
-  const definition = appliedDefinitionOf(board);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   const wait = ticket.hookPoint ?? null;
   const firstAhead = wait === null ? firstPointAheadOf(ticket, board) : HOOK_POINTS_IN_RUN_ORDER.indexOf(wait.hookPoint);
   if (firstAhead === null) return [];
@@ -168,4 +175,4 @@ function hookPointGroupsOf(ticket: BoardTicketDocument, board: BoardDocument, fo
   });
 }
 
-export const TicketHooksModel = Object.freeze({ hookPointGroupsOf, appliedDefinitionOf });
+export const TicketHooksModel = Object.freeze({ hookPointGroupsOf });

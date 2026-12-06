@@ -254,7 +254,8 @@ never carries it.
       [--json]                \`ticket show\` for one ticket's prose.
 
   ticket show <id> [--json]   One ticket: its state, its priority, its model and effort where it
-                              names them, and its request, what the filer wrote (--json: the key
+                              names them, the moves by hand the Board takes now with their
+                              commands, and its request, what the filer wrote (--json: the key
                               request). A ticket changes only through its verbs: \`ticket edit\`
                               for its title and request, \`artifact edit\` for one of its files.
 
@@ -356,8 +357,8 @@ never carries it.
                               Acceptance item, \`brief-missing\` with no \`## Brief\` holding a
                               non-blank line, each ticket named. A ticket with a spec and a plan
                               is judged by them: \`acceptance-unnumbered\` read from the spec,
-                              then \`spec-unapproved\`, \`plan-unapproved\` or \`plan-out-of-date\`,
-                              and no \`brief-missing\`. \`ticket add\` files every ticket
+                              then \`spec-unapproved\` or \`plan-unapproved\`, and no
+                              \`brief-missing\`. \`ticket add\` files every ticket
                               as a draft ticket, with no row; only \`ticket unready\` returns a
                               committed one there.
                               It also readies a ticket in ready-for-review; only User does that.
@@ -380,16 +381,40 @@ never carries it.
                               open a parked decision to User; under a question incident it stops
                               the waiting job (outcome stopped) and carries the agent's questions.
 
-  ticket rerun-hook|move-past-hook <id> <hook-id> --reason <text> [--at <when>] [--json]
+  ticket sign-off <id> [<file>...] [--code] | --all [--at <when>] [--json]
+                              Sign off files, or the code, at the approval or the hook done by
+                              User the ticket waits at, each at its current version (sign-off).
+                              --all signs every file not yet signed off. The ticket goes on once
+                              every file is signed off at its current version; a file changed
+                              after its sign-off is asked again. Refused at exit 1 at a ticket
+                              that waits at no approval and for a file the approval does not ask.
+
+  ticket rerun-hook|move-past-hook|accept-red <id> <hook-id> --reason <text> [--at <when>] [--json]
                               Act on a hook a ticket waits on at its hook point. rerun-hook asks a
                               hook whose run could not run, or whose no halts for User, to run
-                              again; move-past-hook passes the ticket past a hook that does not
-                              run. The log keeps who and why (hook-run-again-asked,
-                              hook-moved-past). Refused at exit 1 without a reason and at a ticket
-                              that does not wait on that hook.
+                              again; move-past-hook passes the ticket past a hook that is due,
+                              could not run or is done by User; accept-red lets the flow go on past
+                              a hook's no. The log keeps who and why (hook-run-again-asked,
+                              hook-moved-past, hook-red-accepted with the run whose no was
+                              accepted). Refused at exit 1 without a reason and at a ticket that
+                              does not wait on that hook.
 
-  ticket abandon|reopen <id> [--branch <b>] [--commit <sha>]
+  ticket move-past-approval <id> --reason <text> [--at <when>] [--json]
+                              Move a ticket by hand past the approval it waits at: ticket review,
+                              Approve the spec or the plan, Approve the code or a hook done by
+                              User. The log keeps who and why (approval-moved-past, with the
+                              branch's commit at Approve the code); at a spec or a plan the move
+                              approves that document at its version.
+                              A ticket moved past Approve the code merges in the order of its move,
+                              taken at its branch's commit when the Airlock claims it, and its
+                              code is never asked again. Refused at exit 1 without a reason, at a
+                              ticket that waits at no approval, and while a bring-up works on the
+                              branch.
+
+  ticket abandon <id> [--branch <b>] [--commit <sha>]
       [--reason <text>] [--tokens <n>] [--at <when>]
+  ticket reopen <id> [--branch <b>] [--reason <text>] [--tokens <n>]
+      [--at <when>]
                               Move a ticket and its Gantt row together, stamping both: abandon
                               from anything not already delivered or abandoned, reopen from
                               anything but a draft ticket or committed. Hephaestus makes every other
@@ -401,9 +426,11 @@ never carries it.
                               review bar, with one log line each. A move to in-progress warns on
                               standard error, and still moves it, when the ticket is held.
                               \`abandon\` requires --reason; \`reopen\` clears the stamps and returns
-                              the row to committed. --branch and --commit record where the work
-                              landed, and --tokens what it cost; --tokens on a ticket with no
-                              row (a low one never started) is refused at exit 1.
+                              the row to committed. --branch records where the work landed, and
+                              --tokens what it cost; --tokens on a ticket with no row (a low one
+                              never started) is refused at exit 1. An abandon's --commit goes in
+                              the ticket's record; one the repository does not hold is refused at
+                              exit 1 (commit-does-not-resolve).
 
   ticket deliver <id> --by-hand [--branch <b>] [--commit <sha>] [--at <when>]
                               Record as delivered a ticket finished and landed outside
@@ -431,7 +458,7 @@ never carries it.
   ticket status <id> <status>
                               The same move, naming the target status directly: committed,
                               in-progress, in-review, reviewed, delivered or abandoned. It takes
-                              the same options and is the documented way to make a move the verbs above refuse.
+                              reopen's options and is the documented way to make a move the verbs above refuse.
 
   ticket link <ticketId> <taskId> [--force]
                               Point a ticket at an existing row instead of the one it filed.
@@ -632,7 +659,8 @@ never carries it.
                               ticket ready; off, it becomes committed at once. One log line.
                               Refused at exit 1 while no pipeline is stored: set the gates first.
                               Merge approval, approvals.merge, is off without the key; on, a
-                              reviewed ticket waits for merge until User's merge accept. Spec
+                              reviewed ticket waits at Approve the code until User's code
+                              approve. Spec
                               and plan review, approvals.spec and approvals.plan, are on
                               without the key; off, the pipeline approves that document at its
                               agent's ready.
@@ -761,18 +789,33 @@ never carries it.
                               targetTip, branchTip}, then each queued ticket {ticketId, target,
                               priority, queuedAt} by priority, then queue order. Read-only,
                               no lock.
-  merge accept <id> [--json]  With merge approval on: accept a ticket waiting for merge, so its
-                              Airlock may land it (mergeAccepted). git merge-tree predicts its
-                              merge into its target's tip in the hold; refused at exit 1
-                              merge-accept-would-conflict or merge-accept-prediction-failed
-                              unless clean, merge-approval-off, or merge-accept-of-a-ticket-
-                              not-waiting. One log line.
-  merge update <id> [--json]  With merge approval on: merge the ticket's target into its worktree,
-                              with no Airlock. Clean, its gates run again on the next pass; a
-                              conflict is aborted and takes its review done away, so its
-                              reviewer takes it back (merge-updated). Refused at exit 1
-                              merge-approval-off, merge-update-of-a-ticket-not-waiting or
-                              merge-update-failed.
+  code approve <id> [--notes <text> | --notes-file <path>]
+      [--confirm uncommitted-changes|not-descending]... [--json]
+                              Approve the code of a ticket at Approve the code whose review
+                              started: the commit of the ticket's branch in the repository is
+                              signed off (sign-off), the notes are kept exactly as given as
+                              code-approval-notes-N.md (empty without notes), and the ticket
+                              enters the hook point after Approve the code. Neither a stale
+                              green nor a predicted conflict refuses it. Uncommitted changes in
+                              the ticket's worktree and a commit that does not descend from the
+                              review's start each ask one --confirm. Refused at exit 1
+                              code-approval-off, code-review-not-started,
+                              code-approval-files-not-signed-off, code-branch-unreadable or
+                              code-approval-needs-a-confirm.
+  code review-as-it-is <id> [--json]
+                              While User chooses (the branch behind its target): start the review
+                              of the code on the branch as it is (code-review-started).
+  code bring-up <id> [--json] While User chooses, or at a stalled bring-up: bring the branch up to
+                              date first. The next pass resumes the ticket's last worker in a
+                              bring-up job, which merges the target's tip, then its gates run
+                              (code-bring-up-asked). Refused at exit 1 with uncommitted changes
+                              in the ticket's worktree (code-bring-up-with-uncommitted-changes)
+                              and code-bring-up-not-offered.
+  code bring-up-abandon <id> [--confirm drops-uncommitted-changes] [--json]
+                              At a stalled bring-up: review the code as it was before. The
+                              bring-up is abandoned and the branch goes back to where it started,
+                              the commits taken off kept (code-bring-up-abandoned). Uncommitted
+                              changes ask the confirm (code-bring-up-abandon-needs-a-confirm).
 
   worktree repair <id> --step <step> [--incident <I>] [--json]
                               Repair the ticket's worktree in the hold (worktree-repaired), the
@@ -810,15 +853,13 @@ never carries it.
                               note that is not well formed). Under the asking job it names no job.
   document propose [-- <json>] [--json]
   document ready [--json]
-  document effect <version> [--json]
   document ask [-- <json>] [--json]
                               A spec or plan agent's moves on the document its job writes, run
                               only in its own session: an edit {baseVersion, edits, summary,
                               answers} on the version it read (JSON after -- or on standard
-                              input), the head complete, what a version names in the main
-                              line's tree, or a question to User {version, lines, question,
-                              options} on lines of a version, two to four options, which opens
-                              an agent-question decision. Applied at the end of the agent's turn once its
+                              input), the head complete, or a question to User {version,
+                              lines, question, options} on lines of a version, two to four
+                              options, which opens an agent-question decision. Applied at the end of the agent's turn once its
                               snapshot checks clean; refused document-agent-not-live for a job
                               that is not the document's live agent.
 
@@ -857,7 +898,8 @@ never carries it.
                               Logged job-stop-requested with the mode. stop and wind-down hold the
                               ticket "stopped by User (J<n>)" or "wound down by User (J<n>)" in the
                               same hold, with Hephaestus up or down; a stopped product owner is
-                              finished and its open decisions withdrawn. fresh stops the job so the
+                              finished and its open decisions withdrawn; a bring-up with no session
+                              is abandoned and holds no ticket. fresh stops the job so the
                               next attempt starts on its worktree (job-has-no-ticket otherwise).
   job stop --all [--wind-down] [--json]
                               pause, then stop or wind down every build, review and
@@ -890,55 +932,53 @@ never carries it.
                               a later title replaces it (job-not-intake for another kind of job).
                               Under the product owner's own job it names no job.
 
-  advise [--json]
-                              Open an advise record on the stored pipeline and record its pipeline
-                              agent job (no ticket, no build slot), which Hephaestus launches as
-                              a session on a main-line snapshot: it reads the repository and the
-                              gate history, never writes it, and proposes edits of the record's
-                              draft. Nothing starts one by itself; job stop closes it and job
-                              message opens it again.
-
-  pipeline setup --agent machine|<path> [--billing subscription|api] [--max-budget-usd <n>]
+  pipeline setup [--agent machine|<path>] [--billing subscription|api] [--max-budget-usd <n>]
                  [--replace-unreadable] [--json]
   pipeline billing <S> subscription|api [--max-budget-usd <n>] [--json]
   pipeline agent <S> machine|<path> [--json]
   pipeline continue <S> <step> [--json]
+  pipeline open <S> <step> [--json]
   pipeline answer <S> <Q> <letters>... | -- <text> [--json]
-  pipeline constitution <S> --revision <n> [--file <path>|-] [--sources <source>,…|none] [--json]
   pipeline check <S> [--json]
   pipeline start-over <S> [--json]
   pipeline resume <S> [--json]
   pipeline apply <S> --revision <n> [--resume] [--json]
   pipeline apply-cancel <S> [--json]
                               The pipeline setup record, <data>/pipeline-setup.json, one open at a
-                              time (setup-in-progress): setup opens a first one with the agent's
-                              program, the machine's or a path, run once first, at the billing
-                              step, or with --billing past it with its pipeline agent started
-                              (--replace-unreadable lets its Apply write over an unreadable
-                              pipeline, every version file of it). billing chooses one of the ways
-                              the record's agent bills; agent changes the program the record's
-                              pipeline agent runs, and asks the billing again when the new agent
-                              does not bill that way; continue completes the current step (agent,
-                              billing, research, constitution, design), and the billing step's
-                              continue starts the pipeline agent; answer answers a setup question;
-                              constitution stores the whole text from a file or standard input and
-                              the SOURCES ticks (contributing, research, installed-default); check
-                              has Hephaestus run the gates the draft changes or adds two times in
-                              a fresh worktree of main, with no writes folder granted, and send
-                              the result to the agent; start-over removes the record and stops its
-                              agent; resume opens the agent again, and when main moved it moves
-                              the snapshot to main's tip and sends research to a recheck. A stale
-                              --revision is refused at exit 1. An answer, constitution, check or
-                              continue also messages the pipeline agent, and opens it again when a
-                              stop closed it. apply stores the draft as the first version once
-                              main holds its constitution as ${BOARD_CONSTITUTION_PATH} (--resume also
-                              resumes the board), and closes the record; until then the request
-                              waits for the constitution commit, and apply-cancel clears it.
+                              time (setup-in-progress), and its draft, the one draft of purpose
+                              setup, which opens on ${PRODUCT_NAMES.PROGRAM}'s default: setup opens one with the
+                              agent's program, a path, or the machine's, which it finds when
+                              --agent is left out (none found opens with no agent, chosen with
+                              agent), run once first, at the billing step, or with --billing past
+                              it with its pipeline agent started (--replace-unreadable lets its
+                              Apply write over unreadable versions). The steps are billing,
+                              research, constitution, pipeline and apply. billing chooses one of
+                              the ways the record's agent bills; agent changes the program, and
+                              asks the billing again when the new agent does not bill that way;
+                              continue completes the current step, refused setup-continue-held
+                              while the agent has not finished the step, a question of it is
+                              open, or billing lacks an agent, a billing, a valid cap or its API
+                              key; the billing step's continue starts the pipeline agent; open
+                              shows a step already reached, as Back does; answer answers a setup
+                              question; check has Hephaestus run the gates the draft changes or
+                              adds two times in a fresh worktree of main, with no writes folder
+                              granted, and send the result to the agent; start-over removes the
+                              record and its draft and stops its agent; resume opens the agent
+                              again, and when main moved it moves the snapshot to main's tip and
+                              sends research to a recheck. A stale --revision is refused at exit
+                              1. An answer, check or continue, and an edit or write of the draft,
+                              also messages the pipeline agent, and opens it again when a stop
+                              closed it. apply stores the draft as the first version once main
+                              holds its constitution as ${BOARD_CONSTITUTION_PATH} (--resume also
+                              resumes the board), and closes the record and the draft; until then
+                              the request waits for the constitution commit, and apply-cancel
+                              clears it.
   pipeline versions [--json]
   pipeline edit --revision <n> (-- <json> | --file <path>|-) [--json]
   pipeline update [--json]
   pipeline discard [--json]
   pipeline rollback <version> [--json]
+  pipeline write constitution|<step>|<hook id> (-- <text> | --file <path>|-) [--json]
                               The pipeline's versions, <data>/pipeline-versions/<n>.json, each
                               written once, the highest applied, and its one draft,
                               <data>/pipeline-draft.json. versions lists them, read-only; edit
@@ -948,17 +988,41 @@ never carries it.
                               set-review-phase, set-code-approver, set-step-switch,
                               save-agent-step, save-gate-step, save-approval-step, define-gate,
                               save-gate, remove-gate, add-prepare-step, save-prepare-step,
-                              remove-prepare-step, order-prepare-steps); update applies the draft
-                              as the next version, recorded as applied from the command line, and
-                              removes it; discard drops it; rollback applies an earlier version's
+                              remove-prepare-step, order-prepare-steps, write-board-document,
+                              copy-instructions, return-instructions-to-default);
+                              copy-instructions puts a copy of the default instructions of one of
+                              the six step agents and its origin in the draft, and
+                              return-instructions-to-default takes the copy out again;
+                              write puts the whole text of the constitution, of a step's copy
+                              (spec, ticket, plan, builder, reviewer, re-review) or of an agent
+                              hook's instructions in the draft, a document's first save its one
+                              change;
+                              update applies the draft as the next version, recorded as applied
+                              from the command line, and removes it, and where the draft's board
+                              documents differ from main it waits for the Airlock to commit them
+                              first; discard drops it; rollback applies an earlier version's
                               pipeline as the next version, drops an open draft and changes no
-                              board document. A stale revision, a draft made on another version,
-                              one that changes nothing and an edit beside an open setup record are
-                              refused at exit 1.
-  pipeline profile <gate> build|review|merge [<S>] [--json]
+                              board document. During a setup, edit and write change the setup's
+                              draft, and update, discard and rollback are refused. A stale
+                              revision, a draft made on another version and one that changes
+                              nothing are refused at exit 1.
+  pipeline document-agent constitution|<step>|<hook id> [--writes ask-first|auto-apply] [--json]
+  pipeline document-agent-message -- <text> [--json]
+  pipeline document-agent-writes ask-first|auto-apply [--json]
+  pipeline document-agent-proposal apply|discard [--json]
+                              The pipeline agent beside one board document of the edit draft:
+                              document-agent starts it with that document's text, one at a time
+                              and never beside the default instructions or during a setup;
+                              under ask-first, the default, each write of its document waits as
+                              one proposed edit, which document-agent-proposal applies to the
+                              draft or discards; under auto-apply it lands at once.
+                              document-agent-message sends it a chat turn, and
+                              document-agent-writes switches how its writes land.
+  pipeline profile <gate> build|review|merge [<S>|--draft] [--json]
   pipeline profile-stop <P> [--json]
-                              Profile one gate in one phase, once, from setup <S>'s draft or with
-                              no <S> the stored pipeline: Hephaestus runs the prepare steps and
+                              Profile one gate in one phase, once, from the pipeline's one draft
+                              with <S> or --draft, else from the applied pipeline: Hephaestus
+                              runs the prepare steps and
                               the gate in a fresh worktree of main, with no writes folder granted,
                               and records the time in <data>/gate-profiles.json. It only informs:
                               no green, no gate-ran. gate-profile-running while that gate and

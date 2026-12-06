@@ -1,18 +1,25 @@
 /**
  * Maps Gaia's pipeline record out to the page's contract, key by key, so a key the model gains reaches the page only when the contract names
- * it: the board's part with the rules of a new hook, the answers of the three routes of the record, each definition's approvals' lists and
- * hooks, a command's result and a refused edit's place.
+ * it: the board's part with the rules of a new hook, the answers of the three routes of the record, each definition's steps' fields,
+ * approvals' lists and hooks, a command's result and a refused edit's place.
  */
 import type {
+  BoardArtifactReferenceDocument,
+  BoardLeftDialogOriginDocument,
+  BoardPipelineUpdateRequestDocument,
   BoardAgentHookFieldsDocument,
   BoardAgentStepDocument,
   BoardApprovalEntryDocument,
   BoardApprovalStepDocument,
+  BoardBuilderStepDocument,
   BoardCodeApprovalStepDocument,
   BoardContextEntryDocument,
   BoardDeliversEntryDocument,
+  BoardDocumentAgentStepDocument,
   BoardAppliedPipelineVersionDocument,
   BoardGateDefinitionDocument,
+  BoardGateFailureActionDocument,
+  BoardGatesStatisticsDocument,
   BoardGateStepDocument,
   BoardHookDocument,
   BoardHookPointListsDocument,
@@ -24,18 +31,23 @@ import type {
   BoardPipelineDraftRefusalPlaceDocument,
   BoardPipelineDraftStandingDocument,
   BoardPipelineRecordCommandResultDocument,
+  BoardPipelinePhasesDocument,
   BoardPipelineRecordDefinitionDocument,
   BoardPipelineRecordDocument,
   BoardPipelineVersionDocument,
   BoardPipelineVersionReadingDocument,
   BoardPipelineVersionsDocument,
   BoardPipelineVersionSummaryDocument,
+  BoardPlanAgentStepDocument,
   BoardPrepareStepDefinitionDocument,
+  BoardReviewerStepDocument,
   BoardRowReferenceDocument,
   BoardScriptHookFieldsDocument,
   BoardSignOffHookEntryDocument,
   BoardSignOffHookFieldsDocument,
+  BoardStepContextEntryDocument,
   BoardSwitchableApprovalStepDocument,
+  BoardSwitchableGateStepDocument,
   BoardUnreadablePipelineRecordDocument,
   BoardWhenItSaysNoDocument,
   PipelineDraftAnswerDocument,
@@ -43,15 +55,22 @@ import type {
   PipelineVersionsAnswerDocument,
 } from '../../../page/@types/board/BoardPipelineRecordDocuments.ts';
 import type {
+  BoardArtifactReference,
+  BoardLeftDialogOrigin,
+  BoardPipelineUpdateRequest,
   BoardAgentHookFields,
   BoardAgentStep,
   BoardApprovalEntry,
   BoardApprovalStep,
+  BoardBuilderStep,
   BoardCodeApprovalStep,
   BoardContextEntry,
   BoardDeliversEntry,
+  BoardDocumentAgentStep,
   BoardAppliedPipelineVersion,
   BoardGateDefinition,
+  BoardGateFailureAction,
+  BoardGatesStatistics,
   BoardGateStep,
   BoardHook,
   BoardHookPointLists,
@@ -64,17 +83,22 @@ import type {
   BoardPipelineDraftStanding,
   BoardPipelineRecord,
   BoardPipelineRecordCommandResult,
+  BoardPipelinePhases,
   BoardPipelineRecordDefinition,
   BoardPipelineVersion,
   BoardPipelineVersionReading,
   BoardPipelineVersions,
   BoardPipelineVersionSummary,
+  BoardPlanAgentStep,
   BoardPrepareStepDefinition,
+  BoardReviewerStep,
   BoardRowReference,
   BoardScriptHookFields,
   BoardSignOffHookEntry,
   BoardSignOffHookFields,
+  BoardStepContextEntry,
   BoardSwitchableApprovalStep,
+  BoardSwitchableGateStep,
   BoardUnreadablePipelineRecord,
   BoardWhenItSaysNo,
 } from '../../shared/@types/board/BoardPipelineRecord.ts';
@@ -85,10 +109,30 @@ function deliversEntryOut(entry: BoardDeliversEntry): BoardDeliversEntryDocument
   return { fileName: entry.fileName, expects: expects.kind === 'exactly-one' ? { kind: 'exactly-one' } : { kind: expects.kind, atMost: expects.atMost } };
 }
 
+function stepContextEntryOut(entry: BoardStepContextEntry): BoardStepContextEntryDocument {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
 function agentStepOut(step: BoardAgentStep): BoardAgentStepDocument {
   return {
-    name: step.name, model: step.model, effort: step.effort, delivers: step.delivers.map(deliversEntryOut)
+    name: step.name, model: step.model, effort: step.effort, context: step.context.map(stepContextEntryOut), delivers: step.delivers.map(deliversEntryOut),
   };
+}
+
+function documentAgentStepOut(step: BoardDocumentAgentStep): BoardDocumentAgentStepDocument {
+  return { ...agentStepOut(step), turnsUntilFirstDelivery: step.turnsUntilFirstDelivery };
+}
+
+function planAgentStepOut(step: BoardPlanAgentStep): BoardPlanAgentStepDocument {
+  return { ...documentAgentStepOut(step), howThePlanIsMade: step.howThePlanIsMade };
+}
+
+function builderStepOut(step: BoardBuilderStep): BoardBuilderStepDocument {
+  return { ...agentStepOut(step), boundTurns: step.boundTurns };
+}
+
+function reviewerStepOut(step: BoardReviewerStep): BoardReviewerStepDocument {
+  return { ...agentStepOut(step), boundTurns: step.boundTurns, readsTheCode: step.readsTheCode };
 }
 
 function approvalEntryOut(entry: BoardApprovalEntry): BoardApprovalEntryDocument {
@@ -113,8 +157,16 @@ function codeApprovalStepOut(step: BoardCodeApprovalStep): BoardCodeApprovalStep
   return { ...approvalStepOut(step), askedAgainAfterMergeThresholdLines: step.askedAgainAfterMergeThresholdLines };
 }
 
+function gateFailureActionOut(action: BoardGateFailureAction): BoardGateFailureActionDocument {
+  return action.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: action.atMostTimes } : { kind: 'halts-for-you' };
+}
+
 function gateStepOut(step: BoardGateStep): BoardGateStepDocument {
-  return { name: step.name, placedGateIds: step.placedGateIds };
+  return { name: step.name, placedGateIds: step.placedGateIds, whenAGateFails: gateFailureActionOut(step.whenAGateFails) };
+}
+
+function switchableGateStepOut(step: BoardSwitchableGateStep): BoardSwitchableGateStepDocument {
+  return { ...gateStepOut(step), enabled: step.enabled };
 }
 
 function networkReachOut(network: BoardNetworkReach): BoardNetworkReachDocument {
@@ -257,32 +309,43 @@ function hookRulesOut(rules: BoardHookRules): BoardHookRulesDocument {
   };
 }
 
-function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipelineRecordDefinitionDocument {
+/** The four phases of a definition, and of the pipeline one ticket runs on. */
+function phasesOut(phases: BoardPipelinePhases): BoardPipelinePhasesDocument {
   const {
     ticketPhase, buildPhase, reviewPhase, mergePhase
-  } = definition;
+  } = phases;
   return {
     ticketPhase: {
       route:          ticketPhase.route,
-      spec:           agentStepOut(ticketPhase.spec),
+      spec:           documentAgentStepOut(ticketPhase.spec),
       specApproval:   switchableApprovalStepOut(ticketPhase.specApproval),
-      plan:           agentStepOut(ticketPhase.plan),
+      plan:           planAgentStepOut(ticketPhase.plan),
       planApproval:   switchableApprovalStepOut(ticketPhase.planApproval),
-      ticket:         agentStepOut(ticketPhase.ticket),
+      ticket:         documentAgentStepOut(ticketPhase.ticket),
       ticketApproval: switchableApprovalStepOut(ticketPhase.ticketApproval),
     },
-    buildPhase:  { builder: agentStepOut(buildPhase.builder), buildGates: gateStepOut(buildPhase.buildGates) },
+    buildPhase:  { builder: builderStepOut(buildPhase.builder), buildGates: switchableGateStepOut(buildPhase.buildGates) },
     reviewPhase: {
       enabled:     reviewPhase.enabled,
-      reviewGates: gateStepOut(reviewPhase.reviewGates),
-      reviewer:    agentStepOut(reviewPhase.reviewer),
-      reReview:    { ...agentStepOut(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
+      reviewGates: switchableGateStepOut(reviewPhase.reviewGates),
+      reviewer:    reviewerStepOut(reviewPhase.reviewer),
+      reReview:    { ...reviewerStepOut(reviewPhase.reReview), thresholdLines: reviewPhase.reReview.thresholdLines },
     },
     mergePhase: {
       codeApprover: mergePhase.codeApprover,
       codeApproval: codeApprovalStepOut(mergePhase.codeApproval),
-      airlockMerge: { ...gateStepOut(mergePhase.airlockMerge), reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines },
+      airlockMerge: {
+        ...gateStepOut(mergePhase.airlockMerge),
+        runMergeGates:                       mergePhase.airlockMerge.runMergeGates,
+        reReviewAfterConflictThresholdLines: mergePhase.airlockMerge.reReviewAfterConflictThresholdLines,
+      },
     },
+  };
+}
+
+function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipelineRecordDefinitionDocument {
+  return {
+    ...phasesOut(definition),
     hookPoints:            hookPointsOut(definition.hookPoints),
     gates:                 definition.gates.map(gateDefinitionOut),
     prepareSteps:          definition.prepareSteps.map(prepareStepDefinitionOut),
@@ -292,11 +355,12 @@ function definitionOut(definition: BoardPipelineRecordDefinition): BoardPipeline
 
 function versionSummaryOut(summary: BoardPipelineVersionSummary): BoardPipelineVersionSummaryDocument {
   return {
-    versionNumber:  summary.versionNumber,
-    appliedAt:      summary.appliedAt,
-    application:    summary.application,
-    appliedThrough: summary.appliedThrough,
-    rolledBackTo:   summary.rolledBackTo,
+    versionNumber:        summary.versionNumber,
+    appliedAt:            summary.appliedAt,
+    application:          summary.application,
+    appliedThrough:       summary.appliedThrough,
+    rolledBackTo:         summary.rolledBackTo,
+    boardDocumentsCommit: summary.boardDocumentsCommit,
   };
 }
 
@@ -323,6 +387,29 @@ function rowReferenceOut(row: BoardRowReference): BoardRowReferenceDocument {
   }
 }
 
+function artifactOut(artifact: BoardArtifactReference): BoardArtifactReferenceDocument {
+  switch (artifact.kind) {
+    case 'constitution':      return { kind: 'constitution' };
+    case 'instructions-copy': return { kind: 'instructions-copy', agentStep: artifact.agentStep };
+    case 'hook-instructions': return { kind: 'hook-instructions', hookId: artifact.hookId };
+  }
+}
+
+function leftDialogOriginOut(origin: BoardLeftDialogOrigin): BoardLeftDialogOriginDocument {
+  switch (origin.kind) {
+    case 'row':                return { kind: 'row', row: rowReferenceOut(origin.row) };
+    case 'add-a-hook':         return { kind: 'add-a-hook', hookPoint: origin.hookPoint, reservedHookId: origin.reservedHookId };
+    case 'new-gate':           return { kind: 'new-gate', placeInGateStep: origin.placeInGateStep };
+    case 'add-a-prepare-step': return { kind: 'add-a-prepare-step' };
+  }
+}
+
+function updateRequestOut(request: BoardPipelineUpdateRequest): BoardPipelineUpdateRequestDocument {
+  return {
+    through: request.through, state: request.state, reason: request.reason, blockingFiles: request.blockingFiles, gitFailure: request.gitFailure
+  };
+}
+
 function draftOut(draft: BoardPipelineDraft): BoardPipelineDraftDocument {
   return {
     purpose:           draft.purpose,
@@ -336,9 +423,18 @@ function draftOut(draft: BoardPipelineDraft): BoardPipelineDraftDocument {
       by:           change.by,
       through:      change.through,
       editKinds:    change.editKinds,
-      rows:         change.rows.map(rowReferenceOut),
+      rows:         change.rows.map((row) => (row.kind === 'artifact' ? { kind: 'artifact' as const, artifact: artifactOut(row.artifact) } : rowReferenceOut(row))),
       at:           change.at,
     })),
+    artifactChanges: draft.artifactChanges.map((change) => ({ artifact: artifactOut(change.artifact), change: change.change })),
+    leftDialogs:     draft.leftDialogs.map((leftDialog) => ({ dialog: leftDialogOriginOut(leftDialog.dialog), unsavedEdit: leftDialog.unsavedEdit })),
+    updateRequest:   draft.updateRequest === null ? null : updateRequestOut(draft.updateRequest),
+    artifactAgent:   draft.artifactAgent === null ? null : {
+      jobId:        draft.artifactAgent.jobId,
+      artifact:     artifactOut(draft.artifactAgent.artifact),
+      writes:       draft.artifactAgent.writes,
+      proposedEdit: draft.artifactAgent.proposedEdit,
+    },
   };
 }
 
@@ -373,8 +469,34 @@ function draftStandingOut(draft: BoardPipelineDraftStanding): BoardPipelineDraft
   }
 }
 
+function gatesStatisticsOut(statistics: BoardGatesStatistics): BoardGatesStatisticsDocument {
+  return {
+    runsCountedAtMost: statistics.runsCountedAtMost,
+    gates:             statistics.gates.map((gate) => ({
+      gateId:              gate.gateId,
+      source:              gate.source,
+      typicalMilliseconds: gate.typicalMilliseconds,
+      redCount:            gate.redCount,
+      runsCounted:         gate.runsCounted,
+    })),
+  };
+}
+
 function boardRecordOut(record: BoardPipelineRecord): BoardPipelineRecordDocument {
-  return { appliedVersion: appliedVersionOut(record.appliedVersion), draft: draftStandingOut(record.draft), hookRules: hookRulesOut(record.hookRules) };
+  return {
+    appliedVersion:        appliedVersionOut(record.appliedVersion),
+    draft:                 draftStandingOut(record.draft),
+    hookRules:             hookRulesOut(record.hookRules),
+    gateStatistics:        gatesStatisticsOut(record.gateStatistics),
+    prepareStepStatistics: record.prepareStepStatistics.map((statistics) => ({
+      prepareStepId:       statistics.prepareStepId,
+      source:              statistics.source,
+      typicalMilliseconds: statistics.typicalMilliseconds,
+      failedCount:         statistics.failedCount,
+      runsCounted:         statistics.runsCounted,
+    })),
+    prepareStepsRun: record.prepareStepsRun,
+  };
 }
 
 function versionsDocumentOf(versions: BoardPipelineVersions): BoardPipelineVersionsDocument {
@@ -416,15 +538,9 @@ function draftAnswerOf(reading: BoardPipelineDraftReading): PipelineDraftAnswerD
 }
 
 function commandResultOut(result: BoardPipelineRecordCommandResult): BoardPipelineRecordCommandResultDocument {
-  switch (result.kind) {
-    case 'pipeline-edit':
-    case 'pipeline-edit-check':
-    case 'pipeline-discard':
-      return { kind: result.kind, draft: result.draft === null ? null : draftOut(result.draft) };
-    case 'pipeline-update':
-    case 'pipeline-rollback':
-      return { kind: result.kind, version: versionOut(result.version) };
-  }
+  if ('version' in result) return { kind: result.kind, version: versionOut(result.version) };
+  if (result.kind === 'pipeline-update') return { kind: result.kind, draft: draftOut(result.draft) };
+  return { kind: result.kind, draft: result.draft === null ? null : draftOut(result.draft) };
 }
 
 function refusalPlaceOut(place: BoardPipelineDraftRefusalPlace): BoardPipelineDraftRefusalPlaceDocument {
@@ -434,9 +550,11 @@ function refusalPlaceOut(place: BoardPipelineDraftRefusalPlace): BoardPipelineDr
 export const PipelineRecordDocumentMapUtil = {
   boardRecordOut,
   hookOut,
+  phasesOut,
   versionsAnswerOf,
   versionAnswerOf,
   draftAnswerOf,
   commandResultOut,
   refusalPlaceOut,
+  rowReferenceOut,
 } as const;

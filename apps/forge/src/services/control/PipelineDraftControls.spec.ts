@@ -16,11 +16,15 @@ import { pipelineVersionFixture, refusalDetailOf }              from '../../test
 import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
 import { EXAMPLE_PIPELINE_AGENT }                               from '../../testing/ExamplePipelineAgent.ts';
 import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
-import { appliedPipelineShapeOf }                               from '../../testing/PipelineRecordsOfPipeline.ts';
 import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
 import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
 import { ControlService }                                       from './ControlService.ts';
 
+
+/** A setup started with its agent and no billing, at Billing. */
+const SETUP_OPENING = {
+  agent: EXAMPLE_PIPELINE_AGENT, agentNotFound: null, billing: null, offeredBillingModesOf: () => [], replacesUnreadablePipeline: false
+} as const;
 const CHANGED_AT = '2026-12-02T10:00:00+01:00';
 
 const API_CONTEXT: ControlContext = Object.freeze({ ...ECHOED_CONTROL_CONTEXT, commandChannel: 'api' });
@@ -101,10 +105,12 @@ describe('pipeline-edit', () => {
     expect(board.pipelineRecordWrites()).toEqual(writesBefore);
 
     const besideASetup = boardWithAppliedVersions([pipelineVersionFixture()]);
-    besideASetup.board.openSetup({
-      mode: 'update', billing: null, agent: EXAMPLE_PIPELINE_AGENT, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
-    }, CHANGED_AT);
-    expect(refusalDetailOf(() => applied(besideASetup.board, SWITCH_REVIEW_ON))).toEqual({ reason: 'setup-in-progress', setupId: 'S1' });
+    besideASetup.board.openSetup(SETUP_OPENING, CHANGED_AT);
+    applied(besideASetup.board, SWITCH_REVIEW_ON);
+    expect(besideASetup.board.pipelineDraft()).toMatchObject({ purpose: 'setup', changes: [{ by: 'user', editKinds: ['set-review-phase'] }] });
+    for (const command of [{ kind: 'pipeline-update' }, { kind: 'pipeline-discard' }, { kind: 'pipeline-rollback', versionNumber: 1 }] as const) {
+      expect(refusalDetailOf(() => applied(besideASetup.board, command)), command.kind).toEqual({ reason: 'setup-in-progress', setupId: 'S1' });
+    }
 
     let refusal: unknown = null;
     try {
@@ -140,7 +146,7 @@ describe('pipeline-update', () => {
     });
     expect(board.pipelineRecordWrites().draft).toEqual({ write: 'unchanged' });
     expect(board.pipelineDraft()).toBeNull();
-    expect(appliedPipelineShapeOf(board)?.review).toBeDefined();
+    expect(board.appliedPipeline()?.definition.reviewPhase.enabled).toBe(true);
     expect(records.at(-1)).toEqual({
       kind:   'pipeline-version-applied',
       fields: {
@@ -232,22 +238,18 @@ describe('pipeline-rollback', () => {
 });
 
 describe('a setup beside the one draft', () => {
-  const UPDATE_OPENING = {
-    mode: 'update', billing: null, agent: EXAMPLE_PIPELINE_AGENT, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
-  } as const;
-
   test('opens only where the draft has no changes, and drops a draft with none in the same hold', () => {
     const withChanges = boardWithAppliedVersions([pipelineVersionFixture()]);
     applied(withChanges.board, SWITCH_REVIEW_ON);
-    expect(refusalDetailOf(() => withChanges.board.openSetup(UPDATE_OPENING, CHANGED_AT))).toEqual({ reason: 'pipeline-draft-open', changeCount: 1 });
+    expect(refusalDetailOf(() => withChanges.board.openSetup(SETUP_OPENING, CHANGED_AT))).toEqual({ reason: 'pipeline-draft-open', changeCount: 1 });
     expect(withChanges.board.pipelineSetup()).toBeNull();
 
     const unchanged = boardWithAppliedVersions([pipelineVersionFixture()]);
     applied(unchanged.board, SWITCH_REVIEW_ON);
     applied(unchanged.board, { kind: 'pipeline-edit', revision: 1, edits: [{ kind: 'set-review-phase', enabled: false }] });
-    unchanged.board.openSetup(UPDATE_OPENING, CHANGED_AT);
+    unchanged.board.openSetup(SETUP_OPENING, CHANGED_AT);
     expect(unchanged.board.pipelineSetup()?.setupId).toBe('S1');
-    expect(unchanged.board.pipelineDraft()).toBeNull();
+    expect(unchanged.board.pipelineDraft()).toMatchObject({ purpose: 'setup', baseVersionNumber: 1, changes: [] });
   });
 });
 

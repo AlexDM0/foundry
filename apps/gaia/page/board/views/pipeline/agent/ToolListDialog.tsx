@@ -1,7 +1,4 @@
-/**
- * The tools the forge's agents may run, as a dialog over the design step or the forge's settings. Keeping the list sends it whole, as a
- * draft edit while a setup designs the pipeline, else as the stored pipeline's tools.
- */
+/** The tools the forge's agents may run, as a dialog over the forge's settings. Keeping the list sends it whole, as the forge's own list. */
 import { useContext, useId, useState } from 'react';
 import type { BoardAgentToolDocument } from '../../../../@types/board/BoardAgentDocuments.ts';
 import {
@@ -15,20 +12,14 @@ import {
   TextField,
   View
 } from '../../../../lib/design-system/DesignSystemInterface.ts';
-import { useControlCommandSequence } from '../../../shared/commands/ControlCommandSender.ts';
-import { ProgramFileChooserContext } from '../../../shared/commands/ProgramFileChooser.ts';
-import {
-  SANDBOX_NOTE,
-  ToolListModel,
-  type ToolListEdit,
-  type ToolListTarget
-} from './ToolListModel.ts';
+import { useControlCommandSequence }                      from '../../../shared/commands/ControlCommandSender.ts';
+import { ProgramFileChooserContext }                      from '../../../shared/commands/ProgramFileChooser.ts';
+import { SANDBOX_NOTE, ToolListModel, type ToolListEdit } from './ToolListModel.ts';
 
 type ToolColumn = 'approved' | 'tool' | 'foundAt' | 'usedBy' | 'mark';
 
 export interface ToolListDialogProps {
   readonly tools:   readonly BoardAgentToolDocument[];
-  readonly target:  ToolListTarget;
   readonly title:   string;
   readonly isOpen:  boolean;
   readonly onClose: () => void;
@@ -43,17 +34,17 @@ const COLUMNS = [
 ] as const;
 
 export function ToolListDialog({
-  tools, target, title, isOpen, onClose
+  tools, title, isOpen, onClose
 }: ToolListDialogProps) {
   const groupName = useId();
   const [edit, setEdit] = useState<ToolListEdit>(() => ToolListModel.editOf(tools));
   const [typedName, setTypedName] = useState('');
   const chooseProgramFile = useContext(ProgramFileChooserContext);
   const sender = useControlCommandSequence({ onApplied: onClose });
-  const keepCommand = ToolListModel.keepCommandOf(target, tools, edit);
+  const keepCommand = ToolListModel.keepCommandOf(tools, edit);
   const unfoundToolName = ToolListModel.unfoundAddedToolOf(edit, sender.forgeRefusal);
   const keep = async (keptEdit: ToolListEdit): Promise<void> => {
-    const command = ToolListModel.keepCommandOf(target, tools, keptEdit);
+    const command = ToolListModel.keepCommandOf(tools, keptEdit);
     if (command !== null) await sender.sendCommands([command]);
   };
   const chooseUnfoundProgram = async (name: string): Promise<void> => {

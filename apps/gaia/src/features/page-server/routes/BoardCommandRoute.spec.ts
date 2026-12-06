@@ -69,7 +69,9 @@ async function exchangeOf(body: string, hephaestusFetch: RecordedHephaestusFetch
 }
 
 function recordedRefusalOf(
-  situation: 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held' | 'board-hook-run-again-refused' | 'board-hook-move-past-refused',
+  situation:
+    | 'board-command-refused' | 'board-command-unknown-kind' | 'board-install-held' | 'board-hook-run-again-refused' | 'board-hook-move-past-refused'
+    | 'board-sign-off-refused' | 'board-red-accept-refused' | 'board-approval-move-past-refused' | 'board-code-approve-refused' | 'board-code-bring-up-refused',
 ): RecordedRefusal {
   const answer = recordedBoardAnswersOf(situation).find(({ callShape }) => callShape === COMMANDS_CALL_SHAPE)?.answer;
   if (answer?.verdict !== 'answered') throw new Error(`The ${situation} situation holds no answered command.`);
@@ -99,7 +101,7 @@ describe('a board command the forge answers', () => {
   test('answers the job an applied intake started', async () => {
     const intakeAnswers = boardAnswering('intake-conversation', (callShape) => callShape === COMMANDS_CALL_SHAPE);
     const intake = await exchangeOf(JSON.stringify(EXAMPLE_BOARD_COMMAND_DOCUMENTS['intake-start']), intakeAnswers);
-    expect(intake.document).toMatchObject({ outcome: 'applied', applied: { outcome: 'done', startedJobId: 'J3', writtenVersionNumber: null } });
+    expect(intake.document).toMatchObject({ outcome: 'applied', applied: { outcome: 'done', startedJobId: 'J4', writtenVersionNumber: null } });
   });
 
   test('answers a forge\'s refusal with its code, fields and sentence unchanged, a command named included, under 409', async () => {
@@ -137,6 +139,77 @@ describe('a board command the forge answers', () => {
     }
   });
 
+  test('relays a sign-off of every open file as the forge\'s command, and answers the forge\'s refusal unchanged under 409', async () => {
+    const recorded = recordedRefusalOf('board-sign-off-refused');
+    const hephaestusFetch = boardAnswering('board-sign-off-refused');
+    const everyOpenFile = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-sign-off'], signOffs: null };
+    const exchange = await exchangeOf(JSON.stringify(everyOpenFile), hephaestusFetch);
+    expect([exchange.status, exchange.document]).toEqual([409, expect.objectContaining({
+      outcome: 'refused',
+      refusal: {
+        refusedBy: 'forge', code: 'no-approval-waits', fields: recorded.fields, text: recorded.text
+      },
+    })]);
+    const [call] = hephaestusFetch.callsAnswered();
+    expect(JSON.parse(call?.jsonBody ?? 'null')).toEqual({ kind: 'ticket-sign-off', ticketReference: '004', signOffs: 'every-open-file' });
+  });
+
+  const CODE_APPROVAL_RELAYS = [
+    {
+      situation: 'board-code-approve-refused',
+      document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-approve'],
+      sent:      {
+        kind: 'code-approve', ticketReference: '002', notes: 'I shortened the first retry delay.', confirmed: ['uncommitted-changes']
+      },
+    },
+    { situation: 'board-code-bring-up-refused', document: EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-bring-up'], sent: { kind: 'code-bring-up', ticketReference: '002' } },
+    {
+      situation: 'board-code-bring-up-refused',
+      document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-review-as-it-is'],
+      sent:      { kind: 'code-review-as-it-is', ticketReference: '002' },
+    },
+    {
+      situation: 'board-code-bring-up-refused',
+      document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-bring-up-abandon'],
+      sent:      { kind: 'code-bring-up-abandon', ticketReference: '002', confirmed: ['drops-uncommitted-changes'] },
+    },
+    {
+      situation: 'board-red-accept-refused',
+      document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-hook-red-accept'],
+      sent:      {
+        kind: 'ticket-hook-red-accept', ticketReference: '001', hookId: 'hook-2', reason: 'The example check fails on an unrelated file.'
+      },
+    },
+    {
+      situation: 'board-approval-move-past-refused',
+      document:  EXAMPLE_BOARD_COMMAND_DOCUMENTS['ticket-approval-move-past'],
+      sent:      { kind: 'ticket-approval-move-past', ticketReference: '002', reason: 'Reviewed outside forge.' },
+    },
+  ] as const;
+
+  for (const { situation, document, sent } of CODE_APPROVAL_RELAYS) {
+    test(`relays ${document.kind} as the forge's command with what it confirms, and answers the forge's refusal unchanged under 409`, async () => {
+      const recorded = recordedRefusalOf(situation);
+      const hephaestusFetch = boardAnswering(situation);
+      const exchange = await exchangeOf(JSON.stringify(document), hephaestusFetch);
+      expect([exchange.status, exchange.document]).toEqual([409, expect.objectContaining({
+        outcome: 'refused',
+        refusal: {
+          refusedBy: 'forge', code: recorded.refusal, fields: recorded.fields, text: recorded.text
+        },
+      })]);
+      const [call] = hephaestusFetch.callsAnswered();
+      expect(JSON.parse(call?.jsonBody ?? 'null')).toEqual(sent);
+    });
+  }
+
+  test('refuses an approval of the code confirming a fact the forge does not name, before it reaches the forge', async () => {
+    const hephaestusFetch = boardAnswering('board-code-approve-refused');
+    const exchange = await exchangeOf(JSON.stringify({ ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['code-approve'], confirmed: ['stale-green'] }), hephaestusFetch);
+    expect(exchange.status).toBe(400);
+    expect(hephaestusFetch.callsAnswered()).toEqual([]);
+  });
+
   test('answers a command the forge does not know as the forge\'s refusal too', async () => {
     const recorded = recordedRefusalOf('board-command-unknown-kind');
     const exchange = await exchangeOf(JSON.stringify(TICKET_HOLD), boardAnswering('board-command-unknown-kind'));
@@ -166,7 +239,7 @@ describe('a board command the forge answers', () => {
 describe('a board command Gaia does not send', () => {
   test('is refused as unknown-kind for a kind the page contract does not name, and the forge is asked nothing', async () => {
     const hephaestusFetch = recordedHephaestusFetch([]);
-    const exchange = await exchangeOf(JSON.stringify({ boardCommandVersion: 4, kind: 'ticket-unready', ticketId: '001' }), hephaestusFetch);
+    const exchange = await exchangeOf(JSON.stringify({ boardCommandVersion: 6, kind: 'ticket-unready', ticketId: '001' }), hephaestusFetch);
     expect([exchange.status, exchange.document, hephaestusFetch.callsAnswered()]).toEqual([400, {
       boardCommandAnswerVersion: 1,
       draftRefusalPlace:         null,
@@ -178,7 +251,7 @@ describe('a board command Gaia does not send', () => {
 
   test('is refused as malformed-body for a body that is no command, and the forge is asked nothing', async () => {
     const hephaestusFetch = recordedHephaestusFetch([]);
-    const bodies = ['not json', JSON.stringify({ ...TICKET_HOLD, ticketId: 7 }), JSON.stringify({ ...TICKET_HOLD, boardCommandVersion: 5 })];
+    const bodies = ['not json', JSON.stringify({ ...TICKET_HOLD, ticketId: 7 }), JSON.stringify({ ...TICKET_HOLD, boardCommandVersion: 7 })];
     const exchanges = await Promise.all(bodies.map((body) => exchangeOf(body, hephaestusFetch)));
     expect(exchanges.map((exchange) => [exchange.status, (exchange.document as { readonly refusal: { readonly code: string } }).refusal.code]))
       .toEqual([[400, 'malformed-body'], [400, 'malformed-body'], [400, 'malformed-body']]);

@@ -4,31 +4,43 @@
  */
 import type {
   ApprovalEntryDocument,
+  BoardDocumentDocument,
   ContextEntryDocument,
   DeliversEntryDocument,
   DraftEditDocument,
+  GateFailureActionDocument,
   GateFieldsDocument,
   HookFieldsDocument,
+  LeftDialogLeaveDocument,
+  LeftDialogOriginDocument,
   NetworkReachDocument,
   PrepareStepFieldsDocument,
+  RowReferenceDocument,
   SignOffHookEntryDocument,
   SignOffHookFieldsDocument,
+  StepContextEntryDocument,
   WhenItSaysNoDocument
 } from 'forge-contracts/PipelineRecordDocuments';
 
 import type {
   ApprovalEntry,
+  BoardDocument,
   ContextEntry,
   DeliversEntry,
+  GateFailureAction,
+  LeftDialogOrigin,
   NetworkReach,
+  DefinitionRowReference,
   SignOffHook,
   StepApprovalEntry,
+  StepContextEntry,
   WhenItSaysNo
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   DraftEdit,
   GateFields,
   HookFields,
+  LeftDialogMove,
   PrepareStepFields
 } from '../../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 
@@ -94,6 +106,14 @@ function signOffHookFieldsOf(hook: SignOffHookFieldsDocument): Omit<SignOffHook,
   };
 }
 
+function stepContextEntryOf(entry: StepContextEntryDocument): StepContextEntry {
+  return entry.kind === 'delivered-file' ? { kind: 'delivered-file', fileName: entry.fileName } : { kind: 'constitution' };
+}
+
+function gateFailureActionOf(action: GateFailureActionDocument): GateFailureAction {
+  return action.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: action.atMostTimes } : { kind: 'halts-for-you' };
+}
+
 function whenItSaysNoOf(whenItSaysNo: WhenItSaysNoDocument): WhenItSaysNo {
   return whenItSaysNo.kind === 'returns-the-work' ? { kind: 'returns-the-work', atMostTimes: whenItSaysNo.atMostTimes } : { kind: whenItSaysNo.kind };
 }
@@ -133,7 +153,12 @@ function saveAgentStepOf(edit: DraftEditDocumentOf<'save-agent-step'>): DraftEdi
     ...(edit.model === undefined ? {} : { model: edit.model }),
     ...(edit.effort === undefined ? {} : { effort: edit.effort }),
     ...(edit.thresholdLines === undefined ? {} : { thresholdLines: edit.thresholdLines }),
+    ...(edit.context === undefined ? {} : { context: edit.context.map(stepContextEntryOf) }),
     ...(edit.delivers === undefined ? {} : { delivers: edit.delivers.map(deliversEntryOf) }),
+    ...(edit.turnsUntilFirstDelivery === undefined ? {} : { turnsUntilFirstDelivery: edit.turnsUntilFirstDelivery }),
+    ...(edit.howThePlanIsMade === undefined ? {} : { howThePlanIsMade: edit.howThePlanIsMade }),
+    ...(edit.boundTurns === undefined ? {} : { boundTurns: edit.boundTurns }),
+    ...(edit.readsTheCode === undefined ? {} : { readsTheCode: edit.readsTheCode }),
   };
 }
 
@@ -144,6 +169,7 @@ function saveGateStepOf(edit: DraftEditDocumentOf<'save-gate-step'>): DraftEdit 
     name:          edit.name,
     placedGateIds: [...edit.placedGateIds],
     ...(edit.reReviewAfterConflictThresholdLines === undefined ? {} : { reReviewAfterConflictThresholdLines: edit.reReviewAfterConflictThresholdLines }),
+    ...(edit.whenAGateFails === undefined ? {} : { whenAGateFails: gateFailureActionOf(edit.whenAGateFails) }),
   };
 }
 
@@ -157,6 +183,14 @@ function saveApprovalStepOf(edit: DraftEditDocumentOf<'save-approval-step'>): Dr
     ...(edit.showMe === undefined ? {} : { showMe: edit.showMe }),
     ...(edit.askedAgainAfterMergeThresholdLines === undefined ? {} : { askedAgainAfterMergeThresholdLines: edit.askedAgainAfterMergeThresholdLines }),
   };
+}
+
+function boardDocumentOf(document: BoardDocumentDocument): BoardDocument {
+  switch (document.kind) {
+    case 'constitution':      return { kind: 'constitution' };
+    case 'instructions-copy': return { kind: 'instructions-copy', agentStep: document.agentStep };
+    case 'hook-instructions': return { kind: 'hook-instructions', hookId: document.hookId };
+  }
 }
 
 function draftEditOf(edit: DraftEditDocument): DraftEdit {
@@ -196,14 +230,47 @@ function draftEditOf(edit: DraftEditDocument): DraftEdit {
     case 'set-ticket-artifact-storage':
       return { kind: 'set-ticket-artifact-storage', adapterId: edit.adapterId };
     case 'add-hook':
-      return { kind: 'add-hook', hookPoint: edit.hookPoint, hook: hookFieldsOf(edit.hook) };
+      return {
+        kind: 'add-hook', hookPoint: edit.hookPoint, hook: hookFieldsOf(edit.hook), ...(edit.reservedHookId === undefined ? {} : { reservedHookId: edit.reservedHookId })
+      };
     case 'save-hook':
       return { kind: 'save-hook', hookId: edit.hookId, hook: hookFieldsOf(edit.hook) };
     case 'move-hook':
       return { kind: 'move-hook', hookId: edit.hookId, toHookPoint: edit.toHookPoint };
     case 'remove-hook':
       return { kind: 'remove-hook', hookId: edit.hookId };
+    case 'write-board-document':
+      return { kind: 'write-board-document', document: boardDocumentOf(edit.document), markdown: edit.markdown };
+    case 'copy-instructions':
+    case 'return-instructions-to-default':
+      return { kind: edit.kind, agentStep: edit.agentStep };
   }
+}
+
+function rowOf(row: RowReferenceDocument): DefinitionRowReference {
+  switch (row.kind) {
+    case 'step':         return { kind: 'step', stepKey: row.stepKey };
+    case 'hook':         return { kind: 'hook', hookId: row.hookId };
+    case 'gate':         return { kind: 'gate', gateId: row.gateId };
+    case 'prepare-step': return { kind: 'prepare-step', prepareStepId: row.prepareStepId };
+    case 'phase':        return { kind: 'phase', phase: row.phase };
+  }
+}
+
+function leftDialogOriginOf(dialog: LeftDialogOriginDocument): LeftDialogOrigin {
+  switch (dialog.kind) {
+    case 'row':                return { kind: 'row', row: rowOf(dialog.row) };
+    case 'add-a-hook':         return { kind: 'add-a-hook', hookPoint: dialog.hookPoint, reservedHookId: dialog.reservedHookId };
+    case 'new-gate':           return { kind: 'new-gate', placeInGateStep: dialog.placeInGateStep };
+    case 'add-a-prepare-step': return { kind: 'add-a-prepare-step' };
+  }
+}
+
+/** A dialog left: "Add a hook" left the first time names no reserved id yet. */
+function leftDialogLeaveOf(move: LeftDialogLeaveDocument): Extract<LeftDialogMove, { kind: 'leave' }> {
+  const { dialog } = move;
+  const origin = dialog.kind === 'add-a-hook' && !('reservedHookId' in dialog) ? { kind: 'add-a-hook' as const, hookPoint: dialog.hookPoint } : leftDialogOriginOf(dialog);
+  return { kind: 'leave', dialog: origin, unsavedEdit: { ...move.unsavedEdit } };
 }
 
 /** A command's edits, in the order sent. */
@@ -211,4 +278,6 @@ function draftEditsOf(edits: readonly DraftEditDocument[]): DraftEdit[] {
   return edits.map(draftEditOf);
 }
 
-export const DraftEditMappingUtil = Object.freeze({ draftEditOf, draftEditsOf });
+export const DraftEditMappingUtil = Object.freeze({
+  boardDocumentOf, draftEditOf, draftEditsOf, leftDialogLeaveOf, leftDialogOriginOf
+});

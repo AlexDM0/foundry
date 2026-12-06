@@ -1,14 +1,15 @@
 /**
- * The contract's board command mapped into forge's: each kind and each typed draft edit maps to forge's with equal fields, optional ones
- * kept only when sent, and the mapped command shares no array with the contract's, so the model may change it without touching the read.
+ * The contract's board command mapped into forge's: each kind and each typed draft edit maps to forge's with equal fields, an agent
+ * step's and a gate step's among them, optional ones kept only when sent, and the mapped command shares no array with the contract's, so
+ * the model may change it without touching the read.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { BOARD_COMMAND_SAMPLES, DRAFT_EDIT_SAMPLES } from '../../../testing/BoardCommandSamples.ts';
-import { BoardCommandMappingUtil }                   from './BoardCommandMappingUtil.ts';
+import { BOARD_COMMAND_SAMPLES }   from '../../../testing/BoardCommandSamples.ts';
+import { BoardCommandMappingUtil } from './BoardCommandMappingUtil.ts';
 
 /** The one kind whose fields the model shapes differently: a new track's choice holds the model's track proposal. */
-const KINDS_THE_MODEL_RESHAPES: readonly string[] = ['ticket-track-set'];
+const KINDS_THE_MODEL_RESHAPES: readonly string[] = ['ticket-track-set', 'gate-profile-start', 'pipeline-setup-step'];
 
 describe('a board command', () => {
   for (const command of Object.values(BOARD_COMMAND_SAMPLES).filter((sample) => !KINDS_THE_MODEL_RESHAPES.includes(sample.kind))) {
@@ -46,11 +47,11 @@ describe('a board command', () => {
       view: 'code', versionNumber: 5, lines: { from: 17, to: 23 }, sectionPath: ['3 Behaviour'], surroundingLines: { from: 15, to: 25 }
     } as const;
     const mapped = BoardCommandMappingUtil.controlCommandOf({
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor, text: 'Split this block.'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor, text: 'Split this block.'
     });
 
-    expect(mapped.kind === 'ticket-document-comment' ? mapped.anchor : null).toEqual({ ...anchor, sectionPath: ['3 Behaviour'] });
-    expect(Object.keys(mapped.kind === 'ticket-document-comment' ? mapped.anchor ?? {} : {})).toEqual(['view', 'versionNumber', 'lines', 'sectionPath', 'surroundingLines']);
+    expect(mapped.kind === 'artifact-session-comment' ? mapped.anchor : null).toEqual({ ...anchor, sectionPath: ['3 Behaviour'] });
+    expect(Object.keys(mapped.kind === 'artifact-session-comment' ? mapped.anchor ?? {} : {})).toEqual(['view', 'versionNumber', 'lines', 'sectionPath', 'surroundingLines']);
   });
 
   test('a list is copied, never shared', () => {
@@ -84,6 +85,26 @@ describe('a board command', () => {
     expect<unknown>(mappedSignOffHook).toEqual(sentSignOffHook);
   });
 
+  test('an agent step\'s Context, bounds and plan\'s way and a gate step\'s count map as sent, the Context copied, never shared', () => {
+    const command = BOARD_COMMAND_SAMPLES['pipeline-edit'];
+    const mapped = BoardCommandMappingUtil.controlCommandOf(command);
+    const mappedEdits = mapped.kind === 'pipeline-edit' ? mapped.edits : [];
+    const sentReviewer = command.edits.find((edit) => edit.kind === 'save-agent-step' && edit.stepKey === 'reviewer');
+    const mappedReviewer = mappedEdits.find((edit) => edit.kind === 'save-agent-step' && edit.stepKey === 'reviewer');
+
+    expect<unknown>(mappedReviewer).toEqual(sentReviewer);
+    expect(mappedReviewer?.kind === 'save-agent-step' && sentReviewer?.kind === 'save-agent-step' && mappedReviewer.context !== sentReviewer.context).toBe(true);
+    expect(mappedEdits.filter((edit) => edit.kind === 'save-gate-step').map((edit) => edit.whenAGateFails))
+      .toEqual([undefined, { kind: 'returns-the-work', atMostTimes: 3 }, { kind: 'halts-for-you' }]);
+  });
+
+  test('an agent step\'s save that sends only its name keeps every field of the record absent', () => {
+    const nameOnly = { kind: 'save-agent-step', stepKey: 'reviewer', name: 'Reviewer' } as const;
+    const mapped = BoardCommandMappingUtil.controlCommandOf({ kind: 'pipeline-edit', revision: 1, edits: [nameOnly] });
+
+    expect(mapped.kind === 'pipeline-edit' ? mapped.edits : null).toEqual([nameOnly]);
+  });
+
   test('an approval\'s save that sends only its name keeps every list and the threshold absent', () => {
     const nameOnly = { kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code' } as const;
     const mapped = BoardCommandMappingUtil.controlCommandOf({ kind: 'pipeline-edit', revision: 1, edits: [nameOnly] });
@@ -92,10 +113,24 @@ describe('a board command', () => {
   });
 });
 
-describe('a typed draft edit', () => {
-  for (const edit of DRAFT_EDIT_SAMPLES) {
-    test(`of target ${edit.target} maps to the model's edit`, () => {
-      expect<unknown>(BoardCommandMappingUtil.draftEditOf(edit)).toEqual(edit);
+describe('a setup command forge names otherwise', () => {
+  test('a profile of the open setup\'s draft is a profile from the one draft, and one of no setup from the applied pipeline', () => {
+    expect(BoardCommandMappingUtil.controlCommandOf({
+      kind: 'gate-profile-start', setupId: 'S1', gateName: 'test', phase: 'build'
+    })).toEqual({
+      kind: 'gate-profile-start', fromDraft: true, gateName: 'test', phase: 'build'
     });
-  }
+    expect(BoardCommandMappingUtil.controlCommandOf({
+      kind: 'gate-profile-start', setupId: null, gateName: 'test', phase: 'build'
+    })).toEqual({
+      kind: 'gate-profile-start', fromDraft: false, gateName: 'test', phase: 'build'
+    });
+  });
+
+  test('a setup start with no agent maps with none, and the agent beside a hook\'s instructions names that hook', () => {
+    expect(BoardCommandMappingUtil.controlCommandOf({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true }))
+      .toEqual({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true });
+    const besideAHook = { kind: 'pipeline-document-agent-start', document: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' } as const;
+    expect(BoardCommandMappingUtil.controlCommandOf(besideAHook)).toEqual(besideAHook);
+  });
 });

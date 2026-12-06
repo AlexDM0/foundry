@@ -113,7 +113,7 @@ describe('boardDocumentOf, on the recorded board', () => {
     if (recordedRunTime === undefined) throw new Error('The recorded board holds no step run time.');
     expect(stepRunTimes).toEqual([{
       stepKind:        'gate',
-      stepName:        'unit',
+      stepName:        'e2e',
       phase:           'build',
       runMilliseconds: recordedRunTime.runMilliseconds,
       ending:          'passed',
@@ -153,7 +153,7 @@ describe('boardDocumentOf, on a forge\'s agent', () => {
     const document = BoardDocumentMapUtil.boardDocumentOf(board, markdownLeftAsWritten);
     expect(document.agent).toMatchObject({ places: board.agent.places, vendors: board.agent.vendors });
     expect(document.pipeline.setup?.record).toMatchObject({
-      currentStep: 'billing', billing: null, stepStates: { agent: 'done', billing: 'in-progress' }, tools: board.agent.tools
+      currentStep: 'billing', billing: null, stepStates: { billing: 'in-progress' }, tools: board.agent.tools
     });
   });
 
@@ -444,7 +444,10 @@ describe('boardDocumentOf, on a ticket waiting at a hook point', () => {
         movesByHand: [{
           kind: 'ticket-hook-move-past', by: 'USER', reason: 'Not needed for this ticket.', at: '2026-12-04T10:02:00+01:00'
         }],
-        offers: ['ticket-hook-run-again', 'ticket-hook-move-past'],
+        offers:       ['ticket-hook-run-again', 'ticket-hook-move-past', 'ticket-hook-red-accept'],
+        redsAccepted: [{
+          jobId: 'J6', by: 'USER', reason: 'Fails on an unrelated file.', at: '2026-12-04T09:00:00+01:00'
+        }],
       }],
     } as const;
     const forecasts = [{
@@ -460,5 +463,87 @@ describe('boardDocumentOf, on a ticket waiting at a hook point', () => {
     expect(document.page.tickets[0]?.hookPoint).toEqual(hookPoint);
     expect(document.page.tickets.slice(1).filter((ticket) => 'hookPoint' in ticket)).toEqual([]);
     expect(document.ticketForecasts).toEqual(forecasts);
+  });
+});
+
+describe('boardDocumentOf, on a ticket at an approval', () => {
+  test('carries each file it asks for with both versions, its waivers and its answered questions to the page, and no commit', async () => {
+    const board = await recordedBoardModel();
+    const [firstTicket, ...otherTickets] = board.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const atTheApproval = {
+      ...firstTicket,
+      approval: {
+        approvalRowId:   'hook-2',
+        waitingSince:    '2026-12-04T10:00:00+01:00',
+        movePastOffered: true,
+        files:           [
+          {
+            subject: { kind: 'artifact', fileName: 'plan.md' }, currentVersion: 'c'.repeat(64), signedVersion: null, standing: 'to-sign-off'
+          },
+          {
+            subject: { kind: 'code' }, currentVersion: 'e'.repeat(40), signedVersion: 'e'.repeat(40), standing: 'signed-off'
+          },
+        ],
+      },
+      waivers:           [{ acceptanceItem: 2, reason: 'The example service has no sandbox.' }],
+      answeredQuestions: [{
+        askedIn: 'E3', question: 'Which example store?', answer: 'Example Storefront', askedByJobKind: null, answeredAt: '2026-12-04T09:00:00+01:00'
+      }],
+    } as const;
+    const waiting: ForgeBoard = { ...board, page: { ...board.page, tickets: [atTheApproval, ...otherTickets] } };
+    const document = BoardDocumentMapUtil.boardDocumentOf(waiting, markdownLeftAsWritten);
+    expect(Object.fromEntries(pageLeavesOf(document))).toEqual(Object.fromEntries(modelLeavesOf(waiting)));
+    expect(document.page.tickets.filter((ticket) => 'commit' in ticket)).toEqual([]);
+  });
+});
+
+describe('boardDocumentOf, on a ticket at Approve the code', () => {
+  test('carries its stage, its review, the summary git read, an abandoned bring-up and the moves by hand to the page, field for field', async () => {
+    const board = await recordedBoardModel();
+    const [firstTicket, ...otherTickets] = board.page.tickets;
+    if (firstTicket === undefined) throw new Error('The recorded board holds a ticket.');
+    const branchCommit = '1'.repeat(40);
+    const atApproveTheCode = {
+      ...firstTicket,
+      codeApproval: {
+        stage:            'in-review',
+        review:           1,
+        bringUpJobId:     null,
+        stall:            null,
+        bringUpGates:     null,
+        reviewStart:      { how: 'bring-up-abandoned', commit: branchCommit, startedAt: '2026-12-04T10:00:00+01:00' },
+        askedAgain:       null,
+        abandonedBringUp: {
+          because: 'cannot-resolve', resetTo: branchCommit, leftAt: '2'.repeat(40), commitsTakenOff: 2, droppedPaths: ['notes.txt']
+        },
+        signedCommit:  null,
+        movedByHandAt: null,
+        gates:         { greenPhase: 'review', greenIsCurrent: false },
+        summary:       {
+          branch:        'ticket-001',
+          target:        'main',
+          branchCommit,
+          commitsBehind: 3,
+          change:        {
+            fromCommit: '4'.repeat(40),
+            toCommit:   branchCommit,
+            commits:    [{ commit: branchCommit, subject: 'Retry failed deliveries', authorName: 'Builder' }],
+            files:      [{ path: 'src/worker.ts', linesAdded: 48, linesRemoved: 6 }],
+          },
+          uncommittedPaths:        [],
+          descendsFromReviewStart: 'descends',
+        },
+        earlierNotes: [],
+        offers:       ['code-approve', 'ticket-approval-move-past'],
+      },
+      movesByHand: [{
+        move: 'move-past-hook', hookId: 'hook-2', by: 'USER', reason: 'Not needed here.', at: '2026-12-04T09:00:00+01:00'
+      }],
+    } as const;
+    const waiting: ForgeBoard = { ...board, page: { ...board.page, tickets: [atApproveTheCode, ...otherTickets] } };
+    const document = BoardDocumentMapUtil.boardDocumentOf(waiting, markdownLeftAsWritten);
+    expect(Object.fromEntries(pageLeavesOf(document))).toEqual(Object.fromEntries(modelLeavesOf(waiting)));
+    expect([document.page.tickets[0]?.codeApproval?.stage, document.page.tickets[0]?.movesByHand?.length]).toEqual(['in-review', 1]);
   });
 });

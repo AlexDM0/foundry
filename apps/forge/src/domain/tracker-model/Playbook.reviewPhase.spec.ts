@@ -48,18 +48,18 @@ function reviewsThatDidNotHoldRecords(reviews: number): LogRecord[] {
 
 describe('a pipeline without a review phase', () => {
   test('launches no reviewer for a ticket waiting in review', () => {
-    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review')], reviewIsSet: false }), FIXTURE_LIMITS);
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review', { reviewPhaseIsOn: false })] }), FIXTURE_LIMITS);
     expect(steps.filter((step) => step.kind === 'launch-review')).toEqual([]);
   });
 
   test('takes no step for a ticket left in review and not merge-queued: only the Airlocks queue it, once its green is current', () => {
-    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review')], reviewIsSet: false }), FIXTURE_LIMITS);
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review', { reviewPhaseIsOn: false })] }), FIXTURE_LIMITS);
     expect(steps).toEqual([]);
   });
 
   test('queues no ticket already merge-queued again', () => {
-    const queued = { ...ticketOf('001', 'in-review'), mergeQueued: true };
-    const steps  = Playbook.nextStepsOf(factsWith({ tickets: [queued], reviewIsSet: false }), FIXTURE_LIMITS);
+    const queued = { ...ticketOf('001', 'in-review', { reviewPhaseIsOn: false }), mergeQueued: true };
+    const steps  = Playbook.nextStepsOf(factsWith({ tickets: [queued] }), FIXTURE_LIMITS);
     expect(steps).toEqual([]);
   });
 
@@ -67,12 +67,12 @@ describe('a pipeline without a review phase', () => {
     const mergeRefused: Decision = {
       id: 'E1', kind: 'merge-refused', ticketIds: ['001'], jobId: null, askedBy: 'hephaestus', requestId: null, questions: [], context: '', openedAt: FIXTURE_AT,
     };
-    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review')], decisions: [mergeRefused], reviewIsSet: false }), FIXTURE_LIMITS);
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review', { reviewPhaseIsOn: false })], decisions: [mergeRefused] }), FIXTURE_LIMITS);
     expect(steps).toEqual([]);
   });
 
   test('still launches the reviewer once the review phase is set', () => {
-    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review')], reviewIsSet: true }), FIXTURE_LIMITS);
+    const steps = Playbook.nextStepsOf(factsWith({ tickets: [ticketOf('001', 'in-review', { reviewPhaseIsOn: true })] }), FIXTURE_LIMITS);
     expect(steps).toEqual([{
       kind: 'launch-review', ticketId: '001', round: 1, target: 'main'
     }]);

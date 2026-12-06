@@ -31,6 +31,7 @@ import { LineMerge }                                             from './LineMer
 import { RedHandoff }                                            from './RedHandoff.ts';
 import { StoredFileUnreadable }                                  from './StoredFileUnreadable.ts';
 import { TARGET_GATE_RUN, TargetCatchUps }                       from './TargetCatchUps.ts';
+import { type JobGatePipelineOf, TicketGatePipelines }           from './TicketGatePipelines.ts';
 import { JOB_FILES, REVIEW_JOB_KIND, WorktreeJobs }              from './WorktreeJobs.ts';
 import { BUILD_JOB_CAUSES }                                      from './constants/BuildJobCauses.ts';
 
@@ -58,23 +59,24 @@ function lostLineOf(
     return JobGateRuns.gateRunStepReadsLost(context, job, TARGET_GATE_RUN, pipeline, targetCatchUp.stepIndex) ? 'gate' : null;
   }
   if (job.state === 'gating' && gate.verdict === 'running') {
-    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(job), pipeline, gate.stepIndex) ? 'gate' : null;
+    return JobGateRuns.gateRunStepReadsLost(context, job, gateRunOfJob(job, pipeline), pipeline, gate.stepIndex) ? 'gate' : null;
   }
   return null;
 }
 
-/** A bring-up gates in the phase its role works in; every other worktree job in its own. */
-function gateRunOfJob(job: Readonly<Job>): GateRunPlace {
-  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job) : JobGateRuns.ownGateRunOf(job);
+/** A bring-up gates in the phase its ticket ends in before Approve the code; every other worktree job in its own. */
+function gateRunOfJob(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateRunPlace {
+  return BringUps.isBringUp(job) ? BringUps.gateRunOf(job, pipeline) : JobGateRuns.ownGateRunOf(job);
 }
 
 function gateProgressOfJob(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
   return BringUps.isBringUp(job) ? BringUps.gateProgressOf(context, job, pipeline) : JobGateRuns.gateProgressOf(context, job, pipeline);
 }
 
-/** Read outside the lock, for every live build job. */
-function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipeline: Readonly<AppliedPipeline> | null): BuildJobObservation[] {
+/** Read outside the lock, for every live build job, each on the pipeline of its ticket's own version. */
+function observeBuildJobs(context: JobLaunchContext, jobs: readonly Readonly<Job>[], pipelineOf: JobGatePipelineOf): BuildJobObservation[] {
   return jobs.filter(WorktreeJobs.isWorktreeJob).map((job) => {
+    const pipeline = pipelineOf(job);
     const liveness = context.boardChildren.livenessOf(WorktreeJobs.jobFolderOf(context.workspace, job), job.childInstance);
     const { setup, installStepRuns } = job.state === 'preparing'
       ? JobPreparation.setupReadingOf(context, job, AppliedPipelineUtil.prepareStepsOf(pipeline))
@@ -136,6 +138,10 @@ function settleInstall(hold: HoldContext, job: Readonly<Job>, observation: Build
   if (observation.setup === 'worktree-failed' || observation.setup === 'install-failed') {
     BuildJobHold.openIncidentFor(hold, job, 'setup-failed', { step: observation.setup === 'worktree-failed' ? 'worktree' : 'install' });
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
+  } else if (observation.setup === 'install-cannot-run') {
+    const stoppedStep = observation.installStepRuns.at(-1)?.stepName ?? INSTALL_CHILD_FOLDER;
+    BuildJobHold.openIncidentFor(hold, job, 'gate-cannot-run', { step: INSTALL_CHILD_FOLDER, gate: stoppedStep });
+    BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.gateCannotRun });
   } else if (observation.setup === 'worktree-unnormalised') {
     BuildJobHold.openIncidentFor(hold, job, 'setup-failed', { step: 'worktree', cause: 'line-ending-normalisation' });
     BuildJobHold.endJob(hold, job, { outcome: 'stopped', cause: BUILD_JOB_CAUSES.setupFailed });
@@ -206,8 +212,8 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       settleInstall(hold, job, observation);
       return;
     case 'running': {
-      const callBudget = BuildJobSessions.attemptCallBudgetOf(hold.context.workspace.trackerDirectory, job);
-      if (!StoredFileUnreadable.isUnreadableFile(callBudget) && observation.calls >= callBudget + WIND_DOWN_GRACE_CALLS) {
+      const boundTurns = BuildJobSessions.attemptBoundTurnsOf(hold.context.workspace.trackerDirectory, job);
+      if (!StoredFileUnreadable.isUnreadableFile(boundTurns) && observation.calls >= boundTurns + WIND_DOWN_GRACE_CALLS) {
         // A resumed session past its grace counts as red again; only a first attempt opens `out-of-calls`.
         if (!BuildJobHold.workingOffARedHandoff(hold.context, job)) BuildJobHold.openIncidentFor(hold, job, 'out-of-calls', { calls: String(observation.calls) });
         hold.logged.push(...board.moveJob(job.id, 'stopping', at).logged);
@@ -223,7 +229,7 @@ function applyObservation(hold: HoldContext, observation: BuildJobObservation): 
       if (observation.agentEnd === null && observation.childIsUnlaunched !== true) return;
       if (job.stopRequest === undefined && BuildJobHold.workingOffARedHandoff(hold.context, job)) {
         const output = `The resumed session passed its ${RED_HANDOFF_RESUME_CALL_BUDGET} calls and the ${WIND_DOWN_GRACE_CALLS}-call grace without a report.`;
-        BuildJobHold.interruptOnRedHandoff(hold, job, { ...BuildJobHold.redHandoffCauseOf(hold.context, job), output });
+        BuildJobHold.interruptOnRedHandoff(hold, job, { ...BuildJobHold.redHandoffCauseOf(hold.context, job), output }, BuildJobHold.keptResumesAllowedOf(hold.context, job));
         return;
       }
       BuildJobHold.endJob(hold, job, BuildJobHold.userStopEndingOf(job) ?? { outcome: 'stopped', cause: BUILD_JOB_CAUSES.outOfCalls });
@@ -291,8 +297,9 @@ async function runBuildJobEffects(context: JobLaunchContext, board: Board, obser
     boardChildren: context.boardChildren, trackerDirectory: context.workspace.trackerDirectory, agentAdapter: context.agentAdapter, windDownMessage: context.windDownMessage,
   };
   for (const job of board.jobs().filter(WorktreeJobs.isWorktreeJob)) {
-    const pipeline = board.appliedPipeline();
+    const pipeline = TicketGatePipelines.pipelineOfJobOnBoard(board, job);
     const linesMaySpawn = pipeline !== null && !(STATES_A_LINE_IS_LOST_IN.includes(job.state) && board.lostLineAwaitsResume(job));
+    if (pipeline !== null) JobPreparation.markWorktreePrepared(context, job, pipeline);
     if (job.state === 'preparing') {
       const jobFolder = WorktreeJobs.jobFolderOf(context.workspace, job);
       const worktreeIsReady = JobPreparation.prepareWorktree(context, board, job, jobFolder);

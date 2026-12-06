@@ -2,19 +2,20 @@
  * The facts of the forge's agent a view reads, from the Board, this machine's config and the places installers put programs: the choice,
  * the program it names now, whether that program ran since Hephaestus started, and the tools of the pipeline and of the open setup record.
  */
-import { MachineConfigFile }         from '../../adapters/machine-config/MachineConfigFile.ts';
-import type { Board }                from '../../domain/tracker-model/Board.ts';
-import type { AgentAdapter }         from '../../lib/agent-launch/AgentAdapter.ts';
-import type { PlatformPorts }        from '../../lib/platform-ports/PlatformPortsFor.ts';
-import type { AgentFacts }           from '../../shared/@types/AgentFacts.ts';
-import type { AgentProgramCheck }    from '../../shared/@types/AgentProgramCheck.ts';
-import { AgentPrograms }             from '../control/AgentPrograms.ts';
-import { AgentTools }                from '../control/AgentTools.ts';
-import { agentToolForbiddenRootsOf } from '../tracker/RegisteredRepositoryRoots.ts';
-import { COMING_AGENT_VENDORS }      from './constants/ComingAgentVendors.ts';
+import { MachineConfigFile }                from '../../adapters/machine-config/MachineConfigFile.ts';
+import { BOARD_SETTINGS_FORMAT_VERSION }    from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { Board }                       from '../../domain/tracker-model/Board.ts';
+import type { AgentAdapter }                from '../../lib/agent-launch/AgentAdapter.ts';
+import type { PlatformPorts }               from '../../lib/platform-ports/PlatformPortsFor.ts';
+import type { AgentFacts }                  from '../../shared/@types/AgentFacts.ts';
+import type { AgentProgramCheck }           from '../../shared/@types/AgentProgramCheck.ts';
+import { AgentPrograms }                    from '../control/AgentPrograms.ts';
+import { AgentTools, type ToolNamingSteps } from '../control/AgentTools.ts';
+import { agentToolForbiddenRootsOf }        from '../tracker/RegisteredRepositoryRoots.ts';
+import { COMING_AGENT_VENDORS }             from './constants/ComingAgentVendors.ts';
 
 export interface AgentFactsSource {
-  board:         Pick<Board, 'agentOfForge' | 'appliedPipeline' | 'pipelineSetup'>;
+  board:         Pick<Board, 'agentOfForge' | 'appliedPipeline' | 'pipelineSetup' | 'pipelineSetupDraft' | 'boardSettings'>;
   adapter:       AgentAdapter;
   platformPorts: PlatformPorts;
   homeDirectory: string;
@@ -62,8 +63,15 @@ function agentFactsOf(source: AgentFactsSource): AgentFacts {
     places:      vendor === adapter.vendor ? AgentPrograms.placesOf(adapter, programFolders, homeDirectory, executableResolver) : [],
     toolsListed: pipeline?.boardSettings.tools !== undefined,
     tools:       AgentTools.toolFactsOf(namingSteps, toolPlaces),
-    setupTools:  setup === null ? [] : AgentTools.toolFactsOf(setup.draft ?? namingSteps, toolPlaces),
+    setupTools:  setup === null ? [] : AgentTools.toolFactsOf(setupNamingStepsOf(board) ?? namingSteps, toolPlaces),
   };
+}
+
+/** The setup's draft as its runs would execute it, with the board settings' tools; `null` while no setup's draft can be read. */
+function setupNamingStepsOf(board: AgentFactsSource['board']): ToolNamingSteps | null {
+  const draft = board.pipelineSetupDraft();
+  if (draft === null) return null;
+  return AgentTools.toolNamingStepsOf({ definition: draft.definition, boardSettings: board.boardSettings() ?? { formatVersion: BOARD_SETTINGS_FORMAT_VERSION } });
 }
 
 export const AgentFactsReading = Object.freeze({ agentFactsOf });

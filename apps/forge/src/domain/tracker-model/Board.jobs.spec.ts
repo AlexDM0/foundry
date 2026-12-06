@@ -11,19 +11,20 @@ import {
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
+import { verifiedDefinitionOf } from '../../testing/PipelineRecordsOfDefinition.ts';
 import type {
   InterruptionCause,
   JobLaunch,
   JobMoveTarget,
   JobState
 } from './@types/Job.ts';
-import type { Pipeline }                            from './@types/Pipeline.ts';
+import type { PipelineDefinition }                  from './@types/Pipeline.ts';
 import type { PlaybookStep }                        from './@types/PlaybookStep.ts';
 import type { Board }                               from './Board.ts';
 import { FRESH_AGENT_CAUSE, STOPPED_BY_USER_CAUSE } from './JobControls.ts';
 import type { SteppedJobState }                     from './Jobs.ts';
 import { LEGAL_SOURCE_STATES_FOR_JOB_MOVE }         from './constants/JobMoveLegality.ts';
-import { ENTERED_JOB_STATES, JOB_STATES }           from './constants/JobStates.ts';
+import { JOB_STATES }                               from './constants/JobStates.ts';
 import { FIXTURE_LIMITS, FIXTURE_OBSERVATIONS }     from './testing/LifecycleFixtures.ts';
 
 const AT = '2026-09-26T10:15:00+02:00';
@@ -46,13 +47,8 @@ const MERGE_LAUNCH: JobLaunch = {
   target:      'main',
 };
 
-/** The states a job enters; the contract still lists `merging-main`, which no move enters. */
-type EnteredJobState = Exclude<JobState, 'merging-main'>;
-
-const ENTERED_STATES = ENTERED_JOB_STATES as readonly EnteredJobState[];
-
 /** A path from `launching` to each state a job enters, through legal moves only. */
-const PATH_TO_STATE: Readonly<Record<EnteredJobState, readonly JobMoveTarget[]>> = {
+const PATH_TO_STATE: Readonly<Record<JobState, readonly JobMoveTarget[]>> = {
   'launching':          [],
   'preparing':          ['preparing'],
   'running':            ['running'],
@@ -76,7 +72,7 @@ function stepJob(board: Board, jobId: string, target: JobMoveTarget): void {
   else board.moveJob(jobId, target, AT);
 }
 
-function jobInState(board: Board, state: EnteredJobState): string {
+function jobInState(board: Board, state: JobState): string {
   const { job } = board.launchJob(PATH_TO_STATE[state][0] === 'merging' ? MERGE_LAUNCH : BUILD_LAUNCH, AT);
   for (const target of PATH_TO_STATE[state]) stepJob(board, job.id, target);
   expect(board.jobById(job.id)?.state).toBe(state);
@@ -238,18 +234,9 @@ describe('the legality table', () => {
     expect(Object.keys(LEGAL_SOURCE_STATES_FOR_JOB_MOVE).sort()).toEqual([...JOB_STATES, 'ended'].sort());
   });
 
-  test('lets no move enter or leave a state no job enters', () => {
-    const retiredStates = JOB_STATES.filter((state) => !ENTERED_JOB_STATES.includes(state));
-    expect(retiredStates).toEqual(['merging-main']);
-    for (const state of retiredStates) {
-      expect(LEGAL_SOURCE_STATES_FOR_JOB_MOVE[state]).toEqual([]);
-      expect(Object.values(LEGAL_SOURCE_STATES_FOR_JOB_MOVE).some((sources) => sources.includes(state))).toBe(false);
-    }
-  });
-
   // Written from the job lifecycle diagram, not from the table, so a wrong entry in the table fails here.
   test('allows from each state exactly the moves the design draws', () => {
-    const DESIGNED_TARGETS_FROM_STATE: Readonly<Record<EnteredJobState, readonly JobMoveTarget[]>> = {
+    const DESIGNED_TARGETS_FROM_STATE: Readonly<Record<JobState, readonly JobMoveTarget[]>> = {
       'launching':          ['preparing', 'running', 'merging', 'stopping', 'ended'],
       'preparing':          ['running', 'interrupted', 'stopping', 'ended'],
       'running':            ['waiting-for-answer', 'interrupted', 'in-customs', 'stopping', 'ended'],
@@ -263,7 +250,7 @@ describe('the legality table', () => {
       'landing':            ['stopping', 'ended'],
       'stopping':           ['interrupted', 'awaiting-answer', 'ended'],
     };
-    for (const state of ENTERED_JOB_STATES as readonly EnteredJobState[]) {
+    for (const state of JOB_STATES) {
       const allowedTargets = (Object.keys(LEGAL_SOURCE_STATES_FOR_JOB_MOVE) as JobMoveTarget[])
         .filter((target) => LEGAL_SOURCE_STATES_FOR_JOB_MOVE[target].includes(state));
       expect(allowedTargets.sort(), state).toEqual([...DESIGNED_TARGETS_FROM_STATE[state]].sort());
@@ -271,7 +258,7 @@ describe('the legality table', () => {
   });
 
   // Planted from each state: every target the table does not list for it is refused, and nothing changes.
-  test.each(ENTERED_STATES.map((state) => [state]))('from %s, every move the table does not allow is refused job-move-illegal', (state) => {
+  test.each(JOB_STATES.map((state) => [state]))('from %s, every move the table does not allow is refused job-move-illegal', (state) => {
     const illegalTargets = (Object.keys(LEGAL_SOURCE_STATES_FOR_JOB_MOVE) as JobMoveTarget[])
       .filter((target) => !LEGAL_SOURCE_STATES_FOR_JOB_MOVE[target].includes(state));
     expect(illegalTargets.length).toBeGreaterThan(0);
@@ -288,7 +275,7 @@ describe('the legality table', () => {
     }
   });
 
-  test.each(ENTERED_STATES.map((state) => [state]))('from %s, every move the table allows is taken', (state) => {
+  test.each(JOB_STATES.map((state) => [state]))('from %s, every move the table allows is taken', (state) => {
     const legalTargets = (Object.keys(LEGAL_SOURCE_STATES_FOR_JOB_MOVE) as JobMoveTarget[])
       .filter((target) => LEGAL_SOURCE_STATES_FOR_JOB_MOVE[target].includes(state));
     for (const target of legalTargets) {
@@ -398,6 +385,35 @@ describe('a job whose launch stands refused', () => {
   });
 });
 
+describe('a bring-up User stops with no session', () => {
+  const BRING_UP_LAUNCH: JobLaunch = {
+    kind: 'bring-up', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
+  };
+
+  test.each(['launching', 'preparing', 'interrupted', 'awaiting-answer'] as const)('in %s ends abandoned, stopped by User, and holds no ticket', (state) => {
+    const { board, progress } = boardWithTicket();
+    const { job } = board.launchJob(BRING_UP_LAUNCH, AT);
+    for (const target of PATH_TO_STATE[state]) stepJob(board, job.id, target);
+
+    const { logged } = board.requestJobStop(job.id, 'stop', AT);
+
+    expect(progress.jobs).toEqual([]);
+    expect(logged.find((record) => record.kind === 'job-ended')?.fields).toMatchObject({ outcome: 'bring-up-abandoned', cause: 'stopped-by-user' });
+    expect(board.tickets()[0]?.frontmatter.hold).toBeUndefined();
+  });
+
+  test('that runs is left to end with its session, its ticket held as any stop holds it', () => {
+    const { board } = boardWithTicket();
+    const { job } = board.launchJob(BRING_UP_LAUNCH, AT);
+    board.moveJob(job.id, 'running', AT);
+
+    board.requestJobStop(job.id, 'stop', AT);
+
+    expect(board.jobById(job.id)?.state).toBe('stopping');
+    expect(board.tickets()[0]?.frontmatter.hold).toBe(`stopped by User (${job.id})`);
+  });
+});
+
 describe('what a job carries', () => {
   test('the event cursor, the answered request ids once each, and a slot only while it holds one', () => {
     const { board } = boardWithTicket();
@@ -459,13 +475,11 @@ describe('the Hephaestus state', () => {
   });
 });
 
-const VERIFIED_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-};
+const VERIFIED_PIPELINE: PipelineDefinition = verifiedDefinitionOf({ reviewPhaseIsOn: true });
 
 /** A board with a pipeline, so nothing but a job's own policy holds its resume, and one in-progress ticket per id. */
 function boardWithPipelineAndTickets(ticketIds: readonly string[]): ReturnType<typeof boardFixture> {
-  return boardFixture({ tickets: ticketIds.map((id) => ticketFixture({ id, status: 'in-progress' })), pipeline: VERIFIED_PIPELINE });
+  return boardFixture({ tickets: ticketIds.map((id) => ticketFixture({ id, status: 'in-progress' })), definition: VERIFIED_PIPELINE });
 }
 
 function resumeStepsOfAPass(board: Board): PlaybookStep[] {
@@ -637,7 +651,7 @@ describe('a line a start found lost', () => {
 describe('the controls a job offers', () => {
   type JobControl = 'stop' | 'wind-down' | 'fresh' | 'message';
 
-  function controlAccepted(state: EnteredJobState, control: JobControl): boolean {
+  function controlAccepted(state: JobState, control: JobControl): boolean {
     const { board } = boardWithTicket();
     const jobId = jobInState(board, state);
     try {
@@ -649,7 +663,7 @@ describe('the controls a job offers', () => {
     }
   }
 
-  test.each(ENTERED_STATES.map((state) => [state]))('from %s, each control offered is accepted and each one not offered is refused', (state) => {
+  test.each(JOB_STATES.map((state) => [state]))('from %s, each control offered is accepted and each one not offered is refused', (state) => {
     const { board } = boardWithTicket();
     const offers = board.jobOffersOf(jobInState(board, state));
     expect(offers.stopModes).toEqual(['stop', 'wind-down']);

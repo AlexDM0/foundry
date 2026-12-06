@@ -14,7 +14,7 @@ import {
   JOB_NOT_LAUNCHED_CAUSES,
   JOB_OUTCOMES,
   JOB_ROLES,
-  ENTERED_JOB_STATES,
+  JOB_STATES,
   JOB_STOP_MODES
 }                                from '../../domain/tracker-model/constants/JobStates.ts';
 import { TASK_STATUSES }    from '../../domain/tracker-model/constants/Statuses.ts';
@@ -53,6 +53,7 @@ const EXPECTATION_WORDS: Readonly<Record<ProgressFieldExpectation, string>> = {
   'a-request-id':                         'a request id',
   'a-branch':                             'a branch',
   'a-path':                               'a path',
+  'a-file-name':                          'a file name of letters, digits, ., - and _',
   'a-whole-number-of-tokens':             'a whole number of tokens',
   'the-key-of-the-claim-that-started-it': 'the key of the claim that started it',
   'the-id-of-the-ticket-it-reviews':      'the id of the ticket it reviews',
@@ -72,7 +73,7 @@ const PRESENT_VALUE_WORDS: Readonly<Record<ProgressPresentValueExpectation, stri
 const VOCABULARY_WORDS: Readonly<Record<ProgressVocabulary, readonly string[]>> = {
   'task-status':            TASK_STATUSES,
   'job-kind':               JOB_KINDS,
-  'job-state':              ENTERED_JOB_STATES,
+  'job-state':              JOB_STATES,
   'interruption-cause':     INTERRUPTION_CAUSES,
   'airlock-phase':          AIRLOCK_PHASES,
   'job-stop-mode':          JOB_STOP_MODES,

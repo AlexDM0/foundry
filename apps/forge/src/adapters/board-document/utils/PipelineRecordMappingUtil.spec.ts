@@ -1,7 +1,7 @@
 /**
- * The pipeline record mapped into the contract. What matters: a definition maps with equal fields and shares no array with the model; the
- * applied version is the highest; an unreadable record maps to its verdict; a draft carries its changes and whether it differs; the rules of
- * a new hook, a hook done by User's among them, are forge's own; a command's result names the draft or the version.
+ * The pipeline record mapped into the contract: a definition with equal fields and no shared array, the applied version the highest, an
+ * unreadable record its verdict, a draft with its changes, forge's own hook rules, the gates' statistics as read (no run, a benchmark
+ * only, 30 runs) beside when prepare steps run, and a command's result naming the draft or the version.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -11,6 +11,7 @@ import type {
   ScriptHook,
   SignOffHook
 } from '../../../domain/tracker-model/@types/Pipeline.ts';
+import type { GatesStatisticsFacts }                                               from '../../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { PipelineProblem }                                                    from '../../../domain/tracker-model/@types/PipelineProblem.ts';
 import { pipelineDefinitionFixture, pipelineDraftFixture, pipelineVersionFixture } from '../../../testing/BoardFixtures.ts';
 import { PipelineProblemWording }                                                  from '../../pipeline/PipelineProblemWording.ts';
@@ -19,7 +20,7 @@ import { PipelineRecordMappingUtil }                                            
 const PROBLEM: PipelineProblem = { code: 'unknown-board-settings-key', key: 'example', knownKeys: ['billing'] };
 
 const ROLLED_BACK = pipelineVersionFixture({
-  versionNumber: 3, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1
+  versionNumber: 3, application: 'rollback', appliedThrough: 'api', rolledBackTo: 1, boardDocumentsCommit: null
 });
 
 const SECURITY_AGENT_HOOK: AgentHook = {
@@ -100,6 +101,27 @@ describe('a definition', () => {
     expect(mapped.gates).not.toBe(definition.gates);
     expect(mapped.mergePhase.airlockMerge.placedGateIds).not.toBe(definition.mergePhase.airlockMerge.placedGateIds);
     expect(mapped.buildPhase.builder.delivers).not.toBe(definition.buildPhase.builder.delivers);
+    expect(mapped.buildPhase.builder.context).not.toBe(definition.buildPhase.builder.context);
+  });
+
+  test('carries each agent step\'s Context and bounds, the plan\'s way, and each gate step\'s switch and what a red does', () => {
+    const definition = pipelineDefinitionFixture();
+    definition.ticketPhase.plan.howThePlanIsMade = 'the-planner-works-alone';
+    definition.reviewPhase.reviewer.readsTheCode = false;
+    definition.buildPhase.buildGates.enabled = false;
+    definition.reviewPhase.reviewGates.whenAGateFails = { kind: 'halts-for-you' };
+    definition.mergePhase.airlockMerge.runMergeGates = false;
+
+    const mapped = PipelineRecordMappingUtil.definitionOf(definition);
+
+    expect(mapped.ticketPhase.spec).toMatchObject({ context: [{ kind: 'constitution' }], turnsUntilFirstDelivery: 75 });
+    expect(mapped.ticketPhase.plan).toMatchObject({ howThePlanIsMade: 'the-planner-works-alone', turnsUntilFirstDelivery: 75 });
+    expect(mapped.buildPhase.builder.boundTurns).toBe(150);
+    expect(mapped.reviewPhase.reviewer).toMatchObject({ boundTurns: 75, readsTheCode: false });
+    expect(mapped.reviewPhase.reReview).toMatchObject({ boundTurns: 75, readsTheCode: true });
+    expect(mapped.buildPhase.buildGates).toMatchObject({ enabled: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } });
+    expect(mapped.reviewPhase.reviewGates).toMatchObject({ enabled: true, whenAGateFails: { kind: 'halts-for-you' } });
+    expect(mapped.mergePhase.airlockMerge).toMatchObject({ runMergeGates: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } });
   });
 
   test('a Delivers entry carries what it expects, a bound only where the kind has one', () => {
@@ -117,10 +139,22 @@ describe('the versions', () => {
       appliedVersionNumber: 3,
       versions:             [
         {
-          versionNumber: 1, appliedAt: ROLLED_BACK.appliedAt, appliedBy: 'USER', application: 'apply-pipeline', appliedThrough: 'command-line', rolledBackTo: null
+          versionNumber:        1,
+          appliedAt:            ROLLED_BACK.appliedAt,
+          appliedBy:            'USER',
+          application:          'apply-pipeline',
+          appliedThrough:       'command-line',
+          rolledBackTo:         null,
+          boardDocumentsCommit: null,
         },
         {
-          versionNumber: 3, appliedAt: ROLLED_BACK.appliedAt, appliedBy: 'USER', application: 'rollback', appliedThrough: 'api', rolledBackTo: 1
+          versionNumber:        3,
+          appliedAt:            ROLLED_BACK.appliedAt,
+          appliedBy:            'USER',
+          application:          'rollback',
+          appliedThrough:       'api',
+          rolledBackTo:         1,
+          boardDocumentsCommit: null,
         },
       ],
     });
@@ -159,6 +193,10 @@ describe('the draft', () => {
   });
 });
 
+const NO_GATE_STATISTICS: GatesStatisticsFacts = { runsCountedAtMost: 30, gates: [] };
+
+const PREPARE_STEPS_RUN = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
 describe('the board document\'s part', () => {
   test('holds the applied version with its definition and the draft without its own', () => {
     const record = PipelineRecordMappingUtil.boardPipelineRecordOf({
@@ -169,7 +207,7 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-    });
+    }, NO_GATE_STATISTICS, []);
 
     expect(record).toEqual({
       appliedVersion: { readingVerdict: 'readable', version: PipelineRecordMappingUtil.versionOf(ROLLED_BACK) },
@@ -179,14 +217,90 @@ describe('the board document\'s part', () => {
           purpose: 'edit', baseVersionNumber: 1, revision: 2, changeCount: 1, differs: false
         },
       },
-      hookRules: PipelineRecordMappingUtil.hookRulesOf(),
+      hookRules:             PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:        NO_GATE_STATISTICS,
+      prepareStepStatistics: [],
+      prepareStepsRun:       PREPARE_STEPS_RUN,
     });
   });
 
   test('a draft that cannot be read is its verdict, beside no version', () => {
-    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } });
+    const record = PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'older' } }, NO_GATE_STATISTICS, []);
 
-    expect(record).toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'older' }, hookRules: PipelineRecordMappingUtil.hookRulesOf() });
+    expect(record).toEqual({
+      appliedVersion:        { readingVerdict: 'absent' },
+      draft:                 { readingVerdict: 'older' },
+      hookRules:             PipelineRecordMappingUtil.hookRulesOf(),
+      gateStatistics:        NO_GATE_STATISTICS,
+      prepareStepStatistics: [],
+      prepareStepsRun:       PREPARE_STEPS_RUN,
+    });
+  });
+});
+
+describe('the prepare steps\' statistics', () => {
+  test('serve each prepare step as read, one with no run counted as none', () => {
+    const prepareStepStatistics = [
+      {
+        prepareStepId: 'prepare-1', source: 'runs', typicalMilliseconds: 4200, failedCount: 1, runsCounted: 12
+      },
+      {
+        prepareStepId: 'prepare-2', source: 'none', typicalMilliseconds: null, failedCount: 0, runsCounted: 0
+      },
+    ] as const;
+    const noVersion = { appliedVersion: { verdict: 'absent' }, draft: { verdict: 'absent' } } as const;
+    const record = PipelineRecordMappingUtil.boardPipelineRecordOf(noVersion, NO_GATE_STATISTICS, prepareStepStatistics);
+    expect(record.prepareStepStatistics).toEqual(prepareStepStatistics);
+  });
+});
+
+describe('the gates\' statistics', () => {
+  function gateStatisticsServedOf(gates: GatesStatisticsFacts['gates']): unknown {
+    return PipelineRecordMappingUtil.boardPipelineRecordOf({ appliedVersion: { verdict: 'absent' }, draft: { verdict: 'absent' } }, { runsCountedAtMost: 30, gates }, [])
+      .gateStatistics;
+  }
+
+  test('a gate with no run and no benchmark has no typical time', () => {
+    expect(gateStatisticsServedOf([{
+      gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+    }])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [{
+        gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+      }],
+    });
+  });
+
+  test('a gate with only a benchmark serves the benchmark\'s time and no red', () => {
+    expect(gateStatisticsServedOf([{
+      gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+    }])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [{
+        gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+      }],
+    });
+  });
+
+  test('a gate with 30 runs serves their typical time and red count, beside the other gates in their order', () => {
+    expect(gateStatisticsServedOf([
+      {
+        gateId: 'gate-3', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+      },
+      {
+        gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+      },
+    ])).toEqual({
+      runsCountedAtMost: 30,
+      gates:             [
+        {
+          gateId: 'gate-3', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+        },
+        {
+          gateId: 'gate-1', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+        },
+      ],
+    });
   });
 });
 
@@ -245,6 +359,68 @@ describe('the rules of a new hook', () => {
     expect(rules.offersAtHookPoint['after-the-ticket']).toMatchObject({ returnsTheWork: false, haltsForYou: true });
     expect(rules.offersAtHookPoint['after-the-merge']).toMatchObject({ returnsTheWork: false, haltsForYou: false });
     expect(rules.offersAtHookPoint['after-the-plan']).toMatchObject({ returnsTheWork: true, haltsForYou: true });
+  });
+});
+
+describe('the draft\'s board documents, left dialogs and waiting update', () => {
+  const draft = pipelineDraftFixture({
+    boardDocumentChanges: [
+      { document: { kind: 'instructions-copy', agentStep: 'builder' }, change: { kind: 'write', markdown: '# Builder\n' }, mainBlobWhenStarted: null },
+      { document: { kind: 'hook-instructions', hookId: 'hook-2' }, change: { kind: 'remove' }, mainBlobWhenStarted: 'b'.repeat(40) },
+    ],
+    leftDialogs:   [{ dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-3' }, unsavedEdit: { name: 'Example check' } }],
+    updateRequest: {
+      through: 'api', state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'], gitFailure: null
+    },
+  });
+
+  test('carries each changed document by its kind with the change, never its text', () => {
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft }, () => true)).toMatchObject({
+      draft: {
+        boardDocumentChanges: [
+          { document: { kind: 'instructions-copy', agentStep: 'builder' }, change: 'write' },
+          { document: { kind: 'hook-instructions', hookId: 'hook-2' }, change: 'remove' },
+        ],
+        leftDialogs:   [{ dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: 'hook-3' }, unsavedEdit: { name: 'Example check' } }],
+        updateRequest: {
+          through: 'api', state: 'held', reason: 'dirty-checkout', blockingFiles: ['forge/constitution.md'], gitFailure: null
+        },
+      },
+    });
+  });
+
+  test('serves a board document\'s change with its edit kind and a row that names the document', () => {
+    const change = {
+      changeNumber: 1,
+      by:           'pipeline-agent',
+      through:      'command-line',
+      editKinds:    ['write-board-document'],
+      rows:         [{ kind: 'board-document', document: { kind: 'constitution' } }],
+      at:           '2026-12-02T10:00:00+01:00',
+    } as const;
+    const written = pipelineDraftFixture({ changes: [{ ...change, editKinds: [...change.editKinds], rows: [...change.rows] }] });
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: written }, () => true)).toMatchObject({ draft: { changes: [change] } });
+  });
+
+  test('carries the pipeline agent beside a board document with how it writes and its held write, and none while none was started', () => {
+    const proposedEdit = { markdown: '# Builder\n\nExample rule.\n', at: '2026-12-02T10:00:00+01:00' };
+    const documentAgent = {
+      jobId: 'J7', document: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first', proposedEdit
+    } as const;
+    const beside = pipelineDraftFixture({ documentAgent: { ...documentAgent, document: { ...documentAgent.document } } });
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: beside }, () => true)).toMatchObject({ draft: { documentAgent } });
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: DRAFT }, () => true)).toMatchObject({ draft: { documentAgent: null } });
+  });
+
+  test('carries no update request while none waits', () => {
+    expect(PipelineRecordMappingUtil.draftReadingOf({ verdict: 'readable', draft: DRAFT }, () => true)).toMatchObject({ draft: { updateRequest: null } });
+  });
+
+  test('an update that waits for its board documents\' commit answers the draft, and a dialog left answers the draft too', () => {
+    expect(PipelineRecordMappingUtil.commandResultOf({ kind: 'pipeline-update', draft }, () => true))
+      .toMatchObject({ kind: 'pipeline-update', draft: { updateRequest: { state: 'held' } } });
+    expect(PipelineRecordMappingUtil.commandResultOf({ kind: 'pipeline-dialog-leave', draft }, () => true))
+      .toMatchObject({ kind: 'pipeline-dialog-leave', draft: { leftDialogs: [{}] } });
   });
 });
 

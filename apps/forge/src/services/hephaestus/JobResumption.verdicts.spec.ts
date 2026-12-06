@@ -295,7 +295,6 @@ describe('a red handoff\'s resume', () => {
       fullLogPath:         null,
       resume:              1,
       resumesAllowed:      2,
-      callBudget:          30,
       interruptedInstance: 1,
     }, 'expected 2, received 3');
   }
@@ -309,7 +308,15 @@ describe('a red handoff\'s resume', () => {
   test('opens the resumed session with the red handoff\'s message, never the plain resume line', () => {
     writeRedFacts('J2');
     const board = {
-      logRecordsSoFar: () => [], appliedPipeline: () => null, jobs: () => [], reviewIsSetFor: () => false, hookOfRun: () => null, hookPointOfTicket: () => null,
+      logRecordsSoFar:         () => [],
+      appliedPipeline:         () => null,
+      jobs:                    () => [],
+      reviewIsSetFor:          () => false,
+      hookOfRun:               () => null,
+      hookPointOfTicket:       () => null,
+      ticketPipelineViewOfJob: () => null,
+      pipelineOfTicket:        () => null,
+      ticketByReference:       () => undefined,
     };
 
     const placeOf = (): typeof ROOT_PLACE => ROOT_PLACE;

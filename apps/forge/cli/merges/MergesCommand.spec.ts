@@ -1,7 +1,7 @@
 /**
  * `merges` lists the merge queue read-only. What matters: a held slot is listed with its phase and tips and leaves the queue, the queued
- * tickets follow in priority then queue order, or with merge approval on in User's press order, the accepted tickets first and the ones
- * waiting for an accept after them, as the Airlock takes them; and the read leaves the progress file byte-identical.
+ * tickets follow in priority then queue order, or with merge approval on in the order of approving, the tickets whose code was approved first and the ones
+ * waiting at Approve the code after them, as the Airlock takes them; and the read leaves the progress file byte-identical.
  */
 import { readFileSync } from 'node:fs';
 
@@ -14,9 +14,10 @@ import {
 import { localStoreLayoutOf }                      from '../../src/services/tracker/LocalStoreLayout.ts';
 import { writeTracker }                            from '../../src/services/tracker/TrackerPipeline.ts';
 import { workspacePathsFor }                       from '../../src/services/tracker/Workspace.ts';
+import { approveTheCodeOf }                        from '../../src/testing/CodeApprovalQueue.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen } from '../../src/testing/GreenQueue.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                 from '../../src/testing/LockTakers.ts';
-import { useRecordedGit }                          from '../../src/testing/RecordedGit.ts';
+import { GIT_CALL_SHAPES, useRecordedGit }         from '../../src/testing/RecordedGit.ts';
 import { removeScratchDirectory }                  from '../../src/testing/ScratchWorkspace.ts';
 import { describeWhenGitIsRecorded }               from '../../src/testing/ToolGuard.ts';
 import { runCommandLine }                          from '../Main.ts';
@@ -58,7 +59,7 @@ beforeEach(async () => {
       }
       change.board.claimAirlock({
         ticketId: '002', target: 'main', targetTip: TARGET_TIP, branchTip: BRANCH_TIP, predictedConflictFiles: [],
-      }, () => 'main', () => EXAMPLE_GREEN_TREE, change.at);
+      }, () => 'main', () => EXAMPLE_GREEN_TREE, () => null, change.at);
     },
   });
 });
@@ -82,17 +83,18 @@ describeWhenGitIsRecorded('the merges command', () => {
     expect(readFileSync(progressRecordPath, 'utf8')).toBe(before);
   });
 
-  test('with merge approval on lists the accepted tickets in User\'s press order, whatever their priority, then the ones waiting for an accept', async () => {
-    await writeTracker({
+  test('with merge approval on lists the approved tickets in the order of approving, whatever their priority, then the ones waiting at Approve the code', async () => {
+    // The approval's commit is kept under the ticket's ref after the hold.
+    await recordedGit.playStage([{ gitArguments: ['update-ref', '--stdin'], answeredAs: GIT_CALL_SHAPES.KEPT_REFS_MADE }], () => writeTracker({
       lockTaker: LIVE_HOLDERS_LOCK_TAKER,
       workspace: workspacePathsFor(repositoryDirectory),
       at:        QUEUED_AT,
       now:       () => FROZEN_NOW,
       mutate:    (change) => {
         change.board.setApproval('merge', true, change.at);
-        change.board.setTicketMergeAccepted('003', true, change.at);
+        approveTheCodeOf(change.board, '003', change.at);
       },
-    });
+    }));
 
     const report = JSON.parse((await run(['merges', '--json'])).outputText()) as { queue: { ticketId: string }[] };
 

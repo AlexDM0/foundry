@@ -37,6 +37,7 @@ const recordedGit = useRecordedGit();
 
 const HOOK_TREE = 'f'.repeat(40);
 
+/** The count of a gate step that returns the work, as the pipeline forge proposes sets it. */
 const RESUMES_ALLOWED = 2;
 
 const YES_REPORT = { verdict: 'yes', findings: [] };
@@ -105,7 +106,6 @@ function gatedHookAt(hookPoint: typeof HOOK_POINTS[number], world = waitingWorld
     mergedTreeGateSettled: (_worktreePath, treeId) => settled.push(treeId),
     worktreeOf:            () => worktree,
     jobFolderOf:           (run) => join(jobFolder, run.id),
-    redHandoffResumes:     RESUMES_ALLOWED,
     mergeAgentReadingOf:   () => ({ calls: 1, report: YES_REPORT }),
   };
   return {
@@ -133,6 +133,18 @@ describe.each(HOOK_POINTS)('the commits of a hook that may change the code $hook
     expect(gated.gates).toEqual([{ phase: hookPoint.phase, ownerJobId: gated.jobId }]);
     expect(gated.settled).toEqual([HOOK_TREE]);
     expect(gated.world.board.hookPointOfTicket('001')?.hookPoint).toBe(hookPoint.hookPoint);
+  });
+
+  test('a run still gating after its ticket left the hook point could not run, and says that the ticket left', async () => {
+    const gated = gatedHookAt(hookPoint);
+    gated.world.board.clearHookPoint('001', { how: 'set-by-hand', status: hookPoint.status, reason: 'Example reason' }, HOOK_RUN_AT);
+
+    await gated.hookCommitGates.settleHookCommits('main');
+
+    expect(gated.gates).toEqual([]);
+    expect(gated.world.records.filter((record) => record.kind === 'job-ended')).toEqual([
+      expect.objectContaining({ jobId: gated.jobId, fields: expect.objectContaining({ outcome: 'could-not-run', cause: 'ticket-left-the-hook-point' }) }),
+    ]);
   });
 
   test('a green hands the commits over and ends the run with its verdict, so the hook passes on its own commits', async () => {

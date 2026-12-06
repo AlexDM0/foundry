@@ -9,12 +9,13 @@ resolved the conflicts in these files and committed the merge:
 The resolution changed more lines than the threshold of the merge train. For this reason, Hephaestus started this
 re-review.
 
-- Examine the merge commit at HEAD. Make sure that it keeps the change of the ticket and the change of the target.
+- Examine only the merge commit at HEAD and the lines that the resolution changed. Make sure that it keeps the change
+  of the ticket and the change of the target.
 - Make sure that each Acceptance item of the ticket is true after the merge.
-- Fix each defect that you find. Commit each fix in this worktree. Do not start a new merge. Do not amend, rebase or
-  reset.
+- Fix each defect that you find. Commit each fix in this worktree, on the branch of the merge train. Do not start a new
+  merge. Do not amend, rebase or reset.
+- Give each defect that you find in the resolution as a finding of your report.
 - You cannot ask User in the Airlock: {{askUserTool}} is not available. Do not propose a waiver.
-- You have {{callBudget}} calls.
 
 When the work is done, end with your report. Give one claim for each Acceptance item, with its result after your
 fixes. If an item does not hold and you cannot fix it, give `does-not-hold`: Hephaestus then refuses the merge.

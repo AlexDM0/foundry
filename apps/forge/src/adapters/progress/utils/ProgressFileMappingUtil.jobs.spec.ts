@@ -203,6 +203,38 @@ test('a hook\'s run is written back byte for byte with the hook it runs, read on
   expect(JsonTextUtil.storedFileTextOf(ProgressFileMappingUtil.storedDocumentOf(read))).toBe(text);
 });
 
+test('a document agent\'s file round-trips, so its job stays named by the file its session is on', () => {
+  const progress = emptyProgress();
+  const text     = JsonTextUtil.storedFileTextOf({
+    version:    3,
+    trackerId:  progress.trackerId,
+    project:    progress.project,
+    startedAt:  progress.startedAt,
+    view:       progress.view,
+    nextTaskId: progress.nextTaskId,
+    nextJobId:  2,
+    jobs:       [{
+      id:                 'J1',
+      kind:               'document-agent',
+      role:               'ticket-writer',
+      ticketIds:          ['001'],
+      parentJobId:        null,
+      attempt:            1,
+      target:             null,
+      state:              'running',
+      childInstance:      1,
+      eventCursor:        { instance: 1, sequence: 0 },
+      answeredRequestIds: [],
+      crashResumes:       0,
+      fileName:           'ticket.md',
+    }],
+    tasks: [],
+  });
+  const read = ProgressFileMappingUtil.progressOf(storedDocumentOf(text));
+  expect([read.jobs?.[0]?.role, read.jobs?.[0]?.fileName]).toEqual(['ticket-writer', 'ticket.md']);
+  expect(JsonTextUtil.storedFileTextOf(ProgressFileMappingUtil.storedDocumentOf(read))).toBe(text);
+});
+
 function storedTextWithBuildJob(retiredKeys: Readonly<Record<string, unknown>>): string {
   const progress = emptyProgress();
   return JsonTextUtil.storedFileTextOf({

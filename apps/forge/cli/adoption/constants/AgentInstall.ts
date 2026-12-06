@@ -11,11 +11,10 @@ export type InstallOptOutFlag = typeof INSTALL_OPT_OUT_FLAGS[number];
 
 export type InstalledFileName = Exclude<keyof InstalledFilePaths, 'installManifest'>;
 
+/** One file installed from a template of `resources/templates/`. */
 export interface InstalledFile {
   name:             InstalledFileName;
   templateFileName: string;
-  /** The `resources/` folder the template is read from; absent is `templates`. */
-  resourceFolder?:  'prompts';
 }
 
 /** A folder of this checkout's `skills/`, copied into the folder the agent loads the bundle from, under the name the product gives it. */
@@ -47,6 +46,29 @@ export type InstalledPart =
 /** Prints `session-instructions.md` to every session User opens, which is how a session learns how this repository tracks its work. */
 const SESSION_START_COMMAND = `${PRODUCT_NAMES.PROGRAM} hook session-start`;
 
+/**
+ * What earlier versions installed in a folder the install no longer writes, by name: a refresh removes these files, then the folders once
+ * empty, and names any other file it finds there, which it leaves.
+ */
+export const RETIRED_INSTALLED_FOLDERS: readonly { folder: string; parentFolder: string; fileNames: readonly string[] }[] = [{
+  folder:       `${PRODUCT_NAMES.DATA_FOLDER}/briefs/defaults`,
+  parentFolder: `${PRODUCT_NAMES.DATA_FOLDER}/briefs`,
+  fileNames:    [
+    'constitution.md',
+    'builder.md',
+    'reviewer.md',
+    'reReviewer.md',
+    'conflictReReviewer.md',
+    'productOwner.md',
+    'specAgent.md',
+    'planAgent.md',
+    'pipelineAgent.md',
+    'assistant.md',
+    'merger.md',
+    'onboarder.md',
+  ],
+}];
+
 export const AGENT_INSTALL: { parts: readonly InstalledPart[] } = {
   parts: [
     {
@@ -56,15 +78,12 @@ export const AGENT_INSTALL: { parts: readonly InstalledPart[] } = {
       files:       [
         { name: 'reference', templateFileName: 'Reference.md' },
         { name: 'constitutionDefault', templateFileName: 'Constitution.md' },
-        { name: 'builderDefault', templateFileName: 'BuildPrompt.md', resourceFolder: 'prompts' },
-        { name: 'reviewerDefault', templateFileName: 'ReviewPrompt.md', resourceFolder: 'prompts' },
-        { name: 'reReviewerDefault', templateFileName: 'ReReviewerBrief.md' },
-        { name: 'conflictReReviewerDefault', templateFileName: 'ConflictReReviewerBrief.md' },
-        { name: 'productOwnerDefault', templateFileName: 'ProductOwnerPrompt.md', resourceFolder: 'prompts' },
-        { name: 'specAgentDefault', templateFileName: 'SpecAgentBrief.md' },
-        { name: 'planAgentDefault', templateFileName: 'PlanAgentBrief.md' },
-        { name: 'pipelineAgentDefault', templateFileName: 'PipelineAgentBrief.md' },
-        { name: 'assistantDefault', templateFileName: 'AssistantBrief.md' },
+        { name: 'specInstructions', templateFileName: 'SpecWriterInstructions.md' },
+        { name: 'ticketInstructions', templateFileName: 'TicketWriterInstructions.md' },
+        { name: 'planInstructions', templateFileName: 'PlannerInstructions.md' },
+        { name: 'builderInstructions', templateFileName: 'BuilderInstructions.md' },
+        { name: 'reviewerInstructions', templateFileName: 'ReviewerInstructions.md' },
+        { name: 'reReviewInstructions', templateFileName: 'ReReviewerInstructions.md' },
         { name: 'sessionInstructions', templateFileName: 'SessionInstructions.md' },
       ],
     },

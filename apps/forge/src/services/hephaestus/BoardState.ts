@@ -28,12 +28,13 @@ import type { Incident }                                                        
 import type { Job }                                                                           from '../../domain/tracker-model/@types/Job.ts';
 import type { LaunchSlots }                                                                   from '../../domain/tracker-model/@types/LaunchSlots.ts';
 import type { LogRecord }                                                                     from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { GatesStatisticsFacts, PrepareStepStatisticsFacts }                              from '../../domain/tracker-model/@types/PipelineFacts.ts';
 import type { StoredPipelineRecords }                                                         from '../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import type { PipelineSetupReading }                                                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { BillingKeyReadingOf, PipelineSetupReading }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Ticket }                                                                        from '../../domain/tracker-model/@types/Ticket.ts';
 import type { TicketForecast }                                                                from '../../domain/tracker-model/@types/TicketForecast.ts';
 import type { TrackerProgress }                                                               from '../../domain/tracker-model/@types/TrackerProgress.ts';
-import type { BranchTreeOf, MergeTargetOf }                                                   from '../../domain/tracker-model/AirlockClaims.ts';
+import type { BranchCommitOf, BranchTreeOf, MergeTargetOf }                                   from '../../domain/tracker-model/AirlockClaims.ts';
 import type { Board }                                                                         from '../../domain/tracker-model/Board.ts';
 import { MergeQueueUtil, type MergeForecast, type PairwiseConflict }                          from '../../domain/tracker-model/utils/MergeQueueUtil.ts';
 import { GitProcess }                                                                         from '../../lib/git/GitProcess.ts';
@@ -43,7 +44,7 @@ import { ACCEPTED_PICTURE_MEDIA_TYPES, PICTURE_SIZE_LIMIT_BYTES, PICTURES_PER_ME
 import { boardFactsOf }                                                                       from '../render/BoardFacts.ts';
 import { assemblePagePayload, type AssembledPagePayload }                                     from '../render/PagePayloadAssembly.ts';
 import { pipelineFactsOf, type MainLineTexts, type PipelineFacts }                            from '../render/PipelineFactsAssembly.ts';
-import { InstructionFiles }                                                                   from './InstructionFiles.ts';
+import { GATE_STATISTICS_RUNS_COUNTED, GateStatistics }                                       from './GateStatistics.ts';
 import { LaunchSettings }                                                                     from './LaunchSettings.ts';
 import type { MainLineReads }                                                                 from './MainLineReads.ts';
 
@@ -54,10 +55,15 @@ export interface MergeForecasts {
 }
 
 export interface MergeForecasting {
-  targetOf:     MergeTargetOf;
+  targetOf:        MergeTargetOf;
   /** A queued ticket is shown as a candidate only while its green is current on this tree, as the Airlocks admit it. */
-  branchTreeOf: BranchTreeOf;
-  forecastsOf:  (target: string, ticketIds: readonly string[]) => MergeForecasts;
+  branchTreeOf:    BranchTreeOf;
+  /**
+   * The commit of a ticket's branch, which a candidate under Approve the code must still be at; where a reader hands none in, the commit of
+   * the ticket's newest approval of this pass stands in for it.
+   */
+  branchCommitOf?: BranchCommitOf;
+  forecastsOf:     (target: string, ticketIds: readonly string[]) => MergeForecasts;
 }
 
 export interface BoardStateReading {
@@ -85,37 +91,41 @@ export interface BoardStateReading {
 /** The stored pipeline files as read, and what the main line holds, for the pipeline facts. */
 export interface PipelineSources {
   pipelineRecords:      StoredPipelineRecords;
-  /** The applied version's stored text, or an older `pipeline.json`'s; null when it could not be read. */
-  pipelineFileText:     string | null;
   pipelineSetupReading: PipelineSetupReading;
   gateProfilesReading:  GateProfilesReading;
   mainLine:             string | null;
   mainLineTexts:        MainLineTexts;
+  /** Whether a setup's billing has its API key in Hephaestus's environment; absent reads no key. */
+  billingKeyReadingOf?: BillingKeyReadingOf;
 }
 
 export interface BoardState extends Omit<FullStatusDocument, 'jobs' | 'decisions' | 'incidents'>, PipelineFacts {
-  page:            AssembledPagePayload;
-  jobs:            JobWithLiveFacts[];
-  decisions:       Decision[];
-  incidents:       Incident[];
-  notices:         unknown[];
-  mergeQueue:      MergeQueueFacts;
-  hephaestus:      HephaestusFacts;
-  usage:           UsageFacts;
+  page:                  AssembledPagePayload;
+  jobs:                  JobWithLiveFacts[];
+  decisions:             Decision[];
+  incidents:             Incident[];
+  notices:               unknown[];
+  mergeQueue:            MergeQueueFacts;
+  hephaestus:            HephaestusFacts;
+  usage:                 UsageFacts;
   /** What an open decision or incident leaves behind once it is settled, and the sessions a client shows after they end: see `questionHistoryOf`. */
-  questionHistory: LogRecord[];
+  questionHistory:       LogRecord[];
   /** The newest jobs that left the board, oldest first, so a job launched and ended between two states still reaches the stream as `ended`. */
-  endedJobs:       EndedJob[];
+  endedJobs:             EndedJob[];
   /** Each open ticket's steps to its landing and the tickets waiting on it; never in `status --json`. */
-  ticketForecasts: TicketForecast[];
+  ticketForecasts:       TicketForecast[];
   /** The jobs `concurrency.agentsInFlight` counts, and the in-progress tickets no job works on; never in `status --json`. */
-  launchSlots:     LaunchSlots;
+  launchSlots:           LaunchSlots;
   /** `null` when the agent adapter cannot send a session pictures. */
-  pictureLimits:   PictureLimits | null;
+  pictureLimits:         PictureLimits | null;
   /** The forge's agent, its program and its tools; never in `status --json`. */
-  agent:           AgentFacts;
+  agent:                 AgentFacts;
   /** Each open ticket whose record cannot be used, so no run of it starts; never in `status --json`. */
-  heldTickets:     HeldTicketFacts[];
+  heldTickets:           HeldTicketFacts[];
+  /** Each gate of the applied version over its newest runs, or its benchmark before any run; never in `status --json`. */
+  gateStatistics:        GatesStatisticsFacts;
+  /** Each prepare step of the applied version over its newest runs, a job's install included. */
+  prepareStepStatistics: PrepareStepStatisticsFacts[];
 }
 
 /** A held ticket: why its record cannot be used, and since when the log says so, `null` before a pass logged it. */
@@ -140,8 +150,9 @@ export interface BoardSummary extends BoardSummaryDocument {
 }
 
 function mergeTargetOf(board: Board, target: string, forecasting: MergeForecasting): MergeTargetFacts {
-  const candidates = board.mergeCandidatesOf(target, forecasting.targetOf, forecasting.branchTreeOf);
-  const waiting    = board.ticketsWaitingForMergeOf(target, forecasting.targetOf, forecasting.branchTreeOf).sort((a, b) => a.readiness - b.readiness);
+  const branchCommitOf = forecasting.branchCommitOf ?? ((ticketId: string) => board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit ?? null);
+  const candidates = board.mergeCandidatesOf(target, forecasting.targetOf, forecasting.branchTreeOf, branchCommitOf);
+  const waiting    = board.ticketsAtApproveTheCodeOf(target, forecasting.targetOf, forecasting.branchTreeOf, branchCommitOf).sort((a, b) => a.readiness - b.readiness);
   // One prediction run for both lists, so the forecast cache keeps one tip set per target; the pairs stay the candidates' own.
   const forecastsOfBoth  = forecasting.forecastsOf(target, [...candidates, ...waiting].map((candidate) => candidate.ticketId));
   const candidateIds     = new Set(candidates.map((candidate) => candidate.ticketId));
@@ -200,8 +211,8 @@ function mergeQueueOf(board: Board, forecasting: MergeForecasting | null): Merge
 
 const SESSION_JOB_KINDS: ReadonlySet<string> = new Set(['assistant', 'product-owner', 'pipeline-agent', 'document-agent']);
 
-/** A ticket document's agent, an effect reading and a hook's run are no work the summary counts: `summaryVersion` 3 names none of these kinds. */
-const KINDS_THE_SUMMARY_LEAVES_OUT: ReadonlySet<string> = new Set(['document-agent', 'effect-reading', 'agent-hook', 'script-hook']);
+/** A ticket document's agent and a hook's run are no work the summary counts: `summaryVersion` 3 names neither kind. */
+const KINDS_THE_SUMMARY_LEAVES_OUT: ReadonlySet<string> = new Set(['document-agent', 'agent-hook', 'script-hook']);
 
 /**
  * The log records a client's question, Assistant and intake views read: every decision and incident record, and every record of an
@@ -299,9 +310,7 @@ function boardStateOf(reading: BoardStateReading): BoardState {
       ...reading.pipelineSources,
       board,
       logRecords:        reading.logRecords,
-      instructionPathOf: (pipeline, entry) => InstructionFiles.instructionPathOf(pipeline, entry, InstructionFiles.trackedConstitutionPathOf(board)),
       defaultSettingsOf: LaunchSettings.defaultAgentPairOf,
-      generatedAt:       reading.generatedAt,
     }),
     page,
     jobs: board.jobs().map((job) => ({
@@ -320,9 +329,24 @@ function boardStateOf(reading: BoardStateReading): BoardState {
     pictureLimits:   reading.agentTakesPictures
       ? { perMessage: PICTURES_PER_MESSAGE_LIMIT, sizeLimitBytes: PICTURE_SIZE_LIMIT_BYTES, mediaTypes: [...ACCEPTED_PICTURE_MEDIA_TYPES] }
       : null,
-    agent:       reading.agent,
-    heldTickets: heldTicketsOf(board, reading.logRecords),
+    agent:                 reading.agent,
+    heldTickets:           heldTicketsOf(board, reading.logRecords),
+    gateStatistics:        { runsCountedAtMost: GATE_STATISTICS_RUNS_COUNTED, gates: gateStatisticsOf(board, reading.logRecords) },
+    prepareStepStatistics: GateStatistics.prepareStepStatisticsOf({ definition: board.appliedPipelineDefinition(), logRecords: reading.logRecords }),
   };
+}
+
+/**
+ * Each gate of the applied version over its newest runs, then each gate of the setup's draft the applied version lacks, which has run on
+ * no ticket yet: its benchmark, or `none`.
+ */
+function gateStatisticsOf(board: Board, logRecords: readonly LogRecord[]): GatesStatisticsFacts['gates'] {
+  const profileRuns = board.gateProfileRuns();
+  const applied = GateStatistics.statisticsOf({ definition: board.appliedPipelineDefinition(), logRecords, profileRuns });
+  const appliedGateIds = new Set(applied.map((statistics) => statistics.gateId));
+  const setupDraft = board.pipelineSetupDraft();
+  const drafted = GateStatistics.statisticsOf({ definition: setupDraft?.definition ?? null, logRecords: [], profileRuns });
+  return [...applied, ...drafted.filter((statistics) => !appliedGateIds.has(statistics.gateId))];
 }
 
 /**

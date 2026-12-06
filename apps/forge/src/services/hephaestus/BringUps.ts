@@ -11,6 +11,7 @@ import type { Job, JobKind, JobRole }             from '../../domain/tracker-mod
 import type { LogRecord }                         from '../../domain/tracker-model/@types/LogRecord.ts';
 import type { AppliedPipeline }                   from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                             from '../../domain/tracker-model/Board.ts';
+import { AppliedPipelineUtil }                    from '../../domain/tracker-model/utils/AppliedPipelineUtil.ts';
 import { WorktreesFolder }                        from '../../shared/WorktreesFolder.ts';
 import { LIFECYCLE_LIMITS }                       from '../../shared/constants/LifecycleLimits.ts';
 import { CodeApprovalReadings }                   from '../lifecycle/CodeApprovalReadings.ts';
@@ -48,24 +49,32 @@ function isBringUp(job: Readonly<Pick<Job, 'kind'>>): boolean {
   return job.kind === BRING_UP_JOB_KIND;
 }
 
-/** A builder's bring-up runs the build's gates and a reviewer's the review's: a ticket that runs a review was last a reviewer's. */
-function gatePhaseOf(job: Readonly<Job>): GatePhase {
-  return job.role === 'builder' ? 'build' : 'review';
+/**
+ * The review's gates where the pipeline runs a review, the build's where it runs none, whichever worker the bring-up resumes: a builder
+ * resumes for a review without the code too.
+ */
+function gatePhaseOf(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): GatePhase {
+  return job.role !== 'builder' || AppliedPipelineUtil.reviewOf(pipeline) !== null ? 'review' : 'build';
 }
 
-/** One gate run per child instance, so a session resumed on a red gate gates its fix in folders of its own. */
-function gateRunOf(job: Readonly<Job>): GateRunPlace {
-  return { phase: gatePhaseOf(job), childInstance: job.childInstance, folderPrefix: '' };
+/**
+ * One gate run per child instance, so a session resumed on a red gate gates its fix in folders of its own. Each follows the agent's merge
+ * of the main line, so each prepares the worktree first.
+ */
+function gateRunOf(job: Readonly<Job>, pipeline: Readonly<AppliedPipeline> | null): GateRunPlace {
+  return {
+    phase: gatePhaseOf(job, pipeline), childInstance: job.childInstance, folderPrefix: '', preparesFirst: true
+  };
 }
 
 function gateProgressOf(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): GateProgress {
   const treeId = WorktreeJobs.treeOf(WorktreeJobs.worktreeOf(context.workspace, job));
-  return treeId === null ? { verdict: 'pending' } : JobGateRuns.gateRunProgressOf(context, job, treeId, gateRunOf(job), pipeline);
+  return treeId === null ? { verdict: 'pending' } : JobGateRuns.gateRunProgressOf(context, job, treeId, gateRunOf(job, pipeline), pipeline);
 }
 
 async function spawnNextGateStep(context: JobLaunchContext, job: Readonly<Job>, pipeline: Readonly<AppliedPipeline>): Promise<void> {
   const progress = gateProgressOf(context, job, pipeline);
-  if (progress.verdict === 'running') await JobGateRuns.spawnGateRunStep(context, job, { place: gateRunOf(job), pipeline, stepIndex: progress.stepIndex });
+  if (progress.verdict === 'running') await JobGateRuns.spawnGateRunStep(context, job, { place: gateRunOf(job, pipeline), pipeline, stepIndex: progress.stepIndex });
 }
 
 /** The main line's tip User's ask named for the ticket's newest bring-up; `null` before any ask. */
@@ -95,26 +104,45 @@ function bringUpLaunchOf(board: Pick<Board, 'logRecordsSoFar' | 'reviewIsSetFor'
   };
 }
 
-/** Whether the session already used every resume a red handoff allows: its next red abandons the bring-up rather than parks its ticket. */
-function redResumesAreSpent(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>): boolean {
-  return (BuildJobHold.ownRedHandoffInTheHoldOf(context, job)?.resume ?? 0) >= LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING;
+/**
+ * Whether the session already used every resume its next red allows: that red abandons the bring-up rather than parks its ticket. A red gate
+ * allows the resumes of its phase's gate step, none where it halts for User; a failed check, the lifecycle's own.
+ */
+function redResumesAreSpent(context: Pick<JobLaunchContext, 'workspace'>, job: Readonly<Job>, resumesAllowed: number): boolean {
+  return (BuildJobHold.ownRedHandoffInTheHoldOf(context, job)?.resume ?? 0) >= resumesAllowed;
 }
 
-/** The job ends abandoned with the head it left; the reset after the hold puts the branch back where the job started. */
+/**
+ * The job ends abandoned with the head it left, and the same hold names where the branch goes back to and how many commits that takes off;
+ * the reset after the hold puts it back where the job started.
+ */
 function abandon(hold: HoldContext, job: Readonly<Job>, because: BringUpAbandonCause): void {
-  const head = MergeRun.headOf(WorktreeJobs.worktreeOf(hold.context.workspace, job));
+  const worktree = WorktreeJobs.worktreeOf(hold.context.workspace, job);
+  const head = MergeRun.headOf(worktree);
   BuildJobHold.endJob(hold, job, { outcome: 'bring-up-abandoned', cause: because, ...(head === null ? {} : { commit: head }) });
+  const start = JobLaunch.jobStartOf(hold.context.workspace.trackerDirectory, job.id);
+  if (start === null || StoredFileUnreadable.isUnreadableFile(start) || head === null) return;
+  hold.logged.push(...hold.change.board.recordBringUpAbandoned(WorktreeJobs.ticketIdOf(job), {
+    jobId:           job.id,
+    because,
+    resetTo:         start.startCommit,
+    leftAt:          head,
+    commitsTakenOff: CodeApprovalReadings.commitsBetweenOf(worktree, start.startCommit, head) ?? 0,
+    droppedPaths:    [],
+  }, hold.change.at).logged);
 }
 
 /** A check that failed goes back to the same session as a red gate does, while its resumes last. */
-function sendBack(hold: HoldContext, job: Readonly<Job>, check: string, output: string): void {
-  if (redResumesAreSpent(hold.context, job)) {
+function sendBack(
+  hold: HoldContext, job: Readonly<Job>, check: string, output: string, resumesAllowed: number = LIFECYCLE_LIMITS.RED_HANDOFF_RESUMES_BEFORE_PARKING
+): void {
+  if (redResumesAreSpent(hold.context, job, resumesAllowed)) {
     abandon(hold, job, 'red-past-its-count');
     return;
   }
   BuildJobHold.interruptOnRedHandoff(hold, job, {
     kind: 'customs', name: check, command: null, fixCommand: null, exitCode: null, fullLogPath: null, output
-  });
+  }, resumesAllowed);
 }
 
 /**
@@ -187,11 +215,13 @@ function recordRedPastItsCount(hold: HoldContext, job: Readonly<Job>, gate: Extr
   abandon(hold, job, 'red-past-its-count');
 }
 
-/** Green, or no gate to run: the job ends brought up to date at its head. */
+/** Green, or no gate to run: the job ends brought up to date at its head. A red past its gate step's count abandons it. */
 function settleGate(hold: HoldContext, job: Readonly<Job>, observation: BuildJobObservation): void {
   const { gate } = observation;
   if (gate.verdict !== 'judged' || !hold.pipelineStored) return;
-  if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job)) {
+  const { board } = hold.change;
+  const resumesAllowed = board.redResumesAllowedOf(WorktreeJobs.ticketIdOf(job), gate.manifest?.phase ?? gatePhaseOf(job, board.appliedPipeline()));
+  if (gate.outcome === 'failed' && redResumesAreSpent(hold.context, job, resumesAllowed)) {
     recordRedPastItsCount(hold, job, gate);
     return;
   }
@@ -211,21 +241,27 @@ function settleStopping(hold: HoldContext, job: Readonly<Job>, observation: Buil
     return;
   }
   if (job.stopRequest === undefined && BuildJobHold.workingOffARedHandoff(hold.context, job)) {
-    sendBack(hold, job, BuildJobHold.redHandoffCauseOf(hold.context, job).name, 'The resumed session passed its calls and their grace without a report.');
+    const output = 'The resumed session passed its calls and their grace without a report.';
+    sendBack(hold, job, BuildJobHold.redHandoffCauseOf(hold.context, job).name, output, BuildJobHold.keptResumesAllowedOf(hold.context, job));
     return;
   }
   BuildJobHold.endJob(hold, job, BuildJobHold.userStopEndingOf(job) ?? { outcome: 'stopped', cause: BUILD_JOB_CAUSES.outOfCalls });
 }
 
-/** A ticket's newest abandoned bring-up whose ticket started no job since: its branch goes back to where the job started. */
+/**
+ * A ticket's newest abandoned bring-up whose ticket started no job since: its branch goes back to where the job started, or to where User's
+ * going back at a stall named, over exactly the uncommitted paths User confirmed dropping.
+ */
 interface AbandonedBringUp {
-  jobId:    string;
-  ticketId: string;
+  jobId:        string;
+  ticketId:     string;
+  resetTo:      string | null;
+  droppedPaths: readonly string[];
 }
 
 function abandonedBringUpsAwaitingResetOf(logRecords: readonly LogRecord[]): AbandonedBringUp[] {
   const bringUpTicketByJobId = new Map<string, string>();
-  const awaitingByTicketId = new Map<string, string>();
+  const awaitingByTicketId = new Map<string, AbandonedBringUp>();
   for (const record of logRecords) {
     if (record.kind === 'job-launched') {
       for (const ticketId of record.fields.ticketIds) awaitingByTicketId.delete(ticketId);
@@ -233,19 +269,32 @@ function abandonedBringUpsAwaitingResetOf(logRecords: readonly LogRecord[]): Aba
       if (record.fields.kind === BRING_UP_JOB_KIND && ticketId !== undefined) bringUpTicketByJobId.set(record.jobId, ticketId);
     }
     if (record.kind === 'code-review-started') awaitingByTicketId.delete(record.ticketId);
+    if (record.kind === 'code-bring-up-abandoned') {
+      const { jobId, resetTo, droppedPaths } = record.fields;
+      awaitingByTicketId.set(record.ticketId, {
+        jobId, ticketId: record.ticketId, resetTo, droppedPaths
+      });
+    }
     if (record.kind !== 'job-ended' || record.fields.outcome !== 'bring-up-abandoned') continue;
     const ticketId = bringUpTicketByJobId.get(record.jobId);
-    if (ticketId !== undefined) awaitingByTicketId.set(ticketId, record.jobId);
+    if (ticketId !== undefined) awaitingByTicketId.set(ticketId, {
+      jobId: record.jobId, ticketId, resetTo: null, droppedPaths: []
+    });
   }
-  return [...awaitingByTicketId].map(([ticketId, jobId]) => ({ jobId, ticketId }));
+  return [...awaitingByTicketId.values()];
 }
 
 /** The commit the abandoned bring-up started from and its worktree, while the branch is not back there; `null` once it is, or with no start. */
 function pendingResetOf(context: Pick<JobLaunchContext, 'workspace'>, abandoned: AbandonedBringUp): { worktree: string; resetTo: string } | null {
-  const start = JobLaunch.jobStartOf(context.workspace.trackerDirectory, abandoned.jobId);
+  const start = abandoned.resetTo === null ? JobLaunch.jobStartOf(context.workspace.trackerDirectory, abandoned.jobId) : { startCommit: abandoned.resetTo };
   if (start === null || StoredFileUnreadable.isUnreadableFile(start)) return null;
   const worktree = WorktreesFolder.ticketWorktreeOf(context.workspace.rootDirectory, abandoned.ticketId);
   return MergeRun.headOf(worktree) === start.startCommit ? null : { worktree, resetTo: start.startCommit };
+}
+
+/** Every path left is one User confirmed dropping; none left counts as such. */
+function onlyDroppedPathsRemain(paths: readonly string[] | null, abandoned: AbandonedBringUp): boolean {
+  return paths !== null && paths.every((path) => abandoned.droppedPaths.includes(path));
 }
 
 /**
@@ -258,7 +307,7 @@ function openIncidentsOverUncommittedChanges(hold: HoldContext): void {
     const pending = pendingResetOf(hold.context, abandoned);
     if (pending === null || MergeRun.mergeIsInProgress(pending.worktree)) continue;
     const paths = CodeApprovalReadings.uncommittedPathsOf(pending.worktree);
-    if (paths === null || paths.length === 0) continue;
+    if (paths === null || onlyDroppedPathsRemain(paths, abandoned)) continue;
     if (board.incidents().some((incident) => incident.kind === 'setup-failed' && incident.jobId === abandoned.jobId)) continue;
     hold.logged.push(...board.openIncident({
       kind:        'setup-failed',
@@ -279,8 +328,7 @@ function resetAbandonedBringUps(context: Pick<JobLaunchContext, 'workspace'>, bo
     const pending = pendingResetOf(context, abandoned);
     if (pending === null) continue;
     MergeRun.abortMerge(pending.worktree);
-    const paths = CodeApprovalReadings.uncommittedPathsOf(pending.worktree);
-    if (paths?.length === 0) MergeRun.restoreBranchTip(pending.worktree, pending.resetTo);
+    if (onlyDroppedPathsRemain(CodeApprovalReadings.uncommittedPathsOf(pending.worktree), abandoned)) MergeRun.restoreBranchTip(pending.worktree, pending.resetTo);
   }
 }
 

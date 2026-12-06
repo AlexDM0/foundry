@@ -41,6 +41,7 @@ import { insideHephaestusControlContextOf }                                     
 import { COMMAND_NAMES }                                                                             from './CommandTable.ts';
 import { runCommandLine }                                                                            from './Main.ts';
 import { ARTIFACT_SUBCOMMAND_NAMES }                                                                 from './artifacts/ArtifactCommand.ts';
+import { CODE_SUBCOMMAND_NAMES }                                                                     from './code/CodeCommand.ts';
 import { READ_ONLY_VERBS_UNDER_A_JOB, RELAYED_VERB_OF_CONTROL_KIND, type RelayedControlCommandKind } from './constants/JobVerbs.ts';
 import { QUESTION_SUBCOMMAND_NAMES }                                                                 from './decisions/QuestionCommand.ts';
 import { MACHINE_SUBCOMMAND_NAMES }                                                                  from './dispatch/machine/MachineCommand.ts';
@@ -51,7 +52,6 @@ import { GATE_SUBCOMMAND_NAMES }                                                
 import { INCIDENT_SUBCOMMAND_NAMES }                                                                 from './incidents/IncidentCommand.ts';
 import { INTAKE_SUBCOMMAND_NAMES }                                                                   from './intake/IntakeCommand.ts';
 import { JOB_SUBCOMMAND_NAMES }                                                                      from './jobs/JobCommand.ts';
-import { MERGE_SUBCOMMAND_NAMES }                                                                    from './merges/MergeCommand.ts';
 import { PIPELINE_SUBCOMMAND_NAMES }                                                                 from './pipeline/PipelineCommand.ts';
 import { createCapturedCommandContext, type CapturedCommandContext }                                 from './testing/CapturedCommandContext.ts';
 import { createInitializedRecordedGitRepository }                                                    from './testing/InitializedScratchRepository.ts';
@@ -66,82 +66,80 @@ const CONSTITUTION_TEXT = '# Example Agency\n\n- Keep the basket page fast.\n';
 const FINDER_BODY_TEXT = '## Acceptance\n\nA1. The basket keeps its items.\n\n## Brief\n\nWork belongs in: the basket page.\n';
 
 const ARGUMENTS_OF_KIND: { readonly [Kind in RelayedControlCommandKind]: readonly string[] } = {
-  'ticket-add':                 ['ticket', 'add', 'Found beside the work', '--type', 'bug', '--priority', 'low', '--body', '## Report\nSeen.\n'],
-  'ticket-edit':                ['ticket', 'edit', '1', '--title', 'Sharper title'],
-  'artifact-hand-over':         ['artifact', 'hand-over'],
-  'ticket-depends':             ['ticket', 'depends', '1', '--add', '2'],
-  'ticket-priority':            ['ticket', 'priority', '1', 'high'],
-  'ticket-epic':                ['ticket', 'epic', '1', '--add', 'checkout'],
-  'ticket-abandon':             ['ticket', 'abandon', '1', '--reason', 'superseded by #2'],
-  'ticket-ready':               ['ticket', 'ready', '1'],
-  'ticket-submit':              ['ticket', 'submit', '1'],
-  'ticket-park':                ['ticket', 'park', '1', '--', 'The install line needs Alex Example'],
-  'incident-answer':            ['incident', 'answer', 'I1', '--', 'Use the example setup script'],
-  'incident-note':              ['incident', 'note', 'I1', '--', 'Seen twice'],
-  'incident-escalate':          ['incident', 'escalate', 'I1'],
-  'ticket-network':             ['ticket', 'network', '1', 'api.example.com'],
-  'ticket-track-set':           ['ticket', 'track', '1', '--main-line'],
-  'ticket-hold':                ['ticket', 'hold', '1', '--reason', 'waiting on Alex Example'],
-  'ticket-unhold':              ['ticket', 'unhold', '1'],
-  'ticket-hook-run-again':      ['ticket', 'rerun-hook', '1', 'hook-1', '--reason', 'The network is back'],
-  'ticket-hook-move-past':      ['ticket', 'move-past-hook', '1', 'hook-1', '--reason', 'Checked by hand'],
-  'epic-add':                   ['epic', 'add', 'search', 'Search'],
-  'draft-open':                 ['draft', 'open', 'Another intake', '--owner', 'Alex Example'],
-  'draft-claim':                ['draft', 'claim', 'D1', '--owner', 'Alex Example'],
-  'draft-release':              ['draft', 'release', 'D1'],
-  'draft-note':                 ['draft', 'note', 'D1', 'Assumed EUR.', '--assumption'],
-  'draft-ask':                  ['draft', 'ask', 'D1', 'Which currency?', '--context', 'Prices', '--option', 'EUR', '--option', 'USD', '--recommended', 'A'],
-  'draft-answer':               ['draft', 'answer', 'D1', 'Q1', 'EUR'],
-  'draft-drop':                 ['draft', 'drop', 'D1', 'N1'],
-  'draft-close':                ['draft', 'close', 'D1', '--tickets', '1'],
-  'draft-abandon':              ['draft', 'abandon', 'D1', '--reason', 'dropped'],
-  'decision-answer':            ['decide', 'E1', 'a'],
-  'job-stop':                   ['job', 'stop', 'J1'],
-  'job-fresh':                  ['job', 'fresh', 'J1', '--incident', 'I1'],
-  'job-stop-all':               ['job', 'stop', '--all'],
-  'job-message':                ['job', 'message', 'J1', '--', 'Keep the basket page.'],
-  'worktree-repair':            ['worktree', 'repair', '1', '--step', 'prune', '--incident', 'I1'],
-  'gate-retry':                 ['gate', 'retry', 'J1', '--incident', 'I1'],
-  'intake-start':               ['intake', '--', 'Alex Example asks for a basket.'],
-  'pipeline-agent-advise':      ['advise'],
-  'intake-close':               ['intake', 'close', '--set', '1'],
-  'intake-title':               ['intake', 'title', '--', 'Example basket'],
-  'question-options':           ['question', 'options', '--', '{"question": "Which basket?", "options": [{"label": "Wicker", "tradeOff": "Lighter, less sturdy."}]}'],
-  'hephaestus-pause':           ['pause'],
-  'hephaestus-unpause':         ['unpause'],
-  'interrupted-work-resume':    ['resume', '--all'],
-  'hephaestus-stop':            ['stop', '--now'],
-  'hephaestus-restart':         ['restart'],
-  'concurrency-set':            ['concurrency', '3'],
-  'machine-agent-limit-set':    ['machine', 'limit', '2'],
-  'pipeline-assistant-set':     ['gate', 'assistant', 'off'],
-  'pipeline-reach-set':         ['gate', 'reach', '/packages/shared'],
-  'merge-accept':               ['merge', 'accept', '1'],
-  'merge-update':               ['merge', 'update', '1'],
-  'pipeline-setup-billing':     ['pipeline', 'billing', 'S1', 'subscription'],
-  'pipeline-setup-step':        ['pipeline', 'continue', 'S1', 'research'],
-  'pipeline-setup-start-over':  ['pipeline', 'start-over', 'S1'],
-  'pipeline-setup-resume':      ['pipeline', 'resume', 'S1'],
-  'pipeline-setup-answer':      ['pipeline', 'answer', 'S1', 'Q1', 'a'],
-  'pipeline-constitution-edit': ['pipeline', 'constitution', 'S1', '--revision', '2', '--sources', 'contributing,research'],
-  'gate-profile-start':         ['pipeline', 'profile', 'test', 'merge', 'S1'],
-  'gate-profile-stop':          ['pipeline', 'profile-stop', 'P1'],
-  'pipeline-apply':             ['pipeline', 'apply', 'S1', '--revision', '3', '--resume'],
-  'pipeline-apply-cancel':      ['pipeline', 'apply-cancel', 'S1'],
-  'pipeline-check':             ['pipeline', 'check', 'S1'],
-  'pipeline-finding-record':    ['pipeline', 'finding', '--', '{"topic": "scripts", "label": "Type check", "value": "bun run typecheck", "sourcePaths": ["package.json"]}'],
-  'pipeline-question-ask':      [
+  'ticket-add':                ['ticket', 'add', 'Found beside the work', '--type', 'bug', '--priority', 'low', '--body', '## Report\nSeen.\n'],
+  'ticket-edit':               ['ticket', 'edit', '1', '--title', 'Sharper title'],
+  'artifact-hand-over':        ['artifact', 'hand-over'],
+  'ticket-depends':            ['ticket', 'depends', '1', '--add', '2'],
+  'ticket-priority':           ['ticket', 'priority', '1', 'high'],
+  'ticket-epic':               ['ticket', 'epic', '1', '--add', 'checkout'],
+  'ticket-abandon':            ['ticket', 'abandon', '1', '--reason', 'superseded by #2'],
+  'ticket-ready':              ['ticket', 'ready', '1'],
+  'ticket-submit':             ['ticket', 'submit', '1'],
+  'ticket-park':               ['ticket', 'park', '1', '--', 'The install line needs Alex Example'],
+  'incident-answer':           ['incident', 'answer', 'I1', '--', 'Use the example setup script'],
+  'incident-note':             ['incident', 'note', 'I1', '--', 'Seen twice'],
+  'incident-escalate':         ['incident', 'escalate', 'I1'],
+  'ticket-network':            ['ticket', 'network', '1', 'api.example.com'],
+  'ticket-track-set':          ['ticket', 'track', '1', '--main-line'],
+  'ticket-hold':               ['ticket', 'hold', '1', '--reason', 'waiting on Alex Example'],
+  'ticket-unhold':             ['ticket', 'unhold', '1'],
+  'ticket-hook-run-again':     ['ticket', 'rerun-hook', '1', 'hook-1', '--reason', 'The network is back'],
+  'ticket-hook-move-past':     ['ticket', 'move-past-hook', '1', 'hook-1', '--reason', 'Checked by hand'],
+  'ticket-hook-red-accept':    ['ticket', 'accept-red', '1', 'hook-1', '--reason', 'The finding does not apply'],
+  'ticket-approval-move-past': ['ticket', 'move-past-approval', '1', '--reason', 'Reviewed outside forge'],
+  'epic-add':                  ['epic', 'add', 'search', 'Search'],
+  'draft-open':                ['draft', 'open', 'Another intake', '--owner', 'Alex Example'],
+  'draft-claim':               ['draft', 'claim', 'D1', '--owner', 'Alex Example'],
+  'draft-release':             ['draft', 'release', 'D1'],
+  'draft-note':                ['draft', 'note', 'D1', 'Assumed EUR.', '--assumption'],
+  'draft-ask':                 ['draft', 'ask', 'D1', 'Which currency?', '--context', 'Prices', '--option', 'EUR', '--option', 'USD', '--recommended', 'A'],
+  'draft-answer':              ['draft', 'answer', 'D1', 'Q1', 'EUR'],
+  'draft-drop':                ['draft', 'drop', 'D1', 'N1'],
+  'draft-close':               ['draft', 'close', 'D1', '--tickets', '1'],
+  'draft-abandon':             ['draft', 'abandon', 'D1', '--reason', 'dropped'],
+  'decision-answer':           ['decide', 'E1', 'a'],
+  'job-stop':                  ['job', 'stop', 'J1'],
+  'job-fresh':                 ['job', 'fresh', 'J1', '--incident', 'I1'],
+  'job-stop-all':              ['job', 'stop', '--all'],
+  'job-message':               ['job', 'message', 'J1', '--', 'Keep the basket page.'],
+  'worktree-repair':           ['worktree', 'repair', '1', '--step', 'prune', '--incident', 'I1'],
+  'gate-retry':                ['gate', 'retry', 'J1', '--incident', 'I1'],
+  'intake-start':              ['intake', '--', 'Alex Example asks for a basket.'],
+  'intake-close':              ['intake', 'close', '--set', '1'],
+  'intake-title':              ['intake', 'title', '--', 'Example basket'],
+  'question-options':          ['question', 'options', '--', '{"question": "Which basket?", "options": [{"label": "Wicker", "tradeOff": "Lighter, less sturdy."}]}'],
+  'hephaestus-pause':          ['pause'],
+  'hephaestus-unpause':        ['unpause'],
+  'interrupted-work-resume':   ['resume', '--all'],
+  'hephaestus-stop':           ['stop', '--now'],
+  'hephaestus-restart':        ['restart'],
+  'concurrency-set':           ['concurrency', '3'],
+  'machine-agent-limit-set':   ['machine', 'limit', '2'],
+  'pipeline-assistant-set':    ['gate', 'assistant', 'off'],
+  'pipeline-reach-set':        ['gate', 'reach', '/packages/shared'],
+  'pipeline-setup-billing':    ['pipeline', 'billing', 'S1', 'subscription'],
+  'pipeline-setup-step':       ['pipeline', 'continue', 'S1', 'research'],
+  'pipeline-setup-start-over': ['pipeline', 'start-over', 'S1'],
+  'pipeline-setup-resume':     ['pipeline', 'resume', 'S1'],
+  'pipeline-setup-answer':     ['pipeline', 'answer', 'S1', 'Q1', 'a'],
+  'gate-profile-start':        ['pipeline', 'profile', 'test', 'merge', 'S1'],
+  'gate-profile-stop':         ['pipeline', 'profile-stop', 'P1'],
+  'pipeline-apply':            ['pipeline', 'apply', 'S1', '--revision', '3', '--resume'],
+  'pipeline-apply-cancel':     ['pipeline', 'apply-cancel', 'S1'],
+  'pipeline-check':            ['pipeline', 'check', 'S1'],
+  'pipeline-finding-record':   ['pipeline', 'finding', '--', '{"topic": "scripts", "label": "Type check", "value": "bun run typecheck", "sourcePaths": ["package.json"]}'],
+  'pipeline-question-ask':     [
     'pipeline', 'ask', '--', '{"step": "research", "question": "Is the type check a gate?", "options": ["Yes", "No"], "recommended": ["a"]}'
   ],
-  'pipeline-constitution-draft':   ['pipeline', 'draft-constitution', '--', JSON.stringify({ markdown: CONSTITUTION_TEXT, sources: [] })],
-  'pipeline-draft-propose':        ['pipeline', 'propose', '--', '{"edits": [{"field": "review", "value": {"name": "Review"}, "summary": "Review every ticket."}]}'],
+  'pipeline-constitution-draft':   ['pipeline', 'draft-constitution', '--', JSON.stringify({ markdown: CONSTITUTION_TEXT })],
+  'pipeline-draft-propose':        ['pipeline', 'propose', '--', '{"edits": [{"kind": "set-review-phase", "enabled": true}]}'],
   'pipeline-step-ready':           ['pipeline', 'ready', 'research'],
+  'pipeline-board-document-write': ['pipeline', 'write', 'constitution', '--', '# Example Agency'],
   'ticket-document-agent-propose': [
     'document', 'propose', '--', '{"baseVersion":1,"edits":[{"fromLine":3,"toLine":3,"originalLines":["Old line"],"replacementLines":["New line"]}],"summary":"Sharper line"}',
   ],
-  'ticket-document-agent-ready':       ['document', 'ready'],
-  'ticket-document-agent-effect-read': ['document', 'effect', '2'],
-  'ticket-document-agent-ask':         [
+  'ticket-document-agent-ready': ['document', 'ready'],
+  'ticket-document-agent-ask':   [
     'document', 'ask', '--', '{"version": 2, "lines": {"from": 3, "to": 3}, "question": "Which store?", "options": [{"label": "Per forge"}, {"label": "Per viewer"}]}',
   ],
 };
@@ -251,7 +249,7 @@ function everyVerb(): string[] {
     if (command === 'job') return JOB_SUBCOMMAND_NAMES.map((subcommand) => `job ${subcommand}`);
     if (command === 'incident') return INCIDENT_SUBCOMMAND_NAMES.map((subcommand) => `incident ${subcommand}`);
     if (command === 'worktree') return WORKTREE_SUBCOMMAND_NAMES.map((subcommand) => `worktree ${subcommand}`);
-    if (command === 'merge') return MERGE_SUBCOMMAND_NAMES.map((subcommand) => `merge ${subcommand}`);
+    if (command === 'code') return CODE_SUBCOMMAND_NAMES.map((subcommand) => `code ${subcommand}`);
     if (command === 'gate') return GATE_SUBCOMMAND_NAMES.map((subcommand) => `gate ${subcommand}`);
     if (command === 'intake') return [command, ...INTAKE_SUBCOMMAND_NAMES.map((subcommand) => `intake ${subcommand}`)];
     if (command === 'question') return QUESTION_SUBCOMMAND_NAMES.map((subcommand) => `question ${subcommand}`);
@@ -295,9 +293,9 @@ describeWhenGitIsRecorded('relayed verbs', () => {
     expect(await runCommandLine(ARGUMENTS_OF_KIND['pipeline-constitution-draft'], context)).toBe(0);
     const [request] = requestsWritten();
     expect(request?.bodyText).toBe(CONSTITUTION_TEXT);
-    expect(request?.command).toEqual({ kind: 'pipeline-constitution-draft', markdown: '', sources: [] });
+    expect(request?.command).toEqual({ kind: 'pipeline-constitution-draft', markdown: '' });
     const reading = HatchFormatUtil.requestReadingOf(JSON.stringify(request));
-    expect(reading).toMatchObject({ verdict: 'read', command: { kind: 'pipeline-constitution-draft', markdown: CONSTITUTION_TEXT, sources: [] } });
+    expect(reading).toMatchObject({ verdict: 'read', command: { kind: 'pipeline-constitution-draft', markdown: CONSTITUTION_TEXT } });
   });
 
   test('a misshapen payload is refused before anything is relayed, naming the field', async () => {

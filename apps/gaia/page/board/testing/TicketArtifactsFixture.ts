@@ -1,19 +1,23 @@
 /**
- * The example ticket's artifacts on Example Storefront in each state its page draws: building with files delivered, signed off, also available and
- * kept by forge; before anything was delivered; a file changed outside forge; a held ticket whose `meta.json` was changed or whose storage
- * cannot be reached; and the storages installed on the machine. Stamps are of the pipeline fixture's day, before its clock. Test-only.
+ * The example ticket's artifacts on Example Storefront in each state its page draws: building, nothing delivered, a file changed outside
+ * forge or withdrawn, filed under an earlier version whose passed hook point held a hook since dropped, and a held ticket; with the storages
+ * installed on the machine. Stamps are of the pipeline fixture's day, before its clock. Test-only.
  */
 import { PAGE_CONTRACT_VERSIONS }   from '../../../src/shared/constants/PageContractVersions.ts';
 import type { BoardDocument }       from '../../@types/board/BoardDocument.ts';
+import type { BoardHookDocument }   from '../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardTicketDocument } from '../../@types/board/BoardTicketDocuments.ts';
 import type {
   BoardArtifactVersionDocument,
   BoardTicketArtifactDocument,
+  BoardTicketFlowPositionDocument,
   GaiaArtifactStoragesDocument,
   GaiaTicketArtifactsDocument
 } from '../../@types/board/TicketArtifactsDocuments.ts';
 import type { TicketArtifactsClient, TicketArtifactsRead } from '../api/TicketArtifactsClient.ts';
 import { exampleTicket }                                   from './BoardStateFixture.ts';
+import { EXAMPLE_HOOK_POINTS }                             from './ExampleHooksFixture.ts';
+import { exampleTicketPipelineAt }                         from './TicketPipelineFixture.ts';
 
 export const ARTIFACTS_TICKET_ID = '142';
 
@@ -26,27 +30,34 @@ const SHA_256_HEX_LENGTH = 64;
 /** A version whose SHA-256 begins with the four digits a view shows. */
 export function exampleArtifactVersion(digits: string, at: string, rowId: string, kind: 'agent' | 'person' = 'agent'): BoardArtifactVersionDocument {
   return {
+    number:      1,
     version:     digits.padEnd(SHA_256_HEX_LENGTH, '0'),
     byteCount:   2048,
     at,
     deliveredBy: kind === 'person' ? { kind: 'person', rowId } : {
       kind: 'agent', rowId, runIdentity: `${rowId}-run`, jobId: 'J12'
     },
+    madeFrom: null,
   };
 }
 
+/** Each version numbered by its place among the file's versions, as a forge numbers them. */
 function artifact(changes: Partial<BoardTicketArtifactDocument> & Pick<BoardTicketArtifactDocument, 'fileName' | 'group'>): BoardTicketArtifactDocument {
+  const earlierVersions = (changes.earlierVersions ?? []).map((version, index) => ({ ...version, number: index + 1 }));
+  const currentVersion = changes.currentVersion === undefined || changes.currentVersion === null ? null : { ...changes.currentVersion, number: earlierVersions.length + 1 };
   return {
-    deliveringRowId: null,
-    deliversEntry:   null,
-    standing:        'not-delivered-yet',
-    currentVersion:  null,
-    earlierVersions: [],
-    signOffs:        [],
-    stepStanding:    'before-its-step',
-    keptByForge:     false,
-    lastWrittenAt:   null,
+    deliveringRowId:  null,
+    deliveringHookId: null,
+    deliversEntry:    null,
+    standing:         'not-delivered-yet',
+    signOffs:         [],
+    stepStanding:     'before-its-step',
+    keptByForge:      false,
+    lastWrittenAt:    null,
+    session:          null,
     ...changes,
+    earlierVersions,
+    currentVersion,
   };
 }
 
@@ -56,13 +67,18 @@ const SPEC_VERSION = exampleArtifactVersion('2b7e', YESTERDAY_AFTERNOON, 'spec')
 
 const PLAN_VERSION = exampleArtifactVersion('4f1c', '2026-11-12T08:05:00+00:00', 'plan');
 
-const TEST_CRITERIA_VERSION = exampleArtifactVersion('7d02', '2026-11-12T08:27:00+00:00', 'plan');
+const TEST_CRITERIA_VERSION = exampleArtifactVersion('7d02', '2026-11-12T08:27:00+00:00', 'hook-1');
 
 const META_WRITTEN_AT = '2026-11-12T08:41:00+00:00';
 
 function signedOffAt(version: BoardArtifactVersionDocument, approvalRowId: string, at: string) {
   return [{ version: version.version, approvalRowId, at }];
 }
+
+/** The note Changelog note writes after the merge, which no run delivered yet. */
+const CHANGELOG_NOTE_NOT_DELIVERED = artifact({
+  fileName: 'changelog-note.md', group: 'after-the-merge', deliveringHookId: 'hook-4', deliversEntry: { fileName: 'changelog-note.md', expects: { kind: 'exactly-one' } },
+});
 
 /** Spec, plan, the plan's illustration and notes, the test criteria and the builder's report, none delivered, `meta.json` written at filing. */
 const NOTHING_DELIVERED: readonly BoardTicketArtifactDocument[] = [
@@ -82,11 +98,12 @@ const NOTHING_DELIVERED: readonly BoardTicketArtifactDocument[] = [
     fileName: 'notes-*.md', group: 'ticket', deliveringRowId: 'plan', deliversEntry: { fileName: 'notes-*.md', expects: { kind: 'at-least-one', atMost: 5 } }
   }),
   artifact({
-    fileName: 'test-criteria.md', group: 'ticket', deliveringRowId: 'plan', deliversEntry: { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } }
+    fileName: 'test-criteria.md', group: 'ticket', deliveringHookId: 'hook-1', deliversEntry: { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } }
   }),
   artifact({
     fileName: 'architecture-report.md', group: 'build', deliveringRowId: 'builder', deliversEntry: { fileName: 'architecture-report.md', expects: { kind: 'exactly-one' } }
   }),
+  CHANGELOG_NOTE_NOT_DELIVERED,
 ];
 
 /** The example ticket in its build: the ticket's files delivered and signed off, the builder's report not yet. */
@@ -134,14 +151,14 @@ const BUILDING: readonly BoardTicketArtifactDocument[] = [
     stepStanding:    'past-its-step',
   }),
   artifact({
-    fileName:        'test-criteria.md',
-    group:           'ticket',
-    deliveringRowId: 'plan',
-    deliversEntry:   { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } },
-    standing:        'delivered',
-    currentVersion:  TEST_CRITERIA_VERSION,
-    signOffs:        signedOffAt(TEST_CRITERIA_VERSION, 'approve-the-plan-and-test-criteria', '2026-11-12T08:29:00+00:00'),
-    stepStanding:    'past-its-step',
+    fileName:         'test-criteria.md',
+    group:            'ticket',
+    deliveringHookId: 'hook-1',
+    deliversEntry:    { fileName: 'test-criteria.md', expects: { kind: 'exactly-one' } },
+    standing:         'delivered',
+    currentVersion:   TEST_CRITERIA_VERSION,
+    signOffs:         signedOffAt(TEST_CRITERIA_VERSION, 'approve-the-plan-and-test-criteria', '2026-11-12T08:29:00+00:00'),
+    stepStanding:     'past-its-step',
   }),
   artifact({
     fileName:        'architecture-report.md',
@@ -150,19 +167,61 @@ const BUILDING: readonly BoardTicketArtifactDocument[] = [
     deliversEntry:   { fileName: 'architecture-report.md', expects: { kind: 'exactly-one' } },
     stepStanding:    'at-its-step',
   }),
+  CHANGELOG_NOTE_NOT_DELIVERED,
 ];
 
-function listed(artifacts: readonly BoardTicketArtifactDocument[]): GaiaTicketArtifactsDocument {
+/** A hook version 2 ran after the build, which version 3, applied since, no longer holds. */
+export const SECURITY_SCAN_HOOK: BoardHookDocument = {
+  hookId:       'hook-6',
+  name:         'Security scan',
+  workDoneBy:   'script',
+  command:      'bun run scan:security',
+  reads:        [],
+  codeAccess:   'snapshot',
+  delivers:     [{ fileName: 'security-report.md', expects: { kind: 'exactly-one' } }],
+  network:      { kind: 'does-not-reach' },
+  boundMinutes: 5,
+  secrets:      [],
+  whenItSaysNo: { kind: 'never-blocks' },
+};
+
+/** The version the earlier ticket was filed under and passed its build's hook point with. */
+const EARLIER_VERSION = 2;
+
+/** The example ticket in review, filed under version 2: Security scan ran after its build and delivered its report. */
+const FILED_UNDER_AN_EARLIER_VERSION: readonly BoardTicketArtifactDocument[] = [
+  ...BUILDING.filter((file) => file.fileName !== 'changelog-note.md'),
+  artifact({
+    fileName:         'security-report.md',
+    group:            'build',
+    deliveringHookId: SECURITY_SCAN_HOOK.hookId,
+    deliversEntry:    { fileName: 'security-report.md', expects: { kind: 'exactly-one' } },
+    standing:         'delivered',
+    currentVersion:   exampleArtifactVersion('5e6f', '2026-11-12T08:58:00+00:00', SECURITY_SCAN_HOOK.hookId),
+    stepStanding:     'past-its-step',
+  }),
+];
+
+function listed(artifacts: readonly BoardTicketArtifactDocument[], currentStep: BoardTicketFlowPositionDocument = 'builder'): GaiaTicketArtifactsDocument {
   return {
     ticketArtifactsVersion: PAGE_CONTRACT_VERSIONS.gaiaTicketArtifacts,
     ticketId:               ARTIFACTS_TICKET_ID,
     storageAdapterId:       'files',
     folder:                 ARTIFACTS_TICKET_FOLDER,
+    currentStep,
+    pipeline:               exampleTicketPipelineAt(currentStep),
     listing:                { verdict: 'listed', artifacts },
   };
 }
 
-export type TicketArtifactsFixtureName = 'building' | 'nothing-delivered' | 'file-damaged' | 'file-withdrawn' | 'meta-damaged' | 'storage-unreachable';
+export type TicketArtifactsFixtureName =
+  | 'building'
+  | 'nothing-delivered'
+  | 'file-damaged'
+  | 'file-withdrawn'
+  | 'filed-under-an-earlier-version'
+  | 'meta-damaged'
+  | 'storage-unreachable';
 
 export const META_DAMAGED_REASON = 'meta.json of ticket 142 was changed outside forge after its last entry.';
 
@@ -172,7 +231,12 @@ export const STORAGE_UNREACHABLE_REASON = 'The storage Files cannot reach /Users
 export function ticketArtifactsOf(name: TicketArtifactsFixtureName): GaiaTicketArtifactsDocument {
   switch (name) {
     case 'nothing-delivered':
-      return listed(NOTHING_DELIVERED);
+      return listed(NOTHING_DELIVERED, 'spec');
+    case 'filed-under-an-earlier-version':
+      return {
+        ...listed(FILED_UNDER_AN_EARLIER_VERSION, 'reviewer'),
+        pipeline: exampleTicketPipelineAt('reviewer', { ...EXAMPLE_HOOK_POINTS, 'after-the-build': [SECURITY_SCAN_HOOK] }, EARLIER_VERSION),
+      };
     case 'file-damaged':
       return listed(BUILDING.map((file) => (file.fileName === 'test-criteria.md' ? { ...file, standing: 'damaged' } : file)));
     case 'file-withdrawn':
@@ -228,7 +292,7 @@ export function withArtifactsTicket(board: BoardDocument, ticket: BoardTicketDoc
   return { ...board, page: { ...board.page, tickets: [...board.page.tickets.filter((candidate) => candidate.id !== ticket.id), ticket] } };
 }
 
-/** A stand-in for the relay's reads: the named list, each file's text by its name, and the storages; it notes every file read. */
+/** A stand-in for the relay's reads: the named list, each file's text by its name, the storages and no branch; it notes every file read. */
 export function fakeTicketArtifactsClient(
   name: TicketArtifactsFixtureName = 'building',
   storages: GaiaArtifactStoragesDocument = ARTIFACT_STORAGES_FIXTURE,
@@ -243,6 +307,9 @@ export function fakeTicketArtifactsClient(
       fileReads.push(version === null ? fileName : `${fileName}@${version.slice(0, 4)}`);
       return read(encoder.encode(fileName.endsWith('.html') ? HTML_ARTIFACT_TEXT : MARKDOWN_ARTIFACT_TEXT));
     },
-    readStorages: () => read(storages),
+    readStorages:   () => read(storages),
+    readCodeChange: (ticketId) => read({
+      ticketCodeChangeVersion: PAGE_CONTRACT_VERSIONS.gaiaTicketCodeChange, ticketId, branch: `ticket-${ticketId}`, target: 'main', reading: { verdict: 'no-branch' },
+    }),
   };
 }

@@ -2,18 +2,14 @@
  * The `gate` verbs: the only writers and the reader of the board's `pipeline.json`, each write one control command in a hold, relayed under a job
  * except the agent and tools User alone sets. A command line goes after `--`, so its words are never read as options.
  */
-import { PipelineFile }                from '../../src/adapters/pipeline/PipelineFile.ts';
-import { GATE_PHASES, type GatePhase } from '../../src/domain/tracker-model/@types/GatePhase.ts';
+import { type AppliedPipelineDocument, AppliedPipelineDocumentUtil } from '../../src/adapters/pipeline/utils/AppliedPipelineDocumentUtil.ts';
+import { GATE_PHASES, type GatePhase }                               from '../../src/domain/tracker-model/@types/GatePhase.ts';
 import type {
   AppliedPipeline,
-  Pipeline,
   PipelineGate,
   PipelinePhaseOrders,
   PipelineStep
 } from '../../src/domain/tracker-model/@types/Pipeline.ts';
-import { AppliedPipelineUtil }                            from '../../src/domain/tracker-model/utils/AppliedPipelineUtil.ts';
-import { PipelineFromDefinitionUtil }                     from '../../src/domain/tracker-model/utils/PipelineFromDefinitionUtil.ts';
-import { PipelineUtil }                                   from '../../src/domain/tracker-model/utils/PipelineUtil.ts';
 import { type CacheFolderRefusal, GateCachePaths }        from '../../src/services/hephaestus/GateCachePaths.ts';
 import type { ControlCommand, ControlCommandOf }          from '../../src/shared/@types/ControlCommand.ts';
 import { OperationRefusal }                               from '../../src/shared/OperationRefusal.ts';
@@ -109,25 +105,9 @@ function phasesFrom(commandArguments: ArgumentParser, usage: string): GatePhase[
   return phases;
 }
 
-/**
- * The content hash guards a whole-pipeline edit, a setup's Apply among them, so it hashes the setup's draft shape; a phase hash is what a
- * green gate run in that phase is judged by.
- */
-function hashesOf(applied: Readonly<AppliedPipeline>, shown: Readonly<Pipeline>): { contentHash: string; phaseHashes: Record<GatePhase, string> } {
-  return {
-    contentHash: PipelineUtil.contentHashOf(shown),
-    phaseHashes: {
-      build:  AppliedPipelineUtil.phaseHashOf(applied, 'build'),
-      review: AppliedPipelineUtil.phaseHashOf(applied, 'review'),
-      merge:  AppliedPipelineUtil.phaseHashOf(applied, 'merge'),
-    },
-  };
-}
-
-/** The applied pipeline as the `gate` verbs show it: in the setup draft's shape, with its hashes. */
+/** The applied pipeline as the `gate` verbs show it, with its hashes. */
 function shownPipelineOf(applied: Readonly<AppliedPipeline>): Record<string, unknown> {
-  const shown = PipelineFromDefinitionUtil.pipelineOf(applied.definition, applied.boardSettings);
-  return { pipeline: PipelineFile.storedDocumentOf(shown), ...hashesOf(applied, shown) };
+  return { pipeline: AppliedPipelineDocumentUtil.documentOf(applied), ...AppliedPipelineDocumentUtil.hashesOf(applied) };
 }
 
 async function applyPipelineChange(commandArguments: ArgumentParser, context: CommandContext, command: ControlCommand): Promise<void> {
@@ -276,17 +256,17 @@ function gateLineOf(gate: Readonly<PipelineGate>, phases: Readonly<PipelinePhase
   return `  ${gate.name}${marks.length === 0 ? '' : ` (${marks.join('; ')})`}: ${gate.run}`;
 }
 
-function pipelineTextOf(pipeline: Readonly<Pipeline> | null): string {
+function pipelineTextOf(pipeline: Readonly<AppliedPipelineDocument> | null): string {
   if (pipeline === null) return `No pipeline is set, so no gate runs and the board holds new work (checks-not-set). Add a gate with \`${GATE_PIPELINE_USAGE.add}\`, or `
     + `\`${PROGRAM} gate none\` for none on purpose.`;
   const prepare = pipeline.prepare.map((step) => `  ${step.name}${step.in === undefined ? '' : ` (in ${step.in})`}: ${step.run}`);
   const gates   = pipeline.gates.length === 0 ? ['  none, on purpose'] : pipeline.gates.map((gate) => gateLineOf(gate, pipeline.phases));
-  const ticketReview  = `Ticket review: ${pipeline.approvals?.tickets === false ? 'off' : 'on'}`;
-  const mergeApproval = `Merge approval: ${pipeline.approvals?.merge === true ? 'on' : 'off'}`;
+  const ticketReview  = `Ticket review: ${pipeline.approvals.tickets ? 'on' : 'off'}`;
+  const mergeApproval = `Merge approval: ${pipeline.approvals.merge ? 'on' : 'off'}`;
   const documentReviews = pipeline.ticketWriting === 'spec-then-plan'
-    ? [`Spec review: ${pipeline.approvals?.spec === false ? 'off' : 'on'}`, `Plan review: ${pipeline.approvals?.plan === false ? 'off' : 'on'}`]
+    ? [`Spec review: ${pipeline.approvals.spec ? 'on' : 'off'}`, `Plan review: ${pipeline.approvals.plan ? 'on' : 'off'}`]
     : [];
-  const assistant     = `Assistant: ${pipeline.assistant === true ? 'on' : 'off'}`;
+  const assistant     = `Assistant: ${pipeline.assistant ? 'on' : 'off'}`;
   const reach = pipeline.reach === undefined ? [] : [`Reach: ${pipeline.reach.join(' ')}`];
   return [...(prepare.length === 0 ? [] : ['Prepare:', ...prepare]), 'Gates:', ...gates, ticketReview, mergeApproval, ...documentReviews, assistant, ...reach].join('\n');
 }
@@ -299,21 +279,11 @@ export function listPipeline(commandArguments: ArgumentParser, context: CommandC
   if (reading.verdict === 'malformed') throw new OperationRefusal('refused', { kind: 'malformed-pipeline', filePath: reading.location, problem: reading.problem });
   if (reading.verdict === 'older') throw new OperationRefusal('refused', { kind: 'older-pipeline', filePath: reading.location });
   const applied  = reading.verdict === 'readable' ? reading.appliedPipeline : null;
-  const pipeline = PipelineFromDefinitionUtil.setupShapeOf(applied);
-  const entity = {
-    pipelineIsSet: pipeline !== null,
-    ...(applied === null || pipeline === null ? { contentHash: null, phaseHashes: null } : hashesOf(applied, pipeline)),
-    ...(pipeline === null ? {} : { version: pipeline.version }),
-    prepare:       pipeline?.prepare ?? [],
-    gates:         pipeline?.gates ?? [],
-    ...(pipeline === null ? {} : { phases: pipeline.phases }),
-    ...(pipeline?.review === undefined ? {} : { review: pipeline.review }),
-    ...(pipeline?.airlock === undefined ? {} : { airlock: pipeline.airlock }),
-    ...(pipeline?.constitution === undefined ? {} : { constitution: pipeline.constitution }),
-    ...(pipeline?.agents === undefined ? {} : { agents: pipeline.agents }),
-    ...(pipeline?.approvals === undefined ? {} : { approvals: pipeline.approvals }),
-    ...(pipeline === null ? {} : { assistant: pipeline.assistant === true }),
-    ...(pipeline?.reach === undefined ? {} : { reach: pipeline.reach }),
-  };
+  const pipeline = applied === null ? null : AppliedPipelineDocumentUtil.documentOf(applied);
+  const entity = applied === null || pipeline === null
+    ? {
+      pipelineIsSet: false, contentHash: null, phaseHashes: null, prepare: [], gates: []
+    }
+    : { pipelineIsSet: true, ...AppliedPipelineDocumentUtil.hashesOf(applied), ...pipeline };
   OutputUtil.printEntity(commandArguments, context, entity, pipelineTextOf(pipeline));
 }

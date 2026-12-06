@@ -6,6 +6,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { MergeTargetOf }                        from '../../domain/tracker-model/AirlockClaims.ts';
 import { boardFixture, ticketFixture }               from '../../testing/BoardFixtures.ts';
+import { approveTheCodeOf }                          from '../../testing/CodeApprovalQueue.ts';
 import { EXAMPLE_GREEN_TREE, queueOnCurrentGreen }   from '../../testing/GreenQueue.ts';
 import { BoardStateAssembly, type MergeForecasting } from './BoardState.ts';
 
@@ -53,7 +54,7 @@ describe('BoardStateAssembly.mergeQueueOf', () => {
     const board = queuedBoard();
     const { job } = board.claimAirlock({
       ticketId: '003', target: 'main', targetTip: 'a'.repeat(40), branchTip: 'b'.repeat(40), predictedConflictFiles: []
-    }, targetOf, () => EXAMPLE_GREEN_TREE, AT);
+    }, targetOf, () => EXAMPLE_GREEN_TREE, () => null, AT);
     for (const kind of ['target-moved', 'merge-refused'] as const) {
       board.openDecision({
         kind,
@@ -72,10 +73,10 @@ describe('BoardStateAssembly.mergeQueueOf', () => {
     expect(target?.targetMovedDecisionIds).toEqual(['E1']);
   });
 
-  test('with merge approval on, a ticket User did not accept waits for merge with its prediction and is no candidate', () => {
+  test('with merge approval on, a ticket whose code User did not approve waits at Approve the code with its prediction and is no candidate', () => {
     const board = queuedBoard();
     board.setApproval('merge', true, AT);
-    board.setTicketMergeAccepted('003', true, AT);
+    approveTheCodeOf(board, '003', AT);
     const [target] = BoardStateAssembly.mergeQueueOf(board, FORECASTING).targets;
     expect(target?.order.map((entry) => entry.ticketId)).toEqual(['003']);
     expect(target?.waitingForMerge).toEqual([

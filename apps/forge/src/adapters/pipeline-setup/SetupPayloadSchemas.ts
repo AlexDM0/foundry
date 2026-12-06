@@ -2,43 +2,23 @@
  * The closed shapes of the setup payloads a session or a body sends. Each reading maps untrusted JSON to its typed value or names the
  * first field that is missing, misshapen or not in the shape; whether the value fits the record is the Board's.
  */
-import { GATE_PHASES }      from '../../domain/tracker-model/@types/GatePhase.ts';
-import {
-  type AgentStepSettings,
-  PIPELINE_AGENT_ROLES,
-  type PipelineAirlock,
-  type PipelineApproval,
-  type PipelineConstitution,
-  type PipelineGate,
-  type PipelineReview,
-  type PipelineStep,
-  type PipelineTool,
-  TICKET_WRITING_ROUTES,
-  type TicketWritingRoute
-} from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { DraftEdit } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
 import type {
-  ConstitutionSetting,
-  PipelineDraftEdit,
-  PipelineDraftField,
-  PipelineStepsDraftEdit,
   ResearchFindingRecording,
   ResearchScript,
   SetupQuestionAsking,
   SetupQuestionStep,
-  SetupQuestionSubject,
-  SourceAnnotation,
-  SummarisedDraftEdit
+  SetupQuestionSubject
 } from '../../domain/tracker-model/@types/PipelineSetup.ts';
 import {
   GATE_CANDIDACIES,
   RESEARCH_FINDING_TOPICS,
   SETUP_QUESTION_STEPS,
-  SETUP_QUESTION_SUBJECT_KINDS,
-  SOURCE_ANNOTATION_KINDS
+  SETUP_QUESTION_SUBJECT_KINDS
 } from '../../domain/tracker-model/constants/PipelineSetupVocabulary.ts';
-import { PipelineDraftEditUtil } from '../../domain/tracker-model/utils/PipelineDraftEditUtil.ts';
-import { JsonRecordUtil }        from '../../lib/json-record/JsonRecordUtil.ts';
-import { PathNestingUtil }       from '../../shared/utils/PathNestingUtil.ts';
+import { JsonRecordUtil }          from '../../lib/json-record/JsonRecordUtil.ts';
+import { PathNestingUtil }         from '../../shared/utils/PathNestingUtil.ts';
+import { DraftEditPayloadSchemas } from './DraftEditPayloadSchemas.ts';
 
 export type PayloadReading<Value> =
   | { verdict: 'read'; value: Value }
@@ -50,32 +30,9 @@ const FINDING_KEYS = ['topic', 'label', 'value', 'sourcePaths', 'script'] as con
 const SCRIPT_KEYS = ['name', 'run', 'meaning', 'gateCandidate', 'needs'] as const;
 const QUESTION_KEYS = ['step', 'subject', 'question', 'context', 'options', 'recommended', 'multiple'] as const;
 const SUBJECT_KEYS = ['kind', 'reference'] as const;
-const CONSTITUTION_KEYS = ['markdown', 'sources'] as const;
-const SOURCE_KEYS = ['lineText', 'occurrence', 'kind', 'path'] as const;
+const CONSTITUTION_KEYS = ['markdown'] as const;
 const PROPOSAL_KEYS = ['edits'] as const;
-const PROPOSED_EDIT_KEYS = ['field', 'value', 'summary'] as const;
 const READY_STEP_KEYS = ['step'] as const;
-
-/** The keys of each typed edit, by its target; a key outside them is malformed. */
-const TYPED_EDIT_KEYS = {
-  'gate':           ['target', 'name', 'value'],
-  'phase-order':    ['target', 'phase', 'names'],
-  'prepare':        ['target', 'name', 'value'],
-  'prepare-order':  ['target', 'names'],
-  'review':         ['target', 'value'],
-  'constitution':   ['target', 'value'],
-  'role':           ['target', 'role', 'value'],
-  'airlock':        ['target', 'value'],
-  'tools':          ['target', 'value'],
-  'approval':       ['target', 'approval', 'value'],
-  'ticket-writing': ['target', 'value'],
-} as const satisfies Readonly<Record<PipelineDraftEdit['target'], readonly string[]>>;
-
-type TypedEditTarget = keyof typeof TYPED_EDIT_KEYS;
-
-const TYPED_EDIT_TARGETS = Object.keys(TYPED_EDIT_KEYS) as TypedEditTarget[];
-
-const PIPELINE_APPROVALS: readonly PipelineApproval[] = ['tickets', 'merge', 'spec', 'plan'];
 
 /** An option that offers "Other" is the client's own free-text answer, so the agent never sends one. */
 const OTHER_OPTION_PATTERN = /^other\s*(?:$|[(:.,;-])/iu;
@@ -203,194 +160,29 @@ function questionReadingOf(payload: unknown): PayloadReading<SetupQuestionAsking
   });
 }
 
-function sourceOf(value: unknown, index: number): SourceAnnotation {
-  const path   = `sources[${index}]`;
-  const source = closedRecordAt(value, path, SOURCE_KEYS);
-  const { lineText, occurrence } = source;
-  if (typeof lineText !== 'string') malformed(`${path}.lineText`);
-  if (typeof occurrence !== 'number' || !Number.isInteger(occurrence)) malformed(`${path}.occurrence`);
-  const sourcePath = Object.hasOwn(source, 'path') ? source['path'] : null;
-  if (sourcePath !== null && (typeof sourcePath !== 'string' || !pathInsideRepositoryIsWellFormed(sourcePath))) malformed(`${path}.path`);
-  return {
-    lineText, occurrence, kind: oneOf(SOURCE_ANNOTATION_KINDS, source, path, 'kind'), path: sourcePath
-  };
-}
-
-/** The markdown is kept byte for byte; whether each source names a line of it, once, is the Board's. */
-function constitutionReadingOf(payload: unknown): PayloadReading<ConstitutionSetting> {
+/** The markdown is kept byte for byte, the whole document each time. */
+function constitutionReadingOf(payload: unknown): PayloadReading<{ markdown: string }> {
   return readingOf(() => {
-    const record       = closedRecordAt(payload, '', CONSTITUTION_KEYS);
-    const { markdown } = record;
+    const { markdown } = closedRecordAt(payload, '', CONSTITUTION_KEYS);
     if (typeof markdown !== 'string') malformed('markdown');
-    const sources = Object.hasOwn(record, 'sources') ? record['sources'] : [];
-    if (!Array.isArray(sources)) malformed('sources');
-    return { markdown, annotations: sources.map((source: unknown, index) => sourceOf(source, index)) };
+    return { markdown };
   });
 }
 
-function textListOrMalformed(value: unknown, path: string): string[] {
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) malformed(path);
-  return value;
-}
-
-const TOOL_KEYS = ['name', 'path'] as const;
-
-/** Each tool's name and path, or `null` to follow the pipeline's programs again. */
-function toolsOrNullAt(value: unknown, path: string): PipelineTool[] | null {
-  if (value === null) return null;
-  if (!Array.isArray(value)) malformed(path);
-  return value.map((tool: unknown, index) => {
-    const toolPath = `${path}[${index}]`;
-    const record   = closedRecordAt(tool, toolPath, TOOL_KEYS);
-    return { name: textAt(record, toolPath, 'name'), path: textAt(record, toolPath, 'path') };
-  });
-}
-
-/** A whole definition or `null` for a value that must be an object, which the whole draft's validation then judges. */
-function definitionOrNullAt(value: unknown, path: string): object | null {
-  if (value !== null && !JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
-  return value;
-}
-
-/** The edit of the pipeline's steps; null for a field that names something else. */
-function stepsEditAt(field: string, value: unknown, valuePath: string): PipelineStepsDraftEdit | null {
-  const [fieldKind = '', name = ''] = field.split(/:(.*)/su);
-  if (fieldKind === 'phase-order' || fieldKind === 'prepare-order') {
-    const names = textListOrMalformed(value, valuePath);
-    const phase = GATE_PHASES.find((candidate) => candidate === name);
-    return phase === undefined ? { target: 'prepare-order', names } : { target: 'phase-order', phase, names };
-  }
-  if (fieldKind === 'gate') return { target: 'gate', name, value: definitionOrNullAt(value, valuePath) as PipelineGate | null };
-  if (fieldKind === 'prepare') return { target: 'prepare', name, value: definitionOrNullAt(value, valuePath) as PipelineStep | null };
-  if (fieldKind === 'review') return { target: 'review', value: definitionOrNullAt(value, valuePath) as PipelineReview | null };
-  if (fieldKind === 'constitution') return { target: 'constitution', value: definitionOrNullAt(value, valuePath) as PipelineConstitution | null };
-  return null;
-}
-
-/** One of the two routes, or `null` to remove the key, which reads as one ticket. */
-function ticketWritingRouteOrNullAt(value: unknown, valuePath: string): TicketWritingRoute | null {
-  if (value === null) return null;
-  const route = TICKET_WRITING_ROUTES.find((candidate) => candidate === value);
-  return route ?? malformed(valuePath);
-}
-
-/** A field of the pipeline itself: its steps, a role, an approval, the ticket writing route or the merge train. */
-function pipelineEditAt(field: PipelineDraftField, value: unknown, valuePath: string): PipelineDraftEdit {
-  const stepsEdit = stepsEditAt(field, value, valuePath);
-  if (stepsEdit !== null) return stepsEdit;
-  if (field === 'ticket-writing') return { target: 'ticket-writing', value: ticketWritingRouteOrNullAt(value, valuePath) };
-  const [fieldKind = '', name = ''] = field.split(/:(.*)/su);
-  const approval = PIPELINE_APPROVALS.find((candidate) => candidate === name);
-  if (fieldKind === 'approval' && approval !== undefined) {
-    if (value !== null && typeof value !== 'boolean') malformed(valuePath);
-    return { target: 'approval', approval, value };
-  }
-  const role = PIPELINE_AGENT_ROLES.find((candidate) => candidate === name);
-  if (fieldKind === 'role' && role !== undefined) return { target: 'role', role, value: definitionOrNullAt(value, valuePath) as AgentStepSettings | null };
-  if (field === 'tools') return { target: 'tools', value: toolsOrNullAt(value, valuePath) };
-  return { target: 'airlock', value: definitionOrNullAt(value, valuePath) as PipelineAirlock | null };
-}
-
-/**
- * The typed edit a field and its value name: a whole object or `null` for a definition, names for an order, a switch or `null` for an
- * approval. A definition is taken as sent, since the whole draft is validated once every edit is written.
- */
-function draftEditAt(fieldEdit: PayloadRecord, path: string): PipelineDraftEdit {
-  const { field, value } = fieldEdit;
-  if (typeof field !== 'string' || !PipelineDraftEditUtil.fieldIsWellFormed(field)) malformed(`${path}.field`);
-  return pipelineEditAt(field, value, `${path}.value`);
-}
-
-/** A `{field, value}` at `edits[index]`, as `pipeline edit` writes it: a field outside the closed union is malformed. */
-function draftEditReadingOf(fieldEdit: unknown, index: number): PayloadReading<PipelineDraftEdit> {
-  const path = `edits[${index}]`;
-  return readingOf(() => {
-    if (!JsonRecordUtil.valueIsAPlainObject(fieldEdit)) malformed(path);
-    return draftEditAt(fieldEdit, path);
-  });
-}
-
-/** The typed edit at `path` with its target's keys alone; a target outside the union is malformed. */
-function typedEditRecordAt(value: unknown, path: string): { record: PayloadRecord; target: TypedEditTarget } {
-  if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
-  const target = oneOf(TYPED_EDIT_TARGETS, value, path, 'target');
-  return { record: closedRecordAt(value, path, TYPED_EDIT_KEYS[target]), target };
-}
-
-function valueAt(record: PayloadRecord, key: string): unknown {
-  return Object.hasOwn(record, key) ? record[key] : undefined;
-}
-
-function namesAt(record: PayloadRecord, path: string): string[] {
-  return textListOrMalformed(valueAt(record, 'names'), fieldPathOf(path, 'names'));
-}
-
-/** The pipeline's steps, addressed by its target; null for any other target. */
-function typedStepsEditAt(record: PayloadRecord, target: TypedEditTarget, path: string): PipelineStepsDraftEdit | null {
-  const valuePath = fieldPathOf(path, 'value');
-  const value     = valueAt(record, 'value');
-  switch (target) {
-    case 'gate':
-      return { target, name: textAt(record, path, 'name'), value: definitionOrNullAt(value, valuePath) as PipelineGate | null };
-    case 'prepare':
-      return { target, name: textAt(record, path, 'name'), value: definitionOrNullAt(value, valuePath) as PipelineStep | null };
-    case 'phase-order':
-      return { target, phase: oneOf(GATE_PHASES, record, path, 'phase'), names: namesAt(record, path) };
-    case 'prepare-order':
-      return { target, names: namesAt(record, path) };
-    case 'review':
-      return { target, value: definitionOrNullAt(value, valuePath) as PipelineReview | null };
-    case 'constitution':
-      return { target, value: definitionOrNullAt(value, valuePath) as PipelineConstitution | null };
-    default:
-      return null;
-  }
-}
-
-/**
- * A person's typed edit at `edits[index]`, read by its target, its keys and the shape of each value. A definition is taken as sent, as the
- * field reading takes it, since the whole draft is validated once every edit is written.
- */
-function typedDraftEditReadingOf(edit: unknown, index: number): PayloadReading<PipelineDraftEdit> {
-  const path = `edits[${index}]`;
-  return readingOf((): PipelineDraftEdit => {
-    const { record, target } = typedEditRecordAt(edit, path);
-    const stepsEdit = typedStepsEditAt(record, target, path);
-    if (stepsEdit !== null) return stepsEdit;
-    const valuePath = fieldPathOf(path, 'value');
-    const value     = valueAt(record, 'value');
-    switch (target) {
-      case 'role':
-        return { target, role: oneOf(PIPELINE_AGENT_ROLES, record, path, 'role'), value: definitionOrNullAt(value, valuePath) as AgentStepSettings | null };
-      case 'airlock':
-        return { target, value: definitionOrNullAt(value, valuePath) as PipelineAirlock | null };
-      case 'tools':
-        return { target, value: toolsOrNullAt(value, valuePath) };
-      case 'approval':
-        if (value !== null && typeof value !== 'boolean') malformed(valuePath);
-        return { target, approval: oneOf(PIPELINE_APPROVALS, record, path, 'approval'), value };
-      case 'ticket-writing':
-        return { target, value: ticketWritingRouteOrNullAt(value, valuePath) };
-      default:
-        return malformed(fieldPathOf(path, 'target'));
-    }
-  });
-}
-
-/** The agent's edits, each with its own summary sentence; a field outside the closed union is malformed. */
-function proposalReadingOf(payload: unknown): PayloadReading<SummarisedDraftEdit[]> {
+/** The agent's edits of the draft, each of the closed kinds User's edits have; a kind outside them, or a misshapen one, is malformed. */
+function proposalReadingOf(payload: unknown): PayloadReading<DraftEdit[]> {
   return readingOf(() => {
     const { edits } = closedRecordAt(payload, '', PROPOSAL_KEYS);
     if (!Array.isArray(edits) || edits.length === 0) malformed('edits');
-    return edits.map((proposed: unknown, index) => {
-      const path   = `edits[${index}]`;
-      const record = closedRecordAt(proposed, path, PROPOSED_EDIT_KEYS);
-      return { edit: draftEditAt(record, path), summary: textAt(record, path, 'summary') };
+    return edits.map((edit: unknown, index) => {
+      const reading = DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, index);
+      if (reading.verdict === 'malformed') malformed(reading.field);
+      return reading.value;
     });
   });
 }
 
-/** Only a step the agent works on: research, constitution or design. */
+/** Only a step the agent works on: research, constitution or pipeline. */
 function readyStepReadingOf(payload: unknown): PayloadReading<SetupQuestionStep> {
   return readingOf(() => oneOf(SETUP_QUESTION_STEPS, closedRecordAt(payload, '', READY_STEP_KEYS), '', 'step'));
 }
@@ -399,8 +191,6 @@ export const SetupPayloadSchemas = Object.freeze({
   findingReadingOf,
   questionReadingOf,
   constitutionReadingOf,
-  draftEditReadingOf,
-  typedDraftEditReadingOf,
   proposalReadingOf,
   readyStepReadingOf,
 });

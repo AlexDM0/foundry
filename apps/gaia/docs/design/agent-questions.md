@@ -1,28 +1,29 @@
 # The agent asks on the document
 
-How a spec or plan agent's clarifying question shows on a ticket's document page, how User answers it, and how it holds the document's
-approval. The look is taken from artboard 11 of the spec and plan design ("The spec agent asks you on the spec", `Agent-asks.dc.html`,
+How a spec or plan agent's clarifying question shows on a ticket's document page, how User answers it, and how it holds the sign-off of
+the document's file. The look is taken from artboard 11 of the spec and plan design ("The spec agent asks you on the spec", `Agent-asks.dc.html`,
 1440 × 900, light, interactive: an option is picked and Answer pressed); its dark theme is Gaia's tokens' dark values. The behaviour is the
 owner's. A question is an open `agent-question` decision whose `document`, `anchor` and `placement` forge serves; its answer is the
 document's message naming the decision (`docs/forge-requirements.md` V15).
 
 Built in: `page/board/views/documents/` (`DocumentQuestionsModel.ts`, `DocumentQuestionCard.tsx`, and the page, Preview, chat, strip and
-head they feed), `page/shared/BoardRouter.ts` (the line of a documents route), the Questions view's link, styled by
+head they feed), `page/shared/BoardRouter.ts` (the line of a documents route, `documents/ticket/<id>/<spec|plan>`, or of any markdown
+artifact by its file name, `documents/ticket/<id>/file/<fileName>`), the Questions view's link, styled by
 `page/styles/board/documents.css`. Held by: their specs beside them, and `page/Screens.visual.spec.ts`, which paints artboard 11 from
 `SPEC_ASKS_DOCUMENTS` and `SAVED_CHOICE_QUESTION` (`page/board/testing/TicketDocumentsFixture.ts`): E7 open, E8 answered.
 
 ## The head
 
 - The breadcrumb: the forge's name › Tickets › the segment the ticket stands in (In draft, Active or Finished, `tickets.md`) › `#004`
-  and the title. The forge's name opens the board at the tab used last; Tickets opens Tickets; the segment opens `tickets/<segment>`;
-  the ticket's crumb, in ink, opens its detail on Tickets. 13px, muted, `›` between.
+  and the title › the file's name (`spec.md`). The forge's name opens the board at the tab used last; Tickets opens Tickets; the segment
+  opens `tickets/<segment>`; the ticket's crumb opens its detail on Tickets. 13px, muted, `›` between.
 - "Next waiting on you ›", orange and underlined, after the head's gap, before Preview · Code · Split: the next row of In draft's
   "Waiting on you" after this ticket, oldest wait first, round to the first; it opens what that row's action opens. Absent while no other
   draft waits on User.
 - While the agent's questions on the shown document are open, beside the primary button: "1 question open", "2 questions open" (12px,
-  weight 600, orange), and "Approve spec · start Plan" (the plan's "Approve plan · start build") is disabled, its tooltip and accessible
-  name "Answer the open questions first.". Should forge refuse an approval anyway (a question asked since the page read the board), its
-  sentence shows beside the button verbatim.
+  weight 600, orange), and the primary "Sign off spec.md" (the file's name) is disabled, its tooltip and accessible name "Answer the open
+  questions first.". Should forge refuse a sign-off anyway (a question asked since the page read the board), its sentence shows beside
+  the button verbatim.
 
 ## In the document
 

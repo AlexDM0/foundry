@@ -18,6 +18,7 @@ import { jobFolderIn }                                    from '../../src/servic
 import { JobNextGateSteps, type NextGateStepBoard }       from '../../src/services/hephaestus/JobNextGateSteps.ts';
 import { JobResumption }                                  from '../../src/services/hephaestus/JobResumption.ts';
 import { RedHandoff }                                     from '../../src/services/hephaestus/RedHandoff.ts';
+import { SessionLabelledData }                            from '../../src/services/hephaestus/SessionLabelledData.ts';
 import type { SessionPlace }                              from '../../src/services/hephaestus/SessionPlace.ts';
 import { resourceFilePathOf }                             from '../../src/shared/ResourceFilePath.ts';
 import { fakeAgentAdapter }                               from '../../src/testing/FakeAgentAdapter.ts';
@@ -73,6 +74,9 @@ function boardOf(jobs: readonly Readonly<Job>[], reviewRuns = true, wait: StubWa
     hookPointOfTicket: () => (wait.hookPoint === null ? null : {
       hookPoint: wait.hookPoint, entry: 'built', pipelineVersion: 1, enteredAt: '', handedOver: null
     }),
+    ticketPipelineViewOfJob: () => applied.definition,
+    pipelineOfTicket:        () => applied,
+    ticketByReference:       () => undefined,
   } as unknown as StubBoard;
 }
 
@@ -134,18 +138,16 @@ function redHandoffResumeLineOf(board: StubBoard, job: Readonly<Job>, kind: RedH
     mkdirSync(jobFolder, { recursive: true });
     RedHandoff.writeRedHandoff(jobFolder, {
       kind,
-      name:                kind === 'merge-conflict' ? 'main' : 'unit-tests',
-      command:             kind === 'merge-conflict' ? null : 'bun run unit-tests',
+      name:                kind === 'customs' ? 'V4' : 'unit-tests',
+      command:             kind === 'customs' ? null : 'bun run unit-tests',
       fixCommand:          null,
       commit:              'example-commit',
-      exitCode:            kind === 'merge-conflict' ? null : 1,
+      exitCode:            kind === 'customs' ? null : 1,
       gateFailureNotePath: RedHandoff.gateFailureNotePathOf(jobFolder),
       fullLogPath:         null,
       resume:              1,
       resumesAllowed:      2,
-      callBudget:          30,
       interruptedInstance: 1,
-      ...kind === 'merge-conflict' ? { mergedTip: 'example-main-tip' } : {},
     }, 'expected 2, received 3');
     const line = JobResumption.resumeLineOf(trackerDirectory, board, { ...job, childInstance: 2, interruption: 'handoff-red' }, RESUME_MESSAGES, () => ROOT_PLACE);
     if (typeof line !== 'string') throw new Error('the red handoff could not be read');
@@ -181,8 +183,8 @@ describe('the builder', () => {
     expect(namedGatesOf(message)).toEqual(BUILD_GATES);
   });
 
-  test('resumed to fix a red gate, or a merge of the target that conflicted, is told Build gates after the handoff', () => {
-    for (const kind of ['gate', 'merge-conflict'] as const) {
+  test('resumed to fix a red gate or a refused Customs check is told Build gates after the handoff', () => {
+    for (const kind of ['gate', 'customs'] as const) {
       const line = redHandoffResumeLineOf(board, builder, kind);
       expect(line.startsWith('Example red handoff message')).toBe(true);
       expect(namedGatesOf(line)).toEqual(BUILD_GATES);
@@ -373,8 +375,26 @@ describe('the prompts and templates under resources', () => {
     const namingThePlaceholder = files.filter((path) => readFileSync(join(resourcesFolder, path), 'utf8').includes('{{nextGates}}'));
 
     expect(namingTheirOwn).toEqual([]);
-    expect(namingThePlaceholder.sort()).toEqual([
-      'prompts/BuildPrompt.md', 'prompts/BuiltInBriefBuilder.md', 'prompts/BuiltInBriefReReviewer.md', 'prompts/BuiltInBriefReviewer.md', 'prompts/ReviewPrompt.md',
-    ]);
+    expect(namingThePlaceholder.sort()).toEqual(['prompts/BuildPrompt.md', 'prompts/ReviewPrompt.md']);
+  });
+});
+
+describe('the constitution in a resuming message', () => {
+  test('follows the gates of a resumed instance whose launch found it changed, and nothing follows them when it did not', () => {
+    const trackerDirectory = createScratchDirectory('next-gates-constitution-resume');
+    try {
+      const job = jobOf({});
+      const board = boardOf([job]);
+      const resumed = { ...job, childInstance: 2, interruption: 'talos-lost' } as unknown as Readonly<Job>;
+      const lineOf = (): unknown => JobResumption.resumeLineOf(trackerDirectory, board, resumed, RESUME_MESSAGES, () => ROOT_PLACE);
+      expect(lineOf()).not.toContain('Example rule');
+
+      SessionLabelledData.storeResumeNotice(jobFolderIn(trackerDirectory, job.id), 2, '\n\n## The constitution of the board\n\nExample rule.\n');
+
+      expect(String(lineOf()).endsWith('\n\n## The constitution of the board\n\nExample rule.\n')).toBe(true);
+      expect(namedGatesOf(String(lineOf()))).toEqual(BUILD_GATES);
+    } finally {
+      removeScratchDirectory(trackerDirectory);
+    }
   });
 });

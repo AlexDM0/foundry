@@ -1,10 +1,9 @@
 /**
- * Which instruction files a launch reads, in which order, and which tracked paths the checks-definition check (`checksDefinitionUnchanged`) protects:
- * each role reads its own list, and one missing file refuses the whole reading. Tracked files are read from one commit of the main line; git answers
- * from the recorded answers of `src/testing/RecordedGit.ts`.
+ * Which document a launch reads as an agent's instructions, and the constitution it carries as data. What matters: each of the six steps reads
+ * a copy from the main line's tip, else the default where git confirms none or the checkout shows none, refused where git cannot answer; the
+ * fixed three read the program's text; every job role has a document; the defaults name their step's Delivers and no hand-over.
  */
 import {
-  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -20,27 +19,70 @@ import {
   test
 } from 'bun:test';
 
-import type { Job }                                               from '../../domain/tracker-model/@types/Job.ts';
-import { PIPELINE_AGENT_ROLES }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineAgentRole }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { PipelineSetup }                                     from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import { PipelineUtil }                                           from '../../domain/tracker-model/utils/PipelineUtil.ts';
-import { BOARD_CONSTITUTION_PATH }                                from '../../shared/constants/BoardDocuments.ts';
-import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit } from '../../testing/RecordedGit.ts';
-import { createScratchDirectory, removeScratchDirectory }         from '../../testing/ScratchWorkspace.ts';
-import { describeWhenGitIsRecorded }                              from '../../testing/ToolGuard.ts';
+import { FIXED_AGENTS }                                                               from '../../domain/tracker-model/@types/AgentInstructions.ts';
+import type { Job, JobRole }                                                          from '../../domain/tracker-model/@types/Job.ts';
+import { COPYABLE_AGENT_STEPS, type CopyableAgentStep }                               from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDraftRecord }                                                   from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineSetup }                                                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import { DEFAULT_DELIVERS_OF_STEP }                                                   from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { InstructionNamesUtil }                                                       from '../../domain/tracker-model/utils/InstructionNamesUtil.ts';
+import { resourceFilePathOf }                                                         from '../../shared/ResourceFilePath.ts';
+import { BOARD_CONSTITUTION_PATH, boardCopyPathOf, INSTRUCTIONS_FILE_NAMES_OF_STEPS } from '../../shared/constants/BoardDocuments.ts';
+import { GIT_CALL_SHAPES, RECORDED_PLACEHOLDERS, useRecordedGit }                     from '../../testing/RecordedGit.ts';
+import type { RecordedGitStep }                                                       from '../../testing/RecordedGit.ts';
+import { createScratchDirectory, removeScratchDirectory }                             from '../../testing/ScratchWorkspace.ts';
+import { describeWhenGitIsRecorded }                                                  from '../../testing/ToolGuard.ts';
 import {
   CONSTITUTION_DEFAULT_PATH,
+  INSTALLED_AGENTS_FOLDER,
   InstructionFiles,
-  builtInBriefPathOf,
-  defaultInstructionPathOf
+  defaultInstructionsPathOf,
+  fixedInstructionsPathOf
 } from './InstructionFiles.ts';
 
 const recordedGit = useRecordedGit();
 
 const MAIN_LINE = 'main';
 
+const MAIN_TIP = '1'.repeat(40);
+
 const OTHER_CONSTITUTION_PATH = 'docs/CONSTITUTION.md';
+
+/** The template each default is installed from. */
+const TEMPLATE_OF_STEP: Readonly<Record<CopyableAgentStep, string>> = {
+  'spec':      'SpecWriterInstructions.md',
+  'ticket':    'TicketWriterInstructions.md',
+  'plan':      'PlannerInstructions.md',
+  'builder':   'BuilderInstructions.md',
+  'reviewer':  'ReviewerInstructions.md',
+  're-review': 'ReReviewerInstructions.md',
+};
+
+/** The Delivers of each step in the pipeline the specification proposes, its Agent steps table. */
+const SPECIFIED_DELIVERS_OF_STEP: Readonly<Record<CopyableAgentStep, readonly string[]>> = {
+  'spec':      ['spec.md'],
+  'ticket':    ['ticket.md'],
+  'plan':      ['plan.md', 'illustration-*.html', 'notes-*.md'],
+  'builder':   [],
+  'reviewer':  [],
+  're-review': [],
+};
+
+/** Every job role, so a role added without a document fails here. */
+const EVERY_JOB_ROLE: Readonly<Record<JobRole, true>> = {
+  'builder':              true,
+  'reviewer':             true,
+  're-reviewer':          true,
+  'conflict-re-reviewer': true,
+  'assistant':            true,
+  'product-owner':        true,
+  'pipeline-agent':       true,
+  'spec-agent':           true,
+  'plan-agent':           true,
+  'ticket-writer':        true,
+  'editing-agent':        true,
+  'hook-agent':           true,
+};
 
 let repositoryDirectory = '';
 
@@ -50,22 +92,50 @@ function jobOf(kind: string, role: Job['role']): Readonly<Job> {
   } as unknown as Readonly<Job>;
 }
 
-function writeDataFolderFile(path: string, text: string): void {
+function writeRepositoryFile(path: string, text: string): void {
   mkdirSync(dirname(join(repositoryDirectory, path)), { recursive: true });
   writeFileSync(join(repositoryDirectory, path), text);
 }
 
-/** Each installed default holds its own name, so a reading shows which files it took and in which order. */
+/** Each installed default holds its own name, so a reading shows which file it took. */
 function writeEveryDefault(): void {
-  writeDataFolderFile(CONSTITUTION_DEFAULT_PATH, 'constitution default\n');
-  for (const role of PIPELINE_AGENT_ROLES) writeDataFolderFile(defaultInstructionPathOf(role), `${role} default\n`);
+  writeRepositoryFile(CONSTITUTION_DEFAULT_PATH, 'constitution default\n');
+  for (const agentStep of COPYABLE_AGENT_STEPS) writeRepositoryFile(defaultInstructionsPathOf(agentStep), `${agentStep} default\n`);
 }
 
-function pathsReadFor(trackedConstitutionPath: string | null, job: Readonly<Job>): string[] {
-  const reading = InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, trackedConstitutionPath, job);
-  if (reading.verdict !== 'read') throw new Error(`the reading was ${reading.verdict} of ${reading.path}`);
-  return reading.files.map((file) => file.path);
+function templateOf(agentStep: CopyableAgentStep): string {
+  return readFileSync(resourceFilePathOf('templates', TEMPLATE_OF_STEP[agentStep]), 'utf8');
 }
+
+const MAIN_TIP_READ: RecordedGitStep = {
+  gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_LINE}^{commit}`],
+  answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
+  filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
+};
+
+function blobArgumentsOf(path: string): string[] {
+  return ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${path}`];
+}
+
+/** The main line's tip holds `path` with `text`, as `git show` prints it. */
+function mainLineHolding(path: string, text: string): RecordedGitStep[] {
+  return [
+    MAIN_TIP_READ,
+    { gitArguments: blobArgumentsOf(path), answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_PATH, filledIn: { [RECORDED_PLACEHOLDERS.BLOB]: '2'.repeat(40) } },
+    { gitArguments: ['show', `${MAIN_TIP}:${path}`], answeredAs: GIT_CALL_SHAPES.FILE_ON_BRANCH, filledIn: { [RECORDED_PLACEHOLDERS.TEXT]: text } },
+  ];
+}
+
+/** Git confirms the main line's tip holds no such file. */
+function mainLineWithout(path: string): RecordedGitStep[] {
+  return [MAIN_TIP_READ, { gitArguments: blobArgumentsOf(path), answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_MISSING_PATH }];
+}
+
+/** A main line that does not resolve while another branch is checked out: git cannot say what it holds. */
+const UNREADABLE_MAIN_LINE: RecordedGitStep[] = [
+  { ...MAIN_TIP_READ, answeredAs: GIT_CALL_SHAPES.RESOLVED_MISSING_REVISION },
+  { gitArguments: ['symbolic-ref', '--quiet', '--short', 'HEAD'], answeredAs: GIT_CALL_SHAPES.CURRENT_BRANCH, filledIn: { [RECORDED_PLACEHOLDERS.BRANCH]: 'example-feature' } },
+];
 
 beforeEach(() => {
   repositoryDirectory = createScratchDirectory('instruction-files');
@@ -76,150 +146,332 @@ afterEach(() => {
   removeScratchDirectory(repositoryDirectory);
 });
 
-describe('the role whose list a job reads', () => {
-  test('each job role reads its own list, a build and a review by their kind where no role is stored', () => {
-    expect([
-      InstructionFiles.instructionRoleOf(jobOf('build', 'builder')),
-      InstructionFiles.instructionRoleOf(jobOf('build', null)),
-      InstructionFiles.instructionRoleOf(jobOf('review', 'reviewer')),
-      InstructionFiles.instructionRoleOf(jobOf('review', 're-reviewer')),
-      InstructionFiles.instructionRoleOf(jobOf('review', null)),
-      InstructionFiles.instructionRoleOf(jobOf('product-owner', 'product-owner')),
-      InstructionFiles.instructionRoleOf(jobOf('pipeline-agent', 'pipeline-agent')),
-      InstructionFiles.instructionRoleOf(jobOf('assistant', 'assistant')),
-    ]).toEqual(['builder', 'builder', 'reviewer', 'reReviewer', 'reviewer', 'productOwner', 'pipelineAgent', 'assistant']);
+describe('whose instructions a job reads', () => {
+  test('every job role but the editing agent reads one document: a step\'s, a hook\'s own or a fixed agent\'s', () => {
+    const agentKinds = (Object.keys(EVERY_JOB_ROLE) as JobRole[]).map((role) => [role, InstructionFiles.instructionsAgentOf(jobOf('review', role))?.kind ?? null]);
+
+    expect(agentKinds.filter(([, kind]) => kind === null)).toEqual([['editing-agent', null]]);
   });
 
-  test('an Airlock agent reads the list of the role it stands in for, and a job that runs no agent reads none', () => {
+  test('the Ticket step\'s agent reads the ticket step\'s document, and the editing agent of a hook\'s file reads none', () => {
+    expect(InstructionFiles.instructionsAgentOf(jobOf('document-agent', 'ticket-writer'))).toEqual({ kind: 'step', agentStep: 'ticket' });
+    expect(InstructionFiles.instructionsAgentOf(jobOf('document-agent', 'editing-agent'))).toBeNull();
+  });
+
+  test('each job reads its step\'s document, a build and a review by their kind where no role is stored', () => {
     expect([
-      InstructionFiles.instructionRoleOf(jobOf('merge-agent', 'builder')),
-      InstructionFiles.instructionRoleOf(jobOf('merge-agent', 'reviewer')),
-      InstructionFiles.instructionRoleOf(jobOf('merge-agent', 're-reviewer')),
-      InstructionFiles.instructionRoleOf(jobOf('merge-agent', 'conflict-re-reviewer')),
-      InstructionFiles.instructionRoleOf(jobOf('merge', null)),
-    ]).toEqual(['builder', 'reviewer', 'reReviewer', 'conflictReReviewer', null]);
+      jobOf('build', 'builder'),
+      jobOf('build', null),
+      jobOf('review', 'reviewer'),
+      jobOf('review', 're-reviewer'),
+      jobOf('review', null),
+      jobOf('document-agent', 'spec-agent'),
+      jobOf('document-agent', 'plan-agent'),
+    ].map((job) => InstructionFiles.instructionsAgentOf(job))).toEqual([
+      { kind: 'step', agentStep: 'builder' },
+      { kind: 'step', agentStep: 'builder' },
+      { kind: 'step', agentStep: 'reviewer' },
+      { kind: 'step', agentStep: 're-review' },
+      { kind: 'step', agentStep: 'reviewer' },
+      { kind: 'step', agentStep: 'spec' },
+      { kind: 'step', agentStep: 'plan' },
+    ]);
+  });
+
+  test('an Airlock agent reads the document of the role it stands in for, a conflict re-review Re-review\'s, and a merge none', () => {
+    expect([
+      jobOf('merge-agent', 'builder'),
+      jobOf('merge-agent', 'reviewer'),
+      jobOf('merge-agent', 're-reviewer'),
+      jobOf('merge-agent', 'conflict-re-reviewer'),
+      jobOf('merge', null),
+    ].map((job) => InstructionFiles.instructionsAgentOf(job))).toEqual([
+      { kind: 'step', agentStep: 'builder' },
+      { kind: 'step', agentStep: 'reviewer' },
+      { kind: 'step', agentStep: 're-review' },
+      { kind: 'step', agentStep: 're-review' },
+      null,
+    ]);
+  });
+
+  test('the product owner, the pipeline agent and the Assistant read forge\'s fixed text, and no file of theirs is installed', () => {
+    expect([jobOf('product-owner', 'product-owner'), jobOf('pipeline-agent', 'pipeline-agent'), jobOf('assistant', 'assistant')]
+      .map((job) => InstructionFiles.instructionsAgentOf(job))).toEqual(FIXED_AGENTS.map((agent) => ({ kind: 'fixed', agent })));
+    expect(Object.values(INSTRUCTIONS_FILE_NAMES_OF_STEPS)).toEqual(['spec-writer', 'ticket-writer', 'planner', 'builder', 'reviewer', 're-reviewer']);
   });
 });
 
-describe('the constitution an instruction entry names', () => {
-  test('a pipeline that names no constitution reads the one agents read on the board, and a draft that names one reads its own', () => {
-    const constitution = { kind: 'constitution' } as const;
-    expect(InstructionFiles.instructionPathOf(null, constitution, BOARD_CONSTITUTION_PATH)).toBe(BOARD_CONSTITUTION_PATH);
-    expect(InstructionFiles.instructionPathOf(null, constitution, null)).toBe(CONSTITUTION_DEFAULT_PATH);
-    expect(InstructionFiles.instructionPathOf({ ...PipelineUtil.minimalPipelineOf(), constitution: { path: 'docs/constitution.md' } }, constitution, BOARD_CONSTITUTION_PATH))
-      .toBe('docs/constitution.md');
+describe('the default a step reads while the main checkout shows no copy', () => {
+  test.each([...COPYABLE_AGENT_STEPS])('%s reads forge\'s installed default, asking git nothing', async (agentStep) => {
+    const reading = await recordedGit.playStage([], async () => InstructionFiles.instructionsReadingOf(repositoryDirectory, MAIN_LINE, { kind: 'step', agentStep }));
+
+    expect(reading).toMatchObject({
+      verdict: 'read', source: { kind: 'default', agentStep }, path: defaultInstructionsPathOf(agentStep), markdown: `${agentStep} default\n`
+    });
+  });
+
+  test('the default a copy is made from is read whatever the board copied, asking git nothing', async () => {
+    writeRepositoryFile(boardCopyPathOf('planner'), 'The board\'s planner.\n');
+    const reading = await recordedGit.playStage([], async () => InstructionFiles.defaultInstructionsReadingOf(repositoryDirectory, 'plan'));
+
+    expect(reading).toEqual({
+      verdict:     'read',
+      source:      { kind: 'default', agentStep: 'plan' },
+      path:        defaultInstructionsPathOf('plan'),
+      markdown:    'plan default\n',
+      contentHash: InstructionFiles.contentHashOf('plan default\n'),
+    });
+  });
+
+  test('the Ticket step\'s agent launches on forge\'s default ticket-writer.md, the constitution beside it as data', () => {
+    expect(InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('document-agent', 'ticket-writer'))).toEqual({
+      verdict:      'read',
+      instructions: 'ticket default\n',
+      constitution: 'constitution default\n',
+      files:        [
+        { path: defaultInstructionsPathOf('ticket'), contentHash: InstructionFiles.contentHashOf('ticket default\n') },
+        { path: CONSTITUTION_DEFAULT_PATH, contentHash: InstructionFiles.contentHashOf('constitution default\n') },
+      ],
+    });
+    expect(defaultInstructionsPathOf('ticket')).toBe(`${INSTALLED_AGENTS_FOLDER}/ticket-writer.md`);
+  });
+
+  test('the editing agent of a hook\'s file launches on no document and no constitution: forge\'s launch message is its brief', () => {
+    expect(InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('document-agent', 'editing-agent'))).toEqual({
+      verdict: 'read', instructions: '', constitution: null, files: []
+    });
+  });
+
+  test('a missing default refuses the launch, naming the installed file', () => {
+    rmSync(join(repositoryDirectory, defaultInstructionsPathOf('builder')));
+
+    expect(InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder')))
+      .toEqual({ verdict: 'instructions-missing', path: defaultInstructionsPathOf('builder') });
   });
 });
 
-describe('the files a reading takes', () => {
-  test('each role reads its default list: the re-reviewers read the constitution, the reviewer\'s default, then their own', () => {
-    expect(pathsReadFor(null, jobOf('review', 're-reviewer'))).toEqual([
-      CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('reviewer'), defaultInstructionPathOf('reReviewer'),
-    ]);
-    expect(pathsReadFor(null, jobOf('merge-agent', 'conflict-re-reviewer'))).toEqual([
-      CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('reviewer'), defaultInstructionPathOf('conflictReReviewer'),
-    ]);
-    expect(pathsReadFor(null, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
-    expect(pathsReadFor(null, jobOf('assistant', 'assistant'))).toEqual([defaultInstructionPathOf('assistant')]);
+describeWhenGitIsRecorded('a board\'s copy, read from the main line', () => {
+  test.each([...COPYABLE_AGENT_STEPS])('%s reads the copy the main line\'s tip holds, never the checkout\'s text', async (agentStep) => {
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
+    writeRepositoryFile(copyPath, 'The checkout\'s text, never read.\n');
+    const reading = await recordedGit.playStage(
+      mainLineHolding(copyPath, `The board's ${agentStep}.`),
+      async () => InstructionFiles.instructionsReadingOf(repositoryDirectory, MAIN_LINE, { kind: 'step', agentStep }),
+    );
+
+    expect(reading).toMatchObject({
+      verdict: 'read', source: { kind: 'board-copy', agentStep }, path: copyPath, markdown: `The board's ${agentStep}.\n`
+    });
   });
 
-  test('every role has a built-in brief that names its role', () => {
-    const missing = PIPELINE_AGENT_ROLES.filter((role) => !existsSync(builtInBriefPathOf(role)));
+  test('a copy the main checkout does not show is read from the main line once a version committed the board\'s documents', async () => {
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS.builder);
+    const reading = await recordedGit.playStage(
+      mainLineHolding(copyPath, 'The board\'s builder.'),
+      async () => InstructionFiles.instructionsReadingOf(repositoryDirectory, MAIN_LINE, { kind: 'step', agentStep: 'builder' }, true),
+    );
 
-    expect(missing).toEqual([]);
-    expect(builtInBriefPathOf('conflictReReviewer').endsWith(join('resources', 'prompts', 'BuiltInBriefConflictReReviewer.md'))).toBe(true);
-    const roleWordOfRole: Readonly<Record<PipelineAgentRole, string>> = {
-      productOwner:       'product owner',
-      specAgent:          'spec agent',
-      planAgent:          'plan agent',
-      builder:            'builder',
-      reviewer:           'reviewer',
-      reReviewer:         're-reviewer',
-      conflictReReviewer: 'conflict re-reviewer',
-      pipelineAgent:      'pipeline agent',
-      assistant:          'Assistant',
+    expect(reading).toMatchObject({ verdict: 'read', source: { kind: 'board-copy', agentStep: 'builder' }, markdown: 'The board\'s builder.\n' });
+  });
+
+  test.each([...COPYABLE_AGENT_STEPS])('%s reads the default again where git confirms the main line holds no copy', async (agentStep) => {
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
+    writeRepositoryFile(copyPath, 'A copy on a branch only.\n');
+    const reading = await recordedGit.playStage(
+      mainLineWithout(copyPath),
+      async () => InstructionFiles.instructionsReadingOf(repositoryDirectory, MAIN_LINE, { kind: 'step', agentStep }),
+    );
+
+    expect(reading).toMatchObject({ verdict: 'read', source: { kind: 'default', agentStep }, markdown: `${agentStep} default\n` });
+  });
+
+  test.each([...COPYABLE_AGENT_STEPS])('%s is refused, naming the copy, where git cannot read the main line', async (agentStep) => {
+    const copyPath = boardCopyPathOf(INSTRUCTIONS_FILE_NAMES_OF_STEPS[agentStep]);
+    writeRepositoryFile(copyPath, 'A copy.\n');
+    const reading = await recordedGit.playStage(
+      UNREADABLE_MAIN_LINE,
+      async () => InstructionFiles.instructionsReadingOf(repositoryDirectory, MAIN_LINE, { kind: 'step', agentStep }),
+    );
+
+    expect(reading).toEqual({ verdict: 'main-line-unreadable', path: copyPath });
+  });
+
+  test('the Ticket step\'s agent launches on the main line\'s copy of ticket-writer.md', async () => {
+    const copyPath = boardCopyPathOf('ticket-writer');
+    writeRepositoryFile(copyPath, 'A copy.\n');
+    const reading = await recordedGit.playStage(
+      mainLineHolding(copyPath, 'Write the ticket with care.'),
+      async () => InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('document-agent', 'ticket-writer')),
+    );
+
+    expect(reading).toMatchObject({ verdict: 'read', instructions: 'Write the ticket with care.\n', constitution: 'constitution default\n' });
+  });
+
+  test('a launch records the copy\'s path and the full SHA-256 of the text it was given', async () => {
+    const copyPath = boardCopyPathOf('builder');
+    writeRepositoryFile(copyPath, 'A copy.\n');
+    const reading = await recordedGit.playStage(
+      mainLineHolding(copyPath, 'Build with care.'),
+      async () => InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder')),
+    );
+
+    expect(reading.verdict === 'read' ? reading.files : reading).toEqual([
+      { path: copyPath, contentHash: InstructionFiles.contentHashOf('Build with care.\n') },
+      { path: CONSTITUTION_DEFAULT_PATH, contentHash: InstructionFiles.contentHashOf('constitution default\n') },
+    ]);
+    expect(InstructionFiles.contentHashOf('Build with care.\n')).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('the fixed agents', () => {
+  test.each([...FIXED_AGENTS])('%s reads the program\'s own text, and the launch records no file for it', (agent) => {
+    const job = jobOf(agent, agent);
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job);
+
+    expect(reading).toMatchObject({ verdict: 'read', instructions: readFileSync(fixedInstructionsPathOf(agent), 'utf8') });
+    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : reading).toEqual(agent === 'pipeline-agent' ? [CONSTITUTION_DEFAULT_PATH] : []);
+  });
+
+  test.each([...FIXED_AGENTS])('%s reads the program\'s text whatever a setup\'s draft holds', (agent) => {
+    const draftInstructions = { instructions: [{ kind: 'file', path: 'docs/example.md' }] };
+    const draftAgents = { productOwner: draftInstructions, pipelineAgent: draftInstructions, assistant: draftInstructions };
+    const setup = { agentJobId: 'J7', constitution: { markdown: '# Draft' }, draft: { agents: draftAgents } };
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf(agent, agent), { setup: setup as unknown as Readonly<PipelineSetup> });
+
+    expect(reading).toMatchObject({ verdict: 'read', instructions: readFileSync(fixedInstructionsPathOf(agent), 'utf8') });
+  });
+});
+
+describe('the constitution a launch carries as data', () => {
+  test('goes to every step\'s agent whose Context names it, as forge proposes, and the pipeline agent, and to none of the product owner and the Assistant', () => {
+    const constitutionOf = (job: Readonly<Job>) => {
+      const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job);
+      return reading.verdict === 'read' ? reading.constitution : reading.verdict;
     };
-    const briefsNotNamingTheirRole = PIPELINE_AGENT_ROLES
-      .filter((role) => !readFileSync(builtInBriefPathOf(role), 'utf8').startsWith(`You are the ${roleWordOfRole[role]} `));
-    expect(briefsNotNamingTheirRole).toEqual([]);
+
+    expect([
+      jobOf('build', 'builder'),
+      jobOf('review', 'reviewer'),
+      jobOf('review', 're-reviewer'),
+      jobOf('merge-agent', 'conflict-re-reviewer'),
+      jobOf('document-agent', 'spec-agent'),
+      jobOf('document-agent', 'plan-agent'),
+      jobOf('pipeline-agent', 'pipeline-agent'),
+    ].map(constitutionOf)).toEqual(Array.from({ length: 7 }, () => 'constitution default\n'));
+    expect([jobOf('product-owner', 'product-owner'), jobOf('assistant', 'assistant')].map(constitutionOf)).toEqual([null, null]);
   });
 
-  test('one missing file refuses the whole reading, naming it, though the files around it exist', () => {
-    rmSync(join(repositoryDirectory, defaultInstructionPathOf('builder')));
+  test('goes to no step\'s agent whose Context does not name it, a reviewer with the constitution taken out among them, and the launch records no file for it', () => {
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('review', 'reviewer'), { stepContextNamesTheConstitution: false });
 
-    expect(InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder')))
-      .toEqual({ verdict: 'instructions-missing', path: defaultInstructionPathOf('builder') });
+    expect(reading).toMatchObject({ verdict: 'read', instructions: 'reviewer default\n', constitution: null });
+    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : reading).not.toContain(CONSTITUTION_DEFAULT_PATH);
+  });
+
+  test('goes to the pipeline agent whatever a step\'s Context names', () => {
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('pipeline-agent', 'pipeline-agent'), { stepContextNamesTheConstitution: false });
+
+    expect(reading).toMatchObject({ verdict: 'read', constitution: 'constitution default\n' });
+  });
+
+  test('is never part of the instructions', () => {
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder'));
+
+    expect(reading).toMatchObject({ verdict: 'read', instructions: 'builder default\n', constitution: 'constitution default\n' });
+  });
+
+  test('a missing installed default refuses the launch, naming it', () => {
+    rmSync(join(repositoryDirectory, CONSTITUTION_DEFAULT_PATH));
+
+    expect(InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder')))
+      .toEqual({ verdict: 'instructions-missing', path: CONSTITUTION_DEFAULT_PATH });
   });
 });
 
-describe('a pipeline agent', () => {
+describeWhenGitIsRecorded('the board\'s constitution as data', () => {
+  test('is the tracked constitution as the main line holds it, and the installed default where git confirms none', async () => {
+    const tracked = await recordedGit.playStage(
+      mainLineHolding(BOARD_CONSTITUTION_PATH, 'Main line rule.'),
+      async () => InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')),
+    );
+    const confirmedNone = await recordedGit.playStage(
+      mainLineWithout(BOARD_CONSTITUTION_PATH),
+      async () => InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')),
+    );
+
+    expect([tracked, confirmedNone].map((reading) => (reading.verdict === 'read' ? reading.constitution : reading.verdict)))
+      .toEqual(['Main line rule.\n', 'constitution default\n']);
+  });
+
+  test('a main line git cannot read refuses the launch naming the board\'s constitution, never reading the default in its place', async () => {
+    const reading = await recordedGit.playStage(
+      UNREADABLE_MAIN_LINE,
+      async () => InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')),
+    );
+
+    expect(reading).toEqual({ verdict: 'instructions-missing', path: BOARD_CONSTITUTION_PATH });
+  });
+});
+
+describe('a pipeline agent\'s constitution', () => {
   const PIPELINE_AGENT_JOB = jobOf('pipeline-agent', 'pipeline-agent');
 
-  /** Only the fields the reading looks at: which session the record holds, and its draft. */
-  function setupServing(agentJobId: string | null, constitution: string | null): Readonly<PipelineSetup> {
-    return { agentJobId, constitution: constitution === null ? null : { markdown: constitution } } as unknown as Readonly<PipelineSetup>;
+  /** Only the fields the reading looks at: which session the record holds, and the constitution its draft writes. */
+  function setupServing(agentJobId: string | null, constitution: string | null): { setup: Readonly<PipelineSetup>; setupDraft: Readonly<PipelineDraftRecord> } {
+    const written = { document: { kind: 'constitution' }, change: { kind: 'write', markdown: constitution }, mainBlobWhenStarted: null };
+    const boardDocumentChanges = constitution === null ? [] : [written];
+    return { setup: { agentJobId } as unknown as Readonly<PipelineSetup>, setupDraft: { boardDocumentChanges } as unknown as Readonly<PipelineDraftRecord> };
   }
 
-  function readingOf(setup: Readonly<PipelineSetup> | null): ReturnType<typeof InstructionFiles.readingFor> {
-    return InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, null, PIPELINE_AGENT_JOB, setup);
+  function constitutionOf(job: Readonly<Job>, serving: ReturnType<typeof setupServing> | null): string | null {
+    const reading = InstructionFiles.launchReadingFor(repositoryDirectory, MAIN_LINE, null, job, serving ?? { setup: null });
+    if (reading.verdict !== 'read') throw new Error(`the reading was ${reading.verdict} of ${reading.path}`);
+    return reading.constitution;
   }
 
-  test('reads the constitution, then its own default, where no setup record serves it', () => {
-    expect(readingOf(null)).toMatchObject({ verdict: 'read', text: 'constitution default\n\npipelineAgent default\n' });
-    expect(readingOf(setupServing('J99', 'Another session\'s draft.'))).toMatchObject({ text: 'constitution default\n\npipelineAgent default\n' });
+  test('is the installed default where no setup record serves it', () => {
+    expect(constitutionOf(PIPELINE_AGENT_JOB, null)).toBe('constitution default\n');
+    expect(constitutionOf(PIPELINE_AGENT_JOB, setupServing('J99', 'Another session\'s draft.'))).toBe('constitution default\n');
   });
 
-  test('served by the open record, reads the record\'s draft constitution in place of any file, and records no file for it', () => {
-    const reading = readingOf(setupServing(PIPELINE_AGENT_JOB.id, '# Draft constitution'));
-
-    expect(reading).toMatchObject({ verdict: 'read', text: '# Draft constitution\n\npipelineAgent default\n' });
-    expect(reading.verdict === 'read' ? reading.files.map((file) => file.path) : []).toEqual([defaultInstructionPathOf('pipelineAgent')]);
+  test('served by the open record, is the record\'s draft, and none while nothing is drafted', () => {
+    expect(constitutionOf(PIPELINE_AGENT_JOB, setupServing(PIPELINE_AGENT_JOB.id, '# Draft constitution'))).toBe('# Draft constitution');
+    expect(constitutionOf(PIPELINE_AGENT_JOB, setupServing(PIPELINE_AGENT_JOB.id, null))).toBeNull();
   });
 
-  test('served by the open record with no draft yet, reads no constitution at all, not the installed default', () => {
-    expect(readingOf(setupServing(PIPELINE_AGENT_JOB.id, null))).toMatchObject({ verdict: 'read', text: 'pipelineAgent default\n' });
-  });
-
-  test('any other role reads its constitution file whatever the record holds', () => {
-    const reading = InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, null, jobOf('build', 'builder'), setupServing('J7', 'Draft.'));
-
-    expect(reading).toMatchObject({ verdict: 'read', text: 'constitution default\n\nbuilder default\n' });
+  test('any other agent reads its constitution file whatever the record holds', () => {
+    expect(constitutionOf(jobOf('build', 'builder'), setupServing('J7', 'Draft.'))).toBe('constitution default\n');
   });
 });
 
-describeWhenGitIsRecorded('a constitution entry', () => {
-  const MAIN_TIP = '1'.repeat(40);
-  const mainLineHolding = (text: string) => [
-    {
-      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_LINE}^{commit}`],
-      answeredAs:   GIT_CALL_SHAPES.BRANCH_COMMIT_RESOLVED,
-      filledIn:     { [RECORDED_PLACEHOLDERS.COMMIT]: MAIN_TIP },
-    },
-    {
-      gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`],
-      answeredAs:   GIT_CALL_SHAPES.BLOB_OF_A_PATH,
-      filledIn:     { [RECORDED_PLACEHOLDERS.BLOB]: '2'.repeat(40) },
-    },
-    { gitArguments: ['show', `${MAIN_TIP}:${BOARD_CONSTITUTION_PATH}`], answeredAs: GIT_CALL_SHAPES.FILE_ON_BRANCH, filledIn: { [RECORDED_PLACEHOLDERS.TEXT]: text } },
-  ];
-
-  test('resolves to the tracked constitution, read from the main line, and to the installed default while none is tracked', async () => {
-    const paths = await recordedGit.playStage(mainLineHolding('Example constitution.'), async () => pathsReadFor(BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')));
-
-    expect(paths).toEqual([BOARD_CONSTITUTION_PATH, defaultInstructionPathOf('builder')]);
-    expect(pathsReadFor(null, jobOf('build', 'builder'))).toEqual([CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('builder')]);
+describe('forge\'s six defaults', () => {
+  test.each([...COPYABLE_AGENT_STEPS])('%s names under "What you deliver" exactly the Delivers the specification proposes for its step', (agentStep) => {
+    expect(InstructionNamesUtil.deliveredNamesOf(templateOf(agentStep))).toEqual([...SPECIFIED_DELIVERS_OF_STEP[agentStep]]);
+    expect(InstructionNamesUtil.namesItsDeliveries(templateOf(agentStep))).toBe(SPECIFIED_DELIVERS_OF_STEP[agentStep].length > 0);
   });
 
-  test('reads a constitution a pull or a merge brought to the main line at the next launch, as the main line has it', async () => {
-    const readingOf = async (text: string) => recordedGit.playStage(
-      mainLineHolding(text),
-      async () => InstructionFiles.readingFor(repositoryDirectory, MAIN_LINE, BOARD_CONSTITUTION_PATH, jobOf('build', 'builder')),
-    );
-    const beforeThePull = await readingOf('Rule before the pull.');
-    const afterThePull = await readingOf('Rule a pull brought.');
+  test('agree with the Delivers of the pipeline forge proposes for every step', () => {
+    const disagreeing = COPYABLE_AGENT_STEPS.filter((agentStep) => {
+      const proposed = DEFAULT_DELIVERS_OF_STEP[agentStep].map((entry) => entry.fileName);
+      return JSON.stringify(proposed) !== JSON.stringify(InstructionNamesUtil.deliveredNamesOf(templateOf(agentStep)));
+    });
 
-    expect([beforeThePull, afterThePull].map((reading) => (reading.verdict === 'read' ? reading.text.split('\n')[0] : reading.verdict)))
-      .toEqual(['Rule before the pull.', 'Rule a pull brought.']);
+    expect(disagreeing).toEqual([]);
+  });
+
+  test.each([...COPYABLE_AGENT_STEPS])('%s names no hand-over, no review file, no budget of calls and no placeholder of a job', (agentStep) => {
+    const text = templateOf(agentStep);
+
+    expect(text).not.toMatch(/hand-over|handover|review\.md|\bcalls\b|\{\{/i);
+  });
+});
+
+describe('a fixed agent\'s program text', () => {
+  test.each(['product-owner', 'pipeline-agent', 'assistant'] as const)('the text of %s is read from the program, asking git nothing', async (agent) => {
+    const path = fixedInstructionsPathOf(agent);
+    const text = await recordedGit.playStage([], async () => InstructionFiles.fileTextOf(repositoryDirectory, MAIN_TIP, path));
+
+    expect(text).toBe(readFileSync(path, 'utf8'));
   });
 });
 
@@ -291,12 +543,4 @@ describeWhenGitIsRecorded('main\'s board constitution', () => {
     expect(unborn).toEqual({ verdict: 'absent' });
     expect(otherBranch.verdict).toBe('unreadable');
   });
-});
-
-describe('the tracked files Customs V11 protects', () => {
-  test('the tracked constitution once, and no data-folder file of the default lists', () => {
-    expect(InstructionFiles.trackedInstructionPathsOf(BOARD_CONSTITUTION_PATH)).toEqual([BOARD_CONSTITUTION_PATH]);
-    expect(InstructionFiles.trackedInstructionPathsOf(null)).toEqual([]);
-  });
-
 });

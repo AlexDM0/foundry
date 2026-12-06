@@ -6,14 +6,20 @@ import {
   AGENT_HOOK_CODE_ACCESSES,
   APPROVAL_ENTRY_KINDS,
   type ApprovalEntry,
+  BOARD_DOCUMENT_KINDS,
+  type BoardDocument,
+  COPYABLE_AGENT_STEPS,
   CODE_APPROVERS,
   CONTEXT_ENTRY_KINDS,
   type ContextEntry,
   DELIVERS_EXPECTATION_KINDS,
   type DeliversEntry,
   type DeliversExpectation,
+  GATE_FAILURE_ACTION_KINDS,
+  type GateFailureAction,
   type GateId,
   HOOK_WORK_DONE_BY,
+  HOW_THE_PLAN_IS_MADE_CHOICES,
   type HookId,
   KEPT_BY_FORGE_FILES,
   type NetworkReach,
@@ -21,12 +27,15 @@ import {
   SCRIPT_HOOK_CODE_ACCESSES,
   SHOW_ME_CHOICES,
   STEP_APPROVAL_ENTRY_KINDS,
+  STEP_CONTEXT_ENTRY_KINDS,
+  type StepContextEntry,
   TICKET_ROUTES,
   WHEN_IT_SAYS_NO_KINDS,
   type WhenItSaysNo
 } from '../../domain/tracker-model/@types/Pipeline.ts';
 import type {
   ApprovalStepKey,
+  DefinitionDraftEdit,
   DraftEdit,
   GateFields,
   GateStepKey,
@@ -34,13 +43,14 @@ import type {
   PrepareStepFields,
   SwitchableApprovalStepKey
 } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { AGENT_EFFORTS, AGENT_MODELS }                  from '../../domain/tracker-model/constants/AgentSettings.ts';
-import { HOOK_POINT_NAMES }                             from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
-import { type AgentStepKey, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
-import { JsonRecordUtil }                               from '../../lib/json-record/JsonRecordUtil.ts';
+import { AGENT_EFFORTS, AGENT_MODELS }                                             from '../../domain/tracker-model/constants/AgentSettings.ts';
+import { HOOK_POINT_NAMES }                                                        from '../../domain/tracker-model/constants/HookPointVocabulary.ts';
+import { type AgentStepKey, DEFAULT_GATE_RETURN_COUNT, DEFAULT_HOOK_RETURN_COUNT } from '../../domain/tracker-model/constants/PipelineDefaults.ts';
+import { BoardDocumentChangesUtil }                                                from '../../domain/tracker-model/utils/BoardDocumentChangesUtil.ts';
+import { JsonRecordUtil }                                                          from '../../lib/json-record/JsonRecordUtil.ts';
 
-export type DraftEditPayloadReading =
-  | { verdict: 'read'; value: DraftEdit }
+export type DraftEditPayloadReading<Edit extends DraftEdit = DraftEdit> =
+  | { verdict: 'read'; value: Edit }
   | { verdict: 'malformed'; field: string };
 
 type PayloadRecord = Record<string, unknown>;
@@ -49,31 +59,37 @@ const AGENT_STEP_KEYS: readonly AgentStepKey[] = ['spec', 'plan', 'ticket', 'bui
 const GATE_STEP_KEYS: readonly GateStepKey[] = ['build-gates', 'review-gates', 'airlock-merge'];
 const SWITCHABLE_APPROVAL_STEP_KEYS: readonly SwitchableApprovalStepKey[] = ['approve-the-spec', 'approve-the-plan-and-test-criteria', 'approve-the-ticket'];
 const APPROVAL_STEP_KEYS: readonly ApprovalStepKey[] = [...SWITCHABLE_APPROVAL_STEP_KEYS, 'approve-the-code'];
+const SWITCHABLE_STEP_KEYS: readonly (SwitchableApprovalStepKey | GateStepKey)[] = [...SWITCHABLE_APPROVAL_STEP_KEYS, ...GATE_STEP_KEYS];
 
 const GATE_FIELD_KEYS = ['name', 'folder', 'command', 'fixCommand', 'network', 'writesOutsideWorktree', 'definedBy'] as const;
 const PREPARE_STEP_FIELD_KEYS = ['name', 'folder', 'command', 'network'] as const;
 
 /** Each kind's keys beside `kind`; a key marked optional may be left out. */
 const KEYS_OF_KIND: Readonly<Record<DraftEdit['kind'], readonly string[]>> = Object.freeze({
-  'set-ticket-route':            ['route'],
-  'set-review-phase':            ['enabled'],
-  'set-code-approver':           ['codeApprover'],
-  'set-step-switch':             ['stepKey', 'enabled'],
-  'save-agent-step':             ['stepKey', 'name', 'model', 'effort', 'thresholdLines', 'delivers'],
-  'save-gate-step':              ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines'],
-  'save-approval-step':          ['stepKey', 'name', 'mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
-  'define-gate':                 ['gate', 'placeInGateStep', 'forgeOnly'],
-  'save-gate':                   ['gateId', 'gate', 'forgeOnly'],
-  'remove-gate':                 ['gateId'],
-  'add-prepare-step':            ['prepareStep'],
-  'save-prepare-step':           ['prepareStepId', 'prepareStep'],
-  'remove-prepare-step':         ['prepareStepId'],
-  'order-prepare-steps':         ['prepareStepIds'],
-  'set-ticket-artifact-storage': ['adapterId'],
-  'add-hook':                    ['hookPoint', 'hook'],
-  'save-hook':                   ['hookId', 'hook'],
-  'move-hook':                   ['hookId', 'toHookPoint'],
-  'remove-hook':                 ['hookId'],
+  'set-ticket-route':  ['route'],
+  'set-review-phase':  ['enabled'],
+  'set-code-approver': ['codeApprover'],
+  'set-step-switch':   ['stepKey', 'enabled'],
+  'save-agent-step':   [
+    'stepKey', 'name', 'model', 'effort', 'thresholdLines', 'context', 'delivers', 'turnsUntilFirstDelivery', 'howThePlanIsMade', 'boundTurns', 'readsTheCode',
+  ],
+  'save-gate-step':                 ['stepKey', 'name', 'placedGateIds', 'reReviewAfterConflictThresholdLines', 'whenAGateFails'],
+  'save-approval-step':             ['stepKey', 'name', 'mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
+  'define-gate':                    ['gate', 'placeInGateStep', 'forgeOnly'],
+  'save-gate':                      ['gateId', 'gate', 'forgeOnly'],
+  'remove-gate':                    ['gateId'],
+  'add-prepare-step':               ['prepareStep'],
+  'save-prepare-step':              ['prepareStepId', 'prepareStep'],
+  'remove-prepare-step':            ['prepareStepId'],
+  'order-prepare-steps':            ['prepareStepIds'],
+  'set-ticket-artifact-storage':    ['adapterId'],
+  'add-hook':                       ['hookPoint', 'hook', 'reservedHookId'],
+  'save-hook':                      ['hookId', 'hook'],
+  'move-hook':                      ['hookId', 'toHookPoint'],
+  'remove-hook':                    ['hookId'],
+  'write-board-document':           ['document', 'markdown'],
+  'copy-instructions':              ['agentStep'],
+  'return-instructions-to-default': ['agentStep'],
 });
 
 /** A hook's keys by its kind of work: an agent hook has no Secrets, so a secret sent to one is a key outside its shape. */
@@ -223,6 +239,36 @@ function contextAt(record: PayloadRecord, path: string, key: string): ContextEnt
   });
 }
 
+/** An agent step's Context: the files of earlier rows and the constitution; a file forge keeps is a hook's to read. */
+function stepContextAt(record: PayloadRecord, path: string): StepContextEntry[] | undefined {
+  const value = valueAt(record, 'context');
+  if (value === undefined) return undefined;
+  const listPath = fieldPathOf(path, 'context');
+  if (!Array.isArray(value)) malformed(listPath);
+  return value.map((entry: unknown, index): StepContextEntry => {
+    const entryPath = `${listPath}[${index}]`;
+    const entryRecord = closedRecordAt(entry, entryPath, ['kind', 'fileName']);
+    const kind = oneOf(STEP_CONTEXT_ENTRY_KINDS, entryRecord, entryPath, 'kind');
+    if (kind === 'delivered-file') return { kind, fileName: textAt(entryRecord, entryPath, 'fileName') };
+    if (valueAt(entryRecord, 'fileName') !== undefined) malformed(fieldPathOf(entryPath, 'fileName'));
+    return { kind };
+  });
+}
+
+/** A count is a whole number, two where none is sent; whether it is at least one is the definition's own check. */
+function whenAGateFailsAt(record: PayloadRecord, path: string): GateFailureAction | undefined {
+  if (valueAt(record, 'whenAGateFails') === undefined) return undefined;
+  const whenPath = fieldPathOf(path, 'whenAGateFails');
+  const whenRecord = closedRecordAt(valueAt(record, 'whenAGateFails'), whenPath, ['kind', 'atMostTimes']);
+  const kind = oneOf(GATE_FAILURE_ACTION_KINDS, whenRecord, whenPath, 'kind');
+  if (kind === 'returns-the-work') {
+    const countIsSent = valueAt(whenRecord, 'atMostTimes') !== undefined;
+    return { kind, atMostTimes: countIsSent ? wholeNumberAt(whenRecord, whenPath, 'atMostTimes') : DEFAULT_GATE_RETURN_COUNT };
+  }
+  if (valueAt(whenRecord, 'atMostTimes') !== undefined) malformed(fieldPathOf(whenPath, 'atMostTimes'));
+  return { kind };
+}
+
 /** One list of an approval, of the entry kinds its row may hold. */
 function approvalEntriesAt<Kind extends ApprovalEntry['kind']>(record: PayloadRecord, path: string, key: string, kinds: readonly Kind[]): Extract<ApprovalEntry, { kind: Kind }>[] {
   const value = valueAt(record, key);
@@ -318,6 +364,20 @@ function optionalForgeOnlyOf(record: PayloadRecord, path: string): { forgeOnly?:
   return valueAt(record, 'forgeOnly') === undefined ? {} : { forgeOnly: flagAt(record, path, 'forgeOnly') };
 }
 
+function boardDocumentAt(value: unknown, path: string): BoardDocument {
+  if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
+  const kind = oneOf(BOARD_DOCUMENT_KINDS, value, path, 'kind');
+  switch (kind) {
+    case 'constitution':
+      closedRecordAt(value, path, ['kind']);
+      return { kind };
+    case 'instructions-copy':
+      return { kind, agentStep: oneOf(COPYABLE_AGENT_STEPS, closedRecordAt(value, path, ['kind', 'agentStep']), path, 'agentStep') };
+    case 'hook-instructions':
+      return { kind, hookId: identifierAt<HookId>(closedRecordAt(value, path, ['kind', 'hookId']), path, 'hookId', 'hook-') };
+  }
+}
+
 function draftEditAt(value: unknown, path: string): DraftEdit {
   if (!JsonRecordUtil.valueIsAPlainObject(value)) malformed(path);
   const kind = oneOf(DRAFT_EDIT_KINDS, value, path, 'kind');
@@ -326,12 +386,18 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
     case 'set-ticket-route':  return { kind, route: oneOf(TICKET_ROUTES, record, path, 'route') };
     case 'set-review-phase':  return { kind, enabled: flagAt(record, path, 'enabled') };
     case 'set-code-approver': return { kind, codeApprover: oneOf(CODE_APPROVERS, record, path, 'codeApprover') };
-    case 'set-step-switch':   return { kind, stepKey: oneOf(SWITCHABLE_APPROVAL_STEP_KEYS, record, path, 'stepKey'), enabled: flagAt(record, path, 'enabled') };
+    case 'set-step-switch':   return { kind, stepKey: oneOf(SWITCHABLE_STEP_KEYS, record, path, 'stepKey'), enabled: flagAt(record, path, 'enabled') };
     case 'save-agent-step': {
+      const optionalCountAt = (key: string): number | undefined => (valueAt(record, key) === undefined ? undefined : wholeNumberAt(record, path, key));
       const model = optionalOneOf(AGENT_MODELS, record, path, 'model');
       const effort = optionalOneOf(AGENT_EFFORTS, record, path, 'effort');
-      const thresholdLines = valueAt(record, 'thresholdLines') === undefined ? undefined : wholeNumberAt(record, path, 'thresholdLines');
+      const thresholdLines = optionalCountAt('thresholdLines');
+      const context = stepContextAt(record, path);
       const delivers = deliversAt(record, path);
+      const turnsUntilFirstDelivery = optionalCountAt('turnsUntilFirstDelivery');
+      const howThePlanIsMade = optionalOneOf(HOW_THE_PLAN_IS_MADE_CHOICES, record, path, 'howThePlanIsMade');
+      const boundTurns = optionalCountAt('boundTurns');
+      const readsTheCode = valueAt(record, 'readsTheCode') === undefined ? undefined : flagAt(record, path, 'readsTheCode');
       return {
         kind,
         stepKey: oneOf(AGENT_STEP_KEYS, record, path, 'stepKey'),
@@ -339,19 +405,26 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
         ...(model === undefined ? {} : { model }),
         ...(effort === undefined ? {} : { effort }),
         ...(thresholdLines === undefined ? {} : { thresholdLines }),
+        ...(context === undefined ? {} : { context }),
         ...(delivers === undefined ? {} : { delivers }),
+        ...(turnsUntilFirstDelivery === undefined ? {} : { turnsUntilFirstDelivery }),
+        ...(howThePlanIsMade === undefined ? {} : { howThePlanIsMade }),
+        ...(boundTurns === undefined ? {} : { boundTurns }),
+        ...(readsTheCode === undefined ? {} : { readsTheCode }),
       };
     }
     case 'save-gate-step': {
       const threshold = valueAt(record, 'reReviewAfterConflictThresholdLines') === undefined
         ? undefined
         : wholeNumberAt(record, path, 'reReviewAfterConflictThresholdLines');
+      const whenAGateFails = whenAGateFailsAt(record, path);
       return {
         kind,
         stepKey:       oneOf(GATE_STEP_KEYS, record, path, 'stepKey'),
         name:          textAt(record, path, 'name'),
         placedGateIds: identifierListAt<GateId>(record, path, 'placedGateIds', 'gate-'),
         ...(threshold === undefined ? {} : { reReviewAfterConflictThresholdLines: threshold }),
+        ...(whenAGateFails === undefined ? {} : { whenAGateFails }),
       };
     }
     case 'save-approval-step': {
@@ -393,18 +466,30 @@ function draftEditAt(value: unknown, path: string): DraftEdit {
     case 'remove-prepare-step': return { kind, prepareStepId: identifierAt<PrepareStepId>(record, path, 'prepareStepId', 'prepare-') };
     case 'order-prepare-steps': return { kind, prepareStepIds: identifierListAt<PrepareStepId>(record, path, 'prepareStepIds', 'prepare-') };
     case 'set-ticket-artifact-storage': return { kind, adapterId: textAt(record, path, 'adapterId') };
-    case 'add-hook':
-      return { kind, hookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'hookPoint'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
+    case 'add-hook': {
+      const reservedHookId = valueAt(record, 'reservedHookId') === undefined ? undefined : identifierAt<HookId>(record, path, 'reservedHookId', 'hook-');
+      return {
+        kind,
+        hookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'hookPoint'),
+        hook:      hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')),
+        ...(reservedHookId === undefined ? {} : { reservedHookId }),
+      };
+    }
     case 'save-hook':
       return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-'), hook: hookFieldsAt(valueAt(record, 'hook'), fieldPathOf(path, 'hook')) };
     case 'move-hook':
       return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-'), toHookPoint: oneOf(HOOK_POINT_NAMES, record, path, 'toHookPoint') };
     case 'remove-hook': return { kind, hookId: identifierAt<HookId>(record, path, 'hookId', 'hook-') };
+    case 'write-board-document':
+      return { kind, document: boardDocumentAt(valueAt(record, 'document'), fieldPathOf(path, 'document')), markdown: textAt(record, path, 'markdown') };
+    case 'copy-instructions':
+    case 'return-instructions-to-default':
+      return { kind, agentStep: oneOf(COPYABLE_AGENT_STEPS, record, path, 'agentStep') };
   }
 }
 
 /** The edit at `edits[index]`, or the first field of it that is not of its kind's closed shape. */
-function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadReading {
+function anyDraftEditReadingOf(value: unknown, index: number): DraftEditPayloadReading {
   try {
     return { verdict: 'read', value: draftEditAt(value, `edits[${index}]`) };
   } catch (thrown) {
@@ -413,4 +498,12 @@ function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadRead
   }
 }
 
-export const DraftEditPayloadSchemas = Object.freeze({ DRAFT_EDIT_KINDS, draftEditReadingOf });
+/** As `anyDraftEditReadingOf`, of the definition's edits alone: an edit of a board document is refused at its `kind`. */
+function draftEditReadingOf(value: unknown, index: number): DraftEditPayloadReading<DefinitionDraftEdit> {
+  const reading = anyDraftEditReadingOf(value, index);
+  if (reading.verdict === 'malformed') return reading;
+  const { value: edit } = reading;
+  return BoardDocumentChangesUtil.isBoardDocumentEdit(edit) ? { verdict: 'malformed', field: `edits[${index}].kind` } : { verdict: 'read', value: edit };
+}
+
+export const DraftEditPayloadSchemas = Object.freeze({ DRAFT_EDIT_KINDS, anyDraftEditReadingOf, draftEditReadingOf });

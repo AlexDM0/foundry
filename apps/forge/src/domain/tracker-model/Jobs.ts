@@ -6,6 +6,7 @@
 import type { JobChanged, Logged } from './@types/BoardChanges.ts';
 import type { TicketDocumentKind } from './@types/EditedDocument.ts';
 import type {
+  DocumentAgentFile,
   LiveDocumentAgent,
   InterruptionCause,
   Job,
@@ -46,6 +47,7 @@ import {
   RETIRED_JOB_OUTCOMES
 }                                   from './constants/JobStates.ts';
 import { DocumentAgentJobUtil }      from './utils/DocumentAgentJobUtil.ts';
+import { EditedDocumentUtil }        from './utils/EditedDocumentUtil.ts';
 import { JobControlRuleUtil }        from './utils/JobControlRuleUtil.ts';
 import { OptionConsequencesUtil }    from './utils/OptionConsequencesUtil.ts';
 import { TicketDocumentVersionUtil } from './utils/TicketDocumentVersionUtil.ts';
@@ -60,14 +62,16 @@ export interface JobMoveOptions {
 
 const FIRST_EVENT_SEQUENCE = 0;
 
-/**
- * An effect reading reads a document for User and moves nothing of its ticket, and a hook's run is the work of the hook point itself, so
- * each may launch while the ticket waits at a hook point.
- */
-const JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT: readonly JobKind[] = ['effect-reading', 'agent-hook', 'script-hook'];
+/** A hook's run is the work of the hook point itself, so it may launch while the ticket waits at a hook point. */
+const JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT: readonly JobKind[] = ['agent-hook', 'script-hook'];
 
 /** The jobs of a phase: none of them runs while its ticket waits, as each enters the hook point only at its end. */
 const PHASE_JOB_KINDS: readonly JobKind[] = ['build', 'review', 'merge', 'merge-agent'];
+
+/** The agent of a file that is no spec or plan: a hook's file stands at its step while its ticket waits at the hook's point. */
+function launchesTheAgentOfAFile(launch: Readonly<JobLaunch>): boolean {
+  return launch.fileName !== undefined && DocumentAgentJobUtil.isDocumentAgent(launch) && DocumentAgentJobUtil.documentOf(launch) === null;
+}
 
 /** A job keeps the newest notes for this many question texts; an older one no question took is dropped. */
 const PENDING_OPTION_NOTES_PER_JOB = 8;
@@ -113,6 +117,13 @@ function isCrash(cause: InterruptionCause): boolean {
   return (CRASH_INTERRUPTION_CAUSES as readonly InterruptionCause[]).includes(cause);
 }
 
+/** The agent of a ticket's file that is no spec or plan, as its own moves name it. */
+export interface LiveFileAgent {
+  job:      Readonly<Job>;
+  ticketId: string;
+  fileName: string;
+}
+
 export class Jobs {
   constructor(
     private readonly records: BoardRecords,
@@ -130,7 +141,7 @@ export class Jobs {
   }
 
   launchJob(launch: JobLaunch, at: string): JobChanged {
-    if (!JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT.includes(launch.kind)) {
+    if (!JOB_KINDS_LAUNCHED_AT_A_HOOK_POINT.includes(launch.kind) && !launchesTheAgentOfAFile(launch)) {
       for (const ticketId of launch.ticketIds) this.hookPointMoves.refuseAtAHookPoint(ticketId, 'launch-job');
     }
     const job: Job = {
@@ -148,6 +159,7 @@ export class Jobs {
       crashResumes:       0,
       ...(launch.intake === undefined ? {} : { intake: { ...launch.intake } }),
       ...(launch.hookId === undefined ? {} : { hookId: launch.hookId }),
+      ...(launch.fileName === undefined ? {} : { fileName: launch.fileName }),
     };
     this.liveJobRecords().push(job);
     const logged = this.records.logger.log({
@@ -164,6 +176,7 @@ export class Jobs {
         ...(job.intake?.pictures === undefined ? {} : { intakePictures: picturesCopyOf(job.intake.pictures) }),
         ...(job.hookId === undefined ? {} : { hookId: job.hookId }),
         ...(launch.readsVersion === undefined ? {} : { readsVersion: launch.readsVersion }),
+        ...(job.fileName === undefined ? {} : { fileName: job.fileName }),
       },
     }, at);
     return { job, logged: [logged] };
@@ -283,10 +296,29 @@ export class Jobs {
     const waiting = DocumentAgentJobUtil.liveAgentOf(this.jobs(), ticketId, document);
     const closed  = waiting?.state === 'awaiting-answer' && waiting.attempt !== attempt ? this.endJob(waiting.id, { outcome: 'closed' }, at).logged : [];
     if (waiting?.state === 'awaiting-answer' && closed.length === 0) return this.moveJob(waiting.id, 'running', at);
+    const fileName = EditedDocumentUtil.documentFileNameOf(this.records.ticketPhaseOf(ticketId), document) ?? undefined;
     const launched = this.launchJob({
-      kind: 'document-agent', role: DocumentAgentJobUtil.roleOf(document), ticketIds: [ticketId], parentJobId: null, attempt, target: null
+      kind:        'document-agent',
+      role:        DocumentAgentJobUtil.roleOf(document),
+      ticketIds:   [ticketId],
+      parentJobId: null,
+      attempt,
+      target:      null,
+      ...(fileName === undefined ? {} : { fileName }),
     }, at);
     return { job: launched.job, logged: [...closed, ...launched.logged] };
+  }
+
+  /**
+   * The agent of a ticket's file that is no spec or plan: one waiting for its next message resumes; with none on the board a fresh one
+   * launches. A hook's file stands at its step while the ticket waits at that hook's point, so its agent's turn may run there.
+   */
+  launchOrResumeAgentOfFile(ticketId: string, agent: DocumentAgentFile, at: string): JobChanged {
+    const waiting = DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, agent.fileName, null);
+    if (waiting?.state === 'awaiting-answer') return this.moveJob(waiting.id, 'running', at);
+    return this.launchJob({
+      kind: 'document-agent', role: agent.role, ticketIds: [ticketId], parentJobId: null, attempt: 1, target: null, fileName: agent.fileName,
+    }, at);
   }
 
   /**
@@ -482,6 +514,19 @@ export class Jobs {
       });
     }
     return { job, ticketId, document };
+  }
+
+  /** The job the Bouncer stamped, while it is the one agent on the board of its ticket's file that is no spec or plan; else `file-agent-not-live`. */
+  liveFileAgentOf(jobId: string | undefined): LiveFileAgent {
+    const job      = jobId === undefined ? undefined : this.jobById(jobId);
+    const ticketId = job?.ticketIds[0];
+    const fileName = job?.fileName;
+    const isTheFilesLiveAgent = job !== undefined && ticketId !== undefined && fileName !== undefined && DocumentAgentJobUtil.documentOf(job) === null
+      && DocumentAgentJobUtil.liveAgentOfFile(this.jobs(), ticketId, fileName, null)?.id === job.id;
+    if (!isTheFilesLiveAgent) throw new BoardRefusal({
+      reason: 'file-agent-not-live', ticketId: ticketId ?? '', fileName: fileName ?? '', jobId: jobId ?? ''
+    });
+    return { job, ticketId, fileName };
   }
 
   private logRecordsSoFar(): LogRecord[] {

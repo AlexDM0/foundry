@@ -85,6 +85,3 @@ export const QUESTIONS_FACT = 'questions';
 
 /** A ticket whose job ended with its question open is held `awaiting answer (E7)` until User answers it. */
 export const AWAITING_ANSWER_HOLD_PREFIX = 'awaiting answer';
-
-/** The section of a ticket's body the answers to its ended job's questions go under, for the next agent. */
-export const QUESTIONS_SECTION_HEADING = '## Questions';

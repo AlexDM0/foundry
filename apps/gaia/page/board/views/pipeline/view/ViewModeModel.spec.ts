@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { gateStatisticsOfThirtyRunsOf } from '../../../testing/GateStatisticsFixture.ts';
 import {
   exampleRecordDefinition,
   PIPELINE_VERSIONS_FIXTURE,
@@ -36,11 +37,49 @@ describe('the phases a definition draws', () => {
   test('each row names who does its work, and a gate step its gates in run order as chips', () => {
     const rows = ViewModeModel.phasesOf(exampleRecordDefinition()).flatMap((phase) => phase.rows);
     const rowNamed = (name: string) => rows.find((row) => row.name === name);
-    expect(rowNamed('Plan')?.details).toEqual([{ label: 'Work done by', value: { kind: 'text', text: 'Agent · Opus · high' } }]);
-    expect(rowNamed('Approve the code')?.details).toEqual([{ label: 'Work done by', value: { kind: 'text', text: 'You' } }]);
+    expect(rowNamed('Plan')?.details).toEqual([
+      { label: 'Work done by', value: { kind: 'text', text: 'Agent · Opus · high' } },
+      { label: 'Context', value: { kind: 'chips', chips: ['spec.md', 'constitution.md'], emptyText: 'Nothing' } },
+      { label: 'Delivers', value: { kind: 'chips', chips: ['plan.md', 'illustration-*.html', 'notes-*.md'], emptyText: '' } },
+      { label: 'Bound', value: { kind: 'text', text: '75 turns until it first delivers' } },
+      { label: 'How the plan is made', value: { kind: 'text', text: 'In a conversation with you' } },
+    ]);
+    expect(rowNamed('Builder')?.details.map((detail) => detail.label)).toEqual(['Work done by', 'Context', 'Bound']);
+    expect(rowNamed('Re-review')?.details.slice(1)).toEqual([
+      {
+        label: 'Context',
+        value: {
+          kind: 'chips', chips: ['ticket.md', 'spec.md', 'plan.md', 'constitution.md'], emptyText: 'Nothing', afterWords: 'A snapshot of the code'
+        }
+      },
+      { label: 'Bound', value: { kind: 'text', text: '75 turns' } },
+      { label: 'Runs when', value: { kind: 'text', text: 'A fix is over 750 lines' } },
+    ]);
+    expect(rowNamed('Approve the code')?.details).toEqual([
+      { label: 'Work done by', value: { kind: 'text', text: 'You' } },
+      {
+        label: 'You must sign off',
+        value: {
+          kind: 'chips', chips: [], emptyText: '', lead: 'The code of the ticket'
+        }
+      },
+      {
+        label: 'You also see',
+        value: {
+          kind: 'chips', chips: ['spec.md'], emptyText: '', lead: 'Notes of earlier reviews'
+        }
+      },
+      { label: 'Show me', value: { kind: 'text', text: 'What changed since the version you signed off' } },
+      { label: 'Asked again after the merge', value: { kind: 'text', text: 'When an agent\'s change at the merge is over 750 lines' } },
+    ]);
+    expect(rowNamed('Approve the plan and test criteria')?.details.slice(1, 3)).toEqual([
+      { label: 'You must sign off', value: { kind: 'chips', chips: ['plan.md', 'test-criteria.md', 'illustration-*.html'], emptyText: 'Nothing' } },
+      { label: 'You also see', value: { kind: 'chips', chips: ['notes-*.md'], emptyText: 'Nothing' } },
+    ]);
     expect(rowNamed('Build gates')?.details).toEqual([
       { label: 'Work done by', value: { kind: 'text', text: 'Hephaestus' } },
-      { label: 'Gates', value: { kind: 'chips', chips: ['lint', 'typecheck', 'test'], emptyText: 'None placed' } },
+      { label: 'Gates, typical time', value: { kind: 'chips', chips: ['lint', 'typecheck', 'test'], emptyText: 'No gate placed' } },
+      { label: 'When a gate fails', value: { kind: 'text', text: 'Returns the work, at most 2 times' } },
     ]);
     expect(rowNamed('Airlock merge')?.details.at(-1)).toEqual({ label: 'Re-review after a conflict', value: { kind: 'text', text: 'When the conflict fix is over 750 lines' } });
     expect(rowNamed('Re-review')?.tag).toBe('If a fix is over 750 lines');
@@ -86,8 +125,48 @@ describe('the phases a definition draws', () => {
 
   test('a gate step with no gate placed says so', () => {
     const base = exampleRecordDefinition();
-    const phases = ViewModeModel.phasesOf(exampleRecordDefinition({ buildPhase: { ...base.buildPhase, buildGates: { name: 'Build gates', placedGateIds: [] } } }));
-    expect(phases[1]?.rows[3]?.details[1]).toEqual({ label: 'Gates', value: { kind: 'chips', chips: [], emptyText: 'None placed' } });
+    const phases = ViewModeModel.phasesOf(exampleRecordDefinition({ buildPhase: { ...base.buildPhase, buildGates: { ...base.buildPhase.buildGates, placedGateIds: [] } } }));
+    expect(phases[1]?.rows[3]?.details[1]).toEqual({ label: 'Gates, typical time', value: { kind: 'chips', chips: [], emptyText: 'No gate placed' } });
+  });
+
+  test('a gate step that is off stays in place, muted, marked Off and with no Details; Airlock merge running no gates says so', () => {
+    const base = exampleRecordDefinition();
+    const phases = ViewModeModel.phasesOf(exampleRecordDefinition({
+      buildPhase: { ...base.buildPhase, buildGates: { ...base.buildPhase.buildGates, enabled: false } },
+      mergePhase: { ...base.mergePhase, airlockMerge: { ...base.mergePhase.airlockMerge, runMergeGates: false } },
+    }));
+    expect(phases[1]?.rows[3]).toMatchObject({
+      name: 'Build gates', isOff: true, tag: 'Off', details: [],
+    });
+    const airlock = phases[3]?.rows.find((row) => row.rowKey === 'airlock-merge');
+    expect(airlock?.isOff).toBe(false);
+    expect(airlock?.details.map((detail) => detail.label)).toEqual(['Work done by', 'Gates, typical time', 'Re-review after a conflict']);
+    expect(airlock?.details[1]).toEqual({ label: 'Gates, typical time', value: { kind: 'text', text: 'Runs no merge gates' } });
+  });
+
+  test('each placed gate carries its typical time where its figures are read, and a gate step that halts says so', () => {
+    const base = exampleRecordDefinition();
+    const definition = exampleRecordDefinition({ buildPhase: { ...base.buildPhase, buildGates: { ...base.buildPhase.buildGates, whenAGateFails: { kind: 'halts-for-you' } } }, });
+    const figureSources = {
+      statistics:  gateStatisticsOfThirtyRunsOf(definition, [{ milliseconds: 9_000, redCount: 6 }, { milliseconds: 41_000, redCount: 0 }]),
+      profileRuns: [],
+      inSetup:     false,
+    };
+    const buildGates = ViewModeModel.phasesOf(definition, { figureSources })[1]?.rows[3];
+    expect(buildGates?.details.slice(1)).toEqual([
+      { label: 'Gates, typical time', value: { kind: 'chips', chips: ['lint · 9 s', 'typecheck · 41 s', 'test'], emptyText: 'No gate placed' } },
+      { label: 'When a gate fails', value: { kind: 'text', text: 'Halts for you' } },
+    ]);
+  });
+
+  test('an agent step names the source of its instructions after who does its work, once it is read', () => {
+    const rows = ViewModeModel.phasesOf(exampleRecordDefinition(), { instructionsTextOf: (stepKey) => (stepKey === 'builder' ? 'Your copy' : null) })
+      .flatMap((phase) => phase.rows);
+    expect(rows.find((row) => row.rowKey === 'builder')?.details.slice(0, 2)).toEqual([
+      { label: 'Work done by', value: { kind: 'text', text: 'Agent · Opus · high' } },
+      { label: 'Instructions', value: { kind: 'text', text: 'Your copy' } },
+    ]);
+    expect(rows.find((row) => row.rowKey === 'plan')?.details[1]?.label).toBe('Context');
   });
 });
 
@@ -119,9 +198,9 @@ describe('the footer and the menu', () => {
       readingVerdict:       'readable',
       appliedVersionNumber: 4,
       versions:             [{
-        versionNumber: 3, appliedAt: '2025-12-30T10:00:00+00:00', application: 'rollback', appliedThrough: 'api', rolledBackTo: 1,
+        versionNumber: 3, appliedAt: '2025-12-30T10:00:00+00:00', application: 'rollback', appliedThrough: 'api', rolledBackTo: 1, boardDocumentsCommit: null,
       }, {
-        versionNumber: 4, appliedAt: '2026-11-12T08:30:00+00:00', application: 'update-pipeline', appliedThrough: 'api', rolledBackTo: null,
+        versionNumber: 4, appliedAt: '2026-11-12T08:30:00+00:00', application: 'update-pipeline', appliedThrough: 'api', rolledBackTo: null, boardDocumentsCommit: null,
       }],
     } as const;
     expect(ViewModeModel.earlierVersionItemsOf(withRollback, SURROUNDINGS)).toEqual([

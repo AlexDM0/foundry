@@ -1,25 +1,21 @@
-import type { HookPointName }                   from './HookPoint.ts';
-import type { ApprovalEntry, InstructionEntry } from './Pipeline.ts';
-import type { StoredRecordProblem }             from './StoredRecordProblem.ts';
+import type { HookPointName }       from './HookPoint.ts';
+import type { ApprovalEntry }       from './Pipeline.ts';
+import type { StoredRecordProblem } from './StoredRecordProblem.ts';
 
 type FieldProblem<Code extends string> = { readonly code: Code; readonly field: string };
 
-/** Why a stored `pipeline.json`, a setup record's draft, a pipeline definition or the board settings is not one the board can run. */
+/** Why a pipeline definition or the board settings is not one the board can run. */
 export type PipelineProblem =
   | StoredRecordProblem
   /** `field` is the path of the record holding the key, absent at the top level. */
   | { readonly code: 'unknown-pipeline-key'; readonly field?: string; readonly key: string; readonly knownKeys: readonly string[] }
   | { readonly code: 'unknown-board-settings-key'; readonly key: string; readonly knownKeys: readonly string[] }
   | FieldProblem<'not-a-list-of-non-blank-texts'>
-  | FieldProblem<'present-and-not-a-non-blank-text'>
   | FieldProblem<'has-no-name'>
   | FieldProblem<'not-a-non-blank-text'>
-  | FieldProblem<'not-a-path-inside-the-repository'>
   | FieldProblem<'not-a-folder-inside-the-repository'>
-  | FieldProblem<'has-no-run-line'>
   | FieldProblem<'present-and-not-true'>
   | FieldProblem<'holds-a-relative-folder'>
-  | FieldProblem<'not-a-list-of-gate-names'>
   | FieldProblem<'not-a-known-model'>
   | FieldProblem<'not-a-known-effort'>
   | FieldProblem<'budget-with-subscription'>
@@ -30,13 +26,11 @@ export type PipelineProblem =
   | FieldProblem<'not-machine'>
   | FieldProblem<'neither-follows-nor-pinned'>
   | FieldProblem<'not-a-whole-number'>
+  /** A commit or a blob as git names it: forty or sixty-four hex digits. */
+  | FieldProblem<'not-a-git-object-name'>
   | { readonly code: 'not-a-repository-path'; readonly field: string; readonly path: string }
   | { readonly code: 'names-no-gate'; readonly field: string; readonly name: string }
-  | { readonly code: 'gate-runs-in-no-phase'; readonly field: string; readonly gateName: string }
   | { readonly code: 'not-one-of'; readonly field: string; readonly choices: readonly string[] }
-  | { readonly code: 'always-read-document'; readonly field: string; readonly rule: string; readonly role: string; readonly document: string }
-  | { readonly code: 'lists-twice'; readonly field: string; readonly entry: InstructionEntry }
-  | { readonly code: 'step-and-gate-share-a-name'; readonly name: string }
   | { readonly code: 'newer-format'; readonly field: 'version' | 'formatVersion'; readonly storedVersion: number; readonly readVersion: number }
   | FieldProblem<'has-no-command'>
   | FieldProblem<'under-one'>

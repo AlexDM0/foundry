@@ -5,7 +5,7 @@
  */
 import type { MarkdownBlock, SourcePosition }                      from '../../../../src/lib/markdown-render/MarkdownBlocks.ts';
 import type { BoardCommentView }                                   from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardCommentAnchorDocument, BoardLineRangeDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument, BoardLineRangeDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
 
 /** The lines before and after a comment's own that the agent gets with it. */
 export const SURROUNDING_LINE_COUNT = 2;

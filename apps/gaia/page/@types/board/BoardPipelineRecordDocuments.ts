@@ -3,8 +3,8 @@
  * rules of a new hook, the typed edits and commands of that draft and where a refused edit falls, and the answers of Gaia's three routes
  * of the record. Values only: a view words every step key, kind and channel.
  */
-import type { PAGE_CONTRACT_VERSIONS }            from '../../../src/shared/constants/PageContractVersions.ts';
-import type { BoardAgentEffort, BoardAgentModel } from './BoardVocabulary.ts';
+import type { PAGE_CONTRACT_VERSIONS }                                      from '../../../src/shared/constants/PageContractVersions.ts';
+import type { BoardAgentEffort, BoardAgentModel, BoardDocumentAgentWrites } from './BoardVocabulary.ts';
 
 export type BoardTicketRouteDocument = 'single-ticket' | 'spec-then-plan';
 
@@ -38,6 +38,9 @@ export type BoardStepKeyDocument =
 
 export type BoardAgentStepKeyDocument = Extract<BoardStepKeyDocument, 'spec' | 'plan' | 'ticket' | 'builder' | 'reviewer' | 're-review'>;
 
+/** The six step agents whose instructions a board may copy. */
+export type BoardCopyableAgentStepDocument = BoardAgentStepKeyDocument;
+
 export type BoardGateStepKeyDocument = Extract<BoardStepKeyDocument, 'build-gates' | 'review-gates' | 'airlock-merge'>;
 
 export type BoardSwitchableApprovalStepKeyDocument = Extract<BoardStepKeyDocument, 'approve-the-spec' | 'approve-the-plan-and-test-criteria' | 'approve-the-ticket'>;
@@ -56,14 +59,42 @@ export interface BoardDeliversEntryDocument {
   readonly expects:  BoardDeliversExpectationDocument;
 }
 
+/** One entry of an agent step's Context: a file an earlier row delivers, by the exact text of its entry, or the constitution. */
+export type BoardStepContextEntryDocument = { readonly kind: 'delivered-file'; readonly fileName: string } | { readonly kind: 'constitution' };
+
 export interface BoardAgentStepDocument {
   readonly name:     string;
   readonly model:    BoardAgentModel;
   readonly effort:   BoardAgentEffort;
+  /** What the step's agent is given; an entry whose only deliverer is off or on the route not taken is kept, dormant. */
+  readonly context:  readonly BoardStepContextEntryDocument[];
   readonly delivers: readonly BoardDeliversEntryDocument[];
 }
 
-export interface BoardReReviewStepDocument extends BoardAgentStepDocument {
+/** Spec, Ticket and Plan: bound in turns only until their first delivery. */
+export interface BoardDocumentAgentStepDocument extends BoardAgentStepDocument {
+  readonly turnsUntilFirstDelivery: number;
+}
+
+/** Whether the planner writes the plan alone, or in a conversation with User. */
+export type BoardHowThePlanIsMadeDocument = 'the-planner-works-alone' | 'in-a-conversation-with-you';
+
+export interface BoardPlanAgentStepDocument extends BoardDocumentAgentStepDocument {
+  readonly howThePlanIsMade: BoardHowThePlanIsMadeDocument;
+}
+
+/** A bound over the turns of the builder's session, which "Builder fixes the merge" resumes; a bound over 200 is stored. */
+export interface BoardBuilderStepDocument extends BoardAgentStepDocument {
+  readonly boundTurns: number;
+}
+
+/** Without "A snapshot of the code" (`readsTheCode`) the reviewer makes no fix, and the builder takes the work it returns. */
+export interface BoardReviewerStepDocument extends BoardAgentStepDocument {
+  readonly boundTurns:   number;
+  readonly readsTheCode: boolean;
+}
+
+export interface BoardReReviewStepDocument extends BoardReviewerStepDocument {
   /** A fix over this many lines is re-reviewed. */
   readonly thresholdLines: number;
 }
@@ -101,36 +132,47 @@ export interface BoardCodeApprovalStepDocument extends BoardApprovalStepDocument
   readonly askedAgainAfterMergeThresholdLines: number;
 }
 
-/** A step that only places gates, each by its id, in its run order. */
+/** What a gate step does at a red: returns the work to the last agent that worked on the code at most its count, or waits for User. */
+export type BoardGateFailureActionDocument = { readonly kind: 'returns-the-work'; readonly atMostTimes: number } | { readonly kind: 'halts-for-you' };
+
+/** A step that places gates, each by its id, in its run order, and says what a red does. */
 export interface BoardGateStepDocument {
-  readonly name:          string;
-  readonly placedGateIds: readonly BoardGateIdDocument[];
+  readonly name:           string;
+  readonly placedGateIds:  readonly BoardGateIdDocument[];
+  readonly whenAGateFails: BoardGateFailureActionDocument;
 }
 
+/** Build gates and Review gates, which "Run build gates" and "Run review gates" switch. */
+export interface BoardSwitchableGateStepDocument extends BoardGateStepDocument {
+  readonly enabled: boolean;
+}
+
+/** Never off: its gates are the merge train, which "Run merge gates" switches. */
 export interface BoardAirlockMergeStepDocument extends BoardGateStepDocument {
+  readonly runMergeGates:                       boolean;
   readonly reReviewAfterConflictThresholdLines: number;
 }
 
 /** Both routes are kept; `route` says which one runs. */
 export interface BoardTicketPhaseDocument {
   readonly route:          BoardTicketRouteDocument;
-  readonly spec:           BoardAgentStepDocument;
+  readonly spec:           BoardDocumentAgentStepDocument;
   readonly specApproval:   BoardSwitchableApprovalStepDocument;
-  readonly plan:           BoardAgentStepDocument;
+  readonly plan:           BoardPlanAgentStepDocument;
   readonly planApproval:   BoardSwitchableApprovalStepDocument;
-  readonly ticket:         BoardAgentStepDocument;
+  readonly ticket:         BoardDocumentAgentStepDocument;
   readonly ticketApproval: BoardSwitchableApprovalStepDocument;
 }
 
 export interface BoardBuildPhaseDocument {
-  readonly builder:    BoardAgentStepDocument;
-  readonly buildGates: BoardGateStepDocument;
+  readonly builder:    BoardBuilderStepDocument;
+  readonly buildGates: BoardSwitchableGateStepDocument;
 }
 
 export interface BoardReviewPhaseDocument {
   readonly enabled:     boolean;
-  readonly reviewGates: BoardGateStepDocument;
-  readonly reviewer:    BoardAgentStepDocument;
+  readonly reviewGates: BoardSwitchableGateStepDocument;
+  readonly reviewer:    BoardReviewerStepDocument;
   readonly reReview:    BoardReReviewStepDocument;
 }
 
@@ -268,6 +310,9 @@ export interface BoardPipelineRecordDefinitionDocument {
   readonly ticketArtifactStorage: { readonly adapterId: string };
 }
 
+/** The four phases of a definition, and of the pipeline one ticket runs on. */
+export type BoardPipelinePhasesDocument = Pick<BoardPipelineRecordDefinitionDocument, 'ticketPhase' | 'buildPhase' | 'reviewPhase' | 'mergePhase'>;
+
 export type BoardPipelineApplicationKindDocument = 'apply-pipeline' | 'update-pipeline' | 'rollback';
 
 /** How a version or a change came, never a client's name. */
@@ -275,12 +320,14 @@ export type BoardAppliedThroughDocument = 'command-line' | 'api';
 
 /** One applied version without its definition; User applied every one. */
 export interface BoardPipelineVersionSummaryDocument {
-  readonly versionNumber:  number;
-  readonly appliedAt:      string;
-  readonly application:    BoardPipelineApplicationKindDocument;
-  readonly appliedThrough: BoardAppliedThroughDocument;
+  readonly versionNumber:        number;
+  readonly appliedAt:            string;
+  readonly application:          BoardPipelineApplicationKindDocument;
+  readonly appliedThrough:       BoardAppliedThroughDocument;
   /** On a rollback, the version whose definition this one copies; `null` otherwise. */
-  readonly rolledBackTo:   number | null;
+  readonly rolledBackTo:         number | null;
+  /** The main line's commit of the board artifacts this version's update landed; `null` where it committed none. */
+  readonly boardDocumentsCommit: string | null;
 }
 
 export interface BoardPipelineVersionDocument extends BoardPipelineVersionSummaryDocument {
@@ -315,17 +362,68 @@ export interface BoardPipelineDraftRefusalPlaceDocument {
 
 export type BoardDraftChangeAuthorDocument = 'user' | 'pipeline-agent';
 
+/** A row a change names: a row of the definition, or the board artifact a write, a copy or a return changed. */
+export type BoardDraftChangeRowDocument = BoardRowReferenceDocument | { readonly kind: 'artifact'; readonly artifact: BoardArtifactReferenceDocument };
+
 /** One saved dialog or one direct action. */
 export interface BoardPipelineDraftChangeDocument {
   readonly changeNumber: number;
   readonly by:           BoardDraftChangeAuthorDocument;
   readonly through:      BoardAppliedThroughDocument;
   readonly editKinds:    readonly BoardPipelineDraftEditKindDocument[];
-  readonly rows:         readonly BoardRowReferenceDocument[];
+  readonly rows:         readonly BoardDraftChangeRowDocument[];
   readonly at:           string;
 }
 
 export type BoardPipelineDraftPurposeDocument = 'edit' | 'setup';
+
+/** A board artifact the draft may change: the constitution, a step's copy of the forge's default instructions, or an agent hook's own. */
+export type BoardArtifactReferenceDocument =
+  | { readonly kind: 'constitution' }
+  | { readonly kind: 'instructions-copy'; readonly agentStep: BoardCopyableAgentStepDocument }
+  | { readonly kind: 'hook-instructions'; readonly hookId: BoardHookIdDocument };
+
+/** What the draft does to a board artifact: writes its text, makes a copy of the forge's default, or removes it. */
+export type BoardArtifactChangeKindDocument = 'write' | 'copy-from-default' | 'remove';
+
+export interface BoardArtifactChangeDocument {
+  readonly artifact: BoardArtifactReferenceDocument;
+  readonly change:   BoardArtifactChangeKindDocument;
+}
+
+/** The dialog a left dialog was: a row's own, or one that adds a row and has none yet. */
+export type BoardLeftDialogOriginDocument =
+  | { readonly kind: 'row'; readonly row: BoardRowReferenceDocument }
+  | { readonly kind: 'add-a-hook'; readonly hookPoint: BoardHookPointNameDocument; readonly reservedHookId: BoardHookIdDocument }
+  | { readonly kind: 'new-gate'; readonly placeInGateStep: BoardGateStepKeyDocument | null }
+  | { readonly kind: 'add-a-prepare-step' };
+
+/** A dialog left for another, with the unsaved values its primary would send: no change, never counted, never applied. */
+export interface BoardLeftDialogDocument {
+  readonly dialog:      BoardLeftDialogOriginDocument;
+  readonly unsavedEdit: Readonly<Record<string, unknown>>;
+}
+
+/** Why the main line holds the board artifacts' commit of an update, or refused it, as a code a view words. */
+export type BoardArtifactsCommitReasonDocument =
+  | 'not-on-target-branch'
+  | 'dirty-checkout'
+  | 'target-file-held'
+  | 'git-failed'
+  | 'constitution-commit-unsigned'
+  | 'constitution-commit-unexpected-paths'
+  | 'constitution-moved'
+  | 'board-document-on-main';
+
+/** "Update pipeline" waiting for the main line's Airlock to commit the board artifacts, held while the main checkout stops it, or refused. */
+export interface BoardPipelineUpdateRequestDocument {
+  readonly through:       BoardAppliedThroughDocument;
+  readonly state:         'waiting' | 'held' | 'refused';
+  readonly reason:        BoardArtifactsCommitReasonDocument | null;
+  readonly blockingFiles: readonly string[];
+  /** Git's own text of a refused commit; `null` otherwise. */
+  readonly gitFailure:    string | null;
+}
 
 /** Where the one draft stands, without its definition. */
 export interface BoardPipelineDraftSummaryDocument {
@@ -342,8 +440,24 @@ export interface BoardPipelineDraftSummaryDocument {
 
 /** The one draft: of edit mode, or of a setup, which only an Apply applies. */
 export interface BoardPipelineDraftDocument extends BoardPipelineDraftSummaryDocument {
-  readonly definition: BoardPipelineRecordDefinitionDocument;
-  readonly changes:    readonly BoardPipelineDraftChangeDocument[];
+  readonly definition:      BoardPipelineRecordDefinitionDocument;
+  readonly changes:         readonly BoardPipelineDraftChangeDocument[];
+  /** The board artifacts "Update pipeline" commits with the version. */
+  readonly artifactChanges: readonly BoardArtifactChangeDocument[];
+  readonly leftDialogs:     readonly BoardLeftDialogDocument[];
+  /** The update that waits for its board artifacts' commit, or was refused it; `null` otherwise. */
+  readonly updateRequest:   BoardPipelineUpdateRequestDocument | null;
+  /** The pipeline agent beside one board artifact of the draft; `null` while none was started. */
+  readonly artifactAgent:   BoardArtifactAgentDocument | null;
+}
+
+/** The pipeline agent beside a board artifact: its job, the artifact, how it writes and the write it holds under "Ask first". */
+export interface BoardArtifactAgentDocument {
+  readonly jobId:        string;
+  readonly artifact:     BoardArtifactReferenceDocument;
+  readonly writes:       BoardDocumentAgentWrites;
+  /** The whole text the agent proposes for the artifact, as markdown; `null` while it holds none. */
+  readonly proposedEdit: { readonly markdown: string; readonly at: string } | null;
 }
 
 export type BoardPipelineDraftReadingDocument =
@@ -361,11 +475,50 @@ export type BoardPipelineDraftStandingDocument =
   | { readonly readingVerdict: 'readable'; readonly draft: BoardPipelineDraftSummaryDocument }
   | BoardUnreadablePipelineRecordDocument;
 
-/** The board's part of the record: the applied version with its definition, where the draft stands, and the rules of a new hook. */
+/** Where a gate's statistics come from: its runs, before any run its benchmark, or neither yet. */
+export type BoardGateStatisticsSourceDocument = 'runs' | 'benchmark' | 'none';
+
+/** One gate of the applied version over its newest runs; a run that could not run counts for nothing. */
+export interface BoardGateStatisticsDocument {
+  readonly gateId:              BoardGateIdDocument;
+  readonly source:              BoardGateStatisticsSourceDocument;
+  /** The median time of the runs counted, or the benchmark's time; `null` with neither. */
+  readonly typicalMilliseconds: number | null;
+  readonly redCount:            number;
+  readonly runsCounted:         number;
+}
+
+/** Each gate of the applied version in its order, none with no version applied, and how many newest runs a gate's figures read at most. */
+export interface BoardGatesStatisticsDocument {
+  readonly runsCountedAtMost: number;
+  readonly gates:             readonly BoardGateStatisticsDocument[];
+}
+
+/** One prepare step of the applied version over its newest runs, a job's install included; a run that did not pass is a failed setup. */
+export interface BoardPrepareStepStatisticsDocument {
+  readonly prepareStepId:       BoardPrepareStepIdDocument;
+  readonly source:              'runs' | 'none';
+  /** The median time of the runs counted; `null` with none. */
+  readonly typicalMilliseconds: number | null;
+  readonly failedCount:         number;
+  readonly runsCounted:         number;
+}
+
+/** When each prepare step runs: once per worktree, and again after each merge of the main line into it. */
+export type BoardPrepareStepsRunDocument = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+/**
+ * The board's part of the record: the applied version with its definition, where the draft stands, the rules of a new hook, the gates'
+ * statistics and when the prepare steps run.
+ */
 export interface BoardPipelineRecordDocument {
-  readonly appliedVersion: BoardAppliedPipelineVersionDocument;
-  readonly draft:          BoardPipelineDraftStandingDocument;
-  readonly hookRules:      BoardHookRulesDocument;
+  readonly appliedVersion:        BoardAppliedPipelineVersionDocument;
+  readonly draft:                 BoardPipelineDraftStandingDocument;
+  readonly hookRules:             BoardHookRulesDocument;
+  readonly gateStatistics:        BoardGatesStatisticsDocument;
+  /** Each prepare step of the applied version in its order. */
+  readonly prepareStepStatistics: readonly BoardPrepareStepStatisticsDocument[];
+  readonly prepareStepsRun:       BoardPrepareStepsRunDocument;
 }
 
 export type BoardGateFieldsDocument = Omit<BoardGateDefinitionDocument, 'gateId' | 'forgeOnly'>;
@@ -377,27 +530,35 @@ export type BoardPipelineDraftEditDocument =
   | { readonly kind: 'set-ticket-route'; readonly route: BoardTicketRouteDocument }
   | { readonly kind: 'set-review-phase'; readonly enabled: boolean }
   | { readonly kind: 'set-code-approver'; readonly codeApprover: BoardCodeApproverDocument }
-  | { readonly kind: 'set-step-switch'; readonly stepKey: BoardSwitchableApprovalStepKeyDocument; readonly enabled: boolean }
+  /** An approval's switch, or a gate step's: Airlock merge's is "Run merge gates". */
+  | { readonly kind: 'set-step-switch'; readonly stepKey: BoardSwitchableApprovalStepKeyDocument | BoardGateStepKeyDocument; readonly enabled: boolean }
   /**
-   * `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on `re-review` only; `delivers`
-   * `null` keeps the stored list.
+   * A `null` keeps the stored value. `model` and `effort` on every agent step but `ticket`, which keeps its stored pair; `thresholdLines` on
+   * `re-review` only; `turnsUntilFirstDelivery` on `spec`, `ticket` and `plan`; `howThePlanIsMade` on `plan`; `boundTurns` on `builder`,
+   * `reviewer` and `re-review`; `readsTheCode` on the last two.
    */
   | {
-    readonly kind:           'save-agent-step';
-    readonly stepKey:        BoardAgentStepKeyDocument;
-    readonly name:           string;
-    readonly model:          BoardAgentModel | null;
-    readonly effort:         BoardAgentEffort | null;
-    readonly thresholdLines: number | null;
-    readonly delivers:       readonly BoardDeliversEntryDocument[] | null;
+    readonly kind:                    'save-agent-step';
+    readonly stepKey:                 BoardAgentStepKeyDocument;
+    readonly name:                    string;
+    readonly model:                   BoardAgentModel | null;
+    readonly effort:                  BoardAgentEffort | null;
+    readonly thresholdLines:          number | null;
+    readonly context:                 readonly BoardStepContextEntryDocument[] | null;
+    readonly delivers:                readonly BoardDeliversEntryDocument[] | null;
+    readonly turnsUntilFirstDelivery: number | null;
+    readonly howThePlanIsMade:        BoardHowThePlanIsMadeDocument | null;
+    readonly boundTurns:              number | null;
+    readonly readsTheCode:            boolean | null;
   }
-  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only. */
+  /** `reReviewAfterConflictThresholdLines` on `airlock-merge` only; a `null` keeps the stored value. */
   | {
     readonly kind:                                'save-gate-step';
     readonly stepKey:                             BoardGateStepKeyDocument;
     readonly name:                                string;
     readonly placedGateIds:                       readonly BoardGateIdDocument[];
     readonly reReviewAfterConflictThresholdLines: number | null;
+    readonly whenAGateFails:                      BoardGateFailureActionDocument | null;
   }
   /**
    * `null` keeps the stored list, "Show me" or threshold; the threshold on `approve-the-code` only. An entry picked into one list that the
@@ -423,14 +584,20 @@ export type BoardPipelineDraftEditDocument =
   | { readonly kind: 'order-prepare-steps'; readonly prepareStepIds: readonly BoardPrepareStepIdDocument[] }
   /** "Stored in": tickets filed after the version that holds it use it; a ticket already filed keeps its own. */
   | { readonly kind: 'set-ticket-artifact-storage'; readonly adapterId: string }
-  /** A new hook, appended to the hook point's list under the next id the forge issues. */
-  | { readonly kind: 'add-hook'; readonly hookPoint: BoardHookPointNameDocument; readonly hook: BoardHookFieldsDocument }
+  /** A new hook, appended under the next id the forge issues, or under the id its left "Add a hook" reserved. */
+  | { readonly kind: 'add-hook'; readonly hookPoint: BoardHookPointNameDocument; readonly hook: BoardHookFieldsDocument; readonly reservedHookId?: BoardHookIdDocument }
   /** The whole hook; its kind of work may change. */
   | { readonly kind: 'save-hook'; readonly hookId: BoardHookIdDocument; readonly hook: BoardHookFieldsDocument }
   /** Placed last at the hook point, a hook point whose step or phase is off too. */
   | { readonly kind: 'move-hook'; readonly hookId: BoardHookIdDocument; readonly toHookPoint: BoardHookPointNameDocument }
   /** Its instructions stay on the forge's main line. */
-  | { readonly kind: 'remove-hook'; readonly hookId: BoardHookIdDocument };
+  | { readonly kind: 'remove-hook'; readonly hookId: BoardHookIdDocument }
+  /** A board artifact's whole text; it changes no definition, and only its first save in the draft counts as a change. */
+  | { readonly kind: 'write-board-document'; readonly document: BoardArtifactReferenceDocument; readonly markdown: string }
+  /** "Copy and change": the draft holds a copy of the forge's default for the step. */
+  | { readonly kind: 'copy-instructions'; readonly agentStep: BoardCopyableAgentStepDocument }
+  /** "Back to forge's default": the draft holds the step's copy no longer. */
+  | { readonly kind: 'return-instructions-to-default'; readonly agentStep: BoardCopyableAgentStepDocument };
 
 export type BoardPipelineDraftEditKindDocument = BoardPipelineDraftEditDocument['kind'];
 
@@ -443,13 +610,28 @@ export type BoardPipelineRecordCommandDocument =
   | { readonly kind: 'pipeline-update' }
   | { readonly kind: 'pipeline-discard' }
   /** `discardsDraft` only after the view warned that the draft's changes go. */
-  | { readonly kind: 'pipeline-rollback'; readonly versionNumber: number; readonly discardsDraft: boolean };
+  | { readonly kind: 'pipeline-rollback'; readonly versionNumber: number; readonly discardsDraft: boolean }
+  /** A dialog left for another with its unsaved values; "Add a hook" left the first time names no reserved id. No change. */
+  | {
+    readonly kind:        'pipeline-dialog-leave';
+    readonly dialog:      BoardLeftDialogOriginDocument | { readonly kind: 'add-a-hook'; readonly hookPoint: BoardHookPointNameDocument; readonly reservedHookId: null };
+    readonly unsavedEdit: Readonly<Record<string, unknown>>;
+  }
+  /** A left dialog saved, cancelled or closed. No change. */
+  | { readonly kind: 'pipeline-dialog-drop'; readonly dialog: BoardLeftDialogOriginDocument };
 
 export type BoardPipelineRecordCommandKindDocument = BoardPipelineRecordCommandDocument['kind'];
 
-/** What an applied command of the draft left: the draft, `null` once removed, or the version it applied. */
+/**
+ * What an applied command of the draft left: the draft, `null` once removed, or the version it applied; an update whose board artifacts
+ * wait for their commit leaves the draft.
+ */
 export type BoardPipelineRecordCommandResultDocument =
-  | { readonly kind: 'pipeline-edit' | 'pipeline-edit-check' | 'pipeline-discard'; readonly draft: BoardPipelineDraftDocument | null }
+  | {
+    readonly kind:  'pipeline-edit' | 'pipeline-edit-check' | 'pipeline-discard' | 'pipeline-dialog-leave' | 'pipeline-dialog-drop';
+    readonly draft: BoardPipelineDraftDocument | null;
+  }
+  | { readonly kind: 'pipeline-update'; readonly draft: BoardPipelineDraftDocument }
   | { readonly kind: 'pipeline-update' | 'pipeline-rollback'; readonly version: BoardPipelineVersionDocument };
 
 type PipelineRecordVersionKey = { readonly pipelineRecordVersion: typeof PAGE_CONTRACT_VERSIONS.gaiaPipelineRecord };

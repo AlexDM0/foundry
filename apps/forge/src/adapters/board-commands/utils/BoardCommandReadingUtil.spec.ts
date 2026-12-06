@@ -7,13 +7,17 @@ import { readFileSync }           from 'node:fs';
 import { join }                   from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardTicketLineChoiceDocument }           from 'forge-contracts/BoardCommand';
-import { BOARD_COMMAND_SAMPLES, COMMENT_ANCHOR_SAMPLE } from '../../../testing/BoardCommandSamples.ts';
-import { BoardCommandReadingUtil }                      from './BoardCommandReadingUtil.ts';
+import type { BoardTicketLineChoiceDocument }                 from 'forge-contracts/BoardCommand';
+import { BOARD_COMMAND_SAMPLES, COMMENT_ANCHOR_SAMPLE }       from '../../../testing/BoardCommandSamples.ts';
+import { BoardCommandReadingUtil, type BoardContractCommand } from './BoardCommandReadingUtil.ts';
 
 function bodyOf(value: unknown): Record<string, unknown> {
   return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 }
+
+const PREPARE_STEP_LEFT = { kind: 'leave', dialog: { kind: 'add-a-prepare-step' } } as const;
+
+const AIRLOCK_COPY = { kind: 'instructions-copy', agentStep: 'airlock' };
 
 describe('a body of a board kind', () => {
   for (const command of Object.values(BOARD_COMMAND_SAMPLES)) {
@@ -21,6 +25,11 @@ describe('a body of a board kind', () => {
       expect(BoardCommandReadingUtil.boardCommandOf(bodyOf(command))).toEqual(command);
     });
   }
+
+  test('a setup start with no agent reads with none, for forge to find the machine\'s program', () => {
+    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: false }))
+      .toEqual({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: false });
+  });
 
   test('a key the kind does not name is left behind', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'ticket-unhold', ticketReference: '7', admission: { filedByJob: 'J1' } }))
@@ -35,12 +44,7 @@ describe('a body of a board kind', () => {
       kind: 'pipeline-apply', setupId: 'S1', draftRevision: 1.5, resumesBoard: false
     }],
     ['a billing with a key it does not hold', { kind: 'pipeline-setup-start', billing: { mode: 'subscription', key: 'secret' }, replacesUnreadablePipeline: false }],
-    ['a draft edit written as a field string', {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: [{ field: 'review', value: null }]
-    }],
-    ['no draft edit', {
-      kind: 'pipeline-draft-edit', setupId: 'S1', draftRevision: 0, edits: []
-    }],
+    ['no draft edit', { kind: 'pipeline-edit', revision: 0, edits: [] }],
     ['a line choice of no known kind', { kind: 'ticket-track-set', ticketReferences: ['7'], line: { kind: 'group', epicKey: 'checkout' } }],
     ['a new track of no known kind', {
       kind:             'ticket-track-set',
@@ -54,44 +58,47 @@ describe('a body of a board kind', () => {
     }],
     ['an answer of no form', { kind: 'decision-answer', decisionId: 'D1', answer: { choices: ['a'] } }],
     ['a picture with no name', { kind: 'intake-start', text: 'Add a page.', pictures: [{ pictureId: 'a1b2' }] }],
-    ['two of the three ticks', {
-      kind: 'pipeline-constitution-edit', setupId: 'S1', revision: 0, draftedFrom: { contributing: true, research: true }
+    ['a step move other than continue or open', {
+      kind: 'pipeline-setup-step', setupId: 'S1', step: 'pipeline', move: 'reopen'
     }],
-    ['a step move other than continue', {
-      kind: 'pipeline-setup-step', setupId: 'S1', step: 'design', move: 'reopen'
-    }],
+    ['the agent beside a board document of no known kind', { kind: 'pipeline-document-agent-start', document: { kind: 'readme' }, writes: 'ask-first' }],
+    ['the agent beside a copy of a step no copy exists of', { kind: 'pipeline-document-agent-start', document: AIRLOCK_COPY, writes: 'auto-apply' }],
+    ['a held write\'s word other than apply or discard', { kind: 'pipeline-document-agent-proposal', move: 'keep' }],
     ['a window with no tick', { kind: 'chart-range-set', range: { kind: 'window', from: '-4h', to: 'now' } }],
-    ['a document that is neither spec nor plan', { kind: 'ticket-document-turn-stop', ticketReference: '7', document: 'brief' }],
+    ['a session move with no file name', { kind: 'artifact-session-turn-stop', ticketReference: '7' }],
+    ['an approval of a ticket document, which forge 7.8 no longer takes', {
+      kind: 'ticket-document-approve', ticketReference: '7', document: 'spec', version: 2
+    }],
     ['a save on a version that is no whole number', {
-      kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: '4', markdown: '# Spec\n'
+      kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: '4', markdown: '# Spec\n'
     }],
     ['a save with no markdown', {
-      kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: null
+      kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: null
     }],
     ['a comment with no anchor key', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', text: 'Why?'
     }],
     ['an anchor with a key it does not name', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor: { ...COMMENT_ANCHOR_SAMPLE, rendered: '<p>' }, text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor: { ...COMMENT_ANCHOR_SAMPLE, rendered: '<p>' }, text: 'Why?'
     }],
     ['an anchor whose lines end before they start', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor: { ...COMMENT_ANCHOR_SAMPLE, lines: { from: 5, to: 4 } }, text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor: { ...COMMENT_ANCHOR_SAMPLE, lines: { from: 5, to: 4 } }, text: 'Why?'
     }],
     ['an anchor of a view that is neither Preview nor Code', {
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'spec', anchor: { ...COMMENT_ANCHOR_SAMPLE, view: 'split' }, text: 'Why?'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'spec.md', anchor: { ...COMMENT_ANCHOR_SAMPLE, view: 'split' }, text: 'Why?'
     }],
     ['a diagram anchor with no node', {
-      kind:            'ticket-document-comment',
+      kind:            'artifact-session-comment',
       ticketReference: '7',
-      document:        'spec',
+      fileName:        'spec.md',
       anchor:          { ...COMMENT_ANCHOR_SAMPLE, diagram: { lines: { from: 20, to: 20 }, diagramKind: 'flowchart', nodeLabel: 'Theme toggled' } },
       text:            'Why?',
     }],
     ['replacement lines that are no list of lists', {
-      kind: 'ticket-document-proposal-apply', ticketReference: '7', document: 'plan', proposalId: 'P2', replacementLines: ['- Add the example page.']
+      kind: 'artifact-session-proposal-apply', ticketReference: '7', fileName: 'plan.md', proposalId: 'P2', replacementLines: ['- Add the example page.']
     }],
     ['a proposal mode outside the list', {
-      kind: 'ticket-document-mode-set', ticketReference: '7', document: 'spec', mode: 'always'
+      kind: 'artifact-session-mode-set', ticketReference: '7', fileName: 'spec.md', mode: 'always'
     }],
     ['a secret sent to an agent hook', {
       kind:     'pipeline-edit',
@@ -159,8 +166,36 @@ describe('a body of a board kind', () => {
         kind: 'save-approval-step', stepKey: 'approve-the-spec', name: 'Approve the spec', showMe: 'the-diff'
       }],
     }],
+    ['a file forge keeps in an agent step\'s Context', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-agent-step', stepKey: 'builder', name: 'Builder', context: [{ kind: 'kept-by-forge', file: 'meta.json' }]
+      }],
+    }],
+    ['a plan made in no way forge offers', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', howThePlanIsMade: 'by-the-reviewer'
+      }]
+    }],
+    ['a red that never blocks at a gate step', {
+      kind:     'pipeline-edit',
+      revision: 0,
+      edits:    [{
+        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'never-blocks' }
+      }],
+    }],
+    ['a switch of an agent step', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'set-step-switch', stepKey: 'builder', enabled: false }] }],
     ['a hook moved to no hook point', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-deploy' }] }],
     ['a hook named by no id forge issues', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'remove-hook', hookId: 'gate-1' }] }],
+    ['a copy of an agent no board may copy', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'copy-instructions', agentStep: 'approve-the-code' }] }],
+    ['a board document of no kind forge knows', { kind: 'pipeline-edit', revision: 0, edits: [{ kind: 'write-board-document', document: { kind: 'readme' }, markdown: '' }] }],
+    ['"Add a hook" dropped with no reserved id', { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'add-a-hook', hookPoint: 'after-the-build' } } }],
+    ['a dialog left with no unsaved values', { kind: 'pipeline-dialog-leave', move: { kind: 'leave', dialog: { kind: 'add-a-prepare-step' } } }],
+    ['a dialog left with values of no kind of edit', { kind: 'pipeline-dialog-leave', move: { ...PREPARE_STEP_LEFT, unsavedEdit: { name: 'Example' } } }],
+    ['a left dialog of a row no kind names', { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'row', row: { kind: 'column' } } } }],
     ['a kind outside the board\'s', { kind: 'ticket-add', title: 'Example' }],
     ['a control contract kind', { kind: 'hephaestus-pause' }],
   ])('%s reads as null', (_case, body) => {
@@ -169,9 +204,9 @@ describe('a body of a board kind', () => {
 
   test('a comment on no lines reads with a null anchor', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'plan', anchor: null, text: 'Split the second step.'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'plan.md', anchor: null, text: 'Split the second step.'
     })).toEqual({
-      kind: 'ticket-document-comment', ticketReference: '7', document: 'plan', anchor: null, text: 'Split the second step.'
+      kind: 'artifact-session-comment', ticketReference: '7', fileName: 'plan.md', anchor: null, text: 'Split the second step.'
     });
   });
 
@@ -184,12 +219,48 @@ describe('a body of a board kind', () => {
       });
   });
 
+  test('a gate step\'s switch reads as sent, and a red that returns the work with no count returns it twice', () => {
+    const switchedOff = { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false } as const;
+    const countless = {
+      kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'returns-the-work' }
+    } as const;
+    const returnsTwice = { ...countless, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 2 } } as const;
+
+    expect(BoardCommandReadingUtil.boardCommandOf({ kind: 'pipeline-edit', revision: 2, edits: [switchedOff, countless] }))
+      .toEqual({ kind: 'pipeline-edit', revision: 2, edits: [switchedOff, returnsTwice] });
+  });
+
+  test('a board document\'s edits read as sent, and "Add a hook" names the id its left dialog reserved', () => {
+    const sampledHook = BOARD_COMMAND_SAMPLES['pipeline-edit'].edits.find((edit) => edit.kind === 'add-hook');
+    if (sampledHook === undefined) throw new Error('The samples add no hook');
+    const command: BoardContractCommand = {
+      kind:     'pipeline-edit',
+      revision: 1,
+      edits:    [
+        { kind: 'write-board-document', document: { kind: 'instructions-copy', agentStep: 'builder' }, markdown: '# Builder\n' },
+        { kind: 'copy-instructions', agentStep: 'reviewer' },
+        { kind: 'return-instructions-to-default', agentStep: 're-review' },
+        { ...sampledHook, reservedHookId: 'hook-4' },
+      ],
+    };
+    expect(BoardCommandReadingUtil.boardCommandOf(command)).toEqual(command);
+  });
+
+  test('a dialog left the first time as "Add a hook" reads with no reserved id, and one dropped names it', () => {
+    const firstLeft = { kind: 'add-a-hook', hookPoint: 'after-the-review' } as const;
+    const unsavedEdit = { kind: 'add-hook', hookPoint: 'after-the-review' };
+    const leave: BoardContractCommand = { kind: 'pipeline-dialog-leave', move: { kind: 'leave', dialog: firstLeft, unsavedEdit } };
+    const drop: BoardContractCommand = { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { ...firstLeft, reservedHookId: 'hook-2' } } };
+    const newGate: BoardContractCommand = { kind: 'pipeline-dialog-drop', move: { kind: 'drop', dialog: { kind: 'new-gate', placeInGateStep: null } } };
+    for (const body of [leave, drop, newGate]) expect(BoardCommandReadingUtil.boardCommandOf(body)).toEqual(body);
+  });
+
   test('a first save reads with a null base version', () => {
     expect(BoardCommandReadingUtil.boardCommandOf({
-      kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: null, markdown: ''
+      kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: null, markdown: ''
     }))
       .toEqual({
-        kind: 'ticket-document-save', ticketReference: '7', document: 'spec', baseVersion: null, markdown: ''
+        kind: 'artifact-session-save', ticketReference: '7', fileName: 'spec.md', baseVersion: null, markdown: ''
       });
   });
 

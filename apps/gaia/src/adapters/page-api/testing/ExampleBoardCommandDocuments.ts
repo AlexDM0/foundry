@@ -1,11 +1,10 @@
 /**
  * One valid body of every board command kind the page sends, keyed by kind so a kind the contract gains is a compile error here until it
- * has an example; the draft edit's body and the pipeline edit's body each carry every kind of typed edit. Test-only.
+ * has an example; the pipeline edit's body carries every kind of typed edit. Test-only.
  */
 import type { BoardCommandDocument, BoardCommandDocumentKind } from '../../../../page/@types/board/BoardCommandDocument.ts';
-import type { BoardDraftEditDocument }                         from '../../../../page/@types/board/BoardPipelineDocuments.ts';
 import type { BoardPipelineDraftEditDocument }                 from '../../../../page/@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardCommentAnchorDocument }                     from '../../../../page/@types/board/TicketDocumentsDocument.ts';
+import type { BoardCommentAnchorDocument }                     from '../../../../page/@types/board/TicketArtifactsDocuments.ts';
 import type { BoardCommand }                                   from '../../../shared/@types/board/BoardCommand.ts';
 import { PAGE_CONTRACT_VERSIONS }                              from '../../../shared/constants/PageContractVersions.ts';
 
@@ -13,73 +12,91 @@ type ExampleBodies = { readonly [Kind in BoardCommandDocumentKind]: Extract<Boar
 
 const VERSION = { boardCommandVersion: PAGE_CONTRACT_VERSIONS.gaiaBoardCommand } as const;
 
-export const EXAMPLE_DRAFT_EDITS: readonly BoardDraftEditDocument[] = [
-  {
-    target: 'gate',
-    name:   'unit',
-    value:  {
-      name: 'unit', run: 'bun test', fix: 'bun run lint:fix', runsIn: '/apps/web', network: ['registry.example.com'], writes: []
-    },
-  },
-  { target: 'gate', name: 'retired', value: null },
-  { target: 'phase-order', phase: 'review', names: ['unit', 'lint'] },
-  { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install', runsIn: null } },
-  { target: 'prepare-order', names: ['install'] },
-  { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-  { target: 'constitution', constitutionPath: 'docs/constitution.md' },
-  {
-    target: 'role',
-    role:   'builder',
-    value:  { model: 'opus', effort: 'high', instructions: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'builder' }, { kind: 'file', path: 'docs/brief.md' }] },
-  },
-  { target: 'role', role: 'assistant', value: { model: null, effort: null, instructions: null } },
-  {
-    target: 'role',
-    role:   'reviewer',
-    value:  {
-      model: null, effort: null, instructions: null, documents: { spec: 'always', plan: 'if-person-approved' }
-    }
-  },
-  { target: 'role', role: 'specAgent', value: { model: 'sonnet', effort: 'medium', instructions: null } },
-  { target: 'airlock', value: { reReview: null } },
-  { target: 'tools', value: [{ name: 'bun', path: '/Users/example/.bun/bin/bun' }, { name: 'docker', path: null }] },
-  { target: 'tools', value: null },
-  { target: 'approval', approval: 'merge', value: true },
-  { target: 'approval', approval: 'plan', value: false },
-  { target: 'ticket-writing', value: 'spec-then-plan' },
-  { target: 'ticket-writing', value: null },
-];
-
 /** One edit of every kind of the pipeline's one draft, each with every key its kind carries. */
 export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocument[] = [
   { kind: 'set-ticket-route', route: 'spec-then-plan' },
   { kind: 'set-review-phase', enabled: false },
   { kind: 'set-code-approver', codeApprover: 'airlock-only' },
   { kind: 'set-step-switch', stepKey: 'approve-the-spec', enabled: true },
+  { kind: 'set-step-switch', stepKey: 'airlock-merge', enabled: false },
   {
-    kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40, delivers: null
+    kind:                    'save-agent-step',
+    stepKey:                 're-review',
+    name:                    'Re-review',
+    model:                   'opus',
+    effort:                  'high',
+    thresholdLines:          40,
+    context:                 [{ kind: 'constitution' }, { kind: 'delivered-file', fileName: 'ticket.md' }],
+    delivers:                null,
+    turnsUntilFirstDelivery: null,
+    howThePlanIsMade:        null,
+    boundTurns:              90,
+    readsTheCode:            false,
   },
   {
-    kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket', model: null, effort: null, thresholdLines: null, delivers: null
+    kind:                    'save-agent-step',
+    stepKey:                 'plan',
+    name:                    'Plan',
+    model:                   'opus',
+    effort:                  'high',
+    thresholdLines:          null,
+    context:                 null,
+    delivers:                null,
+    turnsUntilFirstDelivery: 40,
+    howThePlanIsMade:        'the-planner-works-alone',
+    boundTurns:              null,
+    readsTheCode:            null,
   },
   {
-    kind:           'save-agent-step',
-    stepKey:        'builder',
-    name:           'Builder',
-    model:          'sonnet',
-    effort:         'medium',
-    thresholdLines: null,
-    delivers:       [
+    kind:                    'save-agent-step',
+    stepKey:                 'ticket',
+    name:                    'Ticket',
+    model:                   null,
+    effort:                  null,
+    thresholdLines:          null,
+    context:                 null,
+    delivers:                null,
+    turnsUntilFirstDelivery: null,
+    howThePlanIsMade:        null,
+    boundTurns:              null,
+    readsTheCode:            null,
+  },
+  {
+    kind:                    'save-agent-step',
+    stepKey:                 'builder',
+    name:                    'Builder',
+    model:                   'sonnet',
+    effort:                  'medium',
+    thresholdLines:          null,
+    context:                 null,
+    turnsUntilFirstDelivery: null,
+    howThePlanIsMade:        null,
+    boundTurns:              null,
+    readsTheCode:            null,
+    delivers:                [
       { fileName: 'summary.md', expects: { kind: 'exactly-one' } },
       { fileName: 'notes-*.md', expects: { kind: 'any-number', atMost: null } },
       { fileName: 'risks-*.md', expects: { kind: 'at-least-one', atMost: 3 } },
     ],
   },
   {
-    kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 20
+    kind:                                'save-gate-step',
+    stepKey:                             'airlock-merge',
+    name:                                'Airlock merge',
+    placedGateIds:                       ['gate-2', 'gate-1'],
+    reReviewAfterConflictThresholdLines: 20,
+    whenAGateFails:                      null,
   },
   {
-    kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], reReviewAfterConflictThresholdLines: null
+    kind:                                'save-gate-step',
+    stepKey:                             'build-gates',
+    name:                                'Build gates',
+    placedGateIds:                       [],
+    reReviewAfterConflictThresholdLines: null,
+    whenAGateFails:                      { kind: 'returns-the-work', atMostTimes: 3 },
+  },
+  {
+    kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], reReviewAfterConflictThresholdLines: null, whenAGateFails: { kind: 'halts-for-you' },
   },
   {
     kind: 'save-approval-step', stepKey: 'approve-the-code', name: 'Approve the code', mustSignOff: null, alsoSee: null, showMe: null, askedAgainAfterMergeThresholdLines: null,
@@ -133,9 +150,10 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-3', 'prepare-1'] },
   { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
   {
-    kind:      'add-hook',
-    hookPoint: 'after-the-build',
-    hook:      {
+    kind:           'add-hook',
+    hookPoint:      'after-the-build',
+    reservedHookId: 'hook-4',
+    hook:           {
       name:         'Example security review',
       workDoneBy:   'agent',
       model:        'opus',
@@ -177,6 +195,9 @@ export const EXAMPLE_PIPELINE_DRAFT_EDITS: readonly BoardPipelineDraftEditDocume
   },
   { kind: 'move-hook', hookId: 'hook-2', toHookPoint: 'after-the-merge' },
   { kind: 'remove-hook', hookId: 'hook-1' },
+  { kind: 'write-board-document', document: { kind: 'hook-instructions', hookId: 'hook-4' }, markdown: '# Example security review\n\n## What you deliver\n' },
+  { kind: 'copy-instructions', agentStep: 'builder' },
+  { kind: 'return-instructions-to-default', agentStep: 're-review' },
 ];
 
 /** A comment on a diagram node in Preview, which carries every key an anchor has. */
@@ -200,9 +221,16 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'pipeline-edit-check': {
     ...VERSION, kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }]
   },
-  'pipeline-update':   { ...VERSION, kind: 'pipeline-update' },
-  'pipeline-discard':  { ...VERSION, kind: 'pipeline-discard' },
-  'pipeline-rollback': {
+  'pipeline-update':       { ...VERSION, kind: 'pipeline-update' },
+  'pipeline-discard':      { ...VERSION, kind: 'pipeline-discard' },
+  'pipeline-dialog-leave': {
+    ...VERSION,
+    kind:        'pipeline-dialog-leave',
+    dialog:      { kind: 'add-a-hook', hookPoint: 'after-the-build', reservedHookId: null },
+    unsavedEdit: { kind: 'add-hook', hookPoint: 'after-the-build' },
+  },
+  'pipeline-dialog-drop': { ...VERSION, kind: 'pipeline-dialog-drop', dialog: { kind: 'row', row: { kind: 'step', stepKey: 'builder' } } },
+  'pipeline-rollback':    {
     ...VERSION, kind: 'pipeline-rollback', versionNumber: 2, discardsDraft: true
   },
   'hephaestus-pause':        { ...VERSION, kind: 'hephaestus-pause' },
@@ -218,14 +246,18 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
       kind: 'window', from: 'start', to: 'now', tickMinutes: null
     }
   },
-  'decision-answer': {
+  'code-approve': {
+    ...VERSION, kind: 'code-approve', ticketId: '002', notes: 'I shortened the first retry delay.', confirmed: ['uncommitted-changes']
+  },
+  'code-bring-up':         { ...VERSION, kind: 'code-bring-up', ticketId: '002' },
+  'code-bring-up-abandon': {
+    ...VERSION, kind: 'code-bring-up-abandon', ticketId: '002', confirmed: ['drops-uncommitted-changes']
+  },
+  'code-review-as-it-is': { ...VERSION, kind: 'code-review-as-it-is', ticketId: '002' },
+  'decision-answer':      {
     ...VERSION, kind: 'decision-answer', decisionId: 'E2', answer: { form: 'letters', choices: ['b'], note: 'Keep the old basket too.' }
   },
-  'gate-profile-start': {
-    ...VERSION, kind: 'gate-profile-start', setupId: null, gateName: 'unit', phase: 'build'
-  },
-  'gate-profile-stop': { ...VERSION, kind: 'gate-profile-stop', profileRunId: 'P1' },
-  'intake-close':      {
+  'intake-close': {
     ...VERSION, kind: 'intake-close', jobId: null, proposedDraftSets: [['D1', 'D2'], []]
   },
   'intake-start': {
@@ -240,31 +272,12 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'job-stop': {
     ...VERSION, kind: 'job-stop', jobId: 'J1', mode: 'wind-down'
   },
-  'merge-accept':          { ...VERSION, kind: 'merge-accept', ticketId: '002' },
-  'merge-update':          { ...VERSION, kind: 'merge-update', ticketId: '002' },
-  'pipeline-agent-advise': { ...VERSION, kind: 'pipeline-agent-advise' },
-  'pipeline-apply':        {
+  'pipeline-apply': {
     ...VERSION, kind: 'pipeline-apply', setupId: 'S2', draftRevision: 4, resumesBoard: true
   },
-  'pipeline-apply-cancel':      { ...VERSION, kind: 'pipeline-apply-cancel', setupId: 'S2' },
-  'pipeline-assistant-set':     { ...VERSION, kind: 'pipeline-assistant-set', on: true },
-  'pipeline-check':             { ...VERSION, kind: 'pipeline-check', setupId: 'S2' },
-  'pipeline-constitution-edit': {
-    ...VERSION,
-    kind:        'pipeline-constitution-edit',
-    setupId:     'S2',
-    revision:    1,
-    markdown:    '# Example constitution',
-    draftedFrom: { contributing: true, research: false, installedDefault: true },
-  },
-  'pipeline-draft-discard': { ...VERSION, kind: 'pipeline-draft-discard', setupId: 'S2' },
-  'pipeline-draft-edit':    {
-    ...VERSION, kind: 'pipeline-draft-edit', setupId: 'S2', draftRevision: 4, edits: EXAMPLE_DRAFT_EDITS
-  },
-  'pipeline-draft-undo': {
-    ...VERSION, kind: 'pipeline-draft-undo', setupId: 'S2', editId: 'X3'
-  },
-  'pipeline-setup-answer': {
+  'pipeline-apply-cancel':  { ...VERSION, kind: 'pipeline-apply-cancel', setupId: 'S2' },
+  'pipeline-assistant-set': { ...VERSION, kind: 'pipeline-assistant-set', on: true },
+  'pipeline-setup-answer':  {
     ...VERSION, kind: 'pipeline-setup-answer', setupId: 'S2', questionId: 'Q1', answer: { form: 'text', text: 'Bun, not Node.' }
   },
   'pipeline-setup-billing': {
@@ -292,15 +305,29 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'pipeline-setup-step':       {
     ...VERSION, kind: 'pipeline-setup-step', setupId: 'S2', step: 'constitution', move: 'continue'
   },
-  'pipeline-update-start':  { ...VERSION, kind: 'pipeline-update-start' },
+  'pipeline-document-agent-start': {
+    ...VERSION, kind: 'pipeline-document-agent-start', artifact: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first'
+  },
+  'pipeline-document-agent-message':  { ...VERSION, kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' },
+  'pipeline-document-agent-writes':   { ...VERSION, kind: 'pipeline-document-agent-writes', writes: 'auto-apply' },
+  'pipeline-document-agent-proposal': { ...VERSION, kind: 'pipeline-document-agent-proposal', move: 'apply' },
+  'ticket-approval-move-past':        {
+    ...VERSION, kind: 'ticket-approval-move-past', ticketId: '002', reason: 'Reviewed outside forge.'
+  },
   'ticket-deliver-by-hand': {
     ...VERSION, kind: 'ticket-deliver-by-hand', ticketId: '002', branch: null, commit: '0123abc'
+  },
+  'ticket-sign-off': {
+    ...VERSION, kind: 'ticket-sign-off', ticketId: '004', signOffs: [{ file: 'plan.md', version: 'a'.repeat(64) }, { file: null, version: null }]
   },
   'ticket-hold': {
     ...VERSION, kind: 'ticket-hold', ticketId: '001', reason: 'Waits for the example provider.'
   },
   'ticket-hook-run-again': {
     ...VERSION, kind: 'ticket-hook-run-again', ticketId: '001', hookId: 'hook-2', reason: 'The example service is reachable again.'
+  },
+  'ticket-hook-red-accept': {
+    ...VERSION, kind: 'ticket-hook-red-accept', ticketId: '001', hookId: 'hook-2', reason: 'The example check fails on an unrelated file.'
   },
   'ticket-hook-move-past': {
     ...VERSION, kind: 'ticket-hook-move-past', ticketId: '001', hookId: 'hook-2', reason: 'The example report is not needed.'
@@ -331,32 +358,35 @@ export const EXAMPLE_BOARD_COMMAND_DOCUMENTS: ExampleBodies = {
   'track-kind-switch-cancel': { ...VERSION, kind: 'track-kind-switch-cancel', epicKey: 'example-track' },
   'track-merge-to-main':      { ...VERSION, kind: 'track-merge-to-main', epicKey: 'example-track' },
   'tracker-clear':            { ...VERSION, kind: 'tracker-clear', scope: 'tasks-and-log' },
-  'ticket-document-save':     {
-    ...VERSION, kind: 'ticket-document-save', ticketId: '004', document: 'spec', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
+  'artifact-session-save':    {
+    ...VERSION, kind: 'artifact-session-save', ticketId: '004', fileName: 'spec.md', baseVersion: 4, markdown: '# Example spec\n\n## Outcome\n'
   },
-  'ticket-document-comment': {
-    ...VERSION, kind: 'ticket-document-comment', ticketId: '004', document: 'spec', anchor: EXAMPLE_COMMENT_ANCHOR, text: 'Name the theme tokens here.'
+  'artifact-session-comment': {
+    ...VERSION, kind: 'artifact-session-comment', ticketId: '004', fileName: 'spec.md', anchor: EXAMPLE_COMMENT_ANCHOR, text: 'Name the theme tokens here.'
   },
-  'ticket-document-comment-withdraw': {
-    ...VERSION, kind: 'ticket-document-comment-withdraw', ticketId: '004', document: 'spec', messageId: 'M3'
+  'artifact-session-comment-withdraw': {
+    ...VERSION, kind: 'artifact-session-comment-withdraw', ticketId: '004', fileName: 'spec.md', messageId: 'M3'
   },
-  'ticket-document-proposal-apply': {
-    ...VERSION, kind: 'ticket-document-proposal-apply', ticketId: '004', document: 'plan', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []]
+  'artifact-session-proposal-apply': {
+    ...VERSION, kind: 'artifact-session-proposal-apply', ticketId: '004', fileName: 'plan.md', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []]
   },
-  'ticket-document-proposal-discard': {
-    ...VERSION, kind: 'ticket-document-proposal-discard', ticketId: '004', document: 'plan', proposalId: 'P1'
+  'artifact-session-proposal-discard': {
+    ...VERSION, kind: 'artifact-session-proposal-discard', ticketId: '004', fileName: 'plan.md', proposalId: 'P1'
   },
-  'ticket-document-mode-set': {
-    ...VERSION, kind: 'ticket-document-mode-set', ticketId: '004', document: 'spec', mode: 'auto-apply'
+  'artifact-session-mode-set': {
+    ...VERSION, kind: 'artifact-session-mode-set', ticketId: '004', fileName: 'notes-example.md', mode: 'auto-apply'
   },
-  'ticket-document-approve': {
-    ...VERSION, kind: 'ticket-document-approve', ticketId: '004', document: 'spec', version: 5
+  'artifact-session-turn-stop': {
+    ...VERSION, kind: 'artifact-session-turn-stop', ticketId: '004', fileName: 'plan.md'
   },
-  'ticket-document-effect-read': {
-    ...VERSION, kind: 'ticket-document-effect-read', ticketId: '004', document: 'plan', version: 2
+  'artifact-session-compact': {
+    ...VERSION, kind: 'artifact-session-compact', ticketId: '004', fileName: 'plan.md'
   },
-  'ticket-document-turn-stop': {
-    ...VERSION, kind: 'ticket-document-turn-stop', ticketId: '004', document: 'plan'
+  'artifact-session-clear': {
+    ...VERSION, kind: 'artifact-session-clear', ticketId: '004', fileName: 'ticket.md'
+  },
+  'artifact-findings-send': {
+    ...VERSION, kind: 'artifact-findings-send', ticketId: '004', fileName: 'plan.md', text: 'Name the page the plan adds.'
   },
 };
 

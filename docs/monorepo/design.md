@@ -1,5 +1,10 @@
 # Forge and Gaia in one monorepo, and forge in a part of a repository
 
+> **Background.** This design is kept as the record of how the monorepo came to be. Where it and decision 139 of
+> [`context-pipeline.md`](context-pipeline.md) differ, decision 139 is right: today's entities are taken out of forge
+> until the round that designs a pipeline per app and package, a board has one pipeline, and a tracker in a folder is no
+> entity and keeps working, with its `forge/` at the tracker's own folder.
+
 Status: design of 2026-11-13, revised on 2026-11-15 against forge `db64ed0a` and Gaia `1418f76` and to the owner's decisions of that
 day. Parts A and B are built on `monorepo/integration` and land in the migration's P7. The steps, their owners and their status are
 the migration checklist, `docs/monorepo/migration.md`; where the two differ, the checklist holds. Revised on 2026-11-21 to the owner's

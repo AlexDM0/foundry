@@ -38,7 +38,7 @@ interface Scene {
 function sceneOf(reading: TicketRecordReading = { verdict: 'read', record: { formatVersion: 1, ticketNumber: TICKET_ID, entries: [] } }): Scene {
   const progress = emptyProgressFor({ project: 'Example Agency shop', startedAt: AT, trackerId: 'example-tracker' });
   const records = new BoardRecords(progress, [ticketFixture({ id: TICKET_ID, status: 'in-progress' })], [], [], createLogger(() => undefined), [],
-    { verdict: 'absent' }, { verdict: 'absent' }, { verdict: 'absent' }, []);
+    { verdict: 'absent' }, { verdict: 'absent' }, []);
   records.ticketRecordReadings = new Map([[TICKET_ID, reading]]);
   const artifactMoves = new TicketArtifactMoves(records, () => {
     throw new Error('the commit entries read no hook point');
@@ -171,6 +171,32 @@ describe('a move by hand and a held ticket', () => {
     const scene = sceneOf({ verdict: 'damaged', problem: { code: 'seal-differs' } });
     const refusal = refusalDetailOf(() => { scene.commits.recordCommit(start(BUILDER_ROUND_ONE), AT); });
     expect(refusal).toEqual({ reason: 'ticket-record-unusable', ticketId: TICKET_ID, verdict: 'damaged' });
+    expect(queuedEntriesOf(scene)).toEqual([]);
+  });
+});
+
+describe('the end of User\'s runs that close with no sign-off of the code', () => {
+  test('ends each open run of User at the commit named, with the review its start carried', () => {
+    const scene = sceneOf();
+    scene.commits.recordCommit(start(APPROVAL_OF_THE_CODE), AT);
+    expect(scene.commits.openPersonRunsOf(TICKET_ID)).toEqual([APPROVAL_OF_THE_CODE]);
+    scene.commits.endOpenPersonRuns(TICKET_ID, SECOND_COMMIT, AT);
+    expect(queuedEntriesOf(scene).at(-1)).toEqual({
+      entry: 'commit-recorded', moment: 'end', madeBy: APPROVAL_OF_THE_CODE, commit: SECOND_COMMIT, returnedBy: null, at: AT
+    });
+    expect(scene.commits.openPersonRunsOf(TICKET_ID)).toEqual([]);
+  });
+
+  test('ends nothing where no run of User is open', () => {
+    const scene = sceneOf();
+    scene.commits.endOpenPersonRuns(TICKET_ID, SECOND_COMMIT, AT);
+    expect(queuedEntriesOf(scene)).toEqual([]);
+  });
+
+  test('a held ticket keeps no entry where the move goes on by itself, and refuses nothing', () => {
+    const scene = sceneOf({ verdict: 'damaged', problem: { code: 'seal-differs' } });
+    scene.commits.recordCommitWhereUsable(start(BUILDER_ROUND_ONE), AT);
+    scene.commits.endOpenPersonRuns(TICKET_ID, SECOND_COMMIT, AT);
     expect(queuedEntriesOf(scene)).toEqual([]);
   });
 });

@@ -1,9 +1,10 @@
-/** Every tab of Gaia's board, each with the view that draws it. */
+/** Every tab of Gaia's board, each with the view that draws it; the Pipeline tab is handed the setup's constitution editor, the documents view's. */
 import type { BoardTabViewProps, BoardTabViewTable } from '../@types/BoardTabViewProps.ts';
 import { useBoardClock }                             from '../shared/BoardClock.ts';
 import { DetailRoute }                               from '../shared/routing/DetailRoute.ts';
 import { AgentsView }                                from '../views/agents/AgentsView.tsx';
 import { AssistantView }                             from '../views/assistant/AssistantView.tsx';
+import { SetupConstitutionEditor }                   from '../views/documents/BoardDocumentView.tsx';
 import { TicketDocumentsView }                       from '../views/documents/TicketDocumentsView.tsx';
 import { EpicsView }                                 from '../views/epics/EpicsView.tsx';
 import { TrackPage }                                 from '../views/epics/TrackPage.tsx';
@@ -32,6 +33,7 @@ function PipelineTabView({
       followProfileLog={services.followProfileLog}
       clock={clock}
       boardStore={boardStore}
+      constitutionEditor={(surroundings) => <SetupConstitutionEditor board={board} followTranscript={services.followTranscript} {...surroundings} />}
     />
   );
 }

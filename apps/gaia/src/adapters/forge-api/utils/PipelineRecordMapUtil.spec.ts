@@ -1,10 +1,11 @@
 /**
- * The pipeline record's mapper against its own contract: the board's part in each reading verdict with the rules of a new hook, a readable
- * draft's standing without its definition, a definition's approvals' lists and hooks of each kind with the files forge keeps, a refusal's
- * place for every row kind, each command's result, and every draft edit mapped out with a `null` stored value left as an absent key.
+ * The pipeline record's mapper against its own contract: the board's part in each verdict with the hook rules, the gates' statistics and
+ * when prepare steps run, a draft's standing, a definition's steps, approvals and hooks, a refusal's place for every row kind, each
+ * command's result, and every draft edit mapped out with a `null` stored value left as an absent key.
  */
 import { describe, expect, test }   from 'bun:test';
 import type {
+  GatesStatisticsDocument,
   HookPointOffersDocument,
   HookRulesDocument,
   PipelineDraftDocument,
@@ -73,6 +74,32 @@ const HOOK_RULES: HookRulesDocument = {
   },
 };
 
+const GATE_STATISTICS: GatesStatisticsDocument = {
+  runsCountedAtMost: 30,
+  gates:             [
+    {
+      gateId: 'gate-1', source: 'runs', typicalMilliseconds: 41_000, redCount: 6, runsCounted: 30
+    },
+    {
+      gateId: 'gate-2', source: 'benchmark', typicalMilliseconds: 9000, redCount: 0, runsCounted: 0
+    },
+    {
+      gateId: 'gate-3', source: 'none', typicalMilliseconds: null, redCount: 0, runsCounted: 0
+    },
+  ],
+};
+
+const PREPARE_STEPS_RUN = 'once-per-worktree-and-after-each-merge-of-the-main-line';
+
+/** The board's part beside the record's own verdicts. */
+const PREPARE_STEP_STATISTICS = [{
+  prepareStepId: 'prepare-1', source: 'runs', typicalMilliseconds: 4200, failedCount: 1, runsCounted: 12
+}] as const;
+
+const BESIDE_THE_VERDICTS = {
+  hookRules: HOOK_RULES, gateStatistics: GATE_STATISTICS, prepareStepStatistics: PREPARE_STEP_STATISTICS, prepareStepsRun: PREPARE_STEPS_RUN
+} as const;
+
 const DRAFT_SUMMARY = {
   purpose: 'edit', baseVersionNumber: 2, revision: 5, changeCount: 3, differs: true
 } as const;
@@ -89,25 +116,56 @@ async function recordedDraft(): Promise<PipelineDraftDocument> {
   return reading.draft;
 }
 
+const BUILDER_COPY = { kind: 'instructions-copy', agentStep: 'builder' } as const;
+
+const PROPOSED_EDIT = { markdown: '# Builder\n\nExample rule.\n', at: '2026-12-02T10:00:00+01:00' } as const;
+
+/** The recorded draft with one change that wrote the builder's copy, and the pipeline agent beside that copy holding a write. */
+async function draftWithTheAgentBesideACopy(): Promise<PipelineDraftDocument> {
+  const change = {
+    changeNumber: 1,
+    by:           'pipeline-agent',
+    through:      'command-line',
+    editKinds:    ['write-board-document'],
+    rows:         [{ kind: 'board-document', document: BUILDER_COPY }],
+    at:           PROPOSED_EDIT.at,
+  } as const;
+  return {
+    ...await recordedDraft(),
+    changes:       [change],
+    documentAgent: {
+      jobId: 'J7', document: BUILDER_COPY, writes: 'ask-first', proposedEdit: PROPOSED_EDIT
+    },
+  };
+}
+
 describe('boardRecordOf', () => {
   test('keeps an absent version and draft absent, an older one older and a malformed one with its reason', () => {
-    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: HOOK_RULES }))
-      .toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: HOOK_RULES });
-    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, hookRules: HOOK_RULES }))
-      .toEqual({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, hookRules: HOOK_RULES });
+    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS }))
+      .toEqual({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS });
+    expect(PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, ...BESIDE_THE_VERDICTS }))
+      .toEqual({ appliedVersion: { readingVerdict: 'older' }, draft: MALFORMED, ...BESIDE_THE_VERDICTS });
   });
 
   test('carries the rules of a new hook key for key: its fields, the count it returns the work at and each hook point\'s offers', () => {
-    const { hookRules } = PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, hookRules: HOOK_RULES });
+    const absentRecord = { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS } as const;
+    const { hookRules } = PipelineRecordMapUtil.boardRecordOf(absentRecord);
 
     expect(hookRules).toEqual(HOOK_RULES);
     expect(hookRules.offersAtHookPoint['after-the-merge']).not.toBe(HOOK_RULES.offersAtHookPoint['after-the-merge']);
   });
 
+  test('carries each gate\'s statistics with no run, a benchmark only and 30 runs, and when the prepare steps run', () => {
+    const record = PipelineRecordMapUtil.boardRecordOf({ appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' }, ...BESIDE_THE_VERDICTS });
+
+    expect([record.gateStatistics, record.prepareStepsRun]).toEqual([GATE_STATISTICS, PREPARE_STEPS_RUN]);
+    expect(record.gateStatistics.gates).not.toBe(GATE_STATISTICS.gates);
+  });
+
   test('carries a readable draft\'s standing and the applied version with its number and definition', async () => {
     const version = await recordedVersion();
     const appliedVersion = { readingVerdict: 'readable', version } as const;
-    const record = PipelineRecordMapUtil.boardRecordOf({ appliedVersion, draft: { readingVerdict: 'readable', draft: DRAFT_SUMMARY }, hookRules: HOOK_RULES });
+    const record = PipelineRecordMapUtil.boardRecordOf({ appliedVersion, draft: { readingVerdict: 'readable', draft: DRAFT_SUMMARY }, ...BESIDE_THE_VERDICTS });
     expect(record.draft).toEqual({ readingVerdict: 'readable', draft: DRAFT_SUMMARY });
     if (record.appliedVersion.readingVerdict !== 'readable') throw new Error('The applied version does not read.');
     expect(record.appliedVersion.version.versionNumber).toBe(version.versionNumber);
@@ -191,11 +249,55 @@ describe('a definition\'s approvals', () => {
   });
 });
 
+describe('a definition\'s agent steps and gate steps', () => {
+  test('map each step\'s Context and bounds, the plan\'s way, and each gate step\'s switch and what a red does, key for key', async () => {
+    const version = await recordedVersion();
+    const {
+      ticketPhase, buildPhase, reviewPhase, mergePhase
+    } = version.definition;
+    const plan = {
+      ...ticketPhase.plan, context: [{ kind: 'delivered-file', fileName: 'spec.md' }], turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone',
+    } as const;
+    const reviewer = {
+      ...reviewPhase.reviewer, context: [{ kind: 'constitution' }], boundTurns: 90, readsTheCode: false
+    } as const;
+    const buildGates = { ...buildPhase.buildGates, enabled: false, whenAGateFails: { kind: 'halts-for-you' } } as const;
+    const airlockMerge = { ...mergePhase.airlockMerge, runMergeGates: false, whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 } } as const;
+    const definition = {
+      ...version.definition,
+      ticketPhase: { ...ticketPhase, plan },
+      buildPhase:  { ...buildPhase, buildGates },
+      reviewPhase: { ...reviewPhase, reviewer },
+      mergePhase:  { ...mergePhase, airlockMerge },
+    };
+
+    const reading = PipelineRecordMapUtil.versionReadingOf({ readingVerdict: 'readable', version: { ...version, definition } });
+
+    if (reading.readingVerdict !== 'readable') throw new Error('The version does not read.');
+    expect<unknown>(reading.version.definition.ticketPhase.plan).toEqual(plan);
+    expect<unknown>(reading.version.definition.reviewPhase.reviewer).toEqual(reviewer);
+    expect<unknown>(reading.version.definition.buildPhase.buildGates).toEqual(buildGates);
+    expect<unknown>(reading.version.definition.mergePhase.airlockMerge).toEqual(airlockMerge);
+    expect(reading.version.definition.buildPhase.builder.boundTurns).toBe(buildPhase.builder.boundTurns);
+  });
+});
+
 describe('versionsOf, versionReadingOf and draftReadingOf', () => {
   test('keep a record of an earlier format older and a damaged one malformed with its reason', () => {
     expect(PipelineRecordMapUtil.versionsOf({ readingVerdict: 'older' })).toEqual({ readingVerdict: 'older' });
     expect(PipelineRecordMapUtil.versionReadingOf(MALFORMED)).toEqual(MALFORMED);
     expect(PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'absent' })).toEqual({ readingVerdict: 'absent' });
+  });
+
+  test('carry a change\'s board document row as its artifact, and the pipeline agent beside a document with how it writes and its held write', async () => {
+    const draft = await draftWithTheAgentBesideACopy();
+    const reading = PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'readable', draft });
+    if (reading.readingVerdict !== 'readable') throw new Error('The draft does not read.');
+    expect(reading.draft.changes[0]?.rows).toEqual([{ kind: 'artifact', artifact: BUILDER_COPY }]);
+    expect(reading.draft.artifactAgent).toEqual({
+      jobId: 'J7', artifact: BUILDER_COPY, writes: 'ask-first', proposedEdit: PROPOSED_EDIT
+    });
+    expect(PipelineRecordMapUtil.draftReadingOf({ readingVerdict: 'readable', draft: { ...draft, documentAgent: null } })).toMatchObject({ draft: { artifactAgent: null } });
   });
 });
 
@@ -230,11 +332,11 @@ describe('commandResultOf', () => {
 });
 
 describe('draftEditOut', () => {
-  test('maps every edit kind key by key and leaves out a model, effort, threshold, Delivers, list, "Show me" or forge-only of `null`', () => {
+  test('maps every edit kind key by key and leaves out a step\'s field, a list, "Show me" or forge-only of `null`', () => {
     const editsInGaia: readonly BoardPipelineDraftEdit[] = EXAMPLE_PIPELINE_DRAFT_EDITS;
     const keysLeftOutOfKind: Readonly<Partial<Record<BoardPipelineDraftEdit['kind'], readonly string[]>>> = {
-      'save-agent-step':    ['model', 'effort', 'thresholdLines', 'delivers'],
-      'save-gate-step':     ['reReviewAfterConflictThresholdLines'],
+      'save-agent-step':    ['model', 'effort', 'thresholdLines', 'context', 'delivers', 'turnsUntilFirstDelivery', 'howThePlanIsMade', 'boundTurns', 'readsTheCode'],
+      'save-gate-step':     ['reReviewAfterConflictThresholdLines', 'whenAGateFails'],
       'save-approval-step': ['mustSignOff', 'alsoSee', 'showMe', 'askedAgainAfterMergeThresholdLines'],
       'define-gate':        ['forgeOnly'],
     };

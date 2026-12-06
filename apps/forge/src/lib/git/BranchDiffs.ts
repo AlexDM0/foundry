@@ -13,7 +13,8 @@ import { NOT_AN_ANCESTOR_EXIT_CODE } from './constants/GitConventions.ts';
  */
 const DIFF_CONTEXT_LINES = 25;
 
-const DIFF_OPTIONS = [
+/** The options every diff forge reads is made with, so a diff reads the same whatever the machine's configuration. */
+export const DIFF_OPTIONS = [
   '--no-color',
   '--no-ext-diff',
   '--no-textconv',

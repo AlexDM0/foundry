@@ -49,13 +49,14 @@ async function storefrontSnapshot(): Promise<Record<string, unknown>> {
 
 /** What the recording of the Storefront at work drew afresh: its stamps, and its activity in the order the forge logged it. */
 interface RecordedStorefrontFacts {
-  readonly hephaestusStartedAt: string;
-  readonly draftTicketFiledAt:  string;
-  readonly questionOpenedAt:    string;
-  readonly jobStartedAt:        string;
+  readonly hephaestusStartedAt:   string;
+  readonly draftTicketFiledAt:    string;
+  readonly questionOpenedAt:      string;
+  readonly jobStartedAt:          string;
+  readonly productOwnerStartedAt: string;
   /** The forge orders attention by stamp, and the draft and the question are often stamped in one second. */
-  readonly attentionKeys:       readonly string[];
-  readonly activity:            readonly { readonly logPosition: number; readonly at: string; readonly text: string }[];
+  readonly attentionKeys:         readonly string[];
+  readonly activity:              readonly { readonly logPosition: number; readonly at: string; readonly text: string }[];
 }
 
 function attentionStampOf(snapshot: Record<string, unknown>, key: string): string {
@@ -66,15 +67,16 @@ function attentionStampOf(snapshot: Record<string, unknown>, key: string): strin
 
 function recordedFactsOf(snapshot: Record<string, unknown>): RecordedStorefrontFacts {
   const hephaestus = snapshot['hephaestus'] as { startedAt: string };
-  const [recordedJob] = snapshot['jobs'] as { startedAt: string }[];
-  if (recordedJob === undefined) throw new Error('The Storefront at work was recorded with no job.');
+  const [recordedJob, productOwnerJob] = snapshot['jobs'] as { startedAt: string }[];
+  if (recordedJob === undefined || productOwnerJob === undefined) throw new Error('The Storefront at work was recorded without its two jobs.');
   return {
-    hephaestusStartedAt: hephaestus.startedAt,
-    draftTicketFiledAt:  attentionStampOf(snapshot, 'ticket:001'),
-    questionOpenedAt:    attentionStampOf(snapshot, 'decision:E1'),
-    jobStartedAt:        recordedJob.startedAt,
-    attentionKeys:       (snapshot['attention'] as { key: string }[]).map((attentionEntry) => attentionEntry.key),
-    activity:            snapshot['activity'] as RecordedStorefrontFacts['activity'],
+    hephaestusStartedAt:   hephaestus.startedAt,
+    draftTicketFiledAt:    attentionStampOf(snapshot, 'ticket:001'),
+    questionOpenedAt:      attentionStampOf(snapshot, 'decision:E1'),
+    jobStartedAt:          recordedJob.startedAt,
+    productOwnerStartedAt: productOwnerJob.startedAt,
+    attentionKeys:         (snapshot['attention'] as { key: string }[]).map((attentionEntry) => attentionEntry.key),
+    activity:              snapshot['activity'] as RecordedStorefrontFacts['activity'],
   };
 }
 
@@ -109,10 +111,17 @@ const MAPPED_ACTIVITY_BY_TEXT = new Map<string, Omit<ForgeReading['activity'][nu
     },
   ],
   [
-    'Job J1 launched: product-owner (product-owner), attempt 1 for User\'s request: Example: suggest searches as the shopper types.',
+    'Job J1 launched: pipeline-agent (pipeline-agent), attempt 1',
     {
       category:   'agent',
       boardRoute: { tab: 'agents', item: 'J1' },
+    },
+  ],
+  [
+    'Job J2 launched: product-owner (product-owner), attempt 1 for User\'s request: Example: suggest searches as the shopper types.',
+    {
+      category:   'agent',
+      boardRoute: { tab: 'agents', item: 'J2' },
     },
   ],
   [
@@ -139,7 +148,7 @@ function mappedActivityOf(text: string): Omit<ForgeReading['activity'][number], 
 
 /**
  * What the Storefront's snapshot at work maps to: a running board with a draft ticket, the question its first pass opened, the setup record
- * its agent was chosen in, and the product owner of the intake User started at work.
+ * at its research step with its pipeline agent launching, and the product owner of the intake User started at work.
  */
 function recordedReadingOf(recorded: RecordedStorefrontFacts): ForgeReading {
   return {
@@ -168,6 +177,7 @@ function recordedReadingOf(recorded: RecordedStorefrontFacts): ForgeReading {
       machineAgentsInFlight:        0,
       ticketsWaitingForMachineSlot: 0,
     },
+    pipeline:         { readingVerdict: 'absent', setup: { currentStep: 'research', stepCount: 5 } },
     readyTicketCount: 0,
     openIncidents:    0,
     attention:        ([
@@ -208,6 +218,30 @@ function recordedReadingOf(recorded: RecordedStorefrontFacts): ForgeReading {
     agents:         [
       {
         jobId:               'J1',
+        kind:                'pipeline-agent',
+        role:                'pipeline-agent',
+        state:               'launching',
+        ticketIds:           [],
+        tokens:              0,
+        ticketTitle:         null,
+        attempt:             1,
+        startedAt:           recorded.jobStartedAt,
+        calls:               0,
+        boundTurns:          null,
+        toolCalls:           0,
+        lastToolCall:        null,
+        runningSubagents:    0,
+        silentSweeps:        0,
+        quiet:               false,
+        turn:                null,
+        messagesWaiting:     0,
+        lastLine:            null,
+        waitingOnDecisionId: null,
+        interruption:        null,
+        boardRoute:          { tab: 'agents', item: 'J1' },
+      },
+      {
+        jobId:               'J2',
         kind:                'product-owner',
         role:                'product-owner',
         state:               'running',
@@ -215,9 +249,9 @@ function recordedReadingOf(recorded: RecordedStorefrontFacts): ForgeReading {
         tokens:              0,
         ticketTitle:         null,
         attempt:             1,
-        startedAt:           recorded.jobStartedAt,
+        startedAt:           recorded.productOwnerStartedAt,
         calls:               0,
-        callBudget:          null,
+        boundTurns:          null,
         toolCalls:           0,
         lastToolCall:        null,
         runningSubagents:    0,
@@ -228,7 +262,7 @@ function recordedReadingOf(recorded: RecordedStorefrontFacts): ForgeReading {
         lastLine:            null,
         waitingOnDecisionId: null,
         interruption:        null,
-        boardRoute:          { tab: 'agents', item: 'J1' },
+        boardRoute:          { tab: 'agents', item: 'J2' },
       },
     ],
     notices:  [],
@@ -276,6 +310,17 @@ describe('the snapshot of Example Storefront at work', () => {
     const unknownKind = ingestion().readingOf({ ...snapshot, warnings: [{ kind: 'example-new-warning', text: 'Example warning' }] }, EXAMPLE_READ_STAMP);
     expect(unknownKind.verdict === 'readable' ? unknownKind.reading.warnings : null).toEqual([{ kind: 'example-new-warning', text: 'Example warning' }]);
     expect(ingestion().readingOf({ ...snapshot, warnings: [RESTART_SENTENCE] }, EXAMPLE_READ_STAMP)).toEqual({ verdict: 'malformed', invalidKeys: ['warnings[0]'] });
+  });
+
+  test('reads a ticket at an approval, waiting for User\'s sign-off, as its own kind with its stamp word', async () => {
+    const snapshot = await storefrontSnapshot();
+    const [firstEntry, ...otherEntries] = snapshot['attention'] as Record<string, unknown>[];
+    const signOff = {
+      ...firstEntry, key: 'sign-off:004', kind: 'sign-off', stampWord: 'waiting since', actionLabel: 'Open', target: { subject: 'ticket', id: '004' }
+    };
+    const reading = ingestion().readingOf({ ...snapshot, attention: [signOff, ...otherEntries] }, EXAMPLE_READ_STAMP);
+    const ingested = reading.verdict === 'readable' ? reading.reading.attention.find((entry) => entry.key === 'sign-off:004') : undefined;
+    expect([ingested?.kind, ingested?.stampWord]).toEqual(['sign-off', 'waiting since']);
   });
 
   test('reads the current usage window and its reset beside the limit hit', async () => {
@@ -382,6 +427,7 @@ describe('a snapshot at a version this Gaia does not know', () => {
       lastCommand:         STOREFRONT.lastCommand,
       lastChangedAt:       STOREFRONT.lastChangedAt,
       concurrency:         null,
+      pipeline:            null,
       readyTicketCount:    null,
       openIncidents:       null,
       attention:           [],
