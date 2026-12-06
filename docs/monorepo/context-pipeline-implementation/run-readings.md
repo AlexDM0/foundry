@@ -2277,8 +2277,8 @@ here: the package, the question, the options, the reading built, and why.
   `documents/ticket/<id>/file/<fileName>` beside `documents/ticket/<id>/<spec|plan>`, which now opens the first file the
   step delivers, as forge finds it. `page/shared/BoardRouter.ts` names no owner in the cut of stage 5; taken here, only added
   to (`artifactEditorRouteOf`, the route's `file`). Why: every link to a ticket's spec or plan keeps working.
-- **The sign-off in the editor.** Built: "Sign off <file>" only where an approval that is on lists the file in "You must
-  sign off" and the file is at its step and not signed off at its head; for the spec and the plan it sends
+- **The sign-off in the editor.** Built: "Sign off <file>" only where an approval that is on in the ticket's own pipeline (the
+  version it was filed under, [176]; review 5.K-D4) lists the file in "You must sign off" and the file is at its step and not signed off at its head; for the spec and the plan it sends
   `ticket-document-approve` at the head's number, for any other file 5.L's `ticket-sign-off` at the head's version. Locked while an
   edit is unsaved, while an agent's edit waits ("Apply or discard the agent's edit first") and while its questions are open. Why:
   ED3 draws the primary, and 5.L's sign-off came in with the merge of the run's branch; the spec and the plan keep the approve

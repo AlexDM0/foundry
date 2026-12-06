@@ -5,8 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { SENT_COMMAND_VERSION }    from '../../testing/FakeControls.ts';
-import { exampleRecordDefinition } from '../../testing/PipelineFixture.ts';
+import { SENT_COMMAND_VERSION } from '../../testing/FakeControls.ts';
 import {
   DOCUMENT_STATES,
   EDITED_SPECS,
@@ -85,11 +84,18 @@ describe('the bar', () => {
       .toMatchObject({ command: null, lockReason: OPEN_QUESTIONS_LOCK_REASON, openQuestionsText: '1 question open' });
   });
 
-  test('a file no approval asks User to sign off has no sign-off', () => {
-    const noApprovals = exampleRecordDefinition();
-    const withoutSpecApproval = { ...noApprovals, ticketPhase: { ...noApprovals.ticketPhase, specApproval: { ...noApprovals.ticketPhase.specApproval, enabled: false } } };
+  test('a file no approval of the ticket\'s own pipeline asks User to sign off has no sign-off', () => {
+    const { pipeline } = DOCUMENT_STATES.specWorking.artifacts;
+    const withoutSpecApproval = { ...pipeline, ticketPhase: { ...pipeline.ticketPhase, specApproval: { ...pipeline.ticketPhase.specApproval, enabled: false } } };
     const { artifact } = editedFileOf(DOCUMENT_STATES.specWorking, withoutSpecApproval);
     expect(ArtifactEditorModel.barOf({ artifact, editing: false }).signOff).toBeNull();
+  });
+
+  test('a hook\'s file takes its name and its approval from the ticket\'s own pipeline, and with none read has neither', () => {
+    const { pipeline } = TEST_CRITERIA_STATES.changed.artifacts;
+    const renamed = { ...pipeline, hookPoints: pipeline.hookPoints.map((list) => ({ ...list, hooks: list.hooks.map((hook) => ({ ...hook, name: 'Acceptance tests' })) })) };
+    expect(editedFileOf(TEST_CRITERIA_STATES.changed, renamed).artifact.headMadeByRow).toBe('Acceptance tests');
+    expect(editedFileOf(TEST_CRITERIA_STATES.changed, null).artifact).toMatchObject({ headMadeByRow: null, signingApproval: null });
   });
 
   test('a hook\'s file changed since its sign-off offers the changes since the version signed off, and its sign-off', () => {
