@@ -10,7 +10,6 @@ import type { JournaledFile }                                                   
 import { createLogFileWriter }                                                                     from '../../adapters/log/LogFileWriter.ts';
 import { createLogRecordCollector }                                                                from '../../adapters/log/LogRecordCollector.ts';
 import { BoardSettingsFileWriter }                                                                 from '../../adapters/pipeline/BoardSettingsFileWriter.ts';
-import { ConstitutionSourcesFile }                                                                 from '../../adapters/pipeline/ConstitutionSourcesFile.ts';
 import { GateProfilesFile }                                                                        from '../../adapters/pipeline/GateProfilesFile.ts';
 import { PipelineDraftFileWriter }                                                                 from '../../adapters/pipeline/PipelineDraftFileWriter.ts';
 import { PipelineSetupFile }                                                                       from '../../adapters/pipeline/PipelineSetupFile.ts';
@@ -31,6 +30,7 @@ import { OperationRefusal }                                                     
 import { installedArtifactStoragesFor, type InstalledTicketArtifactStorages }                      from '../artifact-storage/InstalledArtifactStorages.ts';
 import { ReadCopyFolders }                                                                         from '../artifact-storage/ReadCopyFolders.ts';
 import { createTicketArtifacts, type TicketArtifacts }                                             from '../artifact-storage/TicketArtifacts.ts';
+import { type CommitRefProblem, createTicketCommitRefs }                                           from '../artifact-storage/TicketCommitRefs.ts';
 import type { BoardContents, UnreadableRecords }                                                   from './@types/BoardRecords.ts';
 import { artifactSessionFilePathOf, everyArtifactSessionFilePathIn }                               from './ArtifactSessionStore.ts';
 import { boardOfContents }                                                                         from './BoardOfContents.ts';
@@ -43,6 +43,7 @@ import { commitHold }                                                           
 import { createLocalRecordAllocation, type LocalRecordAllocation }                                 from './LocalRecordAllocation.ts';
 import { localStoreLayoutOf }                                                                      from './LocalStoreLayout.ts';
 import { everyPipelineVersionFilePathIn, highestStoredVersionNumberOf, pipelineVersionFilePathOf } from './PipelineRecordStore.ts';
+import { projectLocationOf }                                                                       from './ProjectLocation.ts';
 import { everyTicketStateFilePathIn }                                                              from './TicketStore.ts';
 import { withLock }                                                                                from './TrackerLock.ts';
 import { requireLocalTracker }                                                                     from './TrackerReader.ts';
@@ -69,6 +70,8 @@ export interface TrackerWritten<MutationResult> {
   board:             Board;
   /** The records the read skipped, for the caller to report. */
   unreadableRecords: UnreadableRecords;
+  /** Recorded commits whose ref was not made, and refs not dropped: the write stands, and the caller logs each for the next sweep. */
+  commitRefProblems: readonly CommitRefProblem[];
 }
 
 interface OpenBoard {
@@ -144,8 +147,6 @@ function plannedHoldOf(
 
   const files: JournaledFile[] = [written(layout.progressRecordPath, createProgressFileWriter(layout.progressRecordPath).contentsOf(contents.progress))];
   files.push(...pipelineRecordFilesOf(workspace, movesPipelineRecordWrites));
-  const sourcesWrite = board.constitutionSourcesWrite();
-  if (sourcesWrite.write === 'sources') files.push(written(layout.constitutionSourcesRecordPath, ConstitutionSourcesFile.contentsOf(sourcesWrite.sources)));
   for (const ticket of board.changedTickets()) files.push(written(records.storedTicketLocationOf(ticket.frontmatter.id), TicketStateFile.contentsOf(ticket)));
   const epicFileWriter = createEpicFileWriter();
   for (const epic of board.changedEpics()) {
@@ -263,13 +264,25 @@ export function writeTracker<MutationResult>(request: TrackerWriteRequest<Mutati
     const plannedHold = plannedHoldOf(workspace, openedBoard, records, deletesEveryTicket, movesPipelineRecordWritesOf(openedBoard.board));
     const queued = openedBoard.board.queuedArtifactWrites();
     const removedTickets = deletesEveryTicket ? storedTicketNumbers : queued.removedTickets;
+    const commitRefs = createTicketCommitRefs({ repositoryDirectory: projectLocationOf(workspace.rootDirectory).repositoryRoot, trackerId: contents.progress.trackerId });
+    const commitRefProblems: CommitRefProblem[] = [];
     const outcome = await ticketArtifacts.performArtifactWrites({ ...queued, removedTickets }, {
-      standingOfFile: (ticketNumber, fileName) => openedBoard.board.standingOfQueuedTicketFile(ticketNumber, fileName),
-      commitHold:     () => { commitHold(workspace, plannedHold.files, hold, afterFileWritten); },
+      standingOfFile:    (ticketNumber, fileName) => openedBoard.board.standingOfQueuedTicketFile(ticketNumber, fileName),
+      commitHold:        () => { commitHold(workspace, plannedHold.files, hold, afterFileWritten); },
+      dropKeptCommitsOf: (ticketNumber) => {
+        const problem = commitRefs.dropKeptCommitsOf(ticketNumber);
+        if (problem === null) return 'dropped';
+        commitRefProblems.push(problem);
+        return 'not-dropped';
+      },
     });
     refuseAnUnwrittenOutcome(outcome);
+    // After the hold: the entries are written before their commits' refs, and a branch is removed only after the keep was tried.
+    commitRefProblems.push(...commitRefs.keepRecordedCommits(queued.tickets.filter((ticket) => !removedTickets.includes(ticket.ticketNumber))));
     for (const ticketNumber of removedTickets) ReadCopyFolders.removeReadCopiesOfTicket(workspace.trackerDirectory, ticketNumber);
     for (const onDeleted of deletionCallbacks) onDeleted(plannedHold.deletedTicketCount);
-    return { result, board: openedBoard.board, unreadableRecords };
+    return {
+      result, board: openedBoard.board, unreadableRecords, commitRefProblems
+    };
   }, now, lockTaker);
 }

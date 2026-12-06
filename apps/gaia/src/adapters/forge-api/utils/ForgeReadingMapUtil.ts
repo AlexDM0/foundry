@@ -11,6 +11,7 @@ import type {
   MonitorAttentionEntryDocument,
   MonitorJobDocument,
   MonitorNoticeDocument,
+  MonitorPipelineDocument,
   MonitorSnapshotDocument,
 } from 'forge-contracts/MonitorSnapshotDocument';
 import type { ActivityEntry } from '../../../shared/@types/ActivityEntry.ts';
@@ -20,12 +21,14 @@ import type {
   ForgeCondition,
   ForgeContracts,
   ForgeNotice,
+  ForgePipelineStanding,
   ForgeReading,
 } from '../../../shared/@types/ForgeReading.ts';
 import type { BoardRoute }                        from '../../../shared/@types/board/BoardRoute.ts';
 import type { BoardTabName }                      from '../../../shared/@types/board/BoardVocabulary.ts';
 import { FORGE_NOTICE_KINDS }                     from '../../../shared/constants/ForgeNoticeKinds.ts';
 import type { ForgeIdentity, ForgeRegistryFacts } from '../@types/ForgeDocumentReading.ts';
+import { VocabularyMapUtil }                      from './VocabularyMapUtil.ts';
 
 const NO_CONTRACTS: ForgeContracts = {
   summary: null,
@@ -113,7 +116,7 @@ function agentRowOfMonitorJob(job: MonitorJobDocument): AgentRow {
     // The forge sends an empty stamp for a job whose launch stamp it lost; the job's running time is then unknown.
     startedAt:           job.startedAt === '' ? null : job.startedAt,
     calls:               job.calls,
-    callBudget:          job.callBudget,
+    boundTurns:          job.boundTurns,
     toolCalls:           job.toolCalls,
     lastToolCall:        job.lastToolCall,
     runningSubagents:    job.runningSubagents,
@@ -141,7 +144,7 @@ function agentRowOfSummaryJob(job: SummaryJobDocument): AgentRow {
     attempt:             null,
     startedAt:           null,
     calls:               null,
-    callBudget:          null,
+    boundTurns:          null,
     toolCalls:           null,
     lastToolCall:        null,
     runningSubagents:    null,
@@ -177,6 +180,17 @@ function activityEntryOf(entry: MonitorActivityEntryDocument): ActivityEntry {
 /** The contracts the identity names, with the one just read at the number its document carries. */
 function contractsWith(identity: ForgeIdentity | null, readContracts: Partial<ForgeContracts>): ForgeContracts {
   return { ...(identity?.contracts ?? NO_CONTRACTS), ...readContracts };
+}
+
+function pipelineStandingOf(pipeline: MonitorPipelineDocument): ForgePipelineStanding {
+  const { setup } = pipeline;
+  return {
+    readingVerdict: pipeline.readingVerdict,
+    setup:          setup === null ? null : {
+      currentStep: VocabularyMapUtil.gaiaValueOf(VocabularyMapUtil.vocabularies.setupStep, setup.currentStep),
+      stepCount:   setup.stepCount,
+    },
+  };
 }
 
 /** A forge read in full: everything comes from the snapshot but the contracts, the registry's last command and the stamp of the read. */
@@ -223,6 +237,7 @@ function fullReadingOf(snapshot: MonitorSnapshotDocument, registryFacts: ForgeRe
     registryPresence: null,
     presenceReport:   null,
     newestVersions:   null,
+    pipeline:         pipelineStandingOf(snapshot.pipeline),
   };
 }
 
@@ -266,6 +281,7 @@ function countsOnlyReadingOf(summary: BoardSummaryDocument, registryFacts: Forge
     registryPresence: null,
     presenceReport:   null,
     newestVersions:   null,
+    pipeline:         null,
   };
 }
 
@@ -318,6 +334,7 @@ function unreadReadingOf(
     registryPresence:    null,
     presenceReport:      null,
     newestVersions:      null,
+    pipeline:            null,
   };
 }
 

@@ -3,7 +3,8 @@
  * hold and Hephaestus carries it out, so every one works with Hephaestus down.
  * A stop or wind-down holds the job's ticket in the same hold.
  */
-import type { JobChanged, Logged } from './@types/BoardChanges.ts';
+import type { JobChanged, Logged }  from './@types/BoardChanges.ts';
+import type { BringUpAbandonCause } from './@types/CodeApproval.ts';
 import type {
   Job,
   JobEnding,
@@ -36,6 +37,11 @@ const PRODUCT_OWNER_KIND = 'product-owner';
 const PIPELINE_AGENT_KIND = 'pipeline-agent';
 const ASSISTANT_KIND = 'assistant';
 
+const BRING_UP_KIND = 'bring-up';
+
+/** A bring-up User stops before its session started ends as one User stopped while it ran: abandoned, its branch reset. */
+const SESSIONLESS_BRING_UP_STOP_ENDING: JobEnding = { outcome: 'bring-up-abandoned', cause: 'stopped-by-user' satisfies BringUpAbandonCause };
+
 /** Sessions that a stop closes and that User's next message opens again, with their conversation. */
 const REOPENABLE_SESSION_KINDS: readonly Job['kind'][] = [PRODUCT_OWNER_KIND, PIPELINE_AGENT_KIND];
 
@@ -56,16 +62,19 @@ export class JobControls {
 
   /**
    * `stop` and `wind-down` hold the job's ticket "stopped by User (J<n>)" or "wound down by User (J<n>)", which the policy never undoes,
-   * and a stopped product owner's questions are withdrawn. A job with no session to stop ends here, a refused launch's included, since no
-   * session will ever end it; a pipeline agent with none ends `closed`, so a later message opens it again.
+   * and a stopped product owner's questions are withdrawn. A job with no session to stop ends here, a refused launch's included; a pipeline
+   * agent with none ends `closed`, so a later message opens it again, and a bring-up with none ends abandoned, holding no ticket.
    */
   requestJobStop(jobId: string, mode: JobStopMode, at: string): JobChanged {
     const job = this.jobRules.requireJob(jobId);
     this.refuseADocumentAgent(job);
     if (mode === 'fresh' && !JobControlRuleUtil.freshAgentIsOpenTo(job)) throw new BoardRefusal({ reason: 'job-has-no-ticket', jobId });
     const logged: LogRecord[] = [...this.jobRules.recordStopRequest(jobId, mode, at).logged];
-    if (mode !== 'fresh') logged.push(...this.holdTicketsOf(job, jobStopHoldOf(mode, jobId), at));
     const launchStandsRefused = job.notLaunched !== undefined;
+    const hasNoSession = launchStandsRefused || SESSIONLESS_STATES.includes(job.state);
+    // A bring-up stopped before its session started leaves its ticket at Approve the code, unheld; the hold puts its branch back.
+    if (mode === 'stop' && job.kind === BRING_UP_KIND && hasNoSession) return this.endJob(jobId, SESSIONLESS_BRING_UP_STOP_ENDING, logged, at);
+    if (mode !== 'fresh') logged.push(...this.holdTicketsOf(job, jobStopHoldOf(mode, jobId), at));
     if (mode === 'wind-down' && !launchStandsRefused) return { job, logged };
     if (job.kind === PRODUCT_OWNER_KIND) {
       for (const decision of this.decisionRules.decisions().filter((open) => open.jobId === jobId)) {
@@ -74,7 +83,7 @@ export class JobControls {
       if (job.state !== 'stopping') logged.push(...this.jobRules.moveJob(jobId, 'stopping', at).logged);
       return { job, logged };
     }
-    if (launchStandsRefused || SESSIONLESS_STATES.includes(job.state)) {
+    if (hasNoSession) {
       if (job.kind === PIPELINE_AGENT_KIND) return this.endJob(jobId, { outcome: 'closed' }, logged, at);
       const ending: JobEnding = mode === 'fresh' ? { outcome: 'replaced', cause: FRESH_AGENT_CAUSE } : { outcome: 'stopped', cause: STOPPED_BY_USER_CAUSE };
       return this.endJob(jobId, ending, logged, at);
@@ -304,14 +313,18 @@ export class JobControls {
   }
 
   /**
-   * A document agent takes its lines only from its document's queue, which counts them against its turns, and stops only its running turn:
-   * a job message or stop would write a line or end the session outside that count.
+   * The agent of a ticket's file takes its lines only from its file's queue, which counts them against its turns, and stops only its running
+   * turn: a job message or stop would write a line or end the session outside that count.
    */
   private refuseADocumentAgent(job: Readonly<Job>): void {
+    if (!DocumentAgentJobUtil.isDocumentAgent(job)) return;
+    const ticketId = job.ticketIds[0] ?? '';
     const document = DocumentAgentJobUtil.documentOf(job);
-    if (document === null) return;
+    if (document !== null) throw new BoardRefusal({
+      reason: 'job-is-document-agent', jobId: job.id, ticketId, document
+    });
     throw new BoardRefusal({
-      reason: 'job-is-document-agent', jobId: job.id, ticketId: job.ticketIds[0] ?? '', document
+      reason: 'job-is-file-agent', jobId: job.id, ticketId, fileName: job.fileName ?? ''
     });
   }
 

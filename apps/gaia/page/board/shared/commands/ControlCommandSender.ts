@@ -6,6 +6,7 @@
 import { useContext, useState } from 'react';
 
 import type { BoardCommandDocument }                           from '../../../@types/board/BoardCommandDocument.ts';
+import type { BoardPipelineDraftRefusalPlaceDocument }         from '../../../@types/board/BoardPipelineRecordDocuments.ts';
 import type { BoardCommandResult, CommandOutcome }             from '../../api/BoardCommandClient.ts';
 import type { ForgeRefusalFacts }                              from '../../api/RefusalOf.ts';
 import { ControlAvailabilityUtil, ControlSurroundingsContext } from './ControlAvailability.ts';
@@ -29,6 +30,8 @@ export interface ControlCommandOptions {
   readonly hasNothingToSend?:         boolean;
   /** Called with the command's result once the forge applied it, so a form can clear itself or follow what the command made. */
   readonly onApplied?:                (result: BoardCommandResult) => void;
+  /** Called with the forge's sentence once it refused, and the row and field a refused edit of the pipeline's draft falls at. */
+  readonly onRefusedHere?:            (refusal: string, draftRefusalPlace: BoardPipelineDraftRefusalPlaceDocument | null) => void;
 }
 
 /** What a control sends: one command, or several in order; an empty list leaves the sender disabled. */
@@ -59,7 +62,7 @@ export interface ControlCommandSequenceSender {
 
 /** A sender whose commands are named at the moment they are sent, such as a program's path chosen in the system's dialog. */
 export function useControlCommandSequence(options: ControlCommandOptions = {}): ControlCommandSequenceSender {
-  const { answeredWhileInstallHeld = false, onApplied } = options;
+  const { answeredWhileInstallHeld = false, onApplied, onRefusedHere } = options;
   const {
     availability, commandClient, onInstallHeld, onSessionLost, onRefused
   } = useContext(ControlSurroundingsContext);
@@ -94,6 +97,7 @@ export function useControlCommandSequence(options: ControlCommandOptions = {}): 
       setRefusal(outcome.refusal);
       setForgeRefusal(outcome.forgeRefusal ?? null);
       onRefused?.(outcome.refusal);
+      onRefusedHere?.(outcome.refusal, outcome.draftRefusalPlace ?? null);
     }
     if (outcome.verdict === 'unreachable') setRefusal(UNREACHABLE_WORDING);
     if (outcome.verdict === 'outcome-unknown') setRefusal(OUTCOME_UNKNOWN_WORDING);

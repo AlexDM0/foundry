@@ -1,11 +1,12 @@
 /**
- * Reads a ticket's artifacts, a file's bytes and the installed storages through Gaia's relay with the page's session. A file's bytes come
+ * Reads a ticket's artifacts, a file's bytes, its code change and the installed storages through Gaia's relay with the page's session. A file's bytes come
  * as they were stored; the page decides by the file's name how to show them. A refusal reads as its sentence, the forge's own, such as a
  * reference that names no ticket, or Gaia's.
  */
 import { PAGE_CONTRACT_VERSIONS }                                         from '../../../src/shared/constants/PageContractVersions.ts';
 import { ContractVersionUtil }                                            from '../../../src/shared/utils/ContractVersionUtil.ts';
 import type { GaiaArtifactStoragesDocument, GaiaTicketArtifactsDocument } from '../../@types/board/TicketArtifactsDocuments.ts';
+import type { GaiaTicketCodeChangeDocument }                              from '../../@types/board/TicketCodeChangeDocuments.ts';
 import { BoardApiPaths }                                                  from './BoardApiPaths.ts';
 import { refusalTextOf }                                                  from './RefusalOf.ts';
 import {
@@ -24,13 +25,16 @@ export type TicketArtifactsRead<Reading> =
   | { readonly verdict: 'no-session' };
 
 export interface TicketArtifactsClient {
-  readonly readArtifacts: (ticketId: string) => Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>>;
+  readonly readArtifacts:  (ticketId: string) => Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>>;
   /** `version` is one the ticket's list names; `null` reads the current one. */
-  readonly readFile:      (ticketId: string, fileName: string, version: string | null) => Promise<TicketArtifactsRead<Uint8Array>>;
-  readonly readStorages:  () => Promise<TicketArtifactsRead<GaiaArtifactStoragesDocument>>;
+  readonly readFile:       (ticketId: string, fileName: string, version: string | null) => Promise<TicketArtifactsRead<Uint8Array>>;
+  readonly readStorages:   () => Promise<TicketArtifactsRead<GaiaArtifactStoragesDocument>>;
+  /** The change of the ticket's branch since it left its line, with who made each commit and git's diff, for "Open the diff". */
+  readonly readCodeChange: (ticketId: string) => Promise<TicketArtifactsRead<GaiaTicketCodeChangeDocument>>;
 }
 
 const ARTIFACTS_VERSION_KEYS = { majorKey: 'ticketArtifactsVersion' } as const;
+const CODE_CHANGE_VERSION_KEYS = { majorKey: 'ticketCodeChangeVersion' } as const;
 
 /** The refusal's sentence, the forge's or Gaia's, bare or under `refusal`. */
 function refusalOf(body: unknown): string | null {
@@ -58,6 +62,15 @@ function create(trackerId: string, sendRequest: RelayRequestSender = BROWSER_REL
       : { verdict: 'read', reading: body as Document };
   }
 
+  async function readCodeChange(ticketId: string): Promise<TicketArtifactsRead<GaiaTicketCodeChangeDocument>> {
+    const answered = await answeredOf(BoardApiPaths.ticketCodeChangePathOf(trackerId, ticketId));
+    if (answered.verdict !== 'answered') return answered;
+    const body = await jsonBodyOf(answered.response);
+    return ContractVersionUtil.readMajorOf(body, CODE_CHANGE_VERSION_KEYS, PAGE_CONTRACT_VERSIONS.gaiaTicketCodeChange) === null
+      ? { verdict: 'unreadable' }
+      : { verdict: 'read', reading: body as GaiaTicketCodeChangeDocument };
+  }
+
   async function readFile(ticketId: string, fileName: string, version: string | null): Promise<TicketArtifactsRead<Uint8Array>> {
     const answered = await answeredOf(BoardApiPaths.ticketArtifactFilePathOf(trackerId, ticketId, fileName, version));
     if (answered.verdict !== 'answered') return answered;
@@ -68,6 +81,7 @@ function create(trackerId: string, sendRequest: RelayRequestSender = BROWSER_REL
     readArtifacts: (ticketId) => documentOf(BoardApiPaths.ticketArtifactsPathOf(trackerId, ticketId)),
     readFile,
     readStorages:  () => documentOf(BoardApiPaths.artifactStoragesPathOf(trackerId)),
+    readCodeChange,
   };
 }
 

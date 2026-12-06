@@ -7,7 +7,7 @@ import type { Epic }                                                            
 import type { GateProfilesReading }                                                             from '../../../domain/tracker-model/@types/GateProfile.ts';
 import type { LogRecord }                                                                       from '../../../domain/tracker-model/@types/LogRecord.ts';
 import type { StoredPipelineRecords }                                                           from '../../../domain/tracker-model/@types/PipelineRecordReadings.ts';
-import type { ConstitutionSourcesReading, PipelineSetupReading }                                from '../../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { PipelineSetupReading }                                                            from '../../../domain/tracker-model/@types/PipelineSetup.ts';
 import type { Ticket, TicketPriority, TicketType }                                              from '../../../domain/tracker-model/@types/Ticket.ts';
 import type { TrackerProgress }                                                                 from '../../../domain/tracker-model/@types/TrackerProgress.ts';
 import type { HoldJournalProblem }                                                              from '../../../shared/@types/HoldJournalProblem.ts';
@@ -49,7 +49,7 @@ export interface UnreadableRecords {
 
 /** The records a board holds one of; a ticket, an epic or a draft is never named by where it is kept. */
 export type RecordReference = {
-  record: 'progress' | 'pipeline' | 'pipeline-setup' | 'gate-profiles' | 'constitution-sources' | 'log' | 'unfinished-write';
+  record: 'progress' | 'pipeline' | 'pipeline-setup' | 'gate-profiles' | 'log' | 'unfinished-write';
 };
 
 export interface TicketListing {
@@ -58,26 +58,24 @@ export interface TicketListing {
 }
 
 export interface BoardContents {
-  progress:                   TrackerProgress;
+  progress:               TrackerProgress;
   /**
    * The applied versions, the one draft and the board settings, each as read. An unreadable pipeline leaves the rest readable: the board
    * reads it as no pipeline, and the `gate` verbs refuse to write over it.
    */
-  pipelineRecords:            StoredPipelineRecords;
+  pipelineRecords:        StoredPipelineRecords;
   /** A malformed record leaves the rest readable: every setup move refuses rather than write over it. */
-  pipelineSetupReading:       PipelineSetupReading;
+  pipelineSetupReading:   PipelineSetupReading;
   /** A malformed file leaves the rest readable: every profile move refuses rather than write over it. */
-  gateProfilesReading:        GateProfilesReading;
-  /** A malformed file shows no source tags, and only an Apply writes over it. */
-  constitutionSourcesReading: ConstitutionSourcesReading;
+  gateProfilesReading:    GateProfilesReading;
   /** The tracker's folder of the main checkout holds the board's constitution, which forge keeps at the main line's tip. */
-  constitutionInCheckout:     boolean;
-  storedLog:                  StoredLog;
-  listing:                    TicketListing;
-  epicListing:                { epics: Epic[]; unreadable: UnreadableEpicRecord[] };
-  draftListing:               { drafts: Draft[]; unreadable: UnreadableDraftRecord[] };
+  constitutionInCheckout: boolean;
+  storedLog:              StoredLog;
+  listing:                TicketListing;
+  epicListing:            { epics: Epic[]; unreadable: UnreadableEpicRecord[] };
+  draftListing:           { drafts: Draft[]; unreadable: UnreadableDraftRecord[] };
   /** Each opened ticket's session record; one that cannot be read is an unreadable entry, keyed by ticket. */
-  artifactSessionListing:     { records: ArtifactSessionRecord[]; unreadable: UnreadableArtifactSessionRecord[] };
+  artifactSessionListing: { records: ArtifactSessionRecord[]; unreadable: UnreadableArtifactSessionRecord[] };
 }
 
 export type UnfinishedWriteReading =

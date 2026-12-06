@@ -1,22 +1,23 @@
 /**
  * The words the pipeline setup agent reads about its record: the step blocks it works under, and the message for each move User or a
- * check makes on the record. Both the command line's control context and Hephaestus's send these messages.
+ * check makes on the record, and the end of a benchmark of its draft. Both the command line's control context and Hephaestus's send these messages.
  */
 import { readFileSync } from 'node:fs';
 
+import type { GateProfileRunEnding } from '../src/domain/tracker-model/@types/GateProfile.ts';
+import type { RowReference }         from '../src/domain/tracker-model/@types/Pipeline.ts';
 import type {
   CheckedGate,
-  ConstitutionSources,
   PipelineCheck,
   PipelineCheckResult,
-  PipelineSetupMode,
   PipelineSetupStep
 } from '../src/domain/tracker-model/@types/PipelineSetup.ts';
-import type { AgentAdapter }                  from '../src/lib/agent-launch/AgentAdapter.ts';
-import type { DraftFieldValue, SetupMessage } from '../src/shared/@types/ControlContext.ts';
-import { filledTemplateOf }                   from '../src/shared/FilledTemplate.ts';
-import { resourceFilePathOf }                 from '../src/shared/ResourceFilePath.ts';
-import { PRODUCT_NAMES }                      from '../src/shared/constants/ProductNames.ts';
+import type { AgentAdapter }   from '../src/lib/agent-launch/AgentAdapter.ts';
+import type { SetupMessage }   from '../src/shared/@types/ControlContext.ts';
+import { filledTemplateOf }    from '../src/shared/FilledTemplate.ts';
+import { resourceFilePathOf }  from '../src/shared/ResourceFilePath.ts';
+import { boardDocumentPathOf } from '../src/shared/constants/BoardDocuments.ts';
+import { PRODUCT_NAMES }       from '../src/shared/constants/ProductNames.ts';
 
 type PromptFills = AgentAdapter['promptFills'];
 
@@ -35,43 +36,44 @@ function fencedBlockOf(text: string, language: string): string {
 }
 
 /**
- * The step blocks a step works under: the research block also while the agent or billing is open, since the agent starts reading at once;
- * the design block also at Apply, so the agent still answers User's changes there. An advise session reads the design rules too.
+ * The step blocks a step works under: the research block also while billing is open, since the agent starts reading at once; the pipeline
+ * block also at Apply, so the agent still answers User's changes there.
  */
-function stepPromptFilesOf(mode: PipelineSetupMode, step: PipelineSetupStep): readonly string[] {
-  if (mode === 'advise') return ['PipelineAgentAdvise.md', 'PipelineAgentDesign.md'];
+function stepPromptFilesOf(step: PipelineSetupStep): readonly string[] {
   switch (step) {
-    case 'agent':
     case 'billing':
     case 'research':
       return ['PipelineAgentResearch.md'];
     case 'constitution':
       return ['PipelineAgentConstitution.md'];
-    case 'design':
+    case 'pipeline':
     case 'apply':
-      return ['PipelineAgentDesign.md'];
+      return ['PipelineAgentPipeline.md'];
   }
 }
 
-function stepInstructionsOf(mode: PipelineSetupMode, step: PipelineSetupStep, promptFills: PromptFills): string {
+function stepInstructionsOf(step: PipelineSetupStep, promptFills: PromptFills): string {
   const fills = { ...promptFills, program: PRODUCT_NAMES.PROGRAM, pipelineSetupSkill: PRODUCT_NAMES.PIPELINE_SETUP_SKILL };
-  return stepPromptFilesOf(mode, step).map((fileName) => filledTemplateOf(promptOf(fileName), fills).trim()).join('\n\n');
-}
-
-function sourceTicksTextOf(draftedFrom: Readonly<ConstitutionSources>): string {
-  const ticks = [
-    ...(draftedFrom.contributing ? ['CONTRIBUTING.md'] : []),
-    ...(draftedFrom.research ? ['the research findings'] : []),
-    ...(draftedFrom.installedDefault ? ['the installed default constitution'] : []),
-  ];
-  return ticks.length === 0 ? 'none' : ticks.join(', ');
+  return stepPromptFilesOf(step).map((fileName) => filledTemplateOf(promptOf(fileName), fills).trim()).join('\n\n');
 }
 
 /** A Continue carries the next step's block, unless the agent already works under it. */
-function stepContinuedMessageOf(mode: PipelineSetupMode, step: PipelineSetupStep, currentStep: PipelineSetupStep, promptFills: PromptFills): string {
+function stepContinuedMessageOf(step: PipelineSetupStep, currentStep: PipelineSetupStep, promptFills: PromptFills): string {
   const moved = `User completed the ${step} step. The current step is ${currentStep}.`;
-  const nextInstructions = stepInstructionsOf(mode, currentStep, promptFills);
-  return nextInstructions === stepInstructionsOf(mode, step, promptFills) ? moved : `${moved}\n\n${nextInstructions}`;
+  const nextInstructions = stepInstructionsOf(currentStep, promptFills);
+  return nextInstructions === stepInstructionsOf(step, promptFills) ? moved : `${moved}\n\n${nextInstructions}`;
+}
+
+/** A row of the draft as the agent reads it: a step by its key, a hook, gate or prepare step by its id, a document by its path. */
+function rowTextOf(row: Readonly<RowReference>): string {
+  switch (row.kind) {
+    case 'step':           return `step ${row.stepKey}`;
+    case 'hook':           return `hook ${row.hookId}`;
+    case 'gate':           return `gate ${row.gateId}`;
+    case 'prepare-step':   return `prepare step ${row.prepareStepId}`;
+    case 'phase':          return `the ${row.phase} phase's switch`;
+    case 'board-document': return boardDocumentPathOf(row.document);
+  }
 }
 
 function checkedGateLinesOf(gate: Readonly<CheckedGate>): string {
@@ -100,24 +102,35 @@ function checkEndedMessageOf(check: Readonly<PipelineCheck>): string {
   }).trim();
 }
 
-/** The constitution as User left it: the whole new text and the new SOURCES ticks, each only when the move changed it. */
-function constitutionEditedMessageOf(revision: number, markdown: string | null, draftedFrom: Readonly<ConstitutionSources> | null): string {
-  const lines = [`User changed the constitution (revision ${revision}). Keep User's change when you change the constitution.`];
-  if (markdown !== null) lines.push('The full text is now:', fencedBlockOf(markdown, 'markdown'));
-  if (draftedFrom !== null) lines.push(`The SOURCES ticks now select: ${sourceTicksTextOf(draftedFrom)}.`);
+const PROFILE_ENDING_PHRASES: Readonly<Record<GateProfileRunEnding, string>> = {
+  'passed':     'passed',
+  'red':        'was red',
+  'cannot-run': 'could not run',
+  'timed-out':  'did not finish in the time limit of the benchmark',
+};
+
+const MILLISECONDS_PER_SECOND = 1000;
+
+/** A benchmark of User's that ended by itself: the agent may ask User about a slow, red or unfinished gate, and runs nothing itself. */
+function profileEndedMessageOf(message: Extract<SetupMessage, { kind: 'profile-ended' }>): string {
+  const seconds = Math.round(message.elapsedMilliseconds / MILLISECONDS_PER_SECOND);
+  return `The benchmark of gate ${message.gateId} (\`${message.gateName}\`) in the ${message.phase} phase ${PROFILE_ENDING_PHRASES[message.ending]} `
+    + `after ${seconds} seconds. If this gate is slow, red or did not finish, you can ask User about it. Do not run a gate or a script yourself.`;
+}
+
+/** User's change of the setup's draft: the rows it changed, and the constitution's whole text where the change wrote it. */
+function setupDraftChangedMessageOf(message: Extract<SetupMessage, { kind: 'setup-draft-changed' }>): string {
+  const rows = message.rows.length === 0 ? 'no row' : message.rows.map(rowTextOf).join(', ');
+  const lines = [
+    `User changed the draft. The draft is now at revision ${message.draftRevision}. User changed: ${rows}. Do not undo the change of User in your next proposal.`
+  ];
+  if (message.constitution !== null) lines.push('The full text of the constitution is now:', fencedBlockOf(message.constitution, 'markdown'));
   return lines.join('\n\n');
 }
 
-/** Each draft field the move changed, with the value the draft holds there now, so the agent never reads the draft again. */
-function draftChangesTextOf(changes: readonly DraftFieldValue[]): string {
-  if (changes.length === 0) return 'No value of the draft changed.';
-  const lines = changes.map(({ field, value }) => `- \`${field}\`: ${value === null ? 'null (the draft holds no value here)' : JSON.stringify(value)}`);
-  return ['The draft now holds these values:', ...lines].join('\n');
-}
-
 /**
- * What the pipeline agent reads when User answers, edits, undoes, discards, continues or asks for a check on its setup record, and when
- * User's check ends. The agent has no read of the record, so each message carries what changed.
+ * What the pipeline agent reads when User answers, continues, changes the setup's draft or asks for a check on its setup record, and when
+ * User's check or a benchmark of the draft ends. The agent has no read of the record, so each message carries what changed.
  */
 function setupMessageWordingOf(message: SetupMessage, promptFills: PromptFills): string {
   switch (message.kind) {
@@ -126,20 +139,9 @@ function setupMessageWordingOf(message: SetupMessage, promptFills: PromptFills):
         ? `User answered ${message.questionId}: ${message.reply.letters.join(', ')}.`
         : `User answered ${message.questionId}: ${message.reply.text}`;
     case 'step-continued':
-      return stepContinuedMessageOf(message.mode, message.step, message.currentStep, promptFills);
-    case 'constitution-edited':
-      return constitutionEditedMessageOf(message.revision, message.markdown, message.draftedFrom);
-    case 'draft-edited':
-      return [
-        `User changed the draft pipeline (revision ${message.draftRevision}): ${message.fields.join(', ')}. `
-          + 'Keep User\'s change when you propose a change.',
-        draftChangesTextOf(message.changes),
-      ].join('\n\n');
-    case 'draft-edit-undone':
-      return `User undid edit ${message.editId} (${message.field}) of the draft pipeline (revision ${message.draftRevision}).\n\n`
-        + draftChangesTextOf(message.changes);
-    case 'draft-discarded':
-      return `User discarded all proposed changes to the draft pipeline (revision ${message.draftRevision}).\n\n${draftChangesTextOf(message.changes)}`;
+      return stepContinuedMessageOf(message.step, message.currentStep, promptFills);
+    case 'setup-draft-changed':
+      return setupDraftChangedMessageOf(message);
     case 'setup-resumed':
       if (message.mainMovedByCommits === 0) return 'User resumed the setup. Main did not move.';
       return filledTemplateOf(promptOf('PipelineAgentMainMoved.md'), {
@@ -152,12 +154,13 @@ function setupMessageWordingOf(message: SetupMessage, promptFills: PromptFills):
         + `of main: ${message.gateNames.join(', ')}. You get the result in a later message. Do not run a gate or a script yourself.`;
     case 'check-ended':
       return checkEndedMessageOf(message.check);
+    case 'profile-ended':
+      return profileEndedMessageOf(message);
   }
 }
 
 export const PipelineAgentWording = Object.freeze({
   setupMessageWordingOf,
   stepInstructionsOf,
-  sourceTicksTextOf,
   fencedBlockOf,
 });

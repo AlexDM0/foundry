@@ -15,7 +15,7 @@ import { GitProcess }                                                           
 import { GitWorktrees, REAL_WORKTREE_REMOVAL_PRIMITIVES, type WorktreeRemovalPrimitives } from '../../lib/git/GitWorktrees.ts';
 import type { PlatformPorts }                                                             from '../../lib/platform-ports/PlatformPortsFor.ts';
 import type { SetupMessage }                                                              from '../../shared/@types/ControlContext.ts';
-import { messagedToTheSetupAgent }                                                        from '../control/PipelineSetupControls.ts';
+import { messagedToTheSetupAgent }                                                        from '../control/SetupAgentMessages.ts';
 import type { GateLineConfiner, LineRunner }                                              from '../lifecycle/GateRun.ts';
 import type { ProposalRunRecord, ProposalTwiceRun }                                       from '../lifecycle/ProposalTwiceRun.ts';
 import { projectLocationOf }                                                              from '../tracker/ProjectLocation.ts';

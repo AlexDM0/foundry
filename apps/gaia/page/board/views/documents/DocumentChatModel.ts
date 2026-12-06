@@ -1,18 +1,13 @@
 /**
- * A document agent's chat, pure: the job's transcript as `ChatThreadModel` reads it, its own user lines left out since the document's
+ * The chat of a file's agent, pure: the job's transcript as `ChatThreadModel` reads it, its own user lines left out since the document's
  * messages stand for them, each placed before the turn it opened (`agentTurn`). The agent works while its newest turn has not ended; on a
  * comment older than User's latest change, a notice says its edit lands on User's text.
  */
-import type { BoardTranscriptEntryDocument } from '../../../@types/board/ConversationDocument.ts';
-import type {
-  BoardDocumentMessageDocument,
-  BoardDocumentProposalDocument,
-  BoardEffectReadingDocument,
-  BoardLineRangeDocument,
-  BoardTicketDocumentDocument
-} from '../../../@types/board/TicketDocumentsDocument.ts';
-import { ChatThreadModelUtil, type ToolCall }        from '../../conversation/ChatThreadModel.ts';
-import { CommentPopoverModel, type AnchorLineParts } from './CommentPopoverModel.ts';
+import type { BoardTranscriptEntryDocument }                                                        from '../../../@types/board/ConversationDocument.ts';
+import type { BoardDocumentMessageDocument, BoardDocumentProposalDocument, BoardLineRangeDocument } from '../../../@types/board/TicketArtifactsDocuments.ts';
+import { ChatThreadModelUtil, type ToolCall }                                                       from '../../conversation/ChatThreadModel.ts';
+import type { EditedArtifact }                                                                      from './ArtifactEditorModel.ts';
+import { CommentPopoverModel, type AnchorLineParts }                                                from './CommentPopoverModel.ts';
 import type {
   AgentTurnProgress,
   AnsweredQuestionModel,
@@ -68,13 +63,6 @@ export interface ChatProposalNoteItem {
   readonly editedNumbers: string;
 }
 
-export interface ChatEffectCardItem {
-  readonly kind:            'effect-card';
-  readonly key:             string;
-  readonly placeCount:      number;
-  readonly unresolvedCount: number;
-}
-
 export interface ChatOpenQuestionItem {
   readonly kind:     'open-question';
   readonly key:      string;
@@ -93,7 +81,6 @@ export type DocumentChatItem =
   | ChatAgentTurnItem
   | ChatProposalItem
   | ChatProposalNoteItem
-  | ChatEffectCardItem
   | ChatOpenQuestionItem
   | ChatAnsweredQuestionItem;
 
@@ -179,29 +166,19 @@ function runningCallOf(entries: readonly BoardTranscriptEntryDocument[]): ToolCa
   return lastTurn.toolFold?.calls.findLast((call) => call.state === 'running') ?? null;
 }
 
-function proposalItemOf(document: BoardTicketDocumentDocument, proposal: BoardDocumentProposalDocument): DocumentChatItem[] {
+function proposalItemOf(artifact: EditedArtifact, proposal: BoardDocumentProposalDocument): DocumentChatItem[] {
   if (proposal.state === 'proposed') {
-    const answered = document.messages.find((message) => message.messageId === proposal.answersMessageId) ?? null;
+    const answered = artifact.session.messages.find((message) => message.messageId === proposal.answersMessageId) ?? null;
     return [{
       kind:          'proposal',
       key:           proposal.proposalId,
-      proposal:      ProposalModel.openProposalOf(document.document, proposal),
+      proposal:      ProposalModel.openProposalOf(artifact.place.agentName, proposal),
       closesComment: answered?.commentNumber ?? null,
     }];
   }
   const note = ProposalModel.settledNoteOf(proposal);
   return note === null ? [] : [{
     kind: 'proposal-note', key: proposal.proposalId, text: note, editedNumbers: ProposalModel.editedNumbersOf(proposal)
-  }];
-}
-
-function effectCardOf(reading: BoardEffectReadingDocument | null): ChatEffectCardItem[] {
-  if (reading?.state !== 'read') return [];
-  return [{
-    kind:            'effect-card',
-    key:             `effect.${reading.versionNumber}`,
-    placeCount:      reading.references.length,
-    unresolvedCount: reading.entries.filter((entry) => entry.change === 'unresolved').length,
   }];
 }
 
@@ -215,16 +192,16 @@ function agentTurnProgressOf(entries: readonly BoardTranscriptEntryDocument[]): 
 }
 
 function documentChatOf(
-  document: BoardTicketDocumentDocument,
+  artifact: EditedArtifact,
   entries: readonly BoardTranscriptEntryDocument[],
-  effectReading: BoardEffectReadingDocument | null,
   questions: DocumentQuestions = NO_QUESTIONS,
 ): DocumentChat {
+  const { messages, proposals } = artifact.session;
   const turns = turnsOf(entries);
   const turnItems = turns.map((turnEntries, turnNumber) => agentTurnItemsOf(turnEntries, turnNumber));
   const working = turnItems.flat().at(-1)?.working ?? false;
   const lastTurnNumber = turns.length - 1;
-  const shown = document.messages.filter((message) => message.state !== 'queued' && message.state !== 'withdrawn');
+  const shown = messages.filter((message) => message.state !== 'queued' && message.state !== 'withdrawn');
   const takenIn = (message: BoardDocumentMessageDocument): number | null => (
     message.agentTurn !== null && message.agentTurn <= lastTurnNumber ? message.agentTurn : null
   );
@@ -233,7 +210,7 @@ function documentChatOf(
   const turnOfProposal = (proposal: BoardDocumentProposalDocument): number | null => (
     proposal.answersMessageId === null ? null : turnOfMessage.get(proposal.answersMessageId) ?? null
   );
-  const messagesWithOpenEdits = new Set(document.proposals.flatMap((proposal) => (
+  const messagesWithOpenEdits = new Set(proposals.flatMap((proposal) => (
     proposal.state === 'proposed' && proposal.answersMessageId !== null ? [proposal.answersMessageId] : []
   )));
   const answeredByMessage = new Map(questions.answered.map((answered) => [answered.messageId, answered]));
@@ -245,29 +222,21 @@ function documentChatOf(
   const queuedAnswers = questions.answered.filter((answered) => answered.waitsForAgent).map(answeredItemOf);
   const openQuestionItems = questions.open.map((question): ChatOpenQuestionItem => ({ kind: 'open-question', key: question.decisionId, question }));
 
-  // The effect reading answers User's newest ask, so its card stands under that ask, before the agent's reply.
-  const turnOfNewestAsk = shown.reduce<number | null>((newest, message) => {
-    const turn = takenIn(message);
-    return message.from === 'person' && turn !== null && (newest === null || turn > newest) ? turn : newest;
-  }, null);
-  const effectCard = effectCardOf(effectReading);
   const items: DocumentChatItem[] = turnItems.flatMap((agentItems, turnNumber) => [
     ...shown.filter((message) => takenIn(message) === turnNumber).map(itemOf),
-    ...turnNumber === turnOfNewestAsk ? effectCard : [],
     ...agentItems,
-    ...document.proposals.filter((proposal) => turnOfProposal(proposal) === turnNumber).flatMap((proposal) => proposalItemOf(document, proposal)),
+    ...proposals.filter((proposal) => turnOfProposal(proposal) === turnNumber).flatMap((proposal) => proposalItemOf(artifact, proposal)),
   ]);
 
   return {
     items: [
       ...items,
       ...shown.filter((message) => takenIn(message) === null).map(itemOf),
-      ...document.proposals.filter((proposal) => turnOfProposal(proposal) === null).flatMap((proposal) => proposalItemOf(document, proposal)),
-      ...turnOfNewestAsk === null ? effectCard : [],
+      ...proposals.filter((proposal) => turnOfProposal(proposal) === null).flatMap((proposal) => proposalItemOf(artifact, proposal)),
       ...queuedAnswers,
       ...openQuestionItems,
     ],
-    queued:             document.messages.filter((message) => message.state === 'queued' && message.decisionId === null).map(queuedItemOf),
+    queued:             messages.filter((message) => message.state === 'queued' && message.decisionId === null).map(queuedItemOf),
     working,
     answeringComment:   answeringMessage?.commentNumber ?? null,
     answeringOnVersion: answeringMessage?.anchor?.versionNumber ?? null,
@@ -277,7 +246,7 @@ function documentChatOf(
 }
 
 export interface UserEditReading {
-  readonly document:  BoardTicketDocumentDocument;
+  readonly artifact:  EditedArtifact;
   readonly chat:      DocumentChat;
   /** User's text differs from the head in Code or Split. */
   readonly editing:   boolean;
@@ -290,15 +259,16 @@ export interface UserEditReading {
  * the agent works on a comment made on an older version, once User saved a version since or is typing; `null` otherwise.
  */
 function userEditNoticeOf({
-  document, chat, editing, caretLine
+  artifact, chat, editing, caretLine
 }: UserEditReading): string | null {
   const startedOn = chat.answeringOnVersion;
-  if (!chat.working || startedOn === null || document.head === null) return null;
-  const savedSince = [...document.versions, document.head].some((version) => version.number > startedOn && version.author === 'person');
+  const { head } = artifact;
+  if (!chat.working || startedOn === null || head === null) return null;
+  const savedSince = artifact.versions.some((version) => version.number > startedOn && version.byPerson);
   if (!savedSince && !editing) return null;
-  const changed = caretLine === null ? `the ${document.document}` : `line ${caretLine}`;
+  const changed = caretLine === null ? artifact.place.fileName : `line ${caretLine}`;
   const edit = chat.answeringLines === null ? 'its edit' : `its edit to ${CommentPopoverModel.linesTextOf(chat.answeringLines)}`;
-  return `You changed ${changed} while the agent works. It proposes against v${document.head.number}, so ${edit} lands on your text, not over it.`;
+  return `You changed ${changed} while the agent works. It proposes against v${head.number}, so ${edit} lands on your text, not over it.`;
 }
 
 export const DocumentChatModel = Object.freeze({

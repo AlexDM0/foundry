@@ -18,27 +18,33 @@ import {
   type TicketPhase
 } from './@types/Pipeline.ts';
 import type { PipelineRecordWrites, StoredPipelineRecords }                           from './@types/PipelineRecordReadings.ts';
-import type { ConstitutionSourcesReading, PipelineSetupReading }                      from './@types/PipelineSetup.ts';
+import type { PipelineSetupReading }                                                  from './@types/PipelineSetup.ts';
 import type { Task, TaskStatus }                                                      from './@types/Task.ts';
 import type { Ticket, TicketStatus }                                                  from './@types/Ticket.ts';
 import type { ArtifactStepStandingKind, QueuedArtifactVersion, QueuedArtifactWrites } from './@types/TicketArtifact.ts';
-import type { TicketRecord, TicketRecordEntry, TicketRecordReading }                  from './@types/TicketRecord.ts';
-import type { TicketLine }                                                            from './@types/Track.ts';
-import type { TrackerProgress }                                                       from './@types/TrackerProgress.ts';
-import { BoardRefusal }                                                               from './BoardRefusal.ts';
-import type { Logger }                                                                from './Logger.ts';
-import { REQUEST_ID_FACT }                                                            from './constants/DecisionAndIncidentVocabulary.ts';
-import { SETTLED_TICKET_STATUSES }                                                    from './constants/Statuses.ts';
-import { AppliedPipelineUtil }                                                        from './utils/AppliedPipelineUtil.ts';
-import { ArtifactStepUtil }                                                           from './utils/ArtifactStepUtil.ts';
-import { EditedDocumentUtil }                                                         from './utils/EditedDocumentUtil.ts';
-import { PipelineDefinitionUtil }                                                     from './utils/PipelineDefinitionUtil.ts';
-import type { TaskFiling }                                                            from './utils/TaskRecordUtil.ts';
-import { TaskRecordUtil }                                                             from './utils/TaskRecordUtil.ts';
-import { TicketChartUtil }                                                            from './utils/TicketChartUtil.ts';
-import type { DependencyStanding }                                                    from './utils/TicketDependencyUtil.ts';
-import { TicketIdUtil }                                                               from './utils/TicketIdUtil.ts';
-import { TicketLineUtil }                                                             from './utils/TicketLineUtil.ts';
+import {
+  TICKET_RECORD_FORMAT_VERSION,
+  type TicketRecord,
+  type TicketRecordEntry,
+  type TicketRecordReading
+} from './@types/TicketRecord.ts';
+import type { TicketLine }           from './@types/Track.ts';
+import type { TrackerProgress }      from './@types/TrackerProgress.ts';
+import { BoardRefusal }              from './BoardRefusal.ts';
+import type { Logger }               from './Logger.ts';
+import { REQUEST_ID_FACT }           from './constants/DecisionAndIncidentVocabulary.ts';
+import { SETTLED_TICKET_STATUSES }   from './constants/Statuses.ts';
+import { AppliedPipelineUtil }       from './utils/AppliedPipelineUtil.ts';
+import { ArtifactStepUtil }          from './utils/ArtifactStepUtil.ts';
+import { EditedDocumentUtil }        from './utils/EditedDocumentUtil.ts';
+import { PipelineDefinitionUtil }    from './utils/PipelineDefinitionUtil.ts';
+import type { TaskFiling }           from './utils/TaskRecordUtil.ts';
+import { TaskRecordUtil }            from './utils/TaskRecordUtil.ts';
+import { TicketChartUtil }           from './utils/TicketChartUtil.ts';
+import type { DependencyStanding }   from './utils/TicketDependencyUtil.ts';
+import { TicketIdUtil }              from './utils/TicketIdUtil.ts';
+import { TicketLineUtil }            from './utils/TicketLineUtil.ts';
+import { TicketPipelineVersionUtil } from './utils/TicketPipelineVersionUtil.ts';
 
 export type QuestionRequestStanding =
   | { standing: 'answered' }
@@ -117,8 +123,6 @@ export class BoardRecords {
 
   /** Set once a profile move changed a run, so the hold writes `gate-profiles.json`. */
   gateProfilesChanged = false;
-  /** Set once an Apply stored the sources of the constitution main holds, so the hold writes `constitution-sources.json`. */
-  constitutionSourcesChanged = false;
 
   constructor(
     readonly progress: TrackerProgress,
@@ -131,8 +135,6 @@ export class BoardRecords {
     public pipelineSetupReading: PipelineSetupReading,
     /** A malformed file stays as read: every profile move refuses rather than write over it. */
     public gateProfilesReading: GateProfilesReading,
-    /** A malformed file shows no source tags, and only an Apply writes over it. */
-    public constitutionSourcesReading: ConstitutionSourcesReading,
     /** One per ticket whose documents are opened to their agents. */
     readonly artifactSessionRecords: ArtifactSessionRecord[],
     /** The tickets whose session record could not be read, which no record above stands for. */
@@ -146,7 +148,7 @@ export class BoardRecords {
     const reading = this.ticketRecordReadings.get(ticketId);
     const queued  = this.queuedTicketWrites.get(ticketId);
     if (reading?.verdict === 'read') return { ...reading.record, entries: [...reading.record.entries, ...(queued?.entries ?? [])] };
-    if (queued?.startsRecord === true) return { ticketNumber: ticketId, formatVersion: 1, entries: [...queued.entries] };
+    if (queued?.startsRecord === true) return { ticketNumber: ticketId, formatVersion: TICKET_RECORD_FORMAT_VERSION, entries: [...queued.entries] };
     return null;
   }
 
@@ -283,7 +285,10 @@ export class BoardRecords {
     });
   }
 
-  /** Every version of each opened ticket's documents, and the current version of each open ticket's own document, for read records. */
+  /**
+   * Every version of each opened ticket's documents and of each other file its session record holds, so a file's agent edits on any of
+   * them, and the current version of each open ticket's own document, for read records.
+   */
   documentTextsToRead(): { ticketId: string; fileName: string; version: string }[] {
     const wanted: { ticketId: string; fileName: string; version: string }[] = [];
     const want = (ticketId: string, fileName: string, version: string): void => {
@@ -296,6 +301,9 @@ export class BoardRecords {
       if (current !== null) want(ticketId, current.fileName, current.version);
       for (const document of this.editedDocumentsOf(ticketId)?.documents ?? []) {
         for (const version of document.versions) want(ticketId, document.fileName, version.contentHash);
+      }
+      for (const fileName of Object.keys(this.artifactSessionRecordOf(ticketId)?.files ?? {})) {
+        for (const version of EditedDocumentUtil.versionsOfFile(reading.record, fileName)) want(ticketId, fileName, version.contentHash);
       }
     }
     return wanted;
@@ -457,9 +465,22 @@ export class BoardRecords {
    * ticket filed before any version or across a setup again over an unreadable pipeline runs under. `null` while none is applied.
    */
   pipelineVersionOfTicket(ticketId: string): PipelineVersionRecord | null {
-    const filedUnder = this.requireTicket(ticketId).frontmatter.pipelineVersion;
-    const versions = this.pipelineVersionsSoFar();
-    return versions.find((version) => version.versionNumber === filedUnder) ?? versions[0] ?? null;
+    return TicketPipelineVersionUtil.versionOfTicketOf(this.pipelineVersionsSoFar(), this.requireTicket(ticketId).frontmatter.pipelineVersion);
+  }
+
+  /** Whether the version the ticket runs on has a review phase. */
+  reviewPhaseIsOnFor(ticketId: string): boolean {
+    return AppliedPipelineUtil.reviewOf(this.pipelineOfTicket(ticketId)) !== null;
+  }
+
+  /**
+   * Whether the ticket's build goes on to a review: always for a track-merge ticket, else as its own version's review phase says. A ticket
+   * the board does not hold reads the applied version, as its gates do.
+   */
+  reviewIsSetFor(ticketId: string): boolean {
+    const ticket = this.ticketRecordById(ticketId);
+    const pipeline = ticket === undefined ? this.appliedPipeline() : this.pipelineOfTicket(ticketId);
+    return AppliedPipelineUtil.ticketReviewOf(pipeline, ticket?.frontmatter.trackMerge) !== null;
   }
 
   /**
@@ -467,10 +488,7 @@ export class BoardRecords {
    * as applied; `null` while no pipeline is applied, which reads as no gates set.
    */
   pipelineOfTicket(ticketId: string): AppliedPipeline | null {
-    const applied = this.appliedPipeline();
-    if (applied === null) return null;
-    const definition = this.pipelineVersionOfTicket(ticketId)?.definition ?? applied.definition;
-    return { definition, boardSettings: applied.boardSettings };
+    return TicketPipelineVersionUtil.pipelineOfTicketOf(this.appliedPipeline(), this.pipelineVersionsSoFar(), this.requireTicket(ticketId).frontmatter.pipelineVersion);
   }
 
   /** With no pipeline applied, merge approval is off. */

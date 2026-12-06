@@ -7,7 +7,6 @@ import { describe, expect, test } from 'bun:test';
 
 import type { ReportProblem } from './@types/ReportProblem.ts';
 import {
-  EFFECT_READING_REPORT_SCHEMA,
   AIRLOCK_AGENT_REPORT_SCHEMA,
   BUILDER_REPORT_SCHEMA,
   HOOK_AGENT_REPORT_SCHEMA,
@@ -48,13 +47,6 @@ const RESOLVED = {
 const PACKAGE_RETURN = { ...BUILT, outcome: 'package-return', packageReturnReason: 'The package must export the price in cents.' };
 
 const ITEM_NAMED_BY_ITS_TEXT = { ...BUILT, acceptance: [{ item: 'A1. The palette names a colour.', state: 'met', evidence: 'palette.txt line 1' }] };
-
-const EFFECT_READ = {
-  references: [{ reference: 1, lines: { from: 4, to: 4 }, quote: 'Change the basket total.' }],
-  entries:    [{
-    reference: 1, path: 'src/Basket.ts', change: 'changes', detail: 'The total sums the lines.', candidates: []
-  }],
-};
 
 const REPORT_TABLE: ReadonlyArray<[name: string, schema: JsonSchema, report: unknown, valid: boolean]> = [
   ['a built builder report', BUILDER_REPORT_SCHEMA, BUILT, true],
@@ -111,9 +103,6 @@ const REPORT_TABLE: ReadonlyArray<[name: string, schema: JsonSchema, report: unk
   ['a builder report declaring needs', BUILDER_REPORT_SCHEMA, { ...BUILT, outcome: 'needs-declared' }, false],
   ['a reviewer report confirming what a package exposes', REVIEWER_REPORT_SCHEMA, { ...REVIEWED, exposedSurfaceConfirmed: true }, false],
   ['a builder report sending the ticket back to a package', BUILDER_REPORT_SCHEMA, PACKAGE_RETURN, false],
-  ['an effect reading report naming a reference and its places', EFFECT_READING_REPORT_SCHEMA, EFFECT_READ, true],
-  ['an effect reading report with a change no reading makes', EFFECT_READING_REPORT_SCHEMA, { ...EFFECT_READ, entries: [{ ...EFFECT_READ.entries[0], change: 'renames' }] }, false],
-  ['an effect reading report with a field of its own', EFFECT_READING_REPORT_SCHEMA, { ...EFFECT_READ, summary: 'Two files.' }, false],
   ['a hook agent that says yes with no finding', HOOK_AGENT_REPORT_SCHEMA, { verdict: 'yes', findings: [] }, true],
   ['a hook agent that says yes with a note', HOOK_AGENT_REPORT_SCHEMA, { verdict: 'yes', findings: ['The title could be shorter.'] }, true],
   ['a hook agent that says no with its findings', HOOK_AGENT_REPORT_SCHEMA, { verdict: 'no', findings: ['The page has no title.'] }, true],
@@ -133,7 +122,6 @@ describe('the report table', () => {
       BUILDER_REPORT_SCHEMA,
       REVIEWER_REPORT_SCHEMA,
       AIRLOCK_AGENT_REPORT_SCHEMA,
-      EFFECT_READING_REPORT_SCHEMA,
       HOOK_AGENT_REPORT_SCHEMA,
     ]) {
       expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#');
@@ -151,7 +139,7 @@ describe('the report table', () => {
   });
 
   test('a session that ended with no report is refused as a missing report under every schema', () => {
-    for (const schema of [BUILDER_REPORT_SCHEMA, REVIEWER_REPORT_SCHEMA, AIRLOCK_AGENT_REPORT_SCHEMA, EFFECT_READING_REPORT_SCHEMA, HOOK_AGENT_REPORT_SCHEMA]) {
+    for (const schema of [BUILDER_REPORT_SCHEMA, REVIEWER_REPORT_SCHEMA, AIRLOCK_AGENT_REPORT_SCHEMA, HOOK_AGENT_REPORT_SCHEMA]) {
       expect(reportVerdictOf(schema, undefined)).toEqual({ verdict: 'invalid', problems: [{ code: 'required', path: '$' }] });
     }
   });

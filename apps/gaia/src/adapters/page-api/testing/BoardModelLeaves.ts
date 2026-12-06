@@ -20,8 +20,11 @@ export function markdownLeftAsWritten(markdown: string): string {
   return markdown;
 }
 
-/** The keys only the page contract carries: a document's version, who refused, and Gaia's own count of other forges following the machine's program. */
-const PAGE_ONLY_KEYS: ReadonlySet<string> = new Set(['boardVersion', 'ticketDocumentsVersion', 'refusedBy', 'otherForgesFollowingMachine']);
+/**
+ * The keys only the page contract carries: a document's version, who refused, Gaia's own count of other forges following the machine's
+ * program.
+ */
+const PAGE_ONLY_KEYS: ReadonlySet<string> = new Set(['boardVersion', 'refusedBy', 'otherForgesFollowingMachine']);
 
 const EMPTY_LIST_LEAF = '[]';
 const EMPTY_RECORD_LEAF = '{}';
@@ -36,7 +39,7 @@ function pathOf(parentPath: string, key: string): string {
   return parentPath === '' ? key : `${parentPath}.${key}`;
 }
 
-function collectLeaves(value: unknown, path: string, keyOf: (key: string) => string | null, leaves: Map<string, unknown>): void {
+function collectLeaves(value: unknown, path: string, keyOf: (key: string, parentPath: string) => string | null, leaves: Map<string, unknown>): void {
   if (Array.isArray(value)) {
     if (value.length === 0) leaves.set(path, EMPTY_LIST_LEAF);
     value.forEach((item: unknown, i) => collectLeaves(item, `${path}[${i}]`, keyOf, leaves));
@@ -46,7 +49,7 @@ function collectLeaves(value: unknown, path: string, keyOf: (key: string) => str
     const entries = Object.entries(value);
     if (entries.length === 0) leaves.set(path, EMPTY_RECORD_LEAF);
     for (const [key, entryValue] of entries) {
-      const leafKey = keyOf(key);
+      const leafKey = keyOf(key, path);
       if (leafKey !== null) collectLeaves(entryValue, pathOf(path, leafKey), keyOf, leaves);
     }
     return;

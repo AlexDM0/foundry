@@ -9,16 +9,15 @@ import { afterEach, expect } from 'bun:test';
 
 import { JOB_START_FORMAT_VERSION }                       from '../../adapters/job-start/JobStartIngestion.ts';
 import type { Job }                                       from '../../domain/tracker-model/@types/Job.ts';
-import type { Pipeline }                                  from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Ticket }                                    from '../../domain/tracker-model/@types/Ticket.ts';
 import type { Board }                                     from '../../domain/tracker-model/Board.ts';
-import { PipelineUtil }                                   from '../../domain/tracker-model/utils/PipelineUtil.ts';
 import { GitProcess }                                     from '../../lib/git/GitProcess.ts';
 import { branchNamesOf }                                  from '../../shared/BranchNames.ts';
 import { PRODUCT_NAMES }                                  from '../../shared/constants/ProductNames.ts';
 import { boardFixture, ticketFixture }                    from '../../testing/BoardFixtures.ts';
 import { fakeAgentAdapter }                               from '../../testing/FakeAgentAdapter.ts';
 import { NO_UNREADABLE_RECORDS }                          from '../../testing/FixtureRecordAllocation.ts';
+import { definitionWith, type ExampleBoardSettings }      from '../../testing/PipelineRecordsOfDefinition.ts';
 import { useRecordedGit }                                 from '../../testing/RecordedGit.ts';
 import { GIT_SCENARIOS }                                  from '../../testing/RecordedGitScenarios.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
@@ -61,14 +60,15 @@ interface LaunchedBuild {
 }
 
 /** A build job launched on ticket `001` for a tracker in a folder or at the root, its worktree folder made on disk. */
-function launchedBuildOf(place: TrackerPlace, pipeline?: Pipeline): LaunchedBuild {
+/** With board settings, a version of forge's default definition is applied beside them. */
+function launchedBuildOf(place: TrackerPlace, settings?: ExampleBoardSettings): LaunchedBuild {
   const repositoryDirectory = createScratchDirectory('job-launch-project-scope');
   folders.push(repositoryDirectory);
   const rootDirectory = place === 'in a folder' ? join(repositoryDirectory, PROJECT_PREFIX) : repositoryDirectory;
   if (place === 'in a folder') mkdirSync(join(repositoryDirectory, '.git'), { recursive: true });
   const trackerDirectory = join(rootDirectory, PRODUCT_NAMES.DATA_FOLDER);
   const ticket = ticketFixture({ id: '001', status: 'in-progress', task: 1 });
-  const { board } = boardFixture({ tickets: [ticket], ...(pipeline === undefined ? {} : { pipeline }) });
+  const { board } = boardFixture({ tickets: [ticket], ...(settings === undefined ? {} : { definition: definitionWith(), boardSettings: settings }) });
   const { job } = board.launchJob({
     kind: 'build', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: MAIN_LINE
   }, AT);
@@ -94,10 +94,10 @@ function launchedBuildOf(place: TrackerPlace, pipeline?: Pipeline): LaunchedBuil
 }
 
 /** Hands a build job's built report to the hold, which verifies it. */
-function verifiedBuildOf(place: TrackerPlace, pipeline?: Pipeline): string {
+function verifiedBuildOf(place: TrackerPlace, settings?: ExampleBoardSettings): string {
   const {
     board, job, context, trackerDirectory, worktree
-  } = launchedBuildOf(place, pipeline);
+  } = launchedBuildOf(place, settings);
   enterScenario(GIT_SCENARIOS.MAIN_INSTRUCTION_FILE_MERGED, { repositoryDirectory: worktree, commits: SCENARIO_COMMITS });
   const jobFolder = jobFolderIn(trackerDirectory, job.id);
   mkdirSync(jobFolder, { recursive: true });
@@ -122,13 +122,11 @@ function verifiedBuildOf(place: TrackerPlace, pipeline?: Pipeline): string {
       blockedReason:     null,
       cannotBuildReason: null,
     },
-    agentEnd:         null,
-    gate:             { verdict: 'pending' },
-    sandboxRefusal:   null,
-    targetCatchUp:    { verdict: 'not-checked' },
-    lineMerge:        { verdict: 'not-started' },
-    mainMerge:        null,
-    conflictReReview: null
+    agentEnd:       null,
+    gate:           { verdict: 'pending' },
+    sandboxRefusal: null,
+    targetCatchUp:  { verdict: 'not-checked' },
+    lineMerge:      { verdict: 'not-started' },
   }]);
   return whereTheJobWent(board, job.id, jobFolder);
 }
@@ -146,8 +144,7 @@ testWhenGitIsRecorded('a folder tracker\'s build that changed a file outside its
 });
 
 testWhenGitIsRecorded('a folder tracker\'s build passes to its gates once the pipeline\'s reach names the file', () => {
-  const pipeline: Pipeline = { ...PipelineUtil.minimalPipelineOf(), reach: [`/${FILE_OUTSIDE_THE_PROJECT}`] };
-  expect(verifiedBuildOf('in a folder', pipeline)).toBe('gating');
+  expect(verifiedBuildOf('in a folder', { reach: [`/${FILE_OUTSIDE_THE_PROJECT}`] })).toBe('gating');
 });
 
 testWhenGitIsRecorded('a tracker at its repository\'s root passes the same build to its gates, the whole repository being its home', () => {

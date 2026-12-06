@@ -54,3 +54,31 @@ Stage 3 is merged on the run's branch in the cut's order: 3.A's design note (`d0
 
 `stage-2-leftovers.md` items 2 to 13 keep the owners of `cut-stage-3.md` section 6; item 1 (2.I) is closed by S2-I, and
 `TargetCatchUps.ts`'s docblock (item 5) by S3-B. Stage 1's leftovers keep the owners of `cut-stage-2.md` section 6.
+
+## Stage 3 sent again on 6 December
+
+On 6 December, with the run paused in stage 9, the stage workflow started again from stage 3 instead of resuming the
+stopped run (`continuation.md` section 3). Its 2.I package found its branch fully merged and changed nothing. Its 3.B
+package took the second code and rules review of 3.B (`reviews/3-B.md`, 3.B-C2 to 3.B-C5) and was merged again,
+`430f0aaef` and `ce85c8514`: the hook point sentences of `LogUtil` worded as the log words a status, the interleavings
+spec made strict, `MoveOffers` calling the hook point moves' check, `AirlocksHarness` named in
+`lines/3-B-unowned.md`, and the binary smoke no longer passing a commit to `ticket status`.
+
+The checks at this close, at `ce85c8514`:
+
+- `bun install --frozen-lockfile`: no changes.
+- `bun run verify` at the root: green, 19 of 19.
+- `cd apps/forge && bun run verify:integration`: green, 895 pass, 1 skip (the network-outage session, the owner's gate
+  G1), 0 fail, in 329 seconds. No fix was needed.
+
+Left open by this pass:
+
+14. **The restart from stage 3.** A resume runs `workflows/context-pipeline-stages.js` with `resumeFromRunId` and
+    arguments identical to `workflows/stopped-run-args.json`; check them before a session sends any more stage 3 to 8
+    packages, so merged work is not built or merged again. Owner: **the orchestrating session**, before 9.M.
+15. **The work that is left** is stage 9's, as `continuation.md` section 3 lists it: 9.M from its branch (not started
+    again), then 9.P, then stage 9's close. Owner: **stage 9**.
+16. **The `2-I` and `3-B` worktrees and branches** are fully merged. Owner: the run's clean-up, `continuation.md`
+    section 6.
+17. **`lines/3-B-unowned.md` items 6 and 7** (`AirlocksHarness.ts`, `BinarySmoke.integration.spec.ts`): the next package
+    that changes the file.

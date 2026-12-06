@@ -49,7 +49,7 @@ function kindsLogged(records: readonly { kind: string }[]): string[] {
 }
 
 describe('opening a decision', () => {
-  test('numbers it from E1, stamps it, keeps the agent\'s questions exactly and logs decision-opened with its tickets', () => {
+  test('numbers it from E1, stamps it, keeps the agent\'s questions exactly and logs decision-opened with its tickets and the asking job', () => {
     const { board, progress, records } = boardWithAJob();
     const { decision } = board.openDecision(AGENT_QUESTION, AT);
 
@@ -57,7 +57,7 @@ describe('opening a decision', () => {
     expect(progress.decisions).toEqual([{ ...AGENT_QUESTION, id: 'E1', openedAt: AT }]);
     expect(progress.nextDecisionId).toBe(2);
     expect(records).toEqual([{
-      at: AT, kind: 'decision-opened', decisionId: 'E1', fields: { kind: 'agent-question', ticketIds: ['001'] }
+      at: AT, kind: 'decision-opened', decisionId: 'E1', fields: { kind: 'agent-question', ticketIds: ['001'], jobId: 'J1' }
     }]);
   });
 
@@ -83,14 +83,15 @@ describe('opening a decision', () => {
     expect(Object.keys(plain ?? {})).toEqual(['label', 'description', 'isRecommended']);
   });
 
-  test('a code-opened decision with no request opens every time it is asked', () => {
-    const { board } = boardWithAJob();
+  test('a code-opened decision with no request opens every time it is asked, and names no job in the log', () => {
+    const { board, records } = boardWithAJob();
     const outage    = {
       ...AGENT_QUESTION, kind: 'outage', jobId: null, askedBy: 'hephaestus', requestId: null,
     } as const;
     board.openDecision(outage, AT);
     board.openDecision(outage, AT);
     expect(board.decisions().map((decision) => decision.id)).toEqual(['E1', 'E2']);
+    expect(records.map((record) => record.fields)).toEqual([{ kind: 'outage', ticketIds: ['001'] }, { kind: 'outage', ticketIds: ['001'] }]);
   });
 
   test('one asking no question is refused decision-without-questions, since its empty answer would make the log unreadable', () => {

@@ -72,18 +72,16 @@ function observationOf(context: JobLaunchContext, job: Readonly<Job>): BuildJobO
   const stored = new SandboxRefusalIngestion(refusalPath).read();
   const sandboxRefusal = stored.verdict === 'readable' ? stored.refusal : null;
   return {
-    jobId:            job.id,
-    setup:            'installed',
-    installStepRuns:  [],
-    calls:            0,
-    report:           undefined,
-    agentEnd:         null,
-    gate:             { verdict: 'pending' },
+    jobId:           job.id,
+    setup:           'installed',
+    installStepRuns: [],
+    calls:           0,
+    report:          undefined,
+    agentEnd:        null,
+    gate:            { verdict: 'pending' },
     sandboxRefusal,
-    targetCatchUp:    { verdict: 'not-checked' },
-    lineMerge:        { verdict: 'not-started' },
-    mainMerge:        null,
-    conflictReReview: null
+    targetCatchUp:   { verdict: 'not-checked' },
+    lineMerge:       { verdict: 'not-started' },
   };
 }
 

@@ -80,7 +80,6 @@ export type TokenCreditOutcome =
 export interface TicketMoveRequest {
   checksLegality: boolean;
   branch?:        string;
-  commit?:        string;
   reason?:        string;
   tokens?:        number;
   /** Logged on a delivery recorded by hand, work Hephaestus never merged or landed. */

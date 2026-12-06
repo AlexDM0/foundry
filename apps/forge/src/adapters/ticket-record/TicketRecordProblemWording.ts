@@ -9,6 +9,7 @@ function sentenceOf(problem: TicketRecordProblem): string {
   }
   switch (problem.code) {
     case 'not-a-version':        return `${problem.field} is not 64 lower-case hexadecimal digits`;
+    case 'not-a-commit':         return `${problem.field} is not the full name of a commit, 40 or 64 lower-case hexadecimal digits`;
     case 'seal-differs':         return 'its seal does not match what it holds, so it was changed by hand';
     case 'names-another-ticket': return `it is the record of ticket #${problem.storedTicketNumber}`;
     default:                     return StoredRecordProblemWording.sentenceOf(problem);

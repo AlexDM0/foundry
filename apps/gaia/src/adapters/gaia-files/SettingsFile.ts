@@ -1,6 +1,7 @@
 /**
  * The ingestion of `~/.gaia/settings.json`: read, validate, map. Every verdict carries settings to run on: the file's own when it is
- * readable, the defaults otherwise. Major 1 is the first format, so nothing migrates yet; any minor of it reads.
+ * readable, the defaults otherwise. Any minor of major 2 reads; a file of an older major is refused and set up again by the next write, as
+ * every stored format is before 1.0.
  */
 import { join } from 'node:path';
 
@@ -14,7 +15,7 @@ import { SettingsFormatUtil }                      from './utils/SettingsFormatU
 
 const SETTINGS_FILE_NAME = 'settings.json';
 
-export type SettingsUnreadableReason = 'file-unreadable' | 'not-json' | 'version-unknown' | 'shape-invalid';
+export type SettingsUnreadableReason = 'file-unreadable' | 'not-json' | 'version-unknown' | 'older-version' | 'shape-invalid';
 
 export type SettingsReading =
   /** `storedVersion` lets a writer keep a file of a newer minor, whose added keys this Gaia would drop. */
@@ -54,7 +55,7 @@ export class SettingsFile {
     if (storedVersion === null) return SettingsFile.unreadable('version-unknown', 'no version');
     const majorVerdict = ContractVersionUtil.majorVerdictOf(storedVersion.major, CONTRACT_VERSIONS.gaiaSettings.major);
     if (majorVerdict === 'newer') return { verdict: 'newer-version', storedVersion, settings: GAIA_SETTINGS_DEFAULTS };
-    if (majorVerdict !== 'known') return SettingsFile.unreadable('version-unknown', `version ${storedVersion.major}`);
+    if (majorVerdict === 'older') return SettingsFile.unreadable('older-version', `version ${storedVersion.major}`);
     const stored = SettingsFormatUtil.storedSettingsOf(json.parsed);
     if (stored === null) return SettingsFile.unreadable('shape-invalid', `a key of version ${CONTRACT_VERSIONS.gaiaSettings.major} is missing or mistyped`);
     return { verdict: 'readable', storedVersion, settings: SettingsFormatUtil.settingsOf(stored) };

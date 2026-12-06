@@ -1,14 +1,16 @@
 /**
- * The document agent's head and Flint strip, pure. While a turn works the agent reads or writes for the comment it answers; it waits on User
- * for its open question, then its edit under review, or a plan's unresolved effect reading; it is done once approved with nothing open;
- * otherwise it idles and the strip says how to start.
+ * The head and Flint strip of a file's agent, pure. While a turn works the agent reads or writes for the comment it answers; it waits on
+ * User for its open question, then its edit under review; it is done once the file is signed off at its head with nothing open; otherwise
+ * it idles and the strip says how to start.
  */
-import type { BoardTicketDocumentDocument, BoardEffectReadingDocument } from '../../../@types/board/TicketDocumentsDocument.ts';
-import { CountTextUtil }                                                from '../../../shared/utils/CountTextUtil.ts';
-import type { ToolCall }                                                from '../../conversation/ChatThreadModel.ts';
-import { FLINT_SLOT_CUES, type FlintSlotCue }                           from '../../flint/FlintSlotCues.ts';
-import type { DocumentChat }                                            from './DocumentChatModel.ts';
-import { AGENT_NAMES }                                                  from './ProposalModel.ts';
+import type { SpriteHabitat }                       from '../../../lib/flint/FlintInterface.ts';
+import { CountTextUtil }                            from '../../../shared/utils/CountTextUtil.ts';
+import type { ToolCall }                            from '../../conversation/ChatThreadModel.ts';
+import { FLINT_SLOT_CUES, type FlintSlotCue }       from '../../flint/FlintSlotCues.ts';
+import { FLINT_SLOT_HABITATS }                      from '../../flint/FlintSlotHabitats.ts';
+import { ArtifactEditorModel, type EditedArtifact } from './ArtifactEditorModel.ts';
+import type { DocumentChat }                        from './DocumentChatModel.ts';
+import type { DocumentPlace }                       from './TicketDocumentCommands.ts';
 
 export type DocumentViewMode = 'preview' | 'code' | 'split';
 
@@ -22,11 +24,8 @@ export interface DocumentAgentStripModel {
 }
 
 export interface DocumentAgentReading {
-  readonly document:           BoardTicketDocumentDocument;
-  /** The spec, for the plan agent's head: it reads both. */
-  readonly spec:               BoardTicketDocumentDocument | null;
+  readonly artifact:           EditedArtifact;
   readonly chat:               DocumentChat;
-  readonly effectReading:      BoardEffectReadingDocument | null;
   readonly view:               DocumentViewMode;
   /** The agent's questions on the document that wait on User's answer. */
   readonly openQuestionCount?: number;
@@ -34,8 +33,8 @@ export interface DocumentAgentReading {
 
 const NAMED_PATH = /"(?:file_path|path|notebook_path|pattern)"\s*:\s*"([^"]+)"/u;
 
-function versionText(document: BoardTicketDocumentDocument): string {
-  return document.head === null ? 'no version yet' : `v${document.head.number}`;
+function versionText(artifact: EditedArtifact): string {
+  return artifact.head === null ? 'no version yet' : `v${artifact.head.number}`;
 }
 
 /** The path a call names whole: `apps/storefront/server/render.ts`; `null` when it names none. */
@@ -60,24 +59,16 @@ function workingStatusOf(call: ToolCall | null, answeringComment: number | null)
   return { text: file === null ? `Reading the repository${forComment}` : `Reading ${file}${forComment}`, cue: FLINT_SLOT_CUES.AGENT_READS };
 }
 
-function readsTextOf({ document, spec }: DocumentAgentReading): string {
-  if (document.document === 'plan' && spec !== null) return `reads spec ${versionText(spec)}, plan ${versionText(document)}`;
-  return `reads ${versionText(document)}`;
-}
-
-function unresolvedCountOf({ document, effectReading }: DocumentAgentReading): number {
-  if (document.document !== 'plan' || effectReading?.state !== 'read' || effectReading.versionNumber !== document.head?.number) return 0;
-  return effectReading.entries.filter((entry) => entry.change === 'unresolved').length;
+function readsTextOf({ artifact }: DocumentAgentReading): string {
+  return `reads ${versionText(artifact)}`;
 }
 
 function stripOf(reading: DocumentAgentReading): DocumentAgentStripModel {
-  const {
-    document, spec, chat, view
-  } = reading;
-  const agentName = AGENT_NAMES[document.document];
+  const { artifact, chat, view } = reading;
+  const { agentName } = artifact.place;
   if (chat.working) {
     const working = workingStatusOf(chat.runningCall, chat.answeringComment);
-    const startedOn = chat.answeringOnVersion !== null && document.head !== null && chat.answeringOnVersion !== document.head.number
+    const startedOn = chat.answeringOnVersion !== null && artifact.head !== null && chat.answeringOnVersion !== artifact.head.number
       ? `started on v${chat.answeringOnVersion}`
       : readsTextOf(reading);
     const headLine = chat.answeringComment === null ? `Working · ${startedOn}` : `Replying to C${chat.answeringComment} · ${startedOn}`;
@@ -94,9 +85,9 @@ function stripOf(reading: DocumentAgentReading): DocumentAgentStripModel {
       cue:      FLINT_SLOT_CUES.AGENT_WAITS_ON_USER,
     };
   }
-  const openEdits = document.proposals.filter((proposal) => proposal.state === 'proposed');
+  const openEdits = artifact.session.proposals.filter((proposal) => proposal.state === 'proposed');
   if (openEdits.length > 0) {
-    const forSpec = document.document === 'plan' ? openEdits.find((proposal) => proposal.forSpecNumber !== null)?.forSpecNumber ?? null : null;
+    const forSpec = openEdits.find((proposal) => proposal.forSpecNumber !== null)?.forSpecNumber ?? null;
     const headLine = forSpec === null ? `Waiting on you · ${CountTextUtil.countedPhrase(openEdits.length, 'edit', 'edits')} to review` : `Waiting on you · reads spec v${forSpec}`;
     const status = forSpec === null
       ? `Waiting on you · ${CountTextUtil.countedPhrase(openEdits.length, 'edit', 'edits')} to review`
@@ -105,25 +96,24 @@ function stripOf(reading: DocumentAgentReading): DocumentAgentStripModel {
       agentName, headLine, status, cue: FLINT_SLOT_CUES.AGENT_WAITS_ON_USER
     };
   }
-  const unresolvedCount = unresolvedCountOf(reading);
-  if (unresolvedCount > 0) {
+  const signedOffAtHead = artifact.signedOff !== null && artifact.signedOff.version === artifact.head?.version;
+  if (signedOffAtHead && chat.queued.length === 0) {
     return {
-      agentName,
-      headLine: `Idle · ${readsTextOf(reading)}`,
-      status:   `Waiting on you · ${CountTextUtil.countedPhrase(unresolvedCount, 'unresolved place', 'unresolved places')}`,
-      cue:      FLINT_SLOT_CUES.AGENT_WAITS_ON_USER,
-    };
-  }
-  if (document.standing === 'approved' && chat.queued.length === 0) {
-    return {
-      agentName, headLine: `Done · ${readsTextOf(reading)}`, status: `Done. The ${document.document} is approved.`, cue: FLINT_SLOT_CUES.AGENT_IS_DONE,
+      agentName, headLine: `Done · ${readsTextOf(reading)}`, status: `Done. ${artifact.place.fileName} is signed off.`, cue: FLINT_SLOT_CUES.AGENT_IS_DONE,
     };
   }
   const selectWhat = view === 'code' ? 'Select lines to comment, or ask.' : 'Select text to comment, or ask.';
-  const headLine = spec === null || document.document === 'spec' ? `Idle · ${readsTextOf(reading)}` : `Idle · ${readsTextOf(reading)}`;
   return {
-    agentName, headLine, status: `Idle. ${selectWhat}`, cue: FLINT_SLOT_CUES.AGENT_IS_IDLE
+    agentName, headLine: `Idle · ${readsTextOf(reading)}`, status: `Idle. ${selectWhat}`, cue: FLINT_SLOT_CUES.AGENT_IS_IDLE
   };
 }
 
-export const DocumentAgentStripModelUtil = Object.freeze({ stripOf, namedFileOf, namedPathOf });
+/** The plan agent and the editing agent of a hook's or any other file each have their own habitat; the spec and the ticket agents share one. */
+function habitatOf(place: DocumentPlace): SpriteHabitat {
+  if (place.document === 'plan') return FLINT_SLOT_HABITATS.planAgent;
+  return ArtifactEditorModel.sessionIsTheEditingAgents(place) ? FLINT_SLOT_HABITATS.editingAgent : FLINT_SLOT_HABITATS.specAgent;
+}
+
+export const DocumentAgentStripModelUtil = Object.freeze({
+  stripOf, namedFileOf, namedPathOf, habitatOf,
+});

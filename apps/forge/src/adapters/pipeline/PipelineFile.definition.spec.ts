@@ -51,7 +51,7 @@ describe('a stored definition', () => {
 
   test('is refused with a key of today\'s agent settings on a step', () => {
     expect(reasonOf((stored) => { writableRecord(stored.buildPhase.builder)['instructions'] = []; }))
-      .toBe('definition.buildPhase.builder."instructions" is not a pipeline key; the keys are name, model, effort, delivers');
+      .toBe('definition.buildPhase.builder."instructions" is not a pipeline key; the keys are name, model, effort, context, delivers, boundTurns');
   });
 
   test('is refused when a key of its closed shape is missing', () => {

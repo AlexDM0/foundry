@@ -22,10 +22,11 @@ interface CommentRun {
 
 const LONGEST_INLINE_COMMENT_LINES = 2;
 const LONGEST_COMMENT_LINES = 5;
-// A ticket, acceptance or question id (`E85`, `A4`, `W5.6`), an artboard (`A2Proposal`), a work package or a plan section.
+// A ticket, acceptance or question id (`E85`, `A4`, `W5.6`), an artboard (`A2Proposal`, `SU0`, `PV1`, `SU5b`), a work package or a plan section.
 const REFERENCE_PATTERNS: readonly RegExp[] = [
   /\b[A-Z]\d{1,3}(?:\.\d+)*\b/,
   /\b[A-Z]\d[A-Z][a-z]/,
+  /\b[A-Z]{2}\d{1,2}[a-z]?\b/,
   /\bWP\s?\d/,
   /\b(?:plan|design|strategy)\s+(?:sections?\s+)?\d/i,
   /\b(?:ticket|acceptance)\s+#?\d/i,
@@ -307,6 +308,8 @@ describe('no comment names a ticket, acceptance, plan or artboard reference', ()
     ['a ticket id', '// Refused outside its entity (E85).\nrun();\n'],
     ['an acceptance id with a part', '// As W5.6 asks.\nrun();\n'],
     ['an artboard', '/** The A2Proposal board. */\nfunction work(): void {}\n'],
+    ['an artboard\'s mark of two letters', '// As ED8 draws it.\nrun();\n'],
+    ['an artboard\'s mark of two letters with its state', '/** The board of SU5b. */\nfunction work(): void {}\n'],
     ['a work package', '// Removed by WP2.\nrun();\n'],
     ['a plan section', '// See PLAN 7.3.\nrun();\n'],
     ['a design section', '// As design section 6.2 orders them.\nrun();\n'],

@@ -136,7 +136,7 @@ const STORE_CLAUSES: readonly PortClause<BoardStoreSubject>[] = [
 
       expect(store.reads.listTickets().tickets.map((ticket) => [ticket.frontmatter.title, ticket.frontmatter.status, ticket.request]))
         .toEqual([['Example basket page', 'committed', 'The basket shows its items.\n']]);
-      expect(await store.reads.ticketArtifacts().readTicketRecord(ticketId)).toEqual({ verdict: 'read', record: { formatVersion: 1, ticketNumber: ticketId, entries: [] } });
+      expect(await store.reads.ticketArtifacts().readTicketRecord(ticketId)).toEqual({ verdict: 'read', record: { formatVersion: 2, ticketNumber: ticketId, entries: [] } });
     },
   },
   {

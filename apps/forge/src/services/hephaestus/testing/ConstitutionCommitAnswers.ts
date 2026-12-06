@@ -58,16 +58,24 @@ export function commitWorktreeOf(repository: string, jobId: string, worktreesRoo
 }
 
 /**
- * A merge gate stored, an update record opened on main's constitution, User's edit of its text, and Apply requested: the request waits
+ * A setup opened, a merge gate put in its draft, User's change of main's constitution in the draft, and Apply requested: the request waits
  * for its commit. Returns the record's id.
  */
 export function requestConstitutionApply(board: Board, resumesBoard = false): string {
-  board.addGate({ name: PLANTED_MERGE_GATE, run: 'bun test' }, HARNESS_AT, ['merge']);
   const { setupId } = board.openSetup({
-    mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: MAIN_CONSTITUTION, storedAnnotations: []
+    agent: null, agentNotFound: null, billing: null, offeredBillingModesOf: () => [], replacesUnreadablePipeline: false
   }, HARNESS_AT).setup;
-  board.editConstitution(setupId, { revision: 0, markdown: DRAFT_CONSTITUTION_TEXT }, HARNESS_AT);
-  board.requestApply(setupId, { draftRevision: 0, resumesBoard, mainConstitution: MAIN_CONSTITUTION }, HARNESS_AT);
+  board.addGate({ name: PLANTED_MERGE_GATE, run: 'bun test' }, HARNESS_AT, ['merge']);
+  const { draft } = board.editPipelineDraft({
+    by:                          'user',
+    through:                     'command-line',
+    revision:                    null,
+    edits:                       [{ kind: 'write-board-document', document: { kind: 'constitution' }, markdown: DRAFT_CONSTITUTION_TEXT }],
+    boardDocumentsOnTheMainLine: [{ document: { kind: 'constitution' }, onMainLine: { markdown: MAIN_CONSTITUTION.markdown, blob: MAIN_CONSTITUTION.blob } }],
+  }, () => null, HARNESS_AT);
+  board.requestApply(setupId, {
+    draftRevision: draft?.revision ?? 0, resumesBoard, through: 'command-line', mainConstitution: MAIN_CONSTITUTION
+  }, () => null, HARNESS_AT);
   return setupId;
 }
 
@@ -85,6 +93,10 @@ export interface ConstitutionCommitWalk {
   committedTip:       string;
   /** Main's blob of `forge/constitution.md` at `mainTip`; `MAIN_BLOB` unless set, `null` for no file. */
   mainBlob?:          string | null;
+  /** The listed paths the commit removes: main holds each at `MAIN_BLOB`, and the commit holds none of them. */
+  removedPaths?:      readonly string[];
+  /** The listed paths main holds no file at and the commit removes: neither staged nor changed. */
+  pathsMainLacks?:    readonly string[];
   /** git refuses the commit for a signer that fails, or commits. */
   commit?:            'committed' | 'unsigned';
   /** The commit changes the listed paths alone, or `base.ts` beside them. */
@@ -109,7 +121,9 @@ function forcedRemoval(repository: string, worktree: string): RecordedGitStep {
 }
 
 /** The landing reads in the main checkout, and its fast-forward, which hands on to `landed` once git moved main. */
-function landingSteps(walk: Required<Omit<ConstitutionCommitWalk, 'afterLanding' | 'worktreesRoot' | 'constitutionPaths'>>, landed: RecordedGitStage): RecordedGitStep[] {
+type SettledWalk = Required<Omit<ConstitutionCommitWalk, 'afterLanding' | 'worktreesRoot' | 'constitutionPaths' | 'removedPaths' | 'pathsMainLacks'>>;
+
+function landingSteps(walk: SettledWalk, landed: RecordedGitStage): RecordedGitStep[] {
   const {
     repository, committedTip, tipAtLanding, constitutionPath
   } = walk;
@@ -161,15 +175,30 @@ function constitutionCommitAnswersOf(walk: ConstitutionCommitWalk): RecordedGitS
     repository, jobId, mainTip, committedTip, mainBlob, constitutionPath
   } = settled;
   const constitutionPaths = walk.constitutionPaths ?? [constitutionPath];
+  const removedPaths = walk.removedPaths ?? [];
+  const pathsMainLacks = walk.pathsMainLacks ?? [];
+  const changedPaths = constitutionPaths.filter((path) => !pathsMainLacks.includes(path));
+  const mainBlobOf = (path: string): string | null => {
+    if (pathsMainLacks.includes(path)) return null;
+    return removedPaths.includes(path) ? CONSTITUTION_COMMIT_IDS.MAIN_BLOB : mainBlob;
+  };
+  const committedBlobOf = (path: string): string | null => (removedPaths.includes(path) || pathsMainLacks.includes(path) ? null : CONSTITUTION_COMMIT_IDS.COMMITTED_BLOB);
   const worktree = commitWorktreeOf(repository, jobId, walk.worktreesRoot);
   const singleSubject = mainBlob === null ? 'Add the repository constitution' : UPDATE_SUBJECT;
   const keepsTheRepositorySubject = constitutionPaths.length === 1 && walk.constitutionPaths === undefined;
   const commitArguments = ['commit', '--no-verify', '-q', '-m', keepsTheRepositorySubject ? singleSubject : SEVERAL_FILES_SUBJECT];
+  const committedBlobReadOf = (path: string): RecordedGitStep => (removedPaths.includes(path)
+    ? { gitArguments: ['rev-parse', '--verify', '--quiet', '--end-of-options', `${committedTip}:${path}`], answeredAs: GIT_CALL_SHAPES.BLOB_OF_A_REMOVED_PATH }
+    : blobRead(committedTip, committedBlobOf(path), path));
+  const stagesOnlyRemovals = changedPaths.length > 0 && changedPaths.every((path) => removedPaths.includes(path));
   const sharedSteps: RecordedGitStep[] = [
-    ...constitutionPaths.map((path) => blobRead(mainTip, mainBlob, path)),
-    ...constitutionPaths.map((path) => blobRead(committedTip, CONSTITUTION_COMMIT_IDS.COMMITTED_BLOB, path)),
+    ...constitutionPaths.map((path) => blobRead(mainTip, mainBlobOf(path), path)),
+    ...constitutionPaths.map(committedBlobReadOf),
     stepIn(repository, { gitArguments: ['worktree', 'add', '--quiet', '--detach', worktree, mainTip], answeredAs: GIT_CALL_SHAPES.WORKTREE_ADD_DETACHED, leavesFolder: worktree }),
-    stepIn(worktree, { gitArguments: ['add', '--', ...constitutionPaths], answeredAs: GIT_CALL_SHAPES.STAGE_OF_A_CHANGED_PATH }),
+    stepIn(worktree, {
+      gitArguments: ['add', '--', ...changedPaths],
+      answeredAs:   stagesOnlyRemovals ? GIT_CALL_SHAPES.STAGE_OF_A_REMOVED_PATH : GIT_CALL_SHAPES.STAGE_OF_A_CHANGED_PATH,
+    }),
     stepIn(worktree, settled.commit === 'unsigned'
       ? { gitArguments: commitArguments, answeredAs: GIT_CALL_SHAPES.COMMIT_UNSIGNED_BY_A_FAILING_SIGNER }
       : { gitArguments: commitArguments, answeredAs: GIT_CALL_SHAPES.COMMIT_OF_A_STAGED_PATH }),
@@ -178,7 +207,7 @@ function constitutionCommitAnswersOf(walk: ConstitutionCommitWalk): RecordedGitS
       gitArguments: ['diff', '--name-only', '--no-renames', '-z', mainTip, committedTip, '--'],
       answeredAs:   settled.paths === 'constitution-only' ? GIT_CALL_SHAPES.PATHS_BETWEEN_TWO_COMMITS : GIT_CALL_SHAPES.TWO_PATHS_BETWEEN_TWO_COMMITS,
       // git ends each path with a NUL, so the recorded one-path answer holds the whole list.
-      filledIn:     { [PATH]: constitutionPaths.join('\0') },
+      filledIn:     { [PATH]: changedPaths.join('\0') },
     }),
     forcedRemoval(repository, worktree),
   ];

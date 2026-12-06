@@ -50,6 +50,17 @@ describe('shapes', () => {
     }
   });
 
+  test('refuse a file the forge keeps in an agent step\'s Context, a switch of an agent step and a red that never blocks at a gate step', () => {
+    const reviewer = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'save-agent-step' && edit.stepKey === 're-review');
+    const buildGates = EXAMPLE_PIPELINE_DRAFT_EDITS.find((edit) => edit.kind === 'save-gate-step' && edit.stepKey === 'build-gates');
+    const refusedEdits = [
+      { ...reviewer, context: [{ kind: 'kept-by-forge', file: 'meta.json' }] },
+      { kind: 'set-step-switch', stepKey: 'builder', enabled: false },
+      { ...buildGates, whenAGateFails: { kind: 'never-blocks' } },
+    ];
+    for (const edit of refusedEdits) expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([edit]), shapes['pipeline-edit'])).not.toEqual([]);
+  });
+
   test('refuse an edit of a kind no shape holds, and a rollback with a worded number', () => {
     expect(DocumentShapeUtil.invalidKeysOf(editCommandOf([{ kind: 'rename-pipeline' }]), shapes['pipeline-edit'])).not.toEqual([]);
     const wordedRollback = { ...EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-rollback'], versionNumber: 'two' };
@@ -58,7 +69,7 @@ describe('shapes', () => {
 });
 
 describe('commandIn', () => {
-  test('maps every edit kind key by key, a null model, effort, threshold or forge-only kept as null', () => {
+  test('maps every edit kind key by key, a null step field, threshold or forge-only kept as null', () => {
     expect(commandIn(EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit'])).toStrictEqual({ kind: 'pipeline-edit', revision: 3, edits: EXAMPLE_PIPELINE_DRAFT_EDITS });
     expect(commandIn(EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit-check']))
       .toStrictEqual({ kind: 'pipeline-edit-check', revision: 0, edits: [{ kind: 'set-review-phase', enabled: true }] });

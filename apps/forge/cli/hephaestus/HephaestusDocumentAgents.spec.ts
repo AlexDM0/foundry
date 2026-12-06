@@ -1,6 +1,6 @@
 /**
  * A spec agent run by the DrivePass under the fake agent: its request applies only after its turn ends and Customs found the snapshot untouched;
- * with nothing queued it waits with no session; User's comment resumes it, and User's stop ends the turn but keeps the job.
+ * with nothing queued it waits with no session, and User's comment resumes it.
  */
 import { readFileSync } from 'node:fs';
 
@@ -15,7 +15,6 @@ import { writeHatchRequest }                                 from '../../src/ada
 import type { EditedDocument }                               from '../../src/domain/tracker-model/@types/EditedDocument.ts';
 import type { Job }                                          from '../../src/domain/tracker-model/@types/Job.ts';
 import { installedArtifactStoragesFor }                      from '../../src/services/artifact-storage/InstalledArtifactStorages.ts';
-import { ControlService }                                    from '../../src/services/control/ControlService.ts';
 import type { DrivePass }                                    from '../../src/services/hephaestus/DrivePass.ts';
 import { HatchInbox }                                        from '../../src/services/hephaestus/HatchInbox.ts';
 import { jobFolderIn }                                       from '../../src/services/hephaestus/HephaestusFiles.ts';
@@ -25,7 +24,6 @@ import { ticketArtifactsOfContents, writeTracker }           from '../../src/ser
 import { requireTracker }                                    from '../../src/services/tracker/TrackerReader.ts';
 import { requireWorkspace }                                  from '../../src/services/tracker/Workspace.ts';
 import { createScratchDrivePass }                            from '../../src/testing/DrivePassHarness.ts';
-import { ECHOED_CONTROL_CONTEXT }                            from '../../src/testing/EchoedControlContext.ts';
 import { fakeAgentAdapter, fakeResultLine, fakeStartedLine } from '../../src/testing/FakeAgentAdapter.ts';
 import { fakeGateConfinement }                               from '../../src/testing/FakeGateConfinement.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }                           from '../../src/testing/LockTakers.ts';
@@ -36,7 +34,7 @@ import { RECORDED_FLOW_MAIN_LINE }                           from '../../src/tes
 import { useRecordedTalosStages }                            from '../../src/testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }    from '../../src/testing/ScratchWorkspace.ts';
 import { applySpecThenPlanRoute }                            from '../../src/testing/StoredPipelineRecords.ts';
-import { childFilesIn, talosChildReadingsWith }              from '../../src/testing/TalosChildReadings.ts';
+import { childFilesIn }                                      from '../../src/testing/TalosChildReadings.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT } from '../../src/testing/ToolGuard.ts';
 import { waitUntil }                                         from '../../src/testing/WaitUntil.ts';
 import { createCapturedCommandContext }                      from '../testing/CapturedCommandContext.ts';
@@ -72,13 +70,6 @@ const SPEC_AGENT_SESSION = fakeAgentAdapter([
   { kind: 'await-line' },
   { kind: 'shell', command: PROPOSE_COMMAND },
   { kind: 'print', line: fakeResultLine(null) },
-  { kind: 'await-line' },
-]);
-
-/** An instance that takes its opening line and works on without ending its turn, until it is stopped. */
-const WORKING_SESSION = fakeAgentAdapter([
-  { kind: 'print', line: fakeStartedLine('fake-spec-agent') },
-  { kind: 'await-line' },
   { kind: 'await-line' },
 ]);
 
@@ -123,10 +114,6 @@ async function untilPassesReach(claim: string, reached: () => boolean): Promise<
     await pass();
     return reached();
   }, () => `${claim}: ${hephaestusLog.join('\n')}`);
-}
-
-function instanceIsLive(job: Job): boolean {
-  return talosChildReadingsWith(world.ports, trackerDirectory()).livenessOf(jobFolderIn(trackerDirectory(), job.id), job.childInstance).verdict === 'live';
 }
 
 /** A change of the board outside Hephaestus, as a client's command makes one, and the pass that sees it. */
@@ -225,20 +212,5 @@ describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a spec agent', () => {
     })]);
     expect(spec.session.proposals.map((proposal) => [proposal.proposalId, proposal.state])).toEqual([['P1', 'applied'], ['P2', 'proposed']]);
     expect(readFileSync(childFilesIn(jobFolderIn(trackerDirectory(), firstJob.id), 2).eventLogPath, 'utf8')).toContain('Name the currency.');
-  });
-});
-
-describeWhenRecorded(EVERY_RECORDING_REQUIREMENT, 'a turn stop', () => {
-  test('ends the running turn and keeps the job, which waits for its next message', async () => {
-    startDrivePass(WORKING_SESSION);
-    const ticketId = await draftWithOpenDocuments();
-    await untilPassesReach('the spec agent\'s live session', () => {
-      const job = documentAgentJob();
-      return job?.state === 'running' && instanceIsLive(job);
-    });
-
-    await changeBoard((change) => ControlService.apply({ kind: 'ticket-document-turn-stop', ticketReference: ticketId, document: 'spec' }, change, ECHOED_CONTROL_CONTEXT));
-    await untilPassesReach('the stopped agent\'s wait', () => documentAgentJob()?.state === 'awaiting-answer');
-    expect(requireDocumentAgentJob().childInstance).toBe(1);
   });
 });

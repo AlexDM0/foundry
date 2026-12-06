@@ -288,6 +288,17 @@ describe('a script hook\'s run between passes and at its end', () => {
     expect(existsSync(join(dataFolder, 'tickets', 'read-copies', TICKET, `${RUN}-1`))).toBe(false);
   });
 
+  test('a paused instance\'s part of its deliveries is gone before the next instance runs, so it never passes for that instance\'s', async () => {
+    const context = contextWith();
+    await ScriptHookLines.launch(context, postRequest());
+    const deliveriesFolder = join(hatchOf(RUN), 'hand-over');
+    writeFileSync(join(deliveriesFolder, 'post-receipt.md'), 'half');
+    talos.endChild(childFolderOf(RUN), 1, { reason: 'paused', exitCode: null });
+    expect(await ScriptHookLines.launch(context, postRequest())).toMatchObject({ verdict: 'launched', instance: 2 });
+    expect(existsSync(deliveriesFolder)).toBe(true);
+    expect(existsSync(join(deliveriesFolder, 'post-receipt.md'))).toBe(false);
+  });
+
   test('a main-line copy that cannot be removed is left for later, and the end answers rather than throws', async () => {
     const context = contextWith();
     await ScriptHookLines.launch(context, postRequest());

@@ -4,23 +4,19 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { LogRecord }    from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }     from '../../domain/tracker-model/@types/Pipeline.ts';
-import { RoundVerdictUtil }  from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
-import { LIFECYCLE_LIMITS }  from '../../shared/constants/LifecycleLimits.ts';
-import { appliedPipelineOf } from '../../testing/PipelineRecordsOfPipeline.ts';
-import { ReviewOutcome }     from './ReviewOutcome.ts';
+import type { LogRecord }                                          from '../../domain/tracker-model/@types/LogRecord.ts';
+import type { PipelineDefinition }                                 from '../../domain/tracker-model/@types/Pipeline.ts';
+import { RoundVerdictUtil }                                        from '../../domain/tracker-model/utils/RoundVerdictUtil.ts';
+import { LIFECYCLE_LIMITS }                                        from '../../shared/constants/LifecycleLimits.ts';
+import { appliedPipelineOf, definitionWith, switchedDefinitionOf } from '../../testing/PipelineRecordsOfDefinition.ts';
+import { ReviewOutcome }                                           from './ReviewOutcome.ts';
 
 const AT = '2026-11-18T10:00:00+01:00';
 const THRESHOLD_LINES = 800;
 
-const PIPELINE_WITH_RE_REVIEW: Pipeline = {
-  version: 5,
-  prepare: [],
-  gates:   [],
-  phases:  { build: [], review: [], merge: [] },
-  review:  { name: 'Review', reReview: { thresholdLines: THRESHOLD_LINES } },
-};
+const PIPELINE_WITH_RE_REVIEW: PipelineDefinition = switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWith((definition) => {
+  definition.reviewPhase.reReview.thresholdLines = THRESHOLD_LINES;
+}));
 
 function reviewRecordedOf(ticketId: string, totalReworkedCodeLines: number): LogRecord {
   return {

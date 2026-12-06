@@ -1,11 +1,12 @@
 /**
- * What a hook's agent is told at launch. What matters: its hook's instructions are its role brief and nothing else joins them; the first
- * message names its hook and ticket, the code it reads (read only) or that it gets none, the files it delivers and its job folder, the
- * constitution as data when its Context names it, and its Context's ticket files; it states no budget of calls.
+ * What a hook's agent is told at launch: its instructions alone as its role brief; its hook, ticket, code, delivered files, constitution
+ * and Context in its first message, with no budget of calls; and only for a hook that may change the code, its worktree and exactly the
+ * gates of its hook point's gate step.
  */
 import { describe, expect, test } from 'bun:test';
 
 import type { Job }            from '../../src/domain/tracker-model/@types/Job.ts';
+import type { NextGateStep }   from '../../src/domain/tracker-model/utils/NextGateStepUtil.ts';
 import type { JobLaunchFacts } from '../../src/services/hephaestus/@types/JobLaunchFacts.ts';
 import type { AgentHookFacts } from '../../src/services/hephaestus/AgentHookSessions.ts';
 import { hookLaunchTextOf }    from './HookLaunchText.ts';
@@ -31,8 +32,7 @@ function launchFactsWith(agentHook: AgentHookFacts | null, overrides: Partial<Jo
     tickets: [{
       id: '001', title: 'Example basket', body: 'The request of Alex Example.', branch: '001'
     }],
-    checksLine:             null,
-    gates:                  null,
+    nextGateStep:           null,
     earlierSessionReplaced: false,
     intake:                 null,
     airlock:                null,
@@ -62,7 +62,7 @@ describe('a hook agent\'s launch text', () => {
 
   test('says it gets no code when its hook reads none, and names the read-only copy of the commit handed over when it does', () => {
     expect(firstMessageOf(NO_CODE_HOOK)).toContain('You get no code.');
-    const withCode = firstMessageOf({ ...NO_CODE_HOOK, code: { commit: 'a1b2c3d4', folder: '/example/repository/.claude/worktrees/sessions/J7/code' } });
+    const withCode = firstMessageOf({ ...NO_CODE_HOOK, code: { commit: 'a1b2c3d4', folder: '/example/repository/.claude/worktrees/sessions/J7/code', changesCode: false } });
     expect(withCode).toContain('The code of commit a1b2c3d4 is in `/example/repository/.claude/worktrees/sessions/J7/code`. This copy is read-only');
   });
 
@@ -96,5 +96,35 @@ describe('a hook agent\'s launch text', () => {
 
   test('is no text of a job that runs no hook', () => {
     expect(hookLaunchTextOf(HOOK_JOB, launchFactsWith(null))).toBeNull();
+  });
+});
+
+describe('the first message of a hook that may change the code', () => {
+  const IN_THE_WORKTREE: AgentHookFacts = { ...NO_CODE_HOOK, code: { commit: 'a1b2c3d4', folder: '/example/repository/.claude/worktrees/001', changesCode: true } };
+  const BUILD_GATES: NextGateStep = { gateStep: 'build-gates', switchedOff: false, gates: [{ name: 'test', run: 'bun run test' }, { name: 'lint', run: 'bun run lint' }], };
+
+  test('puts it in the ticket\'s worktree on its branch, to commit each change there', () => {
+    const message = firstMessageOf(IN_THE_WORKTREE, { nextGateStep: BUILD_GATES });
+    expect(message).toContain('You work in the worktree of the ticket, `/example/repository/.claude/worktrees/001`, on the branch `001`, at commit a1b2c3d4.');
+    expect(message).toContain('Commit each change on this branch.');
+    expect(message).toContain('You can write only the worktree and your Hatch folder.');
+    expect(message).not.toContain('This copy is read-only');
+  });
+
+  test('names exactly the gates of its hook point\'s gate step in their order, as its definition of done it claims none of', () => {
+    const message = firstMessageOf(IN_THE_WORKTREE, { nextGateStep: BUILD_GATES });
+    expect(message).toContain('Build gates runs next on your commits.');
+    expect(message.indexOf('1. `test`: `bun run test`')).toBeLessThan(message.indexOf('2. `lint`: `bun run lint`'));
+    expect(message).not.toContain('Claim each gate');
+  });
+
+  test('names no gate where its gate step is switched off', () => {
+    const message = firstMessageOf(IN_THE_WORKTREE, { nextGateStep: { gateStep: 'review-gates', switchedOff: true, gates: [] } });
+    expect(message).toContain('Review gates is off, so no gate runs next on your commits.');
+  });
+
+  test('is never told gates by a hook that only reads the code', () => {
+    const onASnapshot = { ...NO_CODE_HOOK, code: { commit: 'a1b2c3d4', folder: '/example/snapshot', changesCode: false } };
+    expect(firstMessageOf(onASnapshot, { nextGateStep: BUILD_GATES })).not.toContain('## The gates');
   });
 });

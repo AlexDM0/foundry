@@ -25,9 +25,18 @@ import {
   type EditorVersion
 } from './MarkdownEditorModel.ts';
 
+/** A sign a gutter draws before a line's number, such as a change since an earlier version, with the words a screen reader reads. */
+export interface EditorLineSign {
+  readonly kind:  'added' | 'removed' | 'changed';
+  readonly glyph: string;
+  readonly words: string;
+}
+
 export interface MarkdownEditorGutter {
-  /** Hands the caller the lines to comment on: the selection, or the line whose `+` was pressed outside it. */
-  readonly onCommentLines: (lines: EditorLineRange) => void;
+  /** Hands the caller the lines to comment on: the selection, or the line whose `+` was pressed outside it; absent, lines take no comment. */
+  readonly onCommentLines?: (lines: EditorLineRange) => void;
+  /** The sign before a line's number, `null` where it has none. */
+  readonly signOf?:         (lineNumber: number) => EditorLineSign | null;
 }
 
 export interface MarkdownEditorProps {
@@ -177,17 +186,17 @@ export function MarkdownEditor({
   const [commentWaitsOnSave, setCommentWaitsOnSave] = useState(false);
   if (commentWaitsOnSave && textIsTheFacts) setCommentWaitsOnSave(false);
   const commentOn = (lineNumber: number | null): void => {
-    if (gutter === null) return;
+    if (gutter?.onCommentLines === undefined) return;
     if (!textIsTheFacts) {
       setCommentWaitsOnSave(true);
       if (!refusalIsHeld) save();
       return;
     }
     const selected = selectedLines !== null && (lineNumber === null || MarkdownEditorModel.lineIsIn(lineNumber, selectedLines));
-    if (selected) gutter.onCommentLines(selectedLines);
-    else if (lineNumber !== null) gutter.onCommentLines({ from: lineNumber, to: lineNumber });
+    if (selected) gutter.onCommentLines?.(selectedLines);
+    else if (lineNumber !== null) gutter.onCommentLines?.({ from: lineNumber, to: lineNumber });
   };
-  const selectionIsShown = gutter !== null && selection !== null && selection.start !== selection.end;
+  const selectionIsShown = gutter?.onCommentLines !== undefined && selection !== null && selection.start !== selection.end;
   const lineIsSelected = (lineNumber: number): boolean => (
     (selectionIsShown && MarkdownEditorModel.lineIsIn(lineNumber, selectedLines)) || (heldLines !== null && MarkdownEditorModel.lineIsIn(lineNumber, heldLines))
   );
@@ -201,19 +210,27 @@ export function MarkdownEditor({
             <div ref={gutterColumn} className="board-markdown-editor-gutter">
               {lines.map((line) => {
                 const marker = markerOf(line);
+                const sign = gutter.signOf?.(line.number) ?? null;
                 return (
                   <div key={line.number} className="board-markdown-editor-gutter-line">
+                    <span className="board-markdown-editor-sign" data-sign={sign?.kind} title={sign?.words}>
+                      {sign === null ? null : <><span aria-hidden="true">{sign.glyph}</span><span className="board-visually-hidden">{sign.words}</span></>}
+                    </span>
                     <span className="board-markdown-editor-marker-place">{marker === null ? null : <GutterMarker marker={marker} />}</span>
                     <span className="board-markdown-editor-line-number">{line.number}</span>
-                    <button
-                      type="button"
-                      className="board-markdown-editor-comment-button"
-                      aria-label={`Comment on line ${line.number}`}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => commentOn(line.number)}
-                    >
-                      +
-                    </button>
+                    {gutter.onCommentLines === undefined
+                      ? null
+                      : (
+                        <button
+                          type="button"
+                          className="board-markdown-editor-comment-button"
+                          aria-label={`Comment on line ${line.number}`}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => commentOn(line.number)}
+                        >
+                          +
+                        </button>
+                      )}
                   </div>
                 );
               })}
@@ -230,6 +247,7 @@ export function MarkdownEditor({
                   data-heading={line.heading ? '' : undefined}
                   data-muted={line.muted ? '' : undefined}
                   data-changed={changedLineKeys.has(line.lineKey) ? '' : undefined}
+                  data-sign={gutter?.signOf?.(line.number)?.kind}
                   data-selected={lineIsSelected(line.number) ? '' : undefined}
                   onAnimationEnd={() => clearChange(line.lineKey)}
                 >
@@ -254,7 +272,7 @@ export function MarkdownEditor({
               if (!refusalIsHeld) save();
             }}
             onKeyDown={(event) => {
-              if (commentKeyIsPressed(event) && gutter !== null) {
+              if (commentKeyIsPressed(event) && gutter?.onCommentLines !== undefined) {
                 event.preventDefault();
                 commentOn(null);
                 return;

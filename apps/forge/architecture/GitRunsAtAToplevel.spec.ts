@@ -25,7 +25,6 @@ const TRACKER_FOLDER_GIT_CALLERS: Readonly<Record<string, string>> = {
   'src/lib/git/GitIgnore.ts':                    'check-ignore is cwd-relative on purpose: it asks the project\'s own ignore lines',
   'src/services/tracker/MonitorRegistration.ts': 'the origin it reads is the same from every folder of a checkout, under no ceiling',
   'src/services/hephaestus/BoardState.ts':       'reads the main line\'s tip under no ceiling; not yet moved to the repository root',
-  'src/services/control/AirlockControls.ts':     'reads a target\'s tip under no ceiling; not yet moved to the repository root',
   'src/services/control/ByHandBoardControls.ts': 'lists branches under no ceiling; not yet moved to the repository root',
 };
 
