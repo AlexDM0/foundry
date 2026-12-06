@@ -399,9 +399,9 @@ function unreadableFileHoldsDeliveryOf(board: Board, jobFolder: string, job: Rea
 }
 
 /**
- * Run in the hold after the lifecycle. An idle agent takes the oldest queued message; an idle agent with none has its input closed, and an
- * instance resumed from waiting opens with the next message. A waiting agent whose document is done ends `closed`. A running agent with an
- * unreadable file of its own takes nothing, and one whose launch file cannot be read is retired.
+ * Run in the hold after the lifecycle. An idle agent takes the oldest queued message; an idle agent with none, or of a held ticket, which
+ * starts no turn, has its input closed, and an instance resumed from waiting opens with the next message. A waiting agent whose document is
+ * done ends `closed`. A running agent with an unreadable file of its own takes nothing, and one whose launch file cannot be read is retired.
  */
 function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[], trackerDirectory: string, resumedFromWaitingJobIds: readonly string[], at: string): void {
   for (const job of board.jobs().filter(isDocumentAgentJob)) {
@@ -421,7 +421,8 @@ function deliverWhenIdle(board: Board, readings: readonly DocumentAgentReading[]
       continue;
     }
     if (!isIdle(trackerDirectory, board, job, reading)) continue;
-    if (!deliverNextMessage(trackerDirectory, board, job)) board.moveJob(job.id, 'stopping', at);
+    const ticketIsHeld = board.ticketIdsWithAnUnusableRecord().includes(ticketIdOf(job));
+    if (ticketIsHeld || !deliverNextMessage(trackerDirectory, board, job)) board.moveJob(job.id, 'stopping', at);
   }
 }
 
