@@ -15,6 +15,9 @@ Paused on 6 December 2026 in stage 9, with 9.M's by-eye pass unfinished on its b
 from [`continuation.md`](continuation.md), which holds the state, User's standing instructions, the review loop and
 the prompt of the next session.
 
+On 6 December the stage workflow started again from stage 3 by mistake; its second pass of 3.B is merged and
+checked green (`stage-3-leftovers.md`, items 14 to 17). It changes nothing above: resume in stage 9 with 9.M.
+
 ## Status
 
 One line per package. "Open" is not started; "Waits" names the questions of the handoff's section 9 it waits for.
