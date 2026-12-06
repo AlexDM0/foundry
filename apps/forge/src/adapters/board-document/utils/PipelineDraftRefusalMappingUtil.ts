@@ -1,7 +1,7 @@
 /**
- * Where a refused edit of the pipeline's draft falls, as the contract serves it beside the refusal: the row named by its id or step key, and
- * the field under it. A definition problem names its field by path, so a gate's, a prepare step's or a hook's index is read against the
- * edited draft.
+ * Where a refused edit of the pipeline's draft, or a refused "Update pipeline", falls, as the contract serves it beside the refusal: the row
+ * named by its id or step key, and the field under it. A definition problem names its field by path, so a gate's, a prepare step's or a
+ * hook's index is read against the definition that was judged.
  */
 import type { PipelineDraftRefusalPlaceDocument, RowReferenceDocument } from 'forge-contracts/PipelineRecordDocuments';
 
@@ -16,7 +16,7 @@ import type { PipelineProblem }    from '../../../domain/tracker-model/@types/Pi
 import type { BoardRefusalDetail } from '../../../domain/tracker-model/BoardRefusal.ts';
 import { HOOK_POINT_NAMES }        from '../../../domain/tracker-model/constants/HookPointVocabulary.ts';
 
-/** The edited definition the problem's path indexes into; `null` when it could not be made again. */
+/** The definition the problem's path indexes into, the edited draft or the stored draft an Update judged; `null` when it cannot be read. */
 export type EditedDefinitionOf = () => Readonly<PipelineDefinition> | null;
 
 const STEP_KEY_OF_PHASE_FIELD: Readonly<Record<string, StepKey>> = Object.freeze({
@@ -103,7 +103,7 @@ function problemPlaceOf(problem: PipelineProblem, editedDefinitionOf: EditedDefi
   return { row: PHASE_OF_SWITCH_FIELD[stepPath] ?? null, field: null };
 }
 
-/** `null` for a refusal of no edit of the draft; one naming several rows has a place with no row. */
+/** `null` for a refusal of no place in the draft; one naming several rows has a place with no row. */
 function placeOf(boardRefusal: BoardRefusalDetail, editedDefinitionOf: EditedDefinitionOf): PipelineDraftRefusalPlaceDocument | null {
   switch (boardRefusal.reason) {
     case 'pipeline-draft-refused':
