@@ -2631,8 +2631,11 @@ here: the package, the question, the options, the reading built, and why.
 - **Which gate runs prepare first (6.H).** Options: every gate run, as before; only those after a merge. Built: a job's
   own gate run (the build's, the review's) runs no prepare step; the review's catch-up run and every bring-up run
   prepare first; a track build's line merge makes its install run again, unless the branch already held the main tip
-  and the merge merged nothing. Why: [108], [163] (D12); a bring-up's agent
-  merges the main line in each round it is resumed for, so each of its runs follows a merge.
+  and the merge merged nothing; a track build whose line merge conflicted (undone, the builder merges the main line in
+  after the install) prepares first in every round of its own gate run. Why: [108], [163] (D12); a bring-up's agent
+  merges the main line in each round it is resumed for, so each of its runs follows a merge; the conflicted build's
+  install ran on the tree before the merge, and every round prepares, as a bring-up's does, since a builder resumed on a
+  red gate may merge again and fail closed means a second install rather than a gate on an unprepared tree.
 - **The profile's key with the setup's draft (6.H).** Options: read the gate from the board's one draft; keep the setup's
   draft and give its gate the id its Apply would give it. Built: the second
   (`PipelineDefinitionOfPipelineUtil.definitionOf` over the applied version), `fromDraft` true whenever a setup is
@@ -2644,9 +2647,9 @@ here: the package, the question, the options, the reading built, and why.
   and a time an earlier setup recorded of a gate since changed would judge a gate it never ran.
 - **The prepared mark after a merge (6.H).** Options: keep the mark of the last install whatever followed; let the gate
   run after a merge govern it. Built: a gate run that follows a merge of the main line (the review's catch-up, a
-  bring-up's) removes the mark until its prepare steps all passed and writes it then; a bring-up, and a review whose
-  catch-up merged the target, never keep the mark from their own install. Why: a catch-up whose prepare step could not run or failed
-  leaves the merged tree unprepared, and the next attempt finds the branch up to date, merges nothing and would run no
+  bring-up's, a conflicted track build's) removes the mark until its prepare steps all passed and writes it then; a
+  bring-up, a review whose catch-up merged the target and a track build whose line merge conflicted never keep the mark
+  from their own install. Why: a catch-up whose prepare step could not run or failed leaves the merged tree unprepared, and the next attempt finds the branch up to date, merges nothing and would run no
   prepare step at all.
 - **The statistics' runs (6.H).** Options: every gate step run; only judged runs. Built: the `pipeline-step-ran` records
   of gates that ended `passed` or `failed`, the newest 30 per gate, across phases; the typical time is their median; a

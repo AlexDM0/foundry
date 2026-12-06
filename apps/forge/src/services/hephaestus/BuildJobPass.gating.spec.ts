@@ -282,6 +282,17 @@ describe('a worktree\'s install', () => {
     expect(laterJobSetupOf(scene)).toBe('installing');
   });
 
+  test('is left to the gate run after a conflicted line merge, which the builder merges in after the install', () => {
+    const scene = gatingScene();
+    linkWorktree(scene);
+    const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+    createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(jobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
+    installOfJ2Passed(scene);
+
+    expect(laterJobSetupOf(scene)).toBe('installing');
+  });
+
   test('is never kept for a folder that is no linked worktree, or after an install that did not pass', () => {
     const unlinked = gatingScene();
     installOfJ2Passed(unlinked);
@@ -364,6 +375,19 @@ describe('the prepare steps of a gate run', () => {
 
   test('run before the first gate after each kind of merge of the main line: the review\'s catch-up and a bring-up\'s', () => {
     expect([stepKindsOf(TARGET_GATE_RUN), stepKindsOf(BringUps.gateRunOf(bringUp, appliedPipelineOf(TWO_PREPARE_STEPS)))]).toEqual([
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+    ]);
+  });
+
+  test('run before the first gate of a track build in every round once its line merge conflicted, since its builder merges the main line in', () => {
+    const scene = gatingScene();
+    const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+    createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+    createMergeSettlementWriter(join(jobFolder, 'line-merge-settlement.json')).write({ verdict: 'conflicted', conflictedFiles: ['shared.txt'] });
+    const resumed = { ...scene.jobOf('build'), childInstance: 2 } as Job;
+
+    expect([scene.jobOf('build'), resumed].map((job) => stepKindsOf(JobGateRuns.ownGateRunOfJob(scene.context, job)))).toEqual([
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
       ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
     ]);
