@@ -80,10 +80,7 @@ call waited until 06:29, most likely on a browser permission prompt nobody could
   `workflows/context-pipeline-stages.js` (section 5), then the stage's close; tell 9.M's builder to continue from its
   branch, not to start again.
 
-The `args` of the stopped run: `{"stages": ["3", "4", "5", "6", "8", "9"], "extra": {"3": "...", "4": "Decision 183 is
-built in 4.E ...", "9": "9.D, the by-eye pass, paints every screen in both themes and compares with the specification;
-screenshots and probes go to the main checkout's .claude/.evidence/ (gitignored), never beside the repository."}}`, as
-in the session's transcript; for a resume they must be identical.
+The `args` of the stopped run, exactly, are in `workflows/stopped-run-args.json`; for a resume they must be identical.
 
 ## 4. User's standing instructions
 
