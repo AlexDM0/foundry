@@ -520,9 +520,13 @@ function removeUnheldSnapshots(
   return leftOvers;
 }
 
-/** The first launch of a run that has not spawned yet has changed nothing, so its worktree is put back for it too. */
-function runHasTouchedTheWorktree(job: Readonly<Job>): boolean {
-  return !(job.state === 'launching' && job.childInstance === FIRST_CHILD_INSTANCE);
+/**
+ * A first instance whose launch has not recorded its start has changed nothing, so its worktree is put back for it too. Once recorded, its
+ * session may work there before its start event moves it out of `launching`.
+ */
+function runHasTouchedTheWorktree(trackerDirectory: string, job: Readonly<Job>): boolean {
+  if (job.state !== 'launching' || job.childInstance !== FIRST_CHILD_INSTANCE) return true;
+  return existsSync(join(jobFolderIn(trackerDirectory, job.id), SNAPSHOT_START_FILE));
 }
 
 /**
@@ -535,7 +539,7 @@ function restoreWorktreesAtHandedOverCode(board: Board, workspace: Workspace): v
     const ticketId = ticket.frontmatter.id;
     const commit = board.hookPointOfTicket(ticketId)?.handedOver?.commit ?? null;
     if (commit === null || !board.waitMayChangeTheCode(ticketId)) continue;
-    if (board.jobs().some((job) => isAgentHookJob(job) && job.ticketIds[0] === ticketId && runHasTouchedTheWorktree(job))) continue;
+    if (board.jobs().some((job) => isAgentHookJob(job) && job.ticketIds[0] === ticketId && runHasTouchedTheWorktree(workspace.trackerDirectory, job))) continue;
     const worktree = WorktreesFolder.ticketWorktreeOf(workspace.rootDirectory, ticketId);
     if (!existsSync(worktree) || worktreeStandsAt(worktree, commit)) continue;
     GitProcess.run(worktree, ['reset', '--hard', '--quiet', commit], 'hooks-off', undefined, GitWorktrees.ceilingOf(worktree));
