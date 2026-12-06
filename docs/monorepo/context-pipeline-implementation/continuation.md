@@ -77,18 +77,15 @@ change its own permission settings. Before 9.M and 9.P paint again, check that a
 painting agent that is still refused keeps its probes in its own worktree's `.claude/.evidence/` (gitignored there
 too) and names that path in its report.
 
-**To go on**, either:
+**To go on**, start a small workflow for 9.M and 9.P only, with the build, review and integrate steps of
+`workflows/context-pipeline-stages.js` (section 5), then the stage's close; tell 9.M's builder to continue from its
+branch, not to start again. **Never resume the stopped run** (`resumeFromRunId: "wf_2acdf2f9-3dd"`): on 6 December
+such a resume did not reuse the finished work. Its cache is positional, and the stage workflow starts agents in
+parallel (the next stage's drafted cut beside the packages), so their order differs from run to run and the cache
+broke at stage 3. It ran stages 3 to 6 again from 08:00 to 11:20, about 1.7 M output tokens, before it was stopped.
+Those reruns' reviewers made second-round fixes in 74 files of code (+997/-338) and merged them; `bun run verify` is
+green after them (19 of 19, at `0c587321e`), and `stage-3-leftovers.md` to `stage-5-leftovers.md` hold their notes.
 
-- Resume the stopped run: Workflow with `scriptPath` `workflows/context-pipeline-stages.js`, `resumeFromRunId:
-  "wf_2acdf2f9-3dd"`, and the same `args` as before (below). Every finished agent comes from cache, and 9.M's builder
-  runs again on its existing worktree: its prompt brings in the run's branch and continues from `663113388`. This works
-  only while that run's journal exists in the session's folder (`subagents/workflows/wf_2acdf2f9-3dd/`) and only in
-  this same session; a changed `args` or script breaks the cache.
-- Or, in a new session, start a small workflow for 9.M and 9.P only, with the build, review and integrate steps of
-  `workflows/context-pipeline-stages.js` (section 5), then the stage's close; tell 9.M's builder to continue from its
-  branch, not to start again.
-
-The `args` of the stopped run, exactly, are in `workflows/stopped-run-args.json`; for a resume they must be identical.
 
 ## 4. User's standing instructions
 
