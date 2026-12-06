@@ -66,15 +66,11 @@ export function commandChannelOf(context: ControlContext): AppliedThrough {
 }
 
 /**
- * A `gate` verb applies the whole draft as the next version, so it meets "Update pipeline"'s checks in their order, an agent hook with no
- * instructions on the main line last; a draft that changes board documents is refused before, since only "Update pipeline" commits them.
+ * A `gate` verb applies the whole draft as the next version, so it meets every check of "Update pipeline"; it is refused before over a draft
+ * that changes board documents, so none is read. During a setup it only edits the setup's draft, checked as an edit, as Apply checks the rest.
  */
 export function gateVerbProblemOf(change: BoardTransaction, context: ControlContext): DefinitionProblemOf {
-  return (definition) => definitionProblemOf(definition)
-    ?? HookRulesUtil.updateProblemOf(definition)
-    ?? ApprovalRulesUtil.updateProblemOf(definition)
-    ?? ReaderRulesUtil.updateProblemOf(definition)
-    ?? hookInstructionsProblemOf(definition, [], change, context);
+  return change.board.pipelineSetup() === null ? draftUpdateProblemOf([], change, context) : definitionProblemOf;
 }
 
 /** The `concurrency` verb checks its argument itself; a command posted to the API reaches the board only through this check. */

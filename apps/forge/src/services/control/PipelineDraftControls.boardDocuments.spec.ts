@@ -1,24 +1,25 @@
 /**
- * Board documents through the draft's commands. What matters: a document's first save is the one change, whoever saves it; a save of the main
- * line's text takes it out of the draft; forge's default is read only; a hook's own instructions in the draft satisfy "Update pipeline",
- * which then waits for the documents' commit and freezes the draft; a rollback and the `gate` verbs leave the documents as the main line has them.
+ * Board documents through the draft's commands. What matters: a first save is the one change, whoever saves it; the main line's text leaves the
+ * draft; forge's default is read only; a hook's instructions in the draft satisfy "Update pipeline", which waits for their commit; a rollback and
+ * the `gate` verbs leave the documents, and a `gate` verb meets every check of "Update pipeline", but only an edit's during a setup.
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { BoardDocument }                                   from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { MainConstitutionReading }                         from '../../domain/tracker-model/@types/PipelineSetup.ts';
-import type { Board }                                           from '../../domain/tracker-model/Board.ts';
-import { PipelineDefinitionUtil }                               from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
-import type { ControlCommand }                                  from '../../shared/@types/ControlCommand.ts';
-import type { ControlContext }                                  from '../../shared/@types/ControlContext.ts';
-import { OperationRefusal }                                     from '../../shared/OperationRefusal.ts';
-import { boardWithAppliedVersions }                             from '../../testing/AppliedPipelineBoard.ts';
-import { pipelineVersionFixture, refusalDetailOf }              from '../../testing/BoardFixtures.ts';
-import { ECHOED_CONTROL_CONTEXT }                               from '../../testing/EchoedControlContext.ts';
-import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS } from '../../testing/FixtureRecordAllocation.ts';
-import type { BoardTransaction }                                from '../tracker/BoardTransaction.ts';
-import { workspacePathsFor }                                    from '../tracker/Workspace.ts';
-import { ControlService }                                       from './ControlService.ts';
+import type { BoardDocument }                                    from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { MainConstitutionReading }                          from '../../domain/tracker-model/@types/PipelineSetup.ts';
+import type { Board }                                            from '../../domain/tracker-model/Board.ts';
+import { PipelineDefinitionUtil }                                from '../../domain/tracker-model/utils/PipelineDefinitionUtil.ts';
+import type { ControlCommand }                                   from '../../shared/@types/ControlCommand.ts';
+import type { ControlContext }                                   from '../../shared/@types/ControlContext.ts';
+import { OperationRefusal }                                      from '../../shared/OperationRefusal.ts';
+import { boardWithAppliedVersions }                              from '../../testing/AppliedPipelineBoard.ts';
+import { boardFixture, pipelineVersionFixture, refusalDetailOf } from '../../testing/BoardFixtures.ts';
+import { ECHOED_CONTROL_CONTEXT }                                from '../../testing/EchoedControlContext.ts';
+import { EXAMPLE_PIPELINE_AGENT }                                from '../../testing/ExamplePipelineAgent.ts';
+import { createFixtureRecordAllocation, NO_UNREADABLE_RECORDS }  from '../../testing/FixtureRecordAllocation.ts';
+import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
+import { workspacePathsFor }                                     from '../tracker/Workspace.ts';
+import { ControlService }                                        from './ControlService.ts';
 
 const CHANGED_AT = '2026-12-05T10:00:00+01:00';
 
@@ -71,6 +72,22 @@ function versionWithAnAgentHook(): ReturnType<typeof pipelineVersionFixture> {
 
 function freshBoard(): Board {
   return boardWithAppliedVersions([pipelineVersionFixture()]).board;
+}
+
+/** A setup `S1` with its pipeline agent `J1` running, walked to the Pipeline step, on a board with no version. */
+function boardInASetup(): Board {
+  const { board } = boardFixture();
+  applied(board, {
+    kind: 'pipeline-setup-start', agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
+  });
+  board.moveJob('J1', 'running', CHANGED_AT);
+  for (const step of ['research', 'constitution'] as const) {
+    board.suggestSetupStepReady('S1', step, CHANGED_AT);
+    applied(board, {
+      kind: 'pipeline-setup-step', setupId: 'S1', step, move: 'continue'
+    });
+  }
+  return board;
 }
 
 describe('a write of a board document', () => {
@@ -218,6 +235,37 @@ describe('a `gate` verb', () => {
         code: 'has-no-instructions', field: 'definition.hookPoints.after-the-build[0]', hookName: 'Architecture check', documentPath: 'forge/agents/hook-1.md'
       },
     });
+    expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
+  });
+
+  test('refuses two rows whose Delivers could both deliver one name, as "Update pipeline" does', () => {
+    const version = pipelineVersionFixture();
+    version.definition.buildPhase.builder.delivers = [{ fileName: 'a-*.txt', expects: { kind: 'any-number', atMost: null } }];
+    version.definition.reviewPhase.reviewer.delivers = [{ fileName: '*-b.txt', expects: { kind: 'any-number', atMost: null } }];
+    const { board } = boardWithAppliedVersions([version]);
+
+    expect(refusalDetailOf(() => applied(board, { kind: 'pipeline-gate-remove', name: 'Example lint' }))).toEqual({
+      reason:  'pipeline-draft-refused',
+      problem: {
+        code:            'delivered-by-two-rows',
+        field:           'definition.reviewPhase.reviewer.delivers[0]',
+        fileName:        '*-b.txt',
+        otherFileName:   'a-*.txt',
+        otherRowName:    'Builder',
+        exampleFileName: 'a-b.txt',
+      },
+    });
+  });
+
+  test('during a setup edits the setup\'s draft over an agent hook whose instructions only that draft writes, as Apply judges the update\'s checks', () => {
+    const board = boardInASetup();
+    const revisionOf = (): number => board.pipelineDraft()?.revision ?? 0;
+    applied(board, { kind: 'pipeline-edit', revision: revisionOf(), edits: [{ kind: 'add-hook', hookPoint: 'after-the-build', hook: ARCHITECTURE_CHECK }] });
+    applied(board, written({ kind: 'hook-instructions', hookId: 'hook-1' }, '# Architecture check\n', revisionOf()));
+
+    applied(board, { kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test' } });
+
+    expect(board.pipelineDraft()?.definition.gates.map((gate) => gate.name)).toContain('tests');
     expect(board.pipelineRecordWrites().appliedVersion).toBeNull();
   });
 });

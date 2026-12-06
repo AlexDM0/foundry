@@ -59,8 +59,9 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   applies no version: the `gate` verbs that
   apply one are never relayed from a job. Each kind of edit has a closed shape (`@types/PipelineDraftEdit.ts`,
   `DraftEditPayloadSchemas.ts`). A `gate` verb is refused over a draft that changes a board document, which only
-  "Update pipeline" commits, and checks an agent hook's instructions as "Update pipeline" does
-  (`HookInstructionsCheck.ts`).
+  "Update pipeline" commits, and otherwise meets every check of "Update pipeline", an agent hook's instructions
+  (`HookInstructionsCheck.ts`) last (`SettingControls.gateVerbProblemOf`); during a setup it meets only an edit's
+  check, as Apply runs the rest.
 - `eslint.config.js` holds one-letter names (`id-length`: only `i`, `a`, `b`) and inline magic numbers
   (`@typescript-eslint/no-magic-numbers`, its ignore list the arithmetic identities, off in specs, `testing/` and
   `constants/` folders); `architecture/LintRules.spec.ts` plants each mechanised rule's forms and exceptions.
@@ -213,9 +214,9 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   `meta.json` at every hook point, the notes of the reviews of the code only after Approve the code and after the merge;
   no step's or approval's list names either, and a Delivers entry that could deliver one is refused as a name forge
   delivers. A version holds each hook point's hooks; an agent hook's instructions are `forge/agents/<hookId>.md` on the
-  main line, no part of a version, and "Update pipeline" and every `gate` verb refuse an agent hook whose instructions
-  neither the draft writes nor the main line holds; removing a hook leaves its file. Which hooks of a ticket's wait
-  passed is read from the log, never stored: each run is
+  main line, no part of a version, and "Update pipeline", Apply and every `gate` verb that applies a version refuse
+  an agent hook whose instructions neither the draft writes nor the main line holds; removing a hook leaves its file.
+  Which hooks of a ticket's wait passed is read from the log, never stored: each run is
   a job whose `job-launched` names its `hookId` and the version of what it reads (`readsVersion`), so a hook runs once
   for each version of what it reads, and its count of returns is read from `hook-point-left` `returned`
   (`HookRunUtil.ts`). A script hook's secret is the name of a machine variable that Talos copies into the child at the
