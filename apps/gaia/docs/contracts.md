@@ -261,7 +261,9 @@ there, an approval of the code and a bring-up refused off Approve the code, of a
 board's notice in that hold; a picture accepted and read back, refused as too large and as no picture; a product owner job's stream (its handshake
 and an empty history, since the fake agent writes no conversation) and a gate profile run's output; the first setup record at its billing
 step, started with its agent, with no billing chosen; and an intake's product owner standing not launched once the program its agent was pinned to is gone, with the
-look again and the board after it, whose program check does not run); and `hephaestus-fetch-versions`, the forge answering older (1.0), one minor ahead (5.1) and newer (6.1) through its
+look again and the board after it, whose program check does not run; and Example Checkout, a second board whose one gate forge runs alone
+and whose code User approves, its two tickets driven by the fake agent that reports past a build and a review to Approve the code, then one
+approved and delivered and the other moved past it by hand); and `hephaestus-fetch-versions`, the forge answering older (1.0), one minor ahead (5.1) and newer (6.1) through its
 test setting `FORGE_VERSIONS_ANSWER`, and a forge from before system versions, serving no `/api/versions`;
 `hephaestus-fetch-pipeline-versions`, Example Catalogue's versions, none before one is applied and three after a `gate` verb, an edit and
 Update through the API and a rollback through the API; `hephaestus-fetch-pipeline-version`, the version a `gate` verb applied with its gate

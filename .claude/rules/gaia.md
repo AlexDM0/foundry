@@ -229,7 +229,8 @@ billing, a second setup at its Constitution with an open question that holds Con
 earlier one, the benchmark of a gate the setup's draft adds in the gates' statistics and a command's call shapes,
 a hook's run again and
 move past refused, a sign-off refused, a red's accept and a move by hand refused, and an approval of the code and a
-bring-up refused among them, at `GET /api/v6/board`;
+bring-up refused among them, at `GET /api/v6/board`, and a second board a run drove past a build and a review, its two
+tickets at Approve the code, one approved and delivered, the other moved past it by hand;
 `hephaestus-fetch-versions`, older, ahead and newer through forge's test setting `FORGE_VERSIONS_ANSWER`, and from a
 forge from before system versions that `GAIA_RECORDING_UNVERSIONED_FORGE_PROGRAM` names (a scratch clone's
 `agent-progress.ts`); and one per endpoint of the pipeline's record: `hephaestus-fetch-pipeline-versions`, its versions,

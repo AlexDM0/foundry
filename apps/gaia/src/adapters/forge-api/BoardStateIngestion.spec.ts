@@ -1,7 +1,7 @@
 /**
  * The board document's ingestion over the boards a scratch forge at the supported version answered (`hephaestus-fetch-board`): every served
- * fact maps to its field of Gaia's model unchanged, through each recorded setup stage; a missing key or a value outside a value list makes
- * the document malformed and is named; a key Gaia does not read is passed over.
+ * fact maps to its field of Gaia's model unchanged, through each recorded setup stage and a run past Approve the code; a missing key or a
+ * value outside a value list makes the document malformed and is named; a key Gaia does not read is passed over.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -225,6 +225,37 @@ describe('boardOf, on the board of a forge at work', () => {
   test('reads the board a forge serves while an install change holds its launches', async () => {
     const board = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await recordedBoardDocumentOf('board-install-held')));
     expect(board.hephaestus.state).toBe('held-by-install-change');
+  });
+});
+
+/** The tracker id of the second board the recording drives past a run, Example Checkout. */
+const RECORDED_RUN_TRACKER_ID = 'example-checkout-3b9e';
+
+describe('boardOf, on a board a run drove past a build and a review', () => {
+  test('reads each ticket at Approve the code in review, its green current and its branch\'s commits as the run made them', async () => {
+    const board = boardOf(INGESTION.boardOf(RECORDED_RUN_TRACKER_ID, await recordedBoardDocumentOf('board-at-code-approval')));
+    const codeApprovals = board.page.tickets.map((ticket) => ticket.codeApproval);
+    expect(codeApprovals.map((codeApproval) => codeApproval?.stage)).toEqual(['in-review', 'in-review']);
+    for (const codeApproval of codeApprovals) {
+      expect(codeApproval?.gates).toEqual({ greenPhase: 'build', greenIsCurrent: true });
+      expect(codeApproval?.offers).toContain('code-approve');
+      expect(codeApproval?.summary?.commitsBehind).toBe(0);
+      expect(codeApproval?.summary?.change?.commits.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('reads a ticket approved and delivered, and one moved past Approve the code by hand with who, why and the commit it handed on', async () => {
+    const board = boardOf(INGESTION.boardOf(RECORDED_RUN_TRACKER_ID, await recordedBoardDocumentOf('board-approval-moved-past')));
+    const [approved, movedPast] = board.page.tickets;
+    expect(approved?.status).toBe('delivered');
+    expect(movedPast?.codeApproval?.stage).toBe('moved-by-hand');
+    expect(movedPast?.codeApproval?.summary?.commitsBehind).toBe(1);
+    const branchCommit = movedPast?.codeApproval?.summary?.branchCommit;
+    expect(movedPast?.movesByHand).toMatchObject([
+      {
+        move: 'move-past-approval', approval: 'approve-the-code', commit: branchCommit, by: 'USER', reason: 'Example: reviewed outside forge.'
+      },
+    ]);
   });
 });
 
