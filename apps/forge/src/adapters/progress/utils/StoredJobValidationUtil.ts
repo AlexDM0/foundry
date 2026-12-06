@@ -15,12 +15,16 @@ import {
   JOB_STOP_MODES,
   AIRLOCK_PHASES
 }                          from '../../../domain/tracker-model/constants/JobStates.ts';
+import { DeliversMatchingUtil }                                                   from '../../../domain/tracker-model/utils/DeliversMatchingUtil.ts';
 import { OptionConsequencesUtil }                                                 from '../../../domain/tracker-model/utils/OptionConsequencesUtil.ts';
 import { JsonRecordUtil }                                                         from '../../../lib/json-record/JsonRecordUtil.ts';
 import type { ProgressFieldExpectation, ProgressFileProblem, ProgressVocabulary } from '../../../shared/@types/ProgressFileProblem.ts';
 import { StoredValueUtil }                                                        from '../../utils/StoredValueUtil.ts';
 
 const FIRST_ATTEMPT = 1;
+
+/** A hook's id as the pipeline record issues it, `hook-<n>`. */
+const HOOK_ID_PREFIX = 'hook-';
 
 const FIRST_EVENT_SEQUENCE = 0;
 
@@ -68,6 +72,13 @@ function jobIdIsWellFormed(value: unknown): value is string {
 function jobIdProblem(value: unknown, path: string): Problem {
   return jobIdIsWellFormed(value) ? null : {
     code: 'not-a-numbered-id', field: path, storedJson: storedJsonOf(value), prefix: JOB_ID_PREFIX
+  };
+}
+
+function hookIdProblem(value: unknown, path: string): Problem {
+  const isHookId = typeof value === 'string' && new RegExp(`^${HOOK_ID_PREFIX}[1-9][0-9]*$`).test(value);
+  return isHookId ? null : {
+    code: 'not-a-numbered-id', field: path, storedJson: storedJsonOf(value), prefix: HOOK_ID_PREFIX
   };
 }
 
@@ -124,6 +135,11 @@ function notLaunchedProblem(value: unknown, path: string): Problem {
     ?? (nullableText(programPath) ? null : neitherNorNull(`${path}.programPath`, 'a-path'));
 }
 
+/** A file's own name, never a pattern: it names the document agent's snapshot folder, so nothing in it may leave that folder. */
+function fileNameIsConcrete(value: unknown): boolean {
+  return typeof value === 'string' && DeliversMatchingUtil.fileNameIsWellFormed(value) && !DeliversMatchingUtil.nameHoldsAWildcard(value);
+}
+
 function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): Problem {
   const presentProblems: readonly [string, (value: unknown) => Problem][] = [
     ['interruption', (value) => vocabularyProblem(value, `${path}.interruption`, 'interruption-cause', INTERRUPTION_CAUSES)],
@@ -133,6 +149,8 @@ function jobOptionalFieldsProblem(job: Record<string, unknown>, path: string): P
     ['intake', (value) => intakeProblem(value, `${path}.intake`)],
     ['pendingOptionNotes', (value) => pendingOptionNotesProblem(value, `${path}.pendingOptionNotes`)],
     ['outcome', (value) => vocabularyProblem(value, `${path}.outcome`, 'job-outcome', JOB_OUTCOMES)],
+    ['hookId', (value) => hookIdProblem(value, `${path}.hookId`)],
+    ['fileName', (value) => (fileNameIsConcrete(value) ? null : fieldIsNot(`${path}.fileName`, 'a-file-name'))],
   ];
   for (const [field, problemOf] of presentProblems) {
     const problem = job[field] === undefined ? null : problemOf(job[field]);

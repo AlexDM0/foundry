@@ -33,6 +33,7 @@ import {
 } from '../../testing/RecordedGit.ts';
 import { type RecordedTalosStages, useRecordedTalosStages }                            from '../../testing/RecordedTalosStages.ts';
 import { createScratchDirectory, removeScratchDirectory }                              from '../../testing/ScratchWorkspace.ts';
+import { setupWithAConstitutionOf }                                                    from '../../testing/SetupDraftFixtures.ts';
 import { describeWhenRecorded, EVERY_RECORDING_REQUIREMENT }                           from '../../testing/ToolGuard.ts';
 import { EXAMPLE_TICKET_FILE_NAME, writeReadableTracker }                              from '../../testing/TrackerFileFixtures.ts';
 import { waitUntil }                                                                   from '../../testing/WaitUntil.ts';
@@ -40,7 +41,7 @@ import { localStoreLayoutOf }                                                   
 import { writeTracker }                                                                from '../tracker/TrackerPipeline.ts';
 import { workspacePathsFor, type Workspace }                                           from '../tracker/Workspace.ts';
 import type { DrivePass }                                                              from './DrivePass.ts';
-import { CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf }                         from './InstructionFiles.ts';
+import { CONSTITUTION_DEFAULT_PATH }                                                   from './InstructionFiles.ts';
 import { HARNESS_AT, RECORDED_AIRLOCK_IDS }                                            from './testing/AirlocksHarness.ts';
 import { CONSTITUTION_COMMIT_IDS, ConstitutionCommitAnswers, DRAFT_CONSTITUTION_TEXT } from './testing/ConstitutionCommitAnswers.ts';
 
@@ -99,16 +100,15 @@ function startedDrivePass(): DrivePass {
   });
 }
 
-/** An update's Apply of a constitution main does not hold yet: the request waits for its commit. */
+/** A setup's Apply of a constitution main does not hold yet: the request waits for its commit. */
 function requestApply(board: Board, at: string): void {
   board.addGate({ name: 'checks', run: 'true' }, at);
   board.setAssistant(true, at);
   board.setHephaestusState('running', at);
-  const { setupId } = board.openSetup({
-    mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
-  }, at).setup;
-  board.editConstitution(setupId, { revision: 0, markdown: DRAFT_CONSTITUTION_TEXT }, at);
-  board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, at);
+  const { setupId, draftRevision } = setupWithAConstitutionOf(board, DRAFT_CONSTITUTION_TEXT, at);
+  board.requestApply(setupId, {
+    draftRevision, resumesBoard: false, mainConstitution: null, through: 'command-line'
+  }, () => null, at);
 }
 
 function loggedKinds(): string[] {
@@ -128,10 +128,8 @@ beforeEach(async () => {
   mkdirSync(localStoreLayoutOf(workspace).ticketStateRecordsFolder, { recursive: true });
   writeReadableTracker(workspace);
   rmSync(join(localStoreLayoutOf(workspace).ticketStateRecordsFolder, EXAMPLE_TICKET_FILE_NAME));
-  for (const path of [CONSTITUTION_DEFAULT_PATH, defaultInstructionPathOf('assistant')]) {
-    mkdirSync(join(repository, path, '..'), { recursive: true });
-    writeFileSync(join(repository, path), 'Example instructions.\n');
-  }
+  mkdirSync(join(repository, CONSTITUTION_DEFAULT_PATH, '..'), { recursive: true });
+  writeFileSync(join(repository, CONSTITUTION_DEFAULT_PATH), 'Example instructions.\n');
   await writeTracker({
     lockTaker: LIVE_HOLDERS_LOCK_TAKER,
     workspace,

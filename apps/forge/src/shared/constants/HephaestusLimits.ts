@@ -64,17 +64,6 @@ export const DEFAULT_AGENT_PAIR_OF_ROLE: Readonly<Record<PipelineAgentRole, Read
   assistant:          Object.freeze({ model: ASSISTANT_MODEL, effort: ASSISTANT_EFFORT }),
 });
 
-/** The effect reader's fixed model and effort: it is no pipeline role, so no pipeline names them. */
-export const EFFECT_READER_MODEL = 'haiku';
-
-export const EFFECT_READER_EFFORT = 'low' as const;
-
-/** How long an effect reading may run before it ends `failed`: a reading User waits on must answer in real time. */
-export const EFFECT_READING_TIMEOUT_MILLISECONDS = 60_000;
-
-/** The most main-line paths an effect reader is given; a longer tree is cut, and the reading says so. */
-export const EFFECT_READING_PATH_LIMIT = 20_000;
-
 /** The newest `incident-*` log records an Assistant's first message carries, so the board is its memory. */
 export const ASSISTANT_HISTORY_RECORDS = 20;
 
@@ -96,8 +85,11 @@ export const LEASE_RENEWAL_INTERVAL_MILLISECONDS = 15_000;
 /** How long a clean quit lets each agent reach the end of its turn before Talos stops what still runs. */
 export const CLEAN_QUIT_TURN_END_WAIT_MILLISECONDS = 10_000;
 
-/** Every install, prepare and gate line, a sleep not counted; a merge carries no bound. */
-export const LINE_TIME_BOUND_MILLISECONDS = 900_000;
+/**
+ * The run's own stop for every install, prepare and gate line, a sleep not counted: no screen shows it and no board sets it, and a line
+ * past it could not run, never red. A merge carries no bound, and a gate step as a whole has none.
+ */
+export const LINE_TIME_BOUND_MILLISECONDS = 3_600_000;
 
 export const TALOS_TICK_MILLISECONDS = 1000;
 

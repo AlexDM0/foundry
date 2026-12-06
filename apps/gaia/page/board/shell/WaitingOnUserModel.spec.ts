@@ -4,10 +4,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 
+import { BoardRouter } from '../../shared/BoardRouter.ts';
 import {
   AGENT_DECISION,
+  BRING_UP_STALLED_ATTENTION,
+  CODE_ASKED_AGAIN_ATTENTION,
   HELD_TICKET_ATTENTION,
+  HOOK_WAIT_ATTENTION,
   nothingWaitingBoard,
+  SIGN_OFF_ATTENTION,
   WAITING_ATTENTION,
   waitingOnUserBoard
 } from '../testing/WaitingOnUserFixture.ts';
@@ -33,7 +38,6 @@ describe('the served entries', () => {
       ['E2', 'Answer', { tab: 'questions', item: 'E2' }],
       ['#009', 'Ready', { tab: 'tickets', item: 'ticket/009' }],
       ['#006', 'Review', { tab: 'tickets', item: 'ticket/006' }],
-      ['#005', 'Accept', { tab: 'tickets', item: 'ticket/005' }],
       ['#015', 'Ready', { tab: 'tickets', item: 'ticket/015' }],
       ['E4', 'Answer', { tab: 'questions', item: 'E4' }],
     ]);
@@ -64,18 +68,17 @@ describe('the served entries', () => {
 
   test('the total and the escalated count, and a board where nothing waits counts none', () => {
     const waiting = waitingOnUserOf(waitingOnUserBoard());
-    expect([waiting.total, waiting.escalatedCount]).toEqual([8, 1]);
+    expect([waiting.total, waiting.escalatedCount]).toEqual([7, 1]);
     const nothing = waitingOnUserOf(nothingWaitingBoard());
     expect([nothing.total, nothing.escalatedCount, nothing.escalated, nothing.byAge]).toEqual([0, 0, [], []]);
   });
 });
 
 describe('the tab counts and the accessible names', () => {
-  test('Questions is escalated while any decision is, Tickets sums drafts and reviews, Progress merge accepts, the Assistant its incidents in grey', () => {
+  test('Questions is escalated while any decision is, Tickets sums drafts and reviews, the Assistant its incidents in grey, and Progress none', () => {
     const board = waitingOnUserBoard();
     expect(tabCountsOf(board, waitingOnUserOf(board))).toEqual({
       tickets:   { count: 4, tone: 'waiting', ariaLabel: 'Tickets, 4 wait on User' },
-      progress:  { count: 1, tone: 'waiting', ariaLabel: 'Progress, 1 waits on User' },
       questions: { count: 3, tone: 'escalated', ariaLabel: 'Questions, 3 questions wait on User, 1 escalated' },
       assistant: { count: 1, tone: 'neutral', ariaLabel: 'Assistant, 1 incident the Assistant is settling' },
     });
@@ -95,9 +98,9 @@ describe('the tab counts and the accessible names', () => {
   });
 
   test('the pill names the total and the escalated, and none when nothing waits', () => {
-    expect(pillAriaLabelOf(waitingOnUserOf(waitingOnUserBoard()))).toBe('Waiting on User: 8, 1 escalated');
+    expect(pillAriaLabelOf(waitingOnUserOf(waitingOnUserBoard()))).toBe('Waiting on User: 7, 1 escalated');
     const unescalated = waitingOnUserBoard({ attention: WAITING_ATTENTION.map((entry) => ({ ...entry, kind: entry.kind === 'escalated-question' ? 'question' : entry.kind })) });
-    expect(pillAriaLabelOf(waitingOnUserOf(unescalated))).toBe('Waiting on User: 8');
+    expect(pillAriaLabelOf(waitingOnUserOf(unescalated))).toBe('Waiting on User: 7');
     expect(pillAriaLabelOf(waitingOnUserOf(nothingWaitingBoard()))).toBe('Waiting on User: none');
   });
 });
@@ -113,5 +116,53 @@ describe('a held ticket', () => {
   test('is counted on Tickets and named Held in the failure colours', () => {
     expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
     expect(ATTENTION_KIND_WORDING['ticket-held']).toEqual({ text: 'Held', state: 'paused', isFailure: true });
+  });
+});
+
+describe('a ticket at an approval', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, SIGN_OFF_ATTENTION] });
+
+  test('opens on the ticket\'s artifacts, the approval where User signs off its files, with the served label', () => {
+    const waiting = waitingOnUserOf(board).byAge.find((item) => item.kind === 'sign-off');
+    expect([waiting?.action.label, waiting?.action.route, waiting?.action.primary]).toEqual(['Open', { tab: 'artifacts', item: 'ticket/144' }, false]);
+  });
+
+  test('is counted on Tickets and named Sign off, not in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
+    expect(ATTENTION_KIND_WORDING['sign-off']).toEqual({ text: 'Sign off', state: 'ready-for-review', isFailure: false });
+  });
+});
+
+describe('a ticket at Approve the code asked again, and one whose bring-up stalled', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, CODE_ASKED_AGAIN_ATTENTION, BRING_UP_STALLED_ATTENTION] });
+
+  test('each opens on the ticket, where User approves the code or chooses how to go on, with the served label', () => {
+    const waiting = waitingOnUserOf(board).byAge.filter((item) => item.kind === 'code-asked-again' || item.kind === 'bring-up-stalled');
+    expect(waiting.map((item) => [item.kind, item.action.label, item.action.route])).toEqual([
+      ['code-asked-again', 'Open', BoardRouter.routeOfTarget({ subject: 'ticket', id: '145' })],
+      ['bring-up-stalled', 'Open', BoardRouter.routeOfTarget({ subject: 'ticket', id: '146' })],
+    ]);
+  });
+
+  test('are counted on Tickets and named, the stall in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 2);
+    expect([ATTENTION_KIND_WORDING['code-asked-again'], ATTENTION_KIND_WORDING['bring-up-stalled']]).toEqual([
+      { text: 'Asked again', state: 'ready-for-review', isFailure: false },
+      { text: 'Stalled', state: 'paused', isFailure: true },
+    ]);
+  });
+});
+
+describe('a ticket whose hook could not run', () => {
+  const board = waitingOnUserBoard({ attention: [...WAITING_ATTENTION, HOOK_WAIT_ATTENTION] });
+
+  test('opens on the ticket\'s artifacts, where User runs the hook again or moves the ticket past it, with the served label', () => {
+    const waiting = waitingOnUserOf(board).byAge.find((item) => item.kind === 'hook-wait');
+    expect([waiting?.action.label, waiting?.action.route, waiting?.action.primary]).toEqual(['Open', { tab: 'artifacts', item: 'ticket/143' }, false]);
+  });
+
+  test('is counted on Tickets and named Hook in the failure colours', () => {
+    expect(draftsWaitingCountOf(waitingOnUserOf(board))).toBe(draftsWaitingCountOf(waitingOnUserOf(waitingOnUserBoard())) + 1);
+    expect(ATTENTION_KIND_WORDING['hook-wait']).toEqual({ text: 'Hook', state: 'paused', isFailure: true });
   });
 });

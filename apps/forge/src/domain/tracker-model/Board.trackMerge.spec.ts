@@ -195,7 +195,7 @@ describe('delivering a track on its merge to main', () => {
 });
 
 describe('releaseTickets', () => {
-  test('a ticket is reviewed and then delivered, with the branch and the commit recorded, and its row follows', () => {
+  test('a ticket is reviewed and then delivered, with the branch recorded, and its row follows', () => {
     const { board, progress, records } = boardFixture({ tasks: [rowInReviewFixture(1, '001')], tickets: [ticketInReviewFixture('001', 1)] });
     const released                     = board.releaseTickets(['001'], RELEASE, RELEASED_AT);
 
@@ -204,7 +204,6 @@ describe('releaseTickets', () => {
       finished:  FINISHED_AT,
       delivered: RELEASED_AT,
       branch:    RELEASE.branch,
-      commit:    RELEASE.commit,
     });
     expect(progress.tasks[0]).toMatchObject({ status: 'delivered', reviewed: RELEASED_AT });
     expect(records.map((record) => record.kind)).toEqual(['ticket-approved', 'ticket-delivered']);

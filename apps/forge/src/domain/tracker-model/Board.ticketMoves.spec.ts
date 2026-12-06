@@ -13,12 +13,12 @@ import {
   ticketFixture,
   ticketInStatusFixture
 } from '../../testing/BoardFixtures.ts';
+import { switchedDefinitionOf }                               from '../../testing/PipelineRecordsOfDefinition.ts';
 import { ticketDocumentsFixture }                             from '../../testing/TicketDocumentFixtures.ts';
 import type { Job }                                           from './@types/Job.ts';
 import type { ReadinessGap, RowedTicketStatus, TicketStatus } from './@types/Ticket.ts';
 import type { TicketOfferKind }                               from './MoveOffers.ts';
 import { TICKET_STATUSES }                                    from './constants/Statuses.ts';
-import { PipelineUtil }                                       from './utils/PipelineUtil.ts';
 import { TicketMoveUtil }                                     from './utils/TicketMoveUtil.ts';
 
 const FILED_AT     = '2026-09-18T09:00:00+02:00';
@@ -161,15 +161,11 @@ describe('a move and its row', () => {
     expect(progress.tasks[0]?.status).toBe('in-progress');
   });
 
-  test('a branch and a commit handed to a transition are recorded on the ticket', () => {
+  test('a branch handed to a transition is recorded on the ticket', () => {
     const { board } = committedTicketFixture();
-    const moved     = board.moveTicket('003', 'reviewed', {
-      checksLegality: false,
-      branch:         'ticket/export-dialog',
-      commit:         'a1b2c3d',
-    }, FINISHED_AT);
+    const moved     = board.moveTicket('003', 'reviewed', { checksLegality: false, branch: 'ticket/export-dialog' }, FINISHED_AT);
 
-    expect(moved.ticket.frontmatter).toMatchObject({ branch: 'ticket/export-dialog', commit: 'a1b2c3d' });
+    expect(moved.ticket.frontmatter).toMatchObject({ branch: 'ticket/export-dialog' });
   });
 });
 
@@ -559,8 +555,8 @@ describe('the moves a ticket offers', () => {
 
   for (const status of TICKET_STATUSES) {
     test(`a ${status} ticket offers its moves, held or not`, () => {
-      const unheld = ticketInStatusFixture(status, null).board.ticketOffersOf('001', null).kinds;
-      const held   = ticketInStatusFixture(status, HOLD).board.ticketOffersOf('001', null).kinds;
+      const unheld = ticketInStatusFixture(status, null).board.ticketOffersOf('001').kinds;
+      const held   = ticketInStatusFixture(status, HOLD).board.ticketOffersOf('001').kinds;
       expect(unheld).toEqual([...KINDS_OFFERED_UNHELD[status]]);
       const settled = status === 'delivered' || status === 'abandoned';
       expect(held).toEqual(KINDS_OFFERED_UNHELD[status].map((kind) => (kind === 'ticket-hold' && !settled ? 'ticket-unhold' : kind)));
@@ -568,8 +564,8 @@ describe('the moves a ticket offers', () => {
   }
 
   test('offers every other priority, the highest first, and low only while no agent has claimed the ticket', () => {
-    expect(ticketInStatusFixture('committed', null).board.ticketOffersOf('001', null).priorityChoices).toEqual(['high', 'low']);
-    expect(ticketInStatusFixture('in-progress', null).board.ticketOffersOf('001', null).priorityChoices).toEqual(['high']);
+    expect(ticketInStatusFixture('committed', null).board.ticketOffersOf('001').priorityChoices).toEqual(['high', 'low']);
+    expect(ticketInStatusFixture('in-progress', null).board.ticketOffersOf('001').priorityChoices).toEqual(['high']);
   });
 
   test('a ticket a live job works on is not delivered by hand', () => {
@@ -588,16 +584,15 @@ describe('the moves a ticket offers', () => {
       answeredRequestIds: [],
       crashResumes:       0,
     }];
-    expect(board.ticketOffersOf('001', null).kinds).not.toContain('ticket-deliver-by-hand');
+    expect(board.ticketOffersOf('001').kinds).not.toContain('ticket-deliver-by-hand');
   });
 
-  test('with merge approval on, a ticket waiting for merge offers the accept only on a clean prediction', () => {
-    const pipeline = { ...PipelineUtil.minimalPipelineOf(), approvals: { merge: true } };
-    const { board } = ticketInStatusFixture('reviewed', null, { pipeline });
-    expect(board.ticketOffersOf('001', 'clean').kinds).toContain('merge-accept');
-    expect(board.ticketOffersOf('001', 'conflicting').kinds).not.toContain('merge-accept');
-    expect(ticketInStatusFixture('reviewed', null).board.ticketOffersOf('001', 'clean').kinds).not.toContain('merge-accept');
+  test('with merge approval on, a reviewed ticket is offered no merge accept or merge update: those moves are gone', () => {
+    const definition = switchedDefinitionOf({ codeApprover: 'you-approve-the-code' });
+    const { board } = ticketInStatusFixture('reviewed', null, { definition });
+    expect(board.ticketOffersOf('001').kinds).toEqual([...KINDS_OFFERED_UNHELD.reviewed]);
   });
+
 });
 
 describe('the spec-then-plan route', () => {
@@ -607,7 +602,7 @@ describe('the spec-then-plan route', () => {
   test('a need\'s or a fix\'s ticket, with no documents, is submitted from its body as before', () => {
     const draft = ticketFixture({ id: '004', status: 'draft' });
     draft.request = COMPLETE_BODY;
-    const { board } = boardFixture({ tickets: [draft], pipeline: { ...PipelineUtil.minimalPipelineOf(), ticketWriting: 'spec-then-plan', approvals: { tickets: false } } });
+    const { board } = boardFixture({ tickets: [draft], definition: switchedDefinitionOf({ route: 'spec-then-plan', ticketApprovalIsOn: false }) });
 
     expect(board.submitDraftTickets(['004'], bodyGapsOf, FILED_AT).logged.map((record) => record.kind)).toEqual(['ticket-committed']);
     expect(board.ticketDocuments().standingOf('004', 'spec')).toBeNull();

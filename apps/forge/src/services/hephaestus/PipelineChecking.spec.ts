@@ -20,6 +20,7 @@ import { CHECK_OUTPUT_LIMIT_CHARACTERS } from '../../domain/tracker-model/consta
 import type { ControlCommand }           from '../../shared/@types/ControlCommand.ts';
 import { WorktreesFolder }               from '../../shared/WorktreesFolder.ts';
 import { ECHOED_CONTROL_CONTEXT }        from '../../testing/EchoedControlContext.ts';
+import { EXAMPLE_PIPELINE_AGENT }        from '../../testing/ExamplePipelineAgent.ts';
 import { LIVE_HOLDERS_LOCK_TAKER }       from '../../testing/LockTakers.ts';
 import { nativePlatformPorts }           from '../../testing/NativePlatformPorts.ts';
 import {
@@ -188,22 +189,14 @@ function heldLineOf(request: LineRunRequest): Promise<LineRunEnd> {
   });
 }
 
-/** An update of the stored `tests` and `types` gates whose draft changes `tests` and adds `lint`, `types` as stored; its agent is `J1`. */
-async function checkRequestedOnAnUpdate(): Promise<void> {
-  await applied({ kind: 'pipeline-prepare-step-set', step: { name: 'install', run: 'bun install --frozen-lockfile' } });
-  await applied({ kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test', writes: ['/example-cache'] } });
-  await applied({ kind: 'pipeline-gate-add', gate: { name: 'types', run: 'tsc' } });
-  await applied({ kind: 'pipeline-agent-advise' });
+/** A setup whose draft adds the `install` prepare step and the `tests` and `lint` gates to forge's default; its agent is `J1`. */
+async function checkRequestedOnASetup(): Promise<void> {
   await applied({
-    kind:          'pipeline-draft-edit',
-    setupId:       'S1',
-    draftRevision: 0,
-    edits:         [
-      { target: 'gate', name: 'tests', value: { name: 'tests', run: 'bun test --bail', writes: ['/example-cache'] } },
-      { target: 'gate', name: 'lint', value: { name: 'lint', run: 'eslint .' } },
-      { target: 'phase-order', phase: 'merge', names: ['tests', 'types', 'lint'] },
-    ],
+    kind: 'pipeline-setup-start', agent: EXAMPLE_PIPELINE_AGENT, billing: { mode: 'subscription' }, replacesUnreadablePipeline: false
   });
+  await applied({ kind: 'pipeline-prepare-step-set', step: { name: 'install', run: 'bun install --frozen-lockfile' } });
+  await applied({ kind: 'pipeline-gate-add', gate: { name: 'tests', run: 'bun test --bail', writes: ['/example-cache'] } });
+  await applied({ kind: 'pipeline-gate-add', gate: { name: 'lint', run: 'eslint .' } });
   await applied({ kind: 'pipeline-check', setupId: 'S1' });
 }
 
@@ -215,7 +208,7 @@ function messagesTo(jobId: string): unknown[] {
 }
 
 testWhenGitIsRecorded('runs only the touched gates two times in a fresh worktree of main, stores the result and messages the agent with it', async () => {
-  await checkRequestedOnAnUpdate();
+  await checkRequestedOnASetup();
   const longOutput = `${'x'.repeat(CHECK_OUTPUT_LIMIT_CHARACTERS)}the end of the output\n`;
   const checking = checkingWith(async (request) => {
     expect(existsSync(request.directory)).toBe(true);
@@ -237,7 +230,7 @@ testWhenGitIsRecorded('runs only the touched gates two times in a fresh worktree
   });
   const check = await storedCheck();
   expect(check).toMatchObject({
-    draftRevision: 1, gateNames: ['tests', 'lint'], state: 'checked', reason: null
+    draftRevision: 3, gateNames: ['tests', 'lint'], state: 'checked', reason: null
   });
   expect(check?.result?.snapshotCommit).toBe(MAIN_TIP);
   expect(check?.result?.gates.map((gate) => [gate.name, gate.verdict, gate.durationsMilliseconds])).toEqual([
@@ -252,7 +245,7 @@ testWhenGitIsRecorded('runs only the touched gates two times in a fresh worktree
 });
 
 test('waits queued while no slot is free after the real gates, and starts nothing', async () => {
-  await checkRequestedOnAnUpdate();
+  await checkRequestedOnASetup();
   slotsFree = false;
   const checking = checkingWith((request) => Promise.resolve(recordOf(request, '')));
 
@@ -264,7 +257,7 @@ test('waits queued while no slot is free after the real gates, and starts nothin
 });
 
 testWhenGitIsRecorded('a line the confinement refused ends the check cannot-run with the reason, and the agent hears it', async () => {
-  await checkRequestedOnAnUpdate();
+  await checkRequestedOnASetup();
   const checking = checkingWith(() => Promise.resolve({ verdict: 'sandbox-unavailable', refusal: { code: 'denied-root-unmade', deniedRoot: '/example/denied' } }));
 
   await recordedGit.playStage(worktreeOfMainTipAddedAndRemoved('S1'), async () => {
@@ -278,8 +271,9 @@ testWhenGitIsRecorded('a line the confinement refused ends the check cannot-run 
 });
 
 test('a draft that no longer touches a gate when the run starts ends cannot-run, and asks git nothing', async () => {
-  await checkRequestedOnAnUpdate();
-  await applied({ kind: 'pipeline-draft-discard', setupId: 'S1' });
+  await checkRequestedOnASetup();
+  await applied({ kind: 'pipeline-gate-remove', name: 'tests' });
+  await applied({ kind: 'pipeline-gate-remove', name: 'lint' });
   const checking = checkingWith((request) => Promise.resolve(recordOf(request, '')));
 
   await recordedGit.playStage([], async () => {
@@ -292,7 +286,7 @@ test('a draft that no longer touches a gate when the run starts ends cannot-run,
 });
 
 testWhenGitIsRecorded('a Hephaestus stop sends stop to the running check\'s line, and the check reads stopped with no message', async () => {
-  await checkRequestedOnAnUpdate();
+  await checkRequestedOnASetup();
   const checking = checkingWith(async (request) => {
     await request.runLine({
       childFolder:           join(request.childFolder, 'run-1', 'gate-1'),
@@ -322,7 +316,7 @@ testWhenGitIsRecorded('a Hephaestus stop sends stop to the running check\'s line
 });
 
 testWhenGitIsRecorded('a Hephaestus start stops the lines left running, then reads a check left running as stopped and removes every check worktree', async () => {
-  await checkRequestedOnAnUpdate();
+  await checkRequestedOnASetup();
   await writeTracker({
     lockTaker: LIVE_HOLDERS_LOCK_TAKER,
     workspace,

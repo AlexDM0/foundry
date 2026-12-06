@@ -9,6 +9,7 @@ import type { AirlockAgents, AirlockMergeIn, AirlockSlots } from './@types/Airlo
 import type { AirlocksContext }                             from './@types/Airlocks.ts';
 import { AirlockAgentHistory }                              from './AirlockAgentHistory.ts';
 import { AirlockReadings }                                  from './AirlockReadings.ts';
+import { RunCommitEntries }                                 from './RunCommitEntries.ts';
 import { MERGE_REFUSED_CAUSES, REQUEUE_CAUSES }             from './constants/AirlockCauses.ts';
 
 export function createAirlockMergeIn(context: AirlocksContext, slots: AirlockSlots, agents: AirlockAgents): AirlockMergeIn {
@@ -47,11 +48,16 @@ export function createAirlockMergeIn(context: AirlocksContext, slots: AirlockSlo
     }
     const merge = MergeRun.mergeInOnce(worktree, MergeRun.sidesOf(slot));
     if (merge.verdict === 'merged' || merge.verdict === 'already-descends') {
-      await context.hold((hold) => setPhase(hold, job, 'gating'));
+      const mergedHead = merge.verdict === 'merged' ? merge.mergeCommit : merge.headCommit;
+      await context.hold((hold) => {
+        RunCommitEntries.recordAirlockPart(hold.board, job, 'merge-main-in', { start: slot.branchTip, end: mergedHead }, hold.at);
+        setPhase(hold, job, 'gating');
+      });
       return true;
     }
     if (merge.verdict === 'conflicted') {
       await context.hold((hold) => {
+        RunCommitEntries.recordAirlockPart(hold.board, job, 'merge-main-in', { start: slot.branchTip, end: null }, hold.at);
         context.keepAirlockFacts(job, { conflictedFiles: merge.conflictedFiles });
         launchAirlockAgent(hold, job, 1, AirlockAgentHistory.homeWorkerScopeOf(hold.board, AirlockReadings.ticketIdOf(job)));
         setPhase(hold, job, 'resolving');

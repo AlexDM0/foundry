@@ -1,7 +1,7 @@
 /**
  * `pipeline-setup.json` both ways: a written record reads back whole and writes back byte for byte, its own keys first and unknown ones
- * after in stored order, optional keys only once set, a draft the validator refuses unchanged; no file is `absent`, and a file nobody
- * could trust whole is `malformed` with a reason naming the offending part, never a throw.
+ * after in stored order, optional keys only once set; no file is `absent`, a record of format 5, which held its own draft, is refused as
+ * older, and a file nobody could trust whole is `malformed` with a reason naming the offending part, never a throw.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join }                        from 'node:path';
@@ -19,19 +19,20 @@ import { PipelineSetupFile }                              from './PipelineSetupF
 import { PipelineSetupProblemWording }                    from './PipelineSetupProblemWording.ts';
 
 const EXAMPLE_SETUP: PipelineSetup = {
-  formatVersion:   5,
-  setupId:         'S2',
-  mode:            'setup',
-  baseContentHash: null,
-  stepStates:      {
-    agent: 'done', billing: 'done', research: 'done', constitution: 'needs-recheck', design: 'in-progress', apply: 'not-started'
+  formatVersion: 7,
+  setupId:       'S2',
+  stepStates:    {
+    billing: 'done', research: 'done', constitution: 'needs-recheck', pipeline: 'in-progress', apply: 'not-started'
   },
-  currentStep:     'design',
+  currentStep:     'pipeline',
+  shownStep:       'research',
+  leftAt:          '2026-11-12T10:30:00+01:00',
   billing:         { mode: 'api', maxBudgetUsd: 4.5 },
   agent:           { vendor: 'example-agent', program: { follows: 'machine' } },
+  agentNotFound:   null,
   agentJobId:      'J7',
   snapshotCommit:  'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
-  readyToContinue: ['design'],
+  readyToContinue: ['pipeline'],
   findings:        [
     {
       findingId:   'F1',
@@ -51,7 +52,7 @@ const EXAMPLE_SETUP: PipelineSetup = {
   questions: [
     {
       questionId:  'Q1',
-      step:        'design',
+      step:        'pipeline',
       subject:     { kind: 'gate', reference: 'test' },
       question:    'Run the tests on merge?',
       context:     'Example Agency runs them in CI',
@@ -72,27 +73,11 @@ const EXAMPLE_SETUP: PipelineSetup = {
       answer:      null,
     },
   ],
-  constitution: {
-    markdown:    '# Example constitution\r\n\n- Keep every change small.\n\n```ts\nconst example = 1;\n```\n',
-    annotations: [{
-      lineText: '- Keep every change small.', occurrence: 1, kind: 'contributing', path: 'CONTRIBUTING.md'
-    }],
-    draftedFrom: { contributing: true, research: false, installedDefault: true },
-    baseBlob:    null,
-    revision:    3,
-  },
-  draft: {
-    version: 5, prepare: [], gates: [{ name: 'test', run: 'bun test' }], phases: { build: ['test'], review: [], merge: ['test'] }, review: { name: 'Review' }
-  },
-  draftRevision: 4,
-  edits:         [{
-    editId: 'E1', by: 'agent', field: 'gate:test', summary: 'Run the tests.', undone: false
-  }],
   replacesUnreadablePipeline: true,
   applyRequest:               {
-    draftRevision: 4, resumesBoard: true, commitJobId: null, state: 'held', reason: 'dirty-checkout'
+    draftRevision: 4, resumesBoard: true, through: 'api', commitJobId: null, state: 'held', reason: 'dirty-checkout'
   },
-  nextNumbers: { finding: 3, question: 3, edit: 2 },
+  nextNumbers: { finding: 3, question: 3 },
   extra:       [['exampleLaterKey', { kept: true }], ['anotherKey', [1, 2]]],
 };
 
@@ -163,21 +148,18 @@ describe('a readable record', () => {
     expect(Object.keys(storedDocument())).toEqual([
       'formatVersion',
       'setupId',
-      'mode',
-      'baseContentHash',
       'stepStates',
       'currentStep',
+      'shownStep',
+      'leftAt',
       'billing',
       'agent',
+      'agentNotFound',
       'agentJobId',
       'snapshotCommit',
       'readyToContinue',
       'findings',
       'questions',
-      'constitution',
-      'draft',
-      'draftRevision',
-      'edits',
       'replacesUnreadablePipeline',
       'applyRequest',
       'nextNumbers',
@@ -212,41 +194,29 @@ describe('a readable record', () => {
 describe('a malformed record', () => {
   test.each<[string, (document: Record<string, unknown>) => unknown, string]>([
     ['not an object', () => [], 'the document is not a JSON object'],
-    ['an older format version', (document) => ({ ...document, formatVersion: 1 }), 'formatVersion is 1, and this build reads 5'],
-    ['a record of the format whose billing came before the agent', (document) => ({ ...document, formatVersion: 3 }), 'formatVersion is 3, and this build reads 5'],
-    ['a record of the format that kept entities and tracks', (document) => ({ ...document, formatVersion: 4 }), 'formatVersion is 4, and this build reads 5'],
+    ['an older format version', (document) => ({ ...document, formatVersion: 1 }), 'formatVersion is 1, and this build reads 7'],
+    ['a record of the format whose billing came before the agent', (document) => ({ ...document, formatVersion: 3 }), 'formatVersion is 3, and this build reads 7'],
+    ['a record of the format that kept entities and tracks', (document) => ({ ...document, formatVersion: 4 }), 'formatVersion is 4, and this build reads 7'],
+    ['a record of the format that held its own draft and six steps', (document) => ({ ...document, formatVersion: 5 }), 'formatVersion is 5, and this build reads 7'],
+    ['a record of the format whose Apply could not be refused for a board document on main',
+      (document) => ({ ...document, formatVersion: 6 }),
+      'formatVersion is 6, and this build reads 7'],
+    ['a shown step that is no step',
+      (document) => ({ ...document, shownStep: 'design' }),
+      'shownStep is "design", which is not one of billing, research, constitution, pipeline, apply'],
     ['a missing billing', (document) => Object.fromEntries(Object.entries(document).filter(([key]) => key !== 'billing')), 'billing is missing'],
     ['a missing key', ({ setupId: _setupId, ...rest }) => rest, 'setupId is missing'],
     ['a setup id of another shape', (document) => ({ ...document, setupId: 'D1' }), 'setupId is "D1", and it has to be a setup id such as S1'],
     ['an unknown step state',
-      (document) => ({ ...document, stepStates: { ...(document['stepStates'] as object), design: 'paused' } }),
-      'stepStates.design is "paused", which is not one of not-started, in-progress, done, needs-recheck'],
+      (document) => ({ ...document, stepStates: { ...(document['stepStates'] as object), pipeline: 'paused' } }),
+      'stepStates.pipeline is "paused", which is not one of not-started, in-progress, done, needs-recheck'],
     ['a nested key the read does not know',
       (document) => ({
         ...document,
-        nextNumbers: {
-          finding: 1, question: 1, edit: 1, rule: 1
-        }
+        nextNumbers: { finding: 1, question: 1, rule: 1 }
       }),
-      'nextNumbers.rule is not a key of nextNumbers; the keys are finding, question, edit'],
-    ['a draft that is not a pipeline', (document) => ({ ...document, draft: { version: 5, prepare: [], gates: [] } }), 'draft is not a pipeline: phases is missing'],
-    ['an edit naming no draft field',
-      (document) => ({
-        ...document,
-        edits: [{
-          editId: 'E1', by: 'user', field: 'rule:R1', summary: 'x', undone: false
-        }]
-      }),
-      'edits[0].field is not a draft field'],
-    ['an annotation at occurrence 0', (document) => ({
-      ...document,
-      constitution: {
-        ...(document['constitution'] as object),
-        annotations: [{
-          lineText: 'x', occurrence: 0, kind: 'research', path: null
-        }]
-      },
-    }), 'constitution.annotations[0].occurrence is not a whole number of at least 1'],
+      'nextNumbers.rule is not a key of nextNumbers; the keys are finding, question'],
+    ['an agent not found with no cause', (document) => ({ ...document, agentNotFound: { programPath: null } }), 'agentNotFound.cause is missing'],
     ['a check in an unknown state',
       (document) => ({
         ...document,

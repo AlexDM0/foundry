@@ -1,7 +1,7 @@
 /**
- * The pipeline record's three routes over the recorded forge: each read reaches the page at its contract version, uncached and with no token;
- * a version with no file answers the forge's refusal unchanged; a segment that is no whole number from 1 never reaches the forge; a forge
- * that does not answer and a body that does not ingest, logged with its keys, answer Gaia's refusals.
+ * The pipeline record's routes over the recorded forge: each read reaches the page at its contract version, uncached and with no token; a
+ * version with no file answers the forge's refusal unchanged, a board document's commit of no version Gaia's not found; a version segment
+ * that is no whole number never reaches the forge; a forge that does not answer and a body that does not ingest answer Gaia's refusals.
  */
 import {
   afterEach,
@@ -11,9 +11,15 @@ import {
   test
 } from 'bun:test';
 
-import { PipelineRecordIngestion }                                                                  from '../../../adapters/forge-api/PipelineRecordIngestion.ts';
-import { RECORDED_VERSION_NUMBERS, recordedPipelineDraftAnswerOf, recordedPipelineVersionAnswerOf } from '../../../adapters/forge-api/testing/PipelineRecordRecordings.ts';
-import { PipelineRecordDocumentMapUtil }                                                            from '../../../adapters/page-api/PipelineRecordDocumentMapUtil.ts';
+import { PipelineRecordIngestion }  from '../../../adapters/forge-api/PipelineRecordIngestion.ts';
+import {
+  RECORDED_COMMIT_OF_NO_VERSION,
+  RECORDED_HAND_COMMIT,
+  RECORDED_VERSION_NUMBERS,
+  recordedPipelineDraftAnswerOf,
+  recordedPipelineVersionAnswerOf
+} from '../../../adapters/forge-api/testing/PipelineRecordRecordings.ts';
+import { PipelineRecordDocumentMapUtil } from '../../../adapters/page-api/PipelineRecordDocumentMapUtil.ts';
 import {
   recordedHephaestusFetch,
   recordedPipelineRecordAnswersOf,
@@ -63,7 +69,7 @@ describe('the pipeline record\'s routes, over the recorded forge', () => {
     const versions = await routesOver(readAnswersOf('pipeline-versions-applied')).versionsAnswerFor(STOREFRONT_TRACKER_ID);
     const versionsText = await versions.text();
     expect([versions.status, versions.headers.get('cache-control')]).toEqual([200, 'no-store']);
-    expect(JSON.parse(versionsText)).toMatchObject({ pipelineRecordVersion: 1, versions: { readingVerdict: 'readable', appliedVersionNumber: 3 } });
+    expect(JSON.parse(versionsText)).toMatchObject({ pipelineRecordVersion: 2, versions: { readingVerdict: 'readable', appliedVersionNumber: 3 } });
     expect(versionsText).not.toContain(EXAMPLE_FORGE_TOKEN);
     const draft = await routesOver(readAnswersOf('pipeline-draft-edited')).draftAnswerFor(STOREFRONT_TRACKER_ID);
     const { status, body } = await recordedPipelineDraftAnswerOf('pipeline-draft-edited');
@@ -74,12 +80,30 @@ describe('the pipeline record\'s routes, over the recorded forge', () => {
 
   test('answer a version, and the forge\'s refusal of a number it holds no file of with its sentence unchanged', async () => {
     const readable = await routesOver(readAnswersOf('pipeline-version-readable')).versionAnswerFor(STOREFRONT_TRACKER_ID, String(RECORDED_VERSION_NUMBERS.readable));
-    expect([readable.status, await readable.json()]).toMatchObject([200, { pipelineRecordVersion: 1, version: { readingVerdict: 'readable', version: { versionNumber: 2 } } }]);
+    expect([readable.status, await readable.json()]).toMatchObject([200, { pipelineRecordVersion: 2, version: { readingVerdict: 'readable', version: { versionNumber: 2 } } }]);
     const unknown = await routesOver(readAnswersOf('pipeline-version-unknown')).versionAnswerFor(STOREFRONT_TRACKER_ID, String(RECORDED_VERSION_NUMBERS.unknown));
     const { body } = await recordedPipelineVersionAnswerOf('pipeline-version-unknown');
     expect([unknown.status, await unknown.json()]).toEqual([409, {
       refusedBy: 'forge', code: 'unknown-pipeline-version', fields: (body as { readonly fields: unknown }).fields, text: (body as { readonly text: string }).text,
     }]);
+  });
+
+  test('answer the board documents, a board document\'s versions and its text, at the board artifacts\' contract version', async () => {
+    const documents = await routesOver(readAnswersOf('board-documents-read')).boardDocumentsAnswerFor(STOREFRONT_TRACKER_ID);
+    expect([documents.status, documents.headers.get('cache-control')]).toEqual([200, 'no-store']);
+    expect(await documents.json()).toMatchObject({ boardArtifactsVersion: 2, artifacts: { readingVerdict: 'readable', artifacts: { draft: null } } });
+    const versions = await routesOver(readAnswersOf('board-document-versions-read')).boardDocumentVersionsAnswerFor(STOREFRONT_TRACKER_ID, 'reviewer');
+    expect(await versions.json()).toMatchObject({ boardArtifactsVersion: 2, versions: { readingVerdict: 'readable', versions: [{ commit: RECORDED_HAND_COMMIT }] } });
+    const version = await routesOver(readAnswersOf('board-document-version-read')).boardDocumentVersionAnswerFor(STOREFRONT_TRACKER_ID, 'reviewer', RECORDED_HAND_COMMIT);
+    expect(await version.json()).toMatchObject({ boardArtifactsVersion: 2, version: { readingVerdict: 'readable', commit: RECORDED_HAND_COMMIT } });
+  });
+
+  test('answer a board document\'s commit of no version with the forge\'s sentence, and a document no path names as not found', async () => {
+    const routes = routesOver([...readAnswersOf('board-document-version-unknown')]);
+    const unknownCommit = await routes.boardDocumentVersionAnswerFor(STOREFRONT_TRACKER_ID, 'reviewer', RECORDED_COMMIT_OF_NO_VERSION);
+    expect([unknownCommit.status, await unknownCommit.json()]).toMatchObject([409, { refusedBy: 'forge', code: 'unknown-board-document-version', text: expect.any(String) }]);
+    const unknownDocument = await routesOver(readAnswersOf('board-document-unknown')).boardDocumentVersionsAnswerFor(STOREFRONT_TRACKER_ID, 'planner');
+    expect(unknownDocument.status).toBe(404);
   });
 
   test('answer a version segment that is no whole number from 1 as not found, and ask the forge nothing', async () => {

@@ -5,9 +5,10 @@ import type { StartClassificationVerdict }                   from '../../../adap
 import type { RedHandoffFacts }                              from '../../../adapters/red-handoff/RedHandoffIngestion.ts';
 import type { TurboConfigurationProblem }                    from '../../../adapters/turbo-configuration/@types/TurboConfigurationProblem.ts';
 import type { DecisionAnswer }                               from '../../../domain/tracker-model/@types/Decision.ts';
-import type { Job }                                          from '../../../domain/tracker-model/@types/Job.ts';
+import type { Job, JobKind }                                 from '../../../domain/tracker-model/@types/Job.ts';
 import type { DecisionDraft, DecisionWording }               from '../../../domain/tracker-model/@types/PlaybookStep.ts';
 import type { Board }                                        from '../../../domain/tracker-model/Board.ts';
+import type { NextGateStep }                                 from '../../../domain/tracker-model/utils/NextGateStepUtil.ts';
 import type { AgentAdapter }                                 from '../../../lib/agent-launch/AgentAdapter.ts';
 import type { PlatformPorts }                                from '../../../lib/platform-ports/PlatformPortsFor.ts';
 import type { ConstitutionCommitProblem }                    from '../../../shared/@types/ConstitutionCommitProblem.ts';
@@ -18,6 +19,7 @@ import type { LineRunner }                                   from '../../lifecyc
 import type { BoardStore }                                   from '../../store/BoardStore.ts';
 import type { LockTaker }                                    from '../../tracker/GenerationLock.ts';
 import type { Workspace }                                    from '../../tracker/Workspace.ts';
+import type { AgentHookRunOf }                               from '../AgentHookSessions.ts';
 import type { AssistantChatFacts }                           from '../AssistantSession.ts';
 import type { BoardChildren }                                from '../BoardChildren.ts';
 import type { ProcessStarts }                                from '../ProcessStarts.ts';
@@ -76,7 +78,9 @@ export interface DrivePassRequest {
   /** The first line of every resumed session. */
   resumeMessage:                 string;
   /** The first line of a session resumed to fix its red handoff, and the opening of a fresh one taking the handoff over. */
-  redHandoffMessageOf:           (facts: Readonly<RedHandoffFacts>, handOver?: Readonly<HandOverFacts>) => string;
+  redHandoffMessageOf:           (facts: Readonly<RedHandoffFacts>, jobKind: JobKind, handOver?: Readonly<HandOverFacts>) => string;
+  /** The gates of the job's next gate step, after every message that resumes a session that changes the code. */
+  nextGatesLinesOf:              (job: Readonly<Job>, nextGateStep: Readonly<NextGateStep> | null) => string;
   /** An answer worded as a plain user message, for a resumed session that no longer holds the question's request. */
   answerMessageOf:               (answer: DecisionAnswer) => string;
   /** What the pipeline agent reads when User's check of its setup record ends. */
@@ -112,4 +116,6 @@ export interface DrivePassRequest {
   agentProgramWhenNoneIsChosen?: string;
   /** What kind of start the start gate judged this serving period's; the reconcile at start reads it. */
   startClassification?:          StartClassificationVerdict;
+  /** The hook an agent hook's job runs, from its ticket's version; absent, no version names a hook. */
+  agentHookRunOf?:               AgentHookRunOf;
 }

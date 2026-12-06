@@ -1,6 +1,6 @@
 /**
- * What User reads does not change: each reason a setup record's draft gives stays the sentence its frozen table holds. A row with a
- * `record` is of the pipeline record, a stored definition or the board settings, whose rows were added when that record was.
+ * What User reads does not change: each reason stays the sentence its frozen table holds, of a definition or of the board settings. A new
+ * shape of a record adds its fields to each stored row.
  */
 import { expect, test } from 'bun:test';
 
@@ -11,12 +11,12 @@ import { PipelineProblemWording } from './PipelineProblemWording.ts';
 
 interface FrozenProblemRow {
   case:     string;
-  record?:  'definition' | 'board-settings';
-  stored:   string | null;
+  record:   'definition' | 'board-settings';
+  stored:   string;
   sentence: string;
 }
 
-const FROZEN_ROWS: readonly FrozenProblemRow[] = frozenProblems as FrozenProblemRow[];
+const FROZEN_ROWS = frozenProblems as FrozenProblemRow[];
 
 function recordProblemSentenceOf(record: 'definition' | 'board-settings', stored: string): string {
   const document: unknown = JSON.parse(stored);
@@ -25,13 +25,6 @@ function recordProblemSentenceOf(record: 'definition' | 'board-settings', stored
   return PipelineProblemWording.sentenceOf(reading.problem);
 }
 
-test.each(FROZEN_ROWS.filter((row) => row.record !== undefined))('$case', ({ record, stored, sentence }) => {
-  expect(recordProblemSentenceOf(record ?? 'definition', stored ?? '')).toBe(sentence);
-});
-
-test.each(FROZEN_ROWS.filter((row) => row.record === undefined))('$case', ({ stored, sentence }) => {
-  const reading = PipelineFile.documentReadingOf(JSON.parse(stored ?? ''));
-
-  if (reading.verdict !== 'malformed') throw new Error(`expected a malformed reading, read ${reading.verdict}`);
-  expect(PipelineProblemWording.sentenceOf(reading.problem)).toBe(sentence);
+test.each(FROZEN_ROWS)('$case', ({ record, stored, sentence }) => {
+  expect(recordProblemSentenceOf(record, stored)).toBe(sentence);
 });

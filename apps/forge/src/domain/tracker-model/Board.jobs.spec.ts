@@ -11,13 +11,14 @@ import {
   taskFixture,
   ticketFixture
 } from '../../testing/BoardFixtures.ts';
+import { verifiedDefinitionOf } from '../../testing/PipelineRecordsOfDefinition.ts';
 import type {
   InterruptionCause,
   JobLaunch,
   JobMoveTarget,
   JobState
 } from './@types/Job.ts';
-import type { Pipeline }                            from './@types/Pipeline.ts';
+import type { PipelineDefinition }                  from './@types/Pipeline.ts';
 import type { PlaybookStep }                        from './@types/PlaybookStep.ts';
 import type { Board }                               from './Board.ts';
 import { FRESH_AGENT_CAUSE, STOPPED_BY_USER_CAUSE } from './JobControls.ts';
@@ -46,7 +47,7 @@ const MERGE_LAUNCH: JobLaunch = {
   target:      'main',
 };
 
-/** A path from `launching` to each state, through legal moves only. */
+/** A path from `launching` to each state a job enters, through legal moves only. */
 const PATH_TO_STATE: Readonly<Record<JobState, readonly JobMoveTarget[]>> = {
   'launching':          [],
   'preparing':          ['preparing'],
@@ -56,7 +57,6 @@ const PATH_TO_STATE: Readonly<Record<JobState, readonly JobMoveTarget[]>> = {
   'awaiting-answer':    ['running', 'interrupted', 'awaiting-answer'],
   'in-customs':         ['running', 'in-customs'],
   'gating':             ['running', 'in-customs', 'gating'],
-  'merging-main':       ['running', 'in-customs', 'gating', 'merging-main'],
   'merging':            ['merging'],
   'landing':            ['merging', 'gating', 'landing'],
   'stopping':           ['stopping'],
@@ -245,9 +245,7 @@ describe('the legality table', () => {
       'awaiting-answer':    ['running', 'stopping', 'ended'],
       // A red Customs check or gate interrupts the job, so the same session is resumed to fix it.
       'in-customs':         ['gating', 'interrupted', 'stopping', 'ended'],
-      'gating':             ['awaiting-answer', 'interrupted', 'landing', 'merging-main', 'stopping', 'ended'],
-      // With merge approval on, a green build or review merges the target in; a conflict or a red gate there resumes the same session.
-      'merging-main':       ['interrupted', 'stopping', 'ended'],
+      'gating':             ['awaiting-answer', 'interrupted', 'landing', 'stopping', 'ended'],
       'merging':            ['gating', 'stopping', 'ended'],
       'landing':            ['stopping', 'ended'],
       'stopping':           ['interrupted', 'awaiting-answer', 'ended'],
@@ -387,6 +385,35 @@ describe('a job whose launch stands refused', () => {
   });
 });
 
+describe('a bring-up User stops with no session', () => {
+  const BRING_UP_LAUNCH: JobLaunch = {
+    kind: 'bring-up', role: 'builder', ticketIds: ['001'], parentJobId: null, attempt: 1, target: 'main'
+  };
+
+  test.each(['launching', 'preparing', 'interrupted', 'awaiting-answer'] as const)('in %s ends abandoned, stopped by User, and holds no ticket', (state) => {
+    const { board, progress } = boardWithTicket();
+    const { job } = board.launchJob(BRING_UP_LAUNCH, AT);
+    for (const target of PATH_TO_STATE[state]) stepJob(board, job.id, target);
+
+    const { logged } = board.requestJobStop(job.id, 'stop', AT);
+
+    expect(progress.jobs).toEqual([]);
+    expect(logged.find((record) => record.kind === 'job-ended')?.fields).toMatchObject({ outcome: 'bring-up-abandoned', cause: 'stopped-by-user' });
+    expect(board.tickets()[0]?.frontmatter.hold).toBeUndefined();
+  });
+
+  test('that runs is left to end with its session, its ticket held as any stop holds it', () => {
+    const { board } = boardWithTicket();
+    const { job } = board.launchJob(BRING_UP_LAUNCH, AT);
+    board.moveJob(job.id, 'running', AT);
+
+    board.requestJobStop(job.id, 'stop', AT);
+
+    expect(board.jobById(job.id)?.state).toBe('stopping');
+    expect(board.tickets()[0]?.frontmatter.hold).toBe(`stopped by User (${job.id})`);
+  });
+});
+
 describe('what a job carries', () => {
   test('the event cursor, the answered request ids once each, and a slot only while it holds one', () => {
     const { board } = boardWithTicket();
@@ -448,13 +475,11 @@ describe('the Hephaestus state', () => {
   });
 });
 
-const VERIFIED_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-};
+const VERIFIED_PIPELINE: PipelineDefinition = verifiedDefinitionOf({ reviewPhaseIsOn: true });
 
 /** A board with a pipeline, so nothing but a job's own policy holds its resume, and one in-progress ticket per id. */
 function boardWithPipelineAndTickets(ticketIds: readonly string[]): ReturnType<typeof boardFixture> {
-  return boardFixture({ tickets: ticketIds.map((id) => ticketFixture({ id, status: 'in-progress' })), pipeline: VERIFIED_PIPELINE });
+  return boardFixture({ tickets: ticketIds.map((id) => ticketFixture({ id, status: 'in-progress' })), definition: VERIFIED_PIPELINE });
 }
 
 function resumeStepsOfAPass(board: Board): PlaybookStep[] {

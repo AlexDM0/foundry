@@ -78,7 +78,7 @@ export interface SessionTally {
 
 type GroupedJob = Pick<AgentJobDocument, 'role'>;
 type RoleMarkedJob = Pick<AgentJobDocument, 'role' | 'kind'>;
-type BudgetedJob = { readonly live: Pick<AgentJobDocument['live'], 'calls' | 'callBudget'> };
+type BudgetedJob = { readonly live: Pick<AgentJobDocument['live'], 'calls' | 'boundTurns'> };
 type SubagentFacts = Pick<SubagentDocument, 'parentToolUseId' | 'toolCalls' | 'state' | 'description'>;
 type JobWithSubagents = { readonly live: { readonly subagents: readonly SubagentFacts[] } };
 type AboutJob = Pick<AgentJobDocument, 'role' | 'intake'>;
@@ -165,15 +165,15 @@ function isCounted(jobId: string, launchSlots: BoardLaunchSlotsDocument): boolea
 }
 
 function budgetMeterOf(job: BudgetedJob): BudgetMeterFacts {
-  const { calls, callBudget } = job.live;
-  if (callBudget === null) return {
+  const { calls, boundTurns } = job.live;
+  if (boundTurns === null) return {
     used: calls, limit: null, near: false, label: `${CountTextUtil.countedPhrase(calls, 'call', 'calls')}, no budget`
   };
   return {
     used:  calls,
-    limit: callBudget,
-    near:  callBudget > 0 && calls / callBudget >= CALL_BUDGET_WARNING_FRACTION,
-    label: `${calls} of ${callBudget} calls`,
+    limit: boundTurns,
+    near:  boundTurns > 0 && calls / boundTurns >= CALL_BUDGET_WARNING_FRACTION,
+    label: `${calls} of ${boundTurns} calls`,
   };
 }
 

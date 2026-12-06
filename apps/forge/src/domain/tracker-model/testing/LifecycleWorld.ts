@@ -2,8 +2,13 @@
  * A seeded, clock-free world around one Board: each turn advances the lifecycle, checks the invariants against what the pass derived and
  * left, then lets a fake agent or user act at random on a live job or an open decision. It returns every invariant it saw broken.
  */
-import { pipelineRecordsOf } from '../../../testing/PipelineRecordsOfPipeline.ts';
-import type { Epic }         from '../@types/Epic.ts';
+import {
+  definitionWithGatesInEveryPhase,
+  exampleGateOf,
+  pipelineRecordsOf,
+  switchedDefinitionOf
+} from '../../../testing/PipelineRecordsOfDefinition.ts';
+import type { Epic } from '../@types/Epic.ts';
 import type {
   InterruptionCause,
   Job,
@@ -15,7 +20,7 @@ import type { PlaybookStep, DecisionWording }               from '../@types/Play
 import type { Ticket, TicketFrontmatter }                   from '../@types/Ticket.ts';
 import type { TicketForecast }                              from '../@types/TicketForecast.ts';
 import type { TrackerProgress }                             from '../@types/TrackerProgress.ts';
-import type { BranchTreeOf, MergeTargetOf }                 from '../AirlockClaims.ts';
+import type { BranchCommitOf, BranchTreeOf, MergeTargetOf } from '../AirlockClaims.ts';
 import { Board }                                            from '../Board.ts';
 import { BoardRefusal }                                     from '../BoardRefusal.ts';
 import { createLogger }                                     from '../Logger.ts';
@@ -36,9 +41,9 @@ const ENDINGS_BY_KIND: Readonly<Record<'build' | 'review' | 'assistant', readonl
 const CHILD_RUNNING_STATES: readonly JobState[] = ['running', 'waiting-for-answer'];
 
 /** The states in which a worktree job's session or Hephaestus acts on its worktree with git. */
-export const GIT_OPERATING_STATES: readonly JobState[] = ['preparing', 'running', 'waiting-for-answer', 'in-customs', 'gating', 'merging-main', 'merging', 'landing'];
+export const GIT_OPERATING_STATES: readonly JobState[] = ['preparing', 'running', 'waiting-for-answer', 'in-customs', 'gating', 'merging', 'landing'];
 
-/** The other states: nothing acts on the worktree with git, so a state the lifecycle adds is classed in one list or the other. */
+/** The other states a job enters: nothing acts on the worktree with git, so a state the lifecycle adds is classed in one list or the other. */
 export const GIT_IDLE_STATES: readonly JobState[] = ['launching', 'interrupted', 'awaiting-answer', 'stopping'];
 
 const CRASH_CAUSES: readonly string[] = ['talos-lost', 'agent-crashed'];
@@ -60,6 +65,8 @@ const worldMergeTargetOf: MergeTargetOf = (line) => TicketLineUtil.targetBranchO
 
 /** The world's branches never move after a review, so each ticket's HEAD tree is fixed. */
 const worldBranchTreeOf: BranchTreeOf = (ticketId) => `tree-${ticketId}`;
+
+const worldBranchCommitOf: BranchCommitOf = (ticketId) => `branch-${ticketId}`;
 
 const WORLD_WORDING: DecisionWording = {
   questions: [{
@@ -168,14 +175,9 @@ export class LifecycleWorld {
       tickets:         this.tickets,
       epics:           this.epics,
       logger:          createLogger((record) => this.logRecords.push(record)),
-      pipelineRecords: pipelineRecordsOf({
-        version:   5,
-        prepare:   [],
-        gates:     [{ name: 'verify', run: 'bun run verify' }],
-        phases:    { build: ['verify'], review: ['verify'], merge: ['verify'] },
-        review:    { name: 'Review' },
-        assistant: true,
-      }),
+      pipelineRecords: pipelineRecordsOf(switchedDefinitionOf({ reviewPhaseIsOn: true }, definitionWithGatesInEveryPhase([
+        exampleGateOf('gate-1', 'verify', 'bun run verify'),
+      ])), { assistant: true }),
     });
   }
 
@@ -330,11 +332,11 @@ export class LifecycleWorld {
     const tip = `tip-${this.logRecords.length}`;
     try {
       this.pressMergeToMainOnceTheTrackSettled();
-      const candidate = this.pick(this.board.mergeCandidatesOf(target, worldMergeTargetOf, worldBranchTreeOf));
+      const candidate = this.pick(this.board.mergeCandidatesOf(target, worldMergeTargetOf, worldBranchTreeOf, worldBranchCommitOf));
       if (candidate === undefined) return;
       this.board.claimAirlock({
         ticketId: candidate.ticketId, target, targetTip: tip, branchTip: `branch-${candidate.ticketId}`, predictedConflictFiles: []
-      }, worldMergeTargetOf, worldBranchTreeOf, FIXTURE_AT);
+      }, worldMergeTargetOf, worldBranchTreeOf, worldBranchCommitOf, FIXTURE_AT);
     } catch (refusal) {
       if (!(refusal instanceof BoardRefusal)) throw refusal;
     }
@@ -410,7 +412,7 @@ export class LifecycleWorld {
     if (ticketId === undefined) return;
     if (outcome === 'built') this.moveTicketWhenBuilt(ticketId, 'in-progress', 'in-review');
     if (outcome === 'reviewed' && this.ticketStatusOf(ticketId) === 'in-review') {
-      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf('review'), FIXTURE_AT);
+      this.board.recordPipelineJudgedBy(ticketId, worldBranchTreeOf(ticketId), this.board.gateRunStampOf(ticketId, 'review'), FIXTURE_AT);
       this.board.queueTicketForMerge(ticketId, worldMergeTargetOf(this.board.ticketLineOf(ticketId)), worldBranchTreeOf(ticketId), FIXTURE_AT);
     }
     // A review that does not hold leaves its ticket in review: its own reviewer fixes it in the next review job of the round.

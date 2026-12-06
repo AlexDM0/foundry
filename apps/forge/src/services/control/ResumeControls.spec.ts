@@ -7,21 +7,21 @@ import { describe, expect, test } from 'bun:test';
 
 import type { InterruptionCause }                       from '../../domain/tracker-model/@types/Job.ts';
 import type { LogRecord }                               from '../../domain/tracker-model/@types/LogRecord.ts';
-import type { Pipeline }                                from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { PipelineDefinition }                      from '../../domain/tracker-model/@types/Pipeline.ts';
 import type { Board }                                   from '../../domain/tracker-model/Board.ts';
 import type { ResumeTarget }                            from '../../shared/@types/ControlCommand.ts';
 import { OperationRefusal }                             from '../../shared/OperationRefusal.ts';
 import { boardFixture, refusalDetailOf, ticketFixture } from '../../testing/BoardFixtures.ts';
 import { ECHOED_CONTROL_CONTEXT }                       from '../../testing/EchoedControlContext.ts';
 import { NO_UNREADABLE_RECORDS }                        from '../../testing/FixtureRecordAllocation.ts';
+import { verifiedDefinitionOf }                         from '../../testing/PipelineRecordsOfDefinition.ts';
+import { setupWithAConstitutionOf }                     from '../../testing/SetupDraftFixtures.ts';
 import type { BoardTransaction }                        from '../tracker/BoardTransaction.ts';
 import { ControlService }                               from './ControlService.ts';
 
 const AT = '2026-11-19T02:15:00+01:00';
 
-const VERIFIED_PIPELINE: Pipeline = {
-  version: 5, prepare: [], gates: [{ name: 'verify', run: 'bun run verify' }], phases: { build: ['verify'], review: ['verify'], merge: ['verify'] }, review: { name: 'Review' }
-};
+const VERIFIED_PIPELINE: PipelineDefinition = verifiedDefinitionOf({ reviewPhaseIsOn: true });
 
 interface ResumeFixture {
   board:   Board;
@@ -30,8 +30,8 @@ interface ResumeFixture {
 
 function boardWithTickets(tickets: readonly { id: string; hold?: string }[]): ResumeFixture {
   const { board, records } = boardFixture({
-    tickets:  tickets.map((ticket) => ticketFixture({ ...ticket, status: 'in-progress' })),
-    pipeline: VERIFIED_PIPELINE,
+    tickets:    tickets.map((ticket) => ticketFixture({ ...ticket, status: 'in-progress' })),
+    definition: VERIFIED_PIPELINE,
   });
   return { board, records };
 }
@@ -161,12 +161,11 @@ describe('all and network-outage', () => {
   });
 
   test('all lets an Apply a start held interrupted wait for its constitution commit again', () => {
-    const { board, records } = boardWithTickets([]);
-    const { setupId } = board.openSetup({
-      mode: 'update', billing: { mode: 'subscription' }, agent: null, replacesUnreadablePipeline: false, mainConstitution: null, storedAnnotations: []
-    }, AT).setup;
-    board.editConstitution(setupId, { revision: 0, markdown: '# Rules\n- Name things in full.\n' }, AT);
-    board.requestApply(setupId, { draftRevision: 0, resumesBoard: false, mainConstitution: null }, AT);
+    const { board, records } = boardFixture();
+    const { setupId, draftRevision } = setupWithAConstitutionOf(board, '# Rules\n- Name things in full.\n', AT);
+    board.requestApply(setupId, {
+      draftRevision, resumesBoard: false, mainConstitution: null, through: 'command-line'
+    }, () => null, AT);
     board.holdApply(setupId, { reason: 'interrupted', blockingFiles: [] }, AT);
     const countBefore = records.length;
 

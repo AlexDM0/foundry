@@ -21,7 +21,7 @@ function editsOf(payload: unknown, usage: string): DraftEdit[] {
   const written = Array.isArray(payload) ? payload : [payload];
   if (written.length === 0) refuseUsage('Write at least one edit, as {"kind": "set-review-phase", "enabled": true}.', usage);
   return written.map((edit: unknown, index) => {
-    const reading = DraftEditPayloadSchemas.draftEditReadingOf(edit, index);
+    const reading = DraftEditPayloadSchemas.anyDraftEditReadingOf(edit, index);
     if (reading.verdict === 'malformed') refuseMalformedSetupCommand('pipeline-edit', reading.field);
     return reading.value;
   });

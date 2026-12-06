@@ -1,4 +1,7 @@
-/** A ticket's list of artifacts over an in-memory storage: its own document first, what forge keeps, a withdrawn file, a damaged one. */
+/**
+ * A ticket's list of artifacts over an in-memory storage: its own document first, what forge keeps, a withdrawn file, a damaged one, and a
+ * hook's files named by their hook, delivered or not, at the place of its hook point.
+ */
 import { describe, expect, test } from 'bun:test';
 
 import type { TicketRecordEntry }              from '../../domain/tracker-model/@types/TicketRecord.ts';
@@ -49,7 +52,7 @@ describe('a ticket\'s list of artifacts', () => {
     }, { standingOfFile: () => 'at-its-step', commitHold: () => undefined });
 
     const listing = await listTicketArtifacts(artifacts, {
-      ticketNumber: TICKET, status: 'in-progress', hookPoint: null, view
+      ticketNumber: TICKET, status: 'in-progress', hookPoint: null, view, hooks: []
     });
     if (listing.verdict !== 'listed') throw new Error('expected a listing');
     expect(listing.entries.map((entry) => [entry.fileName, entry.standing, entry.group])).toEqual([
@@ -79,7 +82,7 @@ describe('a ticket\'s list of artifacts', () => {
     }, { standingOfFile: () => 'at-its-step', commitHold: () => undefined });
 
     const listing = await listTicketArtifacts(artifacts, {
-      ticketNumber: TICKET, status: 'in-review', hookPoint: null, view
+      ticketNumber: TICKET, status: 'in-review', hookPoint: null, view, hooks: []
     });
     if (listing.verdict !== 'listed') throw new Error('expected a listing');
     const summaries = listing.entries.filter((entry) => entry.fileName.toLowerCase() === 'summary.md');
@@ -91,8 +94,70 @@ describe('a ticket\'s list of artifacts', () => {
     const storage = createInMemoryTicketArtifactStorage();
     const artifacts = createTicketArtifacts({ storages: [storage], storageIdOfTicket: () => storage.adapterId });
     expect(await listTicketArtifacts(artifacts, {
-      ticketNumber: TICKET, status: 'draft', hookPoint: null, view: ticketPipelineViewFixture()
+      ticketNumber: TICKET, status: 'draft', hookPoint: null, view: ticketPipelineViewFixture(), hooks: []
     }))
       .toEqual({ verdict: 'held', reading: { verdict: 'absent' } });
+  });
+
+  test('names a hook as the deliverer of its files, the delivered one and the one not delivered yet, under its hook point\'s phase', async () => {
+    const storage = createInMemoryTicketArtifactStorage();
+    const artifacts = createTicketArtifacts({ storages: [storage], storageIdOfTicket: () => storage.adapterId });
+    const view = ticketPipelineViewFixture();
+    const text = 'The scan.';
+    await artifacts.performArtifactWrites({
+      tickets: [{
+        ticketNumber: TICKET,
+        startsRecord: true,
+        versions:     [{ fileName: 'scan.md', version: ArtifactVersionUtil.versionOfText(text), content: bytesOf(text) }],
+        entries:      [versionEntryOf('scan.md', text, 'hook-1')],
+      }],
+      removedTickets: [],
+    }, { standingOfFile: () => 'at-its-step', commitHold: () => undefined });
+
+    const listing = await listTicketArtifacts(artifacts, {
+      ticketNumber: TICKET,
+      status:       'in-review',
+      hookPoint:    null,
+      view,
+      hooks:        [
+        {
+          hookId: 'hook-1', hookPoint: 'after-the-build', hookPointStanding: 'passed', delivers: [{ fileName: 'scan.md', expects: { kind: 'exactly-one' } }]
+        },
+        {
+          hookId: 'hook-2', hookPoint: 'after-the-merge', hookPointStanding: 'ahead', delivers: [{ fileName: 'changelog-note.md', expects: { kind: 'exactly-one' } }]
+        },
+      ],
+    });
+    if (listing.verdict !== 'listed') throw new Error('expected a listing');
+    const hookFiles = listing.entries.filter((entry) => entry.deliveringRowId === 'hook-1' || entry.deliveringRowId === 'hook-2');
+    expect(hookFiles.map((entry) => [entry.fileName, entry.standing, entry.group, entry.stepStanding, entry.deliversEntry?.fileName])).toEqual([
+      ['scan.md', 'delivered', 'build', 'past-its-step', 'scan.md'],
+      ['changelog-note.md', 'not-delivered-yet', 'after-the-merge', 'before-its-step', 'changelog-note.md'],
+    ]);
+    const order = listing.entries.map((entry) => entry.fileName);
+    expect(order.indexOf('scan.md')).toBeLessThan(order.indexOf('changelog-note.md'));
+  });
+
+  test('a hook\'s file is at its step while the ticket waits at the hook\'s hook point', async () => {
+    const storage = createInMemoryTicketArtifactStorage();
+    const artifacts = createTicketArtifacts({ storages: [storage], storageIdOfTicket: () => storage.adapterId });
+    await artifacts.performArtifactWrites({
+      tickets: [{
+        ticketNumber: TICKET, startsRecord: true, versions: [], entries: []
+      }],
+      removedTickets: [],
+    }, { standingOfFile: () => 'at-its-step', commitHold: () => undefined });
+
+    const listing = await listTicketArtifacts(artifacts, {
+      ticketNumber: TICKET,
+      status:       'in-progress',
+      hookPoint:    'after-the-build',
+      view:         ticketPipelineViewFixture(),
+      hooks:        [{
+        hookId: 'hook-1', hookPoint: 'after-the-build', hookPointStanding: 'waiting-here', delivers: [{ fileName: 'scan.md', expects: { kind: 'exactly-one' } }]
+      }],
+    });
+    if (listing.verdict !== 'listed') throw new Error('expected a listing');
+    expect(listing.entries.find((entry) => entry.fileName === 'scan.md')?.stepStanding).toBe('at-its-step');
   });
 });

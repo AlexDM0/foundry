@@ -6,6 +6,7 @@ import { FORCED_STOP_REFUSED_INTERRUPTION }                      from '../../dom
 import type { AgentAdapter, AgentEndingName }                    from '../../lib/agent-launch/AgentAdapter.ts';
 import type { BoardTransaction }                                 from '../tracker/BoardTransaction.ts';
 import type { DrivePassRequest }                                 from './@types/DrivePassRequest.ts';
+import { AgentHookSessions }                                     from './AgentHookSessions.ts';
 import { AnswerDelivery }                                        from './AnswerDelivery.ts';
 import { type ApiBilling, ApiBillingStops, type StoppedSession } from './ApiBillingStops.ts';
 import type { BoardChildren }                                    from './BoardChildren.ts';
@@ -17,6 +18,7 @@ import { QuestionRouting }                                       from './Questio
 import { UnreadableJobFileIncident }                             from './UnreadableJobFileIncident.ts';
 import { type UsageLimitHit, UsageLimits }                       from './UsageLimits.ts';
 import { BUILD_JOB_CAUSES }                                      from './constants/BuildJobCauses.ts';
+import { HOOK_RUN_CAUSES }                                       from './constants/HookRunCauses.ts';
 
 /** The cause a job is interrupted with when Talos recognised its agent's ending, by the ending's name. */
 const INTERRUPTION_CAUSE_OF_AGENT_ENDING: Readonly<Record<AgentEndingName, InterruptionCause>> = { 'network-outage': 'network-outage', };
@@ -31,7 +33,7 @@ const INTERRUPTION_CAUSE_OF_TALOS_END: Readonly<Partial<Record<ChildEnd['reason'
 const SESSION_JOB_KINDS: readonly JobKind[] = ['assistant', 'product-owner', 'pipeline-agent', 'document-agent'];
 
 /** The jobs whose session owes a closing report: one that exits cleanly without it ends `failed`, cause `no-report`. */
-const REPORTING_JOB_KINDS: readonly JobKind[] = ['build', 'review'];
+const REPORTING_JOB_KINDS: readonly JobKind[] = ['build', 'review', 'bring-up'];
 
 function lostChildCauseOf(childObservation: ChildObservation): InterruptionCause {
   if (childObservation.lostCause !== null) return childObservation.lostCause;
@@ -53,10 +55,6 @@ interface AppliedChildEvents {
   documentAgentTurnEnds:    string[];
   /** The stopping document agents whose session ended: each waits or closes only once its turn end's requests were settled. */
   documentAgentSessionEnds: string[];
-  /** Each effect reader's `result`, with the report it carried. */
-  effectReadingResults:     { jobId: string; report: unknown }[];
-  /** The effect readers whose session ended with no `result`. */
-  effectReadingEnds:        string[];
 }
 
 /** What the child events are read under: the pipeline's API billing, `null` for a subscription, and the decision wording. */
@@ -93,8 +91,6 @@ function applyChildEvents(
   const pipelineAgentTurnEnds: string[] = [];
   const documentAgentTurnEnds: string[] = [];
   const documentAgentSessionEnds: string[] = [];
-  const effectReadingResults: { jobId: string; report: unknown }[] = [];
-  const effectReadingEnds: string[] = [];
   for (const childObservation of childObservations) {
     if (board.jobById(childObservation.jobId)?.childInstance !== childObservation.instance) continue;
     const stateBefore = board.jobById(childObservation.jobId)?.state;
@@ -133,11 +129,6 @@ function applyChildEvents(
         const kind = board.jobById(childObservation.jobId)?.kind ?? 'build';
         if (event.kind === 'result' && state === 'running' && kind === 'pipeline-agent') pipelineAgentTurnEnds.push(childObservation.jobId);
         if (event.kind === 'result' && state !== undefined && kind === 'document-agent') documentAgentTurnEnds.push(childObservation.jobId);
-        if (event.kind === 'result' && state === 'running' && kind === 'effect-reading') {
-          effectReadingResults.push({ jobId: childObservation.jobId, report: event.structuredReport });
-          closedWithResult = true;
-          continue;
-        }
         if (event.kind === 'result' && state === 'running' && !SESSION_JOB_KINDS.includes(kind)) {
           board.moveJob(childObservation.jobId, 'in-customs', at);
           closedWithResult = true;
@@ -165,8 +156,11 @@ function applyChildEvents(
       childObservation.sessionStarted,
     )) {
       JobResumption.applyResumeFailure(board, job, at);
-    } else if (childIsGone && !closedWithResult && job?.kind === 'effect-reading') {
-      effectReadingEnds.push(job.id);
+    } else if (childIsGone && state === 'stopping' && job !== undefined && AgentHookSessions.isAgentHookJob(job)) {
+      // Stopped at its bound in turns or by User, a hook's agent reached no verdict.
+      board.endJob(job.id, AgentHookSessions.stoppedRunEndingOf(job), at);
+    } else if (sessionEndedCleanly && !closedWithResult && state === 'running' && job !== undefined && AgentHookSessions.isAgentHookJob(job)) {
+      board.endJob(job.id, { outcome: 'could-not-run', cause: HOOK_RUN_CAUSES.noVerdict }, at);
     } else if (childIsGone && state === 'stopping' && job !== undefined && DocumentAgentSessions.isDocumentAgentJob(job)) {
       // Its turn ended with its session, stopped by User or closed while idle: it waits for its next message with no session.
       documentAgentTurnEnds.push(job.id);
@@ -189,7 +183,7 @@ function applyChildEvents(
     }
   }
   return {
-    usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds, effectReadingResults, effectReadingEnds
+    usageLimitHits, usageWindowObservations, stoppedSessions, pipelineAgentTurnEnds, documentAgentTurnEnds, documentAgentSessionEnds
   };
 }
 

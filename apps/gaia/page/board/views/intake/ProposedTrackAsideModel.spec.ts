@@ -37,7 +37,7 @@ describe('the proposed track of a session', () => {
     const model = ProposedTrackAsideModelUtil.asideOf([ON_TRACK, ON_MAIN_LINE], null, true);
     if (model === null) throw new Error('no aside');
     expect(ProposedTrackAsideModelUtil.switchCommandOf(model, true, WORDS)).toEqual({
-      boardCommandVersion: 4,
+      boardCommandVersion: 6,
       kind:                'ticket-track-set',
       ticketIds:           ['41', '42'],
       line:                {

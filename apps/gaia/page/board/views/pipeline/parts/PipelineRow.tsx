@@ -16,8 +16,11 @@ import {
 /** Who does the row's work: an agent, a command Hephaestus runs, User at an approval, or a script. */
 export type PipelineRowKind = 'agent' | 'hephaestus' | 'person' | 'script';
 
-/** Why the row carries the 2px selection ring: picked, returned to by a refused move, edited in a dialog, or traced from a file. */
-export type PipelineRowRing = 'selected' | 'returned' | 'editing' | 'traced';
+/**
+ * Why the row carries a 2px ring: the selection ring when picked, returned to by a refused move, edited in a dialog or traced from a file,
+ * and the crimson ring where "Update pipeline" was refused.
+ */
+export type PipelineRowRing = 'selected' | 'returned' | 'editing' | 'traced' | 'refused';
 
 const KIND_WORDS: Readonly<Record<PipelineRowKind, string>> = {
   agent:      'Run by Agent',
@@ -27,6 +30,8 @@ const KIND_WORDS: Readonly<Record<PipelineRowKind, string>> = {
 };
 
 const FORGE_MARK_SIDE_PIXELS = 16;
+
+const PENCIL = <span className="board-pipeline-row-pencil"><Icon name="pencil" label={null} /></span>;
 
 export interface PipelineRowSwitch {
   readonly isOn:            boolean;
@@ -38,6 +43,8 @@ export interface PipelineRowSwitch {
 export interface PipelineRowDragHandle {
   readonly onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
   readonly onKeyDown:     (event: KeyboardEvent<HTMLButtonElement>) => void;
+  /** Lifted by the keyboard: the handle is pressed until the hook is placed or put back. */
+  readonly isPressed?:    boolean;
 }
 
 interface PipelineRowCommonProps {
@@ -91,6 +98,7 @@ export function PipelineRow(props: PipelineRowProps) {
             className="board-pipeline-row-handle"
             aria-label={`Move ${name}`}
             aria-roledescription="drag handle"
+            aria-pressed={dragHandle.isPressed === true ? 'true' : undefined}
             onPointerDown={dragHandle.onPointerDown}
             onKeyDown={dragHandle.onKeyDown}
           >
@@ -112,7 +120,7 @@ export function PipelineRow(props: PipelineRowProps) {
               <Switch accessibleName={switchState.accessibleName ?? name} checked={switchState.isOn} onToggle={switchState.onToggle} />
             </>
           )}
-        {onEdit === undefined || isOff ? null : <IconButton drawing={<Icon name="pencil" label={null} />} accessibleName={`Edit ${name}`} onPress={onEdit} />}
+        {onEdit === undefined || isOff ? null : <IconButton drawing={PENCIL} accessibleName={`Edit ${name}`} onPress={onEdit} />}
       </span>
       {details}
     </div>

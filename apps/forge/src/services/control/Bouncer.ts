@@ -83,16 +83,16 @@ const PIPELINE_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'pipeline-step-ready',
 ]);
 
-/** A spec or plan agent's moves on the document its job writes, stamped with its job; the job names the ticket and the document. */
+/** The moves of the agent of a ticket's file on that file, stamped with its job; the job names the ticket and the file. */
 const DOCUMENT_AGENT_KINDS: ReadonlySet<ControlCommandKind> = new Set([
   'ticket-document-agent-propose',
   'ticket-document-agent-ready',
-  'ticket-document-agent-effect-read',
   'ticket-document-agent-ask',
   'artifact-hand-over',
 ]);
 
-const DOCUMENT_AGENT_ROLES: ReadonlySet<JobRole> = new Set(['spec-agent', 'plan-agent']);
+/** The agents of a ticket's file: the spec's, the plan's, the Ticket step's and the editing agent of a markdown file a hook made. */
+const DOCUMENT_AGENT_ROLES: ReadonlySet<JobRole> = new Set(['spec-agent', 'plan-agent', 'ticket-writer', 'editing-agent']);
 
 /** `constitutionCommit` is the commit of a document agent's snapshot, which Hephaestus stamps after the policy admits the move. */
 const FIELDS_ONLY_HEPHAESTUS_DECIDES = ['jobId', 'role', 'admission', 'constitutionCommit'] as const;
@@ -171,13 +171,13 @@ function productOwnerVerdictOf(job: RelayingJob, command: ControlCommand): Bounc
   return isOwnDraft(job, namedTicketIdOf(command)) ? { verdict: 'admitted', command } : refused('not-own-draft');
 }
 
-/** A tool's path names a folder every agent's search path starts with, so only User sets one; the agent's proposal names no tools. */
-const USER_ONLY_DRAFT_FIELD = 'tools';
-
 function pipelineAgentVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (command.kind === 'question-options') return questionOptionsOfOwnJob(job, command);
+  // The write edits the pipeline's one draft in edit mode, no setup record, so it is stamped with the job alone.
+  if (command.kind === 'pipeline-board-document-write') {
+    return Object.hasOwn(command, 'jobId') ? refused('hatch-identity-mismatch') : { verdict: 'admitted', command: { ...command, jobId: job.id } };
+  }
   if (!PIPELINE_AGENT_KINDS.has(command.kind)) return refused('command-not-allowed-for-role');
-  if (command.kind === 'pipeline-draft-propose' && command.edits.some((edit) => edit.field === USER_ONLY_DRAFT_FIELD)) return refused('tools-set-by-user-only');
   if (Object.hasOwn(command, 'setupId')) return refused('hatch-identity-mismatch');
   if (job.setupId === null) return refused('job-serves-no-setup');
   return { verdict: 'admitted', command: { ...command, jobId: job.id, setupId: job.setupId } as ControlCommand };
@@ -185,7 +185,14 @@ function pipelineAgentVerdictOf(job: RelayingJob, command: ControlCommand): Boun
 
 function documentAgentVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (!DOCUMENT_AGENT_KINDS.has(command.kind)) return refused('command-not-allowed-for-role');
+  if (command.kind === 'artifact-hand-over') return handOverVerdictOf(job, command);
   return { verdict: 'admitted', command: { ...command, jobId: job.id } as ControlCommand };
+}
+
+/** A hook's agent asks nothing and changes no board record: it hands over the files of its hook's Delivers, its own job stamped. */
+function hookAgentVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
+  if (command.kind !== 'artifact-hand-over') return refused('command-not-allowed-for-role');
+  return { verdict: 'admitted', command: { ...command, jobId: job.id } };
 }
 
 function assistantVerdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
@@ -206,6 +213,7 @@ function verdictOf(job: RelayingJob, command: ControlCommand): BouncerVerdict {
   if (job.role === 'assistant') return assistantVerdictOf(job, command);
   if (job.role === 'pipeline-agent') return pipelineAgentVerdictOf(job, command);
   if (DOCUMENT_AGENT_ROLES.has(job.role)) return documentAgentVerdictOf(job, command);
+  if (job.role === 'hook-agent') return hookAgentVerdictOf(job, command);
   return refused('command-not-allowed-for-role');
 }
 

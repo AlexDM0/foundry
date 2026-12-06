@@ -68,7 +68,7 @@ track too (`TicketRowFactsUtil.lineChipOf`, `page/board/chips/TrackChipUtil.ts`)
 
 | What waits | Says | Action | Opens |
 | --- | --- | --- | --- |
-| A question of the spec or plan agent (`answer`) | "2 questions from the spec agent" | Answer | The document page of that document, `documents/ticket/<id>/<spec\|plan>` |
+| A question of the spec or plan agent (`answer`) | "2 questions from the spec agent" | Answer | The document page of that document, `documents/ticket/<id>/<spec\|plan>`; any other markdown artifact of a ticket opens by its file name, `documents/ticket/<id>/file/<fileName>` |
 | An agent's edit to apply (`proposal`) | "The spec agent's edit to review" | Open spec / Open plan | The document page |
 | The document's approval (`approval`) | "Approve spec v3", "Approve plan v1" (the head version) | Open spec / Open plan | The document page |
 | A ticket in `ready-for-review`, either route | "Ticket to review" | Review ticket | The ticket's detail, `tickets/ticket/<id>` |

@@ -4,9 +4,11 @@ import type { CommandHandler }          from '../CommandHandler.ts';
 import type { TicketSubcommandHandler } from './@types/TicketSubcommandHandler.ts';
 import { editTicket }                   from './TicketEdit.ts';
 import { TICKET_FILING_SUBCOMMANDS }    from './TicketFilingSubcommands.ts';
+import { TICKET_HOOK_SUBCOMMANDS }      from './TicketHookMoves.ts';
 import { TICKET_MOVE_SUBCOMMANDS }      from './TicketMoveSubcommands.ts';
 import { TICKET_READING_SUBCOMMANDS }   from './TicketReadingSubcommands.ts';
 import { TICKET_SETTING_SUBCOMMANDS }   from './TicketSettingSubcommands.ts';
+import { TICKET_SIGN_OFF_SUBCOMMANDS }  from './TicketSignOff.ts';
 import { TICKET_USAGE }                 from './constants/TicketUsage.ts';
 
 const TICKET_SUBCOMMANDS: Readonly<Record<string, TicketSubcommandHandler>> = Object.freeze({
@@ -14,6 +16,8 @@ const TICKET_SUBCOMMANDS: Readonly<Record<string, TicketSubcommandHandler>> = Ob
   ...TICKET_READING_SUBCOMMANDS,
   ...TICKET_MOVE_SUBCOMMANDS,
   ...TICKET_SETTING_SUBCOMMANDS,
+  ...TICKET_SIGN_OFF_SUBCOMMANDS,
+  ...TICKET_HOOK_SUBCOMMANDS,
   edit: editTicket,
 });
 

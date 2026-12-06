@@ -1,9 +1,10 @@
 /**
  * The 52 px bar across Gaia's window (`docs/design/components.md` 3.4): the home link, the fleet's pill and sentence, Gaia's update button
- * with its note, the theme button and Gaia's menu, the last three left out by a forge in place. The pill is orange with a pulsing dot while
- * a forge runs, neutral with a ring while none does, and absent before Gaia knows the fleet.
+ * with its note, "Help" where the view has a help panel, the theme button and Gaia's menu, the update, theme and menu left out by a forge in
+ * place. The pill is orange with a pulsing dot while a forge runs, neutral with a ring while none does, absent before Gaia knows the fleet.
  */
 import {
+  Button,
   Menu,
   MenuItem,
   StateBadge,
@@ -65,6 +66,12 @@ export interface BrandBarMenu {
   readonly onQuit:      () => void;
 }
 
+/** "Help", where the view shown has a help panel: whether the panel is open, and what a press does. */
+export interface BrandBarHelpButton {
+  readonly isExpanded: boolean;
+  readonly onPress:    () => void;
+}
+
 export interface BrandBarProps {
   /** `null` before Gaia knows the fleet. */
   readonly status:        BrandStatus | null;
@@ -74,6 +81,8 @@ export interface BrandBarProps {
   readonly updateButton?: BrandBarUpdateButton | null;
   /** `null` where the bar leaves the theme button out. */
   readonly menu?:         BrandBarMenu | null;
+  /** `null` where the view shown has no help panel. */
+  readonly helpButton?:   BrandBarHelpButton | null;
 }
 
 export function themeButtonNameOf(choice: ThemeChoice): string {
@@ -116,6 +125,16 @@ function MenuGlyph() {
   );
 }
 
+function HelpGlyph() {
+  return (
+    <svg className="gaia-brand-bar-help-glyph" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M6.3 6.4a1.75 1.75 0 1 1 2.45 1.6c-.5.22-.75.6-.75 1.1v.4" />
+      <circle className="gaia-brand-bar-help-glyph-dot" cx="8" cy="11.4" r="0.6" />
+    </svg>
+  );
+}
+
 function GaiaMenu({ menu }: { readonly menu: BrandBarMenu }) {
   return (
     <Menu label={MENU_NAME} trigger="icon" align="end" triggerName={MENU_TRIGGER_NAME} triggerContent={<MenuGlyph />}>
@@ -133,7 +152,7 @@ function GaiaMenu({ menu }: { readonly menu: BrandBarMenu }) {
 }
 
 export function BrandBar({
-  status, themeButton, updateButton = null, menu = null
+  status, themeButton, updateButton = null, menu = null, helpButton = null
 }: BrandBarProps) {
   return (
     <header className="gaia-brand-bar">
@@ -145,6 +164,9 @@ export function BrandBar({
       {status === null ? null : <StatusPill status={status} />}
       <span className="gaia-brand-bar-sentence">{status?.sentence}</span>
       {updateButton === null ? null : <UpdateButton updateButton={updateButton} />}
+      {helpButton === null
+        ? null
+        : <Button label="Help" leading={<HelpGlyph />} compact expanded={helpButton.isExpanded} onPress={helpButton.onPress} />}
       {themeButton === null ? null : <ThemeCycleButton {...themeButton} accessibleName={themeButtonNameOf(themeButton.choice)} />}
       {menu === null ? null : <GaiaMenu menu={menu} />}
     </header>

@@ -29,7 +29,9 @@ export const JOB_KINDS = [
   'product-owner',
   'pipeline-agent',
   'document-agent',
-  'effect-reading',
+  'agent-hook',
+  'script-hook',
+  'bring-up',
 ] as const satisfies readonly JobKind[];
 
 /** Kinds a `log.jsonl` from before tracks holds: read, never launched, never reopened. */
@@ -45,7 +47,9 @@ export const JOB_ROLES = [
   'pipeline-agent',
   'spec-agent',
   'plan-agent',
-  'effect-reader',
+  'ticket-writer',
+  'editing-agent',
+  'hook-agent',
 ] as const satisfies readonly JobRole[];
 
 export const JOB_STATES = [
@@ -57,7 +61,6 @@ export const JOB_STATES = [
   'awaiting-answer',
   'in-customs',
   'gating',
-  'merging-main',
   'merging',
   'landing',
   'stopping',
@@ -79,6 +82,11 @@ export const JOB_OUTCOMES = [
   'replaced',
   'stopped',
   'closed',
+  'said-yes',
+  'said-no',
+  'could-not-run',
+  'brought-up-to-date',
+  'bring-up-abandoned',
 ] as const satisfies readonly JobOutcome[];
 
 /** Outcomes a `log.jsonl` from before tracks holds: read, never written. */
@@ -140,7 +148,7 @@ export const PIPELINE_STEP_KINDS = ['prepare', 'gate'] as const satisfies readon
 
 export const LOST_LINE_KINDS = ['gate', 'install'] as const satisfies readonly LostLineKind[];
 
-export const PIPELINE_STEP_ENDINGS = ['passed', 'failed', 'time-bound'] as const satisfies readonly PipelineStepEnding[];
+export const PIPELINE_STEP_ENDINGS = ['passed', 'failed', 'cannot-run', 'time-bound'] as const satisfies readonly PipelineStepEnding[];
 
 export const JOB_ID_PREFIX = 'J';
 
@@ -149,3 +157,9 @@ export const FIRST_JOB_NUMBER = 1;
 
 /** The child instance a job's first launch spawns; a resume spawns the next one. */
 export const FIRST_CHILD_INSTANCE = 1;
+
+/**
+ * The cause every review whose reviewer had no snapshot of the code ends with: such a reviewer never had the code, so it is never the agent
+ * that last had it, and its review that does not hold returns the work to the builder.
+ */
+export const REVIEWED_WITHOUT_THE_CODE_CAUSE = 'reviewed-without-the-code';

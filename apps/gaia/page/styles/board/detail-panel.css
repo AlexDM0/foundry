@@ -280,3 +280,23 @@ b.board-detail-figure { font-weight: 500; color: var(--ink); }
 .board-where-it-lands-new { display: flex; flex-direction: column; gap: 8px; }
 .board-where-it-lands-branch { margin: 0; font: var(--fs-small)/1.4 var(--font-mono); color: var(--ink-muted); }
 .board-where-it-lands-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* The ticket's hook points: a passed or ahead one names its hooks, the one it waits at shows each hook's runs and moves by hand. */
+.board-detail-hook-point + .board-detail-hook-point { margin-top: var(--sp-2); }
+
+.board-detail-hook-point-title { margin: 0 0 4px; }
+
+.board-detail-hook-point[data-place="ahead"] .board-detail-hook-point-title { color: var(--ink-muted); }
+
+.board-detail-hooks { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.board-detail-hook-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+
+.board-detail-hook-runs { margin: 2px 0 0; padding-left: 16px; font-size: var(--fs-small); color: var(--ink-muted); }
+
+.board-detail-hook-findings { margin: 2px 0 0; padding-left: 16px; color: var(--ink); }
+
+/* What User said on the ticket: each answered question or waived item, its words over who asked and when. */
+.board-detail-answers { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+.board-detail-answer { display: flex; flex-direction: column; gap: 2px; }

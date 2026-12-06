@@ -5,6 +5,9 @@
 import type { AgentProgramRefusalCause, AgentToolUseDocument } from 'forge-contracts/BoardAgentDocuments';
 import type { ForgeBoardCommand }                              from 'forge-contracts/BoardCommand';
 import type {
+  BoardHookMoveKindDocument,
+  BoardHookRunOutcomeDocument,
+  BoardHookStandingDocument,
   BoardInterruptionCause,
   BoardJobStopRequest,
   BoardJobTurn,
@@ -12,42 +15,26 @@ import type {
   BoardSessionLastLineDocument,
   BoardSubagentDocument,
 } from 'forge-contracts/BoardJobDocuments';
-import type { BoardMergePrediction }   from 'forge-contracts/BoardMergeQueueDocument';
-import type { BoardHephaestusSetting } from 'forge-contracts/BoardPageDocuments';
+import type { BoardMergePrediction }                                   from 'forge-contracts/BoardMergeQueueDocument';
+import type { BoardCodeApprovalOfferDocument, BoardHephaestusSetting } from 'forge-contracts/BoardPageDocuments';
 import type {
   ApplyRequestReason,
   ApplyRequestState,
-  BoardPipelineHistoryEntryDocument,
   BoardPipelineStepRunTimeDocument,
   CheckedGateVerdict,
-  DerivedSettingsSource,
   GateCacheReport,
   GateCandidacy,
   GateProfileRunState,
-  MergePlacement,
   PipelineApproval,
   PipelineBillingDocument,
-  PipelineChangeDocument,
   PipelineCheckState,
-  PipelineEdgeLabelKind,
-  PipelineEdgeTone,
-  PipelineFlowStage,
-  PipelineGateRowDocument,
-  PipelineInsertableStep,
-  PipelineNodeDialogTarget,
-  PipelineNodeKind,
-  PipelineNodeMark,
-  PipelineOccupantDocument,
-  PipelineSetupMode,
   PipelineSetupStep,
   PipelineSetupStepState,
   PipelineStepEnding,
-  PipelineSwitchState,
   ResearchFindingTopic,
-  SetupEditDocument,
+  SetupContinueHoldDocument,
   SetupQuestionStep,
   SetupQuestionSubjectDocument,
-  SourceAnnotationKind,
 } from 'forge-contracts/BoardPipelineDocuments';
 import type {
   BoardAttentionActionLabel,
@@ -58,6 +45,12 @@ import type {
 import type {
   AgentEffort,
   AgentModel,
+  BringUpAbandonCause,
+  BringUpGateStanding,
+  CodeApprovalStage,
+  CodeAskedAgainCause,
+  CodeReviewStart,
+  CommitDescentDocument,
   DisplayState,
   DocumentMessageState,
   DocumentProposalState,
@@ -66,7 +59,6 @@ import type {
   DraftStage,
   DraftState,
   DraftWait,
-  EffectChange,
   GatePhase,
   JobState,
   PipelineAgentRole,
@@ -156,7 +148,6 @@ const JOB_STATE = {
   'awaiting-answer':    'awaiting-answer',
   'in-customs':         'in-customs',
   'gating':             'gating',
-  'merging-main':       'merging-main',
   'merging':            'merging',
   'landing':            'landing',
   'stopping':           'stopping',
@@ -206,23 +197,25 @@ const ATTENTION_KIND = {
   'draft-ticket':       'draft-ticket',
   'filing-draft':       'filing-draft',
   'review':             'review',
-  'merge-accept':       'merge-accept',
   'ticket-held':        'ticket-held',
+  'hook-wait':          'hook-wait',
+  'sign-off':           'sign-off',
+  'code-asked-again':   'code-asked-again',
+  'bring-up-stalled':   'bring-up-stalled',
 } as const satisfies Record<BoardAttentionKind, Gaia.BoardAttentionKind>;
 
 const ATTENTION_STAMP_WORD = {
-  'opened':      'opened',
-  'filed':       'filed',
-  'ready since': 'ready since',
-  'reviewed':    'reviewed',
-  'held since':  'held since',
+  'opened':        'opened',
+  'filed':         'filed',
+  'ready since':   'ready since',
+  'held since':    'held since',
+  'waiting since': 'waiting since',
 } as const satisfies Record<BoardAttentionStampWord, Gaia.BoardAttentionStampWord>;
 
 const ATTENTION_ACTION_LABEL = {
   Answer: 'Answer',
   Ready:  'Ready',
   Review: 'Review',
-  Accept: 'Accept',
   Open:   'Open',
 } as const satisfies Record<BoardAttentionActionLabel, Gaia.BoardAttentionActionLabel>;
 
@@ -233,6 +226,76 @@ const TARGET_SUBJECT = {
   job:      'job',
   incident: 'incident',
 } as const satisfies Record<BoardTargetSubject, Gaia.BoardTargetSubject>;
+
+const HOOK_STANDING = {
+  'due':           'due',
+  'running':       'running',
+  'passed':        'passed',
+  'said-no':       'said-no',
+  'could-not-run': 'could-not-run',
+} as const satisfies Record<BoardHookStandingDocument, Gaia.BoardHookStanding>;
+
+const HOOK_RUN_OUTCOME = {
+  'said-yes':      'said-yes',
+  'said-no':       'said-no',
+  'could-not-run': 'could-not-run',
+} as const satisfies Record<BoardHookRunOutcomeDocument, Gaia.BoardHookRunOutcome>;
+
+const HOOK_MOVE_KIND = {
+  'ticket-hook-run-again':  'ticket-hook-run-again',
+  'ticket-hook-move-past':  'ticket-hook-move-past',
+  'ticket-hook-red-accept': 'ticket-hook-red-accept',
+} as const satisfies Record<BoardHookMoveKindDocument, Gaia.BoardHookMoveKind>;
+
+const CODE_APPROVAL_STAGE = {
+  'choosing':         'choosing',
+  'bringing-up':      'bringing-up',
+  'bring-up-stalled': 'bring-up-stalled',
+  'in-review':        'in-review',
+  'signed-off':       'signed-off',
+  'moved-by-hand':    'moved-by-hand',
+} as const satisfies Record<CodeApprovalStage, Gaia.BoardCodeApprovalStage>;
+
+const BRING_UP_GATE_STANDING = {
+  'waiting':    'waiting',
+  'running':    'running',
+  'passed':     'passed',
+  'failed':     'failed',
+  'cannot-run': 'cannot-run',
+} as const satisfies Record<BringUpGateStanding, Gaia.BoardBringUpGateStanding>;
+
+const CODE_REVIEW_START = {
+  'up-to-date':         'up-to-date',
+  'as-it-is':           'as-it-is',
+  'brought-up-to-date': 'brought-up-to-date',
+  'bring-up-abandoned': 'bring-up-abandoned',
+} as const satisfies Record<CodeReviewStart, Gaia.BoardCodeReviewStart>;
+
+const BRING_UP_ABANDON_CAUSE = {
+  'red-past-its-count':      'red-past-its-count',
+  'cannot-resolve':          'cannot-resolve',
+  'review-as-it-was-before': 'review-as-it-was-before',
+  'stopped-by-user':         'stopped-by-user',
+} as const satisfies Record<BringUpAbandonCause, Gaia.BoardBringUpAbandonCause>;
+
+const CODE_ASKED_AGAIN_CAUSE = {
+  'agent-change-at-the-merge':  'agent-change-at-the-merge',
+  'changed-after-the-sign-off': 'changed-after-the-sign-off',
+} as const satisfies Record<CodeAskedAgainCause, Gaia.BoardCodeAskedAgainCause>;
+
+const COMMIT_DESCENT = {
+  'descends':         'descends',
+  'does-not-descend': 'does-not-descend',
+  'unknown':          'unknown',
+} as const satisfies Record<CommitDescentDocument, Gaia.BoardCommitDescent>;
+
+const CODE_APPROVAL_OFFER = {
+  'code-approve':              'code-approve',
+  'code-review-as-it-is':      'code-review-as-it-is',
+  'code-bring-up':             'code-bring-up',
+  'code-bring-up-abandon':     'code-bring-up-abandon',
+  'ticket-approval-move-past': 'ticket-approval-move-past',
+} as const satisfies Record<BoardCodeApprovalOfferDocument, Gaia.BoardCodeApprovalOffer>;
 
 const INTERRUPTION_CAUSE = {
   'child-lost':            'child-lost',
@@ -284,50 +347,55 @@ const MERGE_PREDICTION = {
 } as const satisfies Record<BoardMergePrediction, Gaia.BoardMergePrediction>;
 
 const OFFERED_COMMAND_KIND = {
-  'agent-look-again':           'agent-look-again',
-  'chart-range-set':            'chart-range-set',
-  'decision-answer':            'decision-answer',
-  'gate-profile-start':         'gate-profile-start',
-  'gate-profile-stop':          'gate-profile-stop',
-  'intake-close':               'intake-close',
-  'intake-start':               'intake-start',
-  'job-fresh':                  'job-fresh',
-  'job-message':                'job-message',
-  'job-stop':                   'job-stop',
-  'merge-accept':               'merge-accept',
-  'merge-update':               'merge-update',
-  'pipeline-agent-advise':      'pipeline-agent-advise',
-  'pipeline-agent-set':         'pipeline-agent-set',
-  'pipeline-apply':             'pipeline-apply',
-  'pipeline-apply-cancel':      'pipeline-apply-cancel',
-  'pipeline-assistant-set':     'pipeline-assistant-set',
-  'pipeline-check':             'pipeline-check',
-  'pipeline-constitution-edit': 'pipeline-constitution-edit',
-  'pipeline-draft-discard':     'pipeline-draft-discard',
-  'pipeline-draft-edit':        'pipeline-draft-edit',
-  'pipeline-draft-undo':        'pipeline-draft-undo',
-  'pipeline-setup-agent':       'pipeline-setup-agent',
-  'pipeline-setup-answer':      'pipeline-setup-answer',
-  'pipeline-setup-billing':     'pipeline-setup-billing',
-  'pipeline-setup-resume':      'pipeline-setup-resume',
-  'pipeline-setup-start':       'pipeline-setup-start',
-  'pipeline-setup-start-over':  'pipeline-setup-start-over',
-  'pipeline-setup-step':        'pipeline-setup-step',
-  'pipeline-tools-set':         'pipeline-tools-set',
-  'pipeline-update-start':      'pipeline-update-start',
-  'ticket-deliver-by-hand':     'ticket-deliver-by-hand',
-  'ticket-hold':                'ticket-hold',
-  'ticket-network':             'ticket-network',
-  'ticket-park':                'ticket-park',
-  'ticket-priority':            'ticket-priority',
-  'ticket-ready':               'ticket-ready',
-  'ticket-track-set':           'ticket-track-set',
-  'ticket-unhold':              'ticket-unhold',
-  'track-bring-main-in':        'track-bring-main-in',
-  'track-kind-set':             'track-kind-set',
-  'track-kind-switch-cancel':   'track-kind-switch-cancel',
-  'track-merge-to-main':        'track-merge-to-main',
-  'tracker-clear':              'tracker-clear',
+  'agent-look-again':                 'agent-look-again',
+  'chart-range-set':                  'chart-range-set',
+  'code-approve':                     'code-approve',
+  'code-bring-up':                    'code-bring-up',
+  'code-bring-up-abandon':            'code-bring-up-abandon',
+  'code-review-as-it-is':             'code-review-as-it-is',
+  'decision-answer':                  'decision-answer',
+  'gate-profile-start':               'gate-profile-start',
+  'gate-profile-stop':                'gate-profile-stop',
+  'intake-close':                     'intake-close',
+  'intake-start':                     'intake-start',
+  'job-fresh':                        'job-fresh',
+  'job-message':                      'job-message',
+  'job-stop':                         'job-stop',
+  'pipeline-agent-set':               'pipeline-agent-set',
+  'pipeline-apply':                   'pipeline-apply',
+  'pipeline-apply-cancel':            'pipeline-apply-cancel',
+  'pipeline-assistant-set':           'pipeline-assistant-set',
+  'pipeline-check':                   'pipeline-check',
+  'pipeline-setup-agent':             'pipeline-setup-agent',
+  'pipeline-setup-answer':            'pipeline-setup-answer',
+  'pipeline-setup-billing':           'pipeline-setup-billing',
+  'pipeline-setup-resume':            'pipeline-setup-resume',
+  'pipeline-setup-start':             'pipeline-setup-start',
+  'pipeline-setup-start-over':        'pipeline-setup-start-over',
+  'pipeline-setup-step':              'pipeline-setup-step',
+  'pipeline-document-agent-start':    'pipeline-document-agent-start',
+  'pipeline-document-agent-message':  'pipeline-document-agent-message',
+  'pipeline-document-agent-writes':   'pipeline-document-agent-writes',
+  'pipeline-document-agent-proposal': 'pipeline-document-agent-proposal',
+  'pipeline-tools-set':               'pipeline-tools-set',
+  'ticket-approval-move-past':        'ticket-approval-move-past',
+  'ticket-deliver-by-hand':           'ticket-deliver-by-hand',
+  'ticket-hold':                      'ticket-hold',
+  'ticket-hook-move-past':            'ticket-hook-move-past',
+  'ticket-hook-red-accept':           'ticket-hook-red-accept',
+  'ticket-hook-run-again':            'ticket-hook-run-again',
+  'ticket-network':                   'ticket-network',
+  'ticket-park':                      'ticket-park',
+  'ticket-priority':                  'ticket-priority',
+  'ticket-ready':                     'ticket-ready',
+  'ticket-sign-off':                  'ticket-sign-off',
+  'ticket-track-set':                 'ticket-track-set',
+  'ticket-unhold':                    'ticket-unhold',
+  'track-bring-main-in':              'track-bring-main-in',
+  'track-kind-set':                   'track-kind-set',
+  'track-kind-switch-cancel':         'track-kind-switch-cancel',
+  'track-merge-to-main':              'track-merge-to-main',
+  'tracker-clear':                    'tracker-clear',
 } as const satisfies Record<ForgeBoardCommand['kind'], Gaia.BoardOfferedCommandKind>;
 
 const TRACK_KIND = { normal: 'normal', proto: 'proto' } as const satisfies Record<BoardTrackKindDocument, BoardTrackKind>;
@@ -395,18 +463,13 @@ const DOCUMENT_PROPOSAL_STATE = {
   proposed: 'proposed', applied: 'applied', discarded: 'discarded', conflicted: 'conflicted'
 } as const satisfies Record<DocumentProposalState, Gaia.BoardDocumentProposalState>;
 
-const EFFECT_CHANGE = {
-  adds: 'adds', changes: 'changes', removes: 'removes', unresolved: 'unresolved'
-} as const satisfies Record<EffectChange, Gaia.BoardEffectChange>;
-
 const BILLING_MODE = { subscription: 'subscription', api: 'api' } as const satisfies Record<PipelineBillingDocument['mode'], Gaia.BoardBillingMode>;
 
 const SETUP_STEP = {
-  agent:        'agent',
   billing:      'billing',
   research:     'research',
   constitution: 'constitution',
-  design:       'design',
+  pipeline:     'pipeline',
   apply:        'apply',
 } as const satisfies Record<PipelineSetupStep, Gaia.BoardSetupStep>;
 
@@ -440,8 +503,6 @@ const SETUP_STEP_STATE = {
   'needs-recheck': 'needs-recheck',
 } as const satisfies Record<PipelineSetupStepState, Gaia.BoardSetupStepState>;
 
-const SETUP_MODE = { setup: 'setup', update: 'update', advise: 'advise' } as const satisfies Record<PipelineSetupMode, Gaia.BoardSetupMode>;
-
 const FINDING_TOPIC = {
   'stack':                  'stack',
   'scripts':                'scripts',
@@ -455,8 +516,21 @@ const GATE_CANDIDACY = { 'gate': 'gate', 'not-a-gate': 'not-a-gate', 'unsure': '
 const SETUP_QUESTION_STEP = {
   research:     'research',
   constitution: 'constitution',
-  design:       'design',
+  pipeline:     'pipeline',
 } as const satisfies Record<SetupQuestionStep, Gaia.BoardSetupQuestionStep>;
+
+const SETUP_CONTINUE_HOLD_KIND = {
+  'agent-not-started':  'agent-not-started',
+  'agent-reading':      'agent-reading',
+  'agent-writing':      'agent-writing',
+  'agent-proposing':    'agent-proposing',
+  'questions-open':     'questions-open',
+  'agent-stopped':      'agent-stopped',
+  'no-agent-program':   'no-agent-program',
+  'billing-not-chosen': 'billing-not-chosen',
+  'api-key-not-set':    'api-key-not-set',
+  'cap-invalid':        'cap-invalid',
+} as const satisfies Record<SetupContinueHoldDocument['kind'], Gaia.BoardSetupContinueHoldKind>;
 
 const SETUP_QUESTION_SUBJECT_KIND = {
   node:    'node',
@@ -464,14 +538,6 @@ const SETUP_QUESTION_SUBJECT_KIND = {
   rule:    'rule',
   finding: 'finding',
 } as const satisfies Record<SetupQuestionSubjectDocument['kind'], Gaia.BoardSetupQuestionSubjectKind>;
-
-const SOURCE_ANNOTATION_KIND = {
-  'contributing':      'contributing',
-  'research':          'research',
-  'installed-default': 'installed-default',
-} as const satisfies Record<SourceAnnotationKind, Gaia.BoardSourceAnnotationKind>;
-
-const EDIT_AUTHOR = { agent: 'agent', user: 'user' } as const satisfies Record<SetupEditDocument['by'], Gaia.BoardEditAuthor>;
 
 const APPLY_REQUEST_STATE = { committing: 'committing', held: 'held', refused: 'refused' } as const satisfies Record<ApplyRequestState, Gaia.BoardApplyRequestState>;
 
@@ -484,6 +550,7 @@ const APPLY_REQUEST_REASON = {
   'constitution-commit-unsigned':         'constitution-commit-unsigned',
   'constitution-commit-unexpected-paths': 'constitution-commit-unexpected-paths',
   'constitution-moved':                   'constitution-moved',
+  'board-document-on-main':               'board-document-on-main',
   'pipeline-moved':                       'pipeline-moved',
 } as const satisfies Record<ApplyRequestReason, Gaia.BoardApplyRequestReason>;
 
@@ -502,83 +569,6 @@ const CHECKED_GATE_VERDICT = {
   'disagreeing': 'disagreeing',
 } as const satisfies Record<CheckedGateVerdict, Gaia.BoardCheckedGateVerdict>;
 
-const PIPELINE_NODE_KIND = {
-  'ticket-creation':      'ticket-creation',
-  'human-ticket-review':  'human-ticket-review',
-  'spec-writing':         'spec-writing',
-  'human-spec-review':    'human-spec-review',
-  'plan-writing':         'plan-writing',
-  'human-plan-review':    'human-plan-review',
-  'builder':              'builder',
-  'gates':                'gates',
-  'review':               'review',
-  're-review':            're-review',
-  'merge-main-into-tree': 'merge-main-into-tree',
-  'human-code-review':    'human-code-review',
-  'ready-for-airlock':    'ready-for-airlock',
-  'airlock':              'airlock',
-  'fast-forward-main':    'fast-forward-main',
-} as const satisfies Record<PipelineNodeKind, Gaia.BoardPipelineNodeKind>;
-
-const PIPELINE_NODE_MARK = {
-  unchanged: 'unchanged',
-  proposed:  'proposed',
-  changed:   'changed',
-  new:       'new',
-  removed:   'removed',
-} as const satisfies Record<PipelineNodeMark, Gaia.BoardPipelineNodeMark>;
-
-const MERGE_PLACEMENT = {
-  'before-review':            'before-review',
-  'before-human-code-review': 'before-human-code-review',
-  'airlock':                  'airlock',
-} as const satisfies Record<MergePlacement, Gaia.BoardMergePlacement>;
-
-const DERIVED_SETTINGS_SOURCE = {
-  'last-worker': 'last-worker',
-  'builder':     'builder',
-} as const satisfies Record<DerivedSettingsSource, Gaia.BoardDerivedSettingsSource>;
-
-const SWITCH_STATE = { on: 'on', off: 'off' } as const satisfies Record<PipelineSwitchState, Gaia.BoardSwitchState>;
-
-const NODE_DIALOG_TARGET = {
-  'agent-step':            'agent-step',
-  'review-step':           'review-step',
-  'review-step-re-review': 'review-step-re-review',
-  'merge-step':            'merge-step',
-  'merge-step-re-review':  'merge-step-re-review',
-  'gates-tab':             'gates-tab',
-} as const satisfies Record<PipelineNodeDialogTarget, Gaia.BoardNodeDialogTarget>;
-
-const EDGE_TONE = { forward: 'forward', rollback: 'rollback', loop: 'loop' } as const satisfies Record<PipelineEdgeTone, Gaia.BoardEdgeTone>;
-
-const EDGE_LABEL_KIND = {
-  'all-green':                     'all-green',
-  'red-builder-fixes':             'red-builder-fixes',
-  'conflict-or-red-builder-fixes': 'conflict-or-red-builder-fixes',
-  'red-reviewer-fixes':            'red-reviewer-fixes',
-  'red-last-worker-fixes':         'red-last-worker-fixes',
-  'gates-again-after-re-review':   'gates-again-after-re-review',
-} as const satisfies Record<PipelineEdgeLabelKind, Gaia.BoardEdgeLabelKind>;
-
-const INSERTABLE_STEP = {
-  'build-gates':       'build-gates',
-  'review':            'review',
-  'human-code-review': 'human-code-review',
-  'review-gates':      'review-gates',
-  're-review':         're-review',
-  'merge-gates':       'merge-gates',
-  'airlock-re-review': 'airlock-re-review',
-} as const satisfies Record<PipelineInsertableStep, Gaia.BoardInsertableStep>;
-
-const OCCUPANT_KIND = { ticket: 'ticket', draft: 'draft' } as const satisfies Record<PipelineOccupantDocument['occupantKind'], Gaia.BoardOccupantKind>;
-
-const GATE_ROW_KIND = { prepare: 'prepare', gate: 'gate' } as const satisfies Record<PipelineGateRowDocument['rowKind'], Gaia.BoardGateRowKind>;
-
-const CHANGE_KIND = { changed: 'changed', new: 'new', removed: 'removed' } as const satisfies Record<PipelineChangeDocument['changeKind'], Gaia.BoardChangeKind>;
-
-const FLOW_STAGE = { proposal: 'proposal', live: 'live', editing: 'editing' } as const satisfies Record<PipelineFlowStage, Gaia.BoardFlowStage>;
-
 const PROFILE_RUN_STATE = {
   'queued':     'queued',
   'running':    'running',
@@ -593,21 +583,9 @@ const CACHE_REPORT = { hit: 'hit', partial: 'partial', miss: 'miss' } as const s
 
 const STEP_KIND = { prepare: 'prepare', gate: 'gate' } as const satisfies Record<BoardPipelineStepRunTimeDocument['stepKind'], Gaia.BoardStepKind>;
 
-const STEP_ENDING = { 'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound' } as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
-
-const PIPELINE_HISTORY_KIND = {
-  'pipeline-gate-added':       'pipeline-gate-added',
-  'pipeline-gate-removed':     'pipeline-gate-removed',
-  'pipeline-gates-none':       'pipeline-gates-none',
-  'pipeline-gates-ordered':    'pipeline-gates-ordered',
-  'pipeline-prepare-step-set': 'pipeline-prepare-step-set',
-  'pipeline-approval-set':     'pipeline-approval-set',
-  'pipeline-assistant-set':    'pipeline-assistant-set',
-  'pipeline-setup-opened':     'pipeline-setup-opened',
-  'pipeline-draft-discarded':  'pipeline-draft-discarded',
-  'pipeline-setup-discarded':  'pipeline-setup-discarded',
-  'hephaestus-set':            'hephaestus-set',
-} as const satisfies Record<BoardPipelineHistoryEntryDocument['kind'], Gaia.BoardPipelineHistoryKind>;
+const STEP_ENDING = {
+  'passed': 'passed', 'failed': 'failed', 'time-bound': 'time-bound', 'cannot-run': 'cannot-run'
+} as const satisfies Record<PipelineStepEnding, Gaia.BoardStepEnding>;
 
 /** Every value list of the board Gaia reads, each by the name of its union. */
 const BOARD_VOCABULARIES = {
@@ -629,6 +607,16 @@ const BOARD_VOCABULARIES = {
   attentionStampWord:       ATTENTION_STAMP_WORD,
   attentionActionLabel:     ATTENTION_ACTION_LABEL,
   targetSubject:            TARGET_SUBJECT,
+  hookStanding:             HOOK_STANDING,
+  hookRunOutcome:           HOOK_RUN_OUTCOME,
+  hookMoveKind:             HOOK_MOVE_KIND,
+  codeApprovalStage:        CODE_APPROVAL_STAGE,
+  codeReviewStart:          CODE_REVIEW_START,
+  bringUpAbandonCause:      BRING_UP_ABANDON_CAUSE,
+  bringUpGateStanding:      BRING_UP_GATE_STANDING,
+  codeAskedAgainCause:      CODE_ASKED_AGAIN_CAUSE,
+  commitDescent:            COMMIT_DESCENT,
+  codeApprovalOffer:        CODE_APPROVAL_OFFER,
   interruptionCause:        INTERRUPTION_CAUSE,
   resumeWait:               RESUME_WAIT,
   jobStopRequest:           JOB_STOP_REQUEST,
@@ -654,41 +642,24 @@ const BOARD_VOCABULARIES = {
   draftWait:                DRAFT_WAIT,
   documentMessageState:     DOCUMENT_MESSAGE_STATE,
   documentProposalState:    DOCUMENT_PROPOSAL_STATE,
-  effectChange:             EFFECT_CHANGE,
   billingMode:              BILLING_MODE,
   setupStep:                SETUP_STEP,
   setupStepState:           SETUP_STEP_STATE,
   agentProgramRefusalCause: AGENT_PROGRAM_REFUSAL_CAUSE,
   agentToolUseKind:         AGENT_TOOL_USE_KIND,
-  setupMode:                SETUP_MODE,
   findingTopic:             FINDING_TOPIC,
   gateCandidacy:            GATE_CANDIDACY,
   setupQuestionStep:        SETUP_QUESTION_STEP,
+  setupContinueHoldKind:    SETUP_CONTINUE_HOLD_KIND,
   setupQuestionSubjectKind: SETUP_QUESTION_SUBJECT_KIND,
-  sourceAnnotationKind:     SOURCE_ANNOTATION_KIND,
-  editAuthor:               EDIT_AUTHOR,
   applyRequestState:        APPLY_REQUEST_STATE,
   applyRequestReason:       APPLY_REQUEST_REASON,
   checkState:               CHECK_STATE,
   checkedGateVerdict:       CHECKED_GATE_VERDICT,
-  pipelineNodeKind:         PIPELINE_NODE_KIND,
-  pipelineNodeMark:         PIPELINE_NODE_MARK,
-  mergePlacement:           MERGE_PLACEMENT,
-  derivedSettingsSource:    DERIVED_SETTINGS_SOURCE,
-  switchState:              SWITCH_STATE,
-  nodeDialogTarget:         NODE_DIALOG_TARGET,
-  edgeTone:                 EDGE_TONE,
-  edgeLabelKind:            EDGE_LABEL_KIND,
-  insertableStep:           INSERTABLE_STEP,
-  occupantKind:             OCCUPANT_KIND,
-  gateRowKind:              GATE_ROW_KIND,
-  changeKind:               CHANGE_KIND,
-  flowStage:                FLOW_STAGE,
   profileRunState:          PROFILE_RUN_STATE,
   cacheReport:              CACHE_REPORT,
   stepKind:                 STEP_KIND,
   stepEnding:               STEP_ENDING,
-  pipelineHistoryKind:      PIPELINE_HISTORY_KIND,
 } as const;
 
 export type BoardVocabularyName = keyof typeof BOARD_VOCABULARIES;

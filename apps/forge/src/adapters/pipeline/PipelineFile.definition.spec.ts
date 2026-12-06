@@ -46,12 +46,12 @@ describe('a stored definition', () => {
 
   test('is refused with a key it does not know, such as the retired entities', () => {
     expect(reasonOf((stored) => { stored['entities'] = []; }))
-      .toBe('definition."entities" is not a pipeline key; the keys are ticketPhase, buildPhase, reviewPhase, mergePhase, gates, prepareSteps, ticketArtifactStorage');
+      .toBe('definition."entities" is not a pipeline key; the keys are ticketPhase, buildPhase, reviewPhase, mergePhase, hookPoints, gates, prepareSteps, ticketArtifactStorage');
   });
 
   test('is refused with a key of today\'s agent settings on a step', () => {
     expect(reasonOf((stored) => { writableRecord(stored.buildPhase.builder)['instructions'] = []; }))
-      .toBe('definition.buildPhase.builder."instructions" is not a pipeline key; the keys are name, model, effort, delivers');
+      .toBe('definition.buildPhase.builder."instructions" is not a pipeline key; the keys are name, model, effort, context, delivers, boundTurns');
   });
 
   test('is refused when a key of its closed shape is missing', () => {

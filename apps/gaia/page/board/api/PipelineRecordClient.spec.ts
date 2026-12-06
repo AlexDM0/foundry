@@ -15,9 +15,9 @@ describe('the pipeline record\'s read client', () => {
   test('reads each route with the session cookie and no Authorization header, and answers of this version are read', async () => {
     const relay = fakeRelayRequests();
     const client = PipelineRecordClient.create('example-tracker', relay.sendRequest);
-    relay.answerWith(Response.json({ pipelineRecordVersion: 1, versions: VERSIONS }));
-    relay.answerWith(Response.json({ pipelineRecordVersion: 1, version: { readingVerdict: 'older' } }));
-    relay.answerWith(Response.json({ pipelineRecordVersion: 1, draft: { readingVerdict: 'absent' } }));
+    relay.answerWith(Response.json({ pipelineRecordVersion: 2, versions: VERSIONS }));
+    relay.answerWith(Response.json({ pipelineRecordVersion: 2, version: { readingVerdict: 'older' } }));
+    relay.answerWith(Response.json({ pipelineRecordVersion: 2, draft: { readingVerdict: 'absent' } }));
     expect([await client.readVersions(), await client.readVersion(2), await client.readDraft()]).toEqual([
       { verdict: 'read', reading: VERSIONS },
       { verdict: 'read', reading: { readingVerdict: 'older' } },
@@ -35,8 +35,8 @@ describe('the pipeline record\'s read client', () => {
   test('an answer of another version, or without its part, is unreadable', async () => {
     const relay = fakeRelayRequests();
     const client = PipelineRecordClient.create('example-tracker', relay.sendRequest);
+    relay.answerWith(Response.json({ pipelineRecordVersion: 3, versions: VERSIONS }));
     relay.answerWith(Response.json({ pipelineRecordVersion: 2, versions: VERSIONS }));
-    relay.answerWith(Response.json({ pipelineRecordVersion: 1, versions: VERSIONS }));
     expect([await client.readVersions(), await client.readDraft()]).toEqual([{ verdict: 'unreadable' }, { verdict: 'unreadable' }]);
   });
 

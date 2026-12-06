@@ -1,7 +1,7 @@
 /**
  * The board document's ingestion over the boards a scratch forge at the supported version answered (`hephaestus-fetch-board`): every served
- * fact maps to its field of Gaia's model unchanged, through each recorded setup stage; a missing key or a value outside a value list makes
- * the document malformed and is named; a key Gaia does not read is passed over.
+ * fact maps to its field of Gaia's model unchanged, through each recorded setup stage and a run past Approve the code; a missing key or a
+ * value outside a value list makes the document malformed and is named; a key Gaia does not read is passed over.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -149,7 +149,7 @@ describe('boardOf, on the board of a forge at work', () => {
       { model: 'sonnet', effort: 'medium' },
       { model: 'opus', effort: 'high' },
     ]);
-    expect(limits.defaultDocumentsOfRole).toEqual({ builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'if-person-approved' } });
+    expect(limits.defaultDocumentsOfRole).toEqual({ builder: { spec: 'always', plan: 'always' }, reviewer: { spec: 'always', plan: 'always' } });
     expect(limits.fixedDocumentsOfRole).toEqual({ builder: [], reviewer: ['spec'] });
     expect(limits.defaultApprovals).toEqual({
       tickets: true, merge: false, spec: true, plan: true
@@ -157,25 +157,25 @@ describe('boardOf, on the board of a forge at work', () => {
     expect(limits.defaultTicketWritingRoute).toBe('one-ticket');
   });
 
-  test('keeps the applied pipeline with its application', async () => {
+  test('keeps the billing of the board\'s settings beside the applied version of the record', async () => {
     const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
-    if (pipeline.applied.readingVerdict !== 'readable') throw new Error('The recorded pipeline is readable.');
-    expect(pipeline.applied.application).toMatchObject({ appliedRevision: 1 });
-    expect(pipeline.applied.pipeline.gates.map(({ name }) => name)).toEqual(['unit']);
+    const { appliedVersion } = pipeline.record;
+    expect([pipeline.storedBilling, appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.versionNumber : null]).toEqual([{ mode: 'subscription' }, 1]);
+    expect(Object.hasOwn(pipeline, 'applied')).toBe(false);
   });
 
-  test('reads the Assistant\'s switch from the stored pipeline as the forge served it: off once switched off, the key gone, and on once switched on again', async () => {
+  test('reads the Assistant\'s switch from the board\'s settings as the forge served it: off once switched off, and on once switched on again', async () => {
     expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument())).assistantIsOn).toBe(true);
     const switchedOff = await recordedBoardDocumentOf('assistant-switched-off') as MutableDocument;
-    expect(Object.hasOwn(recordAt(switchedOff, ['pipeline', 'pipeline']), 'assistant')).toBe(false);
+    expect(recordAt(switchedOff, ['boardSettings'])['assistantIsOn']).toBe(false);
     expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, switchedOff)).assistantIsOn).toBe(false);
     expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await recordedBoardDocumentOf('assistant-switched-on'))).assistantIsOn).toBe(true);
   });
 
-  test('reads the Assistant\'s switch as off while no readable pipeline is stored', async () => {
-    const withoutPipeline = await boardAtWorkDocument();
-    withoutPipeline['pipeline'] = { readingVerdict: 'absent' };
-    expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, withoutPipeline)).assistantIsOn).toBe(false);
+  test('reads no stored billing while the board\'s settings hold none', async () => {
+    const withoutBilling = await boardAtWorkDocument();
+    recordAt(withoutBilling, ['boardSettings'])['billing'] = null;
+    expect(boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, withoutBilling)).pipeline.storedBilling).toBeNull();
   });
 
   test('keeps the Apply refusal the forge serves, its code, fields and sentence unchanged', async () => {
@@ -186,15 +186,35 @@ describe('boardOf, on the board of a forge at work', () => {
       sentence: expect.stringMatching(/^Pipeline setup S2/),
     });
     expect(setup?.record.stepStates).toEqual({
-      agent: 'done', billing: 'done', research: 'done', constitution: 'done', design: 'done', apply: 'not-started'
+      billing: 'done', research: 'done', constitution: 'in-progress', pipeline: 'not-started', apply: 'not-started'
     });
+  });
+
+  test('keeps the setup at its constitution: the step shown and when, its open question holding Continue, no key to read and what Apply commits', async () => {
+    const { setup } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument())).pipeline;
+    expect(setup?.record).toMatchObject({
+      currentStep: 'constitution', shownStep: 'constitution', leftAt: expect.any(String), agentNotFound: null
+    });
+    const apply = { committedPaths: [], storageAdapterId: 'files', versionNumber: 2 };
+    expect([setup?.continueHold, setup?.billingKey, setup?.apply]).toEqual([{ kind: 'questions-open', count: 1 }, null, apply]);
+  });
+
+  test('keeps a step left for an earlier one: the research shown while the setup stands at its constitution', async () => {
+    const { setup } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await recordedBoardDocumentOf('setup-step-left'))).pipeline;
+    expect([setup?.record.currentStep, setup?.record.shownStep]).toEqual(['constitution', 'research']);
+  });
+
+  test('keeps the gate a setup\'s draft adds before any Apply in the gates\' statistics, by its id with its benchmark', async () => {
+    const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
+    const [profileRun] = pipeline.profileRuns;
+    expect(pipeline.record?.gateStatistics.gates.find((gate) => gate.gateId === profileRun?.gateId)).toMatchObject({ source: 'benchmark' });
   });
 
   test('keeps each step line\'s newest run time with its kind, name, phase and ending', async () => {
     const { pipeline } = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await boardAtWorkDocument()));
     expect(pipeline.stepRunTimes).toEqual([{
       stepKind:        'gate',
-      stepName:        'unit',
+      stepName:        'e2e',
       phase:           'build',
       runMilliseconds: expect.any(Number),
       ending:          'passed',
@@ -205,6 +225,38 @@ describe('boardOf, on the board of a forge at work', () => {
   test('reads the board a forge serves while an install change holds its launches', async () => {
     const board = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, await recordedBoardDocumentOf('board-install-held')));
     expect(board.hephaestus.state).toBe('held-by-install-change');
+  });
+});
+
+/** The tracker id of the second board the recording drives past a run, Example Checkout. */
+const RECORDED_RUN_TRACKER_ID = 'example-checkout-3b9e';
+
+describe('boardOf, on a board a run drove past a build and a review', () => {
+  test('reads each ticket at Approve the code in review, its green current and its branch\'s commits as the run made them', async () => {
+    const board = boardOf(INGESTION.boardOf(RECORDED_RUN_TRACKER_ID, await recordedBoardDocumentOf('board-at-code-approval')));
+    const codeApprovals = board.page.tickets.map((ticket) => ticket.codeApproval);
+    expect(codeApprovals.map((codeApproval) => codeApproval?.stage)).toEqual(['in-review', 'in-review']);
+    for (const codeApproval of codeApprovals) {
+      expect(codeApproval?.gates).toEqual({ greenPhase: 'build', greenIsCurrent: true });
+      expect(codeApproval?.offers).toContain('code-approve');
+      expect(codeApproval?.summary?.commitsBehind).toBe(0);
+      expect(codeApproval?.summary?.change?.commits.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('reads a ticket approved and delivered, and one moved past Approve the code by hand with who, why and the commit it handed on', async () => {
+    const board = boardOf(INGESTION.boardOf(RECORDED_RUN_TRACKER_ID, await recordedBoardDocumentOf('board-approval-moved-past')));
+    const [approved, movedPast] = board.page.tickets;
+    expect(approved?.status).toBe('delivered');
+    expect(movedPast?.codeApproval?.stage).toBe('moved-by-hand');
+    expect(movedPast?.codeApproval?.summary?.commitsBehind).toBe(1);
+    const branchCommit = movedPast?.codeApproval?.summary?.branchCommit;
+    expect(branchCommit).toEqual(expect.any(String));
+    expect(movedPast?.movesByHand).toMatchObject([
+      {
+        move: 'move-past-approval', approval: 'approve-the-code', commit: branchCommit, by: 'USER', reason: 'Example: reviewed outside forge.'
+      },
+    ]);
   });
 });
 
@@ -232,20 +284,19 @@ describe('boardOf, on a forge\'s agent', () => {
     expect(record?.currentStep).toBe('billing');
     expect(record?.billing).toBeNull();
     expect(record?.agent).toEqual({ vendor: vendors[0]?.vendor ?? '', program: { pinned: '/Users/example/.bun/bin/bun' } });
-    expect(record?.stepStates).toMatchObject({ agent: 'done', billing: 'in-progress', research: 'not-started' });
+    expect(record?.stepStates).toMatchObject({ billing: 'in-progress', research: 'not-started' });
     expect(record?.tools).toEqual(board.agent.tools);
     expect(record?.agentJobId).toBeNull();
     expect(board.jobs).toEqual([]);
   });
 
-  test('reads the agent chosen, pinned to its program, which runs with its version, beside the applied pipeline and the update that follow it', async () => {
+  test('reads the agent chosen, pinned to its program, which runs with its version, beside the second setup that follows it', async () => {
     const document = await boardAtWorkDocument();
     const [vendor] = recordAt(document, ['agent'])['vendors'] as { vendor: string }[];
     const board = boardOf(INGESTION.boardOf(RECORDED_TRACKER_ID, document));
     const choice = { vendor: vendor?.vendor, program: { pinned: '/Users/example/.bun/bin/bun' } };
     expect(board.agent).toMatchObject({ choice, programPath: '/Users/example/.bun/bin/bun', check: { verdict: 'runs', version: expect.any(String) } });
-    expect(board.pipeline.applied).toMatchObject({ pipeline: { agent: choice, tools: null } });
-    expect(board.pipeline.setup?.record).toMatchObject({ currentStep: 'design', agent: choice, tools: board.agent.tools });
+    expect(board.pipeline.setup?.record).toMatchObject({ currentStep: 'constitution', agent: choice, tools: board.agent.tools });
     expect(board.jobs.map((job) => job.notLaunched)).toEqual(board.jobs.map(() => null));
   });
 
@@ -290,7 +341,7 @@ describe('boardOf, on a document Gaia cannot read', () => {
 
   test('reads no board whose Assistant switch is no boolean', async () => {
     const document = await boardAtWorkDocument();
-    recordAt(document, ['pipeline', 'pipeline'])['assistant'] = 'on';
+    recordAt(document, ['boardSettings'])['assistantIsOn'] = 'on';
     expect(INGESTION.boardOf(RECORDED_TRACKER_ID, document).board).toBeNull();
   });
 

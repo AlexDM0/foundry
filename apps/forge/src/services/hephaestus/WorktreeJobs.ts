@@ -1,5 +1,5 @@
 /**
- * Where a build or review job works: whether a job works a ticket's worktree, its ticket, worktree, branch, tree and job folder, and the
+ * Where a build, review or bring-up job works: whether a job works a ticket's worktree, its ticket, worktree, branch, tree and job folder, and the
  * files Hephaestus keeps there.
  */
 import type { Job, JobKind }                       from '../../domain/tracker-model/@types/Job.ts';
@@ -33,8 +33,11 @@ export const JOB_FILES = {
 export const REVIEW_JOB_KIND = 'review';
 export const CONFLICT_RE_REVIEWER_ROLE = 'conflict-re-reviewer';
 
-/** The jobs whose session works a ticket's worktree: each is prepared, verified and gated the same way, and only its outcome differs. */
-const WORKTREE_JOB_KINDS: readonly JobKind[] = ['build', REVIEW_JOB_KIND];
+/**
+ * The jobs whose session works a ticket's worktree: each is prepared, verified and gated, and only its outcome differs. A bring-up's merge
+ * is checked and gated by its own rounds.
+ */
+const WORKTREE_JOB_KINDS: readonly JobKind[] = ['build', REVIEW_JOB_KIND, 'bring-up'];
 
 function isWorktreeJob(job: Readonly<Job>): boolean {
   return WORKTREE_JOB_KINDS.includes(job.kind);

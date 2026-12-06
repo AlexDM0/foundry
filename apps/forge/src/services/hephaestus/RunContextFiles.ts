@@ -2,15 +2,15 @@
  * The ticket's files a run is given at its launch, read through the one call that serves a run: a file of text as labelled data in its
  * first message, any other as the path of a copy it can only read, and the names that matched nothing or whose file is damaged named.
  */
-import type { Job }              from '../../domain/tracker-model/@types/Job.ts';
-import type { StepKey }          from '../../domain/tracker-model/@types/Pipeline.ts';
-import type { FileForRun }       from '../../domain/tracker-model/@types/TicketArtifact.ts';
-import type { Board }            from '../../domain/tracker-model/Board.ts';
-import { DocumentAgentJobUtil }  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
-import { EditedDocumentUtil }    from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
-import { ExpectedArtifactsUtil } from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
-import { ReadCopyFolders }       from '../artifact-storage/ReadCopyFolders.ts';
-import type { TicketArtifacts }  from '../artifact-storage/TicketArtifacts.ts';
+import type { Job }                              from '../../domain/tracker-model/@types/Job.ts';
+import type { StepKey }                          from '../../domain/tracker-model/@types/Pipeline.ts';
+import type { FileForRun, TicketRecordFileName } from '../../domain/tracker-model/@types/TicketArtifact.ts';
+import type { Board }                            from '../../domain/tracker-model/Board.ts';
+import { DocumentAgentJobUtil }                  from '../../domain/tracker-model/utils/DocumentAgentJobUtil.ts';
+import { EditedDocumentUtil }                    from '../../domain/tracker-model/utils/EditedDocumentUtil.ts';
+import { ExpectedArtifactsUtil }                 from '../../domain/tracker-model/utils/ExpectedArtifactsUtil.ts';
+import { ReadCopyFolders }                       from '../artifact-storage/ReadCopyFolders.ts';
+import type { TicketArtifacts }                  from '../artifact-storage/TicketArtifacts.ts';
 
 /** What a run's first message names of the ticket's files beyond its text and its spec and plan, which it shows in their own places. */
 export interface RunContextFacts {
@@ -52,24 +52,38 @@ export interface RunContextSource {
   job:               Readonly<Job>;
   ticketArtifacts:   TicketArtifacts;
   trackerDataFolder: string;
+  /** A hook's Context, read in place of a row's: a hook is shown nothing elsewhere, so each file it names is in its section. */
+  hookContext?:      readonly string[];
+  /** The ticket's record, when a hook's Context names it: served as it stands at the launch, with every entry written before it. */
+  hookKeptByForge?:  readonly TicketRecordFileName[];
+}
+
+/** The names the run reads and the files its first message shows in their own places; `null` for a run that reads none. */
+function namedFilesOf(source: RunContextSource, ticketId: string): { namedFiles: readonly string[]; shownElsewhere: ReadonlySet<string | null> } | null {
+  const { board, job, hookContext } = source;
+  if (hookContext !== undefined) return { namedFiles: hookContext, shownElsewhere: new Set() };
+  const rowId = readingRowOf(job);
+  if (rowId === null) return null;
+  const shownElsewhere = new Set([board.ownDocumentNameOf(ticketId), ...(board.editedDocumentsOf(ticketId)?.documents ?? []).map((document) => document.fileName)]);
+  return { namedFiles: board.namesReadByRowOf(ticketId, rowId), shownElsewhere };
 }
 
 /**
  * The files of the run's context, read at its launch; `ticket-held` when the ticket's record or storage cannot be used, so the run does not
- * start. The ticket's own document and its spec and plan are read, as the run's hand-over names them, and shown in their own places; the
- * ticket's text stands in for its own document until one is delivered, so that name is never named as matching nothing.
+ * start. For a step's run, the ticket's own document and its spec and plan are read, as the run's hand-over names them, and shown in their
+ * own places; the ticket's text stands in for its own document until one is delivered, so that name is never named as matching nothing.
  */
 async function runContextOf(source: RunContextSource): Promise<RunContextFacts | 'ticket-held'> {
   const { board, job } = source;
   const ticketId = job.ticketIds[0];
-  const rowId = readingRowOf(job);
-  if (ticketId === undefined || rowId === null) return NO_RUN_CONTEXT;
+  const named = ticketId === undefined ? null : namedFilesOf(source, ticketId);
+  if (ticketId === undefined || named === null) return NO_RUN_CONTEXT;
   if (board.ticketIdsWithAnUnusableRecord().includes(ticketId)) return 'ticket-held';
-  const namedFiles = board.namesReadByRowOf(ticketId, rowId);
-  if (namedFiles.length === 0) return NO_RUN_CONTEXT;
-  const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles });
+  const { namedFiles, shownElsewhere } = named;
+  const keptByForge = source.hookKeptByForge ?? [];
+  if (namedFiles.length === 0 && keptByForge.length === 0) return NO_RUN_CONTEXT;
+  const reading = await source.ticketArtifacts.readFilesForRun({ ticketNumber: ticketId, namedFiles: [...namedFiles], ...(keptByForge.length === 0 ? {} : { keptByForge }) });
   if (reading.heldBy !== null) return 'ticket-held';
-  const shownElsewhere = new Set([board.ownDocumentNameOf(ticketId), ...(board.editedDocumentsOf(ticketId)?.documents ?? []).map((document) => document.fileName)]);
   const files = reading.files.filter((file) => !shownElsewhere.has(file.fileName));
   const textFiles = files.flatMap((file) => {
     const text = textOf(file.content);

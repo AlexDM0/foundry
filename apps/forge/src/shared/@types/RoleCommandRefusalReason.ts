@@ -7,5 +7,4 @@ export type RoleCommandRefusalReason =
   | 'not-own-draft'
   | 'incident-move-not-allowed'
   | 'incident-target-mismatch'
-  | 'job-serves-no-setup'
-  | 'tools-set-by-user-only';
+  | 'job-serves-no-setup';

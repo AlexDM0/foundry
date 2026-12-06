@@ -1,6 +1,7 @@
 /**
  * The delivery pass over a job whose frames were already taken. What matters: a message whose marker exists is not built again, so a pass
- * never reads and encodes the pictures of every message a live job was ever sent; the frames are built only for a send.
+ * never reads and encodes the pictures of every message a live job was ever sent; the frames are built only for a send. A hook's agent
+ * stopped at its bound in turns is stopped once.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join }                     from 'node:path';
@@ -16,6 +17,7 @@ import type { LogRecord }                                 from '../../domain/tra
 import { nativePlatformPorts }                            from '../../testing/NativePlatformPorts.ts';
 import { createScratchDirectory, removeScratchDirectory } from '../../testing/ScratchWorkspace.ts';
 import { talosChildReadingsWith }                         from '../../testing/TalosChildReadings.ts';
+import type { BoardChildren }                             from './BoardChildren.ts';
 import { jobFolderIn }                                    from './HephaestusFiles.ts';
 import { JobControlDelivery }                             from './JobControlDelivery.ts';
 
@@ -64,5 +66,33 @@ describe('a pass over messages already taken', () => {
       windDownMessage: 'Example wind-down',
     });
     expect(chatLinesBuilt).toBe(0);
+  });
+});
+
+describe('a hook\'s agent stopped at its bound in turns', () => {
+  test('is stopped once, after the grace, and asked nothing else', async () => {
+    const trackerDirectory = createScratchDirectory('job-control-delivery');
+    scratchDirectories.push(trackerDirectory);
+    const stoppingHookAgent: Job = {
+      ...RUNNING_PRODUCT_OWNER, id: 'J7', kind: 'agent-hook', role: 'hook-agent', ticketIds: ['001'], state: 'stopping', hookId: 'hook-1'
+    };
+    const stops: string[] = [];
+    const inputs: string[] = [];
+    const children = {
+      jobFolderOf:   (jobId: string) => jobFolderIn(trackerDirectory, jobId),
+      livenessOf:    () => ({ verdict: 'live', state: 'running' }),
+      stop:          (jobFolder: string) => { stops.push(jobFolder); return Promise.resolve(true); },
+      sendInputOnce: (marker: string) => { inputs.push(marker); return Promise.resolve(true); },
+    } as unknown as BoardChildren;
+    const request = {
+      boardChildren:   children,
+      trackerDirectory,
+      board:           { jobs: () => [stoppingHookAgent], logRecordsSoFar: () => [] },
+      adapter:         { chatLineOf: (message: string) => message },
+      windDownMessage: 'Example wind-down',
+    };
+    await JobControlDelivery.deliverJobControls(request);
+    await JobControlDelivery.deliverJobControls(request);
+    expect([stops, inputs]).toEqual([[jobFolderIn(trackerDirectory, 'J7')], []]);
   });
 });

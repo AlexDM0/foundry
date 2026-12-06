@@ -85,11 +85,11 @@ function startExampleServer(
       return { status: 200, body: { outcome: 'done', result: null } };
     },
     onNudge:            () => nudges.push('nudge'),
-    ticketDocuments:    () => Promise.resolve({ status: 200, body: { ticketId: '001', documents: [], effectReadings: [] } }),
     pipelineRecord:     () => ({ status: 200, body: { readingVerdict: 'absent' } }),
     ticketArtifacts:    () => Promise.resolve({ status: 404, body: { refusal: 'no-readable-ticket' } }),
     ticketArtifactFile: () => Promise.resolve({ verdict: 'refused', answer: { status: 404, body: { refusal: 'no-readable-ticket' } } }),
     artifactStorages:   () => Promise.resolve({ status: 200, body: { storages: [], boardChoice: null } }),
+    ticketCodeChange:   () => Promise.resolve({ status: 404, body: { refusal: 'no-readable-ticket' } }),
     state:              () => ({ notices: [{ kind: 'install-version-changed' }] }),
     board:              () => ({ project: 'Example Agency' }),
     summary:            () => ({ summaryVersion: 3 }),

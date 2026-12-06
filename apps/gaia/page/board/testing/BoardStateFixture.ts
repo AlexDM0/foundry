@@ -12,9 +12,11 @@ import type {
   BoardTaskDocument,
   BoardTicketDocument
 } from '../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketStatus } from '../../@types/board/BoardVocabulary.ts';
-import { exampleBoardAgent }      from './AgentFixture.ts';
-import { EXAMPLE_BOARD_LIMITS }   from './PageLimitsFixture.ts';
+import type { BoardTicketStatus }                        from '../../@types/board/BoardVocabulary.ts';
+import { exampleBoardAgent }                             from './AgentFixture.ts';
+import { EXAMPLE_PREPARE_STEPS_RUN, NO_GATE_STATISTICS } from './GateStatisticsFixture.ts';
+import { EXAMPLE_HOOK_RULES }                            from './HookRulesFixture.ts';
+import { EXAMPLE_BOARD_LIMITS }                          from './PageLimitsFixture.ts';
 
 export const FIXTURE_NOW = new Date('2026-10-29T12:00:00');
 
@@ -39,34 +41,36 @@ export function ticketCountByStatusOf(counts: Partial<Record<BoardTicketStatus, 
 /** A ticket as the board serves it, with the forge's facts and offers: a committed ticket that offers nothing unless the changes say otherwise. */
 export function exampleTicket(changes: Partial<BoardTicketDocument> & Pick<BoardTicketDocument, 'id' | 'title'>): BoardTicketDocument {
   return {
-    type:            'ticket',
-    status:          'committed',
-    priority:        null,
-    size:            null,
-    hold:            null,
-    epics:           [],
-    track:           null,
-    trackMerge:      null,
-    trackProposal:   null,
-    dependsOn:       [],
-    branch:          null,
-    commit:          null,
-    reason:          null,
-    network:         [],
-    introducedBy:    null,
-    foundInReview:   null,
-    filedByJob:      null,
-    task:            null,
-    filed:           changes.updated ?? '2026-10-28T08:00:00',
-    updated:         '2026-10-28T08:00:00',
-    started:         null,
-    finished:        null,
-    delivered:       null,
-    abandonedAt:     null,
-    bodyHtml:        '',
-    sections:        [],
-    acceptanceItems: [],
-    facts:           {
+    type:              'ticket',
+    status:            'committed',
+    priority:          null,
+    size:              null,
+    hold:              null,
+    epics:             [],
+    track:             null,
+    trackMerge:        null,
+    trackProposal:     null,
+    dependsOn:         [],
+    branch:            null,
+    reason:            null,
+    network:           [],
+    introducedBy:      null,
+    foundInReview:     null,
+    filedByJob:        null,
+    task:              null,
+    filed:             changes.updated ?? '2026-10-28T08:00:00',
+    updated:           '2026-10-28T08:00:00',
+    started:           null,
+    finished:          null,
+    delivered:         null,
+    abandonedAt:       null,
+    bodyHtml:          '',
+    sections:          [],
+    acceptanceItems:   [],
+    waivers:           [],
+    answeredQuestions: [],
+    movesByHand:       [],
+    facts:             {
       resolvedPriority:                'normal',
       settlesADependency:              false,
       settlesADependencyOnAnotherLine: false,
@@ -207,7 +211,7 @@ export function exampleAgentJob(changes: Partial<BoardJobDocument> & Pick<BoardJ
     notLaunched:   null,
     live:          {
       calls:                  12,
-      callBudget:             150,
+      boundTurns:             150,
       tokens:                 3000,
       toolCalls:              7,
       lastToolCall:           null,
@@ -304,7 +308,7 @@ export function examplePageTicketFacts(ticket: Pick<BoardTicketDocument, 'id' | 
 
 export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDocument {
   return {
-    boardVersion: 5,
+    boardVersion: 6,
     trackerId:    FIXTURE_TRACKER_ID,
     project:      'Example Agency',
     hephaestus:   { state: 'serving', paused: false, codeVersion: 'code-1' },
@@ -335,14 +339,19 @@ export function boardStateFixture(changes: Partial<BoardDocument> = {}): BoardDo
     questionHistory: [],
     ticketForecasts: [],
     pipeline:        {
-      record:         { appliedVersion: { readingVerdict: 'absent' }, draft: { readingVerdict: 'absent' } },
-      applied:        { readingVerdict: 'absent' },
+      record: {
+        appliedVersion:        { readingVerdict: 'absent' },
+        draft:                 { readingVerdict: 'absent' },
+        hookRules:             EXAMPLE_HOOK_RULES,
+        gateStatistics:        NO_GATE_STATISTICS,
+        prepareStepStatistics: [],
+        prepareStepsRun:       EXAMPLE_PREPARE_STEPS_RUN,
+      },
+      storedBilling:  null,
       setup:          null,
-      flow:           null,
       profileRuns:    [],
       gateCacheMarks: [],
       stepRunTimes:   [],
-      history:        [],
       choices:        { models: ['sonnet', 'opus'], efforts: ['low', 'medium', 'high'] },
       agentDefaults:  { model: 'opus', effort: 'high' },
     },

@@ -67,45 +67,6 @@ describe('contractCommandOf', () => {
     });
   });
 
-  test('maps every typed draft edit to the contract\'s typed edit', () => {
-    const contractCommand = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-draft-edit'));
-    expect(contractCommand).toEqual({
-      kind:          'pipeline-draft-edit',
-      setupId:       'S2',
-      draftRevision: 4,
-      edits:         [
-        {
-          target: 'gate',
-          name:   'unit',
-          value:  {
-            name: 'unit', run: 'bun test', fix: 'bun run lint:fix', in: '/apps/web', network: ['registry.example.com'], writes: []
-          },
-        },
-        { target: 'gate', name: 'retired', value: null },
-        { target: 'phase-order', phase: 'review', names: ['unit', 'lint'] },
-        { target: 'prepare', name: 'install', value: { name: 'install', run: 'bun install' } },
-        { target: 'prepare-order', names: ['install'] },
-        { target: 'review', value: { name: 'review', reReview: { thresholdLines: 40 } } },
-        { target: 'constitution', value: { path: 'docs/constitution.md' } },
-        {
-          target: 'role',
-          role:   'builder',
-          value:  { model: 'opus', effort: 'high', instructions: [{ kind: 'constitution' }, { kind: 'default-brief', role: 'builder' }, { kind: 'file', path: 'docs/brief.md' }] },
-        },
-        { target: 'role', role: 'assistant', value: {} },
-        { target: 'role', role: 'reviewer', value: { documents: { spec: 'always', plan: 'if-person-approved' } } },
-        { target: 'role', role: 'specAgent', value: { model: 'sonnet', effort: 'medium' } },
-        { target: 'airlock', value: {} },
-        { target: 'tools', value: [{ name: 'bun', path: '/Users/example/.bun/bin/bun' }, { name: 'docker' }] },
-        { target: 'tools', value: null },
-        { target: 'approval', approval: 'merge', value: true },
-        { target: 'approval', approval: 'plan', value: false },
-        { target: 'ticket-writing', value: 'spec-then-plan' },
-        { target: 'ticket-writing', value: null },
-      ],
-    });
-  });
-
   test('puts tickets on a line by their references, a new track\'s reason only when given, and every line choice', () => {
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('ticket-track-set'))).toEqual({
       kind:             'ticket-track-set',
@@ -161,18 +122,38 @@ describe('contractCommandOf', () => {
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-setup-start'))).toEqual({ kind: 'pipeline-setup-start', agent, replacesUnreadablePipeline: false });
   });
 
+  test('starts a setup with no agent for the forge to find one, and shows a step already reached by its contract name', () => {
+    expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true }))
+      .toEqual({ kind: 'pipeline-setup-start', replacesUnreadablePipeline: true });
+    const stepShown = {
+      kind: 'pipeline-setup-step', setupId: 'S2', step: 'pipeline', move: 'open'
+    } as const;
+    expect(BoardCommandMapUtil.contractCommandOf(stepShown)).toEqual(stepShown);
+  });
+
+  test('starts the pipeline agent beside a board artifact as the contract\'s board document, and passes its other moves as they are', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-start')))
+      .toEqual({ kind: 'pipeline-document-agent-start', document: { kind: 'instructions-copy', agentStep: 'builder' }, writes: 'ask-first' });
+    expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-document-agent-start', artifact: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' }))
+      .toEqual({ kind: 'pipeline-document-agent-start', document: { kind: 'hook-instructions', hookId: 'hook-2' }, writes: 'auto-apply' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-message')))
+      .toEqual({ kind: 'pipeline-document-agent-message', text: 'Name the example rule in one line.' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-writes'))).toEqual({ kind: 'pipeline-document-agent-writes', writes: 'auto-apply' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-document-agent-proposal'))).toEqual({ kind: 'pipeline-document-agent-proposal', move: 'apply' });
+  });
+
   test('sends a tool named without a path by its name alone, for the forge to find, and no list as null', () => {
     expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('pipeline-tools-set'))).toEqual({ kind: 'pipeline-tools-set', tools: [{ name: 'gh' }] });
     expect(BoardCommandMapUtil.contractCommandOf({ kind: 'pipeline-tools-set', tools: null })).toEqual({ kind: 'pipeline-tools-set', tools: null });
   });
 });
 
-describe('contractCommandOf, on a ticket document\'s commands', () => {
-  test('names the ticket by its reference and keeps every key of a comment\'s anchor', () => {
-    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('ticket-document-comment'))).toEqual({
-      kind:            'ticket-document-comment',
+describe('contractCommandOf, on the edit session\'s commands', () => {
+  test('names the ticket by its reference, the file by its name, and keeps every key of a comment\'s anchor', () => {
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-comment'))).toEqual({
+      kind:            'artifact-session-comment',
       ticketReference: '004',
-      document:        'spec',
+      fileName:        'spec.md',
       anchor:          {
         view:             'preview',
         versionNumber:    4,
@@ -190,15 +171,15 @@ describe('contractCommandOf, on a ticket document\'s commands', () => {
   });
 
   test('leaves out an anchor\'s absent columns, quote and diagram, and keeps a comment with no anchor as null', () => {
-    const comment = exampleCommandOf('ticket-document-comment');
+    const comment = exampleCommandOf('artifact-session-comment');
     if (comment.anchor === null) throw new Error('The example comment has an anchor.');
     const bareAnchor = {
       ...comment.anchor, columns: null, quote: null, diagram: null
     };
     expect(BoardCommandMapUtil.contractCommandOf({ ...comment, anchor: bareAnchor })).toEqual({
-      kind:            'ticket-document-comment',
+      kind:            'artifact-session-comment',
       ticketReference: '004',
-      document:        'spec',
+      fileName:        'spec.md',
       anchor:          {
         view: 'preview', versionNumber: 4, lines: { from: 20, to: 20 }, sectionPath: ['Example spec', 'Behaviour'], surroundingLines: { from: 17, to: 23 },
       },
@@ -208,19 +189,29 @@ describe('contractCommandOf, on a ticket document\'s commands', () => {
   });
 
   test('sends User\'s own replacement lines, and none when the agent\'s apply', () => {
-    const apply = exampleCommandOf('ticket-document-proposal-apply');
+    const apply = exampleCommandOf('artifact-session-proposal-apply');
     expect(BoardCommandMapUtil.contractCommandOf(apply)).toEqual({
-      kind: 'ticket-document-proposal-apply', ticketReference: '004', document: 'plan', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []],
+      kind: 'artifact-session-proposal-apply', ticketReference: '004', fileName: 'plan.md', proposalId: 'P2', replacementLines: [['- Read the theme from tokens.'], []],
     });
     expect(BoardCommandMapUtil.contractCommandOf({ ...apply, replacementLines: null })).toEqual({
-      kind: 'ticket-document-proposal-apply', ticketReference: '004', document: 'plan', proposalId: 'P2',
+      kind: 'artifact-session-proposal-apply', ticketReference: '004', fileName: 'plan.md', proposalId: 'P2',
+    });
+  });
+
+  test('sends Compact, Clear and findings by the ticket and the file', () => {
+    const compact = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-compact'));
+    const clear = BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-session-clear'));
+    expect(compact).toEqual({ kind: 'artifact-session-compact', ticketReference: '004', fileName: 'plan.md' });
+    expect(clear).toEqual({ kind: 'artifact-session-clear', ticketReference: '004', fileName: 'ticket.md' });
+    expect(BoardCommandMapUtil.contractCommandOf(exampleCommandOf('artifact-findings-send'))).toEqual({
+      kind: 'artifact-findings-send', ticketReference: '004', fileName: 'plan.md', text: 'Name the page the plan adds.'
     });
   });
 
   test('keeps a first save\'s base version as null, which the contract names', () => {
-    const save = { ...exampleCommandOf('ticket-document-save'), baseVersion: null };
+    const save = { ...exampleCommandOf('artifact-session-save'), baseVersion: null };
     expect(BoardCommandMapUtil.contractCommandOf(save)).toEqual({
-      kind: 'ticket-document-save', ticketReference: '004', document: 'spec', baseVersion: null, markdown: '# Example spec\n\n## Outcome\n',
+      kind: 'artifact-session-save', ticketReference: '004', fileName: 'spec.md', baseVersion: null, markdown: '# Example spec\n\n## Outcome\n',
     });
   });
 });
@@ -233,7 +224,18 @@ describe('the commands of the pipeline\'s draft', () => {
     expect(edit.edits.map((draftEdit) => draftEdit.kind)).toEqual(EXAMPLE_BOARD_COMMAND_DOCUMENTS['pipeline-edit'].edits.map((draftEdit) => draftEdit.kind));
     expect(edit.edits.filter((draftEdit) => draftEdit.kind === 'save-agent-step')).toEqual([
       {
-        kind: 'save-agent-step', stepKey: 're-review', name: 'Re-review', model: 'opus', effort: 'high', thresholdLines: 40
+        kind:           'save-agent-step',
+        stepKey:        're-review',
+        name:           'Re-review',
+        model:          'opus',
+        effort:         'high',
+        thresholdLines: 40,
+        context:        [{ kind: 'constitution' }, { kind: 'delivered-file', fileName: 'ticket.md' }],
+        boundTurns:     90,
+        readsTheCode:   false,
+      },
+      {
+        kind: 'save-agent-step', stepKey: 'plan', name: 'Plan', model: 'opus', effort: 'high', turnsUntilFirstDelivery: 40, howThePlanIsMade: 'the-planner-works-alone',
       },
       { kind: 'save-agent-step', stepKey: 'ticket', name: 'Ticket' },
       {
@@ -254,7 +256,10 @@ describe('the commands of the pipeline\'s draft', () => {
         kind: 'save-gate-step', stepKey: 'airlock-merge', name: 'Airlock merge', placedGateIds: ['gate-2', 'gate-1'], reReviewAfterConflictThresholdLines: 20
       },
       {
-        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: []
+        kind: 'save-gate-step', stepKey: 'build-gates', name: 'Build gates', placedGateIds: [], whenAGateFails: { kind: 'returns-the-work', atMostTimes: 3 }
+      },
+      {
+        kind: 'save-gate-step', stepKey: 'review-gates', name: 'Review gates', placedGateIds: [], whenAGateFails: { kind: 'halts-for-you' }
       },
       expect.objectContaining({ kind: 'define-gate', placeInGateStep: 'build-gates' }),
     ]);

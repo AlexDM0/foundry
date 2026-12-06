@@ -51,7 +51,7 @@ import { AgentsView }                              from './AgentsView.tsx';
 
 const STARTED_AT = '2026-10-29T20:00:00Z';
 
-const COMMAND_VERSION = { boardCommandVersion: 4 } as const;
+const COMMAND_VERSION = { boardCommandVersion: 6 } as const;
 
 const BUILD_JOB: AgentJobDocument = exampleAgentJob({
   id:         'J12',
@@ -59,7 +59,7 @@ const BUILD_JOB: AgentJobDocument = exampleAgentJob({
   launchedAt: STARTED_AT,
   live:       {
     calls:                  12,
-    callBudget:             150,
+    boundTurns:             150,
     tokens:                 48_000,
     toolCalls:              7,
     lastToolCall:           { toolName: 'Bash', startedAt: STARTED_AT, running: true },
@@ -84,11 +84,11 @@ const INTAKE_JOB = exampleAgentJob({
   role:      'product-owner',
   ticketIds: [],
   intake:    { text: 'Example search suggestions and saved baskets, please', title: 'Saved baskets' },
-  live:      { ...LIVE, callBudget: null, calls: 22 },
+  live:      { ...LIVE, boundTurns: null, calls: 22 },
 });
 
 const ASSISTANT_JOB = exampleAgentJob({
-  id: 'J1', kind: 'assistant', role: 'assistant', ticketIds: [], live: { ...LIVE, callBudget: null }
+  id: 'J1', kind: 'assistant', role: 'assistant', ticketIds: [], live: { ...LIVE, boundTurns: null }
 });
 
 /** A roleless merge, which takes no message and holds no launch slot. */
@@ -742,7 +742,7 @@ describe('the title row and the job panel', () => {
 describe('the Agents tab on the board', () => {
   test('draws the view itself, and reads the board again after a change, so a job\'s row moves', async () => {
     let handlers: EventStreamHandlers | null = null;
-    const servingPipeline = pipelineBoardStateOf('A5').pipeline;
+    const servingPipeline = pipelineBoardStateOf('view-mode').pipeline;
     const boards = [BUILD_JOB, { ...BUILD_JOB, live: { ...LIVE, calls: 13 } }].map((job) => ({ ...boardOf([job], {}), pipeline: servingPipeline }));
     let reads = 0;
     render(<BoardApp
@@ -786,7 +786,7 @@ describe('the Agents tab on the board', () => {
     };
     await act(async () => {
       stream().onConnection('live');
-      stream().onEvent({ boardVersion: 5, kind: 'board-changed' });
+      stream().onEvent({ boardVersion: 6, kind: 'board-changed' });
       await Promise.resolve();
     });
     expect(cellOf(jobRow('J12'), 'calls').textContent).toBe('13 / 150');
