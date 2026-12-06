@@ -2819,9 +2819,10 @@ count no change; "Add a hook" left the first time takes the next hook id as `res
 written only while `pipeline update` waits for the board documents' commit, or was refused it (`through`, `state`
 `waiting`, `held` or `refused`, `reason`, `blockingFiles`, `gitFailure`). `pipeline edit` and the `gate` verbs edit it;
 `pipeline update` and `pipeline rollback` remove it in the hold that applies a version, and `pipeline discard` drops it.
-A `gate` verb is refused over a draft that changes a board document (`pipeline-draft-holds-board-documents`), and over
-an agent hook with no instructions on the main line, as `pipeline update` is; during a setup a `gate` verb edits the
-setup's draft and applies nothing, and the setup's pipeline agent hears that change as it hears `pipeline edit`, and a
+A `gate` verb is refused over a draft that changes a board document (`pipeline-draft-holds-board-documents`), and for
+whatever `pipeline update` refuses of the draft it applies, an agent hook with no instructions on the main line among
+it; during a setup a `gate` verb edits the setup's draft and applies nothing, checked only as `pipeline edit` is, since
+Apply runs the update's checks, and the setup's pipeline agent hears that change as it hears `pipeline edit`, and a
 `gate` setting the board settings writes them, a version applied or not. A
 draft of another definition format is refused as older; `pipeline discard` drops one that cannot be read.
 

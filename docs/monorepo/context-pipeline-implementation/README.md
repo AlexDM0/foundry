@@ -622,7 +622,11 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `refusals.md` with it; no frozen table moved. Readings in [`run-readings.md`](run-readings.md), "6.D"; lines in
   `lines/6-D-to-6-M.md`, `6-D-to-6-G.md`, `6-D-to-6-K.md`, `6-D-to-6-C.md` and `6-D-unowned.md`. Open: the role
   policy's admission of the pipeline agent's write and its wording (6.G); the contract (6.K); a copy's path and removal
-  (6.M); the author of a commit no version made needs the git recording (6.C).
+  (6.M); the author of a commit no version made needs the git recording (6.C). Reviewed again at `a15ad2f91` on the
+  stage's merged work (`reviews/6-D.md`, second pass): a `gate` verb during a setup met the update's checks and refused
+  a hook whose instructions only the setup's draft wrote; it now meets an edit's check there, and every check of
+  "Update pipeline" otherwise, the steps' wildcard clash included. Those opens are closed by 6.G, 6.K, 6.M and 6.C.
+  `bun run verify:forge` green.
 - 6.E Contract and Gaia's server, steps and gate steps in the record: built on `claude/forge-context-pipeline-eb2941-6-E`,
   cut after 6.B. Forge 7.3 serves each agent step's Context and bounds, Plan's way, the reviewers' `readsTheCode`, each gate
   step's `whenAGateFails`, its switch and Airlock merge's "Run merge gates"; `save-agent-step`, `save-gate-step` and
@@ -650,7 +654,8 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   each step's Details; "Used by" read from the steps' Context; PD4 to PD7, PD17 to PD20, PD30 and PE12 painted in both themes. Stage
   5's items 23 to 25: changes drawn in Code and Split, the editing agent's own Flint habitat, Staging smoke's no offering the red's
   accept. Readings in [`run-readings.md`](run-readings.md), "6.F"; lines in `lines/6-F-to-6-J.md`, `6-F-to-6-O.md` and
-  `6-F-unowned.md`; a step's "Instructions" came with 6.J.
+  `6-F-unowned.md`; a step's "Instructions" came with 6.J. Reviewed again at `8c1ac3688` on the stage's merged work
+  (`reviews/6-F.md`, second pass): no defect found; `bun run verify:gaia` green.
 - 6.L Contract and Gaia's server, the gates' statistics: built on `claude/forge-context-pipeline-eb2941-6-L`, cut after 6.E
   and 6.H. Forge 7.4 serves, in the board's `pipelineRecord`, each applied gate's typical time and red count over its newest 30
   runs, or its benchmark before any run (`gateStatistics`), and `prepareStepsRun`, that each prepare step runs once per worktree and

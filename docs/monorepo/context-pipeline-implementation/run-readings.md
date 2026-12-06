@@ -2732,6 +2732,13 @@ here: the package, the question, the options, the reading built, and why.
   change's `editKinds`; record none until the contract's vocabulary holds it. Built: none, the change counted with
   `editKinds: []` and `rows: []`. Why: Gaia's server reads `editKinds` through a closed vocabulary, so an unknown kind
   would refuse the whole draft; a line to 6.K adds the kind and the document's row with the contract.
+- **The checks of a `gate` verb (6.D, second pass).** Options: the store's check with the hooks', approvals', steps'
+  Context and instructions checks, as first built; every check of "Update pipeline" outside a setup and an edit's check
+  during one. Built: the second, `SettingControls.gateVerbProblemOf` reading `draftUpdateProblemOf` with no document, so
+  a verb that applies a version also refuses two rows whose Delivers could both deliver one name. Why: a verb applies
+  the whole draft as the version "Update pipeline" would, so it may apply nothing that update refuses; during a setup
+  it applies nothing, and Apply runs the update's checks with the setup's documents, which the first build read as
+  none and so refused a hook whose instructions only the setup's draft wrote.
 
 ## 6.L
 
