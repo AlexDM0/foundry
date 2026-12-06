@@ -139,12 +139,17 @@ export function createStaleGreenRegates(context: AirlocksContext, slots: Airlock
     }, hold.at);
   }
 
-  /** Each queued ticket of the target whose code User approved in this pass, no slot holding it, with the commit approved last. */
+  /**
+   * Each queued ticket of the target whose code User approved in this pass, no slot and no unusable record holding it, with the commit
+   * approved last. A ticket held by its record is checked again on the first pass after its release.
+   */
   function signedTicketsOf(board: Board, target: string): { ticketId: string; signedCommit: string }[] {
     const heldBySlot = board.airlockHolderOf(target)?.ticketIds ?? [];
+    const heldByTheirRecord = board.ticketIdsWithAnUnusableRecord();
     return board.tickets().flatMap(({ frontmatter }) => {
       const ticketId = frontmatter.id;
-      if (frontmatter.status !== 'in-review' || heldBySlot.includes(ticketId) || !board.ticketIsMergeQueued(ticketId) || !board.codeApprovalAppliesTo(ticketId)) return [];
+      if (frontmatter.status !== 'in-review' || heldBySlot.includes(ticketId) || heldByTheirRecord.includes(ticketId)) return [];
+      if (!board.ticketIsMergeQueued(ticketId) || !board.codeApprovalAppliesTo(ticketId)) return [];
       if (targetOf(board.ticketLineOf(ticketId)) !== target) return [];
       const signedCommit = board.codeApprovalsOfThisPassOf(ticketId).at(-1)?.commit;
       return signedCommit === undefined ? [] : [{ ticketId, signedCommit }];

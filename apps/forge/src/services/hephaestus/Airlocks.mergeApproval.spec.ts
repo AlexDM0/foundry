@@ -1,13 +1,18 @@
 /**
  * The Airlocks with merge approval on: nothing lands whose code User did not approve; an approved ticket runs the same merge train as with
  * approval off, its approval and queue mark kept through a conflict or a red merged tree; and the train takes the approved tickets in the
- * order User approved them. A landing nobody approved would be a call the recorded stage lacks.
+ * order User approved them; a ticket held by its record is not asked again until its release. A landing nobody approved is an unrecorded call.
  */
 import { existsSync } from 'node:fs';
 import { join }       from 'node:path';
 
-import { afterEach, expect, test } from 'bun:test';
-import { approveTheCodeOf }        from '../../testing/CodeApprovalQueue.ts';
+import {
+  afterEach,
+  expect,
+  spyOn,
+  test
+} from 'bun:test';
+import { approveTheCodeOf } from '../../testing/CodeApprovalQueue.ts';
 
 import {
   ancestryAsked,
@@ -246,5 +251,21 @@ testWhenGitIsRecorded('an approved ticket whose branch moved after the sign-off 
       review: 2, because: 'changed-after-the-sign-off', signedCommit: BRANCH_TIP, putBeforeUser: MOVED_BRANCH_TIP
     }),
   ]);
+  expect(harness.board.ticketIsMergeQueued('001')).toBe(true);
+});
+
+testWhenGitIsRecorded('an approved ticket held by its record is not asked again while held, and is asked again after its release, its place kept', async () => {
+  harness = plantedHarness([{ id: '001' }]);
+  approveTheCodeOf(harness.board, '001', HARNESS_AT, BRANCH_TIP);
+  const askedAgain = (current: AirlocksHarness): unknown[] => current.board.logRecordsSoFar().filter((record) => record.kind === 'code-asked-again');
+  recordedGit.answerFrom([commitResolved(`refs/heads/${BRANCH}`, MOVED_BRANCH_TIP), BRANCH_TREE_READ]);
+  const recordHold = spyOn(harness.board, 'ticketIdsWithAnUnusableRecord').mockReturnValue(['001']);
+  await harness.slots.sweep();
+  expect(askedAgain(harness)).toEqual([]);
+
+  recordHold.mockRestore();
+  await harness.slots.sweep();
+  expect(askedAgain(harness)).toHaveLength(1);
+  expect(mergesStarted(harness)).toBe(0);
   expect(harness.board.ticketIsMergeQueued('001')).toBe(true);
 });
