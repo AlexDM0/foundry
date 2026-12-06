@@ -39,10 +39,11 @@ only once it is set:
 | key | written | value |
 |---|---|---|
 | `formatVersion`, `ticketNumber`, `title`, `request`, `type`, `status`, `filed`, `updated`, `started`, `finished`, `delivered`, `abandonedAt`, `task`, `pipelineVersion` | always; required, in this order | `ticketNumber` is the file's number; `request` is what the filer wrote, handed to the first step's agent, and edited only while the ticket is a draft or ready for review. `type`: ticket, bug, research. `status`: draft, ready-for-review, committed, in-progress, in-review, reviewed, delivered, abandoned. `task` is the row's id or `null`; `pipelineVersion` the version applied when the ticket was filed, or `null` when none was. |
-| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `commit`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. A `hold` holds the reason, empty without one. `filedByJob` is stamped by Hephaestus from the Hatch folder's job, never from the request. |
+| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. A `hold` holds the reason, empty without one. `filedByJob` is stamped by Hephaestus from the Hatch folder's job, never from the request. |
 
 A key the board does not know, a value outside its vocabulary, a number that is not the file's, or a `formatVersion`
-other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A board that still
+other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A stored `commit`,
+a key no board writes any more, is read past: a ticket's commits are in its record, `meta.json`. A board that still
 holds a ticket file of the format before the states (`<data>/tickets/<id>-<slug>.md`) or a kept content
 (`<data>/committed-content/<hash>.json`) is refused whole, with the advice to set it up again.
 
@@ -116,7 +117,7 @@ skips it. **its row** is the status stored; **pill** is what that row then reads
 | a build job passes its gate | in-progress | in-review | `in-review` | `Awaiting review`; `Reviewing` while a review bar of the ticket is in progress | `finished` if null | `Ticket #003 in review` |
 | a review job launches | in-review | in-review, unchanged | `in-review`, plus an in-progress review row for the job's round | `Reviewing` | — | `Review row #18 started: <name>` |
 | a ticket on a track: its merge lands on the track branch | in-review | reviewed | `reviewed`, its `reviewed` stamp set if unset | `Awaiting merge with main` | `finished` if null | `Ticket #003 reviewed` |
-| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch`, `commit` | the reviewed and delivered lines, and one per review row closed |
+| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch` | the reviewed and delivered lines, and one per review row closed |
 | `ticket deliver --by-hand` | anything but draft, while no Hephaestus is live and no job of the ticket is; not a ticket that has landed on its track (`reviewed` there): it is delivered when the track merges to main; a track-merge ticket reaches reviewed or delivered only through its Airlock | delivered | `delivered` | `Done` | `delivered` if null | `Ticket #003 delivered` |
 | `ticket abandon` | anything but delivered, abandoned; not a ticket that has landed on its track (`reviewed` there) | abandoned | `abandoned`; none created for a ticket without one | `Abandoned` | `abandonedAt`, always; the row's end if it had started | `Ticket #003 abandoned: <reason>` |
 | `ticket reopen` | anything but draft and committed; a ticket on a track while its Merge to main runs is refused, and a closed track-merge ticket never reopens | committed | `committed`, its start, end, `reviewed` and `reviewRound` cleared | `To do` | all four cleared; `reason` dropped | `Ticket #003 reopened` |
@@ -144,11 +145,11 @@ stays where it was.
 **A job** is one agent session Hephaestus launched, kept on the board while it lives: a `build` or `review` job on a
 ticket, a `merge` job holding a target's Airlock (with a `merge-agent` job: the last worker of the ticket, resumed for a
 conflict or a red merged tree, or a conflict re-reviewer of a large resolution), a `product-owner` job running an
-intake, and the one `assistant` job, the Assistant. With merge approval on, a `bring-up` job resumes the ticket's last
-worker to merge the main line in before User reviews the code, when User asks for it. `{{program}} jobs` lists them with
-their state (`launching`, `preparing`, `running`, `in-customs`, `gating`, `waiting-for-answer`, `stopping`, …); `job
-show` and `job attach` read one. A job is verified by code before anything it reports counts: its report, its commits
-and the gates run on its tree.
+intake, and the one `assistant` job, the Assistant. Where Merge is "You approve the code", a `bring-up` job, when User
+asks for it before the approval, has the agent that last had the code merge the main line into the branch. `{{program}}
+jobs` lists them with their state (`launching`, `preparing`, `running`, `in-customs`, `gating`, `waiting-for-answer`,
+`stopping`, …); `job show` and `job attach` read one. A job is verified by code before anything it reports counts: its
+report, its commits and the gates run on its tree.
 
 **A decision** is a question for User, kept on the board until answered: an agent's own question (`agent-question`),
 a parked ticket, a proposed waiver, a refused landing or merge, and the other kinds

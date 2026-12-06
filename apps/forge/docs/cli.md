@@ -135,14 +135,14 @@ The trackers of a repository meet in `<git common dir>/forge/`, which every work
 ### Locking
 
 Every mutating command takes the tracker's lock. It reads, changes and writes in one hold, in this order:
-`progress.json`, `pipeline.json` when it changed, the tickets, each changed ticket's documents (every version's text
-before the record naming it), the epics, the filing drafts, `gate-profiles.json` when a profile move changed it,
-`log.jsonl`
-when it logged something, then `pipeline-setup.json` when a setup move changed or removed it. A ticket's state is
-therefore never ahead of the progress file, a log line never describes a change that was not stored, and an Apply
-closes its setup record after everything it stored. A file whose bytes on disk already are its new contents is left in
-place, judged inside the hold from the bytes alone, so a hold that changes nothing writes no tracker file and no
-journal. Nothing renders: [Hephaestus](glossary.md#hephaestus) serves the board's documents from the store.
+`progress.json`, the pipeline's new version, its draft and the board settings when they changed, the tickets' states,
+each changed ticket's documents (every version's text before the record naming it), the epics, the filing drafts,
+`gate-profiles.json` when a profile move changed it, `log.jsonl` when it logged something, then `pipeline-setup.json`
+when a setup move changed or removed it. A ticket's state is therefore never ahead of the progress file, a log line
+never describes a change that was not stored, and an Apply closes its setup record after everything it stored. A file
+whose bytes on disk already are its new contents is left in place, judged inside the hold from the bytes alone, so a
+hold that changes nothing writes no tracker file and no journal. Nothing renders: [Hephaestus](glossary.md#hephaestus)
+serves the board's documents from the store.
 
 | takes the lock | takes no lock |
 |---|---|
@@ -238,7 +238,7 @@ forge init
 `init` creates the tracker and installs everything a session needs to use it, the six items below. `init` never writes
 `CLAUDE.md`: a repository's `CLAUDE.md` holds its own conventions only. Nor does it write a pipeline: no ticket builds
 until [`pipeline setup`](#pipeline-setup) designs one with the pipeline agent and its [Apply](#apply) stores
-`pipeline.json`, committing the constitution to the main line as the tracked `forge/constitution.md` first.
+version 1 of the pipeline, committing the constitution to the main line as the tracked `forge/constitution.md` first.
 
 Git 2.38 or newer is required: merge forecasts and merge verification use `git merge-tree --write-tree`, which came in
 2.38. `init` and `start` read `git version` first and refuse with exit 1 below it, or when no git answers, before
@@ -449,7 +449,7 @@ live Hephaestus it does nothing more.
 
 - `--json` prints the same working view for an agent: the unsettled rows and tickets, the last 10 log entries, and an
   `omitted` object counting what was left out.
-- `--full` lists everything; with `--json` it prints the whole progress file plus every ticket's frontmatter.
+- `--full` lists everything; with `--json` it prints the whole progress file plus every ticket's state.
 - `--tickets-only`, with or without `--json` and `--full`, leaves out the free-standing task rows, every row that is no
   ticket's own row (`ticket` null) and no [review bar](glossary.md#review-bar) (no `reviewOf`), while the tickets, the
   log and the counts stay.
@@ -567,9 +567,9 @@ model and effort are stored and shown, and no launch reads them.
 | `ticket agent <id> [--model <m>] [--effort <e>] [--at <when>]` | Change the model or effort stored on a ticket, or both, with one log line such as `Ticket #003 agents opus/medium → sonnet/medium`. No launch reads them (see above). Refused at exit 1, writing nothing, on a delivered or abandoned ticket, with neither option, with a value outside the lists, and when the resolved pair would not change. |
 | `ticket priority <id> low\|normal\|high [--at <when>]` | Change a ticket's priority, with one log line. Lowering to low is refused unless the ticket is a draft ticket or committed, and keeps its row: priority only orders the ready tickets. A draft ticket has none at any priority; raising a low ticket that has no row gives it one at once. A low ticket with no row gets its row when it starts, and keeps it; abandoning a low ticket that has none creates none. |
 | `ticket size <id> XS\|S\|M\|L\|XL\|XXL [--at <when>]` | Change a ticket's size, in any status, with one `ticket-size-changed` log line. A size outside the list, in capitals only, and an unchanged size are refused at exit 1 with nothing written. |
-| `ticket network <id> <domain>... \| --clear [--at <when>] [--json]` | Set the public domains the ticket's agents may reach, comma- or space-separated, stored lower case and once each as the frontmatter key `network`; `--clear` removes the key. One `ticket-network-set` log line, `updated` not stamped; [its refusals](#ticket-network) are below. |
+| `ticket network <id> <domain>... \| --clear [--at <when>] [--json]` | Set the public domains the ticket's agents may reach, comma- or space-separated, stored lower case and once each as the ticket state's key `network`; `--clear` removes the key. One `ticket-network-set` log line, `updated` not stamped; [its refusals](#ticket-network) are below. |
 | `ticket track <id> [<id>...] --main-line \| --on <key> \| --new <key> --title "<title>" [--kind normal\|proto] [--reason <text>] [--at <when>] [--json]` | Set where tickets no agent has picked up land: the main line, a [track](#tracks), or a proposed new track. [Its rules and refusals](#ticket-track) are below. |
-| `ticket hold <id> [--reason <text>] [--at <when>]` | Pause a ticket between build and review, or between review rounds, without pausing Hephaestus. While the frontmatter's `hold` key is set (to the reason, empty without one) Hephaestus launches no builder or reviewer for it, and `status --json` lists it in `concurrency.heldTicketIds` and marks its `readyTickets` entry `held: true`. An agent already running is never interrupted. One log line; refused at exit 1 on a delivered or abandoned ticket and on one already held. |
+| `ticket hold <id> [--reason <text>] [--at <when>]` | Pause a ticket between build and review, or between review rounds, without pausing Hephaestus. While the ticket state's `hold` key is set (to the reason, empty without one) Hephaestus launches no builder or reviewer for it, and `status --json` lists it in `concurrency.heldTicketIds` and marks its `readyTickets` entry `held: true`. An agent already running is never interrupted. One log line; refused at exit 1 on a delivered or abandoned ticket and on one already held. |
 | `ticket unhold <id> [--at <when>]` | Lift the hold, with one log line; the step it held starts at Hephaestus's next [Pass](glossary.md#pass). On a ticket in progress whose row is paused, a last line says to resume it with `task start <row>`, since Hephaestus never takes a paused row over. Refused at exit 1 on a delivered or abandoned ticket and on one not held. |
 | `ticket epic <id> [<key>...] \| --add <keys> \| --remove <keys> [--at <when>] [--json]` | Set the epics a ticket belongs to, in order: the first is its primary epic. Bare keys replace its list and no keys clears it; `--add` appends (a key already there keeps its place), `--remove` takes keys out. Either beside bare keys, or the two together, is refused as ambiguous at exit 1, and a key naming no epic is refused at exit 1 with nothing written. One log line, `Ticket #003 belongs to epics checkout-redesign, search`; `updated` is not stamped. `--json` prints the ticket with `added` and `dropped`. A track epic decides where the ticket lands; every other epic only labels it. A list naming two track epics is refused (`ticket-on-two-tracks`), and adding or removing a track epic is refused as `ticket track` refuses a change of line. |
 | `ticket introduced-by <id> [<cause id>] [--at <when>] [--json]` | Name the delivered ticket whose change introduced a bug, stored as its `introducedBy`; no cause, or an empty one, removes the key. Refused at exit 1 with nothing written when the ticket is not a bug, or the cause does not exist, is the ticket itself or is not delivered. One log line, `Ticket #007 introduced by #005`; `updated` is not stamped, and every other line of the file is kept. `--json` prints the ticket. |
@@ -770,7 +770,7 @@ documents is judged by them ever after, whatever the route becomes. User moves t
   its refusals included.
 - No plan is out of date: an approved spec is past its step, so the spec a plan was written for stays the one approved.
   A committed ticket whose spec, or a document its builder reads, is not approved at its head, is held
-  (`documents-not-in-order`): it is not ready, `concurrency.heldTicketIds` lists it, and its frontmatter `hold` stays as
+  (`documents-not-in-order`): it is not ready, `concurrency.heldTicketIds` lists it, and its state's `hold` stays as
   it was.
 - Edits, messages and approvals are refused once an agent picked the ticket up (`document-not-editable`), and a save, a
   comment, a proposal, an Apply, a Discard and a mode change are refused once the document is past its step
@@ -1242,7 +1242,7 @@ question and edit id is read in either case (`s1`, `S1`).
 | `pipeline document-agent-proposal apply\|discard [--json]` | User's word on the held write (`pipeline-document-agent-proposal`): `apply` saves it into the draft as the agent's change, logged `pipeline-draft-changed`, and `discard` drops it. With none held it is refused `no-proposed-document-edit`. |
 | `pipeline discard [--json]` | Drop the draft and its changes (`pipeline-discard`), logged `pipeline-draft-dropped` with its count of changes; a draft that cannot be read is dropped too. |
 | `pipeline rollback <version> [--json]` | Apply that earlier version's pipeline as the next version (`pipeline-rollback`), logged `pipeline-version-applied` with `rolledBackTo`; the identifier counters stay where they are, and no board document changes. A draft with changes is never dropped unwarned: the rollback is refused `pipeline-draft-open` at exit 1 until `pipeline discard` drops it, and a draft with none goes with the rollback. A client drops it with the command's `discardsDraft: true`, sent after its own warning, and the log line names the changes discarded. Refused `unknown-pipeline-version` and `rollback-to-the-applied-version`. |
-| `pipeline billing <S> subscription\|api [--max-budget-usd <n>] [--json]` | Choose the record's billing (`pipeline-setup-billing`), which bills its pipeline agent and which Apply stores in `pipeline.json` beside the agent, so every job after Apply launches billed that way; a record whose `billing` is `null` leaves the stored billing as it is at Apply, logged `pipeline-setup-billing-set`: one of the ways the record's agent's vendor bills, as its agent adapter names them, else refused `billing-not-offered`. A record that names no agent is refused `setup-billing-before-agent`. A cap of 0 or below is refused `billing-cap-not-positive`. It moves no step. |
+| `pipeline billing <S> subscription\|api [--max-budget-usd <n>] [--json]` | Choose the record's billing (`pipeline-setup-billing`), which bills its pipeline agent and which Apply stores in the board settings beside the agent, so every job after Apply launches billed that way; a record whose `billing` is `null` leaves the stored billing as it is at Apply, logged `pipeline-setup-billing-set`: one of the ways the record's agent's vendor bills, as its agent adapter names them, else refused `billing-not-offered`. A record that names no agent is refused `setup-billing-before-agent`. A cap of 0 or below is refused `billing-cap-not-positive`. It moves no step. |
 | `pipeline agent <S> machine\|<path> [--json]` | Choose the agent the record's pipeline agent runs on and Apply stores (`pipeline-setup-agent`), logged `pipeline-setup-agent-set`: `machine` follows this machine's program, a path pins one to this forge. The program runs once first, as `machine agent <path>` runs it; one that does not run is refused `agent-program-does-not-run` at exit 1 with nothing written. It clears the record's `agentNotFound`. It moves no step, but when the new agent's vendor does not bill by the record's billing, the billing is cleared to `null` and the billing step is asked again: reopened when the record stands past it, every later done step then `needs-recheck`; a billing the vendor bills by is kept, cap and all. Every job that stood not launched launches again. No role an agent runs under may run it, nor `pipeline setup`. |
 | `pipeline continue <S> billing\|research\|constitution\|pipeline [--json]` | User's Continue (`pipeline-setup-step`, move `continue`): the current step is done and the next opens, shown, logged `pipeline-setup-step-moved`. The steps are `billing`, `research`, `constitution`, `pipeline` and `apply`. On a step that needs a recheck it is the only way out. While the step is not finished it is refused `setup-continue-held`, naming the hold: at `billing` the record has no agent (`no-agent-program`), no billing (`billing-not-chosen`), a cap of 0 or below (`cap-invalid`) or, billed by API key, the key's variable is not set in the environment of the forge that runs the command (`api-key-not-set`, naming the variable); at `research`, `constitution` and `pipeline` a question of the step is open (`questions-open`, with their count), or the agent has not said the step is done (`pipeline ready`): it has not started (`agent-not-started`), it ended (`agent-stopped`), or it is still reading, writing or proposing (`agent-reading`, `agent-writing`, `agent-proposing`). The `billing` step's Continue launches the record's pipeline agent. A Continue of a done step shown before the current one shows the step after it. Another step than the current one is refused `setup-step-not-current`, and `apply` as `setup-step-not-continued`. |
 | `pipeline open <S> billing\|research\|constitution\|pipeline\|apply [--json]` | Show a step already reached (`pipeline-setup-step`, move `open`), as Back does, logged `pipeline-setup-step-opened`: the record keeps it as `shownStep` with the time as `leftAt`, so a setup opened again shows the step User left. It moves no step and messages no agent. A step not reached is refused `setup-step-not-reached`. |
@@ -1355,21 +1355,21 @@ line changes them, so Apply has two stages. The draft is made on the version app
 default with none, so a setup can run again on a board that holds a version; its Apply is refused only for a version
 applied meanwhile. The pipeline agent has no part in Apply.
 
-Stage 1 is the `pipeline apply` hold. It refuses, in this order: an older or malformed `pipeline.json`, unless the
-record was opened with `--replace-unreadable` (`older-pipeline`, `malformed-pipeline`); a main whose constitution
-git cannot read (`main-constitution-unreadable`, exit 2), since it reads that file and its blob id next (a main line
-with no commit yet holds none, so it is not refused), or any other board document the draft changes
-(`board-document-unread-on-the-main-line`); another revision while an earlier request waits
-(`pipeline-apply-pending`); a revision other than the draft's (`pipeline-draft-stale`); an open setup question
-(`setup-question-open`, naming the questions); a step before Apply that needs a recheck (`setup-step-needs-recheck`); a
-snapshot a turn end found touched (`setup-snapshot-touched`); the checks of `pipeline update` on the
-draft, at their row (`pipeline-draft-refused`: a storage not installed on this machine, `storage-not-installed`, and an
-agent hook with no instructions in the draft or on the main line, `has-no-instructions`, among them); a file Apply would
-write that main holds as another file than the one the draft's change of it started on, or no longer holds
-(`board-document-on-main`, naming its path), unless main already holds the draft's text; a draft that removes the
-constitution main holds (`constitution-empty`); and a version applied since the setup's draft was made on another, not
-by this draft's own Apply (`pipeline-moved`, naming that version). Each refusal leaves the record at the apply step as
-it was, and nothing is written. A move of anything else on main is no refusal: the commit is made on main's tip. Then:
+Stage 1 is the `pipeline apply` hold. It refuses, in this order: a stored pipeline of an older format or a malformed
+version, unless the record was opened with `--replace-unreadable` (`older-pipeline`, `malformed-pipeline`); a main whose
+constitution git cannot read (`main-constitution-unreadable`, exit 2), since it reads that file and its blob id next (a
+main line with no commit yet holds none, so it is not refused), or any other board document the draft changes
+(`board-document-unread-on-the-main-line`); another revision while an earlier request waits (`pipeline-apply-pending`);
+a revision other than the draft's (`pipeline-draft-stale`); an open setup question (`setup-question-open`, naming the
+questions); a step before Apply that needs a recheck (`setup-step-needs-recheck`); a snapshot a turn end found touched
+(`setup-snapshot-touched`); the checks of `pipeline update` on the draft, at their row (`pipeline-draft-refused`: a
+storage not installed on this machine, `storage-not-installed`, and an agent hook with no instructions in the draft or
+on the main line, `has-no-instructions`, among them); a file Apply would write that main holds as another file than the
+one the draft's change of it started on, or no longer holds (`board-document-on-main`, naming its path), unless main
+already holds the draft's text; a draft that removes the constitution main holds (`constitution-empty`); and a version
+applied since the setup's draft was made on another, not by this draft's own Apply (`pipeline-moved`, naming that
+version). Each refusal leaves the record at the apply step as it was, and nothing is written. A move of anything else on
+main is no refusal: the commit is made on main's tip. Then:
 
 - When main already holds every text of the draft byte for byte, and the draft makes no copy, whose origin the commit
   writes beside it, stage 2 runs in the same hold and no commit is made; so does a draft that changes no board
@@ -1810,10 +1810,10 @@ forge question options -- '{"question": "Which export format?", "options": [{"la
 #### A launch that is not launched
 
 Each launch starts the program the forge's agent names, never one found on Hephaestus's search path: a pipeline agent's
-setup record's agent, else `pipeline.json`'s, through `<monitor>/config.json` when it follows the machine. A forge that
-names no agent, an agent of another vendor than this program runs, a machine that names no program of the vendor, and a
-program that is relative, inside the repository (the machine's program: inside any registered forge's repository), a
-batch file on Windows, not there or not executable each refuse the launch, with nothing spawned. The job keeps its
+setup record's agent, else the board settings', through `<monitor>/config.json` when it follows the machine. A forge
+that names no agent, an agent of another vendor than this program runs, a machine that names no program of the vendor,
+and a program that is relative, inside the repository (the machine's program: inside any registered forge's repository),
+a batch file on Windows, not there or not executable each refuse the launch, with nothing spawned. The job keeps its
 state, stores `notLaunched` `{ cause, programPath }`, logged `job-not-launched` once, and a notice words it (`job J1 is
 not launched: the Claude Code at ~/.local/bin/claude is not there`); the board document carries it on the job. No pass
 tries the job again until the program the forge names reads otherwise (it resolves, or names another path or cause: a
@@ -1906,8 +1906,11 @@ Apply refuses `setup-snapshot-touched` until a resume checks the snapshot out at
 A stored open `pipeline-proposal` decision, which an earlier release opened for the one-shot proposal, is withdrawn at
 the next pass (`decision-withdrawn`).
 
-The agent's first message holds its current step's instructions and the facts of its record and its draft: the
-findings, the questions with their answers, the setup draft's constitution, its pipeline and its changes. A fresh
+In a setup, the agent's first message holds its current step's instructions and the facts of its record and its
+draft: the findings, the questions with their answers, the setup draft's constitution, its pipeline and its changes,
+and the ids the next new gate, prepare step and hook get. Beside a board document (`pipeline document-agent`), the
+first message is the skill's line, then `resources/prompts/PipelineAgentDocumentPrompt.md` with
+`DocumentBesideTheAgentSection.md` and the document's text as labelled data, and no setup facts and no step. A fresh
 session in place of a replaced one gets the same message, built again from the record and the draft, which are the
 agent's memory. User's Continue sends the next step's instructions as a message.
 When a gate profile of a gate of the setup's draft ends by itself, Hephaestus messages the open setup's agent
@@ -1915,10 +1918,10 @@ When a gate profile of a gate of the setup's draft ends by itself, Hephaestus me
 
 #### `intake close`
 
-In the spec-then-plan route (`pipeline.json` `ticketWriting`), each draft it filed with a `## Report` and a `## Wanted`
-that hold a non-blank line stays a draft and opens its [documents](#ticket-documents) (`ticket-documents-opened`);
-ticket review does not apply, and its documents' approvals ready it. A draft without both stays a draft with no
-documents.
+In the spec-then-plan route (the applied version's `ticketWriting`), each draft it filed with a `## Report` and a
+`## Wanted` that hold a non-blank line stays a draft and opens its [documents](#ticket-documents)
+(`ticket-documents-opened`); ticket review does not apply, and its documents' approvals ready it. A draft without both
+stays a draft with no documents.
 
 Otherwise, in the same hold it submits every draft ticket it (and any session it took over from) filed, as `ticket
 submit` does: with ticket review off each complete one becomes `committed` with its row, with it on each becomes
@@ -2292,10 +2295,10 @@ Each return to the builder counts with its red handoffs, so the return past the 
 `red-resumes-spent`. The review job checks only once, against the tip it recorded: a target that moves after the check
 is merged in by the Airlock.
 
-The threshold is the `pipeline.json` `review.reReview.thresholdLines`. A review with no
-`reReview` grants no further round at any rework, and shows no `rounds-not-converging` notice. With no readable
-`pipeline.json`, the threshold is `REWORK_ROUND_THRESHOLD_LINES` (750). Round 2 needs only the rework over the
-threshold; from round 3 on, the findings must also converge.
+The threshold is the Re-review step's `thresholdLines` in the applied version. With the review phase off, no further
+round is granted at any rework, and no `rounds-not-converging` notice is shown. With no applied version, the threshold
+is `REWORK_ROUND_THRESHOLD_LINES` (750). Round 2 needs only the rework over the threshold; from round 3 on, the findings
+must also converge.
 
 | the review | what Hephaestus does |
 | --- | --- |
@@ -2449,19 +2452,19 @@ offset of the machine that wrote them and are displayed as written, never re-par
 
 ### `<data>/artifact-sessions/003.json`
 
-A ticket's edit session, one record per ticket whose spec and plan are opened or whose markdown file has a session,
-in the board store. The files themselves are files of their steps on the storage port: each version an
-`artifact-version` entry of the ticket's `meta.json`, each of User's approvals a `sign-off` entry. The record holds
-`formatVersion` (1), `ticketNumber`, `documentsOpened` (written `false` only while the record holds the sessions of
-files that are no spec or plan, so it opens no document) and `files`, keyed by file name, each with its `messages`,
-`proposals` (a hook's offer with its `offer`: `version`, `byteCount` and `deliveredBy`), `proposalMode`, optional
-`readyAtNumber`, optional `freshStart` (`compact` or `clear`, while the agent User compacted or cleared ends) and its
-next message, comment and proposal numbers. A version is named by its number, its place among the file's version
-entries. An optional key is written only once set. A record that cannot be read, or that names another ticket than
-its file name, is listed as unreadable and never overwritten: `status` and every write report it on standard error, its
-ticket is never ready and a committed one's build is held, and the documents endpoint answers it as unreadable. `clear
---all` removes it with the ticket. A board that still holds a `<data>/ticket-documents/` folder, the format before, is
-refused whole as an older format.
+A ticket's edit session, one record per ticket whose spec and plan are opened or whose markdown file has a session, in
+the board store. The files themselves are files of their steps on the storage port: each version an `artifact-version`
+entry of the ticket's `meta.json`, each of User's approvals a `sign-off` entry. The record holds `formatVersion` (1),
+`ticketNumber`, `documentsOpened` (written `false` only while the record holds the sessions of files that are no spec or
+plan, so it opens no document) and `files`, keyed by file name, each with its `messages`, `proposals` (a hook's offer
+with its `offer`: `version`, `byteCount` and `deliveredBy`), `proposalMode`, optional `readyAtNumber`, optional
+`freshStart` (`compact` or `clear`, while the agent User compacted or cleared ends) and its next message, comment and
+proposal numbers. A version is named by its number, its place among the file's version entries. An optional key is
+written only once set. A record that cannot be read, or that names another ticket than its file name, is listed as
+unreadable and never overwritten: `status` and every write report it on standard error, its ticket is never ready and a
+committed one's build is held, and the artifacts endpoint serves the ticket's files with an empty session. `clear --all`
+removes it with the ticket. A board that still holds a `<data>/ticket-documents/` folder, the format before, is refused
+whole as an older format.
 
 ### `<data>/progress.json`
 
@@ -2690,7 +2693,7 @@ lives in the [versions](#datapipeline-versionsnjson).
 
 - Keys the tool does not know survive a read and a write, in the file's order: at the top level, on a row, on a job, its
   `eventCursor` and its `airlock`, and on a decision, its questions and their options, an incident and its
-  `deliveredInTurn`. A ticket's unknown frontmatter lines do the same.
+  `deliveredInTurn`.
 - One exception to that order: an unknown key whose name is an integer, such as `"2024"`, keeps its value, but a write
   moves it to the front of its object, before every other key, because JavaScript lists such keys first. Give a key you
   add by hand a name that is not a number, so the file stays byte-identical.
@@ -3516,10 +3519,11 @@ only once it is set:
 | key | written | value |
 |---|---|---|
 | `formatVersion`, `ticketNumber`, `title`, `request`, `type`, `status`, `filed`, `updated`, `started`, `finished`, `delivered`, `abandonedAt`, `task`, `pipelineVersion` | always; required, in this order | `ticketNumber` is the file's number; `request` is what the filer wrote, handed to the first step's agent, and edited only while the ticket is a draft or ready for review. `type`: ticket, bug, research. `status`: draft, ready-for-review, committed, in-progress, in-review, reviewed, delivered, abandoned. `task` is the row's id or `null`; `pipelineVersion` the version applied when the ticket was filed, or `null` when none was. |
-| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `commit`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. A `hold` holds the reason, empty without one. `filedByJob` is stamped by Hephaestus from the Hatch folder's job, never from the request. |
+| `priority`, `size`, `model`, `effort`, `hold`, `trackProposal`, `trackMerge`, `branch`, `reason`, `dependsOn`, `epics`, `network`, `introducedBy`, `foundInReview`, `filedByJob` | only once set, in this order after the required keys | the values the ticket's verbs set: `dependsOn`, `epics` and `network` as lists of text; `trackProposal` as `{ epicKey, title, kind, reason? }`. A `hold` holds the reason, empty without one. `filedByJob` is stamped by Hephaestus from the Hatch folder's job, never from the request. |
 
 A key the board does not know, a value outside its vocabulary, a number that is not the file's, or a `formatVersion`
-other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A board that still
+other than 1 makes the state unreadable: it is listed with its problem and its file, never read half. A stored `commit`,
+a key no board writes any more, is read past: a ticket's commits are in its record, `meta.json`. A board that still
 holds a ticket file of the format before the states (`<data>/tickets/<id>-<slug>.md`) or a kept content
 (`<data>/committed-content/<hash>.json`) is refused whole, with the advice to set it up again.
 
@@ -3656,7 +3660,7 @@ skips it. **its row** is the status stored; **pill** is what that row then reads
 | a build job passes its gate | in-progress | in-review | `in-review` | `Awaiting review`; `Reviewing` while a review bar of the ticket is in progress | `finished` if null | `Ticket #003 in review` |
 | a review job launches | in-review | in-review, unchanged | `in-review`, plus an in-progress review row for the job's round | `Reviewing` | — | `Review row #18 started: <name>` |
 | a ticket on a track: its merge lands on the track branch | in-review | reviewed | `reviewed`, its `reviewed` stamp set if unset | `Awaiting merge with main` | `finished` if null | `Ticket #003 reviewed` |
-| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch`, `commit` | the reviewed and delivered lines, and one per review row closed |
+| a merge lands on the main line | in-review; reviewed for every ticket of a track whose Merge to main lands | reviewed (unless already), then delivered | `delivered`; in-progress review rows delivered | `Done` | `finished` and `delivered` if null; `branch` | the reviewed and delivered lines, and one per review row closed |
 | `ticket deliver --by-hand` | anything but draft, while no Hephaestus is live and no job of the ticket is; not a ticket that has landed on its track (`reviewed` there): it is delivered when the track merges to main; a track-merge ticket reaches reviewed or delivered only through its Airlock | delivered | `delivered` | `Done` | `delivered` if null | `Ticket #003 delivered` |
 | `ticket abandon` | anything but delivered, abandoned; not a ticket that has landed on its track (`reviewed` there) | abandoned | `abandoned`; none created for a ticket without one | `Abandoned` | `abandonedAt`, always; the row's end if it had started | `Ticket #003 abandoned: <reason>` |
 | `ticket reopen` | anything but draft and committed; a ticket on a track while its Merge to main runs is refused, and a closed track-merge ticket never reopens | committed | `committed`, its start, end, `reviewed` and `reviewRound` cleared | `To do` | all four cleared; `reason` dropped | `Ticket #003 reopened` |

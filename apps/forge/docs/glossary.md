@@ -910,7 +910,8 @@ The pure function that derives what runs next from the board and Hephaestus's ob
 
 ### pipeline-step-ran
 
-The [log](#log) record of one pipeline step line that ran: its kind, name, phase, run time and ending. It is
+The [log](#log) record of one pipeline step line that ran: its kind, name, phase, run time and ending, and a gate's
+id, so a renamed gate keeps its runs. The ending may be `cannot-run`, when the line's exit says it could not run. It is
 recorded and shown only, as the pipeline facts' `stepRunTimes`.
 
 ### prepare step

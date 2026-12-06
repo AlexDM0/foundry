@@ -178,9 +178,10 @@ After each proposal, tell the user in one or two sentences what you proposed. Wh
 draft with edits. Then tell the user in one sentence what you changed. When only the user can decide, ask with the
 subject `node` or `gate`.
 
-The user can benchmark a gate on the board. You cannot start a benchmark. When the user tells you that a gate did not
-finish within the benchmark's limit, ask the user where it runs, with the subject `gate`. Give "Only in Airlock merge"
-and "Leave it out" as options.
+The user can benchmark a gate on the board. Do not start a benchmark yourself. When a benchmark ends, you get a message
+with its result. If a gate is slow, red or does not finish, ask the user about it. When a gate did not finish within the
+benchmark's limit, ask the user where it runs, with the subject `gate`. Give "Only in Airlock merge" and "Leave it out"
+as options.
 
 When the draft is complete, run `{{program}} pipeline ready pipeline`.
 
