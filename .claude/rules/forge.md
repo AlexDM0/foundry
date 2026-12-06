@@ -48,7 +48,7 @@ are the specs in `architecture/`; `bun run test:architecture` runs them, and `bu
   Airlock, Assistant, Hephaestus lock, Regrouping and Bouncer, in code, stored values, wording and docs alike;
   `architecture/ComponentNames.spec.ts` holds that no tracked file names one by its retired name.
 - The role that designs a board's pipeline is the pipeline agent: `pipeline-agent` as a job kind and role,
-  `pipelineAgent` as a `pipeline.json` role key.
+  `pipelineAgent` as a role key of the board document's limits.
 - The pipeline is written only through its one draft (`PipelineDraftMoves.ts`): an edit, Gaia's or a `gate` verb's,
   changes the draft, and an update, a `gate` verb or a rollback applies it as the next version file, written once and
   never rewritten. No move writes a version but through the draft: a setup's draft is the one draft of purpose `setup`,
@@ -154,11 +154,12 @@ talos.ts  →  talos/ (the Talos program)  →  src/domain/talos/ (its contract 
   record, and `clear --all` removes it after the hold's own write. A ticket's record `meta.json` is of format 2, raised
   for its `approval-moved-past` entry; a record of format 1 is older, and its ticket is held.
 - A ticket's state is `<data>/ticket-states/<number>.json` in the board store (`src/adapters/ticket-states/`): its
-  number, title, request, status and every other field the board keeps, never its content. The request is what the
-  filer wrote. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
+  number, title, request, status and every other field the board keeps, never its content. The request is what the filer
+  wrote; a `commit` key an earlier build wrote is read past and left out at the next write, as a ticket's commits are in
+  its record. The ticket's text is its own document, the first Delivers entry of its route's first step in the version
   it was filed under (`ticket.md` or `spec.md`), once one is delivered, and its request until then. A board that still
-  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or
-  a `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
+  holds a ticket file of the older format under `<data>/tickets/`, a kept content under `<data>/committed-content/` or a
+  `<data>/ticket-documents/` folder is refused whole as an older format. Its optional key `hookPoint` is written only
   while the ticket waits at a hook point (`HookPointMoves.ts`): each path enters where the step before ends and leaves,
   by the move it used to make, once the hooks it entered with passed, at once with no hooks; five choke points refuse a
   waiting ticket `ticket-at-a-hook-point`, and a move by hand back out of the flow clears the state first.
