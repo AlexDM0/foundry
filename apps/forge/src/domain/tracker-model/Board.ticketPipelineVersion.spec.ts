@@ -91,7 +91,15 @@ describe('a ticket\'s review and gate stamp by its own version', () => {
   });
 
   test('a ticket the board does not hold reads the applied version, and asking about it throws nothing', () => {
-    expect(boardWithCommittedTicketsOfBothVersions().reviewIsSetFor('099')).toBe(false);
+    const first = pipelineVersionFixture();
+    const second = pipelineVersionFixture({ versionNumber: 2 });
+    second.definition.reviewPhase.enabled = true;
+    const { board } = boardWithAppliedVersions([first, second], {
+      tickets:              [ticketFixture({ id: '001', status: 'committed', pipelineVersion: 1 })],
+      ticketRecordReadings: emptyRecordReadingsOf('001'),
+    });
+
+    expect([board.reviewIsSetFor('001'), board.reviewIsSetFor('099')]).toEqual([false, true]);
   });
 
   test('a gate run of the review phase is stamped with the hash of the ticket\'s own version', () => {
