@@ -473,9 +473,14 @@ export class BoardRecords {
     return AppliedPipelineUtil.reviewOf(this.pipelineOfTicket(ticketId)) !== null;
   }
 
-  /** Whether the ticket's build goes on to a review: always for a track-merge ticket, else as its own version's review phase says. */
+  /**
+   * Whether the ticket's build goes on to a review: always for a track-merge ticket, else as its own version's review phase says. A ticket
+   * the board does not hold reads the applied version, as its gates do.
+   */
   reviewIsSetFor(ticketId: string): boolean {
-    return AppliedPipelineUtil.ticketReviewOf(this.pipelineOfTicket(ticketId), this.ticketRecordById(ticketId)?.frontmatter.trackMerge) !== null;
+    const ticket = this.ticketRecordById(ticketId);
+    const pipeline = ticket === undefined ? this.appliedPipeline() : this.pipelineOfTicket(ticketId);
+    return AppliedPipelineUtil.ticketReviewOf(pipeline, ticket?.frontmatter.trackMerge) !== null;
   }
 
   /**
