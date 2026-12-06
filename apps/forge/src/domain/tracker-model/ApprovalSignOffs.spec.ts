@@ -195,4 +195,18 @@ describe('ticket review with two files to sign off', () => {
     world.board.readyTicketsOfUser(['001'], NO_BODY_GAPS, AT);
     expect(world.tickets[0]?.frontmatter.status).toBe('committed');
   });
+
+  test('refuses User\'s ready of a held ticket, which stays ready for review with nothing signed off', () => {
+    const version = versionWithHooks({});
+    version.definition.ticketPhase.route = 'single-ticket';
+    version.definition.ticketPhase.ticketApproval.enabled = true;
+    const world = hookRunWorldOf({
+      version,
+      ticket:               { status: 'ready-for-review' },
+      ticketRecordReadings: new Map([['001', { verdict: 'damaged', problem: { code: 'seal-mismatch' } } as never]]),
+    });
+    expect(refusalReasonOf(() => world.board.readyTicketsOfUser(['001'], NO_BODY_GAPS, AT))).toBe('ticket-record-unusable');
+    expect(world.tickets[0]?.frontmatter.status).toBe('ready-for-review');
+    expect(world.records.filter((record) => record.kind === 'sign-off')).toEqual([]);
+  });
 });
