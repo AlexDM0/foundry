@@ -1848,3 +1848,9 @@ here: the package, the question, the options, the reading built, and why.
   question tool, as an Airlock agent. Built: no question tool (`LaunchProfile.ts`). Why: the bring-up reports as an
   Airlock agent, its message says it cannot ask, and a question would add a wait on User inside the step User chose to
   skip waiting for.
+- **A held ticket at the approval of the code** (note review 5.G-N0-11, the note's reading 14). Options: every move of
+  the note passes over a held ticket until it is released (the four commands refused, `start-code-review` and
+  `launch-bring-up` passing over it, no Airlock claim with its place kept, the sweep passing over it); refuse only what
+  starts a run [182] and let the review start and the ask again go on. Built: the first, on 5.B's and 5.I's lines. Why:
+  the review's start queues 5.H's entry of the person into a record that cannot take it, an ask again moves a ticket
+  whose head [182] keeps as its state, and every check runs again on the first pass after the release.

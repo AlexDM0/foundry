@@ -93,3 +93,15 @@ as written there ("Lines 5.G hands. To 5.B"); this file adds what the build of 5
     refuses "a folder tracker's Airlock work that does: a resolution, a red gate's fix and a conflict re-reviewer's
     fix". A folder tracker's bring-up is now judged too (`BRING_UP_CHECKS.inProjectScope`, the Airlock agent's scope
     checks over its commits since the job's start). Add "and a bring-up's merge and fixes" to that list.
+15. **The files of Approve the code's "You must sign off"** (note review 5.G-N0-10; note section 4 step 4). Besides the
+    fixed row "The code of the ticket", a board may list files there, and the ticket goes on only when each is signed
+    off [80]. `approveTheCode` queues, in its one change, a `sign-off` entry at the current version for each file of
+    that list, by the ticket's own version [176] and none that nothing on its route delivers [174], that 5.B's passing
+    rule still asks for, with `approvalRowId` Approve the code's `StepKey`; a file signed by itself before is left as
+    signed. The hook point and the candidacy then need no check of their own. Test: a board file at Approve the code
+    signed by the approve, and one signed by itself before.
+16. **A held ticket at the approval** (note review 5.G-N0-11; note section 2 and reading 14) [182]. `code-approve`,
+    `code-review-as-it-is`, `code-bring-up` and `code-bring-up-abandon` are refused as a sign-off of a held ticket is;
+    the Playbook steps `start-code-review` and `launch-bring-up` pass over it (`recordHeldTicketIds`);
+    `mergeCandidatesOf` leaves it out, its `mergeQueued` and so its place kept. Test: a held ticket in `choosing` and in
+    `in-review`, each command refused, no step and no claim, then released and going on in its place.

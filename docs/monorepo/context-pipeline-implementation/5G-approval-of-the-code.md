@@ -6,10 +6,11 @@ up to date before the approval starts, and how the code is put before the person
 merge. For each of the four parts the handoff names, it says what today's code becomes: the accept, the state
 `merging-main` with `merge-update`, the stale-green regate, and the Airlock's conflict path. It writes no code.
 
-Decisions: [12], [22], [24], [36], [53], [68], [121], [128] to [131], [137], [138], [149], [158] to [163], [166], [168],
-[175], [180]; the readings B15, B16, D22 to D25 of `owner-questions.md`. It designs against 2.A's note
-(`2A-storage-and-artifacts.md`), which stage 2 builds: the ticket's record `meta.json` with its `sign-off` entry (2.A
-section 5), the write path (2.A section 6.2) and the artifacts forge makes itself (2.A section 10); against 1.A's record
+Decisions: [12], [22], [24], [36], [53], [68], [80], [121], [128] to [131], [137], [138], [149], [158] to [163], [166],
+[168], [174] to [176], [180], [182], [183]; the readings B15, B16, D22 to D25 of `owner-questions.md`. It designs
+against 2.A's note (`2A-storage-and-artifacts.md`), which stage 2 builds: the ticket's record `meta.json` with its
+`sign-off` entry (2.A section 5), the write path (2.A section 6.2) and the artifacts forge makes itself (2.A section
+10); against 1.A's record
 (`CodeApprovalStep`, `askedAgainAfterMergeThresholdLines`, 1.A section 3.2); against 3.A's hook points
 (`3A-hook-point-state.md`); and beside 5.H's note (`5H-commits-of-a-ticket.md`), whose entries this package writes at
 its own sites. Where this note and `docs/monorepo/context-pipeline.md` section 2, the handoff or those notes differ,
@@ -27,8 +28,9 @@ they are right and this note is corrected.
 - **An approval of the code is a `sign-off` entry with `subject.kind: 'code'` whose `approvalRowId` is Approve the
   code's `StepKey`.** A code sign-off at a hook done by User [51], [180] is the sign-off of that hook and counts for
   nothing of this note: not for N, not for the merge order, not for asking again.
-- **Approving signs the code off in the record:** one such entry with the commit taken, and in the same change the notes
-  as `code-approval-notes-N.md`, delivered by forge [128], [138]; the same change enters 3.A's hook point
+- **Approving signs the code off in the record:** one such entry with the commit taken, one for each file of Approve the
+  code's "You must sign off" still open, as the one button that signs all still open [80], and in the same change the
+  notes as `code-approval-notes-N.md`, delivered by forge [128], [138]; the same change enters 3.A's hook point
   `after-approve-the-code`, in place of today's `setTicketMergeAccepted(true)` [36]. `mergeAccepted` and the log's
   `merge-acceptance-set` go. The accept is refused neither for a stale green nor for a predicted conflict [159], [163];
   it asks one confirm for uncommitted changes [168] and one for a commit that does not descend from the review's start
@@ -83,6 +85,12 @@ interface CodeBranchReading {
 - **An approval of the code**, in this note, is a `sign-off` entry of `meta.json` with `subject.kind: 'code'` and
   `approvalRowId` equal to Approve the code's `StepKey`. One whose `approvalRowId` is a `HookId` is a hook's sign-off
   [51], [180] and is left out of everything below.
+- **A held ticket** [182], whose `meta.json` is damaged or whose storage cannot be reached, keeps its stage and is
+  listed in what waits on User under the held kind, not the approval's. Nothing of this note starts or writes for it
+  until it is released: the Playbook steps `start-code-review` and `launch-bring-up` pass over it; `code-approve`,
+  `code-review-as-it-is`, `code-bring-up` and `code-bring-up-abandon` are refused as 5.B refuses a sign-off of a held
+  ticket, since each writes the record or 5.H's entries in it, or starts a run; the Airlock takes it as no candidate,
+  its place kept; and the sweep of section 8 passes over it (section 11, reading 14).
 - **This pass** is the time since the ticket last reached Approve the code (3.B's stored position, with its time). Work
   returned from a hook after Approve the code leaves the queue and its acceptance [36], and reaches Approve the code
   again through its review, so an approval of an earlier pass never counts, even at the same commit [24].
@@ -160,7 +168,12 @@ The applier, `approveTheCode` in `AirlockControls.ts` (5.B's file, on 5.G's line
 4. Queues, in one Board change through 2.A's write path: the `sign-off` entry (`subject: { kind: 'code' }`, `version`
    the commit, `userId: 'USER'`, `approvalRowId` Approve the code's `StepKey`); then the version of
    `code-approval-notes-N.md`, N the count of approvals of the code with this one, `deliveredBy: { kind: 'forge', rowId }`
-   with Approve the code's `StepKey` (2.A section 10). In the same change the ticket enters 3.A's hook point
+   with Approve the code's `StepKey` (2.A section 10). Beside the code, the same change signs off each file of Approve
+   the code's "You must sign off" that 5.B's passing rule still asks for, at its current version, with the same
+   `approvalRowId`: "Approve the code" is the one button that signs all that are still open [80]. The lists are those
+   of the ticket's own pipeline version [176], and a file that nothing on the ticket's route delivers is not asked for
+   [174]. A file may be signed off by itself before, through 5.B's sign-off of a file at an approval; so an approval of
+   the code in this pass means the whole approval passed. In the same change the ticket enters 3.A's hook point
    `after-approve-the-code`, in place of `setTicketMergeAccepted(true)`, 3.A's entry today; the hook point's exit moves
    nothing and leaves the ticket to `mergeCandidatesOf` [36]. 5.B's `sign-off` log record and 5.H's ref of the signed
    commit follow from the sign-off (5.H section 8).
@@ -169,7 +182,8 @@ Every approval enters the hook point: the first, the one after an ask again (sec
 asked again (section 8). By [24], in 4.D's rule, the hooks there run again only where what they read changed: a hook
 that reads the code runs again at a new commit, one that reads only the notes or the ticket runs again only where those
 changed. A move by hand past Approve the code enters the hook point too, as 3.A has every move past a step do; 5.C owns
-the move.
+the move. Approving ends the approval: no second review by another person is built, neither its flow nor its switch
+[128].
 
 What goes from today: the refusal of a stale green (`refuseAMergeAcceptOfATicketNotWaiting` and the green filter of
 `ticketsWaitingForMergeOf`), the refusals `merge-accept-would-conflict`, `merge-accept-prediction-failed` and
@@ -270,7 +284,11 @@ its session. `JobLaunch.recordJobStart` (5.H's, at `AgentChildLaunch.ts`), which
 reviewing the code; merge the main line's tip (`code-bring-up-asked.mainLineCommit`) into the ticket's branch, resolve
 what conflicts, clear up what that breaks, commit, and report `resolved`, or `cannot-resolve` with the reason. The
 report is the Airlock agent's (`resolved` or `cannot-resolve`, `ReportSchemas.ts`), read in the hold where
-`BuildJobPass.ts` reads a build's handoff.
+`BuildJobPass.ts` reads a build's handoff. Its first message, and each message that resumes it (a red handed back, "Run
+again"), names the gates of its next gate step as its definition of done, through 4.E's function and no list of its
+own [183]: the run `bring-up` of `NextGateStepUtil.CodeChangingRun`, whose next gate step is the review's gates where
+the Review phase is on and the build's where it is off, and none where that step is switched off (from 6.C). The
+agent runs them and fixes what is red before it reports `resolved`; forge still runs every gate itself.
 
 **Its rounds.** The agent makes the merge [129]:
 
@@ -327,7 +345,9 @@ re-reviewer runs over `airlock.reReview.thresholdLines`, the merged tree is gate
 conflict at the Airlock after the accept").
 
 **What stays.** The merge-in, the agent's resolution, "Re-review after a conflict" by its own threshold and its rule
-[121], a red merged tree resumed in the slot, the merge's gates. Until 6.C lands the merge's gates always run; from 6.C
+[121], a red merged tree resumed in the slot, the merge's gates. The agent that resolves the conflict, also where the
+code is then asked again, is told the merge's gates as its definition of done, as the run `conflict-at-the-merge` of
+4.E's function gives them [183]; asking again adds no list. Until 6.C lands the merge's gates always run; from 6.C
 on, with "Run merge gates" off, the person's commits land ungated [159].
 
 **What is added, in `MergedTreeGating.ts`,** after a merged tree's gates pass (from 6.C on, also with the merge's gates
@@ -401,7 +421,7 @@ the new `BringUpToDateMessage.md`.
 | Part | Package |
 | --- | --- |
 | The standing, the moves (start a review, sign off the code with its notes, ask again), the git readings | 5.G |
-| The `bring-up` job and its rounds, the reset and its recovery, the stall, the launch facts, the conflict re-review before User's review removed, `merging-main` removed | 5.G |
+| The `bring-up` job and its rounds, the run `bring-up` of 4.E's function [183], the reset and its recovery, the stall, the launch facts, the conflict re-review before User's review removed, `merging-main` removed | 5.G |
 | Asked again in the Airlock, the slot released keeping the branch, the landing of the judged tree | 5.G |
 | No regate of a ticket the approval applies to; a signed branch that moved asks again | 5.G |
 | 5.H's entries at the merges, the bring-up, the person's start and the Airlock's parts | 5.G, on 5.H's lines |
@@ -413,10 +433,11 @@ the new `BringUpToDateMessage.md`.
 | TK9 to TK13, the notice of an abandoned bring-up, the confirms, the stall's "Review it as it was before" | 5.F |
 | The switches and the count a bring-up and `MergedTreeGating.ts` read, once they exist | 6.C, on 5.G's lines |
 
-**Lines 5.G hands.** To 5.B: in `AirlockControls.ts` `approveTheCode` in place of `acceptMerge`, entering
-`after-approve-the-code` in its change, and `updateBranch` removed, its undo with it; in `ControlCommand.ts`,
-`CommandTable.ts`, `HelpText.ts`, `cli/merges/MergeCommand.ts`, `cli/merges/MergesCommand.ts`,
-`cli/constants/JobVerbs.ts`, `apps/forge/docs/cli.md`, `apps/forge/docs/reference/refusals.md` and
+**Lines 5.G hands.** To 5.B: in `AirlockControls.ts` `approveTheCode` in place of `acceptMerge`, signing off with the
+code each file of Approve the code's "You must sign off" still open [80] and entering `after-approve-the-code` in its
+change, the four commands refused for a held ticket and the Playbook steps passing over it [182], and `updateBranch`
+removed, its undo with it; in `ControlCommand.ts`, `CommandTable.ts`, `HelpText.ts`, `cli/merges/MergeCommand.ts`,
+`cli/merges/MergesCommand.ts`, `cli/constants/JobVerbs.ts`, `apps/forge/docs/cli.md`, `apps/forge/docs/reference/refusals.md` and
 `apps/forge/docs/reference/hephaestus-api.md` the four kinds and the verbs `code approve`, `code bring-up`,
 `code review-as-it-is` and `code bring-up-abandon`, with `merge accept` and `merge update` gone; in `BoardRefusal.ts`,
 `shared/OperationRefusal.ts`, `adapters/utils/RefusalDocumentUtil.ts` and `OperationRefusalWordingUtil.ts` the refusals
@@ -495,7 +516,11 @@ agent ran as a fresh session, resuming that session; the review gates or the bui
 by the switches of B15 and D25f); no approval and no bring-up for a ticket that lands on its track; at the Airlock a
 change over and under the threshold, with the approval on and off, the slot given up, the place kept, landing with no
 gate run where `main` did not move, merged and gated again where it moved, gated again where User changed the code; a
-commit after the sign-off asked again with its place kept; a commit in the worktree during the slot not landed. The
+commit after the sign-off asked again with its place kept; a commit in the worktree during the slot not landed; a file
+of Approve the code's "You must sign off" signed off by the approve where still open, and kept as signed where signed
+by itself before, the hook point entered and the ticket a candidate only with every file signed; a held ticket at the
+approval with no review started, no bring-up launched, each command refused and no claim, its place kept once
+released; the bring-up's first and resuming messages naming the review's gates, or the build's with Review off. The
 stage's "End to end" spec gains one case, which 5.B writes: the accept of a branch with a person's commit.
 
 ## 10. The run's own
@@ -511,6 +536,8 @@ Mechanics this note decides, listed so a reviewer can find them:
 - A confirm as a refusal that names the facts, answered by the same command with the facts confirmed.
 - Candidacy by an approval of the code in this pass at the branch's current commit, or a move by hand, with no green;
   readiness by the first of these since the last `merge-queued`; queueing whatever the green where the approval applies.
+- "Approve the code" as the one button of [80], signing the files still open with the code; a held ticket [182] passed
+  over by every move of this note.
 - The job kind `bring-up` as a worktree job whose resumed agent makes the merge, then the gates; its outcomes
   `brought-up-to-date` and `bring-up-abandoned`; the message `BringUpToDateMessage.md`; the Airlock agent's report;
   `lastWorkerOf` counting it and an Airlock agent whose change was kept.
@@ -588,6 +615,14 @@ cut to carry into `run-readings.md`.
     commit then, and a later commit sends the ticket back to Approve the code. Reading: (a). Why: no code was signed
     off, so there is nothing for a later commit to break; asking again would put an approval before User that User
     chose to pass, which [12] keeps. The merge's gates still check the tree [159].
+14. **A held ticket at the approval of the code** [182]. [182] starts no run for a held ticket; the approval's moves
+    that start none, "Review it as it is" and the sweep's ask again, it does not name. Options: (a) every move of this
+    note passes over a held ticket until it is released: the four commands refused, the two Playbook steps and the
+    sweep passing over it, the Airlock taking it as no candidate with its place kept; (b) refuse only what starts a run
+    (the bring-up, the Airlock's claim) and let the review start and the ask again go on. Reading: (a). Why: the review's
+    start queues 5.H's entry of the person into the record, which a held record cannot take, and an ask again moves a
+    ticket whose head [182] keeps as its state; the checks run again on the first pass after the release, so nothing
+    is lost by waiting.
 
 ## 12. Review
 
@@ -639,3 +674,14 @@ and the code of this branch.
   5.H's line to 5.B ("resolved before the hold") to read in the applier.
 - **5.G-N1-9, right.** Section 6 adds the recovery: a pass that finds an abandonment with no review started and the
   branch not at `resetTo` does the reset again, idempotently. Test added.
+
+The review of the note against the decisions and the specification (findings 5.G-N0-10 to 5.G-N0-13; the numbers
+go on from the first review), each checked against section 2 of `docs/monorepo/context-pipeline.md` with [174] to
+[183], handoff 3.5 and the handoff's 5.G entry, and the specification's "Approvals" and TK9 to TK13.
+
+| Id | Severity | Claim | How fixed |
+| --- | --- | --- | --- |
+| 5.G-N0-10 | major | Approve the code has a "You must sign off" list beside its fixed row "The code of the ticket" (spec: "Approvals", PD22; handoff 3.5), and the ticket goes on only when each file is signed off, one button signing all still open [80]. The note signed only the code, entered `after-approve-the-code` and made the ticket a candidate with a board's file at Approve the code still open | Section 4 step 4: the approve signs, in the same change, each file 5.B's passing rule still asks for, by the ticket's own version's lists [176], with no file that nothing on the route delivers [174]; a file may be signed by itself before. Sections 1, 9 (5.B's line), 10 and the tests follow |
+| 5.G-N0-11 | major | [182] holds a ticket whose `meta.json` is damaged or whose storage cannot be reached: no run starts, and it waits under a kind of its own. The note named no held ticket: the review's start, the bring-up's launch, the four commands, the claim and the sweep would all act on one | Section 2 gains "A held ticket": every move of the note passes over it, the commands are refused as 5.B refuses a held sign-off, the Airlock takes it as no candidate with its place kept. The sweep and the review's start, which [182] does not name, are reading 14, recorded in `run-readings.md`. 5.B's line and a test added |
+| 5.G-N0-12 | minor | [183] gives every agent that works on the code the gates of its next gate step in its first and resuming message, naming the agent that brings the branch up to date and the one that resolves a conflict at the merge. The note's bring-up prompt and its Airlock section did not; the cut and the code already build it | Section 6 "Its launch" names the run `bring-up` of 4.E's function (the review's gates, the build's with Review off, none with the step off); section 7 "What stays" names the run `conflict-at-the-merge` for the agent before an ask again; [183] in the decisions and section 9; a test added |
+| 5.G-N0-13 | minor | The handoff's 5.G "Done when" has "No second review. Approving ends the approval; no path of a second review by another person is built [128]"; the note did not say it | Section 4 says it after the hook point's entry |
