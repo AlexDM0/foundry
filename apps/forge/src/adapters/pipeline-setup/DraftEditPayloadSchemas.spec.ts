@@ -1,8 +1,8 @@
 /** The closed shape of each kind of draft edit: a well-formed edit reads as itself, and a missing, misshapen or unknown key names its field. */
 import { describe, expect, test } from 'bun:test';
 
-import type { DraftEdit }          from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
-import { DraftEditPayloadSchemas } from './DraftEditPayloadSchemas.ts';
+import type { DraftEdit, HookFields } from '../../domain/tracker-model/@types/PipelineDraftEdit.ts';
+import { DraftEditPayloadSchemas }    from './DraftEditPayloadSchemas.ts';
 
 const GATE_FIELDS = {
   name:                  'Example lint',
@@ -18,7 +18,7 @@ const PREPARE_STEP_FIELDS = {
   name: 'Example install', folder: '/', command: 'bun install', network: { kind: 'does-not-reach' }
 } as const;
 
-const AGENT_HOOK_FIELDS = {
+const AGENT_HOOK_FIELDS: HookFields = {
   name:         'Architecture check',
   workDoneBy:   'agent',
   model:        'sonnet',
@@ -29,9 +29,9 @@ const AGENT_HOOK_FIELDS = {
   network:      { kind: 'does-not-reach' },
   boundTurns:   20,
   whenItSaysNo: { kind: 'returns-the-work', atMostTimes: 2 },
-} as const;
+};
 
-const SCRIPT_HOOK_FIELDS = {
+const SCRIPT_HOOK_FIELDS: HookFields = {
   name:         'Post to #storefront',
   workDoneBy:   'script',
   command:      'bun scripts/post-to-slack.ts',
@@ -42,7 +42,7 @@ const SCRIPT_HOOK_FIELDS = {
   boundMinutes: 1,
   secrets:      ['EXAMPLE_WEBHOOK_URL'],
   whenItSaysNo: { kind: 'never-blocks' },
-} as const;
+};
 
 const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'set-ticket-route', route: 'spec-then-plan' },
@@ -72,8 +72,8 @@ const ONE_EDIT_OF_EVERY_KIND: readonly DraftEdit[] = [
   { kind: 'remove-prepare-step', prepareStepId: 'prepare-1' },
   { kind: 'order-prepare-steps', prepareStepIds: ['prepare-2', 'prepare-1'] },
   { kind: 'set-ticket-artifact-storage', adapterId: 'files' },
-  { kind: 'add-hook', hookPoint: 'after-the-build', hook: structuredClone(AGENT_HOOK_FIELDS) as never },
-  { kind: 'save-hook', hookId: 'hook-1', hook: structuredClone(SCRIPT_HOOK_FIELDS) as never },
+  { kind: 'add-hook', hookPoint: 'after-the-build', hook: structuredClone(AGENT_HOOK_FIELDS) },
+  { kind: 'save-hook', hookId: 'hook-1', hook: structuredClone(SCRIPT_HOOK_FIELDS) },
   { kind: 'move-hook', hookId: 'hook-1', toHookPoint: 'after-the-review' },
   { kind: 'remove-hook', hookId: 'hook-1' },
 ];
