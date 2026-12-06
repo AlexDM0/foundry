@@ -6,7 +6,7 @@
 import type { BoardCommandDocument } from '../../../@types/board/BoardCommandDocument.ts';
 import type {
   BoardApprovalStepDocument,
-  BoardPipelineRecordDefinitionDocument,
+  BoardPipelinePhasesDocument,
   BoardShowMeDocument,
   BoardStepKeyDocument
 } from '../../../@types/board/BoardPipelineRecordDocuments.ts';
@@ -14,11 +14,11 @@ import type {
   BoardArtifactDelivererDocument,
   BoardArtifactSessionDocument,
   BoardArtifactVersionDocument,
-  BoardTicketArtifactDocument
+  BoardTicketArtifactDocument,
+  BoardTicketPipelineDocument
 } from '../../../@types/board/TicketArtifactsDocuments.ts';
 import type { EditedFileRoute }                       from '../../../shared/BoardRouter.ts';
 import { CountTextUtil }                              from '../../../shared/utils/CountTextUtil.ts';
-import { HookPointNameUtil }                          from '../../utils/HookPointNameUtil.ts';
 import { LineChangesUtil, type LineChange }           from '../../utils/LineChangesUtil.ts';
 import { TimeUtil }                                   from '../../utils/TimeUtil.ts';
 import { DocumentQuestionsModel }                     from './DocumentQuestionsModel.ts';
@@ -42,7 +42,7 @@ const AGENT_NAMES_OF_STEPS: Partial<Readonly<Record<BoardStepKeyDocument, string
   plan:   'Plan agent',
 };
 
-/** The names forge proposes for the steps whose agent delivers files, for a ticket read before its pipeline's definition is. */
+/** The names forge proposes for the steps whose agent delivers files, for a ticket read before its own pipeline is. */
 const PROPOSED_AGENT_STEP_NAMES: Readonly<Record<string, string>> = {
   'spec':      'Spec',
   'plan':      'Plan',
@@ -86,11 +86,11 @@ export interface EditedArtifact {
 }
 
 export interface EditedArtifactReading {
-  readonly ticketId:   string;
-  readonly artifact:   BoardTicketArtifactDocument;
-  readonly markdown:   string;
-  /** The applied pipeline's definition; `null` before one was read. */
-  readonly definition: BoardPipelineRecordDefinitionDocument | null;
+  readonly ticketId: string;
+  readonly artifact: BoardTicketArtifactDocument;
+  readonly markdown: string;
+  /** The pipeline the ticket runs on, from the version it was filed under; `null` before it was read. */
+  readonly pipeline: BoardTicketPipelineDocument | null;
 }
 
 export type SignOffActionModel = {
@@ -156,24 +156,24 @@ function entryNamesFile(entryFileName: string, fileName: string): boolean {
   return new RegExp(`^${pattern}$`, 'u').test(fileName);
 }
 
-function approvalsOf(definition: BoardPipelineRecordDefinitionDocument): BoardApprovalStepDocument[] {
-  const { ticketPhase, mergePhase } = definition;
+function approvalsOf(phases: BoardPipelinePhasesDocument): BoardApprovalStepDocument[] {
+  const { ticketPhase, mergePhase } = phases;
   const switchable = [ticketPhase.specApproval, ticketPhase.planApproval, ticketPhase.ticketApproval].filter((approval) => approval.enabled);
   return [...switchable, mergePhase.codeApproval];
 }
 
-function signingApprovalOf(fileName: string, definition: BoardPipelineRecordDefinitionDocument | null): SigningApproval | null {
-  if (definition === null) return null;
-  const approval = approvalsOf(definition).find((candidate) => candidate.mustSignOff.some((entry) => (
+function signingApprovalOf(fileName: string, pipeline: BoardTicketPipelineDocument | null): SigningApproval | null {
+  if (pipeline === null) return null;
+  const approval = approvalsOf(pipeline).find((candidate) => candidate.mustSignOff.some((entry) => (
     entry.kind === 'delivered-file' && entryNamesFile(entry.fileName, fileName)
   )));
   return approval === undefined ? null : { name: approval.name, showMe: approval.showMe };
 }
 
-/** The names of the steps whose agent delivers files, as the definition names them, else as forge proposes them. */
-function agentStepNamesOf(definition: BoardPipelineRecordDefinitionDocument | null): Readonly<Record<string, string>> {
-  if (definition === null) return PROPOSED_AGENT_STEP_NAMES;
-  const { ticketPhase, buildPhase, reviewPhase } = definition;
+/** The names of the steps whose agent delivers files, as the ticket's pipeline names them, else as forge proposes them. */
+function agentStepNamesOf(pipeline: BoardTicketPipelineDocument | null): Readonly<Record<string, string>> {
+  if (pipeline === null) return PROPOSED_AGENT_STEP_NAMES;
+  const { ticketPhase, buildPhase, reviewPhase } = pipeline;
   return {
     'spec':      ticketPhase.spec.name,
     'plan':      ticketPhase.plan.name,
@@ -184,12 +184,12 @@ function agentStepNamesOf(definition: BoardPipelineRecordDefinitionDocument | nu
   };
 }
 
-/** The step or hook that made a version, by its name; `null` for User, the editing agent, or a row the definition does not name. */
-function rowNameOf(deliverer: BoardArtifactDelivererDocument, definition: BoardPipelineRecordDefinitionDocument | null): string | null {
+/** The step or hook that made a version, by its name; `null` for User, the editing agent, or a row the ticket's pipeline does not name. */
+function rowNameOf(deliverer: BoardArtifactDelivererDocument, pipeline: BoardTicketPipelineDocument | null): string | null {
   if (deliverer.kind !== 'agent' && deliverer.kind !== 'script') return null;
-  const stepNames = agentStepNamesOf(definition);
+  const stepNames = agentStepNamesOf(pipeline);
   if (Object.hasOwn(stepNames, deliverer.rowId)) return stepNames[deliverer.rowId] ?? null;
-  return definition === null ? null : HookPointNameUtil.hookOf(deliverer.rowId, definition)?.name ?? null;
+  return pipeline?.hookPoints.flatMap((list) => list.hooks).find((hook) => hook.hookId === deliverer.rowId)?.name ?? null;
 }
 
 function editedVersionOf(version: BoardArtifactVersionDocument): EditedVersion {
@@ -208,7 +208,7 @@ const NO_SESSION: BoardArtifactSessionDocument = {
 };
 
 function editedArtifactOf({
-  ticketId, artifact, markdown, definition
+  ticketId, artifact, markdown, pipeline
 }: EditedArtifactReading): EditedArtifact {
   const stepKey = artifact.deliveringRowId;
   const agentName = stepKey === null || stepKey === 'done-on-main' ? undefined : AGENT_NAMES_OF_STEPS[stepKey];
@@ -225,8 +225,8 @@ function editedArtifactOf({
     readOnly:        artifact.stepStanding !== 'at-its-step' || artifact.standing !== 'delivered',
     session:         artifact.session ?? NO_SESSION,
     signedOff:       lastSignOff === undefined ? null : { version: lastSignOff.version, at: lastSignOff.at },
-    headMadeByRow:   artifact.currentVersion === null ? null : rowNameOf(artifact.currentVersion.deliveredBy, definition),
-    signingApproval: signingApprovalOf(artifact.fileName, definition),
+    headMadeByRow:   artifact.currentVersion === null ? null : rowNameOf(artifact.currentVersion.deliveredBy, pipeline),
+    signingApproval: signingApprovalOf(artifact.fileName, pipeline),
     resetsContext:   agentName !== undefined,
   };
 }
