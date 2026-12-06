@@ -628,7 +628,9 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `set-step-switch` on a gate step take them; a refusal raised inside an edit and a refused `pipeline-update` carry their
   place. Gaia 4.16 reads and relays them; contracts 7.3.0; every forge recording of Gaia retaken at 7.3. Readings in
   [`run-readings.md`](run-readings.md), "6.E"; lines in `lines/6-E-to-6-F.md` and `6-E-to-6-O.md`. Open: the draft's board
-  documents' keys reach the contract with 6.K.
+  documents' keys reach the contract with 6.K. Reviewed again at `d11980132` on the stage's merged work (`reviews/6-E.md`,
+  second pass): one stale docblock fixed in `PipelineDraftRefusalMappingUtil.ts`; `bun run verify` green with no
+  supported-forge warning.
 - 6.P The Ticket step's agent and a session of any markdown file: built on `claude/forge-context-pipeline-eb2941-6-P`, cut
   after 6.A and 6.H. A document agent's job is named by its file (`Job.fileName`, stored in `progress.json`) beside
   `TicketDocumentKind`; the Playbook's `launch-document-agent` starts the agent of `ticket.md` in the route "Single
