@@ -26,6 +26,9 @@ import {
   ASSISTANT_DOWN_SENTENCE,
   type ArtboardScreen,
   B2_STOP_REFUSAL,
+  BOARD_PART_SCREENS,
+  boardPartScreenDocumentOf,
+  boardPartScreenMarkupOf,
   RESTART_FAILED_SENTENCE,
   CRASHED_FORGE_SCREENS,
   FORGE_PROGRAM_FOUND_SCREENS,
@@ -665,7 +668,7 @@ describe('the Tracks screens', () => {
 
 /** What each screen of a ticket's artifacts shows, in the words the page draws, by its mark. */
 const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>> = {
-  'TK1': ['Waiting on you · 5h 49m',
+  'TK1': ['Waiting on you · 2h 0m',
     'Approve the plan and test criteria',
     'Ticket phase',
     'You must sign off',
@@ -721,14 +724,14 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
   'TK6-meta':    ['meta.json no longer matches its record', 'No run of this ticket starts until the change is undone.', 'Show the ticket\'s folder'],
   'TK6-storage': ['The ticket\'s storage cannot be reached', 'No run of this ticket starts until the storage can be reached again.'],
   'TK8':         ['Waiting on you',
-    'Test criteria · Ticket phase',
+    'Ticket phase',
     'Test criteria could not run',
     'It ended without delivering test-criteria.md. Nothing runs it again by itself: the ticket waits here until you run it again or move the ticket past it.',
     'Move past Test criteria',
     'Run Test criteria again',
     'Not delivered',
     'Version 8c3d · Plan, today 09:05'],
-  'TK9': ['Waiting on you',
+  'TK9': ['Waiting on you · 20m',
     'Approve the code',
     'Merge phase',
     'This branch is 3 commits behind main.',
@@ -772,7 +775,7 @@ const TICKET_ARTIFACTS_SCREEN_STATES: Readonly<Record<string, readonly string[]>
     'You approved the code',
     'Asked again',
     'Kept as code-approval-notes-2.md when you approve, written or empty.'],
-  'TK8-said-no': ['Staging smoke · Merge phase', 'Staging smoke said no', 'The checkout page answered 502 on staging.', 'Run Staging smoke again', 'Accept the red'],
+  'TK8-said-no': ['Merge phase', 'Staging smoke said no', 'The checkout page answered 502 on staging.', 'Run Staging smoke again', 'Accept the red'],
 };
 
 describe('the ticket\'s artifacts screens', () => {
@@ -818,6 +821,31 @@ describe('the ticket\'s artifacts screens', () => {
         return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
       });
       expect([screen.mark, texts[0] === texts[1]]).toEqual([screen.mark, true]);
+    }
+  });
+});
+
+describe('the ticket\'s form and the board\'s inbox, which no artboard draws', () => {
+  test('the form shows the ticket\'s hook points, and the inbox opens over the board with what waits on User', () => {
+    const texts = BOARD_PART_SCREENS.map((screen) => MarkupTree.textOf(MarkupTree.parse(boardPartScreenMarkupOf(screen, 'light'))));
+    expect(texts.map((text) => [text.includes('After Approve the code'), text.includes('Staging smoke')])).toEqual([[true, true], [true, true], [false, false]]);
+    const inboxesOf = (screen: (typeof BOARD_PART_SCREENS)[number]) => MarkupTree.elementsIn(
+      MarkupTree.parse(boardPartScreenMarkupOf(screen, 'light')),
+      MarkupTree.withRole('dialog', 'Waiting on User'),
+    );
+    const inboxes = BOARD_PART_SCREENS.map((screen) => inboxesOf(screen).length);
+    expect(inboxes).toEqual([0, 0, 1]);
+  });
+
+  test('a screen holds no colour of its own, its document names its theme, and both themes paint the same words', () => {
+    for (const screen of BOARD_PART_SCREENS) {
+      const texts = SCREEN_THEMES.map((theme) => {
+        const markup = boardPartScreenMarkupOf(screen, theme);
+        for (const inlineStyle of ScreenMarkupChecks.inlineStylesOf(markup)) expect(inlineStyle).not.toMatch(COLOUR_VALUE);
+        expect([screen.title, boardPartScreenDocumentOf(screen, theme).includes(`<html lang="en" data-theme="${theme}">`)]).toEqual([screen.title, true]);
+        return MarkupTree.textOf(MarkupTree.parse(markup)).replace(/Theme: \w+/, '');
+      });
+      expect([screen.title, texts[0] === texts[1]]).toEqual([screen.title, true]);
     }
   });
 });

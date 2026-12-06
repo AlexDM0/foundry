@@ -26,7 +26,6 @@ describe('the habitats of the Flint slots', () => {
       ['agent-reads', ['research']],
       ['agent-writes', ['type']],
       ['agent-reviews', ['review']],
-      ['agent-thinks', ['thinking']],
       ['agent-waits-on-user', ['ask']],
       ['agent-is-done', ['happy']],
       ['agent-is-idle', ['wander']],
@@ -38,9 +37,6 @@ describe('the habitats of the Flint slots', () => {
     expect(Object.entries(FLINT_SLOT_HABITATS).map(([screen, habitat]) => [
       screen, habitat.suggestions.map((suggestion) => suggestion.when).filter((cue) => cue !== ARRIVED_CUE),
     ])).toEqual([
-      ['research', ['agent-reads', 'agent-is-done', 'agent-waits-on-user', 'agent-is-idle']],
-      ['constitution', ['agent-is-done', 'agent-waits-on-user', 'agent-is-idle']],
-      ['pipelineDesign', ['agent-thinks', 'agent-waits-on-user', 'agent-is-done', 'agent-is-idle']],
       ['kanban', ['agent-writes', 'agent-reviews', 'agent-is-idle']],
       ['ticketDetail', ['agent-writes', 'agent-reviews', 'agent-is-idle']],
       ['agents', ['agent-writes', 'agent-reviews', 'agent-is-idle']],
@@ -64,12 +60,11 @@ describe('the habitats of the Flint slots', () => {
     expect(unreachable).toEqual([]);
   });
 
-  test('Flint waves on arriving in a slot, thinks in the Constitution step\'s and runs the gate lamps in a command wait\'s', () => {
+  test('Flint waves on arriving in a slot and runs the gate lamps in a command wait\'s', () => {
     const arrivals = Object.entries(FLINT_SLOT_HABITATS).map(([screen, habitat]) => [screen, habitat.suggestions[0]]);
     expect(arrivals.filter(([, suggestion]) => typeof suggestion === 'object' && suggestion.when !== ARRIVED_CUE)).toEqual([]);
     expect(arrivals.filter(([, suggestion]) => typeof suggestion === 'object' && suggestion.respond !== 'wave'))
       .toEqual([
-        ['constitution', { when: ARRIVED_CUE, respond: 'thinking' }],
         ['commandWait', { when: ARRIVED_CUE, respond: 'gate-run' }],
       ]);
   });
@@ -90,13 +85,12 @@ describe('lastingIntentOf', () => {
     expect([...LASTING_FLINT_SLOT_CUES].map((cue) => lastingIntentOf(FLINT_SLOT_HABITATS.agents, cue)))
       .toEqual([null, 'type', 'review', null, null]);
     expect(lastingIntentOf(FLINT_SLOT_HABITATS.commandWait, FLINT_SLOT_CUES.FORGE_CHECKS)).toBe('gate-run');
-    expect(lastingIntentOf(FLINT_SLOT_HABITATS.research, FLINT_SLOT_CUES.AGENT_READS)).toBe('research');
+    expect(lastingIntentOf(FLINT_SLOT_HABITATS.specAgent, FLINT_SLOT_CUES.AGENT_READS)).toBe('research');
     expect(lastingIntentOf(FLINT_SLOT_HABITATS.questions, FLINT_SLOT_CUES.AGENT_WAITS_ON_USER)).toBe('ask');
   });
 
   test('a moment is answered once and never kept up', () => {
-    expect([FLINT_SLOT_CUES.AGENT_THINKS, FLINT_SLOT_CUES.AGENT_IS_DONE].map((cue) => lastingIntentOf(FLINT_SLOT_HABITATS.pipelineDesign, cue)))
-      .toEqual([null, null]);
+    expect(lastingIntentOf(FLINT_SLOT_HABITATS.planAgent, FLINT_SLOT_CUES.AGENT_IS_DONE)).toBeNull();
     expect(lastingIntentOf(FLINT_SLOT_HABITATS.agents, FLINT_SLOT_CUES.AGENT_IS_IDLE)).toBeNull();
   });
 });

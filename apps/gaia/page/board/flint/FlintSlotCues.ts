@@ -9,7 +9,6 @@ export const FLINT_SLOT_CUES = Object.freeze({
   AGENT_READS:         'agent-reads',
   AGENT_WRITES:        'agent-writes',
   AGENT_REVIEWS:       'agent-reviews',
-  AGENT_THINKS:        'agent-thinks',
   AGENT_WAITS_ON_USER: 'agent-waits-on-user',
   AGENT_IS_DONE:       'agent-is-done',
   AGENT_IS_IDLE:       'agent-is-idle',

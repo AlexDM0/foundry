@@ -16,7 +16,6 @@ import type { BoardDocument }                                           from '..
 import type { BoardTicketHookPointDocument }                            from '../@types/board/BoardJobDocuments.ts';
 import type { BoardTicketDocument }                                     from '../@types/board/BoardTicketDocuments.ts';
 import type { BoardTranscriptEntryDocument }                            from '../@types/board/ConversationDocument.ts';
-import type { GaiaTicketArtifactsDocument }                             from '../@types/board/TicketArtifactsDocuments.ts';
 import { type CommandSender, CommandSenderContext, type CommandStates } from '../api/CommandSender.ts';
 import type { BoardServices }                                           from '../board/@types/BoardServices.ts';
 import { PaintedTranscriptsContext }                                    from '../board/conversation/TranscriptLog.tsx';
@@ -35,7 +34,8 @@ import {
   STAGING_SMOKE_WAIT,
   TEST_CRITERIA_WAIT
 } from '../board/testing/HookWaitFixture.ts';
-import { pipelineBoardStateOf }                                                      from '../board/testing/PipelineFixture.ts';
+import { InboxShownOpen }                                                            from '../board/testing/PaintedInbox.tsx';
+import { PIPELINE_FIXTURE_NOW, pipelineBoardStateOf }                                from '../board/testing/PipelineFixture.ts';
 import { approvalTicketOf, paintedTicketApprovalOf, type TicketApprovalFixtureName } from '../board/testing/TicketApprovalFixture.ts';
 import {
   ARTIFACT_STORAGES_FIXTURE,
@@ -65,7 +65,7 @@ import {
   TEST_CRITERIA_STATES,
   type EditedFileFixture
 } from '../board/testing/TicketDocumentsFixture.ts';
-import { exampleTicketPipelineAt }                                                                from '../board/testing/TicketPipelineFixture.ts';
+import { WAITING_FIXTURE_NOW, waitingOnUserBoard }                                                from '../board/testing/WaitingOnUserFixture.ts';
 import { PaintedBoardDocumentContext, type PaintedBoardDocument }                                 from '../board/views/documents/BoardDocumentView.tsx';
 import type { CommentDraft }                                                                      from '../board/views/documents/CommentPopover.tsx';
 import { bringOpenQuestionToChatTop, letChatTopFallBetweenItems }                                 from '../board/views/documents/DocumentChat.tsx';
@@ -122,6 +122,10 @@ export interface ArtboardScreen {
   readonly fleetDocument: FleetDocument;
   readonly fragment:      string;
   readonly viewState:     ScreenViewState;
+  /** The time the board's own clock reads, where its fixture is built around another time than the fleet's; the fleet's otherwise. */
+  readonly boardReadAt?:  Date;
+  /** The board's Waiting on User inbox shown open, as after a click on its pill. */
+  readonly inboxIsOpen?:  boolean;
 }
 
 const TRACKER_IDS = FLEET_FIVE_FORGES_TRACKER_IDS;
@@ -600,10 +604,11 @@ function fleetDocumentInTheme(fleetDocument: FleetDocument, theme: ScreenTheme):
  * A painted screen runs no read, so Example Storefront in place shows its board as read over a live stream while it serves, and a lost
  * stream with no board while it does not; any other forge's board waits for its first.
  */
-function screenBoardServicesOf(fleetDocument: FleetDocument, storefrontBoard: BoardDocument | null): (trackerId: string) => BoardServices {
+function screenBoardServicesOf(fleetDocument: FleetDocument, storefrontBoard: BoardDocument | null, boardReadAt: Date | undefined): (trackerId: string) => BoardServices {
   const storefront = fleetDocument.forges.find((forge) => forge.trackerId === TRACKER_IDS.exampleStorefront);
   return (trackerId) => {
-    const services = silentBoardServicesOf(trackerId);
+    const silentServices = silentBoardServicesOf(trackerId);
+    const services = boardReadAt === undefined ? silentServices : { ...silentServices, now: () => boardReadAt };
     if (trackerId !== TRACKER_IDS.exampleStorefront || storefront === undefined) return services;
     const board = storefrontBoard === null ? storefrontBoardOf(trackerId) : { ...storefrontBoard, trackerId };
     const readingAtMount = storefront.presence.state === 'serving'
@@ -641,12 +646,23 @@ export function screenMarkupOf(
     goTo:               doNothing,
     forgeView:          {
       ...forgeViewSurroundingsAt(),
-      boardServicesOf:      screenBoardServicesOf(fleetDocument, storefrontBoard),
+      boardServicesOf:      screenBoardServicesOf(fleetDocument, storefrontBoard, screen.boardReadAt),
       crashLogsReadAtMount: (trackerId) => (trackerId === TRACKER_IDS.exampleStorefront ? [STOREFRONT_CRASH_LOG] : []),
     },
   });
   const viewContent = viewContentOf(screen, fleetDocument);
   const view = viewContent === null ? routedParts : { ...routedParts, content: viewContent };
+  const shell = (
+    <GaiaShell
+      fleetDocument={fleetDocument}
+      streamState="live"
+      route={route}
+      view={view}
+      themeChoice={theme}
+      onThemeChoice={doNothing}
+      openForgeSetup={openForgeSetup}
+    />
+  );
   return renderToStaticMarkup(
     <CommandSenderContext value={senderHolding(commandStatesOf(screen.viewState))}>
       <PaintedTranscriptsContext value={paintedTranscripts}>
@@ -654,15 +670,7 @@ export function screenMarkupOf(
           <PaintedTicketArtifactsContext value={paintedTicketArtifacts}>
             <PaintedBoardDocumentContext value={paintedSetup.boardDocument ?? {}}>
               <PaintedSetupComposerChipContext value={paintedSetup.composerChip ?? null}>
-                <GaiaShell
-                  fleetDocument={fleetDocument}
-                  streamState="live"
-                  route={route}
-                  view={view}
-                  themeChoice={theme}
-                  onThemeChoice={doNothing}
-                  openForgeSetup={openForgeSetup}
-                />
+                {screen.inboxIsOpen === true ? <InboxShownOpen>{shell}</InboxShownOpen> : shell}
               </PaintedSetupComposerChipContext>
             </PaintedBoardDocumentContext>
           </PaintedTicketArtifactsContext>
@@ -1251,11 +1259,6 @@ function screenTicketOf(screen: TicketArtifactsScreen): BoardTicketDocument | un
   return screen.fixture === 'filed-under-an-earlier-version' ? artifactsTicket({ status: 'in-review' }) : undefined;
 }
 
-/** The list a ticket waiting at a hook point reads, standing at that hook point. */
-function hookWaitArtifactsAt(hookWait: BoardTicketHookPointDocument): GaiaTicketArtifactsDocument {
-  return { ...hookWaitArtifacts(), currentStep: hookWait.hookPoint, pipeline: exampleTicketPipelineAt(hookWait.hookPoint) };
-}
-
 export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, theme: ScreenTheme): string {
   const boardRoute = BoardRouter.artifactsRouteOf(ARTIFACTS_TICKET_ID, screen.openFile === null ? null : { fileName: screen.openFile, version: null });
   const storefrontInPlace: ArtboardScreen = {
@@ -1265,11 +1268,12 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
     fleetDocument: FLEET_FIVE_FORGES,
     fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute }),
     viewState:     'as-routed',
+    boardReadAt:   PIPELINE_FIXTURE_NOW,
   };
   const approvalPainted = screen.codeApproval === undefined ? null : paintedCodeApprovalOf(screen.codeApproval, screen.diffIsOpen ?? false);
   const painted: PaintedTicketArtifacts = approvalPainted === null && screen.approval === undefined
     ? {
-      artifacts:     screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifactsAt(screen.hookWait),
+      artifacts:     screen.hookWait === undefined ? ticketArtifactsOf(screen.fixture) : hookWaitArtifacts(screen.hookWait),
       storages:      ARTIFACT_STORAGES_FIXTURE,
       fileText:      MARKDOWN_ARTIFACT_TEXT,
       folderIsShown: false,
@@ -1285,4 +1289,69 @@ export function ticketArtifactsScreenMarkupOf(screen: TicketArtifactsScreen, the
 
 export function ticketArtifactsScreenDocumentOf(screen: TicketArtifactsScreen, theme: ScreenTheme): string {
   return documentAround(`Ticket ${screen.mark} ${screen.title}, ${theme}`, theme, `<div id="gaia-root">${ticketArtifactsScreenMarkupOf(screen, theme)}</div>`);
+}
+
+/** A ticket's form beside the Tickets view, or the board's inbox open over it, each at the state of its fixture. */
+export interface BoardPartScreen {
+  readonly mark:        'ticket-form' | 'inbox';
+  readonly title:       string;
+  readonly board:       BoardDocument;
+  readonly boardRoute:  BoardRoute;
+  readonly boardReadAt: Date;
+}
+
+const TICKET_FORM_ROUTE: BoardRoute = { tab: 'tickets', item: `ticket/${ARTIFACTS_TICKET_ID}` };
+
+/** The ticket's form at the hook point it waits at and in Build, and the inbox with every kind of thing that waits on User, on a set-up board. */
+export const BOARD_PART_SCREENS: readonly BoardPartScreen[] = [
+  {
+    mark:        'ticket-form',
+    title:       'A ticket\'s form, its hook said no and halts',
+    board:       withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), hookWaitTicket(STAGING_SMOKE_WAIT)),
+    boardRoute:  TICKET_FORM_ROUTE,
+    boardReadAt: PIPELINE_FIXTURE_NOW,
+  },
+  {
+    mark:        'ticket-form',
+    title:       'A ticket\'s form in Build',
+    board:       withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), artifactsTicket({ status: 'in-progress' })),
+    boardRoute:  TICKET_FORM_ROUTE,
+    boardReadAt: PIPELINE_FIXTURE_NOW,
+  },
+  {
+    mark:        'inbox',
+    title:       'Waiting on User, the inbox open',
+    board:       waitingOnUserBoard({ pipeline: pipelineBoardStateOf('view-mode-with-draft').pipeline }),
+    boardRoute:  { tab: 'tickets', item: null },
+    boardReadAt: WAITING_FIXTURE_NOW,
+  },
+];
+
+export function boardPartScreenMarkupOf(screen: BoardPartScreen, theme: ScreenTheme): string {
+  const storefrontInPlace: ArtboardScreen = {
+    artboard:      'B1',
+    title:         screen.title,
+    designFile:    '',
+    fleetDocument: FLEET_FIVE_FORGES,
+    fragment:      HashRouter.fragmentOf({ view: 'forge', trackerId: TRACKER_IDS.exampleStorefront, boardRoute: screen.boardRoute }),
+    viewState:     'as-routed',
+    boardReadAt:   screen.boardReadAt,
+    inboxIsOpen:   screen.mark === 'inbox',
+  };
+  return screenMarkupOf(storefrontInPlace, theme, screen.board);
+}
+
+/** The side panel slides in and docks under the tab bar once the page has drawn, which a server render cannot, so the document does it. */
+const SLIDE_SIDE_PANELS_IN_SCRIPT = [
+  '<script>',
+  'const tabBarBottom = document.querySelector(\'.board-tab-bar\')?.getBoundingClientRect().bottom ?? 0;',
+  'for (const panel of document.querySelectorAll(\'aside[data-motion="out"]\')) {',
+  '  panel.removeAttribute(\'data-motion\');',
+  '  panel.style.setProperty(\'--side-panel-top\', `${tabBarBottom}px`);',
+  '}',
+  '</script>',
+].join('\n');
+
+export function boardPartScreenDocumentOf(screen: BoardPartScreen, theme: ScreenTheme): string {
+  return documentAround(`${screen.title}, ${theme}`, theme, `<div id="gaia-root">${boardPartScreenMarkupOf(screen, theme)}</div>\n${SLIDE_SIDE_PANELS_IN_SCRIPT}`);
 }

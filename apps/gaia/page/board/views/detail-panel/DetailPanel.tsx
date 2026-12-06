@@ -14,6 +14,7 @@ import { DetailNote }                                  from './DetailParts.tsx';
 import { DraftDetail }                                 from './DraftDetail.tsx';
 import { RowDetail }                                   from './RowDetail.tsx';
 import { TicketDetail }                                from './TicketDetail.tsx';
+import { useTicketPipelineOf }                         from './TicketPipelineRead.ts';
 
 const TAB_BAR_SELECTOR = '.board-tab-bar';
 
@@ -66,7 +67,8 @@ function tabBarOf(): Element | null {
 export function DetailPanel({
   board, item, format, isClosing, onClosed, onClose, focusesCloseOnOpen, panelRef
 }: DetailPanelProps) {
-  const model = DetailPanelModel.detailPanelModelOf(board, item, format);
+  const ticketPipeline = useTicketPipelineOf(board, item);
+  const model = DetailPanelModel.detailPanelModelOf(board, item, format, ticketPipeline);
   const contentKey = DetailRoute.itemTextOf(item);
   return (
     <SidePanel

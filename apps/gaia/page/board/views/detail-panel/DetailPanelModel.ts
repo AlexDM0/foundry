@@ -1,5 +1,6 @@
 /** Which form a routed detail opens and what fills it: the ticket form, the row form or the draft form, or the line naming what the board lacks. */
 import type { BoardDocument }                            from '../../../@types/board/BoardDocument.ts';
+import type { BoardTicketPipelineDocument }              from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { DEFAULT_TICKET_SECTION, type DetailItem }       from '../../shared/routing/DetailRoute.ts';
 import type { DetailFormat }                             from './DetailFactsModel.ts';
 import { DraftDetailModelUtil, type DraftDetailModel }   from './DraftDetailModel.ts';
@@ -28,10 +29,10 @@ function missingTextOf(item: DetailItem): string {
   }
 }
 
-function formModelOf(board: BoardDocument, item: DetailItem, format: DetailFormat): DetailPanelViewModel | null {
+function formModelOf(board: BoardDocument, item: DetailItem, format: DetailFormat, ticketPipeline: BoardTicketPipelineDocument | null): DetailPanelViewModel | null {
   switch (item.form) {
     case 'ticket':
-      return TicketDetailModelUtil.ticketDetailModelOf(board, item.ticketId, item.section ?? DEFAULT_TICKET_SECTION, format);
+      return TicketDetailModelUtil.ticketDetailModelOf(board, item.ticketId, item.section ?? DEFAULT_TICKET_SECTION, format, ticketPipeline);
     case 'ticket-row':
       return RowDetailModelUtil.ticketRowDetailModelOf(board, item.ticketId, format);
     case 'task-row':
@@ -43,8 +44,9 @@ function formModelOf(board: BoardDocument, item: DetailItem, format: DetailForma
   }
 }
 
-function detailPanelModelOf(board: BoardDocument, item: DetailItem, format: DetailFormat): DetailPanelViewModel {
-  return formModelOf(board, item, format) ?? { form: 'missing', text: missingTextOf(item) };
+/** `ticketPipeline` is the pipeline the routed ticket runs on, once its artifacts are read. */
+function detailPanelModelOf(board: BoardDocument, item: DetailItem, format: DetailFormat, ticketPipeline: BoardTicketPipelineDocument | null = null): DetailPanelViewModel {
+  return formModelOf(board, item, format, ticketPipeline) ?? { form: 'missing', text: missingTextOf(item) };
 }
 
 export const DetailPanelModel = Object.freeze({ detailPanelModelOf });

@@ -7,6 +7,7 @@ import type { BoardTicketDocument }                                      from '.
 import type { BoardTicketArtifactDocument, GaiaTicketArtifactsDocument } from '../../@types/board/TicketArtifactsDocuments.ts';
 import { STAGING_SMOKE_HOOK, TEST_CRITERIA_HOOK }                        from './ExampleHooksFixture.ts';
 import { artifactsTicket, exampleArtifactVersion, ticketArtifactsOf }    from './TicketArtifactsFixture.ts';
+import { exampleTicketPipelineAt }                                       from './TicketPipelineFixture.ts';
 
 const ENTERED_AT = '2026-11-12T09:05:00+00:00';
 
@@ -85,9 +86,10 @@ function waitingAfterThePlan(file: BoardTicketArtifactDocument): BoardTicketArti
   }
 }
 
-/** The list the artifacts page reads while Test criteria could not run. */
-export function hookWaitArtifacts(): GaiaTicketArtifactsDocument {
+/** The list the artifacts page reads while the ticket waits at the hook point, standing there: by default, while Test criteria could not run. */
+export function hookWaitArtifacts(hookWait: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT): GaiaTicketArtifactsDocument {
   const building = ticketArtifactsOf('building');
-  if (building.listing.verdict !== 'listed') return building;
-  return { ...building, listing: { verdict: 'listed', artifacts: building.listing.artifacts.map(waitingAfterThePlan) } };
+  const atTheHookPoint = { ...building, currentStep: hookWait.hookPoint, pipeline: exampleTicketPipelineAt(hookWait.hookPoint) };
+  if (building.listing.verdict !== 'listed') return atTheHookPoint;
+  return { ...atTheHookPoint, listing: { verdict: 'listed', artifacts: building.listing.artifacts.map(waitingAfterThePlan) } };
 }

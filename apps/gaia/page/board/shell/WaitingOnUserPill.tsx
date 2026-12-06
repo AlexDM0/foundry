@@ -3,7 +3,12 @@
  * while anything is escalated. A click toggles the inbox popover under it; Esc closes it and hands the focus back to the pill, a pointer
  * or focus outside closes it, and so does following any link in it.
  */
-import { useRef, useState }              from 'react';
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState
+} from 'react';
 import { type DismissalReason, Popover } from '../../lib/design-system/DesignSystemInterface.ts';
 
 import type { QuestionNotifier }                  from '../@types/QuestionNotifier.ts';
@@ -24,10 +29,13 @@ export interface WaitingOnUserPillProps {
 
 const INBOX_LABEL = 'Waiting on User';
 
+/** A painted screen shows the inbox open, since a server render runs no click. */
+export const PaintedInboxIsOpenContext = createContext(false);
+
 export function WaitingOnUserPill({
   waiting, clock, isLive, timestampSlices, notifier
 }: WaitingOnUserPillProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(useContext(PaintedInboxIsOpenContext));
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   const pillRef = useRef<HTMLButtonElement | null>(null);
   const inboxPlacement = useEndPlacementOrStartWhenNarrow();

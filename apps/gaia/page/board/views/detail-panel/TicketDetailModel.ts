@@ -5,6 +5,7 @@
  */
 import type { BoardDocument }                                           from '../../../@types/board/BoardDocument.ts';
 import type { BoardDisplayState, BoardTicketPriority, BoardTicketType } from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardTicketPipelineDocument }                             from '../../../@types/board/TicketArtifactsDocuments.ts';
 import { TICKET_SECTIONS, type TicketSection }                          from '../../shared/routing/DetailRoute.ts';
 import { DisplayStateWordingUtil }                                      from '../../utils/DisplayStateWordingUtil.ts';
 import { TimeUtil }                                                     from '../../utils/TimeUtil.ts';
@@ -59,7 +60,13 @@ function tabsOf(activityCount: number): TicketSectionTabModel[] {
 }
 
 /** `null` when the board holds no ticket of that id. */
-function ticketDetailModelOf(board: BoardDocument, ticketId: string, section: TicketSection, format: DetailFormat): TicketDetailModel | null {
+function ticketDetailModelOf(
+  board: BoardDocument,
+  ticketId: string,
+  section: TicketSection,
+  format: DetailFormat,
+  ticketPipeline: BoardTicketPipelineDocument | null = null,
+): TicketDetailModel | null {
   const { tickets, facts: pageFacts, progress } = board.page;
   const ticket = tickets.find((candidate) => candidate.id === ticketId);
   if (ticket === undefined) return null;
@@ -90,6 +97,7 @@ function ticketDetailModelOf(board: BoardDocument, ticketId: string, section: Ti
       reviewRows,
       controls: DetailControlsModelUtil.controlsOf(ticket, board.mergeQueue),
       format,
+      ticketPipeline,
     }),
     timeline: TicketTimelineModelUtil.ticketTimelineModelOf({
       ticket,

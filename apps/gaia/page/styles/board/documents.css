@@ -180,8 +180,8 @@ blockquote.board-document-quote { border: 0; }
 
 /* The comment popover, after the text it points at. */
 .board-document-popover {
-  display: flex; flex-direction: column; gap: 8px; margin: 6px 0 14px; padding: 12px 14px; background: var(--surface);
-  border: 1px solid var(--line-strong); border-radius: var(--r-3); box-shadow: var(--shadow-popover);
+  display: flex; flex-direction: column; gap: 8px; margin: 6px 0 14px; padding: 12px 14px; background: var(--popover-surface);
+  border: 1px solid var(--line-strong); border-radius: var(--r-3); box-shadow: var(--shadow-menu);
 }
 
 .board-document-popover-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-micro); color: var(--ink-muted); }

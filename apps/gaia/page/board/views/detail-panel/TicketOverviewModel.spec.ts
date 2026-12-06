@@ -50,12 +50,13 @@ function overviewOf(board: BoardDocument, ticketId: string): TicketOverviewModel
   return TicketOverviewModelUtil.overviewOf({
     board,
     ticket,
-    displayState: facts?.displayState ?? ticket.status,
-    waitingOn:    facts?.waitingOnTicketIds ?? [],
+    displayState:   facts?.displayState ?? ticket.status,
+    waitingOn:      facts?.waitingOnTicketIds ?? [],
     ownRow,
     reviewRows,
-    controls:     DetailControlsModelUtil.controlsOf(ticket, board.mergeQueue),
-    format:       EXAMPLE_DETAIL_FORMAT,
+    controls:       DetailControlsModelUtil.controlsOf(ticket, board.mergeQueue),
+    format:         EXAMPLE_DETAIL_FORMAT,
+    ticketPipeline: null,
   });
 }
 

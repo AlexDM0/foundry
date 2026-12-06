@@ -273,10 +273,10 @@ a.board-progress-number:hover { color: var(--ink); }
   width: min(340px, calc(100% - var(--sp-4)));
   padding: var(--sp-4);
   font-weight: 400;
-  background: var(--surface);
+  background: var(--popover-surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-3);
-  box-shadow: 0 10px 28px var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
 }
 .board-range-popover-title { margin: 0 0 var(--sp-3); font-size: var(--fs-small); font-weight: 600; }
 .board-range-field { display: grid; grid-template-columns: 40px 1fr; align-items: baseline; column-gap: var(--sp-2); row-gap: 2px; margin-bottom: var(--sp-3); }

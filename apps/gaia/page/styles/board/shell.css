@@ -53,7 +53,7 @@
   max-height: 70vh;
   overflow: hidden auto;
   border-radius: var(--r-3);
-  box-shadow: 0 14px 36px var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
 }
 
 .board-incident-group-title {

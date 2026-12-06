@@ -107,8 +107,9 @@ opened with Gaia's handshake, each event mapped once per forge and closed togeth
 read their body to their own bound and forward it. The page reads change signals from the stream and the board afresh from the route.
 
 A ticket in the spec-then-plan route has a spec and a plan, which the page reads as markdown artifacts among the ticket's artifacts.
-Their Markdown reaches the page as source text, never as HTML: the page parses it itself and draws every block as React elements, so no
-agent's HTML reaches the page. A ticket document's save carries the whole document, so the board's command route reads a body to
+A markdown file reaches the page as source text, never as HTML: the editor parses it itself and draws every block as React elements, and a
+preview draws it into the sandboxed `srcdoc` frame without scripts, so no agent's HTML reaches the page. A save of a file in the editor, its
+agent's edit applied, a comment and the findings sent carry the whole text, so the board's command route reads a body to
 `TICKET_DOCUMENT_COMMAND_BODY_BOUND_BYTES`, and the command's ingestion keeps every other kind to the smaller bound.
 
 ### The diagram frame
@@ -151,7 +152,9 @@ Its security review, held in headless Chrome against the real frame and policy:
   plugin, media and a manifest.
 - **A navigation away.** The request is made, but the page it reaches is not shown: it does not accept the frame's `csp` attribute, so the
   browser shows its refusal in the frame instead, even for a navigation made while the artifact is being written; a navigation after the
-  artifact has loaded also takes the frame down. A script `src` elsewhere on Gaia's origin is refused, so the frame asks Gaia's server for
+  artifact has loaded also takes the frame down. A navigation made before the written artifact has finished loading is counted as the
+  artifact's own load, so the page leaves the frame up on the browser's refusal and does not say the artifact navigated away: the gap
+  shows nothing the artifact could not show itself, and nothing leaves but the navigation's request, as below. A script `src` elsewhere on Gaia's origin is refused, so the frame asks Gaia's server for
   nothing but its two files.
 - **Allowed, and what can still leave.** A loaded address can carry data out in its own text: a script, stylesheet, font or image fetched
   over `https:` names any host and query the artifact writes, and so does the request of a navigation away. A `dns-prefetch` hint and a
