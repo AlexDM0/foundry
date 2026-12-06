@@ -14,7 +14,7 @@ proposed owner reads it.
    `write-board-document`, `copy-instructions` and `return-instructions-to-default`, and `RowReferenceDocument` still names no board
    document. Recording them in a change is `PipelineDraftMoves.editedDraftOf` and `DRAFT_EDIT_KINDS` with the stored draft's format
    (6.C's files in this stage), then a row of a board document in the contract. Proposed owner: 8.D, with the contract of stage 8.
-   Done since: the change records `write-board-document` and the contract's `DraftChangeRowDocument` names a board document.
+   Done since by 8.A, whose change records `write-board-document`, and 8.D, whose `DraftChangeRowDocument` names a board document.
 4. **The author and time of a commit no version made**: `BoardDocumentsReading.ts` serves `{ by: 'commit', commit }` alone; reading
    the author needs a git call the git recording lacks (`lines/6-D-to-6-C.md`). Proposed owner: 6.C, with the git recording; the
    contract's next owner then adds the keys. Done since by 9.I (`CommitAuthorship.ts`): the applier names the author and time.

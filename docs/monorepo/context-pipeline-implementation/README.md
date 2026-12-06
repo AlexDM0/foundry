@@ -714,7 +714,7 @@ the cut was kept at the restart of 6 December (its section 9), and a second pass
   `hephaestus-fetch-board-documents`. Readings in [`run-readings.md`](run-readings.md), "6.K"; lines in `lines/6-K-to-6-J.md`
   and `lines/6-K-unowned.md`. Reviewed again on the run's branch after stage 9 (`reviews/6-K.md`): the page's `save-gate-step`
   words the Airlock merge threshold as forge takes it (`lines/6-I-unowned.md` item 2); the opens of the build were since closed by
-  6.D, 8.A, 9.E and 9.I. Open: a forge spec of an Update that waits, at the route (`lines/6-K-unowned.md` item 7, proposed 9.C).
+  8.A, 8.D, 9.E and 9.I. Open: a forge spec of an Update that waits, at the route (`lines/6-K-unowned.md` item 7, proposed 9.C).
 - 6.C Gate steps in the flow, and the stage's end to end: built on `claude/forge-context-pipeline-eb2941-6-C`, cut after 6.G
   and 6.M. Each gate step runs its gates only with its switch on (the phase hash counts what a run runs), "Run merge gates"
   off lands the merged tree with no gate run, the agents' change still measured; a red gate returns the work at most its
