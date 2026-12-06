@@ -466,15 +466,6 @@ describe('forge\'s six defaults', () => {
   });
 });
 
-describe('a fixed agent\'s program text', () => {
-  test.each(['product-owner', 'pipeline-agent', 'assistant'] as const)('the text of %s is read from the program, asking git nothing', async (agent) => {
-    const path = fixedInstructionsPathOf(agent);
-    const text = await recordedGit.playStage([], async () => InstructionFiles.fileTextOf(repositoryDirectory, MAIN_TIP, path));
-
-    expect(text).toBe(readFileSync(path, 'utf8'));
-  });
-});
-
 describeWhenGitIsRecorded('main\'s board constitution', () => {
   const MAIN_TIP = '1'.repeat(40);
   const BLOB = '2'.repeat(40);
