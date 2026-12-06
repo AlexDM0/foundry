@@ -56,7 +56,7 @@ line and a hook done by User (section 10, readings 1 and 10).
 | Merge main into the tree in Review, before the reviewer | `step`, `merge-main-into-the-tree-in-review` | the branch's head before the merge | the merge's commit; null on a conflict | `TargetCatchUps.ts` |
 | Builder fixes the merge: the merge before the reviewer stopped on a conflict | `step`, `builder-fixes-the-merge` | the branch's head before the merge | the resolution's head | `TargetCatchUps.ts`, `BuildJobHold.ts` |
 | Reviewer, re-review | `step`, `reviewer` or `re-review` | the job's `startCommit` | the review's head, `job-ended.commit` or read (section 4.2) | `ReviewOutcome.ts` |
-| A hook with "May change the code" | `hook`, its `HookId` | the job's `startCommit` | the hook's head at its outcome | stage 4's hook launch and outcome (4.C, 4.D, 4.E) |
+| A hook with "May change the code" | `hook`, its `HookId` | the worktree's head, read in the hold that logs its launch | the hook's head at its outcome | stage 4's hook launch and outcome (4.C, 4.D, 4.E) |
 | Bringing the branch up to date [129], each round [161] | `bring-up` | the job's `startCommit` | its head after its merge and its fixes | 5.G's bring-up, in place of `merge-update` |
 | The approval of the code, each review N [128], [130] | `person`, `approve-the-code`, review N | the branch's commit as forge's repository has it when the approval starts [158] | the sign-off of the code (its `version`); without one, a `person` end with the branch's commit then | 5.G, 5.B (`merge-accept` today), 5.C (a move by hand past it), `TicketControls.ts` (`ticket-abandon`) |
 | A hook done by User [51], [180] after the build, after the review or after Approve the code | `person`, its `HookId` | the commit its hook point holds as handed over, the branch's when the hook halts the ticket | its sign-off of the code; without one, a `person` end with the branch's commit then | 5.C, 5.B |
@@ -67,7 +67,8 @@ line and a hook done by User (section 10, readings 1 and 10).
 | A move by hand that names a commit | `by-hand` | none | the named commit | `TicketControls.ts` (`ticket-abandon`, `ticket-deliver-by-hand`) |
 
 Not recorded: the steps of the Ticket phase (a snapshot of the main line, no branch), a hook done by User before the
-build (no branch) or after the merge (the code is on the main line [116]), gate steps and prepare steps
+build (no branch) or after the merge (the code is on the main line [116]; built so far at every halt, `run-readings.md`,
+5.H, and `lines/5-H-unowned.md` item 3), gate steps and prepare steps
 (they read the tree and never commit), a hook without "May change the code" (a snapshot [17]), a hook after Approve the
 code (never offered "May change the code" [163] D7), the edit session [40]. The merge of the main line in Build and
 the conflict re-reviewer of today's `merging-main` (`MainMergeRounds.ts`, `settleConflictReReviewer`) go with 5.G, and
@@ -176,19 +177,23 @@ nothing.
   file at the session's first launch, as today. The child launch runs after the pass's write (`DrivePass.ts`),
   outside a hold, so the start is queued by the first hold after it that appends anything for the ticket while the
   round runs: the pass that observes the running job, the hold of a hand-over relayed mid-run [65] (2.E), or at the
-  latest the hold that ends it. Each of these queues the missing start before its own entries. The change never reads
-  a file (2.A section 6.2): the service reads the `start` file of each running job of a section 2 run before the
-  transaction, as 2.E reads the hand-over folder, and hands the commit in. A start file that cannot be read is today's
-  `StoredFileUnreadable` path and queues nothing.
+  latest the hold that ends it. Each of these queues the missing start before its own entries. The Board's change
+  never reads a file (2.A section 6.2): built, `RunCommitEntries.ts`, the service's code inside the hold, reads the
+  `start` file of every running build, review and bring-up at each hold of the drive pass and hands the commit in, a
+  start the record holds already being a no-op. A start file that cannot be read is today's `StoredFileUnreadable`
+  path and queues nothing. A run that keeps no `start` file, a hook with "May change the code" or an Airlock agent,
+  starts at the worktree's head, read in the hold that logs its launch.
 - **A later round's start** is the head the returned work was found on: the red hand-off of the running job (the red
   gate or Customs check in `GateSettlement.ts` and `BuildJobHold.ts`) queues the round's end and the next round's start
   together, both from one read of the head. Nothing moves the branch between that hold and the resume: the agent is
   stopped and forge commits nothing there.
-- **A red hand-off of kind `merge-conflict`** is no round of the builder or the reviewer. In a build or review job it
-  queues the merge row's null end and the start of `builder-fixes-the-merge`, from the head before the merge, with
-  `returnedBy` the merge row (`merge-main-into-the-tree-in-build` or `-in-review`); its end is the resolution's head,
-  queued by the hold that settles the resolution. `BuildJobHold.ts`'s rule for a red round skips this kind. In a
-  `bring-up` job (5.G section 6) the conflict is part of the bring-up's round and adds no entry.
+- **A conflict of the merge before the reviewer** is no round of the builder or the reviewer. Built, no red hand-off of
+  kind `merge-conflict` exists after 5.G: `TargetCatchUps.ts` records the merge as a run of its own in the review's
+  job, from the branch's head before it to a null end, and the review job ends; the build job that follows is a new run
+  of `builder-fixes-the-merge`, returned by `merge-main-into-the-tree-in-review`, whose end is the resolution's head
+  (the next bullet). Nothing merges the main line in Build [129], so `merge-main-into-the-tree-in-build` stays a word
+  of the entry that nothing writes. In a `bring-up` job (5.G section 6) the conflict is part of the bring-up's round and
+  adds no entry.
 - **Returned work in a new job.** A no that ends the agent's job and resumes a session in a new job (the reviewer's
   `does-not-hold` [147], the builder's resumption under [175], a gate or hook after the job ended) starts a new run.
   Its start is queued as a first round's start, with `returnedBy` the no that returned the work. Built, it is read
@@ -214,7 +219,8 @@ nothing.
   `CodeApprovalMoves.startReview` queues the start with that commit and reads the branch no second time. Asked again
   after the merge [130], [160], the start is the commit put before User, as 5.G names it. A hook done by User after
   the build, after the review or after Approve the code starts at the commit its hook point holds as handed over;
-  before the build and after the merge it records nothing (section 2).
+  before the build and after the merge it records nothing (section 2). Built so far:
+  `Board.startPersonRunsAtSignOffHooks` starts one at every halt (`lines/5-H-unowned.md` item 3).
 - **The person's end** is the sign-off of the code that 5.G queues, with the commit the accept took (5.B's command); no
   `commit-recorded` end is added beside it. Where the approval or the User-done hook ends without a sign-off of the
   code (a move by hand past it [12], returned work that takes the ticket out of it, `ticket abandon`), the hold that
@@ -338,7 +344,10 @@ that started each run, shortened:
   gone would never be dropped. A drop git refuses at `clear` keeps the record, a leftover that the next filing of its
   number drops and removes; a crash between the drop and the removal leaves a record with no refs, removed by the next
   `clear` or filing. A drop refused at a refiling cannot keep the leftover, which the filing replaces; its refs share
-  the number's prefix and go with the new record's drop. So no ref outlives the record of its number [166]. Abandoned
+  the number's prefix and go with the next drop of a record of that number that names a commit. A record read whole
+  that names none is removed without asking git, so where the new ticket records no commit before its `clear`, the
+  refs of a drop git refused twice stay until the person drops them (`run-readings.md`, 5.H, "A drop git refuses at a
+  refiling"). Short of that, no ref outlives the record of its number [166]. Abandoned
   and delivered tickets keep their record, so they keep their refs; pruning old tickets is a later round [166].
 
 ### 5.3 The library
@@ -512,8 +521,8 @@ a `namedFiles` entry `*` that leaves `meta.json` out; refs kept, resolving after
 dropped by `clear`; a leftover ref dropped at the number's next filing; a branch namespace taken after delivered
 tickets, their refs still dropped by `clear`; two trackers of one repository with the same ticket number keeping
 separate refs; a job of another ticket not refused by Customs when a kept ref appears in its turn; `ticket show` and
-`ticket abandon --commit` as section 7 says. The stage's "End to end" spec gains one case, which 5.B writes: a hook
-that names `meta.json` is launched with the entries written before its start.
+`ticket abandon --commit` as section 7 says. The stage's "End to end" spec gains one case, which 5.I writes (the
+cut): a hook that names `meta.json` is launched with the entries written before its start.
 
 ## 9. The run's own
 
@@ -524,7 +533,8 @@ Mechanics this note decides, listed so a reviewer can find them:
 - A run's round: a first launch or a red hand-off of the running job; other resumes continue a round; a replacing job
   continues the replaced job's run and round; returned work in a new job is a new run with `returnedBy` the no that
   returned it, read from the log.
-- A `merge-conflict` hand-off is `builder-fixes-the-merge`, never a builder or reviewer round.
+- A conflict of the merge before the reviewer ends that merge's run with no commit, and the build that follows is a run
+  of `builder-fixes-the-merge`, never a builder or reviewer round.
 - The first round's start comes from the job folder's `start` file, read before the transaction, and is queued by the
   first hold that appends for the ticket while the round runs; a later round's start and the previous end come from
   one read in the hold that hands the work back.

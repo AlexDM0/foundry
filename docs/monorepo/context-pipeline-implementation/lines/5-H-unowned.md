@@ -15,6 +15,6 @@ Paths are from `apps/forge/`.
 3. **A hook done by User records User's run only where it holds the code** (proposed owner: the close of stage 5's
    second pass, in `stage-5-leftovers.md`, as stage 4's second pass merged its small fixes). The note's review
    (5.H-N0-12) and its reading 10 record a `person` run at a hook done by User after the build, after the review and
-   after Approve the code only. `Board.startPersonRunsAtSignOffHooks` (`src/domain/tracker-model/Board.ts`) starts one
-   at every halt, with a null commit before the build; it leaves out a wait whose hook point holds no handed-over code
-   or is `after-the-merge`, and its spec claims both.
+   after Approve the code only. Today `Board.startPersonRunsAtSignOffHooks` (`src/domain/tracker-model/Board.ts`)
+   starts one at every halt, with a null commit before the build. The change: it leaves out a wait whose hook point
+   holds no handed-over code or is `after-the-merge`, and its spec claims both.
