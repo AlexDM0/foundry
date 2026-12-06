@@ -117,6 +117,13 @@ describe('"Edit gate"', () => {
     expect(fixCommandField.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(fixCommandField.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Not a command Hephaestus can run.');
   });
+
+  test('a refusal of the forge at the defining files links their chip list to its message', async () => {
+    renderDialog({ kind: 'edit-gate', gateId: 'gate-1' }, { verdict: 'refused', refusal: 'Not a file in the repository.', field: 'definedBy[0]' });
+    await clickSettled(primary('Edit gate', 'Save'));
+    const definedByGroup = within(dialog('Edit gate')).getByRole('group', { name: 'Files that define the gate' });
+    expect(document.getElementById(definedByGroup.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Not a file in the repository.');
+  });
 });
 
 describe('"New gate"', () => {
