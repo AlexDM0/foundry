@@ -76,7 +76,7 @@ const DRAFT_KINDS: ReadonlySet<BoardAttentionKind> = new Set([
 ]);
 
 /**
- * A held ticket and one whose hook could not run open on its artifacts, where the alert says why and offers what to do; a ticket at an
+ * A held ticket and one whose hook could not run or said no open on its artifacts, where the alert says why and offers what to do; a ticket at an
  * approval opens there too, where User signs off its files.
  */
 const ARTIFACTS_ROUTED_KINDS: ReadonlySet<BoardAttentionKind> = new Set(['ticket-held', 'hook-wait', 'sign-off']);

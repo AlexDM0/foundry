@@ -274,7 +274,10 @@ function forgeInPlaceHrefOf(trackerId: string, boardRoute: FleetDocumentBoardRou
   return HashRouter.servedBoardFragmentOf(trackerId, boardRoute);
 }
 
-/** A held ticket, one whose hook could not run and one whose bring-up stalled, the failures of a ticket, which open where the alert says why. */
+/**
+ * A held ticket, one whose hook could not run or said no and one whose bring-up stalled, the failures of a ticket, which open where the
+ * alert says why.
+ */
 const TICKET_FAILURE_KINDS: ReadonlySet<FleetDocumentAttentionKind> = new Set<FleetDocumentAttentionKind>(['ticket-held', 'hook-wait', 'bring-up-stalled']);
 
 /** A ticket whose code is asked again waits for User's approval on its artifacts page. */
