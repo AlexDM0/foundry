@@ -3,23 +3,22 @@
  * hook points, the other moves, the spec and plan, and the facts. The live job is joined here by its `ticketIds`; nothing here decides a step: the
  * forecast, the offered moves and controls and the hold a stop leaves are the forge's, as it serves them.
  */
-import type { BoardDocument }                                                  from '../../../@types/board/BoardDocument.ts';
-import type { BoardJobDocument, BoardTicketForecastDocument }                  from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardTicketHookPointDocument }                                   from '../../../@types/board/BoardJobDocuments.ts';
-import type { BoardPipelineRecordDefinitionDocument }                          from '../../../@types/board/BoardPipelineRecordDocuments.ts';
-import type { BoardTaskDocument, BoardTicketDocument }                         from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardTicketDocumentSummaryDocument }                             from '../../../@types/board/BoardTicketDocuments.ts';
-import type { BoardDisplayState, BoardInterruptionCause, BoardTicketPriority } from '../../../@types/board/BoardVocabulary.ts';
-import type { BoardDocumentStanding, BoardTicketDocumentKind }                 from '../../../@types/board/BoardVocabulary.ts';
-import { BoardRouter, type BoardRoute }                                        from '../../../shared/BoardRouter.ts';
-import { CountTextUtil }                                                       from '../../../shared/utils/CountTextUtil.ts';
-import type { FlintSlotCue }                                                   from '../../flint/FlintSlotCues.ts';
-import { DisplayStateWordingUtil }                                             from '../../utils/DisplayStateWordingUtil.ts';
-import { FlintSlotCueUtil }                                                    from '../../utils/FlintSlotCueUtil.ts';
-import { HookPointNameUtil }                                                   from '../../utils/HookPointNameUtil.ts';
-import { JobLiveFactsUtil }                                                    from '../../utils/JobLiveFactsUtil.ts';
-import { TimeUtil }                                                            from '../../utils/TimeUtil.ts';
-import type { DetailControlsModel, MergeWaitModel }                            from './DetailControlsModel.ts';
+import type { BoardDocument }                                                               from '../../../@types/board/BoardDocument.ts';
+import type { BoardJobDocument, BoardTicketForecastDocument, BoardTicketHookPointDocument } from '../../../@types/board/BoardJobDocuments.ts';
+import type { BoardPipelineRecordDefinitionDocument }                                       from '../../../@types/board/BoardPipelineRecordDocuments.ts';
+import type { BoardTaskDocument, BoardTicketDocument }                                      from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardTicketDocumentSummaryDocument }                                          from '../../../@types/board/BoardTicketDocuments.ts';
+import type { BoardDisplayState, BoardInterruptionCause, BoardTicketPriority }              from '../../../@types/board/BoardVocabulary.ts';
+import type { BoardDocumentStanding, BoardTicketDocumentKind }                              from '../../../@types/board/BoardVocabulary.ts';
+import { BoardRouter, type BoardRoute }                                                     from '../../../shared/BoardRouter.ts';
+import { CountTextUtil }                                                                    from '../../../shared/utils/CountTextUtil.ts';
+import type { FlintSlotCue }                                                                from '../../flint/FlintSlotCues.ts';
+import { DisplayStateWordingUtil }                                                          from '../../utils/DisplayStateWordingUtil.ts';
+import { FlintSlotCueUtil }                                                                 from '../../utils/FlintSlotCueUtil.ts';
+import { HookPointNameUtil }                                                                from '../../utils/HookPointNameUtil.ts';
+import { JobLiveFactsUtil }                                                                 from '../../utils/JobLiveFactsUtil.ts';
+import { TimeUtil }                                                                         from '../../utils/TimeUtil.ts';
+import type { DetailControlsModel, MergeWaitModel }                                         from './DetailControlsModel.ts';
 import {
   CLOSING_EVENT_WORD,
   DetailFactsModel,
@@ -698,7 +697,7 @@ function overviewOf(reading: TicketOverviewReading): TicketOverviewModel {
     lead,
     jobControls:     jobControlsOf(liveJob, ticket),
     conflictedFiles: leadMove === 'merge-accept' ? controls.mergeWait?.conflictedFiles ?? [] : [],
-    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, TicketHooksModel.appliedDefinitionOf(board)),
+    nextSteps:       nextStepsOf(board.ticketForecasts, board.page.tickets, ticket.id, HookPointNameUtil.appliedDefinitionOf(board)),
     hookPoints:      TicketHooksModel.hookPointGroupsOf(ticket, board, reading.format),
     otherMoves:      moves.filter((move) => move.move !== leadMove),
     documents:       documentsOf(ticket),

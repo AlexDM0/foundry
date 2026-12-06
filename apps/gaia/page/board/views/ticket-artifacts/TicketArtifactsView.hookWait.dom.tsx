@@ -1,7 +1,7 @@
 /**
  * A ticket that waits on User at a hook, on its artifacts page in a happy-dom document. What matters: the head reads the ask over the hook
  * and its phase, the alert says why, each move asks why before it sends its one command, forge's refusal shows in place beside the move, a
- * move forge does not take is not drawn, a list that cannot be read hides no move, and a no that halts shows its findings.
+ * move forge does not take is not drawn, a list that cannot be read or still reads hides no move nor loses a why, and a no shows findings.
  */
 import {
   cleanup,
@@ -46,11 +46,18 @@ afterEach(() => {
   cleanup();
 });
 
-async function renderWait(hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT, artifactsAreReachable = true): Promise<FakeControlSurroundings> {
+type ArtifactsAnswer = Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>>;
+
+function answerOf(artifactsAreReachable: boolean): ArtifactsAnswer {
+  return Promise.resolve(artifactsAreReachable ? { verdict: 'read', reading: hookWaitArtifacts() } : { verdict: 'unreachable' });
+}
+
+async function renderWait(
+  hookPoint: BoardTicketHookPointDocument = TEST_CRITERIA_WAIT,
+  artifactsAreReachable = true,
+  readArtifacts: () => ArtifactsAnswer = () => answerOf(artifactsAreReachable)
+): Promise<FakeControlSurroundings> {
   const controls = fakeControlSurroundingsOf();
-  const readArtifacts = (): Promise<TicketArtifactsRead<GaiaTicketArtifactsDocument>> => Promise.resolve(artifactsAreReachable
-    ? { verdict: 'read', reading: hookWaitArtifacts() }
-    : { verdict: 'unreachable' });
   const client = { ...fakeTicketArtifactsClient(), readArtifacts };
   const board = withArtifactsTicket(pipelineBoardStateOf('view-mode-with-draft'), hookWaitTicket(hookPoint));
   render(boardRouteSurroundings().wrap(
@@ -130,6 +137,22 @@ describe('a ticket whose hook could not run', () => {
     typeWhy(group, 'The criteria are in the plan.');
     await clickSettled(within(group).getByRole('button', { name: 'Move past' }));
     expect(controls.sent.map((command) => command.kind)).toEqual(['ticket-hook-move-past']);
+  });
+
+  test('keeps the why being typed while the list of artifacts finishes its read', async () => {
+    let answerTheRead: (answer: TicketArtifactsRead<GaiaTicketArtifactsDocument>) => void = () => undefined;
+    const pendingRead: ArtifactsAnswer = new Promise((resolve) => {
+      answerTheRead = resolve;
+    });
+    await renderWait(TEST_CRITERIA_WAIT, true, () => pendingRead);
+    expect(screen.getByText('Reading the artifacts…')).toBeDefined();
+    await clickSettled(screen.getByRole('button', { name: 'Move past Test criteria' }));
+    typeWhy(screen.getByRole('group', { name: 'Move past Test criteria' }), 'The criteria are in the plan.');
+    answerTheRead({ verdict: 'read', reading: hookWaitArtifacts() });
+    await recordReadsSettled();
+    expect(screen.getByRole('rowheader', { name: 'test-criteria.md' })).toBeDefined();
+    const group = screen.getByRole('group', { name: 'Move past Test criteria' });
+    expect(within(group).getByRole<HTMLInputElement>('textbox', { name: 'Why' }).value).toBe('The criteria are in the plan.');
   });
 
   test('Cancel closes the question and sends nothing', async () => {

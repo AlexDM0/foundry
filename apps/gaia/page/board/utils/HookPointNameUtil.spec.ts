@@ -1,12 +1,13 @@
 /**
  * The hook points in words: each named for what it follows, "after Approve the code" among them and the first one by the route; the phase
- * a ticket's head names; dormancy by the step or phase a hook point follows; and a hook found by its id wherever it sits.
+ * a ticket's head names; dormancy by the step or phase a hook point follows; a hook found by its id wherever it sits; and the applied
+ * definition they are named by.
  */
 import { describe, expect, test } from 'bun:test';
 
-import { STAGING_SMOKE_HOOK }                                   from '../testing/ExampleHooksFixture.ts';
-import { exampleRecordDefinition, REVIEW_OFF_DRAFT_DEFINITION } from '../testing/PipelineFixture.ts';
-import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }          from './HookPointNameUtil.ts';
+import { STAGING_SMOKE_HOOK }                                                         from '../testing/ExampleHooksFixture.ts';
+import { exampleRecordDefinition, pipelineBoardStateOf, REVIEW_OFF_DRAFT_DEFINITION } from '../testing/PipelineFixture.ts';
+import { HOOK_POINTS_IN_RUN_ORDER, HookPointNameUtil }                                from './HookPointNameUtil.ts';
 
 const DEFINITION = exampleRecordDefinition();
 
@@ -36,5 +37,11 @@ describe('the hook points in words', () => {
   test('find a hook by its id wherever it sits, and nothing for an id the definition does not hold', () => {
     expect(HookPointNameUtil.hookOf('hook-3', DEFINITION)).toEqual(STAGING_SMOKE_HOOK);
     expect(HookPointNameUtil.hookOf('hook-99', DEFINITION)).toBeNull();
+  });
+
+  test('are named by the applied version\'s definition, and by none while the board cannot read it', () => {
+    const applied = HookPointNameUtil.appliedDefinitionOf(pipelineBoardStateOf('view-mode-with-draft'));
+    expect(applied?.hookPoints['after-the-plan'].map((hook) => hook.name)).toEqual(['Test criteria']);
+    expect(HookPointNameUtil.appliedDefinitionOf(pipelineBoardStateOf('view-mode-unreadable'))).toBeNull();
   });
 });

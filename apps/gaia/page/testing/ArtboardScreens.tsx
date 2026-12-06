@@ -1444,7 +1444,7 @@ export function pipelineViewScreenDocumentOf(screen: PipelineViewScreen, theme: 
   return documentAround(`Pipeline ${screen.mark} ${screen.title}, ${theme}`, theme, bodyMarkup);
 }
 
-/** The marks of a ticket's artifacts that the page builds, with the two held variants no artboard draws. */
+/** The marks of a ticket's artifacts that the page builds, with the two held variants and the hook's no that no artboard draws. */
 export type TicketArtifactsArtboard = 'TK2' | 'TK5' | 'TK6' | 'TK6-meta' | 'TK6-storage' | 'TK8' | 'TK8-said-no';
 
 export interface TicketArtifactsScreen {

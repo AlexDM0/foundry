@@ -34,6 +34,7 @@ import { CommandButton }                                                  from '
 import { BoardTrackerContext, useBoardHomeHref, useBoardHrefOf }          from '../../shared/routing/BoardRouteLinks.ts';
 import { DetailRoute }                                                    from '../../shared/routing/DetailRoute.ts';
 import { DisplayStateWordingUtil }                                        from '../../utils/DisplayStateWordingUtil.ts';
+import { HookPointNameUtil }                                              from '../../utils/HookPointNameUtil.ts';
 import type { HookWordPart }                                              from '../../utils/HookRunWordsUtil.ts';
 import { StateToneUtil }                                                  from '../../utils/StateToneUtil.ts';
 import { TimeUtil }                                                       from '../../utils/TimeUtil.ts';
@@ -94,11 +95,6 @@ function useArtifactsRead<Read>(key: string | null, painted: Read | undefined, r
   }, [key, trackerId, reader, painted, read]);
   if (painted !== undefined) return { state: 'read', reading: painted };
   return keyed !== null && keyed.key === key ? keyed.reading : { state: 'reading' };
-}
-
-function appliedDefinitionOf(board: BoardDocument): BoardPipelineRecordDefinitionDocument | null {
-  const { appliedVersion } = board.pipeline.record;
-  return appliedVersion.readingVerdict === 'readable' ? appliedVersion.version.definition : null;
 }
 
 function Breadcrumb({
@@ -329,7 +325,7 @@ function storageNameOf(document: GaiaTicketArtifactsDocument, storages: Reading<
   return storages.reading.storages.find((storage) => storage.adapterId === document.storageAdapterId)?.adapterName ?? document.storageAdapterId;
 }
 
-function ArtifactsList({
+function ArtifactsListContent({
   document, definition, surroundings, hookWait
 }: {
   readonly document:     GaiaTicketArtifactsDocument;
@@ -341,14 +337,38 @@ function ArtifactsList({
   const storages = useArtifactsRead('storages', painted.storages, readStorages);
   const model = TicketArtifactsModel.listModelOf(document, definition, surroundings, hookWait?.notDeliveredFileNames ?? []);
   return (
-    <section className="board-artifacts-list" aria-label="Artifacts">
-      {hookWait === null ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={document.ticketId} alert={hookWait} />}
+    <>
       {model.alerts.map((alert) => <ArtifactsAlert key={`${alert.fileName ?? ''}${alert.title}`} alert={alert} folder={document.folder} />)}
       <div className="board-artifacts-list-head">
         <Text typeRole="title" element="h3">Artifacts</Text>
         <Text typeRole="small" muted>{`Stored in: ${storageNameOf(document, storages)}`}</Text>
       </div>
       {model.groups.length === 0 ? null : <ArtifactsTable groups={model.groups} />}
+    </>
+  );
+}
+
+/**
+ * The list with the hook's alert over it. The alert keeps one place while the list reads, so a why being typed survives the read, and its
+ * moves, which are board commands, stay offered when the list cannot be read.
+ */
+function ArtifactsList({
+  ticketId, artifacts, definition, surroundings, hookWait
+}: {
+  readonly ticketId:     string;
+  readonly artifacts:    Reading<GaiaTicketArtifactsDocument>;
+  readonly definition:   BoardPipelineRecordDefinitionDocument | null;
+  readonly surroundings: ArtifactStampSurroundings;
+  readonly hookWait:     HookWaitAlert | null;
+}) {
+  return (
+    <section className="board-artifacts-list" aria-label="Artifacts">
+      {hookWait === null ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={ticketId} alert={hookWait} />}
+      {artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
+      {artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
+      {artifacts.state === 'read'
+        ? <ArtifactsListContent document={artifacts.reading} definition={definition} surroundings={surroundings} hookWait={hookWait} />
+        : null}
     </section>
   );
 }
@@ -396,7 +416,7 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
   const read = useMemo(() => (client: TicketArtifactsClient) => client.readArtifacts(ticketId), [ticketId]);
   const artifacts = useArtifactsRead(ticketId, painted.artifacts, read);
   const ticket = board.page.tickets.find((candidate) => candidate.id === ticketId) ?? null;
-  const definition = appliedDefinitionOf(board);
+  const definition = HookPointNameUtil.appliedDefinitionOf(board);
   const hookWait = HookWaitAlertModel.hookWaitAlertOf(ticket);
   const surroundings: ArtifactStampSurroundings = { now: clock.now(), slices: TimeUtil.timestampSlicesOf(board) };
   const opened = file === null || artifacts.state !== 'read'
@@ -408,11 +428,9 @@ function TicketArtifactsPage({ board, ticketId, file }: { readonly board: BoardD
         <Breadcrumb project={board.project} ticketId={ticketId} ticket={ticket} fileName={file?.fileName ?? null} />
         <TicketHead board={board} ticket={ticket} ticketId={ticketId} hookWait={hookWait} />
       </header>
-      {/* The moves are board commands, so a list still reading or that could not be read does not hide them. */}
-      {hookWait === null || file !== null || artifacts.state === 'read' ? null : <HookWaitAlertBox key={hookWait.hookId} ticketId={ticketId} alert={hookWait} />}
-      {artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
-      {artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
-      {artifacts.state === 'read' && file === null ? <ArtifactsList document={artifacts.reading} definition={definition} surroundings={surroundings} hookWait={hookWait} /> : null}
+      {file === null ? <ArtifactsList ticketId={ticketId} artifacts={artifacts} definition={definition} surroundings={surroundings} hookWait={hookWait} /> : null}
+      {file !== null && artifacts.state === 'reading' ? <Text muted>Reading the artifacts…</Text> : null}
+      {file !== null && artifacts.state === 'failed' ? <p className="board-artifacts-note" role="status">{artifacts.sentence}</p> : null}
       {artifacts.state === 'read' && file !== null && opened === null ? <p className="board-artifacts-note" role="status">{NOT_LISTED_SENTENCE}</p> : null}
       {opened === null ? null : <OpenedFile key={`${opened.fileName}@${opened.version ?? ''}`} ticketId={ticketId} opened={opened} />}
     </div>
