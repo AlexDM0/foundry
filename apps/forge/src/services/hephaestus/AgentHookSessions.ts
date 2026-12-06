@@ -270,9 +270,11 @@ export interface HookAgentProfileFacts {
 
 /**
  * It writes only its Hatch folder: its own folder, which an agent writes by default and which holds its snapshot, and the ticket's worktree
- * are denied. It has no network, asks nothing and loads no skill, and no instruction file from its folder up to the root reaches it.
+ * are denied. It has no network, asks nothing and loads no skill, and no instruction file from its folder up to the root reaches it, nor one
+ * at any depth of its snapshot, which its agent would load on reading the code below it.
  */
 function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfileFacts): WorkerProfile {
+  const everyFolderOfTheSnapshot = join(facts.sessionFolder, CODE_SNAPSHOT_FOLDER, '**');
   const foldersUpToTheRepositoryRoot: string[] = [];
   for (let folder = facts.sessionFolder; !foldersUpToTheRepositoryRoot.includes(folder); folder = dirname(folder)) {
     foldersUpToTheRepositoryRoot.push(folder);
@@ -284,7 +286,7 @@ function hookAgentProfileOf(sessionProfile: WorkerProfile, facts: HookAgentProfi
     deniedWritableRoots:     [...new Set([...sessionProfile.deniedWritableRoots, facts.sessionFolder, facts.ticketWorktree])],
     deniedReadableRoots:     [...new Set([...sessionProfile.deniedReadableRoots, facts.ticketWorktree])],
     instructionsRoot:        facts.sessionFolder,
-    nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot])],
+    nestedCheckoutAncestors: [...new Set([...sessionProfile.nestedCheckoutAncestors ?? [], ...foldersUpToTheRepositoryRoot, everyFolderOfTheSnapshot])],
     shellNetworkDomains:     [],
     webNetworkDomains:       'none',
     askUser:                 false,

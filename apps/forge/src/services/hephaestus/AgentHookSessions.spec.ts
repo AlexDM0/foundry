@@ -145,7 +145,7 @@ describe('the profile of a hook\'s agent', () => {
     expect(profile.deniedReadableRoots).toEqual(['/home/example/.ssh', facts.ticketWorktree]);
   });
 
-  test('has no network, asks nothing, loads no skill, and keeps every instruction file from its folder up to the root away', () => {
+  test('has no network, asks nothing, loads no skill, and keeps every instruction file from its folder up to the root away and every one of its snapshot', () => {
     expect(AgentHookSessions.hookAgentProfileOf(sessionProfile, facts)).toMatchObject({
       shellNetworkDomains:     [],
       webNetworkDomains:       'none',
@@ -158,6 +158,7 @@ describe('the profile of a hook\'s agent', () => {
         '/example/repository/.claude/worktrees',
         '/example/repository/.claude',
         '/example/repository',
+        join(facts.sessionFolder, 'code', '**'),
       ],
     });
   });
