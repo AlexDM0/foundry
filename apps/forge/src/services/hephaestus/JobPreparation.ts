@@ -67,11 +67,14 @@ function lineMergeBroughtTheMainLineIn(context: JobLaunchContext, job: Readonly<
   return settlement.verdict !== 'merged' || settlement.mergeCommit !== record.startTip;
 }
 
-/** A track build whose line merge conflicted: the merge was undone, so its builder merges the main line in after the job's install. */
+/**
+ * A track build whose line merge conflicted: the merge was undone, so its builder merges the main line in after the job's install. A line
+ * merge that cannot be read is taken as conflicted, since preparing again is the safe verdict.
+ */
 function builderMergesTheMainLineIn(context: JobLaunchContext, job: Readonly<Job>): boolean {
   if (job.kind !== 'build') return false;
   const lineMerge = LineMerge.lineMergeOf(context, job);
-  return !StoredFileUnreadable.isUnreadableFile(lineMerge) && lineMerge.verdict === 'conflicted';
+  return StoredFileUnreadable.isUnreadableFile(lineMerge) || lineMerge.verdict === 'conflicted';
 }
 
 /** The job ran an install of its own: a first step launched, or the job merged the main line in first, after which the worktree prepares again. */

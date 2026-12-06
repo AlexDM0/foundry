@@ -405,6 +405,24 @@ describe('the prepare steps of a gate run', () => {
     ]);
   });
 
+  test('run before the first gate of a track build whose line merge cannot be read, and never of one whose line merge went clean', () => {
+    const lineMergeSettledAs = (settle: (settlementPath: string) => void): string[] => {
+      const scene = gatingScene();
+      const jobFolder = jobFolderIn(scene.context.workspace.trackerDirectory, 'J2');
+      createMergeSidesWriter(join(jobFolder, 'line-merge.json')).write({ startTip: START_COMMIT, mergedTip: 'example-main-tip' });
+      settle(join(jobFolder, 'line-merge-settlement.json'));
+      return stepKindsOf(JobGateRuns.ownGateRunOfJob(scene.context, scene.jobOf('build')));
+    };
+
+    expect([
+      lineMergeSettledAs((settlementPath) => writeFileSync(settlementPath, 'not json')),
+      lineMergeSettledAs((settlementPath) => createMergeSettlementWriter(settlementPath).write({ verdict: 'merged', mergeCommit: 'example-merge-commit' })),
+    ]).toEqual([
+      ['prepare:install', 'prepare:generate', 'gate:tests', 'gate:lint'],
+      ['gate:tests', 'gate:lint'],
+    ]);
+  });
+
   test('run none again in a job\'s own gate run, with no merge since its worktree was prepared', () => {
     const builds = ['build', 'review'].map((kind) => stepKindsOf(JobGateRuns.ownGateRunOf({ ...bringUp, kind } as Job)));
 
